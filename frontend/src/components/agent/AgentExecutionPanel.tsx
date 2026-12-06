@@ -48,6 +48,7 @@ import { RunCostBreakdownButton } from './RunCostBreakdownButton';
 import { RunDeltaForRun } from '@/components/runDelta/RunDeltaForRun';
 import { cloudRunId } from '@/lib/runDeltasApi';
 import { settledRunStatus } from '@/lib/runDeltaSettle';
+import { RunCredits } from '@/components/RunCredits';
 /**
  * Live execution view for a task. Queued runs stream their status, output
  * (rendered as markdown in a fixed-height scroll region), file changes, and tool
@@ -867,7 +868,9 @@ export function AgentExecutionPanel({ task, agentHosts, onTaskChanged }: { task:
                       >
                         {t('spentOnRun', { amount: formatUsdSpend(runCost.estimatedCostUsd) })}
                       </span>
-                    )}{selected && <RunCostBreakdownButton executionId={selected.id} />}
+                    )}
+                    <RunCredits credits={runCost?.creditsCharged} style={{ color: 'var(--text-primary)', fontWeight: 600 }} />
+                    {selected && <RunCostBreakdownButton executionId={selected.id} />}
                   </div>
                   {llmTurns.map((turn) => (
                     <div

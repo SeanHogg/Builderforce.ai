@@ -32,6 +32,7 @@ import { mountLearnedRoutingRoutes } from './llm/learnedRoutingRoutes';
 import { mountUsageRoutes } from './llm/usageRoutes';
 import { mountEmbeddingsRoutes } from './llm/embeddingsRoutes';
 import { mountImageGenerationRoutes } from './llm/imageGenerationRoutes';
+import { mountMediaEstimateRoutes } from './llm/mediaEstimateRoutes';
 
 export {
   requireTenantAccess,
@@ -55,5 +56,6 @@ export function createLlmRoutes(): Hono<HonoEnv> {
   mountUsageRoutes(router);
   mountEmbeddingsRoutes(router);
   mountImageGenerationRoutes(router);
+  mountMediaEstimateRoutes(router);
   return router;
 }

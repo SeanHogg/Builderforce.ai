@@ -21,11 +21,10 @@ import { useToast } from '@/components/ToastProvider';
 import { ProjectCard } from '@/components/ProjectCard';
 import { ProjectTable } from '@/components/ProjectTable';
 import { AgentHostSlideOutPanel } from '@/components/AgentHostSlideOutPanel';
-import { UpgradeModal } from '@/components/UpgradeModal';
+import { usePlanLimitWall } from '@/components/usePlanLimitWall';
 import { ViewToggle } from '@/components/ViewToggle';
 import { ScheduleCalendar } from '@/components/ScheduleCalendar';
 import { ScheduleGantt } from '@/components/ScheduleGantt';
-import { isPlanLimitError, type PlanLimitError } from '@/lib/planLimitError';
 import { computeProjectHealth } from '@/lib/projectHealth';
 import { ActiveRunsPanel } from '@/components/ActiveRunsPanel';
 
@@ -88,7 +87,7 @@ export function ProjectsContent({ limit, viewAllHref, onCount }: ProjectsContent
   const [detailsInitialSpecId, setDetailsInitialSpecId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ProjectsView>('card');
   const [selectedAgentHost, setSelectedAgentHost] = useState<AgentHost | null>(null);
-  const [planError, setPlanError] = useState<PlanLimitError | null>(null);
+  const { report: reportPlanLimit } = usePlanLimitWall();
   // Archived projects stay out of the working view by default — "come back to
   // them later" means they're findable, not gone, hence a toggle rather than
   // a permanent filter.
@@ -186,9 +185,8 @@ export function ProjectsContent({ limit, viewAllHref, onCount }: ProjectsContent
       setShowForm(false);
       if (searchParams.get('create') === '1') router.replace('/projects', { scroll: false });
     } catch (err) {
-      if (isPlanLimitError(err)) {
+      if (reportPlanLimit(err)) {
         setShowForm(false);
-        setPlanError(err);
       } else {
         setError(t('errCreate'));
       }
@@ -519,7 +517,6 @@ export function ProjectsContent({ limit, viewAllHref, onCount }: ProjectsContent
           onDeleted={(id) => setAgentHostList((prev) => prev.filter((h) => h.id !== id))}
         />
       )}
-      <UpgradeModal error={planError} onClose={() => setPlanError(null)} />
     </div>
   );
 }

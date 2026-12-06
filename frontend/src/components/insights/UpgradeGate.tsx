@@ -2,6 +2,7 @@ import { Icon } from '@/components/ui/Icon';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { isPlanLimitError } from '@/lib/planLimitError';
+import { upgradeHref } from '@/lib/upgradeHref';
 
 /**
  * Inline upgrade CTA for a plan-gated insight lens/card. The premium lens routes
@@ -35,7 +36,7 @@ export function UpgradeGate({ error, fallback = null }: { error: unknown; fallba
         {t('upgrade.body', { plan: error.currentPlan })}
       </p>
       <Link
-        href={`/pricing?upgrade=${error.requiredPlan ?? 'pro'}`}
+        href={upgradeHref(error.requiredPlan ?? 'pro')}
         style={{
           marginTop: 4, padding: '8px 16px', borderRadius: 'var(--radius-md)', textDecoration: 'none',
           background: 'var(--accent)', color: 'var(--text-on-accent)', fontWeight: 600, fontSize: '0.84rem',

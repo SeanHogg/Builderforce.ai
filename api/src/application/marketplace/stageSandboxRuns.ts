@@ -18,7 +18,7 @@ import type { Env } from '../../env';
 import type { ListingHarness, StageCheck } from '@builderforce/creation-canvas-contract';
 import type { StageSandboxState, StageSandboxStatus } from './stageSandboxChecks';
 import { dispatchStageSandbox } from './dispatchStageSandbox';
-import { enforceStageSandboxCap } from './stageSandboxLedger';
+import { containerMinutesGate } from '../credits/containerMinutesGate';
 import { isUniqueViolation } from '../../infrastructure/database/uniqueViolation';
 
 /** A run still `running` after this long is presumed dead — the container
@@ -124,9 +124,13 @@ export async function ensureStageSandboxRun(
   // Already in flight, or already clean for this EXACT build — never re-dispatch.
   if (existing && (existing.status === 'queued' || existing.status === 'running' || existing.status === 'passed')) return;
 
-  const cap = await enforceStageSandboxCap(db, input.tenantId, env);
-  if (!cap.allowed) {
+  // A sandbox run is container time: it draws on the workspace's container-minutes
+  // allowance and its credits (`containerMinutesGate`). A refusal records the run as
+  // `capped`, with the refusal code as its message, and never reaches a container.
+  const refusal = await containerMinutesGate.check(db, env, input.tenantId);
+  if (refusal) {
     await db.insert(stageSandboxRuns).values({
+      errorMessage: refusal.code,
       tenantId: input.tenantId,
       snapshotId: input.snapshotId,
       listingId: input.listingId,

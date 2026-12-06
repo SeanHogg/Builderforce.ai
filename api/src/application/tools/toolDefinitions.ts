@@ -13,7 +13,7 @@ import {
   scoreQuestionnaire,
   scoreQuiz,
 } from './toolTypes';
-import { perMillionToPerToken } from '@builderforce/model-catalog';
+import { perMillionToPerToken, planningPerMillion, type PlanningClass } from '@builderforce/model-catalog';
 import { CAREER_TOOLS } from './careerTools';
 import { money } from './toolFormat';
 import { STARTUP_FINANCE_TOOLS } from './startupFinanceTools';
@@ -153,7 +153,13 @@ const doraQuickCheck: CalculatorTool = {
 // AI Cost / FinOps Estimator (calculator)
 // ─────────────────────────────────────────────────────────────────────────────
 
-const PRICE_PER_MTOK = [9, 2, 0.3]; // frontier, mid, budget/local — blended $/1M tokens
+/** The estimator's model-tier slider (0..2) → the class of work it prices; the $/1M comes from the catalog. */
+const TIER_CLASSES: readonly PlanningClass[] = ['frontier', 'mid', 'budget'];
+
+/** Blended $/1M tokens for a model-tier slider value, read from `@builderforce/model-catalog`. */
+export function aiCostEstimatorPricePerMTok(modelTier: number): number {
+  return planningPerMillion(TIER_CLASSES[Math.max(0, Math.min(2, Math.round(modelTier)))]!);
+}
 
 /**
  * The telemetry mode's copy — read by `toolDataProviders.ts`, declared here.
@@ -219,7 +225,7 @@ const aiCostEstimator: CalculatorTool = {
     { id: 'cacheHitPct', label: 'Expected semantic-cache hit rate', type: 'number', unit: '%', min: 0, max: 95, step: 5, default: 30 },
   ],
   compute: (v): ToolResult => {
-    const price = PRICE_PER_MTOK[Math.max(0, Math.min(2, Math.round(v.modelTier!)))]!;
+    const price = aiCostEstimatorPricePerMTok(v.modelTier!);
     const tasksPerMonth = v.developers! * v.tasksPerWeek! * 4.33;
     const grossTokens = tasksPerMonth * v.avgTokensPerTask!;
     const cacheHit = Math.max(0, Math.min(95, v.cacheHitPct!)) / 100;

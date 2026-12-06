@@ -3,24 +3,24 @@
  *
  *   1. Gate: old enough, a member, and a wallet that can start a build. Checked
  *      BEFORE the model call, because a build that is refused afterwards has
- *      already cost the platform the tokens.
+ *      already cost the platform the model call.
  *   2. Ask the coding pool for operations against the place as it is now.
  *   3. Read the operations through the safety gate (`spawnOps.ts`).
- *   4. Debit the wallet for exactly the tokens the model used — and only when the
- *      build produced something. A generator failure, an unreadable answer, a
- *      build whose every operation was refused, or a request the model declined
- *      costs the creator nothing: paying for a build that did not happen is the
- *      complaint every Roblox AI tool earns first.
+ *   4. Report. The build's credits are NOT debited here: the model call writes its
+ *      usage row through the shared usage writer, which debits the one AI-credit
+ *      wallet keyed on that row (`credits/usageCreditDebit.ts`). Spawn has no debit
+ *      of its own, so a build is charged the same unit, by the same rule, as every
+ *      other paid call and can never be charged twice.
  */
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { completeJson, JSON_OBJECT_FORMAT } from '../llm/completeJson';
-import { MIN_BUILD_TOKENS } from './spawnCatalog';
+import { aiCreditsWallet } from '../credits/creditLedger';
+import { MIN_BUILD_CREDITS } from './spawnCatalog';
 import { SpawnError } from './spawnErrors';
 import { assertSpawnMember } from './spawnMembership';
 import { readSpawnOps, type RejectedOp, type SpawnOp } from './spawnOps';
 import { readBuildRequest, renderBuildUserMessage, SPAWN_SYSTEM_PROMPT } from './spawnPrompt';
-import { spawnWallet } from './spawnWallet';
 import { estimateTokensFromChars } from '@builderforce/workload';
 
 const MAX_OUTPUT_TOKENS = 12_000;
@@ -32,6 +32,7 @@ interface SpawnBuildResult {
   ops: SpawnOp[];
   rejected: RejectedOp[];
   next: string[];
+  /** Model tokens the build used — informational; what it cost is debited as credits by the usage writer. */
   tokensUsed: number;
   balance: number;
 }
@@ -68,8 +69,8 @@ export async function runSpawnBuild(
   if (!request.prompt) throw new SpawnError('Tell Spawn what to build', 400, 'prompt_empty');
 
   await assertSpawnMember(db, env, { tenantId: input.tenantId, userId: input.userId });
-  const affordable = await spawnWallet.reserve(db, env, input.tenantId, MIN_BUILD_TOKENS);
-  if (!affordable.ok) throw new SpawnError('You are out of Spawn tokens', 402, 'insufficient_tokens');
+  const affordable = await aiCreditsWallet.reserve(db, env, input.tenantId, MIN_BUILD_CREDITS);
+  if (!affordable.ok) throw new SpawnError('You are out of AI credits', 402, 'insufficient_credits');
 
   const buildId = crypto.randomUUID();
   const userMessage = renderBuildUserMessage(request);
@@ -94,7 +95,7 @@ export async function runSpawnBuild(
   const answer = out.value;
   const { ops, rejected } = answer.refused ? { ops: [], rejected: [] } : readSpawnOps(answer.ops);
   const proposedAny = Array.isArray(answer.ops) && answer.ops.length > 0;
-  // Every operation refused: nothing reaches the place, so nothing is charged.
+  // Every operation refused: nothing reaches the place, so the build is not delivered.
   if (!answer.refused && proposedAny && ops.length === 0) {
     throw new SpawnError('Spawn could not build that safely. Try asking a different way.', 502, 'generator_unreadable');
   }
@@ -104,16 +105,6 @@ export async function runSpawnBuild(
     || (usage ? usage.promptTokens + usage.completionTokens : 0)
     || estimateTokensFromChars(SPAWN_SYSTEM_PROMPT.length + userMessage.length + JSON.stringify(answer).length);
 
-  if (!answer.refused) {
-    await spawnWallet.debit(db, env, {
-      tenantId: input.tenantId,
-      amount: tokensUsed,
-      reference: `spawn:build:${buildId}`,
-      memo: `Build — ${request.prompt.slice(0, 80)}`,
-      metadata: { buildId, ops: ops.length, rejected: rejected.length, model: out.model },
-    });
-  }
-
   return {
     buildId,
     reply: answer.reply,
@@ -122,6 +113,6 @@ export async function runSpawnBuild(
     rejected,
     next: answer.next,
     tokensUsed: answer.refused ? 0 : tokensUsed,
-    balance: await spawnWallet.balance(db, env, input.tenantId),
+    balance: await aiCreditsWallet.balance(db, env, input.tenantId),
   };
 }

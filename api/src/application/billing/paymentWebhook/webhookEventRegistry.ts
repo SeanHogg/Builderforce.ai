@@ -16,6 +16,7 @@ import { extensionActivated, extensionCancelled, extensionPastDue } from './hand
 import { settleCheckout } from './handlers/oneOffSettlement';
 import { invalidateCardOnPastDue } from './handlers/pastDueCardInvalidation';
 import { applyPlanOrAddon } from './handlers/planAndAddon';
+import { grantPlanCreditsHandler } from './handlers/planCreditGrant';
 import { reversePurchase } from './handlers/purchaseReversal';
 
 export const PAYMENT_WEBHOOK_HANDLERS: Readonly<Record<WebhookEventType, readonly WebhookHandler[]>> = {
@@ -38,4 +39,6 @@ export const PAYMENT_WEBHOOK_HANDLERS: Readonly<Record<WebhookEventType, readonl
   'invoice.paid': [settleCheckout],
   'checkout.completed': [settleCheckout],
   'purchase.reversed': [reversePurchase],
+  // A paid plan period grants its AI-credit allowance (expires at period end; idempotent on the invoice).
+  'subscription.invoice_paid': [grantPlanCreditsHandler],
 };

@@ -22,6 +22,7 @@ import {
 } from '@builderforce/model-catalog';
 import { BRAND } from './content/brand';
 import { apiRequest } from './apiClient';
+import { upgradeHref } from './upgradeHref';
 import { getOrSetClientCached } from '@/infrastructure/http/readThrough';
 
 /** Which Builderforce PLAN one of our own product records is — a plan badge, not a
@@ -136,7 +137,7 @@ export const BUILDERFORCE_MODELS: ModelRecord[] = [
     isBuilderforce: true,
     plan: 'PRO',
     badge: 'Pro',
-    ctaHref: '/pricing?upgrade=pro',
+    ctaHref: upgradeHref('pro'),
   },
 ];
 

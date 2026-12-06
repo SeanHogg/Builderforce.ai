@@ -3,6 +3,8 @@ import { useTranslations } from 'next-intl';
 import { CANVAS_SCENE_ASPECTS, canvasSceneShotsToRender, type CanvasSceneAspect, type CanvasSceneSpec } from '@builderforce/creation-canvas-contract';
 import { useCloudScene, type SceneMovieDraft } from '@/hooks/useCloudScene';
 import { CLOUD_SHOT_SECONDS } from '@/lib/sceneStoryboard';
+import { CreditEstimate } from '@/components/RunCredits';
+import { useMediaCreditEstimate } from '@/lib/mediaCreditEstimate';
 import canvasStyles from '../styles/world.module.css';
 import styles from './Scene.module.css';
 import { SceneShotList } from './SceneShotList';
@@ -35,6 +37,7 @@ export function SceneCloudBody({ title, spec, onChange, onCreateMovie }: {
   const busy = scene.activity !== 'idle';
   const [clipSeconds, setClipSeconds] = useState<number>(5);
   const [sceneSeconds, setSceneSeconds] = useState<number>(30);
+  const clipEstimate = useMediaCreditEstimate({ kind: 'video', durationSeconds: clipSeconds, aspectRatio: scene.aspectRatio });
   const toRender = canvasSceneShotsToRender({ shots: scene.shots }).length;
   const rendered = scene.shots.filter((shot) => shot.output).length;
   const hasPrompt = spec.prompt.trim().length > 0;
@@ -98,6 +101,7 @@ export function SceneCloudBody({ title, spec, onChange, onCreateMovie }: {
           </div>
         )}
         <p className={styles.hint}>{t('engineCloudHint')}</p>
+        <CreditEstimate credits={clipEstimate} style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }} />
         {statusLine && <p className={styles.status} role="status">{statusLine}</p>}
         {scene.error && <p className={styles.error} role="alert">{scene.error}</p>}
       </section>

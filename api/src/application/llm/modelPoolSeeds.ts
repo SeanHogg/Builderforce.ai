@@ -159,8 +159,8 @@ function refsCount(refs: ModelRefs): number {
  *     tenant's REGISTERED OpenRouter connection refs (both are deliberate picks on the
  *     owner's own list — e.g. they connected Claude AND pinned claude-opus).
  * Returns false (let the tenant's own precedence lead) for a NON-BYO explicit model
- * while anything is connected — e.g. a default agent base model of `@cf/qwen` must NOT
- * shadow a connected Claude subscription (the exact bug where Ada ran on `@cf/qwen`
+ * while anything is connected — e.g. a default agent base model of a Cloudflare Qwen id must NOT
+ * shadow a connected Claude subscription (the exact bug where Ada ran on a Cloudflare Qwen id
  * despite a live subscription).
  *
  * `registeredModels` is load-bearing, not an optimisation. An OpenRouter CONNECTION

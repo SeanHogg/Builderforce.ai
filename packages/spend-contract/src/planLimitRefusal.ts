@@ -26,10 +26,14 @@ export const PLAN_LIMIT_CODES = [
   'plan_feature_unavailable',
   /** Auto's rolling request window is used up (`resetsAt` says when it reopens). */
   'auto_window_exhausted',
+  /** The plan's daily token burst guard (or an AgentHost's own daily cap) is spent; it resets at `resetsAt`. */
+  'daily_token_limit_reached',
+  /** A seat's owner-set monthly spend cap is reached; it resets at `resetsAt`. */
+  'seat_spend_cap_reached',
 ] as const;
 export type PlanLimitCode = (typeof PLAN_LIMIT_CODES)[number];
 
-export type PlanLimitUnit = 'credits' | 'minutes' | 'bytes' | 'requests' | 'usd_cents';
+export type PlanLimitUnit = 'credits' | 'minutes' | 'bytes' | 'requests' | 'usd_cents' | 'tokens';
 export type PlanLimitAction = 'upgrade' | 'buy_credits' | 'top_up_api' | 'manage_storage';
 
 export interface PlanLimitRefusal {

@@ -52,7 +52,7 @@ import { ciOutcomeDeps } from './ciOutcomeDeps';
 import type { RuntimeService } from '../../application/runtime/RuntimeService';
 import { ingestForRepo, type IngestEvent } from '../../application/contributors/activityIngest';
 import { ALERT_EVENTS, ingestAlertWebhook } from '../../application/security/githubAlerts';
-import { signalPendingWork } from '../../application/runtime/cronWorkSignal';
+import { signalPendingWork } from '../../application/operations/workIndicators';
 import { publishProjectStaffingChanged } from '../../application/swimlane/boardChangePublisher';
 import {
   completeDeltaTicketsOnMerge,

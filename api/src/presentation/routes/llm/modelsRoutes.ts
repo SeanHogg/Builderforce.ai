@@ -15,7 +15,6 @@ import {
   modelPoolForPlan,
   codingModelsForPlan,
 } from '../../../application/llm/LlmProxyService';
-import { PREMIUM_REQUEST_SURCHARGE_MILLICENTS } from '../../../application/llm/usageLedger';
 import { allVendorFlagships } from '../../../application/llm/vendors';
 import { getCatalogCached } from '../../../application/llm/modelCatalog';
 import { llmHealthReport } from '../../../application/health/platformHealth';
@@ -165,8 +164,6 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
         reason: premiumAccess.reason,
         ...(premiumAccess.unlock ? { unlock: premiumAccess.unlock } : {}),
         cardValidationStatus: access?.cardValidationStatus ?? 'none',
-        /** Flat per-request surcharge on top of OpenRouter's own token price. */
-        surchargeMillicents: PREMIUM_REQUEST_SURCHARGE_MILLICENTS,
       },
     };
 

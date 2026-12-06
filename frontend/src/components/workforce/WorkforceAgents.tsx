@@ -30,7 +30,7 @@ import { useRoleText } from '@/lib/useRoleText';
 import type { PublishedAgent } from '@/lib/types';
 import { AgentHostSlideOutPanel } from '@/components/AgentHostSlideOutPanel';
 import { FleetMeshContent } from '@/components/FleetMeshContent';
-import { UpgradeModal } from '@/components/UpgradeModal';
+import { usePlanLimitWall } from '@/components/usePlanLimitWall';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -38,7 +38,6 @@ import { InviteTeamMembers } from '@/components/InviteTeamMembers';
 import { Collection } from '@/components/collection/Collection';
 import { useLocalCollection } from '@/components/collection/useLocalCollection';
 import type { CollectionDescriptor } from '@/components/collection/descriptor';
-import { isPlanLimitError, type PlanLimitError } from '@/lib/planLimitError';
 import { CloudAgentSlideOutPanel, type CloudAgentPanelTab } from './CloudAgentSlideOutPanel';
 import { ConfiguredQuickstartPopover } from './ConfiguredQuickstartPopover';
 import { AgentCard } from './AgentCard';
@@ -140,7 +139,7 @@ export function WorkforceAgents({ tenantId }: { tenantId?: number }) {
   const [changingRoleId, setChangingRoleId] = useState<string | null>(null);
 
   const [error, setError] = useState('');
-  const [planError, setPlanError] = useState<PlanLimitError | null>(null);
+  const { report: reportPlanLimit, show: showPlanLimit } = usePlanLimitWall();
 
   // --- "Add agent" create dialog -------------------------------------------
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -208,12 +207,11 @@ export function WorkforceAgents({ tenantId }: { tenantId?: number }) {
       setMembers(memberList);
       setPendingInvites(inviteList);
     } catch (e) {
-      if (isPlanLimitError(e)) setPlanError(e);
-      else setError(faultText(e, tWf('errLoadMembers')));
+      if (!reportPlanLimit(e)) setError(faultText(e, tWf('errLoadMembers')));
     } finally {
       setLoadingPeople(false);
     }
-  }, [tenant, tenantToken]);
+  }, [tenant, tenantToken, reportPlanLimit]);
 
   useEffect(() => { loadHosts(); loadCloud(); loadPurchased(); loadPeople(); loadManifests(); loadVscode(); }, [loadHosts, loadCloud, loadPurchased, loadPeople, loadManifests, loadVscode]);
 
@@ -287,9 +285,8 @@ export function WorkforceAgents({ tenantId }: { tenantId?: number }) {
       setHosts((prev) => [result, ...prev]);
       setRegisterName('');
     } catch (e) {
-      if (isPlanLimitError(e)) {
+      if (reportPlanLimit(e)) {
         closeDialog();
-        setPlanError(e);
       } else {
         setError(faultText(e, tWf('errRegisterFailed')));
       }
@@ -340,8 +337,7 @@ export function WorkforceAgents({ tenantId }: { tenantId?: number }) {
       await membersApi.remove(String(tenant.id), member.id);
       setMembers((prev) => prev.filter((m) => m.id !== member.id));
     } catch (e) {
-      if (isPlanLimitError(e)) setPlanError(e);
-      else setError(faultText(e, tWf('errRemoveMember')));
+      if (!reportPlanLimit(e)) setError(faultText(e, tWf('errRemoveMember')));
     } finally {
       setRemovingMemberId(null);
       setConfirmRemove(null);
@@ -355,8 +351,7 @@ export function WorkforceAgents({ tenantId }: { tenantId?: number }) {
       await membersApi.updateRole(String(tenant.id), member.id, role);
       setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, role } : m)));
     } catch (e) {
-      if (isPlanLimitError(e)) setPlanError(e);
-      else setError(faultText(e, tWf('errChangeRole')));
+      if (!reportPlanLimit(e)) setError(faultText(e, tWf('errChangeRole')));
     } finally {
       setChangingRoleId(null);
     }
@@ -652,7 +647,7 @@ export function WorkforceAgents({ tenantId }: { tenantId?: number }) {
             <InviteTeamMembers
               tenantId={String(tenant.id)}
               onInvited={() => { void loadPeople(); }}
-              onPlanLimit={(err) => setPlanError(err)}
+              onPlanLimit={showPlanLimit}
             />
           </div>
         </SlideOutPanel>
@@ -801,7 +796,6 @@ export function WorkforceAgents({ tenantId }: { tenantId?: number }) {
         onMerged={() => { setSelectedMemberIds(new Set()); void loadPeople(); }}
       />
 
-      <UpgradeModal error={planError} onClose={() => setPlanError(null)} />
     </section>
    </WorkforceMetricsProvider>
   );

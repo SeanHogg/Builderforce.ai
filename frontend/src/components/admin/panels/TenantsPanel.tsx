@@ -7,9 +7,6 @@ import { useEmulationLauncher } from '@/components/admin/EmulationLauncher';
 import { AdminError, AdminLoading, errText, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
 import { TenantTokenLimitOverrideEditor } from '@/components/admin/TenantTokenLimitOverrideEditor';
-import { TenantPaidOverflowCapEditor } from '@/components/admin/TenantPaidOverflowCapEditor';
-import { TenantPremiumCapEditor } from '@/components/admin/TenantPremiumCapEditor';
-import { TenantImageCreditsEditor } from '@/components/admin/TenantImageCreditsEditor';
 import { TenantPremiumOverrideEditor } from '@/components/admin/TenantPremiumOverrideEditor';
 
 /**
@@ -131,26 +128,6 @@ export default function TenantsPanel() {
                           value={tenant.tenantUsageOverride ?? null}
                           onChange={(next) => setTenants((prev) => prev.map((x) => x.id === tenant.id ? { ...x, tenantUsageOverride: next } : x))}
                         />
-                        <TenantPaidOverflowCapEditor
-                          tenantId={tenant.id}
-                          value={tenant.paidOverflowDailyCap ?? null}
-                          onChange={(next) => setTenants((prev) => prev.map((x) => x.id === tenant.id ? { ...x, paidOverflowDailyCap: next } : x))}
-                        />
-                        <TenantPremiumCapEditor
-                          tenantId={tenant.id}
-                          value={tenant.premiumDailyCap ?? null}
-                          onChange={(next) => setTenants((prev) => prev.map((x) => x.id === tenant.id ? { ...x, premiumDailyCap: next } : x))}
-                        />
-                        <TenantPremiumCapEditor
-                      tenantId={tenant.id}
-                      value={tenant.premiumDailyCap ?? null}
-                      onChange={(next) => setTenants((prev) => prev.map((x) => x.id === tenant.id ? { ...x, premiumDailyCap: next } : x))}
-                    />
-                    <TenantImageCreditsEditor
-                          tenantId={tenant.id}
-                          value={tenant.imageCreditsDailyLimit ?? null}
-                          onChange={(next) => setTenants((prev) => prev.map((x) => x.id === tenant.id ? { ...x, imageCreditsDailyLimit: next } : x))}
-                        />
                         <TenantPremiumOverrideEditor
                           tenantId={tenant.id}
                           value={tenant.premiumOverride === true}
@@ -270,16 +247,6 @@ export default function TenantsPanel() {
                       tenantId={tenant.id}
                       value={tenant.tenantUsageOverride ?? null}
                       onChange={(next) => setTenants((prev) => prev.map((x) => x.id === tenant.id ? { ...x, tenantUsageOverride: next } : x))}
-                    />
-                    <TenantPaidOverflowCapEditor
-                      tenantId={tenant.id}
-                      value={tenant.paidOverflowDailyCap ?? null}
-                      onChange={(next) => setTenants((prev) => prev.map((x) => x.id === tenant.id ? { ...x, paidOverflowDailyCap: next } : x))}
-                    />
-                    <TenantImageCreditsEditor
-                      tenantId={tenant.id}
-                      value={tenant.imageCreditsDailyLimit ?? null}
-                      onChange={(next) => setTenants((prev) => prev.map((x) => x.id === tenant.id ? { ...x, imageCreditsDailyLimit: next } : x))}
                     />
                     <TenantPremiumOverrideEditor
                       tenantId={tenant.id}

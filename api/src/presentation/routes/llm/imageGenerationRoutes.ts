@@ -1,8 +1,8 @@
 /**
  * POST /v1/images/generations — OpenAI-compatible image generation.
  * Cascades the free vendors (Cloudflare / Together / Hugging Face / Pollinations,
- * interleaved) → paid Gemini / FluxAPI → premium FluxAPI fallback, gated by its own
- * daily image-credit budget (migration 0131).
+ * interleaved) → paid Gemini / FluxAPI → premium FluxAPI fallback. The paid models are
+ * what AI credits buy (`mediaCreditPolicy`); without credits the cascade is the free tier.
  */
 import type { Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
@@ -18,11 +18,12 @@ import {
   type ImageGenerationRequest,
 } from '../../../application/llm/ImageProxyService';
 import { persistGeneratedImages } from '../../../application/llm/persistGeneratedImages';
-import { IMAGE_TOKEN_COST } from '../../../application/llm/mediaProducts';
+import { imageUsageFields } from '../../../application/credits/mediaUsage';
+import { mediaCreditPolicy } from '../../../application/credits/mediaCreditPolicy';
+import { requestDb } from '../../../application/shared/dbHandle';
 import { logTrace, imageTraceResult } from '../../../application/llm/traceLogger';
-import { isPaidOverflowExhausted, logFailovers, logUsage } from '../../../application/llm/gatewayUsageLog';
-import { enforceMediaCreditCap } from '../mediaCreditGate';
-import { IMAGE_CREDIT_POLICY, resolveCallerAttribution, resolveUsageSurface } from './gatewayGuards';
+import { logFailovers, logUsage } from '../../../application/llm/gatewayUsageLog';
+import { resolveCallerAttribution, resolveUsageSurface } from './gatewayGuards';
 import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
 
 export function mountImageGenerationRoutes(router: Hono<HonoEnv>): void {
@@ -50,12 +51,6 @@ export function mountImageGenerationRoutes(router: Hono<HonoEnv>): void {
       return c.json({ error: NO_IMAGE_VENDOR_MESSAGE }, 503);
     }
 
-    // Independent image-credit budget (migration 0131) — gate BEFORE dispatch so
-    // an over-budget tenant doesn't incur a vendor call. Separate from the chat
-    // token cap.
-    const imageCapBlocked = await enforceMediaCreditCap(c, access, IMAGE_CREDIT_POLICY);
-    if (imageCapBlocked) return imageCapBlocked;
-
     // Capture SDK transport metadata for usage logging — stripped before vendor dispatch
     // by `stripStandardFields` in ImageProxyService.
     const bodyAny = body as Record<string, unknown>;
@@ -67,13 +62,14 @@ export function mountImageGenerationRoutes(router: Hono<HonoEnv>): void {
     const { workHints, callerMetadata } = await resolveCallerAttribution(c, access, bodyAny);
     const idempotencyKey = c.req.header('Idempotency-Key') ?? null;
 
-    const productName = imageProductNameForPlan(access.effectivePlan, access.premiumOverride);
-    // Same per-tenant funded-overflow ceiling as the chat path (migration 0130):
-    // once a tenant exhausts its daily paid-overflow cap, drop the always-on
-    // premium FluxAPI fallback so the free pool still serves but our funded key
-    // stops. Reuses the shared `isPaidOverflowExhausted` gate.
-    const disablePaidOverflow = await isPaidOverflowExhausted(c.env, access);
-    const service = imageProxyForPlan(c.env, access.effectivePlan, access.premiumOverride, { disablePaidOverflow });
+    // Paid image models are what credits buy: a paid plan with credits gets the paid pool
+    // and the premium fallback; at zero credits (and always on Free) the cascade is the
+    // free tier only and never overflows into a paid model, so the request still works.
+    const policy = await mediaCreditPolicy(requestDb(c), c.env, access);
+    const poolPlan = policy.paidModelsAllowed ? access.effectivePlan : 'free';
+    const poolPremium = policy.paidModelsAllowed && access.premiumOverride;
+    const productName = imageProductNameForPlan(poolPlan, poolPremium);
+    const service = imageProxyForPlan(c.env, poolPlan, poolPremium, { disablePaidOverflow: policy.disablePaidOverflow });
     // Images get the same authoritative trace id chat does, so a consumer can quote
     // ONE id for either surface and a superadmin can look it up the same way.
     const traceId = newTraceId();
@@ -81,13 +77,11 @@ export function mountImageGenerationRoutes(router: Hono<HonoEnv>): void {
     const result = await service.generate(body);
     const imageDurationMs = Date.now() - imageStartedAt;
 
-    // Image accounting: still charge a flat per-image token estimate onto the
-    // usage row (retained for cost rollups), but image generation is now gated by
-    // its OWN daily credit budget (the media credit gate above), NOT the chat
-    // token cap — the two budgets are independent (migration 0131). IMAGE_TOKEN_COST
-    // is shared with the credit-count query so charge and count agree.
+    // Image accounting: the row records the REAL vendor cost of the images returned
+    // (`mediaCost`) and no tokens; the usage writer's debit turns that cost into credits,
+    // and a FREE tier model costs nothing, so an Auto-served image debits nothing.
     const imagesReturned = Math.max(result.body.data.length, 0);
-    const billedTokens = imagesReturned > 0 ? imagesReturned * IMAGE_TOKEN_COST : 0;
+    const mediaFields = imageUsageFields(result.resolvedModel, imagesReturned);
     const cascadeExhausted = result.body.data.length === 0;
 
     // Log usage (always, even on cascade-exhausted runs so failure rates are visible).
@@ -95,7 +89,7 @@ export function mountImageGenerationRoutes(router: Hono<HonoEnv>): void {
     logUsage(c.env, c.executionCtx, {
       tenantId: access.tenantId, userId: access.userId, llmProduct: productName,
       model: result.resolvedModel, retries: result.retries, streamed: false,
-      usage: { promptTokens: 0, completionTokens: 0, totalTokens: billedTokens },
+      ...mediaFields,
       metadata: callerMetadata, idempotencyKey, useCase: callerUseCase,
       tenantApiKeyId: access.tenantApiKeyId, attribution: { agentHostId: access.agentHostId, ...workHints },
       paidOverflow: result.paidOverflow,
@@ -114,7 +108,7 @@ export function mountImageGenerationRoutes(router: Hono<HonoEnv>): void {
       tenantApiKeyId: access.tenantApiKeyId, llmProduct: productName,
       effectivePlan: access.effectivePlan, premiumOverride: access.premiumOverride,
       result: imageTraceResult(result, { durationMs: imageDurationMs }),
-      usage: { promptTokens: 0, completionTokens: 0, totalTokens: billedTokens },
+      usage: mediaFields.usage,
       streamed: false, useCase: callerUseCase, idempotencyKey,
       consumerRequestId: c.req.header('x-request-id') ?? c.req.header('x-correlation-id') ?? null,
       requestIp: getClientIp(c),

@@ -12,18 +12,19 @@
  * size of three modules) — it borrows only that file's auth resolution.
  */
 
-import { isPaidPlan } from '@builderforce/spend-contract';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { HonoEnv } from '../../env';
 import { parseBody, z } from './requestBody';
 import { requireTenantAccess, respondToAccessError, type TenantAccess } from './llmRoutes';
-import { enforceMediaCreditCap, freePlanUpgradeHint, type MediaCreditPolicy } from './mediaCreditGate';
 import { featureGateBody, resolveFeatureEntitlement } from '../middleware/featureGate';
-import { VIDEO_PRODUCT_NAMES, VIDEO_SECOND_TOKEN_COST, mediaProductForPlan } from '../../application/llm/mediaProducts';
-import { resolveVideoSecondsDailyLimit } from '../../domain/tenant/PlanLimits';
-import { parsePlan } from '../../domain/tenant/effectivePlan';
-import { maxVideoSecondsFor, videoChainConfigured, videoModelChainForPlan } from '../../application/llm/videoVendors/registry';
+import { planLimitRefusal } from '../middleware/planLimitRefusal';
+import { VIDEO_PRODUCT_NAMES, mediaProductForPlan } from '../../application/llm/mediaProducts';
+import { estimateMediaCredits } from '../../application/credits/mediaCost';
+import { mediaCreditPolicy } from '../../application/credits/mediaCreditPolicy';
+import { resolveVideoChain } from '../../application/credits/videoChainPolicy';
+import { requestDb } from '../../application/shared/dbHandle';
+import { videoChainConfigured, videoSecondsFor } from '../../application/llm/videoVendors/registry';
 import { mediaJobView, newClipJob, newRenderJob, type MediaJobState } from '../../application/llm/video/mediaJob';
 import { buildMovieRenderRequest } from '../../application/llm/video/movieRenderRequest';
 import { buildClipRequest } from '../../application/llm/video/clipRequest';
@@ -44,20 +45,7 @@ const VideoRenderBody = z.object({
   useCase: z.string().max(64).optional(),
 });
 
-const VIDEO_CREDIT_POLICY: MediaCreditPolicy = {
-  products: VIDEO_PRODUCT_NAMES,
-  unitTokens: VIDEO_SECOND_TOKEN_COST,
-  code: 'video_credit_limit_exceeded',
-  dailyLimit: (access) => resolveVideoSecondsDailyLimit(parsePlan(access.effectivePlan)),
-  message: (limit, access) => `Daily video generation limit reached (${limit} second${limit === 1 ? '' : 's'} of video / day).${freePlanUpgradeHint(access, 'video')}`,
-};
-
-/** Paid plans (or a premium override) get the quality model chain. */
-function isPaidAccess(access: TenantAccess): boolean {
-  return access.premiumOverride || isPaidPlan(access.effectivePlan);
-}
-
-async function startJob(c: Context<HonoEnv>, job: MediaJobState): Promise<Response> {
+async function startJob(c: Context<HonoEnv>, job: MediaJobState, extra: Record<string, unknown> = {}): Promise<Response> {
   const ns = c.env.MEDIA_JOB;
   if (!ns) return c.json({ error: 'Video generation is not configured on this deployment' }, 503);
   const stub = ns.get(ns.idFromName(`media-job:${job.id}`));
@@ -67,7 +55,7 @@ async function startJob(c: Context<HonoEnv>, job: MediaJobState): Promise<Respon
     body: JSON.stringify({ job, publicOrigin: new URL(c.req.url).origin }),
   });
   if (!res.ok) return c.json({ error: 'The video job could not be started' }, 502);
-  return c.json(mediaJobView(job), 202);
+  return c.json({ ...mediaJobView(job), ...extra }, 202);
 }
 
 export function createVideoRoutes(): Hono<HonoEnv> {
@@ -78,13 +66,11 @@ export function createVideoRoutes(): Hono<HonoEnv> {
     try { access = await requireTenantAccess(c); } catch (err) { return respondToAccessError(c, err); }
     const body = await parseBody(c, VideoGenerationBody);
 
-    const paid = isPaidAccess(access);
-    const planChain = videoModelChainForPlan(paid);
-    // A caller-named model is a HINT, honoured only when it is already in the
-    // plan's chain — naming Veo does not lift a free plan onto Veo.
-    const chain = body.model && planChain.includes(body.model)
-      ? [body.model, ...planChain.filter((m) => m !== body.model)]
-      : planChain;
+    // Paid clip models are what credits buy (`resolveVideoChain`): the free tier only at
+    // zero credits, and a pinned paid-only model without credits is a 402.
+    const policy = await mediaCreditPolicy(requestDb(c), c.env, access);
+    const { refusal, paid, chain } = resolveVideoChain(policy, access, body.model);
+    if (refusal) return planLimitRefusal(c, refusal);
     if (!videoChainConfigured(c.env, chain)) {
       return c.json({ error: 'Video generation is not configured: bind POLLINATIONS_API_KEY (or GOOGLE_API_KEY for paid plans).' }, 503);
     }
@@ -99,10 +85,10 @@ export function createVideoRoutes(): Hono<HonoEnv> {
     if (!built.ok) return c.json({ error: built.error }, 400);
     const request = built.request;
 
-    // Reserve the longest clip any model in the chain could bill, so a cascade
-    // that lands on a longer-clip model cannot overshoot the day's allowance.
-    const blocked = await enforceMediaCreditCap(c, access, VIDEO_CREDIT_POLICY, maxVideoSecondsFor(chain, request.durationSeconds));
-    if (blocked) return blocked;
+    // What the clip will cost if the first model serves it, shown before it starts.
+    const estimatedCredits = estimateMediaCredits({
+      kind: 'video', model: chain[0]!, seconds: videoSecondsFor(chain[0]!, request.durationSeconds),
+    });
 
     return startJob(c, newClipJob({
       id: crypto.randomUUID(),
@@ -113,7 +99,7 @@ export function createVideoRoutes(): Hono<HonoEnv> {
       request,
       chain,
       now: Date.now(),
-    }));
+    }), { estimatedCredits });
   });
 
   router.post('/renders', async (c) => {

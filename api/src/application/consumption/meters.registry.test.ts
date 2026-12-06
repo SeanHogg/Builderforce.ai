@@ -16,7 +16,7 @@ describe('consumption meters read the registry', () => {
   });
 
   it('computes the allowance fields from used and limit', () => {
-    expect(makeMeter('ai_tokens', 25, 100)).toMatchObject({ unlimited: false, remaining: 75, percentUsed: 25 });
+    expect(makeMeter('ai_credits', 25, 100)).toMatchObject({ unlimited: false, remaining: 75, percentUsed: 25 });
     expect(makeMeter('ingestion', 5, -1)).toMatchObject({ unlimited: true, remaining: -1, percentUsed: 0 });
   });
 });

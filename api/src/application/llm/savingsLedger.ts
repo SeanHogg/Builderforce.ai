@@ -21,6 +21,7 @@
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { isUsageSurface, recordUsageRow, type UsageSavings, type UsageSurface } from './usageLedger';
+import { EMPTY_USAGE } from './proxyTypes';
 
 /** What can stand in for a model call. */
 /** local_model is a REAL call on the person's machine (PRD 36), never an avoided one. */
@@ -74,7 +75,7 @@ export function recordServedWithoutModel(
     userId: served.userId ?? null,
     llmProduct: 'memory',
     model: served.model?.trim() || 'unknown',
-    usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    usage: EMPTY_USAGE,
     useCase: served.source,
     attribution: { projectId: served.projectId ?? null },
     surface: 'web',
@@ -91,7 +92,7 @@ export function recordAvoidedCall(db: Db, env: Env, call: AvoidedCall): Promise<
     userId: call.userId ?? null,
     llmProduct: 'memory',
     model: call.model?.trim() || 'unknown',
-    usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    usage: EMPTY_USAGE,
     useCase: call.source,
     // `chatId` rides metadata exactly as a real call's does, so the one chat-attribution
     // rule promotes it to the column.

@@ -1,14 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { openedBoardHref } from '@/lib/openedBoardHref';
 import { legacyCreationHref } from '@/lib/canvas/legacyCreationRoute';
 import { startCreationSession } from '@/lib/canvas/startCreationSession';
-import { isPlanLimitError, type PlanLimitError } from '@/lib/planLimitError';
-import { UpgradeModal } from '@/components/UpgradeModal';
+import { usePlanLimitWall } from '@/components/usePlanLimitWall';
 
 /**
  * Compatibility adapter for `/brainstorm`: Brain conversations now live on
@@ -20,8 +19,9 @@ export function BrainstormCanvasRedirect() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { authReady, isAuthenticated, hasTenant } = useAuth();
-  const [planError, setPlanError] = useState<PlanLimitError | null>(null);
   const libraryHref = legacyCreationHref('/create', '/brainstorm');
+  const leaveForLibrary = useCallback(() => router.replace(libraryHref), [libraryHref, router]);
+  const { report } = usePlanLimitWall({ onClose: leaveForLibrary });
 
   useEffect(() => {
     // Wait for the stored session, as `/create/new` does: before it is read, everyone looks
@@ -53,11 +53,10 @@ export function BrainstormCanvasRedirect() {
       if (cancelled) return;
       // A plan limit is the one failure worth a stop: say why, with the way up, as
       // `/create/new` and the dashboard do. Anything else lands in the library.
-      if (isPlanLimitError(error)) setPlanError(error);
-      else router.replace(libraryHref);
+      if (!report(error)) router.replace(libraryHref);
     });
     return () => { cancelled = true; };
-  }, [authReady, hasTenant, isAuthenticated, libraryHref, router, searchParams]);
+  }, [authReady, hasTenant, isAuthenticated, libraryHref, report, router, searchParams]);
 
-  return <UpgradeModal error={planError} onClose={() => { setPlanError(null); router.replace(libraryHref); }} />;
+  return null;
 }

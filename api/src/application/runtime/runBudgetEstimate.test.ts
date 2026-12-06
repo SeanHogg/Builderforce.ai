@@ -3,22 +3,22 @@ import type { TenantTokenAvailability } from '../llm/tenantTokenAvailability';
 import { evaluateRunBudget, MIN_VIABLE_RUN_TOKENS, remainingAllowance } from './runBudgetEstimate';
 
 const base: TenantTokenAvailability = {
-  hasTokens: true, reason: null, dailyLimit: 100_000, monthlyLimit: 1_000_000,
-  usageToday: 0, usageMonth: 0, effectivePlan: 'pro',
+  hasTokens: true, reason: null, dailyLimit: 100_000,
+  usageToday: 0, effectivePlan: 'pro',
 };
 
 describe('remainingAllowance', () => {
-  it('is the tightest capped window', () => {
-    expect(remainingAllowance({ ...base, usageToday: 90_000, usageMonth: 10 })).toEqual({ tokens: 10_000, window: 'daily' });
-    expect(remainingAllowance({ ...base, usageToday: 0, usageMonth: 995_000 })).toEqual({ tokens: 5_000, window: 'monthly' });
+  it('is what is left of the daily burst window', () => {
+    expect(remainingAllowance({ ...base, usageToday: 90_000 })).toEqual({ tokens: 10_000, window: 'daily' });
   });
 
   it('is null for an uncapped (unlimited / superadmin) tenant', () => {
-    expect(remainingAllowance({ ...base, dailyLimit: -1, monthlyLimit: -1 })).toBeNull();
+    expect(remainingAllowance({ ...base, dailyLimit: -1 })).toBeNull();
   });
 
-  it('ignores an uncapped window and uses the capped one', () => {
-    expect(remainingAllowance({ ...base, dailyLimit: -1, usageMonth: 400_000 })).toEqual({ tokens: 600_000, window: 'monthly' });
+  it('regression: the monthly token window is gone', () => {
+    expect(remainingAllowance({ ...base, dailyLimit: -1 })).toBeNull();
+    expect(remainingAllowance(base)?.window).toBe('daily');
   });
 });
 
@@ -53,6 +53,6 @@ describe('evaluateRunBudget (PRD 09 B3)', () => {
   });
 
   it('passes an unlimited tenant', () => {
-    expect(evaluateRunBudget({ ...base, dailyLimit: -1, monthlyLimit: -1, usageToday: 5_000_000 })).toBeNull();
+    expect(evaluateRunBudget({ ...base, dailyLimit: -1, usageToday: 5_000_000 })).toBeNull();
   });
 });

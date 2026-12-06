@@ -7,7 +7,7 @@
  * and a container were spent on it. The same refusal, one step earlier and explainable.
  *
  * The estimate reuses the existing pieces and adds no accounting of its own:
- *   - remaining allowance  = `getTenantTokenAvailability` (daily / monthly caps, credits,
+ *   - remaining allowance  = `getTenantTokenAvailability` (the daily burst cap,
  *     the superadmin bypass: an unlimited tenant has no capped window and always passes);
  *   - minimum viable spend = the smaller of {@link MIN_VIABLE_RUN_TOKENS} and the plan's
  *     per-run token cap (`resolveRunTokenCap`), so a plan whose whole run is smaller than
@@ -29,17 +29,15 @@ interface InsufficientRunBudget {
   code: 'insufficient_run_budget';
   remainingTokens: number;
   minimumTokens: number;
-  window: 'daily' | 'monthly';
+  window: 'daily';
   effectivePlan: PlanTier;
 }
 
-/** The tokens left in the TIGHTEST capped window, and which window that is; null = uncapped. */
-export function remainingAllowance(a: TenantTokenAvailability): { tokens: number; window: 'daily' | 'monthly' } | null {
-  const windows: Array<{ tokens: number; window: 'daily' | 'monthly' }> = [];
-  if (a.dailyLimit > 0) windows.push({ tokens: a.dailyLimit - a.usageToday, window: 'daily' });
-  if (a.monthlyLimit > 0) windows.push({ tokens: a.monthlyLimit - a.usageMonth, window: 'monthly' });
-  if (windows.length === 0) return null;
-  return windows.reduce((tight, w) => (w.tokens < tight.tokens ? w : tight));
+/** The tokens left in the daily burst window; null = uncapped. (The monthly token
+ *  allowance is gone — monthly spend is the AI-credit wallet.) */
+export function remainingAllowance(a: TenantTokenAvailability): { tokens: number; window: 'daily' } | null {
+  if (a.dailyLimit <= 0) return null;
+  return { tokens: a.dailyLimit - a.usageToday, window: 'daily' };
 }
 
 /** Pure decision, split out so the threshold is testable without a database. */

@@ -43,8 +43,7 @@ import { WorkspacePanelList } from '@/components/workspace-canvas/WorkspacePanel
 import { usePublishReferenceChrome, usePublishReferenceSelect, usePublishStageSelect, useReferenceRailActive } from '@/lib/referenceChrome';
 import { startCreationSession } from '@/lib/canvas/startCreationSession';
 import { openedBoardHref } from '@/lib/openedBoardHref';
-import { isPlanLimitError, type PlanLimitError } from '@/lib/planLimitError';
-import { UpgradeModal } from '@/components/UpgradeModal';
+import { usePlanLimitWall } from '@/components/usePlanLimitWall';
 import styles from './Dashboard.module.css';
 
 // The founder's journey (PRD: "Idea to Real"), not the generic Create/Projects
@@ -81,7 +80,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(isAuthenticated && hasTenant);
   const [prompt, setPrompt] = useState('');
   const [building, setBuilding] = useState(false);
-  const [planError, setPlanError] = useState<PlanLimitError | null>(null);
+  const { report: reportPlanLimit } = usePlanLimitWall();
   const [creationQuota, setCreationQuota] = useState<{ usage: number; limit: number } | null>(null);
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
   const [approvalDates, setApprovalDates] = useState<string[]>([]);
@@ -174,11 +173,11 @@ export default function DashboardPage() {
       router.push(openedBoardHref({ sessionId }));
     } catch (error) {
       // Only a plan limit reaches here; the quota line below the box already says why.
-      if (isPlanLimitError(error)) setPlanError(error);
+      reportPlanLimit(error);
     } finally {
       setBuilding(false);
     }
-  }, [prompt, building, creationQuota, router, isAuthenticated, hasTenant]);
+  }, [reportPlanLimit, prompt, building, creationQuota, router, isAuthenticated, hasTenant]);
 
   const connectedAgentHosts = agentHostList.filter((c) => c.online);
   // Live "who's online / what's working" across humans AND agents — powers the
@@ -283,7 +282,6 @@ export default function DashboardPage() {
         })}</p>
         <div data-tour="demo-build"><ChatInput value={prompt} onChange={setPrompt} onSubmit={handlePromptSubmit} disabled={building || (creationQuota?.limit !== -1 && creationQuota != null && creationQuota.usage >= creationQuota.limit)} placeholder={t('promptPlaceholder')} submitLabel={building ? t('building') : t('build')} rows={1} submitOnEnter={false} showBrainIcon showVoice secondaryContent={connectedAgentHosts.length > 0 ? <span>{t('agentsConnected', { count: connectedAgentHosts.length })} · {connectedAgentHosts.map((c) => c.name).join(', ')}</span> : <span>{t('noAgents')} <Link href="/workforce">{t('setUpInWorkforce')}</Link></span>} /></div>
         {creationQuota?.limit !== -1 && creationQuota != null && creationQuota.usage >= creationQuota.limit && <p role="alert" className={styles.warning}>{t('sessionLimitReached')}</p>}
-        <UpgradeModal error={planError} onClose={() => setPlanError(null)} />
         {pendingApprovalsCount > 0 && <p className={styles.warning}>{t('pendingRequests', { count: pendingApprovalsCount })} · <Link href="/workforce?tab=approvals">{t('reviewNow')}</Link></p>}
       </div>,
     },

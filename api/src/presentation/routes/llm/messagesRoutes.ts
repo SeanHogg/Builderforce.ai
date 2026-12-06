@@ -53,6 +53,8 @@ import { isUndispatchedOutcome } from '../../../application/llm/deterministic/de
 import { enforceTokenCaps, resolveUsageSurface, resolveWorkHints } from './gatewayGuards';
 import { readIdempotencyKey, runPreDispatchGates, storeIdempotentResponse } from './preDispatchGates';
 import { proxyCompletionOptions } from './proxyCompletionOptions';
+import { releaseHoldInBackground } from './creditGate';
+import { creditsChargedOfResult, CREDITS_CHARGED_HEADER } from './chatCompletionResponse';
 import { anthropicErrorBody, toAnthropicErrorResponse } from './anthropicErrors';
 import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
 
@@ -91,7 +93,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     if (body instanceof RequestValidationError) {
       return c.json({ error: { message: gatewayRefusalBody(body, 'Invalid JSON body').error, type: 'invalid_request_error' } }, 400);
     }
-    // The same daily + monthly token caps as chat completions: a subscription-funded
+    // The same daily burst + seat spend caps as chat completions: a subscription-funded
     // call is BYO (no platform cost) but still counts against the caller's allowance.
     const caps = await enforceTokenCaps(c, access);
     if ('blocked' in caps) return caps.blocked;
@@ -203,7 +205,11 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     if (typeof parsed.model === 'string' && byoVendors.has(vendorForModel(parsed.model))) body.modelStrict = true;
     const gates = await runPreDispatchGates(c, access, body, { byoVendors, idempotencyKey });
     if ('blocked' in gates) return toAnthropicErrorResponse(gates.blocked);
-    const { premiumSelected, pinnedModel } = gates;
+    const { premiumSelected, pinnedModel, creditHoldId, creditPolicy } = gates;
+    // How the gateway routed + metered a pool call; a BYO passthrough is never an Auto route.
+    const creditRoute = { freeRoute: creditPolicy.autoOnly, unmetered: creditPolicy.unmetered };
+    // A hold the call placed is given back whenever no usage row will settle it.
+    const releaseHold = (): void => releaseHoldInBackground(c, access.tenantId, creditHoldId);
     // A clamped ceiling must reach the passthrough body too, not only the translated one.
     if (typeof parsed.max_tokens === 'number' && body.max_tokens !== undefined && body.max_tokens < parsed.max_tokens) {
       parsed.max_tokens = body.max_tokens;
@@ -217,6 +223,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
       retries: 0, metadata: { engine: 'agent' }, idempotencyKey, useCase: 'agent' as const, ...runTelemetry,
       tenantApiKeyId: access.tenantApiKeyId, attribution: { agentHostId: access.agentHostId, ...workHints },
       byo: true, byoProvider: 'anthropic', surface: resolveUsageSurface(c, access),
+      creditHoldId, creditRoute: { freeRoute: false, unmetered: creditPolicy.unmetered },
     };
 
     // ── BYO Anthropic credential → pass through to real Anthropic ───────────
@@ -266,6 +273,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
             })
           : null;
         if (usage) logUsage(c.env, c.executionCtx, { ...byoRow, traceId: byoTrace.traceId, streamed: false, usage });
+        else releaseHold(); // no usage row will settle the hold
         logTrace(c.env, c.executionCtx, { ...byoTrace, streamed: false, usage, responseBody: json, errorMessage: upstream.ok ? null : `upstream ${upstream.status}` });
         const status = json ? upstream.status : 502;
         const payload = JSON.stringify(json ?? anthropicErrorBody(502, 'upstream returned an unreadable response'));
@@ -273,7 +281,10 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
         return new Response(payload, { status, headers: { 'content-type': 'application/json' } });
       }
 
-      if (!upstream.body) return c.json(anthropicErrorBody(502, 'no upstream body'), 502);
+      if (!upstream.body) {
+        releaseHold();
+        return c.json(anthropicErrorBody(502, 'no upstream body'), 502);
+      }
       // Metered AS it streams — the frames are parsed incrementally, the body never held —
       // and traced from the same metered usage when the stream ends.
       const metered = meterAnthropicStream(upstream.body, (usage) => {
@@ -293,24 +304,33 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     const isPro = access.premiumOverride || isPaidPlan(access.effectivePlan);
     const requiredKey = isPro ? c.env.OPENROUTER_API_KEY_PRO ?? c.env.OPENROUTER_API_KEY : c.env.OPENROUTER_API_KEY;
     if (!requiredKey && !tenantCanSelfFund({ vendorKeys: tenantVendorKeys })) {
+      releaseHold();
       return c.json(anthropicErrorBody(503, 'LLM proxy not configured', 'proxy_unconfigured'), 503);
     }
     const traceId = newTraceId();
     const messageId = `msg_${traceId}`;
-    // The SAME proxy options chat completions builds (`proxyCompletionOptions`): overflow
-    // cap, host egress, funding order and every connected credential.
+    // The SAME proxy options chat completions builds (`proxyCompletionOptions`): credit
+    // policy (Auto-only / no paid overflow), host egress, funding order and every connected credential.
     const requestedRouting = (parsed as { routingMode?: unknown }).routingMode;
     const service = proxyForCompletion(c.env, access, body, await proxyCompletionOptions(c, access, tenantCreds, byoVendors, {
       source: SOURCE,
+      creditPolicy,
       ...(requestedRouting === 'auto' || requestedRouting === 'byo_pool' ? { routingMode: requestedRouting } : {}),
     }));
-    const result = await service.complete(body, undefined, traceId);
+    let result: Awaited<ReturnType<typeof service.complete>>;
+    try {
+      result = await service.complete(body, undefined, traceId);
+    } catch (error) { /* a thrown dispatch writes no usage row: give the hold back, then fail as before */
+      releaseHold();
+      throw error;
+    }
     logFailovers(c.env, c.executionCtx, result.failovers, { tenantId: access.tenantId, requestId: traceId });
     logProviderAuthAlerts(c.env, c.executionCtx, access.tenantId, result.failovers);
 
     // An UNDISPATCHED answer (response-cache hit, deterministic step) is never metered as
-    // spend; the surcharge applies only if the PREMIUM model the tenant pinned served it.
+    // spend, and a failed dispatch charges nothing: either way the hold goes back to the wallet.
     const undispatched = isUndispatchedOutcome(result.outcome);
+    if (undispatched || !result.response.ok) releaseHold();
     const premiumServed = premiumSelected && result.resolvedModel === pinnedModel;
     const usageRow = {
       tenantId: access.tenantId, userId: access.userId, llmProduct: product, model: result.resolvedModel,
@@ -322,8 +342,8 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
       byo: result.byoFunded ?? false,
       byoProvider: byoProviderStamp(result),
       premium: premiumServed,
-      premiumSurcharge: premiumServed || result.platformSurcharge === true,
       surface: resolveUsageSurface(c, access),
+      creditHoldId, creditRoute,
     };
     const traceBase = {
       traceId, surface: 'agent', tenantId: access.tenantId, userId: access.userId, agentHostId: access.agentHostId,
@@ -371,9 +391,18 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     logTrace(c.env, c.executionCtx, { ...traceBase, streamed: false, usage: result.usage ?? null, responseBody: openaiJson, errorMessage: null });
     const message = JSON.stringify(openAiToAnthropicMessage(openaiJson, result.resolvedModel, messageId));
     storeIdempotentResponse(c, access, gates, idempotencyKey, result.response.status, message);
+    // What this answer settles for, in credits (the usage-row debit's own rule). A stream
+    // has no total until it ends, so only this non-streaming answer reports it.
+    const creditsCharged = await creditsChargedOfResult(c.env, {
+      plan: access.effectivePlan, result, surface: resolveUsageSurface(c, access), route: creditRoute, dispatched: !undispatched,
+    });
     return new Response(message, {
       status: result.response.status,
-      headers: { 'content-type': 'application/json', 'x-builderforce-model': result.resolvedModel },
+      headers: {
+        'content-type': 'application/json',
+        'x-builderforce-model': result.resolvedModel,
+        [CREDITS_CHARGED_HEADER]: String(creditsCharged),
+      },
     });
   });
 }

@@ -9,11 +9,12 @@ import { statusResponse } from '../../middleware/errorResponse';
 import { RequestValidationError } from '../../../domain/shared/errors';
 import { EmbeddingsBody, gatewayRefusalBody, parseGatewayBody } from '../llmRoutes.schemas';
 import { productNameForPlan } from '../../../application/llm/LlmProxyService';
-import { dispatchEmbeddingVendor, EmbeddingCascadeExhaustedError } from '../../../application/llm/embeddingVendors';
+import { dispatchEmbeddingVendor, EmbeddingCascadeExhaustedError, embeddingCostMillicents } from '../../../application/llm/embeddingVendors';
 import { VendorFatalError } from '../../../application/llm/vendors/types';
 import { estimateTokensFromChars } from '../../../application/llm/tokenUsage';
 import { logUsage } from '../../../application/llm/gatewayUsageLog';
 import { enforceTokenCaps, resolveUsageSurface, resolveWorkHints } from './gatewayGuards';
+import { creditGateDeps, gateCredits, holdCreditsForCall, releaseHoldInBackground } from './creditGate';
 import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
 
 export function mountEmbeddingsRoutes(router: Hono<HonoEnv>): void {
@@ -46,15 +47,28 @@ export function mountEmbeddingsRoutes(router: Hono<HonoEnv>): void {
     // cost against real work. Validated against THIS tenant before it is written.
     const workHints = await resolveWorkHints(c, access, body.metadata);
 
-    // Plan/daily/monthly token cap — gate BEFORE the funded vendor call so a
+    // Daily burst / seat spend cap — gate BEFORE the funded vendor call so a
     // cap-exhausted (or per-agentHost-limited) tenant can't loop the operator's
     // OpenRouter/Voyage key for free. Same shared gate the chat/messages handlers
-    // use; returns a 429 Response when blocked.
+    // use; returns the 402 plan-limit refusal when blocked.
     const capResult = await enforceTokenCaps(c, access);
     if ('blocked' in capResult) return capResult.blocked;
 
     // Strip gateway-only fields before forwarding to the vendor.
     const { metadata, model, input, ...extraBody } = body;
+
+    // The SAME credit gate as chat/messages: an embedding is an unpinned model call, so it
+    // is never refused for a missing pin, is not counted against Auto's request window, and
+    // places the one-credit minimum hold when the tenant can fund a paid call. The usage-row
+    // debit settles it; a failed call gives the hold back.
+    const deps = creditGateDeps(c);
+    const credit = await gateCredits(access, { pinnedModel: '', premiumSelected: false, byoVendors: new Set(), consultAutoWindow: false }, deps);
+    if ('blocked' in credit) return credit.blocked;
+    const hold = await holdCreditsForCall(access, { model: typeof model === 'string' ? model : '', messages: [] }, { ...credit, pinnedModel: '' }, deps);
+    if ('blocked' in hold) return hold.blocked;
+    const { creditHoldId } = hold;
+    const creditRoute = { freeRoute: credit.policy.autoOnly, unmetered: credit.policy.unmetered };
+    const releaseHold = (): void => releaseHoldInBackground(c, access.tenantId, creditHoldId, deps);
     const envelope = (raw: Record<string, unknown>) => ({
       ...raw,
       _builderforce: {
@@ -91,6 +105,7 @@ export function mountEmbeddingsRoutes(router: Hono<HonoEnv>): void {
       const tokensEstimated = vendorPrompt == null && vendorTotal == null;
       const promptTokens = vendorPrompt ?? estimateTokensFromChars(inputChars);
       const totalTokens = vendorTotal ?? promptTokens;
+      const embeddingCost = embeddingCostMillicents(result.model, promptTokens);
       logUsage(c.env, c.executionCtx, {
         tenantId: access.tenantId, userId: access.userId,
         llmProduct: productNameForPlan(access.effectivePlan, access.premiumOverride),
@@ -98,15 +113,20 @@ export function mountEmbeddingsRoutes(router: Hono<HonoEnv>): void {
         // Embeddings have no completion tokens.
         usage: { promptTokens, completionTokens: 0, totalTokens },
         useCase: 'embedding',
+        // Input-only pricing from the embedding catalog (free tiers 0); an undeclared model
+        // is priced by the price book in the usage writer. The credit debit follows the row.
+        ...(embeddingCost !== undefined ? { costUsdMillicentsOverride: embeddingCost } : {}),
         metadata: { vendor: result.vendorUsed, ...(tokensEstimated ? { tokensEstimated: true } : {}) },
         tenantApiKeyId: access.tenantApiKeyId,
         attribution: { agentHostId: access.agentHostId, ...workHints },
         // Funded (operator key) — byo defaults false, so the row is always billable.
         surface: resolveUsageSurface(c, access),
+        creditHoldId, creditRoute,
       });
 
       return c.json(envelope(out), 200);
     } catch (err) {
+      releaseHold(); // no usage row was written for a failed dispatch
       // 400 bad payload — failover won't help, surface as-is.
       if (err instanceof VendorFatalError) {
         return statusResponse(c, envelope({ error: err.message }), err.status, { source: 'presentation/routes/llm/embeddingsRoutes.ts', operation: 'vendorFatal' }, err);

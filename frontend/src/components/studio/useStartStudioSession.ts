@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
 import { faultMessage } from '@/lib/apiClient';
 import { startCreationSession } from '@/lib/canvas/startCreationSession';
-import { isPlanLimitError, type PlanLimitError } from '@/lib/planLimitError';
+import { usePlanLimitWall } from '@/components/usePlanLimitWall';
 import { isBrowserOnline, studioBoardHref } from '@/lib/studio/studioHost';
 
 /**
@@ -21,15 +21,15 @@ import { isBrowserOnline, studioBoardHref } from '@/lib/studio/studioHost';
  * a signed-in builder a throwaway guest board instead of a session in their workspace. A
  * press that lands before then is queued and runs the moment the session is known.
  *
- * A plan limit is not an error line: it comes back as `planError`, for the page's
- * `UpgradeModal`, exactly as the canvas route shows it.
+ * A plan limit is not an error line: it opens the one `PlanLimitWall`, exactly as the canvas
+ * route does.
  */
 export function useStartStudioSession(failedMessage: string) {
   const router = useRouter();
   const { authReady, isAuthenticated, hasTenant } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [planError, setPlanError] = useState<PlanLimitError | null>(null);
+  const { report: reportPlanLimit } = usePlanLimitWall();
   /** A prompt sent before the session was known — run once `authReady` arrives. */
   const queuedRef = useRef<string | null>(null);
 
@@ -39,11 +39,10 @@ export function useStartStudioSession(failedMessage: string) {
       // A fresh board made offline has no server page yet: the device shell opens it from the replica.
       router.push(studioBoardHref(sessionId, isBrowserOnline()));
     } catch (cause) {
-      if (isPlanLimitError(cause)) setPlanError(cause);
-      else setError(faultMessage(cause, failedMessage));
+      if (!reportPlanLimit(cause)) setError(faultMessage(cause, failedMessage));
       setBusy(false);
     }
-  }, [failedMessage, hasTenant, isAuthenticated, router]);
+  }, [reportPlanLimit, failedMessage, hasTenant, isAuthenticated, router]);
 
   const start = useCallback((prompt: string) => {
     setBusy(true);
@@ -59,7 +58,5 @@ export function useStartStudioSession(failedMessage: string) {
     void run(queued);
   }, [authReady, run]);
 
-  const clearPlanError = useCallback(() => setPlanError(null), []);
-
-  return { start, busy, error, planError, clearPlanError };
+  return { start, busy, error };
 }

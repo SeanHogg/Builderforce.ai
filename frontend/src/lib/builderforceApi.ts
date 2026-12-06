@@ -23,7 +23,7 @@ import { lazyBrowserClientFirst, summarizeMeetingClientFirst } from './brain/web
 import { AMBIENT_REQUEST_ERRORS } from './errors/transportFailure';
 import type { SessionApp } from './embeddedApps';
 import type { OutcomeMetric, OutcomeMetricFamilyRef } from './outcomeMetrics';
-import type { ListingTier, LlmProvider } from '@builderforce/model-catalog';
+import { defaultModelFor, type ListingTier, type LlmProvider } from '@builderforce/model-catalog';
 import type { ShipMode, ShipPolicy } from '@builderforce/run-guards';
 
 export type { ShipMode, ShipPolicy };
@@ -423,6 +423,10 @@ export interface BrainMessage {
   /** Transient (not persisted): the send-messages learn-gate outcome for this turn,
    *  attached to the assistant reply so the Brain run loop renders a truthful learn step. */
   evermindLearn?: { learned: boolean; version: number };
+  /** AI credits this turn cost (the API's figure); absent or 0 for a free turn. */
+  creditsCharged?: number;
+  /** The turn was served by Auto, which is included and spends no credits. */
+  auto?: boolean;
 }
 
 /**
@@ -645,7 +649,7 @@ export async function parseLlmError(res: Response): Promise<Error> {
 export type LlmContentPart = import('@builderforce/agent-tools/knowledge').VisionContentPart;
 
 /** OpenAI-compatible chat completion (uses tenant JWT for billing).
- *  Default model is `openai/gpt-4o-mini` — cheap and fast for ambient calls.
+ *  Default model is the catalog's `chat` default — cheap and fast for ambient calls.
  *  Pass `model` for tasks that need stronger instruction-following (e.g.
  *  structured prompt generation, multi-rule analysis). */
 export async function llmChat(
@@ -660,7 +664,7 @@ export async function llmChat(
     method: 'POST',
     body: JSON.stringify({
       // `model: null` leaves the model to the gateway (a vision request needs one it picks).
-      ...(options?.model === null ? {} : { model: options?.model ?? 'openai/gpt-4o-mini' }),
+      ...(options?.model === null ? {} : { model: options?.model ?? defaultModelFor('chat') }),
       messages,
       temperature: options?.temperature ?? 0.3,
       max_tokens: options?.maxTokens ?? 4096,
@@ -2574,7 +2578,7 @@ export interface ExecutionTrace {
     /** Structured per-turn model + token detail for this run, oldest first. */
     llmTurns?: ExecutionLlmTurn[];
     /** This run's own spend off the usage ledger (every row stamped with its execution id). */
-    cost?: { estimatedCostUsd: number; totalTokens: number; requests: number };
+    cost?: { estimatedCostUsd: number; totalTokens: number; requests: number; creditsCharged?: number };
     incremental?: boolean; // only the telemetry rows past the request's cursor
   };
 }

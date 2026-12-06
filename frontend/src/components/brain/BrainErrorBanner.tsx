@@ -4,6 +4,7 @@ import { ChatErrorBanner } from '@seanhogg/builderforce-brain-ui';
 import type { ChatErrorAction } from '@seanhogg/builderforce-brain-embedded';
 import { useStartCardValidation } from '@/lib/useCardValidation';
 import { invalidateConsumption } from '@/lib/useConsumption';
+import { upgradeHref } from '@/lib/upgradeHref';
 import { useModelRemedies } from './useModelRemedies';
 
 /**
@@ -68,7 +69,7 @@ export function BrainErrorBanner({
       onUpgrade={() => {
         // The tier may change while they're away; don't serve a stale chip on return.
         invalidateConsumption();
-        router.push('/pricing?upgrade=pro');
+        router.push(upgradeHref('pro'));
       }}
       onValidateCard={() => { void startCardValidation(); }}
       onSignIn={() => router.push('/login')}

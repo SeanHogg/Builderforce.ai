@@ -60,7 +60,10 @@ export function tenantCanSelfFund(creds: {
 
 /** The per-request credentials + routing options {@link proxyForCompletion} layers on. */
 interface CompletionProxyOptions {
+  /** `CreditPolicy.disablePaidOverflow`: the funded paid backstop is closed (always on Free). */
   disablePaidOverflow: boolean;
+  /** `CreditPolicy.autoOnly`: route to the free vendor tiers only (Auto). */
+  autoOnly?: boolean;
   anthropicOAuthToken?: string | null;
   openaiCodexAuth?: { accessToken: string; accountId: string } | null;
   xaiOAuthToken?: string | null;
@@ -95,6 +98,7 @@ export function proxyForCompletion(
   return llmProxyForPlan(env, access.effectivePlan, access.premiumOverride, {
     tenantId: access.tenantId,
     disablePaidOverflow: opts.disablePaidOverflow,
+    ...(opts.autoOnly ? { autoOnly: true } : {}),
     ...(opts.hostEgress ? { hostEgress: opts.hostEgress } : {}),
     ...(isAgenticToolTurn(body as { tools?: unknown }) ? { codingOnly: true, backstopModels: CODING_BACKSTOP_MODELS } : {}),
     ...(opts.anthropicOAuthToken ? { anthropicOAuthToken: opts.anthropicOAuthToken } : {}),

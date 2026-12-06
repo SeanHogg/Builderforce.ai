@@ -21,7 +21,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * gateway) flows through here, so this one function is the only place to change it.
  */
 import { and, eq } from 'drizzle-orm';
-import { millicentsToUsdString } from '../../domain/shared/money';
+import { millicentsToCents } from '../../domain/shared/money';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { listTenantProviderKeys } from './tenantProviderKeyService';
@@ -29,42 +29,34 @@ import { getMemberSpendAvailability } from '../consumption/memberSpend';
 import { tenantMembers, users } from '../../infrastructure/database/schema';
 import type { TenantPlan } from '../../domain/shared/types';
 import { parsePlan } from '../../domain/tenant/effectivePlan';
-import { isPaidPlan, type PlanTier } from '@builderforce/spend-contract';
+import type { PlanLimitRefusalInput, PlanTier } from '@builderforce/spend-contract';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
 import { resolveTokenLimits } from '../../domain/tenant/PlanLimits';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
-import { getTenantDayMonthTokens, sumTenantTextTokensDayAndMonth, utcDayStart, utcMonthStart } from './tokenUsage';
-import { aiCreditBalance } from '../points/aiCredits';
+import { dailyTokenLimitReached, seatSpendCapReached } from '../credits/creditRefusals';
+import { getTenantDayMonthTokens, sumTenantTextTokensDayAndMonth, utcDayStart, utcMonthStart, utcNextDayStart, utcNextMonthStart } from './tokenUsage';
 
-export type TokenExhaustionReason = 'daily_exhausted' | 'monthly_exhausted';
-
-/** Why an interactive dispatch was refused. A superset of {@link TokenExhaustionReason}
- *  because the gate now also pre-blocks on the PER-SEAT monthly spend cap — which is
- *  not a tenant-pool exhaustion at all, and must not be reported as one. */
-type DispatchBlockReason = TokenExhaustionReason | 'member_spend_exhausted';
+/** The only tenant-pool exhaustion left is the daily burst guard: the monthly
+ *  allowance is the AI-credit wallet now (`application/credits`). */
+export type TokenExhaustionReason = 'daily_exhausted';
 
 export interface TenantTokenAvailability {
-  /** True when the tenant may spend on our pool (neither daily nor monthly cap hit). */
+  /** True when the tenant may spend on our pool (the daily burst guard is not hit). */
   hasTokens: boolean;
   /** Why the tenant is blocked, or null when it has budget. */
   reason: TokenExhaustionReason | null;
   /** Resolved daily cap (-1 = unlimited). */
   dailyLimit: number;
-  /** Resolved monthly cap (-1 = unlimited). */
-  monthlyLimit: number;
-  /** Cache-discounted text tokens used so far today / this month. */
+  /** Cache-discounted text tokens used so far today. */
   usageToday: number;
-  usageMonth: number;
-  /** The plan the tenant is currently entitled to (drives the upgrade copy). */
+  /** The plan the tenant is currently entitled to. */
   effectivePlan: PlanTier;
 }
 
-/** The token caps a tenant is held to RIGHT NOW — plan defaults, the per-tenant
- *  `tenantUsageOverride`, redeemed AI-token credits and the superadmin bypass,
- *  all applied. `-1` = unlimited. */
+/** The token cap a tenant is held to RIGHT NOW — plan default, the per-tenant
+ *  `tenantUsageOverride` and the superadmin bypass, all applied. `-1` = unlimited. */
 interface TenantTokenLimits {
   dailyLimit: number;
-  monthlyLimit: number;
   effectivePlan: PlanTier;
 }
 
@@ -103,21 +95,14 @@ export async function resolveTenantTokenLimits(
   }
   const effectivePlan: PlanTier = effectivePlanEnum;
 
-  // Redeemed AI-token credits lift both caps. Read BEFORE the plan resolve because
-  // it is an input to it, and cached 60s so the hot path pays a Map lookup rather
-  // than a scan. A tenant that has never redeemed has a 0 balance and the resolve
-  // behaves exactly as it did before credits existed.
-  const bonusTokens = env ? await aiCreditBalance(db, env, tenantId) : 0;
-
-  // Resolve the plan/override caps WITHOUT any superadmin lift first. A tenant that is
+  // Resolve the plan/override cap WITHOUT any superadmin lift first. A tenant that is
   // already unlimited by plan (Teams / -1 override) is done here — no superadmin lookup.
   const planLimits = resolveTokenLimits({
     effectivePlan: effectivePlanEnum,
     tenantUsageOverride,
     isSuperadmin: false,
-    bonusTokens,
   });
-  if (planLimits.dailyLimit <= 0 && planLimits.monthlyLimit <= 0) {
+  if (planLimits.dailyLimit <= 0) {
     return { ...planLimits, effectivePlan };
   }
 
@@ -164,14 +149,11 @@ export async function getTenantTokenAvailability(
   opts?: TenantTokenLimitOpts,
   env?: Env,
 ): Promise<TenantTokenAvailability> {
-  const { dailyLimit, monthlyLimit, effectivePlan } = await resolveTenantTokenLimits(db, tenantId, opts, env);
+  const { dailyLimit, effectivePlan } = await resolveTenantTokenLimits(db, tenantId, opts, env);
   // Unlimited (plan, -1 override or superadmin) — no usage scan.
-  if (dailyLimit <= 0 && monthlyLimit <= 0) {
-    return { hasTokens: true, reason: null, dailyLimit, monthlyLimit, usageToday: 0, usageMonth: 0, effectivePlan };
+  if (dailyLimit <= 0) {
+    return { hasTokens: true, reason: null, dailyLimit, usageToday: 0, effectivePlan };
   }
-
-  const dailyCapped = dailyLimit > 0;
-  const monthlyCapped = monthlyLimit > 0;
 
   // With an env this is the per-request cached totals (one shared statement for every cap);
   // without one (a bare-Db caller) it is the direct scan.
@@ -179,17 +161,13 @@ export async function getTenantTokenAvailability(
     ? await getTenantDayMonthTokens(env, db, tenantId)
     : await sumTenantTextTokensDayAndMonth(db, tenantId, utcDayStart(), utcMonthStart());
 
-  const dailyExhausted = dailyCapped && usage.day >= dailyLimit;
-  const monthlyExhausted = monthlyCapped && usage.month >= monthlyLimit;
-  const reason: TokenExhaustionReason | null = dailyExhausted ? 'daily_exhausted' : monthlyExhausted ? 'monthly_exhausted' : null;
+  const reason: TokenExhaustionReason | null = usage.day >= dailyLimit ? 'daily_exhausted' : null;
 
   return {
     hasTokens: reason === null,
     reason,
     dailyLimit,
-    monthlyLimit,
     usageToday: usage.day,
-    usageMonth: usage.month,
     effectivePlan,
   };
 }
@@ -280,39 +258,10 @@ export async function tenantHasSuperadminMember(db: Db, tenantId: number, env?: 
   }
 }
 
-/** The 429 body an interactive run path returns when the tenant is out of tokens.
- *  Codes mirror the LLM gateway's `enforceTokenCaps` so a client that already
- *  handles the gateway's 429 handles these identically. */
-interface TokenGateBlock {
-  error: string;
-  /** `member_spend_cap_exceeded` is the SAME code the gateway returns for the same
-   *  condition, so a client branches on one value regardless of which surface refused
-   *  first — the pre-block and the gateway block must not read as different failures. */
-  code: 'plan_token_limit_exceeded' | 'plan_monthly_token_limit_exceeded' | 'member_spend_cap_exceeded';
-  reason: DispatchBlockReason;
-  effectivePlan: PlanTier;
-}
-
-/** Plan-tailored upgrade hint appended to a cap-exceeded message. THE single source
- *  of this copy — the LLM gateway's `enforceTokenCaps` imports it too, so every
- *  daily/monthly cap message reads identically. */
-export function tokenGateUpgradeHint(effectivePlan: PlanTier, window: 'daily' | 'monthly'): string {
-  if (!isPaidPlan(effectivePlan)) {
-    return window === 'monthly'
-      ? ' Upgrade to Pro at builderforce.ai/pricing for a higher monthly allowance.'
-      : ' Upgrade to Pro at builderforce.ai/pricing.';
-  }
-  if (effectivePlan === 'pro') {
-    return window === 'monthly'
-      ? ' Upgrade to Teams for an unlimited monthly allowance.'
-      : ' Upgrade to Teams for a 5× higher daily budget.';
-  }
-  return '';
-}
-
 /**
  * THE single token gate for the interactive run paths (Run-now, submit execution):
- * returns a 429 block when the tenant is out of budget, or null to proceed. Shared
+ * returns the plan-limit refusal INPUT (data — the caller answers with
+ * `planLimitRefusal(c, …)`, a 402) when the tenant is out of budget, or null to proceed. Shared
  * so "no budget → no run" is defined once for every manual dispatch surface (and
  * matches the autonomous cron's gate + the gateway's spend gate). Fails OPEN on any
  * error — a transient usage-scan failure must not block a human clicking Run.
@@ -325,7 +274,7 @@ export async function checkTenantTokenGate(
   tenantId: number,
   opts?: { actingUserId?: string | null; actingIsSuperadmin?: boolean },
   env?: Env,
-): Promise<TokenGateBlock | null> {
+): Promise<PlanLimitRefusalInput | null> {
   let availability: TenantTokenAvailability;
   try {
     availability = await getTenantTokenAvailability(db, tenantId, opts, env);
@@ -355,15 +304,11 @@ export async function checkTenantTokenGate(
         ...(opts.actingIsSuperadmin !== undefined ? { actingIsSuperadmin: opts.actingIsSuperadmin } : {}),
       });
       if (spend.seatControlsEnabled && spend.capMillicents != null && !spend.hasBudget) {
-        const capUsd = millicentsToUsdString(spend.capMillicents);
-        return {
-          error: `Monthly AI spend cap reached for this seat ($${capUsd}). New paid model usage is paused `
-            + 'until the cap resets or your workspace owner raises it. Connect your own model key to keep '
-            + 'going at your own rate.',
-          code: 'member_spend_cap_exceeded',
-          reason: 'member_spend_exhausted',
-          effectivePlan: availability.effectivePlan,
-        };
+        return seatSpendCapReached(availability.effectivePlan, {
+          usedUsdCents: millicentsToCents(spend.spentMillicents),
+          limitUsdCents: millicentsToCents(spend.capMillicents),
+          resetsAt: utcNextMonthStart().toISOString(),
+        });
       }
     } catch (error) {
       // Fail OPEN — never block a human clicking Run because a spend scan hiccuped.
@@ -373,17 +318,11 @@ export async function checkTenantTokenGate(
 
   if (availability.hasTokens || !availability.reason) return null;
 
-  const window = availability.reason === 'monthly_exhausted' ? 'monthly' : 'daily';
-  const cap = window === 'monthly' ? availability.monthlyLimit : availability.dailyLimit;
-  const base = window === 'monthly'
-    ? `Plan monthly token allowance reached (${cap.toLocaleString()} tokens).`
-    : `Plan daily token limit reached (${cap.toLocaleString()} tokens).`;
-  return {
-    error: `${base}${tokenGateUpgradeHint(availability.effectivePlan, window)}`,
-    code: window === 'monthly' ? 'plan_monthly_token_limit_exceeded' : 'plan_token_limit_exceeded',
-    reason: availability.reason,
-    effectivePlan: availability.effectivePlan,
-  };
+  return dailyTokenLimitReached(availability.effectivePlan, {
+    used: availability.usageToday,
+    limit: availability.dailyLimit,
+    resetsAt: utcNextDayStart().toISOString(),
+  });
 }
 
 /**

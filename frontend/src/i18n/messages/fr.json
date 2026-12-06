@@ -2306,11 +2306,77 @@
     "agreeAndEnable": "J'accepte et j'active",
     "consentVersion": "Version du consentement {version}"
   },
-  "upgradeModal": {
-    "title": "Passez à un forfait supérieur pour en débloquer plus",
-    "dismiss": "Pas maintenant",
+  "planLimitWall": {
     "onPlan": "Vous êtes sur le forfait <strong>{plan}</strong>",
-    "upgrade": "Mettre à niveau"
+    "dismiss": "Pas maintenant",
+    "choosePack": "Choisissez un pack de crédits",
+    "loadingPacks": "Chargement des packs de crédits…",
+    "packsFailed": "Impossible de lancer le paiement. Réessayez.",
+    "packLine": "{credits} crédits pour {price}",
+    "actions": {
+      "upgrade": "Mettre à niveau",
+      "buyCredits": "Acheter des crédits",
+      "topUpApi": "Recharger l’API",
+      "manageStorage": "Gérer le stockage"
+    },
+    "fallback": {
+      "title": "Passez à un forfait supérieur pour en débloquer plus",
+      "body": "Votre forfait n’inclut pas cette fonctionnalité."
+    },
+    "ai_credits_exhausted": {
+      "title": "Vous n’avez plus de crédits IA",
+      "body": "Vous avez utilisé {used} crédits IA sur {limit} avec le forfait {plan}. Auto continue de fonctionner. Achetez un pack de crédits ou passez à un forfait supérieur pour continuer à utiliser les modèles payants."
+    },
+    "container_minutes_exhausted": {
+      "title": "Minutes de conteneur épuisées",
+      "body": "Vous avez utilisé {used} minutes de conteneur sur {limit} et vos crédits sont à zéro : cette exécution ne peut pas démarrer. Achetez des crédits ou passez à un forfait supérieur pour continuer."
+    },
+    "storage_cap_reached": {
+      "title": "Le stockage est plein",
+      "body": "Votre espace de travail a utilisé {used} sur {limit} avec le forfait {plan} : les nouvelles conversations et l’historique du canevas ne peuvent plus être enregistrés. Vous pouvez toujours lire, exporter et supprimer. Supprimez d’anciens éléments ou passez à un forfait supérieur pour plus d’espace."
+    },
+    "byo_fee_unfunded": {
+      "title": "Ajoutez des crédits pour utiliser votre propre clé",
+      "body": "Avec le forfait {plan}, chaque appel avec votre propre clé coûte de petits frais de service en crédits, et votre solde est vide. Achetez des crédits ou passez à un forfait supérieur."
+    },
+    "api_balance_exhausted": {
+      "title": "Le solde de l’API est vide",
+      "body": "Votre solde d’API ne couvre pas cet appel. Rechargez-le pour continuer à appeler l’API."
+    },
+    "api_key_budget_exceeded": {
+      "title": "Budget de la clé d’API atteint",
+      "body": "Cette clé a utilisé {used} sur son budget mensuel de {limit}. Augmentez le budget ou utilisez une autre clé."
+    },
+    "plan_feature_unavailable": {
+      "title": "Non inclus dans votre forfait",
+      "body": "Cette fonctionnalité n’est pas incluse dans le forfait {plan}. Passez à un forfait supérieur pour la débloquer."
+    },
+    "auto_window_exhausted": {
+      "title": "Auto se repose",
+      "body": "Vous avez utilisé les requêtes d’Auto pour cette période. Il rouvre {resetsAt}. Achetez des crédits ou passez à un forfait supérieur pour utiliser les modèles payants maintenant."
+    }
+  },
+  "runCredits": {
+    "charged": "{credits} crédits",
+    "autoIncluded": "Auto · inclus",
+    "estimate": "≈ {credits} crédits"
+  },
+  "activeRuns": {
+    "kind": {
+      "cloud": "CLOUD",
+      "onPrem": "ON-PREMISE"
+    },
+    "workingNow": "Agents au travail en ce moment",
+    "stopAll": "Arrêter tous les agents",
+    "stoppingAll": "Arrêt de tous les agents…",
+    "stopAllAria": "Arrêter tous les agents en cours d’exécution",
+    "stopAllTitle": "Arrêter tous les agents ?",
+    "stopAllMessage": "{count, plural, one {Cela annulera immédiatement la tâche d’agent en file d’attente ou en cours dans cet espace de travail.} other {Cela annulera immédiatement les # tâches d’agent en file d’attente ou en cours dans cet espace de travail.}}",
+    "stopFailed": "{count, plural, one {# exécution n’a pas pu être arrêtée. Réessayez.} other {# exécutions n’ont pas pu être arrêtées. Réessayez.}}",
+    "agentHostLabel": "AgentHost {id}",
+    "cloudAgent": "Agent cloud",
+    "cancel": "Annuler",
+    "cancelling": "Annulation…"
   },
   "workforceAddAgent": {
     "title": "Ajouter un agent",
@@ -2483,10 +2549,13 @@
   "usageMeter": {
     "title": "Utilisation",
     "meter": {
+      "ai_credits": "Crédits IA",
+      "container_minutes": "Minutes de conteneur",
       "ai_tokens": "Jetons IA",
       "cloud_runs": "Exécutions cloud",
       "stage_sandbox_runs": "Exécutions bac à sable",
       "ingestion": "Données",
+      "data_storage": "Stockage",
       "error_events": "Erreurs",
       "outbound_fetches": "Requêtes sortantes",
       "feedback_submissions": "Retours",
@@ -3812,8 +3881,8 @@
         "unrecorded": "Aucune décision d'exécution automatique n'a été enregistrée — l'autonomie n'a jamais évalué ces tickets.",
         "lane_requirement_gate": "La colonne exige une validation de rôle encore en attente : la porte d'exigences a donc lancé ce relecteur et suspendu l'agent habituel de la colonne jusqu'à ce que la revue aboutisse.",
         "same_lane_reentry": "L'exécution qui vient de se terminer desservait déjà cette colonne : la protection anti-boucle a empêché un relancement immédiat. Rien ne s'exécute.",
-        "tenant_token_limit": "L'espace de travail a épuisé son quota de jetons : l'autonomie est en pause pour tous ses tickets jusqu'à la réinitialisation du quota ou une montée en gamme.",
-        "cloud_run_limit": "L'espace de travail a épuisé son quota mensuel d'exécutions cloud. Réessayer n'y changera rien : passez à un forfait supérieur ou attendez la réinitialisation. Les exécutions on-premise et VS Code restent illimitées.",
+        "tenant_token_limit": "L'espace de travail n'a plus de crédits IA : l'autonomie est en pause pour tous ses tickets jusqu'à l'ajout de crédits ou leur renouvellement.",
+        "cloud_run_limit": "L'espace de travail a épuisé son quota de minutes de conteneur et ses crédits. Réessayer n'y changera rien : achetez des crédits, passez à un forfait supérieur ou attendez la réinitialisation. Les exécutions on-premise et VS Code restent illimitées.",
         "execution_disabled": "L'exécution des agents est désactivée pour cet espace de travail : rien ne s'exécute — « Exécuter maintenant » compris — tant qu'un responsable ne l'a pas réactivée dans les paramètres."
       }
     },
@@ -13963,8 +14032,8 @@
     "noModel": "Aucun modèle n’est disponible. Connectez-vous ou lancez un modèle sur cet appareil.",
     "cardValidationFailed": "Échec de la validation de la carte.",
     "allowance": {
-      "exhausted": "Votre quota de jetons IA pour cette période est épuisé ({used} sur {limit}). Les échanges échoueront ou s'arrêteront en cours jusqu'à la réinitialisation le {resets}.",
-      "nearLimit": "Quota de jetons IA utilisé à {percent}% — il reste {remaining} jusqu'au {resets}. Les réponses longues peuvent être tronquées.",
+      "exhausted": "Vos crédits IA pour cette période sont épuisés ({used} sur {limit}). Les modèles payants sont en pause jusqu'au renouvellement le {resets} ; Auto continue de fonctionner. Achetez des crédits ou passez à un forfait supérieur pour continuer.",
+      "nearLimit": "Crédits IA utilisés à {percent}% — il reste {remaining} jusqu'au {resets}. Auto continue de fonctionner une fois les crédits épuisés.",
       "upgrade": "Passer à l'offre supérieure",
       "connectAccount": "Connectez votre propre compte",
       "dismiss": "Ignorer"
@@ -14226,8 +14295,8 @@
     },
     "prdBadgeTitle": "{count, plural, one {# PRD lié} other {# PRD liés}}",
     "allowance": {
-      "title": "Cet espace de travail a dépassé son quota d’exécutions cloud.",
-      "detail": "{used} exécutions sur {limit} utilisées ce mois-ci avec l’offre {plan}. Les agents ne lanceront pas de nouvelles exécutions cloud avant la réinitialisation du quota ou une montée en gamme.",
+      "title": "Cet espace de travail a épuisé son quota de minutes de conteneur.",
+      "detail": "{used} minutes de conteneur sur {limit} utilisées ce mois-ci avec l’offre {plan}. Les minutes supplémentaires consomment des crédits IA et les exécutions cloud s’arrêtent lorsque les crédits tombent à zéro. Achetez des crédits ou passez à une offre supérieure pour que les agents continuent.",
       "onPremNote": "Les exécutions locales et VS Code ne sont pas concernées.",
       "upgrade": "Passer à l’offre supérieure"
     }
@@ -14681,8 +14750,8 @@
     },
     "autonomyPaused": {
       "title": "Gestion autonome en pause",
-      "daily": "Cet espace de travail a atteint sa limite quotidienne de jetons ; le gestionnaire automatique et les agents sont donc en pause jusqu’à sa réinitialisation. D’ici là, le backlog ne sera pas re-priorisé, le travail sans responsable ne sera pas attribué ni lancé, et l’Evermind n’apprendra pas des nouvelles exécutions. Vous pouvez toujours lancer le gestionnaire manuellement ci-dessous. Passez à un forfait supérieur pour une allocation quotidienne plus élevée.",
-      "monthly": "Cet espace de travail a atteint son allocation mensuelle de jetons ; le gestionnaire automatique et les agents sont donc en pause jusqu’à sa réinitialisation. D’ici là, le backlog ne sera pas re-priorisé, le travail sans responsable ne sera pas attribué ni lancé, et l’Evermind n’apprendra pas des nouvelles exécutions. Vous pouvez toujours lancer le gestionnaire manuellement ci-dessous. Passez à un forfait supérieur pour une allocation mensuelle plus élevée."
+      "daily": "Cet espace de travail a atteint sa limite quotidienne d’IA ; le gestionnaire automatique et les agents sont donc en pause jusqu’à sa réinitialisation. D’ici là, le backlog ne sera pas re-priorisé, le travail sans responsable ne sera pas attribué ni lancé, et l’Evermind n’apprendra pas des nouvelles exécutions. Vous pouvez toujours lancer le gestionnaire manuellement ci-dessous. Achetez des crédits IA ou passez à un forfait supérieur pour continuer.",
+      "monthly": "Cet espace de travail a épuisé tous ses crédits IA pour cette période ; le gestionnaire automatique et les agents sont donc en pause jusqu’à leur renouvellement. D’ici là, le backlog ne sera pas re-priorisé, le travail sans responsable ne sera pas attribué ni lancé, et l’Evermind n’apprendra pas des nouvelles exécutions. Vous pouvez toujours lancer le gestionnaire manuellement ci-dessous. Achetez des crédits IA ou passez à un forfait supérieur pour continuer."
     },
     "runNow": "Lancer le manager",
     "running": "Gestion en cours…",
@@ -17256,30 +17325,6 @@
         "summaryCustom": "{value} jetons / jour",
         "suffix": "jetons / jour",
         "placeholder": "ex. 250000"
-      },
-      "overflowCap": {
-        "label": "Plafond de dépassement financé",
-        "summaryPlanDefault": "Valeur par défaut du forfait (gratuit 0,50 $/jour · pro illimité)",
-        "summaryUnlimited": "Illimité (contrôle ignoré)",
-        "summaryCustom": "${value} / jour",
-        "suffix": "/ jour",
-        "placeholder": "ex. 0.50"
-      },
-      "premiumCap": {
-        "label": "Plafond quotidien premium",
-        "summaryPlanDefault": "Valeur par défaut du forfait (10,00 $/jour)",
-        "summaryUnlimited": "Illimité (contrôle ignoré)",
-        "summaryCustom": "${value} / jour",
-        "suffix": "/ jour",
-        "placeholder": "ex. 10"
-      },
-      "imageCredits": {
-        "label": "Crédits d'images quotidiens",
-        "summaryPlanDefault": "Utilisation de la valeur par défaut du forfait (gratuit 10 · pro 1000)",
-        "summaryUnlimited": "Illimité (contrôle ignoré)",
-        "summaryCustom": "{value} images / jour",
-        "suffix": "images / jour",
-        "placeholder": "ex. 100"
       },
       "premiumOverride": {
         "title": "Routage premium",
@@ -29039,7 +29084,7 @@
       "engineLabel": "Moteur",
       "engineCloud": "Vidéo dans le cloud",
       "engineDevice": "Sur cet appareil",
-      "engineCloudHint": "De vrais clips vidéo rendus par des modèles hébergés. Utilise vos crédits vidéo quotidiens.",
+      "engineCloudHint": "De vrais clips vidéo rendus par des modèles hébergés. Chaque clip utilise des crédits IA ; l’estimation s’affiche avant le lancement.",
       "engineDeviceHint": "Images générées dans ce navigateur avec votre propre GPU. Gratuit, privé, fidélité moindre.",
       "cloudNeedsAccount": "La vidéo dans le cloud nécessite un compte gratuit.",
       "aspectLabel": "Format",

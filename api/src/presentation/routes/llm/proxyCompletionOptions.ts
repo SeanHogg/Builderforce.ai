@@ -8,7 +8,7 @@ import type { HonoEnv } from '../../../env';
 import type { TenantLlmCredentials } from '../../../application/llm/tenantProviderKeyService';
 import { buildHostEgressForVendors } from '../../../application/llm/hostEgress';
 import { byoRoutingOptions } from '../../../application/llm/tenantProxy';
-import { isPaidOverflowExhausted } from '../../../application/llm/gatewayUsageLog';
+import type { CreditPolicy } from '../../../application/credits/creditPolicy';
 import type { TenantAccess } from './access';
 import { requestFundingOrder } from './requestFundingOrder';
 
@@ -17,11 +17,11 @@ export async function proxyCompletionOptions(
   access: TenantAccess,
   creds: TenantLlmCredentials,
   byoVendors: ReadonlySet<string>,
-  opts: { source: string; routingMode?: 'auto' | 'byo_pool' },
+  opts: { source: string; routingMode?: 'auto' | 'byo_pool'; creditPolicy: CreditPolicy },
 ) {
-  // Close the funded overflow path once the tenant has hit its daily overflow $ cap —
-  // the primary pool still runs, only the paid fallback/backstop is disabled.
-  const disablePaidOverflow = await isPaidOverflowExhausted(c.env, access);
+  // The credit policy decides the route: Auto (free vendor tiers only) and no paid
+  // overflow whenever the tenant cannot fund a paid call (Free, or a paid plan at zero
+  // credits). Funded paid plans keep the paid fallback.
   // Local egress for a vendor whose upstream refuses OUR machine rather than our key
   // (Kimi Code); null when this tenant has no runtime connected.
   const hostEgress = await buildHostEgressForVendors(c.env, access.tenantId, byoVendors as Set<string>);
@@ -33,7 +33,8 @@ export async function proxyCompletionOptions(
     source: opts.source,
   });
   return {
-    disablePaidOverflow,
+    disablePaidOverflow: opts.creditPolicy.disablePaidOverflow,
+    autoOnly: opts.creditPolicy.autoOnly,
     anthropicOAuthToken: creds.anthropicOAuthToken,
     openaiCodexAuth: creds.openaiCodexAuth,
     xaiOAuthToken: creds.xaiOAuthToken,

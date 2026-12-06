@@ -11,7 +11,9 @@
  *      Events: checkout.session.completed, customer.subscription.updated,
  *              payment_method.detached,
  *              customer.subscription.deleted, invoice.payment_failed,
- *              setup_intent.setup_failed
+ *              setup_intent.setup_failed,
+ *              invoice.paid   (REQUIRED: it triggers each billing period's AI-credit
+ *                              allowance grant; without it no plan allowance is granted)
  *
  * OPTIONAL PRICE IDs — reusable Stripe Prices are preferred when set:
  *   Pro plan (flat rate):
@@ -45,6 +47,7 @@ import type {
 import { PaymentNotConfiguredError } from './PaymentProvider';
 import { checkoutSessionParams, type CheckoutLineItem, type HostedCheckoutDescriptor } from './stripeCheckoutSession';
 import { stripePurchaseReversal } from './stripePurchaseReversal';
+import { stripeSubscriptionInvoicePaid } from './stripeSubscriptionInvoice';
 import { signedTenantField } from './signedTenantId';
 import { verifyStripeSignature } from './stripeWebhookSignature';
 import { derivedIdempotencyKey, stripePost as stripePostWith, stripeRequest } from './stripeHttp';
@@ -830,6 +833,10 @@ export class StripeProvider implements PaymentProvider {
           raw: event,
         };
       }
+
+      // A PLAN subscription's paid period — the monthly AI-credit grant. See stripeSubscriptionInvoice.ts.
+      case 'invoice.paid':
+        return stripeSubscriptionInvoicePaid(event);
 
       case 'invoice.payment_failed': {
         return {

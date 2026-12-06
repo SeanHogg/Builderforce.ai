@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
@@ -17,7 +17,7 @@ import { useBoardSyncOutcome } from './useBoardSyncOutcome';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { readModelComparison } from '@/lib/modelComparisonRequest';
 import { PlanLimitError } from '@/lib/planLimitError';
-import { UpgradeModal } from '@/components/UpgradeModal';
+import { usePlanLimitWall } from '@/components/usePlanLimitWall';
 import { faultMessage } from '@/lib/apiClient';
 import { canvasLensSessionPath, type CanvasLens } from '@/lib/canvasLens';
 import { canvasSurfaceDefinition, isCanvasSurfaceId, type CanvasSurfaceId } from '@/lib/canvasSurfaces';
@@ -110,14 +110,13 @@ export default function CreationSessionClient({ sessionId, lens = 'canvas' }: { 
     () => (planLimited && !planDismissed ? new PlanLimitError({ error: t('noticePlanLimitBoard'), code: BOARD_PLAN_LIMIT_CODE, upgradeRequired: true }) : null),
     [planDismissed, planLimited, t],
   );
+  const dismissPlanWall = useCallback(() => setDismissedFor(sessionId), [sessionId]);
+  const { show: showPlanLimit } = usePlanLimitWall({ onClose: dismissPlanWall });
+  useEffect(() => { if (planError) showPlanLimit(planError); }, [planError, showPlanLimit]);
   const { conflicts, resolve } = useBoardConflicts(sessionId, !legacy);
   const { issues: mediaIssues, retry: retryMedia } = useBoardMediaIssues(sessionId, !legacy);
 
   return <>
-    <UpgradeModal
-      error={planError}
-      onClose={() => setDismissedFor(sessionId)}
-    />
     {/* The one notice when two writers touched the same object (where the work stands with the server is the top bar's Saved). */}
     <div style={{ position: 'fixed', zIndex: 60, top: 76, right: 12, maxWidth: 'calc(100vw - 24px)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, pointerEvents: 'none' }}>
       <div style={{ pointerEvents: 'auto' }}><BoardConflictsPanel conflicts={conflicts} resolve={resolve} /></div>

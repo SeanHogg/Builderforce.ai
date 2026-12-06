@@ -22,6 +22,15 @@ vi.mock('./chatCompletionGates', () => ({
 vi.mock('./gatewayGuards', () => ({
   enforceTokenCaps: async (...a: unknown[]) => { order.push('caps'); return mocks.caps(...a); },
 }));
+// The credit gate has its own suite (`creditGate.test.ts`, `preDispatchGates.credit.test.ts`).
+vi.mock('./creditGate', () => ({
+  creditGateDeps: () => ({}),
+  gateCredits: async () => ({
+    policy: { plan: 'free', balance: 0, unmetered: false, paidModelsAllowed: false, autoOnly: true, disablePaidOverflow: true },
+    pinnedByoModel: false, pinnedPaidModel: false,
+  }),
+  holdCreditsForCall: async () => ({ creditHoldId: null }),
+}));
 
 import { clampMaxTokens, readIdempotencyKey, runPreDispatchGates, storeIdempotentResponse, type PreDispatchPassed } from './preDispatchGates';
 
@@ -71,7 +80,7 @@ describe('runPreDispatchGates', () => {
   });
 
   it('a token-cap refusal stops before the replay guard', async () => {
-    const blocked = json({ code: 'plan_token_limit_exceeded' }, 429);
+    const blocked = json({ code: 'daily_token_limit_reached' }, 402);
     mocks.caps.mockResolvedValue({ blocked });
     expect(await run(ctx(), access(), { model: 'm', messages: [] } as ChatCompletionRequest, 'k')).toEqual({ blocked });
     expect(order).toEqual(['strict', 'premium', 'caps']);

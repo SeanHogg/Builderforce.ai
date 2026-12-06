@@ -2306,11 +2306,77 @@
     "agreeAndEnable": "Ich stimme zu und aktiviere",
     "consentVersion": "Einwilligungsversion {version}"
   },
-  "upgradeModal": {
-    "title": "Upgraden, um mehr freizuschalten",
-    "dismiss": "Jetzt nicht",
+  "planLimitWall": {
     "onPlan": "Sie nutzen den Tarif <strong>{plan}</strong>",
-    "upgrade": "Upgraden"
+    "dismiss": "Jetzt nicht",
+    "choosePack": "Credit-Paket auswählen",
+    "loadingPacks": "Credit-Pakete werden geladen…",
+    "packsFailed": "Der Checkout konnte nicht gestartet werden. Bitte erneut versuchen.",
+    "packLine": "{credits} Credits für {price}",
+    "actions": {
+      "upgrade": "Upgraden",
+      "buyCredits": "Credits kaufen",
+      "topUpApi": "API aufladen",
+      "manageStorage": "Speicher verwalten"
+    },
+    "fallback": {
+      "title": "Upgraden, um mehr freizuschalten",
+      "body": "Dein Tarif enthält das nicht."
+    },
+    "ai_credits_exhausted": {
+      "title": "Deine KI-Credits sind aufgebraucht",
+      "body": "Du hast {used} von {limit} KI-Credits im Tarif {plan} verbraucht. Auto funktioniert weiter. Kaufe ein Credit-Paket oder upgrade deinen Tarif, um weiter Bezahlmodelle zu nutzen."
+    },
+    "container_minutes_exhausted": {
+      "title": "Container-Minuten aufgebraucht",
+      "body": "Du hast {used} von {limit} Container-Minuten verbraucht und deine Credits sind bei null, daher kann dieser Lauf nicht starten. Kaufe Credits oder upgrade deinen Tarif, um weiterzumachen."
+    },
+    "storage_cap_reached": {
+      "title": "Der Speicher ist voll",
+      "body": "Dein Workspace hat im Tarif {plan} {used} von {limit} belegt, daher können keine neuen Chats und kein Canvas-Verlauf mehr gespeichert werden. Lesen, Exportieren und Löschen bleibt möglich. Lösche alte Einträge oder upgrade deinen Tarif für mehr Platz."
+    },
+    "byo_fee_unfunded": {
+      "title": "Credits für den eigenen Schlüssel hinzufügen",
+      "body": "Im Tarif {plan} kostet jeder Aufruf mit deinem eigenen Schlüssel eine kleine Servicegebühr in Credits, und dein Guthaben ist leer. Kaufe Credits oder upgrade deinen Tarif."
+    },
+    "api_balance_exhausted": {
+      "title": "Das API-Guthaben ist leer",
+      "body": "Dein API-Guthaben reicht für diesen Aufruf nicht aus. Lade es auf, um die API weiter aufzurufen."
+    },
+    "api_key_budget_exceeded": {
+      "title": "Budget des API-Schlüssels erreicht",
+      "body": "Dieser Schlüssel hat {used} seines Monatsbudgets von {limit} verbraucht. Erhöhe das Budget oder verwende einen anderen Schlüssel."
+    },
+    "plan_feature_unavailable": {
+      "title": "Nicht in deinem Tarif enthalten",
+      "body": "Das ist im Tarif {plan} nicht enthalten. Upgrade, um es freizuschalten."
+    },
+    "auto_window_exhausted": {
+      "title": "Auto pausiert",
+      "body": "Du hast die Auto-Anfragen für dieses Zeitfenster verbraucht. Es öffnet sich wieder {resetsAt}. Kaufe Credits oder upgrade deinen Tarif, um jetzt Bezahlmodelle zu nutzen."
+    }
+  },
+  "runCredits": {
+    "charged": "{credits} Credits",
+    "autoIncluded": "Auto · inklusive",
+    "estimate": "≈ {credits} Credits"
+  },
+  "activeRuns": {
+    "kind": {
+      "cloud": "CLOUD",
+      "onPrem": "ON-PREM"
+    },
+    "workingNow": "Agenten arbeiten gerade",
+    "stopAll": "Alle Agenten stoppen",
+    "stoppingAll": "Alle werden gestoppt…",
+    "stopAllAria": "Alle laufenden Agenten stoppen",
+    "stopAllTitle": "Alle Agenten stoppen?",
+    "stopAllMessage": "{count, plural, one {Dadurch wird der eine wartende oder laufende Agentenauftrag in diesem Workspace sofort abgebrochen.} other {Dadurch werden alle # wartenden oder laufenden Agentenaufträge in diesem Workspace sofort abgebrochen.}}",
+    "stopFailed": "{count, plural, one {# Lauf konnte nicht gestoppt werden. Bitte erneut versuchen.} other {# Läufe konnten nicht gestoppt werden. Bitte erneut versuchen.}}",
+    "agentHostLabel": "AgentHost {id}",
+    "cloudAgent": "Cloud-Agent",
+    "cancel": "Abbrechen",
+    "cancelling": "Wird abgebrochen…"
   },
   "workforceAddAgent": {
     "title": "Agent hinzufügen",
@@ -2483,10 +2549,13 @@
   "usageMeter": {
     "title": "Nutzung",
     "meter": {
+      "ai_credits": "KI-Credits",
+      "container_minutes": "Container-Minuten",
       "ai_tokens": "KI-Tokens",
       "cloud_runs": "Cloud-Ausführungen",
       "stage_sandbox_runs": "Sandbox-Ausführungen",
       "ingestion": "Daten",
+      "data_storage": "Speicher",
       "error_events": "Fehler",
       "outbound_fetches": "Ausgehende Abrufe",
       "feedback_submissions": "Feedback",
@@ -3812,8 +3881,8 @@
         "unrecorded": "Es wurde nie eine Auto-Run-Entscheidung erfasst – die Autonomie hat diese Tickets nie bewertet.",
         "lane_requirement_gate": "Die Spalte verlangt eine noch ausstehende Rollen-Freigabe, daher hat das Anforderungs-Gate diesen Prüfer gestartet und den regulären Agenten der Spalte bis zum Abschluss der Prüfung ausgesetzt.",
         "same_lane_reentry": "Der gerade beendete Lauf hat diese Spalte bereits bedient, daher hat die Schleifensicherung ein sofortiges erneutes Starten verhindert. Es läuft nichts.",
-        "tenant_token_limit": "Der Workspace hat sein Token-Kontingent aufgebraucht, daher ist die Autonomie für ALLE seine Tickets pausiert, bis das Kontingent zurückgesetzt oder der Tarif erhöht wird.",
-        "cloud_run_limit": "Der Workspace hat sein monatliches Cloud-Lauf-Kontingent aufgebraucht. Ein erneuter Versuch ändert daran nichts — Tarif erhöhen oder auf die Zurücksetzung warten. On-Prem- und VS-Code-Läufe bleiben unbegrenzt.",
+        "tenant_token_limit": "Der Workspace hat keine KI-Credits mehr, daher ist die Autonomie für ALLE seine Tickets pausiert, bis Credits hinzugefügt werden oder sich erneuern.",
+        "cloud_run_limit": "Der Workspace hat sein Kontingent an Container-Minuten und seine Credits aufgebraucht. Ein erneuter Versuch ändert daran nichts — Credits kaufen, Tarif erhöhen oder auf die Zurücksetzung warten. On-Prem- und VS-Code-Läufe bleiben unbegrenzt.",
         "execution_disabled": "Die Agentenausführung ist für diesen Workspace ausgeschaltet — nichts läuft, auch „Jetzt ausführen“ nicht, bis ein Manager sie in den Einstellungen wieder aktiviert."
       }
     },
@@ -13963,8 +14032,8 @@
     "noModel": "Kein Modell verfügbar. Melde dich an oder starte ein Modell auf diesem Gerät.",
     "cardValidationFailed": "Kartenprüfung fehlgeschlagen.",
     "allowance": {
-      "exhausted": "Dein KI-Token-Kontingent für diesen Zeitraum ist aufgebraucht ({used} von {limit}). Anfragen schlagen fehl oder brechen mitten in der Antwort ab, bis es am {resets} zurückgesetzt wird.",
-      "nearLimit": "KI-Token-Kontingent zu {percent}% genutzt — {remaining} übrig bis {resets}. Lange Antworten können abgeschnitten werden.",
+      "exhausted": "Deine KI-Credits für diesen Zeitraum sind aufgebraucht ({used} von {limit}). Bezahlmodelle pausieren, bis sie sich am {resets} erneuern; Auto funktioniert weiter. Kaufe Credits oder upgrade deinen Tarif, um weiterzumachen.",
+      "nearLimit": "KI-Credits zu {percent}% genutzt — {remaining} übrig bis {resets}. Auto funktioniert weiter, wenn sie aufgebraucht sind.",
       "upgrade": "Upgraden",
       "connectAccount": "Eigenes Konto verbinden",
       "dismiss": "Ausblenden"
@@ -14226,8 +14295,8 @@
     },
     "prdBadgeTitle": "{count, plural, one {# verknüpftes PRD} other {# verknüpfte PRDs}}",
     "allowance": {
-      "title": "Dieser Workspace hat sein Cloud-Run-Kontingent überschritten.",
-      "detail": "{used} von {limit} Läufen in diesem Monat im {plan}-Tarif verbraucht. Agenten starten keine neuen Cloud-Läufe, bis das Kontingent zurückgesetzt wird oder du upgradest.",
+      "title": "Dieser Workspace hat sein Kontingent an Container-Minuten aufgebraucht.",
+      "detail": "{used} von {limit} Container-Minuten in diesem Monat im {plan}-Tarif verbraucht. Weitere Minuten verbrauchen KI-Credits, und Cloud-Läufe stoppen, wenn die Credits bei null sind. Kaufe Credits oder upgrade deinen Tarif, damit Agenten weiterlaufen.",
       "onPremNote": "On-Prem- und VS-Code-Läufe sind nicht betroffen.",
       "upgrade": "Upgrade"
     }
@@ -14681,8 +14750,8 @@
     },
     "autonomyPaused": {
       "title": "Autonome Verwaltung pausiert",
-      "daily": "Dieser Arbeitsbereich hat sein tägliches Token-Limit erreicht, daher sind der automatische Manager und die Agenten pausiert, bis es zurückgesetzt wird. Bis dahin wird das Backlog nicht neu priorisiert, nicht zugewiesene Arbeit nicht verteilt oder gestartet, und der Evermind lernt nicht aus neuen Ausführungen. Du kannst den Manager unten weiterhin manuell ausführen. Führe ein Upgrade deines Tarifs für ein höheres tägliches Kontingent durch.",
-      "monthly": "Dieser Arbeitsbereich hat sein monatliches Token-Kontingent erreicht, daher sind der automatische Manager und die Agenten pausiert, bis es zurückgesetzt wird. Bis dahin wird das Backlog nicht neu priorisiert, nicht zugewiesene Arbeit nicht verteilt oder gestartet, und der Evermind lernt nicht aus neuen Ausführungen. Du kannst den Manager unten weiterhin manuell ausführen. Führe ein Upgrade deines Tarifs für ein höheres monatliches Kontingent durch."
+      "daily": "Dieser Arbeitsbereich hat sein tägliches KI-Limit erreicht, daher sind der automatische Manager und die Agenten pausiert, bis es zurückgesetzt wird. Bis dahin wird das Backlog nicht neu priorisiert, nicht zugewiesene Arbeit nicht verteilt oder gestartet, und der Evermind lernt nicht aus neuen Ausführungen. Du kannst den Manager unten weiterhin manuell ausführen. Kaufe KI-Credits oder upgrade deinen Tarif, um weiterzumachen.",
+      "monthly": "Dieser Arbeitsbereich hat alle KI-Credits für diesen Zeitraum aufgebraucht, daher sind der automatische Manager und die Agenten pausiert, bis sie sich erneuern. Bis dahin wird das Backlog nicht neu priorisiert, nicht zugewiesene Arbeit nicht verteilt oder gestartet, und der Evermind lernt nicht aus neuen Ausführungen. Du kannst den Manager unten weiterhin manuell ausführen. Kaufe KI-Credits oder upgrade deinen Tarif, um weiterzumachen."
     },
     "runNow": "Manager jetzt ausführen",
     "running": "Wird verwaltet…",
@@ -17256,30 +17325,6 @@
         "summaryCustom": "{value} Tokens / Tag",
         "suffix": "Tokens / Tag",
         "placeholder": "z. B. 250000"
-      },
-      "overflowCap": {
-        "label": "Finanziertes Überlauflimit",
-        "summaryPlanDefault": "Tarifstandard (kostenlos $0,50/Tag · Pro unbegrenzt)",
-        "summaryUnlimited": "Unbegrenzt (Prüfung übersprungen)",
-        "summaryCustom": "${value} / Tag",
-        "suffix": "/ Tag",
-        "placeholder": "z. B. 0,50"
-      },
-      "premiumCap": {
-        "label": "Tägliches Premium-Limit",
-        "summaryPlanDefault": "Tarifstandard ($10,00/Tag)",
-        "summaryUnlimited": "Unbegrenzt (Prüfung übersprungen)",
-        "summaryCustom": "${value} / Tag",
-        "suffix": "/ Tag",
-        "placeholder": "z. B. 10"
-      },
-      "imageCredits": {
-        "label": "Tägliche Bild-Credits",
-        "summaryPlanDefault": "Tarifstandard wird verwendet (kostenlos 10 · Pro 1000)",
-        "summaryUnlimited": "Unbegrenzt (Prüfung übersprungen)",
-        "summaryCustom": "{value} Bilder / Tag",
-        "suffix": "Bilder / Tag",
-        "placeholder": "z. B. 100"
       },
       "premiumOverride": {
         "title": "Premium-Routing",
@@ -29039,7 +29084,7 @@
       "engineLabel": "Engine",
       "engineCloud": "Cloud-Video",
       "engineDevice": "Auf diesem Gerät",
-      "engineCloudHint": "Echte Videoclips, gerendert von gehosteten Modellen. Verbraucht dein tägliches Videoguthaben.",
+      "engineCloudHint": "Echte Videoclips, gerendert von gehosteten Modellen. Jeder Clip verbraucht KI-Credits; die Schätzung wird vor dem Start angezeigt.",
       "engineDeviceHint": "Bilder werden in diesem Browser auf deiner eigenen GPU erzeugt. Kostenlos, privat, geringere Qualität.",
       "cloudNeedsAccount": "Cloud-Video erfordert ein kostenloses Konto.",
       "aspectLabel": "Format",

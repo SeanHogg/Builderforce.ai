@@ -22,6 +22,13 @@ import { parsePlan } from '../../domain/tenant/effectivePlan';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { MILLICENTS_PER_USD } from '../../domain/shared/money';
 import { HOUR_MS } from '../../domain/shared/time';
+import {
+  ANTHROPIC_CLAUDE_OPUS_4,
+  ANTHROPIC_CLAUDE_OPUS_4_1,
+  OPENAI_GPT_4O,
+  OPENAI_O1,
+  OPENAI_O3,
+} from '../llm/vendors/openRouterModelIds';
 
 /**
  * A few models that are notably more expensive than a free coder. When today's
@@ -29,11 +36,11 @@ import { HOUR_MS } from '../../domain/shared/time';
  * toward the cheaper option. Kept tiny + deterministic — no catalog lookup.
  */
 const EXPENSIVE_MODELS: ReadonlyArray<string> = [
-  'anthropic/claude-opus-4',
-  'anthropic/claude-opus-4-1',
-  'openai/gpt-4o',
-  'openai/o1',
-  'openai/o3',
+  ANTHROPIC_CLAUDE_OPUS_4,
+  ANTHROPIC_CLAUDE_OPUS_4_1,
+  OPENAI_GPT_4O,
+  OPENAI_O1,
+  OPENAI_O3,
 ];
 
 /** The cheaper coder we point people at when the top model is expensive. */

@@ -15,6 +15,9 @@
  * modal, and none of them starts showing it for a purchase.
  */
 
+import { isPlanLimitCode, type PlanLimitAction, type PlanLimitUnit } from '@builderforce/spend-contract';
+import { openPlanLimitWall } from './planLimitWallStore';
+
 export type UpgradeTargetPlan = 'pro' | 'teams';
 
 /** The plan to offer someone on `currentPlan`: Teams once they are on Pro, Pro otherwise. */
@@ -32,9 +35,22 @@ export interface PlanLimitPayload {
   /** The plan that unlocks what was refused, when one specific plan does. */
   requiredPlan?: string;
   feature?: string;
+  /** The refusal contract's fields (`PlanLimitRefusal`), present when `code` is a `PlanLimitCode`. */
+  plan?: string;
+  used?: number;
+  limit?: number;
+  unit?: PlanLimitUnit;
+  resetsAt?: string;
+  actions?: PlanLimitAction[];
 }
 
 export class PlanLimitError extends Error {
+  readonly used: number | undefined;
+  readonly limit: number | undefined;
+  readonly unit: PlanLimitUnit | undefined;
+  readonly resetsAt: string | undefined;
+  /** What the wall offers; empty for a legacy refusal (the wall then offers Upgrade). */
+  readonly actions: readonly PlanLimitAction[];
   readonly currentPlan: string;
   readonly upgradeRequired: true;
   readonly code: string | undefined;
@@ -45,7 +61,12 @@ export class PlanLimitError extends Error {
   constructor(payload: PlanLimitPayload) {
     super(payload.error || 'Plan limit reached');
     this.name = 'PlanLimitError';
-    this.currentPlan = payload.currentPlan ?? 'free';
+    this.currentPlan = payload.currentPlan ?? payload.plan ?? 'free';
+    this.used = payload.used;
+    this.limit = payload.limit;
+    this.unit = payload.unit;
+    this.resetsAt = payload.resetsAt;
+    this.actions = Array.isArray(payload.actions) ? payload.actions : [];
     this.upgradeRequired = true;
     this.code = payload.code;
     this.requiredPlan = payload.requiredPlan === 'pro' || payload.requiredPlan === 'teams' ? payload.requiredPlan : undefined;
@@ -109,5 +130,9 @@ export async function planLimitErrorFromResponse(
     return Object.defineProperty(new PlanLimitError({ error: '' }), 'cause', { value: cause });
   }
   if (body.checkoutRequired) return new PurchaseRequiredError(body);
-  return new PlanLimitError(body);
+  const refusal = new PlanLimitError(body);
+  // The API client's interception: a 402 carrying a `PlanLimitCode` opens the ONE wall, wherever it
+  // was raised. Callers that catch it may open it again — the store is idempotent per error.
+  if (isPlanLimitCode(refusal.code)) openPlanLimitWall(refusal);
+  return refusal;
 }

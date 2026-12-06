@@ -9,6 +9,7 @@ import { type ViewMode } from '@/components/ViewToggle';
 import { tableWrapStyle, tableStyle, theadRowStyle, thStyle, trStyle, tdStyle, tdMutedStyle } from '@/components/dataTableStyles';
 import { SkeletonGrid } from './SkeletonGrid';
 import { Select } from '@/components/Select';
+import { upgradeHref } from '@/lib/upgradeHref';
 import {
   getModelCatalog,
   formatPricePerMillion,
@@ -160,7 +161,7 @@ function ModelDetail({ record }: { record: ModelRecord }) {
           <p style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', margin: 0 }}>{t('detail.routedBlurb')}</p>
         )}
         <Link
-          href={record.isBuilderforce ? (record.ctaHref ?? '/register') : '/pricing?upgrade=pro'}
+          href={record.isBuilderforce ? (record.ctaHref ?? '/register') : upgradeHref('pro')}
           className="btn btn-primary"
           style={{ textDecoration: 'none', padding: '10px 20px', alignSelf: 'flex-start' }}
         >

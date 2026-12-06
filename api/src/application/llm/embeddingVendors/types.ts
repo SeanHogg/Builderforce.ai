@@ -86,6 +86,13 @@ export interface EmbeddingVendorModelEntry {
   /** Output vector width. Vectors of different widths (or from different models) are
    *  never comparable — a store that persists vectors must pin ONE model. */
   dimensions?: number;
+  /**
+   * List price in USD per million INPUT tokens (embeddings have no output). 0 = a free tier
+   * (costs nothing, so debits nothing); omitted = priced by the price book like any model.
+   * The recorded row cost is derived from this by `embeddingCost.ts`, and the credit debit
+   * follows from the row (`chargeFor`).
+   */
+  inputUsdPerMillionTokens?: number;
 }
 
 export interface EmbeddingVendorModule {

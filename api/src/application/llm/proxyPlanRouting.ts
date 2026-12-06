@@ -36,8 +36,14 @@ import type { ProductName } from './proxyTypes';
 export function resolveRouting(
   effectivePlan: EffectivePlan,
   premiumOverride: boolean,
+  opts?: {
+    /** Auto: route to the free vendor tiers only, even for a paid plan (its credits are
+     *  spent — `CreditPolicy.autoOnly`). Wins over `premiumOverride`: a comped tenant
+     *  with no credits still gets Auto, never a funded pool. */
+    autoOnly?: boolean;
+  },
 ): { productName: ProductName; modelPool: readonly string[]; vendorCallTimeoutMs?: number } {
-  if (premiumOverride) {
+  if (premiumOverride && !opts?.autoOnly) {
     return {
       productName: 'builderforceLLMPro',
       modelPool: PREMIUM_PRIORITY_POOL,
@@ -45,10 +51,11 @@ export function resolveRouting(
     };
   }
   const productName: ProductName =
-    effectivePlan === 'teams' ? 'builderforceLLMTeams'
+    premiumOverride ? 'builderforceLLMPro'
+    : effectivePlan === 'teams' ? 'builderforceLLMTeams'
     : effectivePlan === 'pro' ? 'builderforceLLMPro'
     :                            'builderforceLLM';
-  if (!isPaidPlan(effectivePlan)) {
+  if (opts?.autoOnly || !isPaidPlan(effectivePlan)) {
     // Free pool fails fast (15s/attempt) so it reaches the guaranteed paid
     // backstop within the caller's deadline. Paid plans keep the default budget.
     return { productName, modelPool: FREE_MODEL_POOL, vendorCallTimeoutMs: FREE_VENDOR_CALL_TIMEOUT_MS };
@@ -60,8 +67,12 @@ export function productNameForPlan(effectivePlan: EffectivePlan, premiumOverride
   return resolveRouting(effectivePlan, premiumOverride).productName;
 }
 
-export function modelPoolForPlan(effectivePlan: EffectivePlan, premiumOverride = false): readonly string[] {
-  return resolveRouting(effectivePlan, premiumOverride).modelPool;
+export function modelPoolForPlan(
+  effectivePlan: EffectivePlan,
+  premiumOverride = false,
+  opts?: { autoOnly?: boolean },
+): readonly string[] {
+  return resolveRouting(effectivePlan, premiumOverride, opts).modelPool;
 }
 
 /**
@@ -72,8 +83,12 @@ export function modelPoolForPlan(effectivePlan: EffectivePlan, premiumOverride =
  * Consumed by `/llm/v1/models` (the cloud-agent picker) AND `codingDefaultForPlan`
  * (the cloud runtime default) so the picker and the runtime never diverge.
  */
-export function codingModelsForPlan(effectivePlan: EffectivePlan, premiumOverride = false): string[] {
-  const pool = new Set(modelPoolForPlan(effectivePlan, premiumOverride));
+export function codingModelsForPlan(
+  effectivePlan: EffectivePlan,
+  premiumOverride = false,
+  opts?: { autoOnly?: boolean },
+): string[] {
+  const pool = new Set(modelPoolForPlan(effectivePlan, premiumOverride, opts));
   return CODING_MODEL_POOL.filter((m) => pool.has(m));
 }
 
@@ -96,7 +111,7 @@ export function codingDefaultForPlan(effectivePlan: EffectivePlan, premiumOverri
  *     `cerebras/*`, …) — those are plan-pool or BYO paths, not premium;
  *   • `:free` OpenRouter ids — the free tier;
  *   • ids already in the plan's auto-route pool (the curated PREMIUM coders like
- *     `anthropic/claude-sonnet-5` a paid plan already reaches for free).
+ *     the OpenRouter Claude Sonnet coder a paid plan already reaches for free).
  * Everything else that resolves to the OpenRouter vendor is the premium long tail.
  *
  * The RULE is `@builderforce/model-catalog`'s `isPremiumModelSelection` (the browser picker

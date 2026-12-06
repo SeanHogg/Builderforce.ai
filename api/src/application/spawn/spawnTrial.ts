@@ -1,5 +1,5 @@
 /**
- * THE SPAWN FREE TRIAL — seven days, the free plan's tokens, no card, once per person.
+ * THE SPAWN FREE TRIAL — seven days, a small credit grant, no card, once per person.
  *
  * A player who has cleared the age line can start it from their account page by
  * naming a grown-up's email. Starting it:
@@ -8,8 +8,8 @@
  *      grown-up has not already been given one for another account;
  *   2. writes the workspace's membership as `trial` with the week's window — the
  *      record that also stops this workspace ever trialling again;
- *   3. credits `SPAWN_TRIAL_TOKENS` (Builderforce's free-plan monthly allowance) to
- *      the Spawn wallet under a per-workspace reference, so a retry cannot double it;
+ *   3. credits `SPAWN_TRIAL_CREDITS` to
+ *      the AI-credit wallet under a per-workspace reference, so a retry cannot double it;
  *   4. emails the grown-up, with the link that lets them join without the
  *      player's password (`spawnParentLink.ts`).
  *
@@ -18,7 +18,7 @@
  * end — each at most once, and persists `trial_ended`. Joining at any point is the
  * ordinary membership checkout; the trial record stays on the row.
  *
- * Unused trial tokens stay in the wallet after the week, spendable once the
+ * Unused trial credits stay in the wallet after the week, spendable once the
  * workspace joins — the same "credit does not expire" rule as every prepaid wallet.
  */
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -29,7 +29,7 @@ import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { sendSpawnParentEmail } from '../../infrastructure/email/spawnParentEmail';
 import { sendLifecycleEmail } from '../email/sendEmail';
-import { SPAWN_PLAN, SPAWN_TRIAL_DAYS, SPAWN_TRIAL_TOKENS, TYPICAL_BUILD_TOKENS } from './spawnCatalog';
+import { SPAWN_PLAN, SPAWN_TRIAL_DAYS, SPAWN_TRIAL_CREDITS, TYPICAL_BUILD_CREDITS } from './spawnCatalog';
 import { assertSpawnAge } from './spawnAge';
 import { SpawnError } from './spawnErrors';
 import {
@@ -37,7 +37,7 @@ import {
   type SpawnMembership, type SpawnTrial, type SpawnTrialNotice,
 } from './spawnMembership';
 import { spawnParentUrl } from './spawnParentLink';
-import { spawnWallet } from './spawnWallet';
+import { aiCreditsWallet } from '../credits/creditLedger';
 import { DAY_MS } from '../../domain/shared/time';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -52,8 +52,8 @@ export interface SpawnTrialView {
   daysLeft: number | null;
   parentEmail: string | null;
   days: number;
-  tokens: number;
-  /** About how many builds the trial's tokens make — the estimate the pack cards use. */
+  credits: number;
+  /** About how many builds the trial's credits make — the estimate the pack cards use. */
   builds: number;
 }
 
@@ -77,8 +77,8 @@ export function spawnTrialView(membership: SpawnMembership, personUsed: boolean,
     daysLeft: live && trial ? Math.max(0, Math.ceil((Date.parse(trial.endsAt) - now.getTime()) / DAY_MS)) : null,
     parentEmail: trial?.parentEmail ?? null,
     days: SPAWN_TRIAL_DAYS,
-    tokens: SPAWN_TRIAL_TOKENS,
-    builds: Math.floor(SPAWN_TRIAL_TOKENS / TYPICAL_BUILD_TOKENS),
+    credits: SPAWN_TRIAL_CREDITS,
+    builds: Math.floor(SPAWN_TRIAL_CREDITS / TYPICAL_BUILD_CREDITS),
   };
 }
 
@@ -127,8 +127,8 @@ async function sendTrialNotice(
       endDate: new Intl.DateTimeFormat(ctx.locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(trial.endsAt)),
       daysLeft: Math.max(0, Math.ceil((Date.parse(trial.endsAt) - now.getTime()) / DAY_MS)),
       trialDays: SPAWN_TRIAL_DAYS,
-      tokens: number.format(SPAWN_TRIAL_TOKENS),
-      builds: number.format(Math.floor(SPAWN_TRIAL_TOKENS / TYPICAL_BUILD_TOKENS)),
+      credits: number.format(SPAWN_TRIAL_CREDITS),
+      builds: number.format(Math.floor(SPAWN_TRIAL_CREDITS / TYPICAL_BUILD_CREDITS)),
       price: new Intl.NumberFormat(ctx.locale, { style: 'currency', currency: SPAWN_PLAN.currency }).format(SPAWN_PLAN.monthlyCents / 100),
       parentUrl,
     }, ctx.unsubscribeUrl, ctx.locale);
@@ -177,11 +177,11 @@ export async function startSpawnTrial(
     sent: [],
   };
   await writeMembership(db, env, input.tenantId, { status: 'trial', trial });
-  await spawnWallet.credit(db, env, {
+  await aiCreditsWallet.credit(db, env, {
     tenantId: input.tenantId,
-    amount: SPAWN_TRIAL_TOKENS,
+    amount: SPAWN_TRIAL_CREDITS,
     reference: `spawn:trial:t:${input.tenantId}`,
-    memo: 'Free trial tokens',
+    memo: 'Free trial credits',
     metadata: { kind: 'trial', userId: input.userId },
   });
 

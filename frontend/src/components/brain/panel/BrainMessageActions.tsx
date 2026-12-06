@@ -1,4 +1,5 @@
 import { ChatMessageActions } from '@/components/ChatMessageActions';
+import { RunCredits } from '@/components/RunCredits';
 import { CapabilityArtifactNotice } from '@/components/brain/CapabilityArtifactNotice';
 import { TurnChangesCard } from '@/components/brain/TurnChangesCard';
 import { isModelReply, isStepMessage, parseSuggestedActions, type SuggestedAction, type useBrainConversation } from '@/lib/brain';
@@ -20,6 +21,7 @@ export function BrainMessageActions({ msg, conv, projectId, capability, chatTitl
   const lastAssistantId = [...conv.messages].reverse().find(isModelReply)?.id;
   return (
     <>
+      <RunCredits credits={msg.creditsCharged} auto={msg.auto} style={{ flexBasis: '100%', fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }} />
       {/* What this turn changed in the project beside the chat, under its last reply. */}
       <TurnChangesCard messages={conv.messages} replyId={msg.id} projectId={projectId} />
       {suggestions && suggestions.length > 0 && onRunSuggestion && (

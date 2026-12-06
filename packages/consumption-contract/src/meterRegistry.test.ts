@@ -33,7 +33,14 @@ describe('METER_REGISTRY', () => {
   it('looks a definition up by key and misses on an unknown key', () => {
     expect(meterDefinition('ingestion')?.unitKind).toBe('bytes');
     expect(meterDefinition('unknown_future_meter')).toBeUndefined();
-    expect(knownMeterDefinition('ai_tokens').unit).toBe('tokens');
+    expect(knownMeterDefinition('ai_credits').unit).toBe('credits');
+  });
+
+  it('regression: the allowance meters are credits and container minutes, not tokens and sandbox runs', () => {
+    expect(knownMeterDefinition('ai_credits')).toMatchObject({ unit: 'credits', unitKind: 'credits', period: 'monthly' });
+    expect(knownMeterDefinition('container_minutes')).toMatchObject({ unit: 'minutes', unitKind: 'minutes', period: 'monthly' });
+    expect(meterDefinition('ai_tokens')).toBeUndefined();
+    expect(meterDefinition('stage_sandbox_runs')).toBeUndefined();
   });
 });
 
@@ -42,9 +49,9 @@ describe('orderMeters', () => {
     const ordered = orderMeters([
       { key: 'zzz_future' },
       { key: 'ingestion' },
-      { key: 'ai_tokens' },
+      { key: 'ai_credits' },
       { key: 'aaa_future' },
     ]).map((meter) => meter.key);
-    expect(ordered).toEqual(['ai_tokens', 'ingestion', 'zzz_future', 'aaa_future']);
+    expect(ordered).toEqual(['ai_credits', 'ingestion', 'zzz_future', 'aaa_future']);
   });
 });

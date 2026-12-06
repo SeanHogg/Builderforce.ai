@@ -17,10 +17,10 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
-import { usageDatabaseOf } from '../llm/usageLedger';
+import { recordUsageRow } from '../llm/usageLedger';
+import { voiceCostMillicents } from '../credits/mediaCost';
 import type { Env } from '../../env';
 import {
-  llmUsageLog,
   studioVoiceClones,
   studioVoiceovers,
 } from '../../infrastructure/database/schema';
@@ -92,12 +92,6 @@ async function computeCacheKey(
 ): Promise<string> {
   const material = `${tenantId}\u0000${cloneId}\u0000${normalizeText(text)}\u0000${speed}\u0000${language}`;
   return sha256Hex(material);
-}
-
-/** Millicents-per-second synthesis cost basis (env override, default 5 ≈ $0.05/min). */
-function costPerSecondMillicents(env: Env): number {
-  const parsed = Number(env.VOICE_CLONE_COST_MC_PER_SEC);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 5;
 }
 
 /**
@@ -187,7 +181,7 @@ async function loadOrSynthesize(
     customMetadata: { cloneId: String(clone.id), tenantId: String(clone.tenantId) },
   });
 
-  const cost = Math.ceil(out.durationMs / 1000) * costPerSecondMillicents(env);
+  const cost = voiceCostMillicents(env, Math.ceil(out.durationMs / 1000));
 
   // Insert the voiceover row; onConflictDoNothing makes concurrent identical
   // requests converge (the loser reads the winner's row, below).
@@ -258,10 +252,10 @@ async function loadOrSynthesize(
   }
 
   // We are the synthesizer of record — bill the per-second cost to the ledger.
-  // Synthesis is priced per second of audio, not by tokens, so we stamp
-  // costUsdMillicents directly (recordUsageRow prices from the LLM catalog,
-  // which has no entry for synthesis) on the same canonical ledger table.
-  await meterSynthesis(db, params, clone.id, out.durationMs, cost);
+  // Synthesis is priced per second of audio, not by tokens, so the row carries its
+  // real cost (`costUsdMillicentsOverride`) through the canonical usage writer, whose
+  // debit turns it into credits.
+  await meterSynthesis(db, env, params, clone.id, out.durationMs, cost);
 
   return {
     voiceoverId: inserted[0]?.id ?? 0,
@@ -282,33 +276,23 @@ async function withdrawVoiceover(db: Db, env: Env, voiceoverId: number, audioKey
   }
 }
 
-/** Best-effort ledger insert for a synthesis charge — never fails the request. */
+/** Best-effort ledger write for a synthesis charge — `recordUsageRow` never fails the request. */
 async function meterSynthesis(
   db: Db,
+  env: Env,
   params: SynthesizeParams,
   cloneId: number,
   durationMs: number,
   costUsdMillicents: number,
 ): Promise<void> {
-  try {
-    await usageDatabaseOf(db).insert(llmUsageLog).values({
-      tenantId: params.tenantId,
-      userId: params.userId,
-      llmProduct: 'voice_clone',
-      model: 'voice_clone_synthesis',
-      useCase: 'voice_clone_synthesis',
-      promptTokens: 0,
-      completionTokens: 0,
-      totalTokens: 0,
-      // jsonb column typed as a record — the object goes in as an object. Stringifying
-      // it stored a JSON string inside the jsonb, which every metadata reader then
-      // received as a string rather than the record it declares.
-      metadata: { cloneId, durationMs },
-      costUsdMillicents,
-    });
-  } catch (error) {
-    /* metering must never fail the synthesis request */
-  
-    reportCaughtError(error, { source: "application/studio/voiceCloneService.ts", operation: "meterSynthesis" });
-  }
+  await recordUsageRow(db, env, {
+    tenantId: params.tenantId,
+    userId: params.userId,
+    llmProduct: 'voice_clone',
+    model: 'voice_clone_synthesis',
+    useCase: 'voice_clone_synthesis',
+    usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    costUsdMillicentsOverride: costUsdMillicents,
+    metadata: { cloneId, durationMs },
+  });
 }

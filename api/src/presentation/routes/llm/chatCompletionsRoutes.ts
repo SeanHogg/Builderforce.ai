@@ -38,7 +38,8 @@ import { isArcStage } from '@builderforce/workload';
 import { resolveCallerAttribution, resolveUsageSurface } from './gatewayGuards';
 import { readIdempotencyKey, runPreDispatchGates, storeIdempotentResponse } from './preDispatchGates';
 import { proxyCompletionOptions } from './proxyCompletionOptions';
-import { buildCompletionEnvelope, buildCompletionHeaders, stampTraceIdOnError } from './chatCompletionResponse';
+import { buildCompletionEnvelope, buildCompletionHeaders, creditsChargedOfResult, CREDITS_CHARGED_HEADER, stampTraceIdOnError } from './chatCompletionResponse';
+import { releaseHoldInBackground } from './creditGate';
 import { handleGuestChat } from './guestChat';
 import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
 
@@ -118,7 +119,11 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     // the ONE sequence `/v1/messages` runs too (`preDispatchGates`).
     const gates = await runPreDispatchGates(c, access, body, { byoVendors, idempotencyKey });
     if ('blocked' in gates) return gates.blocked;
-    const { premiumSelected, pinnedModel, caps: capResult } = gates;
+    const { premiumSelected, pinnedModel, caps: capResult, creditHoldId, creditPolicy } = gates;
+    // How the gateway routed + metered this call — what the usage row alone cannot say.
+    const creditRoute = { freeRoute: creditPolicy.autoOnly, unmetered: creditPolicy.unmetered };
+    // A hold the call placed is given back whenever no usage row will settle it.
+    const releaseHold = (): void => releaseHoldInBackground(c, access.tenantId, creditHoldId);
 
     const llmProduct = productNameForPlan(access.effectivePlan, access.premiumOverride);
     // Premium override forces the Pro OpenRouter key path; otherwise plan-driven.
@@ -127,6 +132,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     // Validate required key for the active plan up-front so callers get a clear 503.
     const requiredKey = isPro ? c.env.OPENROUTER_API_KEY_PRO ?? c.env.OPENROUTER_API_KEY : c.env.OPENROUTER_API_KEY;
     if (!requiredKey && !tenantCanSelfFund(tenantCreds)) {
+      releaseHold();
       return c.json({
         error: isPro
           ? 'LLM proxy not configured (missing OPENROUTER_API_KEY_PRO or OPENROUTER_API_KEY)'
@@ -144,10 +150,11 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
       ? bodyAny.routingMode
       : undefined;
     if (bodyAny.routingMode != null && routingMode == null) delete bodyAny.routingMode;
-    // Overflow cap, host egress, funding order, credentials — built ONE way for every
-    // completion surface (`proxyCompletionOptions`).
+    // Credit policy (Auto-only / no paid overflow), host egress, funding order, credentials —
+    // built ONE way for every completion surface (`proxyCompletionOptions`).
     const proxyOptions = await proxyCompletionOptions(c, access, tenantCreds, byoVendors, {
       source: 'presentation/routes/llm/chatCompletionsRoutes.ts',
+      creditPolicy,
       ...(routingMode ? { routingMode } : {}),
     });
     // What kind of call this is, for the usage row — validated so a client can never write
@@ -181,37 +188,43 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     // A cost-first call (explore / utility / verify) orders the pool by expected cost;
     // only that call pays for the (cached) price-book read.
     const prices = await pricesForCall(c.env, bodyRole, bodyAny.arcStage);
-    const result = await service.complete(body, undefined, traceId, undefined, {
-      estimatedTokens,
-      ...(roleStats ? { roleStats } : {}),
-      ...(prices ? { prices } : {}),
-      // Permission to cache, scoped (`cacheScope.ts`) to the caller's principal + role
-      // and the project the turn is attributed to. The proxy still applies its own
-      // eligibility (idempotent useCase, low temperature, no tools, not streaming).
-      responseCache: {
-        tenantId: access.tenantId,
-        projectId: workHints.projectId ?? null,
-        principal: {
-          userId: access.userId,
-          agentHostId: access.agentHostId,
-          apiKeyId: access.tenantApiKeyId,
-          role: access.role,
+    let result: Awaited<ReturnType<typeof service.complete>>;
+    try {
+      result = await service.complete(body, undefined, traceId, undefined, {
+        estimatedTokens,
+        ...(roleStats ? { roleStats } : {}),
+        ...(prices ? { prices } : {}),
+        // Permission to cache, scoped (`cacheScope.ts`) to the caller's principal + role
+        // and the project the turn is attributed to. The proxy still applies its own
+        // eligibility (idempotent useCase, low temperature, no tools, not streaming).
+        responseCache: {
+          tenantId: access.tenantId,
+          projectId: workHints.projectId ?? null,
+          principal: {
+            userId: access.userId,
+            agentHostId: access.agentHostId,
+            apiKeyId: access.tenantApiKeyId,
+            role: access.role,
+          },
         },
-      },
-    });
+      });
+    } catch (error) { /* a thrown dispatch writes no usage row: give the hold back, then fail as before */
+      releaseHold();
+      throw error;
+    }
     // An UNDISPATCHED answer (a cache hit, or the deterministic step — D7) is never
     // metered as spend (that would invent usage every rollup then sums); a cache hit is
     // only recorded as the call it saved. ONE predicate names every undispatched outcome.
     const cacheHit = isUndispatchedOutcome(result.outcome);
+    // No usage row settles an undispatched answer, and a failed dispatch charges nothing:
+    // either way the call's hold goes back to the wallet.
+    if (cacheHit || !result.response.ok) releaseHold();
 
-    // Did the PREMIUM model the tenant selected actually serve this turn? Only then
-    // does the flat 1¢ surcharge apply — if the cascade failed over to a plan-pool
-    // model, the tenant gets plan pricing and no surcharge (they didn't get premium).
+    // Did the PREMIUM model the tenant selected actually serve this turn? (usage-row stamp)
     const premiumServed = premiumSelected && result.resolvedModel === pinnedModel;
-    const platformSurcharge = premiumServed || result.platformSurcharge === true;
 
     const upstreamHeaders = await buildCompletionHeaders(c, {
-      access, result, traceId, llmProduct, premiumServed, byoVendors, tenantCreds,
+      access, result, traceId, llmProduct, byoVendors, tenantCreds,
       body: body as { tools?: unknown }, caps: capResult,
     });
 
@@ -236,8 +249,8 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
       paidOverflow: result.paidOverflow,
       byo: result.byoFunded ?? false,
       byoProvider: byoProviderStamp(result),
-      premiumSurcharge: platformSurcharge,
       premium: premiumServed,
+      creditHoldId, creditRoute,
       ...readUsageRunTelemetry((name) => c.req.header(name), bodyAny),
     };
     const traceBase = {
@@ -318,9 +331,15 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
       responseBody: upstream, errorMessage: traceErrorMessage,
     });
 
+    // What this answer settles for, in credits — the usage-row debit's own rule. A STREAM
+    // has no total until it ends, so only this non-streaming path reports it.
+    const creditsCharged = await creditsChargedOfResult(c.env, {
+      plan: access.effectivePlan, result, surface: resolveUsageSurface(c, access), route: creditRoute, dispatched: !cacheHit,
+    });
+    c.header(CREDITS_CHARGED_HEADER, String(creditsCharged));
     const responseEnvelope = buildCompletionEnvelope(c, {
-      upstream, access, result, traceId, llmProduct, platformSurcharge,
-      callerUseCase, callerMetadata, caps: capResult,
+      upstream, access, result, traceId, llmProduct,
+      callerUseCase, callerMetadata, caps: capResult, creditsCharged,
     });
     const responseStatus = result.response.status as 200;
     // Cache the successful body so a retry with the same Idempotency-Key REPLAYS

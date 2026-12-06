@@ -30,10 +30,12 @@ export interface MeterDefinition {
 }
 
 export const METER_REGISTRY = [
-  { key: 'ai_tokens', unit: 'tokens', unitKind: 'count', period: 'monthly', labelKey: 'usageMeter.meter.ai_tokens' },
+  { key: 'ai_credits', unit: 'credits', unitKind: 'credits', period: 'monthly', labelKey: 'usageMeter.meter.ai_credits' },
+  { key: 'container_minutes', unit: 'minutes', unitKind: 'minutes', period: 'monthly', labelKey: 'usageMeter.meter.container_minutes' },
   { key: 'cloud_runs', unit: 'runs', unitKind: 'count', period: 'monthly', labelKey: 'usageMeter.meter.cloud_runs' },
-  { key: 'stage_sandbox_runs', unit: 'sandbox_runs', unitKind: 'count', period: 'monthly', labelKey: 'usageMeter.meter.stage_sandbox_runs' },
   { key: 'ingestion', unit: 'bytes', unitKind: 'bytes', period: 'monthly', labelKey: 'usageMeter.meter.ingestion' },
+  // A SNAPSHOT, not a flow: the newest `tenant_storage_usage` measurement against the plan allowance. 'monthly' only because every meter declares a period; it never resets.
+  { key: 'data_storage', unit: 'bytes', unitKind: 'bytes', period: 'monthly', labelKey: 'usageMeter.meter.data_storage' },
   { key: 'error_events', unit: 'events', unitKind: 'count', period: 'monthly', labelKey: 'usageMeter.meter.error_events' },
   { key: 'outbound_fetches', unit: 'fetches', unitKind: 'count', period: 'monthly', labelKey: 'usageMeter.meter.outbound_fetches' },
   { key: 'feedback_submissions', unit: 'submissions', unitKind: 'count', period: 'monthly', labelKey: 'usageMeter.meter.feedback_submissions' },

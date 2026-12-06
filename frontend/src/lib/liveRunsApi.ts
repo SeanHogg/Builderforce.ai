@@ -27,6 +27,8 @@ export interface ActiveRun {
   startedAt: string | null;
   createdAt: string;
   kind: 'cloud' | 'on-prem';
+  /** AI credits this run has charged so far (the API's figure); absent or 0 shows nothing. */
+  creditsCharged?: number;
   /** Elapsed at the moment the server answered — add {@link LiveRunsSnapshot.receivedAt} drift for "now". */
   elapsedMs: number | null;
 }

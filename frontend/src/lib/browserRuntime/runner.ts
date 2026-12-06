@@ -9,11 +9,12 @@
  * concrete transport (transport.ts) is backed by the API client. The transport
  * boundary is the only thing that touches the network.
  */
-import { isToolsUnsupported, runWithTools, type BrowserToolHost, type ModelTurn, type ModelTurnCall } from './toolLoop';
+import { defaultModelFor } from '@builderforce/model-catalog';
+import { isToolsUnsupported,runWithTools, type BrowserToolHost, type ModelTurn, type ModelTurnCall } from './toolLoop';
 
 export interface ClaimedDispatch {
   dispatchId: string;
-  /** The agent's own model, e.g. 'anthropic/claude-3-haiku'. */
+  /** The agent's own model, as a gateway id (`<vendor>/<model>`). */
   model: string | null;
   role: string;
   input: string | null;
@@ -69,7 +70,7 @@ export interface BrowserRuntimeTransport {
 export type RunOutcome = 'idle' | 'completed' | 'failed';
 
 /** Default model used when an assignment did not pin one. */
-export const DEFAULT_BROWSER_MODEL = 'anthropic/claude-3-haiku';
+export const DEFAULT_BROWSER_MODEL = defaultModelFor('browserAgent');
 
 /**
  * Claim and run exactly one dispatch. Returns:

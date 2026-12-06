@@ -31,7 +31,8 @@ describe('resolveMeterLimits', () => {
 
   it('reports real free-plan caps when there is no superadmin', () => {
     const limits = resolveMeterLimits({ ...free, isSuperadmin: false });
-    expect(limits.tokens).toBeGreaterThan(0);
+    expect(limits.aiCredits).not.toBe(-1);
+    expect(limits.containerMinutes).not.toBe(-1);
     expect(limits.cloudRuns).toBeGreaterThan(0);
     expect(limits.feedbackSubmissions).toBeGreaterThan(0);
   });
@@ -40,11 +41,24 @@ describe('resolveMeterLimits', () => {
     allUnlimited(resolveMeterLimits({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: -1, isSuperadmin: false }));
   });
 
-  it('lifts only the token axis for a positive token override', () => {
+  it('a positive token override lifts no meter: credits, minutes and every other axis stay capped', () => {
     const limits = resolveMeterLimits({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: 500_000, isSuperadmin: false });
-    expect(limits.tokens).toBe(-1);         // an explicit grant is not undercut by the monthly cap
+    expect(limits.aiCredits).not.toBe(-1);
+    expect(limits.containerMinutes).not.toBe(-1);
     expect(limits.ingestion).toBeGreaterThan(0);  // a different axis stays capped
     expect(limits.cloudRuns).toBeGreaterThan(0);
     expect(limits.feedbackSubmissions).toBeGreaterThan(0);
+  });
+
+  it('regression: credits and container minutes scale with the seats the workspace pays for', () => {
+    const pro = { effectivePlan: TenantPlan.PRO, tenantUsageOverride: null, isSuperadmin: false };
+    const one = resolveMeterLimits({ ...pro, seats: 1 });
+    const three = resolveMeterLimits({ ...pro, seats: 3 });
+    expect(one.aiCredits).toBeGreaterThan(0);
+    expect(three.aiCredits).toBe(one.aiCredits * 3);
+    expect(three.containerMinutes).toBe(one.containerMinutes * 3);
+    // Defaults to one seat, and never below it.
+    expect(resolveMeterLimits(pro).aiCredits).toBe(one.aiCredits);
+    expect(resolveMeterLimits({ ...pro, seats: 0 }).aiCredits).toBe(one.aiCredits);
   });
 });

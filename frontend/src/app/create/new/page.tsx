@@ -1,13 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
 import { startGuestCreationSession } from '@/lib/guestPromptCapture';
 import { startCreationSession } from '@/lib/canvas/startCreationSession';
-import { isPlanLimitError, type PlanLimitError } from '@/lib/planLimitError';
-import { UpgradeModal } from '@/components/UpgradeModal';
+import { usePlanLimitWall } from '@/components/usePlanLimitWall';
 import { getActiveGuestRoom } from '@/lib/guestRoomApi';
 import { GuestRoomJoinCard } from '@/components/guest/GuestRoomJoinCard';
 import { modelComparisonCanvasHref, readModelComparison } from '@/lib/modelComparisonRequest';
@@ -39,7 +38,8 @@ export default function NewCreationSessionPage() {
   const [initialPrompt, setInitialPrompt] = useState('');
   const [modelComparisonIds, setModelComparisonIds] = useState<string[]>([]);
   const [checkedInvite, setCheckedInvite] = useState(false);
-  const [planError, setPlanError] = useState<PlanLimitError | null>(null);
+  const leaveForLibrary = useCallback(() => router.replace('/create'), [router]);
+  const { report: reportPlanLimit } = usePlanLimitWall({ onClose: leaveForLibrary });
   const [starter, setStarter] = useState<ProjectTypeEntry>();
   const [kit, setKit] = useState<ReturnType<typeof canvasKitById>>();
   const [projectId, setProjectId] = useState<number>();
@@ -102,10 +102,10 @@ export default function NewCreationSessionPage() {
       })
       .catch((error: unknown) => {
         // A plan limit can still be thrown by a caller's own check; the board's own refusal arrives as a receipt.
-        if (isPlanLimitError(error)) setPlanError(error);
+        reportPlanLimit(error);
         setMessage('');
       });
-  }, [authReady, checkedInvite, hasTenant, initialPrompt, inviteCode, isAuthenticated, kit, modelComparisonIds, projectId, projectTypeText, router, starter, t]);
+  }, [reportPlanLimit, authReady, checkedInvite, hasTenant, initialPrompt, inviteCode, isAuthenticated, kit, modelComparisonIds, projectId, projectTypeText, router, starter, t]);
 
   if (inviteCode) {
     return (
@@ -121,6 +121,5 @@ export default function NewCreationSessionPage() {
 
   return <main style={{ minHeight: '70vh', display: 'grid', placeItems: 'center', color: 'var(--text-secondary)' }}>
     {message}
-    <UpgradeModal error={planError} onClose={() => { setPlanError(null); router.replace('/create'); }} />
   </main>;
 }

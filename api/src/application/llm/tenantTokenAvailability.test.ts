@@ -37,7 +37,7 @@ describe('getTenantTokenAvailability', () => {
     expect(a.hasTokens).toBe(true);
     expect(a.reason).toBeNull();
     expect(a.dailyLimit).toBe(-1);
-    expect(a.monthlyLimit).toBe(-1);
+    expect(a).not.toHaveProperty('monthlyLimit');
   });
 
   it('reports daily_exhausted when today usage is at/over an explicit daily grant', async () => {
@@ -86,7 +86,6 @@ describe('getTenantTokenAvailability', () => {
     expect(a.hasTokens).toBe(true);
     expect(a.reason).toBeNull();
     expect(a.dailyLimit).toBe(-1);
-    expect(a.monthlyLimit).toBe(-1);
   });
 
   it('a tenant OWNED by a superadmin is unlimited with NO acting user (the cron path)', async () => {
@@ -102,7 +101,6 @@ describe('getTenantTokenAvailability', () => {
     expect(a.hasTokens).toBe(true);
     expect(a.reason).toBeNull();
     expect(a.dailyLimit).toBe(-1);
-    expect(a.monthlyLimit).toBe(-1);
   });
 
   it('a caller-provided superadmin principal (the gateway) is unlimited with NO user query', async () => {
@@ -115,7 +113,6 @@ describe('getTenantTokenAvailability', () => {
     const a = await getTenantTokenAvailability(db, 1, { actingIsSuperadmin: true });
     expect(a.hasTokens).toBe(true);
     expect(a.dailyLimit).toBe(-1);
-    expect(a.monthlyLimit).toBe(-1);
   });
 
   it('a caller-provided non-superadmin principal skips the user query but still checks tenant ownership', async () => {
@@ -155,16 +152,16 @@ describe('checkTenantTokenGate', () => {
     expect(await checkTenantTokenGate(db, 1)).toBeNull();
   });
 
-  it('returns a 429 block with the gateway daily code when the daily cap is hit', async () => {
+  it('regression: refusals are 402 not 429 — a hit daily cap is refusal DATA (daily_token_limit_reached), with no prose or upgrade string', async () => {
     const db = fakeDb([
       [{ ...activePro, tenantUsageOverride: 1000 }],
       [],
       [{ day: 1000, month: 1000 }],
     ]);
     const block = await checkTenantTokenGate(db, 1);
-    expect(block?.code).toBe('plan_token_limit_exceeded');
-    expect(block?.reason).toBe('daily_exhausted');
-    expect(block?.error).toContain('daily token limit reached');
+    expect(block).toMatchObject({ code: 'daily_token_limit_reached', plan: 'pro', unit: 'tokens', used: 1000, limit: 1000 });
+    expect(block).toHaveProperty('resetsAt');
+    expect(JSON.stringify(block)).not.toMatch(/Upgrade to/);
   });
 
   it('fails OPEN (returns null) when the availability lookup throws', async () => {
@@ -179,7 +176,7 @@ describe('resolveTenantTokenLimits (the limit the dashboard + cost forecast DISP
     const db = fakeDb([[{ ...activePro, tenantUsageOverride: 2500 }], []]);
     const l = await resolveTenantTokenLimits(db, 1);
     expect(l.dailyLimit).toBe(2500);
-    expect(l.monthlyLimit).toBe(-1);
+    expect(l).not.toHaveProperty('monthlyLimit');
     expect(l.effectivePlan).toBe('pro');
   });
 
@@ -196,7 +193,6 @@ describe('resolveTenantTokenLimits (the limit the dashboard + cost forecast DISP
     ]);
     const l = await resolveTenantTokenLimits(db, 1, { actingUserId: 'u1' });
     expect(l.dailyLimit).toBe(-1);
-    expect(l.monthlyLimit).toBe(-1);
   });
 
   it('issues no usage scan (limits only)', async () => {

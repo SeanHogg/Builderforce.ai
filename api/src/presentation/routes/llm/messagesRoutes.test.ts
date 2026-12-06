@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   proxyFor: vi.fn(),
   proxyOptions: vi.fn(),
   idemPut: vi.fn(),
+  releaseHold: vi.fn(),
 }));
 
 vi.mock('./access', () => ({
@@ -34,6 +35,11 @@ vi.mock('./preDispatchGates', async (orig) => ({
   runPreDispatchGates: (...a: unknown[]) => mocks.gates(...a),
 }));
 vi.mock('./proxyCompletionOptions', () => ({ proxyCompletionOptions: (...a: unknown[]) => mocks.proxyOptions(...a) }));
+vi.mock('./creditGate', () => ({ releaseHoldInBackground: (...a: unknown[]) => mocks.releaseHold(...a) }));
+vi.mock('./chatCompletionResponse', () => ({
+  CREDITS_CHARGED_HEADER: 'x-builderforce-credits-charged',
+  creditsChargedOfResult: async () => 3,
+}));
 vi.mock('../../../application/llm/tenantProviderKeyService', () => ({
   resolveAnthropicResolution: (...a: unknown[]) => mocks.anthropic(...a),
   resolveOpenAICodexResolution: (...a: unknown[]) => mocks.codex(...a),
@@ -69,7 +75,8 @@ const execCtx = { waitUntil: () => undefined, passThroughOnException: () => unde
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
   app.request(path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }, { OPENROUTER_API_KEY: 'k' }, execCtx as never);
 
-const passedGates = { premiumSelected: false, pinnedModel: '', caps: {}, idempotencyStore: { get: async () => null, put: (...a: unknown[]) => mocks.idemPut(...a) }, idempotencyFingerprint: 'f' };
+const creditPolicy = { plan: 'pro', balance: 40, unmetered: false, paidModelsAllowed: true, autoOnly: false, disablePaidOverflow: false };
+const passedGates = { premiumSelected: false, pinnedModel: '', caps: {}, creditPolicy, creditHoldId: 'hold-1', idempotencyStore: { get: async () => null, put: (...a: unknown[]) => mocks.idemPut(...a) }, idempotencyFingerprint: 'f' };
 const byoAuth = { auth: { mode: 'api_key', key: 'sk-ant' } };
 const enc = new TextEncoder();
 const anthropicBody = { model: 'claude-sonnet-5', max_tokens: 100_000, messages: [{ role: 'user', content: 'hi' }] };
@@ -102,10 +109,10 @@ describe('POST /v1/responses', () => {
     });
   });
 
-  it('regression: is refused over the token cap BEFORE anything is sent upstream', async () => {
-    mocks.caps.mockResolvedValue({ blocked: new Response(JSON.stringify({ code: 'plan_token_limit_exceeded' }), { status: 429 }) });
+  it('regression: is refused over the token cap BEFORE anything is sent upstream (402, not 429)', async () => {
+    mocks.caps.mockResolvedValue({ blocked: new Response(JSON.stringify({ code: 'daily_token_limit_reached' }), { status: 402 }) });
     const res = await post('/v1/responses', { model: 'gpt-5-codex', input: 'hi' });
-    expect(res.status).toBe(429);
+    expect(res.status).toBe(402);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(mocks.logUsage).not.toHaveBeenCalled();
   });
@@ -248,6 +255,64 @@ describe('POST /v1/messages — parity follow-ups', () => {
     await (await post('/v1/messages', { ...anthropicBody, stream: true })).text();
     expect(mocks.logUsage).toHaveBeenCalledTimes(1);
     expect(mocks.logUsage.mock.calls[0]![2]).toMatchObject({ streamed: true, usage: { promptTokens: 3, completionTokens: 2, totalTokens: 5 } });
+  });
+});
+
+describe('POST /v1/messages — credit hold and creditsCharged', () => {
+  const okResult = () => ({
+    response: new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'hi' }, finish_reason: 'stop' }] }), { status: 200 }),
+    outcome: 'success', resolvedModel: 'pool-model', resolvedVendor: 'openrouter', retries: 0, failovers: [],
+    usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+  });
+
+  it('regression: a failed dispatch releases the call\'s hold', async () => {
+    mocks.complete.mockResolvedValue({ ...okResult(), response: new Response(JSON.stringify({ error: 'boom' }), { status: 502 }) });
+    const res = await post('/v1/messages', anthropicBody);
+    expect(res.status).toBe(502);
+    expect(mocks.releaseHold).toHaveBeenCalledTimes(1);
+    expect(mocks.releaseHold.mock.calls[0]![2]).toBe('hold-1');
+  });
+
+  it('regression: a THROWN dispatch releases the hold and still throws', async () => {
+    mocks.complete.mockRejectedValue(new Error('dispatch exploded'));
+    const res = await post('/v1/messages', anthropicBody);
+    expect(res.status).toBe(500);
+    expect(mocks.releaseHold).toHaveBeenCalledTimes(1);
+  });
+
+  it('an undispatched answer releases the hold (no usage row will settle it)', async () => {
+    mocks.complete.mockResolvedValue(undispatchedResult());
+    await post('/v1/messages', anthropicBody);
+    expect(mocks.releaseHold).toHaveBeenCalledTimes(1);
+  });
+
+  it('a served answer keeps its hold for the usage-row debit to settle, and the row carries the hold id', async () => {
+    mocks.complete.mockResolvedValue(okResult());
+    const res = await post('/v1/messages', anthropicBody);
+    expect(res.status).toBe(200);
+    expect(mocks.releaseHold).not.toHaveBeenCalled();
+    expect(mocks.logUsage.mock.calls[0]![2]).toMatchObject({
+      creditHoldId: 'hold-1', creditRoute: { freeRoute: false, unmetered: false },
+    });
+  });
+
+  it('a non-streaming answer reports creditsCharged in its header; a streamed one does not', async () => {
+    mocks.complete.mockResolvedValue(okResult());
+    const res = await post('/v1/messages', anthropicBody);
+    expect(res.headers.get('x-builderforce-credits-charged')).toBe('3');
+
+    const sse = `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } })}\n\ndata: [DONE]\n\n`;
+    mocks.complete.mockResolvedValue({ ...okResult(), response: new Response(sse, { status: 200 }) });
+    const streamed = await post('/v1/messages', { ...anthropicBody, stream: true });
+    await streamed.text();
+    expect(streamed.headers.get('x-builderforce-credits-charged')).toBeNull();
+  });
+
+  it('an Auto (free-tier) route is stamped on the usage row so the debit charges nothing for it', async () => {
+    mocks.gates.mockResolvedValue({ ...passedGates, creditHoldId: null, creditPolicy: { ...creditPolicy, plan: 'free', paidModelsAllowed: false, autoOnly: true, disablePaidOverflow: true } });
+    mocks.complete.mockResolvedValue(okResult());
+    await post('/v1/messages', anthropicBody);
+    expect(mocks.logUsage.mock.calls[0]![2]).toMatchObject({ creditHoldId: null, creditRoute: { freeRoute: true } });
   });
 });
 

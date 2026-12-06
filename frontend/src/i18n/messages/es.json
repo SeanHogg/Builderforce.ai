@@ -2306,11 +2306,77 @@
     "agreeAndEnable": "Acepto y habilito",
     "consentVersion": "Versión de consentimiento {version}"
   },
-  "upgradeModal": {
-    "title": "Mejora tu plan para desbloquear más",
-    "dismiss": "Ahora no",
+  "planLimitWall": {
     "onPlan": "Estás en el plan <strong>{plan}</strong>",
-    "upgrade": "Mejorar plan"
+    "dismiss": "Ahora no",
+    "choosePack": "Elige un paquete de créditos",
+    "loadingPacks": "Cargando paquetes de créditos…",
+    "packsFailed": "No se pudo iniciar el pago. Inténtalo de nuevo.",
+    "packLine": "{credits} créditos por {price}",
+    "actions": {
+      "upgrade": "Mejorar plan",
+      "buyCredits": "Comprar créditos",
+      "topUpApi": "Recargar API",
+      "manageStorage": "Gestionar almacenamiento"
+    },
+    "fallback": {
+      "title": "Mejora tu plan para desbloquear más",
+      "body": "Tu plan no incluye esto."
+    },
+    "ai_credits_exhausted": {
+      "title": "Te has quedado sin créditos de IA",
+      "body": "Has usado {used} de {limit} créditos de IA en el plan {plan}. Auto sigue funcionando. Compra un paquete de créditos o mejora tu plan para seguir usando modelos de pago."
+    },
+    "container_minutes_exhausted": {
+      "title": "Minutos de contenedor agotados",
+      "body": "Has usado {used} de {limit} minutos de contenedor y tus créditos están a cero, así que esta ejecución no puede iniciarse. Compra créditos o mejora tu plan para seguir ejecutando."
+    },
+    "storage_cap_reached": {
+      "title": "El almacenamiento está lleno",
+      "body": "Tu espacio de trabajo ha usado {used} de {limit} en el plan {plan}, por lo que no se pueden guardar nuevos chats ni historial del lienzo. Aún puedes leer, exportar y eliminar. Elimina elementos antiguos o mejora tu plan para tener más espacio."
+    },
+    "byo_fee_unfunded": {
+      "title": "Añade créditos para usar tu propia clave",
+      "body": "En el plan {plan}, cada llamada con tu propia clave cuesta una pequeña tarifa de servicio en créditos, y tu saldo está vacío. Compra créditos o mejora tu plan."
+    },
+    "api_balance_exhausted": {
+      "title": "El saldo de la API está vacío",
+      "body": "Tu saldo de la API no cubre esta llamada. Recárgalo para seguir llamando a la API."
+    },
+    "api_key_budget_exceeded": {
+      "title": "Presupuesto de la clave de API alcanzado",
+      "body": "Esta clave ha usado {used} de su presupuesto mensual de {limit}. Aumenta el presupuesto o usa otra clave."
+    },
+    "plan_feature_unavailable": {
+      "title": "No incluido en tu plan",
+      "body": "Esto no está incluido en el plan {plan}. Mejora tu plan para desbloquearlo."
+    },
+    "auto_window_exhausted": {
+      "title": "Auto está descansando",
+      "body": "Has usado las solicitudes de Auto de esta ventana. Se reabre {resetsAt}. Compra créditos o mejora tu plan para usar modelos de pago ahora."
+    }
+  },
+  "runCredits": {
+    "charged": "{credits} créditos",
+    "autoIncluded": "Auto · incluido",
+    "estimate": "≈ {credits} créditos"
+  },
+  "activeRuns": {
+    "kind": {
+      "cloud": "NUBE",
+      "onPrem": "LOCAL"
+    },
+    "workingNow": "Agentes trabajando ahora",
+    "stopAll": "Detener todos los agentes",
+    "stoppingAll": "Deteniéndolos todos…",
+    "stopAllAria": "Detener todos los agentes en ejecución",
+    "stopAllTitle": "¿Detener todos los agentes?",
+    "stopAllMessage": "{count, plural, one {Esto cancelará de inmediato la tarea de agente en cola o en ejecución de este espacio de trabajo.} other {Esto cancelará de inmediato las # tareas de agente en cola o en ejecución de este espacio de trabajo.}}",
+    "stopFailed": "{count, plural, one {No se pudo detener # ejecución. Inténtalo de nuevo.} other {No se pudieron detener # ejecuciones. Inténtalo de nuevo.}}",
+    "agentHostLabel": "AgentHost {id}",
+    "cloudAgent": "Agente en la nube",
+    "cancel": "Cancelar",
+    "cancelling": "Cancelando…"
   },
   "workforceAddAgent": {
     "title": "Añadir agente",
@@ -2483,10 +2549,13 @@
   "usageMeter": {
     "title": "Uso",
     "meter": {
+      "ai_credits": "Créditos de IA",
+      "container_minutes": "Minutos de contenedor",
       "ai_tokens": "Tokens de IA",
       "cloud_runs": "Ejecuciones en la nube",
       "stage_sandbox_runs": "Ejecuciones en zona de pruebas",
       "ingestion": "Datos",
+      "data_storage": "Almacenamiento",
       "error_events": "Errores",
       "outbound_fetches": "Solicitudes salientes",
       "feedback_submissions": "Comentarios",
@@ -3812,8 +3881,8 @@
         "unrecorded": "Nunca se registró una decisión de ejecución automática: la autonomía no evaluó estos tickets.",
         "lane_requirement_gate": "El carril exige una aprobación de rol que sigue pendiente, así que la puerta de requisitos lanzó a ese revisor y suspendió al agente habitual del carril hasta que se resuelva la revisión.",
         "same_lane_reentry": "La ejecución que acaba de terminar ya atendió este carril, así que la protección de bucle impidió relanzarla de inmediato. No hay nada en ejecución.",
-        "tenant_token_limit": "El espacio de trabajo agotó su cuota de tokens, así que la autonomía está en pausa para todos sus tickets hasta que la cuota se reinicie o se mejore el plan.",
-        "cloud_run_limit": "El espacio de trabajo agotó su cuota mensual de ejecuciones en la nube. Reintentar no lo resuelve: mejora el plan o espera al reinicio. Las ejecuciones on-premise y de VS Code siguen sin límite.",
+        "tenant_token_limit": "El espacio de trabajo se quedó sin créditos de IA, así que la autonomía está en pausa para todos sus tickets hasta que se añadan créditos o se renueven.",
+        "cloud_run_limit": "El espacio de trabajo agotó su cuota de minutos de contenedor y sus créditos. Reintentar no lo resuelve: compra créditos, mejora el plan o espera al reinicio. Las ejecuciones on-premise y de VS Code siguen sin límite.",
         "execution_disabled": "La ejecución de agentes está desactivada en este espacio de trabajo, así que no se ejecuta nada —ni siquiera «Ejecutar ahora»— hasta que un responsable la vuelva a activar en Configuración."
       }
     },
@@ -13963,8 +14032,8 @@
     "noModel": "No hay ningún modelo disponible. Inicia sesión o inicia un modelo en este dispositivo.",
     "cardValidationFailed": "No se pudo validar la tarjeta.",
     "allowance": {
-      "exhausted": "Has agotado tu asignación de tokens de IA de este periodo ({used} de {limit}). Los turnos fallarán o se detendrán a medias hasta que se reinicie el {resets}.",
-      "nearLimit": "Has usado el {percent}% de tu asignación de tokens de IA: quedan {remaining} hasta el {resets}. Las respuestas largas pueden cortarse.",
+      "exhausted": "Has agotado tus créditos de IA de este periodo ({used} de {limit}). Los modelos de pago quedan en pausa hasta que se renueven el {resets}; Auto sigue funcionando. Compra créditos o mejora tu plan para continuar.",
+      "nearLimit": "Has usado el {percent}% de tus créditos de IA: quedan {remaining} hasta el {resets}. Auto sigue funcionando cuando se agoten.",
       "upgrade": "Mejorar plan",
       "connectAccount": "Conecta tu propia cuenta",
       "dismiss": "Descartar"
@@ -14226,8 +14295,8 @@
     },
     "prdBadgeTitle": "{count, plural, one {# PRD vinculado} other {# PRD vinculados}}",
     "allowance": {
-      "title": "Este espacio de trabajo superó su cuota de ejecuciones en la nube.",
-      "detail": "Se usaron {used} de {limit} ejecuciones este mes en el plan {plan}. Los agentes no iniciarán nuevas ejecuciones en la nube hasta que la cuota se restablezca o mejores tu plan.",
+      "title": "Este espacio de trabajo agotó su cuota de minutos de contenedor.",
+      "detail": "Se usaron {used} de {limit} minutos de contenedor este mes en el plan {plan}. Los minutos adicionales consumen créditos de IA y las ejecuciones en la nube se detienen cuando los créditos llegan a cero. Compra créditos o mejora tu plan para que los agentes sigan funcionando.",
       "onPremNote": "Las ejecuciones locales y de VS Code no se ven afectadas.",
       "upgrade": "Mejorar plan"
     }
@@ -14681,8 +14750,8 @@
     },
     "autonomyPaused": {
       "title": "Gestión autónoma en pausa",
-      "daily": "Este espacio de trabajo alcanzó su límite diario de tokens, por lo que el gestor automático y los agentes están en pausa hasta que se restablezca. Hasta entonces, el backlog no se volverá a priorizar, el trabajo sin responsable no se asignará ni se despachará, y el Evermind no aprenderá de nuevas ejecuciones. Aún puedes ejecutar el gestor manualmente abajo. Mejora tu plan para obtener una asignación diaria mayor.",
-      "monthly": "Este espacio de trabajo alcanzó su asignación mensual de tokens, por lo que el gestor automático y los agentes están en pausa hasta que se restablezca. Hasta entonces, el backlog no se volverá a priorizar, el trabajo sin responsable no se asignará ni se despachará, y el Evermind no aprenderá de nuevas ejecuciones. Aún puedes ejecutar el gestor manualmente abajo. Mejora tu plan para obtener una asignación mensual mayor."
+      "daily": "Este espacio de trabajo alcanzó su límite diario de IA, por lo que el gestor automático y los agentes están en pausa hasta que se restablezca. Hasta entonces, el backlog no se volverá a priorizar, el trabajo sin responsable no se asignará ni se despachará, y el Evermind no aprenderá de nuevas ejecuciones. Aún puedes ejecutar el gestor manualmente abajo. Compra créditos de IA o mejora tu plan para continuar.",
+      "monthly": "Este espacio de trabajo agotó todos sus créditos de IA de este periodo, por lo que el gestor automático y los agentes están en pausa hasta que se renueven. Hasta entonces, el backlog no se volverá a priorizar, el trabajo sin responsable no se asignará ni se despachará, y el Evermind no aprenderá de nuevas ejecuciones. Aún puedes ejecutar el gestor manualmente abajo. Compra créditos de IA o mejora tu plan para continuar."
     },
     "runNow": "Ejecutar manager ahora",
     "running": "Gestionando…",
@@ -17256,30 +17325,6 @@
         "summaryCustom": "{value} tokens / día",
         "suffix": "tokens / día",
         "placeholder": "p. ej. 250000"
-      },
-      "overflowCap": {
-        "label": "Límite de excedente financiado",
-        "summaryPlanDefault": "Predeterminado del plan (gratuito $0.50/día · pro ilimitado)",
-        "summaryUnlimited": "Ilimitado (control omitido)",
-        "summaryCustom": "${value} / día",
-        "suffix": "/ día",
-        "placeholder": "p. ej. 0.50"
-      },
-      "premiumCap": {
-        "label": "Límite diario de modelos premium",
-        "summaryPlanDefault": "Predeterminado del plan ($10.00/día)",
-        "summaryUnlimited": "Ilimitado (control omitido)",
-        "summaryCustom": "${value} / día",
-        "suffix": "/ día",
-        "placeholder": "p. ej. 10"
-      },
-      "imageCredits": {
-        "label": "Créditos de imagen diarios",
-        "summaryPlanDefault": "Usando el predeterminado del plan (gratuito 10 · pro 1000)",
-        "summaryUnlimited": "Ilimitado (control omitido)",
-        "summaryCustom": "{value} imágenes / día",
-        "suffix": "imágenes / día",
-        "placeholder": "p. ej. 100"
       },
       "premiumOverride": {
         "title": "Enrutamiento premium",
@@ -29039,7 +29084,7 @@
       "engineLabel": "Motor",
       "engineCloud": "Vídeo en la nube",
       "engineDevice": "En este dispositivo",
-      "engineCloudHint": "Clips de vídeo reales renderizados por modelos alojados. Consume tus créditos diarios de vídeo.",
+      "engineCloudHint": "Clips de vídeo reales renderizados por modelos alojados. Cada clip consume créditos de IA; la estimación se muestra antes de empezar.",
       "engineDeviceHint": "Fotogramas generados en este navegador con tu propia GPU. Gratis, privado y de menor calidad.",
       "cloudNeedsAccount": "El vídeo en la nube necesita una cuenta gratuita.",
       "aspectLabel": "Formato",

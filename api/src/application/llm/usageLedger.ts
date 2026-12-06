@@ -17,20 +17,19 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { llmUsageLog } from '../../infrastructure/database/schema';
 import type { LlmUsage } from './LlmProxyService';
-import { loadPriceBook, priceForUsage } from './catalogView';
+import { pricingOfCall } from './callPricing';
+import { debitUsageRow, insertedRowId, type UsageCreditRoute } from '../credits/usageCreditDebit';
 import { costSourceOf } from './usageCostSource';
 import { buildTransactionalDatabase, hasSiblingDatabase, siblingDatabaseOf } from '../../infrastructure/database/connection';
 import { clearProviderAuthAlertAfterByoSuccess } from './providerAuthAlerts';
 import { providerForVendor } from './llmProviderCatalog';
 import { sql, type SQL } from 'drizzle-orm';
 import { addUsageToTenantTotals } from './tokenUsage';
-import { isDailyCapExhausted } from './dailyCapGate';
 import { pickPersistedMetadata } from './usageMetadata';
 import { readPipelineAttribution } from './pipelineRouteAttribution';
 import { IDEMPOTENCY_KEY_MAX_LENGTH } from '../shared/idempotentReplay';
 import { loadTenantProviderRows } from './tenantProviderRows';
-import { resolveOverriddenLimit } from '../../domain/tenant/limitResolver';
-import { computeCostMillicents, isPaidPlan, type PlanTier, type UsageSurface } from '@builderforce/spend-contract';
+import { computeCostMillicents, type UsageSurface } from '@builderforce/spend-contract';
 import { COST_LEVER_ARMS_KEY, costLeverArmsStamp } from '../costMetrics/leverArms';
 
 /** The cache-tier multipliers and the per-call cost rule (millicents, cache tiers
@@ -53,97 +52,6 @@ export function pricingForTier(
 ): { prompt: number; completion: number } | undefined {
   if (!pricing || tier !== 'batch') return pricing;
   return { prompt: pricing.prompt * BATCH_PRICE_MULTIPLIER, completion: pricing.completion * BATCH_PRICE_MULTIPLIER };
-}
-
-/** Default daily paid-overflow $ ceiling (millicents, 1/100000 USD) for a FREE
- *  tenant with no explicit cap — $0.50/day. Paid plans (pro/teams) are treated
- *  as effectively unlimited unless they set an explicit cap. See migration 0130
- *  and the gateway overflow gate. */
-export const DEFAULT_PAID_OVERFLOW_CAP_MILLICENTS = 50_000; // $0.50
-
-/** Flat surcharge (millicents, 1/100000 USD) added on top of the metered OpenRouter
- *  token cost for a PREMIUM model selection — the "any paid OpenRouter model" tier a
- *  paid tenant with a validated card unlocks. 1¢ = 1000 millicents. Applied once per
- *  request (not per token), so the billed cost is exactly "OpenRouter cost + a penny".
- *  See `isPremiumModelSelection` (the gate) and the gateway `premiumSurcharge` flag. */
-export const PREMIUM_REQUEST_SURCHARGE_MILLICENTS = 1_000; // $0.01 / request
-
-/**
- * Default daily PREMIUM $ ceiling (millicents) for a tenant with no explicit cap —
- * $10.00/day.
- *
- * A DEFAULT, not unlimited, and that is the point. Premium lets a paid tenant pin any
- * paid OpenRouter model, including Opus-class ids at ~$75/M output; entitlement was
- * the only gate, so a runaway agent could bill without bound inside one UTC day and
- * the first signal was the invoice. $10/day is deliberately far above ordinary
- * interactive use (hundreds of premium turns) and far below a runaway loop, so it
- * reads as a circuit breaker rather than a quota. A tenant that genuinely needs more
- * sets an explicit cap — or `-1` to opt out entirely.
- */
-const DEFAULT_PREMIUM_DAILY_CAP_MILLICENTS = 1_000_000; // $10.00
-
-/**
- * Resolve a tenant's effective daily PREMIUM cap (millicents) from its per-tenant
- * override + effective plan. Same three-state convention as
- * {@link resolvePaidOverflowCapMillicents} so an operator learns one rule:
- *   • override === -1  → -1 (unlimited; the caller skips the gate)
- *   • override >= 0    → that explicit value
- *   • override null    → {@link DEFAULT_PREMIUM_DAILY_CAP_MILLICENTS}
- *
- * Unlike the overflow cap this does NOT vary by plan: premium is a paid-plan feature
- * to begin with, so "free tenants get a tighter default" has nothing to say here —
- * a free tenant cannot reach premium at all.
- */
-export function resolvePremiumDailyCapMillicents(
-  override: number | null | undefined,
-): number {
-  return resolveOverriddenLimit(override, DEFAULT_PREMIUM_DAILY_CAP_MILLICENTS);
-}
-
-/**
- * Has this tenant spent its daily PREMIUM budget?
- *
- * Lives here, beside the cap resolver, because TWO surfaces have to agree on the
- * answer and they reach it from different places: the gateway route (which has a
- * Hono context) and the cloud agent loop (which has a bare `Env` and no request).
- * A second copy in either would be the classic drift — the route refusing a pin the
- * loop happily dispatched.
- *
- * Best-effort by design: a query error returns `false`. Refusing a paid, entitled
- * request because a metering query hiccuped is the worse failure of the two, and the
- * cap is a circuit breaker rather than an accounting control.
- */
-export async function isPremiumCapExhausted(
-  env: Env,
-  tenantId: number,
-  capOverride: number | null | undefined,
-  opts?: { isSuperadmin?: boolean },
-): Promise<boolean> {
-  if (opts?.isSuperadmin) return false;
-  return isDailyCapExhausted({
-    env,
-    tenantId,
-    cap: resolvePremiumDailyCapMillicents(capOverride),
-    bucket: 'premiumMillicents',
-    source: 'application/llm/usageLedger.ts',
-    operation: 'isPremiumCapExhausted',
-  });
-}
-
-/**
- * Resolve a tenant's effective daily paid-overflow cap (millicents) from its
- * per-tenant override + effective plan:
- *   • override === -1            → -1 (unlimited; the caller skips the gate)
- *   • override >= 0              → that explicit value
- *   • override null, free plan   → {@link DEFAULT_PAID_OVERFLOW_CAP_MILLICENTS}
- *   • override null, pro/teams   → -1 (unlimited)
- * Single source of truth so the gate and any superadmin display agree.
- */
-export function resolvePaidOverflowCapMillicents(
-  override: number | null | undefined,
-  effectivePlan: PlanTier,
-): number {
-  return resolveOverriddenLimit(override, isPaidPlan(effectivePlan) ? -1 : DEFAULT_PAID_OVERFLOW_CAP_MILLICENTS);
 }
 
 /** Coerce one token count to a non-negative finite integer. Upstream usage SHOULD
@@ -177,17 +85,13 @@ function clampOptionalCount(n: number | null | undefined): number | null {
   return n == null ? null : clampTokenCount(n);
 }
 
-/** Final ledger cost rule: tenant-funded calls carry no token cost, while the
- * OpenRouter routing surcharge is independent and therefore applies to both
- * managed-key and BYO-key registrations. */
+/** Final ledger cost rule: a tenant-funded (BYO) call carries no token cost. */
 export function computeRecordedCostMillicents(
   pricing: { prompt: number; completion: number } | undefined,
   usage: LlmUsage,
   byo: boolean,
-  platformSurcharge: boolean,
 ): number {
-  return (byo ? 0 : computeCostMillicents(pricing, usage))
-    + (platformSurcharge ? PREMIUM_REQUEST_SURCHARGE_MILLICENTS : 0);
+  return byo ? 0 : computeCostMillicents(pricing, usage);
 }
 
 /**
@@ -352,15 +256,18 @@ export interface RecordUsageRow {
   /** Links this usage row to its `llm_traces.trace_id` for billing→trace pivot [1299]. */
   traceId?: string | null;
   /** True when the call resolved via the funded paid-overflow path (premium
-   *  fallback / backstop on Builderforce's key, not a plan-pool model). Metered
-   *  against the per-tenant `paid_overflow_daily_cap`. See isPaidOverflowModel. */
+   *  fallback / backstop on Builderforce's key, not a plan-pool model). See isPaidOverflowModel. */
   paidOverflow?: boolean | null;
   /** Did this row run on a PREMIUM (any-paid-OpenRouter) model the tenant pinned?
-   *  Persisted as a real column (0952) because the daily premium cap SUMs it on every
-   *  premium request — the `metadata.premiumSurchargeMillicents` key it replaces
-   *  would have made that a scan. Distinct from `paidOverflow`, which flags spend
-   *  WE fund; this flags spend the tenant ran up on the metered long tail. */
+   *  A real column (0952). Distinct from `paidOverflow`, which flags spend WE fund;
+   *  this flags spend the tenant ran up on the metered long tail. */
   premium?: boolean | null;
+  /** The AI-credit hold the gateway placed before this paid call; `debitUsageRow`
+   *  settles against it and releases the rest. Absent for a call that held nothing. */
+  creditHoldId?: string | null;
+  /** How the gateway routed/metered the call (Auto route, unmetered caller) — what
+   *  the row alone cannot say; read by the credit debit. */
+  creditRoute?: UsageCreditRoute | null;
   /** True when the tenant's OWN provider credential (BYO key / connected
    *  subscription) served the call. Forces `cost_usd_millicents = 0` (the
    *  platform paid nothing) and, combined with an on-prem/VSIX `surface`, exempts
@@ -372,11 +279,6 @@ export interface RecordUsageRow {
   /** Which modality produced the row — drives the BYO metering exemption.
    *  Defaults to 'web' when unset. */
   surface?: UsageSurface | null;
-  /** True when the tenant selected a PREMIUM (any-paid-OpenRouter) model — adds the
-   *  flat {@link PREMIUM_REQUEST_SURCHARGE_MILLICENTS} on top of the metered token
-   *  cost so billing is "OpenRouter cost + 1¢". Ignored for BYO rows (cost forced 0).
-   *  Recorded in metadata so an invoice line can show the surcharge explicitly. */
-  premiumSurcharge?: boolean | null;
   /** How many LLM calls this row stands for. 1 for an ordinary call; 0 for an AVOIDED
    *  call (`savings.source` set) — so request counts never include a call that did not
    *  happen. The rollup is the only other writer of a value above 1. */
@@ -402,6 +304,10 @@ export interface RecordUsageRow {
   /** When the call happened, for a row reported after the fact (a synced client
    *  call, already clamped to now by the importer). Absent = now. */
   createdAt?: Date | null;
+  /** The row's REAL vendor cost in millicents, for a producer that is not priced by tokens
+   *  (image, video, voice: see `application/credits/mediaCost.ts`). Used verbatim instead
+   *  of pricing `usage`; those rows log zero tokens and carry only this. */
+  costUsdMillicentsOverride?: number;
 }
 
 /** Minimal shape of a ProxyResult this helper needs — avoids importing the full type.
@@ -414,9 +320,6 @@ interface ProxyUsageResult {
   traceId?: string;
   byoFunded?: boolean;
   resolvedVendor?: string;
-  /** The served model came from a registered OpenRouter connection, so the
-   * platform routing surcharge applies even when the tenant supplied the key. */
-  platformSurcharge?: boolean;
 }
 
 /**
@@ -516,7 +419,6 @@ export async function recordProxyUsage(
     byo,
     byoProvider: byoProviderStamp(opts.result),
     surface:    opts.surface ?? null,
-    premiumSurcharge: opts.result.platformSurcharge ?? false,
   });
 }
 
@@ -607,8 +509,7 @@ export async function writeUsageRow(
   const usage = sanitizeUsage(row.usage);
 
   // Price the call at write time so billing sums a recorded column instead of re-pricing
-  // against a moving catalog (an L1+KV cached read). BYO rows cost zero in tokens; a
-  // registered OpenRouter connection's flat platform surcharge is independent of that.
+  // against a moving catalog (an L1+KV cached read). BYO rows cost zero in tokens. a
   // What memory did on this row — an avoided call's figures, or the loop's per-call
   // compaction / recall numbers carried in the metadata it already sends.
   const savings = row.savings ?? readMemoryEffect(row.metadata);
@@ -616,26 +517,23 @@ export async function writeUsageRow(
   // A BYO row is still priced when it carries savings: they are valued at LIST, since
   // the person's own key would have paid for the tokens memory kept off the call.
   if (!row.byo || savings) {
-    try {
-      // The router's own lookup (`priceForUsage`): tiered at this call's size, `openrouter/`
-      // and `direct/` ids resolved, for a platform row as for a BYO one.
-      const price = priceForUsage(await loadPriceBook(env), row.model, usage);
-      pricing = price ? { prompt: price.input, completion: price.output } : undefined;
-    } catch (error) { /* pricing unavailable — cost 0, flagged `unpriced` below */
-      reportCaughtError(error, { source: "application/llm/usageLedger.ts", operation: "writeUsageRow.pricing" });
-    }
+    // The router's own lookup (`priceForUsage`): tiered at this call's size, `openrouter/`
+    // and `direct/` ids resolved, for a platform row as for a BYO one. An unreadable book
+    // is reported and the row is flagged `unpriced` below.
+    pricing = await pricingOfCall(env, row.model, usage, 'writeUsageRow.pricing');
   }
   // A batch-API call is billed at the batch rate; savings below stay valued at list.
-  const costUsdMillicents = computeRecordedCostMillicents(
-    pricingForTier(pricing, row.pricingTier),
-    usage,
-    row.byo === true,
-    row.premiumSurcharge === true,
-  );
+  const hasCostOverride = row.costUsdMillicentsOverride != null && Number.isFinite(row.costUsdMillicentsOverride);
+  const costUsdMillicents = hasCostOverride
+    ? Math.max(0, Math.round(row.costUsdMillicentsOverride as number))
+    : computeRecordedCostMillicents(
+      pricingForTier(pricing, row.pricingTier),
+      usage,
+      row.byo === true,
+    );
   const savedCostUsdMillicents = row.savedCostMillicents != null && Number.isFinite(row.savedCostMillicents)
     ? Math.round(row.savedCostMillicents)
     : computeSavedCostMillicents(pricing, savings);
-  // Stamp the surcharge into metadata so an invoice/usage row can show it explicitly.
   // Only the non-denied, size-bounded keys are PERSISTED (see usageMetadata) — the raw caller bag held
   // guest prompt text and was the bulk of this table's size. `savings` above already read
   // the full bag.
@@ -650,12 +548,9 @@ export async function writeUsageRow(
     : keptMetadata;
   // The pricing tier is the writer's fact, stamped after the filter like the arms, so
   // an invoice line can say why the row costs half.
-  const stamped: Record<string, unknown> | null = row.pricingTier === 'batch'
+  const metadata: Record<string, unknown> | null = row.pricingTier === 'batch'
     ? { ...(armed ?? {}), pricingTier: 'batch' }
     : armed;
-  const metadata = row.premiumSurcharge
-    ? { ...(stamped ?? {}), premiumSurchargeMillicents: PREMIUM_REQUEST_SURCHARGE_MILLICENTS }
-    : stamped;
   // Chat attribution is promoted OUT of metadata into real columns (0934) so
   // per-chat/per-mode spend is an indexed read rather than a JSON scan that
   // silently drops every row whose metadata is absent or not an object. It stays
@@ -706,13 +601,10 @@ export async function writeUsageRow(
     projectId:           row.attribution?.projectId ?? null,
     role:                row.attribution?.role ?? null,
     costUsdMillicents,
-    costSource:          costSourceOf(row, pricing !== undefined),
+    costSource:          costSourceOf(row, pricing !== undefined || hasCostOverride),
     traceId:             row.traceId ?? null,
     paidOverflow:        row.paidOverflow ?? false,
-    // Premium-ness rides its own column so the daily cap can SUM it (0952). It is
-    // derived from the same `premiumSurcharge` signal that stamps the metadata key,
-    // so the two can never disagree about what a premium turn was.
-    premium:             row.premium ?? row.premiumSurcharge ?? false,
+    premium:             row.premium ?? false,
     byo:                 row.byo ?? false,
     byoProvider:         row.byo ? (row.byoProvider ?? null) : null,
     byoCredentialId,
@@ -726,6 +618,7 @@ export async function writeUsageRow(
     savedCostUsdMillicents,
     ...(row.createdAt ? { createdAt: row.createdAt } : {}),
   });
+  let usageRowId: string | number | null = null;
   if (syncImport) {
     const written = await insert.onConflictDoNothing({
       target: [llmUsageLog.tenantId, llmUsageLog.idempotencyKey],
@@ -734,12 +627,16 @@ export async function writeUsageRow(
     }).returning({ id: llmUsageLog.id });
     if (written.length === 0) return false;
   } else {
-    await insert;
+    // A handle without `returning` (a minimal test double) still resolves to its rows.
+    usageRowId = insertedRowId(typeof insert.returning === 'function'
+      ? await insert.returning({ id: llmUsageLog.id })
+      : await insert);
   }
 
   // The row is written. What follows is derived from it, so a failure here is reported,
   // never thrown: a caller that retries a "failed" write would find the row already there
-  // and skip these steps for good.
+  // and skip these steps for good. A device-synced row was funded on the device: no debit.
+  if (usageRowId !== null) await debitUsageRow(db, env, usageRowId, row, costUsdMillicents);
   try {
     // Keep the cached cap totals exact between loads (see tokenUsage).
     await addUsageToTenantTotals(env, row.tenantId, {
@@ -749,9 +646,6 @@ export async function writeUsageRow(
       cacheCreationTokens: usage.cacheCreationTokens ?? 0,
       byo: row.byo ?? false,
       surface: row.surface ?? 'web',
-      paidOverflow: row.paidOverflow ?? false,
-      premium: row.premium ?? row.premiumSurcharge ?? false,
-      costUsdMillicents,
     });
 
     // A successful own-account completion is stronger health evidence than yesterday's

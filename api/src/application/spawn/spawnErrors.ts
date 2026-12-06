@@ -7,7 +7,7 @@ export type SpawnErrorCode =
   | 'age_required'
   | 'too_young'
   | 'membership_required'
-  | 'insufficient_tokens'
+  | 'insufficient_credits'
   | 'pack_not_found'
   | 'payments_unavailable'
   | 'payment_not_found'

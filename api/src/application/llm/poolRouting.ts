@@ -10,7 +10,7 @@
  * `LlmProxyService` re-exports everything here, so no caller changed.
  */
 
-import { QWEN4_35B_A3B } from './vendors/openRouterModelIds';
+import { DEEPSEEK_V4_FLASH, GROK_3_MINI, MINIMAX_M2_5_FREE, QWEN4_35B_A3B } from './vendors/openRouterModelIds';
 import type { ChatCompletionRequest } from './LlmProxyService';
 import { CODING_MODEL_POOL, CODING_DEFAULT_MODEL, RECOGNIZED_CODER_MODELS } from './modelPool';
 import { catalogEntry, strictSchemaSupport, tierForModel, type AiCapability } from './vendors';
@@ -30,7 +30,7 @@ import { requestCarriesImages } from './vendors/capabilityGate';
  * CODING_MODEL_POOL is what keeps this set from drifting off the live catalog.
  */
 const TOOL_ONLY_EXTRA_MODELS: readonly string[] = [
-  'x-ai/grok-3-mini',
+  GROK_3_MINI,
 ];
 const TOOL_CAPABLE_MODELS: ReadonlySet<string> = new Set([
   ...RECOGNIZED_CODER_MODELS,
@@ -248,8 +248,8 @@ const CODING_MODEL_SET: ReadonlySet<string> = RECOGNIZED_CODER_MODELS;
  * because this is a permutation, not a pool edit.
  */
 export const WEAK_FLASH_CODERS: ReadonlySet<string> = new Set<string>([
-  'deepseek/deepseek-v4-flash',                // "fast cheap coder" — cheapest paid coder
-  'minimax/minimax-m2.5:free',                 // prior-gen MiniMax free failover
+  DEEPSEEK_V4_FLASH,                // "fast cheap coder" — cheapest paid coder
+  MINIMAX_M2_5_FREE,                 // prior-gen MiniMax free failover
   '@cf/qwen/qwen3-30b-a3b-fp8',                // self-labelled "small/fast; first pass for SMALL tasks"
   '@cf/meta/llama-3.3-70b-instruct-fp8-fast',  // self-labelled "small/fast; first pass for SMALL tasks"
   QWEN4_35B_A3B,                        // ~3B active MoE — cheap/fast, not a long-agentic-loop driver

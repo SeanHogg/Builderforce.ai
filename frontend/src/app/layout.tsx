@@ -44,6 +44,7 @@ import ThemeProvider from './ThemeProvider';
 import { ConfirmProvider } from '@/components/ConfirmProvider';
 import { ToastProvider } from '@/components/ToastProvider';
 import ConditionalAppShell from '@/components/ConditionalAppShell';
+import { PlanLimitWallHost } from '@/components/PlanLimitWall';
 import { PwaUpdateBanner } from '@/components/PwaUpdateBanner';
 import { PwaInstallPrompt } from '@/components/PwaInstallPrompt';
 import { GlobalErrorHandler } from '@/components/GlobalErrorHandler';
@@ -317,6 +318,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                       */}
                       <Suspense fallback={null}>{children}</Suspense>
                     </ConditionalAppShell>
+                    {/* THE plan-limit wall: any 402 carrying a plan-limit code opens it, from anywhere. */}
+                    <PlanLimitWallHost />
                   </ToastProvider>
                 </ConfirmProvider>
               </AuthProvider>

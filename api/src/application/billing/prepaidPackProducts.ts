@@ -6,6 +6,7 @@
  */
 import { commsPackProduct } from '../phone/commsPacks';
 import { spawnPackProduct } from '../spawn/spawnPacks';
+import { creditPackProduct } from '../credits/creditPackProduct';
 import { replayPackProduct } from '../commerce/replayPackProduct';
 import type { PrepaidPackProduct } from './prepaidPackProduct';
 
@@ -13,4 +14,5 @@ export const PREPAID_PACK_PRODUCTS: readonly PrepaidPackProduct[] = [
   commsPackProduct,
   spawnPackProduct,
   replayPackProduct,
+  creditPackProduct,
 ];

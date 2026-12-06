@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import type { BrainComposerProps, JsonRequest, UpgradeTarget } from '@seanhogg/builderforce-brain-ui';
 import { apiRequest } from '@/lib/apiClient';
+import { upgradeHref } from '@/lib/upgradeHref';
 import { useOptionalAuth } from '@/lib/AuthContext';
 import { webConnections } from '@/lib/providerConnections';
 
@@ -33,7 +34,7 @@ export function useComposerAccount({ enabled, projectId }: {
         locale,
         // A free tier is sent to pick a paid plan; a paid tier to the same page, where
         // its own plan is the one it manages.
-        onUpgrade: (target: UpgradeTarget) => router.push(target === 'pricing' ? '/pricing?upgrade=pro' : '/pricing'),
+        onUpgrade: (target: UpgradeTarget) => router.push(upgradeHref(target === 'pricing' ? 'pro' : null)),
         // The Status tab's Connected accounts (Test / Reconnect).
         connections: webConnections,
       }

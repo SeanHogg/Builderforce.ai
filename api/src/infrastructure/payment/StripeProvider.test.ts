@@ -741,3 +741,44 @@ describe('purchase.reversed mapping (refunds and disputes)', () => {
     await expect(parse(event('charge.refunded', { refunded: true, payment_intent: 'pi_6' }))).rejects.toBeInstanceOf(WebhookUpstreamError);
   });
 });
+
+describe('invoice.paid -> subscription.invoice_paid (the monthly credit grant trigger)', () => {
+  const START = 1_796_515_200; // 2026-12-06T00:00:00Z
+  const END = 1_799_193_600; // 2027-01-06T00:00:00Z
+  const invoice = (patch: Record<string, unknown> = {}) => JSON.stringify({
+    type: 'invoice.paid',
+    data: {
+      object: {
+        id: 'in_1', customer: 'cus_1', subscription: 'sub_1', billing_reason: 'subscription_cycle',
+        subscription_details: { metadata: {} },
+        lines: { data: [{ quantity: 3, period: { start: START, end: END }, metadata: {} }] },
+        ...patch,
+      },
+    },
+  });
+  const parse = async (body: string) => makeProvider().parseWebhook(body, await sign(body));
+
+  it('maps a plan subscription invoice to the period, seats and invoice id', async () => {
+    expect(await parse(invoice())).toMatchObject({
+      type: 'subscription.invoice_paid', externalCustomerId: 'cus_1', externalSubscriptionId: 'sub_1',
+      seats: 3, invoiceId: 'in_1', periodStart: new Date(START * 1000).toISOString(), periodEnd: new Date(END * 1000).toISOString(),
+    });
+  });
+
+  it('counts a missing line quantity as one seat', async () => {
+    const body = invoice({ lines: { data: [{ period: { start: START, end: END } }] } });
+    expect(await parse(body)).toMatchObject({ seats: 1 });
+  });
+
+  it('ignores invoices that are not a plan subscription period', async () => {
+    expect(await parse(invoice({ subscription: null }))).toBeNull();
+    expect(await parse(invoice({ billing_reason: 'manual' }))).toBeNull();
+    expect(await parse(invoice({ lines: { data: [] } }))).toBeNull();
+  });
+
+  it('never maps a self-named flow subscription (Spawn, extension plan, phone) to a plan grant', async () => {
+    expect(await parse(invoice({ subscription_details: { metadata: { purchaseKind: 'spawn_plan' } } }))).toBeNull();
+    const lineKind = invoice({ lines: { data: [{ quantity: 1, period: { start: START, end: END }, metadata: { purchaseKind: 'extension_plan' } }] } });
+    expect(await parse(lineKind)).toBeNull();
+  });
+});

@@ -1,6 +1,6 @@
 /**
  * Read a returned Spawn checkout back from the processor — the ONE verification
- * both of Spawn's purchases (a membership, a token pack) go through before
+ * both of Spawn's purchases (a membership, a credit pack) go through before
  * anything is granted. It is the shared five-check primitive with Spawn's
  * refusal codes attached, so the website can say which check failed in the
  * player's language.

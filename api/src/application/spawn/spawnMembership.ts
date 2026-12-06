@@ -128,13 +128,13 @@ export async function assertSpawnMember(db: Db, env: Env | undefined, input: { t
   }
 }
 
-/** Refuse unless the workspace has PAID — token packs are sold only inside a paid
- *  membership, so a trial that runs out cannot strand tokens someone bought. */
+/** Refuse unless the workspace has PAID — credit packs are sold only inside a paid
+ *  membership, so a trial that runs out cannot strand credits someone bought. */
 export async function assertSpawnPaidMember(db: Db, env: Env | undefined, input: { tenantId: number; userId: string }): Promise<void> {
   await assertSpawnAge(db, env, input.userId);
   const membership = await getSpawnMembership(db, env, input.tenantId);
   if (membership.status !== 'active') {
-    throw new SpawnError('Join Spawn to buy tokens', 402, 'membership_required');
+    throw new SpawnError('Join Spawn to buy credits', 402, 'membership_required');
   }
 }
 

@@ -82,32 +82,6 @@ export interface AdminTenant {
    *   >= 0 → use this value
    */
   tenantUsageOverride: number | null;
-  /**
-   * Per-tenant daily ceiling on FUNDED paid-overflow spend (millicents, 1/100000 USD).
-   *   null → plan default (free = $0.50/day; pro/teams = unlimited)
-   *   -1   → unlimited (gate skipped)
-   *   >= 0 → explicit millicents/day ceiling
-   * See migration 0130 + the gateway overflow gate.
-   */
-  paidOverflowDailyCap: number | null;
-  /**
-   * Per-tenant daily PREMIUM spend ceiling, millicents (migration 0952).
-   *   null → plan default ($10/day)
-   *   -1   → unlimited (gate skipped)
-   *   >= 0 → explicit millicents/day ceiling
-   * A SEPARATE ceiling from `paidOverflowDailyCap`: that bounds spend Builderforce
-   * funds on its own keys, this bounds what the tenant runs up on the metered
-   * any-paid-OpenRouter tier.
-   */
-  premiumDailyCap: number | null;
-  /**
-   * Per-tenant daily image-generation credit override (1 credit = 1 image).
-   *   null → plan default (free 10 / pro 1000 / teams 5000)
-   *   -1   → unlimited
-   *   >= 0 → explicit images/day
-   * Metered independently of the text token budget (migration 0131).
-   */
-  imageCreditsDailyLimit: number | null;
   /** Superadmin grant of premium routing — when true the LLM proxy uses the
    *  premium model pool (top PREMIUM-tier models) and the extended per-vendor
    *  timeout regardless of plan/billingStatus. */
@@ -1006,59 +980,6 @@ export const adminApi = {
       {
         method: 'PATCH',
         body: JSON.stringify({ tenantUsageOverride }),
-      },
-    );
-  },
-
-  /**
-   * Set / clear the per-tenant funded paid-overflow daily cap (millicents).
-   *   null → revert to plan default (free $0.50/day; pro/teams unlimited)
-   *   -1   → unlimited
-   *   >= 0 → explicit millicents/day ceiling
-   */
-  async setTenantPaidOverflowCap(
-    tenantId: number,
-    paidOverflowDailyCap: number | null,
-  ): Promise<{ id: number; paidOverflowDailyCap: number | null }> {
-    return adminRequest<{ id: number; paidOverflowDailyCap: number | null }>(
-      `/api/admin/tenants/${tenantId}/paid-overflow-cap`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify({ paidOverflowDailyCap }),
-      },
-    );
-  },
-
-  /**
-   * Set / clear the per-tenant daily PREMIUM spend ceiling (millicents).
-   *   null → revert to the $10/day default · -1 → unlimited · >= 0 → explicit
-   */
-  async setTenantPremiumCap(
-    tenantId: number,
-    premiumDailyCap: number | null,
-  ): Promise<{ id: number; premiumDailyCap: number | null }> {
-    return adminRequest<{ id: number; premiumDailyCap: number | null }>(
-      `/api/admin/tenants/${tenantId}/premium-cap`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify({ premiumDailyCap }),
-      },
-    );
-  },
-
-  /**
-   * Set / clear the per-tenant daily image-generation credit limit.
-   *   null → revert to plan default · -1 → unlimited · >= 0 → explicit images/day
-   */
-  async setTenantImageCreditsLimit(
-    tenantId: number,
-    imageCreditsDailyLimit: number | null,
-  ): Promise<{ id: number; imageCreditsDailyLimit: number | null }> {
-    return adminRequest<{ id: number; imageCreditsDailyLimit: number | null }>(
-      `/api/admin/tenants/${tenantId}/image-credits-limit`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify({ imageCreditsDailyLimit }),
       },
     );
   },

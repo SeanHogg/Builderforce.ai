@@ -13,7 +13,7 @@
  *     the id is the board's id on the server too, and the sync driver sends the board once it can.
  *   - A plan limit is not thrown here any more. The server refuses a board over the workspace's
  *     limit as a `rejected` receipt, the board stays on the device, and the board's surface shows
- *     the upgrade path (`useBoardSyncOutcome` → `UpgradeModal`) — the person never builds on a
+ *     the upgrade path (`useBoardSyncOutcome` → `PlanLimitWall`) — the person never builds on a
  *     board their plan then silently drops.
  *   - Someone SIGNED IN without a workspace gets a local board too, bound once they have one.
  *     Never a guest lead: a signed-in customer's prompt belongs to a tenant canvas, and filing it

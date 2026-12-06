@@ -4,10 +4,7 @@ import {
   computeCostMillicents,
   clampTokenCount,
   sanitizeUsage,
-  resolvePaidOverflowCapMillicents,
-  DEFAULT_PAID_OVERFLOW_CAP_MILLICENTS,
   computeRecordedCostMillicents,
-  PREMIUM_REQUEST_SURCHARGE_MILLICENTS,
   resolveUsageDatabase,
 } from './usageLedger';
 import type { Db } from '../../infrastructure/database/connection';
@@ -56,39 +53,16 @@ describe('resolveUsageDatabase', () => {
   });
 });
 
-describe('resolvePaidOverflowCapMillicents', () => {
-  it('uses the $0.50 default for a free tenant with no override', () => {
-    expect(resolvePaidOverflowCapMillicents(null, 'free')).toBe(DEFAULT_PAID_OVERFLOW_CAP_MILLICENTS);
-    expect(DEFAULT_PAID_OVERFLOW_CAP_MILLICENTS).toBe(50_000); // $0.50
-  });
-
-  it('treats paid plans (pro/teams) as unlimited when no override is set', () => {
-    expect(resolvePaidOverflowCapMillicents(null, 'pro')).toBe(-1);
-    expect(resolvePaidOverflowCapMillicents(null, 'teams')).toBe(-1);
-  });
-
-  it('honours an explicit -1 (unlimited) on any plan', () => {
-    expect(resolvePaidOverflowCapMillicents(-1, 'free')).toBe(-1);
-  });
-
-  it('honours an explicit non-negative override over the plan default', () => {
-    expect(resolvePaidOverflowCapMillicents(0, 'free')).toBe(0);
-    expect(resolvePaidOverflowCapMillicents(250_000, 'pro')).toBe(250_000);
-  });
-});
-
-describe('OpenRouter platform surcharge', () => {
+describe('regression: the premium surcharge is gone — the recorded cost is the metered cost only', () => {
   const usage = { promptTokens: 1000, completionTokens: 500, totalTokens: 1500 };
   const pricing = { prompt: 1e-6, completion: 2e-6 };
 
-  it('adds one cent on top of managed-key token cost', () => {
-    expect(computeRecordedCostMillicents(pricing, usage, false, true))
-      .toBe(200 + PREMIUM_REQUEST_SURCHARGE_MILLICENTS);
+  it('records exactly the metered token cost for a managed-key call', () => {
+    expect(computeRecordedCostMillicents(pricing, usage, false)).toBe(200);
   });
 
-  it('still charges one cent when the tenant key paid the token cost', () => {
-    expect(computeRecordedCostMillicents(pricing, usage, true, true))
-      .toBe(PREMIUM_REQUEST_SURCHARGE_MILLICENTS);
+  it('records zero for a call the tenant key paid', () => {
+    expect(computeRecordedCostMillicents(pricing, usage, true)).toBe(0);
   });
 });
 

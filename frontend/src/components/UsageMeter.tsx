@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { meterDefinition, type MeterKey, type MeterSnapshot, type MeterUnitKind } from '@builderforce/consumption-contract';
 import { useConsumption } from '@/lib/useConsumption';
 import { Sparkline } from '@/components/charts/Sparkline';
+import { formatCredits } from '@/lib/formatCredits';
 
 /**
  * Sidebar consumption meter — the collapsible "USAGE" section, one card PER metered
@@ -30,6 +31,8 @@ const COLLAPSE_STORAGE_KEY = 'bf.usageMeter.collapsed';
 /** Per-unit-kind short format (the kind comes from the registry). Unit symbols (K/M/MB/GB) are universal, left literal. */
 function formatAmount(unitKind: MeterUnitKind, n: number): string {
   if (n < 0) return '∞';
+  // Credits are whole units the person spends and compares to a price, so they are never abbreviated.
+  if (unitKind === 'credits') return formatCredits(n);
   const short = (value: number, suffix: string) =>
     `${Number.isInteger(value) ? value : value.toFixed(1)}${suffix}`;
   if (unitKind === 'bytes') {
@@ -69,10 +72,13 @@ interface MeterPresentation {
 }
 
 const METER_PRESENTATION: Record<MeterKey, MeterPresentation> = {
+  ai_credits: { icon: '⚡', configHref: '/settings/api-keys', insightHref: '/insights/ai' },
+  container_minutes: { icon: '☁️', configHref: '/create?filter=build', insightHref: '/insights/finance' },
   ai_tokens: { icon: '⚡', configHref: '/settings/integrations', insightHref: '/insights/ai' },
   cloud_runs: { icon: '☁️', configHref: '/create?filter=build', insightHref: '/insights/finance' },
   stage_sandbox_runs: { icon: '🧪', configHref: '/marketplace', insightHref: '/insights/finance' },
   ingestion: { icon: '🗄', configHref: '/settings/integrations', insightHref: '/insights/finance' },
+  data_storage: { icon: '💾', configHref: '/settings/billing', insightHref: '/insights/finance' },
   error_events: { icon: '🐞', configHref: '/quality?tab=collectors', insightHref: '/quality' },
   outbound_fetches: { icon: '🌐', configHref: '/insights/finance', insightHref: '/insights/finance' },
   feedback_submissions: { icon: '💬', configHref: '/quality?tab=feedback', insightHref: '/quality?tab=feedback' },

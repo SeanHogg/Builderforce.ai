@@ -1,8 +1,9 @@
 /**
  * The ONE pre-dispatch gate sequence every completion surface runs before it dispatches
  * (`/v1/chat/completions`, `/v1/messages`): the Idempotency-Key grammar, then strict-pin
- * entitlement, premium selection, the daily + monthly token caps, the Idempotency-Key
- * replay / no-op guard, and the plan's `max_tokens` ceiling. Each refusal is the
+ * entitlement, premium selection, the credit gate (`creditGate`), the daily token burst
+ * guard, the Idempotency-Key replay / no-op guard, the plan's `max_tokens` ceiling and,
+ * last, the AI-credit hold for a paid call. Each refusal is the
  * `Response` to send. A surface that skips one is a bypass (`/v1/messages` skipped six);
  * a surface that needs another error shape maps the refusal afterwards
  * (`anthropicErrors`), it does not re-run the checks.
@@ -14,6 +15,7 @@ import { getLimits } from '../../../domain/tenant/PlanLimits';
 import { hasUnlimitedUsageOverride } from '../../../domain/tenant/limitResolver';
 import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import type { ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
+import type { CreditPolicy } from '../../../application/credits/creditPolicy';
 import {
   createCacheIdempotencyStore,
   IDEMPOTENCY_KEY_HEADER,
@@ -24,6 +26,7 @@ import {
 } from '../../../application/shared/idempotentReplay';
 import { enforceTokenCaps, type TokenCapUsage } from './gatewayGuards';
 import { gatePremiumSelection, gateStrictPin, replayIdempotentRequest } from './chatCompletionGates';
+import { creditGateDeps, gateCredits, holdCreditsForCall } from './creditGate';
 import type { TenantAccess } from './access';
 
 /** The request's Idempotency-Key — null when absent — or the 400 for a malformed one. */
@@ -72,6 +75,10 @@ export interface PreDispatchPassed {
   caps: TokenCapUsage;
   idempotencyStore: IdempotencyStore;
   idempotencyFingerprint: string;
+  /** What the tenant's credit balance lets this call do (route, holds, refusals). */
+  creditPolicy: CreditPolicy;
+  /** The hold placed for this paid call, settled by the usage-row debit; null when none. */
+  creditHoldId: string | null;
 }
 
 /**
@@ -90,7 +97,16 @@ export async function runPreDispatchGates(
   const premiumGate = await gatePremiumSelection(c, access, body, opts.byoVendors);
   if ('blocked' in premiumGate) return premiumGate;
 
-  // Shared cache-discounted gate (per tenant). Returns the 429 to send, or the usage
+  // What the credit balance allows: a pinned paid model at zero credits (or a Free BYO call
+  // with no credit for its fee, or Auto's window used up) is a 402; otherwise the policy
+  // decides the route. The hold itself is placed LAST, once nothing can refuse the call.
+  const deps = creditGateDeps(c);
+  const credit = await gateCredits(access, {
+    pinnedModel: premiumGate.pinnedModel, premiumSelected: premiumGate.premiumSelected, byoVendors: opts.byoVendors,
+  }, deps);
+  if ('blocked' in credit) return credit;
+
+  // Shared cache-discounted gate (per tenant). Returns the 402 to send, or the usage
   // numbers the response headers report.
   const caps = await enforceTokenCaps(c, access);
   if ('blocked' in caps) return caps;
@@ -105,5 +121,7 @@ export async function runPreDispatchGates(
   }
 
   clampMaxTokens(access, body);
-  return { ...premiumGate, caps, idempotencyStore, idempotencyFingerprint };
+  const hold = await holdCreditsForCall(access, body, { ...credit, pinnedModel: premiumGate.pinnedModel }, deps);
+  if ('blocked' in hold) return hold;
+  return { ...premiumGate, caps, idempotencyStore, idempotencyFingerprint, creditPolicy: credit.policy, creditHoldId: hold.creditHoldId };
 }

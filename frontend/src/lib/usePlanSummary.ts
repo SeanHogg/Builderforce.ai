@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useConsumption } from '@/lib/useConsumption';
+import { upgradeHref } from '@/lib/upgradeHref';
 
 /** The plan funding this workspace, as every plan control presents it. */
 export interface PlanSummary {
@@ -49,7 +50,7 @@ export function usePlanSummary(): PlanSummary | null {
     remaining,
     exhausted,
     title: isFree ? t('freeHint') : t('paidHint', { plan: label }),
-    href: isFree ? '/pricing?upgrade=pro' : '/pricing',
+    href: upgradeHref(isFree ? 'pro' : null),
     tone: exhausted ? 'var(--error-text)' : isFree ? 'var(--accent)' : 'var(--text-muted)',
   };
 }

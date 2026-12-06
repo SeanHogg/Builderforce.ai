@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ChatInput, type ComposerStarters } from '@/components/ChatInput';
 import { applyTemplateEntry } from '@/lib/templates/apply';
-import { UpgradeModal } from '@/components/UpgradeModal';
 import { StudioApps } from './StudioApps';
 import { StudioRecentProjects } from './StudioRecentProjects';
 import { useStartStudioSession } from './useStartStudioSession';
@@ -27,7 +26,7 @@ import styles from './StudioHome.module.css';
  */
 export function StudioHome() {
   const t = useTranslations('studio.home');
-  const { start, busy, error, planError, clearPlanError } = useStartStudioSession(t('startFailed'));
+  const { start, busy, error } =useStartStudioSession(t('startFailed'));
   const [prompt, setPrompt] = useState('');
   const router = useRouter();
   // Starting points from `+`, inside the box — the same as every other prompt. A prompt
@@ -73,7 +72,6 @@ export function StudioHome() {
       <StudioApps />
       {/* A different entity from the apps above: durable Studio IDE projects (`/studio/project/<id>`), not canvas boards. */}
       <StudioRecentProjects />
-      <UpgradeModal error={planError} onClose={clearPlanError} />
     </section>
   );
 }

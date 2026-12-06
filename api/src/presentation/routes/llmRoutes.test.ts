@@ -74,6 +74,20 @@ vi.mock('../../application/auth/tenantMembership', async (orig) => {
   };
 });
 
+// The credit gate's wallet / Auto-window / price-book reads are injected (see
+// `creditGate.test.ts` for the rules themselves): these route tests fund every tenant,
+// so a paid plan keeps its paid routes and Free is still Auto-only by policy.
+vi.mock('./llm/creditGate', async (orig) => ({
+  ...(await orig<typeof import('./llm/creditGate')>()),
+  creditGateDeps: () => ({
+    balance: async () => 1_000_000,
+    admitAuto: async () => ({ allowed: true, used: 0, limit: 1_000 }),
+    pricing: async () => undefined,
+    placeHold: async () => ({ ok: true as const, holdId: 'hold-test', held: 1 }),
+    releaseHold: async () => true,
+  }),
+}));
+
 // Imports must follow the vi.mock calls above so the mocks are in place.
 const { requireTenantAccess, resolveBearerTenantId } = await import('./llmRoutes');
 // `byoModelsFor` lives in the application layer (byoModelRouting) so the model picker,
@@ -1023,7 +1037,7 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
     mocks.buildDatabase.mockReset();
   });
 
-  it('rejects free tenant without override with 402 strict_pin_not_allowed', async () => {
+  it('rejects free tenant without override with 402 plan_feature_unavailable (the strict pin needs a paid plan)', async () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     const db = mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
@@ -1036,7 +1050,7 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
 
     expect(res.status).toBe(402);
     const body = await res.json() as { code?: string };
-    expect(body.code).toBe('strict_pin_not_allowed');
+    expect(body.code).toBe('plan_feature_unavailable');
   });
 
   it('allows free tenant WITH override past the strict gate', async () => {
@@ -1188,7 +1202,7 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
     const res = await buildApp().request(req, {}, baseEnv as Record<string, unknown>, fakeExecutionCtx);
 
     expect(res.status).toBe(402);
-    expect((await res.json() as { code?: string }).code).toBe('strict_pin_not_allowed');
+    expect((await res.json() as { code?: string }).code).toBe('plan_feature_unavailable');
   });
 
   it('allows paid tenant past the strict gate', async () => {
@@ -1230,7 +1244,7 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
 
     expect(res.status).toBe(402);
     const body = await res.json() as { code?: string };
-    expect(body.code).toBe('strict_pin_not_allowed');
+    expect(body.code).toBe('plan_feature_unavailable');
   });
 
   it('honours `?strict=true` query param for the entitlement gate', async () => {
@@ -1254,7 +1268,7 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
 
     expect(res.status).toBe(402);
     const body = await res.json() as { code?: string };
-    expect(body.code).toBe('strict_pin_not_allowed');
+    expect(body.code).toBe('plan_feature_unavailable');
   });
 });
 
@@ -1319,7 +1333,7 @@ describe('POST /v1/chat/completions agentic-turn capability floor', () => {
   });
 });
 
-describe('POST /v1/chat/completions monthly token cap', () => {
+describe('POST /v1/chat/completions daily burst cap (the monthly token cap is gone)', () => {
   beforeEach(() => {
     mocks.hashSecret.mockReset();
     mocks.verifyJwt.mockReset();
@@ -1335,24 +1349,37 @@ describe('POST /v1/chat/completions monthly token cap', () => {
     });
   }
 
-  it('blocks a free tenant whose month-to-date usage hit the 50K allowance', async () => {
+  it('regression: refusals are 402 not 429 — a free tenant over the daily burst cap gets daily_token_limit_reached', async () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     const db = mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
       tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null },
-      // Under the daily cap (10K) but over the monthly allowance (50K).
+      // Over the free daily burst cap (10K).
+      usageRow:  { day: 12_000, month: 12_000 },
+    });
+    mocks.buildDatabase.mockReturnValue(db);
+
+    const res = await buildApp().request(plainRequest(), {}, baseEnv as Record<string, unknown>, fakeExecutionCtx);
+
+    expect(res.status).toBe(402);
+    const body = await res.json() as { code?: string; unit?: string; limit?: number; used?: number; resetsAt?: string };
+    expect(body).toMatchObject({ code: 'daily_token_limit_reached', unit: 'tokens', limit: 10_000, used: 12_000 });
+    expect(body.resetsAt).toBeTruthy();
+  });
+
+  it('regression: a month of usage no longer blocks a free tenant — there is no monthly token cap', async () => {
+    mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
+    const db = mockDb({
+      keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
+      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null },
       usageRow:  { day: 100, month: 60_000 },
     });
     mocks.buildDatabase.mockReturnValue(db);
 
     const res = await buildApp().request(plainRequest(), {}, baseEnv as Record<string, unknown>, fakeExecutionCtx);
 
-    expect(res.status).toBe(429);
-    const body = await res.json() as { code?: string; monthlyLimit?: number; usedThisMonth?: number };
-    expect(body.code).toBe('plan_monthly_token_limit_exceeded');
-    expect(body.monthlyLimit).toBe(50_000);
-    expect(body.usedThisMonth).toBe(60_000);
-    expect(res.headers.get('Retry-After')).toBeTruthy();
+    expect(res.status).not.toBe(402);
+    expect(res.status).not.toBe(429);
   });
 
   it('lets a free tenant under both caps through to the vendor-key check', async () => {

@@ -273,15 +273,16 @@ describe('regression: each product still credits the same amount under the same 
     });
   });
 
-  it('regression: a Spawn token pack credits its tokens, keyed spawn:tokens:<payment>, no expiry', async () => {
+  it('regression: a Spawn pack credits AI credits one to one, keyed spawn:tokens:<payment>, expiring twelve months out', async () => {
     mocks.retrieveCheckoutSession.mockResolvedValue(paid({ purchaseKind: 'spawn_tokens', tenantId: '7', packId: 'spawn-20' }, 2000));
-    const db = fakeDb([[{ id: 1 }], aggregate('2100000')]);
-    const result = await completePrepaidPack(db as unknown as Db, env, spawnPackProduct, { tenantId: 7, checkoutSessionId: 'cs_1' });
-    expect(result).toEqual({ applied: true, credited: 2_100_000, balance: 2_100_000 });
+    const db = fakeDb([[{ id: 1 }], aggregate('2000')]);
+    const now = new Date('2026-12-06T00:00:00Z');
+    const result = await completePrepaidPack(db as unknown as Db, env, spawnPackProduct, { tenantId: 7, checkoutSessionId: 'cs_1', now });
+    expect(result).toEqual({ applied: true, credited: 2_000, balance: 2_000 });
     expect(creditRow(db)).toMatchObject({
-      denomination: 'spawn_tokens', amount: '2100000', reference: 'spawn:tokens:pi_1',
-      memo: 'Spawn tokens — $20.00 pack', expiresAt: null,
-      metadata: { packId: 'spawn-20', paymentRef: 'pi_1', kind: 'topup' },
+      denomination: 'ai_credits', amount: '2000', reference: 'spawn:tokens:pi_1',
+      memo: 'Spawn AI credits — $20.00 pack', expiresAt: new Date('2027-12-06T00:00:00Z'),
+      metadata: { packId: 'spawn-20', paymentRef: 'pi_1', kind: 'pack' },
     });
   });
 

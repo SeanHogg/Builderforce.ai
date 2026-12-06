@@ -6,7 +6,7 @@
  */
 
 import { isPaidPlan } from '@builderforce/spend-contract';
-import { QWEN4_35B_A3B } from './vendors/openRouterModelIds';
+import { DEEPSEEK_V4_FLASH, GEMINI_2_5_FLASH_LITE_OPENROUTER, QWEN4_35B_A3B } from './vendors/openRouterModelIds';
 import { autoRoutableModelsByTier } from './vendors';
 import type { EffectivePlan } from '../../domain/tenant/effectivePlan';
 import {
@@ -80,7 +80,7 @@ export const GUARANTEED_BACKSTOP_MODEL = 'meta/muse-glimmer-30b';
  * ONLY coding model treated as paid-overflow by id (see `PAID_OVERFLOW_MODELS`).
  * A `CODING_MODEL_POOL` member reachable on the credited OpenRouter key.
  */
-export const CHEAPEST_PAID_CODER = 'deepseek/deepseek-v4-flash'; // $0.10/$0.20
+export const CHEAPEST_PAID_CODER = DEEPSEEK_V4_FLASH; // $0.10/$0.20
 
 /**
  * Coding-capable premium fallback chain — the coding analogue of
@@ -155,7 +155,7 @@ export const CODING_BACKSTOP_MODELS: readonly string[] = CODING_PREMIUM_FALLBACK
 export const PREMIUM_FALLBACK_MODELS: readonly string[] = [
   'googleai/gemini-2.5-flash',
   'googleai/gemini-2.5-flash-lite',
-  'google/gemini-2.5-flash-lite', // via OpenRouter — vendor-diverse backup
+  GEMINI_2_5_FLASH_LITE_OPENROUTER, // via OpenRouter — vendor-diverse backup
 ];
 
 /**
@@ -168,7 +168,7 @@ export const PREMIUM_FALLBACK_MODELS: readonly string[] = [
  * `paid_overflow_daily_cap`).
  *
  * By-id detection is deliberately conservative here: the *stronger* coding-floor
- * coders (`xiaomi/mimo-v2.6-flash`, `anthropic/claude-sonnet-5`) are Pro plan-pool
+ * coders (the MiMo and Claude Sonnet coders) are Pro plan-pool
  * models, so flagging them by id would mis-meter a Pro tenant's legitimate plan
  * usage as overflow. Their genuine overflow case — resolving via the funded
  * coding *backstop* — is metered directly by `complete()` (which sets
@@ -180,7 +180,7 @@ export const PAID_OVERFLOW_MODELS: ReadonlySet<string> = new Set<string>([
   ...PREMIUM_FALLBACK_MODELS,
   CHEAPEST_PAID_CODER,
   GUARANTEED_BACKSTOP_MODEL,
-  // Direct-Anthropic floor — unlike `anthropic/claude-sonnet-5` (a Pro plan-pool
+  // Direct-Anthropic floor — unlike the OpenRouter Claude Sonnet coder (a Pro plan-pool
   // model whose normal use must NOT be metered as overflow), these bare-id direct
   // models live in NO plan pool: any resolution onto them is Builderforce funding a
   // call on its own CLAUDE_API_KEY, so they are overflow spend by id on every path

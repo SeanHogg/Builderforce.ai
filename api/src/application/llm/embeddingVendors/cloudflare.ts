@@ -34,10 +34,10 @@ const CHAIN_LINK = embedderChainFor('api')[0]!;
 export const DEFAULT_CLOUDFLARE_EMBEDDING_MODEL = CHAIN_LINK.model;
 
 const CATALOG: ReadonlyArray<EmbeddingVendorModelEntry> = [
-  { id: DEFAULT_CLOUDFLARE_EMBEDDING_MODEL,  label: 'BGE M3 (Cloudflare)',         brand: 'BAAI', dimensions: CHAIN_LINK.dimension! },
-  { id: '@cf/baai/bge-large-en-v1.5',        label: 'BGE Large EN v1.5 (Cloudflare)', brand: 'BAAI', dimensions: 1024 },
-  { id: '@cf/baai/bge-base-en-v1.5',         label: 'BGE Base EN v1.5 (Cloudflare)',  brand: 'BAAI', dimensions: 768 },
-  { id: '@cf/baai/bge-small-en-v1.5',        label: 'BGE Small EN v1.5 (Cloudflare)', brand: 'BAAI', dimensions: 384 },
+  { id: DEFAULT_CLOUDFLARE_EMBEDDING_MODEL,  label: 'BGE M3 (Cloudflare)',         brand: 'BAAI', dimensions: CHAIN_LINK.dimension!, inputUsdPerMillionTokens: 0 },
+  { id: '@cf/baai/bge-large-en-v1.5',        label: 'BGE Large EN v1.5 (Cloudflare)', brand: 'BAAI', dimensions: 1024, inputUsdPerMillionTokens: 0 },
+  { id: '@cf/baai/bge-base-en-v1.5',         label: 'BGE Base EN v1.5 (Cloudflare)',  brand: 'BAAI', dimensions: 768, inputUsdPerMillionTokens: 0 },
+  { id: '@cf/baai/bge-small-en-v1.5',        label: 'BGE Small EN v1.5 (Cloudflare)', brand: 'BAAI', dimensions: 384, inputUsdPerMillionTokens: 0 },
 ];
 
 export function buildCloudflareEmbeddingBody(params: EmbeddingGenParams): Record<string, unknown> {

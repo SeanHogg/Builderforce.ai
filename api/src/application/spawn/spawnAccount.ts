@@ -1,6 +1,6 @@
 /**
  * The Spawn account at a glance — what the website's account page and the desktop
- * app's header both show: may this person build, and with how many tokens.
+ * app's header both show: may this person build, and with how many credits.
  *
  * Age, membership and balance are each read through their own cached reader. The
  * recent-activity list is a bounded (20-row), indexed read of one ledger account,
@@ -10,12 +10,12 @@
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import {
-  MIN_BUILD_TOKENS, SPAWN_MIN_AGE, SPAWN_PLAN, SPAWN_TOKEN_PACKS, SPAWN_TRIAL_DAYS, SPAWN_TRIAL_TOKENS, TYPICAL_BUILD_TOKENS,
+  MIN_BUILD_CREDITS, SPAWN_CREDIT_PACKS, SPAWN_MIN_AGE, SPAWN_PLAN, SPAWN_TRIAL_CREDITS, SPAWN_TRIAL_DAYS, TYPICAL_BUILD_CREDITS,
 } from './spawnCatalog';
 import { spawnAgeStatus, type SpawnAgeStatus } from './spawnAge';
 import { getSpawnMembership, membershipCanBuild, type SpawnMembershipStatus } from './spawnMembership';
 import { personHadTrial, spawnTrialView, type SpawnTrialView } from './spawnTrial';
-import { spawnWallet } from './spawnWallet';
+import { aiCreditsWallet } from '../credits/creditLedger';
 import type { PrepaidStatementRow } from '../kernel/prepaidBalance';
 
 interface SpawnAccountView {
@@ -30,21 +30,21 @@ interface SpawnAccountView {
    *  answer both clients read, so neither re-derives which statuses count. */
   membershipOpen: boolean;
   trial: SpawnTrialView;
-  /** The free trial's length and tokens — public, so the landing page can say them. */
+  /** The free trial's length and credits — public, so the landing page can say them. */
   trialDays: number;
-  trialTokens: number;
-  packs: Array<{ id: string; cents: number; tokens: number; estimatedBuilds: number }>;
+  trialCredits: number;
+  packs: Array<{ id: string; cents: number; credits: number; estimatedBuilds: number }>;
   activity: PrepaidStatementRow[];
 }
 
 /** The price list alone — public, for the landing page. */
-export function spawnPriceList(): Pick<SpawnAccountView, 'minAge' | 'monthlyCents' | 'packs' | 'trialDays' | 'trialTokens'> {
+export function spawnPriceList(): Pick<SpawnAccountView, 'minAge' | 'monthlyCents' | 'packs' | 'trialDays' | 'trialCredits'> {
   return {
     minAge: SPAWN_MIN_AGE,
     monthlyCents: SPAWN_PLAN.monthlyCents,
     trialDays: SPAWN_TRIAL_DAYS,
-    trialTokens: SPAWN_TRIAL_TOKENS,
-    packs: SPAWN_TOKEN_PACKS.map((pack) => ({ ...pack, estimatedBuilds: Math.floor(pack.tokens / TYPICAL_BUILD_TOKENS) })),
+    trialCredits: SPAWN_TRIAL_CREDITS,
+    packs: SPAWN_CREDIT_PACKS.map((pack) => ({ ...pack, estimatedBuilds: Math.floor(pack.credits / TYPICAL_BUILD_CREDITS) })),
   };
 }
 
@@ -56,8 +56,8 @@ export async function spawnAccount(
   const [age, membership, balance, activity, personUsed] = await Promise.all([
     spawnAgeStatus(db, env, input.userId),
     getSpawnMembership(db, env, input.tenantId),
-    spawnWallet.balance(db, env, input.tenantId),
-    spawnWallet.statement(db, input.tenantId, 20),
+    aiCreditsWallet.balance(db, env, input.tenantId),
+    aiCreditsWallet.statement(db, input.tenantId, 20),
     personHadTrial(db, env, input.userId),
   ]);
   return {
@@ -65,7 +65,7 @@ export async function spawnAccount(
     age,
     membership: membership.status,
     balance,
-    canBuild: age === 'ok' && membershipCanBuild(membership.status) && balance >= MIN_BUILD_TOKENS,
+    canBuild: age === 'ok' && membershipCanBuild(membership.status) && balance >= MIN_BUILD_CREDITS,
     membershipOpen: membershipCanBuild(membership.status),
     trial: spawnTrialView(membership, personUsed),
     activity,

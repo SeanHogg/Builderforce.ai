@@ -1,11 +1,12 @@
 /**
  * Consumption-meter framework — ONE snapshot, N meters. Builds every metered
- * resource (AI tokens, data ingestion, …) into a single uniform shape so the
+ * resource (AI credits, container minutes, data ingestion, …) into a single uniform shape so the
  * sidebar widget renders them with one card component and a new meter is added
  * here in ONE place, not as a parallel endpoint/widget/type.
  *
  * Each meter reuses its own canonical accountant + plan resolver (no second
- * definition of "usage" or "limit"): tokens → tokenUsage.ts + resolveTokenLimits;
+ * definition of "usage" or "limit"): credits → creditUsage.ts + resolveAiCreditsMonthly;
+ * container minutes → containerMinutesUsage.ts + resolveContainerMinutesMonthly;
  * ingestion → ingestionLedger.ts + resolveIngestionMonthlyBytes. So the number a
  * member SEES here equals the number ENFORCED by the gateway / ingestion gate.
  */
@@ -19,19 +20,20 @@ import { effectivePlanOf } from '../tenant/tenantPlanSnapshot';
 import { resolveAllFeatureEntitlements, type FeatureEntitlementSet } from '../tenant/featureEntitlements';
 import { heldCapabilityFeatures } from '../tenant/heldCapabilities';
 import { usageSnapshot } from '../replay/replayUsage';
-import { resolveTokenLimits, resolveIngestionMonthlyBytes, resolveErrorEventsMonthly, resolveOutboundFetchesMonthly, resolveCloudRunsMonthly, resolveStageSandboxRunsMonthly, resolveFeedbackSubmissionsMonthly } from '../../domain/tenant/PlanLimits';
+import { dataStorageMeterInput } from '../storage/tenantStorageCap';
+import { resolveAiCreditsMonthly, resolveContainerMinutesMonthly, resolveIngestionMonthlyBytes, resolveErrorEventsMonthly, resolveOutboundFetchesMonthly, resolveCloudRunsMonthly, resolveFeedbackSubmissionsMonthly } from '../../domain/tenant/PlanLimits';
 import { TenantPlan, TenantBillingStatus } from '../../domain/shared/types';
-import { dailyTenantTextTokens, utcDayStart } from '../llm/tokenUsage';
+import { utcDayStart } from '../llm/tokenUsage';
 import { dailyTenantIngestionBytes, tenantIngestionBytesByProvider } from '../ingestion/ingestionLedger';
 import { dailyTenantErrorEvents } from '../quality/errorEventsLedger';
 import { dailyTenantFeedbackSubmissions } from '../feedback/feedbackLedger';
 import { dailyTenantOutboundFetches } from '../web/outboundFetchLedger';
 import { dailyTenantCloudRuns } from '../runtime/cloudRunLedger';
-import { dailyTenantStageSandboxRuns } from '../marketplace/stageSandboxLedger';
+import { dailyTenantCreditSpend } from '../credits/creditUsage';
+import { dailyTenantContainerMinutes } from '../credits/containerMinutesUsage';
 import { resolveSuperadminUnlimited } from '../llm/tenantTokenAvailability';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { utcMonthStart, utcNextMonthStart } from '../llm/tokenUsage';
-import { aiCreditBalance } from '../points/aiCredits';
 import { DAY_MS } from '../../domain/shared/time';
 import { periodSpendSavings, type SpendSavingsSummary } from '../llm/spendSavingsSummary';
 
@@ -113,12 +115,12 @@ export function makeMeter(key: MeterKey, used: number, limit: number, trend?: nu
 
 /** Every meter's monthly allowance (-1 = unlimited). */
 export interface MeterLimits {
-  tokens: number;
+  aiCredits: number;
+  containerMinutes: number;
   ingestion: number;
   errorEvents: number;
   outboundFetches: number;
   cloudRuns: number;
-  stageSandboxRuns: number;
   feedbackSubmissions: number;
 }
 
@@ -131,19 +133,17 @@ export function resolveMeterLimits(input: {
   effectivePlan: TenantPlan;
   tenantUsageOverride: number | null;
   isSuperadmin: boolean;
-  /** Redeemed AI-token credits. Forwarded to the TOKEN resolve only — credits buy
-   *  inference, not ingestion or error events, and the sibling resolvers below
-   *  deliberately ignore it for the same reason a positive token override does
-   *  not lift the ingestion cap: different axis. */
-  bonusTokens?: number;
+  /** Seats the workspace pays for (at least one): credits and container minutes are per seat. */
+  seats?: number;
 }): MeterLimits {
+  const perSeat = { ...input, seats: input.seats ?? 1 };
   return {
-    tokens: resolveTokenLimits(input).monthlyLimit,
+    aiCredits: resolveAiCreditsMonthly(perSeat),
+    containerMinutes: resolveContainerMinutesMonthly(perSeat),
     ingestion: resolveIngestionMonthlyBytes(input),
     errorEvents: resolveErrorEventsMonthly(input),
     outboundFetches: resolveOutboundFetchesMonthly(input),
     cloudRuns: resolveCloudRunsMonthly(input),
-    stageSandboxRuns: resolveStageSandboxRunsMonthly(input),
     feedbackSubmissions: resolveFeedbackSubmissionsMonthly(input),
   };
 }
@@ -165,7 +165,7 @@ export function resolveMeterLimits(input: {
  */
 /** The snapshot's cache key for one tenant, month (`YYYY-MM`) and bucket. */
 function consumptionSnapshotCacheKey(tenantId: number, monthKey: string, superadmin: boolean): string {
-  return `consumption-meter:v6:${tenantId}:${monthKey}:${superadmin ? 'sa' : 'plan'}`;
+  return `consumption-meter:v7:${tenantId}:${monthKey}:${superadmin ? 'sa' : 'plan'}`;
 }
 
 /**
@@ -219,17 +219,18 @@ export async function buildConsumptionSnapshot(
   acting?: { actingUserId?: string | null; actingIsSuperadmin?: boolean },
 ): Promise<MeterSnapshotSet> {
   const ingestionDb = siblingDatabase(env, db, 'operational');
-  const [tokensDaily, ingestionDaily, ingestionByProvider, errorEventsDaily, outboundFetchesDaily, cloudRunsDaily, stageSandboxRunsDaily, feedbackSubmissionsDaily, tenantRows] = await Promise.all([
-    dailyTenantTextTokens(db, tenantId, monthStart),
+  const [creditsDaily, containerMinutesDaily, ingestionDaily, ingestionByProvider, errorEventsDaily, outboundFetchesDaily, cloudRunsDaily, feedbackSubmissionsDaily, tenantRows] = await Promise.all([
+    dailyTenantCreditSpend(db, tenantId, monthStart),
+    dailyTenantContainerMinutes(db, tenantId, monthStart),
     dailyTenantIngestionBytes(ingestionDb, tenantId, monthStart),
     tenantIngestionBytesByProvider(ingestionDb, tenantId, monthStart),
     dailyTenantErrorEvents(db, tenantId, monthStart),
     dailyTenantOutboundFetches(db, tenantId, monthStart),
     dailyTenantCloudRuns(db, tenantId, monthStart),
-    dailyTenantStageSandboxRuns(db, tenantId, monthStart),
     dailyTenantFeedbackSubmissions(db, tenantId, monthStart),
     db
       .select({
+        seatCount: tenants.seatCount,
         plan: tenants.plan,
         billingStatus: tenants.billingStatus,
         trialEndsAt: tenants.trialEndsAt,
@@ -255,31 +256,28 @@ export async function buildConsumptionSnapshot(
   // rule the gate uses, acting principal included.
   const isSuperadmin = await resolveSuperadminUnlimited(db, tenantId, acting, env);
 
-  // The token gate lifts both caps by any redeemed AI-token credits, so the meter
-  // must too — otherwise a member who redeemed points reads "0 left" while every
-  // turn sails through, which is the exact disagreement the superadmin note above
-  // was written about.
-  const bonusTokens = await aiCreditBalance(db, env, tenantId);
+  // The credit and container-minute allowances scale with the seats the workspace pays for.
+  const seats = Math.max(1, tenantRow?.seatCount ?? 1);
 
   const {
-    tokens: tokenLimit,
+    aiCredits: aiCreditsLimit,
+    containerMinutes: containerMinutesLimit,
     ingestion: ingestionLimit,
     errorEvents: errorEventsLimit,
     outboundFetches: outboundFetchesLimit,
     cloudRuns: cloudRunsLimit,
-    stageSandboxRuns: stageSandboxRunsLimit,
     feedbackSubmissions: feedbackSubmissionsLimit,
-  } = resolveMeterLimits({ effectivePlan, tenantUsageOverride: override, isSuperadmin, bonusTokens });
+  } = resolveMeterLimits({ effectivePlan, tenantUsageOverride: override, isSuperadmin, seats });
 
   // Every meter comes back per-day; the month-to-date total is the day sum (one
   // grouped scan per meter does the work of the old single-total query) and the
   // dense series powers each meter's sparkline.
-  const [tokensUsed, tokensTrend] = densifyDaily(tokensDaily, monthStart);
+  const [creditsUsed, creditsTrend] = densifyDaily(creditsDaily, monthStart);
+  const [containerMinutesUsed, containerMinutesTrend] = densifyDaily(containerMinutesDaily, monthStart);
   const [ingestionUsed, ingestionTrend] = densifyDaily(ingestionDaily, monthStart);
   const [errorEventsUsed, errorEventsTrend] = densifyDaily(errorEventsDaily, monthStart);
   const [outboundFetchesUsed, outboundFetchesTrend] = densifyDaily(outboundFetchesDaily, monthStart);
   const [cloudRunsUsed, cloudRunsTrend] = densifyDaily(cloudRunsDaily, monthStart);
-  const [stageSandboxRunsUsed, stageSandboxRunsTrend] = densifyDaily(stageSandboxRunsDaily, monthStart);
   const [feedbackSubmissionsUsed, feedbackSubmissionsTrend] = densifyDaily(feedbackSubmissionsDaily, monthStart);
 
   // Insights recordings (PRD 33 D4) — only for a workspace that installed Insights, and
@@ -290,6 +288,8 @@ export async function buildConsumptionSnapshot(
     ? await usageSnapshot(env, db, tenantId)
     : null;
   const replayExcluded = parseJsonObject<{ replayExcluded?: unknown }>(tenantRow?.settings).replayExcluded === true;
+  // The storage snapshot: the guard's own cap against the newest `tenant_storage_usage` row.
+  const dataStorage = await dataStorageMeterInput(db, tenantId, env, { effectivePlan, tenantUsageOverride: override, isSuperadmin });
 
   return {
     period: { start: monthStart.toISOString(), resetsAt: monthEnd.toISOString() },
@@ -307,10 +307,11 @@ export async function buildConsumptionSnapshot(
     replayExcluded,
     // Emitted in registry order — the registry, not this list, owns the sequence.
     meters: orderMeters([
-      makeMeter('ai_tokens', tokensUsed, tokenLimit, tokensTrend),
+      makeMeter('ai_credits', creditsUsed, aiCreditsLimit, creditsTrend),
+      makeMeter('container_minutes', containerMinutesUsed, containerMinutesLimit, containerMinutesTrend),
       makeMeter('cloud_runs', cloudRunsUsed, cloudRunsLimit, cloudRunsTrend),
-      makeMeter('stage_sandbox_runs', stageSandboxRunsUsed, stageSandboxRunsLimit, stageSandboxRunsTrend),
       { ...makeMeter('ingestion', ingestionUsed, ingestionLimit, ingestionTrend), breakdown: ingestionByProvider },
+      ...(dataStorage ? [makeMeter('data_storage', dataStorage.used, dataStorage.limit)] : []),
       makeMeter('error_events', errorEventsUsed, errorEventsLimit, errorEventsTrend),
       makeMeter('outbound_fetches', outboundFetchesUsed, outboundFetchesLimit, outboundFetchesTrend),
       makeMeter('feedback_submissions', feedbackSubmissionsUsed, feedbackSubmissionsLimit, feedbackSubmissionsTrend),

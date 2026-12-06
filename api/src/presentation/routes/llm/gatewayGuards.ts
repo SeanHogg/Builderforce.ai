@@ -1,6 +1,6 @@
 /**
  * Per-request gateway guards shared by the LLM route modules — the usage surface,
- * work-attribution hints, the token-cap gate and the premium/image budget bodies.
+ * work-attribution hints and the token-cap gate.
  * Each answers from the request plus a {@link TenantAccess}; the reads behind them
  * are application-layer calls.
  */
@@ -9,20 +9,15 @@ import type { Env, HonoEnv } from '../../../env';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { readUsageWorkHints, resolveUsageWorkHints, withVerifiedChat, type UsageWorkHints } from '../../../application/llm/usageWorkHints';
 import { isUsageSurface, type UsageSurface } from '../../../application/llm/usageLedger';
-import { IMAGE_PRODUCT_NAMES, IMAGE_TOKEN_COST } from '../../../application/llm/mediaProducts';
-import { parsePlan } from '../../../domain/tenant/effectivePlan';
+import type { PlanTier } from '@builderforce/spend-contract';
 import { requestDb } from '../../../application/shared/dbHandle';
-import {
-  secondsUntilNextUtcMidnight,
-  secondsUntilNextUtcMonth,
-  getTenantDayMonthTokens,
-} from '../../../application/llm/tokenUsage';
-import { getTenantTokenAvailability, tokenGateUpgradeHint } from '../../../application/llm/tenantTokenAvailability';
+import { getTenantDayMonthTokens, utcNextDayStart, utcNextMonthStart } from '../../../application/llm/tokenUsage';
+import { getTenantTokenAvailability } from '../../../application/llm/tenantTokenAvailability';
 import { getMemberSpendAvailability, maybeEmitSpendNotification } from '../../../application/consumption/memberSpend';
-import { millicentsToUsdString } from '../../../domain/shared/money';
-import { resolveImageCreditsDailyLimit } from '../../../domain/tenant/PlanLimits';
+import { dailyTokenLimitReached, seatSpendCapReached } from '../../../application/credits/creditRefusals';
+import { millicentsToCents } from '../../../domain/shared/money';
 import { isReservedClientRunId } from '../../../domain/execution/cloudRunId';
-import { freePlanUpgradeHint, type MediaCreditPolicy } from '../mediaCreditGate';
+import { planLimitRefusalResponse } from '../../middleware/planLimitRefusal';
 import type { TenantAccess } from './access';
 
 /**
@@ -103,23 +98,23 @@ export async function resolveCallerAttribution(
 export interface TokenCapUsage {
   usageToday: number;
   planDailyLimit: number;
-  usageMonth: number;
-  planMonthlyLimit: number;
 }
 
 /**
- * Enforce the per-tenant token caps — daily (plan + optional per-agentHost) AND
- * monthly (the plan allowance the sidebar meter fills against). Shared by
+ * Enforce the per-tenant token caps — the daily burst guard (plan + optional
+ * per-agentHost) and the per-seat spend cap. There is no monthly token allowance any
+ * more: monthly spend is the AI-credit wallet (`creditGate`). Shared by
  * `/v1/chat/completions`, the our-models branch of `/v1/messages` and
  * `/v1/embeddings` so no surface can bill on our pool without the gate. Returns the
- * 429 `Response` to send (a cap exceeded), or the usage numbers for the response
- * headers when the request may proceed.
+ * 402 plan-limit refusal `Response` to send (a cap exceeded — 429 is reserved for true
+ * rate limiting), or the usage numbers for the response headers when the request may
+ * proceed.
  *
  * The plan cap decision + the superadmin(-owned-account) bypass are NOT implemented
  * here — they come from the ONE shared entry {@link getTenantTokenAvailability} (the
  * same the cron sweeps + Run-now use), so there is no parallel cap logic to drift.
  * This function only layers the gateway-specific per-agentHost daily cap on top and
- * shapes the 429 bodies. Usage totals are **cache-discounted** (cache_read ~0.1x,
+ * answers through `planLimitRefusalResponse`. Usage totals are **cache-discounted** (cache_read ~0.1x,
  * cache_creation ~1.25x) inside the shared accountant.
  */
 export async function enforceTokenCaps(
@@ -151,8 +146,8 @@ export async function enforceTokenCaps(
 
   // Header/meter convention: `-1` (unlimited) surfaces as 0.
   const planDailyLimit = availability.dailyLimit > 0 ? availability.dailyLimit : 0;
-  const planMonthlyLimit = availability.monthlyLimit > 0 ? availability.monthlyLimit : 0;
-  const planUnlimited = availability.dailyLimit <= 0 && availability.monthlyLimit <= 0;
+  const planUnlimited = availability.dailyLimit <= 0;
+  const plan = access.effectivePlan as PlanTier;
 
   // Per-agentHost daily cap — a gateway-only operational limit set per agentHost in the
   // portal, INDEPENDENT of the tenant plan (so it still applies even to an unlimited /
@@ -161,53 +156,28 @@ export async function enforceTokenCaps(
   // 0, so scan once here only when a host cap is actually set.
   const hasHostCap = access.agentHostId !== null && access.agentHostTokenDailyLimit !== null;
   let usageToday = availability.usageToday;
-  const usageMonth = availability.usageMonth;
   if (hasHostCap && planUnlimited) {
     usageToday = (await getTenantDayMonthTokens(c.env, db, access.tenantId)).day;
   }
+  const dailyResetsAt = utcNextDayStart().toISOString();
   if (hasHostCap && usageToday >= (access.agentHostTokenDailyLimit as number)) {
     return {
-      blocked: c.json({
-        error: `Per-agentHost daily token limit reached (${(access.agentHostTokenDailyLimit as number).toLocaleString()} tokens). Increase the limit in the Builderforce portal under AgentHosts → Settings.`,
-        code: 'agent_host_token_limit_exceeded',
-        terminal: true,
-        retryAfter: secondsUntilNextUtcMidnight(),
-      }, 429),
+      blocked: planLimitRefusalResponse(dailyTokenLimitReached(plan, {
+        used: usageToday,
+        limit: access.agentHostTokenDailyLimit as number,
+        resetsAt: dailyResetsAt,
+      })),
     };
   }
 
-  // Plan caps — the exhaustion verdict is the shared resolver's (daily precedence).
+  // Plan daily burst guard — the exhaustion verdict is the shared resolver's.
   if (!availability.hasTokens && availability.reason === 'daily_exhausted') {
-    const upgradeHint = tokenGateUpgradeHint(access.effectivePlan, 'daily');
     return {
-      blocked: c.json({
-        error: `Plan daily token limit reached (${planDailyLimit.toLocaleString()} tokens).${upgradeHint}`,
-        code: 'plan_token_limit_exceeded',
-        plan: access.effectivePlan,
-        dailyLimit: planDailyLimit,
-        usedToday: usageToday,
-        terminal: true,
-        retryAfter: secondsUntilNextUtcMidnight(),
-      }, 429, { 'Retry-After': String(secondsUntilNextUtcMidnight()) }),
-    };
-  }
-
-  // Plan monthly cap — the consumption-meter allowance. Graceful backpressure:
-  // the tenant's already-processed data stays fully queryable; only NEW gateway
-  // spend on our pool is paused until the month resets (or they upgrade).
-  if (!availability.hasTokens && availability.reason === 'monthly_exhausted') {
-    const upgradeHint = tokenGateUpgradeHint(access.effectivePlan, 'monthly');
-    const retryAfter = secondsUntilNextUtcMonth();
-    return {
-      blocked: c.json({
-        error: `Plan monthly token allowance reached (${planMonthlyLimit.toLocaleString()} tokens).${upgradeHint}`,
-        code: 'plan_monthly_token_limit_exceeded',
-        plan: access.effectivePlan,
-        monthlyLimit: planMonthlyLimit,
-        usedThisMonth: usageMonth,
-        terminal: true,
-        retryAfter,
-      }, 429, { 'Retry-After': String(retryAfter) }),
+      blocked: planLimitRefusalResponse(dailyTokenLimitReached(plan, {
+        used: usageToday,
+        limit: planDailyLimit,
+        resetsAt: dailyResetsAt,
+      })),
     };
   }
 
@@ -238,55 +208,16 @@ export async function enforceTokenCaps(
         reportCaughtError(error, { source: 'presentation/routes/llm/gatewayGuards.ts', operation: 'enforceTokenCaps' });
       }); }
       if (!spend.hasBudget) {
-        const capUsd = millicentsToUsdString(spend.capMillicents);
-        const retryAfter = secondsUntilNextUtcMonth();
         return {
-          blocked: c.json({
-            error: `Monthly AI spend cap reached for this seat ($${capUsd}). New paid model usage is paused until the cap resets or your workspace owner raises it. Connect your own model key to keep going at your own rate.`,
-            code: 'member_spend_cap_exceeded',
-            plan: access.effectivePlan,
-            spendCapUsd: Number(capUsd),
-            spentUsd: Number(millicentsToUsdString(spend.spentMillicents)),
-            terminal: true,
-            retryAfter,
-          }, 429, { 'Retry-After': String(retryAfter) }),
+          blocked: planLimitRefusalResponse(seatSpendCapReached(plan, {
+            usedUsdCents: millicentsToCents(spend.spentMillicents),
+            limitUsdCents: millicentsToCents(spend.capMillicents),
+            resetsAt: utcNextMonthStart().toISOString(),
+          })),
         };
       }
     }
   }
 
-  return { usageToday, planDailyLimit, usageMonth, planMonthlyLimit };
+  return { usageToday, planDailyLimit };
 }
-
-/** The 429 a premium pin gets once the day's premium budget is spent. Names the cap
- *  and when it resets, so the caller can retry precisely rather than poll. */
-export function premiumCapExceededBody(cap: number) {
-  return {
-    error: {
-      message:
-        `Daily premium-model budget exhausted (cap $${millicentsToUsdString(cap)}/day). `
-        + 'Premium pins resume at UTC midnight; your plan pool is unaffected. '
-        + 'Raise or remove the cap from workspace billing settings.',
-      type: 'premium_daily_cap_exceeded',
-      code: 'premium_daily_cap_exceeded',
-      // NOT terminal: only the premium PIN is spent. A non-premium model (the plan pool) still serves the
-      // request, so a caller that reads `terminal` must be free to drop the pin and carry on.
-      terminal: false,
-      capMillicents: cap,
-    },
-  };
-}
-
-/**
- * Image-generation daily credit gate (migration 0131): 1 credit = 1 returned
- * image, counted from today's image-product usage rows. Independent of the chat
- * token cap. The query and the 429 live in the shared media gate, which video
- * generation uses too.
- */
-export const IMAGE_CREDIT_POLICY: MediaCreditPolicy = {
-  products: IMAGE_PRODUCT_NAMES,
-  unitTokens: IMAGE_TOKEN_COST,
-  code: 'image_credit_limit_exceeded',
-  dailyLimit: (access) => resolveImageCreditsDailyLimit(access.imageCreditsDailyLimit, parsePlan(access.effectivePlan)),
-  message: (limit, access) => `Daily image generation limit reached (${limit} image${limit === 1 ? '' : 's'} / day).${freePlanUpgradeHint(access, 'image')}`,
-};

@@ -29,7 +29,11 @@ export const USD_CENTS = 'usd_cents';
 /** Earned reputation points. Suspendable and reversible — see the module note. */
 export const POINTS = 'points';
 
-/** Prepaid AI inference credits, granted by purchase or by points redemption. */
+/**
+ * RETAIL AI CREDITS — one credit is one cent of retail price. The plan's monthly allowance
+ * (expires at period end), bought packs, redeemed points and Spawn's balance are `grant` rows;
+ * every paid call is a `spend` row debited per usage row (`credits/creditLedger.ts`).
+ */
 export const AI_CREDITS = 'ai_credits';
 
 /** Prepaid advertising / boost spend, redeemable only against platform
@@ -65,23 +69,10 @@ export const COMM_CREDITS = 'comm_credits';
 export const EXTENSION_UNITS = 'extension_units';
 
 /**
- * SPAWN TOKENS — the prepaid build budget of a Spawn (`spawn.builderforce.ai`)
- * member, bought in fixed packs and spent one model token per token.
- *
- * Not `ai_credits`, although both are model tokens, because the two mean different
- * things to the ledger. `ai_credits` RAISE a plan's monthly cap and are debited once
- * a month by `reconcileAiCreditMonth` for whatever overage they covered; Spawn tokens
- * are a wallet debited on every build. Sharing a denomination would let the month-end
- * reconcile debit a balance the builds had already spent — the same tokens charged
- * twice, by two writers that never see each other.
- */
-export const SPAWN_TOKENS = 'spawn_tokens';
-
-/**
  * SESSION-REPLAY RECORDINGS — one unit per kept recording (Insights). Bought in
  * packs that expire (`expires_at`), plus a free monthly allowance tracked as spend
  * against a `free:yyyy-mm` account. Its own denomination for the same reason as
- * `spawn_tokens`: a recording is not a model token or cash.
+ * `ai_credits`: a recording is not a credit or cash.
  */
 export const REPLAY_RECORDINGS = 'replay_recordings';
 
@@ -95,7 +86,7 @@ export const CONTAINER_MINUTES = 'container_minutes';
 
 /** Every denomination the platform recognises. A writer using a string outside
  *  this set is a bug, and {@link isDenomination} is how a boundary says so. */
-export const DENOMINATIONS = [USD_CENTS, POINTS, AI_CREDITS, CAMPAIGN_CREDITS, COMM_CREDITS, EXTENSION_UNITS, SPAWN_TOKENS, REPLAY_RECORDINGS, CONTAINER_MINUTES] as const;
+export const DENOMINATIONS = [USD_CENTS, POINTS, AI_CREDITS, CAMPAIGN_CREDITS, COMM_CREDITS, EXTENSION_UNITS, REPLAY_RECORDINGS, CONTAINER_MINUTES] as const;
 
 export type Denomination = (typeof DENOMINATIONS)[number];
 

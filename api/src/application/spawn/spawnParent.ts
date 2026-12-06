@@ -5,7 +5,7 @@
  * names ONE workspace and ONE player. From there it is the player's own purchase
  * flow with two differences: the checkout returns to the parent page (`spawnReturn`),
  * and it is pre-filled with the grown-up's email from the trial. Nothing here
- * grants anything by itself — memberships and tokens still arrive only through
+ * grants anything by itself — memberships and credits still arrive only through
  * `completeSpawnMembership` / `completePrepaidPack`, verified against the processor.
  */
 import { eq } from 'drizzle-orm';
@@ -19,7 +19,7 @@ import { completePrepaidPack, startPrepaidPack } from '../billing/prepaidPacks';
 import { spawnPackProduct } from './spawnPacks';
 import type { SpawnReturn } from './spawnReturn';
 import { spawnTrialView } from './spawnTrial';
-import { spawnWallet } from './spawnWallet';
+import { aiCreditsWallet } from '../credits/creditLedger';
 
 export interface SpawnParentView extends ReturnType<typeof spawnPriceList> {
   player: string;
@@ -41,7 +41,7 @@ export async function spawnParentView(db: Db, env: Env, token: string): Promise<
   const [player, membership, balance] = await Promise.all([
     playerName(db, grant.userId),
     getSpawnMembership(db, env, grant.tenantId),
-    spawnWallet.balance(db, env, grant.tenantId),
+    aiCreditsWallet.balance(db, env, grant.tenantId),
   ]);
   return {
     ...spawnPriceList(),

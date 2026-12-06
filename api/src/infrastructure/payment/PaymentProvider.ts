@@ -211,7 +211,12 @@ export interface WebhookEvent {
      * signed metadata (`purchaseKind`, ...) so the purchase registry can hand it to
      * that flow's reverser, which takes back what the flow granted.
      */
-    | 'purchase.reversed';
+    | 'purchase.reversed'
+    /**
+     * A PLAN subscription's invoice was paid (Stripe `invoice.paid`): one paid billing period.
+     * Triggers the period's AI-credit allowance grant only — it never moves the plan.
+     */
+    | 'subscription.invoice_paid';
 
   /** Use this to look up the tenant */
   externalCustomerId: string;
@@ -251,6 +256,11 @@ export interface WebhookEvent {
   cartId?: string;
   /** A one-off settlement's checkout session — re-read from the processor on handling. */
   checkoutSessionId?: string;
+
+  /** `subscription.invoice_paid` — the paid period (ISO instants) and the invoice that paid it. */
+  periodStart?: string;
+  periodEnd?: string;
+  invoiceId?: string;
 
   /** Raw provider-specific data for logging/debugging */
   raw: unknown;

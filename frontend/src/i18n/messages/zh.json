@@ -2292,11 +2292,77 @@
     "agreeAndEnable": "我同意并启用",
     "consentVersion": "同意版本 {version}"
   },
-  "upgradeModal": {
-    "title": "升级以解锁更多功能",
-    "dismiss": "暂不",
+  "planLimitWall": {
     "onPlan": "您当前使用的是 <strong>{plan}</strong> 套餐",
-    "upgrade": "升级"
+    "dismiss": "暂不",
+    "choosePack": "选择积分包",
+    "loadingPacks": "正在加载积分包…",
+    "packsFailed": "无法开始结账，请重试。",
+    "packLine": "{credits} 积分，{price}",
+    "actions": {
+      "upgrade": "升级",
+      "buyCredits": "购买积分",
+      "topUpApi": "充值 API",
+      "manageStorage": "管理存储空间"
+    },
+    "fallback": {
+      "title": "升级以解锁更多功能",
+      "body": "您的套餐不包含此功能。"
+    },
+    "ai_credits_exhausted": {
+      "title": "AI 积分已用完",
+      "body": "在 {plan} 套餐下，您已使用 {used}/{limit} AI 积分。Auto 仍可继续使用。购买积分包或升级套餐，即可继续使用付费模型。"
+    },
+    "container_minutes_exhausted": {
+      "title": "容器分钟数已用完",
+      "body": "您已使用 {used}/{limit} 容器分钟，且积分已为零，因此无法启动此次运行。购买积分或升级套餐即可继续运行。"
+    },
+    "storage_cap_reached": {
+      "title": "存储空间已满",
+      "body": "在 {plan} 套餐下，您的工作区已使用 {used}/{limit}，因此无法保存新的对话和画布历史。您仍可查看、导出和删除。请删除旧内容，或升级以获得更多空间。"
+    },
+    "byo_fee_unfunded": {
+      "title": "请充值积分以使用自己的密钥",
+      "body": "在 {plan} 套餐下，使用自己的密钥发起每次调用需要以积分支付少量服务费，而您的余额为零。请购买积分或升级套餐。"
+    },
+    "api_balance_exhausted": {
+      "title": "API 余额为零",
+      "body": "您的 API 余额不足以支付此次调用。请充值后继续调用 API。"
+    },
+    "api_key_budget_exceeded": {
+      "title": "已达 API 密钥预算",
+      "body": "此密钥已使用其每月预算 {limit} 中的 {used}。请提高预算或改用其他密钥。"
+    },
+    "plan_feature_unavailable": {
+      "title": "您的套餐不包含此功能",
+      "body": "{plan} 套餐不包含此功能。升级即可解锁。"
+    },
+    "auto_window_exhausted": {
+      "title": "Auto 暂时休息",
+      "body": "您已用完本时段内 Auto 的请求次数，将于 {resetsAt} 重新开放。购买积分或升级套餐，即可立即使用付费模型。"
+    }
+  },
+  "runCredits": {
+    "charged": "{credits} 积分",
+    "autoIncluded": "Auto · 已包含",
+    "estimate": "约 {credits} 积分"
+  },
+  "activeRuns": {
+    "kind": {
+      "cloud": "云端",
+      "onPrem": "本地部署"
+    },
+    "workingNow": "正在工作的智能体",
+    "stopAll": "停止所有智能体",
+    "stoppingAll": "正在全部停止…",
+    "stopAllAria": "停止所有正在运行的智能体",
+    "stopAllTitle": "停止所有智能体？",
+    "stopAllMessage": "{count, plural, other {这将立即取消此工作区中全部 # 个排队或运行中的智能体任务。}}",
+    "stopFailed": "{count, plural, other {有 # 个运行无法停止，请重试。}}",
+    "agentHostLabel": "AgentHost {id}",
+    "cloudAgent": "云端智能体",
+    "cancel": "取消",
+    "cancelling": "正在取消…"
   },
   "workforceAddAgent": {
     "title": "添加代理",
@@ -2469,10 +2535,13 @@
   "usageMeter": {
     "title": "用量",
     "meter": {
+      "ai_credits": "AI 积分",
+      "container_minutes": "容器分钟数",
       "ai_tokens": "AI 令牌",
       "cloud_runs": "云端运行",
       "stage_sandbox_runs": "沙盒运行",
       "ingestion": "数据",
+      "data_storage": "存储",
       "error_events": "错误",
       "outbound_fetches": "出站请求",
       "feedback_submissions": "反馈",
@@ -3798,8 +3867,8 @@
         "unrecorded": "从未记录任何自动运行决策——自主执行从未评估过这些工单。",
         "lane_requirement_gate": "该泳道要求的角色签核尚未完成，因此需求关卡改为派发该评审者，并在评审通过前暂停泳道的常规代理。",
         "same_lane_reentry": "刚结束的运行已经服务于该泳道，因此循环保护阻止了立即重新派发。当前没有任何运行在执行。",
-        "tenant_token_limit": "工作区已用完令牌额度，因此其所有工单的自主执行都已暂停，直到额度重置或升级套餐。",
-        "cloud_run_limit": "工作区已用完本月云端运行额度。重试无法解除——请升级套餐或等待重置。本地和 VS Code 运行不受限制。",
+        "tenant_token_limit": "工作区的 AI 积分已用完，因此其所有工单的自主执行都已暂停，直到补充积分或积分续期。",
+        "cloud_run_limit": "工作区已用完容器分钟额度和积分。重试无法解除——请购买积分、升级套餐或等待重置。本地和 VS Code 运行不受限制。",
         "execution_disabled": "此工作区的智能体执行已被关闭，在经理于设置中重新启用之前不会进行任何运行——包括“立即运行”。"
       }
     },
@@ -13947,8 +14016,8 @@
     "noModel": "没有可用的模型。请登录，或在此设备上启动一个模型。",
     "cardValidationFailed": "银行卡验证失败。",
     "allowance": {
-      "exhausted": "本周期的 AI 令牌额度已用完（{used} / {limit}）。在 {resets} 重置前，对话会失败或中途停止。",
-      "nearLimit": "AI 令牌额度已使用 {percent}%——距 {resets} 还剩 {remaining}。较长的回答可能被截断。",
+      "exhausted": "本周期的 AI 积分已用完（{used} / {limit}）。付费模型将暂停，直至 {resets} 续期；Auto 仍可继续使用。购买积分或升级套餐即可继续。",
+      "nearLimit": "AI 积分已使用 {percent}%——距 {resets} 还剩 {remaining}。积分用完后 Auto 仍可继续使用。",
       "upgrade": "升级",
       "connectAccount": "连接你自己的账户",
       "dismiss": "关闭"
@@ -14212,8 +14281,8 @@
     },
     "prdBadgeTitle": "{count, plural, other {# 个关联的 PRD}}",
     "allowance": {
-      "title": "此工作区已超出云端运行额度。",
-      "detail": "本月在 {plan} 方案下已使用 {used}/{limit} 次运行。在额度重置或升级之前，智能体不会启动新的云端运行。",
+      "title": "此工作区已用完容器分钟额度。",
+      "detail": "本月在 {plan} 方案下已使用 {used}/{limit} 容器分钟。超出部分将消耗 AI 积分，积分归零后云端运行会停止。购买积分或升级方案即可让智能体继续运行。",
       "onPremNote": "本地部署与 VS Code 运行不受影响。",
       "upgrade": "升级"
     }
@@ -14667,8 +14736,8 @@
     },
     "autonomyPaused": {
       "title": "自主管理已暂停",
-      "daily": "此工作区已达到每日 token 限额，因此自动管理器和智能体已暂停，直至额度重置。在此期间，待办列表不会重新排序，无人认领的工作不会被分配或派发，Evermind 也不会从新的运行中学习。你仍可在下方手动运行管理器。升级你的套餐以获得更高的每日额度。",
-      "monthly": "此工作区已达到每月 token 额度，因此自动管理器和智能体已暂停，直至额度重置。在此期间，待办列表不会重新排序，无人认领的工作不会被分配或派发，Evermind 也不会从新的运行中学习。你仍可在下方手动运行管理器。升级你的套餐以获得更高的每月额度。"
+      "daily": "此工作区已达到每日 AI 限额，因此自动管理器和智能体已暂停，直至限额重置。在此期间，待办列表不会重新排序，无人认领的工作不会被分配或派发，Evermind 也不会从新的运行中学习。你仍可在下方手动运行管理器。购买 AI 积分或升级套餐即可继续。",
+      "monthly": "此工作区已用完本周期的全部 AI 积分，因此自动管理器和智能体已暂停，直至积分续期。在此期间，待办列表不会重新排序，无人认领的工作不会被分配或派发，Evermind 也不会从新的运行中学习。你仍可在下方手动运行管理器。购买 AI 积分或升级套餐即可继续。"
     },
     "runNow": "立即运行经理",
     "running": "管理中…",
@@ -17256,30 +17325,6 @@
         "summaryCustom": "{value} 个令牌 / 天",
         "suffix": "个令牌 / 天",
         "placeholder": "例如 250000"
-      },
-      "overflowCap": {
-        "label": "资助的溢出上限",
-        "summaryPlanDefault": "套餐默认值（免费 $0.50/天 · pro 无限制）",
-        "summaryUnlimited": "无限制（跳过门控）",
-        "summaryCustom": "${value} / 天",
-        "suffix": "/ 天",
-        "placeholder": "例如 0.50"
-      },
-      "premiumCap": {
-        "label": "高级模型每日上限",
-        "summaryPlanDefault": "套餐默认值（每天 $10.00）",
-        "summaryUnlimited": "不限（跳过校验）",
-        "summaryCustom": "${value} / 天",
-        "suffix": "/ 天",
-        "placeholder": "例如 10"
-      },
-      "imageCredits": {
-        "label": "每日图像额度",
-        "summaryPlanDefault": "使用套餐默认值（免费 10 · pro 1000）",
-        "summaryUnlimited": "无限制（跳过门控）",
-        "summaryCustom": "{value} 张图像 / 天",
-        "suffix": "张图像 / 天",
-        "placeholder": "例如 100"
       },
       "premiumOverride": {
         "title": "高级路由",
@@ -29033,7 +29078,7 @@
       "engineLabel": "引擎",
       "engineCloud": "云端视频",
       "engineDevice": "在此设备上",
-      "engineCloudHint": "由托管模型渲染的真实视频片段。会消耗你每天的视频额度。",
+      "engineCloudHint": "由托管模型渲染的真实视频片段。每个片段都会消耗 AI 积分，开始前会显示预估用量。",
       "engineDeviceHint": "在此浏览器中用你自己的 GPU 生成画面。免费、私密，画质较低。",
       "cloudNeedsAccount": "云端视频需要一个免费账户。",
       "aspectLabel": "画幅",

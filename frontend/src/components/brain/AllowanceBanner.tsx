@@ -1,9 +1,9 @@
 /**
- * Token-allowance banner for the Brain composer.
+ * AI-credit allowance banner for the Brain composer.
  *
- * The allowance is what silently degrades a chat: once the monthly cap is spent
- * the gateway 429s (`plan_token_limit_exceeded`) and turns fail or stop
- * mid-answer, and near the cap long turns get cut off. Until now that state was
+ * The allowance is what silently degrades a chat: once the monthly credits are
+ * spent the paid model is refused (402 `ai_credits_exhausted`, Auto keeps working)
+ * and near the end long turns get cut off. Until now that state was
  * only visible in `/api/consumption` and the copy-diagnostics dump — so from the
  * chat it looked like the feature was broken.
  *
@@ -22,19 +22,16 @@ import Link from 'next/link';
 import { allowanceState } from '@seanhogg/builderforce-brain-embedded';
 import { useConsumption } from '@/lib/useConsumption';
 import { useFormat } from "@/i18n/useFormat";
-
-/** Compact number for banner copy ("1.2M", "48K"). */
-function compact(n: number): string {
-  return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
-}
+import { useMoneyFormat } from '@/lib/useMoneyFormat';
 
 export function AllowanceBanner() {
   const fmt = useFormat();
+  const { formatCredits } = useMoneyFormat();
   const t = useTranslations('brain.allowance');
   const snapshot = useConsumption();
   const [dismissed, setDismissed] = useState('');
 
-  const meter = snapshot?.meters.find((m) => m.key === 'ai_tokens');
+  const meter = snapshot?.meters.find((m) => m.key === 'ai_credits');
   const state = allowanceState(meter);
   if (!snapshot || !meter || state === 'ok') return null;
 
@@ -64,8 +61,8 @@ export function AllowanceBanner() {
     >
       <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
         {exhausted
-          ? t('exhausted', { used: compact(meter.used), limit: compact(meter.limit), resets })
-          : t('nearLimit', { percent: meter.percentUsed, remaining: compact(meter.remaining), resets })}{' '}
+          ? t('exhausted', { used: formatCredits(meter.used), limit: formatCredits(meter.limit), resets })
+          : t('nearLimit', { percent: meter.percentUsed, remaining: formatCredits(meter.remaining), resets })}{' '}
         <Link href="/pricing" style={{ color: 'inherit', fontWeight: 600, textDecoration: 'underline' }}>
           {t('upgrade')}
         </Link>

@@ -7,7 +7,7 @@
  * import back through `LlmProxyService`.
  */
 
-import { QWEN4_35B_A3B } from './vendors/openRouterModelIds';
+import { DEEPSEEK_V4_FLASH, GEMMA_4_26B_FREE, OPENAI_GPT_4_1, QWEN3_7_PLUS, QWEN4_35B_A3B } from './vendors/openRouterModelIds';
 import {
   anthropicModule,
   catalogSupersessions,
@@ -98,7 +98,7 @@ export function flagshipsOf(vendor: string, ...shapes: Array<'agentic' | 'chat'>
  *   - `TOOL_CAPABLE_MODELS` / `STRUCTURED_OUTPUT_MODELS` are DERIVED from it,
  * so the picker, the runtime default, and the capability-reorder can never drift
  * apart again (the bug this replaces: the capability sets pinned the retired
- * `anthropic/claude-3.7-sonnet`, scoring every current Anthropic model 0 so it
+ * an `<org>/claude-3.7-sonnet` pin, scoring every current Anthropic model 0 so it
  * never floated up for a tools request).
  *
  * Ordered best-first across plans: PREMIUM coding models lead (Pro tenants land
@@ -130,10 +130,10 @@ export const CODING_MODEL_POOL: readonly string[] = [
   '@cf/meta/llama-3.3-70b-instruct-fp8-fast',  // 24K ctx, STANDARD — small/fast; great first pass for SMALL tasks
   // PAID, METERED — strong agentic coders reachable by Pro tenants on the credited key.
   ...flagshipsOf('openrouter', 'agentic'),     // the OpenRouter catalog's flagship coder (Claude)
-  'openai/gpt-4.1',
+  OPENAI_GPT_4_1,
   'xiaomi/mimo-v2.6-flash',                          // Programming #1 on OpenRouter, $0.14/$0.28
-  'qwen/qwen3.7-plus',                         // agentic coder + vision, $0.40/$1.60
-  'deepseek/deepseek-v4-flash',               // fast cheap coder, $0.10/$0.20
+  QWEN3_7_PLUS,                                // agentic coder + vision, $0.40/$1.60
+  DEEPSEEK_V4_FLASH,                      // fast cheap coder, $0.10/$0.20
   QWEN4_35B_A3B,                        // 1M ctx, $0.06/$0.36 — cheapest huge-window coder; catches contexts the others 413 on
   // FREE — strong agentic coders on the OpenRouter free key (the cloud default).
   //
@@ -153,7 +153,7 @@ export const CODING_MODEL_POOL: readonly string[] = [
   // next one rather than letting a dead id sit at the head of the cascade.)
   'nvidia/nemotron-3-ultra-550b-a55b:free',   // free agentic-coding lead — Programming #6, 1M context
   'nvidia/nemotron-3.5-super-vl:free',   // agentic reasoning fallback
-  'google/gemma-4-26b-a4b-it:free',           // multimodal tools + structured output
+  GEMMA_4_26B_FREE,                  // multimodal tools + structured output
   'nvidia/nemotron-3.5-lightning:free',       // compact tool-capable reliability tail
   // DIRECT-ANTHROPIC reliability floor (NVIDIA-of-last-resort). Served by the
   // `anthropic` vendor on the operator's CLAUDE_API_KEY — a vendor-diverse path

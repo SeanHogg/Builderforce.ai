@@ -4,21 +4,18 @@
  * guard. Each returns the refusal `Response` to send, or what the handler needs to
  * carry on; none of them dispatches anything.
  */
-import { isPaidPlan } from '@builderforce/spend-contract';
+import { isPaidPlan, type PlanTier } from '@builderforce/spend-contract';
 import type { Context } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { resolveStrictPin, isPremiumModelSelection, type ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
-import { resolvePremiumDailyCapMillicents, isPremiumCapExhausted } from '../../../application/llm/usageLedger';
 import { vendorForModel } from '../../../application/llm/vendors';
 import { parsePlan } from '../../../domain/tenant/effectivePlan';
-import { secondsUntilNextUtcMidnight } from '../../../application/llm/tokenUsage';
 import { findRecentIdempotentUsage } from '../../../application/llm/gatewayUsageLog';
 import { decideReplay, IDEMPOTENT_REPLAY_HEADER, type IdempotencyStore } from '../../../application/shared/idempotentReplay';
-import { TenantPlan } from '../../../domain/shared/types';
 import { evaluatePremiumModelAccess, premiumModelGateBody } from '../../../domain/tenant/planFeatures';
-import { upgradeRequiredBody } from '../../../domain/tenant/paymentRequired';
-import { premiumCapExceededBody } from './gatewayGuards';
+import { planFeatureUnavailable } from '../../../application/credits/creditRefusals';
+import { planLimitRefusalResponse } from '../../middleware/planLimitRefusal';
 import type { TenantAccess } from './access';
 
 /**
@@ -55,14 +52,8 @@ export function gateStrictPin(
                      || access.tenantUsageOverride !== null
                      || pinnedIsByo;
   if (!strictAllowed) {
-    // 402 Payment Required — uniform with the portal feature-gate standard
-    // (the caller is authenticated + authorized; they just need a higher plan).
-    return c.json(upgradeRequiredBody({
-      error: 'Strict model pinning requires a paid plan (Pro/Teams), a connected provider (BYO), or a superadmin-issued daily-limit override.',
-      code: 'strict_pin_not_allowed',
-      currentPlan: access.effectivePlan,
-      requiredPlan: TenantPlan.PRO,
-    }), 402);
+    // 402 Payment Required — the ONE plan-limit refusal; the client's wall owns the copy.
+    return planLimitRefusalResponse(planFeatureUnavailable(access.effectivePlan as PlanTier));
   }
   // Canonicalize: downstream (LlmProxyService.complete dispatch branch,
   // traceLogger) keys off `modelStrict`, so set it once here.
@@ -97,21 +88,8 @@ export async function gatePremiumSelection(
       cardValidated: access.cardValidated,
     });
     if (!premium.entitled) return { blocked: c.json(premiumModelGateBody(premium), 402) };
-    // ENTITLED IS NOT UNBOUNDED. Premium is the metered long tail — an Opus-class id
-    // at ~$75/M output — and until 0952 nothing capped it: the overflow cap is -1 for
-    // paid plans and premium models are deliberately not in PAID_OVERFLOW_MODELS, so
-    // a runaway agent pinned to an expensive model could bill without bound inside a
-    // single UTC day. 429, not 402: the tenant IS entitled and has simply spent
-    // today's budget — that distinction is what tells a client to retry tomorrow
-    // rather than to go and buy something.
-    if (await isPremiumCapExhausted(c.env, access.tenantId, access.premiumDailyCap, { isSuperadmin: access.isSuperadmin })) {
-      const cap = resolvePremiumDailyCapMillicents(access.premiumDailyCap);
-      return {
-        blocked: c.json(premiumCapExceededBody(cap), 429, {
-          'Retry-After': String(secondsUntilNextUtcMidnight()),
-        }),
-      };
-    }
+    // Entitled is bounded by the wallet, not a daily cap: the credit gate that follows
+    // refuses a paid pin at zero credits and holds the call's maximum.
   }
   return { premiumSelected, pinnedModel };
 }

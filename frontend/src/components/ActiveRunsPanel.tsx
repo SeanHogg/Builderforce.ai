@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { runtimeApi } from '@/lib/builderforceApi';
 import { createLiveRunsReader, elapsedNow, EMPTY_LIVE_RUNS, type ActiveRun, type LiveRunsSnapshot } from '@/lib/liveRunsApi';
 import { RoleGate } from '@/components/RoleGate';
+import { RunCredits } from '@/components/RunCredits';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { useErrorText } from '@/i18n/useErrorMessage';
 /**
@@ -37,12 +39,13 @@ function fmtElapsed(ms: number | null): string {
   return `${h}h ${m % 60}m`;
 }
 
-const KIND_PILL: Record<ActiveRun['kind'], { label: string; bg: string; fg: string }> = {
-  cloud: { label: 'CLOUD', bg: 'rgba(124,131,253,0.15)', fg: 'var(--indigo-bright, var(--indigo-bright))' },
-  'on-prem': { label: 'ON-PREM', bg: 'rgba(0,229,204,0.15)', fg: 'var(--cyan-bright, var(--cyan-bright))' },
+const KIND_PILL: Record<ActiveRun['kind'], { labelKey: 'kind.cloud' | 'kind.onPrem'; bg: string; fg: string }> = {
+  cloud: { labelKey: 'kind.cloud', bg: 'rgba(124,131,253,0.15)', fg: 'var(--indigo-bright, var(--indigo-bright))' },
+  'on-prem': { labelKey: 'kind.onPrem', bg: 'rgba(0,229,204,0.15)', fg: 'var(--cyan-bright, var(--cyan-bright))' },
 };
 
 export function ActiveRunsPanel() {
+  const t = useTranslations('activeRuns');
   const errorText = useErrorText();
   const confirm = useConfirm();
   const reader = useMemo(() => createLiveRunsReader(), []);
@@ -80,9 +83,9 @@ export function ActiveRunsPanel() {
 
   const stopAll = useCallback(async () => {
     if (!runs?.length || !(await confirm({
-      title: 'Stop all agents?',
-      message: `This will immediately cancel all ${runs.length} queued or running agent ${runs.length === 1 ? 'job' : 'jobs'} in this workspace.`,
-      confirmLabel: 'Stop all agents',
+      title: t('stopAllTitle'),
+      message: t('stopAllMessage', { count: runs.length }),
+      confirmLabel: t('stopAll'),
       destructive: true,
     }))) return;
     setStoppingAll(true);
@@ -90,7 +93,7 @@ export function ActiveRunsPanel() {
     try {
       const result = await runtimeApi.cancelAll();
       if (result.failed.length > 0) {
-        setError(`${result.failed.length} run${result.failed.length === 1 ? '' : 's'} could not be stopped. Try again.`);
+        setError(t('stopFailed', { count: result.failed.length }));
       }
       await load();
     } catch (e) {
@@ -98,7 +101,7 @@ export function ActiveRunsPanel() {
     } finally {
       setStoppingAll(false);
     }
-  }, [confirm, errorText, load, runs]);
+  }, [confirm, errorText, load, runs, t]);
 
   // Idle fleet (or first load) → render nothing; this component owns its visibility.
   if (!runs || runs.length === 0) return null;
@@ -118,7 +121,7 @@ export function ActiveRunsPanel() {
             style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--coral-bright)', boxShadow: '0 0 0 3px rgba(244,114,94,0.2)' }}
           />
           <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-primary)' }}>
-            Agents working now <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>({runs.length})</span>
+            {t('workingNow')} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>({runs.length})</span>
           </div>
         </div>
         <RoleGate capability="runtime.execute">
@@ -126,7 +129,7 @@ export function ActiveRunsPanel() {
             type="button"
             onClick={() => void stopAll()}
             disabled={stoppingAll}
-            aria-label="Stop all running agents"
+            aria-label={t('stopAllAria')}
             style={{
               minHeight: 36, padding: '7px 12px', borderRadius: 'var(--radius-md)',
               border: '1px solid var(--coral-bright)',
@@ -135,7 +138,7 @@ export function ActiveRunsPanel() {
               opacity: stoppingAll ? 0.6 : 1,
             }}
           >
-            {stoppingAll ? 'Stopping all…' : '■ Stop all agents'}
+            {stoppingAll ? t('stoppingAll') : `■ ${t('stopAll')}`}
           </button>
         </RoleGate>
       </div>
@@ -163,7 +166,7 @@ export function ActiveRunsPanel() {
                   background: pill.bg, color: pill.fg, flexShrink: 0,
                 }}
               >
-                {pill.label}
+                {t(pill.labelKey)}
               </span>
               <span style={{ flex: 1, minWidth: 0, display: 'grid', gap: 2 }}>
                 <span
@@ -173,10 +176,11 @@ export function ActiveRunsPanel() {
                   {r.taskTitle}
                 </span>
                 <span style={{ fontSize: 10, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {r.agentName ?? (r.kind === 'on-prem' ? `AgentHost ${r.agentHostId}` : r.cloudAgentRef ?? 'Cloud agent')} · {r.projectName}
+                  {r.agentName ?? (r.kind === 'on-prem' ? t('agentHostLabel', { id: r.agentHostId ?? '' }) : r.cloudAgentRef ?? t('cloudAgent'))} · {r.projectName}
                 </span>
               </span>
               <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>{r.status}</span>
+              <RunCredits credits={r.creditsCharged} style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }} />
               <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
                 {fmtElapsed(snapshot ? elapsedNow(r, snapshot, now) : r.elapsedMs)}
               </span>
@@ -195,7 +199,7 @@ export function ActiveRunsPanel() {
                     flexShrink: 0,
                   }}
                 >
-                  {cancelling.has(r.id) ? 'Cancelling…' : 'Cancel'}
+                  {cancelling.has(r.id) ? t('cancelling') : t('cancel')}
                 </button>
               </RoleGate>
             </div>

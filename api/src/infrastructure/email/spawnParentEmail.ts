@@ -39,7 +39,7 @@ const COPY: Record<EmailLocale, SpawnParentCopy> = {
     notices: {
       start: {
         subject: '{{Player}} started a free Spawn trial',
-        lead: '<strong>{{Player}}</strong> just started a {{TrialDays}}-day free trial of Spawn and named you as their grown-up. The trial includes {{Tokens}} tokens (about {{Builds}} builds) and ends on <strong>{{EndDate}}</strong>.',
+        lead: '<strong>{{Player}}</strong> just started a {{TrialDays}}-day free trial of Spawn and named you as their grown-up. The trial includes {{Credits}} AI credits (about {{Builds}} builds) and ends on <strong>{{EndDate}}</strong>.',
         cta: 'See Spawn',
       },
       midway: {
@@ -59,7 +59,7 @@ const COPY: Record<EmailLocale, SpawnParentCopy> = {
       },
     },
     whatItIs: 'Spawn is an AI game builder for Roblox creators 13 and up. They describe a game and Spawn builds it in Roblox Studio as real parts and scripts they can read and learn from. It follows the Roblox Community Standards and refuses backdoor or hidden code.',
-    price: 'The membership is <strong>{{Price}} a month</strong>, cancel any time. Tokens come in packs from $10, you choose every top-up, and builds that fail are never charged.',
+    price: 'The membership is <strong>{{Price}} a month</strong>, cancel any time. Credits come in packs, you choose every top-up, and builds that fail are never charged.',
     why: 'You got this because {{Player}} entered your address when starting their trial. Not you? Unsubscribe below and we won’t write again.',
   },
   zh: {
@@ -67,7 +67,7 @@ const COPY: Record<EmailLocale, SpawnParentCopy> = {
     notices: {
       start: {
         subject: '{{Player}} 开始了 Spawn 免费试用',
-        lead: '<strong>{{Player}}</strong> 刚刚开始了 Spawn 的 {{TrialDays}} 天免费试用，并把您填为家长。试用包含 {{Tokens}} 个代币（约 {{Builds}} 次生成），将于 <strong>{{EndDate}}</strong> 结束。',
+        lead: '<strong>{{Player}}</strong> 刚刚开始了 Spawn 的 {{TrialDays}} 天免费试用，并把您填为家长。试用包含 {{Credits}} 点 AI 额度（约 {{Builds}} 次生成），将于 <strong>{{EndDate}}</strong> 结束。',
         cta: '了解 Spawn',
       },
       midway: {
@@ -87,7 +87,7 @@ const COPY: Record<EmailLocale, SpawnParentCopy> = {
       },
     },
     whatItIs: 'Spawn 是面向 13 岁以上 Roblox 创作者的 AI 游戏制作工具。孩子描述想要的游戏，Spawn 就在 Roblox Studio 中用真实的零件和脚本把它做出来，脚本清晰易读，适合学习。它遵守 Roblox 社区准则，并拒绝后门或隐藏代码。',
-    price: '会员费为<strong>每月 {{Price}}</strong>，可随时取消。代币包 10 美元起，每次充值都由您决定，失败的生成从不收费。',
+    price: '会员费为<strong>每月 {{Price}}</strong>，可随时取消。额度按套餐购买，每次充值都由您决定，失败的生成从不收费。',
     why: '您收到这封邮件，是因为 {{Player}} 在开始试用时填写了您的邮箱。如果不是您，请点击下方退订，我们将不再联系您。',
   },
   es: {
@@ -95,7 +95,7 @@ const COPY: Record<EmailLocale, SpawnParentCopy> = {
     notices: {
       start: {
         subject: '{{Player}} empezó una prueba gratis de Spawn',
-        lead: '<strong>{{Player}}</strong> acaba de empezar una prueba gratis de {{TrialDays}} días de Spawn y te indicó como su adulto responsable. La prueba incluye {{Tokens}} tokens (unas {{Builds}} creaciones) y termina el <strong>{{EndDate}}</strong>.',
+        lead: '<strong>{{Player}}</strong> acaba de empezar una prueba gratis de {{TrialDays}} días de Spawn y te indicó como su adulto responsable. La prueba incluye {{Credits}} créditos de IA (unas {{Builds}} creaciones) y termina el <strong>{{EndDate}}</strong>.',
         cta: 'Ver Spawn',
       },
       midway: {
@@ -115,7 +115,7 @@ const COPY: Record<EmailLocale, SpawnParentCopy> = {
       },
     },
     whatItIs: 'Spawn es un creador de juegos con IA para creadores de Roblox de 13 años o más. Describen un juego y Spawn lo construye en Roblox Studio con piezas y scripts reales que pueden leer y de los que pueden aprender. Sigue las Normas de la Comunidad de Roblox y rechaza código oculto o puertas traseras.',
-    price: 'La membresía cuesta <strong>{{Price}} al mes</strong> y se puede cancelar cuando quieras. Los tokens vienen en paquetes desde 10 $, tú eliges cada recarga y las creaciones fallidas nunca se cobran.',
+    price: 'La membresía cuesta <strong>{{Price}} al mes</strong> y se puede cancelar cuando quieras. Los créditos se venden en paquetes, tú eliges cada recarga y las creaciones fallidas nunca se cobran.',
     why: 'Recibiste esto porque {{Player}} escribió tu dirección al empezar su prueba. ¿No eres tú? Date de baja abajo y no volveremos a escribirte.',
   },
   fr: {
@@ -123,7 +123,7 @@ const COPY: Record<EmailLocale, SpawnParentCopy> = {
     notices: {
       start: {
         subject: '{{Player}} a commencé un essai gratuit de Spawn',
-        lead: '<strong>{{Player}}</strong> vient de commencer un essai gratuit de Spawn de {{TrialDays}} jours et t’a indiqué comme adulte responsable. L’essai comprend {{Tokens}} tokens (environ {{Builds}} créations) et se termine le <strong>{{EndDate}}</strong>.',
+        lead: '<strong>{{Player}}</strong> vient de commencer un essai gratuit de Spawn de {{TrialDays}} jours et t’a indiqué comme adulte responsable. L’essai comprend {{Credits}} crédits d’IA (environ {{Builds}} créations) et se termine le <strong>{{EndDate}}</strong>.',
         cta: 'Découvrir Spawn',
       },
       midway: {
@@ -143,7 +143,7 @@ const COPY: Record<EmailLocale, SpawnParentCopy> = {
       },
     },
     whatItIs: 'Spawn est un créateur de jeux par IA pour les créateurs Roblox de 13 ans et plus. Ils décrivent un jeu et Spawn le construit dans Roblox Studio avec de vraies pièces et de vrais scripts, lisibles et instructifs. Il respecte les Règles de la communauté Roblox et refuse tout code caché ou porte dérobée.',
-    price: 'L’abonnement coûte <strong>{{Price}} par mois</strong>, résiliable à tout moment. Les tokens sont vendus en packs dès 10 $, tu choisis chaque recharge, et les créations ratées ne sont jamais facturées.',
+    price: 'L’abonnement coûte <strong>{{Price}} par mois</strong>, résiliable à tout moment. Les crédits sont vendus en packs, tu choisis chaque recharge, et les créations ratées ne sont jamais facturées.',
     why: 'Tu reçois ce message parce que {{Player}} a saisi ton adresse en commençant son essai. Ce n’est pas toi ? Désinscris-toi ci-dessous et nous ne t’écrirons plus.',
   },
   de: {
@@ -151,7 +151,7 @@ const COPY: Record<EmailLocale, SpawnParentCopy> = {
     notices: {
       start: {
         subject: '{{Player}} hat eine kostenlose Spawn-Testphase gestartet',
-        lead: '<strong>{{Player}}</strong> hat gerade eine {{TrialDays}}-tägige kostenlose Testphase von Spawn gestartet und dich als erwachsene Bezugsperson angegeben. Sie enthält {{Tokens}} Tokens (etwa {{Builds}} Builds) und endet am <strong>{{EndDate}}</strong>.',
+        lead: '<strong>{{Player}}</strong> hat gerade eine {{TrialDays}}-tägige kostenlose Testphase von Spawn gestartet und dich als erwachsene Bezugsperson angegeben. Sie enthält {{Credits}} KI-Credits (etwa {{Builds}} Builds) und endet am <strong>{{EndDate}}</strong>.',
         cta: 'Spawn ansehen',
       },
       midway: {
@@ -171,7 +171,7 @@ const COPY: Record<EmailLocale, SpawnParentCopy> = {
       },
     },
     whatItIs: 'Spawn ist ein KI-Spielebaukasten für Roblox-Creator ab 13. Sie beschreiben ein Spiel, und Spawn baut es in Roblox Studio aus echten Teilen und Skripten, die man lesen und von denen man lernen kann. Spawn hält sich an die Roblox-Community-Standards und lehnt versteckten Code und Hintertüren ab.',
-    price: 'Die Mitgliedschaft kostet <strong>{{Price}} im Monat</strong> und ist jederzeit kündbar. Tokens gibt es in Paketen ab 10 $, du entscheidest über jede Aufladung, und fehlgeschlagene Builds kosten nie etwas.',
+    price: 'Die Mitgliedschaft kostet <strong>{{Price}} im Monat</strong> und ist jederzeit kündbar. Credits gibt es in Paketen, du entscheidest über jede Aufladung, und fehlgeschlagene Builds kosten nie etwas.',
     why: 'Du bekommst diese E-Mail, weil {{Player}} deine Adresse beim Start der Testphase angegeben hat. Nicht du? Melde dich unten ab, dann schreiben wir nicht mehr.',
   },
 };
@@ -181,7 +181,7 @@ interface SpawnParentEmailVars {
   endDate: string;
   daysLeft: number;
   trialDays: number;
-  tokens: string;
+  credits: string;
   builds: string;
   price: string;
   parentUrl: string;
@@ -200,7 +200,7 @@ export async function sendSpawnParentEmail(
   // Server-controlled numbers and the formatted date go in now; `{{Player}}` waits
   // for `deliver`'s escaping render (see the module docblock).
   const numbers = {
-    TrialDays: vars.trialDays, DaysLeft: vars.daysLeft, Tokens: vars.tokens, Builds: vars.builds, Price: vars.price,
+    TrialDays: vars.trialDays, DaysLeft: vars.daysLeft, Credits: vars.credits, Builds: vars.builds, Price: vars.price,
   };
   const body = p(copy.greeting)
     + p(fillCopy(n.lead, numbers))

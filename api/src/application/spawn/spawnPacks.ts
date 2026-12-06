@@ -1,40 +1,39 @@
 /**
- * SPAWN'S TOKEN PACKS — the Spawn entry of the shared pack flow
+ * SPAWN'S CREDIT PACKS — the Spawn entry of the shared pack flow
  * (`billing/prepaidPacks.ts`); this file is only DATA.
  *
- * What each pack costs and grants is `spawnCatalog.ts`. Moving Spawn's wallet to
- * another denomination (zero-cost-platform Phase 2) is a change to `wallet` and to the
- * `units` mapping here — the flow does not change.
+ * What each pack costs and grants is `spawnCatalog.ts`. Spawn spends from the shared AI-credit
+ * wallet (`credits/creditLedger.ts`), so a pack bought here is the same credits as one bought
+ * on the billing page, and expires like it.
  *
- * Tokens only spend inside a membership, so selling them outside a PAID one would take
- * money for something a trial could stop the buyer using next week: the `starting` hook
- * refuses first.
+ * Packs are only sold inside a PAID membership, so selling them outside one would take money
+ * for something a trial could stop the buyer using next week: the `starting` hook refuses first.
  */
 import { formatUsdCents, type PrepaidPackProduct } from '../billing/prepaidPackProduct';
-import { SPAWN_TOKEN_PACKS } from './spawnCatalog';
+import { SPAWN_CREDIT_PACKS } from './spawnCatalog';
 import { assertSpawnPaidMember } from './spawnMembership';
 import { spawnReturnUrl, type SpawnReturn } from './spawnReturn';
-import { spawnWallet } from './spawnWallet';
+import { aiCreditsWallet, CREDIT_PACK_EXPIRY_MONTHS } from '../credits/creditLedger';
 
-/** The `purchaseKind` stamped on a token-pack session. */
+/** The `purchaseKind` stamped on a Spawn pack session. Its value is byte-stable: sessions opened before the move to credits carry it. */
 export const SPAWN_TOKENS_KIND = 'spawn_tokens';
 
 export const spawnPackProduct: PrepaidPackProduct = {
   kind: SPAWN_TOKENS_KIND,
-  wallet: spawnWallet,
-  packs: () => SPAWN_TOKEN_PACKS.map((pack) => ({ id: pack.id, amountCents: pack.cents, units: pack.tokens })),
-  expiryMonths: null,
-  grantKind: 'topup',
+  wallet: aiCreditsWallet,
+  packs: () => SPAWN_CREDIT_PACKS.map((pack) => ({ id: pack.id, amountCents: pack.cents, units: pack.credits })),
+  expiryMonths: CREDIT_PACK_EXPIRY_MONTHS,
+  grantKind: 'pack',
   paymentsUnavailableStatus: 400,
   wording: {
     wrongKind: 'That payment was not for Spawn',
     notYours: 'That payment belongs to a different account',
-    packMissing: 'That token pack does not exist',
-    packGone: 'That token pack no longer exists',
-    notCovered: 'That payment did not cover the token pack',
+    packMissing: 'That credit pack does not exist',
+    packGone: 'That credit pack no longer exists',
+    notCovered: 'That payment did not cover the credit pack',
   },
-  productName: (pack) => `Spawn tokens — ${pack.units.toLocaleString('en-US')}`,
-  memo: (pack) => `Spawn tokens — ${formatUsdCents(pack.amountCents)} pack`,
+  productName: (pack) => `Spawn AI credits — ${pack.units.toLocaleString('en-US')}`,
+  memo: (pack) => `Spawn AI credits — ${formatUsdCents(pack.amountCents)} pack`,
   returnUrls: (_env, ctx) => {
     const back = spawnReturnUrl(ctx.appUrl, ctx.returnTo as SpawnReturn | undefined);
     return { successUrl: `${back}tokens={CHECKOUT_SESSION_ID}`, cancelUrl: `${back}tokens=cancelled` };

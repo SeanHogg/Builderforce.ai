@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dueTrialNotice, spawnTrialView } from './spawnTrial';
 import { spawnReturnUrl } from './spawnReturn';
 import { readSpawnParentToken, signSpawnParentToken } from './spawnParentLink';
-import { SPAWN_TRIAL_DAYS, SPAWN_TRIAL_TOKENS } from './spawnCatalog';
-import { PLAN_LIMITS } from '../../domain/tenant/PlanLimits';
-import { TenantPlan } from '../../domain/shared/types';
+import { SPAWN_TRIAL_CREDITS, SPAWN_TRIAL_DAYS } from './spawnCatalog';
 import type { SpawnMembership, SpawnTrial } from './spawnMembership';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -24,9 +22,9 @@ const membership = (patch: Partial<SpawnMembership>): SpawnMembership => ({
 });
 
 describe('the Spawn free trial', () => {
-  it('is seven days of the free plan’s monthly tokens', () => {
+  it('is seven days with its own small credit grant', () => {
     expect(SPAWN_TRIAL_DAYS).toBe(7);
-    expect(SPAWN_TRIAL_TOKENS).toBe(PLAN_LIMITS[TenantPlan.FREE].tokenMonthlyLimit);
+    expect(SPAWN_TRIAL_CREDITS).toBe(150);
   });
 
   it('emails the grown-up halfway, on the last day and at the end — the latest due only, once each', () => {

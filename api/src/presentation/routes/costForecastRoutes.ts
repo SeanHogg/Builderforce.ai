@@ -14,7 +14,7 @@ import { Hono } from 'hono';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { effectivePlanOf, loadTenantPlanRow } from '../../application/tenant/tenantPlanSnapshot';
 import { TenantPlan } from '../../domain/shared/types';
-import { perMillionToPerToken } from '@builderforce/model-catalog';
+import { perMillionToPerToken, planningPerMillion } from '@builderforce/model-catalog';
 import { estimateTokensFromText, sumTenantTextTokens, utcDayStart } from '../../application/llm/tokenUsage';
 import { resolveTenantTokenLimits } from '../../application/llm/tenantTokenAvailability';
 import type { Env, HonoEnv } from '../../env';
@@ -28,21 +28,17 @@ const CostForecastBody = z.object({
 });
 
 // ---------------------------------------------------------------------------
-// Model cost estimates ($ per 1M tokens, blended prompt+completion)
-// These are conservative estimates for planning purposes, not billing.
-// Free models cost $0; paid models use approximate public pricing.
+// Model cost estimate (blended prompt+completion), for planning, not billing.
+// The free tier costs $0; a paid plan is priced at the catalog's budget-class
+// reference model (`planningPerMillion`) — no price lives in this file.
 // ---------------------------------------------------------------------------
 
-const FREE_MODEL_COST_PER_1M = 0;           // free tier
-const PRO_BLENDED_COST_PER_1M = 0.40;       // blended free+paid fallback (Claude/GPT-4o weighted)
-const TEAMS_BLENDED_COST_PER_1M = 0.40;     // same as Pro
-
-function estimateCostPerToken(plan: TenantPlan): number {
+/** USD per token the forecast prices a plan's run at. */
+export function estimateCostPerToken(plan: TenantPlan): number {
   switch (plan) {
-    case TenantPlan.FREE:  return perMillionToPerToken(FREE_MODEL_COST_PER_1M);
-    case TenantPlan.PRO:   return perMillionToPerToken(PRO_BLENDED_COST_PER_1M);
-    case TenantPlan.TEAMS: return perMillionToPerToken(TEAMS_BLENDED_COST_PER_1M);
-    default:               return perMillionToPerToken(FREE_MODEL_COST_PER_1M);
+    case TenantPlan.PRO:
+    case TenantPlan.TEAMS: return perMillionToPerToken(planningPerMillion('budget'));
+    default:               return 0;
   }
 }
 
@@ -52,6 +48,34 @@ function estimateCostPerToken(plan: TenantPlan): number {
  */
 function estimateCompletionTokens(promptTokens: number): number {
   return Math.ceil(promptTokens * 0.8);
+}
+
+/**
+ * What the forecast tells the caller about the daily budget, as DATA — no prose, no upgrade
+ * pitch (the client's catalog owns the copy and the doors). Null when there is nothing to say.
+ *   - `exceeds_budget`   the request will be refused by the daily gate;
+ *   - `budget_nearly_used` it fits but consumes most of what is left.
+ */
+export interface BudgetAdvice {
+  code: 'exceeds_budget' | 'budget_nearly_used';
+  totalTokens: number;
+  remainingTokens: number;
+  /** Share of the remaining budget this request uses, 0-100 (only for `budget_nearly_used`). */
+  percentOfRemaining?: number;
+}
+
+export function budgetAdvice(input: { fitsInBudget: boolean; unlimited: boolean; totalTokens: number; remainingBudget: number }): BudgetAdvice | null {
+  const { fitsInBudget, unlimited, totalTokens, remainingBudget } = input;
+  if (!fitsInBudget) return { code: 'exceeds_budget', totalTokens, remainingTokens: remainingBudget };
+  if (!unlimited && remainingBudget - totalTokens < totalTokens) {
+    return {
+      code: 'budget_nearly_used',
+      totalTokens,
+      remainingTokens: remainingBudget,
+      percentOfRemaining: remainingBudget > 0 ? Math.round((totalTokens / remainingBudget) * 100) : 100,
+    };
+  }
+  return null;
 }
 
 export function createCostForecastRoutes(db: Db): Hono<HonoEnv> {
@@ -66,7 +90,7 @@ export function createCostForecastRoutes(db: Db): Hono<HonoEnv> {
    *   workflowSteps?: number  // number of parallel agent steps (default: 1)
    * }
    *
-   * Returns: token estimate, cost estimate, daily budget status, plan advice.
+   * Returns: token estimate, cost estimate, daily budget status, structured budget advice (or null).
    */
   router.post('/', async (c) => {
     const tenantId = c.get('tenantId') as number;
@@ -108,15 +132,7 @@ export function createCostForecastRoutes(db: Db): Hono<HonoEnv> {
     const costPerToken = estimateCostPerToken(effectivePlan);
     const estimatedCostUsd = parseFloat((totalTokens * costPerToken).toFixed(6));
 
-    // Advice
-    let advice: string | null = null;
-    if (!fitsInBudget && effectivePlan === TenantPlan.FREE) {
-      advice = `This request (~${totalTokens.toLocaleString()} tokens) exceeds your free daily budget (${remainingBudget.toLocaleString()} remaining). Upgrade to Pro for a 1M token/day limit.`;
-    } else if (!fitsInBudget) {
-      advice = `This request (~${totalTokens.toLocaleString()} tokens) exceeds your remaining daily budget (${remainingBudget.toLocaleString()} tokens). It will be rejected. Upgrade to Teams for a 5M token/day limit.`;
-    } else if (!unlimited && remainingBudget - totalTokens < totalTokens) {
-      advice = `You have ${remainingBudget.toLocaleString()} tokens remaining today. This request will use about ${Math.round((totalTokens / remainingBudget) * 100)}% of your remaining budget.`;
-    }
+    const advice = budgetAdvice({ fitsInBudget, unlimited, totalTokens, remainingBudget });
 
     return c.json({
       estimate: {

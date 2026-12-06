@@ -2292,11 +2292,77 @@
     "agreeAndEnable": "I agree & enable",
     "consentVersion": "Consent version {version}"
   },
-  "upgradeModal": {
-    "title": "Upgrade to unlock more",
-    "dismiss": "Not now",
+  "planLimitWall": {
     "onPlan": "You're on the <strong>{plan}</strong> plan",
-    "upgrade": "Upgrade"
+    "dismiss": "Not now",
+    "choosePack": "Choose a credit pack",
+    "loadingPacks": "Loading credit packs…",
+    "packsFailed": "Could not start checkout. Try again.",
+    "packLine": "{credits} credits for {price}",
+    "actions": {
+      "upgrade": "Upgrade",
+      "buyCredits": "Buy credits",
+      "topUpApi": "Top up API",
+      "manageStorage": "Manage storage"
+    },
+    "fallback": {
+      "title": "Upgrade to unlock more",
+      "body": "Your plan does not include this."
+    },
+    "ai_credits_exhausted": {
+      "title": "You're out of AI credits",
+      "body": "You have used {used} of {limit} AI credits on the {plan} plan. Auto keeps working. Buy a credit pack or upgrade to keep using paid models."
+    },
+    "container_minutes_exhausted": {
+      "title": "Container minutes used up",
+      "body": "You have used {used} of {limit} container minutes and your credits are at zero, so this run cannot start. Buy credits or upgrade to keep running."
+    },
+    "storage_cap_reached": {
+      "title": "Storage is full",
+      "body": "Your workspace has used {used} of {limit} on the {plan} plan, so new chats and canvas history cannot be saved. You can still read, export and delete. Delete old items, or upgrade for more room."
+    },
+    "byo_fee_unfunded": {
+      "title": "Add credits to use your own key",
+      "body": "On the {plan} plan, each call with your own key costs a small service fee in credits, and your balance is empty. Buy credits or upgrade your plan."
+    },
+    "api_balance_exhausted": {
+      "title": "API balance is empty",
+      "body": "Your API balance cannot cover this call. Top up to keep calling the API."
+    },
+    "api_key_budget_exceeded": {
+      "title": "API key budget reached",
+      "body": "This key has used {used} of its {limit} monthly budget. Raise the budget or use another key."
+    },
+    "plan_feature_unavailable": {
+      "title": "Not included in your plan",
+      "body": "This is not included in the {plan} plan. Upgrade to unlock it."
+    },
+    "auto_window_exhausted": {
+      "title": "Auto is resting",
+      "body": "You have used Auto's requests for this window. It reopens {resetsAt}. Buy credits or upgrade to use paid models now."
+    }
+  },
+  "runCredits": {
+    "charged": "{credits} credits",
+    "autoIncluded": "Auto · included",
+    "estimate": "≈ {credits} credits"
+  },
+  "activeRuns": {
+    "kind": {
+      "cloud": "CLOUD",
+      "onPrem": "ON-PREM"
+    },
+    "workingNow": "Agents working now",
+    "stopAll": "Stop all agents",
+    "stoppingAll": "Stopping all…",
+    "stopAllAria": "Stop all running agents",
+    "stopAllTitle": "Stop all agents?",
+    "stopAllMessage": "{count, plural, one {This will immediately cancel the 1 queued or running agent job in this workspace.} other {This will immediately cancel all # queued or running agent jobs in this workspace.}}",
+    "stopFailed": "{count, plural, one {# run could not be stopped. Try again.} other {# runs could not be stopped. Try again.}}",
+    "agentHostLabel": "AgentHost {id}",
+    "cloudAgent": "Cloud agent",
+    "cancel": "Cancel",
+    "cancelling": "Cancelling…"
   },
   "workforceAddAgent": {
     "title": "Add agent",
@@ -2469,10 +2535,13 @@
   "usageMeter": {
     "title": "Usage",
     "meter": {
+      "ai_credits": "AI credits",
+      "container_minutes": "Container minutes",
       "ai_tokens": "AI tokens",
       "cloud_runs": "Cloud runs",
       "stage_sandbox_runs": "Sandbox runs",
       "ingestion": "Data",
+      "data_storage": "Storage",
       "error_events": "Errors",
       "outbound_fetches": "Outbound fetches",
       "feedback_submissions": "Feedback",
@@ -3798,8 +3867,8 @@
         "unrecorded": "No auto-run decision was ever recorded — autonomy never evaluated these tickets.",
         "lane_requirement_gate": "The lane requires a role sign-off that is still outstanding, so the requirement gate dispatched that reviewer and suppressed the lane's normal agent until the review clears.",
         "same_lane_reentry": "The run that just finished already served this lane, so the loop guard suppressed an immediate re-dispatch into it. Nothing is executing.",
-        "tenant_token_limit": "The workspace has used its token allowance, so autonomy is paused for every ticket it owns until the allowance resets or the plan is upgraded.",
-        "cloud_run_limit": "The workspace has used its monthly cloud-run allowance. Retrying will not clear this — upgrade the plan or wait for the reset. On-prem and VS Code runs stay unlimited.",
+        "tenant_token_limit": "The workspace has run out of AI credits, so autonomy is paused for every ticket it owns until credits are added or renew.",
+        "cloud_run_limit": "The workspace has used its container-minute allowance and its credits. Retrying will not clear this — buy credits, upgrade the plan or wait for the reset. On-prem and VS Code runs stay unlimited.",
         "execution_disabled": "Agent execution is switched off for this workspace, so nothing runs — Run now included — until a manager re-enables it in Settings."
       }
     },
@@ -13934,8 +14003,8 @@
     "noModel": "No model is available. Sign in, or start a model on this device.",
     "cardValidationFailed": "Card validation failed.",
     "allowance": {
-      "exhausted": "Your AI token allowance for this period is spent ({used} of {limit}). Turns will fail or stop mid-answer until it resets on {resets}.",
-      "nearLimit": "AI token allowance is {percent}% used — {remaining} left until {resets}. Long answers may be cut off.",
+      "exhausted": "Your AI credits for this period are spent ({used} of {limit}). Paid models are paused until they renew on {resets}; Auto keeps working. Buy credits or upgrade to keep going.",
+      "nearLimit": "AI credits are {percent}% used — {remaining} left until {resets}. Auto keeps working when they run out.",
       "upgrade": "Upgrade",
       "connectAccount": "Connect your own account",
       "dismiss": "Dismiss"
@@ -14197,8 +14266,8 @@
     },
     "prdBadgeTitle": "{count, plural, one {# linked PRD} other {# linked PRDs}}",
     "allowance": {
-      "title": "This workspace is over its cloud-run allowance.",
-      "detail": "{used} of {limit} runs used this month on the {plan} plan. Agents will not start new cloud runs until the allowance resets or you upgrade.",
+      "title": "This workspace has used its container-minute allowance.",
+      "detail": "{used} of {limit} container minutes used this month on the {plan} plan. Further minutes use AI credits, and cloud runs stop when credits reach zero. Buy credits or upgrade to keep agents running.",
       "onPremNote": "On-prem and VS Code runs are unaffected.",
       "upgrade": "Upgrade"
     }
@@ -14652,8 +14721,8 @@
     },
     "autonomyPaused": {
       "title": "Autonomous management paused",
-      "daily": "This workspace has reached its daily token limit, so the automatic manager and agents are paused until it resets. Until then the backlog won’t be re-ranked, unowned work won’t be assigned or dispatched, and the Evermind won’t learn from new runs. You can still run the manager manually below. Upgrade your plan for a higher daily allowance.",
-      "monthly": "This workspace has reached its monthly token allowance, so the automatic manager and agents are paused until it resets. Until then the backlog won’t be re-ranked, unowned work won’t be assigned or dispatched, and the Evermind won’t learn from new runs. You can still run the manager manually below. Upgrade your plan for a higher monthly allowance."
+      "daily": "This workspace has reached its daily AI limit, so the automatic manager and agents are paused until it resets. Until then the backlog won’t be re-ranked, unowned work won’t be assigned or dispatched, and the Evermind won’t learn from new runs. You can still run the manager manually below. Buy AI credits or upgrade your plan to continue.",
+      "monthly": "This workspace has used all of its AI credits for this period, so the automatic manager and agents are paused until they renew. Until then the backlog won’t be re-ranked, unowned work won’t be assigned or dispatched, and the Evermind won’t learn from new runs. You can still run the manager manually below. Buy AI credits or upgrade your plan to continue."
     },
     "runNow": "Run manager now",
     "running": "Managing…",
@@ -17241,30 +17310,6 @@
         "summaryCustom": "{value} tokens / day",
         "suffix": "tokens / day",
         "placeholder": "e.g. 250000"
-      },
-      "overflowCap": {
-        "label": "Funded overflow cap",
-        "summaryPlanDefault": "Plan default (free $0.50/day · pro unlimited)",
-        "summaryUnlimited": "Unlimited (gate skipped)",
-        "summaryCustom": "${value} / day",
-        "suffix": "/ day",
-        "placeholder": "e.g. 0.50"
-      },
-      "premiumCap": {
-        "label": "Premium daily cap",
-        "summaryPlanDefault": "Plan default ($10.00/day)",
-        "summaryUnlimited": "Unlimited (gate skipped)",
-        "summaryCustom": "${value} / day",
-        "suffix": "/ day",
-        "placeholder": "e.g. 10"
-      },
-      "imageCredits": {
-        "label": "Daily image credits",
-        "summaryPlanDefault": "Using plan default (free 10 · pro 1000)",
-        "summaryUnlimited": "Unlimited (gate skipped)",
-        "summaryCustom": "{value} images / day",
-        "suffix": "images / day",
-        "placeholder": "e.g. 100"
       },
       "premiumOverride": {
         "title": "Premium routing",
@@ -28297,7 +28342,7 @@
       "engineLabel": "Engine",
       "engineCloud": "Cloud video",
       "engineDevice": "On this device",
-      "engineCloudHint": "Real video clips rendered by hosted models. Uses your daily video credits.",
+      "engineCloudHint": "Real video clips rendered by hosted models. Each clip uses AI credits; the estimate shows before you start.",
       "engineDeviceHint": "Frames generated in this browser on your own GPU. Free, private, lower fidelity.",
       "cloudNeedsAccount": "Cloud video needs a free account.",
       "aspectLabel": "Shape",

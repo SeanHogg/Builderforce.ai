@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { useFormat } from '@/i18n/useFormat';
 import { formatCents, formatMoney, formatMoneyField } from './canvasMoney';
+import { formatCredits } from './formatCredits';
 
 /**
  * The money formatters of `canvasMoney`, pre-bound to the ACTIVE locale.
@@ -29,6 +30,8 @@ export interface MoneyFormatters {
   formatCents: typeof formatCents;
   formatMoney: typeof formatMoney;
   formatMoneyField: typeof formatMoneyField;
+  /** AI credits, whole units (`formatCredits`). */
+  formatCredits: (credits: number | null | undefined) => string;
 }
 
 export function useMoneyFormat(): MoneyFormatters {
@@ -37,5 +40,6 @@ export function useMoneyFormat(): MoneyFormatters {
     formatCents: (cents, options) => formatCents(cents, { locale, ...options }),
     formatMoney: (value, options) => formatMoney(value, { locale, ...options }),
     formatMoneyField: (input, options) => formatMoneyField(input, { locale, ...options }),
+    formatCredits: (credits) => formatCredits(credits, { locale }),
   }), [locale]);
 }

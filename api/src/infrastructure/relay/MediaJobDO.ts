@@ -23,7 +23,7 @@ import { recordUsageRow } from '../../application/llm/usageLedger';
 import { loadCooldowns, recordFailure } from '../auth/cooldownStore';
 import type { VendorId } from '../../application/llm/vendors';
 import { VIDEO_REGISTRY } from '../../application/llm/videoVendors/registry';
-import { VIDEO_SECOND_TOKEN_COST } from '../../application/llm/mediaProducts';
+import { clipUsageRow } from '../../application/llm/video/clipUsageRow';
 import { advanceMediaJob, type MediaJobDeps, type MediaJobState, type MovieRenderRequest } from '../../application/llm/video/mediaJob';
 import { createDurableErrorReporter, type DurableErrorReporter } from '../../application/observability/durableErrorReporter';
 
@@ -94,16 +94,7 @@ export class MediaJobDO implements DurableObject {
         return { url: `${publicOrigin}/api/assets/${stored.key}`, storageKey: stored.key };
       },
       recordClipUsage: async (current, model, seconds) => {
-        await recordUsageRow(buildDatabase(env), env, {
-          tenantId: current.tenantId,
-          userId: current.userId,
-          llmProduct: current.product,
-          model,
-          usage: { promptTokens: 0, completionTokens: 0, totalTokens: seconds * VIDEO_SECOND_TOKEN_COST },
-          useCase: current.useCase,
-          metadata: { mediaJobId: current.id, videoSeconds: seconds },
-          surface: 'web',
-        });
+        await recordUsageRow(buildDatabase(env), env, clipUsageRow(current, model, seconds));
       },
       recordFailure: (model, status) => recordFailure(env, videoCooldownVendor(model), model, status),
       cooledModels: async (chain) => {

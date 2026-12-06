@@ -23,6 +23,7 @@ import {
 import { statusColor, type StatusToneMap } from '@/lib/statusTone';
 import { Select } from '@/components/Select';
 import { llmChat } from '@/lib/builderforceApi';
+import { defaultModelFor } from '@builderforce/model-catalog';
 import { AdminError, AdminLoading, useAdminData } from '../adminShared';
 import { useAdminFormat } from '../adminShared';
 import { useCopyToClipboard } from '@/lib/useCopyToClipboard';
@@ -387,7 +388,7 @@ export default function UsagePanel() {
         // Anthropic Sonnet for this admin button — best instruction-following
         // for the 8 hard rules in the system prompt. Small models drifted
         // (uniform-failover signal, no-op reorders, wrong file attribution).
-        { temperature: 0.1, maxTokens: 2048, model: 'anthropic/claude-3.7-sonnet' }
+        { temperature: 0.1, maxTokens: 2048, model: defaultModelFor('adminPromptWriter') }
       );
       setUsageAiPrompt(content);
     } catch (e) {
