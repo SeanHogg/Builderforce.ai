@@ -267,7 +267,7 @@ export function faultText(error: unknown, fallback?: string): string {
 interface ApiErrorEnvelope {
   message?: string;
   /** The gateway sends the HTTP status here as a NUMBER (`"code": 429`) while
-   *  the flat shape sends a string slug (`plan_token_limit_exceeded`). */
+   *  the flat shape sends a string slug (`daily_token_limit_reached`). */
   code?: string | number;
   type?: string;
   details?: unknown;

@@ -8,8 +8,8 @@ import { BuilderforceApiError } from '../infrastructure/httpClient';
  *
  *   rate_limit          — the gateway's whole cascade was rate-limited (429
  *                         `cascade_exhausted`). Retry later (`retryAfter`).
- *   token_cap           — a per-TENANT cap was hit (plan/monthly/host/claw token
- *                         or image-credit limit). TERMINAL for this billing
+ *   token_cap           — a per-TENANT plan limit or wallet refusal (HTTP 402: credits,
+ *                         minutes, storage, daily token guard, spend cap). TERMINAL for this billing
  *                         window — a different model won't help.
  *   schema_too_complex  — every candidate rejected the `response_format.json_schema`
  *                         as too complex for its constrained-decoding engine.
@@ -58,31 +58,32 @@ export interface ErrorClassification {
   retryAfter?: number;
   /** HTTP status, when the error reached the gateway. */
   status?: number;
-  /** Gateway error code slug, when present (`schema_too_complex`, `plan_token_limit_exceeded`, …). */
+  /** Gateway error code slug, when present (`schema_too_complex`, `daily_token_limit_reached`, …). */
   code?: string;
   /** Human-readable message (the gateway's, or the thrown error's). */
   message: string;
 }
 
 /**
- * Tenant-cap codes — all per-tenant (not per-model), so TERMINAL for the window BY DEFAULT. The gateway's own
- * `error.terminal` flag wins (`terminal ?? true` below): `premium_daily_cap_exceeded` is sent `terminal: false`,
- * because only the premium PIN is spent and the plan pool still serves the request - drop the pin and carry on.
+ * Plan-limit refusal codes (HTTP 402) — all per-tenant (not per-model), so TERMINAL for the window BY DEFAULT.
+ * The gateway's own `error.terminal` flag wins (`terminal ?? true` below).
  *
- * MIRRORS `TENANT_BUDGET_CODES` in `@builderforce/learned-routing` (the platform's own list, which the
- * cloud failure classifier and the agent's outcome row read). This package is published standalone
- * (`rootDir: src`, no workspace dependency), so it cannot import that private package; a parity test in
- * the api (`tenantBudgetCodesParity.test.ts`) fails the build if the two lists differ.
+ * MIRRORS `PLAN_LIMIT_CODES` in `@builderforce/spend-contract` and `TENANT_BUDGET_CODES` in
+ * `@builderforce/learned-routing`. This package is published standalone (`rootDir: src`, no workspace
+ * dependency), so it cannot import those private packages; a parity test in the api
+ * (`tenantBudgetCodesParity.test.ts`) fails the build if the lists differ.
  */
 const TOKEN_CAP_CODES: ReadonlySet<string> = new Set([
-  'agent_host_token_limit_exceeded',
-  'plan_token_limit_exceeded',
-  'plan_monthly_token_limit_exceeded',
-  'member_spend_cap_exceeded',
-  'premium_daily_cap_exceeded',
-  'image_credit_limit_exceeded',
-  'video_credit_limit_exceeded',
-  'claw_token_limit_exceeded',
+  'ai_credits_exhausted',
+  'container_minutes_exhausted',
+  'storage_cap_reached',
+  'byo_fee_unfunded',
+  'api_balance_exhausted',
+  'api_key_budget_exceeded',
+  'plan_feature_unavailable',
+  'auto_window_exhausted',
+  'daily_token_limit_reached',
+  'seat_spend_cap_reached',
 ]);
 
 /**

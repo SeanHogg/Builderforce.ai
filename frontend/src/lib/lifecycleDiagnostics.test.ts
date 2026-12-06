@@ -224,16 +224,26 @@ describe('buildLifecycleDiagnosticsReport', () => {
         canRunNow: false,
         reason: 'tenant_token_limit',
         tenantTokens: {
-          hasTokens: false, reason: 'monthly_exhausted',
-          usageToday: 12_000, dailyLimit: 200_000,
-          usageMonth: 1_200_000, monthlyLimit: 1_000_000,
+          hasTokens: false, reason: 'daily_exhausted',
+          usageToday: 212_000, dailyLimit: 200_000,
           effectivePlan: 'free',
         },
       },
     }, ctx);
-    expect(broke).toContain('workspaceTokens: EXHAUSTED — monthly_exhausted on the free plan.');
+    expect(broke).toContain('workspaceTokens: EXHAUSTED — daily_exhausted on the free plan.');
     expect(broke).toContain('EVERY ticket in this workspace');
-    expect(broke).toContain('tokensThisMonth: 1,200,000 / 1,000,000');
+    expect(broke).toContain('tokensToday: 212,000 / 200,000');
+  });
+
+  it('regression: the lifecycle report no longer prints a monthly token line (the monthly allowance is the credit wallet)', () => {
+    const report = buildLifecycleDiagnosticsReport({
+      ...lifecycle,
+      gate: {
+        ...lifecycle.gate!,
+        tenantTokens: { hasTokens: true, reason: null, usageToday: 1, dailyLimit: 10, effectivePlan: 'pro' },
+      },
+    }, ctx);
+    expect(report).not.toContain('tokensThisMonth');
   });
 
   it('never reads an unconsulted token gate as "the workspace has budget"', () => {

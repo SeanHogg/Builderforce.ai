@@ -8,7 +8,7 @@ import { SPAWN_ACCOUNT_ROUTE } from '@/lib/spawn/spawnLinks';
 import styles from './spawn.module.css';
 
 /**
- * The four token packs. With `onBuy` each card buys its pack (the account page);
+ * The four credit packs. With `onBuy` each card buys its pack (the account page);
  * without it each card links to the account page, where buying happens (the
  * landing page) — one grid, so the two pages can never show different packs.
  */
@@ -24,7 +24,7 @@ export function SpawnPackGrid({ packs, onBuy, busyPackId }: {
       {packs.map((pack) => (
         <article key={pack.id} className={styles.pack}>
           <p className={styles.packPrice}>{fmt.money(pack.cents / 100, 'USD')}</p>
-          <p className={styles.packTokens}>{t('tokens', { count: fmt.number(pack.tokens) })}</p>
+          <p className={styles.packTokens}>{t('credits', { count: fmt.number(pack.credits) })}</p>
           <p className={styles.cardBody}>{t('builds', { count: fmt.number(pack.estimatedBuilds) })}</p>
           {onBuy ? (
             <button type="button" className={styles.packButton} onClick={() => onBuy(pack.id)} disabled={busyPackId === pack.id}>

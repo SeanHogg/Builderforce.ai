@@ -48,7 +48,7 @@ export const isOwnMachineSurface = (surface: UsageSurface | null | undefined): b
   surface === 'on_prem' || surface === 'vsix';
 
 /** A tenant outside the wallet: an unlimited-usage override, or one with a superadmin member. */
-async function tenantIsUnmetered(db: Db, env: Env, tenantId: number, override: number | null): Promise<boolean> {
+export async function tenantIsUnmetered(db: Db, env: Env, tenantId: number, override: number | null): Promise<boolean> {
   if (hasUnlimitedUsageOverride({ tenantUsageOverride: override })) return true;
   // Loaded on demand: the token gate imports the usage ledger, which calls this module.
   const { tenantHasSuperadminMember } = await import('../llm/tenantTokenAvailability');

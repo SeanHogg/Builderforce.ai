@@ -4,8 +4,7 @@ import { useStartCardValidation } from '@/lib/useCardValidation';
 
 /**
  * PremiumModelUnlock — the CTA that turns on PREMIUM model selection: any paid
- * OpenRouter model, billed at OpenRouter's own per-token price plus a flat 1¢ per
- * request.
+ * OpenRouter model, paid for with the workspace AI credits.
  *
  * Premium is gated on billing details and a card that passed an explicit validation
  * (a $0 SetupIntent — no charge; it only proves the card is usable, since premium is

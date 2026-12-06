@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { METER_REGISTRY, type MeterSnapshot } from '@builderforce/consumption-contract';
 
 vi.mock('next-intl', () => ({
+  useLocale: () => 'de',
   useTranslations: () => Object.assign((key: string) => key, { has: () => true }),
 }));
 vi.mock('next/link', () => ({
@@ -34,8 +35,16 @@ describe('UsageMeter renders from the meter registry', () => {
     bytes.unmount();
 
     // The same magnitude on a count meter must NOT read as bytes, whatever its wire unit.
-    const count = render(<ConsumptionMeterCard usageOnly meter={meter('ai_tokens', 'tokens', { used: 2_000_000_000 })} isFree />);
+    const count = render(<ConsumptionMeterCard usageOnly meter={meter('cloud_runs', 'runs', { used: 2_000_000_000 })} isFree />);
     expect(count.container.textContent).toContain('2000M');
     expect(count.container.textContent).not.toContain('GB');
+  });
+});
+
+describe('UsageMeter credit formatting', () => {
+  it('regression: a credits meter groups digits with the active locale, not the browser default', () => {
+    const credits = render(<ConsumptionMeterCard usageOnly meter={meter('ai_credits', 'credits', { used: 12_345 })} isFree />);
+    expect(credits.container.textContent).toContain('12.345');
+    expect(credits.container.textContent).not.toContain('12,345');
   });
 });

@@ -248,7 +248,7 @@ console.log(res._builderforce?.resolvedVendor); // 'together' | 'fluxapi' | …
 
 OpenAI-compatible surface — same `prompt` / `size` / `n` / `response_format: 'url' | 'b64_json'` shape. Behind the scenes the gateway cascades free Together vendors → premium FluxAPI fallback, so a saturated free pool falls through instead of returning a 429. Vendor-prefix the `model` (`together/<id>`, `fluxapi/flux-kontext-pro`) to pin; bare ids resolve via catalog lookup. Same `useCase` / `metadata` / `idempotencyKey` / `timeoutMs` / `signal` options as chat, with the same billing trace-back semantics.
 
-Each generated image is billed against the tenant's daily token budget at a flat ~1000-token rate, so `plan_token_limit_exceeded` 429s + the `Don't retry terminal errors` pattern below apply identically to images.
+Each generated image is billed against the tenant's daily token budget at a flat ~1000-token rate, so `daily_token_limit_reached` 402s + the `Don't retry terminal errors` pattern below apply identically to images.
 
 ## Per-call options
 
@@ -359,7 +359,7 @@ try {
 | 408 | `timeout` | SDK-side timeout fired |
 | 499 | `aborted` | Caller's `AbortSignal` aborted |
 | 409 | `idempotent_replay` | `Idempotency-Key` was used within the last 10 min — treat as no-op |
-| 429 | `plan_token_limit_exceeded` | Tenant hit daily plan budget. **`error.terminal === true`** — don't retry on a different model. |
+| 402 | `daily_token_limit_reached` (also `ai_credits_exhausted`, `seat_spend_cap_reached`, …) | Tenant hit a plan limit or ran out of credits. **`error.terminal === true`** — don't retry on a different model. |
 | 429 | `claw_token_limit_exceeded` | Per-claw daily cap exceeded (`clk_*` keys only). **`error.terminal === true`** — same caveat. |
 | 422 | `schema_too_complex` | Every candidate model rejected `response_format.json_schema` as too complex for its constrained-decoding engine. **`error.terminal === true`** — a different model won't help; simplify the schema or use `json_object` (see [`deriveResponseFormat`](#avoiding-schema_too_complex--deriveresponseformat)). |
 | 403 | `origin_not_authorized` | Browser request from an origin not in the key's allowlist (or key has no allowlist — server-only) |

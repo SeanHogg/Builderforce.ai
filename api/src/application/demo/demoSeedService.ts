@@ -134,7 +134,6 @@ async function ensureDemoTenant(env: Env, db: Db, bp: DemoBlueprint, ownerUserId
       billingStatus: 'active',
       isDemo: true,
       tenantUsageOverride: DEMO_TOKEN_DAILY_LIMIT,
-      paidOverflowDailyCap: 0,
       updatedAt: new Date(),
     }).where(eq(tenants.id, existing.id));
     await invalidateTenantPlan(env, existing.id);
@@ -156,7 +155,6 @@ async function ensureDemoTenant(env: Env, db: Db, bp: DemoBlueprint, ownerUserId
     isDemo: true,
     demoPersona: bp.key,
     tenantUsageOverride: DEMO_TOKEN_DAILY_LIMIT,
-    paidOverflowDailyCap: 0,
   }).returning({ id: tenants.id });
   const tenantId = inserted!.id;
   // Default segment — mirrors TenantRepository.save so single-mode scoping works.

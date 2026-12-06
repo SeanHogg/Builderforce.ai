@@ -31,6 +31,7 @@ import { COLUMN_RETENTION, runColumnRetention } from './columnRetention';
 import { DAY_MS } from '../../domain/shared/time';
 import { runReplayRetention } from '../replay/replayRetention';
 import { runPlanHistoryRetention } from './planHistoryRetention';
+import { runSoftDeletePurge } from './softDeletePurge';
 
 const cutoff = (now: number, days: number) => new Date(now - days * DAY_MS);
 
@@ -84,7 +85,7 @@ export async function runRetentionPurge(
   const windowFor = (table: { retentionDays: number; pressureFloorDays?: number }) => compressedWindow(table, options.pressure);
 
   const report = (name: string, err: unknown) =>
-    reportCaughtError(err, { source: "application/maintenance/retentionPurge.ts", operation: "runRetentionPurge", context: { logMessage: `[cron:retention] purge ${name} failed`, details: err } });
+    reportCaughtError(err, { source: "application/maintenance/retentionPurge.ts", operation: "runRetentionPurge", context: { logMessage: `purge ${name} failed`, details: err } });
 
   // ONE target per endpoint for the row purges: every bounded DELETE on that endpoint goes
   // out in a single batched round trip (runPurgeBatch), instead of one trip per relation.
@@ -157,6 +158,9 @@ export async function runRetentionPurge(
     // stay telemetry (30 d, registry). Runs on the declared policy only, never compressed:
     // a plan window is something the tenant was promised, so storage pressure may not shorten it.
     { name: 'plan_history', run: () => runPlanHistoryRetention(env, new Date(now), report, db) },
+    // Soft-deleted chats and canvas sessions, hard-purged after their grace period. Core only
+    // (both relations live there); the storage measurer already stopped counting them.
+    { name: 'soft_deleted', run: () => runSoftDeletePurge(dbFor('primary'), new Date(now), report) },
     // Domain-table column/surplus retention (canvas command bodies,
     // surplus snapshots). Core only: none of these relations has a transactional copy.
     ...COLUMN_RETENTION.map((entry) => ({

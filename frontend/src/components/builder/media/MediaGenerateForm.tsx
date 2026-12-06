@@ -4,7 +4,7 @@ import { ChatInput } from '@/components/ChatInput';
 import { CLOUD_SHOT_SECONDS } from '@/lib/sceneStoryboard';
 import { CreditEstimate } from '@/components/RunCredits';
 import { useMediaCreditEstimate } from '@/lib/mediaCreditEstimate';
-import { MEDIA_SHAPES, imageSizeFor, videoAspectFor, type MediaRequest, type MediaShape } from './mediaRequest';
+import { MEDIA_SHAPES, type MediaRequest, type MediaShape } from './mediaRequest';
 import styles from './MediaPanel.module.css';
 
 /**
@@ -27,8 +27,8 @@ export function MediaGenerateForm({ onGenerate }: { onGenerate: (request: MediaR
 
   const estimate = useMediaCreditEstimate(
     kind === 'video'
-      ? { kind: 'video', durationSeconds: seconds, aspectRatio: videoAspectFor(shape) }
-      : { kind: 'image', size: imageSizeFor(shape) },
+      ? { kind: 'video', durationSeconds: seconds }
+      : { kind: 'image' },
   );
 
   const submit = async () => {

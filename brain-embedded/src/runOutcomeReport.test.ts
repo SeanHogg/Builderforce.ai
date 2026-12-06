@@ -51,7 +51,7 @@ describe('codeRunOutcome', () => {
   });
 
   it('a tenant budget code is quotaExhausted and NOT rateLimited, even though it arrives as an HTTP 429', () => {
-    const outcome = codeRunOutcome({ ...base, failed: true, error: 'chat completion failed with HTTP 429: {"code":"plan_token_limit_exceeded"}' });
+    const outcome = codeRunOutcome({ ...base, failed: true, error: 'chat completion failed with HTTP 429: {"code":"daily_token_limit_reached"}' });
     expect(outcome).toMatchObject({ quotaExhausted: true });
     expect(outcome).not.toHaveProperty('rateLimited');
   });
@@ -59,7 +59,7 @@ describe('codeRunOutcome', () => {
   it('says nothing of quota or throttling for any other failure, or for a run that did not fail', () => {
     expect(codeRunOutcome({ ...base, failed: true, error: 'tool calls kept failing' })).not.toHaveProperty('rateLimited');
     expect(codeRunOutcome({ ...base, failed: false, error: 'HTTP 429 too many requests' })).not.toHaveProperty('rateLimited');
-    expect(codeRunOutcome({ ...base, failed: false, error: '{"code":"plan_token_limit_exceeded"}' })).not.toHaveProperty('quotaExhausted');
+    expect(codeRunOutcome({ ...base, failed: false, error: '{"code":"daily_token_limit_reached"}' })).not.toHaveProperty('quotaExhausted');
   });
 
   it('has nothing to report for a stopped run, a run that changed no code, or an unknown coder', () => {

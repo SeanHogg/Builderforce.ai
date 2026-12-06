@@ -6,13 +6,13 @@ import type { SpawnAccount } from '@/lib/spawn/spawnApi';
 import { SpawnPackGrid } from './SpawnPackGrid';
 import styles from './spawn.module.css';
 
-/** The wallet: what is left, the packs to top it up, and what the tokens went on. */
+/** The wallet: what is left, the packs to top it up, and what the credits went on. */
 export function SpawnTokensPanel({ account, busyPackId, onBuy }: {
   account: Pick<SpawnAccount, 'balance' | 'packs' | 'activity' | 'membership'>;
   busyPackId: string | null;
   onBuy: (packId: string) => void;
 }) {
-  const t = useTranslations('spawn.account.tokens');
+  const t = useTranslations('spawn.account.credits');
   const fmt = useFormat();
   const member = account.membership === 'active';
   return (

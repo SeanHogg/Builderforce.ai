@@ -631,7 +631,7 @@ export type LlmError = Error & { status?: number; code?: string; body?: Record<s
  * 402 (plan limit) becomes a `PlanLimitError` so callers can show the upgrade
  * modal. Two other envelope shapes are handled and their structured fields
  * preserved on the Error so callers can branch on `.code` / `.body`:
- *   1. Gateway-side (e.g. plan_token_limit_exceeded, idempotent_replay,
+ *   1. Gateway-side (e.g. idempotent_replay,
  *      cascade_exhausted): { error: "...message...", code, ...fields }
  *   2. Upstream OpenAI-shaped passthrough: { error: { message, type, code } }
  */
@@ -2089,7 +2089,7 @@ export interface ManagerSweepRecord {
  *  learning — only manual "Run manager now" (which does not token-gate) still runs. */
 export interface ManagerAutonomy {
   tokenBlocked: boolean;
-  reason: 'daily_exhausted' | 'monthly_exhausted' | null;
+  reason: 'daily_exhausted' | null;
   effectivePlan: PlanTier | null;
 }
 
@@ -4276,7 +4276,7 @@ export interface ByoModelInfo { providers: string[]; models: ByoModel[] }
 export type CardValidationStatus = 'none' | 'pending' | 'validated' | 'failed';
 
 /** PREMIUM (any-paid-OpenRouter) model selection: the tenant may pick ANY paid
- *  OpenRouter model, billed at OpenRouter's own price + a flat per-request surcharge.
+ *  OpenRouter model, paid for with AI credits.
  *  It needs billing details and a validated card because it routes on Builderforce's
  *  metered key. This is independent of subscription tier.
  *  Mirrors `evaluatePremiumModelAccess` (the api is the source of truth). */
@@ -4285,8 +4285,6 @@ export interface PremiumModelInfo {
   reason: 'superadmin' | 'premium_override' | 'paid_card' | 'card_required';
   unlock?: 'validate_card';
   cardValidationStatus: CardValidationStatus;
-  /** Flat surcharge added per request, in millicents (1/100000 USD). 1000 = 1¢. */
-  surchargeMillicents: number;
 }
 
 export type LlmModelsResponse =

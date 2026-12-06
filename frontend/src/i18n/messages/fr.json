@@ -2354,6 +2354,14 @@
     "auto_window_exhausted": {
       "title": "Auto se repose",
       "body": "Vous avez utilisé les requêtes d’Auto pour cette période. Il rouvre {resetsAt}. Achetez des crédits ou passez à un forfait supérieur pour utiliser les modèles payants maintenant."
+    },
+    "daily_token_limit_reached": {
+      "title": "Limite quotidienne de tokens atteinte",
+      "body": "Vous avez utilisé {used} sur {limit} tokens aujourd’hui avec le forfait {plan}. La limite se réinitialise {resetsAt}. Passez à un forfait supérieur pour une limite quotidienne plus élevée."
+    },
+    "seat_spend_cap_reached": {
+      "title": "Plafond de dépenses du siège atteint",
+      "body": "Ce siège a atteint son plafond de dépenses mensuel de {limit} ({used} utilisés). Il se réinitialise {resetsAt}. Demandez à un propriétaire de l’espace de travail de le relever."
     }
   },
   "runCredits": {
@@ -2551,9 +2559,7 @@
     "meter": {
       "ai_credits": "Crédits IA",
       "container_minutes": "Minutes de conteneur",
-      "ai_tokens": "Jetons IA",
       "cloud_runs": "Exécutions cloud",
-      "stage_sandbox_runs": "Exécutions bac à sable",
       "ingestion": "Données",
       "data_storage": "Stockage",
       "error_events": "Erreurs",
@@ -2576,9 +2582,9 @@
   },
   "aiUsageCard": {
     "title": "Usage de l’IA ce mois-ci",
-    "tokensThisMonth": "tokens ce mois-ci",
+    "creditsThisMonth": "crédits ce mois-ci",
     "percentOfPlan": "{percent} % du forfait",
-    "trendAria": "Tendance d’usage quotidien des tokens d’IA"
+    "trendAria": "Tendance d’usage quotidien des crédits d’IA"
   },
   "settings": {
     "title": "Paramètres",
@@ -2939,8 +2945,8 @@
         "recommendationsDesc": "Actions prescriptives priorisées et anomalies à traiter, issues de chaque aperçu."
       },
       "consumption": {
-        "title": "Jetons d'IA ce mois-ci",
-        "thisMonth": "jetons consommés ce mois-ci",
+        "title": "Crédits d'IA ce mois-ci",
+        "thisMonth": "crédits consommés ce mois-ci",
         "ofPlan": "{percent} du forfait · {limit} inclus",
         "used": "Utilisés",
         "remaining": "Restants",
@@ -2950,8 +2956,8 @@
           "pro": "Pro",
           "teams": "Équipes"
         },
-        "trendAria": "Consommation quotidienne de jetons d'IA ce mois-ci",
-        "noTrend": "Aucune utilisation de jetons ce mois-ci"
+        "trendAria": "Consommation quotidienne de crédits d'IA ce mois-ci",
+        "noTrend": "Aucune utilisation de crédits ce mois-ci"
       }
     },
     "llm": {
@@ -14750,8 +14756,7 @@
     },
     "autonomyPaused": {
       "title": "Gestion autonome en pause",
-      "daily": "Cet espace de travail a atteint sa limite quotidienne d’IA ; le gestionnaire automatique et les agents sont donc en pause jusqu’à sa réinitialisation. D’ici là, le backlog ne sera pas re-priorisé, le travail sans responsable ne sera pas attribué ni lancé, et l’Evermind n’apprendra pas des nouvelles exécutions. Vous pouvez toujours lancer le gestionnaire manuellement ci-dessous. Achetez des crédits IA ou passez à un forfait supérieur pour continuer.",
-      "monthly": "Cet espace de travail a épuisé tous ses crédits IA pour cette période ; le gestionnaire automatique et les agents sont donc en pause jusqu’à leur renouvellement. D’ici là, le backlog ne sera pas re-priorisé, le travail sans responsable ne sera pas attribué ni lancé, et l’Evermind n’apprendra pas des nouvelles exécutions. Vous pouvez toujours lancer le gestionnaire manuellement ci-dessous. Achetez des crédits IA ou passez à un forfait supérieur pour continuer."
+      "daily": "Cet espace de travail a atteint sa limite quotidienne d’IA ; le gestionnaire automatique et les agents sont donc en pause jusqu’à sa réinitialisation. D’ici là, le backlog ne sera pas re-priorisé, le travail sans responsable ne sera pas attribué ni lancé, et l’Evermind n’apprendra pas des nouvelles exécutions. Vous pouvez toujours lancer le gestionnaire manuellement ci-dessous. Achetez des crédits IA ou passez à un forfait supérieur pour continuer."
     },
     "runNow": "Lancer le manager",
     "running": "Gestion en cours…",
@@ -18182,8 +18187,8 @@
     "premiumModels": "Premium — tout modèle OpenRouter (coût + 1 ¢/requête)",
     "premiumOption": "{name} · {price}/M en entrée",
     "premiumUnlockTitle": "Débloquer les modèles premium",
-    "premiumUnlockCardBody": "Ajoutez vos informations de facturation et validez une carte pour sélectionner n’importe quel modèle payant d’OpenRouter. Vous êtes facturé au prix d’OpenRouter plus 1 ¢ par requête. Aucun débit ni changement d’offre n’est effectué.",
-    "premiumUnlockUpgradeBody": "Les modèles premium (tout modèle payant d’OpenRouter, facturé au coût OpenRouter plus 1 ¢ par requête) nécessitent une offre payante avec une carte validée.",
+    "premiumUnlockCardBody": "Ajoutez vos informations de facturation et validez une carte pour sélectionner n’importe quel modèle payant d’OpenRouter ; il utilise vos crédits IA. Aucun débit ni changement d’offre n’est effectué.",
+    "premiumUnlockUpgradeBody": "Les modèles premium (tout modèle payant d’OpenRouter, payé avec vos crédits IA) nécessitent une offre payante avec une carte validée.",
     "premiumValidateCard": "Facturation et carte",
     "premiumValidating": "Ouverture…",
     "premiumPending": "En attente de confirmation",
@@ -20998,8 +21003,8 @@
     },
     "freeHint": "Vous êtes sur le forfait Free — les conversations utilisent les modèles BuilderForce inclus. Cliquez pour voir les forfaits et passer à la version supérieure.",
     "paidHint": "Votre espace de travail utilise le forfait {plan}. Cliquez pour gérer votre forfait.",
-    "tokensLeft": "{count} jetons restants",
-    "noTokens": "plus de jetons",
+    "tokensLeft": "{count} crédits restants",
+    "noTokens": "plus de crédits",
     "upgrade": "Mettre à niveau"
   },
   "billing": {
@@ -21076,6 +21081,11 @@
     "noCard": "Aucune carte enregistrée pour le moment.",
     "addCard": "Ajouter une carte",
     "cardFailed": "Impossible de lancer la vérification de la carte. Réessayez.",
+    "creditPackReturn": {
+      "added": "{credits} crédits ont été ajoutés à votre solde.",
+      "cancelled": "Paiement annulé. Aucun débit n’a été effectué.",
+      "failed": "Nous n’avons pas pu confirmer votre achat de crédits. Si vous avez été débité, contactez le support."
+    },
     "destinationsTitle": "Où va votre argent",
     "destinationsIntro": "Connectez un compte bancaire, PayPal, Stripe ou Wise. Les commissions et factures sont versées sur votre destination par défaut.",
     "historyTitle": "Historique des paiements",
@@ -37859,7 +37869,7 @@
         }
       ],
       "parentsTitle": "Pour les parents",
-      "parents": "Parents : l'abonnement et les packs de jetons s'achètent sur ce site via le paiement sécurisé de Stripe, et vous choisissez chaque recharge. Rien n'est facturé depuis l'app, et aucun renouvellement surprise en dehors de l'abonnement mensuel de 1,99 $, résiliable à tout moment."
+      "parents": "Parents : l'abonnement et les packs de crédits s'achètent sur ce site via le paiement sécurisé de Stripe, et vous choisissez chaque recharge. Rien n'est facturé depuis l'app, et aucun renouvellement surprise en dehors de l'abonnement mensuel de 1,99 $, résiliable à tout moment."
     },
     "pricing": {
       "title": "Choisis ton pack",
@@ -37867,9 +37877,9 @@
       "planName": "Abonnement · 7 premiers jours gratuits",
       "perMonth": "/ mois",
       "join": "Rejoindre Spawn",
-      "tokens": "{count} jetons",
+      "credits": "{count} crédits",
       "builds": "Environ {count} créations",
-      "buy": "Obtenir des jetons",
+      "buy": "Obtenir des crédits",
       "opening": "Ouverture du paiement…"
     },
     "faq": {
@@ -37877,7 +37887,7 @@
       "items": [
         {
           "q": "Y a-t-il un essai gratuit ?",
-          "a": "Oui. 7 jours et 50 000 tokens, sans carte. Un adulte reçoit un e-mail pour pouvoir continuer Spawn ensuite. Un seul essai gratuit par personne."
+          "a": "Oui. Une semaine gratuite avec des crédits IA de départ, sans carte. Un adulte reçoit un e-mail pour pouvoir continuer Spawn ensuite. Un seul essai gratuit par personne."
         },
         {
           "q": "Faut-il savoir coder ?",
@@ -37903,14 +37913,14 @@
     "account": {
       "eyebrow": "Spawn",
       "title": "Ton compte",
-      "signInBody": "Connecte-toi pour rejoindre Spawn, obtenir des jetons et relier l'app de bureau.",
+      "signInBody": "Connecte-toi pour rejoindre Spawn, obtenir des crédits et relier l'app de bureau.",
       "signIn": "Se connecter",
       "loading": "Chargement de ton compte…",
       "tooYoungTitle": "Spawn est réservé aux 13 ans et plus",
       "tooYoungBody": "Merci pour ton honnêteté ! Spawn est réservé aux joueurs de {age} ans et plus. Reviens quand tu auras {age} ans, on sera là.",
       "notice": {
         "joined": "Bienvenue dans Spawn ! Ton abonnement est actif.",
-        "tokensAdded": "Jetons ajoutés. Bonne création !",
+        "creditsAdded": "Crédits ajoutés. Bonne création !",
         "cancelled": "Paiement annulé. Rien n'a été facturé.",
         "trialStarted": "Ta semaine gratuite a commencé ! Télécharge l’appli et crée."
       },
@@ -37919,8 +37929,8 @@
         "age_required": "Indique d'abord ton mois et ton année de naissance.",
         "too_young": "Spawn est réservé aux joueurs de 13 ans et plus.",
         "membership_required": "Rejoins d'abord Spawn pour faire ça.",
-        "insufficient_tokens": "Tu n'as plus de jetons. Prends un pack pour continuer.",
-        "pack_not_found": "Ce pack de jetons n'est plus disponible.",
+        "insufficient_credits": "Tu n'as plus de crédits IA. Prends un pack pour continuer.",
+        "pack_not_found": "Ce pack de crédits n'est plus disponible.",
         "payments_unavailable": "Les paiements sont indisponibles pour le moment. Réessaie plus tard.",
         "payment_not_found": "Nous n'avons pas trouvé ce paiement.",
         "payment_not_paid": "Ce paiement n'est pas encore passé.",
@@ -37962,14 +37972,14 @@
         "opening": "Ouverture du paiement…",
         "parentNote": "Le paiement est géré en toute sécurité par Stripe. Demande à un parent ou tuteur avant d'acheter."
       },
-      "tokens": {
-        "title": "Jetons",
-        "balanceLabel": "jetons restants",
-        "joinFirst": "Rejoins Spawn pour acheter des packs de jetons.",
-        "noChargeOnFail": "Les créations ratées n'utilisent jamais de jetons.",
+      "credits": {
+        "title": "Crédits",
+        "balanceLabel": "crédits restants",
+        "joinFirst": "Rejoins Spawn pour acheter des packs de crédits.",
+        "noChargeOnFail": "Les créations ratées n'utilisent jamais de crédits.",
         "activity": "Activité récente",
         "kind": {
-          "grant": "Jetons ajoutés",
+          "grant": "Crédits ajoutés",
           "spend": "Création"
         }
       },
@@ -37986,7 +37996,7 @@
       "trial": {
         "badge": "🎁 Essai gratuit",
         "title": "Essaie Spawn gratuitement {days} jours",
-        "body": "{tokens} tokens gratuits, environ {builds} créations. Sans carte.",
+        "body": "{credits} crédits gratuits, environ {builds} créations. Sans carte.",
         "emailLabel": "E-mail d’un adulte",
         "emailPlaceholder": "adulte@exemple.com",
         "start": "Commencer ma semaine gratuite",
@@ -38025,11 +38035,11 @@
       "join": "S’abonner pour {price}/mois",
       "opening": "Ouverture du paiement…",
       "joinFine": "Paiement sécurisé par Stripe. Résiliable à tout moment.",
-      "tokensTitle": "Tokens",
-      "tokensBody": "Chaque création utilise des tokens. Les créations ratées sont gratuites.",
+      "creditsTitle": "Crédits",
+      "creditsBody": "Chaque création utilise des crédits. Les créations ratées sont gratuites.",
       "notice": {
         "joined": "Merci ! Spawn est débloqué.",
-        "tokensAdded": "Tokens ajoutés. Merci !",
+        "creditsAdded": "Crédits ajoutés. Merci !",
         "cancelled": "Le paiement a été annulé. Rien n’a été facturé."
       }
     }

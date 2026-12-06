@@ -31,8 +31,8 @@ export class BuilderforceApiError extends Error {
    *
    * Unset only for pre-dispatch errors where no vendor was ever selected:
    * `401`/`403` auth failures, `400` validation failures, `409` idempotent
-   * replay, and tenant-cap 429s (`plan_token_limit_exceeded`,
-   * `claw_token_limit_exceeded`) — those caps are per-tenant, not per-model.
+   * replay, and tenant plan-limit 402s (`daily_token_limit_reached`,
+   * `ai_credits_exhausted`) — those caps are per-tenant, not per-model.
    *
    * Sourced from the gateway's catalog lookup so consumers never have to
    * parse the model id to recover vendor identity.

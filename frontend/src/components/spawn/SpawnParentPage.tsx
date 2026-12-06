@@ -13,7 +13,7 @@ interface Point { icon: string; label: string }
  * `/spawn/parent?t=…` — where a trial email sends the player's grown-up. No sign-in:
  * the link is the credential. It says whose Spawn this is and where their trial
  * stands, what Spawn is in three tiles, and offers the one thing to do next — join
- * for the player, or (once joined) top up their tokens.
+ * for the player, or (once joined) top up their credits.
  */
 export function SpawnParentPage() {
   const t = useTranslations('spawn.parent');
@@ -61,9 +61,9 @@ export function SpawnParentPage() {
 
       {active ? (
         <section className={styles.panel} aria-labelledby="spawn-parent-tokens">
-          <h2 id="spawn-parent-tokens" className={styles.cardTitle}>{t('tokensTitle')}</h2>
+          <h2 id="spawn-parent-tokens" className={styles.cardTitle}>{t('creditsTitle')}</h2>
           <p className={styles.balance}>{fmt.number(view.balance)}</p>
-          <p className={styles.fine}>{t('tokensBody')}</p>
+          <p className={styles.fine}>{t('creditsBody')}</p>
           <SpawnPackGrid packs={view.packs} onBuy={buy} busyPackId={busy} />
         </section>
       ) : (

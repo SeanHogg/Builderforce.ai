@@ -115,11 +115,11 @@ describe("trackRunOutcome — rateLimited", () => {
     expect(withStatus("upstream said no", 529)).toMatchObject({ rateLimited: true });
     expect(withStatus("upstream said no", 429)).toMatchObject({ rateLimited: true });
     expect(withStatus("upstream said no", 500)).toMatchObject({ rateLimited: false });
-    expect(withStatus('{"code":"plan_token_limit_exceeded"}', 429)).toMatchObject({ rateLimited: false });
+    expect(withStatus('{"code":"daily_token_limit_reached"}', 429)).toMatchObject({ rateLimited: false });
   });
 
   it("a tenant's spent quota is NOT, even though this runner classifies it as a rate_limit failover", () => {
-    expect(failed('HTTP 429: {"code":"plan_token_limit_exceeded"}')).toMatchObject({ rateLimited: false });
+    expect(failed('HTTP 429: {"code":"daily_token_limit_reached"}')).toMatchObject({ rateLimited: false });
     expect(failed("HTTP 429: Plan daily token limit reached (50,000 tokens).")).toMatchObject({ rateLimited: false });
   });
 

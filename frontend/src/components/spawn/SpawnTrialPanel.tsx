@@ -39,7 +39,7 @@ export function SpawnTrialPanel({ trial, busy, onStart }: {
       <span className={styles.badge}>{t('badge')}</span>
       <h2 id="spawn-trial-title" className={styles.h2}>{t('title', { days: trial.days })}</h2>
       <p className={styles.cardBody}>
-        {t('body', { tokens: fmt.number(trial.tokens), builds: fmt.number(trial.builds) })}
+        {t('body', { credits: fmt.number(trial.credits), builds: fmt.number(trial.builds) })}
       </p>
       <form className={styles.trialForm} onSubmit={submit}>
         <label className={styles.fieldLabel} htmlFor="spawn-parent-email">{t('emailLabel')}</label>

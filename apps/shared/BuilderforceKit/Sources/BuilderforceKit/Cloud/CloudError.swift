@@ -10,7 +10,7 @@ public enum CloudError: Error, Sendable, Equatable {
     /// The platform could not be reached (offline, DNS, timeout).
     case unreachable(String)
     /// The platform answered with an error. `reason` is the body's stable `code`, when it
-    /// sent one (`membership_required`, `insufficient_tokens`, …).
+    /// sent one (`membership_required`, `insufficient_credits`, …).
     case status(code: Int, message: String, reason: String?)
     /// The platform answered with something this client cannot read.
     case invalidResponse(String)

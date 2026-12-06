@@ -57,8 +57,9 @@ describe('chatErrorAction', () => {
     expect(chatErrorAction(brainRequestError(401, { error: 'Invalid or expired token' }))?.kind).toBe('auth');
   });
 
-  it('routes a PLAN allowance 429 to upgrade but leaves a provider rate-limit alone', () => {
-    expect(chatErrorAction(brainRequestError(429, { error: 'x', code: 'plan_token_limit_exceeded' }))?.kind).toBe('upgrade');
+  it('regression: a plan-limit 402 routes to upgrade, the retired plan_*_limit 429 no longer does, and a provider rate-limit is left alone', () => {
+    expect(chatErrorAction(brainRequestError(402, { error: 'x', code: 'daily_token_limit_reached' }))?.kind).toBe('upgrade');
+    expect(chatErrorAction(brainRequestError(429, { error: 'x', code: 'plan_token_limit_exceeded' }))).toBeNull();
     expect(chatErrorAction(brainRequestError(429, { error: 'Rate limited', code: 'provider_rate_limited' }))).toBeNull();
   });
 

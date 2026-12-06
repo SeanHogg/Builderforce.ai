@@ -10,7 +10,7 @@
  * key, in my language — or undefined when my catalog has none".
  *
  * Canonical keys are the label object's own field names; nested records are
- * `field.<key>` (`meters.ai_tokens`), and per-choice copy of a function label is
+ * `field.<key>` (`meters.ai_credits`), and per-choice copy of a function label is
  * `field.<choice>` (`effortDesc.quick`). A host whose catalog names things differently
  * maps them inside its own lookup — never by renaming catalog keys.
  *

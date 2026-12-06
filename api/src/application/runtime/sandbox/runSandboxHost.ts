@@ -20,13 +20,17 @@ import { createContainerSandbox, openRunSandbox, type RunSandbox, type SandboxTa
 import { buildSandboxOpenSpec } from './sandboxOpenSpec';
 import { nextCapacityWait, type SandboxOpenWait } from './sandboxOpenWait';
 import { createMailboxSandbox, SandboxMailbox, type SandboxMailPoll } from './sandboxMailbox';
-import { reportedFallback } from '../../observability/caughtErrorReporter';
+import { reportCaughtError, reportedFallback } from '../../observability/caughtErrorReporter';
+import type { PlanLimitRefusalInput } from '@builderforce/spend-contract';
+import { containerMinutesGate } from '../../credits/containerMinutesGate';
+import { shellNeedsOf } from './runNeedsShell';
 
 export type RunSandboxKind = 'container' | 'actions';
 
 /** The prep tick's answer: the sandbox the run has (or none), or a wait the cursor must carry to the next tick. */
 type SandboxPrepared =
-  | { kind: RunSandboxKind | undefined }
+  /** `shellRefusal` is set when the run needed a shell and the plan's container minutes were spent. */
+  | { kind: RunSandboxKind | undefined; shellRefusal?: PlanLimitRefusalInput }
   | { wait: SandboxOpenWait; delayMs: number }
   | { refused: { code: string; error: string } };
 
@@ -37,6 +41,10 @@ interface SandboxRun {
   projectId: number;
   taskId: number;
   cloudAgentRef?: string;
+  /** The ticket and dispatch payload the run was started with: what {@link runNeedsShell} reads. */
+  taskTitle?: string | null;
+  taskDescription?: string | null;
+  payload?: string | null;
 }
 
 /** The slice of DO storage the host keeps its one flag in. */
@@ -60,10 +68,34 @@ export class RunSandboxHost {
     return ns ? executionContainer(this.env, ns, run.executionId, run.taskId) : null;
   }
 
+  private note(run: SandboxRun, result: string, detail: Record<string, unknown>): Promise<unknown> {
+    return recordCloudToolEvent(this.db, {
+      tenantId: run.tenantId, cloudAgentRef: run.cloudAgentRef, executionId: run.executionId,
+      toolName: 'runtime.sandbox', category: 'planning', detail: { kind: 'container', ...detail }, result,
+    }).catch(reportedFallback(undefined, { source: 'application/runtime/sandbox/runSandboxHost.ts', operation: 'recordSandboxOpened', context: { executionId: run.executionId } }));
+  }
+
   /**
-   * The prep tick: which sandbox this run has. An Actions run always has its runner; any
-   * other run gets the container when one is bound and the repository can be cloned,
-   * opened now so the clone and the preview warm while the first turn is in flight.
+   * The container-minutes gate before anything is provisioned: the plan's allowance, then credits
+   * past it, then a refusal. A lookup that fails admits the run (the gate bounds spend, it is not a
+   * second point of failure) and is reported.
+   */
+  private async shellRefusalFor(run: SandboxRun): Promise<PlanLimitRefusalInput | null> {
+    try {
+      return await containerMinutesGate.check(this.db, this.env, run.tenantId);
+    } catch (error) {
+      reportCaughtError(error, { source: 'application/runtime/sandbox/runSandboxHost.ts', operation: 'containerMinutesGate', context: { executionId: run.executionId, tenantId: run.tenantId } });
+      return null;
+    }
+  }
+
+  /**
+   * The prep tick: which sandbox this run has. An Actions run always has its runner. Any
+   * other run gets the container ONLY when it needs a shell ({@link runNeedsShell}: tests, a
+   * build, a linter, an explicit shell tool), a container is bound, the repository can be cloned
+   * and the plan's container minutes allow it; it is opened now so the clone and the preview warm
+   * while the first turn is in flight. Every other run stays on the runner with the git-API tools
+   * and provisions nothing.
    */
   async prepare(
     run: SandboxRun, executor: 'durable' | 'github_actions',
@@ -71,15 +103,22 @@ export class RunSandboxHost {
     waiting?: SandboxOpenWait, now: number = Date.now(),
   ): Promise<SandboxPrepared> {
     if (executor === 'github_actions') return { kind: 'actions' };
+    // A caller that cannot say what the run is for (no ticket text, no payload) keeps the previous
+    // behaviour and gets the sandbox; the durable runner always states it, so a real run is decided.
+    const needs = shellNeedsOf({ title: run.taskTitle, description: run.taskDescription, payload: run.payload });
+    const planKnown = run.taskTitle !== undefined || run.taskDescription !== undefined || run.payload !== undefined;
+    if (planKnown && needs.length === 0) return { kind: undefined };
     const target = this.containerTarget(run);
     if (!target) return { kind: undefined };
+    const refusal = await this.shellRefusalFor(run);
+    if (refusal) {
+      await this.note(run, 'This run needs a shell, but the workspace has used its container minutes and has no credits to cover more: it edits through the git API and has no shell.', { opened: false, reason: refusal.code, needs, refusal });
+      return { kind: undefined, shellRefusal: refusal };
+    }
     const spec = await buildSandboxOpenSpec(this.env, this.db, run);
     if (!spec) return { kind: undefined };
     const opened = await openRunSandbox(target, spec);
-    const note = (result: string, detail: Record<string, unknown>) => recordCloudToolEvent(this.db, {
-      tenantId: run.tenantId, cloudAgentRef: run.cloudAgentRef, executionId: run.executionId,
-      toolName: 'runtime.sandbox', category: 'planning', detail: { kind: 'container', ...detail }, result,
-    }).catch(reportedFallback(undefined, { source: 'application/runtime/sandbox/runSandboxHost.ts', operation: 'recordSandboxOpened', context: { executionId: run.executionId } }));
+    const note = (result: string, detail: Record<string, unknown>) => this.note(run, result, detail);
     if (opened.ok) {
       await note('Run sandbox ready: a shell and a clone of the ticket branch.', { opened: true });
       return { kind: 'container' };

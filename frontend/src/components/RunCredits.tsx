@@ -23,7 +23,7 @@ export function RunCredits({ credits, auto = false, style }: {
 
 /**
  * The credit ESTIMATE shown before an image or video starts. The backend supplies the number
- * (`creditsEstimate`); when it is absent the estimate is hidden — a price is never derived here.
+ * (`credits` of `GET /llm/v1/media/estimate`); when it is absent the estimate is hidden — a price is never derived here.
  */
 export function CreditEstimate({ credits, style }: { credits?: number | null; style?: React.CSSProperties }) {
   const t = useTranslations('runCredits');

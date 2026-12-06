@@ -2354,6 +2354,14 @@
     "auto_window_exhausted": {
       "title": "Auto pausiert",
       "body": "Du hast die Auto-Anfragen für dieses Zeitfenster verbraucht. Es öffnet sich wieder {resetsAt}. Kaufe Credits oder upgrade deinen Tarif, um jetzt Bezahlmodelle zu nutzen."
+    },
+    "daily_token_limit_reached": {
+      "title": "Tageslimit für Tokens erreicht",
+      "body": "Du hast heute {used} von {limit} Tokens im {plan}-Tarif verbraucht. Es wird {resetsAt} zurückgesetzt. Upgrade für ein höheres Tageslimit."
+    },
+    "seat_spend_cap_reached": {
+      "title": "Ausgabenlimit des Platzes erreicht",
+      "body": "Dieser Platz hat sein monatliches Ausgabenlimit von {limit} erreicht ({used} verbraucht). Es wird {resetsAt} zurückgesetzt. Bitte einen Workspace-Inhaber, das Limit zu erhöhen."
     }
   },
   "runCredits": {
@@ -2551,9 +2559,7 @@
     "meter": {
       "ai_credits": "KI-Credits",
       "container_minutes": "Container-Minuten",
-      "ai_tokens": "KI-Tokens",
       "cloud_runs": "Cloud-Ausführungen",
-      "stage_sandbox_runs": "Sandbox-Ausführungen",
       "ingestion": "Daten",
       "data_storage": "Speicher",
       "error_events": "Fehler",
@@ -2576,9 +2582,9 @@
   },
   "aiUsageCard": {
     "title": "KI-Nutzung diesen Monat",
-    "tokensThisMonth": "Tokens diesen Monat",
+    "creditsThisMonth": "Credits diesen Monat",
     "percentOfPlan": "{percent}% des Tarifs",
-    "trendAria": "Täglicher Verlauf der KI-Token-Nutzung"
+    "trendAria": "Täglicher Verlauf der KI-Credit-Nutzung"
   },
   "settings": {
     "title": "Einstellungen",
@@ -2939,8 +2945,8 @@
         "recommendationsDesc": "Priorisierte, umsetzbare Empfehlungen und Anomalien aus allen Einblicken."
       },
       "consumption": {
-        "title": "KI-Tokens diesen Monat",
-        "thisMonth": "diesen Monat verbrauchte Tokens",
+        "title": "KI-Credits diesen Monat",
+        "thisMonth": "diesen Monat verbrauchte Credits",
         "ofPlan": "{percent} des Tarifs · {limit} enthalten",
         "used": "Verbraucht",
         "remaining": "Verbleibend",
@@ -2950,8 +2956,8 @@
           "pro": "Pro",
           "teams": "Teams"
         },
-        "trendAria": "Täglicher KI-Token-Verbrauch diesen Monat",
-        "noTrend": "Diesen Monat noch keine Token-Nutzung"
+        "trendAria": "Täglicher KI-Credit-Verbrauch diesen Monat",
+        "noTrend": "Diesen Monat noch keine Credit-Nutzung"
       }
     },
     "llm": {
@@ -14750,8 +14756,7 @@
     },
     "autonomyPaused": {
       "title": "Autonome Verwaltung pausiert",
-      "daily": "Dieser Arbeitsbereich hat sein tägliches KI-Limit erreicht, daher sind der automatische Manager und die Agenten pausiert, bis es zurückgesetzt wird. Bis dahin wird das Backlog nicht neu priorisiert, nicht zugewiesene Arbeit nicht verteilt oder gestartet, und der Evermind lernt nicht aus neuen Ausführungen. Du kannst den Manager unten weiterhin manuell ausführen. Kaufe KI-Credits oder upgrade deinen Tarif, um weiterzumachen.",
-      "monthly": "Dieser Arbeitsbereich hat alle KI-Credits für diesen Zeitraum aufgebraucht, daher sind der automatische Manager und die Agenten pausiert, bis sie sich erneuern. Bis dahin wird das Backlog nicht neu priorisiert, nicht zugewiesene Arbeit nicht verteilt oder gestartet, und der Evermind lernt nicht aus neuen Ausführungen. Du kannst den Manager unten weiterhin manuell ausführen. Kaufe KI-Credits oder upgrade deinen Tarif, um weiterzumachen."
+      "daily": "Dieser Arbeitsbereich hat sein tägliches KI-Limit erreicht, daher sind der automatische Manager und die Agenten pausiert, bis es zurückgesetzt wird. Bis dahin wird das Backlog nicht neu priorisiert, nicht zugewiesene Arbeit nicht verteilt oder gestartet, und der Evermind lernt nicht aus neuen Ausführungen. Du kannst den Manager unten weiterhin manuell ausführen. Kaufe KI-Credits oder upgrade deinen Tarif, um weiterzumachen."
     },
     "runNow": "Manager jetzt ausführen",
     "running": "Wird verwaltet…",
@@ -18182,8 +18187,8 @@
     "premiumModels": "Premium – jedes OpenRouter-Modell (Kosten + 1 ¢/Anfrage)",
     "premiumOption": "{name} · {price}/M Eingabe",
     "premiumUnlockTitle": "Premium-Modelle freischalten",
-    "premiumUnlockCardBody": "Fügen Sie Rechnungsdaten hinzu und validieren Sie eine Karte, um jedes kostenpflichtige OpenRouter-Modell auszuwählen. Abgerechnet wird der OpenRouter-Preis zuzüglich 1 ¢ pro Anfrage. Dabei erfolgt keine Abbuchung und kein Tarifupgrade.",
-    "premiumUnlockUpgradeBody": "Premium-Modelle (jedes kostenpflichtige OpenRouter-Modell, abgerechnet zu OpenRouter-Kosten zuzüglich 1 ¢ pro Anfrage) erfordern einen kostenpflichtigen Tarif mit einer validierten Karte.",
+    "premiumUnlockCardBody": "Fügen Sie Rechnungsdaten hinzu und validieren Sie eine Karte, um jedes kostenpflichtige OpenRouter-Modell auszuwählen; es verbraucht Ihre KI-Credits. Dabei erfolgt keine Abbuchung und kein Tarifupgrade.",
+    "premiumUnlockUpgradeBody": "Premium-Modelle (jedes kostenpflichtige OpenRouter-Modell, bezahlt mit Ihren KI-Credits) erfordern einen kostenpflichtigen Tarif mit einer validierten Karte.",
     "premiumValidateCard": "Rechnungsdaten & Karte",
     "premiumValidating": "Wird geöffnet…",
     "premiumPending": "Warte auf Bestätigung",
@@ -20998,8 +21003,8 @@
     },
     "freeHint": "Sie nutzen den Free-Tarif — Chats laufen mit den enthaltenen BuilderForce-Modellen. Klicken Sie, um Tarife anzuzeigen und zu upgraden.",
     "paidHint": "Ihr Workspace nutzt den Tarif {plan}. Klicken Sie, um Ihren Tarif zu verwalten.",
-    "tokensLeft": "Noch {count} Token",
-    "noTokens": "keine Token mehr",
+    "tokensLeft": "Noch {count} Credits",
+    "noTokens": "keine Credits mehr",
     "upgrade": "Upgrade"
   },
   "billing": {
@@ -21076,6 +21081,11 @@
     "noCard": "Noch keine Karte hinterlegt.",
     "addCard": "Karte hinzufügen",
     "cardFailed": "Die Kartenprüfung konnte nicht gestartet werden. Bitte erneut versuchen.",
+    "creditPackReturn": {
+      "added": "{credits} Credits wurden deinem Guthaben gutgeschrieben.",
+      "cancelled": "Checkout abgebrochen. Es wurde nichts abgebucht.",
+      "failed": "Wir konnten deinen Credit-Kauf nicht bestätigen. Falls dir etwas abgebucht wurde, wende dich an den Support."
+    },
     "destinationsTitle": "Wohin Ihr Geld fließt",
     "destinationsIntro": "Verbinden Sie ein Bankkonto, PayPal, Stripe oder Wise. Provisionen und Rechnungen werden an Ihr Standardziel ausgezahlt.",
     "historyTitle": "Auszahlungsverlauf",
@@ -37859,7 +37869,7 @@
         }
       ],
       "parentsTitle": "Für Eltern",
-      "parents": "Für Eltern: Mitgliedschaft und Token-Pakete werden auf dieser Website über den sicheren Stripe-Checkout gekauft, und Sie entscheiden über jede Aufladung. In der App wird nichts abgebucht, und außer der monatlichen Mitgliedschaft für 1,99 $, die jederzeit kündbar ist, gibt es keine überraschenden Verlängerungen."
+      "parents": "Für Eltern: Mitgliedschaft und Credit-Pakete werden auf dieser Website über den sicheren Stripe-Checkout gekauft, und Sie entscheiden über jede Aufladung. In der App wird nichts abgebucht, und außer der monatlichen Mitgliedschaft für 1,99 $, die jederzeit kündbar ist, gibt es keine überraschenden Verlängerungen."
     },
     "pricing": {
       "title": "Wähl dein Paket",
@@ -37867,9 +37877,9 @@
       "planName": "Mitgliedschaft · erste 7 Tage gratis",
       "perMonth": "/ Monat",
       "join": "Spawn beitreten",
-      "tokens": "{count} Tokens",
+      "credits": "{count} Credits",
       "builds": "Etwa {count} Builds",
-      "buy": "Tokens holen",
+      "buy": "Credits holen",
       "opening": "Checkout wird geöffnet…"
     },
     "faq": {
@@ -37877,7 +37887,7 @@
       "items": [
         {
           "q": "Gibt es eine Gratis-Testphase?",
-          "a": "Ja. 7 Tage und 50.000 Tokens, ohne Karte. Ein Erwachsener bekommt eine E-Mail, damit Spawn danach weiterlaufen kann. Eine Testphase pro Person."
+          "a": "Ja. Eine Gratiswoche mit KI-Start-Credits, ohne Karte. Ein Erwachsener bekommt eine E-Mail, damit Spawn danach weiterlaufen kann. Eine Testphase pro Person."
         },
         {
           "q": "Muss ich programmieren können?",
@@ -37903,14 +37913,14 @@
     "account": {
       "eyebrow": "Spawn",
       "title": "Dein Konto",
-      "signInBody": "Melde dich an, um Spawn beizutreten, Tokens zu holen und die Desktop-App zu verbinden.",
+      "signInBody": "Melde dich an, um Spawn beizutreten, Credits zu holen und die Desktop-App zu verbinden.",
       "signIn": "Anmelden",
       "loading": "Dein Konto wird geladen…",
       "tooYoungTitle": "Spawn ist für Spieler ab 13",
       "tooYoungBody": "Danke für deine Ehrlichkeit! Spawn ist nur für Spieler ab {age} Jahren. Komm wieder, wenn du {age} bist. Wir sind dann da.",
       "notice": {
         "joined": "Willkommen bei Spawn! Deine Mitgliedschaft ist aktiv.",
-        "tokensAdded": "Tokens hinzugefügt. Viel Spaß beim Bauen!",
+        "creditsAdded": "Credits hinzugefügt. Viel Spaß beim Bauen!",
         "cancelled": "Der Checkout wurde abgebrochen. Es wurde nichts berechnet.",
         "trialStarted": "Deine Gratis-Woche hat begonnen! Hol dir die App und leg los."
       },
@@ -37919,8 +37929,8 @@
         "age_required": "Sag uns zuerst deinen Geburtsmonat und dein Geburtsjahr.",
         "too_young": "Spawn ist für Spieler ab 13.",
         "membership_required": "Tritt zuerst Spawn bei, um das zu tun.",
-        "insufficient_tokens": "Deine Tokens sind aufgebraucht. Hol dir ein Paket, um weiterzubauen.",
-        "pack_not_found": "Dieses Token-Paket ist nicht mehr verfügbar.",
+        "insufficient_credits": "Deine KI-Credits sind aufgebraucht. Hol dir ein Paket, um weiterzubauen.",
+        "pack_not_found": "Dieses Credit-Paket ist nicht mehr verfügbar.",
         "payments_unavailable": "Zahlungen sind gerade nicht verfügbar. Bitte versuch es später erneut.",
         "payment_not_found": "Wir konnten diese Zahlung nicht finden.",
         "payment_not_paid": "Diese Zahlung ist noch nicht durchgegangen.",
@@ -37962,14 +37972,14 @@
         "opening": "Checkout wird geöffnet…",
         "parentNote": "Die Bezahlung wird sicher von Stripe abgewickelt. Frag vor dem Kauf ein Elternteil oder deinen Erziehungsberechtigten."
       },
-      "tokens": {
-        "title": "Tokens",
-        "balanceLabel": "Tokens übrig",
-        "joinFirst": "Tritt Spawn bei, um Token-Pakete zu kaufen.",
-        "noChargeOnFail": "Fehlgeschlagene Builds verbrauchen nie Tokens.",
+      "credits": {
+        "title": "Credits",
+        "balanceLabel": "Credits übrig",
+        "joinFirst": "Tritt Spawn bei, um Credit-Pakete zu kaufen.",
+        "noChargeOnFail": "Fehlgeschlagene Builds verbrauchen nie Credits.",
         "activity": "Letzte Aktivitäten",
         "kind": {
-          "grant": "Tokens hinzugefügt",
+          "grant": "Credits hinzugefügt",
           "spend": "Build"
         }
       },
@@ -37986,7 +37996,7 @@
       "trial": {
         "badge": "🎁 Gratis testen",
         "title": "Spawn {days} Tage gratis testen",
-        "body": "{tokens} Gratis-Tokens, etwa {builds} Builds. Keine Karte nötig.",
+        "body": "{credits} Gratis-Credits, etwa {builds} Builds. Keine Karte nötig.",
         "emailLabel": "E-Mail eines Erwachsenen",
         "emailPlaceholder": "erwachsene@beispiel.de",
         "start": "Meine Gratis-Woche starten",
@@ -38025,11 +38035,11 @@
       "join": "Für {price}/Monat beitreten",
       "opening": "Bezahlung wird geöffnet…",
       "joinFine": "Sichere Bezahlung über Stripe. Jederzeit kündbar.",
-      "tokensTitle": "Tokens",
-      "tokensBody": "Jeder Build verbraucht Tokens. Fehlgeschlagene Builds sind gratis.",
+      "creditsTitle": "Credits",
+      "creditsBody": "Jeder Build verbraucht Credits. Fehlgeschlagene Builds sind gratis.",
       "notice": {
         "joined": "Danke! Spawn ist freigeschaltet.",
-        "tokensAdded": "Tokens hinzugefügt. Danke!",
+        "creditsAdded": "Credits hinzugefügt. Danke!",
         "cancelled": "Die Bezahlung wurde abgebrochen. Es wurde nichts berechnet."
       }
     }

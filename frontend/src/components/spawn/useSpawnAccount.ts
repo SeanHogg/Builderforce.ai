@@ -18,7 +18,7 @@ const SETTLE = { joined: completeSpawnMembership, tokens: completeSpawnTokens };
 /**
  * The account page's state and actions: load the account, settle a checkout the
  * processor just returned from, and start the things a player does here — say
- * their age, start the free week, join, buy tokens. Purchases navigate to the
+ * their age, start the free week, join, buy credits. Purchases navigate to the
  * processor's hosted page; nothing here takes a card.
  */
 export function useSpawnAccount(enabled: boolean) {

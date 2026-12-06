@@ -3,7 +3,7 @@
  * call these, never `apiRequest` with a path of their own.
  *
  * Refusals arrive as `ApiRequestError` carrying the server's stable `code`
- * (`age_required`, `membership_required`, `insufficient_tokens`, …), which the
+ * (`age_required`, `membership_required`, `insufficient_credits`, …), which the
  * account page translates through `spawn.errors.<code>`. They are declared
  * expected, so a refusal is not filed as a fault.
  */
@@ -14,7 +14,7 @@ import type { PrepaidPackCompletion } from '@/lib/prepaidPacks';
 export interface SpawnPack {
   id: string;
   cents: number;
-  tokens: number;
+  credits: number;
   estimatedBuilds: number;
 }
 
@@ -22,9 +22,9 @@ export interface SpawnPrices {
   minAge: number;
   monthlyCents: number;
   packs: SpawnPack[];
-  /** The free trial: its length and its tokens (Builderforce's free-plan allowance). */
+  /** The free trial: its length and its AI credits (Builderforce's free-plan allowance). */
   trialDays: number;
-  trialTokens: number;
+  trialCredits: number;
 }
 
 export type SpawnAgeStatus = 'unknown' | 'ok' | 'too_young';
@@ -38,7 +38,7 @@ export interface SpawnTrialView {
   daysLeft: number | null;
   parentEmail: string | null;
   days: number;
-  tokens: number;
+  credits: number;
   builds: number;
 }
 

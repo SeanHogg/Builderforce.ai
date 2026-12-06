@@ -368,7 +368,7 @@ describe('managerFindings', () => {
 
   it('names the tenant token block, because it silently freezes every cron sweep', () => {
     const blocked = codes({
-      overview: { ...overview, autonomy: { tokenBlocked: true, reason: 'monthly_exhausted', effectivePlan: 'free' } },
+      overview: { ...overview, autonomy: { tokenBlocked: true, reason: 'daily_exhausted', effectivePlan: 'free' } },
     });
     expect(blocked).toContain('autonomy_token_blocked');
     expect(blocked[0]).toBe('autonomy_token_blocked');

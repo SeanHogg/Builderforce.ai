@@ -80,9 +80,9 @@ export interface ChatDiagnosticsEvermind {
 
 /** One metered resource, mirroring the `/api/consumption` meter snapshot shape. */
 export interface ChatDiagnosticsMeter {
-  /** 'ai_tokens' | 'ingestion' | 'error_events' | 'outbound_fetches' | 'cloud_runs' */
+  /** 'ai_credits' | 'ingestion' | 'error_events' | 'outbound_fetches' | 'cloud_runs' */
   key: string;
-  /** 'tokens' | 'bytes' | 'events' | 'fetches' | 'runs' */
+  /** 'credits' | 'bytes' | 'events' | 'fetches' | 'runs' */
   unit: string;
   used: number;
   /** Monthly allowance; -1 = unlimited. */
@@ -363,7 +363,7 @@ function fmtProject(id: number | null | undefined, name?: string | null): string
 
 /** Human label per meter key — unknown keys fall back to the raw key. */
 const METER_LABEL: Record<string, string> = {
-  ai_tokens: 'AI tokens',
+  ai_credits: 'AI credits',
   ingestion: 'Data ingested',
   error_events: 'Error events',
   outbound_fetches: 'Web fetches',
@@ -382,7 +382,7 @@ function fmtMeterValue(value: number, unit: string): string {
   return `${v >= 10 ? Math.round(v) : Math.round(v * 10) / 10} ${units[i]}`;
 }
 
-/** "12,345 / 250,000 tokens (5%) · 237,655 left" — or "… (unlimited)". */
+/** "12,345 / 250,000 credits (5%) · 237,655 left" — or "… (unlimited)". */
 function fmtMeter(m: ChatDiagnosticsMeter): string {
   const label = METER_LABEL[m.key] ?? m.key;
   if (m.unlimited) return `${label}: ${fmtMeterValue(m.used, m.unit)} used (unlimited)`;
@@ -390,9 +390,9 @@ function fmtMeter(m: ChatDiagnosticsMeter): string {
     + ` (${m.percentUsed}%) · ${fmtMeterValue(m.remaining, m.unit)} left`;
 }
 
-/** The token meter is the one that actually stops a chat mid-turn (gateway 429). */
+/** The token meter is the one that actually stops a chat mid-turn (gateway 402). */
 function tokenMeter(a: ChatDiagnosticsAccount | null | undefined): ChatDiagnosticsMeter | undefined {
-  return (a?.meters ?? []).find((m) => m.key === 'ai_tokens');
+  return (a?.meters ?? []).find((m) => m.key === 'ai_credits');
 }
 
 /** How close a metered allowance is to stopping turns. */
@@ -632,7 +632,7 @@ function diagnosticsSignals(d: ChatDiagnosticsData): string[] {
     const mixed = acct.servedBy === 'mixed';
     const ownFunded = acct.servedBy === 'own' || (!mixed && (acct.modelFunding ?? '').startsWith('byo:'));
     if (free && noCard) {
-      const expect = ['the smaller monthly token allowance'];
+      const expect = ['the smaller monthly credit allowance'];
       if (!premium) expect.push('no premium/frontier models');
       if (!ownFunded && !mixed) expect.push('turns funded by the shared free pool');
       const facts = [
@@ -646,7 +646,7 @@ function diagnosticsSignals(d: ChatDiagnosticsData): string[] {
           + ` Adding a card (or connecting your own provider account) lifts ${expect.length === 3 ? 'all three' : 'these limits'}.`,
       );
     } else if (free) {
-      out.push(`ℹ️ Free plan — ${premium ? 'premium/frontier models ARE entitled on this tenant' : 'premium/frontier models are not entitled'} and the monthly token allowance is the free tier's.`);
+      out.push(`ℹ️ Free plan — ${premium ? 'premium/frontier models ARE entitled on this tenant' : 'premium/frontier models are not entitled'} and the monthly credit allowance is the free tier's.`);
     }
     if (acct.billingStatus === 'past_due') {
       out.push('⚠️ Billing status is past_due — plan entitlements may be suspended until payment succeeds, which reads as sudden model/quota downgrade.');
@@ -654,11 +654,11 @@ function diagnosticsSignals(d: ChatDiagnosticsData): string[] {
     const tokenState = allowanceState(tokens);
     if (tokens && tokenState === 'exhausted') {
       out.push(
-        `⚠️ AI token allowance is EXHAUSTED (${tokens.used.toLocaleString('en-US')} / ${tokens.limit.toLocaleString('en-US')} this period). The gateway returns 429 \`plan_token_limit_exceeded\`, so turns fail or stop mid-answer until ${acct.resetsAt ?? 'the period resets'}.`,
+        `⚠️ AI credit allowance is EXHAUSTED (${tokens.used.toLocaleString('en-US')} / ${tokens.limit.toLocaleString('en-US')} this period). The gateway returns 402 \`ai_credits_exhausted\` for paid models (Auto keeps working), so those turns fail or stop mid-answer until ${acct.resetsAt ?? 'the period resets'}.`,
       );
     } else if (tokens && tokenState === 'warn') {
       out.push(
-        `⚠️ AI token allowance is ${tokens.percentUsed}% used (${tokens.remaining.toLocaleString('en-US')} left, resets ${acct.resetsAt ?? 'at period end'}). Long turns may be cut off by the cap before the model finishes.`,
+        `⚠️ AI credit allowance is ${tokens.percentUsed}% used (${tokens.remaining.toLocaleString('en-US')} left, resets ${acct.resetsAt ?? 'at period end'}). Long turns may be cut off by the cap before the model finishes.`,
       );
     }
     if (acct.modelFunding === 'premium' && acct.canUsePremiumModels === false && !ownFunded) {

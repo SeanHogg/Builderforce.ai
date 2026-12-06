@@ -25,11 +25,9 @@ import {
   ModulePatchBody,
   NewsletterEventBody,
   NewsletterTemplateBody,
-  PaidOverflowCapBody,
   PartnerTrackBody,
   PersonaCreateBody,
   PersonaPatchBody,
-  PremiumCapBody,
   PremiumOverrideBody,
   PricingDraftBody,
   PrivacyRequestPatchBody,
@@ -1231,8 +1229,6 @@ export function createAdminRoutes(): Hono<HonoEnv> {
         t.external_customer_id AS "externalCustomerId",
         t.external_subscription_id AS "externalSubscriptionId",
         t.token_daily_limit_override AS "tenantUsageOverride",
-        t.paid_overflow_daily_cap AS "paidOverflowDailyCap",
-        t.premium_daily_cap AS "premiumDailyCap",
         t.premium_override AS "premiumOverride",
         d.code AS "discountCode",
         d.percent_off AS "discountPercentOff",
@@ -1255,7 +1251,7 @@ export function createAdminRoutes(): Hono<HonoEnv> {
         ORDER BY dr.applied_at DESC
         LIMIT 1
       ) d ON true
-      GROUP BY t.id, t.name, t.slug, t.status, t.plan, t.billing_status, t.billing_email, t.billing_updated_at, t.external_customer_id, t.external_subscription_id, t.token_daily_limit_override, t.paid_overflow_daily_cap, t.premium_daily_cap, t.image_credits_daily_limit, t.premium_override, t.created_at, d.code, d.percent_off, d.duration_years, d.status, d.applied_at
+      GROUP BY t.id, t.name, t.slug, t.status, t.plan, t.billing_status, t.billing_email, t.billing_updated_at, t.external_customer_id, t.external_subscription_id, t.token_daily_limit_override, t.premium_override, t.created_at, d.code, d.percent_off, d.duration_years, d.status, d.applied_at
       ORDER BY t.created_at DESC
       LIMIT 500
     `);
@@ -1306,102 +1302,6 @@ export function createAdminRoutes(): Hono<HonoEnv> {
     });
 
     return c.json({ id: updated.id, tenantUsageOverride: updated.tenantUsageOverride });
-  });
-
-  // -------------------------------------------------------------------------
-  // PATCH /api/admin/tenants/:id/paid-overflow-cap
-  // Body: { paidOverflowDailyCap: number | null }  (value in MILLICENTS, 1/100000 USD)
-  //   null → clear override (free → $0.50/day default; pro/teams → unlimited)
-  //   -1   → unlimited (funded-overflow gate skipped)
-  //   >= 0 → use this daily $ ceiling (millicents) on funded-overflow spend
-  // The funded-overflow path = the always-on premium-fallback + reliability
-  // backstop chain that runs on Builderforce's own keys (migration 0130).
-  // -------------------------------------------------------------------------
-  router.patch('/tenants/:id/paid-overflow-cap', async (c) => {
-    const tenantId = Number(c.req.param('id'));
-    if (!tenantId) return c.json({ error: 'Invalid tenant id' }, 400);
-
-    const body = await parseBody(c, PaidOverflowCapBody);
-    const value = body.paidOverflowDailyCap;
-    if (value !== null && value !== undefined) {
-      if (!Number.isInteger(value) || value < -1) {
-        return c.json({
-          error: 'paidOverflowDailyCap must be null, -1 (unlimited), or a non-negative integer (millicents)',
-        }, 400);
-      }
-    }
-    const next = value === undefined ? null : value;
-
-    const db = requestDb(c);
-    const [before] = await db.select({ prev: tenants.paidOverflowDailyCap }).from(tenants).where(eq(tenants.id, tenantId));
-    const [updated] = await db
-      .update(tenants)
-      .set({ paidOverflowDailyCap: next, updatedAt: new Date() })
-      .where(eq(tenants.id, tenantId))
-      .returning({ id: tenants.id, paidOverflowDailyCap: tenants.paidOverflowDailyCap });
-
-    if (!updated) return c.json({ error: 'Tenant not found' }, 404);
-    await invalidateTenantPlan(c.env, tenantId);
-
-    // Forensic trail: who changed a tenant's funded-overflow ceiling, and when.
-    await writeAudit(db, 'PAID_OVERFLOW_CAP_CHANGED', c.get('userId') as string, {
-      tenantId,
-      metadata: { from: before?.prev ?? null, to: updated.paidOverflowDailyCap },
-      ipAddress: getClientIp(c),
-    }).catch((error) => {
-      reportCaughtError(error, { source: "presentation/routes/adminRoutes.ts", operation: "createAdminRoutes" });
-    });
-
-    return c.json({ id: updated.id, paidOverflowDailyCap: updated.paidOverflowDailyCap });
-  });
-
-  // -------------------------------------------------------------------------
-  // PATCH /api/admin/tenants/:id/premium-cap
-  // Body: { premiumDailyCap: number | null }  (millicents/day, 1/100000 USD)
-  //   null → clear override (plan default $10/day) · -1 → unlimited · >= 0 → explicit
-  //
-  // The sibling of the paid-overflow cap above, and deliberately a SEPARATE ceiling:
-  // that one bounds spend Builderforce funds on its own keys, this one bounds what a
-  // tenant runs up on the metered premium long tail. One number cannot answer to two
-  // budgets — merging them would mean a tenant exhausting its premium allowance also
-  // closed our reliability backstop. Migration 0952.
-  // -------------------------------------------------------------------------
-  router.patch('/tenants/:id/premium-cap', async (c) => {
-    const tenantId = Number(c.req.param('id'));
-    if (!tenantId) return c.json({ error: 'Invalid tenant id' }, 400);
-
-    const body = await parseBody(c, PremiumCapBody);
-    const value = body.premiumDailyCap;
-    if (value !== null && value !== undefined) {
-      if (!Number.isInteger(value) || value < -1) {
-        return c.json({
-          error: 'premiumDailyCap must be null, -1 (unlimited), or a non-negative integer (millicents)',
-        }, 400);
-      }
-    }
-    const next = value === undefined ? null : value;
-
-    const db = requestDb(c);
-    const [before] = await db.select({ prev: tenants.premiumDailyCap }).from(tenants).where(eq(tenants.id, tenantId));
-    const [updated] = await db
-      .update(tenants)
-      .set({ premiumDailyCap: next, updatedAt: new Date() })
-      .where(eq(tenants.id, tenantId))
-      .returning({ id: tenants.id, premiumDailyCap: tenants.premiumDailyCap });
-
-    if (!updated) return c.json({ error: 'Tenant not found' }, 404);
-    await invalidateTenantPlan(c.env, tenantId);
-
-    // Forensic trail: raising a premium ceiling is raising a spend ceiling.
-    await writeAudit(db, 'PREMIUM_CAP_CHANGED', c.get('userId') as string, {
-      tenantId,
-      metadata: { from: before?.prev ?? null, to: updated.premiumDailyCap },
-      ipAddress: getClientIp(c),
-    }).catch((error) => {
-      reportCaughtError(error, { source: "presentation/routes/adminRoutes.ts", operation: "createAdminRoutes" });
-    });
-
-    return c.json({ id: updated.id, premiumDailyCap: updated.premiumDailyCap });
   });
 
   // -------------------------------------------------------------------------

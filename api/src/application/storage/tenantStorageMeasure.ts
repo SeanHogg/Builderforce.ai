@@ -16,6 +16,7 @@ import { databaseForConnection, type Db } from '../../infrastructure/database/co
 import { isSafeRelationName } from '../maintenance/tableMaintenance';
 import {
   R2_TENANT_PREFIXES,
+  SOFT_DELETE_RULES,
   TENANT_STORAGE_REGISTRY,
   type StorageConnection,
   type TenantStorageEntry,
@@ -47,13 +48,23 @@ export function entryMeasureSql(entry: TenantStorageEntry, tenantIds: readonly n
   if (entry.join.kind === 'direct') {
     const tenant = ident(entry.join.tenantColumn);
     return sql`SELECT ${entry.key}::text AS key, t.${tenant}::int AS tenant_id, COALESCE(SUM(pg_column_size(t.*)), 0)::bigint AS bytes
-      FROM ${relation} t WHERE t.${tenant} IN (${ids}) GROUP BY t.${tenant}`;
+      FROM ${relation} t WHERE t.${tenant} IN (${ids})${liveRows(entry.relation, 't')} GROUP BY t.${tenant}`;
   }
   const { foreignKey, parentRelation, parentKey, tenantColumn } = entry.join;
   const tenant = ident(tenantColumn);
   return sql`SELECT ${entry.key}::text AS key, p.${tenant}::int AS tenant_id, COALESCE(SUM(pg_column_size(t.*)), 0)::bigint AS bytes
     FROM ${relation} t JOIN ${ident(parentRelation)} p ON p.${ident(parentKey)} = t.${ident(foreignKey)}
-    WHERE p.${tenant} IN (${ids}) GROUP BY p.${tenant}`;
+    WHERE p.${tenant} IN (${ids})${liveRows(parentRelation, 'p')} GROUP BY p.${tenant}`;
+}
+
+/**
+ * The filter that drops soft-deleted rows (`SOFT_DELETE_RULES`) from a measurement, as an
+ * ` AND NOT (...)` fragment, or nothing for a relation that has no such rule. The predicate is SQL
+ * over registry constants; `alias` is `t` or `p`, never input.
+ */
+function liveRows(relation: string, alias: 't' | 'p'): SQL {
+  const rule = SOFT_DELETE_RULES[relation];
+  return rule ? sql.raw(` AND NOT (${rule.deleted(alias)})`) : sql``;
 }
 
 /** The one statement for every registry relation on one endpoint. */

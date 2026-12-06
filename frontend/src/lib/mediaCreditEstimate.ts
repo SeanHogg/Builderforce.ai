@@ -2,31 +2,39 @@ import { useEffect, useState } from 'react';
 import { apiRequest } from './apiClient';
 
 /**
- * The credit ESTIMATE the gateway quotes before an image or video starts (§2.1). The number is the
- * backend's `creditsEstimate`; this client never prices anything. A refusal or a gateway that does
- * not quote yet leaves it `null` and the form shows no estimate.
+ * The credit ESTIMATE the gateway quotes before an image or video starts
+ * (`GET /llm/v1/media/estimate`, `api/.../llm/mediaEstimateRoutes.ts`). The number is the backend's
+ * `credits`; this client never prices anything. A refusal or a failed read leaves it `null` and the
+ * form shows no estimate. With no `model` the backend quotes the model that would serve this caller first.
  */
 export type MediaEstimateQuery =
-  | { kind: 'image'; size: string }
-  | { kind: 'video'; durationSeconds: number; aspectRatio: string };
+  | { kind: 'image'; images?: number; model?: string }
+  | { kind: 'video'; durationSeconds: number; model?: string };
 
-interface EstimateResponse { creditsEstimate?: number | null }
+interface EstimateResponse { credits?: number | null }
 
-function estimatePath(query: MediaEstimateQuery): string {
-  if (query.kind === 'image') return `/llm/v1/images/estimate?size=${encodeURIComponent(query.size)}`;
-  return `/llm/v1/videos/estimate?duration=${query.durationSeconds}&aspect_ratio=${encodeURIComponent(query.aspectRatio)}`;
+/** The ONE place the estimate's path and query are spelled. */
+export function mediaEstimatePath(query: MediaEstimateQuery): string {
+  const params = new URLSearchParams({ kind: query.kind });
+  if (query.model) params.set('model', query.model);
+  if (query.kind === 'image') {
+    if (query.images !== undefined) params.set('n', String(query.images));
+  } else {
+    params.set('seconds', String(query.durationSeconds));
+  }
+  return `/llm/v1/media/estimate?${params.toString()}`;
 }
 
 export async function fetchMediaCreditEstimate(query: MediaEstimateQuery): Promise<number | null> {
-  const response = await apiRequest<EstimateResponse>(estimatePath(query));
-  const credits = response.creditsEstimate;
+  const response = await apiRequest<EstimateResponse>(mediaEstimatePath(query));
+  const credits = response.credits;
   return typeof credits === 'number' && Number.isFinite(credits) && credits > 0 ? credits : null;
 }
 
 /** The estimate for a request about to be made; `null` while loading, on a failure, or when none is quoted. */
 export function useMediaCreditEstimate(query: MediaEstimateQuery): number | null {
   const [credits, setCredits] = useState<number | null>(null);
-  const key = estimatePath(query);
+  const key = mediaEstimatePath(query);
   useEffect(() => {
     let cancelled = false;
     setCredits(null);

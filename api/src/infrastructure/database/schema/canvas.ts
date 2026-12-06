@@ -195,6 +195,10 @@ export const brainChats = pgTable('brain_chats', {
   originalRequest: text('original_request'),
   summary:    text('summary'),
   isArchived: boolean('is_archived').notNull().default(false),
+  /** Set by `DELETE /chats/:id` (1388). Distinct from `isArchived`: an archived chat is kept on
+   *  purpose; a deleted one is hidden everywhere, excluded from the storage measure, and hard-purged
+   *  7 days later (`softDeletePurge`). */
+  deletedAt:  timestamp('deleted_at'),
   /** LOCK primitive (0288): 'shared' = visible/joinable by any tenant teammate
    *  (chats are global to project+tenant); 'locked' = private to owner + members. */
   visibility: varchar('visibility', { length: 16 }).notNull().default('shared'),

@@ -364,7 +364,6 @@ export function ManagerContent({ projectId }: ManagerContentProps) {
     // Ship mode (PRD 48) — nullable at the project tier, so read off the row for the same reason.
     shipMode: config?.shipMode ?? null,
   };
-  const capWindow = autonomy?.reason === 'monthly_exhausted' ? 'monthly' : 'daily';
   const activeDirectives = directives.filter((d) => d.status === 'active');
 
   // A manager type is a built-in DOMAIN (localized by id) or a tenant CUSTOM-role type
@@ -491,7 +490,7 @@ export function ManagerContent({ projectId }: ManagerContentProps) {
               {t('autonomyPaused.title')}
             </div>
             <div style={{ ...mutedStyle, marginTop: 4 }}>
-              {t(`autonomyPaused.${capWindow}`)}
+              {t('autonomyPaused.daily')}
             </div>
           </div>
         </div>

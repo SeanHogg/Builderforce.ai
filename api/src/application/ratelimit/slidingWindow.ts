@@ -21,6 +21,8 @@ export interface RateLimitVerdict {
   limit: number;
   /** ISO timestamp at which the current window empties. */
   resetAt: string;
+  /** ISO time the oldest counted unit ages out, so a refused caller can retry (null: window empty). */
+  freesAt?: string | null;
   /** Whole seconds until `resetAt`, floored at 1 — the `Retry-After` value. */
   retryAfterSeconds: number;
 }
@@ -56,10 +58,11 @@ export async function checkSlidingWindow(
       body: JSON.stringify({ limit, windowMs, cost: Math.max(1, Math.floor(cost)) }),
     }),
   );
-  const data = await res.json<{ allowed: boolean; current: number; limit: number; resetAt: string }>();
+  const data = await res.json<{ allowed: boolean; current: number; limit: number; resetAt: string; freesAt?: string | null }>();
 
   return {
     ...data,
+    freesAt: data.freesAt ?? null,
     retryAfterSeconds: Math.max(1, Math.ceil((new Date(data.resetAt).getTime() - Date.now()) / 1000)),
   };
 }

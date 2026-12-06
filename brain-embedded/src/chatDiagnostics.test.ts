@@ -34,7 +34,7 @@ function baseline(over: Partial<ChatDiagnosticsData> = {}): ChatDiagnosticsData 
       billingStatus: 'active',
       periodStart: '2026-07-01T00:00:00Z',
       resetsAt: '2026-08-01T00:00:00Z',
-      meters: [{ key: 'ai_tokens', unit: 'tokens', used: 1000, limit: 1_000_000, unlimited: false, remaining: 999_000, percentUsed: 0 }],
+      meters: [{ key: 'ai_credits', unit: 'credits', used: 1000, limit: 1_000_000, unlimited: false, remaining: 999_000, percentUsed: 0 }],
       model: 'anthropic/claude-opus-4-8',
       modelFunding: 'plan',
       canUsePremiumModels: true,
@@ -129,7 +129,7 @@ describe('formatChatDiagnostics — account signals', () => {
       plan: 'free',
       billingStatus: 'none',
       resetsAt: '2026-08-01T00:00:00Z',
-      meters: [{ key: 'ai_tokens', unit: 'tokens', used: 0, limit: 250_000, unlimited: false, remaining: 250_000, percentUsed: 0 }],
+      meters: [{ key: 'ai_credits', unit: 'credits', used: 0, limit: 250_000, unlimited: false, remaining: 250_000, percentUsed: 0 }],
       model: null,
       modelFunding: 'auto',
       canUsePremiumModels: false,
@@ -146,26 +146,26 @@ describe('formatChatDiagnostics — account signals', () => {
     expect(s).toContain('No bring-your-own provider accounts connected');
   });
 
-  it('warns before the token cap bites, and explains the 429 once it has', () => {
-    const near = { ...newFreeSignup.account!, meters: [{ key: 'ai_tokens', unit: 'tokens', used: 200_000, limit: 250_000, unlimited: false, remaining: 50_000, percentUsed: 80 }] };
+  it('warns before the credit allowance runs out, and explains the 402 once it has', () => {
+    const near = { ...newFreeSignup.account!, meters: [{ key: 'ai_credits', unit: 'credits', used: 200_000, limit: 250_000, unlimited: false, remaining: 50_000, percentUsed: 80 }] };
     expect(signals(baseline({ account: near }))).toContain('80% used');
 
-    const spent = { ...newFreeSignup.account!, meters: [{ key: 'ai_tokens', unit: 'tokens', used: 250_000, limit: 250_000, unlimited: false, remaining: 0, percentUsed: 100 }] };
+    const spent = { ...newFreeSignup.account!, meters: [{ key: 'ai_credits', unit: 'credits', used: 250_000, limit: 250_000, unlimited: false, remaining: 0, percentUsed: 100 }] };
     const s = signals(baseline({ account: spent }));
     expect(s).toContain('EXHAUSTED');
     // Must name the observable symptom, so "it stops mid-answer" is self-explaining.
-    expect(s).toContain('plan_token_limit_exceeded');
+    expect(s).toContain('ai_credits_exhausted');
   });
 
   it('stays quiet about quota well below the threshold', () => {
-    expect(signals(baseline())).not.toContain('AI token allowance');
+    expect(signals(baseline())).not.toContain('AI credit allowance');
   });
 
   it('never warns about quota for an unlimited allowance', () => {
     const s = signals(baseline({
-      account: { ...baseline().account!, meters: [{ key: 'ai_tokens', unit: 'tokens', used: 9e9, limit: -1, unlimited: true, remaining: -1, percentUsed: 0 }] },
+      account: { ...baseline().account!, meters: [{ key: 'ai_credits', unit: 'credits', used: 9e9, limit: -1, unlimited: true, remaining: -1, percentUsed: 0 }] },
     }));
-    expect(s).not.toContain('AI token allowance');
+    expect(s).not.toContain('AI credit allowance');
   });
 
   it('flags a premium model picked without premium entitlement', () => {

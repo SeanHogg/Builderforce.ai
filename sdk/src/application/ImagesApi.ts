@@ -34,7 +34,7 @@ function splitTransportOptions(params: ImageGenerationCreateParams): {
  *
  * Image generations are billed against the tenant's daily token budget at a
  * flat per-image rate (currently ~1000 tokens/image — deliberately conservative).
- * Hitting the cap returns the same `429 plan_token_limit_exceeded` envelope
+ * Hitting the cap returns the same `402 daily_token_limit_reached` envelope
  * as chat — caller code that already handles that path needs no changes.
  */
 export class ImagesApi {

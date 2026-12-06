@@ -55,6 +55,8 @@ export async function listChats(
     eq(brainChats.tenantId, tenantId),
     visible,
     eq(brainChats.origin, BRAIN_ORIGIN),
+    // A DELETED chat is in no list, not even the Archived tab: deleting is not archiving.
+    isNull(brainChats.deletedAt),
   ];
   if (archived !== 'all') conditions.push(eq(brainChats.isArchived, archived === 'only'));
 

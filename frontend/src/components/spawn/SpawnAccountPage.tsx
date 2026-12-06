@@ -14,7 +14,7 @@ import styles from './spawn.module.css';
 
 /**
  * The Spawn account, as the steps a new player walks in order: sign in → (pick a
- * workspace) → say your age → start the free week (or join) → get tokens → get the
+ * workspace) → say your age → start the free week (or join) → get credits → get the
  * app. Each panel shows only once the step before it is done, so the page is always
  * "the next thing".
  */

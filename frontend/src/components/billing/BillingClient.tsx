@@ -54,6 +54,7 @@ import { useLocale } from 'next-intl';
 import { useMoneyFormat } from '@/lib/useMoneyFormat';
 import { useFormat } from "@/i18n/useFormat";
 import { faultText } from '@/lib/apiClient';
+import { CreditPackReturnNotice } from '@/components/billing/CreditPackReturnNotice';
 const cardStyle: React.CSSProperties = {
   background: 'var(--bg-base)',
   border: '1px solid var(--border-subtle)',
@@ -324,6 +325,7 @@ export default function BillingClient({ view = 'account' }: { view?: BillingView
       <h1 style={{ fontSize: 'var(--font-size-page-title)', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>{t('title')}</h1>
       <p style={{ fontSize: 'var(--font-size-body)', color: 'var(--text-muted)', margin: '0 0 20px' }}>{t('intro')}</p>
       <DestinationIndex items={subTabs} activeId={view} ariaLabel={t('subnavLabel')} />
+      <CreditPackReturnNotice />
       {error && <p role="alert" style={{ color: 'var(--coral-bright)', fontSize: 'var(--font-size-body)', marginBottom: 14 }}>{error}</p>}
       {view === 'payouts' ? renderPayouts()
         : view === 'getPaid' ? renderGetPaid()

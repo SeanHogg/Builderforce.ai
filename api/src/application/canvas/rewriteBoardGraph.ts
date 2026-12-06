@@ -42,6 +42,7 @@ import {
   type GraphObjectInput,
 } from '../creation/creationGraphWriter';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { assertTenantStorageAvailable, type StorageGuardOptions } from '../storage/tenantStorageCap';
 
 /** A board's graph in the writer's own input shape. */
 export interface BoardGraph {
@@ -74,6 +75,8 @@ export interface RewriteBoardGraphInput<T> {
   /** Names the write in an error report. */
   operation: string;
   edit: (graph: BoardGraph) => BoardGraphEdit<T>;
+  /** Storage-cap options; `exempt` names a system or cleanup write. */
+  guard?: StorageGuardOptions;
 }
 
 export type RewriteBoardGraphOutcome<T> =
@@ -123,6 +126,10 @@ export async function rewriteBoardGraph<T>(
 
   const decision = input.edit(await loadBoardGraph(db, session.id));
   if ('unchanged' in decision) return { status: 'unchanged', revision: session.revision, result: decision.unchanged };
+
+  // The board history grows by one event and a snapshot per write: refuse at the storage cap (402),
+  // outside the try below so the refusal is never swallowed as a "conflict".
+  await assertTenantStorageAvailable(db, input.tenantId, { env, ...input.guard });
 
   const revision = session.revision + 1;
   try {

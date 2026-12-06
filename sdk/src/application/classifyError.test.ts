@@ -30,27 +30,28 @@ describe('classifyError', () => {
     expect(c.terminal).toBe(true);
   });
 
-  it('classifies the three newly mirrored tenant-budget codes as token_cap, honouring the gateway terminal flag', () => {
-    // member spend cap and video credits: per-tenant, terminal for the window.
-    for (const code of ['member_spend_cap_exceeded', 'video_credit_limit_exceeded']) {
-      const c = classifyError(apiError(429, code, { terminal: true, retryAfter: 600 }));
+  it('regression: the 402 plan-limit codes (incl. daily_token_limit_reached and seat_spend_cap_reached) classify as token_cap, honouring the gateway terminal flag', () => {
+    for (const code of ['daily_token_limit_reached', 'seat_spend_cap_reached']) {
+      const c = classifyError(apiError(402, code, { terminal: true, retryAfter: 600 }));
       expect(c).toMatchObject({ kind: 'token_cap', terminal: true, retryable: false, retryAfter: 600, code });
     }
-    // premium daily cap: only the premium PIN is spent (the gateway sends terminal:false), so the caller may drop the pin.
-    const premium = classifyError(apiError(429, 'premium_daily_cap_exceeded', { terminal: false, retryAfter: 3600 }));
-    expect(premium).toMatchObject({ kind: 'token_cap', terminal: false, retryable: false, code: 'premium_daily_cap_exceeded' });
-    // …and with no flag at all the kind-based default stays terminal, as for every other tenant cap.
-    expect(classifyError(apiError(429, 'premium_daily_cap_exceeded')).terminal).toBe(true);
+    // The gateway's own flag wins; with no flag the kind-based default stays terminal.
+    expect(classifyError(apiError(402, 'ai_credits_exhausted', { terminal: false }))).toMatchObject({ kind: 'token_cap', terminal: false });
+    expect(classifyError(apiError(402, 'ai_credits_exhausted')).terminal).toBe(true);
   });
 
-  it('classifies token-cap codes as terminal token_cap', () => {
-    for (const code of ['plan_token_limit_exceeded', 'plan_monthly_token_limit_exceeded', 'claw_token_limit_exceeded', 'image_credit_limit_exceeded']) {
-      const c = classifyError(apiError(429, code, { terminal: true, retryAfter: 3600 }));
+  it('classifies every other plan-limit 402 as terminal token_cap', () => {
+    for (const code of ['ai_credits_exhausted', 'container_minutes_exhausted', 'storage_cap_reached', 'byo_fee_unfunded', 'api_balance_exhausted', 'api_key_budget_exceeded', 'plan_feature_unavailable', 'auto_window_exhausted']) {
+      const c = classifyError(apiError(402, code, { terminal: true, retryAfter: 3600 }));
       expect(c.kind).toBe('token_cap');
       expect(c.terminal).toBe(true);
       expect(c.retryable).toBe(false);
       expect(c.retryAfter).toBe(3600);
     }
+  });
+
+  it('regression: a removed 429 token code is no longer a token_cap (it is a plain rate limit)', () => {
+    expect(classifyError(apiError(429, 'plan_token_limit_exceeded')).kind).toBe('rate_limit');
   });
 
   it('classifies a plain 429 cascade_exhausted as retryable rate_limit (not terminal)', () => {

@@ -1,7 +1,7 @@
 /**
  * Whether an idle run container is kept alive for a background job.
  *
- * `AgentContainerDO.sleepAfter` (20m) counts requests. A background job (`run_command`
+ * `AgentContainerDO.sleepAfter` (3m) counts requests. A background job (`run_command`
  * `background`, a dev server, a long build) can keep running with no request arriving for
  * longer than that, and the idle reap would kill it mid-work. So when the timer expires the
  * DO asks the container whether a job is running, and this decides what to do with the answer.

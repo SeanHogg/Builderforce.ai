@@ -28,6 +28,7 @@ import { and, eq } from 'drizzle-orm';
 import { inSavepoint, type Db, type Tx } from '../../infrastructure/database/connection';
 import { creationSessionEvents, creationSessions } from '../../infrastructure/database/schema';
 import { revisionBookkeepingStatements, type RevisionBookkeeping } from './creationGraphWriter';
+import { assertTenantStorageAvailable, type StorageGuardOptions } from '../storage/tenantStorageCap';
 
 export interface BoardEdit extends Omit<RevisionBookkeeping, 'revision' | 'now' | 'actorType' | 'actorRef'> {
   /** The edit's own statements (an upsert, a delete ...), in the order they must run. */
@@ -37,6 +38,8 @@ export interface BoardEdit extends Omit<RevisionBookkeeping, 'revision' | 'now' 
    * A code refuses it and rolls the edit back; null accepts. Default: accept.
    */
   refuse?(results: unknown[]): string | null;
+  /** Storage-cap options; `exempt` names a system or cleanup write (a delete passes it). */
+  guard?: StorageGuardOptions;
 }
 
 export type BoardEditResult =
@@ -89,6 +92,10 @@ export async function applyBoardEdit(tx: Tx, edit: BoardEdit): Promise<BoardEdit
         now,
       });
       for (const statement of bookkeeping) await (statement as PromiseLike<unknown>);
+      // The storage cap (402 at the cap; a replay returned above and writes nothing). Checked
+      // last, inside the savepoint: a refusal rolls this edit back with it, and the cap read is
+      // a cached one that takes no row lock, so where it sits changes nothing but the rollback.
+      await assertTenantStorageAvailable(db, edit.tenantId, edit.guard);
     });
   } catch (error) {
     if (error instanceof BoardEditRefused) return { status: 'refused', code: error.code };

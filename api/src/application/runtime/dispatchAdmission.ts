@@ -42,10 +42,12 @@ import type { RuntimeService } from './RuntimeService';
 
 export type AdmissionRefusal =
   | { code: 'execution_already_live'; taskId: number; executionId: number; status: string; message: string }
-  | { code: 'concurrent_run_limit'; limit: number; current: number; effectivePlan: string; message: string };
+  | { code: 'concurrent_run_limit'; limit: number; current: number; effectivePlan: string; message: string }
+  /** The tenant's dispatch window (event-triggered runs) is full; it reopens at `resetsAt`. */
+  | { code: 'dispatch_window_full'; limit: number; resetsAt: string; message: string };
 
 /** Dispatch refusal reasons that are admission (clear when a run finishes), not governance or billing. */
-export const ADMISSION_REFUSALS: ReadonlySet<string> = new Set(['already_running', 'concurrent_run_limit']);
+export const ADMISSION_REFUSALS: ReadonlySet<string> = new Set(['already_running', 'concurrent_run_limit', 'dispatch_window_full']);
 
 /** Seconds a refused caller should wait before retrying a cap refusal. */
 export const CONCURRENT_RUN_RETRY_AFTER_SECONDS = 30;
@@ -291,7 +293,7 @@ export function admissionRefusalOf(result: unknown): AdmissionRefusal | null {
 /** A refused dispatch, in the shape `dispatchCloudRunForTask` returns (structurally a `CloudDispatchOutcome`). */
 interface AdmissionOutcome {
   executionId: null;
-  refusal: { reason: 'already_running' | 'concurrent_run_limit'; message: string };
+  refusal: { reason: 'already_running' | 'concurrent_run_limit' | 'dispatch_window_full'; message: string };
   /** An AUTONOMOUS caller's refusal: no failed run was left for the circuit breaker, and the ticket stays eligible. */
   deferred?: true;
 }
@@ -330,6 +332,9 @@ export async function admissionOutcome(env: Env, db: Db, refusal: AdmissionRefus
       result: `Dispatch deferred: ${refusal.message}`,
     });
     return { executionId: null, refusal: { reason: 'already_running', message: `${refusal.message} ${AUTO_RUN_REASON_TEXT.already_running}` }, ...flag };
+  }
+  if (refusal.code === 'dispatch_window_full') {
+    return { executionId: null, refusal: { reason: 'dispatch_window_full', message: refusal.message }, ...flag };
   }
   return {
     executionId: null,

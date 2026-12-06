@@ -1057,16 +1057,16 @@
     "message": "Enterprise",
     "description": "Plan tier"
   },
-  "stMeterAiTokens": {
-    "message": "KI-Token",
+  "stMeterAiCredits": {
+    "message": "KI-Credits",
     "description": "Meter name"
   },
   "stMeterCloudRuns": {
     "message": "Cloud-Läufe",
     "description": "Meter name"
   },
-  "stMeterSandboxRuns": {
-    "message": "Sandbox-Läufe",
+  "stMeterContainerMinutes": {
+    "message": "Container-Minuten",
     "description": "Meter name"
   },
   "stMeterIngestion": {
@@ -1089,8 +1089,12 @@
     "message": "Aufzeichnungen",
     "description": "Meter name"
   },
-  "stUnitTokens": {
-    "message": "Token",
+  "stUnitCredits": {
+    "message": "Credits",
+    "description": "Meter unit"
+  },
+  "stUnitMinutes": {
+    "message": "Minuten",
     "description": "Meter unit"
   },
   "stUnitBytes": {

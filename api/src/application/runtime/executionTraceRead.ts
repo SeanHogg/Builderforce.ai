@@ -19,6 +19,7 @@ import { readCloudRunUsage } from './cloudRunUsage';
 import { listExecutionMessages } from './executionSteering';
 import { listExecutionLlmTurns } from '../llm/executionTraces';
 import { executionUsageCost } from '../llm/usageQuery';
+import { executionCreditsCharged } from '../credits/runCredits';
 import type { Env } from '../../env';
 
 /** The newest telemetry rows the caller already holds. Absent ⇒ a full read. */
@@ -56,7 +57,7 @@ export async function readExecutionTrace(env: Env, db: Db, run: ExecutionTraceRu
   );
 
   const telemetry = runTelemetryDatabase(db);
-  const [usage, toolEvents, messages, llmTurns, cost] = await Promise.all([
+  const [usage, toolEvents, messages, llmTurns, spend, credits] = await Promise.all([
     isCloudRun
       ? readCloudRunUsage(db, tenantId, executionId, cursor.afterUsageId)
       : telemetry
@@ -97,6 +98,8 @@ export async function readExecutionTrace(env: Env, db: Db, run: ExecutionTraceRu
     listExecutionLlmTurns(env, tenantId, executionId),
     // The run's OWN spend (every usage row stamped with this execution_id).
     executionUsageCost(env, db, tenantId, executionId),
+    // The credits those rows were debited (the figure the wallet moved, never re-derived by a client).
+    executionCreditsCharged(env, db, tenantId, [executionId]),
   ]);
 
   return {
@@ -105,7 +108,7 @@ export async function readExecutionTrace(env: Env, db: Db, run: ExecutionTraceRu
     toolEvents,
     messages,
     llmTurns,
-    cost,
+    cost: { ...spend, creditsCharged: credits.get(executionId) ?? 0 },
     /** True when this read only carries rows past the caller's cursor. */
     incremental: Boolean(cursor.afterEventId || cursor.afterUsageId),
   };

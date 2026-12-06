@@ -2340,6 +2340,14 @@
     "auto_window_exhausted": {
       "title": "Auto is resting",
       "body": "You have used Auto's requests for this window. It reopens {resetsAt}. Buy credits or upgrade to use paid models now."
+    },
+    "daily_token_limit_reached": {
+      "title": "Daily token limit reached",
+      "body": "You have used {used} of {limit} tokens today on the {plan} plan. It resets {resetsAt}. Upgrade for a higher daily limit."
+    },
+    "seat_spend_cap_reached": {
+      "title": "Seat spend cap reached",
+      "body": "This seat has reached its monthly spend cap of {limit} ({used} used). It resets {resetsAt}. Ask a workspace owner to raise the cap."
     }
   },
   "runCredits": {
@@ -2537,9 +2545,7 @@
     "meter": {
       "ai_credits": "AI credits",
       "container_minutes": "Container minutes",
-      "ai_tokens": "AI tokens",
       "cloud_runs": "Cloud runs",
-      "stage_sandbox_runs": "Sandbox runs",
       "ingestion": "Data",
       "data_storage": "Storage",
       "error_events": "Errors",
@@ -2562,9 +2568,9 @@
   },
   "aiUsageCard": {
     "title": "AI usage this month",
-    "tokensThisMonth": "tokens this month",
+    "creditsThisMonth": "credits this month",
     "percentOfPlan": "{percent}% of plan",
-    "trendAria": "Daily AI token usage trend"
+    "trendAria": "Daily AI credit usage trend"
   },
   "settings": {
     "title": "Settings",
@@ -2925,8 +2931,8 @@
         "recommendationsDesc": "Ranked prescriptive actions and anomalies to act on, drawn from every insight."
       },
       "consumption": {
-        "title": "AI tokens this month",
-        "thisMonth": "tokens consumed this month",
+        "title": "AI credits this month",
+        "thisMonth": "credits used this month",
         "ofPlan": "{percent} of plan · {limit} included",
         "used": "Used",
         "remaining": "Remaining",
@@ -2936,8 +2942,8 @@
           "pro": "Pro",
           "teams": "Teams"
         },
-        "trendAria": "Daily AI token consumption this month",
-        "noTrend": "No token usage yet this month"
+        "trendAria": "Daily AI credit consumption this month",
+        "noTrend": "No credit usage yet this month"
       }
     },
     "llm": {
@@ -14721,8 +14727,7 @@
     },
     "autonomyPaused": {
       "title": "Autonomous management paused",
-      "daily": "This workspace has reached its daily AI limit, so the automatic manager and agents are paused until it resets. Until then the backlog won’t be re-ranked, unowned work won’t be assigned or dispatched, and the Evermind won’t learn from new runs. You can still run the manager manually below. Buy AI credits or upgrade your plan to continue.",
-      "monthly": "This workspace has used all of its AI credits for this period, so the automatic manager and agents are paused until they renew. Until then the backlog won’t be re-ranked, unowned work won’t be assigned or dispatched, and the Evermind won’t learn from new runs. You can still run the manager manually below. Buy AI credits or upgrade your plan to continue."
+      "daily": "This workspace has reached its daily AI limit, so the automatic manager and agents are paused until it resets. Until then the backlog won’t be re-ranked, unowned work won’t be assigned or dispatched, and the Evermind won’t learn from new runs. You can still run the manager manually below. Buy AI credits or upgrade your plan to continue."
     },
     "runNow": "Run manager now",
     "running": "Managing…",
@@ -18167,8 +18172,8 @@
     "premiumModels": "Premium — any OpenRouter model (cost + 1¢/request)",
     "premiumOption": "{name} · {price}/M in",
     "premiumUnlockTitle": "Unlock premium models",
-    "premiumUnlockCardBody": "Add billing details and validate a card to select any paid OpenRouter model. You are billed OpenRouter’s own price plus 1¢ per request. Card setup places no charge and does not upgrade your plan.",
-    "premiumUnlockUpgradeBody": "Premium models (any paid OpenRouter model, billed at OpenRouter cost plus 1¢ per request) need a paid plan with a validated card.",
+    "premiumUnlockCardBody": "Add billing details and validate a card to select any paid OpenRouter model; it uses your AI credits. Card setup places no charge and does not upgrade your plan.",
+    "premiumUnlockUpgradeBody": "Premium models (any paid OpenRouter model, paid for with your AI credits) need a paid plan with a validated card.",
     "premiumValidateCard": "Add billing & card",
     "premiumValidating": "Opening…",
     "premiumPending": "Awaiting confirmation",
@@ -20973,8 +20978,8 @@
     },
     "freeHint": "You are on the Free plan — chats run on the included BuilderForce models. Click to see plans and upgrade.",
     "paidHint": "Your workspace is on the {plan} plan. Click to manage your plan.",
-    "tokensLeft": "{count} tokens left",
-    "noTokens": "no tokens left",
+    "tokensLeft": "{count} credits left",
+    "noTokens": "no credits left",
     "upgrade": "Upgrade"
   },
   "billing": {
@@ -21051,6 +21056,11 @@
     "noCard": "No card on file yet.",
     "addCard": "Add a card",
     "cardFailed": "We could not start card verification. Please try again.",
+    "creditPackReturn": {
+      "added": "{credits} credits were added to your balance.",
+      "cancelled": "Checkout cancelled. No charge was made.",
+      "failed": "We could not confirm your credit purchase. If you were charged, contact support."
+    },
     "destinationsTitle": "Where your money goes",
     "destinationsIntro": "Connect a bank account, PayPal, Stripe or Wise. Commission and invoices are paid to your default destination.",
     "historyTitle": "Payout history",
@@ -37117,7 +37127,7 @@
         }
       ],
       "parentsTitle": "For parents",
-      "parents": "Parents: the membership and token packs are bought on this site through Stripe's secure checkout, and you choose every top-up. Nothing is charged from inside the app, and there are no surprise renewals beyond the $1.99 monthly membership, which you can cancel any time."
+      "parents": "Parents: the membership and credit packs are bought on this site through Stripe's secure checkout, and you choose every top-up. Nothing is charged from inside the app, and there are no surprise renewals beyond the $1.99 monthly membership, which you can cancel any time."
     },
     "pricing": {
       "title": "Pick your pack",
@@ -37125,9 +37135,9 @@
       "planName": "Membership · first 7 days free",
       "perMonth": "/ month",
       "join": "Join Spawn",
-      "tokens": "{count} tokens",
+      "credits": "{count} credits",
       "builds": "About {count} builds",
-      "buy": "Get tokens",
+      "buy": "Get credits",
       "opening": "Opening checkout…"
     },
     "faq": {
@@ -37135,7 +37145,7 @@
       "items": [
         {
           "q": "Is there a free trial?",
-          "a": "Yes. 7 days and 50,000 tokens, no card. A grown-up gets an email so they can keep Spawn going after it. One free trial per person."
+          "a": "Yes. A free week with starter AI credits, no card. A grown-up gets an email so they can keep Spawn going after it. One free trial per person."
         },
         {
           "q": "Do I need to know how to code?",
@@ -37161,14 +37171,14 @@
     "account": {
       "eyebrow": "Spawn",
       "title": "Your account",
-      "signInBody": "Sign in to join Spawn, get tokens and connect the desktop app.",
+      "signInBody": "Sign in to join Spawn, get credits and connect the desktop app.",
       "signIn": "Sign in",
       "loading": "Loading your account…",
       "tooYoungTitle": "Spawn is for players 13 and up",
       "tooYoungBody": "Thanks for being honest! Spawn is only for players {age} and older. Come back when you're {age}. We'll be here.",
       "notice": {
         "joined": "Welcome to Spawn! Your membership is active.",
-        "tokensAdded": "Tokens added. Happy building!",
+        "creditsAdded": "Credits added. Happy building!",
         "cancelled": "Checkout was cancelled. Nothing was charged.",
         "trialStarted": "Your free week has started! Get the app and start building."
       },
@@ -37177,8 +37187,8 @@
         "age_required": "Tell us your birth month and year first.",
         "too_young": "Spawn is for players 13 and up.",
         "membership_required": "Join Spawn first to do that.",
-        "insufficient_tokens": "You're out of tokens. Grab a pack to keep building.",
-        "pack_not_found": "That token pack isn't available any more.",
+        "insufficient_credits": "You're out of AI credits. Grab a pack to keep building.",
+        "pack_not_found": "That credit pack isn't available any more.",
         "payments_unavailable": "Payments aren't available right now. Please try again later.",
         "payment_not_found": "We couldn't find that payment.",
         "payment_not_paid": "That payment hasn't gone through yet.",
@@ -37220,14 +37230,14 @@
         "opening": "Opening checkout…",
         "parentNote": "Checkout is handled securely by Stripe. Ask a parent or guardian before you buy."
       },
-      "tokens": {
-        "title": "Tokens",
-        "balanceLabel": "tokens left",
-        "joinFirst": "Join Spawn to buy token packs.",
-        "noChargeOnFail": "Builds that fail never use tokens.",
+      "credits": {
+        "title": "Credits",
+        "balanceLabel": "credits left",
+        "joinFirst": "Join Spawn to buy credit packs.",
+        "noChargeOnFail": "Builds that fail never use credits.",
         "activity": "Recent activity",
         "kind": {
-          "grant": "Tokens added",
+          "grant": "Credits added",
           "spend": "Build"
         }
       },
@@ -37244,7 +37254,7 @@
       "trial": {
         "badge": "🎁 Free trial",
         "title": "Try Spawn free for {days} days",
-        "body": "{tokens} free tokens, about {builds} builds. No card needed.",
+        "body": "{credits} free credits, about {builds} builds. No card needed.",
         "emailLabel": "A grown-up’s email",
         "emailPlaceholder": "grownup@example.com",
         "start": "Start my free week",
@@ -37283,11 +37293,11 @@
       "join": "Join for {price}/month",
       "opening": "Opening checkout…",
       "joinFine": "Secure Stripe checkout. Cancel any time.",
-      "tokensTitle": "Tokens",
-      "tokensBody": "Each build uses tokens. Builds that fail are free.",
+      "creditsTitle": "Credits",
+      "creditsBody": "Each build uses credits. Builds that fail are free.",
       "notice": {
         "joined": "Thank you! Spawn is unlocked.",
-        "tokensAdded": "Tokens added. Thank you!",
+        "creditsAdded": "Credits added. Thank you!",
         "cancelled": "Checkout was cancelled. Nothing was charged."
       }
     }

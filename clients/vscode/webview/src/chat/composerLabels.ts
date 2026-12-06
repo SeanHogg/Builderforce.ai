@@ -75,7 +75,7 @@ function spendKey(key: string): string {
   return `spend.${key}`;
 }
 
-/** Where a scoped canonical key (`composer.add`, `status.meters.ai_tokens` …) lives in the bundle. */
+/** Where a scoped canonical key (`composer.add`, `status.meters.ai_credits` …) lives in the bundle. */
 function bundleKeyOf(scoped: string): string | undefined {
   const dot = scoped.indexOf('.');
   const part = scoped.slice(0, dot);

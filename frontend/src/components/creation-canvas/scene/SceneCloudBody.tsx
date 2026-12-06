@@ -37,7 +37,7 @@ export function SceneCloudBody({ title, spec, onChange, onCreateMovie }: {
   const busy = scene.activity !== 'idle';
   const [clipSeconds, setClipSeconds] = useState<number>(5);
   const [sceneSeconds, setSceneSeconds] = useState<number>(30);
-  const clipEstimate = useMediaCreditEstimate({ kind: 'video', durationSeconds: clipSeconds, aspectRatio: scene.aspectRatio });
+  const clipEstimate = useMediaCreditEstimate({ kind: 'video', durationSeconds: clipSeconds });
   const toRender = canvasSceneShotsToRender({ shots: scene.shots }).length;
   const rendered = scene.shots.filter((shot) => shot.output).length;
   const hasPrompt = spec.prompt.trim().length > 0;

@@ -40,7 +40,7 @@ describe('isRateLimitFailure', () => {
     expect(isRateLimitFailure('upstream said no', 529)).toBe(true);
     expect(isRateLimitFailure('upstream said no', 500)).toBe(false);
     expect(isRateLimitFailure('upstream said no', undefined)).toBe(false);
-    expect(isRateLimitFailure('{"code":"plan_token_limit_exceeded"}', 429), 'a tenant budget wins over the status').toBe(false);
+    expect(isRateLimitFailure('{"code":"daily_token_limit_reached"}', 429), 'a tenant budget wins over the status').toBe(false);
   });
 
   it("is false for each of OUR gateway's tenant-budget codes, which are also answered 429", () => {
@@ -80,5 +80,15 @@ describe('isTenantBudgetFailure', () => {
     for (const message of ['HTTP 529: over capacity', '{"code":"rate_limit_exceeded"}', '{"code":"context_length_exceeded"}', '', null, undefined]) {
       expect(isTenantBudgetFailure(message), String(message)).toBe(false);
     }
+  });
+});
+
+describe('plan-limit 402 codes', () => {
+  it('regression: the 402 plan-limit codes read as a tenant budget, and a retired 429 code does not', () => {
+    for (const code of ['daily_token_limit_reached', 'seat_spend_cap_reached', 'ai_credits_exhausted']) {
+      expect(isTenantBudgetFailure(`{"code":"${code}"}`), code).toBe(true);
+      expect(isRateLimitFailure(`HTTP 429: {"code":"${code}"}`), code).toBe(false);
+    }
+    expect(isTenantBudgetFailure('{"code":"plan_token_limit_exceeded"}')).toBe(false);
   });
 });

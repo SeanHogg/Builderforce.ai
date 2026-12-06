@@ -113,6 +113,11 @@ export interface PlanLimits {
   containerMinutesMonthlyPerSeat: number;
   /** AI credits per seat per month (consumed by the credit ledger). */
   aiCreditsMonthlyPerSeat: number;
+  /**
+   * Auto requests per tenant in the rolling 5-hour window (`application/ratelimit/tenantWindows.ts`).
+   * Auto spends no credits, so this window is what bounds it. -1 = unlimited.
+   */
+  autoRequestsPer5Hours: number;
   /** Whether approval workflow gates are available */
   approvalWorkflows: boolean;
   /** Whether fleet mesh (agentHost-to-agentHost routing) is available */
@@ -209,6 +214,7 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     historyRetentionDays: 90,
     containerMinutesMonthlyPerSeat: 0,
     aiCreditsMonthlyPerSeat: 0,
+    autoRequestsPer5Hours: 100,
     approvalWorkflows: false,
     fleetMesh: false,
     fullTelemetry: false,
@@ -247,6 +253,7 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     historyRetentionDays: 365,
     containerMinutesMonthlyPerSeat: 500,
     aiCreditsMonthlyPerSeat: 500,
+    autoRequestsPer5Hours: 500,
     approvalWorkflows: true,
     fleetMesh: true,
     fullTelemetry: true,
@@ -285,6 +292,7 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     historyRetentionDays: 730,
     containerMinutesMonthlyPerSeat: 300,
     aiCreditsMonthlyPerSeat: 450,
+    autoRequestsPer5Hours: 1000,
     approvalWorkflows: true,
     fleetMesh: true,
     fullTelemetry: true,

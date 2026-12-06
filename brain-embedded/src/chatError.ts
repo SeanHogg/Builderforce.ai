@@ -281,10 +281,6 @@ export function chatErrorAction(err: unknown): ChatErrorAction | null {
     if (err.unlock === 'upgrade' || err.reason === 'plan_required' || err.status === 402) {
       return { kind: 'upgrade', ...base };
     }
-    // 429s the gateway raises for a plan allowance (not provider rate limits).
-    if (err.status === 429 && /plan_.*limit/.test(err.code ?? '')) {
-      return { kind: 'upgrade', ...base };
-    }
   }
 
   if (!message) return null;

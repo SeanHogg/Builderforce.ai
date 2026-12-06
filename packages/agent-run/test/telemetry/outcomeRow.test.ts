@@ -54,21 +54,21 @@ describe("buildOutcomeRow — how a run ended", () => {
   });
 
   it("a tenant's own spent budget is NOT a model availability signal", () => {
-    for (const code of ["agent_host_token_limit_exceeded", "plan_token_limit_exceeded", "plan_monthly_token_limit_exceeded", "member_spend_cap_exceeded", "premium_daily_cap_exceeded"]) {
+    for (const code of ["daily_token_limit_reached", "seat_spend_cap_reached", "ai_credits_exhausted", "auto_window_exhausted", "api_key_budget_exceeded"]) {
       expect(failed(`chat completion failed with HTTP 429: {"code":"${code}","terminal":true}`), code).not.toHaveProperty("rateLimited");
     }
     expect(failed("chat completion failed with HTTP 429: Plan daily token limit reached (50,000 tokens).")).not.toHaveProperty("rateLimited");
   });
 
   it("a run that failed because the TENANT ran out of quota reads as quota-exhausted, whoever reports it", () => {
-    for (const code of ["agent_host_token_limit_exceeded", "plan_token_limit_exceeded", "plan_monthly_token_limit_exceeded", "member_spend_cap_exceeded", "premium_daily_cap_exceeded"]) {
+    for (const code of ["daily_token_limit_reached", "seat_spend_cap_reached", "ai_credits_exhausted", "auto_window_exhausted", "api_key_budget_exceeded"]) {
       expect(failed(`chat completion failed with HTTP 429: {"code":"${code}","terminal":true}`), code).toMatchObject({ quotaExhausted: true });
     }
     expect(failed("chat completion failed with HTTP 429: Plan daily token limit reached (50,000 tokens).")).toMatchObject({ quotaExhausted: true });
     // A provider throttle is availability, not quota; an ordinary failure is neither; a finished run never is.
     expect(failed("chat completion failed with HTTP 429: Too many requests")).not.toHaveProperty("quotaExhausted");
     expect(failed("tool calls kept failing")).not.toHaveProperty("quotaExhausted");
-    expect(buildOutcomeRow({ entryPoint: "on-prem", kind: "finished", reason: "plan_token_limit_exceeded", state: state() })).not.toHaveProperty("quotaExhausted");
+    expect(buildOutcomeRow({ entryPoint: "on-prem", kind: "finished", reason: "daily_token_limit_reached", state: state() })).not.toHaveProperty("quotaExhausted");
   });
 
   it("a run served by a WEAKER model than it asked for reads as degraded", () => {

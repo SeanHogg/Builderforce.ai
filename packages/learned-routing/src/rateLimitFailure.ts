@@ -26,21 +26,24 @@ const GRPC_RESOURCE_EXHAUSTED = /\bRESOURCE_EXHAUSTED\b/;
 const AVAILABILITY_STATUSES: ReadonlySet<number> = new Set([429, 529]);
 
 /**
- * The codes OUR gateway answers 429 with when a TENANT spends its own allowance (`gatewayGuards.ts`,
- * `videoRoutes.ts`; the SDK's `TOKEN_CAP_CODES` is the same list). The customer used what they were
+ * The codes OUR gateway answers 402 with when a TENANT spends its own allowance or wallet (the
+ * `PLAN_LIMIT_CODES` of `@builderforce/spend-contract`; the SDK's `TOKEN_CAP_CODES` is the same list, and
+ * `tenantBudgetCodesParity.test.ts` fails if any of the three drift). The customer used what they were
  * given: no model is throttled, so none of these is an availability signal and none may demote anything.
  * An EXPLICIT list, not a `*_limit_exceeded` pattern: OpenAI's own `rate_limit_exceeded` is a genuine
  * provider throttle and must keep reading as one.
  */
 export const TENANT_BUDGET_CODES: readonly string[] = [
-  'agent_host_token_limit_exceeded',
-  'plan_token_limit_exceeded',
-  'plan_monthly_token_limit_exceeded',
-  'member_spend_cap_exceeded',
-  'premium_daily_cap_exceeded',
-  'image_credit_limit_exceeded',
-  'video_credit_limit_exceeded',
-  'claw_token_limit_exceeded',
+  'ai_credits_exhausted',
+  'container_minutes_exhausted',
+  'storage_cap_reached',
+  'byo_fee_unfunded',
+  'api_balance_exhausted',
+  'api_key_budget_exceeded',
+  'plan_feature_unavailable',
+  'auto_window_exhausted',
+  'daily_token_limit_reached',
+  'seat_spend_cap_reached',
 ];
 
 const BUDGET_CODE = new RegExp(`\\b(?:${TENANT_BUDGET_CODES.join('|')})\\b`);

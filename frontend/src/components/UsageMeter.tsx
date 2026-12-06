@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { meterDefinition, type MeterKey, type MeterSnapshot, type MeterUnitKind } from '@builderforce/consumption-contract';
 import { useConsumption } from '@/lib/useConsumption';
 import { Sparkline } from '@/components/charts/Sparkline';
@@ -8,7 +8,7 @@ import { formatCredits } from '@/lib/formatCredits';
 
 /**
  * Sidebar consumption meter — the collapsible "USAGE" section, one card PER metered
- * resource (AI tokens, data, …) showing month-to-date use vs the plan allowance,
+ * resource (AI credits, data, …) showing month-to-date use vs the plan allowance,
  * a fill bar, "X% used", and a "See plans" link. Visible to ALL members
  * (consumption is transparent; we cap processing, never visibility).
  *
@@ -18,7 +18,7 @@ import { formatCredits } from '@/lib/formatCredits';
  * here with no new UI.
  *
  * Each card's TITLE deep-links to the configuration / key entry point that governs
- * that resource (see METER_PRESENTATION) — tokens → API keys, cloud runs → the IDE,
+ * that resource (see METER_PRESENTATION) — credits → API keys, cloud runs → the IDE,
  * data → integrations, errors → the quality collectors, outbound fetches → the finance
  * report — while its trend chart drills into the matching Insights report and "See plans"
  * routes to billing. The whole section is COLLAPSED by default so the meters stay out
@@ -29,10 +29,10 @@ import { formatCredits } from '@/lib/formatCredits';
 const COLLAPSE_STORAGE_KEY = 'bf.usageMeter.collapsed';
 
 /** Per-unit-kind short format (the kind comes from the registry). Unit symbols (K/M/MB/GB) are universal, left literal. */
-function formatAmount(unitKind: MeterUnitKind, n: number): string {
+function formatAmount(unitKind: MeterUnitKind, n: number, locale: string): string {
   if (n < 0) return '∞';
   // Credits are whole units the person spends and compares to a price, so they are never abbreviated.
-  if (unitKind === 'credits') return formatCredits(n);
+  if (unitKind === 'credits') return formatCredits(n, { locale });
   const short = (value: number, suffix: string) =>
     `${Number.isInteger(value) ? value : value.toFixed(1)}${suffix}`;
   if (unitKind === 'bytes') {
@@ -59,7 +59,7 @@ function barColor(percent: number): string {
  * This was three parallel `Record<MeterKey, …>`s — icon, config href, insight
  * href — which meant adding a meter was three edits that nothing forced you to
  * make together, and missing one produced `undefined` rather than a type error.
- * That is exactly how `stage_sandbox_runs` (emitted by the API, absent from all
+ * That is exactly how a since-retired meter (emitted by an older API, absent from all
  * three) reached `<Link href={undefined}>` and crashed the expanded panel.
  *
  * `configHref` is the configuration / key entry point that governs the resource;
@@ -74,9 +74,7 @@ interface MeterPresentation {
 const METER_PRESENTATION: Record<MeterKey, MeterPresentation> = {
   ai_credits: { icon: '⚡', configHref: '/settings/api-keys', insightHref: '/insights/ai' },
   container_minutes: { icon: '☁️', configHref: '/create?filter=build', insightHref: '/insights/finance' },
-  ai_tokens: { icon: '⚡', configHref: '/settings/integrations', insightHref: '/insights/ai' },
   cloud_runs: { icon: '☁️', configHref: '/create?filter=build', insightHref: '/insights/finance' },
-  stage_sandbox_runs: { icon: '🧪', configHref: '/marketplace', insightHref: '/insights/finance' },
   ingestion: { icon: '🗄', configHref: '/settings/integrations', insightHref: '/insights/finance' },
   data_storage: { icon: '💾', configHref: '/settings/billing', insightHref: '/insights/finance' },
   error_events: { icon: '🐞', configHref: '/quality?tab=collectors', insightHref: '/quality' },
@@ -119,13 +117,14 @@ export function ConsumptionMeterCard({
   periodLabel?: string;
 }) {
   const t = useTranslations('usageMeter');
+  const locale = useLocale();
   // The registry names the card (full catalog path) and says how its amounts read.
   const tCatalog = useTranslations();
   const { percentUsed, unlimited } = meter;
   const definition = meterDefinition(meter.key);
   const unit: MeterUnitKind = definition?.unitKind ?? 'count';
 
-  const amount = formatAmount(unit, meter.limit);
+  const amount = formatAmount(unit, meter.limit, locale);
   const allowanceLabel = unlimited
     ? t('unlimited')
     : isFree
@@ -152,7 +151,7 @@ export function ConsumptionMeterCard({
           {meterName}
         </div>
         <div style={{ marginTop: 2, fontSize: 15, fontWeight: 750, color: 'var(--text-primary, var(--fg))', whiteSpace: 'nowrap' }}>
-          {formatAmount(unit, meter.used)}
+          {formatAmount(unit, meter.used, locale)}
         </div>
         <div style={{ marginTop: 1, fontSize: 10.5, color: 'var(--text-muted, var(--muted))', whiteSpace: 'nowrap' }}>
           {periodLabel ?? t('usedAmount', { amount: '' }).trim()}
@@ -216,7 +215,7 @@ export function ConsumptionMeterCard({
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <span style={{ fontSize: 12, color: 'var(--text-muted, var(--muted))' }}>
-          {unlimited ? t('usedAmount', { amount: formatAmount(unit, meter.used) }) : t('percentUsed', { percent: percentUsed })}
+          {unlimited ? t('usedAmount', { amount: formatAmount(unit, meter.used, locale) }) : t('percentUsed', { percent: percentUsed })}
         </span>
         <Link href="/pricing" className="usage-meter-link" style={{ fontSize: 12, fontWeight: 500, color: 'var(--coral-bright, var(--coral-bright))' }}>
           {isFree ? t('seePlans') : t('manage')} →

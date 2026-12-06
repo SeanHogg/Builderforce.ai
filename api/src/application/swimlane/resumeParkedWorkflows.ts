@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 /**
  * Parked-workflow resume sweep — the back-edge that makes a `run_workflow` lane
  * action genuinely GATE on its downstream workflow.
@@ -33,7 +33,12 @@ export interface ResumeParkedResult {
   parked: number;
   resumed: number;
   errors: number;
+  /** Set (1) when more settled parked tickets are waiting beyond this pass's bound. */
+  pending?: number;
 }
+
+/** Most parked tickets resumed in one pass; the rest are reported as `pending`. */
+const MAX_RESUMES_PER_PASS = 200;
 
 const TERMINAL = [...EXECUTION_TERMINAL_STATUSES] as string[] as WorkflowStatus[];
 
@@ -42,7 +47,8 @@ export async function runParkedWorkflowSweep(env: ResumeParkedEnv): Promise<Resu
   const db = buildDatabase(workerEnv(env));
 
   // Parked tickets joined to their awaited workflow's status, terminal only.
-  const rows = await db
+  // Bounded: one extra row says whether more are waiting; they resume on the next pass.
+  const fetched = await db
     .select({
       workflowId: ticketRuns.awaitingWorkflowId,
       status: workflows.status,
@@ -55,24 +61,33 @@ export async function runParkedWorkflowSweep(env: ResumeParkedEnv): Promise<Resu
         isNotNull(ticketRuns.awaitingWorkflowId),
         inArray(workflows.status, TERMINAL),
       ),
-    );
+    )
+    .limit(MAX_RESUMES_PER_PASS + 1);
+  const rows = fetched.slice(0, MAX_RESUMES_PER_PASS);
 
-  const result: ResumeParkedResult = { parked: rows.length, resumed: 0, errors: 0 };
+  const result: ResumeParkedResult = {
+    parked: rows.length,
+    resumed: 0,
+    errors: 0,
+    ...(fetched.length > rows.length ? { pending: 1 } : {}),
+  };
   if (rows.length === 0) return result;
 
   const coordinator = makeSwimlaneCoordinator(db, env);
 
-  for (const row of rows) {
-    if (!row.workflowId) continue;
-    try {
-      const updated = await coordinator.onSpawnedWorkflowSettled(row.workflowId, row.status as WorkflowStatus);
+  const tally = await eachRow(
+    rows.filter((row) => row.workflowId),
+    {
+      source: 'application/swimlane/resumeParkedWorkflows.ts',
+      operation: 'runParkedWorkflowSweep',
+      describe: (row) => ({ logMessage: `resume for workflow ${row.workflowId} failed` }),
+    },
+    async (row) => {
+      const updated = await coordinator.onSpawnedWorkflowSettled(row.workflowId!, row.status as WorkflowStatus);
       if (updated) result.resumed++;
-    } catch (e) {
-      result.errors++;
-      reportCaughtError(e, { source: "application/swimlane/resumeParkedWorkflows.ts", operation: "runParkedWorkflowSweep", context: { logMessage: `[cron:wf-gate] resume for workflow ${row.workflowId} failed`, details: e } });
-    }
-  }
+    },
+  );
+  result.errors += tally.failed;
 
-  console.log(`[cron:wf-gate] parked=${result.parked} resumed=${result.resumed} errors=${result.errors}`);
   return result;
 }

@@ -33,8 +33,8 @@ export function usePlanSummary(): PlanSummary | null {
 
   const tier = snapshot.plan.effective;
   const isFree = tier === 'free';
-  const meter = snapshot.meters.find((m) => m.key === 'ai_tokens');
-  // "Tokens left" only means something on a metered plan; an unlimited or absent
+  const meter = snapshot.meters.find((m) => m.key === 'ai_credits');
+  // "Credits left" only means something on a metered plan; an unlimited or absent
   // meter shows the tier alone rather than inventing a number.
   const remaining = meter && !meter.unlimited && meter.remaining >= 0 ? meter.remaining : null;
   const exhausted = remaining !== null && remaining <= 0;

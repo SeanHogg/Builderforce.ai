@@ -106,7 +106,7 @@ describe('run failure classification', () => {
   });
 
   it('classifies each tenant-budget 429 body (with its code) as quota_exhausted, and a provider throttle as rate_limited', () => {
-    for (const code of ['plan_monthly_token_limit_exceeded', 'member_spend_cap_exceeded', 'premium_daily_cap_exceeded', 'agent_host_token_limit_exceeded', 'image_credit_limit_exceeded']) {
+    for (const code of ['daily_token_limit_reached', 'seat_spend_cap_reached', 'ai_credits_exhausted', 'auto_window_exhausted', 'api_key_budget_exceeded']) {
       expect(classifyRunFailure(`chat completion failed with HTTP 429: {"code":"${code}","terminal":true}`), code).toBe('quota_exhausted');
     }
     // OpenAI's own throttle code is NOT a tenant budget.

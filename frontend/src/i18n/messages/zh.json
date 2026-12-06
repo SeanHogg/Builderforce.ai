@@ -2340,6 +2340,14 @@
     "auto_window_exhausted": {
       "title": "Auto 暂时休息",
       "body": "您已用完本时段内 Auto 的请求次数，将于 {resetsAt} 重新开放。购买积分或升级套餐，即可立即使用付费模型。"
+    },
+    "daily_token_limit_reached": {
+      "title": "已达每日 token 上限",
+      "body": "你在{plan}套餐下今日已使用 {used} / {limit} 个 token，将于 {resetsAt} 重置。升级可获得更高的每日上限。"
+    },
+    "seat_spend_cap_reached": {
+      "title": "已达席位支出上限",
+      "body": "此席位每月 {limit} 的支出上限已用完（已用 {used}），将于 {resetsAt} 重置。请联系工作区所有者提高上限。"
     }
   },
   "runCredits": {
@@ -2537,9 +2545,7 @@
     "meter": {
       "ai_credits": "AI 积分",
       "container_minutes": "容器分钟数",
-      "ai_tokens": "AI 令牌",
       "cloud_runs": "云端运行",
-      "stage_sandbox_runs": "沙盒运行",
       "ingestion": "数据",
       "data_storage": "存储",
       "error_events": "错误",
@@ -2562,9 +2568,9 @@
   },
   "aiUsageCard": {
     "title": "本月 AI 用量",
-    "tokensThisMonth": "本月 token 数",
+    "creditsThisMonth": "本月积分数",
     "percentOfPlan": "占套餐的 {percent}%",
-    "trendAria": "每日 AI token 用量趋势"
+    "trendAria": "每日 AI 积分用量趋势"
   },
   "settings": {
     "title": "设置",
@@ -2925,8 +2931,8 @@
         "recommendationsDesc": "依据各项洞察生成的、可执行的优先建议与异常项。"
       },
       "consumption": {
-        "title": "本月 AI 令牌",
-        "thisMonth": "本月已消耗的令牌",
+        "title": "本月 AI 积分",
+        "thisMonth": "本月已消耗的积分",
         "ofPlan": "已用套餐的 {percent} · 含 {limit}",
         "used": "已用",
         "remaining": "剩余",
@@ -2936,8 +2942,8 @@
           "pro": "专业版",
           "teams": "团队版"
         },
-        "trendAria": "本月每日 AI 令牌消耗",
-        "noTrend": "本月暂无令牌使用"
+        "trendAria": "本月每日 AI 积分消耗",
+        "noTrend": "本月暂无积分使用"
       }
     },
     "llm": {
@@ -14736,8 +14742,7 @@
     },
     "autonomyPaused": {
       "title": "自主管理已暂停",
-      "daily": "此工作区已达到每日 AI 限额，因此自动管理器和智能体已暂停，直至限额重置。在此期间，待办列表不会重新排序，无人认领的工作不会被分配或派发，Evermind 也不会从新的运行中学习。你仍可在下方手动运行管理器。购买 AI 积分或升级套餐即可继续。",
-      "monthly": "此工作区已用完本周期的全部 AI 积分，因此自动管理器和智能体已暂停，直至积分续期。在此期间，待办列表不会重新排序，无人认领的工作不会被分配或派发，Evermind 也不会从新的运行中学习。你仍可在下方手动运行管理器。购买 AI 积分或升级套餐即可继续。"
+      "daily": "此工作区已达到每日 AI 限额，因此自动管理器和智能体已暂停，直至限额重置。在此期间，待办列表不会重新排序，无人认领的工作不会被分配或派发，Evermind 也不会从新的运行中学习。你仍可在下方手动运行管理器。购买 AI 积分或升级套餐即可继续。"
     },
     "runNow": "立即运行经理",
     "running": "管理中…",
@@ -18182,8 +18187,8 @@
     "premiumModels": "高级 — 任意 OpenRouter 模型（成本 + 每次请求 1 美分）",
     "premiumOption": "{name} · 输入 {price}/M",
     "premiumUnlockTitle": "解锁高级模型",
-    "premiumUnlockCardBody": "添加账单信息并验证银行卡后，即可选择任意付费 OpenRouter 模型。按 OpenRouter 原价另加每次请求 1 美分计费。此操作不会扣款，也不会升级套餐。",
-    "premiumUnlockUpgradeBody": "高级模型（任意付费 OpenRouter 模型，按 OpenRouter 成本另加每次请求 1 美分计费）需要付费方案并已验证银行卡。",
+    "premiumUnlockCardBody": "添加账单信息并验证银行卡后，即可选择任意付费 OpenRouter 模型，使用时消耗你的 AI 积分。此操作不会扣款，也不会升级套餐。",
+    "premiumUnlockUpgradeBody": "高级模型（任意付费 OpenRouter 模型，使用你的 AI 积分支付）需要付费方案并已验证银行卡。",
     "premiumValidateCard": "添加账单和银行卡",
     "premiumValidating": "正在打开…",
     "premiumPending": "等待确认",
@@ -20998,8 +21003,8 @@
     },
     "freeHint": "您使用的是免费套餐 — 对话运行在 BuilderForce 内置模型上。点击查看套餐并升级。",
     "paidHint": "您的工作区使用 {plan} 套餐。点击管理您的套餐。",
-    "tokensLeft": "剩余 {count} 个 token",
-    "noTokens": "token 已用完",
+    "tokensLeft": "剩余 {count} 积分",
+    "noTokens": "积分已用完",
     "upgrade": "升级"
   },
   "billing": {
@@ -21076,6 +21081,11 @@
     "noCard": "尚未保存卡片。",
     "addCard": "添加卡片",
     "cardFailed": "无法开始卡片验证，请重试。",
+    "creditPackReturn": {
+      "added": "已向你的余额添加 {credits} 积分。",
+      "cancelled": "结账已取消，未产生任何扣费。",
+      "failed": "我们无法确认你的积分购买。如果已被扣费，请联系支持团队。"
+    },
     "destinationsTitle": "您的收款去向",
     "destinationsIntro": "连接银行账户、PayPal、Stripe 或 Wise。佣金与发票将支付至您的默认收款方式。",
     "historyTitle": "收款记录",
@@ -37859,17 +37869,17 @@
         }
       ],
       "parentsTitle": "给家长",
-      "parents": "致家长：会员和代币包都在本网站通过 Stripe 安全结账购买，每次充值都由您决定。应用内不会产生任何扣费，除了每月 1.99 美元、可随时取消的会员外，没有任何意外续费。"
+      "parents": "致家长：会员和积分包都在本网站通过 Stripe 安全结账购买，每次充值都由您决定。应用内不会产生任何扣费，除了每月 1.99 美元、可随时取消的会员外，没有任何意外续费。"
     },
     "pricing": {
-      "title": "选择你的代币包",
+      "title": "选择你的积分包",
       "loadFailed": "价格加载失败，请刷新重试。",
       "planName": "会员 · 前 7 天免费",
       "perMonth": "/ 月",
       "join": "加入 Spawn",
-      "tokens": "{count} 个代币",
+      "credits": "{count} 积分",
       "builds": "约 {count} 次生成",
-      "buy": "获取代币",
+      "buy": "获取积分",
       "opening": "正在打开结账页…"
     },
     "faq": {
@@ -37877,7 +37887,7 @@
       "items": [
         {
           "q": "有免费试用吗？",
-          "a": "有。7 天、50,000 个代币，无需银行卡。家长会收到一封邮件，方便他们在试用后继续为你开通 Spawn。每人仅限一次免费试用。"
+          "a": "有。免费一周并附赠 AI 起步积分，无需银行卡。家长会收到一封邮件，方便他们在试用后继续为你开通 Spawn。每人仅限一次免费试用。"
         },
         {
           "q": "我需要会编程吗？",
@@ -37903,14 +37913,14 @@
     "account": {
       "eyebrow": "Spawn",
       "title": "你的账户",
-      "signInBody": "登录后即可加入 Spawn、获取代币并连接桌面应用。",
+      "signInBody": "登录后即可加入 Spawn、获取积分并连接桌面应用。",
       "signIn": "登录",
       "loading": "正在加载你的账户…",
       "tooYoungTitle": "Spawn 面向 13 岁及以上的玩家",
       "tooYoungBody": "谢谢你的诚实！Spawn 只面向 {age} 岁及以上的玩家。等你满 {age} 岁再来吧，我们会一直在这里。",
       "notice": {
         "joined": "欢迎加入 Spawn！你的会员已生效。",
-        "tokensAdded": "代币已到账，尽情创作吧！",
+        "creditsAdded": "积分已到账，尽情创作吧！",
         "cancelled": "结账已取消，没有产生任何费用。",
         "trialStarted": "你的免费一周开始了！下载应用，开始制作吧。"
       },
@@ -37919,8 +37929,8 @@
         "age_required": "请先告诉我们你的出生年月。",
         "too_young": "Spawn 面向 13 岁及以上的玩家。",
         "membership_required": "请先加入 Spawn 才能这样做。",
-        "insufficient_tokens": "你的代币用完了。买一个代币包继续创作吧。",
-        "pack_not_found": "这个代币包已不再提供。",
+        "insufficient_credits": "你的 AI 积分用完了。买一个积分包继续创作吧。",
+        "pack_not_found": "这个积分包已不再提供。",
         "payments_unavailable": "当前无法付款，请稍后再试。",
         "payment_not_found": "找不到这笔付款。",
         "payment_not_paid": "这笔付款尚未完成。",
@@ -37962,14 +37972,14 @@
         "opening": "正在打开结账页…",
         "parentNote": "付款由 Stripe 安全处理。购买前请先征得家长或监护人的同意。"
       },
-      "tokens": {
-        "title": "代币",
-        "balanceLabel": "剩余代币",
-        "joinFirst": "加入 Spawn 后即可购买代币包。",
-        "noChargeOnFail": "失败的生成从不消耗代币。",
+      "credits": {
+        "title": "积分",
+        "balanceLabel": "剩余积分",
+        "joinFirst": "加入 Spawn 后即可购买积分包。",
+        "noChargeOnFail": "失败的生成从不消耗积分。",
         "activity": "最近动态",
         "kind": {
-          "grant": "代币到账",
+          "grant": "积分到账",
           "spend": "生成"
         }
       },
@@ -37986,7 +37996,7 @@
       "trial": {
         "badge": "🎁 免费试用",
         "title": "免费试用 Spawn {days} 天",
-        "body": "{tokens} 个免费代币，约 {builds} 次生成。无需银行卡。",
+        "body": "{credits} 个免费积分，约 {builds} 次生成。无需银行卡。",
         "emailLabel": "家长的邮箱",
         "emailPlaceholder": "grownup@example.com",
         "start": "开始我的免费一周",
@@ -38025,11 +38035,11 @@
       "join": "以每月 {price} 加入",
       "opening": "正在打开结账页…",
       "joinFine": "Stripe 安全结账，可随时取消。",
-      "tokensTitle": "代币",
-      "tokensBody": "每次生成都会消耗代币。失败的生成免费。",
+      "creditsTitle": "积分",
+      "creditsBody": "每次生成都会消耗积分。失败的生成免费。",
       "notice": {
         "joined": "谢谢您！Spawn 已开通。",
-        "tokensAdded": "代币已到账，谢谢您！",
+        "creditsAdded": "积分已到账，谢谢您！",
         "cancelled": "已取消结账，未产生任何费用。"
       }
     }

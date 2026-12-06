@@ -16,8 +16,8 @@ vi.mock('@/lib/useConsumption');
  */
 function tokenMeter(over: Partial<MeterSnapshot> = {}): MeterSnapshot {
   return {
-    key: 'ai_tokens',
-    unit: 'tokens',
+    key: 'ai_credits',
+    unit: 'credits',
     used: 1_000,
     limit: 250_000,
     unlimited: false,

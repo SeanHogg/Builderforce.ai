@@ -80,7 +80,7 @@ export async function getAttention(
  * A failed platform dispatch, carrying the structured detail the command layer needs
  * to show a SPECIFIC, actionable message instead of the raw HTTP dump. `httpStatus`
  * branches the outcome (402 → run-limit upgrade, 429 → token-budget), `code` is the
- * gateway's machine code (e.g. `plan_token_limit_exceeded`), and `serverMessage` is
+ * gateway's machine code (e.g. `ai_credits_exhausted`), and `serverMessage` is
  * the human-readable reason the API already tailored to the tenant's plan.
  */
 export class BfDispatchError extends Error {

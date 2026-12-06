@@ -71,6 +71,34 @@ export const TENANT_STORAGE_REGISTRY: readonly TenantStorageEntry[] = [
 ];
 
 /**
+ * SOFT-DELETED ROWS. Chats and canvas sessions are not removed when a user deletes them: the chat
+ * is archived, the session is marked `deleted`. Those rows (and the children hanging off them)
+ * are NOT the tenant's stored data any more, so the measurer skips them and a delete frees space
+ * at the next measurement; `softDeletePurge` hard-deletes them {@link SOFT_DELETE_PURGE_AFTER_DAYS}
+ * later. ONE rule per relation, read by both, so what the cap forgives is exactly what the purge
+ * removes. Keyed by the relation that carries the flag; a `direct` entry on that relation and every
+ * `parent` entry joined to it inherit the filter.
+ *
+ * `deleted(alias)` is SQL over registry constants only (never user input).
+ */
+export interface SoftDeleteRule {
+  /** SQL predicate, true for a soft-deleted row of the relation aliased `alias`. */
+  deleted: (alias: string) => string;
+  /** Timestamp column that records when the row was soft-deleted (or last touched while deleted). */
+  stampColumn: string;
+}
+
+/** Days a soft-deleted row is kept before it is hard-purged. */
+export const SOFT_DELETE_PURGE_AFTER_DAYS = 7;
+
+export const SOFT_DELETE_RULES: Readonly<Record<string, SoftDeleteRule>> = {
+  // `DELETE /chats/:id` stamps `deleted_at`. An ARCHIVED chat (kept on purpose, or merged into
+  // another) is not deleted: it still counts toward the cap and is never purged.
+  brain_chats: { deleted: (a) => `${a}.deleted_at IS NOT NULL`, stampColumn: 'deleted_at' },
+  creation_sessions: { deleted: (a) => `${a}.status = 'deleted'`, stampColumn: 'archived_at' },
+};
+
+/**
  * Object-key prefixes in the `UPLOADS` bucket that belong to one tenant. `{tenantId}` is
  * substituted by the measurer; the first segment of an asset key IS the tenant id.
  */

@@ -8,6 +8,7 @@ import { DEFAULT_CLOUD_REF } from './cloudAgentEngine';
 import { executionStateVersion } from './executionStateVersion';
 import { loadRunActivity, MAX_ACTIVITY_DAYS } from './runActivity';
 import { loadTaskRuns, type TaskRun } from './taskRunChips';
+import { executionCreditsCharged } from '../credits/runCredits';
 
 /**
  * The ONE live-runs read — `GET /api/runtime/active` — every web panel that shows
@@ -69,7 +70,7 @@ interface ActiveRunRow {
 interface LiveRunsResponse {
   version: string;
   unchanged?: true;
-  active?: Array<ActiveRunRow & { kind: 'cloud' | 'on-prem'; elapsedMs: number | null }>;
+  active?: Array<ActiveRunRow & { kind: 'cloud' | 'on-prem'; elapsedMs: number | null; creditsCharged?: number }>;
   runningCloudRefs?: string[];
   activity?: number[];
   taskRuns?: TaskRun[];
@@ -121,6 +122,13 @@ export async function readActiveRuns(env: Env | undefined, db: Db, tenantId: num
       : undefined,
   ]);
 
+  // AI credits each live run has been debited, as of this version (cached with the rows, so a figure
+  // updates on the next state change). Absent for a run that has charged nothing.
+  const credits = await cached(
+    `active-run-credits:${query.limit}`,
+    async () => Object.fromEntries(await executionCreditsCharged(env, db, tenantId, rows.map((r) => r.id))),
+  );
+
   const now = Date.now();
   const active = rows.map((r) => {
     const isCloud = r.agentHostId == null;
@@ -130,6 +138,7 @@ export async function readActiveRuns(env: Env | undefined, db: Db, tenantId: num
       kind: isCloud ? ('cloud' as const) : ('on-prem' as const),
       cloudAgentRef: isCloud ? (r.cloudAgentRef ?? DEFAULT_CLOUD_REF) : null,
       elapsedMs: since ? Math.max(0, now - new Date(since).getTime()) : null,
+      ...(credits[r.id] ? { creditsCharged: credits[r.id] } : {}),
     };
   });
   return {

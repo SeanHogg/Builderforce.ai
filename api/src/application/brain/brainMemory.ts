@@ -176,7 +176,7 @@ export async function archiveChat(db: Db, chatId: number, tenantId: number, user
 
   await db
     .update(brainChats)
-    .set({ isArchived: true, updatedAt: new Date() })
+    .set({ isArchived: true, deletedAt: new Date(), updatedAt: new Date() })
     .where(scopedToTenant(brainChats, tenantId, eq(brainChats.id, chatId)));
 
   await archiveChatMemory(db, {

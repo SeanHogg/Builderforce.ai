@@ -1057,16 +1057,16 @@
     "message": "企业版",
     "description": "Plan tier"
   },
-  "stMeterAiTokens": {
-    "message": "AI token",
+  "stMeterAiCredits": {
+    "message": "AI 积分",
     "description": "Meter name"
   },
   "stMeterCloudRuns": {
     "message": "云端运行",
     "description": "Meter name"
   },
-  "stMeterSandboxRuns": {
-    "message": "沙箱运行",
+  "stMeterContainerMinutes": {
+    "message": "容器分钟数",
     "description": "Meter name"
   },
   "stMeterIngestion": {
@@ -1089,8 +1089,12 @@
     "message": "录制",
     "description": "Meter name"
   },
-  "stUnitTokens": {
-    "message": "token",
+  "stUnitCredits": {
+    "message": "积分",
+    "description": "Meter unit"
+  },
+  "stUnitMinutes": {
+    "message": "分钟",
     "description": "Meter unit"
   },
   "stUnitBytes": {

@@ -189,7 +189,6 @@ function formatGate(gate: LifecycleGateSnapshot): string[] {
     // tracker and compared against another one. A number that groups differently
     // depending on who copied it is a diff nobody asked for.
     out.push(line('  tokensToday', `${report.number(t.usageToday)} / ${t.dailyLimit > 0 ? report.number(t.dailyLimit) : 'unlimited'}`));
-    out.push(line('  tokensThisMonth', `${report.number(t.usageMonth)} / ${t.monthlyLimit > 0 ? report.number(t.monthlyLimit) : 'unlimited'}`));
   } else {
     out.push(line('workspaceTokens', '(not consulted — an earlier gate decided; this is NOT a statement that budget remains)'));
   }

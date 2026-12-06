@@ -4,15 +4,15 @@ import { useConsumption } from '@/lib/useConsumption';
 import { TrendChart } from '@/components/charts/TrendChart';
 import { colorAt } from '@/components/charts/chartColors';
 import { pct } from './format';
-import { useInsightFormat } from './format';
+import { useMoneyFormat } from '@/lib/useMoneyFormat';
 
 /**
  * AI consumption hero for the /insights/ai hub — the headline answer to "how many
- * AI tokens have we burned this month?". Reads the SAME cached, all-members
+ * AI credits have we spent this month?". Reads the SAME cached, all-members
  * consumption snapshot as the sidebar <UsageMeter/> and the dashboard
  * <AiUsageCard/> (via the shared useConsumption hook), so it never fires a
  * manager-gated insights read and never 403s. Self-gating per the DRY rule: it
- * renders nothing until there's a tenant session with an ai_tokens meter.
+ * renders nothing until there's a tenant session with an ai_credits meter.
  *
  * The hub previously surfaced productivity/efficiency scores but NOT the raw
  * token count — this card makes the spend the first thing you see, with a
@@ -23,10 +23,10 @@ import { useInsightFormat } from './format';
  * headline onto any dashboard or canvas without it arriving in a second box.
  */
 export function AiConsumptionHeader() {
-  const { compactTokens } = useInsightFormat();
+  const { formatCredits } = useMoneyFormat();
   const t = useTranslations('insights.aihub.consumption');
   const snapshot = useConsumption();
-  const meter = snapshot?.meters.find((m) => m.key === 'ai_tokens');
+  const meter = snapshot?.meters.find((m) => m.key === 'ai_credits');
 
   // Build dated x-labels from the billing-period start (one entry per elapsed day).
   const labels = useMemo(() => {
@@ -51,18 +51,18 @@ export function AiConsumptionHeader() {
               {t('title')}
             </div>
             <div style={{ fontSize: 'var(--font-size-hero)', fontWeight: 800, lineHeight: 1.05, color }}>
-              {compactTokens(meter.used)}
+              {formatCredits(meter.used)}
             </div>
             <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-secondary)' }}>
               {meter.unlimited
                 ? t('thisMonth')
-                : t('ofPlan', { percent: pct(meter.percentUsed), limit: compactTokens(meter.limit) })}
+                : t('ofPlan', { percent: pct(meter.percentUsed), limit: formatCredits(meter.limit) })}
             </div>
           </div>
 
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-            <MiniStat label={t('used')} value={compactTokens(meter.used)} />
-            {!meter.unlimited && <MiniStat label={t('remaining')} value={compactTokens(Math.max(0, meter.remaining))} />}
+            <MiniStat label={t('used')} value={formatCredits(meter.used)} />
+            {!meter.unlimited && <MiniStat label={t('remaining')} value={formatCredits(Math.max(0, meter.remaining))} />}
             <MiniStat label={t('plan')} value={t(`planName.${snapshot.plan.effective}`)} />
           </div>
         </div>
@@ -75,7 +75,7 @@ export function AiConsumptionHeader() {
               series={[{ key: 'tokens', label: t('title'), values: meter.trend ?? [], color }]}
               height={150}
               area
-              formatValue={(v) => compactTokens(v)}
+              formatValue={(v) => formatCredits(v)}
               ariaLabel={t('trendAria')}
             />
           ) : (

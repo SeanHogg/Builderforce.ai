@@ -28,7 +28,6 @@ import { AdminError, AdminLoading, useAdminData } from '../adminShared';
 import { useAdminFormat } from '../adminShared';
 import { useCopyToClipboard } from '@/lib/useCopyToClipboard';
 import { useFormat } from "@/i18n/useFormat";
-import { useErrorText } from '@/i18n/useErrorMessage';
 
 const VENDOR_HEALTH_TONE: StatusToneMap<VendorHealthStatus> = {
   ok: 'success',
@@ -38,7 +37,6 @@ const VENDOR_HEALTH_TONE: StatusToneMap<VendorHealthStatus> = {
 };
 
 export default function UsagePanel() {
-  const errorText = useErrorText();
   const { fmtDateTime, fmtNum } = useAdminFormat();
   const fmt = useFormat();
   const t = useTranslations('admin');
@@ -392,24 +390,20 @@ export default function UsagePanel() {
       );
       setUsageAiPrompt(content);
     } catch (e) {
-      const err = e as Error & { code?: string; body?: Record<string, unknown> };
-      // Tailored copy when the gateway returns a structured error envelope.
-      // plan_token_limit_exceeded is most common in admin tools — show the
-      // numbers from the envelope rather than swallowing them as "429".
-      if (err.code === 'plan_token_limit_exceeded' && err.body) {
-        const used  = err.body.usedToday  as number | undefined;
-        const limit = err.body.dailyLimit as number | undefined;
-        const retryAfter = err.body.retryAfter as number | undefined;
-        const hours = retryAfter != null ? Math.ceil(retryAfter / 3600) : null;
+      const err = e as Error & { code?: string; used?: number; limit?: number; resetsAt?: string };
+      // Tailored copy when the gateway returns a plan-limit refusal (a 402 `PlanLimitError`).
+      // The daily token guard is most common in admin tools — show the numbers from the
+      // refusal rather than swallowing them as a bare error.
+      if (err.code === 'daily_token_limit_reached') {
+        const resetMs = err.resetsAt ? new Date(err.resetsAt).getTime() - Date.now() : NaN;
+        const hours = Number.isFinite(resetMs) && resetMs > 0 ? Math.ceil(resetMs / 3_600_000) : null;
         setUsageAiError(
           t('usage.dailyTokenLimit', {
-            used: fmt.number(used) ?? '?',
-            limit: fmt.number(limit) ?? '?',
+            used: fmt.number(err.used) ?? '?',
+            limit: fmt.number(err.limit) ?? '?',
           }) +
           (hours != null ? t('usage.dailyTokenLimitReset', { hours }) : '')
         );
-      } else if (err.code === 'agent_host_token_limit_exceeded') {
-        setUsageAiError(errorText(err));
       } else {
         setUsageAiError(err.message || String(e));
       }

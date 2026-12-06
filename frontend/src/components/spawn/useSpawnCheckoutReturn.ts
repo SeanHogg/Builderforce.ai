@@ -6,7 +6,7 @@ import { ApiRequestError } from '@/lib/apiClient';
 
 /** The refusal codes Spawn's pages have a sentence for (`spawn.account.errors.<code>`). */
 const KNOWN_CODES = new Set([
-  'age_required', 'too_young', 'membership_required', 'insufficient_tokens', 'pack_not_found',
+  'age_required', 'too_young', 'membership_required', 'insufficient_credits', 'pack_not_found',
   'payments_unavailable', 'payment_not_found', 'payment_not_paid', 'payment_wrong_kind',
   'payment_not_yours', 'payment_short', 'trial_used', 'parent_email_invalid', 'parent_link_invalid',
 ]);
@@ -18,7 +18,7 @@ export function spawnErrorKey(error: unknown): string {
 }
 
 /** What a returning checkout can report. */
-export type CheckoutNotice = 'joined' | 'tokensAdded' | 'cancelled' | null;
+export type CheckoutNotice = 'joined' | 'creditsAdded' | 'cancelled' | null;
 /** Everything the account page can announce: a checkout's result, or the free week starting. */
 export type SpawnNotice = CheckoutNotice | 'trialStarted';
 
@@ -48,7 +48,7 @@ export function useSpawnCheckoutReturn(
     const run = async (): Promise<CheckoutNotice> => {
       if (joined === 'cancelled' || tokens === 'cancelled') return 'cancelled';
       if (joined) { await settle.joined(joined); return 'joined'; }
-      if (tokens) { await settle.tokens(tokens); return 'tokensAdded'; }
+      if (tokens) { await settle.tokens(tokens); return 'creditsAdded'; }
       return null;
     };
     void run()
