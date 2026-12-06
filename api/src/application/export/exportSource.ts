@@ -8,7 +8,7 @@
  *
  *   csv   → `csvMatrix`   (the api's one CSV escaper)
  *   html  → `htmlMatrix`  (print-to-PDF / Excel-openable table)
- *   xlsx  → `sheetsToXlsx` (one sheet per table; a source may supply several)
+ *   xlsx  → the documents port (one sheet per table; a source may supply several)
  *   json  → the source's own snapshot, or `{ generatedAt, columns, rows }`
  *
  * ── WHY ──────────────────────────────────────────────────────────────────────
@@ -34,7 +34,8 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import type { TenantRole } from '../../domain/shared/types';
 import { csvMatrix, htmlMatrix } from './tabularExport';
-import { sheetsToXlsx, type XlsxCell } from '../office/xlsxWriter';
+import type { XlsxCell } from '@builderforce/document-contract';
+import type { DocumentsPort } from '../documents/DocumentsPort';
 import { downloadResponse } from './exportDownload';
 
 /** The canonical door every source is served from; a domain's historical path is
@@ -141,13 +142,18 @@ export function toXlsxCell(value: unknown): XlsxCell {
 function tableToSheet(table: ExportTable, fallbackTitle: string) {
   return {
     title: table.title ?? fallbackTitle,
-    columns: table.columns,
+    columns: [...table.columns],
     rows: table.rows.map((row) => row.map(toXlsxCell)),
   };
 }
 
-/** Serialise a result in `format` — the ONE place export bytes are produced. */
-export function serializeExport(result: ExportResult, format: ExportFormat, now: number): string | Uint8Array {
+/** Serialise a result in `format` — the ONE place export bytes are produced (a workbook is written by the documents port). */
+export async function serializeExport(
+  result: ExportResult,
+  format: ExportFormat,
+  now: number,
+  documents: DocumentsPort,
+): Promise<string | Uint8Array> {
   const title = result.title ?? result.filename;
   switch (format) {
     case 'csv':
@@ -155,7 +161,7 @@ export function serializeExport(result: ExportResult, format: ExportFormat, now:
     case 'html':
       return htmlMatrix(result.table.columns, result.table.rows, title);
     case 'xlsx':
-      return sheetsToXlsx((result.sheets ?? [result.table]).map((t) => tableToSheet(t, title)));
+      return documents.render({ format: 'xlsx', content: { sheets: (result.sheets ?? [result.table]).map((t) => tableToSheet(t, title)) } });
     case 'json':
       return JSON.stringify(result.json ?? {
         generatedAt: new Date(now).toISOString(),
@@ -172,8 +178,13 @@ export function serializeExport(result: ExportResult, format: ExportFormat, now:
  * bodies a script reads, not files, so they stay readable in a browser tab (the
  * filename still rides along for a "Save as").
  */
-export function renderExport(result: ExportResult, format: ExportFormat, now: number): Response {
-  const body = serializeExport(result, format, now);
+export async function renderExport(
+  result: ExportResult,
+  format: ExportFormat,
+  now: number,
+  documents: DocumentsPort,
+): Promise<Response> {
+  const body = await serializeExport(result, format, now, documents);
   return downloadResponse(body, {
     filename: `${result.filename}.${format}`,
     contentType: format,

@@ -31,33 +31,15 @@
  * though it did.
  */
 
-/** Mime types whose bytes are text and can carry a banner directly. */
-const TEXT_LIKE = /^(text\/|application\/json|application\/xml|application\/x-yaml)/i;
-const PDF_LIKE = /^application\/pdf/i;
+import {
+  WATERMARK_PDF_LIKE as PDF_LIKE, WATERMARK_TEXT_LIKE as TEXT_LIKE, WatermarkError, canWatermark,
+  type WatermarkResult,
+} from '@builderforce/document-contract';
 
-import { StatusError } from '../../domain/shared/errors';
-
-export class WatermarkError extends StatusError<number> {
-  constructor(message: string, status: number, options?: { cause?: unknown }) {
-    super(message, status, options);
-    this.name = 'WatermarkError';
-  }
-}
-
-export type WatermarkOutcome = 'stamped' | 'not-applicable';
-
-export interface WatermarkedBytes {
-  bytes: Uint8Array;
-  outcome: WatermarkOutcome;
-}
-
-/** Whether this mime is one the stamp can be applied to at all. Exported so a
- *  caller can tell a user WHICH documents in a room are unstampable before they
- *  share it, rather than at the moment somebody tries to open one. */
-export function canWatermark(mime: string | null): boolean {
-  const value = mime ?? '';
-  return TEXT_LIKE.test(value) || PDF_LIKE.test(value);
-}
+// The error class, the mime predicate and the result shape are the documents contract's: the api tells a user which
+// documents are unstampable (`canWatermark`) and rethrows `WatermarkError` by name without loading this module.
+export { WatermarkError, canWatermark };
+export type { WatermarkOutcome, WatermarkResult } from '@builderforce/document-contract';
 
 /**
  * Draw the label diagonally across every page, plus a footer line.
@@ -146,7 +128,7 @@ export async function watermarkDocument(
   mime: string | null,
   label: string,
   context = '',
-): Promise<WatermarkedBytes> {
+): Promise<WatermarkResult> {
   const value = mime ?? '';
   if (PDF_LIKE.test(value)) return { bytes: await stampPdf(bytes, `${label}${context ? ` · ${context}` : ''}`), outcome: 'stamped' };
   if (TEXT_LIKE.test(value)) return { bytes: stampText(bytes, label, context), outcome: 'stamped' };

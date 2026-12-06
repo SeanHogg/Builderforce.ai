@@ -24,6 +24,7 @@
  */
 
 import { richFontPdfFamily, type RichAlign } from '@builderforce/creation-canvas-contract';
+import type { PdfTheme } from '@builderforce/document-contract';
 import { parseMarkdownBlocks, parseInlineRuns, type MdBlock, type MdRun } from './markdownBlocks';
 import {
   PDF_FONT_SLOTS, fontNamesFor, slotFor, measureBytes,
@@ -43,14 +44,8 @@ const BANNER_H = 96;
 const SIZE = { title: 21, subtitle: 10.5, h1: 17, h2: 13.5, h3: 11.5, body: 10, code: 8.8, cell: 9, foot: 8 };
 const LEADING = 1.42;
 
-export interface PdfTheme {
-  /** Leading brand colour — the cover band, rules and h1/h2. */
-  accent?: string;
-  /** Supporting colour — h3 and the table header band. */
-  secondary?: string;
-  font?: PdfFontFamily;
-  density?: 'compact' | 'comfortable' | 'spacious';
-}
+/** Leading brand colour (`accent`: the cover band, rules and h1/h2) and a supporting one (`secondary`: h3, table header band). */
+export type { PdfTheme };
 
 export interface PdfDocumentSpec {
   blocks: MdBlock[];

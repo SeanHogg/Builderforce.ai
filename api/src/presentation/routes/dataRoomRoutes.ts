@@ -33,6 +33,7 @@ import {
   revokeDataRoomShare,
   shareDataRoom,
 } from '../../application/investor/dataRoomSharing';
+import { requestDocuments } from '../../application/documents/requestDocuments';
 import { parseBody, z } from './requestBody';
 import { requireTenantId } from '../middleware/tenantContext';
 
@@ -132,7 +133,7 @@ export function createPublicDataRoomRoutes(db: Db): Hono<HonoEnv> {
   router.get('/:token/documents/:documentId', async (c) => {
     // The id is PREFIXED (`dd:12` / `legal:<uuid>`) because a room holds two
     // shapes and a recipient does not care which table a document came from.
-    const file = await readDataRoomDocument(db, c.env as Env, c.req.param('token'), c.req.param('documentId'));
+    const file = await readDataRoomDocument(db, c.env as Env, c.req.param('token'), c.req.param('documentId'), requestDocuments(c));
     // `no-store` (the default): a watermarked room's documents must not sit in a
     // shared cache — the stamp names one recipient, and a cached copy would hand
     // it to the next one.

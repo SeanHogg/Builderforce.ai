@@ -11,7 +11,10 @@
 
 import { zipSync, strToU8 } from 'fflate';
 import { escapeHtml, richColorHex, type RichAlign } from '@builderforce/creation-canvas-contract';
+import type { DocxTheme } from '@builderforce/document-contract';
 import { parseMarkdownBlocks, parseInlineRuns, type MdBlock, type MdRun } from './markdownBlocks';
+
+export type { DocxTheme };
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
@@ -21,13 +24,6 @@ const ROOT_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 /** Half-point font sizes (Word's `w:sz` unit) per block role. */
 const SIZE = { h1: 40, h2: 30, h3: 24, body: 22, code: 20, cell: 20 };
-
-export interface DocxTheme {
-  accent?: string;
-  font?: 'sans' | 'serif' | 'mono';
-  density?: 'compact' | 'comfortable' | 'spacious';
-  columns?: 1 | 2;
-}
 
 interface ResolvedDocxTheme { accent: string; font: string; scale: number; columns: 1 | 2 }
 

@@ -9,7 +9,7 @@
  * a real text layer does not need a model to be read; it needs a parser.
  *
  * So this runs first and the model is the fallback, not the path:
- *   - PDF / DOCX → `readDocument` (`@builderforce/agent-tools/documents`, the ONE document extractor; no pdf.js of its own).
+ *   - PDF / DOCX → `DocumentsPort.extract` (the documents service hosts the ONE document extractor; the api has no pdf.js).
  *   - text / Markdown / JSON → decoded as-is.
  *   - scanned PDFs, legacy .doc (OLE), images → declined HERE, so the caller can
  *     escalate to the multimodal path knowing why rather than guessing.
@@ -19,9 +19,9 @@
  * for-hire upload path and the tenant-scoped canvas import path share one reader.
  */
 
-import {
-  type DocumentRead, DOCX_MEDIA_TYPE, PDF_MEDIA_TYPE, readDocument, zipEntryNames,
-} from '@builderforce/agent-tools/documents';
+import { DOCX_MEDIA_TYPE, PDF_MEDIA_TYPE, type ExtractResult } from '@builderforce/document-contract';
+import { ServiceUnavailableError } from '../../domain/shared/errors';
+import type { DocumentsPort } from '../documents/DocumentsPort';
 
 export type ResumeExtractResult =
   | { ok: true; text: string }
@@ -71,32 +71,42 @@ function looksLikePdf(bytes: Uint8Array, contentType?: string): boolean {
 const unreadablePdf = (reason: string): ResumeExtractResult => ({ ok: false, code: 'NO_TEXT_LAYER', message: `Could not read this PDF: ${reason}.` });
 const unreadableDocx: ResumeExtractResult = { ok: false, code: 'UNSUPPORTED_MEDIA_TYPE', message: 'This file is not a readable .docx.' };
 
-async function extractPdf(bytes: Uint8Array): Promise<ResumeExtractResult> {
-  let read: DocumentRead;
+/**
+ * One extract call; an ordinary failure is `null` (reported as an unreadable file by the caller), but a service outage is
+ * rethrown — an outage must not be reported as a bad file.
+ */
+async function extractVia(
+  documents: DocumentsPort,
+  bytes: Uint8Array,
+  mediaType: string,
+): Promise<{ result: ExtractResult } | { error: string }> {
   try {
-    read = await readDocument(bytes, PDF_MEDIA_TYPE);
+    return { result: await documents.extract(bytes, { mediaType }) };
   } catch (error) {
-    return unreadablePdf(error instanceof Error ? error.message : 'unknown error');
+    if (error instanceof ServiceUnavailableError) throw error;
+    return { error: error instanceof Error ? error.message : 'unknown error' };
   }
-  if ('text' in read) return { ok: true, text: stripResumeControlChars(read.text).trim() };
-  if (read.failure === 'unreadable') return unreadablePdf(read.reason);
+}
+
+async function extractPdf(bytes: Uint8Array, documents: DocumentsPort): Promise<ResumeExtractResult> {
+  const answer = await extractVia(documents, bytes, PDF_MEDIA_TYPE);
+  if ('error' in answer) return unreadablePdf(answer.error);
+  const read = answer.result;
+  if (read.status === 'text') return { ok: true, text: stripResumeControlChars(read.text ?? '').trim() };
+  if (read.status === 'unreadable') return unreadablePdf(read.reason ?? 'unknown error');
   return { ok: false, code: 'NO_TEXT_LAYER', message: 'This PDF has no text layer — it looks like a scan or a photo.' };
 }
 
-async function extractDocx(bytes: Uint8Array): Promise<ResumeExtractResult> {
-  const names = zipEntryNames(bytes);
-  if (!names) return unreadableDocx;
+async function extractDocx(bytes: Uint8Array, documents: DocumentsPort): Promise<ResumeExtractResult> {
+  const answer = await extractVia(documents, bytes, DOCX_MEDIA_TYPE);
+  if ('error' in answer) return unreadableDocx;
+  const read = answer.result;
+  if (!read.zipEntries) return unreadableDocx;
   // A PK zip that isn't a Word document (.xlsx / .pptx / .pages).
-  if (!names.includes('word/document.xml')) return { ok: false, code: 'UNSUPPORTED_MEDIA_TYPE', message: 'This zip is not a Word .docx.' };
-  let read: DocumentRead;
-  try {
-    read = await readDocument(bytes, DOCX_MEDIA_TYPE);
-  } catch {
-    return unreadableDocx;
-  }
-  if ('text' in read) return { ok: true, text: stripResumeControlChars(read.text).trim() };
+  if (!read.zipEntries.includes('word/document.xml')) return { ok: false, code: 'UNSUPPORTED_MEDIA_TYPE', message: 'This zip is not a Word .docx.' };
+  if (read.status === 'text') return { ok: true, text: stripResumeControlChars(read.text ?? '').trim() };
   // The zip opens but its deflate data is corrupt (or over the caps): not a readable .docx, never "no text".
-  if (read.failure === 'unreadable') return unreadableDocx;
+  if (read.status === 'unreadable') return unreadableDocx;
   return { ok: false, code: 'NO_TEXT_LAYER', message: 'This .docx contained no text.' };
 }
 
@@ -107,13 +117,14 @@ async function extractDocx(bytes: Uint8Array): Promise<ResumeExtractResult> {
  */
 export async function extractResumeText(
   bytes: Uint8Array,
-  opts: { contentType?: string; filename?: string } = {},
+  opts: { contentType?: string; filename?: string },
+  documents: DocumentsPort,
 ): Promise<ResumeExtractResult> {
   const name = (opts.filename ?? '').toLowerCase();
   const contentType = opts.contentType ?? '';
 
-  if (looksLikePdf(bytes, contentType) || name.endsWith('.pdf')) return extractPdf(bytes);
-  if (startsWithBytes(bytes, ZIP_MAGIC)) return extractDocx(bytes);
+  if (looksLikePdf(bytes, contentType) || name.endsWith('.pdf')) return extractPdf(bytes, documents);
+  if (startsWithBytes(bytes, ZIP_MAGIC)) return extractDocx(bytes, documents);
   if (/msword/i.test(contentType) || name.endsWith('.doc')) {
     return {
       ok: false,

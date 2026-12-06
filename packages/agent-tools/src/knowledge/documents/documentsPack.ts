@@ -8,7 +8,7 @@
 
 import { DOCS_PACK, type KnowledgePack, type KnowledgeParser } from '@seanhogg/builderforce-memory/knowledge';
 import { plainTextParser } from '@seanhogg/builderforce-memory/ingest';
-import { isExtractableDocumentType } from './documentText.js';
+import { isExtractableDocumentType } from './documentMediaTypes.js';
 
 export const DOCUMENTS_PACK_ID = 'documents';
 

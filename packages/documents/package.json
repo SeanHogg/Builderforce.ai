@@ -1,0 +1,21 @@
+{
+  "name": "@builderforce/documents",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The ONE owner of document code (docs/specs/documents-service.md): the writers (.docx, .pdf, .xlsx, .pptx), the data-room watermark and text extraction (a re-export of the extractor that lives in @builderforce/agent-tools). Source-only: the documents Worker aliases the bare specifier straight at src/index.ts and resolves this package's bare imports from its OWN node_modules: this package is never installed, so the documents Worker (documents/package.json) must list the same dependencies at the same ranges. The ranges here are the owner; the source-package-graph guard checks the declaration, not the range, so a change here is made in both. The api never imports it; it reaches this code through DocumentsPort over a service binding.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "pdf-lib": "^1.17.1",
+    "pptxgenjs": "^3.12.0",
+    "unpdf": "^1.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "vitest": "^4.1.12"
+  }
+}

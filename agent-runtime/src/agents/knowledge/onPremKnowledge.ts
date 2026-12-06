@@ -27,6 +27,7 @@ import {
   reviewIndexPort, reviewPacks, rootModuleResolution, runKnowledgeReview, watchFileEdits, workspaceCodeAnalyzers, createFsDirectorySource,
   type KnowledgeReviewPorts, type PumpSource,
 } from "@builderforce/agent-tools/knowledge/index.js";
+import { withFsDocumentText } from "@builderforce/agent-tools/documents.js";
 import {
   graphShown, knowledgeSurfaceQuery, readPartitions, withKnowledgeRows, type KnowledgeRowsHost,
 } from "@builderforce/agent-tools/prefetch/index.js";
@@ -179,7 +180,8 @@ async function reviewPorts(
   const pump = onPremPumpSource(rootId, root, linked);
   const shared = { store: onPremReplicaHost().replicatedStoreOf(rootId, root.files, root.local, pump, true), manifest: root.manifest };
   const ports: KnowledgeReviewPorts = {
-    source: createFsDirectorySource({
+    // pdf/office files are read as the text of their content (the listing hash stays over the bytes).
+    source: withFsDocumentText(createFsDirectorySource({
       fs: containerKnowledgeFs, rootPath, rootId, title,
       // The stat manifest and git's clean blob ids: a re-plan re-reads only what changed (PRD 41 B2).
       hashCache: root.hashCache,
@@ -187,7 +189,7 @@ async function reviewPorts(
       gitBlobId,
       // This host hashes with the default digest, so it takes the default rule (`DEFAULT_HASH_RULE`): no `hash`, no `hashRule`.
       onHashCacheError: loggedFallback("stat manifest", undefined),
-    }),
+    }), containerKnowledgeFs, rootPath),
     store: shared.store,
     manifest: shared.manifest,
     partitions,

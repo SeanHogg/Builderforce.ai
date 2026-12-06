@@ -46,6 +46,7 @@
 
 import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate';
 import { escapeHtml, richColorHex, type RichAlign } from '@builderforce/creation-canvas-contract';
+import { DocxSourceUnusableError } from '@builderforce/document-contract';
 import { parseMarkdownBlocks, parseInlineRuns, type MdBlock, type MdRun } from './markdownBlocks';
 
 /** Delimiter before the footnote/header/footer block a conversion appends. */
@@ -55,15 +56,10 @@ export const DOCX_PAGE_BREAK_MARKER = '<!--page-break-->';
 /** Query parameter pinning an imported image URL to its source relationship id. */
 export const DOCX_RELATIONSHIP_PARAM = 'docx-rel';
 
-/** A source package the writer cannot use — no body part, or not a zip at all.
- *  Typed so the route can fall back to a regenerated document rather than
- *  failing a download the person is entitled to either way. */
-export class DocxSourceUnusableError extends Error {
-  constructor(message = 'The source document could not be opened.') {
-    super(message);
-    this.name = 'DocxSourceUnusableError';
-  }
-}
+/** A source package the writer cannot use — no body part, or not a zip at all. Typed (and declared in the documents
+ *  contract, so the api rethrows the same name) so the route can fall back to a regenerated document rather than failing
+ *  a download the person is entitled to either way. */
+export { DocxSourceUnusableError };
 
 /* ------------------------------------------------------- source scanning --- */
 

@@ -5,6 +5,13 @@
   "services": {
     "install-web": { "runtime": "node", "root": "/frontend", "command": "pnpm install", "readiness": { "exitZero": true, "timeout": "8m" }, "restart": "never" },
     "install-api": { "runtime": "node", "root": "/api", "command": "pnpm install", "readiness": { "exitZero": true, "timeout": "8m" }, "restart": "never" },
+    "install-documents": { "runtime": "node", "root": "/documents", "command": "pnpm install", "readiness": { "exitZero": true, "timeout": "8m" }, "restart": "never" },
+    "documents": {
+      "runtime": "workers", "root": "/documents", "command": "wrangler dev",
+      "port": 8788, "role": "backend", "readiness": { "http": "/health", "timeout": "8m" }, "restart": "on-failure",
+      "dependsOn": ["install-documents"],
+      "env": { "ENVIRONMENT": "development" }
+    },
     "migrate": {
       "runtime": "node", "root": "/api", "role": "backend", "command": "pnpm run db:setup",
       "readiness": { "exitZero": true, "timeout": "8m" }, "restart": "never", "uses": ["db"], "dependsOn": ["install-api"],
@@ -13,7 +20,7 @@
     "api": {
       "runtime": "workers", "root": "/api", "command": "wrangler dev --generate-secret JWT_SECRET",
       "port": 8787, "role": "backend", "readiness": { "http": "/health", "timeout": "8m" }, "restart": "on-failure",
-      "uses": ["db"], "dependsOn": ["migrate"],
+      "uses": ["db"], "dependsOn": ["migrate", "documents"],
       "env": { "ENVIRONMENT": "development", "NEON_DATABASE_URL": "${DATABASE_URL}", "NEON_TRANSACTIONAL_DATABASE_URL": "${DATABASE_URL}", "NEON_APPS_DATABASE_URL": "","NEON_FETCH_ENDPOINT": "${DATABASE_HTTP_URL}" }
     },
     "web": {

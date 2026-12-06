@@ -43,11 +43,18 @@ import type { Env, HonoEnv } from '../../env';
 import { consumeGuestAllowance } from '../../application/guest/guestDailyCounter';
 import { guestIdentityFromRequest } from '../../application/guest/guestToken';
 import { GUEST_EXPORT_LIMITS } from '../../domain/tenant/PlanLimits';
-import { markdownToDocx, type DocxTheme } from '../../application/office/docxWriter';
-import { DocxSourceUnusableError, markdownIntoDocxSource } from '../../application/office/docxSourceWriter';
-import { markdownToPdf, type PdfTheme } from '../../application/office/pdfWriter';
-import { markdownToPptx } from '../../application/office/slidesRenderer';
-import { MAX_XLSX_COLUMNS, MAX_XLSX_ROWS, rowsToXlsx, type XlsxCell } from '../../application/office/xlsxWriter';
+import {
+  MAX_DOCX_SOURCE_BYTES,
+  MAX_MARKDOWN_CHARS,
+  MAX_XLSX_COLUMNS,
+  MAX_XLSX_ROWS,
+  type DocxTheme,
+  type PdfTheme,
+  type XlsxCell,
+  DocumentError,
+  DocxSourceUnusableError,
+} from '@builderforce/document-contract';
+import { requestDocuments } from '../../application/documents/requestDocuments';
 import { toXlsxCell } from '../../application/export/exportSource';
 import { slugify } from '@builderforce/creation-canvas-contract';
 import { downloadResponse, DOWNLOAD_FORMATS } from '../../application/export/exportDownload';
@@ -60,9 +67,6 @@ const DOCX_CT = DOWNLOAD_FORMATS.docx.contentType;
 const PPTX_CT = DOWNLOAD_FORMATS.pptx.contentType;
 const XLSX_CT = DOWNLOAD_FORMATS.xlsx.contentType;
 const PDF_CT = DOWNLOAD_FORMATS.pdf.contentType;
-
-/** Cap the payload so one chat message can't turn into an unbounded render. */
-const MAX_MARKDOWN_CHARS = 200_000;
 
 // `markdown` / `columns` stay optional so `readBody` / `readSheet` still answer their
 // own "… is required"; `theme` is read defensively by `readDocxTheme` / `readPdfTheme`.
@@ -128,10 +132,6 @@ function readSheet(body: SheetBody): { error: string } | { columns: string[]; ro
   const title = (body.title ?? '').trim().slice(0, 200);
   return { columns, rows, title, name: slugify(title || 'sheet', { maxLength: 60, fallback: 'sheet' }) };
 }
-
-/** Ceiling on a source container the writer will open. Above this the export
- *  regenerates rather than pulling an unbounded object into Worker memory. */
-const MAX_DOCX_SOURCE_BYTES = 20 * 1024 * 1024;
 
 /**
  * The `.docx` a document was IMPORTED from, when it has one.
@@ -247,14 +247,19 @@ export function createExportRoutes(): Hono<HonoEnv> {
     if ('error' in parsed) return c.json({ error: parsed.error }, 400);
     const source = await docxSourceBytes(c, body.sourceFileKey);
     if (source === 'foreign') return c.json({ error: 'That document does not belong to this workspace' }, 403);
+    const documents = requestDocuments(c);
+    const title = parsed.title ? { title: parsed.title } : {};
     if (source) {
       try {
-        return fileResponse(markdownIntoDocxSource(source, parsed.markdown, parsed.title || undefined), `${parsed.name}.docx`, DOCX_CT);
+        const bytes = await documents.render({ format: 'docx', useSource: true, ...title, content: { markdown: parsed.markdown } }, source);
+        return fileResponse(bytes, `${parsed.name}.docx`, DOCX_CT);
       } catch (error) {
         if (!(error instanceof DocxSourceUnusableError)) throw error;
       }
     }
-    const bytes = markdownToDocx(parsed.markdown, parsed.title || undefined, readDocxTheme(body.theme));
+    const bytes = await documents.render({
+      format: 'docx', ...title, theme: readDocxTheme(body.theme), content: { markdown: parsed.markdown },
+    });
     return fileResponse(bytes, `${parsed.name}.docx`, DOCX_CT);
   });
 
@@ -264,9 +269,13 @@ export function createExportRoutes(): Hono<HonoEnv> {
     if ('error' in parsed) return c.json({ error: parsed.error }, 400);
     const subtitle = (body.subtitle ?? '').trim().slice(0, 200);
     const footer = (body.footer ?? '').trim().slice(0, 200);
-    const bytes = markdownToPdf(parsed.markdown, parsed.title || undefined, readPdfTheme(body.theme), {
+    const bytes = await requestDocuments(c).render({
+      format: 'pdf',
+      ...(parsed.title ? { title: parsed.title } : {}),
       ...(subtitle ? { subtitle } : {}),
       ...(footer ? { footer } : {}),
+      theme: readPdfTheme(body.theme),
+      content: { markdown: parsed.markdown },
     });
     return fileResponse(bytes, `${parsed.name}.pdf`, PDF_CT);
   });
@@ -275,17 +284,26 @@ export function createExportRoutes(): Hono<HonoEnv> {
     const parsed = readBody(await parseBody(c, ExportBody));
     if ('error' in parsed) return c.json({ error: parsed.error }, 400);
     try {
-      const bytes = await markdownToPptx(parsed.markdown, parsed.title || undefined);
+      const bytes = await requestDocuments(c).render({
+        format: 'pptx',
+        ...(parsed.title ? { title: parsed.title } : {}),
+        content: { markdown: parsed.markdown },
+      });
       return fileResponse(bytes, `${parsed.name}.pptx`, PPTX_CT);
     } catch (err) {
-      return c.json({ error: err instanceof Error ? err.message : 'render failed' }, 400);
+      // Only a render the service could not complete is the caller's 400; an unreachable service propagates.
+      if (err instanceof DocumentError &&err.code === 'RENDER_FAILED') return c.json({ error: err.message }, 400);
+      throw err;
     }
   });
 
   router.post('/xlsx', async (c) => {
     const parsed = readSheet(await parseBody(c, SheetBody));
     if ('error' in parsed) return c.json({ error: parsed.error }, 400);
-    const bytes = rowsToXlsx({ columns: parsed.columns, rows: parsed.rows, ...(parsed.title ? { title: parsed.title } : {}) });
+    const bytes = await requestDocuments(c).render({
+      format: 'xlsx',
+      content: { sheets: [{ ...(parsed.title ? { title: parsed.title } : {}), columns: parsed.columns, rows: parsed.rows }] },
+    });
     return fileResponse(bytes, `${parsed.name}.xlsx`, XLSX_CT);
   });
 

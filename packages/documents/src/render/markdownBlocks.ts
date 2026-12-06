@@ -24,15 +24,10 @@ import {
   readRichBlock, splitRichSpans, stripRichSpans,
   type RichAlign, type RichMarks,
 } from '@builderforce/creation-canvas-contract';
+import type { MdBlock } from '@builderforce/document-contract';
 
-export type { RichAlign, RichMarks };
-
-export type MdBlock =
-  | { kind: 'heading'; level: 1 | 2 | 3; text: string; align?: RichAlign }
-  | { kind: 'paragraph'; text: string; align?: RichAlign }
-  | { kind: 'list'; ordered: boolean; items: string[]; align?: RichAlign }
-  | { kind: 'table'; head: string[]; rows: string[][] }
-  | { kind: 'code'; lang: string; text: string };
+// The block model is the documents contract's: a caller that builds its document structurally sends the same blocks.
+export type { MdBlock, RichAlign, RichMarks };
 
 /** One inline run of text with its emphasis flags and its rich marks. */
 export interface MdRun extends RichMarks {

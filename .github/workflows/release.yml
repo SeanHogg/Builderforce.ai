@@ -75,6 +75,7 @@ jobs:
     outputs:
       base: ${{ steps.plan.outputs.base }}
       api: ${{ steps.plan.outputs.api }}
+      documents: ${{ steps.plan.outputs.documents }}
       frontend: ${{ steps.plan.outputs.frontend }}
       verify-frontend: ${{ steps.plan.outputs.verify-frontend }}
       extension: ${{ steps.plan.outputs.extension }}
@@ -1103,6 +1104,36 @@ jobs:
           pnpm --dir ../packages/builderforce-mcp install --frozen-lockfile
           ${{ matrix.run }}
 
+  # The documents Worker (documents/, REL-G015) and the package it hosts. The api's suite excludes packages/documents (its
+  # libraries are not the api's), so its moved suites run here with the Worker's route tests. Installs the same source-linked
+  # siblings the Worker bundles (agent-tools: the extractor; documents: pdf-lib, pptxgenjs, fflate).
+  verify-documents:
+    name: Verify documents Worker
+    runs-on: ubuntu-latest
+    needs: plan
+    if: ${{ needs.plan.outputs.documents == 'true' }}
+    defaults:
+      run:
+        working-directory: documents
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.23.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: ./.github/actions/pnpm-store-cache
+        with:
+          scope: verify-documents
+      - run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir ../packages/documents install --frozen-lockfile
+          pnpm --dir ../packages/agent-tools install --frozen-lockfile
+          pnpm --dir ../packages/code install --frozen-lockfile
+      - run: pnpm run type-check
+      - run: pnpm run test
+
   # The kernel-side packages' OWN suites. `Verify API (vitest)` runs a source-only package's tests only from its `src/`
   # (api/vitest.config.ts builds its include from `sourcePackageRoots`, which is `<pkg>/src`), so a test kept anywhere
   # else never ran in CI: packages/agent-run keeps all of its 65 files under `test/`, which is where the conformance
@@ -1225,8 +1256,8 @@ jobs:
     # After publish-cdn so a release's recorder is public before its API ships. A CDN
     # failure does not hold the API back: ReplayConfigService reads the LIVE manifest,
     # which still names the previous (public) recorder.
-    needs: [plan, verify-api, verify-kernel, publish-cdn, deploy-api-gate]
-    if: ${{ !cancelled() && needs.verify-api.result == 'success' && (needs.verify-kernel.result == 'success' || needs.plan.outputs.kernel == 'false') && needs.plan.outputs.api == 'true' && github.event_name != 'pull_request' && needs.deploy-api-gate.outputs.go == 'true' }}
+    needs: [plan, verify-api, verify-kernel, verify-documents, publish-cdn, deploy-api-gate]
+    if: ${{ !cancelled() && needs.verify-api.result == 'success' && (needs.verify-documents.result == 'success' || needs.plan.outputs.documents == 'false') && (needs.verify-kernel.result == 'success' || needs.plan.outputs.kernel == 'false') && needs.plan.outputs.api == 'true' && github.event_name != 'pull_request' && needs.deploy-api-gate.outputs.go == 'true' }}
     # Binds the job to the `production` GitHub Environment so a required-reviewer rule
     # (or a wait timer, or a branch restriction) can gate the migration + worker deploy
     # WITHOUT another change to this file. Until protection rules are configured on that
@@ -1278,6 +1309,24 @@ jobs:
       # No global Wrangler here: `deploy:worker` runs through `npm run`, which resolves
       # api's own pinned `wrangler` devDependency. A global install was a second,
       # floating copy nothing in this job called.
+      # The documents Worker (documents/wrangler.toml) goes BEFORE the API: the API's DOCUMENTS service binding needs
+      # builderforce-documents to exist when the API goes live (REL-G015). Internal only, no secrets.
+      - name: Deploy documents Worker
+        working-directory: documents
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir ../packages/documents install --frozen-lockfile
+          pnpm --dir ../packages/agent-tools install --frozen-lockfile
+          pnpm --dir ../packages/code install --frozen-lockfile
+          for attempt in 1 2 3; do
+            npm run deploy -- --var "GIT_SHA:${{ github.sha }}" && break
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep 30
+          done
+
       - name: Migrate and deploy API
         working-directory: api
         env:

@@ -89,7 +89,9 @@
       "@builderforce/code/parse": ["../packages/code/src/parse/index.ts"],
       "@builderforce/code/measure": ["../packages/code/src/measure/index.ts"],
       "@builderforce/code-shield": ["../packages/code-shield/src/index.ts"],
-      "@builderforce/sarif": ["../packages/sarif/src/index.ts"]
+      "@builderforce/sarif": ["../packages/sarif/src/index.ts"],
+      "@builderforce/document-contract": ["../packages/document-contract/src/index.ts"],
+      "zod": ["./node_modules/zod"]
     }
   },
   "include": ["src/**/*.ts"],

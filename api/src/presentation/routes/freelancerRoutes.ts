@@ -34,6 +34,7 @@ import { webAuthMiddleware } from '../middleware/webAuthMiddleware';
 import { optionalWebUserId } from '../middleware/webAuthMiddleware';
 import { bumpCacheVersion, getCacheVersion, getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { extractResumeText } from '../../application/career/resumeExtract';
+import { requestDocuments } from '../../application/documents/requestDocuments';
 import { resumeDocumentFromText } from '@builderforce/creation-canvas-contract';
 import {
   readProfileResume,
@@ -815,7 +816,7 @@ export function createFreelancerRoutes(): Hono<HonoEnv> {
     if (tenantId === null) return c.json({ error: 'Resume storage unavailable' }, 503);
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const extracted = await extractResumeText(bytes, { contentType: type, filename: file.name });
+    const extracted = await extractResumeText(bytes, { contentType: type, filename: file.name }, requestDocuments(c));
     if (!extracted.ok) {
       // A scan has no text layer. Say so precisely — the person can convert the file,
       // and the canvas import path can still read it with a model.

@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 import { resolveBindings, formatValue } from './bindingResolver';
 import { fillSlideXml, fillTemplate } from './inPlaceFiller';
+import type { DeckSpec, SlideElement } from '@builderforce/document-contract';
+import { fakeDocumentsPort } from '../documents/fakeDocumentsPort.test-util';
 import { renderGenerativeDeck } from './render/GenerativeRenderer';
+import { buildGenerativeDeckSpec } from './render/generativeDeckSpec';
 import type { DeckData, TokenManifest, ResolvedBindings } from './types';
 
 function emptyData(): DeckData {
@@ -95,39 +98,78 @@ describe('fillTemplate (fflate round-trip)', () => {
   });
 });
 
-describe('renderGenerativeDeck (pptxgenjs smoke)', () => {
-  it('renders a valid .pptx (ZIP magic + Content_Types) for the board layout', async () => {
-    const bytes = await renderGenerativeDeck(emptyData(), 'board');
-    // ZIP magic "PK\x03\x04"
-    expect([bytes[0], bytes[1], bytes[2], bytes[3]]).toEqual([0x50, 0x4b, 0x03, 0x04]);
-    const files = unzipSync(bytes);
-    expect(Object.keys(files)).toContain('[Content_Types].xml');
-  }, 20_000);
+const elementsOf = (deck: DeckSpec) => deck.slides.flatMap((s) => s.elements);
+const chartsOf = (deck: DeckSpec) =>
+  elementsOf(deck).filter((e): e is Extract<SlideElement, { type: 'chart' }> => e.type === 'chart');
+const textsOf = (deck: DeckSpec) =>
+  elementsOf(deck).flatMap((e) => (e.type === 'text' && typeof e.content === 'string' ? [e.content] : []));
+
+describe('buildGenerativeDeckSpec', () => {
+  it('lays the board deck out as a 16x9 deck with the tenant as company', () => {
+    const deck = buildGenerativeDeckSpec(emptyData(), 'board');
+    expect(deck.layout).toBe('LAYOUT_16x9');
+    expect(deck.author).toBe('Builderforce');
+    expect(deck.company).toBe('Acme');
+    // title + Investment, Investment plotted, Deliverables, Quality, Delivery, People, People plotted, AI Impact
+    expect(deck.slides).toHaveLength(9);
+    expect(deck.slides[0]!.background).toBe('4F46E5');
+    expect(textsOf(deck)).toContain('R&D Quarterly Board Review');
+  });
+
+  it('lays the CFO deck out with its own title', () => {
+    const deck = buildGenerativeDeckSpec(emptyData(), 'cfo_devfinops');
+    expect(textsOf(deck)).toContain('CFO / DevFinOps Review');
+    expect(deck.slides).toHaveLength(4);
+  });
 
   /**
    * The module's own doc comment claimed native charts for a long time while
    * `addChart` was never called anywhere in it — a capability asserted in prose
-   * and absent from the package. This asserts the parts exist, not the prose.
+   * and absent from the package. This asserts the chart elements exist, not the prose.
    */
-  it('emits real chart parts when the matrices carry numbers', async () => {
+  it('emits chart elements carrying the tenant numbers when the matrices carry numbers', () => {
     const data = emptyData();
     data.investment.financialsByCategory = [['Platform', '$120,000', '$100,000', '+20%'], ['Growth', '$60,000', '$80,000', '-25%']];
     data.quality.defectAging = [['0-30d', '4'], ['31-90d', '7'], ['90d+', '2']];
     data.people.waterfall = [['Apr', '3', '1', '2', '41'], ['May', '2', '4', '-2', '39']];
 
-    const files = unzipSync(await renderGenerativeDeck(data, 'board'));
-    const charts = Object.keys(files).filter((p) => /^ppt\/charts\/chart\d+\.xml$/.test(p));
-    expect(charts.length).toBeGreaterThanOrEqual(3);
-    // …and the numbers are the tenant's, not a placeholder set.
-    expect(charts.map((p) => strFromU8(files[p]!)).join('')).toContain('120000');
-  }, 30_000);
+    const charts = chartsOf(buildGenerativeDeckSpec(data, 'board'));
+    expect(charts).toHaveLength(3);
+    const byTitle = (title: string) => charts.find((c) => c.options.title === title)!;
 
-  it('says "no data" instead of drawing an axis pair over nothing', async () => {
-    const files = unzipSync(await renderGenerativeDeck(emptyData(), 'board'));
-    // (pptxgenjs always writes the empty `ppt/charts/` folder entries; what must
-    // be absent is a chart PART.)
-    expect(Object.keys(files).filter((p) => /^ppt\/charts\/chart\d+\.xml$/.test(p))).toHaveLength(0);
-    expect(Object.keys(files).filter((p) => /^ppt\/slides\/slide\d+\.xml$/.test(p))
-      .map((p) => strFromU8(files[p]!)).join('')).toContain('no data');
-  }, 30_000);
+    const spend = byTitle('Spend by category');
+    expect(spend.chartType).toBe('bar');
+    expect(spend.data.map((s) => s.name)).toEqual(['Actual', 'Plan']);
+    expect(spend.data[0]).toEqual({ name: 'Actual', labels: ['Platform', 'Growth'], values: [120000, 60000] });
+    expect(spend.options.showLegend).toBe(true);
+    expect(spend.options.barDir).toBe('col');
+
+    const defects = byTitle('Open defects by age');
+    expect(defects.chartType).toBe('bar');
+    expect(defects.data).toEqual([{ name: 'Open', labels: ['0-30d', '31-90d', '90d+'], values: [4, 7, 2] }]);
+    expect(defects.options.showLegend).toBe(false);
+
+    const hires = byTitle('Hires vs departures');
+    expect(hires.chartType).toBe('line');
+    expect(hires.data.map((s) => s.name)).toEqual(['Hires', 'Departures']);
+  });
+
+  it('says "no data" instead of drawing an axis pair over nothing', () => {
+    const deck = buildGenerativeDeckSpec(emptyData(), 'board');
+    expect(chartsOf(deck)).toHaveLength(0);
+    expect(textsOf(deck).some((t) => t.includes('no data'))).toBe(true);
+    expect(textsOf(deck)).toContain('Spend by category — no data');
+  });
+});
+
+describe('renderGenerativeDeck', () => {
+  it('regression: the board deck is rendered through the documents port', async () => {
+    const fake = fakeDocumentsPort({ render: async () => new Uint8Array([9, 8, 7]) });
+    const data = emptyData();
+    const bytes = await renderGenerativeDeck(data, 'board', fake);
+
+    expect(Array.from(bytes)).toEqual([9, 8, 7]);
+    expect(fake.renders).toHaveLength(1);
+    expect(fake.renders[0]!.request).toEqual({ format: 'pptx', content: { slides: buildGenerativeDeckSpec(data, 'board') } });
+  });
 });

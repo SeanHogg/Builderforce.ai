@@ -27,7 +27,9 @@ const API_ROOT = fileURLToPath(new URL('.', import.meta.url));
  */
 // `run-delta` runs in its own `verify-kernel` leg with its own install (its schema test needs ajv-draft-04,
 // which the API never installs).
-const TESTED_BY_THEIR_HOST = new Set(['knowledge-graph-view', 'run-delta']);
+// `documents` runs in the documents Worker's own suite (`documents/vitest.config.ts`): its libraries (pdf-lib, pptxgenjs)
+// are not this install's, which no longer carries them.
+const TESTED_BY_THEIR_HOST = new Set(['knowledge-graph-view', 'run-delta', 'documents']);
 const sourcePackageTests = sourcePackageRoots(REPO_ROOT)
   .filter((root) => !TESTED_BY_THEIR_HOST.has(path.basename(path.dirname(root))))
   .map(

@@ -52,6 +52,7 @@ import {
 } from '../../application/finance/receivables';
 import { describeLadder } from '../../application/finance/collectionsLadder';
 import { renderInvoicePdf } from '../../application/finance/invoicePdf';
+import { requestDocuments } from '../../application/documents/requestDocuments';
 import {
   disconnectMerchant,
   merchantAccount,
@@ -342,7 +343,7 @@ export function createPayableRoutes(db: Db): Hono<HonoEnv> {
    * are looking at two files.
    */
   router.get('/invoices/:reference/pdf', async (c) => {
-    const rendered = await renderInvoicePdf(db, tenant(c), c.req.param('reference'));
+    const rendered = await renderInvoicePdf(db, tenant(c), c.req.param('reference'), requestDocuments(c));
     return rendered ? pdfResponse(rendered) : NO_SUCH_INVOICE();
   });
 
@@ -466,7 +467,7 @@ export function createPublicInvoiceRoutes(db: Db): Hono<HonoEnv> {
   router.get('/pdf', async (c) => {
     const resolved = await invoiceByToken(db, c.req.query('t') ?? '');
     if (!resolved) return Response.json({ error: 'That invoice link is not valid. Ask for a fresh one.' }, { status: 404 });
-    const rendered = await renderInvoicePdf(db, resolved.tenantId, resolved.document.reference);
+    const rendered = await renderInvoicePdf(db, resolved.tenantId, resolved.document.reference, requestDocuments(c));
     return rendered ? pdfResponse(rendered) : NO_SUCH_INVOICE();
   });
 

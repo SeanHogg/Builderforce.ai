@@ -113,6 +113,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
+    "@next/swc-wasm-nodejs": "15.5.29",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/d3-axis": "^3.0.6",

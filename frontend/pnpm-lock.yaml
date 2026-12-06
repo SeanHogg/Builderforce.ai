@@ -221,6 +221,9 @@ importers:
         specifier: ^4.6.6
         version: 4.6.7
     devDependencies:
+      '@next/swc-wasm-nodejs':
+        specifier: 15.5.29
+        version: 15.5.29
       '@testing-library/jest-dom':
         specifier: ^6.9.1
         version: 6.9.1
@@ -1115,6 +1118,9 @@ packages:
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [linux]
+
+  '@next/swc-wasm-nodejs@15.5.29':
+    resolution: {integrity: sha512-UcfY1eGVZ4IZZkv0AoiYsMYnzJjsb75SkqgylNwpeRPK1ICcOozmuZkgjfqNbnPDtvABlmC5eIywl1kV+R9y6Q==}
 
   '@next/swc-win32-arm64-msvc@15.5.29':
     resolution: {integrity: sha512-q4fQFWtR7nH7ZDhU8RIvwNW0S/nHImaZkoOSw7rOXFgoP51HTesm8/8P/w3ACjc9GxqytXj0LZZesykK3arFBw==}
@@ -6434,6 +6440,8 @@ snapshots:
 
   '@next/swc-linux-x64-musl@15.5.29':
     optional: true
+
+  '@next/swc-wasm-nodejs@15.5.29': {}
 
   '@next/swc-win32-arm64-msvc@15.5.29':
     optional: true

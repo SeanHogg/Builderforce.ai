@@ -26,7 +26,6 @@ import { isSkippedDirName, isVcsMetadataName, WORKSPACE_SKIP_DIRS, type SkippedF
 import { isBuilderforceState, listsFile, newWalkState, walkKnowledgeTree } from './knowledgeWalk.js';
 import { slashPath } from './rootRelative.js';
 import { StatWalk } from './statWalk.js';
-import { withDocumentText } from './documents/withDocumentText.js';
 
 /** Root-relative, forward slashes, no leading `./` or `/`, no trailing slash. */
 export function normalizePath(path: string): string {
@@ -222,7 +221,7 @@ export function createFsDirectorySource(opts: FsDirectorySourceOptions): FsDirec
         try { return (await fs.readDirectory(folder ? `${root}/${folder}` : root)).some(([name]) => name === '.git'); } catch { return false; }
     };
 
-    const source: FsDirectorySource = { rootId, title, list, read, listingReport, skippedFolders: () => [...state.skipped], gitRoots: () => [...state.gitRoots].sort(), hasGit, ...(watch ? { watch } : {}) };
-    // pdf/office files are read as bytes and handed to the review as their extracted text (the listing hash stays over the bytes).
-    return withDocumentText(source, (path) => fs.readFile(`${root}/${normalizePath(path)}`));
+    // A host that reads pdf/office files as the text of their content wraps this with `withFsDocumentText` (`@builderforce/agent-tools/documents`):
+    // the extractor stays out of this module, which every Worker imports through the knowledge barrel.
+    return { rootId, title, list, read, listingReport, skippedFolders: () => [...state.skipped], gitRoots: () => [...state.gitRoots].sort(), hasGit, ...(watch ? { watch } : {}) };
 }

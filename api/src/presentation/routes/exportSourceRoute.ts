@@ -16,6 +16,8 @@ import type { DbHandle as Db } from '../../application/shared/dbHandle';
 import { ForbiddenError } from '../../domain/shared/errors';
 import { hasMinRole } from '../../domain/shared/types';
 import { requestDb } from '../../application/shared/dbHandle';
+import type { DocumentsPort } from '../../application/documents/DocumentsPort';
+import { requestDocuments } from '../../application/documents/requestDocuments';
 import {
   exportSourcePath,
   renderExport,
@@ -26,6 +28,16 @@ import {
 } from '../../application/export/exportSource';
 import { planFeatureGate } from '../middleware/insightPlanGate';
 import { legacyAliasNotice } from '../middleware/legacyAlias';
+
+/** The request's port, resolved on first use: csv / html / json exports never touch the documents service, so a request
+ *  for one must not need it configured. */
+function lazyDocuments(c: Context<HonoEnv>): DocumentsPort {
+  return {
+    render: (request, source) => requestDocuments(c).render(request, source),
+    watermark: (bytes, request) => requestDocuments(c).watermark(bytes, request),
+    extract: (bytes, request) => requestDocuments(c).extract(bytes, request),
+  };
+}
 
 /** May the (already authenticated) caller pull this tenant source? */
 export function canPullTenantSource(role: string | null | undefined, source: TenantExportSource): boolean {
@@ -53,7 +65,7 @@ export async function serveExportSource(c: Context<HonoEnv>, source: ExportSourc
   };
 
   if (source.scope === 'platform') {
-    return renderExport(await source.load(base, format), format, now);
+    return renderExport(await source.load(base, format), format, now, lazyDocuments(c));
   }
 
   if (!canPullTenantSource(c.get('role') as string | undefined, source)) {
@@ -68,7 +80,7 @@ export async function serveExportSource(c: Context<HonoEnv>, source: ExportSourc
     tenantId: c.get('tenantId') as number,
     segmentId: c.get('segmentId') as string,
   }, format);
-  return renderExport(result, format, now);
+  return renderExport(result, format, now, lazyDocuments(c));
 }
 
 /**

@@ -54,7 +54,6 @@ export {
     type FsDirectorySource, type FsDirectorySourceOptions, type KnowledgeFs,
 } from './fsDirectorySource.js';
 export { newWalkState, walkKnowledgeTree, type WalkOptions, type WalkPort, type WalkState } from './knowledgeWalk.js';
-export { documentDoc, EXTRACTABLE_DOCUMENT_MEDIA_TYPES, extractDocumentText, withDocumentText } from './documents/index.js';
 export { extractedLogFileName, manifestFileName, migratingRootFiles, analysisPendingFileName, dirtyFileName, replicaFileName, runFileName, runsIndexFileName, snapshotFileName, type KnowledgeFiles } from './fileManifest.js';
 export {
     createReplicaQueue, memoryReplicaPersistence, queuedRootIdOf, relationKey, factKey, fileKey,

@@ -68,7 +68,7 @@ export function affectedBuilds(files, full = false) {
   const sharedBuild = touches('.github', 'scripts', '.nvmrc', '.dockerignore');
   // These consumers compile source aliases and enforce the shared package registry.
   const sharedSource = touches('packages');
-  const api = sharedBuild || sharedSource || touches('api', 'Dockerfile.api', 'infra', 'worker');
+  const api = sharedBuild || sharedSource || touches('api', 'documents', 'Dockerfile.api', 'infra', 'worker');
   const frontend = sharedBuild || sharedSource || touches('Dockerfile.frontend', ...dependencyDirs(['frontend']));
   const distribution = sharedBuild || touches('distribution', 'server.json');
   const extension = frontend || distribution || touches(...dependencyDirs(['clients/vscode']));
@@ -77,6 +77,7 @@ export function affectedBuilds(files, full = false) {
   const cdn = sharedBuild || touches('insights-sdk', 'infra/cdn');
   return {
     api,
+    documents: sharedBuild || sharedSource || touches('documents'),
     frontend,
     'verify-frontend': frontend || touches('clients/chrome'),
     extension,

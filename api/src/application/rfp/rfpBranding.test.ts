@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { unzipSync, strFromU8 } from 'fflate';
-import { renderRfpDocHtml, renderRfpDocPptx, rfpDocSections, rfpDocSlides } from './rfpBranding';
+import type { DeckSpec, RenderRequest, SlideSpec } from '@builderforce/document-contract';
+import { fakeDocumentsPort } from '../documents/fakeDocumentsPort.test-util';
+import { renderRfpDocHtml, renderRfpDocPdf, renderRfpDocPptx, rfpDocSections, rfpDocSlides } from './rfpBranding';
 import type { BrandPalette, RfpResponseBody } from './types';
 
 const palette: BrandPalette = {
@@ -78,24 +79,52 @@ describe('rfpDocSections / rfpDocSlides', () => {
   });
 });
 
+const opts = () => ({
+  title: 'Fundraising pack — Acme',
+  requesterOrgName: 'Lead fund',
+  tenantName: 'Acme',
+  body: sampleBody(),
+  generatedAtIso: '2026-04-01',
+});
+
 describe('renderRfpDocPptx', () => {
-  it('produces a .pptx zip with a title slide plus one slide per section', { timeout: 20_000 }, async () => {
-    const bytes = await renderRfpDocPptx({
-      title: 'Fundraising pack — Acme',
-      requesterOrgName: 'Lead fund',
-      tenantName: 'Acme',
-      body: sampleBody(),
-      generatedAtIso: '2026-04-01',
-    });
-    expect(Array.from(bytes.slice(0, 2))).toEqual([0x50, 0x4b]);
+  it('sends a title slide plus one slide per section as a pptx slides request', async () => {
+    const fake = fakeDocumentsPort();
+    const bytes = await renderRfpDocPptx(opts(), fake);
+    expect(new TextDecoder().decode(bytes)).toBe('fake-pptx');
 
-    const files = unzipSync(bytes);
-    const slideFiles = Object.keys(files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f));
-    expect(slideFiles.length).toBe(7);
+    const request = fake.renders[0]!.request;
+    expect(request.format).toBe('pptx');
+    const deck = (request.content as { slides: DeckSpec }).slides;
+    expect(deck.layout).toBe('LAYOUT_16x9');
+    expect(deck.slides).toHaveLength(1 + rfpDocSlides(sampleBody()).length);
 
-    const xml = slideFiles.map((f) => strFromU8(files[f]!)).join('\n');
-    expect(xml).toContain('Executive summary');
-    expect(xml).toContain('125,000');
-    expect(xml).toContain('FF6B4A');
+    const [title, summary, , investment] = deck.slides;
+    const text = (slide: SlideSpec | undefined) =>
+      (slide?.elements ?? []).flatMap((e) => (e.type === 'text' && typeof e.content === 'string' ? [e.content] : []));
+    expect(title!.background).toBe('FF6B4A');
+    expect(text(title)).toContain('Fundraising pack — Acme');
+    expect(text(title)).toContain('$125,000');
+    expect(text(summary)).toContain('Executive summary');
+
+    const tables = investment!.elements.filter((e) => e.type === 'table');
+    expect(tables.length).toBeGreaterThan(0);
+    const header = (tables[0] as { rows: Array<Array<{ options?: Record<string, unknown> }>> }).rows[0]![0]!;
+    expect(header.options?.fill).toEqual({ color: '0E7490' });
+    expect(JSON.stringify(deck)).not.toContain('#');
+  });
+
+  it('regression: the rfp proposal pdf and pptx are rendered through the documents port', async () => {
+    const fake = fakeDocumentsPort();
+    const pdf = await renderRfpDocPdf(opts(), fake);
+    await renderRfpDocPptx(opts(), fake);
+    expect(new TextDecoder().decode(pdf)).toBe('fake-pdf');
+    expect(fake.renders.map((r) => r.request.format)).toEqual(['pdf', 'pptx']);
+
+    const pdfRequest = fake.renders[0]!.request as Extract<RenderRequest, { format: 'pdf' }>;
+    expect(pdfRequest.content).toEqual({ blocks: rfpDocSections(sampleBody()) });
+    expect(pdfRequest.badge).toEqual({ label: 'Quoted price', value: '$125,000' });
+    expect(pdfRequest.theme).toEqual({ accent: '#ff6b4a', secondary: '#0e7490' });
+    expect(pdfRequest.subtitle).toBe('Prepared for Lead fund by Acme');
   });
 });

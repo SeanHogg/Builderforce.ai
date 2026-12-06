@@ -12,6 +12,7 @@ import { exportSourceHandler } from './exportSourceRoute';
 import type { HonoEnv } from '../../env';
 import type { ExportFormat, PlatformExportSource, TenantExportSource } from '../../application/export/exportSource';
 import { TenantRole } from '../../domain/shared/types';
+import { fakeDocumentsPort } from '../../application/documents/fakeDocumentsPort.test-util';
 
 const seen: Array<{ tenantId?: number; year?: string; days?: string; format: ExportFormat }> = [];
 
@@ -89,5 +90,22 @@ describe('exportSourceHandler — one adapter for every historical export path',
     const res = await app('viewer', (r) => r.get('/ops', exportSourceHandler(platformSource))).request('/ops', {}, {});
     expect(res.status).toBe(200);
     expect(await res.text()).toBe('"b"\n"2"');
+  });
+
+  it('regression: an xlsx source download is rendered by the request’s documents port', async () => {
+    const fake = fakeDocumentsPort();
+    const xlsxSource: TenantExportSource = { ...tenantSource, id: 'test.xlsx', formats: ['xlsx'] };
+    const router = app('manager', (r) => r.get('/x', exportSourceHandler(xlsxSource)));
+    const published = new Hono<HonoEnv>();
+    published.use('*', async (c, next) => { c.set('documents', fake); await next(); });
+    published.route('/', router);
+    const res = await published.request('/x', {}, {});
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename="report-x.xlsx"');
+    expect(await res.text()).toBe('fake-xlsx');
+    expect(fake.renders[0]!.request).toEqual({
+      format: 'xlsx',
+      content: { sheets: [{ title: 'report-x', columns: ['a'], rows: [[1]] }] },
+    });
   });
 });

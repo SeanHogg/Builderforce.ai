@@ -60,6 +60,8 @@
       "@seanhogg/builderforce-mcp/policy": ["../packages/builderforce-mcp/src/policy.ts"],
       "@builderforce/code-shield": ["../packages/code-shield/src/index.ts"],
       "@builderforce/sarif": ["../packages/sarif/src/index.ts"],
+      "@builderforce/asset-limits": ["../packages/asset-limits/src/index.ts"],
+      "@builderforce/document-contract": ["../packages/document-contract/src/index.ts"],
       "@seanhogg/builderforce-agents/plugin-sdk": ["./src/plugin-sdk/index.ts"],
       "@seanhogg/builderforce-agents/plugin-sdk/*": ["./src/plugin-sdk/*.ts"],
       "@seanhogg/builderforce-agents/plugin-sdk/account-id": ["./src/plugin-sdk/account-id.ts"],

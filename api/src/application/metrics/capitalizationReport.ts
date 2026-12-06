@@ -29,7 +29,7 @@
  */
 
 import type { AllocationHistory, AllocationInsights } from '../insights/allocationInsights';
-import type { XlsxCell } from '../office/xlsxWriter';
+import type { XlsxCell } from '@builderforce/document-contract';
 import type { ExportTable } from '../export/exportSource';
 
 /** Round a nullable number to `dp` decimals, or null for null. Kept NUMERIC (not

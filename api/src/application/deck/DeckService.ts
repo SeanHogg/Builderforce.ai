@@ -9,6 +9,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
+import type { DocumentsPort } from '../documents/DocumentsPort';
 import { generatedDecks } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { assembleDeckData, currentQuarter } from './dataSources';
@@ -29,6 +30,7 @@ export async function renderDeckBytes(
   template: DeckTemplateRecord,
   data: DeckData,
   mode: 'generative' | 'fill',
+  documents: DocumentsPort,
 ): Promise<{ bytes: Uint8Array; warnings: string[] }> {
   const resolved = resolveBindings(template.manifest, data);
 
@@ -45,7 +47,7 @@ export async function renderDeckBytes(
 
   // generative
   const archetype = template.archetype === 'cfo_devfinops' ? 'cfo_devfinops' : 'board';
-  const bytes = await renderGenerativeDeck(data, archetype);
+  const bytes = await renderGenerativeDeck(data, archetype, documents);
   return { bytes, warnings: resolved.warnings };
 }
 
@@ -54,7 +56,7 @@ export async function renderDeckBytes(
  * uploaded binary; `mode='generative'` renders our branded layout (works for the
  * built-in board/CFO templates with no binary). Persists + returns the bytes.
  */
-export async function generateDeck(db: Db, env: Env, input: GenerateDeckInput): Promise<GenerateDeckResult> {
+export async function generateDeck(db: Db, env: Env, input: GenerateDeckInput, documents: DocumentsPort): Promise<GenerateDeckResult> {
   const quarter = input.quarter || currentQuarter(Date.now());
 
   const template = input.templateId
@@ -67,7 +69,7 @@ export async function generateDeck(db: Db, env: Env, input: GenerateDeckInput): 
   const mode = input.mode === 'fill' && !template.r2Key ? 'generative' : input.mode;
 
   const data = await assembleDeckData(db, env, input.tenantId, quarter);
-  const { bytes, warnings } = await renderDeckBytes(env, template, data, mode);
+  const { bytes, warnings } = await renderDeckBytes(env, template, data, mode, documents);
 
   // Persist the record + the rendered .pptx in R2 (best-effort storage).
   const rows = (await db.insert(generatedDecks).values({

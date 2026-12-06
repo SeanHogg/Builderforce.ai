@@ -220,6 +220,14 @@ name = "builderforce-media-render"
 binding = "UPLOADS"
 bucket_name = "builderforce-uploads"
 
+# The documents Worker (documents/wrangler.toml, docs/specs/documents-service.md): every render, watermark and text
+# extraction goes through this binding (`DocumentsPort`), so this bundle carries no unpdf, pdf-lib, pptxgenjs or jszip.
+# Internal only — the binding is the credential. `builderforce-documents` must exist before this Worker deploys
+# (release.yml deploys it first).
+[[services]]
+binding = "DOCUMENTS"
+service = "builderforce-documents"
+
 # Public CDN (`https://cdn.builderforce.ai`) for session-replay assets (PRD 33 D5,
 # 33 §8 S2). Bucket `builderforce-cdn` is served on the custom domain
 # `cdn.builderforce.ai` by R2 itself — Cloudflare's edge caches it, and serving

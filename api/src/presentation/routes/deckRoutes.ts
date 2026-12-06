@@ -25,6 +25,7 @@ import { listTemplates, createTemplateFromUpload, deleteTemplate } from '../../a
 import { generateDeck, loadDeckWarnings, loadGeneratedDeck } from '../../application/deck/DeckService';
 import type { DeckMode } from '../../application/deck/types';
 import { isKeyOwnedByTenant } from '../../domain/shared/r2Keys';
+import { requestDocuments } from '../../application/documents/requestDocuments';
 import { parseBody, z } from './requestBody';
 
 /** `name` / `sourceKey` stay optional so "name and sourceKey are required" still
@@ -93,7 +94,7 @@ export function createDeckRoutes(db: Db): Hono<HonoEnv> {
     try {
       const result = await generateDeck(db, c.env as Env, {
         tenantId, userId, mode, templateId: body.templateId ?? undefined, quarter: body.quarter ?? undefined,
-      });
+      }, requestDocuments(c));
       return c.json({ deckId: result.deckId, filename: result.filename, warnings: result.warnings, downloadUrl: `/api/decks/${result.deckId}/download` }, 201);
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'generation failed' }, 400);
@@ -108,7 +109,7 @@ export function createDeckRoutes(db: Db): Hono<HonoEnv> {
     const quarter = c.req.query('quarter') || undefined;
     const mode: DeckMode = c.req.query('mode') === 'fill' ? 'fill' : 'generative';
     try {
-      const result = await generateDeck(db, c.env as Env, { tenantId, userId, mode, templateId, quarter });
+      const result = await generateDeck(db, c.env as Env, { tenantId, userId, mode, templateId, quarter }, requestDocuments(c));
       const res = pptxResponse(result.bytes, result.filename);
       // The deck id travels with the binary so the caller can go and READ the
       // warnings. Before this it could only learn there were `n` of them and

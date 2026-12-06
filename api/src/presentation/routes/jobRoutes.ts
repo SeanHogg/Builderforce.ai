@@ -33,6 +33,7 @@ import {
 } from '../../infrastructure/database/schema';
 import { masterResumeRevision } from '@builderforce/creation-canvas-contract';
 import { extractResumeText } from '../../application/career/resumeExtract';
+import { requestDocuments } from '../../application/documents/requestDocuments';
 import { jobDocumentFromText } from '../../application/career/jobDocument';
 import { compareResumeToJob, tailorResume } from '../../application/career/jobMatch';
 import { readProfileResume, resolvePersonalTenantId } from '../../application/resume/profileResume';
@@ -453,7 +454,7 @@ export function createJobRoutes(): Hono<HonoEnv> {
       if (file.size > JOB_EXTRACT_MAX_BYTES) return c.json({ error: 'File too large (max 10MB)' }, 413);
       const extracted = await extractResumeText(new Uint8Array(await file.arrayBuffer()), {
         contentType: file.type, filename: file.name,
-      });
+      }, requestDocuments(c));
       if (!extracted.ok) return c.json({ error: extracted.message, code: extracted.code }, 422);
       text = extracted.text;
     } else {

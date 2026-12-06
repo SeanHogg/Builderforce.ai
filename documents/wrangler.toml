@@ -1,0 +1,40 @@
+# builderforce-documents — the documents Worker (docs/specs/documents-service.md, REL-G015).
+#
+# Renders (.docx/.pdf/.xlsx/.pptx), watermarks and extracts documents for the API, so the API
+# bundle carries none of unpdf (pdf.js), pdf-lib, pptxgenjs or jszip. INTERNAL ONLY: no route,
+# no custom domain and no workers.dev hostname — the only way in is the API's `DOCUMENTS`
+# service binding (api/wrangler.toml), which is free within the account and needs no auth hop.
+#
+# Deploy BEFORE the API (release.yml): the API's binding needs this Worker to exist.
+name = "builderforce-documents"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat", "enable_request_signal"]
+workers_dev = false
+
+# Bundles through documents/tsconfig.json paths for every file — see api/wrangler.toml and rule 10 of
+# scripts/check-source-package-graph.mjs.
+tsconfig = "tsconfig.json"
+
+# Source maps are NOT uploaded (the API's reason: the 15 MiB gzipped cap; kept identical so the two bundle alike).
+upload_source_maps = false
+
+# Same posture as the API: invocation logs on, sampled traces off.
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+persist = true
+invocation_logs = true
+
+[observability.traces]
+enabled = false
+persist = true
+head_sampling_rate = 1
+
+[dev]
+port = 8788
+local_protocol = "http"

@@ -82,6 +82,7 @@ import {
   triageDealFlow,
 } from '../../application/sales/revenueIntelligence';
 import { readDataRoomDocument } from '../../application/investor/dataRoomSharing';
+import { requestDocuments } from '../../application/documents/requestDocuments';
 import type { RfpGenerateDeps } from '../../application/rfp/rfpService';
 import type { TaskService } from '../../application/task/TaskService';
 import type { ToolService } from '../../application/tools/ToolService';
@@ -454,6 +455,7 @@ export function createPublicInvestorRoutes(db: Db): Hono<HonoEnv> {
       c.env as Env,
       derivedTokenFor(token, Math.floor(roomId)),
       c.req.param('documentId'),
+      requestDocuments(c),
     );
     // `no-store` (the default): a watermarked room's documents must not sit in a
     // shared cache — the stamp names one recipient, and a cached copy would hand

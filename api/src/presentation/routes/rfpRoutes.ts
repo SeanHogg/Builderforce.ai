@@ -41,6 +41,7 @@ import type { ToolService } from '../../application/tools/ToolService';
 import type { AuditRunner } from '../../application/tools/AuditRunner';
 import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
+import { requestDocuments } from '../../application/documents/requestDocuments';
 import { parseOptionalBody, z, zNumberLike } from './requestBody';
 
 const SHORT_TTL = { kvTtlSeconds: 120, l1TtlMs: 15_000 };
@@ -267,9 +268,9 @@ export function createRfpRoutes(db: Db, toolService: ToolService, auditRunner: A
     };
     const name = (request?.title ?? 'proposal').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'proposal';
     if (format === 'pptx') {
-      return downloadResponse(await renderRfpDocPptx(opts), { filename: `${name}-proposal.pptx`, contentType: 'pptx' });
+      return downloadResponse(await renderRfpDocPptx(opts, requestDocuments(c)), { filename: `${name}-proposal.pptx`, contentType: 'pptx' });
     }
-    return downloadResponse(renderRfpDocPdf(opts), { filename: `${name}-proposal.pdf`, contentType: 'pdf' });
+    return downloadResponse(await renderRfpDocPdf(opts, requestDocuments(c)), { filename: `${name}-proposal.pdf`, contentType: 'pdf' });
   });
 
   // Poll the deep `architecture-analysis` run the freshness gate fired, and

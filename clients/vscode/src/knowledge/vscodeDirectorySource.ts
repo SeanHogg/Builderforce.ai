@@ -10,6 +10,7 @@
  */
 
 import { createFsDirectorySource, type FsDirectorySource, type FsDirectorySourceOptions, type KnowledgeFs } from "@builderforce/agent-tools/knowledge";
+import { withFsDocumentText } from "@builderforce/agent-tools/documents";
 import { CONTENT_HASH_RULE, DEFAULT_MAX_FILE_BYTES, type HashCache } from "@seanhogg/builderforce-memory/knowledge";
 import { EDITOR_WORKSPACE_SKIP_DIRS } from "../workspace/hostSkipDirs";
 import { nestedFolderMatcher, nestedFolderRels, pathKey, type WorkspaceFolderRef } from "./knowledgeRoots";
@@ -98,9 +99,14 @@ function withoutNestedFolders(fs: KnowledgeFs, rootPath: string, folders: () => 
 export function createDirectorySource(opts: DirectorySourceOptions): FsDirectorySource {
   const { yieldEvery, yieldDelay, workspaceFolders, ...rest } = opts;
   const nested = workspaceFolders ? withoutNestedFolders(rest.fs, rest.rootPath, workspaceFolders) : undefined;
+  const fs = nested ? nested.fs : rest.fs;
   const walked = withEventLoopYield(
     // The hash and its rule go together: the stat manifest never reuses a hash made under another rule.
-    createFsDirectorySource({ ...rest, ...(nested ? { fs: nested.fs } : {}), skipDirs: EDITOR_WORKSPACE_SKIP_DIRS, hash: nodeContentHash, hashRule: CONTENT_HASH_RULE, skipHashAbove: rest.skipHashAbove ?? DEFAULT_MAX_FILE_BYTES }),
+    // pdf/office files are read as the text of their content (the listing hash stays over the bytes).
+    withFsDocumentText(
+      createFsDirectorySource({ ...rest, fs, skipDirs: EDITOR_WORKSPACE_SKIP_DIRS, hash: nodeContentHash, hashRule: CONTENT_HASH_RULE, skipHashAbove: rest.skipHashAbove ?? DEFAULT_MAX_FILE_BYTES }),
+      fs, rest.rootPath,
+    ),
     yieldEvery ?? EVENT_LOOP_YIELD_EVERY,
     yieldDelay ?? eventLoopYield,
   );

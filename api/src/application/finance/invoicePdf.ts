@@ -31,10 +31,12 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { tenants } from '../../infrastructure/database/schema';
-import type { MdBlock } from '../office/markdownBlocks';
-import { renderPdf } from '../office/pdfWriter';
+import type { MdBlock, RenderRequest } from '@builderforce/document-contract';
+import type { DocumentsPort } from '../documents/DocumentsPort';
 import { DEFAULT_TENANT_PALETTE, normalizePalette } from '../rfp/rfpBranding';
 import { invoiceDocument, type PublicInvoiceDocument } from './receivables';
+
+type PdfRenderRequest = Extract<RenderRequest, { format: 'pdf' }>;
 
 /** Who the invoice is FROM, as the paper must state it. */
 export interface InvoiceIssuer {
@@ -159,13 +161,29 @@ async function issuerFor(db: Db, tenantId: number): Promise<InvoiceIssuer> {
  * an exception type here would be a third vocabulary for "not found" in a module
  * that has two.
  */
-export async function renderInvoicePdf(db: Db, tenantId: number, reference: string): Promise<RenderedInvoice | null> {
+export async function renderInvoicePdf(
+  db: Db,
+  tenantId: number,
+  reference: string,
+  documents: DocumentsPort,
+): Promise<RenderedInvoice | null> {
   const document = await invoiceDocument(db, tenantId, reference);
   if (!document) return null;
   const issuer = await issuerFor(db, tenantId);
 
-  const bytes = renderPdf({
-    blocks: invoiceBlocks(document, issuer),
+  const bytes = await documents.render(invoicePdfRequest(document, issuer));
+
+  // The reference can carry a slash or a space; a filename cannot carry the first
+  // and should not carry the second.
+  const safe = document.reference.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 64) || 'invoice';
+  return { bytes, filename: `invoice-${safe}.pdf` };
+}
+
+/** The render request for one invoice. Pure, so the request (the api's job) is testable without a db or a service. */
+export function invoicePdfRequest(document: PublicInvoiceDocument, issuer: InvoiceIssuer): PdfRenderRequest {
+  return {
+    format: 'pdf',
+    content: { blocks: invoiceBlocks(document, issuer) },
     title: `Invoice ${document.reference}`,
     subtitle: `From ${issuer.name} to ${document.customerName}`,
     // The headline figure is what is STILL OWED, not the total — the reader of a
@@ -174,10 +192,5 @@ export async function renderInvoicePdf(db: Db, tenantId: number, reference: stri
     badge: { label: document.outstanding > 0 ? 'Amount due' : 'Settled', value: money(document.outstanding, document.currency) },
     footer: `Invoice ${document.reference} · ${issuer.name} · Due ${day(document.dueAtISO)}`,
     theme: { accent: issuer.accent, secondary: issuer.secondary },
-  });
-
-  // The reference can carry a slash or a space; a filename cannot carry the first
-  // and should not carry the second.
-  const safe = document.reference.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 64) || 'invoice';
-  return { bytes, filename: `invoice-${safe}.pdf` };
+  };
 }

@@ -17,13 +17,10 @@
 
 import { zipSync, strToU8 } from 'fflate';
 import { escapeHtml } from '@builderforce/creation-canvas-contract';
+import { MAX_XLSX_COLUMNS, MAX_XLSX_ROWS, MAX_XLSX_SHEETS, type XlsxCell } from '@builderforce/document-contract';
 
-/** Excel's own ceilings are 1,048,576 × 16,384; these are the canvas's, chosen so
- * one object cannot turn into an unbounded render inside a Worker. */
-export const MAX_XLSX_ROWS = 50_000;
-export const MAX_XLSX_COLUMNS = 256;
-
-export type XlsxCell = string | number | boolean | null;
+// The caps and the cell type are the documents contract's (one owner, shared with the api's pre-checks).
+export type { XlsxCell };
 
 function esc(value: string): string {
   // Control characters are not representable in XML 1.0 and make Excel refuse
@@ -53,10 +50,6 @@ function cellXml(reference: string, value: XlsxCell, style: number): string {
   if (typeof value === 'number' && Number.isFinite(value)) return `<c ${attributes}><v>${value}</v></c>`;
   return `<c ${attributes} t="inlineStr"><is><t xml:space="preserve">${esc(String(value))}</t></is></c>`;
 }
-
-/** Excel's own ceiling on sheets is memory-bound; this one keeps a single export
- *  from turning into an unbounded render inside a Worker. */
-export const MAX_XLSX_SHEETS = 16;
 
 function contentTypes(sheetCount: number): string {
   const overrides = Array.from({ length: sheetCount }, (_, i) =>

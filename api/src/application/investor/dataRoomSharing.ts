@@ -58,7 +58,9 @@ import {
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { recordActivity, SYSTEM_ACTOR, type ActorIdentity } from '../activity/activityLog';
 import { hashShareToken, mintShareToken, shareGrantState } from '../security/shareToken';
-import { WatermarkError, canWatermark, watermarkDocument } from '../security/documentWatermark';
+import { canWatermark } from '@builderforce/document-contract';
+import type { DocumentsPort } from '../documents/DocumentsPort';
+import { stampDataRoomDocument } from './dataRoomWatermark';
 import { loadAndDecryptArtifact } from '../artifacts/artifactStore';
 import { sendTemplatedDocument } from '../legal/templateSigning';
 import { StatusError } from '../../domain/shared/errors';
@@ -753,6 +755,7 @@ export async function readDataRoomDocument(
   env: Env,
   token: string,
   documentId: string,
+  documents: DocumentsPort,
 ): Promise<DataRoomFile> {
   const resolution = await resolveDataRoomShare(db, env, token, { log: false });
   if (resolution.outcome !== 'ok') {
@@ -802,9 +805,7 @@ export async function readDataRoomDocument(
   let bytes = artifact.bytes;
   let stamped = false;
   if (share.watermark) {
-    const result = await watermarkDocument(bytes, mime, share.watermarkLabel ?? share.recipientEmail ?? 'recipient', share.roomName);
-    bytes = result.bytes;
-    stamped = result.outcome === 'stamped';
+    ({ bytes, stamped } = await stampDataRoomDocument(documents, bytes, mime, share));
   }
 
   await recordActivity(env, db, {

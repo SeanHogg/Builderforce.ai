@@ -19,21 +19,16 @@
 import { strFromU8, Unzip, UnzipInflate, UnzipPassThrough, unzipSync } from 'fflate';
 import { DEFAULT_MAX_FILE_BYTES } from '@seanhogg/builderforce-memory/knowledge';
 
-export const PDF_MEDIA_TYPE = 'application/pdf';
-export const DOCX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-export const XLSX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-export const PPTX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
-export const ODT_MEDIA_TYPE = 'application/vnd.oasis.opendocument.text';
-export const ODS_MEDIA_TYPE = 'application/vnd.oasis.opendocument.spreadsheet';
-export const ODP_MEDIA_TYPE = 'application/vnd.oasis.opendocument.presentation';
+import {
+    DOCX_MEDIA_TYPE, EXTRACTABLE_DOCUMENT_MEDIA_TYPES, isExtractableDocumentType, ODP_MEDIA_TYPE, ODS_MEDIA_TYPE, ODT_MEDIA_TYPE,
+    PDF_MEDIA_TYPE, PPTX_MEDIA_TYPE, XLSX_MEDIA_TYPE,
+} from './documentMediaTypes.js';
 
-/** The ONE list of media types this module can extract text from. Legacy msword/ms-excel/ms-powerpoint are NOT here: they stay assets. */
-export const EXTRACTABLE_DOCUMENT_MEDIA_TYPES: readonly string[] = [
-    PDF_MEDIA_TYPE, DOCX_MEDIA_TYPE, XLSX_MEDIA_TYPE, PPTX_MEDIA_TYPE, ODT_MEDIA_TYPE, ODS_MEDIA_TYPE, ODP_MEDIA_TYPE,
-];
-
-export const isExtractableDocumentType = (mediaType: string): boolean =>
-    EXTRACTABLE_DOCUMENT_MEDIA_TYPES.includes(mediaType.trim().toLowerCase());
+// The media types and the extractable list are owned by documentMediaTypes.ts (pure, so the documents pack does not pull pdf.js).
+export {
+    DOCX_MEDIA_TYPE, EXTRACTABLE_DOCUMENT_MEDIA_TYPES, isExtractableDocumentType, ODP_MEDIA_TYPE, ODS_MEDIA_TYPE, ODT_MEDIA_TYPE,
+    PDF_MEDIA_TYPE, PPTX_MEDIA_TYPE, XLSX_MEDIA_TYPE,
+};
 
 /** A zip entry declaring more than this once inflated is not read. */
 export const MAX_ENTRY_BYTES = 8 * 1024 * 1024;

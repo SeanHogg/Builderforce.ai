@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "lib": ["ES2022", "DOM"],
+    "declaration": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "@builderforce/document-contract": ["../document-contract/src/index.ts"],
+      "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],
+      "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
+      "@builderforce/agent-tools/documents": ["../agent-tools/src/documents.ts"],
+      "@builderforce/code/walk": ["../code/src/walk/index.ts"],
+      "@seanhogg/builderforce-memory/*": ["../agent-tools/node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts", "../agent-tools/node_modules/@seanhogg/builderforce-memory/dist/*/index.js"],
+      "zod": ["../document-contract/node_modules/zod"]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

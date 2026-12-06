@@ -1,0 +1,29 @@
+{
+  "name": "builderforce-documents",
+  "version": "2026.12.1",
+  "private": true,
+  "type": "module",
+  "description": "The documents Worker (docs/specs/documents-service.md): renders, watermarks and extracts documents for the api over a service binding. No public endpoint.",
+  "scripts": {
+    "dev": "wrangler dev --port 8788",
+    "deploy": "wrangler deploy",
+    "type-check": "tsc --noEmit",
+    "check:source-package-graph": "node ../scripts/check-source-package-graph.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@seanhogg/builderforce-memory": "^2026.10.99",
+    "fflate": "^0.8.2",
+    "hono": "^4.13.16",
+    "pdf-lib": "^1.17.1",
+    "pptxgenjs": "^3.12.0",
+    "unpdf": "^1.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260305.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.157.0"
+  }
+}

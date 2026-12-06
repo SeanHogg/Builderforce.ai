@@ -23,6 +23,8 @@
       "@builderforce/code-shield": ["../code-shield/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/sarif": ["../sarif/src/index.ts"],
+      "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],
+      "@builderforce/document-contract": ["../document-contract/src/index.ts"],
       "@builderforce/agent-tools": ["../agent-tools/src/index.ts"],
       "@builderforce/learned-routing": ["../learned-routing/src/index.ts"],
       "@builderforce/model-catalog": ["../model-catalog/src/index.ts"],

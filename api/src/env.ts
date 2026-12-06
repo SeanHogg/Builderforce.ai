@@ -1,6 +1,7 @@
 import type { TenantRole } from './domain/shared/types';
 import type { Db } from './infrastructure/database/connection';
 import type { MachineSubject } from './infrastructure/auth/machineSubject';
+import type { DocumentsPort } from './application/documents/DocumentsPort';
 
 /** Cloudflare Worker environment bindings for the API worker. */
 export interface Env {
@@ -288,6 +289,11 @@ export interface Env {
 
   /** R2 bucket for file uploads. */
   UPLOADS?: R2Bucket;
+
+  /** Service binding to the `builderforce-documents` Worker (`[[services]] binding = "DOCUMENTS"`): every render,
+   *  watermark and text extraction goes through it (docs/specs/documents-service.md), so this Worker bundles no document
+   *  library. Reached only via `buildDocumentsPort` -> `DocumentsPort`; deployed BEFORE this Worker. */
+  DOCUMENTS: Fetcher;
 
   /** The public CDN bucket (`builderforce-cdn`, `[[r2_buckets]] binding = "CDN"`): the
    *  preview origins serve the mirrored .NET runtime bundle from it (`dotnetBundleRoute`). */
@@ -907,6 +913,11 @@ export interface Vars {
    * import. Absent on unauthenticated paths, so callers must fall back.
    */
   db?: Db;
+  /**
+   * The request's documents port (render, watermark, extract), published for every request by the middleware in
+   * `index.ts` (`buildDocumentsPort`). Read through `requestDocuments(c)`; a test publishes a fake the same way.
+   */
+  documents?: DocumentsPort;
   /**
    * The `connections` row an xAPI request authenticated with, set by
    * `createLrsAuthMiddleware`. Present only under `/xapi/*`, and only when the

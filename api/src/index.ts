@@ -78,6 +78,7 @@ import { createDashboardPinsRoutes } from './presentation/routes/dashboardPinsRo
 import { createFinopsRoutes }      from './presentation/routes/finopsRoutes';
 import { createDeckRoutes }        from './presentation/routes/deckRoutes';
 import { createExportRoutes }      from './presentation/routes/exportRoutes';
+import { buildDocumentsPort }      from './buildDocumentsPort';
 import { createAlertRoutes }       from './presentation/routes/alertRoutes';
 import { createInnovationRoutes }  from './presentation/routes/innovationRoutes';
 import { createSeamRoutes }        from './presentation/routes/seamRoutes';
@@ -520,6 +521,13 @@ export function buildApp(env: Env): Hono<HonoEnv> {
   }, next));
 
   app.use('*', corsMiddleware);
+
+  // The documents port (render / watermark / extract over `env.DOCUMENTS`), published once per request so a route reads
+  // it through `requestDocuments(c)` and never names the service-binding client.
+  app.use('*', (c, next) => {
+    c.set('documents', buildDocumentsPort(c.env));
+    return next();
+  });
 
   // Live container-preview ingress (Replit-parity phase 2, flag-gated). A request on
   // `preview.builderforce.ai` is proxied (HTTP + WebSocket) through the run's container

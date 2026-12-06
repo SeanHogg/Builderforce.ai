@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { unzipSync, strFromU8 } from 'fflate';
+import { fakeDocumentsPort } from '../documents/fakeDocumentsPort.test-util';
 import {
   EXPORT_FORMATS,
   renderExport,
@@ -25,37 +25,60 @@ const RESULT: ExportResult = {
 };
 
 describe('serializeExport — the ONE serialiser every source goes through', () => {
-  it('csv quotes every cell, doubles inner quotes, renders dates as ISO and objects as JSON', () => {
-    const csv = serializeExport(RESULT, 'csv', 0) as string;
+  const documents = fakeDocumentsPort();
+
+  it('csv quotes every cell, doubles inner quotes, renders dates as ISO and objects as JSON', async () => {
+    const csv = await serializeExport(RESULT, 'csv', 0, documents) as string;
     const [header, first, second] = csv.split('\n');
     expect(header).toBe('"name","amount","when","meta"');
     expect(first).toBe('"Payments, ""v2""","12.5","2026-10-17T00:00:00.000Z","{""a"":1}"');
     expect(second).toBe('"","0","",""');
   });
 
-  it('html escapes markup and titles the document', () => {
-    const html = serializeExport({ ...RESULT, table: { columns: ['x'], rows: [['<b>&</b>']] } }, 'html', 0) as string;
+  it('html escapes markup and titles the document', async () => {
+    const html = await serializeExport({ ...RESULT, table: { columns: ['x'], rows: [['<b>&</b>']] } }, 'html', 0, documents) as string;
     expect(html).toContain('<title>Demo</title>');
     expect(html).toContain('&lt;b&gt;&amp;&lt;/b&gt;');
   });
 
-  it('xlsx writes one sheet from the table, or one per supplied sheet', () => {
-    const one = unzipSync(serializeExport(RESULT, 'xlsx', 0) as Uint8Array);
-    expect(Object.keys(one)).toContain('xl/worksheets/sheet1.xml');
-    expect(Object.keys(one)).not.toContain('xl/worksheets/sheet2.xml');
+  it('xlsx sends one sheet from the table, or one per supplied sheet', async () => {
+    const fake = fakeDocumentsPort();
+    await serializeExport(RESULT, 'xlsx', 0, fake);
+    expect(fake.renders[0]!.request).toEqual({
+      format: 'xlsx',
+      content: { sheets: [{
+        title: 'Demo',
+        columns: ['name', 'amount', 'when', 'meta'],
+        rows: [['Payments, "v2"', 12.5, '2026-10-17T00:00:00.000Z', '{"a":1}'], [null, 0, null, null]],
+      }] },
+    });
 
-    const two = unzipSync(serializeExport({
+    await serializeExport({
       ...RESULT,
       sheets: [{ title: 'A', columns: ['a'], rows: [[1]] }, { title: 'B', columns: ['b'], rows: [[2]] }],
-    }, 'xlsx', 0) as Uint8Array);
-    const workbook = strFromU8(two['xl/workbook.xml']!);
-    expect(workbook).toContain('name="A"');
-    expect(workbook).toContain('name="B"');
+    }, 'xlsx', 0, fake);
+    expect(fake.renders[1]!.request).toEqual({
+      format: 'xlsx',
+      content: { sheets: [{ title: 'A', columns: ['a'], rows: [[1]] }, { title: 'B', columns: ['b'], rows: [[2]] }] },
+    });
   });
 
-  it('json is the source snapshot when given, else a generic { columns, rows } envelope', () => {
-    expect(JSON.parse(serializeExport({ ...RESULT, json: { members: [1] } }, 'json', 0) as string)).toEqual({ members: [1] });
-    const generic = JSON.parse(serializeExport(RESULT, 'json', 0) as string);
+  it('regression: xlsx exports are rendered by the documents port', async () => {
+    const fake = fakeDocumentsPort();
+    const bytes = await serializeExport(RESULT, 'xlsx', 0, fake);
+    expect(fake.renders).toHaveLength(1);
+    expect(bytes).toEqual(new TextEncoder().encode('fake-xlsx'));
+  });
+
+  it('regression: csv, html and json never call the documents port', async () => {
+    const fake = fakeDocumentsPort();
+    for (const format of ['csv', 'html', 'json'] as const) await serializeExport(RESULT, format, 0, fake);
+    expect(fake.renders).toHaveLength(0);
+  });
+
+  it('json is the source snapshot when given, else a generic { columns, rows } envelope', async () => {
+    expect(JSON.parse(await serializeExport({ ...RESULT, json: { members: [1] } }, 'json', 0, documents) as string)).toEqual({ members: [1] });
+    const generic = JSON.parse(await serializeExport(RESULT, 'json', 0, documents) as string);
     expect(generic.columns).toEqual(['name', 'amount', 'when', 'meta']);
     expect(generic.generatedAt).toBe('1970-01-01T00:00:00.000Z');
   });
@@ -71,15 +94,15 @@ describe('resolveExportFormat', () => {
 });
 
 describe('renderExport / downloadResponse — the one download response', () => {
-  it('names the file from the stem + format and saves it as an attachment, uncached', () => {
-    const res = renderExport(RESULT, 'csv', 0);
+  it('names the file from the stem + format and saves it as an attachment, uncached', async () => {
+    const res = await renderExport(RESULT, 'csv', 0, fakeDocumentsPort());
     expect(res.headers.get('content-type')).toBe('text/csv; charset=utf-8');
     expect(res.headers.get('content-disposition')).toBe('attachment; filename="demo-2026-10-17.csv"');
     expect(res.headers.get('cache-control')).toBe('no-store');
   });
 
-  it('serves JSON inline so a script (or a browser tab) reads it like the old c.json body', () => {
-    const res = renderExport(RESULT, 'json', 0);
+  it('serves JSON inline so a script (or a browser tab) reads it like the old c.json body', async () => {
+    const res = await renderExport(RESULT, 'json', 0, fakeDocumentsPort());
     expect(res.headers.get('content-disposition')).toBe('inline; filename="demo-2026-10-17.json"');
   });
 

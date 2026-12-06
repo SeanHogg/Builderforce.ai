@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { unzipSync, strFromU8 } from 'fflate';
 import { capitalizationFlatTable, capitalizationTables, type ReportTable } from './capitalizationReport';
 import { serializeExport } from '../export/exportSource';
+import { fakeDocumentsPort } from '../documents/fakeDocumentsPort.test-util';
 import type { AllocationHistory, AllocationInsights } from '../insights/allocationInsights';
 
 /** Both renders go through the ONE export serialiser, exactly as the route does:
- *  CSV from the flat table, XLSX from the two report tables as sheets. */
-const render = (format: 'csv' | 'xlsx', h: AllocationHistory, c: AllocationInsights) =>
-  serializeExport({ filename: 'capitalization', table: capitalizationFlatTable(h, c), sheets: capitalizationTables(h, c) }, format, 0);
-const capitalizationToCsv = (h: AllocationHistory, c: AllocationInsights) => render('csv', h, c) as string;
-const capitalizationToXlsx = (h: AllocationHistory, c: AllocationInsights) => render('xlsx', h, c) as Uint8Array;
+ *  CSV from the flat table, XLSX from the two report tables as sheets (written by the documents port). */
+const render = (format: 'csv' | 'xlsx', h: AllocationHistory, c: AllocationInsights, documents = fakeDocumentsPort()) =>
+  serializeExport({ filename: 'capitalization', table: capitalizationFlatTable(h, c), sheets: capitalizationTables(h, c) }, format, 0, documents);
+const capitalizationToCsv = async (h: AllocationHistory, c: AllocationInsights) => await render('csv', h, c) as string;
+/** The sheets the report asked the documents service to write. */
+async function capitalizationSheets(h: AllocationHistory, c: AllocationInsights) {
+  const fake = fakeDocumentsPort();
+  await render('xlsx', h, c, fake);
+  const request = fake.renders[0]!.request;
+  if (request.format !== 'xlsx') throw new Error('expected an xlsx render request');
+  return request.content.sheets;
+}
 
 const history: AllocationHistory = {
   dataAsOf: '2026-06-27T12:00:00.000Z',
@@ -68,8 +75,8 @@ describe('capitalizationTables', () => {
 });
 
 describe('capitalizationToCsv', () => {
-  it('unions both tables behind a section column', () => {
-    const lines = capitalizationToCsv(history, current).split('\n');
+  it('unions both tables behind a section column', async () => {
+    const lines = (await capitalizationToCsv(history, current)).split('\n');
     expect(lines[0]).toContain('"section"');
     expect(lines[0]).toContain('"measured_effort_pct"');
     expect(lines[0]).toContain('"labor_usd"');
@@ -78,13 +85,13 @@ describe('capitalizationToCsv', () => {
     expect(lines).toHaveLength(1 + 2 + 1);
   });
 
-  it('escapes a quote in an epic title rather than breaking the row', () => {
-    const csv = capitalizationToCsv(history, current);
+  it('escapes a quote in an epic title rather than breaking the row', async () => {
+    const csv = await capitalizationToCsv(history, current);
     expect(csv).toContain('"Payments, ""v2"""');
   });
 
-  it('leaves the other table’s columns empty on each row', () => {
-    const csv = capitalizationToCsv(history, current).split('\n');
+  it('leaves the other table’s columns empty on each row', async () => {
+    const csv = (await capitalizationToCsv(history, current)).split('\n');
     const header = csv[0]!.split(',').map((h) => h.replace(/"/g, ''));
     const monthCells = csv[1]!.split(',');
     // A month row has no labour figure — that lives at epic grain.
@@ -92,36 +99,23 @@ describe('capitalizationToCsv', () => {
   });
 });
 
-describe('capitalizationToXlsx', () => {
-  const files = unzipSync(capitalizationToXlsx(history, current));
-
-  it('writes a two-sheet workbook with both parts declared', () => {
-    expect(Object.keys(files)).toEqual(expect.arrayContaining([
-      '[Content_Types].xml', 'xl/workbook.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet2.xml',
-    ]));
-    const types = strFromU8(files['[Content_Types].xml']!);
-    expect(types).toContain('/xl/worksheets/sheet1.xml');
-    expect(types).toContain('/xl/worksheets/sheet2.xml');
+// The workbook's bytes (parts, rIds, inline strings vs numbers) are asserted in packages/documents; the report's job
+// is to send the right sheets.
+describe('capitalization xlsx render request', () => {
+  it('sends a two-sheet workbook named after the report’s two halves', async () => {
+    const sheets = await capitalizationSheets(history, current);
+    expect(sheets.map((s) => s.title)).toEqual(['Historical months', 'Work capitalization']);
   });
 
-  it('gives the styles part an rId that no sheet already claims', () => {
-    // Two sheets take rId1 and rId2, so styles must be rId3. A hardcoded rId2
-    // here is the failure that opens as "unreadable content" with no explanation.
-    const rels = strFromU8(files['xl/_rels/workbook.xml.rels']!);
-    expect(rels).toContain('Id="rId3"');
-    expect(rels).toContain('Target="styles.xml"');
-    expect(rels).toContain('Target="worksheets/sheet2.xml"');
+  it('sends numbers as numbers, not as strings', async () => {
+    const [months] = await capitalizationSheets(history, current);
+    expect(months!.rows[0]![months!.columns.indexOf('capitalized_fte_months')]).toBe(1.25);
   });
 
-  it('names the sheets after the report’s two halves', () => {
-    const workbook = strFromU8(files['xl/workbook.xml']!);
-    expect(workbook).toContain('name="Historical months"');
-    expect(workbook).toContain('name="Work capitalization"');
-  });
-
-  it('writes numbers as numbers, not as inline strings', () => {
-    const sheet = strFromU8(files['xl/worksheets/sheet1.xml']!);
-    expect(sheet).toContain('<v>1.25</v>');
-    expect(sheet).not.toContain('<is><t xml:space="preserve">1.25</t></is>');
+  it('regression: the sheets sent match the report tables column for column', async () => {
+    const sheets = await capitalizationSheets(history, current);
+    const tables = capitalizationTables(history, current);
+    expect(sheets.map((s) => s.columns)).toEqual(tables.map((t) => [...t.columns]));
+    expect(sheets.map((s) => s.rows.length)).toEqual(tables.map((t) => t.rows.length));
   });
 });
