@@ -118,7 +118,7 @@ export const artifactLikes = pgTable('artifact_likes', {
 
 /**
  * Managed AgentHost hosting requests — tenants who want Builderforce to host their BuilderForce Agents instance.
- * $49/mo per hosted AgentHost add-on.
+ * Billed per hosted AgentHost add-on (the price is in the published pricing document).
  */
 export const managedAgentHostRequests = pgTable('managed_agent_host_requests', {
   id:           serial('id').primaryKey(),
@@ -2286,6 +2286,9 @@ export const llmUsageLog = pgTable('llm_usage_log', {
    *  platform-funded, non-free model, so a 0 here is "unknown", not "free". Section 8.4 of
    *  the zero-cost-platform spec adds 'billed' to this same column. NULL on older rows. */
   costSource:     varchar('cost_source', { length: 12 }),
+  /** Was the call routed by Auto (the free vendor tiers, `creditPolicy.autoOnly`)? Stamped at write
+   *  time so "was this turn Auto" never has to be guessed from the model id. NULL on older rows. */
+  autoRouted:     boolean('auto_routed'),
   createdAt:        timestamp('created_at').notNull().defaultNow(),
 });
 

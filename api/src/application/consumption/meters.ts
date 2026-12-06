@@ -17,6 +17,7 @@ import { tenants } from '../../infrastructure/database/schema';
 import { siblingDatabase, type Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { effectivePlanOf } from '../tenant/tenantPlanSnapshot';
+import { effectiveLimitsFrom } from '../../domain/tenant/tenantLimits';
 import { resolveAllFeatureEntitlements, type FeatureEntitlementSet } from '../tenant/featureEntitlements';
 import { heldCapabilityFeatures } from '../tenant/heldCapabilities';
 import { usageSnapshot } from '../replay/replayUsage';
@@ -131,6 +132,7 @@ export interface MeterLimits {
  */
 export function resolveMeterLimits(input: {
   effectivePlan: TenantPlan;
+  limitsEffectiveFrom?: Date | string | null;
   tenantUsageOverride: number | null;
   isSuperadmin: boolean;
   /** Seats the workspace pays for (at least one): credits and container minutes are per seat. */
@@ -235,6 +237,9 @@ export async function buildConsumptionSnapshot(
         billingStatus: tenants.billingStatus,
         trialEndsAt: tenants.trialEndsAt,
         tenantUsageOverride: tenants.tenantUsageOverride,
+        limitsEffectiveFrom: tenants.limitsEffectiveFrom,
+        planChangeNotifiedAt: tenants.planChangeNotifiedAt,
+        createdAt: tenants.createdAt,
         premiumOverride: tenants.premiumOverride,
         settings: tenants.settings,
       })
@@ -247,6 +252,9 @@ export async function buildConsumptionSnapshot(
   const billingStatus = (tenantRow?.billingStatus ?? 'none') as TenantBillingStatus;
   const effectivePlan = effectivePlanOf(tenantRow ?? null);
   const override = tenantRow?.tenantUsageOverride ?? null;
+  // The stamp the gates read: the row's own, or the pre-cutover default (see `effectiveLimitsFrom`).
+  const limitsFrom = effectiveLimitsFrom(tenantRow);
+  const limitsFromIso = limitsFrom == null ? null : new Date(limitsFrom).toISOString();
 
   // A SUPERADMIN operator is never capped. Resolving limits here without that
   // authority made this snapshot disagree with what is actually enforced: the
@@ -267,7 +275,7 @@ export async function buildConsumptionSnapshot(
     outboundFetches: outboundFetchesLimit,
     cloudRuns: cloudRunsLimit,
     feedbackSubmissions: feedbackSubmissionsLimit,
-  } = resolveMeterLimits({ effectivePlan, tenantUsageOverride: override, isSuperadmin, seats });
+  } = resolveMeterLimits({ effectivePlan, limitsEffectiveFrom: limitsFrom, tenantUsageOverride: override, isSuperadmin, seats });
 
   // Every meter comes back per-day; the month-to-date total is the day sum (one
   // grouped scan per meter does the work of the old single-total query) and the
@@ -289,7 +297,7 @@ export async function buildConsumptionSnapshot(
     : null;
   const replayExcluded = parseJsonObject<{ replayExcluded?: unknown }>(tenantRow?.settings).replayExcluded === true;
   // The storage snapshot: the guard's own cap against the newest `tenant_storage_usage` row.
-  const dataStorage = await dataStorageMeterInput(db, tenantId, env, { effectivePlan, tenantUsageOverride: override, isSuperadmin });
+  const dataStorage = await dataStorageMeterInput(db, tenantId, env, { effectivePlan, limitsEffectiveFrom: limitsFromIso, tenantUsageOverride: override, isSuperadmin });
 
   return {
     period: { start: monthStart.toISOString(), resetsAt: monthEnd.toISOString() },
@@ -298,6 +306,7 @@ export async function buildConsumptionSnapshot(
     // evaluator — so a client can never disagree with what a route enforces.
     features: resolveAllFeatureEntitlements({
       effectivePlan,
+      limitsEffectiveFrom: limitsFromIso,
       premiumOverride: tenantRow?.premiumOverride ?? false,
       isSuperadmin,
       // Capability licences (Insights) are part of what the gate grants, so the

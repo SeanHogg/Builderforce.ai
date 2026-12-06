@@ -13,23 +13,24 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { creationSessions } from '../../infrastructure/database/schema';
 import { resolveIsSuperadmin } from '../../infrastructure/auth/superadminFlag';
-import { getLimits } from '../../domain/tenant/PlanLimits';
+import { resolveTenantLimits } from '../../domain/tenant/tenantLimits';
 import { resolveCreationSessionQuota, type CreationSessionQuota } from '../../domain/tenant/creationSessionQuota';
-import { resolveTenantEffectivePlan } from '../tenant/tenantPlanSnapshot';
+import { resolveTenantLimitsInput } from '../tenant/tenantPlanSnapshot';
 
 export async function creationSessionQuota(
   db: Db,
   env: Env,
   input: { tenantId: number; userId: string },
 ): Promise<CreationSessionQuota> {
-  const currentPlan = await resolveTenantEffectivePlan(env, input.tenantId, db);
+  const limitsInput = await resolveTenantLimitsInput(env, input.tenantId, db);
+  const currentPlan = limitsInput.effectivePlan;
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(creationSessions)
     .where(and(eq(creationSessions.tenantId, input.tenantId), ne(creationSessions.status, 'deleted')));
   return resolveCreationSessionQuota({
     used: Number(row?.count ?? 0),
-    planLimit: getLimits(currentPlan).maxCreationSessions,
+    planLimit: resolveTenantLimits(limitsInput).maxCreationSessions,
     currentPlan,
     isSuperadmin: await resolveIsSuperadmin(env, input.userId),
   });

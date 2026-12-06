@@ -33,7 +33,7 @@ Welcome to the orchestration documentation. Builderforce.ai replaces builderforc
 
 | Document | Description |
 |----------|-------------|
-| [Pricing](/link/pricing/) | Free / Pro / Enterprise tiers, LLM add-ons, self-hosting, FAQ |
+| [Pricing](/link/pricing/) | Free, Pro and Teams; AI credits, data caps and retention, self-hosting, FAQ |
 | [Go-to-Market Strategy](/link/go-to-market/) | Positioning, ICP, competitive landscape, acquisition channels, launch plan |
 
 ## Developer

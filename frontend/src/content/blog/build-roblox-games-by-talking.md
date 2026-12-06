@@ -40,7 +40,7 @@ The Spawn app runs beside Roblox Studio. When it starts, it writes the Spawn plu
   "ratio": 1.62,
   "regions": [
     { "label": "The conversation", "note": "Say it in your own words; starter ideas for an obby, tycoon, simulator, racing, tower defense", "x": 4, "y": 10, "w": 40, "h": 70, "hue": "idea" },
-    { "label": "Studio connection and tokens", "x": 4, "y": 2, "w": 40, "h": 6, "hue": "accent" },
+    { "label": "Studio connection and credits", "x": 4, "y": 2, "w": 40, "h": 6, "hue": "accent" },
     { "label": "Roblox Studio", "note": "The build lands as real parts and scripts, one undo step per build", "x": 48, "y": 2, "w": 48, "h": 78, "hue": "make" },
     { "label": "Fix my play-test errors", "x": 4, "y": 84, "w": 92, "h": 10, "hue": "run" }
   ],
@@ -68,11 +68,11 @@ Before any operation reaches your game it passes a safety gate, and the gate is 
     { "title": "Typical Roblox AI tool", "hue": "muted", "items": ["Long setup before the first prompt", "Every attempt billed, even failures", "Model output goes straight into the game", "No age line"] },
     { "title": "Spawn", "hue": "make", "items": ["Installs its own Studio plugin", "Failed or refused builds are free", "Every operation passes a safety gate", "13+ with a once-only age check"] }
   ],
-  "caption": "A build is charged the tokens it actually used, and only when it changed your game."
+  "caption": "A build is charged the AI credits it actually used, and only when it changed your game."
 }
 ```
 
-Every new player gets **a free week**: seven days and 50,000 tokens, about four builds, with no card. The player adds a grown-up's email, and that grown-up gets a link to keep Spawn going without needing the player's password. After the week, a Spawn membership is **$1.99 a month**. Building runs on tokens, bought in packs of **$10, $20, $50 or $100**, and bigger packs come with bonus tokens. A typical build uses about twelve thousand tokens, so a $10 pack is about eighty builds. The balance is always visible in the app. When a build fails, can't be read, or every change in it was refused, the wallet isn't touched.
+Every new player gets **a free week**: seven days and 150 AI credits, about eighteen builds, with no card. The player adds a grown-up's email, and that grown-up gets a link to keep Spawn going without needing the player's password. After the week, a Spawn membership is **$1.99 a month**. Building runs on AI credits, bought in packs of **$10, $20, $50 or $100**, which hold 1,000, 2,000, 5,000 and 10,000 credits, with no bonus credits. A typical build uses about eight credits, so a $10 pack is about 125 builds. The balance is always visible in the app. When a build fails, can't be read, or every change in it was refused, the wallet isn't touched.
 
 Purchases happen on the website through Stripe's checkout, never inside the app. That's deliberate: the person paying, often a parent, chooses every top-up.
 
@@ -85,7 +85,7 @@ Every Builderforce product runs the same arc: **Idea → Make → Run → Measur
 ## Get started
 
 1. Go to [spawn.builderforce.ai](/spawn) and create your account (ask a parent).
-2. Start your free week (ask a grown-up for their email). After it, join for $1.99 a month and grab a token pack.
+2. Start your free week (ask a grown-up for their email). After it, join for $1.99 a month and grab a credit pack.
 3. Download the Spawn app, sign in, open Roblox Studio, and type what you want to build.
 
 *Spawn is made by Builderforce.ai and is not affiliated with or endorsed by Roblox Corporation.*

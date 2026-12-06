@@ -252,24 +252,8 @@
 .planCardAction { margin-top: auto; }
 .planCardAction > * { width: 100%; }
 
-.comparisonCard {
-  margin-top: 52px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  background: var(--bg-elevated);
-}
-.comparisonTitle { padding: 24px 26px 18px; font-size: var(--font-size-card-title); font-weight: 750; }
-.tableScroll { overflow-x: auto; }
-.comparisonTable { width: 100%; border-collapse: collapse; font-size: var(--font-size-small); }
-.comparisonTable th { padding: 16px 18px; border-bottom: 1px solid var(--border); color: var(--text-muted); font-weight: 700; text-align: left; }
-.comparisonTable th:not(:first-child), .comparisonTable td:not(:first-child) { min-width: 135px; text-align: center; }
-.comparisonTable td { padding: 12px 18px; border-bottom: 1px solid var(--border); color: var(--text-secondary); }
-.comparisonTable tbody tr:hover { background: var(--accent-subtle); }
-.comparisonTable tfoot td { padding: 18px; border-bottom: 0; }
-.check { color: var(--accent); font-size: var(--font-size-body); font-weight: 800; }
-.dash { color: var(--text-muted); }
-.addon { margin: 0; padding: 18px 26px 24px; color: var(--text-muted); font-size: var(--font-size-small); line-height: 1.5; }
+/* The comparison table lives in components/pricing/PlanComparisonTable. */
+.pageTabs { align-self: flex-start; max-width: 100%; }
 
 .related { margin-top: 48px; }
 
@@ -291,11 +275,6 @@
   .heroPanel { padding: 22px; }
   .primaryButton, .secondaryButton { width: 100%; }
   .accountDetail { grid-template-columns: 1fr; gap: 2px; }
-  .comparisonCard { margin-right: -8px; margin-left: -8px; border-radius: var(--radius-lg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .comparisonTable tbody tr { transition: none; }
 }
 /* Business Phone is a separately billed retention add-on, not a fourth base plan. */
 .phoneOffer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 28px; padding: 32px; border: 1px solid var(--border-subtle); border-radius: var(--radius-xl); background: linear-gradient(135deg, var(--bg-elevated), var(--surface-coral-soft)); }

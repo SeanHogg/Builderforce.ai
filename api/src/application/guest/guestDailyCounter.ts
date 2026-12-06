@@ -12,8 +12,8 @@
  * authoritative allowance is the per-visitor row in `marketing_sessions`.
  */
 
-import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { Env } from '../../env';
+import { bumpKvCounter, readKvCounter } from '../kernel/kvCounter';
 
 /** UTC day key `YYYYMMDD` — the day component of every counter key. */
 export function utcDayKey(): string {
@@ -34,13 +34,7 @@ export function dailyCounterKey(scope: string, subject: string): string {
 }
 
 /** Today's value for a counter key (0 when KV is unbound, unset, or unreadable). */
-export async function readDailyCounter(env: Env, key: string): Promise<number> {
-  const kv = env?.AUTH_CACHE_KV;
-  if (!kv) return 0;
-  const raw = await kv.get(key).catch(() => null);
-  const n = raw ? Number(raw) : 0;
-  return Number.isFinite(n) ? n : 0;
-}
+export const readDailyCounter = (env: Env, key: string): Promise<number> => readKvCounter(env, key);
 
 /** Verdict of a per-call allowance check. The visitor axis is the one worth
  * showing a human; the IP axis is the spoof backstop behind it. */
@@ -97,14 +91,5 @@ export async function consumeGuestAllowance(
 }
 
 /** Increment a counter and return its new value. Never throws. */
-export async function bumpDailyCounter(env: Env, key: string, by = 1): Promise<number> {
-  const kv = env?.AUTH_CACHE_KV;
-  if (!kv) return 0;
-  const next = (await readDailyCounter(env, key)) + by;
-  await kv
-    .put(key, String(next), { expirationTtl: secondsUntilUtcMidnight() })
-    .catch((error) => {
-      reportCaughtError(error, { source: 'application/guest/guestDailyCounter.ts', operation: 'bumpDailyCounter' });
-    });
-  return next;
-}
+export const bumpDailyCounter = (env: Env, key: string, by = 1): Promise<number> =>
+  bumpKvCounter(env, key, by, secondsUntilUtcMidnight(), 'bumpDailyCounter');

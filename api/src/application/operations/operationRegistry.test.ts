@@ -7,9 +7,16 @@ import {
   type OperationDef,
 } from './operationRegistry';
 import { NOTHING_TO_REPORT } from './operationResult';
+import { OPERATION_KEYS } from '@builderforce/operations-contract';
 
 const def = (over: Partial<OperationDef> & Pick<OperationDef, 'key'>): OperationDef => ({
   group: 'maintenance', mode: 'manual', description: 'x', run: async () => NOTHING_TO_REPORT, ...over,
+});
+
+describe('the real registry vs the shared key list', () => {
+  it('regression: OPERATION_KEYS (which the page labels from the catalog) lists exactly the registered operations', () => {
+    expect([...OPERATION_KEYS].sort()).toEqual(OPERATIONS.map((op) => op.key).sort());
+  });
 });
 
 describe('the real registry', () => {

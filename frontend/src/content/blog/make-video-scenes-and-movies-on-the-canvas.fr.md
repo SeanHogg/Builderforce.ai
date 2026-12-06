@@ -39,7 +39,7 @@ La liste de plans reste sur le tableau comme un objet à part entière, ce qui c
     { "label": "Liste de plans", "note": "Le prompt, la durée et le clip de chaque plan ; réécrivez-en un et ne refaites le rendu que de celui-là", "x": 42, "y": 8, "w": 54, "h": 74, "hue": "make" },
     { "label": "Cloud ou cet appareil", "x": 4, "y": 88, "w": 34, "h": 8, "hue": "muted" }
   ],
-  "caption": "La vidéo dans le cloud utilise des modèles hébergés et votre quota vidéo quotidien. Le moteur sur l’appareil fonctionne toujours aussi, gratuitement et en privé dans votre navigateur."
+  "caption": "La vidéo dans le cloud utilise des modèles hébergés et vos crédits IA, avec une estimation avant le lancement. Le moteur sur l’appareil fonctionne toujours aussi, gratuitement et en privé dans votre navigateur."
 }
 ```
 

@@ -1,122 +1,90 @@
 ---
 title: Pricing
-description: Free / Pro / Enterprise tiers, LLM add-ons, self-hosting, and FAQ
+description: Free, Pro, Teams and Managed AgentHost plans, AI credits, Auto, data caps and retention
 ---
 
-# BuilderForce Agents.ai Pricing
+# Builderforce Pricing
 
-**TL;DR** — The orchestration platform is MIT-licensed and **free to self-host forever**. Managed cloud pricing starts at $0 and scales with your team.
+**TL;DR** — The orchestration platform is MIT-licensed and **free to self-host forever**. On the managed cloud, Free costs nothing, Pro is $15 a month and Teams is $12 per seat a month. **Auto is included on every plan.** AI credits are for premium models, images and video.
 
----
-
-## Plans at a Glance
-
-| Feature | **Free** | **Pro** | **Enterprise** |
-|---------|----------|---------|----------------|
-| **Monthly price** | $0 | $29 / seat | Custom |
-| **Agents (AI agents)** | 1 | Unlimited | Unlimited |
-| **Projects** | 3 | Unlimited | Unlimited |
-| **Tasks** | 50 | Unlimited | Unlimited |
-| **Team members** | 1 | Up to 25 | Unlimited |
-| **BuilderForce AgentsLLM compute** | Free model pool (rate-limited) | Pro model pool (priority) | Dedicated capacity |
-| **LLM requests / month** | 1,000 | 50,000 | Unlimited / SLA |
-| **Chat history** | 7 days | 90 days | Unlimited |
-| **Audit log retention** | 30 days | 1 year | Unlimited |
-| **Approval gates** | ✅ | ✅ | ✅ |
-| **Specs & Workflows** | ✅ | ✅ | ✅ |
-| **Marketplace skills** | Install only | Publish + install | Private registry |
-| **Full RBAC (4 roles)** | ❌ (owner only) | ✅ | ✅ |
-| **MFA (TOTP)** | ✅ | ✅ | ✅ + hardware keys |
-| **GDPR / CCPA tooling** | ✅ | ✅ | ✅ + DPA |
-| **SSO / SAML** | ❌ | ❌ | ✅ |
-| **Private skill registry** | ❌ | ❌ | ✅ |
-| **Self-hosted** | ✅ MIT | ✅ MIT | ✅ + air-gap |
-| **SLA** | Community (best-effort) | Business hours response | 99.9% uptime SLA |
-| **Support** | Discord | Email + Discord | Dedicated CSM |
+The live prices and limits are on the [pricing page](https://builderforce.ai/pricing). That page reads them from the same plan limits the API enforces, so if this page and that one ever disagree, the pricing page is right.
 
 ---
 
-## Plan Details
+## Plans at a glance
 
-### Free — $0 forever
+| | **Free** | **Pro** | **Teams** |
+|---|---|---|---|
+| **Price** | $0 | $15 / month ($12 / month billed yearly, $144) | $12 / seat / month ($10 / seat / month billed yearly, $120), 3-seat minimum |
+| **Auto models** | Included, rolling 5-hour limit | Included | Included |
+| **AI credits** | None (buy a pack) | 500 / month | 450 / seat / month, pooled across the workspace |
+| **Container minutes** | None | 500 / month | 300 / seat / month |
+| **Data storage** | 50 MB | 1 GB | 1 GB per seat |
+| **History retention** | 90 days | 365 days | 730 days |
+| **Cloud agent runs** | 25 / month (no shell) | 2,000 / month | No monthly cap |
+| **Approval workflows, fleet mesh, telemetry** | No | Yes | Yes |
+| **Shared approval inbox, per-seat cost controls** | No | No | Yes |
 
-The Free plan is designed for individuals, hobbyists, and teams evaluating the platform.
+Managed AgentHost is an add-on for Pro and Teams at **$39 / month** per hosted AgentHost. We run your BuilderForce Agents instance for you.
 
-**What you get:**
-- 1 registered Agent (AI agent)
-- 3 projects, 50 tasks
-- 1,000 LLM requests / month via the free model pool
-- Full access to the Builderforce portal: specs, workflows, approvals, chat history (7-day window), audit log (30-day window)
-- Install skills from the marketplace
-- TOTP MFA and GDPR/CCPA self-service tools
-
-**Limits reset** on the 1st of each calendar month (UTC).
-
----
-
-### Pro — $29 / seat / month
-
-Pro is designed for professional developers and small-to-medium teams that need unlimited agent scale and higher LLM throughput.
-
-**Everything in Free, plus:**
-- Unlimited Agents, projects, and tasks
-- Up to 25 team members with full 4-role RBAC (VIEWER → DEVELOPER → MANAGER → OWNER)
-- 50,000 LLM requests / month via the priority Pro model pool with automatic failover
-- 90-day chat history and 1-year audit log retention
-- Publish skills to the public marketplace
-- Email support + Discord priority channel
-
-**Billing note:** seats are per named user in any tenant on your account. Adding a member to a tenant counts as 1 seat.
+New accounts get a **14-day Pro trial** with no credit card required.
 
 ---
 
-### Enterprise — Custom pricing
+## AI credits
 
-Enterprise is designed for large engineering organisations that need compliance tooling, SSO, dedicated capacity, and contractual SLAs.
+**1 credit is $0.01.** A run is charged the real cost of the model, image or video it used, plus our margin, rounded up to whole credits. Every run and chat turn shows what it cost, and image and video generation show an estimate before they start.
 
-**Everything in Pro, plus:**
-- Unlimited seats
-- SSO / SAML integration
-- Private skill registry (share skills within your org without publishing publicly)
-- Dedicated BuilderForce AgentsLLM compute capacity with reserved throughput
-- Unlimited audit log and chat history retention
-- GDPR Data Processing Agreement (DPA)
-- Air-gapped / on-premises deployment support
-- 99.9% uptime SLA with financial penalties
-- Dedicated Customer Success Manager and Slack Connect channel
+- **Pro** includes 500 credits a month. **Teams** includes 450 per seat, pooled across the workspace.
+- **Free** includes no credits. Free runs on Auto.
+- **Monthly credits do not roll over.** Unused monthly credits expire when the month ends.
+- **Packs** are one-off purchases: $10 buys 1,000 credits, $20 buys 2,000, $50 buys 5,000 and $100 buys 10,000. A pack costs the same per credit at every size, with no bonus. Pack credits last 12 months.
+- **Container minutes** past the plan allowance are charged in credits by the same rule.
 
-Contact **sales@builderforce.ai** to discuss Enterprise pricing.
+### Auto
 
----
+Auto is the default model route. It uses free model tiers and **spends no credits**, with a rolling 5-hour request limit. It is the whole AI allowance on Free, and it keeps working on a paid plan when your credits run out.
 
-## BuilderForce AgentsLLM Add-ons
+### Bring your own key
 
-The BuilderForce AgentsLLM proxy is billed separately from seat licences on the managed cloud:
+If you connect your own provider account (an API key, or a subscription connected through OAuth), the vendor bills you for those tokens, not us. On Free, each model call served through your own account costs **1 credit** to cover the platform it runs on. On Pro and Teams there is no fee, because the plan already pays for the platform.
 
-| Add-on | Price | Description |
-|--------|-------|-------------|
-| **Extra LLM requests** (Free) | $5 / 10k requests | Top up when you hit the 1,000 req/month limit |
-| **Extra LLM requests** (Pro) | $3 / 10k requests | Top up when you hit the 50,000 req/month limit |
-| **Bring Your Own Key (BYOK)** | Free | Route calls through your own Anthropic / OpenAI API key; no proxy cost |
+### When credits run out
 
-Track usage at `GET /llm/v1/usage?days=30` or in the portal under **Settings → Usage**.
+The paid model is blocked with a prompt to buy a pack or upgrade, and Auto keeps working. **There is never an automatic overage charge.** Workspace owners get an email at 80% and again at 100%.
 
 ---
 
-## Self-Hosted Deployments
+## Data storage and history retention
 
-**Builderforce is MIT-licensed.** You can run the full platform — portal, API, relay, and database — on your own infrastructure at zero licensing cost.
+Each plan has a data storage cap and a history retention window. Storage counts the history Builderforce keeps for you: chats, canvas sessions and their events, run logs and recordings.
+
+- **At the cap, writes are blocked.** New messages and canvas events are refused with a prompt to upgrade, free space or buy more storage. **Reading and export keep working**, so you can always take your data with you.
+- **Nothing is deleted at the cap.** History is removed only when it passes the retention window for your plan: 90 days on Free, 365 on Pro and 730 on Teams.
+- Owners get an email at 80% and 100% of the cap.
+
+---
+
+## The Builderforce API
+
+The Builderforce API is pay-as-you-go from a prepaid balance, separate from the plans above. See the API tab on the [pricing page](https://builderforce.ai/pricing) for its price card.
+
+---
+
+## Self-hosted deployments
+
+**Builderforce is MIT-licensed.** You can run the full platform (portal, API, relay and database) on your own infrastructure at zero licensing cost.
 
 Self-hosted users are responsible for:
 - Cloudflare Workers account and compute costs
 - Postgres database (Neon, Supabase, or self-managed)
 - Any LLM API keys used by agents
 
-The `Dockerfile` and `docker-compose.yml` in the repo support `dev`, `deploy`, and `migrate` profiles for Docker-based self-hosted deployments. See [Getting Started](/link/getting-started/) for full setup instructions.
+The `Dockerfile` and `docker-compose.yml` in the repo support `dev`, `deploy`, and `migrate` profiles. See [Getting Started](/link/getting-started/) for full setup instructions.
 
 ---
 
-## Upgrading and Downgrading
+## Upgrading and downgrading
 
 ```http
 # Upgrade to Pro (requires billing details in the request body)
@@ -129,26 +97,32 @@ POST /api/tenants/:id/subscription/free
 GET /api/tenants/:id/subscription
 ```
 
-Downgrades take effect at the **end of the current billing period** and are non-refundable for the remainder of that period. All data is retained for 30 days after downgrade before applying Free-tier retention limits.
+Downgrades take effect at the **end of the current billing period**.
 
 ---
 
 ## FAQ
 
 **Can I try Pro before paying?**
-Yes — new accounts get a **14-day Pro trial** with no credit card required. Trial limits match the Pro plan.
+Yes. New accounts get a **14-day Pro trial** with no credit card required.
 
-**What happens when I hit LLM request limits?**
-Requests beyond the monthly limit are queued (not dropped). You will receive a warning email at 80% usage. You can purchase add-on blocks or enable BYOK to avoid interruption.
+**What happens when I run out of credits?**
+Paid models pause and Auto keeps working. Buy a pack or upgrade to use paid models again. You are never charged automatically.
+
+**What happens when I reach the storage cap?**
+Writes are blocked, reads and export keep working, and nothing is deleted until your retention window passes.
 
 **Do I pay per Agent or per user?**
-Pro billing is **per seat (user)**, not per Agent. You can register unlimited Agents on Pro without additional seat charges.
+Pro and Teams are billed **per seat (user)**, not per Agent.
+
+**Do I need SSO, a DPA or an SLA?**
+Contact **sales@builderforce.ai** and we will scope it with you.
 
 **Is my data private if I use the managed cloud?**
-Yes. All data is tenant-isolated in Postgres. BuilderForce Agents.ai staff cannot access your data without an explicit impersonation record in the audit log. See the [Privacy Policy](https://builderforce.ai/privacy) for full details.
+Yes. All data is tenant-isolated in Postgres. Builderforce staff cannot access your data without an explicit impersonation record in the audit log. See the [Privacy Policy](https://builderforce.ai/privacy) for full details.
 
 **Can I switch between self-hosted and managed cloud?**
-Yes. Export your data at any time via the API. Migration tooling is available in the [BuilderForce Agents CLI](https://github.com/SeanHogg/Builderforce.ai).
+Yes. Export your data at any time via the API.
 
 **Where can I ask questions?**
-[Discord](https://discord.gg/qkhbAGHRBT) · **sales@builderforce.ai** for Enterprise · **support@builderforce.ai** for billing issues.
+[Discord](https://discord.gg/qkhbAGHRBT) · **support@builderforce.ai** for billing issues.

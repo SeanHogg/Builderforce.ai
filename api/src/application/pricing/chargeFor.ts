@@ -11,6 +11,7 @@
  */
 import type { PlanTier } from '@builderforce/spend-contract';
 import { byoServiceFee, creditsForContainerMinutes, creditsForVendorCostMillicents } from './apiPriceCard';
+import { apiModelLines, type ApiCallFacts } from './apiCharge';
 
 export type ChargeWallet = 'credits' | 'api_usd';
 export type ChargeReason = 'tokens' | 'request_fee' | 'byo_service_fee' | 'savings_share' | 'container_minutes';
@@ -35,6 +36,8 @@ export interface ModelCharge {
   freeRoute: boolean;
   /** An own-machine call (on-prem / VSIX) is outside the platform fee. */
   ownMachine?: boolean;
+  /** The API surface's facts (volume tier, router baseline, caller error); required on `surface: 'api'`. */
+  api?: ApiCallFacts;
 }
 
 /** Container time past the plan's allowance. */
@@ -51,7 +54,7 @@ export interface ChargeAccount {
   plan: PlanTier;
 }
 
-type ChargeRule = (call: ChargeCall, account: ChargeAccount) => ChargeLine | null;
+type ChargeRule = (call: ChargeCall, account: ChargeAccount) => ChargeLine | readonly ChargeLine[] | null;
 
 const tokensRule: ChargeRule = (call) => {
   if (call.kind !== 'model' || call.byoFunded || call.freeRoute) return null;
@@ -71,23 +74,39 @@ const containerMinutesRule: ChargeRule = (call) => {
   return amountMinor > 0 ? { wallet: 'credits', amountMinor, reason: 'container_minutes' } : null;
 };
 
-/**
- * The rules of each surface. `api` is the extension point for the API price card: its
- * `api_usd` lines (request fee, savings share, billed-cost tokens) are entries here.
- */
+/** The API price card's `api_usd` lines — tokens at billed cost, request fee, savings share (`apiCharge.ts`). */
+const apiModelRule: ChargeRule = (call, account) => {
+  if (call.kind !== 'model' || !call.api) return null;
+  return apiModelLines({
+    plan: account.plan,
+    vendorCostMillicents: call.vendorCostMillicents,
+    byoFunded: call.byoFunded,
+    freeRoute: call.freeRoute,
+    api: call.api,
+  }).map((line): ChargeLine => ({ wallet: 'api_usd', amountMinor: line.amountMinor, reason: line.reason }));
+};
+
+/** The rules of each surface: a new kind of charge is one entry here, never a new branch. */
 export const CHARGE_RULES: Readonly<Record<ChargeSurface, readonly ChargeRule[]>> = {
   app: [tokensRule, byoServiceFeeRule, containerMinutesRule],
-  api: [],
+  api: [apiModelRule],
 };
 
 /** The lines a call is charged, in rule order; empty when it costs the account nothing. */
 export function chargeFor(call: ChargeCall, account: ChargeAccount): ChargeLine[] {
   const lines: ChargeLine[] = [];
   for (const rule of CHARGE_RULES[call.surface]) {
-    const line = rule(call, account);
-    if (line) lines.push(line);
+    const result = rule(call, account);
+    if (!result) continue;
+    if (Array.isArray(result)) lines.push(...result);
+    else lines.push(result as ChargeLine);
   }
   return lines;
+}
+
+/** The cents a set of lines takes from the `api_usd` wallet. */
+export function apiUsdOf(lines: readonly ChargeLine[]): number {
+  return lines.reduce((sum, line) => (line.wallet === 'api_usd' ? sum + line.amountMinor : sum), 0);
 }
 
 /** The credits a set of lines takes from the credits wallet. */

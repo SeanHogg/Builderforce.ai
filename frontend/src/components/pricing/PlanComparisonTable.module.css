@@ -1,0 +1,46 @@
+/* The plan comparison: a presentational table. It scrolls sideways inside its
+   card on a narrow viewport and the feature column stays pinned, so a value is
+   never read without its row label. Tokens only, so both themes work. */
+.card {
+  margin-top: 52px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--bg-elevated);
+}
+.title { padding: 24px 26px 18px; font-size: var(--font-size-card-title); font-weight: 750; }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--font-size-small); }
+.table th { padding: 16px 18px; border-bottom: 1px solid var(--border); color: var(--text-muted); font-weight: 700; text-align: left; }
+.table th:not(:first-child), .table td:not(:first-child) { min-width: 135px; text-align: center; }
+.table td { padding: 12px 18px; border-bottom: 1px solid var(--border); color: var(--text-secondary); }
+.table tbody tr:hover > td { background: var(--accent-subtle); }
+.table tfoot td { padding: 18px; border-bottom: 0; }
+
+/* Pinned first column. The opaque background hides cells scrolling beneath it. */
+.table th:first-child, .table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 140px;
+  max-width: 220px;
+  background: var(--bg-elevated);
+  text-align: left;
+  box-shadow: 1px 0 0 var(--border);
+}
+
+.table .rowLabel { color: var(--text-secondary); font-weight: 400; }
+.headPrice { display: block; font-weight: 400; font-size: var(--font-size-eyebrow); }
+.headNote { display: block; font-weight: 400; font-size: var(--font-size-field-label); color: var(--text-muted); }
+.check { color: var(--accent); font-size: var(--font-size-body); font-weight: 800; }
+.dash { color: var(--text-muted); }
+.muted { color: var(--text-muted); }
+.footnote { margin: 0; padding: 18px 26px 24px; color: var(--text-muted); font-size: var(--font-size-small); line-height: 1.5; }
+
+@media (max-width: 560px) {
+  .card { margin-right: -8px; margin-left: -8px; border-radius: var(--radius-lg); }
+  .title { padding: 18px 16px 12px; }
+  .table th, .table td { padding-right: 12px; padding-left: 12px; }
+  .table th:first-child, .table td:first-child { min-width: 112px; max-width: 132px; }
+  .footnote { padding: 14px 16px 18px; }
+}

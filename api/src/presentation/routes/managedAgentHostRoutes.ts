@@ -1,7 +1,7 @@
 /**
  * Managed AgentHost hosting routes — /api/managed-agent-hosts
  *
- * Tenants can request a hosted BuilderForce Agents instance ($49/mo per AgentHost add-on).
+ * Tenants can request a hosted BuilderForce Agents instance (a per-AgentHost add-on, priced in the published pricing document).
  * POST accepts the request as pending and kicks off async provision against
  * AGENT_CONTAINER; DELETE cancels pending rows and deprovisions occupying ones.
  *

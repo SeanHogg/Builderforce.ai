@@ -82,4 +82,4 @@ Es hält außerdem **Build** an einem Ort. Früher bedeutete das Fertigstellen e
 - **Ein Bild ändern, indem Sie die Änderung beschreiben**, und das vorherige aus den Versionen wiederherstellen, falls es Ihnen besser gefallen hat.
 - **Veröffentlichen, ohne Bild-Links zu reparieren**: Jedes erzeugte Bild wird mit einem dauerhaften Link in Ihrem Workspace gespeichert.
 
-Erzeugte Bilder verbrauchen Ihre täglichen Bild-Credits, dasselbe Kontingent wie Bilder, die auf dem Canvas entstehen.
+Erzeugte Bilder verbrauchen Ihre KI-Credits, dasselbe Guthaben wie Bilder, die auf dem Canvas entstehen.

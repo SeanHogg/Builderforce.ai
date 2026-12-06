@@ -5,6 +5,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { salesAssociateSettings, salesCommissionRules, salesReferrals, tenantMembers, tenants } from '../../infrastructure/database/schema';
 import type { WebhookEvent } from '../../infrastructure/payment/PaymentProvider';
 import { notify } from '../notifications/notify';
+import { getPublishedPricing } from '../tenant/pricingConfiguration';
 import { commissionCents, salesDealRevenueCents } from './salesPolicy';
 import { invalidateSalesReferrals } from './salesReferralFacts';
 
@@ -29,7 +30,7 @@ export async function recordReferralConversion(db: Db, env: Env, event: WebhookE
   const billingCycle = event.billingCycle === 'yearly' ? 'yearly' : 'monthly';
   const [rule] = await db.select().from(salesCommissionRules).where(eq(salesCommissionRules.ruleKey, `${plan}:${billingCycle}`)).limit(1);
   const commissionBps = referral.attributionType === 'sales' ? (rule?.salesBps ?? 0) : (rule?.referralBps ?? 0);
-  const revenue = salesDealRevenueCents(plan, billingCycle, event.seats);
+  const revenue = salesDealRevenueCents(plan, billingCycle, event.seats, (await getPublishedPricing(db, env)).pricing);
   const [converted] = await db.update(salesReferrals).set({ convertedAt: new Date(), tenantId: tenant.id, plan, billingCycle, revenueCents: revenue, commissionBps, commissionCents: commissionCents(revenue, commissionBps) })
     .where(and(eq(salesReferrals.id, referral.id), isNull(salesReferrals.convertedAt))).returning();
   if (!converted) return;

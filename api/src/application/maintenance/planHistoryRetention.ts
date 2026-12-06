@@ -34,7 +34,7 @@ import {
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { DAY_MS } from '../../domain/shared/time';
 import { resolveHistoryRetentionDays } from '../../domain/tenant/PlanLimits';
-import { effectivePlanOf } from '../tenant/tenantPlanSnapshot';
+import { limitsInputOf } from '../tenant/tenantPlanSnapshot';
 import { boundedDelete, runPurgeBatch, type PurgeStatement } from './boundedPurge';
 
 /** Tenant ids per delete statement: keeps the `IN (...)` list a sane size. */
@@ -48,11 +48,11 @@ export interface NamedPurgeStatement {
 /** Tenant ids grouped by the number of days their plan keeps history. */
 export async function tenantsByHistoryWindow(db: Db, now: Date = new Date()): Promise<Map<number, number[]>> {
   const rows = await db
-    .select({ id: tenants.id, plan: tenants.plan, billingStatus: tenants.billingStatus, trialEndsAt: tenants.trialEndsAt })
+    .select({ id: tenants.id, plan: tenants.plan, billingStatus: tenants.billingStatus, trialEndsAt: tenants.trialEndsAt, limitsEffectiveFrom: tenants.limitsEffectiveFrom, planChangeNotifiedAt: tenants.planChangeNotifiedAt, createdAt: tenants.createdAt })
     .from(tenants);
   const byDays = new Map<number, number[]>();
   for (const row of rows) {
-    const days = resolveHistoryRetentionDays(effectivePlanOf(row, now));
+    const days = resolveHistoryRetentionDays(limitsInputOf(row, now));
     const ids = byDays.get(days) ?? [];
     ids.push(row.id);
     byDays.set(days, ids);

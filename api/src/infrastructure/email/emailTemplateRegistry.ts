@@ -15,11 +15,15 @@ import type {
 } from './emailTemplateTypes';
 import { OPS_EMAIL_TEMPLATES } from './opsEmailTemplates';
 import { STORAGE_CAP_EMAIL_TEMPLATES } from './storageCapEmailTemplates';
+import { API_WALLET_EMAIL_TEMPLATES } from './apiWalletEmailTemplates';
+import { PLAN_CHANGE_EMAIL_TEMPLATES } from './planChangeEmailTemplates';
 
 export const EMAIL_TEMPLATES: EmailTemplateRegistry = {
+  ...API_WALLET_EMAIL_TEMPLATES,
   ...ACCOUNT_EMAIL_TEMPLATES,
   ...OPS_EMAIL_TEMPLATES,
   ...STORAGE_CAP_EMAIL_TEMPLATES,
+  ...PLAN_CHANGE_EMAIL_TEMPLATES,
 };
 
 /** Compose a registered template for a locale. Returns the catalog copy too, because `deliver` renders the footer from it. */

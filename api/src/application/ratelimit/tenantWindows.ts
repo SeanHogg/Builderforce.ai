@@ -19,7 +19,7 @@
 import type { PlanTier } from '@builderforce/spend-contract';
 import { HOUR_MS, MINUTE_MS } from '../../domain/shared/time';
 import { UNLIMITED } from '../../domain/tenant/limitResolver';
-import { getLimits } from '../../domain/tenant/PlanLimits';
+import { resolveSubjectLimits } from '../../domain/tenant/tenantLimits';
 import { parsePlan } from '../../domain/tenant/effectivePlan';
 import type { AutoWindowPort, AutoWindowVerdict } from '../credits/autoWindowPort';
 import { checkSlidingWindow, type SlidingWindowEnv } from './slidingWindow';
@@ -36,7 +36,7 @@ export const TENANT_DISPATCHES_PER_WINDOW = 25;
 export const TENANT_WINDOWS = {
   auto: {
     windowMs: 5 * HOUR_MS,
-    limitFor: (plan) => getLimits(parsePlan(plan)).autoRequestsPer5Hours,
+    limitFor: (plan) => resolveSubjectLimits(parsePlan(plan)).autoRequestsPer5Hours,
   },
   dispatch: {
     windowMs: 5 * MINUTE_MS,

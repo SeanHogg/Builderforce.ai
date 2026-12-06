@@ -24,6 +24,8 @@ import { OUTAGE_STALE_TTL_SECONDS, getOrSetCached } from '../../infrastructure/c
 import { TenantBillingStatus, TenantPlan } from '../../domain/shared/types';
 import type { PlanTier } from '@builderforce/spend-contract';
 import { parsePlan, resolveEffectivePlan, type EffectivePlan } from '../../domain/tenant/effectivePlan';
+import { effectiveLimitsFrom, resolveTenantLimits, type LimitsStampFields, type TenantLimitsInput } from '../../domain/tenant/tenantLimits';
+import type { PlanLimits } from '../../domain/tenant/planLimitTable';
 import { isCardValidated, type CardValidationStatus } from './cardValidationService';
 import { tenantPlanCacheKey } from './tenantPlanCache';
 
@@ -34,6 +36,7 @@ interface TenantPlanRow {
   billingStatus: string | null;
   trialEndsAt: string | null;
   tenantUsageOverride: number | null;
+  limitsEffectiveFrom: string | null;
   premiumOverride: boolean | null;
   cardValidatedAt: string | null;
   cardValidationStatus: string | null;
@@ -51,6 +54,8 @@ export interface TenantPlanSnapshot {
    *   >= 0 → use this value
    */
   tenantUsageOverride: number | null;
+  /** When the current plan-limit table starts applying (ISO); null = now. Feed to `resolveTenantLimits`. */
+  limitsEffectiveFrom: string | null;
   /** Superadmin grant of premium routing — when true the LLM proxy uses the
    *  premium model pool (top PREMIUM-tier models) and the extended per-vendor
    *  timeout regardless of plan/billingStatus. Comped / beta access. */
@@ -88,6 +93,9 @@ export async function loadTenantPlanRow(env: Env | undefined, tenantId: number, 
         billingStatus: tenants.billingStatus,
         trialEndsAt: tenants.trialEndsAt,
         tenantUsageOverride: tenants.tenantUsageOverride,
+        limitsEffectiveFrom: tenants.limitsEffectiveFrom,
+        planChangeNotifiedAt: tenants.planChangeNotifiedAt,
+        createdAt: tenants.createdAt,
         premiumOverride: tenants.premiumOverride,
         cardValidatedAt: tenants.cardValidatedAt,
         cardValidationStatus: tenants.cardValidationStatus,
@@ -97,9 +105,12 @@ export async function loadTenantPlanRow(env: Env | undefined, tenantId: number, 
       .where(eq(tenants.id, tenantId))
       .limit(1);
     if (!row) return null;
+    const { planChangeNotifiedAt, createdAt, ...rest } = row;
     return {
-      ...row,
+      ...rest,
       trialEndsAt: toIso(row.trialEndsAt),
+      // The cached stamp already folds in the pre-cutover default (`effectiveLimitsFrom`), so every reader of the row agrees.
+      limitsEffectiveFrom: toIso(effectiveLimitsFrom({ limitsEffectiveFrom: row.limitsEffectiveFrom, planChangeNotifiedAt, createdAt }) as Date | string | null),
       cardValidatedAt: toIso(row.cardValidatedAt),
     };
   }, { kvTtlSeconds: KV_TTL_SECONDS, staleOnUnavailableSeconds: OUTAGE_STALE_TTL_SECONDS });
@@ -133,6 +144,7 @@ export function toTenantPlanSnapshot(row: TenantPlanRow, now = new Date()): Tena
     billingStatus: (row.billingStatus ?? 'none') as TenantPlanSnapshot['billingStatus'],
     effectivePlan: effectivePlanOf(row, now) as EffectivePlan,
     tenantUsageOverride: row.tenantUsageOverride ?? null,
+    limitsEffectiveFrom: row.limitsEffectiveFrom ?? null,
     premiumOverride: row.premiumOverride === true,
     // A card counts as validated only when the flow COMPLETED (status + stamp) —
     // the same rule `isCardValidated` applies, kept in lockstep via one predicate.
@@ -154,6 +166,24 @@ export async function resolveTenantPlan(env: Env | undefined, tenantId: number, 
   const row = await loadTenantPlanRow(env, tenantId, db);
   if (!row) throw new Error('Tenant not found');
   return toTenantPlanSnapshot(row);
+}
+
+/** What {@link resolveTenantLimits} needs from a (possibly missing) cached row: the effective plan and the grandfathering stamp. */
+export function limitsInputOf(
+  row: ({ plan?: string | null; billingStatus?: string | null; trialEndsAt?: string | Date | null } & LimitsStampFields) | null,
+  now = new Date(),
+): TenantLimitsInput {
+  return { effectivePlan: effectivePlanOf(row, now), limitsEffectiveFrom: effectiveLimitsFrom(row) };
+}
+
+/** The cached read of {@link limitsInputOf}: effective plan + stamp, for gates that resolve several limits. */
+export async function resolveTenantLimitsInput(env: Env | undefined, tenantId: number, db?: Db): Promise<TenantLimitsInput> {
+  return limitsInputOf(await loadTenantPlanRow(env, tenantId, db));
+}
+
+/** The limit table in force for a tenant right now (legacy until `limits_effective_from`, then current). */
+export async function resolveTenantPlanLimits(env: Env | undefined, tenantId: number, db?: Db): Promise<PlanLimits> {
+  return resolveTenantLimits(await resolveTenantLimitsInput(env, tenantId, db));
 }
 
 /** The effective plan alone (FREE for a missing tenant) — for gates that need nothing else. */

@@ -14,6 +14,9 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useMoneyFormat } from '@/lib/useMoneyFormat';
 import { fetchPublicPricing, type PublicPricingPlan } from '@/lib/publicPricing';
+import { usePricingContract } from '@/lib/usePricingContract';
+import { planOf } from '@/lib/pricingContract';
+import { PlanLimitHighlights } from '@/components/pricing/PlanComparisonTable';
 import {
   CardTitle,
   HomeButton,
@@ -28,6 +31,7 @@ export function HomePricingSection() {
   const { formatCents } = useMoneyFormat();
   const [plans, setPlans] = useState<PublicPricingPlan[]>([]);
   const [currency, setCurrency] = useState('USD');
+  const { contract: limits } = usePricingContract();
 
   useEffect(() => {
     let active = true;
@@ -51,7 +55,9 @@ export function HomePricingSection() {
               <span>{formatCents(Math.round(plan.monthly * 100), { currency, maximumFractionDigits: 0 })}</span><small>{plan.priceSuffix}</small>
             </div>
             <p>{plan.description}</p>
-            <ul className={styles.perks}>{plan.features.map((perk) => <li className={styles.perk} key={perk}>{perk}</li>)}</ul>
+            {limits && planOf(limits, plan.id) && (
+              <PlanLimitHighlights plan={planOf(limits, plan.id)!} className={styles.perks} itemClassName={styles.perk} />
+            )}
             <div className={styles.pricingCta}>
               <HomeButton href={plan.ctaHref} primary={plan.highlighted}>{plan.ctaLabel}</HomeButton>
             </div>

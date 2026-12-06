@@ -11,7 +11,6 @@ import {
 import { NotFoundError, ValidationError } from '../../domain/shared/errors';
 import { isActivePayingTenant, trialDaysRemaining } from '../../domain/tenant/effectivePlan';
 import type { PaymentProvider, WebhookEvent } from '../../infrastructure/payment/PaymentProvider';
-import { PLAN_LIMITS } from '../../domain/tenant/planLimitTable';
 import { SEAT_KIND, type SeatKind } from '../../domain/tenant/SeatKind';
 import { membershipChanged, type MembershipChange } from './membershipChanged';
 import type { Env } from '../../env';
@@ -57,68 +56,6 @@ export class TenantService {
   private async announceMembership(tenantId: number, userIds: readonly string[], change: MembershipChange): Promise<void> {
     if (!this.env) return;
     await membershipChanged(this.env, tenantId, userIds, change);
-  }
-
-  static readonly PRICING = {
-    currency: 'USD',
-    pro: {
-      monthly: 29,
-      yearly: 290,
-      yearlySavingsPercent: 17,
-    },
-    teams: {
-      perSeatMonthly: 20,
-      perSeatYearly: 192,   // $16/seat/mo billed yearly — 20% off
-      yearlySavingsPercent: 20,
-      // Teams is priced BELOW Pro per seat ($20 vs $29) as org-wide volume
-      // pricing — the discount is earned by committing to a seat block, not by
-      // being a strictly-cheaper superset of Pro (which would read as a pricing
-      // typo). The minimum makes that volume commitment explicit everywhere the
-      // price is shown, and the checkout below enforces it server-side.
-      minimumSeats: 5,
-    },
-    managedAgentHost: {
-      perAgentHostMonthly: 49,
-    },
-  } as const;
-
-  /**
-   * Public pricing/entitlement contract used by marketing and checkout UI.
-   * Prices come from PRICING and feature availability is derived from the same
-   * PLAN_LIMITS object enforced by API guards, so public plan copy cannot drift
-   * from runtime entitlements.
-   */
-  static publicPricingContract() {
-    const free = PLAN_LIMITS[TenantPlan.FREE];
-    const pro = PLAN_LIMITS[TenantPlan.PRO];
-    const teams = PLAN_LIMITS[TenantPlan.TEAMS];
-    const availability = (key: string, values: [boolean, boolean, boolean]) => ({
-      key,
-      free: values[0],
-      pro: values[1],
-      teams: values[2],
-    });
-
-    return {
-      pricing: TenantService.PRICING,
-      generatedFrom: 'TenantService.PRICING + PLAN_LIMITS',
-      featureAvailability: [
-        availability('agentHosts.free', [free.maxAgentHosts === 1, false, false]),
-        availability('agentHosts.pro', [false, pro.maxAgentHosts === 3, false]),
-        availability('agentHosts.teams', [false, false, teams.maxAgentHosts === -1]),
-        availability('projects.free', [free.maxProjects === 5, false, false]),
-        availability('projects.paid', [false, pro.maxProjects === -1, teams.maxProjects === -1]),
-        availability('tokens.free', [free.tokenDailyLimit === 10_000, false, false]),
-        availability('tokens.pro', [false, pro.tokenDailyLimit === 1_000_000, false]),
-        availability('tokens.teams', [false, false, teams.tokenDailyLimit === 5_000_000]),
-        availability('approvalWorkflows', [free.approvalWorkflows, pro.approvalWorkflows, teams.approvalWorkflows]),
-        availability('fleetMesh', [free.fleetMesh, pro.fleetMesh, teams.fleetMesh]),
-        availability('fullTelemetry', [free.fullTelemetry, pro.fullTelemetry, teams.fullTelemetry]),
-        availability('customAgentRoles', [free.customAgentRoles, pro.customAgentRoles, teams.customAgentRoles]),
-        availability('teamApprovalInbox', [free.teamApprovalInbox, pro.teamApprovalInbox, teams.teamApprovalInbox]),
-        availability('seatCostControls', [free.seatCostControls, pro.seatCostControls, teams.seatCostControls]),
-      ],
-    } as const;
   }
 
   async listTenantsForUser(userId: string): Promise<Array<{
@@ -283,7 +220,6 @@ export class TenantService {
     seatCount: number | null;
     trialEndsAt: Date | null;
     trialDaysRemaining: number | null;
-    pricing: typeof TenantService.PRICING;
   }> {
     const tenant = await this.getTenant(tenantId);
     return {
@@ -300,7 +236,6 @@ export class TenantService {
       seatCount: tenant.seatCount,
       trialEndsAt: tenant.trialEndsAt,
       trialDaysRemaining: trialDaysRemaining(tenant.billingStatus, tenant.trialEndsAt),
-      pricing: TenantService.PRICING,
     };
   }
 
@@ -317,6 +252,8 @@ export class TenantService {
       billingEmail: string;
       /** Required for Teams plan */
       seats?: number;
+      /** The Teams seat minimum, read from the published pricing document by the caller. */
+      minimumSeats: number;
       /** Published server-side pricing; never sourced from the browser cart. */
       currency: string;
       unitAmountCents: number;
@@ -334,7 +271,7 @@ export class TenantService {
     },
   ): Promise<{ checkoutUrl: string; sessionId: string }> {
     const targetPlan = input.targetPlan ?? TenantPlan.PRO;
-    const minimumSeats = TenantService.PRICING.teams.minimumSeats;
+    const minimumSeats = input.minimumSeats;
 
     if (!/^[A-Z]{3}$/.test(input.currency) || !Number.isInteger(input.unitAmountCents) || input.unitAmountCents <= 0) {
       throw new ValidationError('Published subscription pricing is invalid');

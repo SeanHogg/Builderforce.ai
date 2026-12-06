@@ -1,11 +1,12 @@
 import type { TenantPlan } from '../shared/types';
-import { PLAN_LIMITS, type PlanLimits } from './planLimitTable';
+import type { PlanLimits } from './planLimitTable';
+import { resolveTenantLimits } from './tenantLimits';
 
 /**
  * ONE table-driven resolver for "what is this tenant's limit right now".
  *
  * Before this, nine `resolveXMonthly` functions each repeated
- * `if (override === -1 || isSuperadmin) return -1; return getLimits(plan).x` and three
+ * `if (override === -1 || isSuperadmin) return -1; return <plan table>.x` and three
  * more spelled the override/explicit/default rule out by hand. A new meter is now a
  * {@link PlanLimits} key, not a new function.
  */
@@ -18,6 +19,11 @@ export type NumericLimitKey = {
 /** What a resolver needs to know about the tenant. */
 export interface TenantLimitInput {
   effectivePlan: TenantPlan;
+  /**
+   * `tenants.limits_effective_from`: until this instant a paid subscriber keeps its
+   * pre-change limits (see `resolveTenantLimits`). Omitted/null = the current table.
+   */
+  limitsEffectiveFrom?: Date | string | null;
   /**
    * The superadmin's per-tenant usage grant (`tenants.token_daily_limit_override`).
    * `-1` lifts EVERY plan limit; null leaves the plan defaults in force. A non-negative
@@ -59,7 +65,7 @@ export function resolveLimit(
 ): number {
   const { superadminUnlimited = true } = options;
   if (hasUnlimitedUsageOverride(input) || (superadminUnlimited && input.isSuperadmin)) return UNLIMITED;
-  return PLAN_LIMITS[input.effectivePlan][key];
+  return resolveTenantLimits(input)[key];
 }
 
 /**

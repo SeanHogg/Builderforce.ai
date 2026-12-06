@@ -141,6 +141,7 @@ export async function buildBuilderInsightsSnapshot(
   const plan = await resolveTenantPlan(env, scope.tenantId);
   const { dailyLimit } = resolveTokenLimits({
     effectivePlan: parsePlan(plan.effectivePlan),
+    limitsEffectiveFrom: plan.limitsEffectiveFrom,
     tenantUsageOverride: plan.tenantUsageOverride,
   });
   const dailyCapTokens = dailyLimit > 0 ? dailyLimit : null;

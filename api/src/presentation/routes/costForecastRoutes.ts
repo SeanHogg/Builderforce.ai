@@ -115,7 +115,7 @@ export function createCostForecastRoutes(db: Db): Hono<HonoEnv> {
     const effectivePlan: TenantPlan = effectivePlanOf(tenantRow);
 
     // The daily cap the gateway ENFORCES — override, credits and the superadmin
-    // bypass applied (getLimits(plan) alone ignores all three). -1 = unlimited.
+    // bypass applied (the plan table alone ignores all three). -1 = unlimited.
     const { dailyLimit } = await resolveTenantTokenLimits(db, tenantId, { actingUserId: c.get('userId') ?? null }, c.env as Env);
     const unlimited = dailyLimit <= 0;
 

@@ -24,7 +24,11 @@ import { useCart } from '@/lib/CartContext';
 import { calculateSubscriptionLine } from '@/lib/subscriptionCart';
 import { useFormat } from "@/i18n/useFormat";
 import { faultMessage } from '@/lib/apiClient';
-import { Icon } from '@/components/ui/Icon';
+import { PlanComparisonTable, PlanLimitHighlights, type PlanComparisonColumn } from '@/components/pricing/PlanComparisonTable';
+import { ApiPricingTab } from '@/components/pricing/ApiPricingTab';
+import { usePricingContract } from '@/lib/usePricingContract';
+import { planOf } from '@/lib/pricingContract';
+import { offerInputFromContract } from '@/lib/pricingOffers';
 // The subscription shape and its two calls live in `lib/billingApi` — `/billing`
 // reads exactly the same three things, and a second copy of the fetch here is
 // what dropped the emulation and locale headers on this page.
@@ -85,7 +89,6 @@ export default function PricingPageClient() {
   const locale = useLocale();
   const tierT = useTranslations('planBadge.tier');
   const navT = useTranslations('nav');
-  const tc = useTranslations('common');
   const confirm = useConfirm();
   const { tenant } = useAuth();
   const { items, addItem, removeItem, hasItem, openCart } = useCart();
@@ -104,6 +107,8 @@ export default function PricingPageClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const { contract: limitsContract, error: limitsError } = usePricingContract();
+  const [tab, setTab] = useState<'plans' | 'api'>('plans');
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [discountCode, setDiscountCode] = useState('');
   const [seats, setSeats] = useState(1); // Clamped once the public entitlement contract loads.
@@ -160,12 +165,6 @@ export default function PricingPageClient() {
   const isAnon = tenantId == null;
 
   const pricing = publicPricing?.pricing ?? sub?.pricing;
-  const proMonthly  = pricing?.pro.monthly;
-  const proYearly   = pricing?.pro.yearly;
-  const teamMonthly = pricing?.teams.perSeatMonthly;
-  const teamYearly  = pricing?.teams.perSeatYearly;
-  const displayedProPrice = billingCycle === 'yearly' ? proYearly : proMonthly;
-  const displayedTeamUnitPrice = billingCycle === 'yearly' ? teamYearly : teamMonthly;
   // Teams is volume-priced below Pro per seat, earned by a seat-block minimum.
   // Surfacing the minimum is what keeps the lower per-seat price from reading as
   // a typo; the seat input and checkout both clamp to it.
@@ -215,8 +214,23 @@ export default function PricingPageClient() {
 
   const configuredPlans = publicPricing?.plans ?? [];
   const planById = (id: Plan): PublicPricingPlan | undefined => configuredPlans.find((plan) => plan.id === id);
-  const comparisonFeatures = Array.from(new Set(configuredPlans.flatMap((plan) => [...plan.features, ...plan.excluded])));
   const formatPrice = (price: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: publicPricing?.currency ?? 'USD', maximumFractionDigits: 0 }).format(price);
+  const nameOfTier = (tier: Plan) => planById(tier)?.name ?? tierT(tier);
+
+  // Comparison columns: every number comes from `GET /api/pricing`.
+  const comparisonColumns: PlanComparisonColumn[] = (limitsContract?.plans ?? []).map((contractPlan) => {
+    const tier = contractPlan.tier;
+    const { monthlyCents, yearlyCents, perSeat, minimumSeats } = contractPlan.prices;
+    const cents = billingCycle === 'yearly' ? yearlyCents : monthlyCents;
+    const suffix = billingCycle === 'yearly' ? (perSeat ? t('perSeatYear') : t('perYear')) : (perSeat ? t('perSeatMonth') : t('perMonth'));
+    return {
+      tier,
+      name: nameOfTier(tier),
+      priceLabel: cents === 0 ? t('priceFree') : `${formatPrice(cents / 100)}${suffix}`,
+      note: perSeat && minimumSeats > 1 ? t('teamsVolumeNote', { min: minimumSeats }) : undefined,
+      footer: <PlanCta plan={tier} effectivePlan={effectivePlan} onUpgrade={addPlanToCart} isAnon={isAnon} label={planById(tier)?.ctaLabel} href={planById(tier)?.ctaHref} />,
+    };
+  });
   const formatAddonPrice = (price: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: publicPricing?.currency ?? 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(price);
 
   useEffect(() => {
@@ -231,7 +245,7 @@ export default function PricingPageClient() {
 
   return (
     <>
-    <JsonLd data={pricingSchema(tRoot, publicPricing ?? undefined)} />
+    <JsonLd data={pricingSchema(tRoot, limitsContract ? offerInputFromContract(limitsContract, nameOfTier, (tier) => planById(tier)?.ctaHref ?? '/pricing') : undefined)} />
     <PageContainer width="full" style={{ padding: 0 }}>
     <main className={styles.page}>
       <section className={styles.hero}>
@@ -249,6 +263,7 @@ export default function PricingPageClient() {
       </section>
 
       {error && <div className={styles.error}>{error}</div>}
+      {limitsError && <div className={styles.error}>{t('errorPricingContract', { reason: limitsError })}</div>}
 
       {loading ? (
         <div className={styles.notice}>{t('loading')}</div>
@@ -353,6 +368,15 @@ export default function PricingPageClient() {
             </section>
           )}
 
+          <div className={`${styles.billingToggle} ${styles.pageTabs}`} role="tablist" aria-label={t('tabsLabel')}>
+            <button type="button" role="tab" aria-selected={tab === 'plans'} data-active={tab === 'plans'} onClick={() => setTab('plans')}>{t('tabPlans')}</button>
+            <button type="button" role="tab" aria-selected={tab === 'api'} data-active={tab === 'api'} onClick={() => setTab('api')}>{t('tabApi')}</button>
+          </div>
+
+          {tab === 'api' && <ApiPricingTab />}
+
+          {tab === 'plans' && (
+          <>
           <section className={styles.section}>
             <div className={styles.pricingControls}>
               <div>
@@ -395,10 +419,9 @@ export default function PricingPageClient() {
                   {plan === 'pro' && billingCycle === 'yearly' && <p className={styles.savingsNote}>{t('planAnnualSaving', { pct: pricing?.pro.yearlySavingsPercent ?? 0 })}</p>}
                   {plan === 'teams' && billingCycle === 'yearly' && <p className={styles.savingsNote}>{t('planAnnualSaving', { pct: pricing?.teams.yearlySavingsPercent ?? 0 })}</p>}
                   <p className={styles.priceNote}>{configured.description}</p>
-                  <ul className={styles.featureList}>
-                    {configured.features.map((feature) => <li key={feature}>{feature}</li>)}
-                    {configured.excluded.map((feature) => <li key={feature} style={{ opacity: 0.6 }}>— {feature}</li>)}
-                  </ul>
+                  {limitsContract && planOf(limitsContract, plan) && (
+                    <PlanLimitHighlights plan={planOf(limitsContract, plan)!} className={styles.featureList} />
+                  )}
                 </article>
               );})}
             </div>
@@ -462,66 +485,25 @@ export default function PricingPageClient() {
           )}
 
           {/* Plan comparison table */}
-          <section className={styles.comparisonCard}>
-            <div className={styles.comparisonTitle}>{t('planComparison')}</div>
-            <div className={styles.tableScroll}>
-              <table className={styles.comparisonTable}>
-                <thead>
-                  <tr>
-                    <th>{t('colFeature')}</th>
-                    <th>
-                      {planById('free')?.name ?? tierT('free')}<br /><span style={{ fontWeight: 400, fontSize: 'var(--font-size-eyebrow)' }}>{t('priceFree')}</span>
-                    </th>
-                    <th>
-                       {planById('pro')?.name ?? tierT('pro')}<br /><span style={{ fontWeight: 400, fontSize: 'var(--font-size-eyebrow)' }}>{displayedProPrice != null ? `${formatPrice(displayedProPrice)}${billingCycle === 'yearly' ? t('perYear') : t('perMonth')}` : '—'}</span>
-                    </th>
-                    <th>
-                       {planById('teams')?.name ?? tierT('teams')}<br /><span style={{ fontWeight: 400, fontSize: 'var(--font-size-eyebrow)' }}>{displayedTeamUnitPrice != null ? `${formatPrice(displayedTeamUnitPrice)}${billingCycle === 'yearly' ? t('perSeatYear') : t('perSeatMonth')}` : '—'}</span>
-                      <br /><span style={{ fontWeight: 400, fontSize: 'var(--font-size-field-label)', color: 'var(--text-muted)' }}>{t('teamsVolumeNote', { min: teamMinSeats })}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {comparisonFeatures.map((label) => {
-                    return (
-                    <tr key={label}>
-                      <td>{label}</td>
-                      {(['free', 'pro', 'teams'] as const).map((plan) => {
-                        const included = planById(plan)?.features.includes(label) === true;
-                        // The glyph is decorative; the cell keeps the yes/no a screen
-                        // reader heard back when it was a text ✓ / —.
-                        return (
-                          <td key={plan}>
-                            <Icon name={included ? 'check' : 'minus'} size={16} className={included ? styles.check : styles.dash} role="img" aria-hidden={false} aria-label={included ? tc('yes') : tc('no')} />
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );})}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <td />
-                    <td>
-                      <PlanCta plan="free" effectivePlan={effectivePlan} onUpgrade={addPlanToCart} isAnon={isAnon} label={planById('free')?.ctaLabel} href={planById('free')?.ctaHref} />
-                    </td>
-                    <td>
-                      <PlanCta plan="pro" effectivePlan={effectivePlan} onUpgrade={addPlanToCart} isAnon={isAnon} label={planById('pro')?.ctaLabel} href={planById('pro')?.ctaHref} />
-                    </td>
-                    <td>
-                      <PlanCta plan="teams" effectivePlan={effectivePlan} onUpgrade={addPlanToCart} isAnon={isAnon} label={planById('teams')?.ctaLabel} href={planById('teams')?.ctaHref} />
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-            <p className={styles.addon}>
-              {t.rich('managedAddon', {
-                price: pricing?.managedAgentHost.perAgentHostMonthly ?? '—',
-                b: (c) => <strong>{c}</strong>,
-              })}
-            </p>
-          </section>
+          {limitsContract && (
+            <PlanComparisonTable
+              plans={limitsContract.plans}
+              columns={comparisonColumns}
+              creditExamples={limitsContract.creditExamples}
+              footnote={(
+                <>
+                  {t('creditsNote')}
+                  <br />
+                  {t.rich('managedAddon', {
+                    price: pricing?.managedAgentHost.perAgentHostMonthly ?? '—',
+                    b: (c) => <strong>{c}</strong>,
+                  })}
+                </>
+              )}
+            />
+          )}
+          </>
+          )}
 
         </div>
       )}

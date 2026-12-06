@@ -1,5 +1,5 @@
 /**
- * THE SPAWN MEMBERSHIP — $1.99 a month, and the key to the builder.
+ * THE SPAWN MEMBERSHIP — a monthly membership, and the key to the builder.
  *
  * An ADD-ON subscription, not a workspace plan: a Spawn member's workspace keeps
  * whatever Builderforce plan it has (usually Free), and a lapsed Spawn card never

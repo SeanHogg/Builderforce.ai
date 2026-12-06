@@ -30,7 +30,7 @@ Die Spawn-App läuft neben Roblox Studio. Beim Start schreibt sie das Spawn-Plug
   "ratio": 1.62,
   "regions": [
     { "label": "Die Unterhaltung", "note": "Sag es mit deinen Worten; Startideen: Obby, Tycoon, Simulator, Rennen, Tower Defense", "x": 4, "y": 10, "w": 40, "h": 70, "hue": "idea" },
-    { "label": "Studio-Verbindung und Tokens", "x": 4, "y": 2, "w": 40, "h": 6, "hue": "accent" },
+    { "label": "Studio-Verbindung und Credits", "x": 4, "y": 2, "w": 40, "h": 6, "hue": "accent" },
     { "label": "Roblox Studio", "note": "Der Build kommt als echte Teile und Skripte an, ein Rückgängig-Schritt pro Build", "x": 48, "y": 2, "w": 48, "h": 78, "hue": "make" },
     { "label": "Fehler aus meinem Test beheben", "x": 4, "y": 84, "w": 92, "h": 10, "hue": "run" }
   ],
@@ -58,11 +58,11 @@ Bevor eine Operation dein Spiel erreicht, passiert sie eine Sicherheitsprüfung,
     { "title": "Typisches Roblox-KI-Tool", "hue": "muted", "items": ["Lange Einrichtung vor dem ersten Prompt", "Jeder Versuch kostet, auch Fehlschläge", "Modell-Output geht direkt ins Spiel", "Keine Altersgrenze"] },
     { "title": "Spawn", "hue": "make", "items": ["Installiert sein Studio-Plugin selbst", "Fehlgeschlagene oder abgelehnte Builds sind kostenlos", "Jede Operation durchläuft eine Sicherheitsprüfung", "Ab 13, mit einmaliger Altersabfrage"] }
   ],
-  "caption": "Ein Build kostet die Tokens, die er wirklich verbraucht hat, und nur dann, wenn er dein Spiel verändert hat."
+  "caption": "Ein Build kostet die KI-Credits, die er wirklich verbraucht hat, und nur dann, wenn er dein Spiel verändert hat."
 }
 ```
 
-Jeder neue Spieler bekommt **eine Gratis-Woche**: sieben Tage und 50.000 Tokens, etwa vier Builds, ohne Karte. Der Spieler gibt die E-Mail eines Erwachsenen an, der einen Link bekommt, um Spawn ohne das Passwort des Spielers weiterzuführen. Nach der Woche kostet die Spawn-Mitgliedschaft **1,99 $ im Monat**. Gebaut wird mit Tokens, die es in Paketen zu **10, 20, 50 oder 100 $** gibt, und größere Pakete enthalten Bonus-Tokens. Ein typischer Build braucht etwa zwölftausend Tokens, ein 10-$-Paket reicht also für rund achtzig Builds. Das Guthaben ist in der App immer sichtbar. Wenn ein Build fehlschlägt, nicht lesbar ist oder alle seine Änderungen abgelehnt wurden, bleibt das Guthaben unangetastet.
+Jeder neue Spieler bekommt **eine Gratis-Woche**: sieben Tage und 150 KI-Credits, etwa achtzehn Builds, ohne Karte. Der Spieler gibt die E-Mail eines Erwachsenen an, der einen Link bekommt, um Spawn ohne das Passwort des Spielers weiterzuführen. Nach der Woche kostet die Spawn-Mitgliedschaft **1,99 $ im Monat**. Gebaut wird mit KI-Credits, die es in Paketen zu **10, 20, 50 oder 100 $** gibt, mit 1.000, 2.000, 5.000 und 10.000 Credits und ohne Bonus-Credits. Ein typischer Build braucht etwa acht Credits, ein 10-$-Paket reicht also für rund 125 Builds. Das Guthaben ist in der App immer sichtbar. Wenn ein Build fehlschlägt, nicht lesbar ist oder alle seine Änderungen abgelehnt wurden, bleibt das Guthaben unangetastet.
 
 Gekauft wird auf der Website über den Stripe-Checkout, nie in der App. Das ist Absicht: Wer bezahlt, oft ein Elternteil, entscheidet über jede Aufladung.
 
@@ -75,7 +75,7 @@ Jedes Builderforce-Produkt folgt demselben Bogen: **Idee → Machen → Ausführ
 ## Loslegen
 
 1. Geh auf [spawn.builderforce.ai](/spawn) und lege dein Konto an (frag deine Eltern).
-2. Starte deine Gratis-Woche (frag einen Erwachsenen nach seiner E-Mail). Danach trittst du für 1,99 $ im Monat bei und holst dir ein Token-Paket.
+2. Starte deine Gratis-Woche (frag einen Erwachsenen nach seiner E-Mail). Danach trittst du für 1,99 $ im Monat bei und holst dir ein Credit-Paket.
 3. Lade die Spawn-App herunter, melde dich an, öffne Roblox Studio und schreib, was du bauen willst.
 
 *Spawn wird von Builderforce.ai entwickelt und ist weder mit der Roblox Corporation verbunden noch von ihr unterstützt.*

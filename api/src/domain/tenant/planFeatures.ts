@@ -1,5 +1,6 @@
 import { TenantPlan } from '../shared/types';
-import { PLAN_LIMITS, getLimits, type PlanLimits } from './planLimitTable';
+import { PLAN_LIMITS, type PlanLimits } from './planLimitTable';
+import { resolveTenantLimits } from './tenantLimits';
 import { capabilityForFeature } from './capabilityFeatures';
 
 /**
@@ -91,6 +92,8 @@ interface FeatureEntitlementInput {
   feature: PlanFeature;
   /** The tenant's effective (trial/billing-resolved) plan. */
   effectivePlan: TenantPlan;
+  /** `tenants.limits_effective_from`, so a grandfathered subscriber is judged on its own table. */
+  limitsEffectiveFrom?: string | null;
   /** Comped / beta premium override on the tenant. */
   premiumOverride: boolean;
   /** The CALLER is a platform superadmin — always bypasses the gate. */
@@ -245,7 +248,7 @@ export function evaluateFeatureEntitlement(input: FeatureEntitlementInput): Feat
   };
   if (input.isSuperadmin) return { ...base, entitled: true, reason: 'superadmin' };
   if (input.premiumOverride && capability === null) return { ...base, entitled: true, reason: 'premium_override' };
-  if (getLimits(input.effectivePlan)[input.feature]) return { ...base, entitled: true, reason: 'plan' };
+  if (resolveTenantLimits(input)[input.feature]) return { ...base, entitled: true, reason: 'plan' };
   if (input.heldFeatures?.includes(input.feature)) return { ...base, entitled: true, reason: 'capability' };
   return { ...base, entitled: false, reason: 'not_entitled' };
 }

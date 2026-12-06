@@ -28,6 +28,7 @@ export const creditPackProduct: PrepaidPackProduct = {
   packs: () => CREDIT_PACKS,
   expiryMonths: CREDIT_PACK_EXPIRY_MONTHS,
   grantKind: 'pack',
+  reversesOnRefund: true,
   paymentsUnavailableStatus: 503,
   wording: {
     wrongKind: 'That payment was not for AI credits',

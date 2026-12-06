@@ -156,6 +156,36 @@ export interface EmailCopy {
     cta: string;
     note: string;
   };
+  /** The one-time plan-change notice to a paid workspace's owners. `{{Plan}}` and `{{Date}}` are substituted by fill(). */
+  planChange: {
+    subject: string;
+    intro: string;
+    schedule: string;
+    nothingToDo: string;
+    cta: string;
+    note: string;
+  };
+  /** The API wallet's monthly statement and auto-reload decline notice. `{{Month}}` and `{{Amount}}` are substituted by fill(). */
+  apiWallet: {
+    statementSubject: string;
+    statementIntro: string;
+    opening: string;
+    topUps: string;
+    refunds: string;
+    closing: string;
+    reasonTokens: string;
+    reasonRequestFee: string;
+    reasonByoServiceFee: string;
+    reasonSavingsShare: string;
+    reasonOther: string;
+    statementCta: string;
+    statementNote: string;
+    declinedSubject: string;
+    declinedIntro: string;
+    declinedImpact: string;
+    declinedCta: string;
+    declinedNote: string;
+  };
   report: {
     /** `{{ReportType}}` is substituted by render(). */
     intro: string;
@@ -399,6 +429,34 @@ const en: EmailCopy = {
     cta: 'Manage storage and plan',
     note: 'You receive this because you own this workspace. We send it once a month at each threshold.',
   },
+  planChange: {
+    subject: 'Your Builderforce {{Plan}} plan is changing on {{Date}}',
+    intro: 'We are updating the <strong>{{Plan}}</strong> plan with a new allowance model and a lower price.',
+    schedule: 'Your current limits stay in force until your next renewal on <strong>{{Date}}</strong>. From that date your subscription moves to the new price and the new plan limits apply.',
+    nothingToDo: 'You do not need to do anything. The price change happens automatically at renewal, with no proration and no extra charge.',
+    cta: 'See the new plan details',
+    note: 'You receive this because you own a paid workspace. It is a one-time notice about your subscription.',
+  },
+  apiWallet: {
+    statementSubject: 'Your Builderforce API statement for {{Month}}',
+    statementIntro: 'Here is what moved through your API balance in <strong>{{Month}}</strong>.',
+    opening: 'Opening balance',
+    topUps: 'Top-ups',
+    refunds: 'Refunds and chargebacks',
+    closing: 'Closing balance',
+    reasonTokens: 'Model usage',
+    reasonRequestFee: 'Request fees',
+    reasonByoServiceFee: 'Own-key service fee',
+    reasonSavingsShare: 'Router savings share',
+    reasonOther: 'Other charges',
+    statementCta: 'Open billing',
+    statementNote: 'You receive this because you own this workspace. We send it once a month.',
+    declinedSubject: 'Your Builderforce API auto-reload was declined',
+    declinedIntro: 'We tried to reload your API balance by <strong>{{Amount}}</strong> and the card was declined, so auto-reload is now switched off.',
+    declinedImpact: 'API calls stop when the balance reaches zero. Top up the balance or update your card, then turn auto-reload back on.',
+    declinedCta: 'Open billing',
+    declinedNote: 'You receive this because you own this workspace.',
+  },
   report: {
     intro: 'Your scheduled <strong>{{ReportType}}</strong> report is ready.',
     noData: 'No data for this period.',
@@ -591,6 +649,34 @@ const zh: EmailCopy = {
     impact100: '您仍然可以查看、导出和删除任何内容。删除旧的聊天或画布会立即释放空间，您也可以升级套餐以获得更多空间。',
     cta: '管理存储与套餐',
     note: '您收到此邮件是因为您是该工作区的所有者。每个阈值我们每月最多发送一次。',
+  },
+  planChange: {
+    subject: '您的 Builderforce {{Plan}} 套餐将于 {{Date}} 调整',
+    intro: '我们正在为 <strong>{{Plan}}</strong> 套餐引入新的额度模式，并降低价格。',
+    schedule: '在 <strong>{{Date}}</strong> 下次续订之前，您当前的额度保持不变。从该日期起，您的订阅将切换为新价格，并适用新的套餐额度。',
+    nothingToDo: '您无需任何操作。价格调整会在续订时自动生效，不按比例计费，也不会产生额外费用。',
+    cta: '查看新的套餐详情',
+    note: '您收到此邮件是因为您拥有一个付费工作区。这是一封关于您订阅的一次性通知。',
+  },
+  apiWallet: {
+    statementSubject: '您的 Builderforce API {{Month}} 月度对账单',
+    statementIntro: '以下是您的 API 余额在 <strong>{{Month}}</strong> 的变动情况。',
+    opening: '期初余额',
+    topUps: '充值',
+    refunds: '退款与拒付',
+    closing: '期末余额',
+    reasonTokens: '模型用量',
+    reasonRequestFee: '请求费用',
+    reasonByoServiceFee: '自带密钥服务费',
+    reasonSavingsShare: '路由节省分成',
+    reasonOther: '其他费用',
+    statementCta: '打开账单',
+    statementNote: '您收到此邮件是因为您是该工作区的所有者。我们每月发送一次。',
+    declinedSubject: '您的 Builderforce API 自动充值被拒绝',
+    declinedIntro: '我们尝试为您的 API 余额自动充值 <strong>{{Amount}}</strong>，但银行卡被拒绝，因此自动充值已关闭。',
+    declinedImpact: '余额降至零时 API 调用将停止。请充值或更新银行卡，然后重新开启自动充值。',
+    declinedCta: '打开账单',
+    declinedNote: '您收到此邮件是因为您是该工作区的所有者。',
   },
   report: {
     intro: '您的定期<strong>{{ReportType}}</strong>报告已生成。',
@@ -795,6 +881,34 @@ const es: EmailCopy = {
     impact100: 'Aún puedes leer, exportar y eliminar cualquier contenido. Eliminar chats o lienzos antiguos libera espacio al instante, o puedes mejorar tu plan para tener más espacio.',
     cta: 'Gestionar almacenamiento y plan',
     note: 'Recibes este correo porque eres el propietario de este espacio de trabajo. Lo enviamos una vez al mes por cada umbral.',
+  },
+  planChange: {
+    subject: 'Tu plan {{Plan}} de Builderforce cambia el {{Date}}',
+    intro: 'Estamos actualizando el plan <strong>{{Plan}}</strong> con un nuevo modelo de asignación y un precio más bajo.',
+    schedule: 'Tus límites actuales siguen vigentes hasta tu próxima renovación el <strong>{{Date}}</strong>. Desde esa fecha tu suscripción pasa al nuevo precio y se aplican los nuevos límites del plan.',
+    nothingToDo: 'No tienes que hacer nada. El cambio de precio se aplica automáticamente en la renovación, sin prorrateo y sin cargos adicionales.',
+    cta: 'Ver los detalles del nuevo plan',
+    note: 'Recibes este correo porque eres propietario de un espacio de trabajo de pago. Es un aviso único sobre tu suscripción.',
+  },
+  apiWallet: {
+    statementSubject: 'Tu extracto de la API de Builderforce de {{Month}}',
+    statementIntro: 'Esto es lo que se movió en tu saldo de la API en <strong>{{Month}}</strong>.',
+    opening: 'Saldo inicial',
+    topUps: 'Recargas',
+    refunds: 'Reembolsos y contracargos',
+    closing: 'Saldo final',
+    reasonTokens: 'Uso de modelos',
+    reasonRequestFee: 'Tarifas por solicitud',
+    reasonByoServiceFee: 'Tarifa de servicio con clave propia',
+    reasonSavingsShare: 'Participación en el ahorro del enrutador',
+    reasonOther: 'Otros cargos',
+    statementCta: 'Abrir facturación',
+    statementNote: 'Recibes este correo porque eres el propietario de este espacio de trabajo. Lo enviamos una vez al mes.',
+    declinedSubject: 'Se rechazó la recarga automática de tu API de Builderforce',
+    declinedIntro: 'Intentamos recargar tu saldo de la API con <strong>{{Amount}}</strong> y la tarjeta fue rechazada, por lo que la recarga automática se ha desactivado.',
+    declinedImpact: 'Las llamadas a la API se detienen cuando el saldo llega a cero. Recarga el saldo o actualiza tu tarjeta y vuelve a activar la recarga automática.',
+    declinedCta: 'Abrir facturación',
+    declinedNote: 'Recibes este correo porque eres el propietario de este espacio de trabajo.',
   },
   report: {
     intro: 'Tu informe programado de <strong>{{ReportType}}</strong> está listo.',
@@ -1002,6 +1116,34 @@ const fr: EmailCopy = {
     impact100: 'Vous pouvez toujours tout consulter, exporter et supprimer. Supprimer d\'anciennes conversations ou d\'anciens canevas libère de l\'espace immédiatement, ou vous pouvez passer à une offre supérieure pour plus de place.',
     cta: 'Gérer le stockage et l\'offre',
     note: 'Vous recevez cet e-mail car vous êtes propriétaire de cet espace de travail. Nous l\'envoyons une fois par mois pour chaque seuil.',
+  },
+  planChange: {
+    subject: 'Votre offre {{Plan}} Builderforce change le {{Date}}',
+    intro: 'Nous mettons à jour l\'offre <strong>{{Plan}}</strong> avec un nouveau modèle d\'allocation et un prix plus bas.',
+    schedule: 'Vos limites actuelles restent en vigueur jusqu\'à votre prochain renouvellement le <strong>{{Date}}</strong>. À partir de cette date, votre abonnement passe au nouveau prix et les nouvelles limites de l\'offre s\'appliquent.',
+    nothingToDo: 'Vous n\'avez rien à faire. Le changement de prix s\'applique automatiquement au renouvellement, sans prorata et sans frais supplémentaires.',
+    cta: 'Voir les détails de la nouvelle offre',
+    note: 'Vous recevez cet e-mail car vous êtes propriétaire d\'un espace de travail payant. Il s\'agit d\'un avis unique concernant votre abonnement.',
+  },
+  apiWallet: {
+    statementSubject: 'Votre relevé de l\'API Builderforce pour {{Month}}',
+    statementIntro: 'Voici les mouvements de votre solde API en <strong>{{Month}}</strong>.',
+    opening: 'Solde d\'ouverture',
+    topUps: 'Recharges',
+    refunds: 'Remboursements et rétrofacturations',
+    closing: 'Solde de clôture',
+    reasonTokens: 'Utilisation des modèles',
+    reasonRequestFee: 'Frais par requête',
+    reasonByoServiceFee: 'Frais de service avec clé personnelle',
+    reasonSavingsShare: 'Part des économies du routeur',
+    reasonOther: 'Autres frais',
+    statementCta: 'Ouvrir la facturation',
+    statementNote: 'Vous recevez cet e-mail car vous êtes propriétaire de cet espace de travail. Nous l\'envoyons une fois par mois.',
+    declinedSubject: 'Le rechargement automatique de votre API Builderforce a été refusé',
+    declinedIntro: 'Nous avons tenté de recharger votre solde API de <strong>{{Amount}}</strong> et la carte a été refusée ; le rechargement automatique est donc désactivé.',
+    declinedImpact: 'Les appels API s\'arrêtent lorsque le solde atteint zéro. Rechargez le solde ou mettez à jour votre carte, puis réactivez le rechargement automatique.',
+    declinedCta: 'Ouvrir la facturation',
+    declinedNote: 'Vous recevez cet e-mail car vous êtes propriétaire de cet espace de travail.',
   },
   report: {
     intro: 'Votre rapport programmé <strong>{{ReportType}}</strong> est prêt.',
@@ -1211,6 +1353,34 @@ const de: EmailCopy = {
     impact100: 'Sie können weiterhin alles lesen, exportieren und löschen. Das Löschen alter Chats oder Canvas gibt sofort Speicher frei, oder Sie wechseln zu einem größeren Tarif.',
     cta: 'Speicher und Tarif verwalten',
     note: 'Sie erhalten diese E-Mail, weil Sie Eigentümer dieses Arbeitsbereichs sind. Wir senden sie pro Schwellenwert einmal im Monat.',
+  },
+  planChange: {
+    subject: 'Ihr Builderforce-Tarif {{Plan}} ändert sich am {{Date}}',
+    intro: 'Wir aktualisieren den Tarif <strong>{{Plan}}</strong> mit einem neuen Kontingentmodell und einem niedrigeren Preis.',
+    schedule: 'Ihre aktuellen Limits gelten bis zu Ihrer nächsten Verlängerung am <strong>{{Date}}</strong>. Ab diesem Datum wechselt Ihr Abonnement zum neuen Preis und die neuen Tariflimits gelten.',
+    nothingToDo: 'Sie müssen nichts tun. Die Preisänderung erfolgt bei der Verlängerung automatisch, ohne anteilige Berechnung und ohne zusätzliche Kosten.',
+    cta: 'Details zum neuen Tarif ansehen',
+    note: 'Sie erhalten diese E-Mail, weil Sie Eigentümer eines kostenpflichtigen Arbeitsbereichs sind. Es ist eine einmalige Mitteilung zu Ihrem Abonnement.',
+  },
+  apiWallet: {
+    statementSubject: 'Ihr Builderforce-API-Kontoauszug für {{Month}}',
+    statementIntro: 'Das ist auf Ihrem API-Guthaben im <strong>{{Month}}</strong> passiert.',
+    opening: 'Anfangssaldo',
+    topUps: 'Aufladungen',
+    refunds: 'Erstattungen und Rückbuchungen',
+    closing: 'Endsaldo',
+    reasonTokens: 'Modellnutzung',
+    reasonRequestFee: 'Anfragegebühren',
+    reasonByoServiceFee: 'Servicegebühr bei eigenem Schlüssel',
+    reasonSavingsShare: 'Anteil an den Router-Einsparungen',
+    reasonOther: 'Sonstige Gebühren',
+    statementCta: 'Abrechnung öffnen',
+    statementNote: 'Sie erhalten diese E-Mail, weil Sie Eigentümer dieses Arbeitsbereichs sind. Wir senden sie einmal im Monat.',
+    declinedSubject: 'Die automatische Aufladung Ihrer Builderforce-API wurde abgelehnt',
+    declinedIntro: 'Wir wollten Ihr API-Guthaben automatisch um <strong>{{Amount}}</strong> aufladen, die Karte wurde jedoch abgelehnt. Die automatische Aufladung ist deshalb ausgeschaltet.',
+    declinedImpact: 'API-Aufrufe stoppen, sobald das Guthaben null erreicht. Laden Sie das Guthaben auf oder aktualisieren Sie Ihre Karte und schalten Sie die automatische Aufladung wieder ein.',
+    declinedCta: 'Abrechnung öffnen',
+    declinedNote: 'Sie erhalten diese E-Mail, weil Sie Eigentümer dieses Arbeitsbereichs sind.',
   },
   report: {
     intro: 'Ihr geplanter <strong>{{ReportType}}</strong>-Bericht ist fertig.',

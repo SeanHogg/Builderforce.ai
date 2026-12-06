@@ -10,8 +10,6 @@ export interface PublicPricingPlan {
   yearly: number;
   priceSuffix: string;
   minimumSeats: number;
-  features: string[];
-  excluded: string[];
   ctaLabel: string;
   ctaHref: string;
   highlighted: boolean;

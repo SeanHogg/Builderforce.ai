@@ -62,8 +62,9 @@ import type { Env, HonoEnv } from '../../env';
 import { resolveAppBaseUrl } from '../../env';
 import { resolveChatAccess } from '../../application/brain/chatAccess';
 import { BrainService } from '../../application/brain/BrainService';
-import { getLimits, type PlanLimits } from '../../domain/tenant/planLimitTable';
-import { effectivePlanOf, resolveTenantEffectivePlan } from '../../application/tenant/tenantPlanSnapshot';
+import type { PlanLimits } from '../../domain/tenant/planLimitTable';
+import { resolveTenantLimits, type TenantLimitsInput } from '../../domain/tenant/tenantLimits';
+import { limitsInputOf, resolveTenantPlanLimits } from '../../application/tenant/tenantPlanSnapshot';
 import {
   PRESENCE_ACTIVE_WINDOW_MS, listSessionRoster, presenceRowOn, presenceWriteDue, resolvePresenceAccess,
 } from '../../application/creation/sessionPresence';
@@ -76,7 +77,8 @@ import {
   sessionMemberRole, setSessionMemberPreferences, setSessionMemberRole, type SessionKey,
 } from '../../application/creation/sessionMembers';
 import { listActivePresenceMembers, parseKnownPresence, presenceDelta } from '../../application/creation/presenceDelta';
-import { TenantPlan, TenantRole } from '../../domain/shared/types';
+import { TenantRole } from '../../domain/shared/types';
+import { parsePlan } from '../../domain/tenant/effectivePlan';
 import { backfillCanvasSyncPage } from '../../application/creation/sync/backfillCanvasSyncRecords';
 import { canvasProjectionScope, reconcileCanvasBoards, touchedBoardIds } from '../../application/creation/sync/canvasSyncProjection';
 import { notify } from '../../application/notifications/notify';
@@ -513,17 +515,20 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     };
   }
 
-  async function creationPlan(tenantId: number): Promise<TenantPlan> {
+  async function creationLimitsInput(tenantId: number): Promise<TenantLimitsInput> {
     const [tenant] = await db.select({
       plan: tenants.plan,
       billingStatus: tenants.billingStatus,
       trialEndsAt: tenants.trialEndsAt,
+      limitsEffectiveFrom: tenants.limitsEffectiveFrom,
+      planChangeNotifiedAt: tenants.planChangeNotifiedAt,
+      createdAt: tenants.createdAt,
     }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
-    return effectivePlanOf(tenant ?? null);
+    return limitsInputOf(tenant ?? null);
   }
 
   async function creationLimits(tenantId: number): Promise<PlanLimits> {
-    return getLimits(await creationPlan(tenantId));
+    return resolveTenantLimits(await creationLimitsInput(tenantId));
   }
 
   async function countRows(tableName: 'creation_sessions', clause: ReturnType<typeof sql>): Promise<number> {
@@ -546,8 +551,9 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
   }
 
   async function sessionQuota(c: Context<HonoEnv>, tenantId: number) {
-    const currentPlan = await creationPlan(tenantId);
-    const limits = getLimits(currentPlan);
+    const limitsInput = await creationLimitsInput(tenantId);
+    const currentPlan = parsePlan(limitsInput.effectivePlan);
+    const limits = resolveTenantLimits(limitsInput);
     const used = await countRows('creation_sessions', sql`tenant_id = ${tenantId} AND status <> 'deleted'`);
     return resolveCreationSessionQuota({
       used,
@@ -2587,11 +2593,10 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       await writePresenceStatement(db, access.session.id, userId, { lastSeenAt: now, lastSeenRevision: revision, viewport, cursor, selection, typing, followingUserId });
     }
     const activeSince = new Date(now.getTime() - PRESENCE_ACTIVE_WINDOW_MS);
-    const [members, plan] = await Promise.all([
+    const [members, limits] = await Promise.all([
       listActivePresenceMembers(db, access.session, activeSince),
-      resolveTenantEffectivePlan(c.env, access.session.tenantId, db),
+      resolveTenantPlanLimits(c.env, access.session.tenantId, db),
     ]);
-    const limits = getLimits(plan);
     const activeEditors = members.filter((member) => ROLE_RANK[member.role as SessionRole] >= ROLE_RANK.editor).length;
     if (limits.maxCreationRealtimeEditors !== -1 && activeEditors > limits.maxCreationRealtimeEditors && ROLE_RANK[access.role as SessionRole] >= ROLE_RANK.editor) {
       await writePresenceStatement(db, access.session.id, userId, { typing: false, followingUserId: null });

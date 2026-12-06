@@ -6,7 +6,7 @@ import { platformPricingConfiguration } from '../../infrastructure/database/sche
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 
 type PricingPlanCode = PlanTier;
-interface PricingPlanContent {
+export interface PricingPlanContent {
   id: PricingPlanCode;
   name: string;
   description: string;
@@ -14,13 +14,11 @@ interface PricingPlanContent {
   yearly: number;
   priceSuffix: string;
   minimumSeats: number;
-  features: string[];
-  excluded: string[];
   ctaLabel: string;
   ctaHref: string;
   highlighted: boolean;
 }
-interface PricingDocument {
+export interface PricingDocument {
   currency: string;
   plans: PricingPlanContent[];
   managedAgentHostMonthly: number;
@@ -36,7 +34,7 @@ interface PricingDocument {
     eligiblePlans: Array<'pro' | 'teams'>;
   };
 }
-interface PublishedPricingContract extends PricingDocument {
+export interface PublishedPricingContract extends PricingDocument {
   publishedAt: string;
   pricing: {
     currency: string;
@@ -47,11 +45,18 @@ interface PublishedPricingContract extends PricingDocument {
 }
 
 const CONFIG_KEY = 'public';
-export const PUBLIC_PRICING_CACHE_KEY = 'platform-pricing:published:v1';
+export const PUBLIC_PRICING_CACHE_KEY = 'platform-pricing:published:v2';
+/** The cached `GET /api/pricing` contract; dropped with the published document on every publish. */
+export const PRICING_CONTRACT_CACHE_KEY = 'platform-pricing:contract:v1';
 
+/**
+ * The prices an unsaved deployment publishes. PRICES ONLY: limits come from the plan table
+ * through `GET /api/pricing`, and feature labels are catalog keys, so no limit or feature text
+ * lives in this document.
+ */
 export const DEFAULT_PRICING_DOCUMENT: PricingDocument = {
   currency: 'USD',
-  managedAgentHostMonthly: 49,
+  managedAgentHostMonthly: 39,
   businessPhone: {
     activation: 19.95,
     monthly: 9.95,
@@ -64,9 +69,9 @@ export const DEFAULT_PRICING_DOCUMENT: PricingDocument = {
     eligiblePlans: ['pro', 'teams'],
   },
   plans: [
-    { id: 'free', name: 'Free', description: 'Start creating free, then upgrade any time.', monthly: 0, yearly: 0, priceSuffix: '/month forever', minimumSeats: 1, features: ['1 AgentHost', '5 projects', '10K tokens / day'], excluded: ['Approval workflows', 'Fleet mesh + remote dispatch', 'Full telemetry + audit trail', 'Custom agent roles'], ctaLabel: 'Create free account', ctaHref: '/register', highlighted: false },
-    { id: 'pro', name: 'Pro', description: 'For sustained creative delivery with more capacity and control.', monthly: 29, yearly: 290, priceSuffix: '/month', minimumSeats: 1, features: ['Up to 3 AgentHosts', 'Unlimited projects', '1M tokens / day', 'Approval workflows', 'Fleet mesh + remote dispatch', 'Full telemetry + audit trail', 'Custom agent roles', 'Priority support'], excluded: ['Shared team approval inbox', 'Per-seat cost controls'], ctaLabel: 'Get Pro', ctaHref: '/pricing?upgrade=pro', highlighted: true },
-    { id: 'teams', name: 'Teams', description: 'Shared controls and volume pricing for organizations.', monthly: 20, yearly: 192, priceSuffix: '/seat/month', minimumSeats: 5, features: ['Everything in Pro', 'Unlimited AgentHosts', 'Unlimited projects', '5M tokens / day', 'Shared team approval inbox', 'Per-seat cost controls'], excluded: [], ctaLabel: 'Get Teams', ctaHref: '/pricing?upgrade=teams', highlighted: false },
+    { id: 'free', name: 'Free', description: 'Start creating free, then upgrade any time.', monthly: 0, yearly: 0, priceSuffix: '/month forever', minimumSeats: 1, ctaLabel: 'Create free account', ctaHref: '/register', highlighted: false },
+    { id: 'pro', name: 'Pro', description: 'For sustained creative delivery with more capacity and control.', monthly: 15, yearly: 144, priceSuffix: '/month', minimumSeats: 1, ctaLabel: 'Get Pro', ctaHref: '/pricing?upgrade=pro', highlighted: true },
+    { id: 'teams', name: 'Teams', description: 'Shared controls and volume pricing for organizations.', monthly: 12, yearly: 120, priceSuffix: '/seat/month', minimumSeats: 3, ctaLabel: 'Get Teams', ctaHref: '/pricing?upgrade=teams', highlighted: false },
   ],
 };
 
@@ -81,10 +86,10 @@ function validatePlan(raw: unknown, id: PricingPlanCode): PricingPlanContent {
   const yearly = Number(value.yearly);
   const minimumSeats = Number(value.minimumSeats);
   if (![monthly, yearly, minimumSeats].every(Number.isFinite) || monthly < 0 || yearly < 0 || minimumSeats < 1) throw new Error(`Invalid ${id} plan pricing`);
-  if (!Array.isArray(value.features) || !value.features.every((x) => typeof x === 'string' && x.trim())) throw new Error(`Invalid ${id} plan features`);
-  if (!Array.isArray(value.excluded) || !value.excluded.every((x) => typeof x === 'string' && x.trim())) throw new Error(`Invalid ${id} excluded features`);
   if (!value.ctaLabel?.trim() || !value.ctaHref?.startsWith('/')) throw new Error(`Invalid ${id} call to action`);
-  return { ...value, id, monthly, yearly, minimumSeats, name: value.name.trim(), description: value.description.trim(), priceSuffix: value.priceSuffix?.trim() ?? '', features: value.features.map((x) => x.trim()), excluded: value.excluded.map((x) => x.trim()), ctaLabel: value.ctaLabel.trim(), ctaHref: value.ctaHref, highlighted: value.highlighted === true };
+  // An old stored row may still carry the retired English `features` / `excluded` lists: they are
+  // read past and never re-emitted, so the document converges on prices only at the next save.
+  return { id, monthly, yearly, minimumSeats, name: value.name.trim(), description: value.description.trim(), priceSuffix: value.priceSuffix?.trim() ?? '', ctaLabel: value.ctaLabel.trim(), ctaHref: value.ctaHref, highlighted: value.highlighted === true };
 }
 
 export function validatePricingDocument(raw: unknown): PricingDocument {
@@ -107,10 +112,15 @@ export function validatePricingDocument(raw: unknown): PricingDocument {
   };
 }
 
-function publicContract(document: PricingDocument, publishedAt: Date | string): PublishedPricingContract {
+/** The per-plan price summary of a pricing document: what the sales policy and the pricing contract read. */
+export function pricingSummary(document: PricingDocument): PublishedPricingContract['pricing'] {
   const pro = document.plans.find((p) => p.id === 'pro')!;
   const teams = document.plans.find((p) => p.id === 'teams')!;
-  return { ...document, publishedAt: new Date(publishedAt).toISOString(), pricing: { currency: document.currency, pro: { monthly: pro.monthly, yearly: pro.yearly, yearlySavingsPercent: savings(pro.monthly, pro.yearly) }, teams: { perSeatMonthly: teams.monthly, perSeatYearly: teams.yearly, yearlySavingsPercent: savings(teams.monthly, teams.yearly), minimumSeats: teams.minimumSeats }, managedAgentHost: { perAgentHostMonthly: document.managedAgentHostMonthly } } };
+  return { currency: document.currency, pro: { monthly: pro.monthly, yearly: pro.yearly, yearlySavingsPercent: savings(pro.monthly, pro.yearly) }, teams: { perSeatMonthly: teams.monthly, perSeatYearly: teams.yearly, yearlySavingsPercent: savings(teams.monthly, teams.yearly), minimumSeats: teams.minimumSeats }, managedAgentHost: { perAgentHostMonthly: document.managedAgentHostMonthly } };
+}
+
+function publicContract(document: PricingDocument, publishedAt: Date | string): PublishedPricingContract {
+  return { ...document, publishedAt: new Date(publishedAt).toISOString(), pricing: pricingSummary(document) };
 }
 
 async function configuration(db: Db) {
@@ -118,7 +128,7 @@ async function configuration(db: Db) {
   return row ?? null;
 }
 
-export async function getPublishedPricing(db: Db, env: Env): Promise<PublishedPricingContract> {
+export async function getPublishedPricing(db: Db, env: Env | undefined): Promise<PublishedPricingContract> {
   return getOrSetCached(env, PUBLIC_PRICING_CACHE_KEY, async () => {
     const row = await configuration(db);
     return publicContract(row ? validatePricingDocument(row.publishedDocument) : DEFAULT_PRICING_DOCUMENT, row?.publishedAt ?? new Date(0));
@@ -141,6 +151,6 @@ export async function publishPricing(db: Db, env: Env, actorUserId: string): Pro
   const document = row ? validatePricingDocument(row.draftDocument) : DEFAULT_PRICING_DOCUMENT;
   const now = new Date();
   await db.insert(platformPricingConfiguration).values({ key: CONFIG_KEY, draftDocument: document, publishedDocument: document, publishedAt: now, publishedBy: actorUserId }).onConflictDoUpdate({ target: platformPricingConfiguration.key, set: { publishedDocument: document, publishedAt: now, publishedBy: actorUserId, updatedAt: sql`now()` } });
-  await invalidateCached(env, PUBLIC_PRICING_CACHE_KEY);
+  await Promise.all([invalidateCached(env, PUBLIC_PRICING_CACHE_KEY), invalidateCached(env, PRICING_CONTRACT_CACHE_KEY)]);
   return publicContract(document, now);
 }

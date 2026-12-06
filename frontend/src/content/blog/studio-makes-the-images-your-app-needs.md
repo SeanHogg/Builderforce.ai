@@ -92,4 +92,4 @@ It also keeps **Build** in one place. Before, finishing a page meant leaving Stu
 - **Change a picture by describing the change**, and restore the previous one from Versions if you liked it better.
 - **Publish without fixing image links**: every generated image is stored in your workspace with a permanent link.
 
-Generated images use your daily image credits, the same allowance as images made on the canvas.
+Generated images use your AI credits, the same wallet as images made on the canvas.

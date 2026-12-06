@@ -88,6 +88,7 @@ async function readFacts(db: Db, env: Env, tenantId: number) {
   const plan = effectivePlanOf(row);
   const allowance = resolveContainerMinutesMonthly({
     effectivePlan: plan,
+    limitsEffectiveFrom: row?.limitsEffectiveFrom ?? null,
     tenantUsageOverride: row?.tenantUsageOverride ?? null,
     seats: await seatsOf(db, tenantId),
   });

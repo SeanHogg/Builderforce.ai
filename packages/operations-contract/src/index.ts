@@ -13,6 +13,30 @@ export type OperationTrigger = 'manual' | 'event' | 'lazy' | 'group';
 /** The groups in the order the Operations page shows them. */
 export const OPERATION_GROUPS: readonly OperationGroup[] = ['due', 'maintenance', 'insights', 'billing', 'integrations', 'comms', 'agents'];
 
+/**
+ * Every registered operation key. The Operations page names each one from the
+ * `admin.operations.op.<key>` catalog entries; the api registry test and the frontend catalog test
+ * both check against this list, so adding an operation fails until it is listed AND labelled.
+ */
+export const OPERATION_KEYS: readonly string[] = [
+  'ad-insights', 'agent-benchmark', 'ai-brief', 'alerts', 'approval-expiry', 'audit-remediation', 'auto-exec',
+  'backlog-disposition', 'billing-reconcile', 'board-sync', 'byo-health', 'campaign-send', 'canvas-triggers',
+  'ceremonies', 'ceremonies-reap', 'collections', 'cost-alerts', 'custom-domains', 'db-pressure', 'db-reclaim',
+  'db-vacuum', 'deferred-dispatch', 'demo-reseed', 'difficulty-router-training', 'escalation', 'eval-drift',
+  'exec-reaper', 'execution-lifecycle-outbox', 'extension-billing', 'form-reminders', 'gh-actions-reconcile',
+  'gh-agent-workflow-refresh', 'governance-auditor', 'hit-counters', 'hosted-listings', 'job-alerts',
+  'job-board-applicant-import', 'job-sourcing-sync', 'knowledge-storage', 'ledger-sync', 'lens-snapshots',
+  'llm-batch', 'llm-health', 'mailbox-automation', 'mailbox-push', 'manager', 'memory-embedding-backfill',
+  'metric-rollups', 'monitors', 'object-registry', 'orphaned-draft-prs', 'otel-audit-export', 'passkey-challenges',
+  'phone-allowance-grant', 'phone-number-rent', 'plan-change-notice', 'plan-price-migrate', 'points-redemption-retry',
+  'pr-conduct', 'pr-merge', 'pr-ticket-reconciler', 'preview-eviction', 'project-fact-decay', 'proof-verdicts',
+  'publisher-domains', 'qa-sweep', 'release-digest', 'replay-page-captures', 'replay-prescriptions', 'replay-rollup',
+  'repo-activity', 'repo-delivery', 'reports', 'retention', 'run-anomaly-alerts', 'run-outcome-labels', 'security',
+  'sequence-cadence', 'signature-reminders', 'social-publish', 'spawn-trial-reminders', 'specialist-evals',
+  'sso-domains', 'stage-sandbox-reap', 'stakeholder-digest', 'stakeholder-escalations', 'tenant-storage-usage',
+  'validator', 'webhook-retry', 'webscan', 'wf-gate', 'wf-triggers', 'youtube-upload',
+];
+
 export interface OperationLastRun {
   startedAt: string;
   finishedAt: string | null;

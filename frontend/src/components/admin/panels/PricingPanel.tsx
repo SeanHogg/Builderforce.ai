@@ -59,8 +59,6 @@ export default function PricingPanel() {
         <label>{t('suffix')}<input className="input" value={plan.priceSuffix} onChange={(e) => updatePlan(index, { priceSuffix: e.target.value })} style={{ display: 'block', width: 150, marginTop: 4 }} /></label>
         <label>{t('minimumSeats')}<input className="input" type="number" min={1} value={plan.minimumSeats} onChange={(e) => updatePlan(index, { minimumSeats: Number(e.target.value) })} style={{ display: 'block', width: 100, marginTop: 4 }} /></label>
       </div>
-      <label>{t('features')}<textarea className="input" value={plan.features.join('\n')} onChange={(e) => updatePlan(index, { features: e.target.value.split('\n').filter(Boolean) })} rows={7} style={{ display: 'block', width: '100%', marginTop: 4 }} /></label>
-      <label>{t('excluded')}<textarea className="input" value={plan.excluded.join('\n')} onChange={(e) => updatePlan(index, { excluded: e.target.value.split('\n').filter(Boolean) })} rows={3} style={{ display: 'block', width: '100%', marginTop: 4 }} /></label>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
         <label>{t('ctaLabel')}<input className="input" value={plan.ctaLabel} onChange={(e) => updatePlan(index, { ctaLabel: e.target.value })} style={{ display: 'block', marginTop: 4 }} /></label>
         <label>{t('ctaHref')}<input className="input" value={plan.ctaHref} onChange={(e) => updatePlan(index, { ctaHref: e.target.value })} style={{ display: 'block', marginTop: 4 }} /></label>

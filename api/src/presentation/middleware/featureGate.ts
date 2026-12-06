@@ -72,7 +72,7 @@ export async function resolveCanvasCapabilities(
   const effectivePlan = parsePlan(access.effectivePlan);
   return Object.entries(CANVAS_CAPABILITY_FEATURES)
     .filter(([, feature]) => evaluateFeatureEntitlement({
-      feature, effectivePlan, premiumOverride: access.premiumOverride, isSuperadmin,
+      feature, effectivePlan, limitsEffectiveFrom: access.limitsEffectiveFrom, premiumOverride: access.premiumOverride, isSuperadmin,
     }).entitled)
     .map(([capability]) => capability);
 }

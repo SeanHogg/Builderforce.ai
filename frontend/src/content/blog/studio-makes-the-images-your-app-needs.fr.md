@@ -84,4 +84,4 @@ Elles gardent aussi **Construire** à un seul endroit. Auparavant, finir une pag
 - **Changer une image en décrivant le changement**, et restaurer la précédente depuis Versions si vous la préfériez.
 - **Publier sans corriger les liens d’images** : chaque image générée est stockée dans votre espace de travail avec un lien permanent.
 
-Les images générées utilisent vos crédits d’images quotidiens, le même quota que les images créées sur le canevas.
+Les images générées utilisent vos crédits IA, le même solde que les images créées sur le canevas.

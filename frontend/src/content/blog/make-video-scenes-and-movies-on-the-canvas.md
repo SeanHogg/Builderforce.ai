@@ -47,7 +47,7 @@ The shot list stays on the board as an object of its own, which matters the firs
     { "label": "Shot list", "note": "Each shot's prompt, length and clip; rewrite one and render just that one", "x": 42, "y": 8, "w": 54, "h": 74, "hue": "make" },
     { "label": "Cloud or this device", "x": 4, "y": 88, "w": 34, "h": 8, "hue": "muted" }
   ],
-  "caption": "Cloud video uses hosted models and your daily video allowance. The on-device engine still works too, and runs free and private in your browser."
+  "caption": "Cloud video uses hosted models and your AI credits, with an estimate before it starts. The on-device engine still works too, and runs free and private in your browser."
 }
 ```
 

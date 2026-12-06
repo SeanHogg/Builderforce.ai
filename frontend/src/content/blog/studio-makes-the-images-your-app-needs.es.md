@@ -82,4 +82,4 @@ También mantiene **Construir** en un solo lugar. Antes, terminar una página si
 - **Cambiar una imagen describiendo el cambio**, y restaurar la anterior desde Versiones si te gustaba más.
 - **Publicar sin arreglar enlaces de imagen**: cada imagen generada se guarda en tu espacio de trabajo con un enlace permanente.
 
-Las imágenes generadas consumen tus créditos diarios de imagen, la misma asignación que las imágenes hechas en el lienzo.
+Las imágenes generadas consumen tus créditos de IA, el mismo saldo que las imágenes hechas en el lienzo.

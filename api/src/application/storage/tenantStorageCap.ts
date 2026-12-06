@@ -21,7 +21,8 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { tenants } from '../../infrastructure/database/schema';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
-import { resolveDataStorageBytes, getLimits } from '../../domain/tenant/PlanLimits';
+import { resolveDataStorageBytes } from '../../domain/tenant/PlanLimits';
+import { resolveTenantLimits, type TenantLimitsInput } from '../../domain/tenant/tenantLimits';
 import { storageCapReachedError } from '../../domain/tenant/planLimitError';
 import type { TenantPlan } from '../../domain/shared/types';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
@@ -61,8 +62,8 @@ export interface TenantStorageStatus {
 const SEAT_KV_TTL_SECONDS = 300;
 
 /** Seats the allowance multiplies: the plan's own seat cap, else the purchased `seat_count`. */
-async function seatsFor(env: Env | undefined, db: Db, tenantId: number, plan: TenantPlan): Promise<number> {
-  const planSeats = getLimits(plan).maxSeats;
+async function seatsFor(env: Env | undefined, db: Db, tenantId: number, tenant: TenantLimitsInput): Promise<number> {
+  const planSeats = resolveTenantLimits(tenant).maxSeats;
   if (planSeats !== -1) return Math.max(1, planSeats);
   return getOrSetCached(env, `tenant-seat-count:${tenantId}`, async () => {
     const [row] = await db.select({ seatCount: tenants.seatCount }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
@@ -79,13 +80,13 @@ export async function tenantStorageCapBytes(
   db: Db,
   tenantId: number,
   env: Env | undefined,
-  input: { effectivePlan: TenantPlan; tenantUsageOverride: number | null; isSuperadmin?: boolean },
+  input: { effectivePlan: TenantPlan; limitsEffectiveFrom?: string | null; tenantUsageOverride: number | null; isSuperadmin?: boolean },
 ): Promise<number> {
   const [seats, isSuperadmin] = await Promise.all([
-    seatsFor(env, db, tenantId, input.effectivePlan),
+    seatsFor(env, db, tenantId, input),
     input.isSuperadmin ?? tenantHasSuperadminMember(db, tenantId, env),
   ]);
-  return resolveDataStorageBytes({ effectivePlan: input.effectivePlan, tenantUsageOverride: input.tenantUsageOverride, isSuperadmin, seats });
+  return resolveDataStorageBytes({ effectivePlan: input.effectivePlan, limitsEffectiveFrom: input.limitsEffectiveFrom, tenantUsageOverride: input.tenantUsageOverride, isSuperadmin, seats });
 }
 
 /**
@@ -97,7 +98,7 @@ export async function tenantStorageStatus(db: Db, tenantId: number, env?: Env): 
   if (!usage) return null;
   const row = await loadTenantPlanRow(env, tenantId, db);
   const plan = effectivePlanOf(row);
-  const capBytes = await tenantStorageCapBytes(db, tenantId, env, { effectivePlan: plan, tenantUsageOverride: row?.tenantUsageOverride ?? null });
+  const capBytes = await tenantStorageCapBytes(db, tenantId, env, { effectivePlan: plan, limitsEffectiveFrom: row?.limitsEffectiveFrom ?? null, tenantUsageOverride: row?.tenantUsageOverride ?? null });
   const unlimited = capBytes < 0;
   return {
     usedBytes: usage.bytes,
@@ -137,7 +138,7 @@ export async function dataStorageMeterInput(
   db: Db,
   tenantId: number,
   env: Env | undefined,
-  input: { effectivePlan: TenantPlan; tenantUsageOverride: number | null; isSuperadmin: boolean },
+  input: { effectivePlan: TenantPlan; limitsEffectiveFrom?: string | null; tenantUsageOverride: number | null; isSuperadmin: boolean },
 ): Promise<{ used: number; limit: number } | null> {
   try {
     const [usage, limit] = await Promise.all([

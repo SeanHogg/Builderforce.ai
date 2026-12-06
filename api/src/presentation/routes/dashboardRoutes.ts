@@ -97,7 +97,7 @@ export function createDashboardRoutes(db: Db): Hono<HonoEnv> {
       loadTenantPlanRow(c.env, tenantId, db),
 
       // The daily cap the gateway ENFORCES — override, credits and the superadmin
-      // bypass applied (getLimits(plan) alone ignores all three). -1 = unlimited.
+      // bypass applied (the plan table alone ignores all three). -1 = unlimited.
       resolveTenantTokenLimits(db, tenantId, { actingUserId: c.get('userId') ?? null }, c.env as Env),
     ]);
 

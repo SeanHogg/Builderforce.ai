@@ -2,7 +2,7 @@
 
 **LinkedIn Recruiter（2026）：**Recruiter Lite 每席位约 $170/月。Recruiter Corporate 每席位约 $1,080+/月（同比上涨约 15%）。LinkedIn Hiring Assistant 是叠加在 Corporate 和 RPS+ 套餐之上的附加项，价格未公开，需要先和销售通话。
 
-**Builderforce Pro：**一个固定月费，另有折扣年付选项——[定价页面](/pricing)列有当前价格。包含每月 AI token 额度、AI 招聘智能体 v2（AI Recruiter Agent v2）、实时筛选会话（Live Screening Sessions）、Chrome 扩展、职位发布、候选人评分、语音克隆以及多格式 Studio。
+**Builderforce Pro：**一个固定月费，另有折扣年付选项——[定价页面](/pricing)列有当前价格。包含每月 AI 积分和不限量的 Auto、AI 招聘智能体 v2（AI Recruiter Agent v2）、实时筛选会话（Live Screening Sessions）、Chrome 扩展、职位发布、候选人评分、语音克隆以及多格式 Studio。
 
 入门档的价格差距约为 108 倍。而能力差距远比这个比例所暗示的要小。
 

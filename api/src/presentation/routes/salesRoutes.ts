@@ -4,7 +4,7 @@ import { Hono, type Context } from 'hono';
 import { webAuthMiddleware } from '../middleware/webAuthMiddleware';
 import { optionalTenantId } from '../middleware/tenantContext';
 import type { Env, HonoEnv } from '../../env';
-import { TenantService } from '../../application/tenant/TenantService';
+import { getPublishedPricing } from '../../application/tenant/pricingConfiguration';
 import { commissionPercentToBps } from '../../application/sales/salesPolicy';
 import { SalesWorkspaceService, type SalesWorkspaceDb } from '../../application/sales/SalesWorkspaceService';
 import { isSalesReportWindow } from '../../application/sales/salesReports';
@@ -113,7 +113,7 @@ export function createSalesRoutes(db: SalesWorkspaceDb): Hono<HonoEnv> {
   r.get('/commission-rules', async (c) => {
     const current = await viewer(c);
     if (!current?.isSuperadmin) return c.json({ error: 'Superadmin required' }, 403);
-    return c.json({ rules: await sales.commissionRules(), pricing: TenantService.PRICING });
+    return c.json({ rules: await sales.commissionRules(), pricing: (await getPublishedPricing(db, c.env as Env)).pricing });
   });
 
   r.put('/commission-rules', async (c) => {
@@ -126,7 +126,7 @@ export function createSalesRoutes(db: SalesWorkspaceDb): Hono<HonoEnv> {
     if (prepared.some((rule) => !allowedPlans.has(rule.plan ?? '') || !allowedCycles.has(rule.billingCycle ?? '') || rule.referralBps == null || rule.salesBps == null)) return c.json({ error: 'Percentages must be finite values from 0 to 100' }, 400);
     if (new Set(prepared.map((rule) => `${rule.plan}:${rule.billingCycle}`)).size !== prepared.length) return c.json({ error: 'Duplicate commission rule' }, 400);
     const rules = await sales.updateCommissionRules(prepared.map((rule) => ({ plan: rule.plan!, billingCycle: rule.billingCycle!, referralBps: rule.referralBps!, salesBps: rule.salesBps! })), current.id);
-    return c.json({ rules, pricing: TenantService.PRICING });
+    return c.json({ rules, pricing: (await getPublishedPricing(db, c.env as Env)).pricing });
   });
 
   /** Register a newly-created sales canvas and automatically add superadmins as editors. */

@@ -39,6 +39,7 @@ export const PLAN_FEATURES = Object.keys(PLAN_FEATURE_LABEL) as PlanFeature[];
 
 export function resolveAllFeatureEntitlements(input: {
   effectivePlan: TenantPlan;
+  limitsEffectiveFrom?: string | null;
   premiumOverride: boolean;
   isSuperadmin: boolean;
   /** Features held through capability licences — {@link heldCapabilityFeatures}. */
@@ -83,6 +84,7 @@ export async function resolveFeatureEntitlement(
   return evaluateFeatureEntitlement({
     feature,
     effectivePlan: parsePlan(access.effectivePlan),
+    limitsEffectiveFrom: access.limitsEffectiveFrom,
     premiumOverride: access.premiumOverride,
     isSuperadmin,
     heldFeatures,

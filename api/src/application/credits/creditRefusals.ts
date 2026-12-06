@@ -53,6 +53,31 @@ export function autoWindowExhausted(plan: PlanTier, facts: { used?: number; limi
   };
 }
 
+/** An API-key call whose `api_usd` balance cannot cover the call's hold. The door is a top-up, not an upgrade. */
+export function apiBalanceExhausted(plan: PlanTier, facts: { balanceCents: number; requiredCents: number }): PlanLimitRefusalInput {
+  return {
+    code: 'api_balance_exhausted',
+    plan,
+    unit: 'usd_cents',
+    used: facts.requiredCents,
+    limit: facts.balanceCents,
+    actions: ['top_up_api'],
+  };
+}
+
+/** An API key's owner-set monthly budget is reached; it frees when the month turns or the owner raises it. */
+export function apiKeyBudgetExceeded(plan: PlanTier, facts: { spentCents: number; budgetCents: number; resetsAt: string }): PlanLimitRefusalInput {
+  return {
+    code: 'api_key_budget_exceeded',
+    plan,
+    unit: 'usd_cents',
+    used: facts.spentCents,
+    limit: facts.budgetCents,
+    resetsAt: facts.resetsAt,
+    actions: [],
+  };
+}
+
 /** A feature or resource count the plan does not include (replaces the ad-hoc "Upgrade to Pro" strings). */
 export function planFeatureUnavailable(plan: PlanTier, facts: { used?: number; limit?: number } = {}): PlanLimitRefusalInput {
   return {

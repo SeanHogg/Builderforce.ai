@@ -46,13 +46,15 @@ export default function OperationRow({ op, progress, busy, onRun, onToggle }: Pr
     >
       <div style={{ flex: '1 1 240px', minWidth: 0 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-          <code className="ui-text-small">{op.key}</code>
+          <strong className="ui-text-body" style={{ color: 'var(--text-strong)' }}>{t(`op.${op.key}.label`)}</strong>
+          <code className="ui-text-small text-muted">{op.key}</code>
           <span className="badge badge-neutral">{t(`mode.${op.mode}`)}</span>
           {op.dispatches && <span className="badge badge-neutral">{t('badge.dispatches')}</span>}
           {!op.available && <span className="badge badge-neutral">{t('badge.unavailable')}</span>}
           {!op.enabled && <span className="badge badge-neutral">{t('badge.paused')}</span>}
           {op.stale && <span className="badge badge-warning" role="status">{t('badge.stale')}</span>}
         </div>
+        <p className="text-muted ui-text-small" style={{ margin: '2px 0 0', overflowWrap: 'anywhere' }}>{t(`op.${op.key}.description`)}</p>
 
         <div className="ui-text-small" style={{ marginTop: 4, overflowWrap: 'anywhere' }}>
           {progress ? (

@@ -1,5 +1,4 @@
-import type { TenantPlan } from '../shared/types';
-import { getLimits } from './planLimitTable';
+import { resolveSubjectLimits, type TenantLimitsSubject } from './tenantLimits';
 import {
   hasUnlimitedUsageOverride,
   resolveLimit,
@@ -16,6 +15,7 @@ import {
  * over `resolveLimit`) that gates and the consumption meter call.
  */
 export { PLAN_LIMITS, getLimits, type PlanLimits } from './planLimitTable';
+export { resolveTenantLimits, type TenantLimitsInput } from './tenantLimits';
 export {
   GUEST_CHAT_LIMITS,
   GUEST_RESEARCH_LIMITS,
@@ -24,20 +24,20 @@ export {
 } from './guestLimits';
 
 /** Returns true if adding one more agentHost is within plan limits. */
-export function canAddAgentHost(plan: TenantPlan, currentAgentHostCount: number): boolean {
-  const { maxAgentHosts } = getLimits(plan);
+export function canAddAgentHost(tenant: TenantLimitsSubject, currentAgentHostCount: number): boolean {
+  const { maxAgentHosts } = resolveSubjectLimits(tenant);
   return maxAgentHosts === -1 || currentAgentHostCount < maxAgentHosts;
 }
 
 /** Returns true if adding one more seat is within plan limits. */
-export function canAddSeat(plan: TenantPlan, currentSeatCount: number): boolean {
-  const { maxSeats } = getLimits(plan);
+export function canAddSeat(tenant: TenantLimitsSubject, currentSeatCount: number): boolean {
+  const { maxSeats } = resolveSubjectLimits(tenant);
   return maxSeats === -1 || currentSeatCount < maxSeats;
 }
 
 /** Returns true if adding one more project is within plan limits. */
-export function canAddProject(plan: TenantPlan, currentProjectCount: number): boolean {
-  const { maxProjects } = getLimits(plan);
+export function canAddProject(tenant: TenantLimitsSubject, currentProjectCount: number): boolean {
+  const { maxProjects } = resolveSubjectLimits(tenant);
   return maxProjects === -1 || currentProjectCount < maxProjects;
 }
 
@@ -93,7 +93,7 @@ export const resolveContainerMinutesMonthly = (input: TenantLimitInput & { seats
 export const resolveAiCreditsMonthly = (input: TenantLimitInput & { seats: number }): number =>
   resolvePerSeatLimit('aiCreditsMonthlyPerSeat', input);
 /** How many days of tenant history (chat, canvas events, recordings) the plan keeps. */
-export const resolveHistoryRetentionDays = (plan: TenantPlan): number => getLimits(plan).historyRetentionDays;
+export const resolveHistoryRetentionDays = (tenant: TenantLimitsSubject): number => resolveSubjectLimits(tenant).historyRetentionDays;
 
 /**
  * Concurrent cloud-run ceiling (count); -1 = unlimited. A `-1` override lifts it; a

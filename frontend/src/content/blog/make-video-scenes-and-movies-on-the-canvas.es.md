@@ -37,7 +37,7 @@ La lista de planos se queda en el tablero como un objeto propio, lo cual importa
     { "label": "Lista de planos", "note": "El prompt, la duración y el clip de cada plano; reescribe uno y renderiza solo ese", "x": 42, "y": 8, "w": 54, "h": 74, "hue": "make" },
     { "label": "Nube o este dispositivo", "x": 4, "y": 88, "w": 34, "h": 8, "hue": "muted" }
   ],
-  "caption": "El vídeo en la nube usa modelos alojados y tu cuota diaria de vídeo. El motor en el dispositivo también sigue funcionando, de forma gratuita y privada en tu navegador."
+  "caption": "El vídeo en la nube usa modelos alojados y tus créditos de IA, con una estimación antes de empezar. El motor en el dispositivo también sigue funcionando, de forma gratuita y privada en tu navegador."
 }
 ```
 

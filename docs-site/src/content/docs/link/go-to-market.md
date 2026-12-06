@@ -90,10 +90,10 @@ BuilderForce Agents.ai creates and owns the category of **AI Agent Orchestration
 **Message:** *One AI engineer coordinating ten AI agents — for the cost of a single seat.*
 - Replace a $10k/year Jira licence with a free MIT-licensed platform
 - One small human team coordinates a fleet of AI agents handling code gen, review, testing, docs
-- Subscription tiers start free — upgrade only when you need Pro model pool access
+- Subscription tiers start free — upgrade only when you need monthly AI credits for premium models
 
 **Key proof points:**
-- Free tier: 1 agent, 3 projects, 1,000 LLM requests/month at $0
+- Free tier: $0, with Auto models included and no credit card
 - 14-day Pro trial, no credit card
 - Deploy in 20 minutes (see [Getting Started](/link/getting-started/))
 
@@ -101,7 +101,7 @@ BuilderForce Agents.ai creates and owns the category of **AI Agent Orchestration
 **Message:** *Wire AI agents into your CI/CD pipeline. Ship 3× faster without 3× the headcount.*
 - Execution callbacks let CI runners trigger agents on PR events
 - Specs drive task creation automatically; approval gates keep senior engineers in the loop
-- $29/seat/month — typically replaces $12k+/year Jira + $8k+/year AI coding tool subscriptions
+- Teams at $12/seat/month ($10 billed yearly, 3-seat minimum) — typically replaces $12k+/year Jira + $8k+/year AI coding tool subscriptions
 
 **Key proof points:**
 - Unlimited agents on Pro
@@ -128,14 +128,15 @@ BuilderForce Agents.ai creates and owns the category of **AI Agent Orchestration
 | Tier | Price | Rationale |
 |------|-------|------------|
 | **Free** | $0 | Drive top-of-funnel adoption; low barrier for indie devs and startups |
-| **Pro** | $29/seat/mo (monthly) / $23/seat/mo (yearly) | Captures value when teams scale; competitive with Jira + Linear |
+| **Pro** | $15/mo (monthly) / $12/mo (yearly) | 25% below the $20 entry price most AI builders share |
+| **Teams** | $12/seat/mo (monthly) / $10/seat/mo (yearly), 3-seat minimum | The lowest per-seat team price among comparable products |
 | **Enterprise** | Custom | ACV target: $50k–$500k; land-and-expand with seat growth |
 
-**LLM compute add-ons:** $3–$5 per 10k requests (Pro / Free overages). BYOK option removes proxy dependency.
+**AI compute:** Auto models are included on every plan and spend no credits. Pro and Teams include monthly AI credits for premium models, images and video; credit packs start at $10 for 1,000 credits. BYOK removes proxy dependency.
 
 ### Pricing psychology
 - Free tier is genuinely useful (not crippled) — drives word-of-mouth and GitHub stars
-- Pro price anchored below Jira ($8.15/user) + Linear ($8/user) combined — easy budget justification
+- Pro and Teams priced below the $20 entry tier that comparable AI builders share — easy budget justification
 - Yearly billing at 20% discount drives cash flow and reduces churn
 
 ---
@@ -208,9 +209,9 @@ Channels: `#announcements`, `#help`, `#showcase`, `#feedback`, `#contribute`.
 | **Beta launch** | Now | 100 registered users, 50 active agents, Discord >200 members |
 | **Public launch (Product Hunt)** | Month 2 | #1–3 of the day, 500+ upvotes, 1,000 signups |
 | **v1.0 GA** | Month 3 | Stable API, 3 featured marketplace skills, 10 paying Pro customers |
-| **Pro traction** | Month 6 | 100 Pro seats, $2,900 MRR |
-| **Enterprise pilot** | Month 9 | 1 paying Enterprise customer, $25k ACV |
-| **Scale** | Month 12 | 500 Pro seats, 3 Enterprise customers, $50k MRR |
+| **Pro traction** | Month 6 | 100 paying Pro seats |
+| **Enterprise pilot** | Month 9 | 1 paying Enterprise customer |
+| **Scale** | Month 12 | 500 paying Pro seats, 3 Enterprise customers |
 
 ---
 

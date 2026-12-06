@@ -256,6 +256,40 @@ export function sendStorageCapNoticeEmail(
   return sendTemplate(env, 'storageCapNotice', to, locale, input);
 }
 
+/**
+ * TRANSACTIONAL — a paid workspace's owners are told when their subscription moves to the new
+ * price and plan limits. Sent once per workspace by the `plan-change-notice` operation; it
+ * ignores the marketing opt-out because it is a notice about money the recipient pays.
+ */
+export function sendPlanChangeNoticeEmail(
+  env: EmailEnv,
+  to: string,
+  input: EmailTemplateInputs['planChangeNotice'],
+  locale: EmailLocale = DEFAULT_EMAIL_LOCALE,
+): Promise<void> {
+  return sendTemplate(env, 'planChangeNotice', to, locale, input);
+}
+
+/** TRANSACTIONAL — the API wallet's monthly statement to a workspace owner; sent at most once a month (no opt-out: it is the receipt for money moved). */
+export function sendApiBalanceStatementEmail(
+  env: EmailEnv,
+  to: string,
+  input: EmailTemplateInputs['apiBalanceStatement'],
+  locale: EmailLocale = DEFAULT_EMAIL_LOCALE,
+): Promise<void> {
+  return sendTemplate(env, 'apiBalanceStatement', to, locale, input);
+}
+
+/** TRANSACTIONAL — an API auto-reload charge was declined and the rule switched itself off; only the owner can act. */
+export function sendApiAutoReloadDeclinedEmail(
+  env: EmailEnv,
+  to: string,
+  input: EmailTemplateInputs['apiAutoReloadDeclined'],
+  locale: EmailLocale = DEFAULT_EMAIL_LOCALE,
+): Promise<void> {
+  return sendTemplate(env, 'apiAutoReloadDeclined', to, locale, input);
+}
+
 /** TRANSACTIONAL — scheduled report digest; it stops by deleting the schedule, not by unsubscribing. */
 export function sendReportEmail(
   env: EmailEnv,

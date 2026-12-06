@@ -14,7 +14,8 @@ import type { PlanLimitRefusalInput, PlanTier } from '@builderforce/spend-contra
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { countTenantAgentHosts, countTenantProjects } from '../../application/tenant/tenantResourceCounts';
-import { canAddAgentHost, canAddProject, canAddSeat, getLimits } from '../../domain/tenant/PlanLimits';
+import { canAddAgentHost, canAddProject, canAddSeat } from '../../domain/tenant/PlanLimits';
+import { resolveSubjectLimits } from '../../domain/tenant/tenantLimits';
 import { tenantHasSuperadminMember } from '../../application/llm/tenantTokenAvailability';
 import { resolveTenantEffectivePlan } from '../../application/tenant/tenantPlanSnapshot';
 import { seatCapacityForTenant } from '../../application/tenant/seatCapacity';
@@ -47,7 +48,7 @@ export function buildPlanLimitsGuard(db: Db, env: Env) {
         countTenantAgentHosts(env, db, tenantId),
       ]);
       if (canAddAgentHost(plan, current)) return null;
-      return limitReached(plan, current, getLimits(plan).maxAgentHosts);
+      return limitReached(plan, current, resolveSubjectLimits(plan).maxAgentHosts);
     },
 
     /** Returns the refusal if the tenant has reached their project limit, otherwise null. */
@@ -60,7 +61,7 @@ export function buildPlanLimitsGuard(db: Db, env: Env) {
         countTenantProjects(env, db, tenantId),
       ]);
       if (canAddProject(plan, current)) return null;
-      return limitReached(plan, current, getLimits(plan).maxProjects);
+      return limitReached(plan, current, resolveSubjectLimits(plan).maxProjects);
     },
 
     /** Returns the refusal if the tenant has reached their seat limit, otherwise null.

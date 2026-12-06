@@ -22,6 +22,8 @@ export const BATCH_SIZES = {
   'manager': 200,
   'pr-conduct': 20,
   'pr-merge': 200,
+  'plan-change-notice': 500,
+  'plan-price-migrate': 200,
   'pr-ticket-reconciler': 10,
   'publisher-domains': 50,
   'release-digest': 2_000,

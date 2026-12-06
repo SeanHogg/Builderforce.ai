@@ -11,6 +11,7 @@ export type MonthlyTenantCapResult =
 
 type ResolveMonthlyLimit = (input: {
   effectivePlan: TenantPlan;
+  limitsEffectiveFrom?: string | null;
   tenantUsageOverride: number | null;
 }) => number;
 
@@ -40,6 +41,7 @@ export async function resolveTenantCapLimit({
   const effectivePlan = effectivePlanOf(tenantRow);
   const limit = resolveLimit({
     effectivePlan,
+    limitsEffectiveFrom: tenantRow?.limitsEffectiveFrom ?? null,
     tenantUsageOverride: tenantRow?.tenantUsageOverride ?? null,
   });
   if (limit < 0) return { unlimited: true };

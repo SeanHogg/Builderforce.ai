@@ -42,6 +42,7 @@ import { claimsFromContext, getClientIp, getCloudflareClientIp, getUserAgent } f
 import { issueVerificationCode, verifyVerificationCode, type VerifyResult } from '../../application/auth/EmailVerificationService';
 import { checkTermsAcceptance, invalidateAcceptedTermsVersion, recordAcceptance } from '../../application/legal/termsAcceptance';
 import { getActiveLegalDoc } from '../../application/legal/legalDocsService';
+import { getRenderedLegalDoc } from '../../application/legal/renderedLegalDocs';
 import { sanitizePsychometricProfile } from '../../application/persona/psychometricCatalog';
 import { provisionForHireProfile } from '../../application/freelance/provisionForHire';
 import { invalidateCached } from '../../infrastructure/cache/readThroughCache';
@@ -209,8 +210,8 @@ export function createAuthRoutes(authService: AuthService, tenantService: Tenant
   // GET /api/auth/legal/current
   router.get('/legal/current', async (c) => {
     const [terms, privacy] = await Promise.all([
-      getActiveLegalDoc(db, 'terms'),
-      getActiveLegalDoc(db, 'privacy'),
+      getRenderedLegalDoc(db, c.env, 'terms'),
+      getRenderedLegalDoc(db, c.env, 'privacy'),
     ]);
     return c.json({ terms, privacy });
   });
@@ -218,7 +219,7 @@ export function createAuthRoutes(authService: AuthService, tenantService: Tenant
   // GET /api/auth/legal/terms/status (requires WebJWT)
   router.get('/legal/terms/status', webAuthMiddleware, async (c) => {
     const userId = c.get('userId') as string;
-    const terms = await getActiveLegalDoc(db, 'terms');
+    const terms = await getRenderedLegalDoc(db, c.env, 'terms');
     const status = await checkTermsAcceptance(db, userId, c.env);
     return c.json({
       requiredVersion: status.requiredVersion ?? terms.version,
@@ -376,6 +377,7 @@ export function createAuthRoutes(authService: AuthService, tenantService: Tenant
         createdByUserId: tenantApiKeys.createdByUserId,
         client: tenantApiKeys.client,
         scopes: tenantApiKeys.scopes,
+        scopesJson: tenantApiKeys.scopesJson,
       })
       .from(tenantApiKeys)
       .where(eq(tenantApiKeys.keyHash, keyHash))

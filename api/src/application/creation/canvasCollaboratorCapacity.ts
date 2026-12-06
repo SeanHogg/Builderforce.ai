@@ -23,8 +23,7 @@
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { listPending } from '../kernel/InvitationService';
-import { resolveTenantEffectivePlan } from '../tenant/tenantPlanSnapshot';
-import { getLimits } from '../../domain/tenant/PlanLimits';
+import { resolveTenantPlanLimits } from '../tenant/tenantPlanSnapshot';
 import { countSessionMembers } from './sessionMembers';
 
 export interface CollaboratorCapacityRefusal {
@@ -78,5 +77,5 @@ export async function collaboratorCapacity(
 export async function collaboratorLimitForTenant(
   env: Env | undefined, tenantId: number, db?: Db,
 ): Promise<number> {
-  return getLimits(await resolveTenantEffectivePlan(env, tenantId, db)).maxCreationSessionCollaborators;
+  return (await resolveTenantPlanLimits(env, tenantId, db)).maxCreationSessionCollaborators;
 }

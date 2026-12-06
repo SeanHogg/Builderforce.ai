@@ -2,7 +2,7 @@
 
 **LinkedIn Recruiter (2026):** Recruiter Lite ~$170/mes por licencia. Recruiter Corporate ~$1,080+/mes por licencia (un ~15% más que el año anterior). LinkedIn Hiring Assistant es un complemento de precio no publicado que se suma a los planes Corporate y RPS+, previa llamada con el equipo de ventas.
 
-**Builderforce Pro:** una tarifa mensual fija y una opción anual con descuento; la [página de precios](/pricing) recoge las cifras actuales. Incluye una asignación mensual de tokens de IA, el Agente Reclutador de IA v2, las Sesiones de Cribado en Vivo, la extensión de Chrome, publicaciones de empleo, puntuación de candidatos, clonación de voz y el Studio multiformato.
+**Builderforce Pro:** una tarifa mensual fija y una opción anual con descuento; la [página de precios](/pricing) recoge las cifras actuales. Incluye créditos de IA mensuales y Auto sin límite, el Agente Reclutador de IA v2, las Sesiones de Cribado en Vivo, la extensión de Chrome, publicaciones de empleo, puntuación de candidatos, clonación de voz y el Studio multiformato.
 
 La diferencia de precio es de ~108× en el nivel de entrada. La brecha de capacidades es mucho más estrecha de lo que sugiere esa proporción.
 

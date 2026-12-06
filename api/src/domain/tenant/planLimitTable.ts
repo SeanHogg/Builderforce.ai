@@ -205,9 +205,9 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     tokenDailyLimit: 10_000,
     ingestionMonthlyBytes: 50_000_000, // 50 MB/mo — a handful of repo imports
     errorEventsMonthly: 10_000, // 10K error events/mo
-    feedbackSubmissionsMonthly: 200, // 200 requests/mo — a real pilot, not a firehose
-    outboundFetchesMonthly: 500, // 500 Brain URL fetches/mo
-    cloudRunsMonthly: 25, // 25 cloud-agent runs/mo — enough to try it, then upgrade
+    feedbackSubmissionsMonthly: 200,
+    outboundFetchesMonthly: 500,
+    cloudRunsMonthly: 25,
     maxConcurrentCloudRuns: 2,
     maxTokensPerRequest: 4_096,
     dataStorageBytesPerSeat: 50_000_000,
@@ -244,9 +244,9 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     tokenDailyLimit: 1_000_000,
     ingestionMonthlyBytes: 5_000_000_000, // 5 GB/mo
     errorEventsMonthly: 1_000_000, // 1M error events/mo
-    feedbackSubmissionsMonthly: 20_000, // 20K requests/mo
-    outboundFetchesMonthly: 50_000, // 50K Brain URL fetches/mo
-    cloudRunsMonthly: 2_000, // 2K cloud-agent runs/mo
+    feedbackSubmissionsMonthly: 20_000,
+    outboundFetchesMonthly: 50_000,
+    cloudRunsMonthly: 2_000,
     maxConcurrentCloudRuns: 5,
     maxTokensPerRequest: 16_384,
     dataStorageBytesPerSeat: 1_000_000_000,
@@ -310,7 +310,10 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
   },
 };
 
-/** Returns the limits for the tenant's effective plan. */
+/**
+ * The CURRENT table's row for a plan. A tenant-scoped read goes through `resolveTenantLimits`
+ * (`tenantLimits.ts`), which honours grandfathering; this stays for table-level readers and tests.
+ */
 export function getLimits(plan: TenantPlan): PlanLimits {
   return PLAN_LIMITS[plan];
 }

@@ -67,14 +67,14 @@ interface TenantTokenLimitOpts {
   /** A caller that ALREADY resolved the tenant's plan snapshot (the gateway holds
    *  it on `access`) passes it here so this skips the tenant-row read — no redundant
    *  query on the hot path. The DECISION still lives here; only the input is reused. */
-  planSnapshot?: { effectivePlan: PlanTier; tenantUsageOverride: number | null };
+  planSnapshot?: { effectivePlan: PlanTier; limitsEffectiveFrom?: string | null; tenantUsageOverride: number | null };
 }
 
 /**
  * THE limit half of the token gate: the caps {@link getTenantTokenAvailability}
  * enforces, without the usage scan. Every surface that DISPLAYS a token limit
  * (dashboard overview, cost forecast) reads it here so the number shown is the
- * number enforced — `getLimits(plan).tokenDailyLimit` alone ignores the override,
+ * number enforced — the plan table's `tokenDailyLimit` alone ignores the override,
  * credits and the superadmin bypass.
  */
 export async function resolveTenantTokenLimits(
@@ -85,13 +85,16 @@ export async function resolveTenantTokenLimits(
 ): Promise<TenantTokenLimits> {
   let effectivePlanEnum: TenantPlan;
   let tenantUsageOverride: number | null;
+  let limitsEffectiveFrom: string | null;
   if (opts?.planSnapshot) {
     effectivePlanEnum = parsePlan(opts.planSnapshot.effectivePlan);
     tenantUsageOverride = opts.planSnapshot.tenantUsageOverride;
+    limitsEffectiveFrom = opts.planSnapshot.limitsEffectiveFrom ?? null;
   } else {
     const row = await loadTenantPlanRow(env, tenantId, db);
     effectivePlanEnum = effectivePlanOf(row);
     tenantUsageOverride = row?.tenantUsageOverride ?? null;
+    limitsEffectiveFrom = row?.limitsEffectiveFrom ?? null;
   }
   const effectivePlan: PlanTier = effectivePlanEnum;
 
@@ -99,6 +102,7 @@ export async function resolveTenantTokenLimits(
   // already unlimited by plan (Teams / -1 override) is done here — no superadmin lookup.
   const planLimits = resolveTokenLimits({
     effectivePlan: effectivePlanEnum,
+    limitsEffectiveFrom,
     tenantUsageOverride,
     isSuperadmin: false,
   });
@@ -116,7 +120,7 @@ export async function resolveTenantTokenLimits(
   // `users.isSuperadmin` is the sole, revocation-safe source of truth (fresh per
   // call). Only consulted for a capped tenant, so unlimited tenants pay nothing.
   if (await resolveSuperadminUnlimited(db, tenantId, opts, env)) {
-    const superLimits = resolveTokenLimits({ effectivePlan: effectivePlanEnum, tenantUsageOverride, isSuperadmin: true });
+    const superLimits = resolveTokenLimits({ effectivePlan: effectivePlanEnum, limitsEffectiveFrom, tenantUsageOverride, isSuperadmin: true });
     return { ...superLimits, effectivePlan };
   }
   return { ...planLimits, effectivePlan };

@@ -356,8 +356,11 @@ export function createTenantRoutes(tenantService: TenantService, db: Db): Hono<H
     const callerTenantId = c.get('tenantId') as number;
     if (tenantId !== callerTenantId) return c.json({ error: 'Forbidden' }, 403);
 
-    const subscription = await tenantService.getSubscription(tenantId);
-    return c.json(subscription);
+    const [subscription, published] = await Promise.all([
+      tenantService.getSubscription(tenantId),
+      getPublishedPricing(db, c.env as Env),
+    ]);
+    return c.json({ ...subscription, pricing: published.pricing });
   });
 
   router.get('/:id/add-ons/business-phone', requirePermission(PERMISSIONS.BILLING_READ), async (c) => {
@@ -508,6 +511,7 @@ export function createTenantRoutes(tenantService: TenantService, db: Db): Hono<H
       result = await tenantService.createCheckoutSession(tenantId, {
         targetPlan,
         seats: body.seats,
+        minimumSeats: publishedPricing.pricing.teams.minimumSeats,
         billingCycle: body.billingCycle,
         billingEmail: body.billingEmail,
         currency: publishedPricing.currency,

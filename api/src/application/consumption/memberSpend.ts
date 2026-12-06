@@ -25,8 +25,7 @@ import { listTenantRecipients } from '../tenant/tenantRecipients';
 import { llmUsageLog, tenantMembers, tenants, users } from '../../infrastructure/database/schema';
 import { getOrSetCached, invalidateCached, getCacheVersion, bumpCacheVersion, peekCached, setCached } from '../../infrastructure/cache/readThroughCache';
 import { resolveSuperadminUnlimited } from '../llm/tenantTokenAvailability';
-import { getLimits } from '../../domain/tenant/PlanLimits';
-import { parsePlan } from '../../domain/tenant/effectivePlan';
+import { resolveSubjectLimits, resolveTenantLimits, type TenantLimitsSubject } from '../../domain/tenant/tenantLimits';
 import type { PlanTier } from '@builderforce/spend-contract';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
 import { utcMonthStart, utcNextMonthStart } from '../llm/tokenUsage';
@@ -66,8 +65,8 @@ export function resolveMemberSpendCapMillicents(
 
 /** True when the plan includes per-seat cost controls (Teams). One check so the
  *  gate and the owner UI agree on who the feature is available to. */
-export function seatCostControlsEnabled(effectivePlan: PlanTier): boolean {
-  return getLimits(parsePlan(effectivePlan)).seatCostControls;
+export function seatCostControlsEnabled(tenant: TenantLimitsSubject): boolean {
+  return resolveSubjectLimits(tenant).seatCostControls;
 }
 
 // ── cache keys ──────────────────────────────────────────────────────────────
@@ -343,7 +342,7 @@ export async function getTeamSpendOverview(db: Db, env: Env | undefined, tenantI
     seats.sort((a, b) => b.spentMillicents - a.spentMillicents);
 
     return {
-      seatControlsEnabled: getLimits(effectivePlan).seatCostControls,
+      seatControlsEnabled: resolveTenantLimits({ effectivePlan, limitsEffectiveFrom: tenantRow?.limitsEffectiveFrom ?? null }).seatCostControls,
       effectivePlan: planString,
       defaultCapMillicents: defaultCap,
       periodStart: monthStart.toISOString(),

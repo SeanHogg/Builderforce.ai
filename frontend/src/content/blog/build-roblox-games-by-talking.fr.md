@@ -30,7 +30,7 @@ L'app Spawn tourne à côté de Roblox Studio. Au démarrage, elle écrit le plu
   "ratio": 1.62,
   "regions": [
     { "label": "La conversation", "note": "Dis-le avec tes mots ; idées de départ : obby, tycoon, simulateur, course, tower defense", "x": 4, "y": 10, "w": 40, "h": 70, "hue": "idea" },
-    { "label": "Connexion Studio et jetons", "x": 4, "y": 2, "w": 40, "h": 6, "hue": "accent" },
+    { "label": "Connexion Studio et crédits", "x": 4, "y": 2, "w": 40, "h": 6, "hue": "accent" },
     { "label": "Roblox Studio", "note": "La création arrive en vraies pièces et vrais scripts, une étape d'annulation par création", "x": 48, "y": 2, "w": 48, "h": 78, "hue": "make" },
     { "label": "Corrige les erreurs de mon test", "x": 4, "y": 84, "w": 92, "h": 10, "hue": "run" }
   ],
@@ -58,11 +58,11 @@ Avant d'atteindre ton jeu, chaque opération passe un filtre de sécurité, stri
     { "title": "Outil d'IA Roblox classique", "hue": "muted", "items": ["Longue installation avant la première demande", "Chaque tentative facturée, même ratée", "Ce qu'écrit le modèle va droit dans le jeu", "Aucune limite d'âge"] },
     { "title": "Spawn", "hue": "make", "items": ["Installe lui-même son plugin Studio", "Les créations ratées ou refusées sont gratuites", "Chaque opération passe un filtre de sécurité", "13 ans et + avec une seule vérification d'âge"] }
   ],
-  "caption": "Une création coûte les jetons qu'elle a vraiment utilisés, et seulement si elle a modifié ton jeu."
+  "caption": "Une création coûte les crédits IA qu'elle a vraiment utilisés, et seulement si elle a modifié ton jeu."
 }
 ```
 
-Chaque nouveau joueur a droit à **une semaine gratuite** : sept jours et 50 000 jetons, environ quatre créations, sans carte. Le joueur ajoute l'e-mail d'un adulte, qui reçoit un lien pour continuer Spawn sans le mot de passe du joueur. Après cette semaine, l'abonnement Spawn coûte **1,99 $ par mois**. La construction fonctionne avec des jetons, achetés en packs de **10, 20, 50 ou 100 $**, et les gros packs offrent des jetons bonus. Une création typique utilise environ douze mille jetons : un pack de 10 $ représente donc environ quatre-vingts créations. Le solde est toujours visible dans l'app. Quand une création échoue, est illisible ou voit toutes ses modifications refusées, le solde n'est pas touché.
+Chaque nouveau joueur a droit à **une semaine gratuite** : sept jours et 150 crédits IA, environ dix-huit créations, sans carte. Le joueur ajoute l'e-mail d'un adulte, qui reçoit un lien pour continuer Spawn sans le mot de passe du joueur. Après cette semaine, l'abonnement Spawn coûte **1,99 $ par mois**. La construction fonctionne avec des crédits IA, achetés en packs de **10, 20, 50 ou 100 $** qui contiennent 1 000, 2 000, 5 000 et 10 000 crédits, sans crédits bonus. Une création typique utilise environ huit crédits : un pack de 10 $ représente donc environ 125 créations. Le solde est toujours visible dans l'app. Quand une création échoue, est illisible ou voit toutes ses modifications refusées, le solde n'est pas touché.
 
 Les achats se font sur le site via le paiement Stripe, jamais dans l'app. C'est voulu : la personne qui paie, souvent un parent, choisit chaque recharge.
 
@@ -75,7 +75,7 @@ Chaque produit Builderforce suit le même arc : **Idée → Faire → Exécuter 
 ## Commencer
 
 1. Va sur [spawn.builderforce.ai](/spawn) et crée ton compte (demande à un parent).
-2. Commence ta semaine gratuite (demande l'e-mail d'un adulte). Ensuite, abonne-toi pour 1,99 $ par mois et prends un pack de jetons.
+2. Commence ta semaine gratuite (demande l'e-mail d'un adulte). Ensuite, abonne-toi pour 1,99 $ par mois et prends un pack de crédits.
 3. Télécharge l'app Spawn, connecte-toi, ouvre Roblox Studio et écris ce que tu veux construire.
 
 *Spawn est créé par Builderforce.ai et n'est pas affilié à Roblox Corporation ni approuvé par elle.*

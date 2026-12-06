@@ -25,11 +25,11 @@ import { and, count, eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { tenantMembers } from '../../infrastructure/database/schema';
-import { getLimits } from '../../domain/tenant/PlanLimits';
+import { resolveTenantLimits } from '../../domain/tenant/tenantLimits';
 import { SEAT_KIND } from '../../domain/tenant/SeatKind';
 import { countPending } from '../kernel/InvitationService';
 import type { TenantPlan } from '../../domain/shared/types';
-import { resolveTenantEffectivePlan } from './tenantPlanSnapshot';
+import { resolveTenantLimitsInput } from './tenantPlanSnapshot';
 
 type SeatCapacity = {
   plan: TenantPlan;
@@ -40,8 +40,8 @@ type SeatCapacity = {
 
 export async function seatCapacityForTenant(db: Db, env: Env, tenantId: number): Promise<SeatCapacity> {
   // The plan (cached snapshot) and the two counts are independent reads.
-  const [plan, [memberRow], [inviteRow]] = await Promise.all([
-    resolveTenantEffectivePlan(env, tenantId, db),
+  const [limitsInput, [memberRow], [inviteRow]] = await Promise.all([
+    resolveTenantLimitsInput(env, tenantId, db),
     db.select({ total: count() }).from(tenantMembers).where(and(
       eq(tenantMembers.tenantId, tenantId),
       eq(tenantMembers.isActive, true),
@@ -52,8 +52,8 @@ export async function seatCapacityForTenant(db: Db, env: Env, tenantId: number):
     countPending(db, env, tenantId, 'tenant', SEAT_KIND.SEAT).then((total) => [{ total }]),
   ]);
   return {
-    plan,
-    maxSeats: getLimits(plan).maxSeats,
+    plan: limitsInput.effectivePlan,
+    maxSeats: resolveTenantLimits(limitsInput).maxSeats,
     members: Number(memberRow?.total ?? 0),
     pendingInvites: Number(inviteRow?.total ?? 0),
   };

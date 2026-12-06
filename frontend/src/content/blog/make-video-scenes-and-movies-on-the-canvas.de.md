@@ -37,7 +37,7 @@ Die Einstellungsliste bleibt als eigenes Objekt auf dem Board, was beim ersten M
     { "label": "Einstellungsliste", "note": "Prompt, Länge und Clip jeder Einstellung; eine umschreiben und nur diese rendern", "x": 42, "y": 8, "w": 54, "h": 74, "hue": "make" },
     { "label": "Cloud oder dieses Gerät", "x": 4, "y": 88, "w": 34, "h": 8, "hue": "muted" }
   ],
-  "caption": "Cloud-Video nutzt gehostete Modelle und Ihr tägliches Videokontingent. Die Engine auf dem Gerät funktioniert weiterhin und läuft kostenlos und privat in Ihrem Browser."
+  "caption": "Cloud-Video nutzt gehostete Modelle und Ihre KI-Credits, mit einer Schätzung vor dem Start. Die Engine auf dem Gerät funktioniert weiterhin und läuft kostenlos und privat in Ihrem Browser."
 }
 ```
 

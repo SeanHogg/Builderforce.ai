@@ -6,6 +6,8 @@ import type { OperationDef } from '../operationRegistry';
 import { BATCH_SIZES } from '../batchSizes';
 import { described, tally } from '../operationResult';
 import { runReleaseDigest } from '../../email/releaseDigest';
+import { runPlanChangeNotice } from '../../billing/planChange/planChangeNotice';
+import { runPlanPriceMigrate } from '../../billing/planChange/planPriceMigrate';
 import { runSignatureReminderSweep } from '../../signature/runSignatureReminderSweep';
 import { runFormReminderSweep } from '../../collection/formInvitations';
 import { runCollectionsSweep } from '../../finance/collectionsLadder';
@@ -28,6 +30,25 @@ export const COMMS_OPERATIONS: readonly OperationDef[] = [
         detail: r,
       };
     },
+  },
+  {
+    key: 'plan-change-notice', group: 'comms', mode: 'manual',
+    // Transactional, owners of PAID workspaces only, once per workspace. It also stamps each
+    // workspace's `limits_effective_from` from its subscription's renewal date, which is what keeps
+    // existing subscribers on their current limits until then. A workspace with no reachable owner
+    // is counted as `skipped` and picked up again on the next run.
+    description: 'Mail the owners of every paid workspace once about the plan change, and keep each subscriber on its current limits until its next renewal.',
+    batchSize: BATCH_SIZES['plan-change-notice'],
+    run: async ({ env, db, batchSize }) => tally(await runPlanChangeNotice(env, db, { batchSize }), ['candidates', 'mailed', 'stamped', 'skipped', 'failed']),
+  },
+  {
+    key: 'plan-price-migrate', group: 'comms', mode: 'manual', after: 'plan-change-notice',
+    // Moves nobody who has not been noticed, and nobody before their renewal. It starts Stripe
+    // writes across tenants, so the operator confirms before running it.
+    description: 'At or after renewal, move each noticed paid subscription to the new Stripe price (no proration).',
+    dispatches: true,
+    batchSize: BATCH_SIZES['plan-price-migrate'],
+    run: async ({ env, db, batchSize }) => tally(await runPlanPriceMigrate(env, db, { batchSize }), ['candidates', 'migrated', 'alreadyOnPrice', 'missingPrice', 'skipped', 'failed']),
   },
   {
     key: 'signature-reminders', group: 'comms', mode: 'manual',

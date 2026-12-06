@@ -1075,22 +1075,10 @@
     ],
     "why": "scoped: every surface asks one question"
   },
-  "home.pricingTeaser.1.perks.1": {
+  "pricing.limitFormat.unlimited": {
     "words": [
       "unlimited"
     ],
-    "why": "scoped: plan limit label; Pro maxProjects is -1 (unlimited) in api/src/domain/tenant/PlanLimits.ts"
-  },
-  "pricing.planFeatures.2": {
-    "words": [
-      "unlimited"
-    ],
-    "why": "scoped: plan limit label; Teams maxAgentHosts is -1 (unlimited) in api/src/domain/tenant/PlanLimits.ts"
-  },
-  "pricing.planFeatures.4": {
-    "words": [
-      "unlimited"
-    ],
-    "why": "scoped: plan limit label; Pro and Teams maxProjects is -1 (unlimited) in api/src/domain/tenant/PlanLimits.ts"
+    "why": "scoped: rendered only for a limit the pricing contract returns as -1 (unlimited), never typed per plan"
   }
 }
