@@ -370,7 +370,8 @@ describe('the chat surface on the canvas', () => {
     // and gating a meeting by which stage a board says it is in would be the wrong rule.
     // Knowledge (PRD 38) is offered from Idea too: reviewing a folder is how an idea is read.
     const offered = within(switcher()).getAllByRole('button').map((button) => button.textContent);
-    expect(offered).toEqual(['Chat', 'Board', 'Ideas', 'Knowledge', 'Room']);
+    expect(offered).toEqual(['Chat', 'Ideas', 'Knowledge', 'Room']);
+    expect(within(screen.getByTestId('stage-toolbar')).getByRole('tab', { name: 'Board' })).toBeVisible();
   });
 
   /**
@@ -387,7 +388,7 @@ describe('the chat surface on the canvas', () => {
     render(<CreationCanvas sessionId="surface-placement-test" persistence="local" />);
 
     const group = screen.getByRole('group', { name: 'Canvas view' });
-    for (const name of ['Chat', 'Board', 'Room']) {
+    for (const name of ['Chat', 'Room']) {
       const button = within(group).getByRole('button', { name });
       // The label is DRAWN, not only announced — the whole defect was three glyphs that
       // said nothing about which one was a conversation.
@@ -550,14 +551,20 @@ describe('the chat surface on the canvas', () => {
    */
   it('lets exactly one surface be lit, and returns to the board when it is pressed again', () => {
     render(<CreationCanvas sessionId="surface-switcher-test" persistence="local" />);
-    const lit = () => ['Chat', 'Board', 'Room']
-      .filter((name) => surfaceButton(name).getAttribute('aria-pressed') === 'true');
+    const toolbar = screen.getByTestId('stage-toolbar');
+    const selected = () => within(toolbar).queryAllByRole('tab', { selected: true });
+    const pressed = () => within(switcher()).queryAllByRole('button', { pressed: true });
+    const board = within(toolbar).getByRole('tab', { name: 'Board' });
+    const chat = surfaceButton('Chat');
 
-    expect(lit()).toEqual(['Board']);
-    fireEvent.click(surfaceButton('Chat'));
-    expect(lit()).toEqual(['Chat']);
-    fireEvent.click(surfaceButton('Chat'));
-    expect(lit()).toEqual(['Board']);
+    expect(selected()).toEqual([board]);
+    expect(pressed()).toEqual([]);
+    fireEvent.click(chat);
+    expect(selected()).toEqual([]);
+    expect(pressed()).toEqual([chat]);
+    fireEvent.click(chat);
+    expect(selected()).toEqual([board]);
+    expect(pressed()).toEqual([]);
   });
 });
 
