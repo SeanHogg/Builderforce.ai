@@ -60,6 +60,9 @@ const durableReporter = (env: Env, ctx: DoCtx): DurableErrorReporter =>
  *  must read as "no job", not hold the idle handler open (and renew the timer) forever. */
 export const JOB_PROBE_TIMEOUT_MS = 10_000;
 
+/** Idle window before the run sandbox's container sleeps. */
+export const RUN_SANDBOX_SLEEP_AFTER = '3m';
+
 export class AgentContainerDO extends ManagedContainerDO {
   /** Bound once here so no call site can forget the runtime override. */
   private readonly reportError: DurableErrorReporter = durableReporter(this.env, this.ctx);
@@ -70,15 +73,15 @@ export class AgentContainerDO extends ManagedContainerDO {
    * Keep the container warm briefly after the last request so a follow-up run on the
    * same execution reuses the warm process; then it sleeps to stop billing.
    *
-   * This 20m is sized for a RUN, and deliberately stays that way: a container can sit
-   * quiet for minutes inside one `run_command` (an install, a build, a test suite), and
-   * a tighter global timer would kill healthy work in progress. A live PREVIEW has the
-   * opposite shape — it is watched or it is abandoned — so it is evicted on its own,
-   * much tighter policy by the preview sweep (`PREVIEW_IDLE_EVICTION_MS`), which stops
-   * this container through {@link PREVIEW_CONTROL_STOP_PATH} below. Two lifetimes,
-   * because there are two consumption shapes; one `sleepAfter` cannot express both.
+   * 3 minutes: a container bills for every minute it is up, and Cloud runs reach for one
+   * only when they need a shell. A container can still sit quiet inside one `run_command`
+   * (an install, a build, a test suite), but that work is a BACKGROUND job the idle handler
+   * ({@link onActivityExpired}) asks the container about and keeps warm for, up to its cap,
+   * so a short timer does not kill it. A live PREVIEW has its own, equally tight policy by
+   * the preview sweep (`PREVIEW_IDLE_EVICTION_MS`), which stops this container through
+   * {@link PREVIEW_CONTROL_STOP_PATH} below.
    */
-  sleepAfter = '20m';
+  sleepAfter = RUN_SANDBOX_SLEEP_AFTER;
 
   /*
    * `enableInternet` (ManagedContainerDO) stays true for instances that are NOT run sandboxes

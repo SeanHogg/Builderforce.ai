@@ -4,11 +4,14 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { AppToast, AppToastDismissButton, AppToastPrimaryButton, AppToastText } from './AppToast';
 import { useAppToastSlot } from './appToastStack';
+import { usePolledResource } from '@/hooks/usePolledResource';
 
 /** Seconds before an available update auto-applies if the user doesn't act. */
 const AUTORELOAD_SECONDS = 60;
 /** How long "Update now" waits for the new worker to take control before reloading anyway. */
 const ACTIVATION_FALLBACK_MS = 3000;
+/** How often the service worker script is re-checked while the tab is visible. */
+const UPDATE_CHECK_MS = 60_000;
 
 /**
  * Registers the service worker and shows an update toast whenever a new version
@@ -57,7 +60,6 @@ export function PwaUpdateBanner() {
       });
     };
 
-    let intervalId: ReturnType<typeof setInterval>;
     let registration: ServiceWorkerRegistration | null = null;
     // registration.update() rejects on a transient sw.js fetch failure ("An
     // unknown error occurred when fetching the script"). It fires on every poll
@@ -82,9 +84,8 @@ export function PwaUpdateBanner() {
           if (reg.installing) trackWaiting(reg.installing);
         });
 
-        // Poll, plus check whenever the user comes back to the tab or reconnects —
-        // these fire far sooner than the 60 s poll for a returning user.
-        intervalId = setInterval(checkForUpdate, 60_000);
+        // Check whenever the user comes back to the tab or reconnects — these fire far
+        // sooner than the 60 s poll (usePolledResource below) for a returning user.
         document.addEventListener('visibilitychange', onVisible);
         window.addEventListener('focus', checkForUpdate);
         window.addEventListener('online', checkForUpdate);
@@ -94,12 +95,20 @@ export function PwaUpdateBanner() {
       });
 
     return () => {
-      clearInterval(intervalId);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', checkForUpdate);
       window.removeEventListener('online', checkForUpdate);
     };
   }, []);
+
+  // The 60 s update check, on the one polling primitive (paused while the tab is hidden; the
+  // visibility / focus / online listeners above cover the return). A no-op until registration lands.
+  usePolledResource(
+    () => registrationRef.current?.update().catch((err: unknown) => {
+      console.warn('[SW] Update check failed (will retry):', err);
+    }),
+    { intervalMs: UPDATE_CHECK_MS, immediate: false },
+  );
 
   // The click must ALWAYS end in a reload. Waiting on controllerchange alone left
   // the button dead whenever the worker held in state had already moved on: another

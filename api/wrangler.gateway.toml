@@ -31,6 +31,8 @@ mode = "smart"
 [vars]
 ENVIRONMENT = "production"
 APP_URL     = "https://builderforce.ai"
+# The cache L2 namespace is shared with the API: same setting (see wrangler.toml).
+CACHE_L2_KV = "true"
 
 # Same bucket + cache namespace as the API: the semantic cache and the auth-resolution
 # cache are one store, read here and written by whichever Worker serves the request.

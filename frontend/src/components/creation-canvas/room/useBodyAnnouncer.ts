@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { CanvasPresenceSpatial, CanvasPresenceState } from '@builderforce/creation-canvas-contract';
 import { PRESENCE_SEND_INTERVAL_MS } from '@/lib/canvas/livePresence';
+import { usePolledResource } from '@/hooks/usePolledResource';
 
 /** Re-assert presence comfortably inside the relay's 30s expiry. */
 export const BODY_HEARTBEAT_MS = 10_000;
@@ -39,11 +40,18 @@ export function useBodyAnnouncer(
     sendRef.current({ spatial: lastRef.current });
   }, []);
 
+  // The beat re-asserts the last body; a person standing still sends nothing else, so it also runs in a background tab.
+  usePolledResource(() => { if (lastRef.current) sendRef.current({ spatial: lastRef.current }); }, {
+    intervalMs: BODY_HEARTBEAT_MS,
+    enabled,
+    immediate: false,
+    pauseWhenHidden: false,
+    backoffOnError: false,
+  });
+
   useEffect(() => {
     if (!enabled) return undefined;
-    const timer = window.setInterval(() => { if (lastRef.current) sendRef.current({ spatial: lastRef.current }); }, BODY_HEARTBEAT_MS);
     return () => {
-      window.clearInterval(timer);
       if (trailingRef.current !== null) window.clearTimeout(trailingRef.current);
       trailingRef.current = null;
       lastRef.current = null;

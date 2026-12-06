@@ -47,6 +47,7 @@ import { TERMINAL_EXECUTION_STATUSES } from '../../domain/execution/Execution';
 import type { ResolvedArtifacts } from '../../domain/shared/types';
 import type { Env } from '../../env';
 import { reportedFallback } from '../../application/observability/caughtErrorReporter';
+import { createAlarmCursor } from './alarmCursor';
 
 interface StartBody {
   executionId: number;
@@ -90,7 +91,6 @@ interface Cursor extends StartBody {
   shipPolicy?: ShipPolicy;
 }
 
-const CURSOR_KEY = 'cursor';
 /** Set once the run is known terminal (told via `/concluded`, or read from the row).
  *  Sticky until cleanup, so no later tick or cancel poll needs the DB to know it. */
 const CONCLUDED_KEY = 'concluded';
@@ -112,6 +112,8 @@ export class CloudRunnerDO implements DurableObject {
   /** Bound once here so no call site can forget the runtime override. */
   private readonly reportError: DurableErrorReporter;
   /** When the row last said "not concluded" (in memory: an evicted DO just re-reads). */
+  /** The cursor and its alarm: ONE state machine shared with the other alarm-driven DO (alarmCursor.ts). */
+  private readonly cursors = createAlarmCursor<Cursor>(() => this.state.storage);
   private notConcludedCheckedAt = 0;
   /** The run's sandbox: which one, the tick's handle, and the Actions runner's mailbox. */
   private readonly sandboxHost: RunSandboxHost;
@@ -142,18 +144,18 @@ export class CloudRunnerDO implements DurableObject {
     // steer the loop drains on its next tick), so flip back to running and re-arm
     // the alarm. The cursor (incl. loop resume state) was kept across the pause.
     if (request.method === 'POST' && url.pathname.endsWith('/resume')) {
-      const cursor = (await this.state.storage.get<Cursor>(CURSOR_KEY)) ?? null;
+      const cursor = await this.cursors.load();
       if (!cursor) return jsonResponse({ ok: false, reason: 'no paused run' }, 409);
       await markCloudExecutionRunning(this.runtimeService, cursor.executionId);
       // An Actions run released its runner while it waited: queue a fresh one.
       if (cursor.sandbox === 'actions') {
         this.sandboxHost.reopen(cursor.sandbox);
         cursor.sandboxWaitSince = undefined;
-        await this.state.storage.put(CURSOR_KEY, cursor);
+        await this.cursors.save(cursor);
         await dispatchGithubActionsRun(this.env, this.db, { tenantId: cursor.tenantId, taskId: cursor.taskId, executionId: cursor.executionId })
           .catch((error) => this.reportError(error, { operation: 'resume', context: { logMessage: '[cloud-runner] Actions runner re-dispatch failed', details: { executionId: cursor.executionId } } }));
       }
-      await this.state.storage.setAlarm(Date.now());
+      await this.cursors.arm();
       // Narrate the resume into the ticket's linked Brain chats — this is the ONLY
       // authoritative "actually resumed" point (a wake with no cursor 409s above).
       // The approval id (threaded from the answer) uniquifies the idempotency key so
@@ -167,7 +169,7 @@ export class CloudRunnerDO implements DurableObject {
     // The run's GitHub Actions runner: it cannot be called, so it polls here for the
     // engine's next sandbox request and posts each result back (`sandbox/sandboxMailbox.ts`).
     if (request.method === 'POST' && url.pathname.endsWith('/sandbox/next')) {
-      return Response.json(await this.sandboxHost.handleRunnerPoll((await this.state.storage.get<Cursor>(CURSOR_KEY)) != null));
+      return Response.json(await this.sandboxHost.handleRunnerPoll((await this.cursors.load()) != null));
     }
     if (request.method === 'POST' && url.pathname.endsWith('/sandbox/result')) {
       const body = await readJsonBody<{ id?: unknown; result?: unknown }>(request);
@@ -178,12 +180,12 @@ export class CloudRunnerDO implements DurableObject {
     // tick — and the in-flight step's cancel poll — stop without reading the row. A DO
     // with no run (container/host executions, or already cleaned up) records nothing.
     if (request.method === 'POST' && url.pathname.endsWith('/concluded')) {
-      if (await this.state.storage.get<Cursor>(CURSOR_KEY)) {
+      if (await this.cursors.load()) {
         await this.state.storage.put(CONCLUDED_KEY, true);
         // A run parked on a question has no alarm: arm one, so the next tick sees the flag and
         // cleans up (releasing its sandbox and deleting the cursor). Cleanup also clears the
         // alarm, and a tick already running just finishes into the same cleanup.
-        await this.state.storage.setAlarm(Date.now());
+        await this.cursors.arm();
       }
       return new Response(null, { status: 204 });
     }
@@ -210,13 +212,13 @@ export class CloudRunnerDO implements DurableObject {
     const recordedAt = new Date().toISOString();
     const payload = withHandoffRecorded(body.payload, recordedAt);
     const cursor: Cursor = { ...body, payload, stage: 'prep', model };
-    await this.state.storage.put(CURSOR_KEY, cursor);
+    await this.cursors.save(cursor);
     await this.db.update(executions)
       .set({ payload, updatedAt: new Date() })
       .where(and(eq(executions.id, body.executionId), eq(executions.tenantId, body.tenantId)))
       .catch((error) => this.reportError(error, { operation: 'start', context: { logMessage: '[cloud-runner] handoff stamp failed', details: { executionId: body.executionId } } }));
     await markCloudExecutionRunning(this.runtimeService, body.executionId);
-    await this.state.storage.setAlarm(Date.now());
+    await this.cursors.arm();
   }
 
   alarm(): Promise<void> {
@@ -224,12 +226,12 @@ export class CloudRunnerDO implements DurableObject {
   }
 
   private async handleAlarm(): Promise<void> {
-    const cursor = (await this.state.storage.get<Cursor>(CURSOR_KEY)) ?? null;
+    const cursor = await this.cursors.load();
     if (!cursor) return;
     // MK-09-D2: the first tick is the proof the recorded handoff was not dropped.
     if (cursor.payload && !cursor.payload.includes('"firstTickAt"')) {
       cursor.payload = withFirstTick(cursor.payload, new Date().toISOString());
-      await this.state.storage.put(CURSOR_KEY, cursor);
+      await this.cursors.save(cursor);
       await this.db.update(executions).set({ payload: cursor.payload, updatedAt: new Date() })
         .where(and(eq(executions.id, cursor.executionId), eq(executions.tenantId, cursor.tenantId)))
         .catch((error) => this.reportError(error, { operation: 'alarm', context: { logMessage: '[cloud-runner] first-tick stamp failed', details: { executionId: cursor.executionId } } }));
@@ -256,8 +258,8 @@ export class CloudRunnerDO implements DurableObject {
         if ('wait' in prepared) {
           // Every container is in use: stay on the prep stage and retry on a later tick (the wait rides the cursor).
           cursor.sandboxOpenWait = prepared.wait;
-          await this.state.storage.put(CURSOR_KEY, cursor);
-          await this.state.storage.setAlarm(Date.now() + prepared.delayMs);
+          await this.cursors.save(cursor);
+          await this.cursors.arm(prepared.delayMs);
           return;
         }
         if ('refused' in prepared) {
@@ -308,7 +310,7 @@ export class CloudRunnerDO implements DurableObject {
           cursor.limbicState,
         );
         cursor.stage = 'loop';
-        await this.persistAndArm(cursor);
+        await this.cursors.saveAndArm(cursor);
         return;
       }
 
@@ -319,8 +321,8 @@ export class CloudRunnerDO implements DurableObject {
         if (Date.now() - cursor.sandboxWaitSince > ACTIONS_RUNNER_WAIT_MS) {
           throw new Error(`GitHub Actions did not start the agent runner within ${Math.round(ACTIONS_RUNNER_WAIT_MS / 60_000)} minutes. Check the workflow run in the repository's Actions tab.`);
         }
-        await this.state.storage.put(CURSOR_KEY, cursor);
-        await this.state.storage.setAlarm(Date.now() + 10_000);
+        await this.cursors.save(cursor);
+        await this.cursors.arm(10_000);
         return;
       }
 
@@ -373,7 +375,7 @@ export class CloudRunnerDO implements DurableObject {
       // question is answered. The cursor is kept so /resume can continue from here.
       if (result.awaitingInput) {
         cursor.loop = result.state as CloudLoopState | undefined;
-        await this.state.storage.put(CURSOR_KEY, cursor);
+        await this.cursors.save(cursor);
         await this.sandboxHost.park(cursor.sandbox);
         // The guarded non-terminal write (`ExecutionRepository.update`): a cancel / reap that landed between the tick start and here keeps the
         // row, and the run then owes no 'paused' milestone for a run that is not paused.
@@ -392,7 +394,7 @@ export class CloudRunnerDO implements DurableObject {
 
       if (!result.finished) {
         cursor.loop = result.state as CloudLoopState | undefined;
-        await this.persistAndArm(cursor);
+        await this.cursors.saveAndArm(cursor);
         return;
       }
 
@@ -435,7 +437,7 @@ export class CloudRunnerDO implements DurableObject {
       // runner within minutes — the machinery that already exists for a dropped run.
       // Either way we must NOT cleanup(): that deletes the cursor this run resumes from.
       if (isInfrastructureEviction(message)) {
-        await this.persistAndArm(cursor).catch((error) => this.reportError(error, { operation: "alarm", context: { logMessage: '[cloud-runner] crash cursor persistence failed; reaper must recover', details: {
+        await this.cursors.saveAndArm(cursor).catch((error) => this.reportError(error, { operation: "alarm", context: { logMessage: '[cloud-runner] crash cursor persistence failed; reaper must recover', details: {
           executionId: cursor.executionId,
           tenantId: cursor.tenantId,
           error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
@@ -500,14 +502,9 @@ export class CloudRunnerDO implements DurableObject {
     }
   }
 
-  private async persistAndArm(cursor: Cursor): Promise<void> {
-    await this.state.storage.put(CURSOR_KEY, cursor);
-    await this.state.storage.setAlarm(Date.now());
-  }
-
   private async cleanup(executionId?: number): Promise<void> {
     // The run is over: release its sandbox (the container's clone, the Actions runner).
-    const ending = await this.state.storage.get<Cursor>(CURSOR_KEY);
+    const ending = await this.cursors.load();
     if (ending?.sandbox) await this.sandboxHost.close(sandboxRunOf(ending), ending.sandbox)
       .catch(reportedFallback(undefined, { source: 'infrastructure/relay/CloudRunnerDO.ts', operation: 'closeSandbox', context: { executionId: ending.executionId } }));
     // Terminal — a steer that arrived after the loop's last tick is LATE: it starts a
@@ -527,10 +524,10 @@ export class CloudRunnerDO implements DurableObject {
         error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
       } } }));
     }
-    await this.state.storage.delete(CURSOR_KEY);
+    await this.cursors.drop();
     await this.state.storage.delete(CONCLUDED_KEY);
     this.notConcludedCheckedAt = 0;
-    await this.state.storage.deleteAlarm();
+    await this.cursors.disarm();
   }
 }
 
@@ -539,5 +536,7 @@ function sandboxRunOf(cursor: Cursor) {
   return {
     executionId: cursor.executionId, tenantId: cursor.tenantId, projectId: cursor.projectId, taskId: cursor.taskId,
     ...(cursor.cloudAgentRef ? { cloudAgentRef: cursor.cloudAgentRef } : {}),
+    // What the prep tick reads to decide whether this run needs a shell (and so a container).
+    taskTitle: cursor.taskTitle, taskDescription: cursor.taskDescription, payload: cursor.payload,
   };
 }

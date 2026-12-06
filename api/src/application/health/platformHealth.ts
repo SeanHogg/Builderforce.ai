@@ -17,6 +17,7 @@
  */
 import { sql } from 'drizzle-orm';
 import type { Env } from '../../env';
+import { cacheL2Kv } from '../../infrastructure/cache/readThroughCache';
 import type { Db } from '../../infrastructure/database/connection';
 import { buildTransactionalDatabase } from '../../infrastructure/database/connection';
 import {
@@ -154,7 +155,11 @@ export function workerSection(env: Env) {
     bindings: {
       analysisRunner: Boolean(env.ANALYSIS_RUNNER),
       agentContainer: Boolean(env.AGENT_CONTAINER),
+      managedAgentHostContainer: Boolean(env.MANAGED_AGENT_HOST_CONTAINER),
       qaRunnerContainer: Boolean(env.QA_RUNNER_CONTAINER),
+      // Whether the L2 cache is writing to KV (CACHE_L2_KV). A write COUNT has no source in
+      // this codebase: Workers KV exposes it only through Cloudflare's analytics API.
+      cacheL2Kv: Boolean(cacheL2Kv(env)),
       cloudRunner: Boolean(env.CLOUD_RUNNER),
       cloudflareAi: Boolean(env.CLOUDFLARE_AI_API_TOKEN && env.CLOUDFLARE_ACCOUNT_ID),
       // Live-page capture (a redesign's "before" screenshot). Reported here because
@@ -172,7 +177,7 @@ export async function runtimeSection(db: Db) {
   const result = await db.execute(sql`
     SELECT
       (SELECT COUNT(*)::int FROM agent_hosts) AS "agentHosts",
-      (SELECT COUNT(*)::int FROM agent_hosts WHERE connected_at IS NOT NULL AND last_seen_at > now() - interval '5 minutes') AS "onlineAgentHosts",
+      (SELECT COUNT(*)::int FROM agent_hosts WHERE connected IS TRUE) AS "onlineAgentHosts",
       (SELECT COUNT(*)::int FROM executions WHERE status IN ('pending', 'running')) AS "activeExecutions",
       (SELECT COUNT(*)::int FROM executions WHERE status = 'failed' AND updated_at > now() - interval '24 hours') AS "failedExecutions24h"
   `).catch((error: unknown) => {

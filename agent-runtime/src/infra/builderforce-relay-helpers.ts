@@ -2,7 +2,7 @@
  * Focused helper classes extracted from BuilderforceRelayService.
  *
  * Each class owns exactly one concern:
- *   RelayHeartbeat       — periodic HTTP heartbeats to keep lastSeenAt fresh
+ *   RelayHeartbeat       — periodic HTTP report of capabilities and machine profile
  *   RelayLogPoller       — poll local gateway logs and forward to browser clients
  *   RelayPresencePoller  — poll session presence and forward snapshots
  */
@@ -21,12 +21,12 @@ export type HeartbeatOptions = {
 };
 
 /**
- * Heartbeat cadence. Bound to the server's liveness rules, not picked freely: a
- * host is online while `lastSeenAt` is within 15 min, and the server only writes
- * the row once `lastSeenAt` is ≥ 7 min old (api heartbeatThrottle, which pins
- * this same 4-min cadence). At 4 min the 8-min beat writes, so one dropped beat
- * still lands inside the window (12 min). This is the ONLY liveness source while
- * the socket is open — the relay DO no longer sends its own heartbeat.
+ * Heartbeat cadence. This beat reports capabilities and the machine profile; it is NOT
+ * liveness. Presence (`connected` + `lastSeenAt`) is held by the relay Durable Object, which
+ * holds this host's socket and writes it once on attach and once on detach, so the server
+ * writes a beat only when the reported payload changed (api heartbeatThrottle's
+ * `heartbeatPayloadChanged`). An older server that still treats the beat as liveness is
+ * served by the same 4-min cadence.
  */
 const RELAY_HEARTBEAT_INTERVAL_MS = 4 * 60 * 1000;
 

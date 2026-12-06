@@ -4,11 +4,10 @@
  * Every client poll in the product follows the same two decisions: a hidden tab
  * does not fetch (a phone in a pocket must not keep the database awake), and a
  * failed load doubles the wait up to a ceiling (an outage costs one request a
- * minute, not one every few seconds). `usePolledResource` (one loop per
- * component), `createSharedPoll` (one loop per resource, shared by every reader)
- * and the imperatively started canvas workflow poll all read them from here, so
- * the three cannot drift apart. Socket reconnects follow the same two rules
- * through `reconnectPolicy`.
+ * minute, not one every few seconds). The one polling engine (`startPollLoop` in
+ * hooks/usePolledResource.ts, behind `usePolledResource`, `createSharedPoll` and
+ * the canvas workflow poll) reads them from here. Socket reconnects follow the
+ * same two rules through `reconnectPolicy`.
  */
 
 /** A failed load may stretch the wait to at most this many base intervals. */

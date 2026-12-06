@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { usePolledResource } from '@/hooks/usePolledResource';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import { InlineConfirmButton } from '@/components/InlineConfirmButton';
@@ -32,7 +33,7 @@ import { faultMessage } from '@/lib/apiClient';
 import { recordedFailure } from '@/lib/reportError';
 
 /** How often an unfinished run is re-read. */
-export const DEPLOY_RUNS_POLL_MS = 5000;
+export const DEPLOY_RUNS_POLL_MS = 60_000;
 
 const WORKFLOWS: ReadonlyArray<{ id: DeployWorkflow; labelKey: 'deployRuns.siteWorkflow' | 'deployRuns.workerWorkflow' }> = [
   { id: 'site', labelKey: 'deployRuns.siteWorkflow' },
@@ -117,23 +118,19 @@ export function DeployRunsPanel({ projectId }: DeployRunsPanelProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(() => {
+  const load = useCallback(() =>
     // A failed poll keeps the last good read rather than blanking the panel.
-    void fetchDeployRuns(projectId)
+    fetchDeployRuns(projectId)
       .catch(recordedFailure('Reading deploy runs', null))
-      .then((next) => { if (next) setData(next); });
-  }, [projectId]);
+      .then((next) => { if (next) setData(next); }),
+  [projectId]);
 
-  useEffect(load, [load]);
+  useEffect(() => { void load(); }, [load]);
 
-  // Poll only while something is still running; the effect's cleanup stops it
-  // on unmount and as soon as the last run completes.
+  // Poll only while something is still running, on the one polling primitive (paused while the
+  // tab is hidden, stopped on unmount and as soon as the last run completes).
   const active = data?.runs.some(isDeployRunActive) ?? false;
-  useEffect(() => {
-    if (!active) return undefined;
-    const id = setInterval(load, DEPLOY_RUNS_POLL_MS);
-    return () => clearInterval(id);
-  }, [active, load]);
+  usePolledResource(load, { intervalMs: DEPLOY_RUNS_POLL_MS, enabled: active, immediate: false, restartKey: projectId });
 
   const redeploy = useCallback(async (sha: string) => {
     setBusy(sha);
@@ -142,7 +139,7 @@ export function DeployRunsPanel({ projectId }: DeployRunsPanelProps) {
     try {
       await redeployWorker(projectId, sha);
       setNotice(t('deployRuns.redeployStarted'));
-      load();
+      void load();
     } catch (cause) {
       setError(isDeployWorkflowOutdated(cause) ? t('deployRuns.workflowOutdated') : faultMessage(cause, t('deployRuns.redeployFailed')));
     } finally {

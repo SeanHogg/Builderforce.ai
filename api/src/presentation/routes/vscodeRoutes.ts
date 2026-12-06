@@ -4,6 +4,7 @@ import type { HonoEnv } from '../../env';
 import { authMiddleware } from '../middleware/authMiddleware';
 import type { Db } from '../../infrastructure/database/connection';
 import { listVscodeConnections, upsertVscodeConnection } from '../../application/vscode/vscodeConnections';
+import { normalizeEditorPresence } from '../../application/vscode/editorPresence';
 import { resolveEditorIdentity } from '../../application/vscode/editorIdentity';
 import { listOpenTasksAssignedTo } from '../../application/vscode/assignedTasks';
 import type { TenantService } from '../../application/tenant/TenantService';
@@ -54,10 +55,7 @@ export function createVscodeRoutes(db: Db, tenantService: TenantService): Hono<H
     const userId = c.get('userId') as string;
     const tenantId = c.get('tenantId') as number;
     const body = await parseOptionalBody(c, ConnectBody);
-    const machineName = (body.machineName ?? '').slice(0, 255) || 'vscode';
-    const extensionVersion = (body.extensionVersion ?? '').slice(0, 32) || null;
-
-    await upsertVscodeConnection(db, c.env, { tenantId, userId, machineName, extensionVersion });
+    await upsertVscodeConnection(db, c.env, { tenantId, userId, ...normalizeEditorPresence(body.machineName, body.extensionVersion) });
 
     return c.json({ ok: true });
   });

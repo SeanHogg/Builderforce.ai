@@ -329,12 +329,19 @@ export function useCanvasSessionSync({ activeMemberIdsRef, activePresenceInitial
    * sends nothing else and would otherwise expire off their screens mid-run — the
    * same beat also reaches a collaborator who joins after the turn began.
    */
+  const brainRun = thinking && brainRunStartedAt != null ? { startedAt: brainRunStartedAt } : null;
   useEffect(() => {
     if (!presenceLive) return;
-    const brainRun = thinking && brainRunStartedAt != null ? { startedAt: brainRunStartedAt } : null;
     sendPresence({ brainRun });
-    if (!brainRun) return;
-    const timer = window.setInterval(() => sendPresence({ brainRun }), BRAIN_RUN_HEARTBEAT_MS);
-    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `brainRun` is derived from the two deps below
   }, [brainRunStartedAt, presenceLive, sendPresence, thinking]);
+  // The beat: only while a turn runs, in a background tab too (a requester who switched tabs is still working).
+  usePolledResource(() => sendPresence({ brainRun }), {
+    intervalMs: BRAIN_RUN_HEARTBEAT_MS,
+    enabled: presenceLive && brainRun !== null,
+    immediate: false,
+    pauseWhenHidden: false,
+    backoffOnError: false,
+    restartKey: brainRunStartedAt,
+  });
 }

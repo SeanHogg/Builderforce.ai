@@ -80,6 +80,11 @@ export const HeartbeatBody = z.object({
   machineProfile: zMachineProfile,
 });
 
+/** `POST /:id/presence` — the relay DO's one report per attach and per detach. */
+export const PresenceBody = z.object({
+  connected: z.boolean(),
+});
+
 // ── Directory sync ──────────────────────────────────────────────────────────
 
 /** A manifest entry. One without a `relPath` is skipped by the handler, not refused. */

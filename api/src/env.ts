@@ -412,6 +412,12 @@ export interface Env {
    *  shell. Backed by AgentContainerDO via a `[[containers]]` block in wrangler.toml;
    *  binding name `AGENT_CONTAINER`. */
   AGENT_CONTAINER?: DurableObjectNamespace;
+  /** Cloudflare Container of a billed managed AgentHost (`instance_type = "basic"`, idle sleep).
+   *  One instance per hosting request (`idFromName('managed-host:<requestId>')`). Backed by
+   *  ManagedAgentHostContainerDO via its own `[[containers]]` block (instance type is per class);
+   *  binding `MANAGED_AGENT_HOST_CONTAINER`. Optional: when unset, provisioning falls back to
+   *  {@link AGENT_CONTAINER} so a deployment without the binding still provisions. */
+  MANAGED_AGENT_HOST_CONTAINER?: DurableObjectNamespace;
   /** Tenant owning the tasks selected for isolated sandbox routing. */
   SANDBOX_EGRESS_TASK_TENANT?: string;
 

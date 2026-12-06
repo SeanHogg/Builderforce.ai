@@ -99,6 +99,16 @@ export function heartbeatWriteDue(args: {
   });
 }
 
+/**
+ * Does this beat carry a payload (capabilities / machine profile) that differs from the last
+ * one written? The ONLY thing a beat may still write to core: liveness is the relay DO's
+ * (`agentHostPresence`), so a liveness-only beat — or a repeat of what is stored — writes nothing.
+ * An unknown prior state (cache miss) with a payload counts as changed.
+ */
+export function heartbeatPayloadChanged(state: HeartbeatState | null, fingerprint: string | null): boolean {
+  return fingerprint !== null && fingerprint !== (state?.fingerprint ?? null);
+}
+
 /** Read the last-write record for a host (L1, then KV). */
 export function readHeartbeatState(env: CacheEnv, agentHostId: number): Promise<HeartbeatState | null> {
   return peekCached<HeartbeatState>(env, heartbeatStateCacheKey(agentHostId));

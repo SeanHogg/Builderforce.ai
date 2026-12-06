@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { usePolledResource } from '@/hooks/usePolledResource';
 import { shouldAcquireCanvasObjectLock } from '@/domains/canvas/domain/selection';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { faultText } from '@/lib/apiClient';
+
+/** How often a held lease is renewed. */
+const LOCK_RENEW_MS = 45_000;
 
 /**
  * The lease on the selected object, and whether a direct edit ON it can land at all.
@@ -27,25 +31,26 @@ export function useCanvasObjectLock({ persistence, selectedId, canEdit, persiste
   const [lockRefusal, setLockRefusal] = useState<{ objectId: string; blocked: boolean } | null>(null);
   const lockObjectId = shouldAcquireCanvasObjectLock(persistence, selectedId, canEdit, persistedObjectIds) ? selectedId : null;
   const lockBlocked = lockObjectId !== null && lockRefusal?.objectId === lockObjectId && lockRefusal.blocked;
-  useEffect(() => {
+  // The first load of a poll is the acquire, every later one the renew. A lease must keep renewing in a
+  // background tab (it is what holds the object), and a refusal must not stretch the cadence.
+  const heldRef = useRef<string | null>(null);
+  usePolledResource(async (signal) => {
     if (lockObjectId === null) return;
-    const lockedObjectId = lockObjectId;
-    let stopped = false;
-    const acquire = async (action: 'acquire' | 'renew') => {
-      try {
-        await creationSessionsApi.lock(sessionId, lockedObjectId, action);
-        if (!stopped) setLockRefusal({ objectId: lockedObjectId, blocked: false });
-      } catch (error) {
-        if (!stopped) { setLockRefusal({ objectId: lockedObjectId, blocked: true }); setNotice(faultText(error, lockedNotice)); }
-      }
-    };
-    void acquire('acquire');
-    const timer = window.setInterval(() => void acquire('renew'), 45_000);
+    const action = heldRef.current === lockObjectId ? 'renew' : 'acquire';
+    heldRef.current = lockObjectId;
+    try {
+      await creationSessionsApi.lock(sessionId, lockObjectId, action);
+      if (!signal.aborted) setLockRefusal({ objectId: lockObjectId, blocked: false });
+    } catch (error) {
+      if (!signal.aborted) { setLockRefusal({ objectId: lockObjectId, blocked: true }); setNotice(faultText(error, lockedNotice)); }
+    }
+  }, { intervalMs: LOCK_RENEW_MS, enabled: lockObjectId !== null, pauseWhenHidden: false, backoffOnError: false, restartKey: `${sessionId}:${lockObjectId}` });
+  useEffect(() => {
+    if (lockObjectId === null) return undefined;
     return () => {
-      stopped = true;
-      window.clearInterval(timer);
-      void creationSessionsApi.lock(sessionId, lockedObjectId, 'release').catch(() => undefined);
+      heldRef.current = null;
+      void creationSessionsApi.lock(sessionId, lockObjectId, 'release').catch(() => undefined);
     };
-  }, [lockObjectId, sessionId, setNotice, lockedNotice]);
+  }, [lockObjectId, sessionId]);
   return { lockBlocked };
 }

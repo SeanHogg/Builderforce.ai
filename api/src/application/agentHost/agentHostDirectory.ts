@@ -49,6 +49,8 @@ export interface AgentHostDirectoryEntry {
   slug: string;
   status: string;
   online: boolean;
+  /** Presence held by the relay DO; null on a legacy row. Kept so the cached entry can be re-judged. */
+  connected?: boolean | null;
   connectedAt: Date | null;
   lastSeenAt: Date | null;
   createdAt: Date;
@@ -129,6 +131,7 @@ async function loadEntries(
       slug: h.slug,
       status: h.status,
       online,
+      connected: h.connected,
       connectedAt: h.connectedAt,
       lastSeenAt: h.lastSeenAt,
       createdAt: h.createdAt,

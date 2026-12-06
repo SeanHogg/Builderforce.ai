@@ -11,7 +11,7 @@
  * through {@link createSharedPoll}: ref-counted, paused while the tab is hidden,
  * never overlapping, backing off after a failure.
  */
-import { createSharedPoll } from '@/hooks/useSharedPoll';
+import { createSharedPoll } from '@/hooks/usePolledResource';
 import { runtimeApi, type AttentionResponse } from './builderforceApi';
 import { getStoredTenantToken } from './auth';
 

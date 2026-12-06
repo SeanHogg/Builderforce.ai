@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { subscribeRunStore, getGlobalRunState, type GlobalRunState } from '@seanhogg/builderforce-brain-embedded';
 import type { AttentionResponse, AttentionState } from '@/lib/builderforceApi';
 import { useRealtimeRoom } from '@/lib/embed/useRealtimeRoom';
-import { useSharedPoll } from '@/hooks/useSharedPoll';
+import { useSharedPoll } from '@/hooks/usePolledResource';
 import { attentionPoll } from './attentionPoller';
 
 /** A stable key of the two live-chat lists, so a subscriber only re-renders when

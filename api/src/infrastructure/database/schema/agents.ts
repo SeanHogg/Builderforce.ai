@@ -515,6 +515,8 @@ export const agentHosts = pgTable('agent_hosts', {
   networkMetadata: text('network_metadata'),
   lastSeenAt:   timestamp('last_seen_at'),
   connectedAt:  timestamp('connected_at'),   // set when agentHost's upstream WS connects; null = offline
+  /** Presence, written by the relay DO once on attach and once on detach (never by the heartbeat). Nullable until the contract push. */
+  connected:    boolean('connected').default(false),
   capabilities:         text('capabilities'),         // JSON array reported via heartbeat, e.g. '["chat","tasks","relay"]'
   declaredCapabilities: text('declared_capabilities'), // JSON array configured by user in the portal
   localPersonas:        text('local_personas'),         // JSON array of custom role definitions reported by the agentHost

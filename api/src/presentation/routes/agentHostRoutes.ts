@@ -63,7 +63,7 @@ import {
 } from '../../application/agentHost/agentHostChannels';
 import { agentDispatches } from '../../infrastructure/database/schema';
 import { taskInTenant } from '../../infrastructure/database/tenantScope';
-import { AGENT_HOST_STALE_MS, isAgentHostOnline } from '../../domain/agentHost/onlineStatus';
+import { isAgentHostOnline } from '../../domain/agentHost/onlineStatus';
 import { invalidateOnlineAgentHost } from '../../application/llm/hostEgress';
 import { requestApproval } from '../../application/approval/requestApproval';
 import { legacyAliasNotice } from '../middleware/legacyAlias';
@@ -81,10 +81,11 @@ import { bumpTenantAgentHostCount } from '../../application/tenant/tenantResourc
 import { resolveScheduledAgentBinding } from '../../application/agentHost/scheduledAgentBinding';
 import {
   heartbeatPayloadFingerprint,
-  heartbeatWriteDue,
+  heartbeatPayloadChanged,
   readHeartbeatState,
   rememberHeartbeatWrite,
 } from '../../application/agentHost/heartbeatThrottle';
+import { recordHostPresence } from '../../application/agentHost/agentHostPresence';
 import { limitParam } from './queryParams';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { loadProjectInTenant } from '../../application/project/projectOwnership';
@@ -105,6 +106,7 @@ import {
   DirectorySyncBody,
   ExecutionStateBody,
   HeartbeatBody,
+  PresenceBody,
   HostDispatchResultBody,
   PersonasBody,
   ProjectContextBody,
@@ -496,7 +498,7 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
     if (body.status !== 'active') {
       await db
         .update(agentHosts)
-        .set({ connectedAt: null })
+        .set({ connected: false, connectedAt: null })
         .where(and(eq(agentHosts.id, agentHostId), eq(agentHosts.tenantId, tenantId)));
       await invalidateOnlineAgentHost(c.env, tenantId);
     }
@@ -588,6 +590,7 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
       .select({
         id: agentHosts.id,
         name: agentHosts.name,
+        connected: agentHosts.connected,
         connectedAt: agentHosts.connectedAt,
         lastSeenAt: agentHosts.lastSeenAt,
       })
@@ -629,6 +632,7 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
     await db
       .update(agentHosts)
       .set({
+        connected: false,
         connectedAt: null,
       })
       .where(
@@ -1259,11 +1263,11 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
   });
 
   // -------------------------------------------------------------------------
-  // PATCH /api/agent-hosts/:id/heartbeat – agentHost keepalive, updates lastSeenAt
+  // PATCH /api/agent-hosts/:id/heartbeat – agentHost keepalive and capability report
   // Called periodically by the runtime's RelayHeartbeat via HTTP alongside the WS.
   // Authentication: API key via ?key= query param (same as upstream WS).
-  // Throttled (application/agentHost/heartbeatThrottle): the row is written only when
-  // lastSeenAt is past the throttle or the reported payload changed.
+  // Never writes liveness (the relay DO owns presence, see agentHostPresence): the row is
+  // written only when the reported capabilities / machine profile changed.
   // -------------------------------------------------------------------------
   router.patch('/:id/heartbeat', async (c) => {
     const id  = Number(c.req.param('id'));
@@ -1291,16 +1295,17 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
     const machineProfile = normalizeMachineProfile(body.machineProfile);
 
     const fingerprint = heartbeatPayloadFingerprint(capabilitiesJson, machineProfile);
-    // Decided from the cached last-write record, not the row: a beat costs no read.
+    // Liveness is the relay DO's (recordHostPresence, once per attach/detach): a beat NEVER
+    // writes `last_seen_at`. It writes only a payload that differs from what was last stored,
+    // decided from the cached last-write record, so a routine beat costs no read and no write.
     const lastState = await readHeartbeatState(c.env, id);
-    if (!heartbeatWriteDue({ state: lastState, fingerprint })) {
+    if (!heartbeatPayloadChanged(lastState, fingerprint)) {
       return c.json({ ok: true });
     }
 
     await db
       .update(agentHosts)
       .set({
-        lastSeenAt:   new Date(),
         ...(capabilitiesJson !== undefined ? { capabilities: capabilitiesJson } : {}),
         ...(machineProfile?.machineName ? { machineName: machineProfile.machineName } : {}),
         ...(machineProfile?.machineIp ? { machineIp: machineProfile.machineIp } : {}),
@@ -1315,13 +1320,8 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
       })
       .where(eq(agentHosts.id, id));
     await rememberHeartbeatWrite(c.env, id, fingerprint, lastState);
-    // The list computes `online` at read time from its cached timestamps, so a routine
-    // beat needs no invalidation — only one that changed what is cached: new
-    // capabilities / profile, an unknown prior state, or a host that had gone stale.
-    const payloadChanged = fingerprint !== null && fingerprint !== (lastState?.fingerprint ?? null);
-    if (payloadChanged || !lastState || Date.now() - lastState.writtenAtMs >= AGENT_HOST_STALE_MS) {
-      await invalidateAgentHostDirectory(c.env, Number(agentHost.tenantId));
-    }
+    // New capabilities / profile are what the cached directory lists.
+    await invalidateAgentHostDirectory(c.env, Number(agentHost.tenantId));
 
     return c.json({ ok: true });
   });
@@ -1332,7 +1332,7 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
   router.get('/:id/status', async (c) => {
     const id = Number(c.req.param('id'));
     const [row] = await db
-      .select({ connectedAt: agentHosts.connectedAt, lastSeenAt: agentHosts.lastSeenAt })
+      .select({ connected: agentHosts.connected, connectedAt: agentHosts.connectedAt, lastSeenAt: agentHosts.lastSeenAt })
       .from(agentHosts)
       .where(eq(agentHosts.id, id));
     if (!row) return c.json({ error: 'not found' }, 404);
@@ -1393,18 +1393,8 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
     const agentHost = await verifyAgentHostApiKey(c, id, key);
     if (!agentHost) return c.text('Unauthorized', 401);
 
-    // Mark as connected, and drop the cached "which host is online" answer for this
-    // tenant. Without the invalidation a freshly connected runtime stayed invisible to
-    // LLM routing for the cache TTL — and for a vendor that can ONLY be reached through
-    // it (Kimi Code, self-hosted Ollama/FreeToken), invisible means skipped: the user
-    // starts their runtime, retries, and is still told to connect one.
-    await db
-      .update(agentHosts)
-      .set({ connectedAt: new Date(), lastSeenAt: new Date() })
-      .where(eq(agentHosts.id, id));
-    await invalidateOnlineAgentHost(env, Number(agentHost.tenantId));
-    await invalidateAgentHostDirectory(env, Number(agentHost.tenantId));
-
+    // Presence is the relay DO's: it holds this socket, so it reports the attach and the
+    // detach itself (`POST /:id/presence`, one write each). Nothing is stamped here.
     const stub = env.AGENT_HOST_RELAY.get(env.AGENT_HOST_RELAY.idFromName(String(id)));
     const url  = new URL(c.req.url);
     url.searchParams.set('role', 'upstream');
@@ -1413,19 +1403,23 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
     url.searchParams.delete('key');
     const doHeaders = new Headers(c.req.raw.headers);
     doHeaders.set('Authorization', `Bearer ${key}`);
-    const response = await stub.fetch(new Request(url.toString(), { ...c.req.raw, headers: doHeaders }));
+    return stub.fetch(new Request(url.toString(), { ...c.req.raw, headers: doHeaders }));
+  });
 
-    // When the WS closes, mark as disconnected (best-effort)
-    response.webSocket?.addEventListener('close', async () => {
-      await db
-        .update(agentHosts)
-        .set({ connectedAt: null })
-        .where(eq(agentHosts.id, id));
-      await invalidateOnlineAgentHost(env, Number(agentHost.tenantId));
-      await invalidateAgentHostDirectory(env, Number(agentHost.tenantId));
-    });
-
-    return response;
+  // -------------------------------------------------------------------------
+  // POST /api/agent-hosts/:id/presence   (host key auth, called by the relay DO)
+  //
+  // The relay's one report per attach and per detach: stamps `connected` and
+  // `last_seen_at` once (application/agentHost/agentHostPresence). Tenant comes from the
+  // VERIFIED HOST KEY, never from the body.
+  // -------------------------------------------------------------------------
+  router.post('/:id/presence', async (c) => {
+    const agentHostId = Number(c.req.param('id'));
+    const agentHost = await verifyAgentHostApiKey(c, agentHostId, extractAgentHostKey(c));
+    if (!agentHost) return c.text('Unauthorized', 401);
+    const body = await parseBody(c, PresenceBody);
+    await recordHostPresence(db, c.env as Env, { id: agentHostId, tenantId: Number(agentHost.tenantId) }, body.connected);
+    return c.json({ ok: true });
   });
 
   // -------------------------------------------------------------------------

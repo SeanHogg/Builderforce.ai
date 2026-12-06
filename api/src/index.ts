@@ -361,6 +361,9 @@ import { isDatabaseUnavailable } from './application/shared/databaseAvailability
 import { cachedApp } from './presentation/appCache';
 import { rateLimitMiddleware } from './presentation/middleware/rateLimitMiddleware';
 import { emulationMiddleware } from './presentation/middleware/emulationMiddleware';
+import { mountStorageCapGuard } from './presentation/middleware/storageCapGuard';
+import { bindAutoWindow } from './application/credits/autoWindowPort';
+import { tenantWindowAutoPort } from './application/ratelimit/tenantWindows';
 import {
   reportCaughtError,
   reportUnhandledError,
@@ -384,6 +387,10 @@ configureDomainFailureSinks();
 // at module load, so every route the app mounts shares the one binding.
 configureRouteReplay(inProcessRouteReplay);
 
+// Bind the AutoWindow port: Auto's rolling 5-hour request window lives in the tenant's
+// rate-limiter Durable Object (open until bound; inert without the TENANT_RATE_LIMITER binding).
+bindAutoWindow(tenantWindowAutoPort);
+
 // Durable Objects (must be re-exported so the Workers runtime can instantiate them)
 export { AgentHostRelayDO } from './infrastructure/relay/AgentHostRelayDO';
 export { SessionRoomDO } from './infrastructure/relay/SessionRoomDO';
@@ -395,6 +402,7 @@ export { ProjectEvermindCoordinatorDO } from './infrastructure/relay/ProjectEver
 export { AgentContainerDO } from './infrastructure/relay/AgentContainerDO';
 // Required by @cloudflare/containers for outbound interception (the sandbox egress allowlist).
 export { ContainerProxy } from '@cloudflare/containers';
+export { ManagedAgentHostContainerDO } from './infrastructure/relay/ManagedAgentHostContainerDO';
 export { QaRunnerContainerDO } from './infrastructure/relay/QaRunnerContainerDO';
 export { StageSandboxContainerDO } from './infrastructure/relay/StageSandboxContainerDO';
 export { MediaJobDO } from './infrastructure/relay/MediaJobDO';
@@ -589,6 +597,9 @@ export function buildApp(env: Env): Hono<HonoEnv> {
   // read-only mode, and sets userId/tenantId/role from the emulation identity.
   // Not applied to /api/admin/* (emulation tokens are already blocked there).
   app.use('/api/*', emulationMiddleware as Parameters<typeof app.use>[1]);
+  // Storage cap: the capped-writer routes answer 402 `storage_cap_reached` at the plan's data
+  // allowance. After emulation so an emulated tenant is resolved; the route list is data.
+  mountStorageCapGuard(app, db);
 
   // Liveness only, deliberately with NO I/O so an uptime check never wakes a database.
   // Every deeper probe is a section of application/health/platformHealth.

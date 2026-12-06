@@ -3,28 +3,31 @@
  * by every route and service that reports liveness (list, fleet, fleet/route,
  * nodes, status).
  *
- * Why this is not simply `connectedAt !== null`:
- * `connectedAt` is set when the relay WebSocket opens and cleared by the socket's
- * `close` handler — but that handler is best-effort. A host that is killed,
- * crashes, or is deleted from its machine never cleanly closes the socket, so
- * `connectedAt` can stay set forever and the host shows ONLINE indefinitely.
+ * Presence is held by the relay Durable Object: it owns the host's WebSocket and writes
+ * `connected` (with `last_seen_at`) once on attach and once on detach. The HTTP heartbeat
+ * no longer touches the row, so while a host stays connected `last_seen_at` is only as
+ * fresh as its attach — it carries no staleness signal, and `connected` alone decides.
  *
- * `lastSeenAt` is refreshed by a periodic HTTP heartbeat (every 4 minutes; see
- * RELAY_HEARTBEAT_INTERVAL_MS in the agent-runtime, and the server-side write throttle
- * in application/agentHost/heartbeatThrottle.ts). It is the liveness signal that catches
- * dead hosts: if no heartbeat has landed within the staleness window we treat the
- * host as offline regardless of a stuck `connectedAt`.
+ * LEGACY rows (a cached entry written before `connected` existed) carry only `connectedAt`
+ * and the old rule applies to them: `connectedAt` was set when the socket opened and cleared
+ * by a best-effort close handler, so a killed host could stay stamped forever, and
+ * `lastSeenAt` (refreshed by the 4-minute heartbeat) caught it within
+ * {@link AGENT_HOST_STALE_MS}. That branch goes with the contract push that makes
+ * `connected` NOT NULL.
  */
 
-/** Beats every 4 min with a 7-min write throttle → row ages ≤ 8 min, ≤ 12 min with one dropped beat. */
+/** Legacy window: beats every 4 min with a 7-min write throttle → row ages ≤ 8 min, ≤ 12 min with one dropped beat. */
 export const AGENT_HOST_STALE_MS = 15 * 60 * 1000;
 
 type AgentHostLiveness = {
+  /** Presence held by the relay DO; absent only on a legacy row. */
+  connected?: boolean | null;
   connectedAt: Date | string | null;
   lastSeenAt: Date | string | null;
 };
 
 export function isAgentHostOnline(host: AgentHostLiveness, now: number = Date.now()): boolean {
+  if (typeof host.connected === 'boolean') return host.connected && host.lastSeenAt != null;
   if (host.connectedAt == null) return false;
   if (host.lastSeenAt == null) return false;
   const seen = host.lastSeenAt instanceof Date ? host.lastSeenAt.getTime() : new Date(host.lastSeenAt).getTime();

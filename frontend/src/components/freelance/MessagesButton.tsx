@@ -1,6 +1,6 @@
 import { Icon } from '@/components/ui/Icon';
 import { useEffect, useRef, useState } from 'react';
-import { createSharedPoll, useSharedPoll } from '@/hooks/useSharedPoll';
+import { createSharedPoll, useSharedPoll } from '@/hooks/usePolledResource';
 import { useTranslations } from 'next-intl';
 import { listConversations, type MessagingSide } from '@/lib/messagingApi';
 import { MessagesPanel, type MessagesLaunchContext } from './MessagesPanel';

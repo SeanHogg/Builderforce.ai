@@ -76,14 +76,12 @@ REPLAY_MANIFEST_URL = "https://cdn.builderforce.ai/replay/manifest.json"
 NOTIFICATION_EMAIL_FROM = "Builderforce <notifications@builderforce.ai>"
 # AI_BRIEF_EMAIL_DAILY_CAP = "90" - the Daily AI Brief's daily email send ceiling (default 90 when unset, blank or
 # not a number): headroom under Resend Free's 100/day for transactional mail. Uncomment to change it.
-# CACHE_L2_KV = "false" — set 2026-10-19. Workers KV Free allows 1,000 writes/day, so
-# the L2 semantic cache is pinned off to stop spending that quota on cache writes. L1
-# (in-memory, per-isolate) still works; `cacheL2Kv()` in
-# src/infrastructure/cache/readThroughCache.ts treats false/0/off as "skip L2".
-# Do NOT "fix" this by unbinding AUTH_CACHE_KV — the work indicators
-# (`cron:work-pending`, `cron:last-floor-sweep`, …) and cron controls live there.
-# Revert when Workers Paid returns.
-CACHE_L2_KV = "false"
+# CACHE_L2_KV = "true": Workers Paid includes 1M KV writes a month, and the L2 cache is what
+# keeps repeat reads off Neon, whose compute is now the scarce free resource. The readiness
+# panel watches the write count. `cacheL2Kv()` in src/infrastructure/cache/readThroughCache.ts
+# treats false/0/off as "skip L2" (L1 still works) if it ever has to be pinned off again.
+# Do NOT unbind AUTH_CACHE_KV to cut writes — the work indicators and operation controls live there.
+CACHE_L2_KV = "true"
 # CLOUDFLARE_ACCOUNT_ID must be set via: wrangler secret put CLOUDFLARE_ACCOUNT_ID
 #   The Cloudflare Workers AI `/accounts/<id>/ai/run/<model>` path needs it ALONGSIDE
 #   the CLOUDFLARE_AI_API_TOKEN secret — the vendor's apiKeyFrom returns null and
@@ -131,6 +129,10 @@ class_name = "ProjectEvermindCoordinatorDO"
 [[durable_objects.bindings]]
 name = "AGENT_CONTAINER"
 class_name = "AgentContainerDO"
+
+[[durable_objects.bindings]]
+name = "MANAGED_AGENT_HOST_CONTAINER"
+class_name = "ManagedAgentHostContainerDO"
 
 [[durable_objects.bindings]]
 name = "QA_RUNNER_CONTAINER"
@@ -185,6 +187,17 @@ image = "./container/Dockerfile"
 instance_type = "standard-1"
 max_instances = 25
 name = "builderforce-agent-container"
+
+# Managed AgentHost — a billed host's container. Its own class because instance type is
+# set per class: a managed host does not build or test, so it runs on `basic` (1 GiB) and
+# sleeps when idle (ManagedAgentHostContainerDO.sleepAfter), where the run sandbox above
+# needs `standard-1`. Same image as the run sandbox (api/container).
+[[containers]]
+class_name = "ManagedAgentHostContainerDO"
+image = "./container/Dockerfile"
+instance_type = "basic"
+max_instances = 10
+name = "builderforce-managed-agent-host"
 
 # Agentic Tester runner — the Playwright browser-exploration container. The
 # scheduled QA sweep dispatches `POST /run` per queued exploration. Self-contained
@@ -266,7 +279,7 @@ bucket_name = "builderforce-cdn"
 # Do NOT unbind this namespace to cut KV writes: the work indicators
 # (`cron:work-pending`, `cron:last-floor-sweep`, …) and cron controls live here
 # too. To stop cache L2 writes (Workers KV Free = 1,000 writes/day) set
-# CACHE_L2_KV = "false" in [vars] instead — L1 still works; cron KV is untouched.
+# CACHE_L2_KV = "false" in [vars] instead — L1 still works; operation KV is untouched.
 [[kv_namespaces]]
 binding = "AUTH_CACHE_KV"
 id = "ce66c3418ad64952b6847227962429d0"
@@ -379,6 +392,13 @@ tag = "v14"
 # It only uses the key-value storage API (storage.get/put of one `counts` blob),
 # which SQLite-backed Durable Objects support; free-plan DOs must be SQLite-backed.
 new_sqlite_classes = ["TenantRateLimiterDO"]
+
+[[migrations]]
+tag = "v15"
+# ManagedAgentHostContainerDO is the container class of a billed managed AgentHost (its own
+# class because `instance_type` is per class: `basic` with idle sleep). Container-control
+# DOs are SQLite-backed.
+new_sqlite_classes = ["ManagedAgentHostContainerDO"]
 
 # No scheduled triggers: nothing runs on a clock. Work is an Operation — run by the write
 # that creates it (event), the read that finds it (lazy), or an operator from the Operations

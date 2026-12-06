@@ -96,14 +96,16 @@ type FrameBuild =
   | { ok: true; frame: unknown; onSent?: () => void }
   | { ok: false; error: string };
 
+/** The API route the relay reports presence to (application/agentHost/agentHostPresence). */
+export const PRESENCE_PATH = '/presence';
+
 /*
- * Liveness (`agent_hosts.last_seen_at`) is NOT refreshed from here. The upstream
- * connect route stamps it, and the host's own RelayHeartbeat (agent-runtime) PATCHes
- * `/heartbeat` on a cadence bound to the online threshold
- * (application/agentHost/heartbeatThrottle). The relay used to send the same PATCH
- * back into the Worker every 5 minutes as well — a second request stream per
- * connected host that doubled the writes for one fact. It used to ping the host every
- * 30 seconds too, which kept the object resident; hibernation retired that.
+ * Presence (`agent_hosts.connected` + `last_seen_at`) is written from here, exactly twice
+ * per connection: once on attach and once on detach ({@link PRESENCE_PATH}). This DO holds
+ * the socket, so it is the one party that knows. Nothing refreshes the row while the host
+ * stays connected: the host's HTTP heartbeat (agent-runtime RelayHeartbeat) only reports a
+ * changed capability / machine profile, and the relay does not ping the host, so
+ * hibernation lets the object sleep between frames.
  */
 
 export class AgentHostRelayDO extends HibernatingRoom {
@@ -254,6 +256,8 @@ export class AgentHostRelayDO extends HibernatingRoom {
       return;
     }
     this.upstreamSocket = null;
+    // Presence: the matching ONE write for the detach.
+    void this.api.call(PRESENCE_PATH, { connected: false }, 'presenceDetach');
     // Nothing will ever answer these now — release them instead of making every
     // caller wait out the full egress ceiling.
     this.failPendingEgress();
@@ -299,6 +303,10 @@ export class AgentHostRelayDO extends HibernatingRoom {
       }
     }
     this.upstreamSocket = ws;
+
+    // Presence: this DO holds the connection, so it reports the attach — ONE write
+    // (`connected` + `last_seen_at`), after which nothing refreshes the row while it stays up.
+    void this.api.call(PRESENCE_PATH, { connected: true }, 'presenceAttach');
 
     // Tell the agentHost it is connected
     ws.send(JSON.stringify({ type: 'relay_connected' }));

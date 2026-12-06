@@ -1,6 +1,7 @@
 /** The session's action journal and the Brain's runtime facts — completions, disabled models, provenance. */
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { sessionCanvasJournal, writeStoredJournal } from '@/lib/canvasJournalStore';
+import { usePolledResource } from '@/hooks/usePolledResource';
 import { useLatestRef } from './useLatestRef';
 import type { CanvasAiCompletion } from '@/lib/canvasAiRun';
 
@@ -51,13 +52,15 @@ export function useCanvasBrainRuntime({ sessionId }: UseCanvasBrainRuntimeDeps) 
    * every tool call, and the whole point of the journal is that observing the board
    * does not change it.
    */
+  // The slow flush, on the one polling primitive (a hidden tab's journal still changes, so it keeps beating).
+  usePolledResource(() => writeStoredJournal(sessionId, journal.entries()), {
+    intervalMs: 15_000, immediate: false, pauseWhenHidden: false, backoffOnError: false,
+  });
   useEffect(() => {
     // Hydrated once per page by `sessionCanvasJournal`; this mount only keeps it flushed.
     const flush = () => writeStoredJournal(sessionId, journal.entries());
-    const timer = window.setInterval(flush, 15_000);
     window.addEventListener('pagehide', flush);
     return () => {
-      window.clearInterval(timer);
       window.removeEventListener('pagehide', flush);
       flush();
     };

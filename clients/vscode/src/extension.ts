@@ -89,6 +89,7 @@ import { bindOutboxStorage, durableStepHost } from "./sync/outboxStorage";
 import { bindLocalSuccessStorage } from "./localFirst/localSuccessStorage";
 import { registerDeadLetterExport } from "./sync/deadLetterExport";
 import { registerSyncSummary } from "./sync/registerSyncSummary";
+import { BACKGROUND_BEAT_MS, extensionVersionOf, presenceNeedsOwnCall } from "./sync/editorPresenceHeaders";
 import { registerPlatformHealthStatus } from "./platform/platformHealthStatus";
 import { registerLocalWork } from "./localWork/registerLocalWork";
 import { bindOutboxSendPermissionAtActivation } from "./chat/sendPermissionActivation";
@@ -870,7 +871,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
 }
 
 function activateConnectionRefresh(context: vscode.ExtensionContext, projects: ProjectsTreeProvider): void {
-  const BEAT_MS = 15 * 60_000;
+  const BEAT_MS = BACKGROUND_BEAT_MS;
   const ASSIGNMENT_GAP_MS = 5 * 60_000;
   const presence = createBackgroundRequestBudget();
   const assignments = createBackgroundRequestBudget();
@@ -908,8 +909,10 @@ function activateConnectionRefresh(context: vscode.ExtensionContext, projects: P
 
 async function heartbeat(context: vscode.ExtensionContext): Promise<void> {
   if (!allowsBackgroundPlatformRequests()) return;
-  const version = (context.extension.packageJSON as { version?: string }).version ?? "0.0.0";
-  await bfApi.connect(context.secrets, os.hostname(), version);
+  // While chat sync is granted its 15-minute pass carries presence (editorPresenceHeaders.ts): ONE call,
+  // not two. This standalone beat is only for an editor whose sync is switched off.
+  if (!presenceNeedsOwnCall(platformPolicy().allows("synchronize"))) return;
+  await bfApi.connect(context.secrets, os.hostname(), extensionVersionOf(context));
 }
 
 /** globalState key: the assigned-task ids we've already announced, so a poll only
@@ -1284,12 +1287,14 @@ async function runTask(
   } catch (e) {
     const message = (e as Error).message;
     const dispatchErr = e instanceof bfApi.BfDispatchError ? e : undefined;
-    if (dispatchErr?.httpStatus === 402 || /HTTP 402/.test(message)) {
-      await handlePlanLimit("BuilderForce: your plan's run limit is reached. Upgrade your workspace to dispatch more runs.");
-      return;
-    }
+    // A coded 402 (credits, minutes, daily guard, spend cap…) carries the server's own reason; only an
+    // uncoded 402 is the generic run-limit prompt.
     if (isTokenLimitError(dispatchErr)) {
       await showTokenLimitNotice(label, dispatchErr?.serverMessage);
+      return;
+    }
+    if (dispatchErr?.httpStatus === 402 || /HTTP 402/.test(message)) {
+      await handlePlanLimit("BuilderForce: your plan's run limit is reached. Upgrade your workspace to dispatch more runs.");
       return;
     }
     if (message.includes(NOT_SIGNED_IN)) {

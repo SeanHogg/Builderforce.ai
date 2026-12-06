@@ -44,14 +44,15 @@ import { chatAccountDestination, invalidateServerChatSpend } from "../auth/chatA
 import { getBaseUrl } from "../gateway/gateway";
 import { hostLog } from "../host/hostLog";
 import { installSyncCoordinator } from "../sync/installSyncCoordinator";
+import { BACKGROUND_BEAT_MS, editorPresenceHeaders, extensionVersionOf } from "../sync/editorPresenceHeaders";
 import { drainSync } from "../sync/syncDrain";
 import { createPassScheduler, type PassOutcome } from "../sync/syncPassScheduler";
 import { localBrainApplication } from "../localFirst/localFirstStore";
 import { platformFetch, platformPolicy } from "../platform/platformPolicy";
 import { getSelectedProject, onProjectChange } from "../project/projectState";
 
-/** How often a granted editor retries what is still pending (and pulls receipts). */
-const HEARTBEAT_MS = 5 * 60_000;
+/** How often a granted editor retries what is still pending (and pulls receipts) — the ONE 15-minute background call, which also carries presence. */
+const HEARTBEAT_MS = BACKGROUND_BEAT_MS;
 /** Writes arrive in bursts (a turn's messages, its usage rows); one pass covers them. */
 const DEBOUNCE_MS = 2_000;
 
@@ -79,7 +80,8 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
     fetch: (url, init) => platformFetch(url, init, "synchronize"),
     headers: async (): Promise<Record<string, string>> => {
       const jwt = await getTenantJwt(ctx.secrets);
-      return jwt ? { authorization: `Bearer ${jwt}` } : {};
+      // Presence rides on the pull: the same request that syncs the chats registers this editor.
+      return jwt ? { authorization: `Bearer ${jwt}`, ...editorPresenceHeaders(extensionVersionOf(ctx)) } : {};
     },
     onRateLimit: (limit) => { rateLimit = limit; },
   });

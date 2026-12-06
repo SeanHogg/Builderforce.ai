@@ -90,7 +90,7 @@ export async function onlineAgentHostId(env: Env, tenantId: number): Promise<num
       async () => {
         const db = buildDatabase(env);
         const rows = await db
-          .select({ id: agentHosts.id, connectedAt: agentHosts.connectedAt, lastSeenAt: agentHosts.lastSeenAt })
+          .select({ id: agentHosts.id, connected: agentHosts.connected, connectedAt: agentHosts.connectedAt, lastSeenAt: agentHosts.lastSeenAt })
           .from(agentHosts)
           .where(and(
             eq(agentHosts.tenantId, tenantId),

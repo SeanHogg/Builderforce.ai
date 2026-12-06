@@ -20,6 +20,7 @@ import { Hono } from 'hono';
 import { authMiddleware } from '../middleware/authMiddleware';
 import type { Env, HonoEnv } from '../../env';
 import { requestDb, type DbHandle } from '../../application/shared/dbHandle';
+import { recordEditorPresenceFromRequest } from '../../application/vscode/editorPresence';
 import { handleSyncPull } from '../../application/sync/handleSyncPull';
 import { handleSyncPush } from '../../application/sync/handleSyncPush';
 import { readSyncBody } from '../../application/sync/syncEnvelope';
@@ -53,6 +54,9 @@ export function createSyncRoutes(storesFor: SyncStoresFor): Hono<HonoEnv> {
 
   r.post('/pull', async (c) => {
     const body = readSyncBody(await c.req.text());
+    // The editor's presence rides on this pull (one background call, not two): see editorPresence.ts.
+    const caller = auth(c);
+    await recordEditorPresenceFromRequest(requestDb(c), c.env, c.req.raw.headers, { tenantId: caller.tenantId, userId: caller.userId });
     const response = await handleSyncPull(body, { auth: auth(c), now: new Date(), stores: storesFor(requestDb(c), c.env) });
     if (!response.ok) return c.json({ error: response.code }, response.status);
     return c.json(response.result, 200);

@@ -65,6 +65,7 @@ import { analysisPlanConfig } from '../../application/repoanalysis/analysisPlan'
 import type { Env } from '../../env';
 import { parseJsonOr, readJsonBody } from '../../domain/shared/json';
 import { jsonResponse } from '../http/jsonResponse';
+import { createAlarmCursor } from './alarmCursor';
 
 interface StartBody {
   runId: string;
@@ -130,13 +131,14 @@ interface Cursor {
 const planConfig = analysisPlanConfig;
 
 const FILE_CONTENT_CAP = 8 * 1024; // chars per sampled file sent to the LLM
-const CURSOR_KEY = 'cursor';
 const ORIGIN_KEY = 'origin';
 
 export class AnalysisRunnerDO implements DurableObject {
   declare readonly '__DURABLE_OBJECT_BRAND': never;
 
   private readonly db: Db;
+  /** The cursor and its alarm: ONE state machine shared with the other alarm-driven DO (alarmCursor.ts). */
+  private readonly cursors = createAlarmCursor<Cursor>(() => this.state.storage);
   /** Bound once here so no call site can forget the runtime override. */
   private readonly reportError: DurableErrorReporter;
 
@@ -190,7 +192,7 @@ export class AnalysisRunnerDO implements DurableObject {
       tokensUsed: 0,
       anyArtifactFailed: false,
     };
-    await this.state.storage.put(CURSOR_KEY, cursor);
+    await this.cursors.save(cursor);
     await this.state.storage.put<OriginRef>(ORIGIN_KEY, {
       taskId: body.taskId ?? null,
       executionId: body.executionId ?? null,
@@ -199,7 +201,7 @@ export class AnalysisRunnerDO implements DurableObject {
       .update(repoAnalysisRuns)
       .set({ status: 'fetching', stage: 'fetching', progress: 1, startedAt: new Date(), updatedAt: new Date() })
       .where(scopedToTenant(repoAnalysisRuns, cursor.tenantId, eq(repoAnalysisRuns.id, body.runId)));
-    await this.state.storage.setAlarm(Date.now());
+    await this.cursors.arm();
   }
 
   /**
@@ -234,12 +236,12 @@ export class AnalysisRunnerDO implements DurableObject {
       tokensUsed: 0,
       anyArtifactFailed: false,
     };
-    await this.state.storage.put(CURSOR_KEY, cursor);
+    await this.cursors.save(cursor);
     await this.db
       .update(repoAnalysisRuns)
       .set({ status: 'analyzing', stage: 'analyzing', progress: 30, error: null, finishedAt: null, updatedAt: new Date() })
       .where(scopedToTenant(repoAnalysisRuns, cursor.tenantId, eq(repoAnalysisRuns.id, body.runId)));
-    await this.state.storage.setAlarm(Date.now());
+    await this.cursors.arm();
   }
 
   alarm(): Promise<void> {
@@ -247,7 +249,7 @@ export class AnalysisRunnerDO implements DurableObject {
   }
 
   private async handleAlarm(): Promise<void> {
-    const cursor = (await this.state.storage.get<Cursor>(CURSOR_KEY)) ?? null;
+    const cursor = await this.cursors.load();
     if (!cursor) return;
     try {
       switch (cursor.stage) {
@@ -261,15 +263,15 @@ export class AnalysisRunnerDO implements DurableObject {
         // Don't advance — retry the same repo on a fresh isolate/budget.
         cursor.repoAttempts += 1;
         if (cursor.repoAttempts < 3) {
-          await this.state.storage.put(CURSOR_KEY, cursor);
-          await this.state.storage.setAlarm(Date.now() + 2000);
+          await this.cursors.save(cursor);
+          await this.cursors.arm(2000);
           return;
         }
         // Give up on this repo: record a partial (empty) evidence row, advance.
         await this.recordPartialEvidence(cursor, cursor.repoQueue[cursor.repoCursor]);
         cursor.repoCursor += 1;
         cursor.repoAttempts = 0;
-        await this.persistAndArm(cursor);
+        await this.cursors.saveAndArm(cursor);
         return;
       }
       // Unexpected failure — fail the run.
@@ -283,7 +285,7 @@ export class AnalysisRunnerDO implements DurableObject {
     if (cursor.repoCursor >= cursor.repoQueue.length) {
       cursor.stage = 'analyzing';
       await this.updateRun(cursor, { status: 'analyzing', stage: 'analyzing' });
-      await this.persistAndArm(cursor);
+      await this.cursors.saveAndArm(cursor);
       return;
     }
     const repoId = cursor.repoQueue[cursor.repoCursor];
@@ -291,7 +293,7 @@ export class AnalysisRunnerDO implements DurableObject {
     cursor.repoCursor += 1;
     cursor.repoAttempts = 0;
     await this.updateRun(cursor, { stage: `fetching ${cursor.repoCursor}/${cursor.repoQueue.length}` });
-    await this.persistAndArm(cursor);
+    await this.cursors.saveAndArm(cursor);
   }
 
   private async fetchRepoEvidence(cursor: Cursor, repoId: string): Promise<void> {
@@ -376,21 +378,21 @@ export class AnalysisRunnerDO implements DurableObject {
     if (cursor.artifactCursor >= cursor.artifactQueue.length) {
       cursor.stage = 'writing_back';
       await this.updateRun(cursor, { status: 'writing_back', stage: 'writing_back' });
-      await this.persistAndArm(cursor);
+      await this.cursors.saveAndArm(cursor);
       return;
     }
     // Token-budget gate: skip the rest if we're out of budget.
     if (cursor.tokensUsed >= cursor.tokenBudget) {
       cursor.artifactCursor = cursor.artifactQueue.length;
       cursor.stage = 'writing_back';
-      await this.persistAndArm(cursor);
+      await this.cursors.saveAndArm(cursor);
       return;
     }
 
     const kind = cursor.artifactQueue[cursor.artifactCursor];
     if (!kind) {
       cursor.artifactCursor += 1;
-      await this.persistAndArm(cursor);
+      await this.cursors.saveAndArm(cursor);
       return;
     }
     const bundle = await this.loadEvidenceBundle(cursor);
@@ -413,7 +415,7 @@ export class AnalysisRunnerDO implements DurableObject {
 
     cursor.artifactCursor += 1;
     await this.updateRun(cursor, { tokensUsed: cursor.tokensUsed, stage: `analyzing ${cursor.artifactCursor}/${cursor.artifactQueue.length}` });
-    await this.persistAndArm(cursor);
+    await this.cursors.saveAndArm(cursor);
   }
 
   private async loadEvidenceBundle(cursor: Cursor): Promise<EvidenceBundle> {
@@ -544,7 +546,7 @@ export class AnalysisRunnerDO implements DurableObject {
     await this.writeArchitecturePrd(cursor);
 
     cursor.stage = 'done';
-    await this.persistAndArm(cursor);
+    await this.cursors.saveAndArm(cursor);
   }
 
   /** Build one markdown PRD from the complete artifacts and upsert it as the
@@ -627,8 +629,7 @@ export class AnalysisRunnerDO implements DurableObject {
       error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
     } } }));
 
-    await this.state.storage.delete(CURSOR_KEY);
-    await this.state.storage.deleteAlarm();
+    await this.cursors.clear();
   }
 
   /**
@@ -699,11 +700,6 @@ export class AnalysisRunnerDO implements DurableObject {
   }
 
   // ── persistence helpers ──────────────────────────────────────────────────
-
-  private async persistAndArm(cursor: Cursor): Promise<void> {
-    await this.state.storage.put(CURSOR_KEY, cursor);
-    await this.state.storage.setAlarm(Date.now());
-  }
 
   /** Progress derived from the cursor: fetch 1–30, analyze 30–90, writeback 95, done 100. */
   private progressFor(cursor: Cursor): number {
@@ -835,8 +831,7 @@ export class AnalysisRunnerDO implements DurableObject {
       .set({ status: 'failed', error: message.slice(0, 2000), finishedAt: new Date(), updatedAt: new Date() })
       .where(eq(repoAnalysisRuns.id, cursor.runId));
     await this.closeTaskAndExecution(cursor, 'failed', 'todo');
-    await this.state.storage.delete(CURSOR_KEY);
-    await this.state.storage.deleteAlarm();
+    await this.cursors.clear();
   }
 }
 
