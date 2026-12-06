@@ -5,14 +5,14 @@ import { analyzeCodebaseTool, analyzerCommand, ANALYZERS, knipRemoveFilesCommand
 const dependency = { modules: [{ source: 'src/a.ts', dependencies: [] }] };
 const duplicates = { duplicates: [] };
 const unused = { files: [], issues: [] };
-const ENTRIES = { 'dependency-cruiser': '/ext/dc/bin/dc.mjs', jscpd: '/ext/jscpd/bin/jscpd', knip: '/ext/knip/bin/knip.js' };
+const ENTRIES = { 'import-graph': '/ext/dc/bin/dc.mjs', jscpd: '/ext/jscpd/bin/jscpd', knip: '/ext/knip/bin/knip.js' };
 
 afterEach(() => setBundledAnalyzers(undefined));
 
 describe('bundled analyzers (PRD 41 A3)', () => {
   it('pins typescript@6.0.2 and the analyzer versions in one place', () => {
     expect(TYPESCRIPT_PIN).toBe('typescript@6.0.2');
-    expect(ANALYZERS.map((a) => `${a.name}@${a.version}`)).toEqual(['dependency-cruiser@16.10.4', 'jscpd@4.0.5', 'knip@6.52.0']);
+    expect(ANALYZERS.map((a) => `${a.name}@${a.version}`)).toEqual(['import-graph@1.0.0+oxc-0.161.0', 'jscpd@4.0.5', 'knip@6.52.0']);
   });
 
   it('keeps the npm exec form for hosts that do not bundle', () => {
@@ -39,7 +39,7 @@ describe('bundled analyzers (PRD 41 A3)', () => {
   });
 
   it('marks an analyzer with no bundled entry not_measured / analyzer-unavailable, never a clean zero', async () => {
-    setBundledAnalyzers({ 'dependency-cruiser': ENTRIES['dependency-cruiser'] });
+    setBundledAnalyzers({ 'import-graph': ENTRIES['import-graph'] });
     const run = vi.fn(async (command: string) => ({ ok: true, exitCode: 0, stdout: command.includes('/dc/') ? JSON.stringify(dependency) : '' }));
     const result = await analyzeCodebaseTool.execute({}, { caps: { shell: { run }, repoRead: { readFile: async () => ({ ok: true, content: '' }) } } } as never);
     const tools = (result.data.snapshot as CodeAnalysisSnapshot).tools;
@@ -69,11 +69,11 @@ describe('bundled analyzers (PRD 41 A3)', () => {
 
   it('takes a scope containing replacement patterns literally', () => {
     const dc = ANALYZERS[0]!;
-    expect(analyzerCommand(dc, 'a$&b$1', '/e.mjs')).toContain('--output-type=json a$&b$1');
+    expect(analyzerCommand(dc, 'a$&b$1', '/e.mjs')).toContain('dependencies.json a$&b$1');
   });
 
   it('builds the scope into the arguments', () => {
     const dc = ANALYZERS[0]!;
-    expect(analyzerCommand(dc, 'packages/x', '/e.mjs')).toBe('node "/e.mjs" --config=.builderforce/code-analysis/dependencies.json --output-type=json packages/x');
+    expect(analyzerCommand(dc, 'packages/x', '/e.mjs')).toBe('node "/e.mjs" --config=.builderforce/code-analysis/dependencies.json packages/x');
   });
 });

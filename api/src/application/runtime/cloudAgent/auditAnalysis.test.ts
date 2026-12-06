@@ -8,7 +8,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { saveAuditAnalysis, withSavedAnalysis } from './auditAnalysis';
 
 const snapshot = { version: 1, id: '7568a9b0-2cb0-4a1a-8e42-97c26bf63e19', capturedAt: '2026-10-18T12:00:00.000Z',
-  source: { commit: null, branch: 'main', dirty: false }, tools: ['dependency-cruiser', 'jscpd', 'knip'].map((name) => ({ name, version: '1', status: 'complete' })), nodes: ['src/a.ts'], edges: [], issues: [] };
+  source: { commit: null, branch: 'main', dirty: false }, tools: ['import-graph', 'jscpd', 'knip'].map((name) => ({ name, version: '1', status: 'complete' })), nodes: ['src/a.ts'], edges: [], issues: [] };
 const run = { tenantId: 7, projectId: 42, executionId: 123 };
 
 /** A db whose update binds a WHERE we can read back, answering `rows`. */

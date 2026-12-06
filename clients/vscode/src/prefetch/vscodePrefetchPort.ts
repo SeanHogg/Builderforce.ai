@@ -25,6 +25,7 @@ import {
   residentModelTracker,
   type LabelLogprobPort,
 } from "@seanhogg/builderforce-local-inference";
+import { bundledAnalyzers } from "@builderforce/agent-tools";
 import { TEMPLATES_TOOL, offeredToolIds, type ScaffoldTemplates } from "@builderforce/agent-tools/prefetch";
 import type { CapabilityProvider } from "@builderforce/agent-tools";
 import {
@@ -95,7 +96,10 @@ export interface VscodePrefetchPortOptions {
 export function createVscodePrefetchPort(options: VscodePrefetchPortOptions): PrefetchPort {
   const read = (): CalibrationState => deserializeCalibration(options.state?.get<string>(PREFETCH_CALIBRATION_KEY));
   const detector = options.tools ?? workspaceTools;
-  const extras = options.templates ? [TEMPLATES_TOOL] : [];
+  // The host's own tools: its templates, and the analyzers the VSIX bundles (the in-house import graph is installed in
+  // no workspace, so its rows — `/cycles`, `/boundaries` — are offered because the host ships it). Read per run:
+  // activation registers the bundled analyzers after the port may already exist.
+  const extras = (): string[] => [...(options.templates ? [TEMPLATES_TOOL] : []), ...Object.keys(bundledAnalyzers() ?? {})];
   return {
     registry: VSCODE_PREFETCH_REGISTRY,
     executors: editorPrefetchExecutors({
@@ -115,7 +119,7 @@ export function createVscodePrefetchPort(options: VscodePrefetchPortOptions): Pr
         return read();
       },
       get tools() {
-        return offeredToolIds(detector.current(options.root()), extras);
+        return offeredToolIds(detector.current(options.root()), extras());
       },
       get logprob() {
         return editorLogprobPort(options.localModels?.());

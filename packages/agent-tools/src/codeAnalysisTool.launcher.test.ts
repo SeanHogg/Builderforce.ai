@@ -12,7 +12,7 @@ import { runBundled } from './delta/adapters/bundledTool.js';
 import type { L3CacheEntry, L3Verdict } from './delta/adapters/l3Cache.js';
 import { shellAnalyzerExec } from './shellAnalyzerExec.js';
 
-const ENTRIES = { 'dependency-cruiser': '/ext/dc/bin/dc.mjs', jscpd: '/ext/jscpd/bin/jscpd', knip: '/ext/knip/bin/knip.js' };
+const ENTRIES = { 'import-graph': '/ext/dc/bin/dc.mjs', jscpd: '/ext/jscpd/bin/jscpd', knip: '/ext/knip/bin/knip.js' };
 const dependency = { modules: [{ source: 'src/a.ts', dependencies: [] }] };
 const unresolved = { modules: [{ source: 'src/a.ts', dependencies: [{ couldNotResolve: true }, { couldNotResolve: true }, { resolved: 'src/b.ts' }] }] };
 const duplicates = { duplicates: [] };
@@ -55,7 +55,7 @@ function binding(seed: Record<string, L3CacheEntry> = {}) {
       },
       keyOf: async (tool: string) => `key:${tool}`,
       ignored: async () => [] as string[],
-      toResult: (tool: 'dependency-cruiser' | 'jscpd' | 'knip', version: string) => okResult(tool, version, []),
+      toResult: (tool: 'import-graph' | 'jscpd' | 'knip', version: string) => okResult(tool, version, []),
     },
   };
 }
@@ -64,7 +64,7 @@ const toolsOf = (result: { data: Record<string, unknown> }) => (result.data.snap
 
 describe('analyze_codebase through the one launcher', () => {
   it('regression: a bundled host with a missing entry is not_measured / analyzer-unavailable, never zero findings, and nothing is launched for it', async () => {
-    setBundledAnalyzers({ 'dependency-cruiser': ENTRIES['dependency-cruiser'] });
+    setBundledAnalyzers({ 'import-graph': ENTRIES['import-graph'] });
     const h = host();
     const tools = toolsOf(await createAnalyzeCodebaseTool().execute({}, h.ctx));
     expect(tools.find((t) => t.name === 'jscpd')).toMatchObject({ status: 'not_measured', reason: 'analyzer-unavailable' });
@@ -97,13 +97,13 @@ describe('analyze_codebase through the one launcher', () => {
     expect(b.kept.get('key:knip')).toEqual({ status: 'failed', error: knip.error });
   });
 
-  it('regression: dependency-cruiser unresolved imports are `failed` with the count, and that result is never stored in L3', async () => {
+  it('regression: unresolved local imports of the import graph are `failed` with the count, and that result is never stored in L3', async () => {
     setBundledAnalyzers(ENTRIES);
     const b = binding();
     const h = host({ dc: unresolved });
     const result = await createAnalyzeCodebaseTool({ l3: b.l3 }).execute({}, h.ctx);
-    expect(toolsOf(result).find((t) => t.name === 'dependency-cruiser')).toMatchObject({ status: 'failed', error: '2 imports could not be resolved; graph coverage is incomplete.' });
-    expect(b.puts).not.toContain('key:dependency-cruiser');
+    expect(toolsOf(result).find((t) => t.name === 'import-graph')).toMatchObject({ status: 'failed', error: '2 imports could not be resolved; graph coverage is incomplete.' });
+    expect(b.puts).not.toContain('key:import-graph');
     expect(b.puts.sort()).toEqual(['key:jscpd', 'key:knip']);
     // The graph it did measure still reaches the snapshot.
     expect((result.data.snapshot as CodeAnalysisSnapshot).nodes).toContain('src/a.ts');
@@ -144,10 +144,11 @@ describe('analyze_codebase through the one launcher', () => {
     expect(h.calls.some((c) => c.command.includes('/knip/'))).toBe(false);
   });
 
-  it('a host that bundles nothing launches the pinned npm exec form, with the call quoted as one word', async () => {
+  it('a host that bundles nothing launches the pinned npm exec form, with the call quoted as one word (the in-house import graph has none: not_measured)', async () => {
     const h = host();
     const tools = toolsOf(await createAnalyzeCodebaseTool().execute({}, h.ctx));
-    expect(tools.map((t) => t.status)).toEqual(['complete', 'complete', 'complete']);
+    expect(tools.map((t) => [t.name, t.status])).toEqual([['import-graph', 'not_measured'], ['jscpd', 'complete'], ['knip', 'complete']]);
+    expect(h.calls.some((c) => /import-graph|dependency-cruiser|typescript@/.test(c.command))).toBe(false);
     const knip = h.calls.find((c) => c.command.includes('--call=knip'))!.command;
     expect(knip).toBe('npm exec --yes --package=knip@6.52.0 "--call=knip --reporter=json --no-progress"');
   });

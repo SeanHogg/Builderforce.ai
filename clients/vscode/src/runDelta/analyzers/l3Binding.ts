@@ -15,7 +15,7 @@
 
 import * as path from "node:path";
 import { toPosixRel } from "@builderforce/agent-tools/node-path";
-import { dependencyCruiserAnalyzer, dependencyCruiserFindings, jscpdAnalyzer, jscpdFindings, knipAnalyzer, knipFindings, l3CacheKey, okResult, bundledAnalyzers, type AnalyzerName, type AnalyzerRunResult, type DeltaAnalyzer, type L3CacheBinding } from "@builderforce/agent-tools";
+import { importGraphAnalyzer, importGraphFindings, jscpdAnalyzer, jscpdFindings, knipAnalyzer, knipFindings, l3CacheKey, okResult, bundledAnalyzers, type AnalyzerName, type AnalyzerRunResult, type DeltaAnalyzer, type L3CacheBinding } from "@builderforce/agent-tools";
 import { sha256, fileAnalyzerCache } from "./analyzerCache";
 import { inputsHash, runContextOf, type RunContext } from "./sideContext";
 import { gitRootOf, scopeTreeHash } from "./treeHash";
@@ -41,7 +41,7 @@ export async function l3KeyOf(args: {
 
 /** The bundled analyzers the indexer's pass runs, by name: their declared inputs and their report → result. */
 const INDEXER_TOOLS: Readonly<Record<AnalyzerName, { adapter: DeltaAnalyzer; toResult(raw: unknown): AnalyzerRunResult["findings"] }>> = {
-  "dependency-cruiser": { adapter: dependencyCruiserAnalyzer, toResult: (raw) => dependencyCruiserFindings(raw, ".", "after") },
+  "import-graph": { adapter: importGraphAnalyzer, toResult: (raw) => importGraphFindings(raw, ".", "after") },
   jscpd: { adapter: jscpdAnalyzer, toResult: (raw) => jscpdFindings(raw, ".", "after") },
   knip: { adapter: knipAnalyzer, toResult: (raw) => knipFindings(raw, "after") },
 };

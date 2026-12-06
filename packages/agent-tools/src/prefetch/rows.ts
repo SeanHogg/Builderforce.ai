@@ -7,7 +7,7 @@
  * Labels are `prefetch.action.<id>` in every host's catalog.
  */
 
-import { TEMPLATES_TOOL, type PrefetchRow } from './contract.js';
+import { IMPORT_GRAPH_TOOL_ID, TEMPLATES_TOOL, type PrefetchRow } from './contract.js';
 
 const WHERE: PrefetchRow['surfaces'] = ['vscode', 'onprem'];
 /** The code pack's analyzers run three tools over the workspace: minutes on a large tree. */
@@ -52,7 +52,7 @@ export const SHARED_PREFETCH_ROWS: readonly PrefetchRow[] = [
         id: 'deps.cycles', kind: 'answer', sideEffect: 'read', slash: '/cycles',
         patterns: [/\b(circular|cyclic) (imports?|dependenc(y|ies))\b/i, /\bimport cycles?\b/i],
         examples: ['find circular imports', 'are there dependency cycles', 'which modules import each other'],
-        budgetMs: CODE_PACK_BUDGET_MS, requires: { tool: 'dependency-cruiser' },
+        budgetMs: CODE_PACK_BUDGET_MS, requires: { tool: IMPORT_GRAPH_TOOL_ID },
     }),
     row({
         id: 'deadcode.check', kind: 'answer', sideEffect: 'read', slash: '/deadcode',
@@ -64,7 +64,7 @@ export const SHARED_PREFETCH_ROWS: readonly PrefetchRow[] = [
         id: 'arch.boundaries', kind: 'answer', sideEffect: 'read', slash: '/boundaries',
         patterns: [/\b(layer|layering|architecture|boundary|boundaries) (violations?|rules?|breaches?)\b/i],
         examples: ['does this respect the layers', 'check the architecture boundaries', 'is the domain importing infrastructure'],
-        budgetMs: CODE_PACK_BUDGET_MS, requires: { tool: 'dependency-cruiser' },
+        budgetMs: CODE_PACK_BUDGET_MS, requires: { tool: IMPORT_GRAPH_TOOL_ID },
     }),
     row({
         id: 'deps.audit', kind: 'answer', sideEffect: 'read', slash: '/audit',

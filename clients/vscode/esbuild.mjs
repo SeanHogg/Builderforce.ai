@@ -352,8 +352,8 @@ function copyLauncherAssets() {
 }
 
 /**
- * The analyzers the VSIX ships (PRD 41 A3): `analyzers/package.json` pins dependency-cruiser, jscpd,
- * knip (oxc-based, no TypeScript) and the `typescript@6.0.2` dependency-cruiser needs; they are installed into
+ * The analyzers the VSIX ships (PRD 41 A3): `analyzers/package.json` pins jscpd, knip (oxc-based, no TypeScript), the
+ * oxc parser and resolver the in-house import graph runs on, and `typescript@6.0.2` (the type-error delta's `tsc`); they are installed into
  * `out/analyzers/node_modules` (`out/` ships in the .vsix) and `src/diagnostics/bundledAnalyzers.ts` resolves their entry
  * scripts at activation, so no analysis ever downloads from npm. `npm ci` from `analyzers/package-lock.json`. Skipped when
  * the install is already there AND its stamp (`out/analyzers/.install-stamp`, the hash of the copied
@@ -369,6 +369,7 @@ function installBundledAnalyzers() {
   const target = path.join("out", "analyzers");
   const installed = path.join(target, "node_modules", "knip", "package.json");
   fs.mkdirSync(target, { recursive: true });
+  bundleImportGraph(target);
   fs.copyFileSync(path.join("analyzers", "package.json"), path.join(target, "package.json"));
   const lock = path.join("analyzers", "package-lock.json");
   if (!fs.existsSync(lock)) throw new Error("[esbuild] analyzers/package-lock.json is missing: the bundled analyzers install only from their lockfile");
@@ -387,6 +388,25 @@ function installBundledAnalyzers() {
   }
   installAnalyzerBindings(target, bindings, npm);
   fs.writeFileSync(stampFile, stamp);
+}
+
+/**
+ * The in-house import graph (`@builderforce/code/importGraph/node`'s CLI) as `<target>/import-graph.mjs`: beside
+ * `node_modules`, so its `oxc-parser` / `oxc-resolver` imports resolve to the pinned copies installed there
+ * (`bundledAnalyzers.ts` registers it when the file exists). Rebuilt on every build: it is this repository's source,
+ * which the install stamp does not cover.
+ */
+function bundleImportGraph(target) {
+  esbuild.buildSync({
+    entryPoints: [path.join("..", "..", "packages", "code", "src", "importGraph", "node", "cli.ts")],
+    bundle: true,
+    outfile: path.join(target, "import-graph.mjs"),
+    platform: "node",
+    format: "esm",
+    target: "node20",
+    external: ["oxc-parser", "oxc-resolver"],
+    logLevel: "warning",
+  });
 }
 
 /** Adds the `bindings` the build machine's `npm ci` skipped, each verified against the lockfile, into `<target>/node_modules`. */

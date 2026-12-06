@@ -103,3 +103,9 @@ export interface PrefetchExecHost {
 
 /** The pseudo-tool `scaffold.template` requires — present when the host hands templates in. */
 export const TEMPLATES_TOOL = 'ide-templates';
+
+/**
+ * The in-house import graph (`analyze_codebase`'s `import-graph`): no workspace installs it, so a host offers the rows
+ * that read it (`/cycles`, `/boundaries`) only when it BUNDLES it (the VSIX: `bundledAnalyzers()`).
+ */
+export const IMPORT_GRAPH_TOOL_ID = 'import-graph';

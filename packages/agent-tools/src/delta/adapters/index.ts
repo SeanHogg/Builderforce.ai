@@ -7,7 +7,7 @@
  */
 
 import type { DeltaAnalyzer } from './analyzer.js';
-import { dependencyCruiserAnalyzer } from './dependencyCruiser.js';
+import { importGraphAnalyzer } from './importGraph.js';
 import { gitleaksAnalyzer } from './gitleaks.js';
 import { jscpdAnalyzer } from './jscpd.js';
 import { knipAnalyzer } from './knip.js';
@@ -16,9 +16,9 @@ import { codeqlAnalyzer, semgrepAnalyzer } from './sarifTools.js';
 
 export * from './analyzer.js';
 export * from './l3Cache.js';
-export { dependencyCruiserAnalyzer } from './dependencyCruiser.js';
+export { importGraphAnalyzer } from './importGraph.js';
 export { knipAnalyzer } from './knip.js';
-export { dependencyCruiserFindings } from './dependencyCruiser.js';
+export { importGraphFindings } from './importGraph.js';
 export { gitleaksFindings } from './gitleaks.js';
 export { jscpdAnalyzer, jscpdFindings } from './jscpd.js';
 export { knipFindings, knipReportCompat } from './knip.js';
@@ -28,5 +28,5 @@ export { MAX_PROJECTS, tsProjectsOf, typeErrorFindings, TYPESCRIPT_TOOL, TYPESCR
 
 /** Every adapter of this package, by tool name (run-delta `ANALYZER_TOOLS`). */
 export const DELTA_ANALYZERS: readonly DeltaAnalyzer[] = [
-  osvAnalyzer, gitleaksAnalyzer, jscpdAnalyzer, knipAnalyzer, dependencyCruiserAnalyzer, semgrepAnalyzer, codeqlAnalyzer,
+  osvAnalyzer, gitleaksAnalyzer, jscpdAnalyzer, knipAnalyzer, importGraphAnalyzer, semgrepAnalyzer, codeqlAnalyzer,
 ];

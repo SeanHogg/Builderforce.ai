@@ -5,12 +5,12 @@
 
 import type { AnalyzerName } from '../../analyzerSpecs.js';
 import type { BundledToolLaunch } from './bundledTool.js';
-import { dependencyCruiserLaunch } from './dependencyCruiser.js';
+import { importGraphLaunch } from './importGraph.js';
 import { jscpdLaunch } from './jscpd.js';
 import { knipLaunch } from './knip.js';
 
 export const BUNDLED_LAUNCHES: Readonly<Record<AnalyzerName, BundledToolLaunch>> = {
-  'dependency-cruiser': dependencyCruiserLaunch,
+  'import-graph': importGraphLaunch,
   jscpd: jscpdLaunch,
   knip: knipLaunch,
 };

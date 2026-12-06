@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CapabilityProvider, ShellResult } from '../capabilities.js';
-import { dependency, duplicates, unused } from '../knowledge/codeFixtures.test-util.js';
+import { bundleTestAnalyzers, dependency, duplicates, unused } from '../knowledge/codeFixtures.test-util.js';
 import { analyseWorkspaceExtracted } from '../knowledge/workspaceExtracted.js';
 import type { DetectedTool, PrefetchExecHost } from './contract.js';
 import {
@@ -91,7 +91,7 @@ describe('detectTools', () => {
   });
 
   it('every shared row that needs a tool names one detection can report', () => {
-    const known = new Set(['linter', 'formatter', 'dependency-audit', 'openapi-codegen', 'jscpd', 'knip', 'dependency-cruiser', 'gitleaks', 'vitest', 'plop', 'hygen', 'prisma', 'graphql-codegen', 'ast-grep', 'ide-templates']);
+    const known = new Set(['linter', 'formatter', 'dependency-audit', 'openapi-codegen', 'jscpd', 'knip', 'import-graph', 'gitleaks', 'vitest', 'plop', 'hygen', 'prisma', 'graphql-codegen', 'ast-grep', 'ide-templates']);
     for (const row of SHARED_PREFETCH_ROWS) if (row.requires) expect(known.has(row.requires.tool), row.id).toBe(true);
     // A write row is always an ANSWER (a prefetch never asks).
     for (const row of SHARED_PREFETCH_ROWS) if (row.sideEffect === 'write') expect(row.kind, row.id).toBe('answer');
@@ -144,11 +144,16 @@ describe('shared executors', () => {
 });
 
 describe('code-pack actions', () => {
-  /** The analyzers' outputs as the runner reads them: depcruise and knip on stdout, jscpd as its report file. */
+  // The import graph is in-house (no npm form): these hosts bundle the analyzers, as the VSIX does.
+  let unbundle: () => void = () => undefined;
+  beforeEach(() => { unbundle = bundleTestAnalyzers(); });
+  afterEach(() => unbundle());
+
+  /** The analyzers' outputs as the runner reads them: the import graph and knip on stdout, jscpd as its report file. */
   const analyzers = (opts: { jscpdFails?: boolean; dependency?: unknown; head?: string; status?: string; noGit?: boolean } = {}) => fakeHost({
-    tools: { jscpd: npm('jscpd'), knip: npm('knip'), 'dependency-cruiser': npm('dependency-cruiser', 'depcruise') },
+    tools: { jscpd: npm('jscpd'), knip: npm('knip'), 'import-graph': npm('import-graph') },
     shell: (command) => {
-      if (command.includes('depcruise')) return { ok: true, exitCode: 0, stdout: JSON.stringify(opts.dependency ?? dependency) };
+      if (command.includes('import-graph')) return { ok: true, exitCode: 0, stdout: JSON.stringify(opts.dependency ?? dependency) };
       if (command.includes('knip')) return { ok: true, exitCode: 0, stdout: JSON.stringify(unused) };
       // A repository at one commit: the analyses are keyed by it (and by what is uncommitted).
       if (opts.noGit && /^git /.test(command)) return { ok: false, exitCode: 128, stdout: '' };
@@ -182,7 +187,7 @@ describe('code-pack actions', () => {
   });
 
   it('caches the analysis per sha: a new commit or a different dirty state runs the analyzers again', async () => {
-    const runs = (commands: string[]) => commands.filter((c) => c.includes('depcruise')).length;
+    const runs = (commands: string[]) => commands.filter((c) => c.includes('import-graph')).length;
     const same = analyzers();
     await sharedPrefetchExecutors(same.host)['dup.check']!.run('/dup', signal());
     await sharedPrefetchExecutors(same.host)['deps.cycles']!.run('/cycles', signal());
@@ -218,7 +223,7 @@ describe('code-pack actions', () => {
 
   it('a tree without git still shares one analysis between actions, per root', async () => {
     forgetCodePackFindings();
-    const runs = (commands: string[]) => commands.filter((c) => c.includes('depcruise')).length;
+    const runs = (commands: string[]) => commands.filter((c) => c.includes('import-graph')).length;
     const { host, commands } = analyzers({ noGit: true });
     await sharedPrefetchExecutors(host)['dup.check']!.run('/dup', signal());
     await sharedPrefetchExecutors(host)['deps.cycles']!.run('/cycles', signal());
@@ -236,7 +241,7 @@ describe('code-pack actions', () => {
     expect(await ex['dup.check']!.run('/dup', signal())).toBeUndefined();
     expect(await ex['dup.check']!.run('/dup', signal())).toBeUndefined();
     await ex['deps.cycles']!.run('/cycles', signal());
-    expect(commands.filter((c) => c.includes('depcruise'))).toHaveLength(1);
+    expect(commands.filter((c) => c.includes('import-graph'))).toHaveLength(1);
   });
 
   it('/boundaries counts imports only, and only among the files the person is working in when there are some', async () => {
@@ -250,8 +255,8 @@ describe('code-pack actions', () => {
     expect((await sharedPrefetchExecutors(all.host)['arch.boundaries']!.run('/boundaries', signal()))?.text).toContain('2 layer-boundary violation(s)');
 
     forgetCodePackFindings();
-    const scoped = fakeHost({ ...{ tools: { 'dependency-cruiser': npm('dependency-cruiser', 'depcruise') } }, focus: ['src/routes/users.ts'],
-      shell: (command) => (command.includes('depcruise') ? { ok: true, exitCode: 0, stdout: JSON.stringify(layered) } : command.includes('knip') ? { ok: true, exitCode: 0, stdout: JSON.stringify(unused) } : undefined),
+    const scoped = fakeHost({ ...{ tools: { 'import-graph': npm('import-graph') } }, focus: ['src/routes/users.ts'],
+      shell: (command) => (command.includes('import-graph') ? { ok: true, exitCode: 0, stdout: JSON.stringify(layered) } : command.includes('knip') ? { ok: true, exitCode: 0, stdout: JSON.stringify(unused) } : undefined),
       files: (p) => (p.endsWith('jscpd-report.json') ? JSON.stringify(duplicates) : undefined) });
     const out = await sharedPrefetchExecutors(scoped.host)['arch.boundaries']!.run('/boundaries', signal());
     // Like every code-pack answer: the headline count in bold, then the scope, then the list.
@@ -293,8 +298,8 @@ describe('code-pack actions', () => {
     // …but jscpd pairs the two files, and the clone edge runs application → routes (sorted by path): an "upward" verdict.
     const clone = { duplicates: [{ fragment: 'return order;', firstFile: { name: 'src/application/place.ts', start: 1, end: 9 }, secondFile: { name: 'src/routes/orders.ts', start: 4, end: 12 } }] };
     const cloned = fakeHost({
-      tools: { 'dependency-cruiser': npm('dependency-cruiser', 'depcruise') },
-      shell: (command) => (command.includes('depcruise') ? { ok: true, exitCode: 0, stdout: JSON.stringify(allowed) } : command.includes('knip') ? { ok: true, exitCode: 0, stdout: JSON.stringify(unused) } : undefined),
+      tools: { 'import-graph': npm('import-graph') },
+      shell: (command) => (command.includes('import-graph') ? { ok: true, exitCode: 0, stdout: JSON.stringify(allowed) } : command.includes('knip') ? { ok: true, exitCode: 0, stdout: JSON.stringify(unused) } : undefined),
       files: (p) => (p.endsWith('jscpd-report.json') ? JSON.stringify(clone) : undefined),
     });
     const out = await sharedPrefetchExecutors(cloned.host)['arch.boundaries']!.run('/boundaries', signal());
@@ -312,8 +317,8 @@ describe('code-pack actions', () => {
     // …and the clone edge between them runs infrastructure → presentation (sorted by path): "upward", an error.
     const clone = { duplicates: [{ fragment: 'return rows;', firstFile: { name: 'src/infrastructure/db.ts', start: 1, end: 9 }, secondFile: { name: 'src/routes/orders.ts', start: 4, end: 12 } }] };
     const cloned = fakeHost({
-      tools: { 'dependency-cruiser': npm('dependency-cruiser', 'depcruise') },
-      shell: (command) => (command.includes('depcruise') ? { ok: true, exitCode: 0, stdout: JSON.stringify(violating) } : command.includes('knip') ? { ok: true, exitCode: 0, stdout: JSON.stringify(unused) } : undefined),
+      tools: { 'import-graph': npm('import-graph') },
+      shell: (command) => (command.includes('import-graph') ? { ok: true, exitCode: 0, stdout: JSON.stringify(violating) } : command.includes('knip') ? { ok: true, exitCode: 0, stdout: JSON.stringify(unused) } : undefined),
       files: (p) => (p.endsWith('jscpd-report.json') ? JSON.stringify(clone) : undefined),
     });
     const out = await sharedPrefetchExecutors(cloned.host)['arch.boundaries']!.run('/boundaries', signal());
@@ -332,8 +337,8 @@ describe('code-pack actions', () => {
     const mutual = { modules: upwardFirst ? [upward, skips] : [skips, upward] };
     const clone = { duplicates: [{ fragment: 'return rows;', firstFile: { name: 'src/infrastructure/db.ts', start: 1, end: 9 }, secondFile: { name: 'src/routes/orders.ts', start: 4, end: 12 } }] };
     const both = fakeHost({
-      tools: { 'dependency-cruiser': npm('dependency-cruiser', 'depcruise') },
-      shell: (command) => (command.includes('depcruise') ? { ok: true, exitCode: 0, stdout: JSON.stringify(mutual) } : command.includes('knip') ? { ok: true, exitCode: 0, stdout: JSON.stringify(unused) } : undefined),
+      tools: { 'import-graph': npm('import-graph') },
+      shell: (command) => (command.includes('import-graph') ? { ok: true, exitCode: 0, stdout: JSON.stringify(mutual) } : command.includes('knip') ? { ok: true, exitCode: 0, stdout: JSON.stringify(unused) } : undefined),
       files: (p) => (p.endsWith('jscpd-report.json') ? JSON.stringify(clone) : undefined),
     });
     const out = await sharedPrefetchExecutors(both.host)['arch.boundaries']!.run('/boundaries', signal());
@@ -356,8 +361,8 @@ describe('code-pack actions', () => {
     // …while a clone edge between the same two files runs the other way (sorted by path: presentation → infrastructure, a warning), so the code pack may hold the pair as a warning.
     const clone = { duplicates: [{ fragment: 'return rows;', firstFile: { name: 'src/app/b.ts', start: 1, end: 9 }, secondFile: { name: 'src/infrastructure/z.ts', start: 4, end: 12 } }] };
     const mixed = fakeHost({
-      tools: { 'dependency-cruiser': npm('dependency-cruiser', 'depcruise') },
-      shell: (command) => (command.includes('depcruise') ? { ok: true, exitCode: 0, stdout: JSON.stringify(modules) } : command.includes('knip') ? { ok: true, exitCode: 0, stdout: JSON.stringify(unused) } : undefined),
+      tools: { 'import-graph': npm('import-graph') },
+      shell: (command) => (command.includes('import-graph') ? { ok: true, exitCode: 0, stdout: JSON.stringify(modules) } : command.includes('knip') ? { ok: true, exitCode: 0, stdout: JSON.stringify(unused) } : undefined),
       files: (p) => (p.endsWith('jscpd-report.json') ? JSON.stringify(clone) : undefined),
     });
     const out = await sharedPrefetchExecutors(mixed.host)['arch.boundaries']!.run('/boundaries', signal());
@@ -395,13 +400,13 @@ describe('code-pack actions', () => {
     expect(out?.data).toMatchObject({ findings: 1 });
   });
 
-  it('/boundaries with no violation says so, and answers nothing when dependency-cruiser failed', async () => {
+  it('/boundaries with no violation says so, and answers nothing when the import graph failed', async () => {
     const clean = analyzers();
     expect((await sharedPrefetchExecutors(clean.host)['arch.boundaries']!.run('/boundaries', signal()))?.text).toContain('No layer-boundary violations');
     forgetCodePackFindings();
     const failing = fakeHost({
-      tools: { 'dependency-cruiser': npm('dependency-cruiser', 'depcruise') },
-      shell: (command) => (command.includes('depcruise') ? { ok: false, exitCode: 1, stdout: '' } : undefined),
+      tools: { 'import-graph': npm('import-graph') },
+      shell: (command) => (command.includes('import-graph') ? { ok: false, exitCode: 1, stdout: '' } : undefined),
     });
     expect(await sharedPrefetchExecutors(failing.host)['arch.boundaries']!.run('/boundaries', signal())).toBeUndefined();
   });
@@ -434,7 +439,7 @@ describe('code-pack actions', () => {
     const out = await sharedPrefetchExecutors({ ...host, analyse: injected })['dup.check']!.run('/dup', signal());
     expect(injected).toHaveBeenCalledTimes(1);
     expect(injected.mock.calls[0]![0]).toMatchObject({ partitions: expect.anything(), signal: expect.anything() });
-    expect(commands.slice(before).filter((c) => /depcruise|knip|jscpd/.test(c))).toEqual([]);
+    expect(commands.slice(before).filter((c) => /import-graph|knip|jscpd/.test(c))).toEqual([]);
     expect(out?.text).toContain('1 duplicate-code group(s)');
   });
 

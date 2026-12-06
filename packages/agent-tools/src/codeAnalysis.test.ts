@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { bundleTestAnalyzers } from './knowledge/codeFixtures.test-util.js';
 import { compareAnalysis, normalizeAnalysis, type CodeAnalysisSnapshot } from './codeAnalysis.js';
 import { analyzeCodebaseTool, ANALYZERS, parseAnalyzerJson, savedCodeAnalysisSummary } from './codeAnalysisTool.js';
 
@@ -32,19 +33,24 @@ describe('measured code analysis', () => {
   });
   it('runs pinned analyzers and preserves failures instead of inventing empty clean reports', async () => {
     const run = vi.fn(async (command: string) => ({ ok: true, exitCode: command.includes('knip') ? 1 : 0,
-      stdout: command.includes('depcruise') ? JSON.stringify(dependency) : command.includes('knip') ? JSON.stringify(unused) : '' }));
+      stdout: command.includes('import-graph') ? JSON.stringify(dependency) : command.includes('knip') ? JSON.stringify(unused) : '' }));
     const result = await analyzeCodebaseTool.execute({}, { caps: { shell: { run }, repoRead: { readFile: async () => ({ ok: true, content: JSON.stringify(duplicates) }) } } } as never);
     expect((result.data.snapshot as CodeAnalysisSnapshot).issues).toHaveLength(4);
-    expect(run.mock.calls.some(([command]) => command.includes('typescript@6.0.2'))).toBe(true);
     run.mockImplementation(async () => { throw new Error('npm unavailable'); });
     const failed = await analyzeCodebaseTool.execute({}, { caps: { shell: { run } } } as never);
-    expect((failed.data.snapshot as CodeAnalysisSnapshot).tools.every((t) => t.status === 'failed')).toBe(true);
+    expect((failed.data.snapshot as CodeAnalysisSnapshot).tools.filter((t) => t.name !== 'import-graph').every((t) => t.status === 'failed')).toBe(true);
+  });
+  it('regression: without a bundled import graph it is not_measured, never launched through npm (it has no npm form)', async () => {
+    const run = vi.fn(async (command: string) => ({ ok: true, exitCode: 0, stdout: command.includes('knip') ? JSON.stringify(unused) : '' }));
+    const result = await analyzeCodebaseTool.execute({}, { caps: { shell: { run }, repoRead: { readFile: async () => ({ ok: true, content: JSON.stringify(duplicates) }) } } } as never);
+    expect((result.data.snapshot as CodeAnalysisSnapshot).tools.find((t) => t.name === 'import-graph')).toMatchObject({ status: 'not_measured', reason: 'analyzer-unavailable' });
+    expect(run.mock.calls.some(([command]) => command.includes('import-graph') || command.includes('typescript@'))).toBe(false);
   });
   it('runs Knip IN the scoped directory (the shell cwd), never behind a written cd', async () => {
     const calls: Array<{ command: string; cwd?: string }> = [];
     const run = async (command: string, opts?: { cwd?: string }) => {
       calls.push({ command, cwd: opts?.cwd });
-      return { ok: true, exitCode: 0, stdout: command.includes('depcruise') ? JSON.stringify(dependency) : command.includes('knip') ? JSON.stringify(unused) : '' };
+      return { ok: true, exitCode: 0, stdout: command.includes('import-graph') ? JSON.stringify(dependency) : command.includes('knip') ? JSON.stringify(unused) : '' };
     };
     await analyzeCodebaseTool.execute({ path: 'packages/app' }, { caps: { shell: { run }, repoRead: { readFile: async () => ({ ok: true, content: JSON.stringify(duplicates) }) } } } as never);
     const knip = calls.filter((c) => c.command.includes('knip'));
@@ -63,8 +69,10 @@ describe('measured code analysis', () => {
     expect(run).not.toHaveBeenCalled();
   });
   it('summarises a saved snapshot for the model instead of handing it the whole graph', async () => {
+    const unbundle = bundleTestAnalyzers();
+    try {
     const caps = {
-      shell: { run: async (command: string) => ({ ok: true, exitCode: 0, stdout: command.includes('depcruise') ? JSON.stringify(dependency) : command.includes('knip') ? JSON.stringify(unused) : '' }) },
+      shell: { run: async (command: string) => ({ ok: true, exitCode: 0, stdout: command.includes('import-graph') ? JSON.stringify(dependency) : command.includes('knip') ? JSON.stringify(unused) : '' }) },
       repoRead: { readFile: async () => ({ ok: true, content: JSON.stringify(duplicates) }) },
     };
     const result = await analyzeCodebaseTool.execute({}, { caps } as never);
@@ -73,5 +81,6 @@ describe('measured code analysis', () => {
     const summary = savedCodeAnalysisSummary(snapshot);
     expect(summary).toMatchObject({ artifactSaved: true, files: 2, findings: 4 });
     expect(summary).not.toHaveProperty('snapshot');
+    } finally { unbundle(); }
   });
 });

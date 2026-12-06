@@ -1,3 +1,11 @@
+## ✅ RESOLVED 2026-12-06 — HOST-G039 + HOST-G040: the code analyzers measure TypeScript again (knip 6, in-house import graph)
+
+- **HOST-G039 (knip crashed on every run).** knip 6.52.0, which uses oxc and has no zod or TypeScript dependency, replaced 5.30.0. Its v6 report is read through `knipReportCompat`, and the VSIX ships every target's native oxc binding (`scripts/analyzer-bindings.mjs`). On `packages/agent-tools` it measures 0 unused files, 3 unused dependencies and 102 unused exports.
+- **HOST-G040 (dependency-cruiser graphed 0 TypeScript files under the TS 6 pin).** dependency-cruiser is gone. `@builderforce/code/importGraph` replaces it: `oxc-parser` reads static, re-exported, dynamic and CommonJS imports, and `oxc-resolver` follows tsconfig `paths` and `.js`→`.ts`. It does not use the TypeScript compiler API, so TS 7 no longer matters. The report keeps dependency-cruiser's fields, so `normalizeAnalysis` and stored reports still read it. It reports runtime cycles (`circular`) apart from cycles that close only through `import type` (`typeOnlyCycle`, an `info` finding with its own anchor). Only an unresolved LOCAL import counts against coverage; uninstalled packages are listed separately. The tool is `import-graph@1.0.0+oxc-0.161.0`. The VSIX bundles its CLI as `out/analyzers/import-graph.mjs` beside the pinned oxc packages. `/cycles` and `/boundaries` are offered when the host bundles it. The API accepts `import-graph`, keeps accepting `dependency-cruiser` during the expand phase, and accepts `not_measured` with its reason.
+- **Measured on this repository:** 20,045 files and 75,395 local edges in 233 s. 12 imports are unresolved, all in `agent-runtime/docs/examples`, where the targets were really deleted. There are 30 runtime cycles and 95 type-only cycles. `packages/agent-tools` alone: 591 files in 16 s, 0 runtime cycles, 4 type-only cycles.
+- **Found and fixed in the same pass:** the run delta ran knip over a tree with no root `package.json` (this repository) and reported `failed/invalid-report`. It now reports `skipped/no-config`.
+- **Still open:** HOST-G041 (the import graph on cloud hosts).
+
 ## ✅ RESOLVED 2026-12-04 — Mobile starter kits + mobile web runtimes wired
 
 - **Gap.** The browser run target could not run a phone app, and no starter kit made one.

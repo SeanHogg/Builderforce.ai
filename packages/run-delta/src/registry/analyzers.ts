@@ -15,7 +15,7 @@ export const ANALYZER_TOOLS = {
     gitleaks: 'gitleaks',
     jscpd: 'jscpd',
     knip: 'knip',
-    dependencyCruiser: 'dependency-cruiser',
+    importGraph: 'import-graph',
     typescript: 'typescript',
     coverage: 'coverage',
     semgrep: 'semgrep',
@@ -43,7 +43,7 @@ export const ANALYZER_RULES: readonly AnalyzerRule[] = [
     },
     // C7 modularity: the L3 cross-check of the B5 graph rules.
     {
-        tool: ANALYZER_TOOLS.dependencyCruiser,
+        tool: ANALYZER_TOOLS.importGraph,
         kinds: {
             'dependency-cycle': { dimension: 'ilities.maintainability', version: 1 },
             'forbidden-dependency': { dimension: 'ilities.maintainability', version: 1 },

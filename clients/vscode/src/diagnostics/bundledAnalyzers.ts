@@ -5,6 +5,10 @@
  * (`setBundledAnalyzers`, `@builderforce/agent-tools`). From then on every analyzer launch is
  * `node <entry>` and never `npm exec`. A package that is missing, or installed at a version other than the
  * pin the runner reports, gets NO entry: its findings are `not_measured` / `analyzer-unavailable`.
+ *
+ * An IN-HOUSE analyzer (no npm package: the import graph, `@builderforce/code/importGraph/node`) is bundled by
+ * `esbuild.mjs` from this repository's source as `out/analyzers/<bin>.mjs`; it is the version the runner reports
+ * because both are built from the same commit.
  */
 
 import * as fs from "node:fs";
@@ -27,6 +31,11 @@ export const nodeAnalyzerFs: AnalyzerFs = {
 export function resolveBundledAnalyzers(analyzersDir: string, files: AnalyzerFs = nodeAnalyzerFs): BundledAnalyzerEntries {
   const entries: BundledAnalyzerEntries = {};
   for (const analyzer of ANALYZERS) {
+    if (analyzer.packages.length === 0) {
+      const entry = path.join(analyzersDir, `${analyzer.bin}.mjs`);
+      if (files.exists(entry)) entries[analyzer.name] = toPosixPath(entry);
+      continue;
+    }
     const packageDir = path.join(analyzersDir, "node_modules", analyzer.name);
     const manifest = files.readText(path.join(packageDir, "package.json"));
     if (!manifest) continue;

@@ -126,7 +126,7 @@ export interface AnalyzerSide {
    * workspace packages holding a changed file). Absent: the whole tree.
    */
   scopes?: readonly string[];
-  /** The layer registry, read from the BEFORE side (a run cannot loosen its own layer rules): dependency-cruiser's `forbidden` rules. */
+  /** The layer registry, read from the BEFORE side (a run cannot loosen its own layer rules): the import graph's `forbidden` rules. */
   partitions?: PartitionRegistry;
   /** osv-scanner's offline vulnerability database: where it lives, and whether it may be refreshed (online) now. */
   osv?: { dbDir: string; download: boolean };
@@ -200,7 +200,7 @@ export async function resolvedArgv(exec: AnalyzerExec, program: string, args: re
 /** Root-relative folders as glob excludes (`dist` → `**\/dist/**` is NOT used: a folder is matched from the root). */
 export const ignoredGlobs = (ignored: readonly string[] | undefined): string[] => (ignored ?? []).map((d) => `${d.replace(/\/+$/, '')}/**`);
 
-/** A regex source matching any of the root-relative folders (dependency-cruiser's `exclude.path`). */
+/** A regex source matching any of the root-relative folders (the import graph's `exclude.path`). */
 export function ignoredRegex(ignored: readonly string[] | undefined): string | undefined {
   const dirs = (ignored ?? []).map((d) => d.replace(/\/+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   return dirs.length > 0 ? `^(?:${dirs.join('|')})(?:/|$)` : undefined;

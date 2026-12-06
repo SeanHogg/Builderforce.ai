@@ -104,12 +104,12 @@ describe("sharedAnalysis journal", () => {
 
   it("journals the tools of a finished run: one field per tool, the reason, truncated and keep", async () => {
     h.tools = [
-      { name: "dependency-cruiser", version: "1", status: "complete" },
+      { name: "import-graph", version: "1", status: "complete" },
       { name: "jscpd", version: "1", status: "not_measured", reason: "analyzer-unavailable" },
     ];
     await sharedAnalysis(job);
     const line = journalTail(50).find((l) => l.includes(" analysis-tools:"))!;
-    expect(line).toContain("dependency-cruiser=complete");
+    expect(line).toContain("import-graph=complete");
     expect(line).toContain("jscpd=not_measured(analyzer-unavailable)");
     expect(line).toMatch(/keep=\d+/);
   });

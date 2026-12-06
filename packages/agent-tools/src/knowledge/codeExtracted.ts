@@ -7,7 +7,7 @@
  *
  *   • {@link repoGraphToExtracted} — `@builderforce/code/graph`'s serialized file graph:
  *     `references` edges weighted by the identifiers one file uses that the other defines;
- *   • {@link analysisToExtracted} — `codeAnalysis.ts`'s snapshot: dependency-cruiser import
+ *   • {@link analysisToExtracted} — `codeAnalysis.ts`'s snapshot: the import graph's import
  *     edges (`references`, weight 0 so PageRank stays repo-map's, `cycle` on circular
  *     ones), jscpd clone groups (`duplicate` edges + the `cloneGroup` badge) and knip's
  *     unused files/exports/dependencies (badges).
@@ -144,7 +144,7 @@ function accumulate(snapshot: CodeAnalysisSnapshot, rootId: string): AnalysisAcc
     const acc = new AnalysisAcc(rootId);
     for (const path of snapshot.nodes) if (path) acc.file(path);
 
-    // dependency-cruiser: every resolved import, circular ones flagged.
+    // The import graph: every resolved import, circular ones flagged.
     for (const e of snapshot.edges) {
         if (!e.from || !e.to) continue;
         if (e.from === e.to) { acc.file(e.from); continue; }

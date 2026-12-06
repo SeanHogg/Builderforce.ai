@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { filesManifestKey, type JudgementPort, type ReviewProgress } from '@seanhogg/builderforce-memory/knowledge';
 import {
     analysisSha, buildStoredGraph, planKnowledgeReview, planKnowledgeReviewDetail, reviewPacks, runKnowledgeReview,
@@ -7,7 +7,7 @@ import {
 import { countingJudgement, memorySource, ports } from './reviewRunner.fixtures.test-util.js';
 import type { CapabilityProvider } from '../capabilities.js';
 import type { CodeAnalysisSnapshot } from '../codeAnalysis.js';
-import { dependency, duplicates, fixtureSnapshot, unused } from './codeFixtures.test-util.js';
+import { bundleTestAnalyzers, dependency, duplicates, fixtureSnapshot, unused } from './codeFixtures.test-util.js';
 import { forgetWorkspaceAnalyses, readRepoGraph } from './workspaceAnalysis.js';
 import { completionJudgement, fallbackJudgement, replyJson } from './judgement.js';
 
@@ -214,10 +214,14 @@ describe('the confirmed plan is reused (§4.3 Continue)', () => {
 });
 
 describe("the code pack's analyzers over a workspace", () => {
+    // The import graph is in-house (no npm form): this host bundles the analyzers, as the VSIX does.
+    let unbundle: () => void = () => undefined;
+    beforeEach(() => { unbundle = bundleTestAnalyzers(); });
+    afterEach(() => unbundle());
     interface Tree { head: string; status?: string; prefix?: string; dependency?: unknown; listing?: { paths: string[]; truncated?: boolean } }
     const shell = (tree: Tree) => ({
         run: async (command: string) => {
-            if (command.includes('depcruise')) return { ok: true, exitCode: 0, stdout: JSON.stringify(tree.dependency ?? dependency) };
+            if (command.includes('import-graph')) return { ok: true, exitCode: 0, stdout: JSON.stringify(tree.dependency ?? dependency) };
             if (command.includes('knip')) return { ok: true, exitCode: 0, stdout: JSON.stringify(unused) };
             if (command.includes('rev-parse --show-toplevel --show-prefix HEAD')) return { ok: true, exitCode: 0, stdout: ['/repo', tree.prefix ?? '', hexHead(tree.head)].join('\n') };
             if (command.includes('status --porcelain')) return { ok: true, exitCode: 0, stdout: tree.status ?? '' };
@@ -266,31 +270,31 @@ describe("the code pack's analyzers over a workspace", () => {
 
     it('runs the analyzers once per sha across reviews', async () => {
         forgetWorkspaceAnalyses();
-        let depcruiseRuns = 0;
+        let importGraphRuns = 0;
         const c = caps('same-sha');
         const run = c.shell!.run.bind(c.shell);
-        (c.shell as { run: unknown }).run = async (command: string, opts?: unknown) => { if (command.includes('depcruise')) depcruiseRuns += 1; return run(command, opts as never); };
+        (c.shell as { run: unknown }).run = async (command: string, opts?: unknown) => { if (command.includes('import-graph')) importGraphRuns += 1; return run(command, opts as never); };
         await workspaceCodeAnalyzers({ caps: c }).analyse('root');
         await workspaceCodeAnalyzers({ caps: c }).analyse('root');
-        expect(depcruiseRuns).toBe(1);
+        expect(importGraphRuns).toBe(1);
     });
 
     it('does not share an analysis between roots, or between folders of one repository', async () => {
         forgetWorkspaceAnalyses();
-        let depcruiseRuns = 0;
+        let importGraphRuns = 0;
         const counted = (extra: Partial<Tree> = {}) => {
             const c = caps('shared-sha', extra);
             const run = c.shell!.run.bind(c.shell);
-            (c.shell as { run: unknown }).run = async (command: string, opts?: unknown) => { if (command.includes('depcruise')) depcruiseRuns += 1; return run(command, opts as never); };
+            (c.shell as { run: unknown }).run = async (command: string, opts?: unknown) => { if (command.includes('import-graph')) importGraphRuns += 1; return run(command, opts as never); };
             return c;
         };
         await workspaceCodeAnalyzers({ caps: counted() }).analyse('root-a');
         await workspaceCodeAnalyzers({ caps: counted() }).analyse('root-b');
-        expect(depcruiseRuns).toBe(2);
+        expect(importGraphRuns).toBe(2);
         await workspaceCodeAnalyzers({ caps: counted({ prefix: 'packages/x/' }) }).analyse('root-a');
-        expect(depcruiseRuns).toBe(3);
+        expect(importGraphRuns).toBe(3);
         await workspaceCodeAnalyzers({ caps: counted() }).analyse('root-a');
-        expect(depcruiseRuns).toBe(3);
+        expect(importGraphRuns).toBe(3);
     });
 
     it('stores dirty snapshots of one commit under different ids, in a form the API accepts', () => {
@@ -370,15 +374,15 @@ describe("the code pack's analyzers over a workspace", () => {
 
     it('a tree git cannot identify is still analysed once for the actions that follow', async () => {
         forgetWorkspaceAnalyses();
-        let depcruiseRuns = 0;
+        let importGraphRuns = 0;
         const c = caps('x');
         (c.shell as { run: unknown }).run = async (command: string) => {
-            if (command.includes('depcruise')) { depcruiseRuns += 1; return { ok: true, exitCode: 0, stdout: JSON.stringify(dependency) }; }
+            if (command.includes('import-graph')) { importGraphRuns += 1; return { ok: true, exitCode: 0, stdout: JSON.stringify(dependency) }; }
             if (command.includes('knip')) return { ok: true, exitCode: 0, stdout: JSON.stringify(unused) };
             return /^(git |set -e)/.test(command) ? { ok: false, exitCode: 128, stdout: '' } : { ok: true, exitCode: 0, stdout: '' };
         };
         await workspaceCodeAnalyzers({ caps: c }).analyse('r');
         await workspaceCodeAnalyzers({ caps: c }).analyse('r');
-        expect(depcruiseRuns).toBe(1);
+        expect(importGraphRuns).toBe(1);
     });
 });

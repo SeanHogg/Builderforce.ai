@@ -46,7 +46,7 @@ const CONCURRENCY = 3;
 
 /** Whole-tree tools whose result depends on the tree alone (cached); changed-file tools are cheap and never cached. */
 const TREE_TOOLS: ReadonlySet<string> = new Set([
-  ANALYZER_TOOLS.osv, ANALYZER_TOOLS.jscpd, ANALYZER_TOOLS.knip, ANALYZER_TOOLS.dependencyCruiser, ANALYZER_TOOLS.codeql,
+  ANALYZER_TOOLS.osv, ANALYZER_TOOLS.jscpd, ANALYZER_TOOLS.knip, ANALYZER_TOOLS.importGraph, ANALYZER_TOOLS.codeql,
 ]);
 
 /** CodeQL's extractor for the repository's main language (by its files); undefined when none it reads. */

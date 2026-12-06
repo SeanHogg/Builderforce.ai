@@ -12,7 +12,9 @@
     "./walk": "./src/walk/index.ts",
     "./measure": "./src/measure/index.ts",
     "./scan": "./src/scan/index.ts",
-    "./chunk": "./src/chunk/index.ts"
+    "./chunk": "./src/chunk/index.ts",
+    "./importGraph": "./src/importGraph/index.ts",
+    "./importGraph/node": "./src/importGraph/node/index.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -20,6 +22,8 @@
   },
   "dependencies": {
     "@seanhogg/builderforce-memory": "^2026.10.99",
+    "oxc-parser": "0.161.0",
+    "oxc-resolver": "11.24.2",
     "tree-sitter-wasms": "^0.1.11",
     "web-tree-sitter": "^0.22.6"
   },

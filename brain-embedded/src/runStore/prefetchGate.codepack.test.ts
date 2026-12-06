@@ -30,7 +30,7 @@ function workspace(): { caps: CapabilityProvider; commands: string[] } {
     shell: {
       run: async (command: string) => {
         commands.push(command);
-        if (command.includes('depcruise')) return { ok: true, exitCode: 0, stdout: JSON.stringify(DEPENDENCIES) };
+        if (command.includes('import-graph')) return { ok: true, exitCode: 0, stdout: JSON.stringify(DEPENDENCIES) };
         if (command.includes('knip')) return { ok: true, exitCode: 0, stdout: JSON.stringify(UNUSED) };
         if (command.startsWith('git ')) return { ok: false, exitCode: 128, stdout: '' };
         return { ok: true, exitCode: 0, stdout: '' };
@@ -50,7 +50,7 @@ afterEach(() => forgetCodePackFindings());
 describe('/dup through the gate', () => {
   it('settles via the code pack with skippedLlm and the Open in graph chip', async () => {
     const { caps } = workspace();
-    const tools = new Map([['jscpd', tool('jscpd')], ['knip', tool('knip')], ['dependency-cruiser', tool('dependency-cruiser', 'depcruise')]]);
+    const tools = new Map([['jscpd', tool('jscpd')], ['knip', tool('knip')]]);
     const port: PrefetchPort = {
       registry: defineRegistry([...SHARED_PREFETCH_ROWS]),
       executors: sharedPrefetchExecutors({ caps, tools: () => tools, rootId: 'ws' }),

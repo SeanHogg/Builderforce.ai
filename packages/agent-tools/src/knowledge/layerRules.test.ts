@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAnalyzeCodebaseTool, dependencyCruiserConfig } from '../codeAnalysisTool.js';
+import { createAnalyzeCodebaseTool, importGraphConfig } from '../codeAnalysisTool.js';
 import { CODE_LAYERS } from './codePack.js';
-import { toDependencyCruiserRules } from './dependencyCruiserRules.js';
+import { bundleTestAnalyzers } from './codeFixtures.test-util.js';
+import { toLayerRules } from './layerRules.js';
 
-const byName = (name: string) => toDependencyCruiserRules(CODE_LAYERS).find((r) => r.name === name)!;
+const byName = (name: string) => toLayerRules(CODE_LAYERS).find((r) => r.name === name)!;
 
-describe('toDependencyCruiserRules', () => {
+describe('toLayerRules', () => {
   it('generates one rule per disallowed layer pair of CODE_LAYERS, severity by verdict', () => {
-    const rules = toDependencyCruiserRules(CODE_LAYERS);
+    const rules = toLayerRules(CODE_LAYERS);
     expect(rules.map((r) => [r.name, r.severity])).toEqual([
       ['kg-layer-presentation-to-infrastructure', 'warn'],
       ['kg-layer-application-to-presentation', 'error'],
@@ -38,25 +39,28 @@ describe('toDependencyCruiserRules', () => {
   });
 
   it('yields nothing for a registry without `allow` (no verdicts)', () => {
-    expect(toDependencyCruiserRules({ partitions: CODE_LAYERS.partitions })).toEqual([]);
+    expect(toLayerRules({ partitions: CODE_LAYERS.partitions })).toEqual([]);
   });
 });
 
-describe('dependency-cruiser config wiring', () => {
+describe('import graph config wiring', () => {
   it('is unchanged without a registry and gains the forbidden rules with one', () => {
-    expect(dependencyCruiserConfig()).toEqual({
+    expect(importGraphConfig()).toEqual({
       options: { exclude: { path: '(^|/)(node_modules|[.]git|[.]builderforce|dist|out|build)(/|$)' } },
     });
-    expect(dependencyCruiserConfig(CODE_LAYERS)['forbidden']).toEqual(toDependencyCruiserRules(CODE_LAYERS));
+    expect(importGraphConfig(CODE_LAYERS)['forbidden']).toEqual(toLayerRules(CODE_LAYERS));
   });
 
-  it('hands the generated rules to the dependency-cruiser run', async () => {
+  it('hands the generated rules to the import graph run', async () => {
     const run = vi.fn(async () => ({ ok: true, exitCode: 0, stdout: '' }));
     const tool = createAnalyzeCodebaseTool({ partitions: CODE_LAYERS });
-    await tool.execute({}, { caps: { shell: { run }, repoRead: { readFile: async () => ({ ok: true, content: '' }) } } } as never);
+    const unbundle = bundleTestAnalyzers();
+    try {
+      await tool.execute({}, { caps: { shell: { run }, repoRead: { readFile: async () => ({ ok: true, content: '' }) } } } as never);
+    } finally { unbundle(); }
     const write = (run.mock.calls as unknown as string[][]).map(([c]) => c!).find((c) => c.includes('dependencies.json'))!;
     const encoded = /Buffer\.from\('([A-Za-z0-9+/=]+)','base64'\)/.exec(write)![1]!;
     const written = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
-    expect(written).toEqual(dependencyCruiserConfig(CODE_LAYERS));
+    expect(written).toEqual(importGraphConfig(CODE_LAYERS));
   });
 });

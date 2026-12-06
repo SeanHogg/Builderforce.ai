@@ -1,5 +1,5 @@
 /**
- * knowledge/dependencyCruiserRules.ts — the dependency-cruiser `forbidden` rules for a
+ * knowledge/layerRules.ts — the import graph's `forbidden` layer rules for a
  * {@link PartitionRegistry} (PRD 38 §4.4).
  *
  * The SAME registry decides the graph's edge verdicts (memory's `verdictOf`) and the
@@ -22,17 +22,17 @@ import {
     globToRegExp, verdictOf, TOP_LEVEL_FOLDER, type PartitionRegistry, type PartitionRule,
 } from '@seanhogg/builderforce-memory/knowledge';
 
-export interface DependencyCruiserPathMatch {
+export interface LayerPathMatch {
     path: string;
     pathNot?: string;
 }
 
-export interface DependencyCruiserRule {
+export interface ImportLayerRule {
     name: string;
     comment: string;
     severity: 'error' | 'warn';
-    from: DependencyCruiserPathMatch;
-    to: DependencyCruiserPathMatch;
+    from: LayerPathMatch;
+    to: LayerPathMatch;
 }
 
 /** Rule-name prefix, so a host can tell the generated layer rules from its own. */
@@ -44,17 +44,17 @@ function alternation(globs: readonly string[]): string | undefined {
     return globs.map((g) => `(?:${globToRegExp(g).source})`).join('|');
 }
 
-function matchOf(rule: PartitionRule, earlier: readonly PartitionRule[]): DependencyCruiserPathMatch {
+function matchOf(rule: PartitionRule, earlier: readonly PartitionRule[]): LayerPathMatch {
     const not = alternation(earlier.flatMap((r) => r.match));
     return { path: alternation(rule.match)!, ...(not ? { pathNot: not } : {}) };
 }
 
-export function toDependencyCruiserRules(reg: PartitionRegistry): DependencyCruiserRule[] {
+export function toLayerRules(reg: PartitionRegistry): ImportLayerRule[] {
     if (!reg.allow) return [];
     const ordered = reg.partitions;
     const named = ordered.filter((r) => r.id !== TOP_LEVEL_FOLDER && r.match.length > 0);
     const matchById = new Map(named.map((r) => [r.id, matchOf(r, ordered.slice(0, ordered.indexOf(r)))] as const));
-    const rules: DependencyCruiserRule[] = [];
+    const rules: ImportLayerRule[] = [];
     for (const from of named) {
         for (const to of named) {
             const verdict = verdictOf(from.id, to.id, reg);

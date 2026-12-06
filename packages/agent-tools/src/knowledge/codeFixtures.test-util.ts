@@ -1,10 +1,23 @@
 /**
- * Shared fixtures for the code-pack and review tests: analyzer reports as dependency-cruiser, jscpd and
+ * Shared fixtures for the code-pack and review tests: analyzer reports as the import graph, jscpd and
  * knip emit them, normalized by the ONE `normalizeAnalysis`; and a review plan's walk.
  */
 
 import { EXTRACTOR_VERSION, type PlanDetail, type ReviewPlan } from '@seanhogg/builderforce-memory/knowledge';
+import { setBundledAnalyzers, type BundledAnalyzerEntries } from '../analyzerSpecs.js';
 import { normalizeAnalysis, type CodeAnalysisSnapshot } from '../codeAnalysis.js';
+
+/**
+ * The three analyzers as a host that BUNDLES them registers them (the VSIX). The in-house import graph has no npm form,
+ * so a test that needs its graph runs bundled; each entry's path names its tool, so a fake shell routes on it.
+ */
+export const BUNDLED_TEST_ENTRIES: BundledAnalyzerEntries = { 'import-graph': '/ext/import-graph.mjs', jscpd: '/ext/jscpd.js', knip: '/ext/knip.js' };
+
+/** Register {@link BUNDLED_TEST_ENTRIES}; the returned function unregisters them (an `afterEach`). */
+export function bundleTestAnalyzers(): () => void {
+  setBundledAnalyzers(BUNDLED_TEST_ENTRIES);
+  return () => setBundledAnalyzers(undefined);
+}
 
 /** The walk behind a review plan, as memory's `planDetail` returns it: nothing owed, nothing carried. */
 export function planDetailOf(plan: ReviewPlan, files: PlanDetail['files'] = []): PlanDetail {

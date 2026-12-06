@@ -38,10 +38,10 @@ describe("toolFields", () => {
     const result = { extracted: [], snapshot: { tools: [
       { name: "knip", status: "complete", ms: 1234.4 },
       { name: "jscpd", status: "not_measured", reason: "analyzer-unavailable", ms: 7 },
-      { name: "dependency-cruiser", status: "complete" },
+      { name: "import-graph", status: "complete" },
     ] } };
     expect(toolFields(result as never, true)).toEqual({
-      knip: "complete:1234", jscpd: "not_measured(analyzer-unavailable):7", "dependency-cruiser": "complete", keep: true,
+      knip: "complete:1234", jscpd: "not_measured(analyzer-unavailable):7", "import-graph": "complete", keep: true,
     });
   });
 

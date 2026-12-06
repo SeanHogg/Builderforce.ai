@@ -28,7 +28,6 @@ export const PREFETCH_TOOLS: Readonly<Record<string, ToolSpec>> = {
     ruff: { bin: 'ruff' },
     prettier: { packages: ['prettier'], bin: 'prettier' },
     black: { bin: 'black' },
-    'dependency-cruiser': { packages: ['dependency-cruiser'], bin: 'depcruise' },
     madge: { packages: ['madge'], bin: 'madge' },
     jscpd: { packages: ['jscpd'], bin: 'jscpd' },
     knip: { packages: ['knip'], bin: 'knip' },

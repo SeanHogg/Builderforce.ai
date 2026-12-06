@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { matchLineage } from '@seanhogg/builderforce-memory/knowledge';
 import type { AnalyzerExec, AnalyzerSide, ExecResult } from './analyzer.js';
-import { dependencyCruiserAnalyzer, dependencyCruiserFindings } from './dependencyCruiser.js';
+import { importGraphAnalyzer, importGraphFindings } from './importGraph.js';
 import { gitleaksAnalyzer, gitleaksFindings } from './gitleaks.js';
 import { jscpdAnalyzer, jscpdFindings } from './jscpd.js';
 import { knipAnalyzer, knipFindings, knipReportCompat } from './knip.js';
@@ -135,23 +135,35 @@ describe('knip', () => {
   });
 });
 
-describe('dependency-cruiser', () => {
+describe('import-graph', () => {
   const cycle = (members: string[]) => ({ modules: members.map((m, i) => ({ source: m, dependencies: [{ resolved: members[(i + 1) % members.length], circular: true, cycle: members }] })) });
   it('one finding per cycle member set and per forbidden edge', () => {
     const report = {
       ...cycle(['src/a.ts', 'src/b.ts']),
       summary: { violations: [{ from: 'src/ui/x.ts', to: 'src/db/y.ts', type: 'dependency', rule: { name: 'ui-not-db', severity: 'error' } }] },
     };
-    const f = dependencyCruiserFindings(report, DIR, 'after');
+    const f = importGraphFindings(report, DIR, 'after');
     expect(f.map((x) => [x.kind, x.identity.members, x.severity])).toEqual([
       ['dependency-cycle', ['src/a.ts', 'src/b.ts'], 'warn'],
       ['forbidden-dependency', ['src/db/y.ts', 'src/ui/x.ts'], 'error'],
     ]);
   });
 
+  it('regression: a cycle closed only by `import type` edges is an info finding of its own, never the runtime cycle', () => {
+    const typeOnly = { modules: ['src/a.ts', 'src/b.ts'].map((m, i, all) => ({ source: m, dependencies: [{ resolved: all[(i + 1) % 2], circular: false, typeOnlyCycle: true }] })) };
+    const [f, ...rest] = importGraphFindings(typeOnly, DIR, 'after');
+    expect(rest).toEqual([]);
+    expect(f).toMatchObject({ kind: 'dependency-cycle', severity: 'info', params: { members: 2, typeOnly: 'true' }, identity: { members: ['src/a.ts', 'src/b.ts'] } });
+    const runtime = importGraphFindings(cycle(['src/a.ts', 'src/b.ts']), DIR, 'after')[0]!;
+    expect(runtime.identity.anchor).not.toBe(f!.identity.anchor);
+    expect(runtime.identity.id).not.toBe(f!.identity.id);
+    // A plain acyclic edge is no finding.
+    expect(importGraphFindings({ modules: [{ source: 'src/a.ts', dependencies: [{ resolved: 'src/b.ts', circular: false }] }] }, DIR, 'after')).toEqual([]);
+  });
+
   it('a new cycle member that sorts FIRST still reads the same cycle changed (anchor on the member set, overlap match)', () => {
-    const before = dependencyCruiserFindings(cycle(['src/b.ts', 'src/c.ts', 'src/d.ts']), DIR, 'before');
-    const after = dependencyCruiserFindings(cycle(['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts']), DIR, 'after');
+    const before = importGraphFindings(cycle(['src/b.ts', 'src/c.ts', 'src/d.ts']), DIR, 'before');
+    const after = importGraphFindings(cycle(['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts']), DIR, 'after');
     expect(after[0]!.identity.anchor).not.toContain('src/a.ts');
     expect(matchLineage(before.map((f) => f.identity), after.map((f) => f.identity)).map((e) => e.lineage)).toEqual(['changed']);
   });
@@ -159,7 +171,7 @@ describe('dependency-cruiser', () => {
   it('builds the layer rules from the partition registry the host read from the BEFORE side, plus the ignored folders', async () => {
     const files: Record<string, string> = {};
     const exec = fakeExec(() => ({ stdout: JSON.stringify({ modules: [] }) }), files);
-    await dependencyCruiserAnalyzer.run(side({ entries: { 'dependency-cruiser': '/ext/depcruise.js' }, ignored: ['dist'] }), exec);
+    await importGraphAnalyzer.run(side({ entries: { 'import-graph': '/ext/import-graph.mjs' }, ignored: ['dist'] }), exec);
     const config = JSON.parse(files['scratch/dependencies.json']!) as { options: { exclude: { path: string } } };
     expect(config.options.exclude.path).toContain('dist');
   });
@@ -284,9 +296,9 @@ const side = (over: Partial<AnalyzerSide> = {}): AnalyzerSide => ({
 
 describe('adapter runs', () => {
   it('a tool that is not on this host is skipped, never zero findings', async () => {
-    const exec = fakeExec(() => ({ started: false, exitCode: null }), {}, () => undefined);
+    const exec = fakeExec(() => ({ started: false, exitCode: null }), { [`${DIR}/package.json`]: '{}' }, () => undefined);
     for (const a of [osvAnalyzer, gitleaksAnalyzer]) expect(await a.run(side(), exec)).toMatchObject({ status: 'skipped', reason: 'tool-absent', findings: [] });
-    for (const a of [jscpdAnalyzer, knipAnalyzer, dependencyCruiserAnalyzer]) {
+    for (const a of [jscpdAnalyzer, knipAnalyzer, importGraphAnalyzer]) {
       expect(await a.run(side(), exec)).toMatchObject({ status: 'skipped', reason: 'analyzer-unavailable', findings: [] });
     }
   });
@@ -301,7 +313,7 @@ describe('adapter runs', () => {
   it('a run that timed out is failed with its reason; one whose output overflowed is output-too-large', async () => {
     const timedOut = fakeExec((argv) => (argv.includes('--version') ? { stdout: 'osv-scanner version: 1.9.1' } : { timedOut: true, exitCode: null }));
     expect(await osvAnalyzer.run(side(), timedOut)).toMatchObject({ status: 'failed', reason: 'timeout', version: '1.9.1' });
-    const overflow = fakeExec(() => ({ overflow: true, exitCode: null }));
+    const overflow = fakeExec(() => ({ overflow: true, exitCode: null }), { [`${DIR}/package.json`]: '{}' });
     expect(await knipAnalyzer.run(side({ entries: { knip: '/ext/knip.js' } }), overflow)).toMatchObject({ status: 'failed', reason: 'output-too-large' });
   });
 
@@ -324,11 +336,18 @@ describe('adapter runs', () => {
 
   it('runs a bundled tool through node <entry> and reports its pinned version', async () => {
     const seen: string[][] = [];
-    const exec = fakeExec((argv) => { seen.push([...argv]); return { stdout: JSON.stringify({ files: [], issues: [] }) }; });
+    const exec = fakeExec((argv) => { seen.push([...argv]); return { stdout: JSON.stringify({ files: [], issues: [] }) }; }, { [`${DIR}/package.json`]: '{}' });
     const r = await knipAnalyzer.run(side({ entries: { knip: '/ext/knip/bin/knip.js' } }), exec);
     expect(r).toMatchObject({ tool: 'knip', status: 'ok', findings: [] });
     expect(r.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(seen[0]!.slice(0, 2)).toEqual(['node', '/ext/knip/bin/knip.js']);
+  });
+
+  it('regression: knip over a tree with no root package.json (a folder of packages) is skipped no-config, never launched or failed', async () => {
+    const seen: string[][] = [];
+    const exec = fakeExec((argv) => { seen.push([...argv]); return { stdout: 'ERROR: Unable to find package.json' }; });
+    expect(await knipAnalyzer.run(side({ entries: { knip: '/ext/knip/bin/knip.js' } }), exec)).toMatchObject({ tool: 'knip', status: 'skipped', reason: 'no-config', findings: [] });
+    expect(seen).toEqual([]);
   });
 
   it('gitleaks scans the changed files of its side only, with the BEFORE side\'s config and ignore list', async () => {
@@ -352,9 +371,9 @@ describe('adapter runs', () => {
 describe('every tool is read-only', () => {
   it('no adapter asks a tool to write into the tree: no fix/write flags, artifacts and reports only in scratch', async () => {
     const seen: string[][] = [];
-    const exec = fakeExec((argv) => { seen.push([...argv]); return { stdout: '{}' }; });
-    const s = side({ entries: { jscpd: '/e/jscpd.js', knip: '/e/knip.js', 'dependency-cruiser': '/e/dc.js' }, semgrep: { config: 'rules: []' } });
-    for (const a of [osvAnalyzer, gitleaksAnalyzer, jscpdAnalyzer, knipAnalyzer, dependencyCruiserAnalyzer, semgrepAnalyzer]) await a.run(s, exec);
+    const exec = fakeExec((argv) => { seen.push([...argv]); return { stdout: '{}' }; }, { [`${DIR}/package.json`]: '{}' });
+    const s = side({ entries: { jscpd: '/e/jscpd.js', knip: '/e/knip.js', 'import-graph': '/e/import-graph.mjs' }, semgrep: { config: 'rules: []' } });
+    for (const a of [osvAnalyzer, gitleaksAnalyzer, jscpdAnalyzer, knipAnalyzer, importGraphAnalyzer, semgrepAnalyzer]) await a.run(s, exec);
     const all = seen.flat();
     expect(all.filter((a) => /^--(?:fix|write|autofix|update)/.test(a))).toEqual([]);
     for (const a of all.filter((x) => /^--(?:output|report-path)=?/.test(x) || x.includes('code-analysis'))) expect(a).not.toMatch(/C:\/repo/);

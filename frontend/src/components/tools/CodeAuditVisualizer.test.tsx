@@ -9,7 +9,7 @@ import { CodeAuditVisualizer, CODE_AUDIT_KEYS } from './CodeAuditVisualizer';
 import type { CodeAnalysisSnapshot } from '@builderforce/agent-tools';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L } from '@builderforce/knowledge-graph-view';
 const baseline: CodeAnalysisSnapshot = { version: 1, id: 'before', capturedAt: '2026-10-18T12:00:00.000Z', source: { commit: 'abc', branch: 'main', dirty: false },
-  tools: ['dependency-cruiser', 'jscpd', 'knip'].map((name) => ({ name, version: '1', status: 'complete' })), nodes: ['src/a.ts', 'src/b.ts'],
+  tools: ['import-graph', 'jscpd', 'knip'].map((name) => ({ name, version: '1', status: 'complete' })), nodes: ['src/a.ts', 'src/b.ts'],
   edges: [{ from: 'src/a.ts', to: 'src/b.ts', circular: true }],
   issues: [{ id: 'clone', kind: 'duplicate', locations: [{ path: 'src/a.ts', startLine: 3, endLine: 8 }, { path: 'src/b.ts', startLine: 5, endLine: 10 }], snippet: 'duplicated implementation' }] };
 

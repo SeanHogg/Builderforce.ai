@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@builderforce/agent-tools", () => {
   const ANALYZERS = [
-    { name: "dependency-cruiser", version: "16.10.4", bin: "depcruise" },
-    { name: "jscpd", version: "4.0.5", bin: "jscpd" },
-    { name: "knip", version: "5.30.0", bin: "knip" },
+    { name: "import-graph", version: "1.0.0+oxc-0.161.0", bin: "import-graph", packages: [] },
+    { name: "jscpd", version: "4.0.5", bin: "jscpd", packages: ["jscpd@4.0.5"] },
+    { name: "knip", version: "5.30.0", bin: "knip", packages: ["knip@5.30.0"] },
   ];
   let bundled: unknown;
   return { ANALYZERS, setBundledAnalyzers: (v: unknown) => { bundled = v; }, bundledAnalyzers: () => bundled };
@@ -25,28 +25,35 @@ const fakeFs = (manifests: Record<string, object>, present: string[]): AnalyzerF
 afterEach(() => vi.clearAllMocks());
 
 describe("bundled analyzer resolution", () => {
-  it("resolves each pinned package's bin to an absolute forward-slash entry", () => {
+  it("resolves each pinned package's bin, and the in-house script, to an absolute forward-slash entry", () => {
     const entries = resolveBundledAnalyzers(DIR, fakeFs(
       {
-        [pkg("dependency-cruiser")]: { version: "16.10.4", bin: { depcruise: "bin/dependency-cruise.mjs", "dependency-cruise": "bin/other.mjs" } },
-        [pkg("jscpd")]: { version: "4.0.5", bin: { jscpd: "./bin/jscpd" } },
+        [pkg("jscpd")]: { version: "4.0.5", bin: { jscpd: "./bin/jscpd", other: "bin/other.js" } },
         [pkg("knip")]: { version: "5.30.0", bin: "bin/knip.js" },
       },
       [
-        path.join(DIR, "node_modules", "dependency-cruiser", "bin/dependency-cruise.mjs"),
+        path.join(DIR, "import-graph.mjs"),
         path.join(DIR, "node_modules", "jscpd", "./bin/jscpd"),
         path.join(DIR, "node_modules", "knip", "bin/knip.js"),
       ],
     ));
-    expect(Object.keys(entries).sort()).toEqual(["dependency-cruiser", "jscpd", "knip"]);
+    expect(Object.keys(entries).sort()).toEqual(["import-graph", "jscpd", "knip"]);
     for (const entry of Object.values(entries)) expect(entry).not.toContain("\\");
-    expect(entries["dependency-cruiser"]).toMatch(/dependency-cruiser\/bin\/dependency-cruise\.mjs$/);
+    expect(entries.jscpd).toMatch(/jscpd\/bin\/jscpd$/);
+  });
+
+  it("regression: the in-house import graph is its bundled script beside node_modules, never a package, and absent when not built", () => {
+    expect(resolveBundledAnalyzers(DIR, fakeFs({}, [path.join(DIR, "import-graph.mjs")]))).toEqual({
+      "import-graph": expect.stringMatching(/\/ext\/out\/analyzers\/import-graph\.mjs$/),
+    });
+    const packaged = path.join(DIR, "node_modules", "import-graph", "x.js");
+    expect(resolveBundledAnalyzers(DIR, fakeFs({ [pkg("import-graph")]: { version: "1.0.0+oxc-0.161.0", bin: "x.js" } }, [packaged]))).toEqual({});
   });
 
   it("gives no entry to a missing package, a wrong version, or a missing script", () => {
     const entries = resolveBundledAnalyzers(DIR, fakeFs(
       {
-        [pkg("dependency-cruiser")]: { version: "16.0.0", bin: { depcruise: "bin/x.mjs" } },
+        [pkg("jscpd")]: { version: "4.0.0", bin: { jscpd: "bin/x.mjs" } },
         [pkg("knip")]: { version: "5.30.0", bin: "bin/knip.js" },
       },
       [],
@@ -63,12 +70,12 @@ describe("bundled analyzer resolution", () => {
 });
 
 describe("pins", () => {
-  it("analyzers/package.json pins exactly what the REAL runner reports", async () => {
+  it("analyzers/package.json pins exactly the npm packages the REAL runner and the import graph run on", async () => {
     // The package is mocked above; the pins come from their own tiny module (the real values, no heavy imports).
     const real = await import("../../../../packages/agent-tools/src/analyzerPins");
     const manifest = JSON.parse(readFileSync(path.join(__dirname, "..", "..", "analyzers", "package.json"), "utf8")) as { dependencies: Record<string, string> };
-    const pinned = real.ANALYZER_VERSIONS;
-    const [tsName, tsVersion] = real.TYPESCRIPT_PIN.split("@");
-    expect(manifest.dependencies).toEqual({ ...pinned, [tsName as string]: tsVersion });
+    expect(manifest.dependencies).toEqual(real.BUNDLED_NPM_PINS);
+    expect(real.BUNDLED_NPM_PINS).toMatchObject({ jscpd: real.ANALYZER_VERSIONS.jscpd, knip: real.ANALYZER_VERSIONS.knip });
+    expect(real.ANALYZER_VERSIONS["import-graph"]).toContain(real.OXC_PINS["oxc-parser"]);
   });
 });

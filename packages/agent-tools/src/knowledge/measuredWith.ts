@@ -2,7 +2,7 @@
  * knowledge/measuredWith.ts — what a review of a root is measured with, and whether two reviews compare (PRD 41 §C9).
  *
  * `knowledgeMeasuredWith` — memory's `EXTRACTOR_VERSION` and, when the code pack reviews the root WITH analyzers, the bundled
- * analyzers' pins (`analyzerPins.ts`, TypeScript included: knip and dependency-cruiser resolve through it). A review records
+ * analyzers' pins (`analyzerPins.ts`: the import graph's carries its oxc parser; TypeScript's pin rides along for the type-error delta). A review records
  * it on its scope when it RUNS (`reviewDirectoryArgs.ts` → memory `ReviewArgs.measured` → `ScopeRecord.measured`), the BFKP
  * pack carries that record, and the platform stores it — so a review queued offline across an upgrade keeps its versions.
  *

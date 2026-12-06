@@ -1,32 +1,41 @@
 import type { PartitionRegistry } from '@seanhogg/builderforce-memory/knowledge';
-import { toDependencyCruiserRules } from './knowledge/dependencyCruiserRules.js';
+import { toLayerRules } from './knowledge/layerRules.js';
 import { ANALYZER_VERSIONS, TYPESCRIPT_PIN } from './analyzerPins.js';
 import { ignoredRegex } from './delta/adapters/analyzer.js';
 
 /** The ONE place the analyzer versions are pinned (reported in every analysis record; comparability checks them). */
 export { TYPESCRIPT_PIN };
-export type AnalyzerName = 'dependency-cruiser' | 'jscpd' | 'knip';
+export type AnalyzerName = 'import-graph' | 'jscpd' | 'knip';
 export interface AnalyzerSpec {
   name: AnalyzerName;
   version: string;
-  /** npm packages the fallback `npm exec` downloads (hosts without bundled analyzers: cloud images, on-prem). */
+  /**
+   * npm packages the fallback `npm exec` downloads (hosts without bundled analyzers: cloud images, on-prem). Empty for
+   * an IN-HOUSE analyzer (the import graph): it has no npm form, so a host that does not bundle it never measures it.
+   */
   packages: readonly string[];
   bin: string;
   /** Arguments after the binary; `{scope}` is the directory it analyses. */
   args: string;
-  /** The `npm exec` form. Never used on a host that bundles its analyzers (see {@link setBundledAnalyzers}). */
-  command: string;
+  /** The `npm exec` form (undefined for an in-house analyzer). Never used on a host that bundles its analyzers (see {@link setBundledAnalyzers}). */
+  command: string | undefined;
 }
 
-function spec(name: AnalyzerName, version: string, extraPackages: readonly string[], bin: string, args: string): AnalyzerSpec {
-  const packages = [`${name}@${version}`, ...extraPackages];
+function spec(name: AnalyzerName, version: string, bin: string, args: string): AnalyzerSpec {
+  const packages = [`${name}@${version}`];
   return { name, version, packages, bin, args, command: analyzerCommand({ packages, bin, args }, '.') };
 }
 
+/** An analyzer this repository builds (`@builderforce/code`): the host bundles its entry; there is nothing to download. */
+function inHouse(name: AnalyzerName, version: string, bin: string, args: string): AnalyzerSpec {
+  return { name, version, packages: [], bin, args, command: undefined };
+}
+
 export const ANALYZERS: readonly AnalyzerSpec[] = [
-  spec('dependency-cruiser', ANALYZER_VERSIONS['dependency-cruiser'], [TYPESCRIPT_PIN], 'depcruise', '--config=.builderforce/code-analysis/dependencies.json --output-type=json {scope}'),
-  spec('jscpd', ANALYZER_VERSIONS.jscpd, [], 'jscpd', '--silent --reporters=json --min-lines=5 --min-tokens=50 --ignore=**/node_modules/**,**/.git/**,**/dist/**,**/out/**,**/build/**,**/.builderforce/** --output=.builderforce/code-analysis {scope}'),
-  spec('knip', ANALYZER_VERSIONS.knip, [], 'knip', '--reporter=json --no-progress'),
+  // The import graph (oxc parser + resolver, no TypeScript compiler API): `@builderforce/code/importGraph/node`'s CLI.
+  inHouse('import-graph', ANALYZER_VERSIONS['import-graph'], 'import-graph', '--config=.builderforce/code-analysis/dependencies.json {scope}'),
+  spec('jscpd', ANALYZER_VERSIONS.jscpd, 'jscpd', '--silent --reporters=json --min-lines=5 --min-tokens=50 --ignore=**/node_modules/**,**/.git/**,**/dist/**,**/out/**,**/build/**,**/.builderforce/** --output=.builderforce/code-analysis {scope}'),
+  spec('knip', ANALYZER_VERSIONS.knip, 'knip', '--reporter=json --no-progress'),
 ];
 
 /** The entry script of each analyzer a host bundles (absolute path, forward slashes). */
@@ -83,19 +92,19 @@ export function parseAnalyzerJson(text: string): any {
   throw new Error('Truncated analyzer JSON report');
 }
 
-/** The dependency-cruiser configuration the runner writes: the exclusions, plus the layer
+/** The import graph's configuration the runner writes: the exclusions, plus the layer
  *  rules generated from `partitions` (PRD 38 §4.4) when a registry is passed. */
-export function dependencyCruiserConfig(partitions?: PartitionRegistry): Record<string, unknown> {
-  const forbidden = partitions ? toDependencyCruiserRules(partitions) : [];
+export function importGraphConfig(partitions?: PartitionRegistry): Record<string, unknown> {
+  const forbidden = partitions ? toLayerRules(partitions) : [];
   return {
     ...(forbidden.length ? { forbidden } : {}),
     options: { exclude: { path: '(^|/)(node_modules|[.]git|[.]builderforce|dist|out|build)(/|$)' } },
   };
 }
 
-/** dependency-cruiser's config with the git-ignored folders excluded too (one file universe with the run delta's adapter). */
-export function dependencyCruiserConfigWith(partitions: PartitionRegistry | undefined, ignored: readonly string[] | undefined): Record<string, unknown> {
-  const config = dependencyCruiserConfig(partitions);
+/** The import graph's config with the git-ignored folders excluded too (one file universe with the run delta's adapter). */
+export function importGraphConfigWith(partitions: PartitionRegistry | undefined, ignored: readonly string[] | undefined): Record<string, unknown> {
+  const config = importGraphConfig(partitions);
   const extra = ignoredRegex(ignored);
   if (!extra) return config;
   const options = (config.options ?? {}) as { exclude?: { path?: string } };

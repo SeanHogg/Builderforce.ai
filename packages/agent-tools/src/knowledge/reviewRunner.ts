@@ -504,7 +504,7 @@ export function analysisSha(snapshot: CodeAnalysisSnapshot): string {
 }
 
 export interface WorkspaceAnalyzersDeps {
-    /** The surface's capabilities — `shell` runs dependency-cruiser, jscpd and knip; `repoRead` feeds the repo map. */
+    /** The surface's capabilities — `shell` runs the import graph, jscpd and knip; `repoRead` feeds the repo map. */
     caps: CapabilityProvider;
     /** THE L3 result cache shared with the run delta (`delta/adapters/l3Cache.ts`). Absent: none. */
     l3?: WorkspaceAnalysisDeps['l3'];

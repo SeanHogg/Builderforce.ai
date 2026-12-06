@@ -141,3 +141,6 @@ apps/android/**/build/
 apps/android/.cxx/
 apps/android/app/.cxx/
 apps/android/local.properties
+
+# Per-scan analyzer artifacts (analyze_codebase writes them; never source)
+**/.builderforce/code-analysis/

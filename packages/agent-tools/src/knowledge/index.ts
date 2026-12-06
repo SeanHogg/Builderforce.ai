@@ -31,9 +31,9 @@ export {
     type DomainFileEdge, type DomainGroup, type DomainLayout, type DomainLayoutInput, type DomainMove, type DomainReason,
 } from './domainLayout.js';
 export {
-    LAYER_RULE_PREFIX, toDependencyCruiserRules,
-    type DependencyCruiserPathMatch, type DependencyCruiserRule,
-} from './dependencyCruiserRules.js';
+    LAYER_RULE_PREFIX, toLayerRules,
+    type LayerPathMatch, type ImportLayerRule,
+} from './layerRules.js';
 export {
     KNOWLEDGE_REVIEW_MODEL_CALLS, analysisManifestKey, analysisSha, buildStoredGraph,
     planKnowledgeReview, planKnowledgeReviewDetail, reviewIndexPort, reviewPacks, rootModuleResolution, runKnowledgeReview, storedFileHashes, workspaceCodeAnalyzers,

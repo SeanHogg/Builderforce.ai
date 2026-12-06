@@ -1,1 +1,0 @@
-{"options":{"exclude":{"path":"(^|/)(node_modules|[.]git|[.]builderforce|dist|out|build)(/|$)"}}}

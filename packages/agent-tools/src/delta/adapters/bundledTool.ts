@@ -1,10 +1,10 @@
 /**
- * delta/adapters/bundledTool.ts — THE launcher of the three pinned analyzers (dependency-cruiser, jscpd, knip; PRD 41 A3),
+ * delta/adapters/bundledTool.ts — THE launcher of the three pinned analyzers (the in-house import graph, jscpd, knip; PRD 41 A3),
  * for the run delta (one side's tree) and for `analyze_codebase` (the current tree, through a shell-backed exec). The pinned
  * invocation is `ANALYZERS` (`analyzerSpecs.ts`), its artifacts redirected to a scratch directory instead of the tree.
  *
  * The launcher knows no tool by name: what is special to one tool (its config file, report file, arguments, report shape,
- * working directory) is a {@link BundledOptions} its own adapter provides (`dependencyCruiser.ts`, `jscpd.ts`, `knip.ts`).
+ * working directory) is a {@link BundledOptions} its own adapter provides (`importGraph.ts`, `jscpd.ts`, `knip.ts`).
  * Never `npm exec` unless a caller asks for the fallback (`npmExec`, and only on a host that bundles nothing): a tool the host
  * has no entry for is `skipped` (`analyzer-unavailable` / `tool-absent`).
  */
@@ -24,7 +24,7 @@ export interface BundledRun {
 
 /** What one tool adds to a launch; the rest is the same for every tool. */
 export interface BundledOptions {
-  /** Writes inputs into the scratch directory first (the dependency-cruiser config). */
+  /** Writes inputs into the scratch directory first (the import graph's config). */
   prepare?(scratch: string): Promise<void>;
   /** A report the tool writes into the scratch directory instead of stdout (jscpd). */
   reportFile?: string;
@@ -48,7 +48,7 @@ export interface BundledToolLaunch {
   /** The noun of this tool's report in an "Invalid … report" message. */
   reportLabel: string;
   options(side: AnalyzerSide, exec: LauncherExec): BundledOptions;
-  /** How many findings of a valid report mean the measurement is incomplete (dependency-cruiser: imports it could not resolve); `analyze_codebase` fails the tool on any. */
+  /** How many findings of a valid report mean the measurement is incomplete (the import graph: relative imports that resolve to no file); `analyze_codebase` fails the tool on any. */
   unresolved?(report: Record<string, unknown>): number;
 }
 
@@ -61,7 +61,8 @@ export async function runBundled(
 ): Promise<BundledRun | AnalyzerRunResult> {
   const spec = ANALYZERS.find((a) => a.name === name)!;
   const entry = side.entries[name];
-  const viaNpm = !entry && !side.bundled && opts.npmExec === true;
+  // An in-house analyzer (no npm packages) has no download to fall back to: without an entry it is not measured.
+  const viaNpm = !entry && !side.bundled && opts.npmExec === true && spec.packages.length > 0;
   if (!entry && !viaNpm) return skipped(name, missingReason(side), spec.version);
   const scope = opts.scope ?? '.';
   let launched = false;

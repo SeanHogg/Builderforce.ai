@@ -2,7 +2,7 @@
  * `dup.check`, `deps.cycles`, `deadcode.check` and `arch.boundaries` — answered through the CODE PACK, so the
  * summary counts exactly the findings the knowledge-graph view shows (PRD 38 §4.5):
  *
- *   the existing runner (`runCodeAnalysis`: dependency-cruiser, jscpd, knip, with the
+ *   the existing runner (`runCodeAnalysis`: the import graph, jscpd, knip, with the
  *   workspace's layers) → the code pack's analyzers (`codeAnalyzers`) → memory's
  *   `buildGraph(...).findings` over `knowledgePacks()` (`codeGraphFindings`, in the host's graph worker when it binds one).
  *
@@ -12,6 +12,7 @@
  */
 
 import { compareStr, partitionOf, partitionSeverity, pathOfRef, verdictOf, type Finding, type PartitionRegistry } from '@seanhogg/builderforce-memory/knowledge';
+import type { AnalyzerName } from '../analyzerSpecs.js';
 import type { CodeAnalysisSnapshot } from '../codeAnalysis.js';
 import { CODE_PARTITIONS_FILE, loadCodePartitions } from '../knowledge/codePack.js';
 import { codeGraphFindings } from '../knowledge/codeGraphFindings.js';
@@ -76,7 +77,7 @@ export function forgetCodePackFindings(): void {
 interface CodeAction {
     id: string;
     /** The analyzer whose output this action reads — a failed one means no answer. */
-    analyzer: 'jscpd' | 'dependency-cruiser' | 'knip';
+    analyzer: AnalyzerName;
     kinds: readonly string[];
     title: (n: number) => string;
     none: string;
@@ -87,7 +88,7 @@ interface CodeAction {
 }
 
 /**
- * A layer violation is an IMPORT that crosses layers the wrong way: an edge dependency-cruiser
+ * A layer violation is an IMPORT that crosses layers the wrong way: an edge the import graph
  * drew (`snapshot.edges`, the real from → to) whose layers the registry does not allow
  * (`upward` or `skips`). The graph's partition verdict is also given to the repo map's
  * `references` and to clone pairs, and a finding's `nodes` are sorted (not in import
@@ -124,8 +125,8 @@ const SEVERITY_RANK: Record<Finding['severity'], number> = { error: 0, warn: 1, 
 
 const CODE_ACTIONS: readonly CodeAction[] = [
     { id: 'dup.check', analyzer: 'jscpd', kinds: ['clone-group', 'near-duplicate'], title: (n) => `${n} duplicate-code group(s)`, none: 'No duplicate code found (jscpd).' },
-    { id: 'deps.cycles', analyzer: 'dependency-cruiser', kinds: ['cycle'], title: (n) => `${n} import cycle(s)`, none: 'No import cycles found (dependency-cruiser).' },
-    { id: 'arch.boundaries', analyzer: 'dependency-cruiser', kinds: ['partition-violation'], select: importViolations, focusScoped: true, title: (n) => `${n} layer-boundary violation(s)`, none: 'No layer-boundary violations found (dependency-cruiser, the workspace layers).' },
+    { id: 'deps.cycles', analyzer: 'import-graph', kinds: ['cycle'], title: (n) => `${n} import cycle(s)`, none: 'No import cycles found (the import graph).' },
+    { id: 'arch.boundaries', analyzer: 'import-graph', kinds: ['partition-violation'], select: importViolations, focusScoped: true, title: (n) => `${n} layer-boundary violation(s)`, none: 'No layer-boundary violations found (the import graph, the workspace layers).' },
     { id: 'deadcode.check', analyzer: 'knip', kinds: ['unused-file', 'unused-export', 'unused-dependency'], title: (n) => `${n} unused-code finding(s)`, none: 'No unused files, exports or dependencies found (knip).' },
 ];
 

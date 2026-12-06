@@ -3,7 +3,7 @@
  * §4.5), shared by the review runner (`workspaceCodeAnalyzers`) and the PreFetch code-pack
  * executors (`dup.check`, `deps.cycles`, `deadcode.check`, `arch.boundaries`):
  *
- *   • the existing analyzer runner (`runCodeAnalysis`: dependency-cruiser, jscpd, knip);
+ *   • the existing analyzer runner (`runCodeAnalysis`: the import graph, jscpd, knip);
  *   • the repo map's file reference graph (`@builderforce/code/graph`), read through the
  *     surface's own `repoRead` and fed in as `repoGraph`, so in-process graphs carry the
  *     `references` edges the API builds for linked repositories.

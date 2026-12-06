@@ -7,11 +7,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CodeAnalysisSnapshot } from './codeAnalysis.js';
 import { createAnalyzeCodebaseTool, setBundledAnalyzers } from './codeAnalysisTool.js';
-import { jscpdFindings, knipFindings, dependencyCruiserFindings } from './delta/adapters/index.js';
+import { jscpdFindings, knipFindings, importGraphFindings } from './delta/adapters/index.js';
 import { okResult } from './delta/adapters/analyzer.js';
 import type { L3CacheEntry } from './delta/adapters/l3Cache.js';
 
-const ENTRIES = { 'dependency-cruiser': '/ext/dc/bin/dc.mjs', jscpd: '/ext/jscpd/bin/jscpd', knip: '/ext/knip/bin/knip.js' };
+const ENTRIES = { 'import-graph': '/ext/dc/bin/dc.mjs', jscpd: '/ext/jscpd/bin/jscpd', knip: '/ext/knip/bin/knip.js' };
 const dependency = { modules: [{ source: 'src/a.ts', dependencies: [{ resolved: 'src/b.ts', circular: true, cycle: ['src/a.ts', 'src/b.ts'] }] }, { source: 'src/b.ts', dependencies: [] }] };
 const duplicates = { duplicates: [{ fragment: 'x = 1;', firstFile: { name: 'src/a.ts', start: 1 }, secondFile: { name: 'src/b.ts', start: 1 } }] };
 const unused = { files: ['src/dead.ts'], issues: [] };
@@ -27,8 +27,8 @@ function binding(seed: Record<string, L3CacheEntry> = {}) {
       cache: { get: async (key: string) => store.get(key), put: async (key: string, entry: L3CacheEntry) => { puts.push(key); store.set(key, entry); } },
       keyOf: async (tool: string) => `key:${tool}`,
       ignored: async () => ['dist'],
-      toResult: (tool: 'dependency-cruiser' | 'jscpd' | 'knip', version: string, raw: unknown) => okResult(tool, version,
-        tool === 'jscpd' ? jscpdFindings(raw, '.', 'after') : tool === 'knip' ? knipFindings(raw, 'after') : dependencyCruiserFindings(raw, '.', 'after')),
+      toResult: (tool: 'import-graph' | 'jscpd' | 'knip', version: string, raw: unknown) => okResult(tool, version,
+        tool === 'jscpd' ? jscpdFindings(raw, '.', 'after') : tool === 'knip' ? knipFindings(raw, 'after') : importGraphFindings(raw, '.', 'after')),
     },
   };
 }
@@ -46,7 +46,7 @@ describe('analyze_codebase with THE L3 cache', () => {
     const commands: string[] = [];
     const result = await createAnalyzeCodebaseTool({ l3: b.l3 }).execute({}, caps(commands));
     expect((result.data.snapshot as CodeAnalysisSnapshot).tools.map((t) => t.status)).toEqual(['complete', 'complete', 'complete']);
-    expect(b.puts.sort()).toEqual(['key:dependency-cruiser', 'key:jscpd', 'key:knip']);
+    expect(b.puts.sort()).toEqual(['key:import-graph', 'key:jscpd', 'key:knip']);
     const jscpd = b.store.get('key:jscpd')!;
     expect(jscpd.raw).toEqual(duplicates);
     expect(jscpd.result).toMatchObject({ tool: 'jscpd', status: 'ok' });

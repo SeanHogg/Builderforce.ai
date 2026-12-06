@@ -13,7 +13,7 @@ describe('the view reads these codes (knowledge-graph-view `compareReasons.ts`, 
 
 describe('knowledgeMeasuredWith (PRD 41 §C9)', () => {
     it('states the analyzers only for a code-pack review that runs them', () => {
-        expect(knowledgeMeasuredWith(['code']).toolVersions).toMatchObject({ knip: expect.any(String), jscpd: expect.any(String), 'dependency-cruiser': expect.any(String) });
+        expect(knowledgeMeasuredWith(['code']).toolVersions).toMatchObject({ knip: expect.any(String), jscpd: expect.any(String), 'import-graph': expect.stringContaining('+oxc-') });
         expect(knowledgeMeasuredWith(['docs']).toolVersions).toEqual({});
         expect(knowledgeMeasuredWith(['code'], { analyzers: false }).toolVersions).toEqual({});
     });

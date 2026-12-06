@@ -2,7 +2,7 @@
  * knowledge/codeAnalyzers.ts — the code pack's `AnalyzerPort` (PRD 38 §4.5).
  *
  * The analyzers are NOT run here and never re-implemented: the host's `run` executes the
- * existing runner (`analyze_codebase` — dependency-cruiser, jscpd, knip — through the
+ * existing runner (`analyze_codebase` — the import graph, jscpd, knip — through the
  * surface's shell capability, cached per sha by the host; on web hosts it returns the last
  * uploaded snapshot) and, where it has one, the repo map's serialized file graph. This
  * port only converts that output into root-level `Extracted`.
@@ -44,7 +44,7 @@ export function codeAnalyzers(deps: CodeAnalyzersDeps): AnalyzerPort {
 
 /**
  * Runs the existing `analyze_codebase` runner on a surface with a shell, with the layer
- * rules handed to dependency-cruiser when `partitions` is given. The snapshot, or null
+ * rules handed to the import graph when `partitions` is given. The snapshot, or null
  * when the runner refused the scope.
  */
 export async function runCodeAnalysis(

@@ -13,7 +13,7 @@ import { memberPath } from '../engine/findingFacts.js';
 /** Kind → the `ComparabilityMeta.tools` names whose version gates it (registry data). */
 export const FACT_FINDING_KINDS: Readonly<Record<string, readonly string[]>> = {
     'clone-group': ['clone-group', 'jscpd'],
-    cycle: ['cycle', 'dependency-cruiser'],
+    cycle: ['cycle', 'import-graph'],
     'god-module': ['god-module'],
     'partition-violation': ['partition-violation'],
     'unused-dependency': ['unused-dependency', 'knip'],

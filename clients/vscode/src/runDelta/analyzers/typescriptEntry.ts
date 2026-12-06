@@ -1,6 +1,6 @@
 /**
  * The `tsc` the VSIX bundles beside its analyzers (PRD 41 A3: `typescript@<pin>`, installed into the same
- * `out/analyzers/node_modules` as dependency-cruiser and knip, `bundledAnalyzers.ts`). Found from any registered
+ * `out/analyzers/node_modules` as jscpd and knip, `bundledAnalyzers.ts`). Found from any registered
  * analyzer entry's `node_modules`; used only when it is installed at the pinned version, so the version the delta
  * reports is the one that ran.
  */

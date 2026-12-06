@@ -35,7 +35,7 @@ export const l3CacheKey = (k: L3CacheKeyParts): string =>
 
 export interface L3CacheEntry {
   result: AnalyzerRunResult;
-  /** The tool's raw report (jscpd / knip / dependency-cruiser JSON), when the writer had it. */
+  /** The tool's raw report (jscpd / knip / import-graph JSON), when the writer had it. */
   raw?: unknown;
 }
 

@@ -28,7 +28,7 @@ function binding(verdicts: Record<string, L3Verdict> = {}) {
       },
       keyOf: async (tool: string) => `key:${tool}`,
       ignored: async () => [] as string[],
-      toResult: (tool: 'dependency-cruiser' | 'jscpd' | 'knip', version: string) => okResult(tool, version, []),
+      toResult: (tool: 'import-graph' | 'jscpd' | 'knip', version: string) => okResult(tool, version, []),
     },
   };
 }
@@ -43,7 +43,7 @@ const caps = (commands: string[], knip: string | Error) => ({
           if (knip instanceof Error) throw knip;
           return { ok: true, exitCode: 0, stdout: knip };
         }
-        return { ok: true, exitCode: 0, stdout: command.includes('dependency-cruiser') ? JSON.stringify(dependency) : '' };
+        return { ok: true, exitCode: 0, stdout: command.includes('import-graph') ? JSON.stringify(dependency) : '' };
       },
     },
     repoRead: { readFile: async () => ({ ok: true, content: JSON.stringify(duplicates) }) },
