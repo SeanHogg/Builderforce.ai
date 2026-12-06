@@ -19,6 +19,7 @@
  */
 import { resolveGitApiFlavor, type GitApiFlavor } from './gitProxy';
 import { encodePathSegments, resolveRepoApiTarget } from './repoApiTarget';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 const SUPPORTED: ReadonlySet<string> = new Set(['github', 'gitlab', 'bitbucket']);
 
@@ -370,7 +371,7 @@ export async function listBranchCommits(input: ListBranchCommitsInput): Promise<
       return { ok: false, code: 'provider_error', reason: `${input.provider} ${res.status}: ${text.slice(0, 200)}` };
     }
 
-    const body = await res.json().catch(() => null);
+    const body = await readJsonResponse(res);
     const pageCommits = parseBranchCommits(input.provider, body);
     // De-duplicate across pages: a branch that gains a commit mid-listing shifts
     // every later page by one, which would otherwise double-count a commit and

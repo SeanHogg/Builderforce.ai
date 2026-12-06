@@ -1,38 +1,16 @@
 /**
- * Agent-host heartbeat write throttle.
+ * Agent-host heartbeat write helpers.
  *
- * Every connected host PATCHes `/api/agent-hosts/:id/heartbeat` on a short cadence
- * (RelayHeartbeat in agent-runtime). Writing `agent_hosts` on every beat was a
- * steady UPDATE stream per host for a column whose only reader asks "within the
- * last `AGENT_HOST_STALE_MS` (domain/agentHost/onlineStatus)?". So a beat writes
- * only when it would change something a reader can see:
- *   - `last_seen_at` is older than {@link HEARTBEAT_WRITE_THROTTLE_MS}, or
- *   - the reported capabilities / machine profile differ from the last ones written.
- *
- * The throttle is bound to the online threshold, not picked freely: with the
- * runtime's {@link HEARTBEAT_EXPECTED_CADENCE_MS} cadence, the first beat at or past
- * the throttle writes, and one dropped beat adds another cadence. Both
- * together must stay inside the staleness window, or a live host would flicker
- * offline (and stage dispatch would skip it) on a single lost request. The
- * test pins that relation so neither constant can drift past it.
+ * Liveness is the relay DO's (`agentHostPresence`); a heartbeat writes `agent_hosts`
+ * only when its capabilities / machine profile differ from the last ones written
+ * ({@link heartbeatPayloadChanged}). {@link throttledWriteDue} is the shared throttle
+ * rule used by the other heartbeat writers.
  */
 import type { CacheEnv } from '../../infrastructure/cache/readThroughCache';
 import { peekCached, setCached } from '../../infrastructure/cache/readThroughCache';
 
-/** The runtime's heartbeat cadence (agent-runtime RelayHeartbeat). Older runtimes beat
- *  every 5 min; at that cadence the throttle below writes every second beat. */
-export const HEARTBEAT_EXPECTED_CADENCE_MS = 4 * 60_000;
-
-/** Skip the row write while `last_seen_at` is younger than this. */
-export const HEARTBEAT_WRITE_THROTTLE_MS = 7 * 60_000;
-
-/** Worst-case `last_seen_at` age for a live host: the first beat at or past the
- *  throttle is the one that writes, plus one dropped beat. Must stay below
- *  `AGENT_HOST_STALE_MS` (domain/agentHost/onlineStatus) — asserted in
- *  heartbeatThrottle.test.ts. 4-min cadence: writes every 8 min, worst case 12. */
-export function heartbeatWorstCaseAgeMs(cadenceMs: number = HEARTBEAT_EXPECTED_CADENCE_MS): number {
-  return Math.ceil(HEARTBEAT_WRITE_THROTTLE_MS / cadenceMs) * cadenceMs + cadenceMs;
-}
+/** In-process (L1) lifetime of the last-write record. */
+const STATE_L1_TTL_MS = 7 * 60_000;
 
 /** How long the last-write record is remembered. Long, because a beat rewrites it each
  *  time the row is written — a miss just costs one extra row write. */
@@ -81,24 +59,6 @@ export function throttledWriteDue(args: {
   return args.changed === true;
 }
 
-/** Pure decision: must this beat write the row? */
-export function heartbeatWriteDue(args: {
-  /** The remembered last write; null = unknown (cache miss ⇒ write). */
-  state: HeartbeatState | null;
-  /** This beat's payload fingerprint; null = liveness only. */
-  fingerprint: string | null;
-  now?: number;
-}): boolean {
-  return throttledWriteDue({
-    lastWrittenAtMs: args.state ? args.state.writtenAtMs : null,
-    throttleMs: HEARTBEAT_WRITE_THROTTLE_MS,
-    // A liveness-only beat has nothing else to write; a payload that differs from the
-    // last written one is a change a reader can see.
-    changed: args.fingerprint !== null && args.fingerprint !== args.state?.fingerprint,
-    ...(args.now != null ? { now: args.now } : {}),
-  });
-}
-
 /**
  * Does this beat carry a payload (capabilities / machine profile) that differs from the last
  * one written? The ONLY thing a beat may still write to core: liveness is the relay DO's
@@ -127,6 +87,6 @@ export async function rememberHeartbeatWrite(
     env,
     heartbeatStateCacheKey(agentHostId),
     { fingerprint: fingerprint ?? previous?.fingerprint ?? null, writtenAtMs: now },
-    { kvTtlSeconds: STATE_KV_TTL_SECONDS, l1TtlMs: HEARTBEAT_WRITE_THROTTLE_MS },
+    { kvTtlSeconds: STATE_KV_TTL_SECONDS, l1TtlMs: STATE_L1_TTL_MS },
   );
 }

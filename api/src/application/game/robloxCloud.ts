@@ -17,6 +17,7 @@
  */
 
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 const OPEN_CLOUD_ORIGIN = 'https://apis.roblox.com';
 
@@ -85,7 +86,7 @@ export async function publishRobloxPlace(
     return { ok: false, status: response.status, error: describeFailure(response.status, body) };
   }
 
-  const payload = (await response.json().catch(() => null)) as { versionNumber?: number } | null;
+  const payload = await readJsonResponse<{ versionNumber?: number }>(response);
   return {
     ok: true,
     versionNumber: Number(payload?.versionNumber ?? 0),

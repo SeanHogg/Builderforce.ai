@@ -30,11 +30,10 @@ import { buildRuntimeService } from '../../buildRuntimeService';
 import { projectManagerConfigs, tasks } from '../../infrastructure/database/schema';
 import { TaskStatus } from '../../domain/shared/types';
 import { notSystemTask } from '../task/taskScope';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 import { getEffectiveManagerPolicy } from '../manager/managerPolicyStore';
 import { createPassBudget, type PassBudget } from '../manager/passBudget';
 import type { EffectiveManagerPolicy } from '../manager/managerPolicy';
-import { runBoundedPool } from '../runtime/boundedPool';
 import {
   createTickDispatchBudget, tenantDispatchReserver,
   type DispatchReserver, type TickDispatchBudget,
@@ -184,34 +183,33 @@ export async function runPrConductSweep(
   const result: PrConductSweepResult = { projects: projects.length, worked: 0, considered: 0, conducted: 0, dispatched: 0, notReached: 0 };
 
   const startedAt = Date.now();
-  const pool = await runBoundedPool(
+  const pool = await eachRow(
     projects,
-    { limit: MAX_CONCURRENT_PROJECT_QUEUES, deadlineAt: startedAt + PR_CONDUCT_SWEEP_BUDGET_MS },
+    {
+      source: 'application/repos/prConductSweep.ts',
+      operation: 'runPrConductSweep',
+      describe: (p) => ({ logMessage: `project=${p.projectId} tenant=${p.tenantId} failed`, details: { projectId: p.projectId, tenantId: p.tenantId } }),
+      concurrency: MAX_CONCURRENT_PROJECT_QUEUES,
+      deadlineAt: startedAt + PR_CONDUCT_SWEEP_BUDGET_MS,
+    },
     async (p) => {
-      try {
-        if (!budget.hasRoom(p.tenantId)) return;
-        const policy = await getEffectiveManagerPolicy(db, p.tenantId, p.projectId, env);
-        if (!policy.enabled) return;
-        const one = await runPrConductForProject(env, db, runtimeService, {
-          tenantId: p.tenantId, projectId: p.projectId, policy,
-          runs: tenantDispatchReserver(budget, p.tenantId),
-          batchSize: opts.batchSize,
-        });
-        result.worked += 1;
-        result.considered += one.considered;
-        result.conducted += one.conducted;
-        result.dispatched += one.dispatched;
-      } catch (err) {
-        reportCaughtError(err, {
-          source: 'application/repos/prConductSweep.ts', operation: 'runPrConductSweep',
-          context: { logMessage: `project=${p.projectId} tenant=${p.tenantId} failed`, details: err },
-        });
-      }
+      if (!budget.hasRoom(p.tenantId)) return;
+      const policy = await getEffectiveManagerPolicy(db, p.tenantId, p.projectId, env);
+      if (!policy.enabled) return;
+      const one = await runPrConductForProject(env, db, runtimeService, {
+        tenantId: p.tenantId, projectId: p.projectId, policy,
+        runs: tenantDispatchReserver(budget, p.tenantId),
+        batchSize: opts.batchSize,
+      });
+      result.worked += 1;
+      result.considered += one.considered;
+      result.conducted += one.conducted;
+      result.dispatched += one.dispatched;
     },
   );
-  result.notReached = pool.notReached;
+  result.notReached = pool.notReached ?? 0;
   // Projects are started in order, so the last one STARTED is the resume point.
-  const reached = projects[pool.started - 1];
+  const reached = projects[(pool.started ?? 0) - 1];
   if (reached) await saveRotationCursor(env, CONDUCT_PROJECT_CURSOR_KEY, reached.projectId);
   return result;
 }

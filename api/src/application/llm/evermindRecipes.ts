@@ -26,6 +26,7 @@ import {
   setProjectEvermindTeacher,
   setProjectEvermindInference,
 } from './projectEvermind';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 /** The canonical recipe ids. Kept in lockstep with `frontend/src/lib/evermindRecipes.ts`. */
 export const EVERMIND_RECIPE_IDS = ['coding', 'assistant', 'docs', 'seed-published', 'blank'] as const;
@@ -127,7 +128,7 @@ export async function seedProjectEvermindFromPublished(
   const modelBlob = await modelObj.arrayBuffer();
   const verdict = EvermindModelPackage.fromBlob(modelBlob).validate();
   if (!verdict.ok) throw new SeedFromPublishedError('malformed', `invalid .evermind artifact: ${verdict.errors.join('; ')}`);
-  const tokenizer = (await tokObj.json().catch(() => null)) as { vocab?: unknown; merges?: unknown } | null;
+  const tokenizer = await readJsonResponse<{ vocab?: unknown; merges?: unknown }>(tokObj);
   if (!tokenizer || typeof tokenizer.vocab !== 'object' || !Array.isArray(tokenizer.merges)) {
     throw new SeedFromPublishedError('malformed', 'published model tokenizer is malformed');
   }

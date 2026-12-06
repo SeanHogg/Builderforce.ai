@@ -3,6 +3,7 @@
  * Provider APIs keep credentials server-side and preserve the PR/branch identity.
  */
 import { buildGitApiBaseUrl } from './gitProxy';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 export interface UpdatePullRequestBranchInput {
   provider: string;
@@ -53,7 +54,7 @@ export async function updatePullRequestBranch(
     : url.replace(/\/update-branch$/, '');
   const detailRes = await fetch(detailUrl, { headers }).catch(() => null);
   if (detailRes?.ok) {
-    const detail = await detailRes.json().catch(() => null) as Record<string, unknown> | null;
+    const detail = await readJsonResponse(detailRes) as Record<string, unknown> | null;
     if (input.provider === 'gitlab') {
       if (detail?.rebase_in_progress === true) return { ok: true, updated: true };
       if (detail?.has_conflicts === true || (typeof detail?.merge_error === 'string' && detail.merge_error.length > 0)) {
@@ -74,7 +75,7 @@ export async function updatePullRequestBranch(
       if (state === 'unknown' || state == null) {
         const retryRes = await fetch(detailUrl, { headers }).catch(() => null);
         if (retryRes?.ok) {
-          const retry = await retryRes.json().catch(() => null) as Record<string, unknown> | null;
+          const retry = await readJsonResponse(retryRes) as Record<string, unknown> | null;
           if (retry?.mergeable_state != null) state = retry.mergeable_state;
         }
       }

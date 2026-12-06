@@ -15,6 +15,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  */
 import { resolveRepoApiTarget } from './repoApiTarget';
 import { resolvePrHeadSha } from './resolvePrHeadSha';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 export type MergeMethod = 'squash' | 'merge' | 'rebase';
 
@@ -167,7 +168,7 @@ export async function mergePullRequest(input: MergePrInput): Promise<MergePrResu
   if (!res) return { ok: false, code: 'provider_error', reason: 'merge request failed (network)' };
 
   if (res.ok) {
-    const body = await res.json().catch(() => null);
+    const body = await readJsonResponse(res);
     return { ok: true, ...parseMergeSuccess(input.provider, body) };
   }
 

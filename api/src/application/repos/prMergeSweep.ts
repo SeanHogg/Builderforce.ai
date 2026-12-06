@@ -60,7 +60,7 @@ import { mergeRecordedPullRequest, updateRecordedPullRequestBranch } from './mer
 import { mergeQueueOptInOn } from './mergeQueueOptIn';
 import { pollPrCiStatus, pollPrLineStats, isNetDestructiveDiff } from './pollPrCiStatus';
 import { routeLaneEntry } from '../swimlane/laneEntryTrigger';
-import { runBoundedPool } from '../runtime/boundedPool';
+import { eachRow, reportedStep } from '../operations/eachRow';
 import {
   createTickDispatchBudget, tenantDispatchReserver,
   type DispatchReserver, type TickDispatchBudget,
@@ -419,10 +419,11 @@ async function runPrMergeQueueBody(
   // PRD 48 §4.6 — a PR bound to a person's LIVE merge grant belongs to the granted cohort, not this
   // queue: the base sync and conflict recovery below would move its head off the granted commit and
   // void the grant. A failed read is reported and the queue proceeds without the skip.
-  const grantBound = await prsBoundToLiveGrants(db, tenantId, openPrs.map((pr) => pr.id)).catch((error) => {
-    reportCaughtError(error, { source: 'application/repos/prMergeSweep.ts', operation: 'prsBoundToLiveGrants', context: { tenantId, projectId } });
-    return new Set<string>();
-  });
+  const grantBound = await reportedStep(
+    { source: 'application/repos/prMergeSweep.ts', operation: 'prsBoundToLiveGrants', context: { tenantId, projectId } },
+    () => prsBoundToLiveGrants(db, tenantId, openPrs.map((pr) => pr.id)),
+    new Set<string>(),
+  );
   const queue = planMergeQueue(openPrs.filter((pr) => !grantBound.has(pr.id)), {
     hasActiveRun: (pr) => pr.taskId != null && activePrTaskIds.has(pr.taskId),
     requireGreen: policy.prMergePolicy === 'on_green',
@@ -780,33 +781,32 @@ export async function runPrMergeSweep(
     queued: 0, retired: 0, notReached: 0, grantedMerged: granted.merged, grantedHeld: granted.held,
   };
 
-  const pool = await runBoundedPool(
+  const pool = await eachRow(
     projects,
-    { limit: MAX_CONCURRENT_PROJECT_QUEUES, deadlineAt: startedAt + PR_MERGE_SWEEP_BUDGET_MS },
+    {
+      source: 'application/repos/prMergeSweep.ts',
+      operation: 'runPrMergeSweep',
+      describe: (p) => ({ logMessage: `project=${p.projectId} tenant=${p.tenantId} failed`, details: { projectId: p.projectId, tenantId: p.tenantId } }),
+      concurrency: MAX_CONCURRENT_PROJECT_QUEUES,
+      deadlineAt: startedAt + PR_MERGE_SWEEP_BUDGET_MS,
+    },
     async (p) => {
-      try {
-        // A tenant that already spent its tick budget elsewhere gets no further
-        // platform-initiated runs. Checked per project because one tenant can own many.
-        if (!budget.hasRoom(p.tenantId)) return;
-        const policy = await getEffectiveManagerPolicy(db, p.tenantId, p.projectId, env);
-        if (!policy.enabled) return;
-        const one = await runPrMergeForProject(env, db, runtimeService, {
-          tenantId: p.tenantId, projectId: p.projectId, policy,
-          runs: tenantDispatchReserver(budget, p.tenantId),
-        });
-        result.worked += 1;
-        result.merged += one.merged;
-        result.dispatched += one.dispatched;
-        result.queued += one.queue?.queued ?? 0;
-        result.retired += one.queue?.retired ?? 0;
-      } catch (err) {
-        reportCaughtError(err, {
-          source: 'application/repos/prMergeSweep.ts', operation: 'runPrMergeSweep',
-          context: { logMessage: `project=${p.projectId} tenant=${p.tenantId} failed`, details: err },
-        });
-      }
+      // A tenant that already spent its tick budget elsewhere gets no further
+      // platform-initiated runs. Checked per project because one tenant can own many.
+      if (!budget.hasRoom(p.tenantId)) return;
+      const policy = await getEffectiveManagerPolicy(db, p.tenantId, p.projectId, env);
+      if (!policy.enabled) return;
+      const one = await runPrMergeForProject(env, db, runtimeService, {
+        tenantId: p.tenantId, projectId: p.projectId, policy,
+        runs: tenantDispatchReserver(budget, p.tenantId),
+      });
+      result.worked += 1;
+      result.merged += one.merged;
+      result.dispatched += one.dispatched;
+      result.queued += one.queue?.queued ?? 0;
+      result.retired += one.queue?.retired ?? 0;
     },
   );
-  result.notReached = pool.notReached;
+  result.notReached = pool.notReached ?? 0;
   return result;
 }

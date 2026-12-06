@@ -6,7 +6,8 @@
 import { and, eq } from 'drizzle-orm';
 import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 import { recordCloudToolEvent } from './cloudAgentEngine';
-import { deliverWithinClaimWindow } from './hostClaimWindow';
+import { deliverWithinClaimWindow, HOST_CLAIM_WINDOW_MS } from './hostClaimWindow';
+import { MANAGED_HOST_WAKE_WAIT_MS, wakeManagedAgentHost } from '../agentHost/wakeManagedAgentHost';
 import type { ResolvedArtifacts } from '../../domain/shared/types';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -50,12 +51,22 @@ export async function dispatchToAgentHost(
   onRejected?: (reason: string) => void,
 ): Promise<boolean> {
   if (!env.AGENT_HOST_RELAY) return false;
-  const stub = env.AGENT_HOST_RELAY.get(env.AGENT_HOST_RELAY.idFromName(String(agentHostId)));
-  const response = await stub.fetch('https://relay.internal/dispatch', {
+  const relay = env.AGENT_HOST_RELAY;
+  const send = () => relay.get(relay.idFromName(String(agentHostId))).fetch('https://relay.internal/dispatch', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(message),
   });
+  let response = await send();
+  // 409 = no host socket attached. A managed host may just be asleep: wake it (the ONE
+  // wake, a no-op for an unmanaged host) and, once it has attached, deliver again.
+  if (response.status === 409) {
+    const woken = await wakeManagedAgentHost(env, agentHostId).catch(reportedFallback(
+      { managed: false, woke: false, online: false },
+      { source: 'application/runtime/hostDelivery.ts', operation: 'wakeManagedAgentHost', context: { agentHostId } },
+    ));
+    if (woken.online) response = await send();
+  }
   if (response.status === 400) {
     const body = await response.json().catch(reportedFallback(null, { source: 'application/runtime/hostDelivery.ts', operation: 'parseDispatchRejection', context: { agentHostId } })) as { error?: unknown } | null;
     onRejected?.(typeof body?.error === 'string' ? body.error : 'frame_rejected');
@@ -122,7 +133,9 @@ export async function deliverToPinnedHosts(
         result: `The agent host relay rejected the dispatch frame (${reason}); the run falls back to the cloud.`,
       }).catch((error) => reportCaughtError(error, { source: 'application/runtime/hostDelivery.ts', operation: 'deliverToPinnedHosts', context: { logMessage: '[runtime-dispatch] frame-rejection telemetry failed', details: { tenantId, executionId, error } } })));
     }),
-    { onTimeout: () => withdrawFromAgentHost(env as DispatchEnv, targetId, executionId), waitUntil },
+    // The window also covers waking a sleeping managed host (bounded attach wait). An offline
+    // unmanaged host answers 409 at once, so it never spends the extra time.
+    { windowMs: HOST_CLAIM_WINDOW_MS + MANAGED_HOST_WAKE_WAIT_MS, onTimeout: () => withdrawFromAgentHost(env as DispatchEnv, targetId, executionId), waitUntil },
   )));
   return acks.some(Boolean);
 }

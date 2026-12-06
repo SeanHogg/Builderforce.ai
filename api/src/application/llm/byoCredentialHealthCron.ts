@@ -1,4 +1,3 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
  * Daily BYO credential sweep — proactively verifies every tenant's connected model
  * provider and tells its admins the first time one stops working.
@@ -40,7 +39,7 @@ import type { Env } from '../../env';
 import { notifyBrokenProviders } from './byoCredentialAlerting';
 import { BATCH_SIZES } from '../operations/batchSizes';
 import type { ByoCredentialAlertRow } from '../../infrastructure/email/EmailService';
-import { mapWithConcurrency } from '../runtime/boundedPool';
+import { eachRow } from '../operations/eachRow';
 import { probeTenantByoProviders, probeTenantOpenRouterConnections } from './byoCredentialHealth';
 
 /** How many tenants are probed concurrently. Each tenant's probes are sequential, so this
@@ -157,11 +156,18 @@ export async function runByoCredentialHealthCron(
     console.warn(`tenant list truncated at ${limit} — ${all.length - limit}+ tenants NOT probed this run`);
   }
 
-  const results = await mapWithConcurrency(tenantIds, TENANT_CONCURRENCY, (tenantId) =>
-    runByoCredentialHealthForTenant(env, tenantId).catch((err) => {
-      reportCaughtError(err, { source: "application/llm/byoCredentialHealthCron.ts", operation: "results", context: { logMessage: `tenant=${tenantId} failed`, details: err } });
-      return { providersProbed: 0, newlyBroken: 0, recovered: 0, emailed: 0 };
-    }));
+  // A tenant that fails is reported and contributes nothing to the totals.
+  const results: Array<Awaited<ReturnType<typeof runByoCredentialHealthForTenant>>> = [];
+  await eachRow(
+    tenantIds,
+    {
+      source: 'application/llm/byoCredentialHealthCron.ts',
+      operation: 'results',
+      describe: (tenantId) => ({ logMessage: `tenant=${tenantId} failed` }),
+      concurrency: TENANT_CONCURRENCY,
+    },
+    async (tenantId) => { results.push(await runByoCredentialHealthForTenant(env, tenantId)); },
+  );
 
   const summary: ByoHealthSweepSummary = {
     tenantsProbed: tenantIds.length,

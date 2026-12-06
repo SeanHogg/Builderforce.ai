@@ -16,6 +16,7 @@ import {
   RepoSourceError,
   decodeBase64Utf8,
 } from './repoSourceBase';
+import { readJsonResponse } from '../../shared/readJsonResponse';
 
 interface GhRepo { default_branch?: string }
 interface GhTreeNode { path?: string; type?: string; size?: number; sha?: string }
@@ -65,7 +66,7 @@ export class GitHubRepoSource implements RepoSource {
   private async get<T>(path: string): Promise<{ ok: boolean; status: number; body: T | null }> {
     const res = await this.fetchFn(`${this.base}${path}`, { headers: this.headers });
     if (!res.ok) return { ok: false, status: res.status, body: null };
-    const body = (await res.json().catch(() => null)) as T | null;
+    const body = await readJsonResponse<T>(res);
     return { ok: true, status: res.status, body };
   }
 

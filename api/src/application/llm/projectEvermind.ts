@@ -45,6 +45,7 @@ import { tierRecallByChat } from './evermindChatTiering';
 import type { RecordedSkipReason } from './evermindTeacher';
 import type { EvermindCoherenceAssessment } from '@seanhogg/builderforce-memory/evermind';
 import { codingEvalFromRow, evermindQualifiesForCoding, type EvermindCodingEval, type EvermindCodingGate } from './evermindCodingGate';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 /** R2 key prefix under which per-project Evermind model versions live. */
 export const PROJECT_EVERMIND_ROOT = 'evermind/project';
@@ -1394,7 +1395,7 @@ async function dispatchProjectEvermindRecall(
       body: JSON.stringify({ query }),
     });
     if (!res.ok) return null;
-    const body = (await res.json().catch(() => null)) as { matches?: unknown; method?: unknown } | null;
+    const body = await readJsonResponse<{ matches?: unknown; method?: unknown }>(res);
     if (!body || !Array.isArray(body.matches)) return null;
     const matches = body.matches.filter(
       (m): m is { id: number; score: number } =>

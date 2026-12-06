@@ -44,6 +44,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { resolveGitApiFlavor } from './gitProxy';
 import { resolveRepoApiTarget, type RepoApiTarget } from './repoApiTarget';
 import { createPullRequest } from './createPullRequest';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 export interface RevertMergedPrInput {
   provider: string;
@@ -82,13 +83,13 @@ function headers(token: string): Record<string, string> {
 async function getJson(url: string, token: string): Promise<{ status: number; body: unknown } | null> {
   const res = await fetch(url, { headers: headers(token) }).catch(() => null);
   if (!res) return null;
-  return { status: res.status, body: res.ok ? await res.json().catch(() => null) : await res.text().catch(() => '') };
+  return { status: res.status, body: res.ok ? await readJsonResponse(res) : await res.text().catch(() => '') };
 }
 
 async function postJson(url: string, token: string, body: unknown): Promise<{ status: number; ok: boolean; body: unknown } | null> {
   const res = await fetch(url, { method: 'POST', headers: headers(token), body: JSON.stringify(body) }).catch(() => null);
   if (!res) return null;
-  return { status: res.status, ok: res.ok, body: res.ok ? await res.json().catch(() => null) : await res.text().catch(() => '') };
+  return { status: res.status, ok: res.ok, body: res.ok ? await readJsonResponse(res) : await res.text().catch(() => '') };
 }
 
 const fail = (code: Exclude<RevertMergedPrResult, { ok: true }>['code'], reason: string): RevertMergedPrResult =>
@@ -371,7 +372,7 @@ async function bitbucketChangedPaths(
   const url = `${api.repoBase}/diffstat/${encodeURIComponent(to)}..${encodeURIComponent(from)}?pagelen=100`;
   const res = await fetch(url, { headers: headers(token) }).catch(() => null);
   if (!res || !res.ok) return null;
-  const body = (await res.json().catch(() => null)) as {
+  const body = (await readJsonResponse(res)) as {
     values?: Array<{ new?: { path?: string } | null; old?: { path?: string } | null }>;
   } | null;
   if (!body || !Array.isArray(body.values)) return null;
@@ -384,7 +385,7 @@ async function bitbucketChangedPaths(
 async function bitbucketBranchHead(api: RepoApiTarget, branch: string, token: string): Promise<string | null> {
   const res = await fetch(`${api.branches()}/${encodeURIComponent(branch)}`, { headers: headers(token) }).catch(() => null);
   if (!res || !res.ok) return null;
-  const body = (await res.json().catch(() => null)) as { target?: { hash?: string } } | null;
+  const body = (await readJsonResponse(res)) as { target?: { hash?: string } } | null;
   return body?.target?.hash ?? null;
 }
 

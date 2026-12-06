@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 /**
  * runQaExplorationSweep — the scheduler half of the Agentic Tester.
  *
@@ -55,14 +55,18 @@ export async function runQaExplorationSweep(env: Env, db: Db = buildDatabase(env
   let rearmed = 0;
   const heatmap = new QaHeatmapService(db, env);
 
-  for (const s of due) {
+  await eachRow(due, {
+    source: 'application/qa/runQaExplorationSweep.ts',
+    operation: 'runQaExplorationSweep',
+    describe: (s) => ({ logMessage: `[qa-sweep] schedule ${s.id} failed` }),
+  }, async (s) => {
     // A malformed cron can't be re-armed: the kind disables just this row (null next_run_at
     // counts as due, so leaving it enabled would retry it every pass) and the sweep moves on.
     const armed = armNextRun(QA_SCHEDULES, s.cron, s.timezone, now, 'application/qa/runQaExplorationSweep.ts');
     const recordResult = (lastStatus: string) => rearmSchedule(db, QA_SCHEDULES, s, { now, armed, set: { lastStatus } });
     if (armed.invalid) {
       await recordResult('invalid_cron');
-      continue;
+      return;
     }
     let lastStatus = 'enqueued';
     try {
@@ -111,13 +115,13 @@ export async function runQaExplorationSweep(env: Env, db: Db = buildDatabase(env
       }
     } catch (err) {
       lastStatus = 'error';
-      reportCaughtError(err, { source: "application/qa/runQaExplorationSweep.ts", operation: "runQaExplorationSweep", context: { logMessage: `[qa-sweep] schedule ${s.id} failed`, details: err } });
+      throw err; // reported by eachRow, after the watermark below has advanced
+    } finally {
+      // Re-arm from the cron expression (an unsatisfiable one retries in a day).
+      await recordResult(lastStatus);
+      rearmed++;
     }
-
-    // Re-arm from the cron expression (an unsatisfiable one retries in a day).
-    await recordResult(lastStatus);
-    rearmed++;
-  }
+  });
 
   return { enqueued, rearmed };
 }

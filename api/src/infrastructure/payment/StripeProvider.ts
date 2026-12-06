@@ -64,6 +64,8 @@ function billingQuantity(raw: unknown): number {
 interface StripeConfig {
   secretKey: string;
   webhookSecret: string;
+  /** Stripe Tax on every hosted checkout (`stripeTaxEnabled`). */
+  taxEnabled?: boolean;
   /** Pro plan flat-rate price IDs */
   priceProMonthly: string;
   priceProYearly: string;
@@ -110,7 +112,13 @@ export class StripeProvider implements PaymentProvider {
     failure: string,
   ): Promise<StripeSession> {
     this.requireConfigured();
-    const params = checkoutSessionParams({ ...descriptor, customerEmail: opts.billingEmail ?? null, successUrl: opts.successUrl, cancelUrl: opts.cancelUrl });
+    const params = checkoutSessionParams({
+      ...descriptor,
+      customerEmail: opts.billingEmail ?? null,
+      successUrl: opts.successUrl,
+      cancelUrl: opts.cancelUrl,
+      automaticTax: this.config.taxEnabled === true,
+    });
     return this.stripePost<StripeSession>(
       'https://api.stripe.com/v1/checkout/sessions',
       params,
@@ -416,6 +424,7 @@ export class StripeProvider implements PaymentProvider {
       id: string;
       payment_status?: string;
       amount_total?: number;
+      total_details?: { amount_tax?: number } | null;
       currency?: string;
       payment_intent?: string | { id?: string } | null;
       subscription?: string | { id?: string } | null;
@@ -430,7 +439,8 @@ export class StripeProvider implements PaymentProvider {
     return {
       id: session.id,
       paymentStatus: session.payment_status ?? 'unpaid',
-      amountTotalCents: session.amount_total ?? 0,
+      // EXCLUDING tax: settlement compares and credits the price, never the tax Stripe added.
+      amountTotalCents: (session.amount_total ?? 0) - (session.total_details?.amount_tax ?? 0),
       currency: (session.currency ?? 'usd').toUpperCase(),
       paymentIntentId: typeof intent === 'string' ? intent : intent?.id ?? null,
       subscriptionId: typeof subscription === 'string' ? subscription : subscription?.id ?? null,

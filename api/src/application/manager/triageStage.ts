@@ -67,6 +67,7 @@ import {
 } from '../runtime/tickDispatchBudget';
 import { DAY_MS } from '../../domain/shared/time';
 import { loadSweepOwnedTickets } from '../repos/conductOwnership';
+import { BATCH_SIZES, TRIAGE_PROJECT_DISPATCH_SHARE } from '../operations/batchSizes';
 
 /**
  * How many stalled tickets one pass diagnoses in depth — the CEILING, not the schedule.
@@ -86,7 +87,7 @@ import { loadSweepOwnedTickets } from '../repos/conductOwnership';
  * pass with time to spare rather than the number every pass is held to. A tick that is
  * running late still sheds the stage cleanly and says so.
  */
-export const MAX_TRIAGE_PER_RUN = 60;
+export const { MAX_TRIAGE_PER_RUN } = BATCH_SIZES;
 
 /**
  * The slice of the pass budget this stage needs — structural, so `PassBudget` satisfies it
@@ -205,10 +206,9 @@ export function selectTriageBatch<T extends { task: { id: number }; idleMs: numb
  * workspace-wide worst case is unchanged — it was always 25 — so this widens what a busy
  * project may claim without widening what the workspace may spend.
  */
-export const TRIAGE_PROJECT_DISPATCH_SHARE = 0.4;
+export { TRIAGE_PROJECT_DISPATCH_SHARE };
 
-export const MAX_TRIAGE_DISPATCHES_PER_RUN =
-  Math.max(3, Math.ceil(MAX_TENANT_DISPATCHES_PER_TICK * TRIAGE_PROJECT_DISPATCH_SHARE));
+export const { MAX_TRIAGE_DISPATCHES_PER_RUN } = BATCH_SIZES;
 
 /**
  * Identifies the triage stage's per-pass CEILING PICTURE in the decision journal, so it

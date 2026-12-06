@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 import { isSelfOwnedApproval } from '../../domain/approval/selfOwned';
 /**
  * runApprovalExpirySweep — expire pending approvals past their deadline and alert.
@@ -64,21 +64,24 @@ export async function runApprovalExpirySweep(env: Env, db: Db): Promise<Approval
   }
 
   if (env.SLACK_APPROVAL_WEBHOOK_URL) {
-    for (const [, all] of byTenant) {
-      // A self-owned request (a step on someone's own desktop) is theirs alone; the team
-      // channel never hears about it, expired or not.
-      const list = all.filter((a) => !isSelfOwnedApproval(a.actionType));
-      if (list.length === 0) continue;
-      const lines = list.map((a) => `• *${a.actionType}* — ${a.description}`).join('\n');
-      // Best-effort: a webhook outage must not abort the sweep or leave the rows
-      // half-expired — the status change is already committed above.
-      await sendSlackNotification(
-        env.SLACK_APPROVAL_WEBHOOK_URL,
-        `:warning: *${list.length} approval request(s) expired without review:*\n${lines}`,
-      ).catch((error) => { /* notification is advisory; expiry already persisted */ 
-        reportCaughtError(error, { source: "application/approvals/runApprovalExpirySweep.ts", operation: "runApprovalExpirySweep" });
-      });
-    }
+    const webhookUrl = env.SLACK_APPROVAL_WEBHOOK_URL;
+    // Best-effort per tenant: a webhook outage must not abort the sweep or leave the rows
+    // half-expired — the status change is already committed above, so a failure is only reported.
+    await eachRow(
+      [...byTenant.values()],
+      { source: 'application/approvals/runApprovalExpirySweep.ts', operation: 'runApprovalExpirySweep' },
+      async (all) => {
+        // A self-owned request (a step on someone's own desktop) is theirs alone; the team
+        // channel never hears about it, expired or not.
+        const list = all.filter((a) => !isSelfOwnedApproval(a.actionType));
+        if (list.length === 0) return;
+        const lines = list.map((a) => `• *${a.actionType}* — ${a.description}`).join('\n');
+        await sendSlackNotification(
+          webhookUrl,
+          `:warning: *${list.length} approval request(s) expired without review:*\n${lines}`,
+        );
+      },
+    );
   }
 
   return { escalated: expired.length, tenants: byTenant.size };

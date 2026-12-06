@@ -1,4 +1,3 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { eachRow } from '../operations/eachRow';
 /**
  * Scheduled report dispatcher — the cron consumer that makes report_schedules
@@ -15,7 +14,8 @@ import { eachRow } from '../operations/eachRow';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { sendReportEmail } from '../../infrastructure/email/EmailService';
 import { sendTransactionalEmail } from '../email/sendEmail';
-import { rearmSchedule, selectDue } from '../schedule/dueSchedules';
+import { selectDue } from '../schedule/dueSchedules';
+import { rearmScheduleReported } from '../schedule/rearmScheduleReported';
 import { REPORT_SCHEDULES } from '../schedule/dueScheduleKinds';
 import type { Env } from '../../env';
 
@@ -114,14 +114,10 @@ export async function runDueReports(env: Env, generate: ScheduledReportGenerator
       // Advance the watermark regardless of success so a failing schedule paces out
       // (it retries on its next cadence, not every tick). A generate/send failure
       // propagates to `eachRow` (reported) once this has run.
-      try {
-        await rearmSchedule(db, REPORT_SCHEDULES, s, {
-          now,
-          armed: { nextRunAt: computeNextRun(s.schedule, s.deliveryHour, now), invalid: false },
-        });
-      } catch (err) {
-        reportCaughtError(err, { source: "application/reports/runDueReports.ts", operation: "runDueReports", context: { logMessage: 'watermark update failed', details: s.id } });
-      }
+      await rearmScheduleReported(db, REPORT_SCHEDULES, s, {
+        now,
+        armed: { nextRunAt: computeNextRun(s.schedule, s.deliveryHour, now), invalid: false },
+      }, { source: 'application/reports/runDueReports.ts', operation: 'runDueReports' });
     }
     },
   );

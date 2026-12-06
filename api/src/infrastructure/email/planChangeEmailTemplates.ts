@@ -7,7 +7,8 @@
 import { cta, fill, greeting, MUTED, p } from './emailChrome';
 import type { EmailComposer, EmailTemplateRegistry } from './emailTemplateTypes';
 
-const PLAN_NAME = { pro: 'Pro', teams: 'Teams' } as const;
+/** The paid plans' display names: the one table, shared with the token-budget upgrade nudge. */
+export const PLAN_NAME = { pro: 'Pro', teams: 'Teams' } as const;
 
 /** `2027-01-10T00:00:00Z` -> `2027-01-10`: the renewal day, in UTC, locale-neutral. */
 export function formatNoticeDate(iso: string): string {

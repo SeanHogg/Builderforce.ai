@@ -16,6 +16,7 @@ import {
   RepoSourceError,
   decodeBase64Utf8,
 } from './repoSourceBase';
+import { readJsonResponse } from '../../shared/readJsonResponse';
 
 /**
  * The canonical GitLab API request headers. Both auth headers on purpose: Bearer
@@ -63,7 +64,7 @@ export class GitLabRepoSource implements RepoSource {
   private async get<T>(path: string): Promise<{ ok: boolean; status: number; body: T | null; res: Response | null }> {
     const res = await this.fetchFn(`${this.base}${path}`, { headers: this.headers });
     if (!res.ok) return { ok: false, status: res.status, body: null, res };
-    const body = (await res.json().catch(() => null)) as T | null;
+    const body = await readJsonResponse<T>(res);
     return { ok: true, status: res.status, body, res };
   }
 

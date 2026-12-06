@@ -10,6 +10,7 @@ import { recordProxyUsage } from '../llm/usageLedger';
 import { brainUsageEnv } from './brainUsageEnv';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 /**
  * Per-call context for {@link completeTraced} — the request-scoped
@@ -111,7 +112,7 @@ export async function completeTraced(
   // Clone BEFORE the caller reads the body — a Response can only be consumed once.
   const cloned = (() => { try { return result.response.clone(); } catch { return null; } })();
   recordUsage(db, call, result, traceId);
-  const responseBody = cloned ? await cloned.json().catch(() => null) : null;
+  const responseBody = cloned ? await readJsonResponse(cloned, { source: 'application/brain/brainLlmCall.ts', operation: 'readTraceResponseBody' }) : null;
   logTrace(call.env, call.executionCtx, {
     traceId,
     surface: 'brain',

@@ -16,6 +16,7 @@
  */
 import { resolveRepoRefSha } from '../repos/commitFileToRepo';
 import { collapseBitbucketBuildStates, resolveRepoApiTarget } from '../repos/repoApiTarget';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 export type CommitCiStatus = 'success' | 'failure' | 'pending' | 'none';
 
@@ -162,7 +163,7 @@ function parseBitbucketStatuses(body: unknown): PartialResult {
 async function getJson(url: string, headers: Record<string, string>): Promise<unknown | null> {
   const res = await fetch(url, { headers }).catch(() => null);
   if (!res || !res.ok) return null;
-  return res.json().catch(() => null);
+  return readJsonResponse(res, { source: 'application/ci/pollCommitCiStatus.ts', operation: 'getJson' });
 }
 
 /**

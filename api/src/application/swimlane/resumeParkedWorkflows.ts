@@ -23,6 +23,7 @@ import type { AgentHostRelayNamespace } from './agentHostStageDispatcher';
 import type { WorkflowStatus } from './transitions';
 import type { Env } from '../../env';
 import { EXECUTION_TERMINAL_STATUSES } from '../../domain/shared/terminalStatus';
+import { BATCH_SIZES } from '../operations/batchSizes';
 
 export interface ResumeParkedEnv {
   NEON_DATABASE_URL: string;
@@ -38,7 +39,7 @@ export interface ResumeParkedResult {
 }
 
 /** Most parked tickets resumed in one pass; the rest are reported as `pending`. */
-const MAX_RESUMES_PER_PASS = 200;
+const { MAX_RESUMES_PER_PASS } = BATCH_SIZES;
 
 const TERMINAL = [...EXECUTION_TERMINAL_STATUSES] as string[] as WorkflowStatus[];
 

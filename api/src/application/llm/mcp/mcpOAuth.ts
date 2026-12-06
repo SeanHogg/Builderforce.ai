@@ -38,6 +38,7 @@ import {
 import { assertSafeUrl } from '../../../infrastructure/net/ssrfGuard';
 import { fetchPublic, withPublicHostGuard } from '../../../infrastructure/net/fetchPublic';
 import { createPkcePair } from '../../../infrastructure/crypto/pkce';
+import { readJsonResponse } from '../../shared/readJsonResponse';
 
 /** How this deployment identifies itself when registering with an unknown AS. */
 const CLIENT_NAME = 'Builderforce';
@@ -70,7 +71,7 @@ async function safeFetchJson(url: string, init?: RequestInit): Promise<Record<st
     headers: { Accept: 'application/json', ...(init?.headers as Record<string, string> | undefined) },
   });
   if (!res.ok) return null;
-  return (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  return await readJsonResponse<Record<string, unknown>>(res);
 }
 
 /**

@@ -22,8 +22,7 @@ import { costLeverRollout } from '@builderforce/cost-levers';
 import type { Env } from '../../../env';
 import type { Db } from '../../../infrastructure/database/connection';
 import { invalidateCached } from '../../../infrastructure/cache/readThroughCache';
-import { reportCaughtError } from '../../observability/caughtErrorReporter';
-import { eachRow } from '../../operations/eachRow';
+import { eachRow, reportedStep } from '../../operations/eachRow';
 import type { EvalJudge } from '../../eval/semanticEval';
 import { llmProxyForPlan, readProxyChoice } from '../LlmProxyService';
 import type { ChatCompletionRequest } from '../proxyTypes';
@@ -49,16 +48,13 @@ interface SpecialistEvalPorts {
 export function gatewaySpecialistPorts(env: Env): SpecialistEvalPorts {
   const proxy = llmProxyForPlan(env, 'teams', true, { disablePaidOverflow: true });
   const complete = async (model: string, request: SpecialistRequest): Promise<string | null> => {
-    try {
+    return reportedStep({ source: 'application/llm/specialists/evalSweep.ts', operation: 'complete', context: { model } }, async () => {
       const body = { ...request, model, modelStrict: true, temperature: 0 } as ChatCompletionRequest;
       const result = await proxy.complete(body);
       if (result.response.status >= 400) return null;
       const { content } = await readProxyChoice(result);
       return content || null;
-    } catch (error) {
-      reportCaughtError(error, { source: 'application/llm/specialists/evalSweep.ts', operation: 'complete', context: { model } });
-      return null;
-    }
+    }, null);
   };
   return {
     complete,

@@ -26,11 +26,12 @@ import { tenantStorageStatus } from './tenantStorageCap';
 import { notifyStorageThreshold, storageThresholdDue } from './storageCapNotifier';
 import { latestUsageForTenants, recordTenantStorageMeasurements, type StorageThreshold } from './tenantStorageUsageRepository';
 import { HOUR_MS } from '../../domain/shared/time';
+import { BATCH_SIZES } from '../operations/batchSizes';
 
 /** Tenants per round trip. */
 export const PAGE = 200;
 /** Tenants one run measures before it stops and reports `pending`. */
-export const MAX_TENANTS_PER_RUN = 400;
+export const { MAX_TENANTS_PER_RUN } = BATCH_SIZES;
 /** A measurement newer than this is not repeated. */
 export const FRESH_MS = 12 * HOUR_MS;
 

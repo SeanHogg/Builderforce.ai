@@ -32,8 +32,8 @@ export type PlanFeature = {
 
 /**
  * Human-facing label per feature — the ONE place the gate copy lives. Phrased as a
- * plain noun phrase so `featureGateBody` can slot it into "Upgrade to Pro to unlock
- * <label>." without pluralization gymnastics.
+ * plain noun phrase so `featureGateBody` can slot it into the upgrade sentence
+ * ("... to unlock <label>.") without pluralization gymnastics.
  */
 export const PLAN_FEATURE_LABEL: Record<PlanFeature, string> = {
   approvalWorkflows: 'approval workflows',

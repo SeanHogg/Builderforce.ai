@@ -54,7 +54,7 @@ export function isCapabilityFeature(feature: PlanFeature): boolean {
  * The refusal for a capability feature the workspace has not installed.
  *
  * Deliberately NOT the upgrade envelope (`upgradeRequiredBody`): no plan unlocks a
- * capability, and "Upgrade to Teams" would send a person to the wrong door. The
+ * capability, and an upgrade prompt would send a person to the wrong door. The
  * answer names the listing to install instead.
  */
 interface CapabilityRequiredBody {

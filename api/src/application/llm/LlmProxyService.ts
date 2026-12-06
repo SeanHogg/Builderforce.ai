@@ -106,6 +106,7 @@ export {
   fundedFloorHintDemoted,
   modelsFittingContext,
 } from './requestFit';
+import { readJsonResponse } from '../shared/readJsonResponse';
 export { pickCloudModel, type PickCloudModelOptions, type PickCloudModelResult } from './pickCloudModel';
 // Declared once in the domain; re-exported here so the ~40 modules that import
 // it from the gateway keep working.
@@ -126,7 +127,7 @@ export type { EffectivePlan } from '../../domain/tenant/effectivePlan';
  * treat `content === ''` as "no usable output".
  */
 export async function readProxyChoice(result: { response: Response }): Promise<ProxyChoice> {
-  const body = (await result.response.clone().json().catch(() => null)) as
+  const body = (await readJsonResponse(result.response.clone())) as
     | { choices?: Array<{ message?: ProxyChoiceMessage; finish_reason?: string }> }
     | null;
   const choice = body?.choices?.[0];

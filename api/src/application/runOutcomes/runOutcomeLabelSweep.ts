@@ -32,13 +32,14 @@ import { acrossTenants, scopedToTenant } from '../../infrastructure/database/ten
 import { ciLabelInput, pickRunPullRequest, reviewLabelInput, type RunReviewSignoff } from '../../domain/runOutcomes/labelInputs';
 import { contractLabelOf, labelRowOf, runOutcomesDatabase, upsertLabelRows, type LabelRow } from './runOutcomeStore';
 import { pullRequestsOfRun, pullRequestsOnBranches, reviewSignoffsByTask } from './runOutcomeLabelSources';
+import { BATCH_SIZES } from '../operations/batchSizes';
 
 /** Runs committed longer ago than this are no longer re-labelled (a PR open that long is abandoned). */
 export const LABEL_LOOKBACK_DAYS = 120;
 export const MAX_RUNS_PER_TENANT = 200;
 /** Days after its last chance a run that can never get a final CI/review label leaves the candidates. */
 export const NO_PR_GRACE_DAYS = 14;
-const MAX_CENSORED_PER_PASS = 2000;
+const { MAX_CENSORED_PER_PASS } = BATCH_SIZES;
 
 /** The kinds the server labels from its own records. */
 const SERVER_KINDS = ['ci-red-after-merge', 'review-rejected'] as const;

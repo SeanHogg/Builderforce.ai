@@ -1,4 +1,3 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
  * autonomousExecutionSweep — the always-on, server-side executor for the board's
  * autonomous agents.
@@ -46,7 +45,7 @@ import { recordTenantAutoRunSkip, clearTenantAutoRunSkip } from './autoRunSkipLe
 import type { AutoRunReason } from '../swimlane/evaluateAutoRun';
 import { candidateFingerprint, loadBlockMemo, type BlockVerdict, type CandidateInputs } from './autoExecBlockMemo';
 import { BATCH_SIZES } from '../operations/batchSizes';
-import { eachRow } from '../operations/eachRow';
+import { eachRow, reportedStep } from '../operations/eachRow';
 
 /** The non-terminal statuses whose lane an agent could work — the candidate scan
  *  is bounded to these (Done/Blocked are excluded up front; the lane evaluator
@@ -77,7 +76,9 @@ const RUNNABLE_STATUSES: string[] = [
  * paragraph above always claimed: a dispatched ticket leaves the window for as long as it
  * is running, and the next-priority ticket takes the slot.
  */
-export const MAX_CANDIDATES_PER_TICK = BATCH_SIZES['auto-exec'];
+const autoExecBatchSize = BATCH_SIZES['auto-exec'];
+/** The old name, kept as an alias of the one `BATCH_SIZES` entry (tests and callers import it). */
+export { autoExecBatchSize as MAX_CANDIDATES_PER_TICK };
 
 interface AutonomousSweepResult {
   candidates: number;
@@ -289,7 +290,7 @@ export async function runAutonomousExecutionSweep(
     };
   }
 
-  const candidates = await loadAutonomousCandidates(db, opts.batchSize ?? MAX_CANDIDATES_PER_TICK);
+  const candidates = await loadAutonomousCandidates(db, opts.batchSize ?? autoExecBatchSize);
   const byTenant = groupByTenant(candidates);
   const memo = await loadBlockMemo(env);
 
@@ -343,17 +344,19 @@ export async function runAutonomousExecutionSweep(
         result.pendingUnderBlockedTenants += tenantCandidates.length;
         // Nudge the tenant to upgrade — they have agents queued but no budget. Deduped
         // to once per UTC day per tenant inside the helper (KV-backed).
-        try {
-          const sent = await sendPendingAgentsUpgradeEmail(env, db, {
-            tenantId,
-            pendingAgents: tenantCandidates.length,
-            reason: availability.reason,
-            effectivePlan: availability.effectivePlan,
-          });
-          if (sent) result.upgradeEmailsSent += 1;
-        } catch (err) {
-          reportCaughtError(err, { source: "application/runtime/autonomousExecutionSweep.ts", operation: "runAutonomousExecutionSweep", context: { logMessage: `upgrade-email failed tenant=${tenantId}`, details: err } });
-        }
+        await reportedStep(
+          { source: 'application/runtime/autonomousExecutionSweep.ts', operation: 'runAutonomousExecutionSweep', context: { logMessage: `upgrade-email failed tenant=${tenantId}` } },
+          async () => {
+            const sent = await sendPendingAgentsUpgradeEmail(env, db, {
+              tenantId,
+              pendingAgents: tenantCandidates.length,
+              reason: availability.reason,
+              effectivePlan: availability.effectivePlan,
+            });
+            if (sent) result.upgradeEmailsSent += 1;
+          },
+          undefined,
+        );
         return;
       }
 
@@ -371,7 +374,11 @@ export async function runAutonomousExecutionSweep(
       // optimisation and a telemetry fix, never the enforcement point. A cap read
       // that throws falls through and lets the dispatcher decide, as before.
       let capBlocked = false;
-      try {
+      await reportedStep({
+        source: 'application/runtime/autonomousExecutionSweep.ts',
+        operation: 'runAutonomousExecutionSweep',
+        context: { logMessage: `cloud-run cap check failed tenant=${tenantId}; falling through to per-dispatch enforcement` },
+      }, async () => {
         const cap = await enforceCloudRunCap(db, tenantId, env);
         capBlocked = !cap.allowed;
         if (!cap.allowed) {
@@ -390,9 +397,7 @@ export async function runAutonomousExecutionSweep(
             result: `Workspace over allowance: monthly cloud-run limit reached (${cap.used}/${cap.limit} on the ${cap.effectivePlan} plan). ${tenantCandidates.length} ticket(s) are waiting. Retrying will not clear this — upgrade at builderforce.ai/pricing. On-prem and VS Code runs stay unlimited.`,
           });
         }
-      } catch (err) {
-        reportCaughtError(err, { source: "application/runtime/autonomousExecutionSweep.ts", operation: "runAutonomousExecutionSweep", context: { logMessage: `cloud-run cap check failed tenant=${tenantId}; falling through to per-dispatch enforcement`, details: err } });
-      }
+      }, undefined);
       if (capBlocked) return;
 
       // Dispatch the tenant's oldest-waiting tickets, bounded per tick. Each fires the

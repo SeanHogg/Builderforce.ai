@@ -38,6 +38,7 @@ import {
   type VendorModule,
   type VendorStreamResult,
 } from './types';
+import { readJsonResponse } from '../../shared/readJsonResponse';
 
 /** The subset of {@link VendorEnv} keys that are simple `string | null` API-key
  *  fields — the only thing the OpenAI-compatible factory needs to read. Every
@@ -360,7 +361,7 @@ async function fetchModelIds(
     throw new VendorRetryableError(vendorId, 'models', res.status, 'model listing rejected the credential');
   }
   if (!res.ok) throw new VendorFatalError(vendorId, res.status, 'model listing failed');
-  const body = await res.json().catch(() => null) as { data?: Array<{ id?: unknown }> } | null;
+  const body = await readJsonResponse<{ data?: Array<{ id?: unknown }> }>(res);
   return (body?.data ?? [])
     .map((entry) => entry?.id)
     .filter((modelId): modelId is string => typeof modelId === 'string' && modelId.length > 0);

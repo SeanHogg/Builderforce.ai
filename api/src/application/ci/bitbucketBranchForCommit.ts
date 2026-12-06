@@ -33,6 +33,7 @@ import { resolveRepoCredential, isResolveError } from '../repos/resolveRepoCrede
 import { resolveRepoApiTarget } from '../repos/repoApiTarget';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 export interface BitbucketRefCoords {
   host: string | null;
@@ -56,7 +57,7 @@ async function getBranches(url: string, token: string): Promise<BbBranch[]> {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
   }).catch(() => null);
   if (!res || !res.ok) return [];
-  const body = (await res.json().catch(() => null)) as { values?: BbBranch[] } | null;
+  const body = (await readJsonResponse(res)) as { values?: BbBranch[] } | null;
   return body?.values ?? [];
 }
 

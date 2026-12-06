@@ -78,7 +78,7 @@ export function apiKeyBudgetExceeded(plan: PlanTier, facts: { spentCents: number
   };
 }
 
-/** A feature or resource count the plan does not include (replaces the ad-hoc "Upgrade to Pro" strings). */
+/** A feature or resource count the plan does not include (replaces the ad-hoc upgrade-pitch strings). */
 export function planFeatureUnavailable(plan: PlanTier, facts: { used?: number; limit?: number } = {}): PlanLimitRefusalInput {
   return {
     code: 'plan_feature_unavailable',

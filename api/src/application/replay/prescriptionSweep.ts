@@ -43,6 +43,7 @@ import {
 } from './replayCacheKeys';
 import { replayTelemetryDb } from './replayDatabase';
 import { getSite, getSiteForTenant, type ReplaySiteRecord } from './replaySites';
+import { BATCH_SIZES } from '../operations/batchSizes';
 
 const SOURCE = 'application/replay/prescriptionSweep.ts';
 /** A dismissed subject is not proposed again for this long. */
@@ -199,7 +200,7 @@ export interface PrescriptionSweepRunResult {
 }
 
 /** Active sites one daily run reads; a larger fleet is reported as `notReached`. */
-export const MAX_ACTIVE_SITES_PER_RUN = 2_000;
+export const { MAX_ACTIVE_SITES_PER_RUN } = BATCH_SIZES;
 
 /** The daily run: every site with recent traffic, once per UTC day — sweep, then verify. */
 export async function runPrescriptionSweep(env: Env, db: Db, now: Date = new Date()): Promise<PrescriptionSweepRunResult> {

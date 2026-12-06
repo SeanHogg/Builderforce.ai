@@ -18,6 +18,7 @@ import {
   collapseBitbucketBuildStates, normalizeBitbucketPrState, resolveRepoApiTarget,
 } from './repoApiTarget';
 import type { Env } from '../../env';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 export interface PullRequestDetail {
   supported: boolean;
@@ -103,7 +104,7 @@ async function gitlabDiffStat(
 ): Promise<DiffStat> {
   const res = await fetch(`${mrBase}/changes`, { headers }).catch(() => null);
   if (!res || !res.ok) return NO_STAT;
-  const body = (await res.json().catch(() => null)) as { changes?: Array<{ diff?: string }> } | null;
+  const body = (await readJsonResponse(res)) as { changes?: Array<{ diff?: string }> } | null;
   const changes = body?.changes;
   if (!Array.isArray(changes) || changes.length === 0) return NO_STAT;
 
@@ -125,7 +126,7 @@ async function gitlabDiffStat(
 async function bitbucketDiffStat(prBase: string, headers: Record<string, string>): Promise<DiffStat> {
   const res = await fetch(`${prBase}/diffstat?pagelen=100`, { headers }).catch(() => null);
   if (!res || !res.ok) return NO_STAT;
-  const body = (await res.json().catch(() => null)) as {
+  const body = (await readJsonResponse(res)) as {
     size?: number;
     values?: Array<{ lines_added?: number; lines_removed?: number }>;
   } | null;
@@ -149,7 +150,7 @@ async function bitbucketChecks(
 ): Promise<{ checks: PullRequestDetail['checks']; checksTotal: number }> {
   const res = await fetch(`${prBase}/statuses?pagelen=100`, { headers }).catch(() => null);
   if (!res || !res.ok) return { checks: null, checksTotal: 0 };
-  const body = (await res.json().catch(() => null)) as { values?: Array<{ state?: string }> } | null;
+  const body = (await readJsonResponse(res)) as { values?: Array<{ state?: string }> } | null;
   const states = (body?.values ?? []).map((v) => v.state ?? '');
   if (states.length === 0) return { checks: null, checksTotal: 0 };
   return { checks: collapseBitbucketBuildStates(states), checksTotal: states.length };
@@ -163,7 +164,7 @@ async function fetchGitlabDetail(coords: PrCoords): Promise<PullRequestDetail> {
   const headers = { Authorization: `Bearer ${coords.token}`, Accept: 'application/json', 'User-Agent': 'BuilderForce-PR-Detail/1.0' };
   const res = await fetch(api.pullRequest(coords.number), { headers }).catch(() => null);
   if (!res || !res.ok) return UNSUPPORTED(res ? `GitLab ${res.status}` : 'network error');
-  const mr = (await res.json().catch(() => null)) as {
+  const mr = (await readJsonResponse(res)) as {
     state?: string; merged_at?: string | null; merge_status?: string; changes_count?: string;
     merge_commit_sha?: string | null;
     head_pipeline?: { status?: string } | null;
@@ -210,7 +211,7 @@ async function fetchBitbucketDetail(coords: PrCoords): Promise<PullRequestDetail
   const prBase = api.pullRequest(coords.number);
   const res = await fetch(prBase, { headers }).catch(() => null);
   if (!res || !res.ok) return UNSUPPORTED(res ? `Bitbucket ${res.status}` : 'network error');
-  const pr = (await res.json().catch(() => null)) as { state?: string; merge_commit?: { hash?: string } | null } | null;
+  const pr = (await readJsonResponse(res)) as { state?: string; merge_commit?: { hash?: string } | null } | null;
   if (!pr) return UNSUPPORTED('malformed PR response');
 
   // Bitbucket's PR object carries neither a diffstat nor a build state, so a
@@ -263,7 +264,7 @@ async function fetchBitbucketServerDetail(
   const prBase = api.pullRequest(coords.number);
   const res = await fetch(prBase, { headers }).catch(() => null);
   if (!res || !res.ok) return UNSUPPORTED(res ? `Bitbucket Server ${res.status}` : 'network error');
-  const pr = (await res.json().catch(() => null)) as {
+  const pr = (await readJsonResponse(res)) as {
     state?: string;
     fromRef?: { latestCommit?: string } | null;
     properties?: { mergeCommit?: { id?: string } } | null;
@@ -306,7 +307,7 @@ async function bitbucketServerMergeability(
 ): Promise<{ mergeable: boolean | null; mergeableState: string | null }> {
   const res = await fetch(`${prBase}/merge`, { headers }).catch(() => null);
   if (!res || !res.ok) return { mergeable: null, mergeableState: null };
-  const body = (await res.json().catch(() => null)) as {
+  const body = (await readJsonResponse(res)) as {
     canMerge?: boolean; conflicted?: boolean; outcome?: string;
     vetoes?: Array<{ summaryMessage?: string }>;
   } | null;
@@ -321,7 +322,7 @@ async function bitbucketServerMergeability(
 async function bitbucketServerChangedFiles(prBase: string, headers: Record<string, string>): Promise<number | null> {
   const res = await fetch(`${prBase}/changes?limit=1000`, { headers }).catch(() => null);
   if (!res || !res.ok) return null;
-  const body = (await res.json().catch(() => null)) as { values?: unknown[]; size?: number } | null;
+  const body = (await readJsonResponse(res)) as { values?: unknown[]; size?: number } | null;
   if (!body || !Array.isArray(body.values)) return null;
   return typeof body.size === 'number' ? body.size : body.values.length;
 }
@@ -333,7 +334,7 @@ async function bitbucketServerChecks(
 ): Promise<{ checks: PullRequestDetail['checks']; checksTotal: number }> {
   const res = await fetch(`${statusUrl}?limit=100`, { headers }).catch(() => null);
   if (!res || !res.ok) return { checks: null, checksTotal: 0 };
-  const body = (await res.json().catch(() => null)) as { values?: Array<{ state?: string }> } | null;
+  const body = (await readJsonResponse(res)) as { values?: Array<{ state?: string }> } | null;
   const states = (body?.values ?? []).map((v) => v.state ?? '');
   if (states.length === 0) return { checks: null, checksTotal: 0 };
   return { checks: collapseBitbucketBuildStates(states), checksTotal: states.length };
@@ -353,7 +354,7 @@ async function fetchDetail(coords: PrCoords): Promise<PullRequestDetail> {
   if (!prRes || !prRes.ok) {
     return UNSUPPORTED(prRes ? `GitHub ${prRes.status}` : 'network error');
   }
-  const pr = (await prRes.json().catch(() => null)) as {
+  const pr = (await readJsonResponse(prRes)) as {
     state?: string; merged?: boolean; draft?: boolean; mergeable?: boolean | null; mergeable_state?: string;
     merge_commit_sha?: string | null;
     additions?: number; deletions?: number; changed_files?: number; head?: { sha?: string };
@@ -368,7 +369,7 @@ async function fetchDetail(coords: PrCoords): Promise<PullRequestDetail> {
   if (sha) {
     const statusRes = await fetch(`${repoBase}/commits/${sha}/status`, { headers }).catch(() => null);
     if (statusRes?.ok) {
-      const s = (await statusRes.json().catch(() => null)) as { state?: string; total_count?: number } | null;
+      const s = (await readJsonResponse(statusRes)) as { state?: string; total_count?: number } | null;
       checksTotal = s?.total_count ?? 0;
       if (checksTotal > 0 && (s?.state === 'success' || s?.state === 'failure' || s?.state === 'pending')) {
         checks = s.state;

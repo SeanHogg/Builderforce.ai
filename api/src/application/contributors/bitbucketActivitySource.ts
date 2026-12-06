@@ -12,6 +12,7 @@
 import type { FetchLike } from '../repos/sources/repoSourceBase';
 import type { ActivitySource, IngestEvent } from './activityIngest';
 import { HOUR_MS } from '../../domain/shared/time';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 const BACKFILL_PAGES = 5;
 
@@ -109,7 +110,7 @@ export class BitbucketActivitySource implements ActivitySource {
   private async getJson<T>(url: string): Promise<T | null> {
     const res = await this.fetchFn(url, { headers: this.headers });
     if (!res.ok) return null;
-    return (await res.json().catch(() => null)) as T | null;
+    return await readJsonResponse<T>(res);
   }
 
   async fetchSince(since: Date, repoFullName: string, repoName: string): Promise<IngestEvent[]> {

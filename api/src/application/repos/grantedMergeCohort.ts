@@ -43,11 +43,12 @@ import { INLINE_STEP_MIN_REMAINING_MS } from '../security/ensurePrSecurityVerdic
 import { gateHumanMerge } from './humanMergeGate';
 import { mergeRecordedPullRequest } from './mergeRecordedPr';
 import { pollPrCiHead } from './pollPrCiStatus';
+import { BATCH_SIZES } from '../operations/batchSizes';
 
 /** Bound PRs examined per tick — a grant is rare and each costs a scan at most. */
 export const GRANTED_MERGE_WINDOW = 20;
 /** Granted merges per tick — a small constant, like the queue's depth: each one moves a base. */
-export const MAX_GRANTED_MERGES_PER_TICK = 3;
+export const { MAX_GRANTED_MERGES_PER_TICK } = BATCH_SIZES;
 
 export interface GrantedPr {
   bindingId: string;

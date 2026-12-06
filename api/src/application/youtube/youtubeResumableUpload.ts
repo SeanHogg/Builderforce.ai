@@ -24,6 +24,7 @@
  * A small object finishes in a single chunk — one code path for the five-second clip
  * and the forty-minute launch video.
  */
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 /** Google's chunk-size multiple: every non-final chunk is a whole number of these. */
 export const YOUTUBE_CHUNK_QUANTUM = 256 * 1024;
@@ -109,7 +110,7 @@ export function isTransientStatus(status: number): boolean {
 const isExpiredSession = (status: number) => status === 404 || status === 410;
 
 async function errorMessage(response: Response, fallback: string): Promise<string> {
-  const body = await response.json().catch(() => null) as { error?: { message?: string; errors?: Array<{ reason?: string }> } } | null;
+  const body = await readJsonResponse<{ error?: { message?: string; errors?: Array<{ reason?: string }> } }>(response);
   const reason = body?.error?.errors?.[0]?.reason;
   const message = body?.error?.message;
   return [message || fallback, reason ? `(${reason})` : ''].filter(Boolean).join(' ').slice(0, 500);

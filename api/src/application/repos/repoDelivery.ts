@@ -50,6 +50,7 @@ import {
 import { makeRepoFetch } from './sources/RepoSource';
 import { resolveRepoCredential, isResolveError } from './resolveRepoCredential';
 import type { Env } from '../../env';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 /** ok = reachable · degraded = reachable with errors · error = broken · unknown = never probed. */
 export type ProjectConnectionHealth = 'ok' | 'degraded' | 'error' | 'unknown';
@@ -329,9 +330,9 @@ async function probeBitbucket(ctx: ProbeContext, fetchFn = makeRepoFetch()): Pro
   ]);
   if (!prs.ok) return unreachable(reasonForStatus(prs.status));
 
-  const prPage = (await prs.json().catch(() => null)) as { size?: number; values?: unknown[] } | null;
+  const prPage = (await readJsonResponse(prs)) as { size?: number; values?: unknown[] } | null;
   const pipelinePage = pipelines.ok
-    ? ((await pipelines.json().catch(() => null)) as { values?: BbPipeline[] } | null)
+    ? ((await readJsonResponse(pipelines)) as { values?: BbPipeline[] } | null)
     : null;
   const pipeline = pipelinePage?.values?.[0];
   return {

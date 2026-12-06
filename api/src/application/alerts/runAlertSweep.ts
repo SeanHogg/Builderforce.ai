@@ -1,4 +1,3 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { escapeHtml } from '@builderforce/creation-canvas-contract';
 import { eachRow } from '../operations/eachRow';
 /**
@@ -157,17 +156,20 @@ export async function runAlertSweep(env: Env, db: Db = buildDatabase(env)): Prom
       // per FIRED rule is fine — fired rules are rare.
       await db.update(alerts).set({ lastTriggeredAt: new Date(now) }).where(scopedToTenant(alerts, rule.tenantId, eq(alerts.id, rule.id)));
 
+      // A notify failure is reported and the event is still recorded (as not notified).
       let notified = { slack: false, email: false };
-      try {
-        notified = await notifyAlert(env, db, {
-          tenantId: rule.tenantId,
-          message,
-          notifySlack: rule.notifySlack,
-          notifyEmail: rule.notifyEmail,
-        });
-      } catch (err) {
-        reportCaughtError(err, { source: "application/alerts/runAlertSweep.ts", operation: "runAlertSweep", context: { logMessage: `notify failed alert=${rule.id}`, details: err } });
-      }
+      await eachRow(
+        [rule],
+        { source: 'application/alerts/runAlertSweep.ts', operation: 'runAlertSweep', describe: (r) => ({ logMessage: `notify failed alert=${r.id}` }) },
+        async (r) => {
+          notified = await notifyAlert(env, db, {
+            tenantId: r.tenantId,
+            message,
+            notifySlack: r.notifySlack,
+            notifyEmail: r.notifyEmail,
+          });
+        },
+      );
 
       events.push({
         alertId: rule.id,
@@ -183,18 +185,16 @@ export async function runAlertSweep(env: Env, db: Db = buildDatabase(env)): Prom
     },
   );
   // Each batched write in its own try, so a failed stamp does not drop the event rows.
+  const writes: Array<{ what: string; write: () => Promise<unknown> }> = [];
   if (evaluatedIds.length > 0) {
-    try {
-      await db.update(alerts).set({ lastEvaluatedAt: new Date(now) }).where(acrossTenants(alerts, 'scheduled_sweep', inArray(alerts.id, evaluatedIds)));
-    } catch (err) {
-      reportCaughtError(err, { source: "application/alerts/runAlertSweep.ts", operation: "runAlertSweep", context: { logMessage: 'lastEvaluatedAt stamp failed', details: err } });
-    }
+    writes.push({ what: 'lastEvaluatedAt stamp', write: () => db.update(alerts).set({ lastEvaluatedAt: new Date(now) }).where(acrossTenants(alerts, 'scheduled_sweep', inArray(alerts.id, evaluatedIds))) });
   }
   if (events.length > 0) {
-    try {
-      await db.insert(alertEvents).values(events);
-    } catch (err) {
-      reportCaughtError(err, { source: "application/alerts/runAlertSweep.ts", operation: "runAlertSweep", context: { logMessage: 'alert_events insert failed', details: err } });
-    }
+    writes.push({ what: 'alert_events insert', write: () => db.insert(alertEvents).values(events) });
   }
+  await eachRow(
+    writes,
+    { source: 'application/alerts/runAlertSweep.ts', operation: 'runAlertSweep', describe: (w) => ({ logMessage: `${w.what} failed` }) },
+    async (w) => { await w.write(); },
+  );
 }

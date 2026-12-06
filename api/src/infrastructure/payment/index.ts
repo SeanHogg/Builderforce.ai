@@ -38,6 +38,8 @@ export type {
   WebhookEvent,
 } from './PaymentProvider';
 
+import { stripeTaxEnabled } from './stripeTax';
+
 /** The Stripe price ids this deployment sells, from the environment (the ONE reader of `STRIPE_PRICE_*`). */
 export function stripePriceIds(env: Env) {
   return {
@@ -52,6 +54,7 @@ export function buildPaymentProvider(env: Env): PaymentProvider {
   return new StripeProvider({
     secretKey: env.STRIPE_SECRET_KEY ?? '',
     webhookSecret: env.STRIPE_WEBHOOK_SECRET ?? '',
+    taxEnabled: stripeTaxEnabled(env),
     ...stripePriceIds(env),
   });
 }

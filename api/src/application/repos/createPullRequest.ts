@@ -12,6 +12,7 @@
  */
 import { reportedFallback } from '../observability/caughtErrorReporter';
 import { resolveRepoApiTarget } from './repoApiTarget';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 const SOURCE = 'application/repos/createPullRequest.ts';
 
@@ -132,7 +133,7 @@ export async function createPullRequest(input: OpenPrInput): Promise<OpenPrResul
   if (!res) return { ok: false, code: 'provider_error', reason: 'PR-create request failed (network)' };
 
   if (res.ok) {
-    const parsed = parseCreatePrSuccess(input.provider, await res.json().catch(() => null));
+    const parsed = parseCreatePrSuccess(input.provider, await readJsonResponse(res));
     if (parsed) return { ok: true, ...parsed };
     return { ok: false, code: 'provider_error', reason: `${input.provider} returned a PR without number/url` };
   }
@@ -185,7 +186,7 @@ async function findOpenPr(
   try { url = buildFindOpenPrUrl(input); } catch { return null; }
   const res = await fetch(url, { headers }).catch(() => null);
   if (!res || !res.ok) return null;
-  const body = await res.json().catch(() => null);
+  const body = await readJsonResponse(res);
   // GitHub → array of pulls; GitLab → array of MRs; Bitbucket → { values: [...] }.
   const list = Array.isArray(body) ? body : ((body as { values?: unknown[] } | null)?.values ?? []);
   const first = (list as unknown[])[0];

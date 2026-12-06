@@ -37,6 +37,7 @@ import {
 import { resolveRepoApiTarget } from '../repos/repoApiTarget';
 import { gitlabHeaders } from '../repos/sources/GitLabRepoSource';
 import { renderDeployWorkflow, DEPLOY_WORKFLOW_PATH } from './deployWorkflow';
+import { readJsonResponse } from '../shared/readJsonResponse';
 import { pathsGoneFromWorkspace, readRepoBaseline, recordImportBaseline, writeRepoBaseline } from './workspaceRepoBaseline';
 
 /** R2 key prefix for a project's Designer workspace. */
@@ -351,7 +352,7 @@ async function createGithubRepo(
     const t = await res.text().catch(() => '');
     return { ok: false, error: `GitHub ${res.status}: ${t.slice(0, 200)}` };
   }
-  const body = (await res.json().catch(() => null)) as
+  const body = (await readJsonResponse(res)) as
     | { name?: string; owner?: { login?: string }; default_branch?: string; clone_url?: string } | null;
   if (!body?.owner?.login || !body.name) return { ok: false, error: 'GitHub returned an unexpected repo payload' };
   return {
@@ -414,7 +415,7 @@ async function createBitbucketRepo(
     const t = await res.text().catch(() => '');
     return { ok: false, error: `Bitbucket ${res.status}: ${t.slice(0, 200)}` };
   }
-  const created = (await res.json().catch(() => null)) as {
+  const created = (await readJsonResponse(res)) as {
     slug?: string; name?: string;
     mainbranch?: { name?: string } | null;
     links?: { clone?: Array<{ name?: string; href?: string }> };

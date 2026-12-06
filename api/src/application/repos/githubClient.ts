@@ -28,6 +28,7 @@ import { getInstallationAuth, invalidateInstallationToken, isGitHubAppConfigured
 import { isResolveError, resolveRepoCredential } from './resolveRepoCredential';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 /** Single source of truth for the API version + client identity we present. */
 export const GITHUB_API_VERSION = '2022-11-28';
@@ -160,7 +161,7 @@ export async function githubRequest<T>(args: GithubRequestArgs): Promise<GitHubR
   // 204 No Content is a success with no body (e.g. some DELETE endpoints).
   if (res.status === 204) return { ok: true, status: 204, data: undefined as T, headers: res.headers };
 
-  const data = (await res.json().catch(() => null)) as T | null;
+  const data = await readJsonResponse<T>(res);
   if (data === null) {
     return { ok: false, status: res.status, code: 'provider_error', reason: 'response body was not JSON' };
   }

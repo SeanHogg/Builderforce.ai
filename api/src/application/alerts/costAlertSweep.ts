@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 /**
  * Cost-alert sweep (A5): daily-spend spikes and per-run cost outliers, raised as
  * system alerts over the shared Slack + email path with a cooldown (`raiseSystemAlert`).
@@ -116,15 +116,14 @@ async function sweepRunOutliers(env: Env, db: Db, nowMs: number): Promise<number
 export async function runCostAlertSweep(env: Env, db: Db, nowMs: number = Date.now()): Promise<CostAlertSweepResult> {
   const result: CostAlertSweepResult = { tenants: 0, spikes: 0, outliers: 0 };
   // Each half isolated: a failed spend read must not hide a run outlier, or vice versa.
-  try {
-    Object.assign(result, await sweepSpendSpikes(env, db, nowMs));
-  } catch (error) {
-    reportCaughtError(error, { source: SOURCE, operation: 'runCostAlertSweep.spendSpikes' });
-  }
-  try {
-    result.outliers = await sweepRunOutliers(env, db, nowMs);
-  } catch (error) {
-    reportCaughtError(error, { source: SOURCE, operation: 'runCostAlertSweep.runOutliers' });
-  }
+  const halves: ReadonlyArray<readonly [string, () => Promise<void>]> = [
+    ['spendSpikes', async () => { Object.assign(result, await sweepSpendSpikes(env, db, nowMs)); }],
+    ['runOutliers', async () => { result.outliers = await sweepRunOutliers(env, db, nowMs); }],
+  ];
+  await eachRow(
+    halves,
+    { source: SOURCE, operation: 'runCostAlertSweep', describe: ([half]) => ({ half }) },
+    ([, run]) => run(),
+  );
   return result;
 }

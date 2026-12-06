@@ -33,12 +33,15 @@ import { tenantMayRunAutonomously } from '../llm/tenantTokenAvailability';
 import { runManagerForProject } from './ManagerService';
 import { createTickDispatchBudget, type TickDispatchBudget } from '../runtime/tickDispatchBudget';
 import { runBoundedPool } from '../runtime/boundedPool';
+import { reportedStep } from '../operations/eachRow';
 import { MIN_PROJECT_PASS_INTERVAL_MS, sweepDecisionNeedsWrite, type StoredSweepDecision } from './managerSweepCadence';
 import { BATCH_SIZES } from '../operations/batchSizes';
 import type { Env } from '../../env';
 
 /** Bound one tick's work; a large fleet of projects paces across ticks. The ONE number lives in `BATCH_SIZES`. */
-export const MAX_PROJECTS_PER_TICK = BATCH_SIZES['manager'];
+const managerBatchSize = BATCH_SIZES['manager'];
+/** The old name, kept as an alias of the one `BATCH_SIZES` entry (tests and callers import it). */
+export { managerBatchSize as MAX_PROJECTS_PER_TICK };
 
 /**
  * How many project passes run AT ONCE.
@@ -246,7 +249,7 @@ async function recordSweepDecision(
   reason: ManagerSweepSkipReason | null,
 ): Promise<void> {
   if (!sweepDecisionNeedsWrite(p, decision, reason)) return;
-  try {
+  await reportedStep({ source: 'application/manager/runManagerSweep.ts', operation: 'recordSweepDecision', context: { details: { projectId: p.projectId } } }, async () => {
     await db
       .update(projectManagerConfigs)
       .set({ lastSweepDecision: decision, lastSweepReason: reason, lastSweepAt: new Date() })
@@ -254,9 +257,7 @@ async function recordSweepDecision(
         eq(projectManagerConfigs.tenantId, p.tenantId),
         eq(projectManagerConfigs.projectId, p.projectId),
       ));
-  } catch (err) {
-    reportCaughtError(err, { source: "application/manager/runManagerSweep.ts", operation: "recordSweepDecision", context: { details: { projectId: p.projectId } } });
-  }
+  }, undefined);
 }
 
 export async function runManagerSweep(
@@ -271,7 +272,7 @@ export async function runManagerSweep(
   const db = buildDatabase(env);
   const runtimeService = buildRuntimeService(env, db);
 
-  const managed = await loadManagedProjects(db, opts.batchSize ?? MAX_PROJECTS_PER_TICK);
+  const managed = await loadManagedProjects(db, opts.batchSize ?? managerBatchSize);
 
   const result: ManagerSweepResult = {
     projects: managed.length, managed: 0, scored: 0, ranked: 0, scheduled: 0, assigned: 0,

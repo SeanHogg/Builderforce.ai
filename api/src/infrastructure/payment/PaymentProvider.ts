@@ -392,6 +392,7 @@ export interface RetrievedCheckoutSession {
   id: string;
   /** `'paid'` is the only value that may grant anything. */
   paymentStatus: string;
+  /** What the buyer paid EXCLUDING Stripe Tax (`amount_total - total_details.amount_tax`). */
   amountTotalCents: number;
   currency: string;
   paymentIntentId: string | null;

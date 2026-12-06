@@ -1,4 +1,5 @@
 import type { Env } from '../../env';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 /**
  * The ONE way the Worker talks to a {@link GuestRoomDO}.
@@ -80,7 +81,7 @@ async function call<T>(env: Env, code: string, path: string, init?: RequestInit)
     ...init,
   }).catch(() => null);
   if (!res || !res.ok) return null;
-  return (await res.json().catch(() => null)) as T | null;
+  return await readJsonResponse<T>(res);
 }
 
 /**

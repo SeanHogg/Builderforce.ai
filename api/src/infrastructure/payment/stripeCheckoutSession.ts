@@ -49,6 +49,8 @@ export interface HostedCheckoutDescriptor {
    */
   extraParams?: Record<string, string>;
   idempotencyKey?: string;
+  /** Stripe Tax on the hosted page (`stripeTaxEnabled`). Off = the params are unchanged. */
+  automaticTax?: boolean;
 }
 
 /** Stripe caps a product name; a longer one is a 400 rather than a truncation. */
@@ -82,5 +84,14 @@ export function checkoutSessionParams(descriptor: HostedCheckoutDescriptor): URL
     params.set(`${outlives}[metadata][${key}]`, value);
   }
   for (const [key, value] of Object.entries(descriptor.extraParams ?? {})) params.set(key, value);
+  if (descriptor.automaticTax) {
+    params.set('automatic_tax[enabled]', 'true');
+    // Tax needs an address: a saved customer is updated from the page, a new one must give it.
+    if (params.has('customer')) {
+      if (!params.has('customer_update[address]')) params.set('customer_update[address]', 'auto');
+    } else {
+      params.set('billing_address_collection', 'required');
+    }
+  }
   return params;
 }

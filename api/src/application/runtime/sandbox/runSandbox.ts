@@ -19,6 +19,7 @@ import type { SandboxOpenSpec } from './sandboxOpenSpec';
 import { isSandboxCapacityFailure } from './sandboxCapacity';
 import { parseJsonOr } from '../../../domain/shared/json';
 import { reportedFallback } from '../../observability/caughtErrorReporter';
+import { readJsonResponse } from '../../shared/readJsonResponse';
 
 /** A list / read / write / delete in the sandbox's clone. */
 export type SandboxFsRequest =
@@ -205,7 +206,7 @@ export function createContainerSandbox(args: {
       if (!opened.ok) return { ok: false, error: `the run sandbox could not be reopened: ${opened.error}` };
       res = await post(path, body, signal);
     }
-    const out = (await res.json().catch(() => null)) as T | null;
+    const out = await readJsonResponse<T>(res);
     return out ?? { ok: false, error: `the run sandbox answered ${res.status}` };
   };
 

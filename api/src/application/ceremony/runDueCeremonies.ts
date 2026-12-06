@@ -1,4 +1,3 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
  * runDueCeremonies — the scheduler half of Ceremonies.
  *
@@ -59,7 +58,8 @@ import {
   projects,
 } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { armNextRun, rearmSchedule, selectDue } from '../schedule/dueSchedules';
+import { armNextRun, selectDue } from '../schedule/dueSchedules';
+import { rearmScheduleReported } from '../schedule/rearmScheduleReported';
 import { CEREMONY_SCHEDULES } from '../schedule/dueScheduleKinds';
 import { readMemberMetrics, type MemberScorecard } from '../metrics/workforceMetrics';
 import { getEffectiveManagerPolicy } from '../manager/ManagerService';
@@ -68,7 +68,7 @@ import { notifyCeremonyOpened } from './ceremonyNotifier';
 import { ensureCeremonyMeeting } from './ceremonyMeeting';
 import type { Env } from '../../env';
 import { HOUR_MS } from '../../domain/shared/time';
-import { eachRow } from '../operations/eachRow';
+import { eachRow, reportedStep } from '../operations/eachRow';
 
 /** Window (days) used when deriving a roster from member metrics. */
 const ROSTER_METRICS_DAYS = 30;
@@ -242,7 +242,7 @@ async function openScheduledCeremony(
   // in. Best-effort and after the roster insert, because it seeds the meeting's guest
   // list from it: a ceremony whose shell failed to mint is still a valid ceremony that
   // records attendance, whereas a shell with no guests would be a link to an empty room.
-  try {
+  await reportedStep({ source: 'application/ceremony/runDueCeremonies.ts', operation: 'openScheduledCeremony', context: { logMessage: `companion meeting failed session=${session.id}` } }, async () => {
     await ensureCeremonyMeeting(db, {
       id: session.id,
       tenantId: s.tenantId,
@@ -255,12 +255,10 @@ async function openScheduledCeremony(
       startedAt: now,
       meetingId: null,
     });
-  } catch (err) {
-    reportCaughtError(err, { source: "application/ceremony/runDueCeremonies.ts", operation: "openScheduledCeremony", context: { logMessage: `companion meeting failed session=${session.id}`, details: err } });
-  }
+  }, undefined);
 
   // Invite the humans. Best-effort, and likewise after the roster insert.
-  try {
+  await reportedStep({ source: 'application/ceremony/runDueCeremonies.ts', operation: 'openScheduledCeremony', context: { logMessage: `invite fan-out failed session=${session.id}` } }, async () => {
     const [project] = await db
       .select({ name: projects.name })
       .from(projects)
@@ -273,9 +271,7 @@ async function openScheduledCeremony(
       sessionId: session.id,
       kind: s.kind,
     });
-  } catch (err) {
-    reportCaughtError(err, { source: "application/ceremony/runDueCeremonies.ts", operation: "openScheduledCeremony", context: { logMessage: `invite fan-out failed session=${session.id}`, details: err } });
-  }
+  }, undefined);
 
   return { sessionId: session.id, status: 'opened' };
 }
@@ -318,15 +314,11 @@ export async function runDueCeremonies(env: Env, db: Db = buildDatabase(env)): P
       } finally {
         // Advance the watermark regardless of outcome so a failing schedule paces out
         // to its own cadence instead of retrying on every tick.
-        try {
-          await rearmSchedule(db, CEREMONY_SCHEDULES, s, {
-            now,
-            armed: armNextRun(CEREMONY_SCHEDULES, s.cron, s.timezone, now, 'application/ceremony/runDueCeremonies.ts'),
-            set: { lastStatus: status.slice(0, 24), ...(sessionId ? { lastSessionId: sessionId } : {}) },
-          });
-        } catch (err) {
-          reportCaughtError(err, { source: "application/ceremony/runDueCeremonies.ts", operation: "runDueCeremonies", context: { logMessage: `watermark update failed ${s.id}`, details: err } });
-        }
+        await rearmScheduleReported(db, CEREMONY_SCHEDULES, s, {
+          now,
+          armed: armNextRun(CEREMONY_SCHEDULES, s.cron, s.timezone, now, 'application/ceremony/runDueCeremonies.ts'),
+          set: { lastStatus: status.slice(0, 24), ...(sessionId ? { lastSessionId: sessionId } : {}) },
+        }, { source: 'application/ceremony/runDueCeremonies.ts', operation: 'runDueCeremonies' });
       }
     },
   );

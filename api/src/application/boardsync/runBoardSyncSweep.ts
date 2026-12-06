@@ -1,5 +1,6 @@
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
+import { BATCH_SIZES } from '../operations/batchSizes';
 /**
  * Board-sync sweep — the cron-driven half of external board synchronization.
  *
@@ -48,7 +49,7 @@ export interface BoardSyncSweepResult {
 }
 
 /** Most active connections one pass reads; never-polled first, then the stalest `last_polled_at`. */
-const MAX_CONNECTIONS_PER_PASS = 500;
+const { MAX_CONNECTIONS_PER_PASS } = BATCH_SIZES;
 
 /** A connection is due when it has never polled or its interval has elapsed. Pure; exported for tests. */
 export function isDue(
@@ -104,37 +105,15 @@ export async function runBoardSyncSweep(env: BoardSyncSweepEnv): Promise<BoardSy
   let drained = 0;
   let errors = 0;
 
-  for (const conn of due) {
-    try {
-      // ITSM connections (Freshservice/ServiceNow) feed support_tickets (the
-      // Quality lens), NOT the task board — divert them before the task engine.
-      if (isItsmProvider(conn.provider)) {
-        const loaded = await loadConnectionCredentials(db, conn.tenantId, conn.credentialId, secret);
-        if (!loaded) { errors++; continue; }
-        const provider = createBoardProvider(
-          conn.provider,
-          { credentials: loaded.credentials, baseUrl: loaded.baseUrl, externalBoardId: conn.externalBoardId },
-          fetch,
-        );
-        await syncItsmConnection(db, env as unknown as Env, conn, provider, createDrizzleStore(db, env as unknown as Env));
-        synced++;
-        continue; // read-only into support_tickets; no outbox drain
-      }
-
-      const engine = await engineForConnection(db, secret, conn, env as unknown as Env);
-      if (!engine) {
+  await eachRow(
+    due,
+    {
+      source: 'application/boardsync/runBoardSyncSweep.ts',
+      operation: 'runBoardSyncSweep',
+      describe: (conn) => ({ logMessage: `connection ${conn.id} failed`, tenantId: conn.tenantId, connectionId: conn.id, provider: conn.provider, connectionStatus: conn.status }),
+      onError: async (conn, e) => {
         errors++;
-        continue;
-      }
-      // Inbound poll first (advances cursor + lastPolledAt), then reverse drain.
-      await engine.syncConnection(conn.id);
-      synced++;
-      const drainResult = await engine.drainOutbox(conn.id);
-      drained += drainResult.succeeded;
-    } catch (e) {
-      errors++;
-      const degraded = isPermanentBoardProviderError(e);
-      if (degraded) {
+        if (!isPermanentBoardProviderError(e)) return;
         await db
           .update(boardConnections)
           .set({ status: 'degraded', updatedAt: new Date() })
@@ -142,20 +121,36 @@ export async function runBoardSyncSweep(env: BoardSyncSweepEnv): Promise<BoardSy
             eq(boardConnections.id, conn.id),
             eq(boardConnections.tenantId, conn.tenantId),
           ));
+      },
+    },
+    async (conn) => {
+      // ITSM connections (Freshservice/ServiceNow) feed support_tickets (the
+      // Quality lens), NOT the task board — divert them before the task engine.
+      if (isItsmProvider(conn.provider)) {
+        const loaded = await loadConnectionCredentials(db, conn.tenantId, conn.credentialId, secret);
+        if (!loaded) { errors++; return; }
+        const provider = createBoardProvider(
+          conn.provider,
+          { credentials: loaded.credentials, baseUrl: loaded.baseUrl, externalBoardId: conn.externalBoardId },
+          fetch,
+        );
+        await syncItsmConnection(db, env as unknown as Env, conn, provider, createDrizzleStore(db, env as unknown as Env));
+        synced++;
+        return; // read-only into support_tickets; no outbox drain
       }
-      reportCaughtError(e, {
-        source: 'application/boardsync/runBoardSyncSweep.ts',
-        operation: 'runBoardSyncSweep',
-        context: {
-          logMessage: `connection ${conn.id} failed`,
-          tenantId: conn.tenantId,
-          connectionId: conn.id,
-          provider: conn.provider,
-          connectionStatus: degraded ? 'degraded' : conn.status,
-        },
-      });
-    }
-  }
+
+      const engine = await engineForConnection(db, secret, conn, env as unknown as Env);
+      if (!engine) {
+        errors++;
+        return;
+      }
+      // Inbound poll first (advances cursor + lastPolledAt), then reverse drain.
+      await engine.syncConnection(conn.id);
+      synced++;
+      const drainResult = await engine.drainOutbox(conn.id);
+      drained += drainResult.succeeded;
+    },
+  );
 
   return { due: due.length, synced, drained, errors, ...(fetched.length > active.length ? { notReached: 1 } : {}) };
 }

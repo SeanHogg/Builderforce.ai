@@ -103,9 +103,8 @@ const RUNNABLE: string[] = [
 ];
 
 /** Per-run bounds (cost + storm guards). The backlog paces itself across runs. */
-const MAX_AI_SCORES_PER_RUN = 8;   // LLM calls — the rest fall back to the free heuristic
+const { MAX_AI_SCORES_PER_RUN, MAX_ASSIGNMENTS_PER_RUN, MAX_DISPATCHES_PER_RUN, MAX_AUDITS_PER_RUN, MAX_REMEDIATIONS_PER_RUN } = BATCH_SIZES;
 const MAX_RANKED = 300;
-const MAX_ASSIGNMENTS_PER_RUN = 15;
 
 // ── THE PASS BUDGET LIVES IN ITS OWN LEAF MODULE ────────────────────────────────
 // `passBudget.ts`. It was extracted when the PR merge loop became its own registry
@@ -122,10 +121,6 @@ import {
   createPassBudget, type PassBudget,
 } from './passBudget';
 
-const MAX_DISPATCHES_PER_RUN = 12;
-const MAX_AUDITS_PER_RUN = 40;
-/** Coordinator ticks per pass — each can rewind a lane + start a run, so pace them. */
-const MAX_REMEDIATIONS_PER_RUN = 10;
 /** Time for a merged remediation to deploy and affect the next census before a still-live
  * cohort is treated as failed verification and its objective is reopened. */
 const SYSTEMIC_VERIFICATION_GRACE_MS = 30 * 60_000;
@@ -210,6 +205,7 @@ export {
 import { laneAgentAssignments, laneJoinOn } from '../swimlane/laneAgentAssignments';
 import { loadProjectInTenant } from '../project/projectOwnership';
 import { composeDispatcherLabel } from '../runtime/dispatcherLabel';
+import { BATCH_SIZES } from '../operations/batchSizes';
 
 export interface ManagerActionRow {
   id: string; taskId: number | null; ticketKey: string | null; ticketTitle: string | null;

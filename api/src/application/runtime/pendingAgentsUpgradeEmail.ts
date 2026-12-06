@@ -20,6 +20,7 @@ import { emailNotificationsEnabled, getManagerEmails, sendEmailNotification } fr
 import { utcDayStart } from '../llm/tokenUsage';
 import type { TokenExhaustionReason } from '../llm/tenantTokenAvailability';
 import { resolveAppBaseUrl, type Env } from '../../env';
+import { PLAN_NAME } from '../../infrastructure/email/planChangeEmailTemplates';
 
 interface PendingAgentsUpgradeArgs {
   tenantId: number;
@@ -47,9 +48,9 @@ export function buildUpgradeCopy(args: Pick<PendingAgentsUpgradeArgs, 'pendingAg
   const subject = `${n} ${n === 1 ? 'agent is' : 'agents are'} waiting — you're out of ${window} tokens`;
   const intro = `${agents} queued and ready to run on your boards, but execution is paused because your ${window} token budget is used up.`;
   const upgradeHint = !isPaidPlan(args.effectivePlan)
-    ? 'Upgrade to Pro for a much higher token budget and keep your agents working around the clock.'
+    ? `Move to ${PLAN_NAME.pro} for a much higher token budget and keep your agents working around the clock.`
     : args.effectivePlan === 'pro'
-      ? 'Upgrade to Teams for an even higher budget so your agents never wait.'
+      ? `Move to ${PLAN_NAME.teams} for an even higher budget so your agents never wait.`
       : 'Your budget resets automatically — or contact us to raise your limit so your agents never wait.';
   return { subject, intro, upgradeHint };
 }

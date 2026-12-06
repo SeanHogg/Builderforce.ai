@@ -20,7 +20,6 @@ import { and, asc, eq, isNotNull, isNull, lte, or, sql, type AnyColumn, type SQL
 import type { PgTable } from 'drizzle-orm/pg-core';
 import type { Db } from '../../infrastructure/database/connection';
 import { safeNextCronTime } from '../workflow/safeNextCronTime';
-
 export interface DueScheduleKind<T extends PgTable = PgTable> {
   /** The schedule table's name, as the cron gate reports it. */
   name: string;

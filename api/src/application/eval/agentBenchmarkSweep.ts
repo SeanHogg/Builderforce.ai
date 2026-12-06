@@ -17,8 +17,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { agentBenchmarkCases } from '../../infrastructure/database/schema';
 import { llmProxyForPlan, readProxyChoice } from '../llm/LlmProxyService';
 import { resolveTenantPlan } from '../tenant/tenantPlanSnapshot';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { eachRow } from '../operations/eachRow';
+import { eachRow, reportedStep } from '../operations/eachRow';
 import { gatewayJudge } from './gatewayJudge';
 import { listCases, recordAttempt, scoreAnswer, type BenchmarkCase } from './agentBenchmark';
 import type { Env } from '../../env';
@@ -51,7 +50,12 @@ async function answerCase(
 
 /** Run one tenant's enabled cases and persist each attempt. Never throws. */
 export async function runTenantBenchmark(env: Env, db: Db, tenantId: number): Promise<number> {
-  try {
+  return reportedStep({
+    source: 'application/eval/agentBenchmarkSweep.ts',
+    operation: 'runTenantBenchmark',
+    level: 'warning',
+    context: { details: { tenantId } },
+  }, async () => {
     const cases = (await listCases(db, tenantId, true)).slice(0, CASES_PER_PASS);
     if (cases.length === 0) return 0;
     const plan = await resolveTenantPlan(env, tenantId).catch(() => null);
@@ -77,15 +81,7 @@ export async function runTenantBenchmark(env: Env, db: Db, tenantId: number): Pr
       });
     });
     return processed;
-  } catch (error) {
-    reportCaughtError(error, {
-      source: 'application/eval/agentBenchmarkSweep.ts',
-      operation: 'runTenantBenchmark',
-      level: 'warning',
-      context: { details: { tenantId } },
-    });
-    return 0;
-  }
+  }, 0);
 }
 
 /**

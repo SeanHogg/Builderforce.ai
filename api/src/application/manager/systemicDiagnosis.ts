@@ -47,6 +47,7 @@ import { completeJson, jsonSchemaFormat } from '../llm/completeJson';
 import type { StallCause } from './stallTriage';
 import type { StallCensus, CensusCohort } from './stallCensus';
 import { DAY_MS } from '../../domain/shared/time';
+import { BATCH_SIZES } from '../operations/batchSizes';
 
 /**
  * How many tickets must share ONE cause before it is a platform problem rather than
@@ -61,7 +62,7 @@ import { DAY_MS } from '../../domain/shared/time';
 export const SYSTEMIC_COHORT_MIN = 12;
 
 /** Findings raised in one pass. Each costs a model call; the cohorts are ranked by size. */
-export const MAX_FINDINGS_PER_PASS = 2;
+export const { MAX_FINDINGS_PER_PASS } = BATCH_SIZES;
 
 /**
  * Causes that can be systemic. A cause is listed here when a LARGE cohort of it implies

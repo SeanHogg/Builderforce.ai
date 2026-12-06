@@ -29,6 +29,7 @@ import {
 } from './repoSourceBase';
 import { deriveLanguagesFromTree } from './languageWeighting';
 import { bitbucketServerPathString, parseBitbucketServerBrowse, resolveRepoApiTarget, type RepoApiTarget } from '../repoApiTarget';
+import { readJsonResponse } from '../../shared/readJsonResponse';
 
 interface BbRepo { mainbranch?: { name?: string } }
 interface BbSrcNode { path?: string; type?: string; size?: number }
@@ -110,7 +111,7 @@ export class BitbucketRepoSource implements RepoSource {
   private async getJson<T>(url: string): Promise<{ ok: boolean; status: number; body: T | null }> {
     const res = await this.fetchFn(url, { headers: this.headers });
     if (!res.ok) return { ok: false, status: res.status, body: null };
-    const body = (await res.json().catch(() => null)) as T | null;
+    const body = await readJsonResponse<T>(res);
     return { ok: true, status: res.status, body };
   }
 

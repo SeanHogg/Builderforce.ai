@@ -1,3 +1,93 @@
+## ✅ RESOLVED 2026-12-06 — Zero-cost platform: Phases 0a–5, 7 and 8 coded ([spec](docs/specs/zero-cost-platform.md))
+
+- **Status.** Coded with tests under the code-all strategy. Nothing has been compiled, typechecked or run; the user-triggered review comes next. Committed locally, one commit per phase, not pushed.
+- **Phase 0a, the §0.4 correctness bugs.** These closed:
+  - COM-G030: usage goes through `toLlmUsage`.
+  - COM-G031: tiered `priceForUsage`.
+  - COM-G032: unpriced rows are flagged.
+  - COM-G033: `/v1/responses` is metered and capped.
+  - COM-G034: Stripe calls go through `stripePost` with idempotency keys.
+  - AI-G022: one `preDispatchGates` pipeline for `/v1/messages`.
+  - AI-G023: incremental SSE metering.
+  - AI-G024: one premium-model rule in `@builderforce/model-catalog`.
+  - HOST-G036: one cron-string handling.
+  - HOST-G037: DO leaks.
+  - HOST-G038: gate errors reported.
+- **Phase 0, extractions.**
+  - The `PlanLimits` split (table, guest, resolver).
+  - `METER_REGISTRY` in `@builderforce/consumption-contract`.
+  - `dueSchedules`.
+  - `prepaidBalance` expiry and holds, and the `prepaidPacks` primitive.
+  - The email provider chain (Cloudflare → Resend → SendPulse) and template registry.
+  - The `HibernatingRoom` base.
+  - The container time recorder.
+  - The shared database-size query.
+- **Phase 1, Operations replace crons.**
+  - `[triggers]` and `scheduled()` are deleted, along with the cron gate.
+  - The operation registry is grouped, with `runOperation` and `operation_runs`, plus KV work indicators.
+  - The SuperAdmin Operations page has the margin strip, with localized labels for all 93 operations.
+  - `triggerOperation` wires every event and lazy hook.
+  - Approval expiry is derived on read.
+- **Phase 2, AI credits.**
+  - `chargeFor` and `apiPriceCard` set the price.
+  - Credit holds settle against the usage row, with a monthly grant on `invoice.paid`.
+  - Credit packs, with `mediaCost` as the one media price source.
+  - Free routes to Auto only, and Spawn runs on credits.
+  - Every plan refusal is a 402 with a code, shown in one `PlanLimitWall`.
+  - The SDK, VS Code, Chrome, brain-embedded and learned-routing are aligned to these codes.
+  - Each chat message shows the credits it cost.
+- **Phase 3, storage caps and retention.**
+  - `tenant_storage_usage` with a registry-driven measure, and `assertTenantStorageAvailable` in the writers.
+  - Owner emails at 80% and 100%.
+  - Plan-based retention closes HOST-G024.
+  - Chat delete stamps `deleted_at`; archived chats are never purged.
+- **Phase 4, Cloudflare cost.**
+  - The rooms run on hibernation.
+  - `ManagedAgentHostContainerDO` runs on `basic`.
+  - `sleepAfter` is 3 minutes.
+  - `CACHE_L2_KV` is on.
+  - Presence is written on relay attach and detach (`agent_hosts.connected`).
+  - One `startPollLoop` engine runs every frontend poll.
+  - The VS Code sync heartbeat is 15 minutes and carries presence.
+  - The runner DOs share one alarm cursor.
+- **Phase 5, prices and terms.**
+  - `resolveTenantLimits`, with `LEGACY_PLAN_LIMITS` and `limits_effective_from`, keeps existing paid tenants on their limits until renewal.
+  - New prices are in, and `TenantService.PRICING` is deleted.
+  - `GET /api/pricing` serves structured limits and credit examples.
+  - `PlanComparisonTable` renders them on /pricing and the homepage.
+  - The `plan-change-notice` and `plan-price-migrate` operations.
+  - Terms 2.2.0 uses plan render tokens.
+  - The §7.7 content sweep is done, with an `improvement` release note (1397).
+- **Phase 7, the Builderforce API.** This closes COM-G025, COM-G026, COM-G027, COM-G028 and AI-G025 (except dropping the text `scopes` column, which is in HOST-G043).
+  - An `api_usd` wallet with hold and settle on `bfk_*` calls: chat, messages and responses.
+  - Billed cost is captured.
+  - `chargeFor` API lines: 5.5% plus the request fee, volume tiers with a 0.5% floor, BYOK, free models, and the router's savings share capped at the baseline.
+  - `builderforce/auto` with `strict` and `baseline`.
+  - Per key: budget, rpm, default baseline, and a default rpm for free models.
+  - Top-ups, opt-in auto-reload, and reversal on refund or lost dispute.
+  - A monthly statement, the `billing-reconcile` operation, and `/api/api-balance`.
+  - Frontend: the API pricing tab, balance card, key settings, charge lines, and one prepaid return notice.
+  - A docs-site API section, a `new` release note (1398) and a launch post.
+- **Phase 8, compare pages with prices.** This closes COM-G029.
+  - `@builderforce/compare-pricing` holds `competitorPricing.json`, one row per competitor with its source, and `check-compare-vendor-facts.mjs` fails CI on an expired row.
+  - One `ComparePriceTable` serves the leaf pages, the arena tabs, the `/pricing` strip and the blog `bf-price-table` fence.
+  - A new `builders` arena (Lovable, Replit, v0, Bolt, Base44), four more gateways, and Windsurf split from Cursor: 10 new leaf pages.
+  - The `compare-price-review` operation lists rows due within 7 days; the operator confirms them by editing the JSON in a PR.
+  - New posts `builderforce-vs-lovable-replit-v0` and `llm-api-pricing-pass-through-vs-routing`, and price embeds in 25 existing posts.
+- **Closing pass.**
+  - A sleeping managed AgentHost is woken on dispatch (`wakeManagedAgentHost` in `hostDelivery.ts`).
+  - Stripe Tax on checkout and auto-reload, behind `STRIPE_TAX_ENABLED`, with wallets credited pre-tax.
+  - The dead heartbeat throttle is deleted.
+  - Code-health signals: D3 84→0, B8 20→0, O3 53→4, O8 32→0, O13 17→0.
+- **Still open:**
+  - COM-G035: console steps and the cutover date.
+  - COM-G036: the OpenRouter spend endpoint, unverified.
+  - COM-G037: media price calibration.
+  - AI-G028: the Auto window and container-minutes decisions.
+  - HOST-G043: the Phase 6 contract push.
+  - HOST-G044: the `basic` memory fit.
+  - HOST-G045: the unused agent-runtime transport adapter (wire or retire).
+
 ## ✅ RESOLVED 2026-12-06 — The agent fixes the code it changed: `session_delta` MCP tool and the fix turn
 
 - **Gap.** The run delta (PRD 41) measured a run's changes only after the run settled. It could hold an autonomous run, but it never handed the findings back to the agent. An outside agent (Claude Code over MCP) had no way at all to ask "what did my session make worse?".

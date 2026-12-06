@@ -50,6 +50,7 @@ import { bumpWorkforceMetricsVersion } from '../metrics/workforceMetrics';
 import { resolveRoleCapableAgents } from '../kanban/roleCapability';
 import { SIGNOFF_TOOL_NAME } from '../kanban/signoffRequest';
 import { BUILTIN_ROLES, isBuiltinRoleKey, roleDisplayName } from '../kanban/roleCatalog';
+import { BATCH_SIZES } from '../operations/batchSizes';
 
 /**
  * How many agents the manager may hire in ONE pass, across all roles.
@@ -58,7 +59,7 @@ import { BUILTIN_ROLES, isBuiltinRoleKey, roleDisplayName } from '../kanban/role
  * at once is a misconfigured template rather than a staffing gap, and the honest response
  * to that is a human looking at it — not the manager conjuring a workforce to satisfy it.
  */
-export const MAX_HIRES_PER_PASS = 2;
+export const { MAX_HIRES_PER_PASS } = BATCH_SIZES;
 
 /** The marker that identifies an agent the MANAGER hired, and for which role. */
 export const MANAGER_HIRED_PREFIX = 'manager-hired';

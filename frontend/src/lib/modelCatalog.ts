@@ -107,7 +107,7 @@ export const BUILDERFORCE_MODELS: ModelRecord[] = [
     name: BUILDERFORCE_PRODUCT_NAME.free,
     provider: BRAND.legalName,
     description:
-      'Our free, smart-routed model. One OpenAI-compatible endpoint that cascades across a curated pool of free open-weight models (Llama, Qwen, Gemma, DeepSeek, Nemotron and more) with automatic failover — no per-token cost, no card required. Includes 10K tokens/day.',
+      'Our free, smart-routed model. One OpenAI-compatible endpoint that cascades across a curated pool of free open-weight models (Llama, Qwen, Gemma, DeepSeek, Nemotron and more) with automatic failover — no per-token cost, no card required. Includes a daily token allowance.',
     contextLength: 0,
     contextLabel: 'Auto-routed',
     pricing: { prompt: 0, completion: 0 },
@@ -126,7 +126,7 @@ export const BUILDERFORCE_MODELS: ModelRecord[] = [
     name: BUILDERFORCE_PRODUCT_NAME.pro,
     provider: BRAND.legalName,
     description:
-      'Our paid, frontier-grade routing. The same single endpoint cascades across premium coding models (Claude Sonnet, GPT-4.1, Gemini 2.5 Pro, Qwen 3.5 and more) with prompt caching, vendor-diverse failover and a 1M tokens/day budget. Every model is proxied at the same per-token price the upstream charges.',
+      'Our paid, frontier-grade routing. The same single endpoint cascades across premium coding models (Claude Sonnet, GPT-4.1, Gemini 2.5 Pro, Qwen 3.5 and more) with prompt caching, vendor-diverse failover and a much larger daily token budget. Every model is proxied at the same per-token price the upstream charges.',
     contextLength: 0,
     contextLabel: 'Auto-routed',
     pricing: { prompt: 0, completion: 0 },

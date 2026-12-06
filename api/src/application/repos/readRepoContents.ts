@@ -14,6 +14,7 @@ import { buildGitApiBaseUrl } from './gitProxy';
 import { bitbucketServerPathString, resolveRepoApiTarget } from './repoApiTarget';
 import { capContent, createRepoSource, makeRepoFetch, readSourceFile, type FetchLike, type RepoFileRead, type TruncationReason } from './sources/RepoSource';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 export interface RepoReadContext {
   provider: string;
@@ -109,7 +110,7 @@ export async function readRepoFile(ctx: RepoReadContext, path: string): Promise<
   if (!res) return { ok: false, reason: 'read request failed (network)' };
   if (res.status === 404) return { ok: false, reason: `file not found on ${ctx.ref}: ${path}` };
   if (!res.ok) { const t = await res.text().catch(() => ''); return { ok: false, reason: `GitHub ${res.status}: ${t.slice(0, 160)}` }; }
-  const json = (await res.json().catch(() => null)) as { content?: string; encoding?: string; type?: string } | null;
+  const json = (await readJsonResponse(res)) as { content?: string; encoding?: string; type?: string } | null;
   if (!json || json.type !== 'file' || typeof json.content !== 'string') {
     return { ok: false, reason: `not a readable file: ${path}` };
   }
@@ -143,7 +144,7 @@ async function gitlabSearchCode(ctx: RepoReadContext, query: string, opts?: { ma
   const res = await fetch(url, { headers: { Authorization: `Bearer ${ctx.token}`, Accept: 'application/json' } }).catch(() => null);
   if (!res) return { ok: false, reason: 'search request failed (network)' };
   if (!res.ok) { const t = await res.text().catch(() => ''); return { ok: false, reason: `GitLab ${res.status}: ${t.slice(0, 160)}` }; }
-  const items = (await res.json().catch(() => null)) as Array<{ path?: string; data?: string }> | null;
+  const items = (await readJsonResponse(res)) as Array<{ path?: string; data?: string }> | null;
   const byPath = new Map<string, { path: string; fragments: string[] }>();
   for (const it of items ?? []) {
     const path = it.path ?? '';
@@ -207,7 +208,7 @@ export async function searchRepoCode(
       const t = await res.text().catch(() => '');
       return { reason: `GitHub ${res.status}: ${t.slice(0, 160)}` };
     }
-    const json = (await res.json().catch(() => null)) as {
+    const json = (await readJsonResponse(res)) as {
       total_count?: number;
       items?: Array<{ path?: string; text_matches?: Array<{ fragment?: string }> }>;
     } | null;
@@ -269,7 +270,7 @@ async function gitlabBranchDiff(ctx: RepoReadContext, base: string, branch: stri
   if (!res) return { ok: false, reason: 'compare request failed (network)' };
   if (res.status === 404) return { ok: true, files: [], truncated: false };
   if (!res.ok) { const t = await res.text().catch(() => ''); return { ok: false, reason: `GitLab ${res.status}: ${t.slice(0, 160)}` }; }
-  const json = (await res.json().catch(() => null)) as { diffs?: Array<{ new_path?: string; old_path?: string; new_file?: boolean; deleted_file?: boolean; renamed_file?: boolean }> } | null;
+  const json = (await readJsonResponse(res)) as { diffs?: Array<{ new_path?: string; old_path?: string; new_file?: boolean; deleted_file?: boolean; renamed_file?: boolean }> } | null;
   let files = (json?.diffs ?? [])
     .map((d): BranchDiffEntry | null => {
       const path = (d.deleted_file ? d.old_path : d.new_path) ?? d.new_path ?? d.old_path;
@@ -324,7 +325,7 @@ async function bitbucketBranchDiff(ctx: RepoReadContext, base: string, branch: s
   if (!res) return { ok: false, reason: 'compare request failed (network)' };
   if (res.status === 404) return { ok: true, files: [], truncated: false };
   if (!res.ok) { const t = await res.text().catch(() => ''); return { ok: false, reason: `Bitbucket ${res.status}: ${t.slice(0, 160)}` }; }
-  const json = (await res.json().catch(() => null)) as { values?: Array<Parameters<typeof bitbucketDiffEntry>[0]> } | null;
+  const json = (await readJsonResponse(res)) as { values?: Array<Parameters<typeof bitbucketDiffEntry>[0]> } | null;
   let files = (json?.values ?? [])
     .map(bitbucketDiffEntry)
     .filter((f): f is BranchDiffEntry => f !== null);
@@ -346,7 +347,7 @@ export async function listBranchDiff(ctx: RepoReadContext, base: string, branch:
   // 404 = the branch doesn't exist yet (no prior commits) — a clean first run.
   if (res.status === 404) return { ok: true, files: [], truncated: false };
   if (!res.ok) { const t = await res.text().catch(() => ''); return { ok: false, reason: `GitHub ${res.status}: ${t.slice(0, 160)}` }; }
-  const json = (await res.json().catch(() => null)) as { files?: Array<{ filename?: string; status?: string }> } | null;
+  const json = (await readJsonResponse(res)) as { files?: Array<{ filename?: string; status?: string }> } | null;
   let files = (json?.files ?? [])
     .filter((f) => typeof f.filename === 'string')
     .map((f) => ({ path: f.filename as string, status: (f.status ?? 'modified') as BranchDiffEntry['status'] }));
@@ -417,7 +418,7 @@ export async function listRepoTree(ctx: RepoReadContext): Promise<ListFilesResul
   const res = await githubCall(ctx, url, { headers: ghHeaders(ctx.token) }).catch(() => null);
   if (!res) return { ok: false, reason: 'list request failed (network)' };
   if (!res.ok) { const t = await res.text().catch(() => ''); return { ok: false, reason: `GitHub ${res.status}: ${t.slice(0, 160)}` }; }
-  const json = (await res.json().catch(() => null)) as { tree?: Array<{ path?: string; type?: string }>; truncated?: boolean } | null;
+  const json = (await readJsonResponse(res)) as { tree?: Array<{ path?: string; type?: string }>; truncated?: boolean } | null;
   const paths = (json?.tree ?? [])
     .filter((n) => n.type === 'blob' && typeof n.path === 'string')
     .map((n) => n.path as string);

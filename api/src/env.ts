@@ -580,6 +580,9 @@ export interface Env {
 
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  /** `true` / `1` / `on`: charges the platform makes itself (API auto-reload) add Stripe Tax
+   *  (`infrastructure/payment/stripeTax`). Unset = no tax calculation. */
+  STRIPE_TAX_ENABLED?: string;
   /**
    * The platform's cut of a marketplace sale, in basis points. 1500 = 15%.
    *

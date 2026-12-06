@@ -31,6 +31,7 @@ import { and, eq, isNotNull, ne, sql } from 'drizzle-orm';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { tenants } from '../../infrastructure/database/schema';
 import { setPublisherState } from './publishers';
+import { readJsonResponse } from '../shared/readJsonResponse';
 import type { Env } from '../../env';
 
 /** The subdomain the challenge record lives on. One definition, two consumers:
@@ -86,7 +87,7 @@ export async function checkDomainToken(
   }
   if (!response.ok) return 'lookup_failed';
 
-  const body = (await response.json().catch(() => null)) as DohResponse | null;
+  const body = await readJsonResponse<DohResponse>(response);
   if (!body) return 'lookup_failed';
   // Status 3 is NXDOMAIN — an authoritative "there is no such record", which is a
   // real not_found. Any other non-zero status is the resolver failing, not the zone.

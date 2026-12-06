@@ -34,6 +34,7 @@
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import type { Env } from '../../env';
 import { base64ToBytes, base64UrlEncode, bytesToBase64Url } from '../../domain/shared/bytes';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 /** Installation tokens are valid for 1h. Cache short of that so a token is never
  *  handed to a caller that is about to expire mid-run (agent runs are long). */
@@ -264,7 +265,7 @@ export async function findRepoInstallationId(
     return { ok: false, code: 'provider_error', reason: `installation lookup returned ${res.status}` };
   }
 
-  const body = (await res.json().catch(() => null)) as { id?: number } | null;
+  const body = (await readJsonResponse(res)) as { id?: number } | null;
   if (!body?.id) return { ok: false, code: 'provider_error', reason: 'installation response had no id' };
   return { ok: true, value: body.id };
 }
@@ -335,7 +336,7 @@ export async function getInstallationAuth(
         if (!res.ok) {
           throw new Error(`token mint returned ${res.status}`);
         }
-        const body = (await res.json().catch(() => null)) as { token?: string } | null;
+        const body = (await readJsonResponse(res)) as { token?: string } | null;
         if (!body?.token) throw new Error('token mint response had no token');
         return body.token;
       },

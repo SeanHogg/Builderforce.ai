@@ -14,6 +14,7 @@
  */
 import { buildGitApiBaseUrl } from './gitProxy';
 import { resolveRepoApiTarget, type RepoApiTarget } from './repoApiTarget';
+import { readJsonResponse } from '../shared/readJsonResponse';
 
 export interface CommitFileInput {
   provider: string;
@@ -97,7 +98,7 @@ async function bitbucketServerBranchHead(
 ): Promise<string | null> {
   const res = await fetch(`${api.branches()}?filterText=${encodeURIComponent(ref)}&limit=100`, { headers }).catch(() => null);
   if (!res || !res.ok) return null;
-  const body = (await res.json().catch(() => null)) as {
+  const body = (await readJsonResponse(res)) as {
     values?: Array<{ displayId?: string; id?: string; latestCommit?: string }>;
   } | null;
   const exact = (body?.values ?? []).find(
@@ -139,7 +140,7 @@ async function gitlabBranchCommit(
   // head read right after the write — the provider's best answer, not a guess from our side.
   const res = await fetch(`${proj}/repository/branches/${encodeURIComponent(branch)}`, { headers }).catch(() => null);
   if (!res || !res.ok) return { commitUrl: null, commitSha: null };
-  const body = (await res.json().catch(() => null)) as { commit?: { web_url?: string; id?: string } } | null;
+  const body = (await readJsonResponse(res)) as { commit?: { web_url?: string; id?: string } } | null;
   return { commitUrl: body?.commit?.web_url ?? null, commitSha: body?.commit?.id ?? null };
 }
 
@@ -179,7 +180,7 @@ async function gitlabCommit(input: CommitFileInput): Promise<CommitFileResult> {
     return unreadableExisting(`could not read existing file (HTTP ${probe.status}); refusing to overwrite`);
   } else {
     existed = true;
-    const meta = (await probe.json().catch(() => null)) as { size?: number } | null;
+    const meta = (await readJsonResponse(probe)) as { size?: number } | null;
     const blocked = overwriteGuard(meta?.size, input.content);
     if (blocked) return blocked;
   }
@@ -207,7 +208,7 @@ async function bitbucketCommit(input: CommitFileInput): Promise<CommitFileResult
 
   // Resolve base head + create the branch off it (ignore "already exists").
   const baseRef = await fetch(`${repoBase}/refs/branches/${encodeURIComponent(input.base)}`, { headers: jsonHeaders }).catch(() => null);
-  const baseHash = baseRef && baseRef.ok ? ((await baseRef.json().catch(() => null)) as { target?: { hash?: string } } | null)?.target?.hash : undefined;
+  const baseHash = baseRef && baseRef.ok ? ((await readJsonResponse(baseRef)) as { target?: { hash?: string } } | null)?.target?.hash : undefined;
   if (baseHash) {
     await fetch(`${repoBase}/refs/branches`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ name: input.branch, target: { hash: baseHash } }) }).catch(() => null);
   }
@@ -297,7 +298,7 @@ async function bitbucketServerCommit(input: CommitFileInput, api: RepoApiTarget)
   const res = await fetch(api.fileWrite(input.path), { method: 'PUT', headers: authHeaders, body: form }).catch(() => null);
   if (!res) return { ok: false, code: 'provider_error', reason: 'commit request failed (network)' };
   if (!res.ok) { const t = await res.text().catch(() => ''); return { ok: false, code: 'provider_error', reason: `Bitbucket Server ${res.status}: ${t.slice(0, 200)}` }; }
-  const commit = (await res.json().catch(() => null)) as { id?: string } | null;
+  const commit = (await readJsonResponse(res)) as { id?: string } | null;
   return {
     ok: true,
     branch: input.branch,
@@ -341,7 +342,7 @@ export async function commitFileToRepo(input: CommitFileInput): Promise<CommitFi
     const t = await baseRef.text().catch(() => '');
     return { ok: false, code: 'provider_error', reason: `base ref ${baseRef.status}: ${t.slice(0, 200)}` };
   }
-  const baseSha = ((await baseRef.json().catch(() => null)) as { object?: { sha?: string } } | null)?.object?.sha;
+  const baseSha = ((await readJsonResponse(baseRef)) as { object?: { sha?: string } } | null)?.object?.sha;
   if (!baseSha) return { ok: false, code: 'provider_error', reason: 'base ref has no sha' };
 
   // 2. Create the branch (ignore 422 = already exists).
@@ -368,7 +369,7 @@ export async function commitFileToRepo(input: CommitFileInput): Promise<CommitFi
   } else if (!existing.ok) {
     return unreadableExisting(`could not read existing file (HTTP ${existing.status}); refusing to overwrite`);
   } else {
-    const meta = (await existing.json().catch(() => null)) as { sha?: string; size?: number } | null;
+    const meta = (await readJsonResponse(existing)) as { sha?: string; size?: number } | null;
     existingSha = meta?.sha;
     const blocked = overwriteGuard(meta?.size, input.content);
     if (blocked) return blocked;
@@ -389,7 +390,7 @@ export async function commitFileToRepo(input: CommitFileInput): Promise<CommitFi
     const t = await put.text().catch(() => '');
     return { ok: false, code: 'provider_error', reason: `commit ${put.status}: ${t.slice(0, 200)}` };
   }
-  const putCommit = ((await put.json().catch(() => null)) as { commit?: { html_url?: string; sha?: string } } | null)?.commit;
+  const putCommit = ((await readJsonResponse(put)) as { commit?: { html_url?: string; sha?: string } } | null)?.commit;
   return { ok: true, branch: input.branch, commitUrl: putCommit?.html_url ?? null, commitSha: putCommit?.sha ?? null, existed: Boolean(existingSha) };
 }
 
@@ -498,7 +499,7 @@ export async function deleteFileFromRepo(input: DeleteFileInput): Promise<Delete
     const t = await existing.text().catch(() => '');
     return { ok: false, code: 'provider_error', reason: `lookup ${existing.status}: ${t.slice(0, 200)}` };
   }
-  const existingSha = ((await existing.json().catch(() => null)) as { sha?: string } | null)?.sha;
+  const existingSha = ((await readJsonResponse(existing)) as { sha?: string } | null)?.sha;
   if (!existingSha) return { ok: false, code: 'provider_error', reason: 'existing file has no sha' };
 
   const del = await fetch(`${repoBase}/contents/${encodeURIComponent(input.path)}`, {
@@ -510,6 +511,6 @@ export async function deleteFileFromRepo(input: DeleteFileInput): Promise<Delete
     const t = await del.text().catch(() => '');
     return { ok: false, code: 'provider_error', reason: `delete ${del.status}: ${t.slice(0, 200)}` };
   }
-  const delCommit = ((await del.json().catch(() => null)) as { commit?: { html_url?: string; sha?: string } } | null)?.commit;
+  const delCommit = ((await readJsonResponse(del)) as { commit?: { html_url?: string; sha?: string } } | null)?.commit;
   return { ok: true, branch: input.branch, commitUrl: delCommit?.html_url ?? null, commitSha: delCommit?.sha ?? null };
 }

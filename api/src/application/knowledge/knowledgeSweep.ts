@@ -16,8 +16,8 @@
 import { sql } from 'drizzle-orm';
 import { inTransaction, type Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
-import { eachRow } from '../operations/eachRow';
+import { reportedFallback } from '../observability/caughtErrorReporter';
+import { eachRow, reportedStep } from '../operations/eachRow';
 import { bundlePrefix } from './knowledgeBundles';
 import { drizzleLedger, rowsOf } from './knowledgeLedger';
 import { r2KnowledgeSync } from './sync/knowledgeSyncBlobs';
@@ -36,15 +36,14 @@ export interface KnowledgeSweepResult { tenants: number; bundlesRemoved: number;
 interface Cursor { tenantId: number; projectId: number }
 
 async function readCursor(bucket: R2Bucket): Promise<Cursor> {
-  try {
+  const fresh: Cursor = { tenantId: 0, projectId: 0 };
+  // an unreadable cursor starts over (reported)
+  return reportedStep({ source: 'application/knowledge/knowledgeSweep.ts', operation: 'readCursor', level: 'warning' }, async () => {
     const obj = await bucket.get(CURSOR_KEY);
     const c = obj ? ((await obj.json()) as Partial<Cursor>) : undefined;
     if (c && Number.isInteger(c.tenantId) && Number.isInteger(c.projectId)) return { tenantId: c.tenantId!, projectId: c.projectId! };
-  } catch (error) {
-    // an unreadable cursor starts over
-    reportCaughtError(error, { source: 'application/knowledge/knowledgeSweep.ts', operation: 'readCursor', level: 'warning' });
-  }
-  return { tenantId: 0, projectId: 0 };
+    return fresh;
+  }, fresh);
 }
 
 /**

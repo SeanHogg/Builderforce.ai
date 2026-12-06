@@ -41,7 +41,7 @@ import {
 } from '../../infrastructure/database/schema';
 import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
 import { credentialSecret, decryptCredentials } from '../integrations/credentialCrypto';
-import { reportCaughtError } from './caughtErrorReporter';
+import { eachRow, reportedStep } from '../operations/eachRow';
 import { buildOtlpLogsPayload, logsUrl, type AuditLogEvent } from './otelSpans';
 import type { Env } from '../../env';
 
@@ -360,12 +360,30 @@ export async function runOtelAuditSweep(
   fetchImpl: typeof fetch = fetch,
 ): Promise<OtelAuditSweepResult> {
   const result: OtelAuditSweepResult = { tenants: 0, sent: 0, failed: 0 };
-  try {
+  await reportedStep({ source: 'application/observability/otelAuditSweep.ts', operation: 'runOtelAuditSweep', level: 'warning' }, async () => {
     const rows = await db.select().from(otelExporters).where(acrossTenants(otelExporters, 'scheduled_sweep', eq(otelExporters.enabled, true))).limit(500);
-    for (const row of rows) {
-      if (!signalsIncludeAudit(row.signals)) continue;
-      result.tenants += 1;
-      try {
+    await eachRow(
+      rows.filter((row) => signalsIncludeAudit(row.signals)),
+      {
+        source: 'application/observability/otelAuditSweep.ts',
+        operation: 'runOtelAuditSweep',
+        level: 'warning',
+        // The failure lands on the exporter row (`last_error`, `consecutive_failures`), the same health columns traces use.
+        onError: async (row, error) => {
+          result.failed += 1;
+          const message = error instanceof Error ? error.message : String(error);
+          await db
+            .update(otelExporters)
+            .set({
+              lastError: message.slice(0, 500),
+              consecutiveFailures: sql`${otelExporters.consecutiveFailures} + 1`,
+              updatedAt: new Date(),
+            })
+            .where(and(eq(otelExporters.tenantId, row.tenantId), eq(otelExporters.id, row.id)));
+        },
+      },
+      async (row) => {
+        result.tenants += 1;
         const sent = await sweepTenant(env, db, row, fetchImpl);
         result.sent += sent;
         await db
@@ -377,30 +395,8 @@ export async function runOtelAuditSweep(
             updatedAt: new Date(),
           })
           .where(and(eq(otelExporters.tenantId, row.tenantId), eq(otelExporters.id, row.id)));
-      } catch (error) {
-        result.failed += 1;
-        const message = error instanceof Error ? error.message : String(error);
-        await db
-          .update(otelExporters)
-          .set({
-            lastError: message.slice(0, 500),
-            consecutiveFailures: sql`${otelExporters.consecutiveFailures} + 1`,
-            updatedAt: new Date(),
-          })
-          .where(and(eq(otelExporters.tenantId, row.tenantId), eq(otelExporters.id, row.id)));
-        reportCaughtError(error, {
-          source: 'application/observability/otelAuditSweep.ts',
-          operation: 'runOtelAuditSweep',
-          level: 'warning',
-        });
-      }
-    }
-  } catch (error) {
-    reportCaughtError(error, {
-      source: 'application/observability/otelAuditSweep.ts',
-      operation: 'runOtelAuditSweep',
-      level: 'warning',
-    });
-  }
+      },
+    );
+  }, undefined);
   return result;
 }
