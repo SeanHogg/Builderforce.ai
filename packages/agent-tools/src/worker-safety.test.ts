@@ -25,9 +25,14 @@ function sourceFiles(): string[] {
     .filter((f: string) => !NODE_ONLY_MODULES.has(f));
 }
 
-/** `@builderforce/code`: every subpath is Worker- and browser-safe except `./parse/node` (the tree-sitter loader). */
+/**
+ * `@builderforce/code`: every subpath is Worker- and browser-safe except its node-only ones: `./parse/node` (the
+ * tree-sitter loader) and `./importGraph/node` (the oxc import graph the hosts bundle as an analyzer).
+ */
 const CODE_SRC = join(SRC, "..", "..", "code", "src");
-const CODE_NODE_ONLY_DIR = join(CODE_SRC, "parse", "node");
+const CODE_NODE_ONLY = { "./parse/node": join(CODE_SRC, "parse", "node"), "./importGraph/node": join(CODE_SRC, "importGraph", "node") } as const;
+const CODE_NODE_ONLY_DIRS = Object.values(CODE_NODE_ONLY);
+const inNodeOnlyDir = (file: string): boolean => CODE_NODE_ONLY_DIRS.some((dir) => isWithin(dir, file));
 
 function codeSourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -51,10 +56,10 @@ describe("worker safety: @builderforce/code", () => {
   it("keeps the Node parser and builtins out of every Worker-safe subpath", () => {
     const offenders: string[] = [];
     for (const file of codeSourceFiles(CODE_SRC)) {
-      if (isWithin(CODE_NODE_ONLY_DIR, file)) continue;
+      if (inNodeOnlyDir(file)) continue;
       for (const specifier of codeImports(file)) {
-        const usesNodeParser = specifier === "@builderforce/code/parse/node"
-          || (specifier.startsWith(".") && isWithin(CODE_NODE_ONLY_DIR, resolve(dirname(file), specifier)));
+        const usesNodeParser = Object.keys(CODE_NODE_ONLY).some((sub) => specifier === `@builderforce/code${sub.slice(1)}`)
+          || (specifier.startsWith(".") && inNodeOnlyDir(resolve(dirname(file), specifier)));
         if (isBuiltin(specifier) || usesNodeParser) offenders.push(`${file}: ${specifier}`);
       }
     }
@@ -74,12 +79,12 @@ describe("worker safety: @builderforce/code", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("exports `./parse/node` as its only node-only subpath", () => {
+  it("exports its node-only folders only through their own node-only subpaths", () => {
     const pkg = JSON.parse(readFileSync(join(CODE_SRC, "..", "package.json"), "utf8")) as { exports: Record<string, string> };
-    expect(Object.keys(pkg.exports)).toContain("./parse/node");
+    for (const sub of Object.keys(CODE_NODE_ONLY)) expect(Object.keys(pkg.exports)).toContain(sub);
     for (const [subpath, target] of Object.entries(pkg.exports)) {
-      if (subpath === "./parse/node") continue;
-      expect(target.startsWith("./src/parse/node/")).toBe(false);
+      if (subpath in CODE_NODE_ONLY) continue;
+      for (const sub of Object.keys(CODE_NODE_ONLY)) expect(target.startsWith(`./src${sub.slice(1)}/`), subpath).toBe(false);
     }
   });
 });
