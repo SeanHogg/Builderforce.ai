@@ -25,7 +25,7 @@ describe('safeNextCronTime', () => {
     const r = safeNextCronTime('not a cron', after, 'UTC', 'test/source');
     expect('invalid' in r).toBe(true);
     expect(reportCaughtError).toHaveBeenCalledTimes(1);
-    expect(reportCaughtError.mock.calls[0][1]).toMatchObject({ source: 'test/source' });
+    expect(reportCaughtError.mock.calls[0]?.[1]).toMatchObject({ source: 'test/source' });
   });
 
   it('nextRunOrNull maps invalid to null', () => {

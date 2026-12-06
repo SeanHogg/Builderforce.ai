@@ -13306,6 +13306,10 @@
         "title": "Un dossier, plusieurs systèmes : chacun sur sa propre carte, avec les copies parasites signalées",
         "description": "Un gros dossier se lisait comme un seul système enchevêtré, et les copies parasites polluaient la carte. Désormais, chaque système d'un monorepo ou d'un espace de travail de plusieurs dépôts est son propre système, et les arborescences dupliquées sont repérées et proposées à l'exclusion en un clic."
       },
+      "scan-your-codebase-before-the-next-pull-request": {
+        "title": "Examiner le code avant la prochaine demande de fusion",
+        "description": "Deux commandes à venir dans VS Code réunissent les résultats du visualiseur et d’ESLint dans le composeur. Examinez les constats, appliquez les corrections proposées et vérifiez le résultat."
+      },
       "watch-your-codebase-review-run": {
         "title": "Regardez l'analyse de votre code s'exécuter, et gardez votre carte même sans serveur",
         "description": "Analyser un dossier, c'était un indicateur de chargement dans lequel on ne voyait rien, et la carte de connaissances disparaissait avec le serveur. Désormais la carte vit sur votre machine, et chaque analyse est une exécution que vous pouvez ouvrir, suivre, relancer et consulter après coup."

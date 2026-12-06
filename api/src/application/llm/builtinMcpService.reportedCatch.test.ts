@@ -32,10 +32,11 @@ vi.mock('../manager/shipPolicyOf', () => ({ shipPoliciesOf: () => ({ local: 'x',
 import { callBuiltinTool } from './builtinMcpService';
 
 describe('regression: manager.policy reports a failed best-effort read and keeps its fallback', () => {
-  let errorSpy: ReturnType<typeof vi.spyOn>;
+  const spyOnErrors = () => vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  let errorSpy: ReturnType<typeof spyOnErrors>;
   beforeEach(() => {
     vi.clearAllMocks();
-    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    errorSpy = spyOnErrors();
   });
   afterEach(() => errorSpy.mockRestore());
 

@@ -13306,6 +13306,10 @@
         "title": "Ein Ordner, viele Systeme – jedes auf seiner eigenen Karte, mit markierten Streukopien",
         "description": "Ein großer Ordner las sich früher als ein verworrenes System, und Streukopien verschmutzten die Karte. Jetzt ist jedes System in einem Monorepo oder einem Workspace aus vielen Repositories ein eigenes System, und duplizierte Verzeichnisbäume werden gefunden und mit einem Klick zum Ausschließen angeboten."
       },
+      "scan-your-codebase-before-the-next-pull-request": {
+        "title": "Die Codebasis vor dem nächsten Pull Request prüfen",
+        "description": "Zwei kommende VS-Code-Befehle bringen Visualizer-Befunde und ESLint in den Composer. Prüfen Sie offene Fragen, übernehmen Sie verfügbare Lint-Korrekturen und kontrollieren Sie das Ergebnis."
+      },
       "watch-your-codebase-review-run": {
         "title": "Sehen Sie Ihrem Codebase-Review beim Laufen zu – und behalten Sie Ihre Karte, auch wenn der Server weg ist",
         "description": "Ein Ordner-Review war früher ein Ladekreis, in den man nicht hineinsehen konnte, und die Wissenskarte verschwand ohne den Server. Jetzt liegt die Karte auf Ihrem Rechner, und jedes Review ist ein Lauf, den Sie öffnen, beobachten, wiederholen und später nachlesen können."

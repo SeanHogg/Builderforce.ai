@@ -2,6 +2,12 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [Unreleased] — Scan and fix from the composer
+
+- Run `/scan` in a trusted workspace to review a folder using the Visualizer’s duplicate-code, architecture, maintainability and security checks alongside configured ESLint rules. The scan leaves source files untouched.
+- Review skipped or unfinished tests, cases with no recognized assertion, and coverage from existing reports. Missing coverage data is identified separately from measured zero coverage.
+- Save open changes and run `/scan-fix` to apply available ESLint fixes. A fresh ESLint check counts the findings that cleared, and the Visualizer findings refresh. Both commands appear in `/help`.
+
 ## [2026.11.249] — Local coding agents in the BuilderForce chat
 
 - Pick a coding agent installed on your machine (ACP) from the BuilderForce chat and run it there.

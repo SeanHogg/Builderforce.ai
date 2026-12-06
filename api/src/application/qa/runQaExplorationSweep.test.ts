@@ -37,7 +37,7 @@ describe('runQaExplorationSweep', () => {
     // The bad row is disabled so it is not retried every pass; the good row is still re-armed.
     expect(updates[0]).toMatchObject({ enabled: false, lastStatus: 'invalid_cron', nextRunAt: null });
     expect(updates[1]).toMatchObject({ lastStatus: 'no_target' });
-    expect(updates[1].nextRunAt).toBeInstanceOf(Date);
+    expect(updates[1]?.nextRunAt).toBeInstanceOf(Date);
     expect(res.rearmed).toBe(1);
   });
 });

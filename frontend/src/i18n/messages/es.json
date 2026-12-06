@@ -13306,6 +13306,10 @@
         "title": "Una carpeta, muchos sistemas: cada uno en su propio mapa, con las copias sueltas señaladas",
         "description": "Antes, una carpeta grande se leía como un único sistema enredado y las copias sueltas contaminaban el mapa. Ahora cada sistema de un monorepo o de un espacio de trabajo con muchos repositorios es su propio sistema, y los árboles duplicados se detectan y se ofrecen para excluirlos con un clic."
       },
+      "scan-your-codebase-before-the-next-pull-request": {
+        "title": "Revisa el código antes de la próxima solicitud de cambios",
+        "description": "Dos próximos comandos de VS Code reúnen los hallazgos del visualizador y de ESLint en el compositor. Revisa los problemas, aplica las correcciones disponibles y comprueba cuáles se resolvieron."
+      },
       "watch-your-codebase-review-run": {
         "title": "Mira cómo se ejecuta la revisión de tu código, y conserva tu mapa aunque el servidor no esté",
         "description": "Revisar una carpeta era un indicador de carga en el que no se veía nada, y el mapa de conocimiento desaparecía sin el servidor. Ahora el mapa vive en tu equipo y cada revisión es una ejecución que puedes abrir, observar, reintentar y consultar después."

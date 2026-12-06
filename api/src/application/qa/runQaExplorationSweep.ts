@@ -68,10 +68,11 @@ export async function runQaExplorationSweep(env: Env, db: Db = buildDatabase(env
     // A malformed cron can't be re-armed: disable just this row (null next_run_at
     // counts as due, so leaving it enabled would retry it every pass) and move on.
     const armed = safeNextCronTime(s.cron, now, s.timezone, 'application/qa/runQaExplorationSweep.ts');
+    const recordResult = (lastStatus: string, nextRunAt: Date | null) => db.update(qaSchedules)
+      .set({ lastRunAt: now, lastStatus, nextRunAt, updatedAt: now, ...(nextRunAt === null ? { enabled: false } : {}) })
+      .where(and(eq(qaSchedules.tenantId, s.tenantId), eq(qaSchedules.id, s.id)));
     if ('invalid' in armed) {
-      await db.update(qaSchedules)
-        .set({ enabled: false, lastRunAt: now, lastStatus: 'invalid_cron', nextRunAt: null, updatedAt: now })
-        .where(eq(qaSchedules.id, s.id));
+      await recordResult('invalid_cron', null);
       continue;
     }
     let lastStatus = 'enqueued';
@@ -125,11 +126,7 @@ export async function runQaExplorationSweep(env: Env, db: Db = buildDatabase(env
     }
 
     // Re-arm from the cron expression so a malformed cron can't wedge the row.
-    const next = armed.next ?? new Date(now.getTime() + DAY_MS);
-    await db
-      .update(qaSchedules)
-      .set({ lastRunAt: now, lastStatus, nextRunAt: next, updatedAt: now })
-      .where(eq(qaSchedules.id, s.id));
+    await recordResult(lastStatus, armed.next ?? new Date(now.getTime() + DAY_MS));
     rearmed++;
   }
 

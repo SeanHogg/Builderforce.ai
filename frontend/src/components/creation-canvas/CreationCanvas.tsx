@@ -46,7 +46,7 @@ import { useChatModelOptions } from '@/lib/useLlmModels';
 import type { ChatModelSelection } from '@/components/ChatInput';
 import { NEW_CHAT_MODE, type ChatMode } from '@/lib/brain';
 import { defaultExportAction } from '@/lib/canvasExports';
-import { canvasProjectId } from '@/lib/canvasProjectRef';
+import { useCanvasEvermindProject } from './hooks/useCanvasEvermindProject';
 import { CREATIVE_GENERATOR_KINDS } from '@/lib/creationObjectGroups';
 import '@/lib/canvasKindSettings.people';
 import '@/lib/canvasKindSettings.simple';
@@ -501,18 +501,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
    * what a turn started WITHOUT the composer (a per-object action) must also obey.
    */
   const assistantGate = usePublishBoardToShell(sessionId, nodes, thinking);
-  const evermindProjectId = useMemo(() => {
-    const candidates = [...scopedNodes, ...nodes.filter((node) => !scopedNodeIds.has(node.id))];
-    for (const node of candidates) {
-      if (node.data.kind === 'project') {
-        const numeric = canvasProjectId(node.data) ?? Number(node.data.projectId);
-        if (Number.isInteger(numeric) && numeric > 0) return numeric;
-      }
-      const source = Number(node.data.sourceProjectId);
-      if (Number.isInteger(source) && source > 0) return source;
-    }
-    return null;
-  }, [nodes, scopedNodeIds, scopedNodes]);
+  const evermindProjectId = useCanvasEvermindProject(nodes, scopedNodes, scopedNodeIds);
 
   /** One writer for an object's content, wherever the edit was made — the
    * inspector, a cell edited on the card itself, or the Files library. */
@@ -836,14 +825,6 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
           interactionProps={interactionProps} flowRef={flowRef} pendingViewportRef={pendingViewportRef} drawingMode={drawingMode} liveMembers={liveMembers} presenceSelfId={presenceSelfId}
           minimapOpen={minimapOpen} setMinimapOpen={setMinimapOpen} onCleanLayout={cleanLayout} threeDActive={!surfaceDef.showsBoard}
         />
-
-        {/* NOTHING FLOATS OVER THE BOARD HERE ANY MORE.
-            The phone's surface switcher used to be an icon COLUMN parked in this
-            corner — five unlabelled glyphs over the surface's own heading, with a rule
-            that laid them down in a row ACROSS that heading whenever the Brain sheet
-            opened. It is `CanvasSurfaceStrip` now, worded, in its own band under the
-            canvas app bar at the top of the shell. "Add to canvas" left this corner
-            earlier and for the same reason: one door onto the picker, on the bar. */}
 
         <CanvasSurfaceStage
           surface={surface} hostSurfaces={hostSurfaces} surfaceNode={surfaceNode} exitSurface={exitSurface} setSurface={setSurface} sessionApp={sessionApp} sessionTitle={title} entryAppPending={entryApp.pending}

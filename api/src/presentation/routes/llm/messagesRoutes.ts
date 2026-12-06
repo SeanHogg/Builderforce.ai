@@ -123,9 +123,11 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
       return new Response(metered, { status: upstream.status, headers });
     }
     const text = await upstream.text();
-    let json: { usage?: Parameters<typeof responsesUsageToLlmUsage>[0] } | null = null;
-    try { json = JSON.parse(text) as typeof json; }
-    catch (error) { reportCaughtError(error, { source: SOURCE, operation: 'responsesUsageParse' }); }
+    type ResponseBody = { usage?: Parameters<typeof responsesUsageToLlmUsage>[0] };
+    const json = ((): ResponseBody | null => {
+      try { return JSON.parse(text) as ResponseBody | null; }
+      catch (error) { reportCaughtError(error, { source: SOURCE, operation: 'responsesUsageParse' }); return null; }
+    })();
     if (json?.usage) logUsage(c.env, c.executionCtx, { ...usageRow, streamed: false, usage: responsesUsageToLlmUsage(json.usage) });
     return new Response(text, { status: upstream.status, headers });
   });

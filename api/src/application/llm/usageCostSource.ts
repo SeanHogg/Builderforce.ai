@@ -23,7 +23,7 @@ function isFreeToServe(model: string): boolean {
  * token cost, so there is nothing to price). `priced` = a price resolved for the model.
  * PURE.
  */
-export function costSourceOf(row: { model: string; byo?: boolean }, priced: boolean): CostSource | null {
+export function costSourceOf(row: { model: string; byo?: boolean | null }, priced: boolean): CostSource | null {
   if (row.byo) return null;
   return priced || isFreeToServe(row.model) ? 'estimated' : 'unpriced';
 }

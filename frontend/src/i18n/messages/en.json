@@ -13277,6 +13277,10 @@
         "title": "One folder, many systems — each on its own map, with stray copies called out",
         "description": "A big folder used to read as one tangled system, and stray copies polluted the map. Now every system in a monorepo or a workspace of many repos is its own system, and duplicated trees are found and offered as a one-click Exclude."
       },
+      "scan-your-codebase-before-the-next-pull-request": {
+        "title": "Scan your codebase before the next pull request",
+        "description": "Two upcoming VS Code commands bring Visualizer findings and ESLint into the composer. See what needs review, apply available lint fixes, and check what cleared."
+      },
       "watch-your-codebase-review-run": {
         "title": "Watch your codebase review run — and keep your map when the server is gone",
         "description": "Reviewing a folder used to be a spinner you could not see into, and the knowledge map disappeared without the server. Now the map lives on your machine, and every review is a run you can open, watch, retry and look back on."

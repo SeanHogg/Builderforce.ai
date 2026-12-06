@@ -1,5 +1,18 @@
 [
   {
+    "slug": "scan-your-codebase-before-the-next-pull-request",
+    "title": "Scan your codebase before the next pull request",
+    "date": "2026-12-06",
+    "description": "Two upcoming VS Code commands bring Visualizer findings and ESLint into the composer. See what needs review, apply available lint fixes, and check what cleared.",
+    "tags": [
+      "vs-code",
+      "code-review",
+      "knowledge-map",
+      "product"
+    ],
+    "author": "BuilderForce"
+  },
+  {
     "slug": "bring-your-own-coding-agent",
     "title": "Bring the coding agent you already trust into the chat",
     "date": "2026-12-04",

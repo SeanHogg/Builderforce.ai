@@ -33,8 +33,8 @@ describe('runDueTriggers', () => {
     dueRows = [trigger('t1', 'garbage'), trigger('t2', '0 9 * * *')];
     const res = await runDueTriggers({ NEON_DATABASE_URL: 'x' });
     expect(res.due).toBe(2);
-    expect(updates[0].nextRunAt).toBeNull(); // null next_run_at is never selected as due
-    expect(updates[0].lastStatus).toBe('error: invalid cron');
-    expect(updates[1].nextRunAt).toBeInstanceOf(Date); // the valid row is still re-armed
+    expect(updates[0]?.nextRunAt).toBeNull(); // null next_run_at is never selected as due
+    expect(updates[0]?.lastStatus).toBe('error: invalid cron');
+    expect(updates[1]?.nextRunAt).toBeInstanceOf(Date); // the valid row is still re-armed
   });
 });

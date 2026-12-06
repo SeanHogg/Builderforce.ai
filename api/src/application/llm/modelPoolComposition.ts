@@ -7,6 +7,7 @@
  * import back through `LlmProxyService`.
  */
 
+import { QWEN4_35B_A3B } from './vendors/openRouterModelIds';
 import {
   anthropicModule,
   catalogSupersessions,
@@ -133,7 +134,7 @@ export const CODING_MODEL_POOL: readonly string[] = [
   'xiaomi/mimo-v2.6-flash',                          // Programming #1 on OpenRouter, $0.14/$0.28
   'qwen/qwen3.7-plus',                         // agentic coder + vision, $0.40/$1.60
   'deepseek/deepseek-v4-flash',               // fast cheap coder, $0.10/$0.20
-  'qwen/qwen4-35b-a3b',                        // 1M ctx, $0.06/$0.36 — cheapest huge-window coder; catches contexts the others 413 on
+  QWEN4_35B_A3B,                        // 1M ctx, $0.06/$0.36 — cheapest huge-window coder; catches contexts the others 413 on
   // FREE — strong agentic coders on the OpenRouter free key (the cloud default).
   //
   // NO MiniMax ENTRY, deliberately. The lead used to be `minimaxai/minimax-m2.7` on

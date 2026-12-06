@@ -63,7 +63,9 @@ export function priceForUsage(
   usage: { promptTokens: number },
 ): { input: number; output: number } | undefined {
   const price = tieredPriceOf(book, model);
-  return price ? rateForInput(price, usage.promptTokens) : undefined;
+  if (!price) return undefined;
+  const { input, output } = rateForInput(price, usage.promptTokens);
+  return { input, output }; // the rate only — never the tier table `rateForInput` may carry along
 }
 
 /** A book that knows no prices — routing degrades to tier order. */

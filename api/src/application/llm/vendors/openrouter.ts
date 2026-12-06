@@ -6,6 +6,7 @@
  * Free plan; STANDARD/PREMIUM/ULTRA models extend the Pro plan.
  */
 
+import { QWEN4_35B_A3B } from './openRouterModelIds';
 import {
   buildOpenAIChatBody,
   executeChatCompletion,
@@ -61,7 +62,7 @@ const CATALOG: ReadonlyArray<VendorModelEntry> = [
   // Qwen4 35B-A3B (Apache 2.0, ~3B active, 1M ctx, tools). No `:free` variant. `weights` is
   // omitted: the only other vendor serving it is local Ollama (`qwen4:35b`), which is not an
   // auto-routed twin, so there is nothing for `preferFreeTwins` to pair it with.
-  { id: 'qwen/qwen4-35b-a3b',                        tier: 'STANDARD', label: 'Qwen4 35B-A3B (1M ctx)',   brand: 'Qwen'      },
+  { id: QWEN4_35B_A3B,                        tier: 'STANDARD', label: 'Qwen4 35B-A3B (1M ctx)',   brand: 'Qwen'      },
 
   // ── STANDARD tier (cont.) — cheap current-gen frontier for routing/short tasks
   { id: 'anthropic/claude-haiku-4.5',                tier: 'STANDARD', label: 'Claude Haiku 4.5',     brand: 'Anthropic' },

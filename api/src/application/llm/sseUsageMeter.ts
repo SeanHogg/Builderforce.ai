@@ -82,7 +82,7 @@ export function meterResponsesStream(
   source: ReadableStream<Uint8Array>,
   onUsage: (usage: LlmUsage) => void,
 ): ReadableStream<Uint8Array> {
-  let usage: LlmUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+  let usage = responsesUsageToLlmUsage(undefined);
   return meterSseStream(
     source,
     (frame) => {
