@@ -10,6 +10,7 @@
  *   node scripts/measure-code-size.mjs --scopes           ONLY the named scopes, each against its baseline (no whole-repo walk)
  *   node scripts/measure-code-size.mjs --check            --scopes, and exit 1 when a scope's production lines or god files rose
  *   node scripts/measure-code-size.mjs --update           lower the baseline with this measurement; it NEVER raises a held number
+ *   node scripts/measure-code-size.mjs --update --rebaseline   ONE-TIME seeding: store this measurement, up or down
  *
  * Named scopes live in the baseline file as data (`codeSizeScopes.ts`). `--check` is the guard (registered in
  * `api/scripts/checks.manifest.mjs`): it skips the whole-repository total, which is too slow for a guard. A plain run and
@@ -44,12 +45,18 @@ const { values } = parseArgs({
     scope: { type: 'string', multiple: true, default: [] },
     scopes: { type: 'boolean', default: false },
     check: { type: 'boolean', default: false },
+    rebaseline: { type: 'boolean', default: false },
   },
 });
 const scopeOnly = values.scopes || values.check;
 
 if (values.update && (values.scope.length > 0 || scopeOnly)) {
   process.stderr.write('measure-code-size: --update records the whole repository; drop --scope / --scopes / --check\n');
+  process.exit(2);
+}
+
+if (values.rebaseline && !values.update) {
+  process.stderr.write('measure-code-size: --rebaseline only makes sense with --update\n');
   process.exit(2);
 }
 
@@ -146,12 +153,15 @@ for (const [dir, n] of Object.entries(summary.byTopDir).sort((a, b) => b[1].code
 if (values.update) {
   // Only ever LOWER what is held: the whole-repo production lines and god files, and each scope's.
   const stored = baseline?.summary;
-  const wholeRose = stored && (summary.codeLines > stored.codeLines || summary.godFiles > stored.godFiles);
-  const { scopes: nextScopes, refused } = lowerScopes(scopes, measureScopes());
+  const wholeRose = !values.rebaseline && stored && (summary.codeLines > stored.codeLines || summary.godFiles > stored.godFiles);
+  const { scopes: nextScopes, refused } = lowerScopes(scopes, measureScopes(), { rebaseline: values.rebaseline });
   const next = {
     measuredAt: wholeRose ? baseline.measuredAt : new Date().toISOString().slice(0, 10),
     commit: wholeRose ? baseline.commit : commit,
-    summary: wholeRose ? stored : summary,
+    // The held numbers only: the largest-file list and per-folder split are the report, not the baseline.
+    summary: wholeRose ? stored : {
+      files: summary.files, codeLines: summary.codeLines, testCodeLines: summary.testCodeLines, godFiles: summary.godFiles,
+    },
     ...(nextScopes.length > 0 ? { scopes: nextScopes } : {}),
   };
   await writeFile(baselinePath, `${JSON.stringify(next, null, 2)}\n`);

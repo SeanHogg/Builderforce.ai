@@ -6,7 +6,7 @@ import type { AnalyzerExec, AnalyzerSide, ExecResult } from './analyzer.js';
 import { dependencyCruiserAnalyzer, dependencyCruiserFindings } from './dependencyCruiser.js';
 import { gitleaksAnalyzer, gitleaksFindings } from './gitleaks.js';
 import { jscpdAnalyzer, jscpdFindings } from './jscpd.js';
-import { knipAnalyzer, knipFindings } from './knip.js';
+import { knipAnalyzer, knipFindings, knipReportCompat } from './knip.js';
 import { osvAnalyzer, osvFindings } from './osv.js';
 import { osvPackages, osvScanArgs } from '../../prefetch/checkExecutors.js';
 import { codeqlAnalyzer, SARIF_KINDS, sarifFindings, semgrepAnalyzer } from './sarifTools.js';
@@ -105,6 +105,33 @@ describe('knip', () => {
       ['unused-export', 'unused-export@1:symbol:src/a.ts#b', 'info'],
       ['unused-file', 'unused-file@1:file:src/dead.ts', 'warn'],
     ]);
+  });
+
+  // The shape knip 6.52.0 printed for a fixture with one unused file, dependency and export (rows trimmed to the keys read).
+  const v6 = {
+    issues: [
+      { file: 'src/dead.js', dependencies: [], exports: [], files: [{ name: 'src/dead.js' }], types: [] },
+      { file: 'package.json', dependencies: [{ name: 'left-pad', line: 1, col: 87, pos: 86 }], exports: [], files: [], types: [] },
+      { file: 'src/a.js', dependencies: [], exports: [{ name: 'b', line: 2, col: 14, pos: 33 }], files: [], types: [] },
+    ],
+  };
+
+  it('regression: a knip 6 report (no top-level files) still yields its unused files, exports and dependencies', () => {
+    const compat = knipReportCompat(v6);
+    expect(compat.files).toEqual(['src/dead.js']);
+    expect(compat.issues).toBe(v6.issues);
+    expect(knipFindings(compat, 'after').map((x) => [x.kind, x.identity.anchor]).sort()).toEqual([
+      ['unused-dependency', 'unused-dependency@1:package:package.json#left-pad'],
+      ['unused-export', 'unused-export@1:symbol:src/a.js#b'],
+      ['unused-file', 'unused-file@1:file:src/dead.js'],
+    ]);
+  });
+
+  it('passes a knip 5 report (top-level files) and a report with no issues through unchanged', () => {
+    const v5 = { files: ['src/dead.ts'], issues: [] };
+    expect(knipReportCompat(v5)).toBe(v5);
+    const odd = { error: 'x' };
+    expect(knipReportCompat(odd)).toBe(odd);
   });
 });
 

@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { git } from '../../scripts/lib/git.mjs';
-import { baselineText, candidatePaths, compileSignals, countFile, lowerBaselines, readSignals, signalFindings } from './lib/codeSignals.mjs';
+import { baselineText, candidatePaths, compileSignals, countFile, lowerBaselines, readSignals, signalFindings, signalsFileText } from './lib/codeSignals.mjs';
 import { reportRatchet } from './lib/ratchet.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -59,7 +59,7 @@ let held = signals;
 if (update) {
   const lowered = lowerBaselines(signals, counts, { rebaseline });
   held = lowered.signals;
-  writeFileSync(SIGNALS_PATH, `${JSON.stringify({ ...document, signals: held }, null, 2)}\n`);
+  writeFileSync(SIGNALS_PATH, signalsFileText(document, held));
   for (const r of lowered.refused) {
     console.error(`check-code-signals: REFUSED to raise ${r.id}: ${r.now}/${r.baseline}; its baseline is kept (use --rebaseline once, to seed a regex that was never measured)`);
   }

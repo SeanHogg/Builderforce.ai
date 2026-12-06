@@ -12,11 +12,11 @@ afterEach(() => setBundledAnalyzers(undefined));
 describe('bundled analyzers (PRD 41 A3)', () => {
   it('pins typescript@6.0.2 and the analyzer versions in one place', () => {
     expect(TYPESCRIPT_PIN).toBe('typescript@6.0.2');
-    expect(ANALYZERS.map((a) => `${a.name}@${a.version}`)).toEqual(['dependency-cruiser@16.10.4', 'jscpd@4.0.5', 'knip@5.30.0']);
+    expect(ANALYZERS.map((a) => `${a.name}@${a.version}`)).toEqual(['dependency-cruiser@16.10.4', 'jscpd@4.0.5', 'knip@6.52.0']);
   });
 
   it('keeps the npm exec form for hosts that do not bundle', () => {
-    expect(ANALYZERS.find((a) => a.name === 'knip')!.command).toBe('npm exec --yes --package=knip@5.30.0 --package=typescript@6.0.2 --call="knip --reporter=json --no-progress"');
+    expect(ANALYZERS.find((a) => a.name === 'knip')!.command).toBe('npm exec --yes --package=knip@6.52.0 --call="knip --reporter=json --no-progress"');
     expect(knipReportCommand()).toContain('npm exec');
   });
 

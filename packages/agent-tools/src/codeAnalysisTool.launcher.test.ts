@@ -149,7 +149,7 @@ describe('analyze_codebase through the one launcher', () => {
     const tools = toolsOf(await createAnalyzeCodebaseTool().execute({}, h.ctx));
     expect(tools.map((t) => t.status)).toEqual(['complete', 'complete', 'complete']);
     const knip = h.calls.find((c) => c.command.includes('--call=knip'))!.command;
-    expect(knip).toBe('npm exec --yes --package=knip@5.30.0 --package=typescript@6.0.2 "--call=knip --reporter=json --no-progress"');
+    expect(knip).toBe('npm exec --yes --package=knip@6.52.0 "--call=knip --reporter=json --no-progress"');
   });
 });
 
@@ -174,7 +174,7 @@ describe('runBundled options only analyze_codebase passes', () => {
     expect(await runBundled('knip', side({ bundled: true }), exec('{}', seen), undefined, { npmExec: true })).toMatchObject({ status: 'skipped', reason: 'analyzer-unavailable' });
     expect(seen).toEqual([]);
     const ran = await runBundled('knip', side(), exec('{"files":[],"issues":[]}', seen), undefined, { npmExec: true });
-    expect(ran).toMatchObject({ version: '5.30.0' });
+    expect(ran).toMatchObject({ version: '6.52.0' });
     expect(seen[0]!.slice(0, 3)).toEqual(['npm', 'exec', '--yes']);
   });
 

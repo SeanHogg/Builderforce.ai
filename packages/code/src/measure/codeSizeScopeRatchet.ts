@@ -43,17 +43,25 @@ export interface LoweredScopes {
   refused: ScopeRise[];
 }
 
-/** The next baseline for `--update`. It never raises a held number. */
-export function lowerScopes(scopes: readonly CodeSizeScope[], measured: readonly ScopeMeasurement[]): LoweredScopes {
+/**
+ * The next baseline for `--update`. It never raises a held number, unless `rebaseline` (the one-time seeding of a
+ * scope whose stored numbers were never measured by this algorithm): then the measurement is stored as it is, up or down.
+ */
+export function lowerScopes(
+  scopes: readonly CodeSizeScope[],
+  measured: readonly ScopeMeasurement[],
+  { rebaseline = false }: { rebaseline?: boolean } = {},
+): LoweredScopes {
   const byName = new Map(measured.map((m) => [m.name, m]));
-  const refused = compareScopes(scopes, measured);
+  const refused = rebaseline ? [] : compareScopes(scopes, measured);
+  const held = (stored: number, now: number) => (rebaseline ? now : Math.min(stored, now));
   const next = scopes.map((scope): CodeSizeScope => {
     const m = byName.get(scope.name);
     if (!m) return scope;
     return {
       ...scope,
-      productionLines: Math.min(scope.productionLines, m.productionLines),
-      godFiles: Math.min(scope.godFiles, m.godFiles),
+      productionLines: held(scope.productionLines, m.productionLines),
+      godFiles: held(scope.godFiles, m.godFiles),
       testLines: m.testLines,
     };
   });

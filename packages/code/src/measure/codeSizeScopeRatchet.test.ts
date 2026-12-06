@@ -38,6 +38,16 @@ describe('lowerScopes', () => {
     expect(scopes.find((s) => s.name === 'b')).toMatchObject({ productionLines: 40 });
   });
 
+  it('regression: --rebaseline stores the measurement up or down and refuses nothing', () => {
+    const { scopes, refused } = lowerScopes([scope('a', 100, 5), scope('b', 50, 1)], [
+      { name: 'a', productionLines: 120, testLines: 1, godFiles: 6 },
+      { name: 'b', productionLines: 40, testLines: 2, godFiles: 0 },
+    ], { rebaseline: true });
+    expect(refused).toEqual([]);
+    expect(scopes.find((s) => s.name === 'a')).toMatchObject({ productionLines: 120, testLines: 1, godFiles: 6 });
+    expect(scopes.find((s) => s.name === 'b')).toMatchObject({ productionLines: 40, testLines: 2, godFiles: 0 });
+  });
+
   it('leaves a scope with no measurement as stored', () => {
     const stored = scope('a', 10, 1);
     expect(lowerScopes([stored], []).scopes).toEqual([stored]);

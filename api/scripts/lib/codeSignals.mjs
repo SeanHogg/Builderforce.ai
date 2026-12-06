@@ -80,6 +80,19 @@ export function baselineText(signals) {
   return `${keys.join('\n')}\n`;
 }
 
+/**
+ * `scripts/code-signals.json` as text (pure): the document's other keys as they are, then one signal per line, so a
+ * baseline change is a one-line diff and the hand-kept layout survives `--update`.
+ */
+export function signalsFileText(document, signals) {
+  const { signals: _ignored, ...rest } = document;
+  const value = (v) => (Array.isArray(v) ? `[${v.map((x) => JSON.stringify(x)).join(', ')}]` : JSON.stringify(v));
+  const row = (s) => `{ ${Object.entries(s).map(([k, v]) => `${JSON.stringify(k)}: ${value(v)}`).join(', ')} }`;
+  const head = Object.entries(rest).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`);
+  const rows = signals.map((s) => `    ${row(s)}`);
+  return ['{', ...head, '  "signals": [', rows.join(',\n'), '  ]', '}', ''].join('\n');
+}
+
 /** The findings for `reportRatchet`: `<id>#1..<id>#count`; the first key past a baseline names `id now/baseline (target)`. */
 export function signalFindings(signals, counts) {
   return signals.filter((s) => !s.manual).flatMap((s) => {

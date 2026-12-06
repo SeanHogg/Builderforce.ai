@@ -1,11 +1,11 @@
 {
-  "measuredAt": "2026-12-05",
-  "commit": "41c041b2b",
+  "measuredAt": "2026-12-06",
+  "commit": "7d873c211",
   "summary": {
-    "files": 20844,
-    "codeLines": 1546902,
-    "testCodeLines": 702147,
-    "godFiles": 956
+    "files": 21376,
+    "codeLines": 1615065,
+    "testCodeLines": 713576,
+    "godFiles": 986
   },
   "scopes": [
     {
@@ -43,7 +43,7 @@
         "frontend/src/components/admin/**",
         "frontend/src/lib/adminApi.ts"
       ],
-      "productionLines": 38150,
+      "productionLines": 38358,
       "testLines": 20595,
       "godFiles": 27
     },
@@ -86,7 +86,7 @@
         "frontend/src/app/*/**/compare/**",
         "docs-site/**"
       ],
-      "productionLines": 1669,
+      "productionLines": 1608,
       "testLines": 0,
       "godFiles": 1
     }

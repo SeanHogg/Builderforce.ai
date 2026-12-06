@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
-  baselineText, candidatePaths, compileSignals, countSignals, isTestFile, lowerBaselines, readSignals, signalFindings,
+  baselineText, candidatePaths, compileSignals, countSignals, isTestFile, lowerBaselines, readSignals, signalFindings, signalsFileText,
 } from './codeSignals.mjs';
 
 const signal = (over) => ({ id: 'X1', title: 't', pattern: 'foo\\(', include: ['api/src/**'], baseline: 2, target: 0, phase: '0', ...over });
@@ -103,4 +103,16 @@ test('readSignals refuses a table a guard could not trust', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('regression: --update keeps code-signals.json one signal per line and round-trips it exactly', () => {
+  const tricky = signal({ id: 'Q1', pattern: '"a":\s*\{|,"b"', include: ['api/src/**', 'frontend/src/**'], note: 'a, "quoted" note' });
+  const document = { $comment: 'c', signals: [] };
+  const text = signalsFileText(document, [signal(), tricky]);
+  assert.deepEqual(JSON.parse(text), { $comment: 'c', signals: [signal(), tricky] });
+  const lines = text.split('\n');
+  assert.equal(lines.length, 8);
+  assert.match(lines[3], /^ {4}\{ "id": "X1", .* \},$/);
+  assert.match(lines[4], /^ {4}\{ "id": "Q1", .* \}$/);
+  assert.ok(text.endsWith('}\n'));
 });

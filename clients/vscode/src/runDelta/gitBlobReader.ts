@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 
 /** Answers, in request order, the blobs `git cat-file --batch` prints. */
 export class BatchBlobParser {
-  private buffer = Buffer.alloc(0);
+  private buffer: Buffer = Buffer.alloc(0);
   private readonly waiting: Array<(text: string | undefined) => void> = [];
 
   /** The next answer to arrive resolves with this request: the blob's text, or undefined when git has no such object. */

@@ -53,7 +53,7 @@ export function locExecutor(deps: LocDeps): ComposerCommandExecutor {
     const { text } = deps;
     const folder = deps.port.folders().length === 1 ? deps.port.folders()[0] : await deps.port.pickFolder(text.pickFolder);
     if (!folder) return { kind: "text", tone: "info", lines: [text.noFolderChosen] };
-    const scope = typeof args.path === "string" && args.path !== "" ? args.path.replace(/\/g, "/").replace(/\/+$/, "") || "." : ".";
+    const scope = typeof args.path === "string" && args.path !== "" ? args.path.replace(/\\/g, "/").replace(/\/+$/, "") || "." : ".";
     const measured = await deps.measure(folder.path, scope);
     if ("error" in measured) return { kind: "text", tone: "error", lines: [text.locFailed(measured.error)] };
     const { summary } = measured;

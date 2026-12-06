@@ -67,6 +67,12 @@ describe("/loc executor", () => {
     expect(reply.kind === "text" ? reply.lines.join("\n") : "").not.toContain("Since the baseline");
   });
 
+  it("regression: a Windows path is measured with forward slashes and no trailing separator", async () => {
+    const { run, measure } = deps();
+    await run({ path: "api\\src\\" });
+    expect(measure).toHaveBeenCalledWith("/work/repo", "api/src");
+  });
+
   it("omits the comparison when no baseline is stored, and reports one that is unreadable", async () => {
     expect((await deps({ readText: undefined }).run({})).kind).toBe("text");
     const missing = await deps({ readText: undefined }).run({});

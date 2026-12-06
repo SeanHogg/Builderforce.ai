@@ -13,6 +13,7 @@ import { createRequire } from "node:module";
 import { computeBuildId } from "./buildId.mjs";
 import { writeIdeLauncherAssets } from "./scripts/launcher-assets.mjs";
 import { manifestEditorSchema } from "./scripts/manifest-editor-schema.mjs";
+import { analyzerBindingSpecs, bindingMismatches } from "./scripts/analyzer-bindings.mjs";
 import { pinnedInstallResolve, sourcePackageAliasMap, sourcePackageRoots } from "../../scripts/sourcePackages.mjs";
 import { copyBfiAddons } from "../../scripts/lib/copyBfiAddons.mjs";
 
@@ -352,20 +353,17 @@ function copyLauncherAssets() {
 
 /**
  * The analyzers the VSIX ships (PRD 41 A3): `analyzers/package.json` pins dependency-cruiser, jscpd,
- * knip and the `typescript@6.0.2` they share; they are installed into `out/analyzers/node_modules`
- * (`out/` ships in the .vsix) and `src/diagnostics/bundledAnalyzers.ts` resolves their entry scripts at activation,
- * so no analysis ever downloads from npm. `npm ci` when `analyzers/package-lock.json` exists. Skipped when
+ * knip (oxc-based, no TypeScript) and the `typescript@6.0.2` dependency-cruiser needs; they are installed into
+ * `out/analyzers/node_modules` (`out/` ships in the .vsix) and `src/diagnostics/bundledAnalyzers.ts` resolves their entry
+ * scripts at activation, so no analysis ever downloads from npm. `npm ci` from `analyzers/package-lock.json`. Skipped when
  * the install is already there AND its stamp (`out/analyzers/.install-stamp`, the hash of the copied
  * package.json + lockfile) matches, so a changed pin reinstalls; a failed install fails the build, since a VSIX without its
  * analyzers would report every analyzer `not_measured`.
  *
- * Why the WASI bindings are pinned in `analyzers/package.json`: the VSIX is ONE universal package built on ONE CI runner,
- * and knip 6 parses and resolves through `oxc-parser` / `oxc-resolver`, whose native bindings are per-platform
- * optionalDependencies, so only the build machine's binding would ship and knip would crash on every other OS. Their
- * `@oxc-parser/binding-wasm32-wasi` / `@oxc-resolver/binding-wasm32-wasi` packages (the NAPI-RS loaders fall back to them
- * when no native binding loads, no env var needed) ship everywhere. They declare `cpu: wasm32`, which npm refuses on a
- * real CPU as a direct dependency (EBADPLATFORM), hence `--force`. Keep both versions equal to what knip's own
- * `oxc-parser` / `oxc-resolver` resolve to.
+ * Then every target platform's oxc binding (`scripts/analyzer-bindings.mjs`): `npm ci` installs only this machine's,
+ * and the universal VSIX is built on ONE CI runner. They are installed from the lockfile's exact versions into a staging
+ * directory (`--force`: a foreign os/cpu is refused otherwise) and checked against the lockfile's integrity before
+ * they are copied in. `BFI_NATIVE_TARGET` (a platform-targeted package) narrows it to that target's binding.
  */
 function installBundledAnalyzers() {
   const target = path.join("out", "analyzers");
@@ -373,17 +371,42 @@ function installBundledAnalyzers() {
   fs.mkdirSync(target, { recursive: true });
   fs.copyFileSync(path.join("analyzers", "package.json"), path.join(target, "package.json"));
   const lock = path.join("analyzers", "package-lock.json");
-  const locked = fs.existsSync(lock);
-  if (locked) fs.copyFileSync(lock, path.join(target, "package-lock.json"));
+  if (!fs.existsSync(lock)) throw new Error("[esbuild] analyzers/package-lock.json is missing: the bundled analyzers install only from their lockfile");
+  fs.copyFileSync(lock, path.join(target, "package-lock.json"));
+  const bindings = analyzerBindingSpecs(JSON.parse(fs.readFileSync(lock, "utf8")).packages, process.env.BFI_NATIVE_TARGET);
   const hash = createHash("sha256");
-  for (const file of [path.join(target, "package.json"), ...(locked ? [path.join(target, "package-lock.json")] : [])]) hash.update(fs.readFileSync(file));
+  for (const file of [path.join(target, "package.json"), path.join(target, "package-lock.json")]) hash.update(fs.readFileSync(file));
+  hash.update(JSON.stringify(bindings));
   const stamp = hash.digest("hex");
   const stampFile = path.join(target, ".install-stamp");
   const stamped = fs.existsSync(stampFile) && fs.readFileSync(stampFile, "utf8").trim() === stamp;
   if (fs.existsSync(installed) && stamped && !process.env.BF_REINSTALL_ANALYZERS) return;
-  const run = spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", [locked ? "ci" : "install", "--omit=dev", "--no-audit", "--no-fund", "--ignore-scripts", "--force"], { cwd: target, stdio: "inherit", shell: process.platform === "win32" });
-  if (run.status !== 0) throw new Error("[esbuild] could not install the bundled analyzers into out/analyzers");
+  const npm = (args, cwd) => spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", args, { cwd, stdio: "inherit", shell: process.platform === "win32" });
+  if (npm(["ci", "--omit=dev", "--no-audit", "--no-fund", "--ignore-scripts"], target).status !== 0) {
+    throw new Error("[esbuild] could not install the bundled analyzers into out/analyzers");
+  }
+  installAnalyzerBindings(target, bindings, npm);
   fs.writeFileSync(stampFile, stamp);
+}
+
+/** Adds the `bindings` the build machine's `npm ci` skipped, each verified against the lockfile, into `<target>/node_modules`. */
+function installAnalyzerBindings(target, bindings, npm) {
+  const wanted = bindings.filter((b) => !fs.existsSync(path.join(target, "node_modules", b.name, "package.json")));
+  if (wanted.length === 0) return;
+  const staging = path.join("out", ".analyzer-bindings");
+  fs.rmSync(staging, { recursive: true, force: true });
+  fs.mkdirSync(staging, { recursive: true });
+  fs.writeFileSync(path.join(staging, "package.json"), '{ "private": true }\n');
+  try {
+    const args = ["install", "--force", "--no-save", "--no-package-lock", "--ignore-scripts", "--no-audit", "--no-fund", ...wanted.map((b) => `${b.name}@${b.version}`)];
+    if (npm(args, staging).status !== 0) throw new Error("[esbuild] could not install the analyzers' platform bindings");
+    const hidden = path.join(staging, "node_modules", ".package-lock.json");
+    const mismatches = bindingMismatches(wanted, fs.existsSync(hidden) ? JSON.parse(fs.readFileSync(hidden, "utf8")).packages : {});
+    if (mismatches.length > 0) throw new Error(`[esbuild] analyzer bindings differ from analyzers/package-lock.json:\n  ${mismatches.join("\n  ")}`);
+    for (const b of wanted) fs.cpSync(path.join(staging, "node_modules", b.name), path.join(target, "node_modules", b.name), { recursive: true });
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
+  }
 }
 
 /**
