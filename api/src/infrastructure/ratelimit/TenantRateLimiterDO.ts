@@ -17,16 +17,13 @@
  */
 
 export class TenantRateLimiterDO {
-  private state: DurableObjectState;
   /** Map<second_bucket (unix seconds), request_count> */
   private counts: Map<number, number> = new Map();
   private loaded = false;
   /** Unix second of the last storage write (0 = never). */
   private lastSavedSec = 0;
 
-  constructor(state: DurableObjectState) {
-    this.state = state;
-  }
+  constructor(private readonly state: DurableObjectState) {}
 
   private async loadCounts(): Promise<void> {
     if (this.loaded) return;
@@ -40,11 +37,7 @@ export class TenantRateLimiterDO {
   }
 
   private async saveCounts(): Promise<void> {
-    const obj: Record<string, number> = {};
-    for (const [k, v] of this.counts) {
-      obj[String(k)] = v;
-    }
-    await this.state.storage.put('counts', obj);
+    await this.state.storage.put('counts', Object.fromEntries(this.counts));
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -75,14 +68,10 @@ export class TenantRateLimiterDO {
     const windowStart = nowSec - windowSec + 1;
 
     // Evict stale buckets
-    for (const bucket of this.counts.keys()) {
-      if (bucket < windowStart) this.counts.delete(bucket);
-    }
-
-    // Count requests in the current window
     let current = 0;
     for (const [bucket, count] of this.counts) {
-      if (bucket >= windowStart) current += count;
+      if (bucket < windowStart) this.counts.delete(bucket);
+      else if (bucket >= windowStart) current += count;
     }
 
     const allowed = current + cost <= limit;

@@ -38,7 +38,7 @@ application/migration/migrationStore.ts:9
 application/monitoring/runMonitorSweep.ts:1
 application/prd/taskPrd.ts:1
 application/qa/QaFindingRouter.ts:4
-application/qa/runQaExplorationSweep.ts:2
+application/qa/runQaExplorationSweep.ts:1
 application/reports/runDueReports.ts:2
 application/repos/recordPullRequestRow.ts:4
 application/runtime/cloudAgent/routing.ts:1

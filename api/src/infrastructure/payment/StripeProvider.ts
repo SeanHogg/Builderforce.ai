@@ -68,6 +68,17 @@ interface StripeConfig {
   priceTeamsYearly: string;
 }
 
+type StripeSession = { id: string; url: string; customer?: string | null };
+type CheckoutReturn = Pick<HostedCheckoutDescriptor, 'successUrl' | 'cancelUrl'> & { billingEmail?: string | null };
+
+function checkoutLink(session: StripeSession) {
+  return { sessionId: session.id, checkoutUrl: session.url };
+}
+
+function subscriptionResult(session: StripeSession): CheckoutSessionResult {
+  return { ...checkoutLink(session), externalCustomerId: session.customer ?? null, externalSubscriptionId: null };
+}
+
 export class StripeProvider implements PaymentProvider {
   constructor(private readonly config: StripeConfig) {}
 
@@ -90,12 +101,13 @@ export class StripeProvider implements PaymentProvider {
    * the description of its session; the encoding lives in `checkoutSessionParams`.
    */
   private async openCheckout(
-    descriptor: HostedCheckoutDescriptor,
+    opts: CheckoutReturn,
+    descriptor: Omit<HostedCheckoutDescriptor, 'successUrl' | 'cancelUrl' | 'customerEmail'>,
     failure: string,
-  ): Promise<{ id: string; url: string; customer?: string | null }> {
+  ): Promise<StripeSession> {
     this.requireConfigured();
-    const params = checkoutSessionParams(descriptor);
-    return this.stripePost<{ id: string; url: string; customer?: string | null }>(
+    const params = checkoutSessionParams({ ...descriptor, customerEmail: opts.billingEmail ?? null, successUrl: opts.successUrl, cancelUrl: opts.cancelUrl });
+    return this.stripePost<StripeSession>(
       'https://api.stripe.com/v1/checkout/sessions',
       params,
       failure,
@@ -149,30 +161,17 @@ export class StripeProvider implements PaymentProvider {
     }
     if (opts.salesReferralId) metadata.salesReferralId = opts.salesReferralId;
 
-    const session = await this.openCheckout({
+    return this.openCheckout(opts, {
       mode: 'subscription',
       lineItems: [line],
-      customerEmail: opts.billingEmail,
-      successUrl: opts.successUrl,
-      cancelUrl: opts.cancelUrl,
       metadata,
       extraParams,
-    }, 'Stripe checkout error');
-
-    return {
-      sessionId: session.id,
-      checkoutUrl: session.url,
-      externalCustomerId: session.customer ?? null,
-      externalSubscriptionId: null, // arrives via webhook after payment
-    };
+    }, 'Stripe checkout error').then(subscriptionResult);
   }
 
   async createBusinessPhoneCheckoutSession(opts: BusinessPhoneCheckoutOpts): Promise<CheckoutSessionResult> {
-    const session = await this.openCheckout({
+    return this.openCheckout(opts, {
       mode: 'subscription',
-      customerEmail: opts.billingEmail,
-      successUrl: opts.successUrl,
-      cancelUrl: opts.cancelUrl,
       // Activation is charged once (no interval); the service itself bills monthly.
       lineItems: [
         { quantity: 1, currency: opts.currency, unitAmountCents: opts.activationCents, name: 'BuilderForce Business Phone activation' },
@@ -185,17 +184,13 @@ export class StripeProvider implements PaymentProvider {
         activationCents: String(opts.activationCents),
         monthlyCents: String(opts.monthlyCents),
       },
-    }, 'Stripe business-phone checkout error');
-    return { sessionId: session.id, checkoutUrl: session.url, externalCustomerId: session.customer ?? null, externalSubscriptionId: null };
+    }, 'Stripe business-phone checkout error').then(subscriptionResult);
   }
 
   async createManagedAgentHostCheckoutSession(opts: ManagedAgentHostCheckoutOpts): Promise<CheckoutSessionResult> {
     const quantity = billingQuantity(opts.quantity);
-    const session = await this.openCheckout({
+    return this.openCheckout(opts, {
       mode: 'subscription',
-      customerEmail: opts.billingEmail,
-      successUrl: opts.successUrl,
-      cancelUrl: opts.cancelUrl,
       lineItems: [{ quantity, currency: opts.currency, unitAmountCents: opts.monthlyCents, interval: 'month', name: 'BuilderForce Managed AgentHost' }],
       metadata: {
         tenantId: String(opts.tenantId),
@@ -204,8 +199,7 @@ export class StripeProvider implements PaymentProvider {
         monthlyCents: String(opts.monthlyCents),
         quantity: String(quantity),
       },
-    }, 'Stripe managed-agent-host checkout error');
-    return { sessionId: session.id, checkoutUrl: session.url, externalCustomerId: session.customer ?? null, externalSubscriptionId: null };
+    }, 'Stripe managed-agent-host checkout error').then(subscriptionResult);
   }
 
   /**
@@ -246,16 +240,12 @@ export class StripeProvider implements PaymentProvider {
    * back FROM STRIPE, which is the only party that knows whether money moved.
    */
   async createOneTimeCheckoutSession(opts: OneTimeCheckoutOpts): Promise<{ sessionId: string; checkoutUrl: string }> {
-    const session = await this.openCheckout({
+    return this.openCheckout(opts, {
       mode: 'payment',
-      customerEmail: opts.billingEmail ?? null,
-      successUrl: opts.successUrl,
-      cancelUrl: opts.cancelUrl,
       lineItems: [{ quantity: billingQuantity(opts.quantity), currency: opts.currency, unitAmountCents: opts.amountCents, name: opts.productName }],
       metadata: opts.metadata,
       idempotencyKey: opts.idempotencyKey,
-    }, 'Stripe checkout error');
-    return { sessionId: session.id, checkoutUrl: session.url };
+    }, 'Stripe checkout error').then(checkoutLink);
   }
 
   /**
@@ -269,16 +259,12 @@ export class StripeProvider implements PaymentProvider {
    * later with no session — still says which app and which subscriber it is for.
    */
   async createSubscriptionCheckoutSession(opts: SubscriptionCheckoutOpts): Promise<{ sessionId: string; checkoutUrl: string }> {
-    const session = await this.openCheckout({
+    return this.openCheckout(opts, {
       mode: 'subscription',
-      customerEmail: opts.billingEmail ?? null,
-      successUrl: opts.successUrl,
-      cancelUrl: opts.cancelUrl,
       lineItems: [{ quantity: 1, currency: opts.currency, unitAmountCents: opts.amountCents, interval: opts.interval, name: opts.productName }],
       metadata: opts.metadata,
       idempotencyKey: opts.idempotencyKey,
-    }, 'Stripe subscription checkout error');
-    return { sessionId: session.id, checkoutUrl: session.url };
+    }, 'Stripe subscription checkout error').then(checkoutLink);
   }
 
   // ── Connect: the tenant's OWN merchant account (FO-C4) ──────────────────
@@ -382,11 +368,8 @@ export class StripeProvider implements PaymentProvider {
    * thing to add without saying so on a pricing page.
    */
   async createInvoicePaymentLink(opts: InvoicePaymentLinkOpts): Promise<{ sessionId: string; checkoutUrl: string }> {
-    const session = await this.openCheckout({
+    return this.openCheckout(opts, {
       mode: 'payment',
-      customerEmail: opts.billingEmail ?? null,
-      successUrl: opts.successUrl,
-      cancelUrl: opts.cancelUrl,
       lineItems: [{ quantity: 1, currency: opts.currency, unitAmountCents: opts.amountCents, name: opts.productName }],
       metadata: opts.metadata,
       extraParams: {
@@ -394,8 +377,7 @@ export class StripeProvider implements PaymentProvider {
         'payment_intent_data[on_behalf_of]': opts.merchantAccountId,
       },
       idempotencyKey: opts.idempotencyKey,
-    }, 'Stripe invoice payment link error');
-    return { sessionId: session.id, checkoutUrl: session.url };
+    }, 'Stripe invoice payment link error').then(checkoutLink);
   }
 
   /** ONE form-encoded POST to Stripe — the helper lives in `./stripeHttp`. */
