@@ -12650,7 +12650,7 @@
       "readToday": "Briefing von heute lesen",
       "browseLibrary": "Forschungsbibliothek durchsuchen",
       "emptyHeading": "Jeden Morgen ab 09:00 UTC eine neue Ausgabe",
-      "emptyDescription": "Jeden Morgen aus mehr als 15 KI-Forschungsquellen zusammengestellt, mit den Belegen hinter jedem Eintrag.",
+      "emptyDescription": "Täglich aus mehr als 15 KI-Forschungsquellen zusammengestellt, mit den Belegen hinter jedem Eintrag.",
       "openBrief": "Tägliches KI-Briefing öffnen",
       "loading": "Tägliches KI-Briefing wird geladen"
     },
@@ -21420,7 +21420,7 @@
       },
       "dailyBrief": {
         "title": "Tägliches KI-Briefing",
-        "tagline": "Jeden Morgen eine neue Ausgabe."
+        "tagline": "Eine tägliche Ausgabe zu den Neuerungen in der KI."
       },
       "tutorials": {
         "title": "Tutorials",

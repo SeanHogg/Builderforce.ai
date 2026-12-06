@@ -12650,7 +12650,7 @@
       "readToday": "Lire le brief du jour",
       "browseLibrary": "Parcourir la bibliothèque de recherche",
       "emptyHeading": "Une nouvelle édition chaque matin dès 09:00 UTC",
-      "emptyDescription": "Sélectionné chaque matin parmi plus de 15 sources de recherche en IA, avec les preuves derrière chaque élément.",
+      "emptyDescription": "Sélectionné quotidiennement parmi plus de 15 sources de recherche en IA, avec les preuves derrière chaque élément.",
       "openBrief": "Ouvrir le Brief IA quotidien",
       "loading": "Chargement du Brief IA quotidien"
     },
@@ -21420,7 +21420,7 @@
       },
       "dailyBrief": {
         "title": "Brief IA quotidien",
-        "tagline": "Une nouvelle édition chaque matin."
+        "tagline": "Une édition quotidienne sur ce qui a changé dans l’IA."
       },
       "tutorials": {
         "title": "Tutoriels",

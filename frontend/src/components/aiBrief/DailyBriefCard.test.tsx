@@ -6,10 +6,12 @@ const api = vi.hoisted(() => ({ getLatestBrief: vi.fn() }));
 vi.mock('@/lib/aiBriefApi', () => api);
 vi.mock('@/lib/AuthContext', () => ({ useOptionalAuth: () => ({ isAuthenticated: false, authReady: true }) }));
 vi.mock('@/lib/emailPreferencesApi', () => ({ emailPreferencesApi: { get: vi.fn(), update: vi.fn() } }));
-const { reportBackgroundFailure } = vi.hoisted(() => ({ reportBackgroundFailure: vi.fn().mockResolvedValue(undefined) }));
+// `recordedFailure` reports through `reportBackgroundFailure` INSIDE its own module, so mocking that export never sees
+// the call; the read's failure is asserted as the `recordedFailure` it goes through (its own test is `lib/reportError.test.ts`).
+const recorded = vi.hoisted(() => ({ reasons: [] as string[] }));
 vi.mock('@/lib/reportError', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/reportError')>()),
-  reportBackgroundFailure,
+  recordedFailure: (what: string, fallback: unknown) => () => { recorded.reasons.push(what); return fallback; },
 }));
 
 import { DailyBriefCard } from './DailyBriefCard';
@@ -29,7 +31,7 @@ const issue = (overrides: Partial<BriefIssueDto> = {}): BriefIssueDto => ({
 });
 
 describe('DailyBriefCard', () => {
-  beforeEach(() => { api.getLatestBrief.mockReset(); });
+  beforeEach(() => { api.getLatestBrief.mockReset(); recorded.reasons = []; });
 
   // Changed deliberately: these two used to assert the card rendered NOTHING, which is why the
   // brief was unreachable from /blog before its first issue. They now assert the empty-state card.
@@ -47,7 +49,7 @@ describe('DailyBriefCard', () => {
     render(<DailyBriefCard />);
     await waitFor(() => expect(api.getLatestBrief).toHaveBeenCalled());
     expect(await screen.findByText('aiBrief.card.emptyHeading')).toBeTruthy();
-    expect(reportBackgroundFailure).toHaveBeenCalled();
+    expect(recorded.reasons).toEqual(['Loading the latest Daily AI Brief']);
   });
 
   it('regression: shows a placeholder section (never nothing) while loading', () => {

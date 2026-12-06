@@ -33,7 +33,7 @@ const itemRow = (n: number) => ({
 const assessed = (n: number): AssessedItem => ({
   sourceKey: 'metr', fingerprint: `fp${n}`, url: `https://example.test/${n}`, title: `Title ${n}`,
   publishedAt: '2026-12-03T00:00:00.000Z', category: 'agentic-ai', summary: 'S', whyItMatters: 'W', evidence: 'claim',
-  maturity: 'beta', novelty: 3, relevance: 4, repoUrl: null, license: null, benchmark: null, score: 11,
+  maturity: 'beta', novelty: 3, relevance: 4, repoUrl: null, license: null, benchmark: null, score: 11, corroborations: 0,
 });
 
 describe('AiBriefDbRepository', () => {
@@ -110,7 +110,7 @@ describe('AiBriefDbRepository', () => {
   it('regression: every item read selects the DERIVED corroboration count instead of a stored column', async () => {
     const { db, repo } = repoOver([[itemRow(1)], [itemRow(1)]]);
     await repo.itemsDiscoveredSince(new Date(), 5);
-    await repo.searchLibrary({ limit: 5 });
+    await repo.searchLibrary({ after: null, limit: 5 });
     for (const call of db.calls) {
       const selection = call.args[0] as Record<string, unknown>;
       expect(Object.keys(selection)).toContain('corroborations');

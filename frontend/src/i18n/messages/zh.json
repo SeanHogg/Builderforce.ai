@@ -12636,7 +12636,7 @@
       "readToday": "阅读今日简报",
       "browseLibrary": "浏览研究库",
       "emptyHeading": "每天早晨 UTC 09:00 起更新一期",
-      "emptyDescription": "每天早晨从 15 个以上的 AI 研究来源精选整理，并附上每条内容背后的证据。",
+      "emptyDescription": "每日从 15 个以上的 AI 研究来源精选整理，并附上每条内容背后的证据。",
       "openBrief": "打开每日 AI 简报",
       "loading": "正在加载每日 AI 简报"
     },
@@ -21420,7 +21420,7 @@
       },
       "dailyBrief": {
         "title": "每日 AI 简报",
-        "tagline": "每天早晨一期新内容。"
+        "tagline": "每日一期，聚焦 AI 的新变化。"
       },
       "tutorials": {
         "title": "教程",

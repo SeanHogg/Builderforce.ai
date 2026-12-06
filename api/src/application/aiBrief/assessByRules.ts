@@ -131,7 +131,8 @@ const REPO_URL = /https?:\/\/github\.com\/[\w.-]+\/[\w.-]+/i;
 
 export function extractRepoUrl(url: string, text: string): string | null {
   const match = REPO_URL.exec(`${url}\n${text}`);
-  return match ? match[0].replace(/\.git$/i, '').replace(/[.,;:)]+$/, '') : null;
+  // Sentence punctuation first, so `…/tool.git.` loses both the full stop and the `.git`.
+  return match ? match[0].replace(/[.,;:)]+$/, '').replace(/\.git$/i, '') : null;
 }
 
 const LICENSES = String.raw`Apache[- ]2\.0|MIT|BSD-[23]-Clause|AGPL-3\.0|GPL-?[23](?:\.0)?|LGPL-[23]\.[01]|MPL-2\.0|ISC|Unlicense|CC-BY-4\.0`;

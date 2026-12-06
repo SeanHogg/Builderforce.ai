@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { findTsxRoot } from './rerunWithTsx.mjs';
+import { findTsxRoot, tsxCandidates } from './rerunWithTsx.mjs';
 
 const withDirs = (fn) => {
   const root = mkdtempSync(join(tmpdir(), 'rerun-tsx-'));
@@ -26,4 +26,8 @@ test('finds the first candidate that has tsx installed', () => {
 
 test('is undefined when no candidate has tsx (the caller fails, never passes)', () => {
   withDirs(({ a }) => assert.equal(findTsxRoot([a]), undefined));
+});
+
+test('regression: packages/code is searched before agent-runtime (CI api jobs install packages/code, not agent-runtime)', () => {
+  assert.deepEqual(tsxCandidates('/repo', '/repo/api'), ['/repo/api', join('/repo', 'packages', 'code'), join('/repo', 'agent-runtime')]);
 });

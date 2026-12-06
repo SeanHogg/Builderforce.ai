@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BlogPageClient from './BlogPageClient';
 import { BLOG_POSTS } from '@/lib/blogData';
 import { topicOf } from '@/lib/blogTopics';
+import { BRIEF_PATHS } from '@builderforce/ai-brief-contract';
 
 /**
  * The /blog index is the one catalogue surface a reader hits with no account, so
@@ -25,8 +26,11 @@ vi.mock('next/navigation', () => ({
 /** The most recent URL the page asked for, as query params. */
 const lastQuery = () => new URLSearchParams(routing.pushed[routing.pushed.length - 1]?.split('?')[1] ?? '');
 
-/** Article links in the results region, excluding chips and toolbar controls. */
-const articleLinks = () => screen.queryAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/blog/'));
+/** Article links in the results region, excluding chips, toolbar controls and the Daily AI Brief's own links (`/blog/brief…`, always shown). */
+const articleLinks = () => screen.queryAllByRole('link').filter((a) => {
+  const href = a.getAttribute('href') ?? '';
+  return href.startsWith('/blog/') && !href.startsWith(`${BRIEF_PATHS.latest}`);
+});
 
 describe('BlogPageClient', () => {
   beforeEach(() => {

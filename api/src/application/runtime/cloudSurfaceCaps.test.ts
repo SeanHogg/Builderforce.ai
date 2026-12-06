@@ -81,7 +81,7 @@ describe('a sandboxed cloud run → the cloud toolset plus what the shell backs'
   const sandboxed = cloudAgentToolsFor(prepSurfaceCaps({}, 1, true));
 
   it('adds exactly the shell tools, and drops nothing', () => {
-    const shellTools = ['analyze_codebase', 'git_diff', 'git_history', 'git_redo', 'git_status', 'git_sync_latest', 'git_undo', 'run_command'];
+    const shellTools = ['analyze_codebase', 'git_diff', 'git_history', 'git_redo', 'git_status', 'git_sync_latest', 'git_undo', 'measure_code_size', 'run_command'];
     expect(names(sandboxed)).toEqual([...names(CLOUD_AGENT_TOOLS), ...shellTools].sort());
   });
 

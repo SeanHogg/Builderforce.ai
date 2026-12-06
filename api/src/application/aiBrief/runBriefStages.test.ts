@@ -140,7 +140,12 @@ describe('runBriefStages', () => {
     const third = await runBriefStages(deps(FOUR), { subrequestBudget: BRIEF_SUBREQUEST_BUDGET, now: later });
     expect(third.stages[0]!.stage).toBe('collect');
     expect(staging.runs.find((run) => run.sourceKey === 'b')).toMatchObject({ status: 'ok', attempts: 2 });
-    expect(third.done).toBe(true);
+    // The email stage's estimate (32) plus the decision's reads (3) is the whole budget (35), so it never shares a call
+    // with collect/assess/publish: this call stops on the budget and the NEXT one mails and completes the day.
+    expect(third.stages.map((s) => s.stage)).toEqual(['collect', 'assess', 'publish']);
+    expect(third.stoppedBy).toBe('budget');
+    const fourth = await runBriefStages(deps(FOUR), { subrequestBudget: BRIEF_SUBREQUEST_BUDGET, now: later });
+    expect(fourth.done).toBe(true);
   });
 });
 

@@ -12650,7 +12650,7 @@
       "readToday": "Leer el resumen de hoy",
       "browseLibrary": "Explorar la biblioteca de investigación",
       "emptyHeading": "Una edición nueva cada mañana desde las 09:00 UTC",
-      "emptyDescription": "Seleccionado cada mañana a partir de más de 15 fuentes de investigación en IA, con la evidencia detrás de cada elemento.",
+      "emptyDescription": "Seleccionado a diario a partir de más de 15 fuentes de investigación en IA, con la evidencia detrás de cada elemento.",
       "openBrief": "Abrir el Resumen diario de IA",
       "loading": "Cargando el Resumen diario de IA"
     },
@@ -21420,7 +21420,7 @@
       },
       "dailyBrief": {
         "title": "Resumen diario de IA",
-        "tagline": "Una edición nueva cada mañana."
+        "tagline": "Una edición diaria sobre lo que cambió en la IA."
       },
       "tutorials": {
         "title": "Tutoriales",

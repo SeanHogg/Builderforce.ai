@@ -25,6 +25,7 @@ function item(id: string, overrides: Partial<StoredItem> = {}): StoredItem {
     license: null,
     benchmark: null,
     score: 0,
+    corroborations: 0,
   };
   const merged = { ...base, ...overrides };
   return { ...merged, score: overrides.score ?? scoreItem(merged) };

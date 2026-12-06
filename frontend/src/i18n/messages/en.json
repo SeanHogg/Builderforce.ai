@@ -12621,7 +12621,7 @@
       "readToday": "Read today's brief",
       "browseLibrary": "Browse the research library",
       "emptyHeading": "A new issue from 09:00 UTC each morning",
-      "emptyDescription": "Curated every morning from 15+ AI research sources, with the evidence behind each item.",
+      "emptyDescription": "Curated daily from 15+ AI research sources, with the evidence behind each item.",
       "openBrief": "Open the Daily AI Brief",
       "loading": "Loading the Daily AI Brief"
     },
@@ -21395,7 +21395,7 @@
       },
       "dailyBrief": {
         "title": "Daily AI Brief",
-        "tagline": "A new issue every morning."
+        "tagline": "A daily issue on what changed in AI."
       },
       "tutorials": {
         "title": "Tutorials",

@@ -27,7 +27,7 @@ export class FakeStagingRepo implements BriefStagingRepository {
     }
   }
 
-  async upsertCandidates(candidates: Candidate[]): Promise<number> {
+  async upsertCandidates(candidates: Candidate[], _at?: Date): Promise<number> {
     this.upsertCalls += 1;
     let written = 0;
     for (const candidate of candidates) {
