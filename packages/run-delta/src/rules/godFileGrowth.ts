@@ -7,11 +7,11 @@
  */
 
 import type { DeltaRule, Evidence, RuleFinding } from '../contract.js';
-import { lineCount } from '../engine/text.js';
+import { GOD_FILE_LINES, physicalLineCount } from '@builderforce/code/measure';
 import { filePairs, isCodePath } from './support/files.js';
 import { heuristicFinding, ruleIdentity } from './support/identity.js';
 
-export const GOD_FILE_LINES = 400;
+export { GOD_FILE_LINES };
 
 export const godFileGrowth: DeltaRule = {
     id: 'god-file-growth',
@@ -22,7 +22,7 @@ export const godFileGrowth: DeltaRule = {
         const after: RuleFinding[] = [];
         for (const p of filePairs(input)) {
             if (!p.after || !isCodePath(p.path)) continue;
-            const b = p.before ? lineCount(p.before.text) : 0, a = lineCount(p.after.text);
+            const b = p.before ? physicalLineCount(p.before.text) : 0, a = physicalLineCount(p.after.text);
             if (a <= b || a <= GOD_FILE_LINES) continue;
             const evidence: Evidence[] = [{ side: 'after', path: p.after.sidePath, note: String(a) }];
             if (p.before) evidence.push({ side: 'before', path: p.before.sidePath, note: String(b) });

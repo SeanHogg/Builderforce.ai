@@ -358,6 +358,14 @@ function copyLauncherAssets() {
  * the install is already there AND its stamp (`out/analyzers/.install-stamp`, the hash of the copied
  * package.json + lockfile) matches, so a changed pin reinstalls; a failed install fails the build, since a VSIX without its
  * analyzers would report every analyzer `not_measured`.
+ *
+ * Why the WASI bindings are pinned in `analyzers/package.json`: the VSIX is ONE universal package built on ONE CI runner,
+ * and knip 6 parses and resolves through `oxc-parser` / `oxc-resolver`, whose native bindings are per-platform
+ * optionalDependencies, so only the build machine's binding would ship and knip would crash on every other OS. Their
+ * `@oxc-parser/binding-wasm32-wasi` / `@oxc-resolver/binding-wasm32-wasi` packages (the NAPI-RS loaders fall back to them
+ * when no native binding loads, no env var needed) ship everywhere. They declare `cpu: wasm32`, which npm refuses on a
+ * real CPU as a direct dependency (EBADPLATFORM), hence `--force`. Keep both versions equal to what knip's own
+ * `oxc-parser` / `oxc-resolver` resolve to.
  */
 function installBundledAnalyzers() {
   const target = path.join("out", "analyzers");
@@ -373,7 +381,7 @@ function installBundledAnalyzers() {
   const stampFile = path.join(target, ".install-stamp");
   const stamped = fs.existsSync(stampFile) && fs.readFileSync(stampFile, "utf8").trim() === stamp;
   if (fs.existsSync(installed) && stamped && !process.env.BF_REINSTALL_ANALYZERS) return;
-  const run = spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", [locked ? "ci" : "install", "--omit=dev", "--no-audit", "--no-fund", "--ignore-scripts"], { cwd: target, stdio: "inherit", shell: process.platform === "win32" });
+  const run = spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", [locked ? "ci" : "install", "--omit=dev", "--no-audit", "--no-fund", "--ignore-scripts", "--force"], { cwd: target, stdio: "inherit", shell: process.platform === "win32" });
   if (run.status !== 0) throw new Error("[esbuild] could not install the bundled analyzers into out/analyzers");
   fs.writeFileSync(stampFile, stamp);
 }

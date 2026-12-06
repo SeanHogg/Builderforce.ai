@@ -99,6 +99,7 @@
       "@builderforce/app-detect/manifest": ["../../../packages/app-detect/src/manifest/manifestShape.ts"],
       "@builderforce/canvas-widget-protocol": ["../../../packages/canvas-widget-protocol/src/index.ts"],
       "@builderforce/code/parse": ["../../../packages/code/src/parse/index.ts"],
+      "@builderforce/code/measure": ["../../../packages/code/src/measure/index.ts"],
       "@builderforce/code/edit": ["../../../packages/code/src/edit/index.ts"],
       "@builderforce/code/scan": ["../../../packages/code/src/scan/index.ts"],
       "@builderforce/agent-tools/memory-workspace-fs": ["../../../packages/agent-tools/src/memoryWorkspaceFs.ts"],

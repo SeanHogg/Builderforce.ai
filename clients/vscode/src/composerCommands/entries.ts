@@ -16,6 +16,8 @@ import { listKitOptions, listStarterKits } from "@builderforce/ide-templates/kit
 export const STARTER_KIT_COMMAND_ID = "starter-kit";
 export const MANIFEST_COMMAND_ID = "manifest";
 export const LAUNCH_COMMAND_ID = "launch";
+/** `/loc [path]`: measure the code deterministically (`loc.ts`). */
+export const LOC_COMMAND_ID = "loc";
 export const MANIFEST_INIT_ACTION = "init";
 /** `/manifest move`: move a legacy root manifest into `.builderforce/` (`manifestMove.ts`). */
 export const MANIFEST_MOVE_ACTION = "move";
@@ -118,6 +120,13 @@ export function buildComposerCommands(context: ComposerCommandContext): Composer
       }],
       example: environments[0] ? `/launch ${environments[0].value}` : "/launch",
       availability: launchAvailability,
+    },
+    {
+      id: LOC_COMMAND_ID,
+      syntax: "/loc [path]",
+      args: [{ name: "path", required: false }],
+      example: "/loc api/src",
+      availability,
     },
   ];
 }

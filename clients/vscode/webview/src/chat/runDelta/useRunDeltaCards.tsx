@@ -23,7 +23,8 @@
  * placed cards from context: a new card re-renders the small footers, never the memoized message rows.
  */
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useFormatter } from 'use-intl';
 import type { RunDelta } from '@builderforce/run-delta/contract';
 import type { BrainMessage } from '@seanhogg/builderforce-brain-embedded';
 import {
@@ -68,6 +69,8 @@ export interface RunDeltaFooters {
   placed: ReadonlyMap<number, readonly RunDeltaCardPayload[]>;
   reposPerRun: ReadonlyMap<string, number>;
   labels: RunDeltaLabels;
+  /** Numbers in the reader's locale (the code-size line). */
+  formatNumber(value: number): string;
   openDetails(key: string): void;
   release: RunDeltaRelease;
   /** The shared fix directive behind *Resolve*, for the user to review and send (never auto-sent). */
@@ -120,6 +123,8 @@ function RunDeltaAfter({ messageId }: { messageId: number }) {
             predicted={<PredictedLine predicted={c.predicted} labels={ctx.labels} />}
             onResolve={ctx.onResolve ? () => ctx.onResolve?.(ctx.resolveText(c.delta)) : undefined}
             onCopyDiagnostics={() => ctx.copyDiagnostics(c.delta)}
+            codeSize={c.codeSize}
+            formatNumber={ctx.formatNumber}
           />
         )))}
     </div>
@@ -142,6 +147,8 @@ export function useRunDeltaCards(
   options?: { onResolve?: ((text: string) => void) | undefined },
 ): RunDeltaChat {
   const labels = useRunDeltaLabels();
+  const format = useFormatter();
+  const formatNumber = useCallback((value: number) => format.number(value, { maximumFractionDigits: 2 }), [format]);
   const compact = useCompact();
   const [cards, setCards] = useState<RunDeltaCardPayload[]>([]);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -189,6 +196,7 @@ export function useRunDeltaCards(
       placed,
       reposPerRun,
       labels,
+      formatNumber,
       openDetails: (key) => {
         setOpenKey(key);
         void request('run-delta/card-opened', {}).catch(() => {});
@@ -202,7 +210,7 @@ export function useRunDeltaCards(
         void copier.copy(text);
       },
     }),
-    [placed, reposPerRun, labels, release, copier, resolve],
+    [placed, reposPerRun, labels, formatNumber, release, copier, resolve],
   );
 
   const found = openKey ? cards.find((c) => cardKey(c) === openKey) : undefined;

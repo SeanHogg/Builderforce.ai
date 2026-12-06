@@ -80,6 +80,17 @@ export interface RunDeltaCardBase {
     released?: boolean;
 }
 
+/**
+ * The whole-tree code size around a WORK run (`Code: 12,340 → 12,100 lines`): production code lines and files over the
+ * god-file threshold, before and after. A chat run never carries it.
+ */
+export interface RunDeltaCodeSize {
+    beforeLines: number;
+    afterLines: number;
+    beforeGodFiles: number;
+    afterGodFiles: number;
+}
+
 /** A computed delta for one repository. `status` absent = computed (records written before the field existed). */
 export interface ComputedRunDeltaCard extends RunDeltaCardBase {
     status?: 'computed';
@@ -89,6 +100,8 @@ export interface ComputedRunDeltaCard extends RunDeltaCardBase {
     root: string;
     delta: RunDelta;
     overrides?: RunDeltaOverrides;
+    /** The tree's size before and after a work run; absent for a chat run, or when it was not measured. */
+    codeSize?: RunDeltaCodeSize;
 }
 
 /**

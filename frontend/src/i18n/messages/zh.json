@@ -41434,6 +41434,7 @@
     "measuringTool": "{tool} — 正在测量…",
     "metricValue": "{before} → {after}[[ {unit}]]",
     "notMeasuredValue": "未测量",
+    "codeSize": "代码：{before} → {after} 行（{change}，{percent}）",
     "waived": "已接受风险：{reason}",
     "sideBefore": "之前",
     "sideAfter": "之后",
@@ -41638,6 +41639,8 @@
     "metrics": {
       "complexityMax": "最高复杂度",
       "complexitySum": "总复杂度",
+      "codeLines": "代码行数（生产代码）",
+      "codeGodFiles": "超过 400 行的文件",
       "todoAdded": "新增的 TODO",
       "anyCastAdded": "新增的 \"any\" 类型转换",
       "coverageDiff": "变更行覆盖率",
@@ -41648,6 +41651,7 @@
       "mutationScore": "已更改文件的变异得分"
     },
     "units": {
+      "lines": "行",
       "cyclomatic": "圈复杂度",
       "ratio": "比例",
       "instructions": "条指令"

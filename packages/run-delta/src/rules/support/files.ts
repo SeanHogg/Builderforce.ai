@@ -11,6 +11,7 @@
  */
 
 import { codeLanguageOf, escapeRegex, isShellPath, maskSource, type MaskedSource } from '@builderforce/code/parse';
+import { isMeasuredCodePath, isTestPath } from '@builderforce/code/measure';
 import type { RuleInput, SideText } from '../../contract.js';
 import { redact } from '../../engine/redact.js';
 import { lineOf, lineStarts } from '../../engine/text.js';
@@ -107,10 +108,10 @@ export function filePairs(input: RuleInput): FilePair[] {
     });
 }
 
-export const isTestPath = (path: string): boolean => /(^|\/)__tests__\//.test(path) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(path);
+export { isTestPath };
 export const isSnapshotPath = (path: string): boolean => /\.snap$/.test(path) || /(^|\/)__snapshots__\//.test(path);
 /** A source file (any language the symbol extractor or the shell masker knows), not docs. */
-export const isCodePath = (path: string): boolean => { const l = codeLanguageOf(path); return l !== undefined && l !== 'markdown'; };
+export const isCodePath = isMeasuredCodePath;
 /** JS/TS family. */
 export const isJsPath = (path: string): boolean => codeLanguageOf(path) === 'js';
 

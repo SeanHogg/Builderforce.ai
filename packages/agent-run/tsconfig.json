@@ -20,6 +20,7 @@
       "@builderforce/code/scan": ["../code/src/scan/index.ts"],
       "@builderforce/code/edit": ["../code/src/edit/index.ts"],
       "@builderforce/code/parse": ["../code/src/parse/index.ts"],
+      "@builderforce/code/measure": ["../code/src/measure/index.ts"],
       "@builderforce/code/walk": ["../code/src/walk/index.ts"],
       "@builderforce/code-shield": ["../code-shield/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],

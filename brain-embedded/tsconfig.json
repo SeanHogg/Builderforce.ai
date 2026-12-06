@@ -30,6 +30,7 @@
       "@builderforce/code/edit": ["../packages/code/src/edit/index.ts"],
       "@builderforce/code/walk": ["../packages/code/src/walk/index.ts"],
       "@builderforce/code/parse": ["../packages/code/src/parse/index.ts"],
+      "@builderforce/code/measure": ["../packages/code/src/measure/index.ts"],
       "@builderforce/asset-limits": ["../packages/asset-limits/src/index.ts"],
       "@seanhogg/builderforce-mcp": ["../packages/builderforce-mcp/src/index.ts"],
       "@builderforce/code-shield": ["../packages/code-shield/src/index.ts"],

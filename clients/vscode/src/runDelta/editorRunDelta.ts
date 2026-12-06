@@ -32,6 +32,8 @@ import { readCardPredictions, withPredicted, type PredictedCard } from "./runDel
 import type { StoredRunDelta } from "./runDeltaRecords";
 import type { Prediction } from "@builderforce/run-delta/predict";
 import { messageOf } from "../shared/messageOf";
+import { hostCodeSizeAtRun } from "./codeSizeHost";
+import { withCodeSize } from "./codeSizeCard";
 
 type DeltaHost = typeof import("./runDeltaHost");
 
@@ -53,13 +55,14 @@ export interface EditorRunDelta {
     whenJournaled(runId: string, ms: number): Promise<boolean>;
   };
   /** The baseline options of one run (resolves the adapters on first use). */
-  capture(runId: string): Promise<BaselineCaptureOptions>;
+  /** `chatMode` decides whether the run measures the code size at its start (`codeSizeAtRun.ts`): work does, chat never. */
+  capture(runId: string, chatMode?: string): Promise<BaselineCaptureOptions>;
   /**
    * The change set's `onFinalized` for one run: starts the delta, detached (an autonomous run's through its hold port).
    * `writes` is read then: the run's own file-tool writes (its write evidence), as recorded by the run host.
    */
   onFinalized(run: {
-    chatId: number; mode: "interactive" | "autonomous"; writes?: () => readonly string[] | undefined; workspaceRoot?: string; projectId?: number;
+    chatId: number; mode: "interactive" | "autonomous"; chatMode?: string; writes?: () => readonly string[] | undefined; workspaceRoot?: string; projectId?: number;
     /** The run's plan texts (task + linked tickets), read when the delta computes: the C8.3 planned paths' source. */
     plan?: () => Promise<readonly string[]>;
   }): (closed: FinalizedRunChangeSets) => void;
@@ -125,7 +128,10 @@ export function editorRunDelta(args: {
   });
   /** The stored cards (and a run's progress card), each with its run's hold as its execution says it and its `ok` predictions. */
   const cardsOf = async (query: { runId?: string; chatId?: number }): Promise<PredictedCard[]> =>
-    withPredicted(await withHolds(args.store, progress.withProgress(query, await readRunDeltas(args.store, query))), await readCardPredictions(args.store, query));
+    withPredicted(
+      await withHolds(args.store, progress.withProgress(query, await withCodeSize(args.store, await readRunDeltas(args.store, query)))),
+      await readCardPredictions(args.store, query),
+    );
   // Extension shutdown stops the end-of-run recorders (`dispose`).
   const shutdown = new AbortController();
   /** The end-of-run recorders (`atRunEnd.ts`), loaded lazily like the host adapters. */
@@ -137,6 +143,8 @@ export function editorRunDelta(args: {
   const repost = async (runId: string): Promise<void> => {
     for (const card of await cardsOf({ runId })) post(card);
   };
+  /** The whole-tree code size around a run: measured at a WORK run's start, completed at its end; a CHAT run never measures. */
+  const codeSize = hostCodeSizeAtRun({ store: args.store, deviceId: args.deviceId, log });
   /** Each autonomous run's terminal write still to land: what a release (and the owning start) waits on. */
   const journaling = new Map<string, { done: Promise<void>; land(): void }>();
   const landed = (runId: string): void => {
@@ -185,7 +193,9 @@ export function editorRunDelta(args: {
         }
       },
     },
-    async capture(runId) {
+    async capture(runId, chatMode) {
+      // Detached: begin returns at once and never delays the run's first model call.
+      codeSize.begin({ runId, ...(chatMode ? { chatMode } : {}), folders: args.workspaceFolders() });
       // `release` is the change set's exit that never reaches `onFinalized`: no delta will come, so the gate decides now.
       try {
         const h = await loadHost();
@@ -204,7 +214,7 @@ export function editorRunDelta(args: {
         return { folders: args.workspaceFolders(), release: () => gate.port(runId).settled() };
       }
     },
-    onFinalized({ writes, ...run }) {
+    onFinalized({ writes, chatMode, ...run }) {
       return (closed) => {
         const written = writes?.();
         // §12.5 exemption: a run whose change set is ONLY design artefacts (`.design/`, `*.dc.html` mockups) is
@@ -257,6 +267,14 @@ export function editorRunDelta(args: {
           // PRD 41 §D1: the run's features are frozen at run end, from its stored delta (detached, never fails the run).
           onStored: (stored) => {
             settled.push(stored);
+            // Recorded: the card names it ("Code: X → Y lines"), so its cards re-post once the delta settled, carrying it.
+            void codeSize.finish({ runId: closed.runId, ...(chatMode ? { chatMode } : {}) }, stored)
+              .then(async (recorded) => {
+                if (!recorded) return;
+                await measuring.get(closed.runId);
+                await repost(closed.runId);
+              })
+              .catch((error: unknown) => log(`code size ${closed.runId}`, error));
             void runEnd()
               .then((m) => m.onDeltaStored(endDeps(h, closed.runId), stored))
               .then(async (shown) => {

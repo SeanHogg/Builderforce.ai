@@ -62,7 +62,7 @@ describe("handleComposerInput", () => {
     const { deps, ranAny } = setup();
     const result = await handleComposerInput("/help", deps);
     expect(result.handled && result.reply.kind === "help" ? result.reply.help.entries.map((entry) => entry.id) : null)
-      .toEqual(["help", "starter-kit", "manifest", "launch"]);
+      .toEqual(["help", "starter-kit", "manifest", "launch", "loc"]);
     expect(ranAny()).toBe(false);
   });
 

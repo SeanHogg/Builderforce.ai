@@ -9,13 +9,15 @@
  */
 
 import { useState, type ReactNode } from 'react';
-import type { RunDelta } from '@builderforce/run-delta/contract';
+import type { RunDelta, RunDeltaCodeSize } from '@builderforce/run-delta/contract';
 import { cssVar } from '../scene/themeColors';
 import { card } from '../styles';
 import { TYPE } from '../surface/ui/type';
 import { fillTemplate } from '../template';
+import { codeSizeText } from './codeSizeText';
 import { ChevronIcon, DeltaIconButton, CopyIcon, OpenDetailsIcon, ResolveIcon } from './DeltaActionIcons';
 import { headlineText, reasonLabel } from './deltaText';
+import type { DeltaFormatProps } from './history/formatters';
 import { DimensionRow } from './DimensionRow';
 import { HeldNotice, type HeldNoticeProps } from './HeldNotice';
 import type { RunDeltaLabels } from './labels';
@@ -36,11 +38,15 @@ export interface RunDeltaCardProps {
     onResolve?: (() => void) | undefined;
     /** Copies the full delta results as a diagnostic. Absent ⇒ no Copy diagnostics button. */
     onCopyDiagnostics?: (() => void) | undefined;
+    /** A work run's code size before and after ("Code: 12,340 → 12,100 lines (−240, −1.9%)"). Absent (a chat run) ⇒ no line. */
+    codeSize?: RunDeltaCodeSize | undefined;
+    /** The host's locale number formatter for the code-size line; absent ⇒ the runtime's. */
+    formatNumber?: DeltaFormatProps['formatNumber'];
 }
 
 const BAND_TONE = { low: cssVar('sev1'), medium: cssVar('sev3'), high: cssVar('sev5') } as const;
 
-export function RunDeltaCard({ delta, labels, repoLabel, onOpenDetails, held, predicted, onResolve, onCopyDiagnostics }: RunDeltaCardProps) {
+export function RunDeltaCard({ delta, labels, repoLabel, onOpenDetails, held, predicted, onResolve, onCopyDiagnostics, codeSize, formatNumber }: RunDeltaCardProps) {
     // Collapsed by default: the header (headline + blast radius + actions) is the summary; the
     // per-dimension rows, analyzers and prediction expand on demand.
     const [expanded, setExpanded] = useState(false);
@@ -80,6 +86,14 @@ export function RunDeltaCard({ delta, labels, repoLabel, onOpenDetails, held, pr
                 <span style={{ color: VERDICT_TONE[delta.headline], paddingTop: 1 }}><VerdictIcon verdict={delta.headline} /></span>
                 <span data-testid="run-delta-headline">{headline}</span>
             </p>
+            {codeSize && (
+                <p
+                    data-testid="run-delta-code-size"
+                    style={{ ...TYPE.bodyMuted, margin: 0, minWidth: 0, overflowWrap: 'anywhere', color: cssVar('muted') }}
+                >
+                    {codeSizeText(labels, codeSize, formatNumber)}
+                </p>
+            )}
             {held && (held.rules.length > 0 || held.unmeasured) && <HeldNotice {...held} labels={labels} />}
             {expanded && (
                 <>

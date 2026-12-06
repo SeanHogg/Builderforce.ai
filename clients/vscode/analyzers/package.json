@@ -6,11 +6,12 @@
   "dependencies": {
     "dependency-cruiser": "16.10.4",
     "jscpd": "4.0.5",
-    "knip": "5.30.0",
+    "knip": "6.52.0",
+    "@oxc-parser/binding-wasm32-wasi": "0.161.0",
+    "@oxc-resolver/binding-wasm32-wasi": "11.24.2",
     "typescript": "6.0.2"
   },
   "overrides": {
-    "zod": "4.6.7",
     "cross-spawn": "^7.1.0"
   }
 }

@@ -73,12 +73,17 @@ function collapseWildcards(re: string): string {
  * is tested against the basename so a bare filename finds it at any depth.
  */
 export function matchGlob(pathPosix: string, pattern: string): boolean {
+  return globMatcher(pattern)(pathPosix);
+}
+
+/**
+ * {@link matchGlob} compiled once: the predicate to run over many paths (a scan of every tracked file), where
+ * recompiling the pattern per path would dominate the cost. Same semantics, including the basename rule.
+ */
+export function globMatcher(pattern: string): (pathPosix: string) => boolean {
   const re = globToRegExp(pattern);
-  if (!pattern.includes("/")) {
-    const base = pathPosix.slice(pathPosix.lastIndexOf("/") + 1);
-    return re.test(base);
-  }
-  return re.test(pathPosix);
+  if (!pattern.includes("/")) return (pathPosix) => re.test(pathPosix.slice(pathPosix.lastIndexOf("/") + 1));
+  return (pathPosix) => re.test(pathPosix);
 }
 
 /** Filter a list of repo-relative paths to those matching the pattern. */

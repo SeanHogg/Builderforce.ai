@@ -347,10 +347,11 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
         author,
         stillRunning: () => isRunning(payload.chatId),
         onError: (error) => hostLog(`[change set] ${messageOf(error)}`),
-        capture: await delta.capture(runId),
+        capture: await delta.capture(runId, payload.chatMode),
         onFinalized: delta.onFinalized({
           chatId: payload.chatId,
           mode,
+          ...(payload.chatMode ? { chatMode: payload.chatMode } : {}),
           writes: () => runWrites.get(payload.chatId),
           // PRD 41 §C8.3: the task and the chat's linked tickets, local-first — their named paths are the run's plan.
           plan: async () => runPlanTexts(local.store, asked, (await local.identity.clientIdFor(payload.chatId)) ?? undefined),

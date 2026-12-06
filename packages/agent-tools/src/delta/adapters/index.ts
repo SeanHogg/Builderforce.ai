@@ -21,7 +21,7 @@ export { knipAnalyzer } from './knip.js';
 export { dependencyCruiserFindings } from './dependencyCruiser.js';
 export { gitleaksFindings } from './gitleaks.js';
 export { jscpdAnalyzer, jscpdFindings } from './jscpd.js';
-export { knipFindings } from './knip.js';
+export { knipFindings, knipReportCompat } from './knip.js';
 export { OSV_DB_ENV, osvFindings } from './osv.js';
 export { CODEQL_TOOL, SARIF_KINDS, sarifFindings, SEMGREP_TOOL } from './sarifTools.js';
 export { MAX_PROJECTS, tsProjectsOf, typeErrorFindings, TYPESCRIPT_TOOL, TYPESCRIPT_VERSION, type TscDiagnostic } from './typescript.js';

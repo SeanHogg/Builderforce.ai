@@ -8,6 +8,7 @@
 
 import { riskScore, scanText } from '@builderforce/code-shield';
 import { extractSymbols, MAX_SYMBOLS_PER_FILE, type CodeSymbol, codeLanguageOf, maskSource } from '@builderforce/code/parse';
+import { physicalLineCount } from '@builderforce/code/measure';
 import { cyclomaticComplexity } from './codeComplexity.js';
 import { concurrencyBadge } from './codeConcurrency.js';
 import { CODE_BADGES } from './codeNodes.js';
@@ -28,13 +29,6 @@ const baseNameOf = (path: string): string => {
     const base = baseOf(path);
     const dot = base.lastIndexOf('.');
     return dot > 0 ? base.slice(0, dot) : base;
-};
-
-/** Lines in a file: a trailing newline ends the last line, it does not start another. */
-export const lineCountOf = (text: string): number => {
-    if (text === '') return 0;
-    const n = text.split('\n').length;
-    return text.endsWith('\n') ? n - 1 : n;
 };
 
 /** The code-shield risk of one file: the score and the (sorted, capped) rule ids behind it, or nothing when it is clean. */
@@ -67,7 +61,7 @@ export function contentBadges(path: string, text: string, symbols: readonly Code
     const concurrency = concurrencyBadge(bare, imports);
     if (concurrency) badges[CODE_BADGES.concurrency] = concurrency;
     // The detector's own counts, stored so the god-module finding can show what tripped it.
-    const lines = lineCountOf(text);
+    const lines = physicalLineCount(text);
     // The symbol index is capped per file, but the detector needs the TRUE number of exports: rescan uncapped only for a file that hit the cap.
     const all = symbols.length >= MAX_SYMBOLS_PER_FILE ? extractSymbols(path, text, Number.POSITIVE_INFINITY) : symbols;
     const exported = all.filter((s) => s.exported);

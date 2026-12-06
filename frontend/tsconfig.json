@@ -60,6 +60,7 @@
 
       "@builderforce/agent-skills": ["../packages/agent-skills/src/index.ts"],
       "@builderforce/code/parse": ["../packages/code/src/parse/index.ts"],
+      "@builderforce/code/measure": ["../packages/code/src/measure/index.ts"],
       "@builderforce/code/walk": ["../packages/code/src/walk/index.ts"],
       "@builderforce/agent-tools/knowledge": ["../packages/agent-tools/src/knowledge/index.ts"],
       "@builderforce/agent-tools/gateway-error": ["../packages/agent-tools/src/knowledge/gatewayError.ts"],

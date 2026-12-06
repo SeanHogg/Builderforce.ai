@@ -12,9 +12,9 @@
 
 import { hashText } from '@seanhogg/builderforce-memory/ingest';
 import { composeAnchor } from '@seanhogg/builderforce-memory/knowledge';
-import { dependencyCruiserConfig } from '../../codeAnalysisTool.js';
-import { ignoredRegex, okResult, relPath, type AnalyzerRunFinding, type DeltaAnalyzer } from './analyzer.js';
-import { isRunResult, runBundled } from './bundledTool.js';
+import { dependencyCruiserConfigWith } from '../../analyzerSpecs.js';
+import { okResult, relPath, type AnalyzerRunFinding, type DeltaAnalyzer } from './analyzer.js';
+import { isRunResult, runBundled, type BundledToolLaunch } from './bundledTool.js';
 
 export const DEPENDENCY_CRUISER_TOOL = 'dependency-cruiser';
 
@@ -63,24 +63,28 @@ export function dependencyCruiserFindings(report: unknown, dir: string, side: 'b
   return [...out.values()];
 }
 
+/** Imports dependency-cruiser could not resolve: the graph is then incomplete, which `analyze_codebase` reports as a failed tool. */
+const unresolvedImports = (report: Record<string, unknown>): number =>
+  (report.modules as Mod[]).flatMap((m) => m.dependencies ?? []).filter((d) => (d as { couldNotResolve?: boolean }).couldNotResolve).length;
+
+/** The ONE launch of dependency-cruiser (the run delta's `run` and `analyze_codebase` both use it). */
+export const dependencyCruiserLaunch: BundledToolLaunch = {
+  reportLabel: 'dependency',
+  unresolved: unresolvedImports,
+  // The analysis's own configuration with the layer registry's rules (read from the BEFORE side by the host), plus the
+  // folders git ignores in the after tree, so both sides measure one file universe.
+  options: (side, exec) => ({
+    prepare: (scratch) => exec.writeText(`${scratch}/dependencies.json`, JSON.stringify(dependencyCruiserConfigWith(side.partitions, side.ignored))),
+    validate: (report) => Array.isArray(report.modules),
+  }),
+};
+
 export const dependencyCruiserAnalyzer: DeltaAnalyzer = {
   tool: DEPENDENCY_CRUISER_TOOL,
   inputs: ['package.json', 'tsconfig.json', 'jsconfig.json', '.dependency-cruiser.js', '.dependency-cruiser.cjs', '.dependency-cruiser.json'],
   async run(side, exec, signal) {
-    // The analysis's own configuration with the layer registry's rules (read from the BEFORE side by the host), plus the
-    // folders git ignores in the after tree, so both sides measure one file universe.
-    const config = dependencyCruiserConfig(side.partitions);
-    const ignored = ignoredRegex(side.ignored);
-    if (ignored) {
-      const options = (config.options ?? {}) as { exclude?: { path?: string } };
-      const base = options.exclude?.path;
-      config.options = { ...options, exclude: { ...(options.exclude ?? {}), path: base ? `${base}|${ignored}` : ignored } };
-    }
-    const r = await runBundled('dependency-cruiser', side, exec, signal, {
-      prepare: (scratch) => exec.writeText(`${scratch}/dependencies.json`, JSON.stringify(config)),
-    });
+    const r = await runBundled('dependency-cruiser', side, exec, signal, dependencyCruiserLaunch.options(side, exec));
     if (isRunResult(r)) return r;
-    if (!Array.isArray(r.report.modules)) return { tool: DEPENDENCY_CRUISER_TOOL, version: r.version, status: 'failed', reason: 'invalid-report', findings: [] };
     return { ...okResult(DEPENDENCY_CRUISER_TOOL, r.version, dependencyCruiserFindings(r.report, side.dir, side.side)), raw: r.report };
   },
 };

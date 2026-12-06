@@ -67,6 +67,7 @@
       "@builderforce/agent-tools/*": ["../packages/agent-tools/src/*"],
       // Exact entry: `packages/code` imports its own subpaths extensionless, and NodeNext does not probe `.ts` for a path-mapped target (the `/*` form above only serves imports that already end in `.js`).
       "@builderforce/code/parse": ["../packages/code/src/parse/index.ts"],
+      "@builderforce/code/measure": ["../packages/code/src/measure/index.ts"],
       // Exact entry: the glob matcher and `toPosixPath` are imported extensionless (same NodeNext rule as `symbols`).
       "@builderforce/code/walk": ["../packages/code/src/walk/index.ts"],
       // Exact entry (the ignore policy `packages/code` imports): the subpath name is not the file name, so the `/*` form cannot serve it.

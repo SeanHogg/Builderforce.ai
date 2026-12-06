@@ -30,6 +30,7 @@ import { syncIo } from './syncIo.js';
 import { testDeleted } from './testDeleted.js';
 import { testSkipped } from './testSkipped.js';
 import { timeoutRaised } from './timeoutRaised.js';
+import { codeLinesMetric } from './codeLinesMetric.js';
 import { todoMetric } from './todoMetric.js';
 import { weakCrypto } from './weakCrypto.js';
 // PRD 41 WS9: the remaining C6.1 performance, C7 -ilities and C8.2 quality rules.
@@ -93,4 +94,4 @@ export const BUILT_IN_RULES: readonly DeltaRule[] = [
     platformSpecificApi, nodeOnlyImport,
 ];
 
-export const BUILT_IN_METRICS: readonly MetricRule[] = [complexityMetric, todoMetric, anyCastMetric, couplingMetric, hotspotMetric];
+export const BUILT_IN_METRICS: readonly MetricRule[] = [complexityMetric, todoMetric, anyCastMetric, couplingMetric, hotspotMetric, codeLinesMetric];

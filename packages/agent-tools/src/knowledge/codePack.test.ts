@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildGraph, type Extracted, type KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { hashText } from '@seanhogg/builderforce-memory/ingest';
-import { lineCountOf } from './codeFileBadges.js';
+import { physicalLineCount as lineCountOf } from '@builderforce/code/measure';
 import { analysisToExtracted, repoGraphToExtracted } from './codeExtracted.js';
 import { codeAnalyzers } from './codeAnalyzers.js';
 import { CODE_LAYERS, codeParser, createCodePack, isCodePath, loadCodePartitions } from './codePack.js';

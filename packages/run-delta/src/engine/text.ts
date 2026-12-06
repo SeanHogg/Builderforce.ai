@@ -32,14 +32,6 @@ export function lineOf(starts: readonly number[], offset: number): number {
     return lo + 1;
 }
 
-/** Lines in a text: 0 when empty, a trailing LF does not open a new line. */
-export function lineCount(text: string): number {
-    if (text.length === 0) return 0;
-    let n = 1;
-    for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) n++;
-    return text.endsWith('\n') ? n - 1 : n;
-}
-
 /** Sorted, deduped copy. */
 export function sortedUnique(values: Iterable<string>): string[] {
     return [...new Set(values)].sort(compareStr);

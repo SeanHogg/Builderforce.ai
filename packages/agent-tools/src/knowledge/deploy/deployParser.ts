@@ -15,7 +15,7 @@ import { compareStr, type ExtractContext, type Extracted, type KnowledgeParser }
 import { CONTENT_HASH_FIELD, hashText, type SourceDocument } from '@seanhogg/builderforce-memory/ingest';
 import { redactSecrets } from '@builderforce/secret-redaction';
 import { CODE_BADGES, codeFileNode } from '../codeNodes.js';
-import { lineCountOf } from '../codeFileBadges.js';
+import { physicalLineCount } from '@builderforce/code/measure';
 import { parseJsonc } from '../jsonc.js';
 import { descriptorKindOf } from './deployModel.js';
 import { DEPLOY_BADGES, deployGraphOf, isUnitRef } from './deployNodes.js';
@@ -46,7 +46,7 @@ export function deployParser(): KnowledgeParser {
             const kind = parsed?.kind ?? '';
             const units = parsed?.units ?? [];
             const badges: Record<string, number | string> = {
-                [CODE_BADGES.language]: kind, [CODE_BADGES.lines]: lineCountOf(text), [DEPLOY_BADGES.deploy]: kind, [DEPLOY_BADGES.units]: units.length,
+                [CODE_BADGES.language]: kind, [CODE_BADGES.lines]: physicalLineCount(text), [DEPLOY_BADGES.deploy]: kind, [DEPLOY_BADGES.units]: units.length,
             };
             if (parsed?.workspaces) badges[DEPLOY_BADGES.workspaces] = parsed.workspaces.join(',');
             const node = codeFileNode(ctx.rootId, path, { sourceHash, badges });

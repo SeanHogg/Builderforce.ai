@@ -1728,5 +1728,14 @@
   "BuilderForce: some long-term memory could not be written. See the BuilderForce output for details; nothing was lost, so try again.": "BuilderForce：部分长期记忆无法写入。详情请查看 BuilderForce 输出；没有丢失任何内容，请重试。",
   "BuilderForce: nothing to consolidate yet. Runs stash what they learn; try again after a run.": "BuilderForce：暂时没有可整合的内容。运行会暂存所学内容；请在一次运行后重试。",
   "BuilderForce: consolidated {0} area(s) and {1} fact(s) into long-term memory (.builderforce/memory/long-term).": "BuilderForce：已将 {0} 个区域和 {1} 条事实整合到长期记忆中 (.builderforce/memory/long-term)。",
-  "BuilderForce: open a folder to consolidate its memory.": "BuilderForce：请打开一个文件夹以整合其记忆。"
+  "BuilderForce: open a folder to consolidate its memory.": "BuilderForce：请打开一个文件夹以整合其记忆。",
+  "The code could not be measured: {0}": "无法测量代码：{0}",
+  "Code: {0} lines · Tests: {1} lines · Files over 400 lines: {2} · Files measured: {3}": "代码：{0} 行 · 测试：{1} 行 · 超过 400 行的文件：{2} · 已测量文件：{3}",
+  "Only the first {0} files were measured. Run /loc on a smaller folder for a complete count.": "仅测量了前 {0} 个文件。请在较小的文件夹上运行 /loc 以获得完整统计。",
+  "{0} files could not be read and are not counted.": "有 {0} 个文件无法读取，未计入统计。",
+  "Largest files (lines):": "最大的文件（行数）：",
+  "By folder (code lines, test lines):": "按文件夹（代码行数、测试行数）：",
+  "Since the baseline of {0} (commit {1}):": "自 {0} 的基线（提交 {1}）以来：",
+  "Code {0} lines ({1}) · Tests {2} lines · Files over 400 lines {3}": "代码 {0} 行（{1}）· 测试 {2} 行 · 超过 400 行的文件 {3}",
+  "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder.": "无需模型即可测量代码：代码行数、测试行数、超过 400 行的文件、最大的文件以及按文件夹的表格。/loc <路径> 测量一个文件夹。"
 }

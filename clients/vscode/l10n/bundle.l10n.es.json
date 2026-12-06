@@ -1728,5 +1728,14 @@
   "BuilderForce: some long-term memory could not be written. See the BuilderForce output for details; nothing was lost, so try again.": "BuilderForce: no se pudo escribir parte de la memoria a largo plazo. Consulta la salida de BuilderForce; no se perdió nada, inténtalo de nuevo.",
   "BuilderForce: nothing to consolidate yet. Runs stash what they learn; try again after a run.": "BuilderForce: aún no hay nada que consolidar. Las ejecuciones guardan lo que aprenden; inténtalo después de una ejecución.",
   "BuilderForce: consolidated {0} area(s) and {1} fact(s) into long-term memory (.builderforce/memory/long-term).": "BuilderForce: se consolidaron {0} área(s) y {1} dato(s) en la memoria a largo plazo (.builderforce/memory/long-term).",
-  "BuilderForce: open a folder to consolidate its memory.": "BuilderForce: abre una carpeta para consolidar su memoria."
+  "BuilderForce: open a folder to consolidate its memory.": "BuilderForce: abre una carpeta para consolidar su memoria.",
+  "The code could not be measured: {0}": "No se pudo medir el código: {0}",
+  "Code: {0} lines · Tests: {1} lines · Files over 400 lines: {2} · Files measured: {3}": "Código: {0} líneas · Pruebas: {1} líneas · Archivos de más de 400 líneas: {2} · Archivos medidos: {3}",
+  "Only the first {0} files were measured. Run /loc on a smaller folder for a complete count.": "Solo se midieron los primeros {0} archivos. Ejecuta /loc en una carpeta más pequeña para obtener un recuento completo.",
+  "{0} files could not be read and are not counted.": "{0} archivos no se pudieron leer y no se cuentan.",
+  "Largest files (lines):": "Archivos más grandes (líneas):",
+  "By folder (code lines, test lines):": "Por carpeta (líneas de código, líneas de prueba):",
+  "Since the baseline of {0} (commit {1}):": "Desde la línea base del {0} (commit {1}):",
+  "Code {0} lines ({1}) · Tests {2} lines · Files over 400 lines {3}": "Código {0} líneas ({1}) · Pruebas {2} líneas · Archivos de más de 400 líneas {3}",
+  "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder.": "Mide el código sin un modelo: líneas de código, líneas de prueba, archivos de más de 400 líneas, los archivos más grandes y una tabla por carpeta. /loc <ruta> mide una carpeta."
 }

@@ -87,6 +87,7 @@
       "@builderforce/run-delta": ["../packages/run-delta/src/index.ts"],
       "@builderforce/run-delta/run-ids": ["../packages/run-delta/src/runIds.ts"],
       "@builderforce/code/parse": ["../packages/code/src/parse/index.ts"],
+      "@builderforce/code/measure": ["../packages/code/src/measure/index.ts"],
       "@builderforce/code-shield": ["../packages/code-shield/src/index.ts"],
       "@builderforce/sarif": ["../packages/sarif/src/index.ts"]
     }

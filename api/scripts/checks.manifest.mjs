@@ -56,6 +56,14 @@ export default [
   ['check:swept-tables', 'check-swept-tables.mjs'],
   ['check:usage-counts', 'check-usage-counts.mjs'],
   ['check:signature-duplication', 'check-signature-duplication.mjs'],
+  // Zero-cost-platform spec 0.3/0.5: the duplication and anti-pattern signals (scripts/code-signals.json) ratchet down, never up.
+  // The counting's own test runs next to it (plain node:test).
+  ['check:code-signals', 'check-code-signals.mjs'],
+  ['check:code-signals-scan', 'lib/codeSignals.test.mjs'],
+  // Spec 0.1/0.5: production lines and god files of each named scope (scripts/code-size.baseline.json) never rise. Scopes
+  // only: the whole-repository total is too slow for a guard. It re-runs itself under tsx (agent-runtime's install).
+  ['check:code-size', '../../scripts/measure-code-size.mjs', '--check', '--scopes'],
+  ['check:rerun-with-tsx', '../../scripts/lib/rerunWithTsx.test.mjs'],
   ['check:shape-lint', 'check-shape-lint.mjs'],
   ['check:tenant-column', 'check-tenant-column.mjs'],
   ['check:polymorphic-fk', 'check-polymorphic-fk.mjs'],

@@ -18,6 +18,7 @@
     "paths": {
       "@builderforce/code/scan": ["../code/src/scan/index.ts"],
       "@builderforce/code/parse": ["../code/src/parse/index.ts"],
+      "@builderforce/code/measure": ["../code/src/measure/index.ts"],
       "@builderforce/code/edit": ["../code/src/edit/index.ts"],
       "@builderforce/code/walk": ["../code/src/walk/index.ts"],
       "@builderforce/tool-output-policy": ["../tool-output-policy/src/index.ts"],

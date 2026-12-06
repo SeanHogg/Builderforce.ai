@@ -41432,6 +41432,7 @@
     "measuringTool": "{tool} — mesure en cours…",
     "metricValue": "{before} → {after}[[ {unit}]]",
     "notMeasuredValue": "non mesuré",
+    "codeSize": "Code : {before} → {after} lignes ({change}, {percent})",
     "waived": "Risque accepté : {reason}",
     "sideBefore": "Avant",
     "sideAfter": "Après",
@@ -41636,6 +41637,8 @@
     "metrics": {
       "complexityMax": "Complexité maximale",
       "complexitySum": "Complexité totale",
+      "codeLines": "Lignes de code (production)",
+      "codeGodFiles": "Fichiers de plus de 400 lignes",
       "todoAdded": "TODO ajoutés",
       "anyCastAdded": "Conversions en \"any\" ajoutées",
       "coverageDiff": "Couverture des lignes modifiées",
@@ -41646,6 +41649,7 @@
       "mutationScore": "Score de mutation des fichiers modifiés"
     },
     "units": {
+      "lines": "lignes",
       "cyclomatic": "cyclomatique",
       "ratio": "proportion",
       "instructions": "instructions machine"

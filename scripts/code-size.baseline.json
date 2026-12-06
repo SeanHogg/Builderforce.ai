@@ -1,0 +1,94 @@
+{
+  "measuredAt": "2026-12-05",
+  "commit": "41c041b2b",
+  "summary": {
+    "files": 20844,
+    "codeLines": 1546902,
+    "testCodeLines": 702147,
+    "godFiles": 956
+  },
+  "scopes": [
+    {
+      "name": "billing",
+      "include": [
+        "api/src/domain/tenant/**",
+        "api/src/application/billing/**",
+        "api/src/application/consumption/**",
+        "api/src/application/tenant/**",
+        "api/src/application/payouts/**",
+        "api/src/application/spawn/**",
+        "api/src/application/commerce/**",
+        "api/src/infrastructure/payment/**",
+        "api/src/presentation/routes/webhookRoutes.ts",
+        "api/src/application/developer/extensionBilling*",
+        "packages/spend-contract/**"
+      ],
+      "productionLines": 9740,
+      "testLines": 3681,
+      "godFiles": 8
+    },
+    {
+      "name": "scheduled",
+      "include": [
+        "api/src/cronSweeps*",
+        "api/src/cronSweeps*/**",
+        "api/src/index.ts",
+        "api/src/application/runtime/**",
+        "api/src/application/maintenance/**",
+        "api/src/application/ceremony/**",
+        "api/src/application/reports/**",
+        "api/src/application/alerts/**",
+        "api/src/infrastructure/email/**",
+        "api/src/presentation/routes/adminRoutes*",
+        "frontend/src/components/admin/**",
+        "frontend/src/lib/adminApi.ts"
+      ],
+      "productionLines": 38150,
+      "testLines": 20595,
+      "godFiles": 27
+    },
+    {
+      "name": "gateway",
+      "include": [
+        "api/src/application/llm/**",
+        "api/src/presentation/routes/llm/**",
+        "api/src/presentation/routes/llmRoutes*",
+        "api/src/application/publicApi/**"
+      ],
+      "productionLines": 36545,
+      "testLines": 26240,
+      "godFiles": 18
+    },
+    {
+      "name": "durableObjects",
+      "include": [
+        "api/src/infrastructure/relay/**",
+        "api/src/infrastructure/ratelimit/**",
+        "frontend/src/lib/agentHostGateway.ts"
+      ],
+      "productionLines": 4320,
+      "testLines": 3281,
+      "godFiles": 5
+    },
+    {
+      "name": "pricingUi",
+      "include": [
+        "frontend/src/components/billing/**",
+        "frontend/src/components/pricing/**",
+        "frontend/src/components/compare/**",
+        "frontend/src/components/UsageMeter.tsx",
+        "frontend/src/components/PlanBadge.tsx",
+        "frontend/src/components/UpgradeModal.tsx",
+        "frontend/src/components/LlmUsageContent.tsx",
+        "frontend/src/components/AiUsageCard.tsx",
+        "frontend/src/components/AgentHostUsageContent.tsx",
+        "frontend/src/app/*/**/pricing/**",
+        "frontend/src/app/*/**/compare/**",
+        "docs-site/**"
+      ],
+      "productionLines": 1669,
+      "testLines": 0,
+      "godFiles": 1
+    }
+  ]
+}

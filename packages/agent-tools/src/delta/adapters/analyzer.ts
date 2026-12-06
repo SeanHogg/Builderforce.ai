@@ -92,6 +92,9 @@ export interface AnalyzerExec {
   tempDir(): Promise<{ path: string; dispose(): Promise<void> }>;
 }
 
+/** What the bundled-tool launcher (`bundledTool.ts`) needs of a host: the run delta's full {@link AnalyzerExec}, or the shell-backed subset of `analyze_codebase`. */
+export type LauncherExec = Pick<AnalyzerExec, 'run' | 'readText' | 'writeText' | 'tempDir'>;
+
 /** One changed file of the run on this side. */
 export interface AnalyzerChangedFile {
   /** Root-relative POSIX path (the after-side path). */

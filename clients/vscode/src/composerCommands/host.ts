@@ -20,10 +20,13 @@ import { ensureLauncherTrust, trustCommandRunner, type CaTrustDecision, type Lau
 import { logLine } from "../diagnostics/errorReporter";
 import { detectWorkspaceManifest } from "./detectManifest";
 import { actionExecutor, classifyComposerLine, replyToComposerLine, type ComposerCommandExecutor } from "./dispatch";
-import { LAUNCH_COMMAND_ID, MANIFEST_COMMAND_ID, MANIFEST_INIT_ACTION, MANIFEST_MOVE_ACTION, STARTER_KIT_COMMAND_ID } from "./entries";
+import { LAUNCH_COMMAND_ID, LOC_COMMAND_ID, MANIFEST_COMMAND_ID, MANIFEST_INIT_ACTION, MANIFEST_MOVE_ACTION, STARTER_KIT_COMMAND_ID } from "./entries";
 import { FolderLaunchers } from "./folderLaunchers";
 import { composerCommandText, type ComposerCommandText } from "./labels";
 import { launchExecutor } from "./launch";
+import { locExecutor } from "./loc";
+import { nodeCodeSizePort } from "../runDelta/codeSizeNodePort";
+import { measureCodeSize } from "@builderforce/agent-tools";
 import { launcherPageLabels } from "./launcherLabels";
 import { manifestInitExecutor, type ReadFolderFiles } from "./manifestInit";
 import { MANIFEST_READ_ORDER } from "./manifestLocation";
@@ -158,6 +161,7 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
 
   /** One executor per command, worded for the editor's language at the time of the call. */
   const executorsFor = (text: ComposerCommandText): Record<string, ComposerCommandExecutor> => ({
+    [LOC_COMMAND_ID]: locExecutor({ port, text, measure: (root, scope) => measureCodeSize(nodeCodeSizePort(root), { scope }), report: logLine }),
     [STARTER_KIT_COMMAND_ID]: starterKitExecutor({ port, text }),
     [MANIFEST_COMMAND_ID]: actionExecutor({
       [MANIFEST_INIT_ACTION]: manifestInitExecutor({ port, text, readFiles: readFolderFiles, detect: detectWorkspaceManifest, show }),

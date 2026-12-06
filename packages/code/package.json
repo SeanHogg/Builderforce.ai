@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The runtime-neutral code algorithms every host shares, one subpath per concern: /parse (symbols, call relations, comment masking), /parse/node (the tree-sitter loader, the only Node-only subpath), /graph (the repo map: file reference graph, PageRank, token-budgeted renderer), /edit (string edit matcher, bracket balance, export removal, import rewrite), /walk (the one ignore policy and glob), /scan (the line scanner behind search_code) and /chunk (definition-boundary chunking). Sits BELOW agent-tools: imports only the memory engine and the tool-output policy, never agent-tools, workspace-mcp or a host.",
+  "description": "The runtime-neutral code algorithms every host shares, one subpath per concern: /parse (symbols, call relations, comment masking), /parse/node (the tree-sitter loader, the only Node-only subpath), /graph (the repo map: file reference graph, PageRank, token-budgeted renderer), /edit (string edit matcher, bracket balance, export removal, import rewrite), /walk (the one ignore policy and glob), /measure (line counts and the whole-tree code size summary), /scan (the line scanner behind search_code) and /chunk (definition-boundary chunking). Sits BELOW agent-tools: imports only the memory engine and the tool-output policy, never agent-tools, workspace-mcp or a host.",
   "exports": {
     "./parse": "./src/parse/index.ts",
     "./parse/node": "./src/parse/node/index.ts",
     "./graph": "./src/graph/index.ts",
     "./edit": "./src/edit/index.ts",
     "./walk": "./src/walk/index.ts",
+    "./measure": "./src/measure/index.ts",
     "./scan": "./src/scan/index.ts",
     "./chunk": "./src/chunk/index.ts"
   },

@@ -43,7 +43,7 @@ export const RUN_DELTA_DYNAMIC_RULE_IDS = [
 export const RUN_DELTA_CLAUSE_CODES = ['findings-resolved', 'metrics-improved', 'worse'] as const;
 
 /** `MetricDelta.metricId` values the built-in metric rules emit. */
-export const RUN_DELTA_METRIC_IDS = ['complexity.max', 'complexity.sum', 'todo.added', 'any-cast.added', 'coverage.diff', 'coupling.efferent', 'mutation.score', 'coupling.afferent', 'coupling.instability', 'hotspot.touched'] as const;
+export const RUN_DELTA_METRIC_IDS = ['complexity.max', 'complexity.sum', 'todo.added', 'any-cast.added', 'coverage.diff', 'coupling.efferent', 'mutation.score', 'coupling.afferent', 'coupling.instability', 'hotspot.touched', 'code.lines', 'code.godFiles'] as const;
 
 /** `UnresolvedFile.reason`. */
 export const RUN_DELTA_EXCLUDED_REASONS = [

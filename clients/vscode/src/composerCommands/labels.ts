@@ -4,13 +4,14 @@ import type { DetectionNote } from "@builderforce/app-detect";
 import type { KitIssue } from "@builderforce/ide-templates/kits";
 import { detectionNoteText, kitIssueText } from "./noteLabels";
 import { MANIFEST_PATH, WORKSPACE_DIR } from "./manifestLocation";
+import { locLabels, type LocLabels } from "./locLabels";
 
 /**
  * Every sentence the composer commands show, in the editor's language (`vscode.l10n`).
  * The registry holds ids and syntax only; the `/help` descriptions, the parse problems and
  * each command's outcome are worded here, ONE place, so the executors stay free of copy.
  */
-export interface ComposerCommandText extends ComposerCommandLabels {
+export interface ComposerCommandText extends ComposerCommandLabels, LocLabels {
   problem(problem: ComposerCommandProblem): string;
   /** Why a workspace command cannot run with no folder open. */
   noWorkspace: string;
@@ -160,9 +161,11 @@ export function composerCommandText(): ComposerCommandText {
     help: t("List every command, or one command in full."),
     "starter-kit": t("Write a starter app (frontend, backend and extras) and its manifest, {0}, into this workspace folder.", MANIFEST_PATH),
     manifest: t("Detect this app and write its manifest, {0}, after showing you the diff. /manifest move moves a root builderforce.json there.", MANIFEST_PATH),
+    loc: locLabels().locDescription,
     launch: t("Run this workspace's app with the local launcher in VS Code's built-in browser. /launch external opens it in your browser; /launch stop stops it."),
   };
   return {
+    ...locLabels(),
     describe: (id) => descriptions[id] ?? id,
     problem: (problem) => {
       switch (problem.code) {

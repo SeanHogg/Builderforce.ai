@@ -63,6 +63,8 @@ export interface RunDeltaLabels {
     /** `{before}` → `{after}` `{unit}` (a missing side reads {@link notMeasuredValue}). */
     metricValue: string;
     notMeasuredValue: string;
+    /** A work run's whole-tree code size: `{before}` → `{after}` lines, `{change}` and `{percent}` signed ("−240", "−1.9%"). */
+    codeSize: string;
     waived: string;
     sideBefore: string;
     sideAfter: string;
@@ -195,6 +197,7 @@ export const DEFAULT_RUN_DELTA_LABELS: RunDeltaLabels = {
     measuringTool: '{tool} — measuring…',
     metricValue: '{before} → {after}[[ {unit}]]',
     notMeasuredValue: 'not measured',
+    codeSize: 'Code: {before} → {after} lines ({change}, {percent})',
     waived: 'Risk accepted: {reason}',
     sideBefore: 'Before',
     sideAfter: 'After',
@@ -350,6 +353,8 @@ export const DEFAULT_RUN_DELTA_LABELS: RunDeltaLabels = {
     metrics: {
         complexityMax: 'Highest complexity',
         complexitySum: 'Total complexity',
+        codeLines: 'Code lines (production)',
+        codeGodFiles: 'Files over 400 lines',
         todoAdded: 'TODOs added',
         anyCastAdded: '"any" casts added',
         ...ANALYZER_METRIC_LABELS,
@@ -360,7 +365,7 @@ export const DEFAULT_RUN_DELTA_LABELS: RunDeltaLabels = {
         mutationScore: 'Mutation score of changed files',
     },
     /** A unit with no entry (`count`) is shown bare. */
-    units: { cyclomatic: 'cyclomatic', ratio: 'fraction', instructions: 'instructions' },
+    units: { cyclomatic: 'cyclomatic', ratio: 'fraction', instructions: 'instructions', lines: 'lines' },
     excluded: {
         preimageTooLarge: 'Before version too large to keep',
         preimageMissing: 'Before version missing',

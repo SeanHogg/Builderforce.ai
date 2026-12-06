@@ -14,7 +14,7 @@
 
 import { anchorWithSnippet, composeAnchor } from '@seanhogg/builderforce-memory/knowledge';
 import { ignoredGlobs, okResult, relPath, type AnalyzerRunFinding, type DeltaAnalyzer } from './analyzer.js';
-import { isRunResult, runBundled } from './bundledTool.js';
+import { isRunResult, runBundled, type BundledToolLaunch } from './bundledTool.js';
 
 export const JSCPD_TOOL = 'jscpd';
 const KIND = 'clone-group';
@@ -65,23 +65,32 @@ export function jscpdFindings(report: unknown, dir: string, side: 'before' | 'af
   });
 }
 
+/** The ONE launch of jscpd (the run delta's `run` and `analyze_codebase` both use it). */
+export const jscpdLaunch: BundledToolLaunch = {
+  reportLabel: 'duplication',
+  options: (side) => {
+    // One file universe on both sides: what git ignores in the after tree (build output) is excluded here too.
+    const extra = ignoredGlobs(side.ignored);
+    // Scoped to the workspace packages holding a changed file (the host's `scopes`, the same on both sides): a whole
+    // monorepo is more than jscpd can hold (PRD 41 §B7, measured). Clones across packages stay with the static rule.
+    const scopes = side.scopes && side.scopes.length > 0 ? [...side.scopes] : ['.'];
+    return {
+      reportFile: 'jscpd-report.json',
+      args: (args) => args
+        .map((a) => (a.startsWith('--ignore=') && extra.length > 0 ? `${a},${extra.join(',')}` : a))
+        .flatMap((a, i, all) => (i === all.length - 1 && a === '.' ? scopes : [a])),
+      validate: (report) => Array.isArray(report.duplicates),
+    };
+  },
+};
+
 export const jscpdAnalyzer: DeltaAnalyzer = {
   tool: JSCPD_TOOL,
   inputs: ['.jscpd.json'],
   // The run's business is the clone groups its changed files are in; the whole-tree result is cached unfiltered.
   relevant: (finding, changed) => finding.identity.members.some((m) => changed.has(m)),
   async run(side, exec, signal) {
-    // One file universe on both sides: what git ignores in the after tree (build output) is excluded here too.
-    const extra = ignoredGlobs(side.ignored);
-    // Scoped to the workspace packages holding a changed file (the host's `scopes`, the same on both sides): a whole
-    // monorepo is more than jscpd can hold (PRD 41 §B7, measured). Clones across packages stay with the static rule.
-    const scopes = side.scopes && side.scopes.length > 0 ? [...side.scopes] : ['.'];
-    const r = await runBundled('jscpd', side, exec, signal, {
-      reportFile: 'jscpd-report.json',
-      args: (args) => args
-        .map((a) => (a.startsWith('--ignore=') && extra.length > 0 ? `${a},${extra.join(',')}` : a))
-        .flatMap((a, i, all) => (i === all.length - 1 && a === '.' ? scopes : [a])),
-    });
+    const r = await runBundled('jscpd', side, exec, signal, jscpdLaunch.options(side, exec));
     if (isRunResult(r)) return r;
     return { ...okResult(JSCPD_TOOL, r.version, jscpdFindings(r.report, side.dir, side.side)), raw: r.report };
   },

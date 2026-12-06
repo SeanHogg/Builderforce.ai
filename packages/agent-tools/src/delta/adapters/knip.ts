@@ -6,7 +6,7 @@
 
 import { identityOfIssue, normalizeAnalysis } from '@seanhogg/builderforce-memory/knowledge';
 import { okResult, type AnalyzerRunFinding, type DeltaAnalyzer } from './analyzer.js';
-import { isRunResult, runBundled } from './bundledTool.js';
+import { isRunResult, runBundled, type BundledToolLaunch } from './bundledTool.js';
 
 export const KNIP_TOOL = 'knip';
 
@@ -15,6 +15,19 @@ const SEVERITY: Readonly<Record<string, AnalyzerRunFinding['severity']>> = {
   'unused-file': 'warn',
   'unused-dependency': 'warn',
 };
+
+/**
+ * knip 6's JSON report → the shape `normalizeAnalysis` (and every reader of a knip report) reads (pure).
+ * v5 wrote `{ files: string[], issues }`; v6 writes only `issues`, an unused file being a row whose `files` array is non-empty.
+ * A report that already has a top-level `files` (v5) passes through unchanged. `issues` are kept as they are.
+ */
+export function knipReportCompat(report: Record<string, unknown>): Record<string, unknown> {
+  if (Array.isArray(report.files) || !Array.isArray(report.issues)) return report;
+  const files = (report.issues as { file?: unknown; files?: unknown }[])
+    .filter((row) => row && typeof row.file === 'string' && Array.isArray(row.files) && row.files.length > 0)
+    .map((row) => row.file as string);
+  return { ...report, files };
+}
 
 /** knip's JSON report → findings (pure). */
 export function knipFindings(report: unknown, side: 'before' | 'after'): AnalyzerRunFinding[] {
@@ -33,13 +46,23 @@ export function knipFindings(report: unknown, side: 'before' | 'after'): Analyze
     });
 }
 
+/** The ONE launch of knip (the run delta's `run` and `analyze_codebase` both use it). */
+export const knipLaunch: BundledToolLaunch = {
+  reportLabel: 'unused-code',
+  options: () => ({
+    // Knip analyses the directory it RUNS in, so the scope is its working directory rather than a `cd` written into the command.
+    cwd: (dir, scope) => (scope === '.' ? dir : dir === '.' ? scope : `${dir}/${scope}`),
+    normalize: knipReportCompat,
+    validate: (report) => Array.isArray(report.issues),
+  }),
+};
+
 export const knipAnalyzer: DeltaAnalyzer = {
   tool: KNIP_TOOL,
   inputs: ['package.json', 'knip.json', 'knip.jsonc', '.knip.json', '.knip.jsonc', 'knip.config.ts', 'knip.config.js', 'tsconfig.json'],
   async run(side, exec, signal) {
-    const r = await runBundled('knip', side, exec, signal);
+    const r = await runBundled('knip', side, exec, signal, knipLaunch.options(side, exec));
     if (isRunResult(r)) return r;
-    if (!Array.isArray(r.report.files) || !Array.isArray(r.report.issues)) return { tool: KNIP_TOOL, version: r.version, status: 'failed', reason: 'invalid-report', findings: [] };
     return { ...okResult(KNIP_TOOL, r.version, knipFindings(r.report, side.side)), raw: r.report };
   },
 };
