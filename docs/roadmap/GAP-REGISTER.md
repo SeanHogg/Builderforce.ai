@@ -967,6 +967,7 @@ Details, paths and order: `docs/specs/tasks/platform-duplication-audit.md` §8. 
 - `MAINT-G064` **Decide:** `BUILDERFORCE_MODELS` fallback.
 - `MAINT-G065` **Code review 2026-11-09, god files still over size:** `builtinMcpService.ts` (4,665 lines), `importSyncedTicket.ts` (466), `brain-embedded/src/streamChatCompletion.ts` (867). Everything else from that review is fixed (DONE.md 2026-11-10). *Blocker: other sessions are editing these files right now, so a split would collide with their uncommitted hunks.* [platform.md › PRD 22 §11.6](../../docs/specs/platform.md#116-behavioral-seam-reductions)
 - `MAINT-G066` **Smaller:** 24 of 113 `recordActivity` calls pass `objectId`; `buildMimeMessage` extraction; no sweep for pre-OTP accounts.
+- `MAINT-G071` **[gateway] The gateway code-size baseline was raised by 312 lines.** The baseline (`scripts/code-size.baseline.json`, scope `gateway`) went from 36,545 to 36,857 production lines on 2026-12-06, operator-approved, to unblock deploys. The growth is new feature code from 60c873bf2: `preDispatchGates.ts`, `sseUsageMeter.ts`, `anthropicErrors.ts`, `proxyCompletionOptions.ts`, `usageCostSource.ts` and `byoPassthroughTrace.ts`. To win it back, merge the Messages and Responses passthrough paths in `api/src/presentation/routes/llm/` and delete `parseAnthropicSseUsage` (`anthropicSseUsage.ts`, used only by its test), then lower the baseline with `--update`. That returns the scope to its pre-raise size.
 
 ### Identity `[identity]`
 

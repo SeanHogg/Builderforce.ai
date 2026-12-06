@@ -55,7 +55,7 @@
         "api/src/presentation/routes/llmRoutes*",
         "api/src/application/publicApi/**"
       ],
-      "productionLines": 36545,
+      "productionLines": 36857,
       "testLines": 26240,
       "godFiles": 18
     },
