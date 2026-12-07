@@ -1,6 +1,11 @@
 # Zero-cost platform: free infrastructure, 70% plan margin, manual operations
 
-> **Status:** end-state design, awaiting operator review (2026-12-05). No code changes yet.
+> **Status (2026-12-07):** in progress, about **85% coded** (see [Implementation status](#implementation-status-audit-2026-12-07)).
+> - Phases 0a–5, 7 and 8 are coded with tests, one commit each (`c144f6b03`..`1a87835ee`).
+> - Phase 6 (the contract push) is not started.
+> - Nothing has been compiled, typechecked or run, and nothing is deployed.
+> - The design was approved on 2026-12-05.
+>
 > **Operator decisions (2026-12-05):**
 > - **Cloudflare stays on Workers Paid ($5/mo)**, for Containers. Every other Cloudflare service must sit inside the
 >   included allowances.
@@ -15,6 +20,120 @@
 > **Supersedes:** [tasks/task-4785.md](./tasks/task-4785.md) on Neon and KV, though its Containers decision stands.
 >
 > **Related gaps:** HOST-G020, HOST-G021, HOST-G024, HOST-G026, HOST-G027, AUTH-G021, and the walkthrough bugs COM-G030–G034, AI-G022–G025 and HOST-G036–G038 ([GAP-REGISTER](../roadmap/GAP-REGISTER.md)).
+
+## Implementation status (audit 2026-12-07)
+
+This is a read-only audit of the code against this spec, made after the phase commits. DONE.md was not used as evidence.
+
+- "Coded" means the code and its tests exist. Nothing has been compiled or run, so no item is verified working.
+- The percentage for each phase is the share of that phase's spec items found in code, weighted by impact.
+- Paths are relative to `api/src` unless they start with `frontend/`, `packages/`, `docs-site/` or `api/`.
+
+| Phase | Status | % coded | Open items |
+|---|---|---|---|
+| 0a Correctness fixes (§0.4) | Coded | **95%** | G16: 2 swallowed catches. No regression test for `proxyResponseCache`. `scopes_json` has had only its expand step. |
+| 0 Extractions | Coded, signals not closed | **85%** | 11 Phase 0 signals are above target. `appendAnonId` is still exported. `builderforceApi.ts` did not shrink. |
+| 1 Operations replace crons | Coded | **85%** | Due-work copy is missing from 3 editors. No "Sync now" or domain "Check now". `deferred-dispatch` is not fired at lane entry. The Operations page header reads Neon on a cache miss. |
+| 2 Credits, Auto, container minutes | Coded | **90%** | No credit emails at 80% and 100%. Some plan-limit refusals still return 429. Meters are not one registry entry each. |
+| 3 Storage caps and retention | Coded | **95%** | A `-1` retention value is not guarded (latent). Usage is measured only when an operator runs it (by design). |
+| 4 Cloudflare | Coded | **95%** | The agent-runtime 1 s poll is not located or recorded. The `basic` memory fit is unverified (HOST-G044). |
+| 5 Pricing, terms, grandfathering | Coded | **90%** | $49 AgentHost subscriptions are not migrated. Default Terms lack the new section. `_neon-vacuum.mjs` is not deleted. task-4785 has no pointer to this spec. One blog post is stale. The release note is a draft. |
+| 6 Contract push | Not started | **0%** | HOST-G043. Expected; it waits until Phases 1–5 are deployed. |
+| 7 Builderforce API | Coded, with billing gaps | **85%** | Embeddings bill the wrong wallet. A disconnected stream is not charged. The debit is not in the usage-row transaction. The 402 has no top-up link. Reconcile uses OpenRouter only. |
+| 8 Compare pages | Coded | **90%** | Windsurf and the 4 new gateways have no capability cells. No gateway "free allowance" row. The Cursor/Windsurf post embeds Cursor only. |
+| §0 code-health goals | Not met | **40%** | Touched scopes are ~92.5k lines (target ≤ 81,380). God files are 55 (target ≤ 45). The baseline was re-seeded above the spec's numbers. 573 stale signal baseline entries are not trimmed. |
+| **Overall** | **In progress** | **≈ 85%** of code items. **0%** compiled, run or deployed. | |
+
+### Open gaps, by priority
+
+**P1: wrong charge, or a refusal the client cannot show.** Fix these before deploy.
+
+1. **Embeddings bill the wrong wallet.** `/v1/embeddings` calls only `gateCredits` (`presentation/routes/llm/embeddingsRoutes.ts:65`), so a `bfk_*` key is charged in-app credits instead of `api_usd` (§8.4).
+2. **A client disconnect is not charged.** When a stream is cancelled before its usage frame, no usage row is written and nothing is charged; the hold waits for its 10-minute expiry (`application/llm/streamTrace.ts:107-146`; §8.5).
+3. **Some plan-limit refusals still return 429.** They must be 402 with a code (§7.1):
+   - the error-event cap: `presentation/routes/qualityIngestRoutes.ts:189,256,270,302,358` and `qualityRoutes.ts:416`;
+   - `CREATION_REALTIME_QUOTA`: `creationSessionRoutes.ts:2603`.
+
+   The comment at `executionAdmissionGate.ts:87` also still says 429.
+4. **No credit emails.** Nothing emails owners at 80% and 100% of AI credits (§2.1). Only the storage-cap emails exist.
+5. **Managed AgentHost subscriptions stay at $49.** `plan-price-migrate` moves only Pro and Teams to the new prices (§7.1).
+6. **The debit is not in the usage-row transaction.** It is a separate write after the `llm_usage_log` row, because the two are in different databases (`application/apiWallet/apiUsageDebit.ts:9-15`). It relies on idempotency plus `billing-reconcile`. Decide which way to go: amend §8.5, or move the two writes into one database.
+
+**P2: correctness and observability.**
+
+7. **G16, two swallowed catches.** `gatewayAccess.ts:279` and `:300` return `null` without `reportCaughtError` (bug #12).
+8. **No top-up link on the 402.** The `api_balance_exhausted` body carries only `actions: ['top_up_api']`; only the web app renders the link (`credits/creditRefusals.ts:57-66`).
+9. **Reconcile covers OpenRouter only.** `billing-reconcile` compares the ledger with OpenRouter's export, and only when a management key is set. Direct-vendor exports are not compared (§8.5 #5).
+10. **Header reads Neon on a cache miss.** The Operations header reads last runs from Neon through a cache (`operationsAdmin.ts:50`). §4 requires KV only.
+11. **`deferred-dispatch` fires too late.** It runs only at run settle (`buildRuntimeService.ts:101`), not at lane entry or at the `signalPendingWork` sites.
+12. **Unlimited retention is not guarded.** `tenantsByHistoryWindow.ts:27-38` does not skip `-1`, which would purge everything. No plan uses `-1` today, so this is latent.
+13. **The agent-runtime 1 s poll.** It is neither replaced nor recorded as gone (§7.6).
+
+**P3: spec items not built.**
+
+14. **Due-work copy missing.** The "runs when an operator processes due work" note is missing from the campaigns (`CampaignComposer`, `CampaignsSection`), webhook-retry, reminders and collections editors.
+15. **No manual sync or check buttons.** No "Sync now" runs `board-sync`, and no "Check now" exists for custom, SSO or publisher domains. They are re-checked only on GET.
+16. **Meters are built by hand.** The consumption meters are a hand-written list in `consumption/meters.ts:317-327`, not one registry entry each.
+17. **Compare gaps.**
+    - Windsurf reuses Cursor's capability cells (`cellsFrom: 'cursor'`).
+    - Requesty, Vercel AI Gateway, Cloudflare AI Gateway and Not Diamond have prices only.
+    - There is no gateway "free allowance" row.
+    - `builderforce-vs-cursor-windsurf` embeds only Cursor's prices.
+18. **Default Terms.** `application/legal/defaultLegalDocuments.ts`, which a fresh environment publishes, lacks the "Data retention and storage limits" section.
+19. **Leftovers.**
+    - `api/_neon-vacuum.mjs` is not deleted.
+    - `appendAnonId` is still exported (`accountEmailTemplates.ts:15`).
+    - task-4785 has no pointer to this spec.
+    - Stale cron comments remain in `adminRoutes.ts:1687,1698`, `schema/delivery.ts:2501` and `schema/growth.ts:673`.
+    - Stale copy: "Cost is estimated…" in `LlmUsageContent.tsx:245`, the comment at `ModelSelect.tsx:86-87`, the `TenantTokenLimitOverrideEditor` "tokens / day" label, and `daily_token_limit_reached` copy.
+20. **One stale blog post.** `hired-video-vs-linkedin-recruiter-2026-comparison` still says "token top-up packs" and "token metering" in all 5 locales.
+21. **Missing tests.**
+    - The `proxyResponseCache` usage fix has no `regression:` test.
+    - The expired-hold-released-on-read test is unverified.
+
+**Code health (§0.2), not met.**
+
+- **Phase 0 signals above target:**
+
+  | Signal | Now | Target |
+  |---|---|---|
+  | D7 | 10 | 1 |
+  | B4 | 1 | 0 |
+  | B9 | 9 | 3 |
+  | B10 | 13 | 0 |
+  | B11 | 3 | 0 |
+  | B13 | 6 | 2 |
+  | B15 | 2 | 1 |
+  | G8 | 4 | 1 |
+  | O9 | 7 | 0 |
+  | O14 | 4 | 1 |
+  | O15 | 4 | 0 |
+
+  G10 (4 against 1) over-matches the canonical `priceBook.ts` definitions and is effectively closed.
+- **Touched scopes:** about 92.5k production lines, against a target of 81,380 or fewer. The scheduled scope alone is down 1,182 lines.
+- **God files:** 55 against a target of 45. `builderforceApi.ts` is 9,449 lines against 9,450 before.
+- **Baselines:**
+  - `scripts/code-size.baseline.json` was re-seeded above this spec's §0.1 numbers (billing 11,414 vs 9,740; pricingUi 2,046 vs 1,669).
+  - `check-code-signals.mjs` reports 573 fixed entries waiting for `--update`.
+
+**Deliberate deviations (accepted; this spec should match them).**
+
+- Plan retention leaves `brain_chat_steps` alone, per §7.1.
+- `StorageCapWall` is folded into the shared `PlanLimitWall`.
+- `creationGraphWriter` is split into `creationEventWriter`, `boardEditWriter` and `rewriteBoardGraph`.
+- The replay chain sits in the `maintenance` group, which avoids a cross-group `after`.
+- `ai-brief` is lazy, with the email as a stage of it.
+- `heartbeatThrottle.ts` is repurposed, not deleted; the heartbeat no longer writes `last_seen_at`.
+- The managed host's `sleepAfter` is 10 min, and it is woken on dispatch.
+- `competitorPricing.json` lives in `packages/compare-pricing`.
+
+**Already tracked elsewhere:**
+
+- COM-G035: console steps after deploy.
+- COM-G036: the OpenRouter spend endpoint.
+- COM-G037: media price calibration.
+- HOST-G043: the Phase 6 contract push.
+- HOST-G044: whether `basic` fits the image.
 
 ## 0. Code-health baseline and reduction goal
 
