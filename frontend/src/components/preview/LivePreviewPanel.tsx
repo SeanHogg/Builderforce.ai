@@ -50,6 +50,8 @@ export function LivePreviewPanel({
   // The browser runtime streams each service's output; a container preview has no log channel yet.
   const hasLogs = preview.session?.targetId === 'browser';
   const allStopped = preview.services.length > 0 && preview.services.every((s) => s.state === 'stopped');
+  // State is kept by default (opt-out); say so only when it is NOT being kept as the user expects.
+  const persistence = preview.session?.persistence?.();
 
   if (!enabled) return null;
 
@@ -154,6 +156,11 @@ export function LivePreviewPanel({
         {active.state === 'starting' && <span className={styles.status}>{t('starting')}</span>}
       </div>
       <RunTargetNote run={preview.run} />
+      {persistence?.status === 'failed' && (
+        <p className={styles.failure} role="alert">{t('stateFailed', { detail: persistence.detail ?? '' })}</p>
+      )}
+      {persistence?.status === 'other-tab' && <p className={styles.hint}>{t('stateOtherTab')}</p>}
+      {persistence?.status === 'unavailable' && <p className={styles.hint}>{t('stateUnavailable')}</p>}
       {failures}
       {showLogs && hasLogs && <RunLogsView key={active.id} session={preview.session} serviceId={active.id} />}
       {expo && active.url ? (

@@ -31181,6 +31181,9 @@
     }
   },
   "livePreview": {
+    "stateFailed": "Los cambios de tu app no se están guardando ahora mismo ({detail}). Se reintentará automáticamente.",
+    "stateOtherTab": "Este proyecto está abierto en otra pestaña, que guarda su estado. Los cambios hechos aquí no se guardarán.",
+    "stateUnavailable": "Este navegador no está guardando el estado de tu app (ventana privada o datos del sitio bloqueados). Funciona con normalidad, pero los cambios no sobrevivirán al cerrar la pestaña.",
     "title": "Vista previa en vivo",
     "loading": "Iniciando la vista previa…",
     "unavailable": "No hay ninguna vista previa en vivo en ejecución.",

@@ -11,26 +11,41 @@ Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [
 
 WC-02 expands PRD 31 W11 into the canonical infrastructure-as-code contract (`builderforce.json`). An environment declares: applications and services, runtime and language requirements, databases, queues and storage, agents and agent factories, AI models and inference providers, MCP servers and tool permissions, ingress and external API access, scheduled and event-driven jobs, security policies, resource budgets, state persistence policies and deployment targets.
 
-The agent-facing `ai` resource, `app_manifest.schema` and `.validate` already shipped (see [DONE.md](../../DONE.md), 2026-11-25). WebContainers Core's runtime capability registry owns `capabilities.agents` and `capabilities.state`. State settings cover `source`, `transcripts`, `checkpoints` and `tempFiles`. The schema refuses secrets in state because they are secure references. The browser run target validates a workspace v1 manifest through the same runtime parser as the VS Code extension. SEC-03 tracks the network controls needed for the manifest security section.
+The agent-facing `ai` resource, `app_manifest.schema` and `.validate` already shipped (see [DONE.md](../../DONE.md), 2026-11-25). WebContainers Core's runtime capability registry owns `capabilities.agents` and `capabilities.state`. State settings cover `durability`, `source`, `transcripts`, `checkpoints` and `tempFiles`. State management is opt-out: `durability` defaults to `durable`. The schema refuses secrets in state because they are secure references. The browser run target validates a workspace v1 manifest through the same runtime parser as the VS Code extension. SEC-03 tracks the network controls needed for the manifest security section.
 
 ## State management
 
 State is configurable per resource, never a whole-VM snapshot. A terminated environment must be recoverable from its manifest, persisted resources and execution checkpoints.
 
-| State | Persistence strategy |
-|---|---|
-| Application source | VFS snapshot and journal |
-| Agent conversations | Durable transcript |
-| Agent execution | Checkpoint and event journal |
-| Agent memory | Evermind / builderforce-memory |
-| Database | Database-native persistence |
-| Scheduled jobs | Durable scheduler records |
-| Queue | Durable message storage |
-| Running processes | Recreate from manifest |
-| Secrets | Secure references, never raw snapshots |
-| Temporary files | Ephemeral by default |
-| AI model weights | Content-addressed cache |
-| Network connections | Re-establish on restart |
+**State management is opt-out.** Every environment is `durable` unless its manifest says `"capabilities": { "state": { "durability": "ephemeral" } }`. The same setting is read by WebContainers Core (`resolveStatePolicy`), the IDE launcher and the browser run target (`frontend/src/lib/runTarget/browserRunTarget.ts`, through the same `resolveStatePolicy`). A Postgres or Redis resource follows it unless it sets `persistent` itself. State lives in the browser's IndexedDB on the host origin. Nothing uses `localStorage`. Every write happens when state changes, never when the page closes, because a closing page cannot wait for IndexedDB.
+
+| State | Persistence strategy | Browser default | Browser implementation |
+|---|---|---|---|
+| Application source | VFS snapshot and journal | Kept (`durable`) | Run target overlay (`previewState.ts`): changed and deleted source files, saved 100 ms after each change and at once when the page is hidden; restored before any service starts |
+| Agent conversations | Durable transcript | Policy `durable` | `transcripts` is validated; the runtime does not read it yet |
+| Agent execution | Checkpoint and event journal | Policy `durable` | `checkpoints` is validated; resume lives in `agent-env` and does not read it yet |
+| Agent memory | Evermind / builderforce-memory | Outside this policy | builderforce-memory |
+| Database | Database-native persistence | Kept unless `persistent: false` | PGlite on `idb://`, flushed before each commit is acknowledged |
+| Scheduled jobs | Durable scheduler records | Session-bound in the browser | `createJobScheduler` under the runtime lease |
+| Queue | Durable message storage | Always kept | Valkey AOF in IndexedDB |
+| Object storage | Durable objects | Always kept | IndexedDB, strict durability per `PUT`/`DELETE` |
+| Installed packages | Install snapshot | Kept | `installSnapshots.ts`, keyed by `package.json` and lockfile |
+| Running processes | Recreate from manifest | Not kept | Services start again from the spec |
+| Secrets | Secure references, never raw snapshots | Never kept | Excluded from the overlay; issued again by the host |
+| Temporary files | Ephemeral by default | Not kept | `tempFiles: "durable"` keeps each service's `TMPDIR` scratch folder |
+| AI model weights | Content-addressed cache | Cached | Model store; the residency spill tier evicts within its budget |
+| Network connections | Re-establish on restart | Not kept | — |
+
+**Behaviour the browser run target guarantees:**
+
+- **One tab saves.** The tab holding the project's runtime lease saves its state. A second tab runs the app without saving and tells the user so in the preview. It never takes over the lease, so it cannot overwrite the first tab's work.
+- **State never blocks a preview.** If the browser keeps nothing (a private window, or site data blocked), or a saved checkpoint cannot be read, the app runs on the workspace without saving. The preview says so (`unavailable`), and an unreadable checkpoint is left as it is rather than overwritten.
+- **Failed saves are visible.** A failed save (a full disk, say) is retried with backoff from 1 s up to 30 s until one succeeds. The preview shows an alert while it is failing, and `RunSession.persistence()` reports it to the workspace and agent tools.
+- **Storage is protected.** The run asks the browser to keep the origin's storage (`navigator.storage.persist()`). The result (`persisted`, `best-effort` or `unavailable`) is reported in `RunSession.persistence().storage`.
+- **No stale copies pile up.** A checkpoint is keyed by the source revision, so checkpoints of older revisions are deleted once the current one is restored. An `ephemeral` environment deletes the overlay an earlier durable run saved.
+- **The IDE launcher** reads files from disk on every launch, so it keeps no overlay. Its databases follow `durability`, and it asks for persistent storage when any database is persistent.
+
+**Known limits:** private windows and browsers with site data disabled keep nothing. `best-effort` storage can still be evicted under disk pressure. Turning an environment `ephemeral` does not delete a database that an earlier durable run created. Its IndexedDB store stays until the user clears site data.
 
 ## Execution tiers
 

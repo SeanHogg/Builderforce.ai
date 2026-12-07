@@ -31181,6 +31181,9 @@
     }
   },
   "livePreview": {
+    "stateFailed": "Die Änderungen deiner App werden gerade nicht gespeichert ({detail}). Neuer Versuch läuft automatisch.",
+    "stateOtherTab": "Dieses Projekt ist in einem anderen Tab geöffnet, der seinen Zustand speichert. Änderungen hier werden nicht gespeichert.",
+    "stateUnavailable": "Dieser Browser speichert den Zustand deiner App nicht (privates Fenster oder blockierte Websitedaten). Sie läuft normal, aber Änderungen gehen beim Schließen des Tabs verloren.",
     "title": "Live-Vorschau",
     "loading": "Vorschau wird gestartet…",
     "unavailable": "Es läuft keine Live-Vorschau.",

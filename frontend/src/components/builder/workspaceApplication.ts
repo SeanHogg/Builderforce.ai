@@ -15,7 +15,7 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
   let generation = 0;
 
   function status() {
-    return { ok: true as const, running: Boolean(session), services: session?.services() ?? [], diagnostics: session?.diagnostics?.() };
+    return { ok: true as const, running: Boolean(session), services: session?.services() ?? [], diagnostics: session?.diagnostics?.(), persistence: session?.persistence?.() };
   }
 
   function serialize<T>(work: () => Promise<T>): Promise<T> {

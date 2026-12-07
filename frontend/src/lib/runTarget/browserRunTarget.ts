@@ -70,7 +70,7 @@ async function acceptWorkspace(
   const manifestPath = MANIFEST_READ_PATHS.find((path) => Object.hasOwn(files, path));
   if (process.env.NEXT_RUNTIME || !manifestPath) return acceptBlueprintInBrowser(blueprint, projectFiles);
 
-  const { describeManifestIssue, environmentsOf, parseManifest, resolveEnvironment, toApplicationSpec } =
+  const { describeManifestIssue, environmentsOf, parseManifest, resolveEnvironment, resolveStatePolicy, toApplicationSpec } =
     await import('@seanhogg/builderforce-webcontainers-core/manifest');
   const { manifest, issues } = parseManifest(files[manifestPath]!);
   const parseError = issues.find((issue) => issue.severity === 'error');
@@ -86,6 +86,8 @@ async function acceptWorkspace(
       detail: describeManifestIssue({ code: 'invalid-value', path: 'environments', severity: 'error', detail: 'No browser environment is declared.' }),
     };
   }
+  // State management is opt-out: the browser environment's `capabilities.state` (default durable).
+  const state = resolveStatePolicy(resolveEnvironment(manifest, browser[0]).manifest ?? manifest);
   const denied = previewNetworkIssue(manifest, browser[0], PREVIEW_DEFAULT_EGRESS);
   if (denied) return { ok: false, code: 'invalidSpec', detail: describeManifestIssue(denied) };
   const { budget, issue: budgetIssue } = readResourceBudget(manifest);
@@ -104,8 +106,7 @@ async function acceptWorkspace(
         return { ok: false, code: 'invalidSpec', detail: error instanceof Error ? error.message : String(error) };
       }
     }
-    const state = manifest.capabilities?.state as import('./previewState').PreviewStatePolicy | undefined;
-    return { ...accepted, ...(state ? { state } : {}), ...(budget ? { resourceBudget: budget } : {}), ...(tree ? { tree } : {}) };
+    return { ...accepted, state, ...(budget ? { resourceBudget: budget } : {}), ...(tree ? { tree } : {}) };
   };
   if (manifest.services !== undefined) {
     const result = toApplicationSpec(manifest, browser[0], { projectId });
@@ -201,7 +202,10 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       scheduled = await prepareBrowserJobs(context.projectId, judged.schedule.environment, judged.schedule.jobs, runtime);
     }
     const node = app.createNodeProvider(runtime);
-    const spec = judged.state?.tempFiles === 'durable'
+    // A project without a manifest, or one that says nothing about state, is durable (opt-out).
+    const statePolicy = judged.state ?? (await import('@seanhogg/builderforce-webcontainers-core/manifest')).resolveStatePolicy(null);
+    const durable = statePolicy.durability === 'durable';
+    const spec = durable && statePolicy.tempFiles === 'durable'
       ? (await import('./previewState')).prepareDurableScratch(judged.spec, runtime.root, runtime.fs)
       : judged.spec;
     const application = app.startApplicationRuntime(spec, {
@@ -231,7 +235,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     // Releasing through application disposal also covers ownership revocation.
     const stateAbort = new AbortController();
     let saved: Awaited<ReturnType<typeof import('./previewState').openPreviewState>> | undefined;
-    const managed = reservation || children || scheduled || judged.state ? { ...application, dispose: async () => {
+    const managed = reservation || children || scheduled || durable ? { ...application, dispose: async () => {
       stateAbort.abort();
       try {
         try { await Promise.all([children?.dispose(), scheduled?.dispose()]); } finally { await application.dispose(); }
@@ -254,13 +258,19 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     unadoptedApp = undefined;
     reservation?.bind(() => { void handle.session.stop().catch(recordedFailure('Stopping an expired preview', undefined)); });
     // Restore after mounting the authoritative workspace, before any guest process starts.
-    if (judged.state) {
+    if (durable) {
       try {
         const { openPreviewState } = await import('./previewState');
-        saved = await openPreviewState(context.projectId, judged.tree?.files ?? files, runtime.fs, judged.state, stateAbort.signal);
+        saved = await openPreviewState(context.projectId, judged.tree?.files ?? files, runtime.fs, statePolicy, stateAbort.signal, { onChange: handle.notify });
         if (stateAbort.signal.aborted) { await saved.close(); return superseded(); }
-        handle.session.checkpoint = saved.checkpoint;
+        const opened = saved;
+        handle.session.checkpoint = () => opened.checkpoint();
+        handle.session.persistence = () => opened.persistence?.();
       } catch (error) { await handle.session.stop(); throw error; }
+    } else {
+      handle.session.persistence = () => ({ durability: 'ephemeral', status: 'off', storage: 'unknown' });
+      void import('./previewState').then(({ discardPreviewState }) => discardPreviewState?.(context.projectId))
+        .catch(recordedFailure('Discarding opted-out preview state', undefined));
     }
     // The application's signed egress policy, before its first process asks for it (W10 control 6).
     try {

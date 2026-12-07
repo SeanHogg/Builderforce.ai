@@ -43,6 +43,8 @@ export interface BrowserRunHandle {
   session: RunSession;
   /** Dispose the application because another owner took the runtime; services read `stopped`. */
   revoke(): Promise<void>;
+  /** Tell the session's listeners something they read changed (its persistence, say). */
+  notify(): void;
 }
 
 export function browserRunSession(
@@ -102,5 +104,5 @@ export function browserRunSession(
     },
   };
 
-  return { session, revoke: () => dispose(false) };
+  return { session, revoke: () => dispose(false), notify };
 }

@@ -31181,6 +31181,9 @@
     }
   },
   "livePreview": {
+    "stateFailed": "Les modifications de votre app ne sont pas enregistrées pour le moment ({detail}). Nouvel essai automatique.",
+    "stateOtherTab": "Ce projet est ouvert dans un autre onglet, qui conserve son état. Les modifications faites ici ne seront pas enregistrées.",
+    "stateUnavailable": "Ce navigateur ne conserve pas l'état de votre app (fenêtre privée ou données de site bloquées). Elle fonctionne normalement, mais les modifications seront perdues à la fermeture de l'onglet.",
     "title": "Aperçu en direct",
     "loading": "Démarrage de l’aperçu…",
     "unavailable": "Aucun aperçu en direct n’est en cours.",

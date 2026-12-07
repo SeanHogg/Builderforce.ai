@@ -30439,6 +30439,9 @@
     }
   },
   "livePreview": {
+    "stateFailed": "Your app's changes aren't being saved right now ({detail}). Retrying automatically.",
+    "stateOtherTab": "This project is open in another tab, which keeps its state. Changes made here won't be saved.",
+    "stateUnavailable": "This browser isn't keeping your app's state (a private window, or site data is blocked). It runs normally, but changes won't survive closing the tab.",
     "title": "Live preview",
     "loading": "Starting the preview…",
     "unavailable": "No live preview is running.",

@@ -1,5 +1,22 @@
 [
   {
+    "slug": "close-the-tab-your-app-is-still-there",
+    "title": "Close the tab. Your app is still there.",
+    "date": "2026-12-07",
+    "description": "Apps you run in the BuilderForce browser runtime now keep their state by default. Database rows, Redis data, uploaded files, installed packages and the changes your app made to its own source come back when you reopen the project. One setting turns it off.",
+    "tags": [
+      "webcontainers",
+      "open-source",
+      "runtime",
+      "browser",
+      "persistence",
+      "developer-tools",
+      "idea-to-real",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "builderforce-router-api",
     "title": "Stop paying frontier prices for calls that do not need them: the Builderforce Router API",
     "date": "2026-12-06",

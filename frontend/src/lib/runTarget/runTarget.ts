@@ -87,6 +87,23 @@ export interface RunDiagnostics {
   }>;
 }
 
+/**
+ * Whether the run's state outlives the tab (`capabilities.state`, opt-out).
+ * `saved`: everything changed so far is stored. `pending`: a save is due or under way.
+ * `failed`: the last save failed and is being retried (`detail` says why).
+ * `other-tab`: another tab of this project saves its state; this one runs without saving.
+ * `unavailable`: this browser keeps nothing (private window, storage blocked) or the saved
+ * state could not be read (`detail`); the run goes on without saving.
+ * `off`: the environment opted out (`durability: "ephemeral"`).
+ */
+export interface RunPersistence {
+  durability: 'durable' | 'ephemeral';
+  status: 'saved' | 'pending' | 'failed' | 'other-tab' | 'unavailable' | 'off';
+  /** `persisted`: the browser will not evict it. `best-effort`: it may, under disk pressure. */
+  storage: 'persisted' | 'best-effort' | 'unavailable' | 'unknown';
+  detail?: string;
+}
+
 export interface RunSession {
   readonly targetId: RunTargetId;
   /** Every service, in start order. */
@@ -101,6 +118,8 @@ export interface RunSession {
   restart(serviceId: string): Promise<void>;
   /** Acknowledge pending resource checkpoints before suspending a recoverable session. */
   checkpoint?(): Promise<void>;
+  /** Whether and how the run's state is being kept. Changes are announced through `onState`. */
+  persistence?(): RunPersistence | undefined;
   /** Stop every service and release the session. */
   stop(): Promise<void>;
   /** Called whenever any service's state or URL changes. Returns the unsubscribe. */
