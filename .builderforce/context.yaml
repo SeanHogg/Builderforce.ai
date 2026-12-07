@@ -1,6 +1,6 @@
-project: Builderforce.ai
-files: 24659
-languages: ".ts:16680, .tsx:2840, .md:1915, .sql:789, .swift:509, .json:359, .mjs:325, .png:271"
+project: bf-push
+files: 25407
+languages: ".ts:17292, .tsx:2901, .md:1945, .sql:814, .swift:509, .json:368, .mjs:328, .png:276"
 subProjects:
   - agent-runtime
   - agent-runtime/extensions/a2a
@@ -52,15 +52,13 @@ subProjects:
   - frontend
   - insights-sdk
   - packages/agent-env
-  - packages/agent-workforce
-  - packages/agent-world
   - packages/agent-loop
   - packages/agent-run
   - packages/agent-skills
   - packages/agent-stall
   - packages/agent-tools
+  - packages/agent-workforce
+  - packages/agent-world
   - packages/ai-brief-contract
   - packages/api-errors
   - packages/app-detect
-  - packages/asset-limits
-  - packages/bfi-node

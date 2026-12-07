@@ -5,13 +5,15 @@ Workspace knowledge the BuilderForce agent uses for grounding:
 - `context.yaml` — detected languages + sub-projects
 - `project-map.md` — full directory map
 - `architecture.md` — overview summary
-- `memory/` — session notes appended over time (machine-local, not committed)
+- `manifest.json` — the layout version of this folder and which entries are committed or machine-local
+- `memory/session/` — per-session notes and run stashes (machine-local, git-ignored)
+- `memory/long-term/` — one file per code area of what was learned and where the code is (committed, shared through git clone)
 
 ## What is committed
 
 The core files in this folder are committed and shared with everyone who clones the repository: `rules.md`, `rules/`, `hooks.json`, `design/`, `personas/`, `methodology/`, `context.yaml`, `project-map.md`, `architecture.md`, `README.md`, `builderforce.json`, `project.json`, `delta.json`, `partitions.json`, `ignore` and `notes/`.
 
-Machine-local output (caches, logs, diagnostics, indexes, traces, sessions, worktrees, memory, locks) is listed in `.builderforce/.gitignore`. BuilderForce keeps the managed block in that file up to date; any lines you add outside the block are kept.
+Machine-local output (caches, logs, diagnostics, indexes, traces, sessions, worktrees, memory/session, locks) is listed in `.builderforce/.gitignore`. BuilderForce keeps the managed block in that file up to date; any lines you add outside the block are kept.
 
 ## Team directives
 
