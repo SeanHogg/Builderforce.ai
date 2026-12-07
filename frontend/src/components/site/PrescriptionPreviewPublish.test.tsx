@@ -93,7 +93,8 @@ describe('PrescriptionPreviewPublish', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ide.publish.fixPreview.action' }));
     await screen.findByRole('link', { name: 'ide.publish.fixPreview.openPreview' });
     expect(onBusyChange).toHaveBeenCalledWith(true);
-    expect(onBusyChange).toHaveBeenLastCalledWith(false);
+    // The idle report is an effect after the render that shows the link: wait for it, not the next tick.
+    await waitFor(() => expect(onBusyChange).toHaveBeenLastCalledWith(false));
   });
 
   it('shows the failure and publishes nothing when the build fails', async () => {
