@@ -161,7 +161,7 @@ export async function openPreviewState(projectId: string, files: Record<string, 
     if (!dirty) return pending;
     dirty = false;
     update({ status: 'pending' });
-    pending = pending.catch(() => undefined).then(() => recovery.checkpoint()).then(() => {
+    pending = pending.catch(recordedFailure('An earlier preview checkpoint failed; saving again', undefined)).then(() => recovery.checkpoint()).then(() => {
       retryDelay = RETRY_FIRST_MS;
       update({ status: dirty ? 'pending' : 'saved' });
     }, (error: unknown) => {
@@ -169,7 +169,7 @@ export async function openPreviewState(projectId: string, files: Record<string, 
       update({ status: 'failed', detail: error instanceof Error ? error.message : String(error) });
       // Retry until a save succeeds, so a full disk or a blocked store recovers without a new change.
       if (!closing) {
-        retry = setTimeout(() => { void checkpoint().catch(() => undefined); }, retryDelay);
+        retry = setTimeout(() => { void checkpoint().catch(recordedFailure('Retrying a failed preview checkpoint', undefined)); }, retryDelay);
         retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS);
       }
       throw error;
