@@ -2820,9 +2820,7 @@ export const dashboardApi = {
 // powers the sidebar UsageMeter widget.
 // ---------------------------------------------------------------------------
 
-// The meter keys, units and snapshot shape live in the shared consumption
-// registry (`@builderforce/consumption-contract`); `MeterSnapshot` is re-exported
-// here because the API client's consumers read it beside `ConsumptionSnapshot`.
+// The meter shape lives in `@builderforce/consumption-contract`; re-exported beside `ConsumptionSnapshot`.
 export type { MeterSnapshot };
 
 /** A boolean plan-feature flag, named exactly as the server's `PlanFeature`. */

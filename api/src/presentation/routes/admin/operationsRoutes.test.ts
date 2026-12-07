@@ -25,9 +25,9 @@ vi.mock('../../../application/operations/operationsAdmin', () => ({
   buildOperationsOverview: port.buildOperationsOverview,
   setOperationEnabled: port.setOperationEnabled,
   runOperationAsAdmin: port.runOperationAsAdmin,
+  recordOperationAudit: port.writeAdminAudit,
 }));
 vi.mock('../../../application/operations/marginOverview', () => ({ loadMarginOverview: port.loadMarginOverview }));
-vi.mock('../../../infrastructure/audit/adminAudit', () => ({ writeAdminAudit: port.writeAdminAudit }));
 
 import { createOperationsRoutes } from './operationsRoutes';
 
@@ -36,7 +36,7 @@ const AUTH = { Authorization: 'Bearer token' };
 function send(path: string, method = 'GET', body?: unknown, headers: Record<string, string> = AUTH) {
   return createOperationsRoutes().request(
     path,
-    { method, headers: { 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) },
+    { method, headers: { 'content-type': 'application/json', ...headers }, body: body === undefined || method === 'GET' ? undefined : JSON.stringify(body) },
     {} as never,
     { waitUntil: () => {}, passThroughOnException: () => {} } as never,
   );

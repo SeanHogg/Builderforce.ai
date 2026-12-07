@@ -55,7 +55,7 @@ describe('ConsumptionMeterCard', () => {
 
   it('renders a retired meter key the API no longer emits (version skew)', () => {
     const { container } = render(
-      <ConsumptionMeterCard meter={meter({ key: 'stage_sandbox_runs' as MeterSnapshot['key'], unit: 'sandbox_runs' })} isFree />,
+      <ConsumptionMeterCard meter={meter({ key: 'stage_sandbox_runs' as MeterSnapshot['key'], unit: 'sandbox_runs' as MeterSnapshot['unit'] })} isFree />,
     );
     const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'));
     expect(hrefs).toEqual(['/pricing']);

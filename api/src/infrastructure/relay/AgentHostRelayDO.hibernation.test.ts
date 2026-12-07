@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../application/observability/durableErrorReporter', () => ({
   createDurableErrorReporter: () => vi.fn(),
@@ -23,6 +23,8 @@ const upgrade = (query: string, headers: Record<string, string> = {}) =>
 const post = (path: string, body: unknown) =>
   new Request(`https://relay${path}`, { method: 'POST', body: JSON.stringify(body) });
 
+// The relay reports presence to the API on attach; no test here may reach the network.
+beforeEach(() => { vi.stubGlobal('fetch', vi.fn(async () => new Response('{}'))); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('AgentHostRelayDO hibernation', () => {
@@ -43,7 +45,7 @@ describe('AgentHostRelayDO hibernation', () => {
 
     await relay.fetch(upgrade('role=upstream&gates=2', { Authorization: 'Bearer host-key' }));
 
-    const [{ ws, tags }] = fake.accepted;
+    const { ws, tags } = fake.accepted[0]!;
     expect(tags).toEqual(['upstream']);
     expect((ws as unknown as { deserializeAttachment(): unknown }).deserializeAttachment()).toEqual(UPSTREAM_IDENTITY);
     expect(framesSentTo(ws)).toEqual([{ type: 'relay_connected' }]);

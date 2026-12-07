@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { allocateCents, apiChargeParts, apiHoldCents, apiModelLines, routerSavedMillicents, type ApiModelCall } from './apiCharge';
 import { apiRequestFeeMillicents, passThroughMillicents } from './apiPriceCard';
 
-const call = (over: Partial<ApiModelCall> & { api?: Partial<ApiModelCall['api']> } = {}): ApiModelCall => ({
+const call = (over: Omit<Partial<ApiModelCall>, 'api'> & { api?: Partial<ApiModelCall['api']> } = {}): ApiModelCall => ({
   plan: 'pro',
   vendorCostMillicents: 10_000,
   byoFunded: false,

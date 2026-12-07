@@ -52,10 +52,13 @@ describe('Growth ▸ Visitors consolidation', () => {
 
 describe('LEGACY_ADMIN_SUB and the Insights panel alias (PRD 33 S0)', () => {
   it('declares both legacy visitor addresses as data', () => {
-    expect(LEGACY_ADMIN_SUB.map((row) => `${row.fromGroup}/${row.fromSub}`)).toEqual(['users/sessions', 'growth/visitorFlow']);
-    for (const row of LEGACY_ADMIN_SUB) {
+    const visitorRows = LEGACY_ADMIN_SUB.filter((row) => row.toSub === 'visitors');
+    expect(visitorRows.map((row) => `${row.fromGroup}/${row.fromSub}`)).toEqual(['users/sessions', 'growth/visitorFlow']);
+    for (const row of visitorRows) {
       expect(row).toMatchObject({ toGroup: 'growth', toSub: 'visitors' });
     }
+    // The scheduled-sweeps page became Operations.
+    expect(LEGACY_ADMIN_SUB).toContainEqual(expect.objectContaining({ fromSub: 'cron', toSub: 'operations' }));
   });
 
   it('carries the matching Insights panel for the old sessions list', () => {

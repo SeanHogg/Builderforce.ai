@@ -15,6 +15,7 @@
  * - Traces: checkout started / session created / payment completed / credits added.
  */
 import { resolveAppUrlEntries, type Env } from '../../env';
+import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { PrepaidPackError, type PrepaidPackProduct } from '../billing/prepaidPackProduct';
 import { recordReplayTrace, REPLAY_TRACE_VERBS } from '../replay/replayTrace';
 import {
@@ -32,8 +33,9 @@ function appOrigins(env: Pick<Env, 'APP_URL'>): Set<string> {
   for (const entry of resolveAppUrlEntries(env)) {
     try {
       origins.add(new URL(entry).origin);
-    } catch {
-      // A malformed allow-list entry names no origin.
+    } catch (error) {
+      // A malformed allow-list entry names no origin; it is reported so the misconfiguration is seen.
+      reportCaughtError(error, { source: 'application/commerce/replayPackProduct.ts', operation: 'appOrigins', context: { entry } });
     }
   }
   return origins;

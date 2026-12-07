@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 
-const completeAgentCheckout = vi.fn();
-const completeKnowledgeCheckout = vi.fn();
-const completeVoiceCheckout = vi.fn();
-const completeListingCheckout = vi.fn();
+const { completeAgentCheckout, completeKnowledgeCheckout, completeVoiceCheckout, completeListingCheckout } = vi.hoisted(() => ({
+  completeAgentCheckout: vi.fn(),
+  completeKnowledgeCheckout: vi.fn(),
+  completeVoiceCheckout: vi.fn(),
+  completeListingCheckout: vi.fn(),
+}));
 
 vi.mock('../marketplace/agentCommerce', () => ({ AGENT_PURCHASE_KIND: 'agent_purchase', completeAgentCheckout }));
 vi.mock('../knowledge/knowledgeCommerce', () => ({ KNOWLEDGE_PURCHASE_KIND: 'knowledge_purchase', completeKnowledgeCheckout }));

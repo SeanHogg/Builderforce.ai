@@ -7,7 +7,7 @@ vi.mock('next-intl', () => ({
 }));
 
 import { RunPlanLimitAction } from './RunPlanLimitAction';
-import { closePlanLimitWall, planLimitWallSnapshot } from '@/lib/planLimitWallStore';
+import { closePlanLimitWall, planLimitWallSnapshot } from '@/lib/planLimitError';
 
 afterEach(() => { act(() => closePlanLimitWall()); });
 

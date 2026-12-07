@@ -12,6 +12,7 @@ const op = (key: string, over: Partial<OperationView> = {}): OperationView => ({
   group: 'maintenance',
   mode: 'manual',
   after: null,
+  skipIfAfterFailed: false,
   dispatches: false,
   available: true,
   enabled: true,

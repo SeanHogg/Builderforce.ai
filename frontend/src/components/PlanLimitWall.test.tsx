@@ -23,8 +23,7 @@ vi.mock('@/lib/creditPacks', () => ({
 
 import { PlanLimitWallHost } from './PlanLimitWall';
 import { usePlanLimitWall } from './usePlanLimitWall';
-import { PlanLimitError, planLimitErrorFromResponse } from '@/lib/planLimitError';
-import { closePlanLimitWall } from '@/lib/planLimitWallStore';
+import { closePlanLimitWall, PlanLimitError, planLimitErrorFromResponse } from '@/lib/planLimitError';
 
 function refusal(code: PlanLimitCode, actions: PlanLimitAction[], extra: Record<string, unknown> = {}) {
   return new PlanLimitError({ error: code, code, plan: 'free', actions, ...extra });

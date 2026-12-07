@@ -7,16 +7,14 @@
  */
 import { Hono } from 'hono';
 import type { HonoEnv } from '../../env';
-import { apiPriceCardView } from '../../application/pricing/apiPriceCard';
-import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { API_PRICE_CARD_CACHE_KEY, readApiPriceCard } from '../../application/pricing/apiPriceCardCache';
 
-/** Bump when the card's SHAPE changes, so a stale cached copy is never served to a new reader. */
-export const API_PRICE_CARD_CACHE_KEY = 'pricing:api-card:v2';
+export { API_PRICE_CARD_CACHE_KEY };
 
 export function createApiPricingRoutes(): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
   router.get('/', async (c) => {
-    const card = await getOrSetCached(c.env, API_PRICE_CARD_CACHE_KEY, async () => apiPriceCardView(), { kvTtlSeconds: 3600 });
+    const card = await readApiPriceCard(c.env);
     c.header('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
     return c.json(card);
   });

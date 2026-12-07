@@ -33,7 +33,7 @@ describe('regression: Cloudflare cost wrangler config', () => {
   it('regression: the new container class is declared by a new SQLite migration tag', () => {
     const tags = [...toml.matchAll(/^tag\s*=\s*"v(\d+)"/gm)].map((m) => Number(m[1]));
     expect(new Set(tags).size).toBe(tags.length);
-    const migration = toml.split(/^\[\[migrations\]\]/m).find((b) => b.includes('ManagedAgentHostContainerDO'));
+    const migration = toml.split(/^\[\[migrations\]\]/m).slice(1).find((b) => b.includes('ManagedAgentHostContainerDO'));
     expect(migration).toMatch(/new_sqlite_classes\s*=\s*\[[^\]]*"ManagedAgentHostContainerDO"/);
   });
 

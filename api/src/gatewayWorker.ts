@@ -31,10 +31,12 @@ import { configureCaughtErrorReporter } from './application/observability/caught
 import { runInRequestScope } from './application/shared/requestScope';
 import { persistCaughtError } from './infrastructure/observability/persistCaughtError';
 import { configureDomainFailureSinks } from './application/observability/domainFailureSinks';
+import { registerActivityOperationHooks } from './application/operations/activityOperationHooks';
 import { buildGatewayApp } from './presentation/gatewayApp';
 
 configureCaughtErrorReporter(persistCaughtError);
 configureDomainFailureSinks();
+registerActivityOperationHooks();
 
 /** Env of the gateway Worker: the API service binding plus everything the gateway
  *  routes read (same bindings as the API for the buckets/namespaces they share). */

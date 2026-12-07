@@ -1,5 +1,3 @@
-'use client';
-
 import { useTranslations } from 'next-intl';
 import { useLlmModels } from '@/lib/useLlmModels';
 import { routerInputErrors, type RouterInputs } from '@/lib/apiKeyRouterSettings';

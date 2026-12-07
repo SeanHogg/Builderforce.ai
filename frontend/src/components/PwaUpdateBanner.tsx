@@ -5,11 +5,14 @@ import { useEffect, useRef, useState } from 'react';
 import { AppToast, AppToastDismissButton, AppToastPrimaryButton, AppToastText } from './AppToast';
 import { useAppToastSlot } from './appToastStack';
 import { usePolledResource } from '@/hooks/usePolledResource';
+import { recordedFailure } from '@/lib/reportError';
 
 /** Seconds before an available update auto-applies if the user doesn't act. */
 const AUTORELOAD_SECONDS = 60;
 /** How long "Update now" waits for the new worker to take control before reloading anyway. */
 const ACTIVATION_FALLBACK_MS = 3000;
+/** A missed update check is non-fatal (the next tick retries), but the reason is recorded, not dropped. */
+const reportUpdateCheckFailure = recordedFailure('Checking for a service-worker update', undefined);
 /** How often the service worker script is re-checked while the tab is visible. */
 const UPDATE_CHECK_MS = 60_000;
 
@@ -104,9 +107,7 @@ export function PwaUpdateBanner() {
   // The 60 s update check, on the one polling primitive (paused while the tab is hidden; the
   // visibility / focus / online listeners above cover the return). A no-op until registration lands.
   usePolledResource(
-    () => registrationRef.current?.update().catch((err: unknown) => {
-      console.warn('[SW] Update check failed (will retry):', err);
-    }),
+    () => registrationRef.current?.update().catch(reportUpdateCheckFailure),
     { intervalMs: UPDATE_CHECK_MS, immediate: false },
   );
 

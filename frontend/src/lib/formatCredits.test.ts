@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCredits } from './formatCredits';
+import { formatCredits } from './canvasMoney';
 
 describe('formatCredits', () => {
   it('groups whole credits by locale', () => {

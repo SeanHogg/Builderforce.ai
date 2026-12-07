@@ -197,8 +197,9 @@ describe('synthesizeForClone gates', () => {
 
   it('cache miss: synthesizes, persists a voiceover, and meters one ledger row', async () => {
     const captured: Array<{ op: 'insert' | 'delete'; table: unknown; values?: unknown }> = [];
-    const fetchMock = vi.fn(async () =>
-      new Response(
+    // The ledger writer also reads the model price book over fetch; only the TTS provider call is under test.
+    const fetchMock = vi.fn(async (input: unknown) =>
+      !String(input).startsWith('https://tts.example/') ? new Response('{"data":[]}', { status: 200 }) : new Response(
         JSON.stringify({ audio_base64: btoa('AUDIO'), content_type: 'audio/wav', duration_ms: 2000, word_timestamps: [] }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       ),
@@ -217,7 +218,8 @@ describe('synthesizeForClone gates', () => {
     });
     expect(res.cached).toBe(false);
     expect(res.voiceoverId).toBe(100);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const ttsCalls = fetchMock.mock.calls.filter((c) => String((c as unknown[])[0]).startsWith('https://tts.example/'));
+    expect(ttsCalls).toHaveLength(1);
     // one voiceover insert + one ledger (llm_usage_log) insert
     expect(captured.filter((c) => c.table === studioVoiceovers && c.op === 'insert')).toHaveLength(1);
     const ledger = captured.find((c) => c.table === llmUsageLog && c.op === 'insert');

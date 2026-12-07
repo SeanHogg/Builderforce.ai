@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { meterDefinition, type MeterKey, type MeterSnapshot, type MeterUnitKind } from '@builderforce/consumption-contract';
 import { useConsumption } from '@/lib/useConsumption';
 import { Sparkline } from '@/components/charts/Sparkline';
-import { formatCredits } from '@/lib/formatCredits';
+import { formatCredits } from '@/lib/canvasMoney';
 
 /**
  * Sidebar consumption meter — the collapsible "USAGE" section, one card PER metered
@@ -90,8 +90,8 @@ const METER_PRESENTATION: Record<MeterKey, MeterPresentation> = {
  * as a plain card — no icon, no deep links, its raw key as the name — instead of
  * taking the whole panel down with it.
  */
-function meterPresentation(key: MeterSnapshot['key']): MeterPresentation | undefined {
-  return METER_PRESENTATION[key] as MeterPresentation | undefined;
+function meterPresentation(key: string): MeterPresentation | undefined {
+  return (METER_PRESENTATION as Record<string, MeterPresentation | undefined>)[key];
 }
 
 /** One card-title typography, whether or not the meter has somewhere to link. */
@@ -104,10 +104,17 @@ const meterTitleStyle: React.CSSProperties = {
   color: 'var(--text-primary, var(--fg))',
 };
 
+/**
+ * A meter this card can draw: a registry meter off the wire, or a scoped total the caller builds
+ * (the provider grid's token usage). The key and unit are open strings because an unknown meter
+ * degrades to a plain card (see {@link meterPresentation}) rather than failing.
+ */
+export type MeterCardInput = Omit<MeterSnapshot, 'key' | 'unit'> & { key: string; unit: string };
+
 export function ConsumptionMeterCard({
   meter, isFree, title, usageOnly = false, periodLabel,
 }: {
-  meter: MeterSnapshot;
+  meter: MeterCardInput;
   isFree: boolean;
   /** Optional scoped title, e.g. "Errors · Web app". */
   title?: string;

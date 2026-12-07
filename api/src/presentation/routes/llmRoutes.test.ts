@@ -392,7 +392,10 @@ function mockDb(opts: {
   // with `[row]`. Two distinct lookups happen in the bfk_* path: the key
   // row, then the tenant row. We hand back an iterator of canned results.
   const queue: unknown[][] = [];
-  if (opts.keyRow !== undefined) queue.push([opts.keyRow]);
+  // A device-flow client key (`client` set) is an editor credential billed to the in-app credits
+  // wallet; a hand-made key (no client) is an API key on the API wallet (apiKeyPolicyOf). These
+  // route tests exercise the credit path, so a key row defaults to a device-flow client.
+  if (opts.keyRow !== undefined) queue.push([{ client: 'vscode', ...opts.keyRow }]);
   // A key WITH a creator triggers the membership query; `null` = no active membership.
   if (opts.membershipRow !== undefined) queue.push(opts.membershipRow ? [opts.membershipRow] : []);
   if (opts.tenantRow !== undefined) queue.push([opts.tenantRow]);

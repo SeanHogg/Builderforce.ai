@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
@@ -14,9 +12,15 @@ export function ApiStatementPanel({ open, onClose }: { open: boolean; onClose: (
   const [statement, setStatement] = useState<ApiStatement | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Each opening starts without the last opening's error (state adjusted during render, not in an effect).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setError(null);
+  }
+
   useEffect(() => {
     if (!open) return;
-    setError(null);
     apiBalanceApi.statement().then(setStatement).catch((cause: unknown) => setError(faultText(cause, t('loadFailed'))));
   }, [open, t]);
 

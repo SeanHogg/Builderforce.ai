@@ -85,11 +85,11 @@ const EGRESS_TIMEOUT_MS = 120_000;
 const UPSTREAM_TAG = 'upstream';
 
 /** What the upstream socket carries across a hibernation (`serializeAttachment`). */
-interface UpstreamAttachment {
+type UpstreamAttachment = {
   agentHostId?: number;
   apiKey?: string;
   gates?: string | null;
-}
+};
 
 /** One `POST` route that puts a frame on the upstream wire: how to build it, and what to do once it is sent. */
 type FrameBuild =

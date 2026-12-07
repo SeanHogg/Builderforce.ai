@@ -8,8 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { formatBytes } from '@/lib/formatBytes';
 import { fetchCreditPacks, startCreditPackCheckout } from '@/lib/creditPacks';
-import { planAfter, type PlanLimitError } from '@/lib/planLimitError';
-import { closePlanLimitWall, planLimitWallSnapshot, subscribePlanLimitWall } from '@/lib/planLimitWallStore';
+import { closePlanLimitWall, planAfter, planLimitWallSnapshot, subscribePlanLimitWall, type PlanLimitError } from '@/lib/planLimitError';
 import { upgradeHref } from '@/lib/upgradeHref';
 import { useMoneyFormat } from '@/lib/useMoneyFormat';
 import type { PrepaidPackDto } from '@/lib/prepaidPacks';
@@ -52,7 +51,7 @@ function CreditPackPicker() {
     setBusy(packId);
     setFailed(false);
     try {
-      window.location.href = await startCreditPackCheckout(packId);
+      window.location.assign(await startCreditPackCheckout(packId));
     } catch {
       setFailed(true);
       setBusy(null);
@@ -88,10 +87,9 @@ export function PlanLimitWall({ error, onClose }: { error: PlanLimitError | null
   const router = useRouter();
   const locale = useLocale();
   const formatValue = useRefusalFormatter();
-  const [packsOpen, setPacksOpen] = useState(false);
-
-  // A new refusal starts with the pack list closed.
-  useEffect(() => { setPacksOpen(false); }, [error]);
+  // The pack list is open for ONE refusal: a new refusal starts closed.
+  const [packsFor, setPacksFor] = useState<PlanLimitError | null>(null);
+  const packsOpen = error !== null && packsFor === error;
 
   const code = error && isPlanLimitCode(error.code) ? error.code : null;
   const planKey = `tier.${error?.currentPlan ?? 'free'}`;
@@ -130,7 +128,7 @@ export function PlanLimitWall({ error, onClose }: { error: PlanLimitError | null
             <Button variant="secondary" onClick={() => go(API_TOP_UP_HREF)}>{t('actions.topUpApi')}</Button>
           )}
           {actions.includes('buy_credits') && (
-            <Button variant="secondary" aria-expanded={packsOpen} onClick={() => setPacksOpen((open) => !open)}>{t('actions.buyCredits')}</Button>
+            <Button variant="secondary" aria-expanded={packsOpen} onClick={() => setPacksFor(packsOpen ? null : error)}>{t('actions.buyCredits')}</Button>
           )}
           {actions.includes('upgrade') && (
             <Button variant="primary" onClick={() => go(upgradeHref(target))}>{t('actions.upgrade')}</Button>

@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { NextIntlClientProvider, useTranslations } from 'next-intl';
-import { ChunkErrorFallback } from '@/components/ChunkErrorFallback';
+import { ChunkErrorFallback } from '@/components/ChunkErrorBoundary';
 import { chunkRecoveryAlreadyAttempted, isChunkLoadError, recoverFromChunkError } from '@/lib/chunkErrorRecovery';
 import { reportRenderCrash } from '@/lib/reportError';
+import { savedTheme } from '@/lib/theme';
 import { defaultMessages } from '@/i18n/catalog';
 import { ignoreEnvironmentFallback } from '@/i18n/onError';
 import './globals.css';
@@ -25,13 +26,7 @@ import './globals.css';
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     // Same persisted theme the root layout's head script applies; a replaced layout drops that script.
-    try {
-      const saved = localStorage.getItem('bf-theme');
-      const theme = saved === 'light' ? 'light' : saved === 'system' && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-      document.documentElement.dataset.theme = theme;
-    } catch {
-      // Storage blocked: the dark default stands.
-    }
+    document.documentElement.dataset.theme = savedTheme();
   }, []);
 
   return (

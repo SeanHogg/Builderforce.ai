@@ -47,6 +47,14 @@ export function admissionRefusalResponse(refusal: AdmissionRefusal, retryAfterSe
       body: { error: refusal.message, code: refusal.code, executionId: refusal.executionId, taskId: refusal.taskId },
     };
   }
+  if (refusal.code === 'dispatch_window_full') {
+    const windowRetryAfterSeconds = Math.max(1, Math.ceil((Date.parse(refusal.resetsAt) - Date.now()) / 1000));
+    return {
+      status: 429,
+      retryAfterSeconds: windowRetryAfterSeconds,
+      body: { error: refusal.message, code: refusal.code, limit: refusal.limit, resetsAt: refusal.resetsAt, retryAfterSeconds: windowRetryAfterSeconds },
+    };
+  }
   return {
     status: 429,
     retryAfterSeconds,

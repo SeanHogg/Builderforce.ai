@@ -1,9 +1,9 @@
 [
   {
     "slug": "builderforce-router-api",
-    "title": "Stop paying frontier prices for every call: the Builderforce Router API",
+    "title": "Stop paying frontier prices for calls that do not need them: the Builderforce Router API",
     "date": "2026-12-06",
-    "description": "Most API calls do not need the most expensive model. Call builderforce/auto and the router picks one per request, then bills you the vendor's cost plus a small fee and a share of what it saved, never more than your baseline.",
+    "description": "Most API calls do not need the most expensive model. Call builderforce/auto and the router picks one per request, then bills you the vendor's cost plus a small fee and a share of what it saved, capped at your baseline.",
     "tags": [
       "api",
       "llm-routing",
@@ -16,7 +16,7 @@
     "slug": "builderforce-vs-lovable-replit-v0",
     "title": "Builderforce.ai, Lovable, Replit and v0 — Compare AI App Builders by What Happens After the First Draft",
     "date": "2026-12-06",
-    "description": "Every AI app builder can produce a first screen. The comparison that matters is what comes next, from idea to running app, where it runs, who owns the code and how a team works on it. A criteria-first guide, with prices read live from a sourced table.",
+    "description": "Any AI app builder can produce a first screen. The comparison that matters is what comes next, from idea to running app, where it runs, who owns the code and how a team works on it. A criteria-first guide, with prices read live from a sourced table.",
     "tags": [
       "comparison",
       "app-builders",
@@ -29,7 +29,7 @@
     "slug": "llm-api-pricing-pass-through-vs-routing",
     "title": "LLM API Pricing Compared — Pass-Through Gateways Versus a Router With a Ceiling",
     "date": "2026-12-06",
-    "description": "OpenRouter, Requesty and the AI gateways forward your call to a model and add a fee. The Builderforce API can do that too, or it can choose the model for you and promise never to bill more than your baseline. Here is how to tell the two apart, with prices read from a sourced table.",
+    "description": "OpenRouter, Requesty and the AI gateways forward your call to a model and add a fee. The Builderforce API can do that too, or it can choose the model for you and promise a ceiling: no more than your baseline. Here is how to tell the two apart, with prices read from a sourced table.",
     "tags": [
       "api",
       "llm-routing",

@@ -31,7 +31,10 @@ function kvEnv() {
   return { env: { AUTH_CACHE_KV: kv } as never, store, puts };
 }
 
-beforeEach(() => due.collectDue.mockReset());
+// A block body: vitest runs a function returned from beforeEach as the cleanup, and `mockReset()` returns the mock itself.
+beforeEach(() => {
+  due.collectDue.mockReset();
+});
 
 describe('signalPendingWork / readWorkWaitingSince / clearPendingWork', () => {
   it('stamps the first moment and keeps it: a second signal writes nothing', async () => {

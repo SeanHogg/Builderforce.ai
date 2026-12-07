@@ -4,8 +4,7 @@ import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { planLimitCodeOfMessage } from '@builderforce/spend-contract';
 import { Button } from '@/components/ui/Button';
-import { PlanLimitError } from '@/lib/planLimitError';
-import { openPlanLimitWall } from '@/lib/planLimitWallStore';
+import { openPlanLimitWall, PlanLimitError } from '@/lib/planLimitError';
 
 /**
  * A failed run's way back to THE plan-limit wall. A run can be refused after it was accepted (its

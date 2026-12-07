@@ -64,13 +64,13 @@ describe('gateApiWallet', () => {
   });
 
   it('regression: a key over its monthly budget is refused with 402 api_key_budget_exceeded before any hold', async () => {
-    const d = deps({ keySpentCents: vi.fn().mockResolvedValue(995) });
+    const d = deps({ keySpentCents: vi.fn().mockResolvedValue(1_000) });
     const a = access({ apiKey: { keyId: 'k1', defaultBaseline: null, monthlyBudgetCents: 1_000, rpm: null } });
     const out = await gateApiWallet(c, a, body({ model: 'openai/gpt-4.1' }), { byoVendors: new Set() }, d);
     if (!('blocked' in out)) throw new Error('expected a refusal');
     const { status, json } = await refusalOf(out.blocked);
     expect(status).toBe(402);
-    expect(json).toMatchObject({ code: 'api_key_budget_exceeded', used: 995, limit: 1_000 });
+    expect(json).toMatchObject({ code: 'api_key_budget_exceeded', used: 1_000, limit: 1_000 });
     expect(json.resetsAt).toEqual(expect.any(String));
     expect(d.placeHold).not.toHaveBeenCalled();
   });

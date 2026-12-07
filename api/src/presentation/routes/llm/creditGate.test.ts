@@ -91,7 +91,7 @@ describe('gateCredits', () => {
   it('regression: a Free-plan BYO call with no credit for the fee is the 402 byo_fee_unfunded', async () => {
     const res = await gateCredits(
       access({ effectivePlan: 'free' } as never),
-      request({ pinnedModel: 'openai/gpt-5', byoVendors: new Set(['openai']) }),
+      request({ pinnedModel: 'direct/openai/gpt-5', byoVendors: new Set(['openai']) }),
       deps({}, 0),
     );
     const blocked = (res as { blocked: Response }).blocked;
@@ -100,9 +100,9 @@ describe('gateCredits', () => {
   });
 
   it('a paid plan pays no BYO fee, and a funded Free BYO call passes', async () => {
-    const pro = await gateCredits(access(), request({ pinnedModel: 'openai/gpt-5', byoVendors: new Set(['openai']) }), deps({}, 0));
+    const pro = await gateCredits(access(), request({ pinnedModel: 'direct/openai/gpt-5', byoVendors: new Set(['openai']) }), deps({}, 0));
     expect('blocked' in pro).toBe(false);
-    const funded = await gateCredits(access({ effectivePlan: 'free' } as never), request({ pinnedModel: 'openai/gpt-5', byoVendors: new Set(['openai']) }), deps({}, 5));
+    const funded = await gateCredits(access({ effectivePlan: 'free' } as never), request({ pinnedModel: 'direct/openai/gpt-5', byoVendors: new Set(['openai']) }), deps({}, 5));
     expect('blocked' in funded).toBe(false);
   });
 
@@ -122,7 +122,7 @@ describe('gateCredits', () => {
     await gateCredits(access(), request(), auto);
     expect(auto.admitAuto).toHaveBeenCalledWith(7, 'pro');
     const byo = deps({}, 0);
-    await gateCredits(access(), request({ pinnedModel: 'openai/gpt-5', byoVendors: new Set(['openai']) }), byo);
+    await gateCredits(access(), request({ pinnedModel: 'direct/openai/gpt-5', byoVendors: new Set(['openai']) }), byo);
     expect(byo.admitAuto).not.toHaveBeenCalled();
   });
 

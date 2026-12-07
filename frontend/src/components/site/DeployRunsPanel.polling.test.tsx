@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEPLOY_RUNS_POLL_MS } from './DeployRunsPanel';
@@ -7,7 +8,7 @@ import { DEPLOY_RUNS_POLL_MS } from './DeployRunsPanel';
  * section 7.2 item 11), not a hand-rolled five-second interval.
  */
 describe('regression: DeployRunsPanel polls through usePolledResource', () => {
-  const source = readFileSync(new URL('./DeployRunsPanel.tsx', import.meta.url), 'utf8');
+  const source = readFileSync(resolve(__dirname, 'DeployRunsPanel.tsx'), 'utf8');
 
   it('polls at 60 seconds', () => {
     expect(DEPLOY_RUNS_POLL_MS).toBe(60_000);

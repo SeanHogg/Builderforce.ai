@@ -34,8 +34,10 @@ vi.mock('../../application/product/releaseNoteBetas', async (orig) => ({
   ...betas,
 }));
 
-const digest = vi.hoisted(() => ({ runReleaseDigest: vi.fn() }));
-vi.mock('../../application/email/releaseDigest', () => digest);
+// The digest runs through the Operations seam (`release-digest`), so the seam is the boundary stubbed here.
+const digest = vi.hoisted(() => ({ runOperation: vi.fn() }));
+vi.mock('../../application/operations/runOperation', () => digest);
+const ran = (detail: unknown) => ({ key: 'release-digest', ok: true, summary: null, detail });
 
 const seen = vi.hoisted(() => ({
   countUnreadReleaseNotes: vi.fn(async () => 0),
@@ -112,23 +114,23 @@ describe('releaseNoteRoutes', () => {
   });
 
   it('POST /send-digest runs the full digest and returns its result', async () => {
-    digest.runReleaseDigest.mockResolvedValue({ notes: 2, recipients: 5, sent: 4, suppressed: 1, failed: 0 });
+    digest.runOperation.mockResolvedValue(ran({ notes: 2, recipients: 5, sent: 4, suppressed: 1, failed: 0 }));
     const res = await createReleaseNoteRoutes(db).request('/send-digest', { method: 'POST' });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ result: { notes: 2, recipients: 5, sent: 4, suppressed: 1, failed: 0 } });
     // No note-id restriction → the full unsent-published digest.
-    expect(digest.runReleaseDigest).toHaveBeenCalledWith(undefined, db);
+    expect(digest.runOperation).toHaveBeenCalledWith('release-digest', expect.objectContaining({ db, actorUserId: 'sa-1', trigger: 'manual', params: undefined }));
   });
 
   it('POST /:id/send emails just that note and scopes the run to its id', async () => {
-    digest.runReleaseDigest.mockResolvedValue({ notes: 1, recipients: 5, sent: 5, suppressed: 0, failed: 0 });
+    digest.runOperation.mockResolvedValue(ran({ notes: 1, recipients: 5, sent: 5, suppressed: 0, failed: 0 }));
     const res = await createReleaseNoteRoutes(db).request('/n1/send', { method: 'POST' });
     expect(res.status).toBe(200);
-    expect(digest.runReleaseDigest).toHaveBeenCalledWith(undefined, db, { noteIds: ['n1'] });
+    expect(digest.runOperation).toHaveBeenCalledWith('release-digest', expect.objectContaining({ db, params: { noteIds: ['n1'] } }));
   });
 
   it('POST /:id/send 404s when the id is not a published note (0 sent)', async () => {
-    digest.runReleaseDigest.mockResolvedValue({ notes: 0, recipients: 0, sent: 0, suppressed: 0, failed: 0 });
+    digest.runOperation.mockResolvedValue(ran({ notes: 0, recipients: 0, sent: 0, suppressed: 0, failed: 0 }));
     const res = await createReleaseNoteRoutes(db).request('/draft-1/send', { method: 'POST' });
     expect(res.status).toBe(404);
   });

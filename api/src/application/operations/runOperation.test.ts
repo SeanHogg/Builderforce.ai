@@ -37,8 +37,8 @@ beforeEach(() => {
   repo.lastRunFor.mockResolvedValue(null);
   indicators.publishNextDue.mockResolvedValue({});
   indicators.clearPendingWork.mockResolvedValue(undefined);
-  vi.spyOn(console, 'log').mockImplementation(() => {});
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'log').mockClear().mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockClear().mockImplementation(() => {});
 });
 
 describe('runOperation', () => {

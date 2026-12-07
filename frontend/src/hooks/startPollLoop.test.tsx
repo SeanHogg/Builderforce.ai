@@ -45,18 +45,18 @@ describe('startPollLoop — the one polling engine', () => {
   });
 
   it('coalesces a refresh that lands on a load in flight into exactly one more load', async () => {
-    let release: (() => void) | null = null;
-    const load = vi.fn((_s: AbortSignal, ctx: { fresh: boolean }) => new Promise<boolean>((r) => { release = () => r(ctx.fresh); }));
+    const gate: { release?: () => void } = {};
+    const load = vi.fn((_s: AbortSignal, ctx: { fresh: boolean }) => new Promise<boolean>((r) => { gate.release = () => r(ctx.fresh); }));
     const loop = startPollLoop(load, { intervalMs: 10_000, coalesceRefresh: true });
     await advance(0);
     void loop.refresh();
     void loop.refresh();
     expect(load).toHaveBeenCalledTimes(1);
-    release?.();
+    gate.release?.();
     await advance(0);
     expect(load).toHaveBeenCalledTimes(2);
     expect(load.mock.calls[1]![1]).toEqual({ fresh: true });
-    release?.();
+    gate.release?.();
     await advance(0);
     expect(load).toHaveBeenCalledTimes(2);
     loop.stop();

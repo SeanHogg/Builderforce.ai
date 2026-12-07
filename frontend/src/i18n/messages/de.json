@@ -10652,7 +10652,7 @@
       "creditsIncluded": "{count} Credits / Monat",
       "meteringBuilderforce": "Credits decken Premium-Modelle, Bilder und Video ab. Auto bleibt verfügbar, wenn die Credits aufgebraucht sind, und es wird nichts automatisch abgebucht.",
       "cheapDefault": "Auto, {count} Anfragen pro gleitendem Zeitfenster",
-      "unlimited": "unbegrenzt",
+      "unlimited": "ohne Obergrenze",
       "meteredIn": {
         "dollar-credits": "Dollar-Credits",
         "credits": "Credits",
@@ -13479,7 +13479,7 @@
       },
       "llm-api-pricing-pass-through-vs-routing": {
         "title": "LLM-API-Preise im Vergleich — Pass-through-Gateways gegen einen Router mit Obergrenze",
-        "description": "OpenRouter, Requesty und die KI-Gateways leiten Ihren Aufruf an ein Modell weiter und fügen eine Gebühr hinzu. Die Builderforce-API kann das auch, oder sie wählt das Modell für Sie und verspricht, nie mehr als Ihre Basislinie zu berechnen. So unterscheiden Sie die beiden, mit Preisen aus einer belegten Tabelle."
+        "description": "OpenRouter, Requesty und die KI-Gateways leiten Ihren Aufruf an ein Modell weiter und fügen eine Gebühr hinzu. Die Builderforce-API kann das auch, oder sie wählt das Modell für Sie und verspricht eine Obergrenze: nicht mehr als Ihre Basislinie. So unterscheiden Sie die beiden, mit Preisen aus einer belegten Tabelle."
       },
       "brain-operates-the-creation-canvas": {
         "title": "Brain ist ein Canvas-Bediener, kein Chatbot neben der Arbeit",
@@ -13598,8 +13598,8 @@
         "description": "Ein großer Ordner las sich früher als ein verworrenes System, und Streukopien verschmutzten die Karte. Jetzt ist jedes System in einem Monorepo oder einem Workspace aus vielen Repositories ein eigenes System, und duplizierte Verzeichnisbäume werden gefunden und mit einem Klick zum Ausschließen angeboten."
       },
       "builderforce-router-api": {
-        "title": "Schluss mit Spitzenpreisen für jeden Aufruf: die Builderforce-Router-API",
-        "description": "Die meisten API-Aufrufe brauchen nicht das teuerste Modell. Rufen Sie builderforce/auto auf, und der Router wählt pro Anfrage eines aus. Sie zahlen die Kosten des Anbieters plus eine kleine Gebühr und einen Anteil der Ersparnis, nie mehr als Ihre Baseline."
+        "title": "Schluss mit Spitzenpreisen für Aufrufe, die sie nicht brauchen: die Builderforce-Router-API",
+        "description": "Die meisten API-Aufrufe brauchen nicht das teuerste Modell. Rufen Sie builderforce/auto auf, und der Router wählt pro Anfrage eines aus. Sie zahlen die Kosten des Anbieters plus eine kleine Gebühr und einen Anteil der Ersparnis, höchstens bis zu Ihrer Baseline."
       },
       "scan-your-codebase-before-the-next-pull-request": {
         "title": "Die Codebasis vor dem nächsten Pull Request prüfen",

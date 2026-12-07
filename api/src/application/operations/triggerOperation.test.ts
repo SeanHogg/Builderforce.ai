@@ -5,6 +5,8 @@ const lastRuns = vi.hoisted(() => ({ readLastRuns: vi.fn(async () => new Map<str
 
 vi.mock('./runOperation', () => run);
 vi.mock('./operationRunsRepository', () => lastRuns);
+// The real registry imports every sweep; the throttle only reads each operation's declared window.
+vi.mock('./operationRegistry', () => ({ findOperation: (key: string) => (key === 'cost-alerts' ? { minIntervalMs: 60_000 } : { key }) }));
 vi.mock('../../infrastructure/database/connection', () => ({ buildDatabase: () => ({ db: true }) }));
 vi.mock('../observability/caughtErrorReporter', () => ({ reportCaughtError: vi.fn() }));
 

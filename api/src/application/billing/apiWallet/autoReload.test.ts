@@ -19,6 +19,12 @@ vi.mock('./apiWalletFundingRepository', () => ({
 }));
 vi.mock('../../apiWallet/apiLedger', () => ({ apiUsdWallet: { balance: mocks.balance, credit: mocks.credit } }));
 vi.mock('../../../infrastructure/payment/stripeOffSession', () => ({ chargeSavedCard: mocks.charge }));
+// Stripe Tax is priced and committed around the charge (autoReload.tax.test.ts covers it); here the
+// jurisdiction owes no tax, so the charged total equals the reload amount.
+vi.mock('../../../infrastructure/payment/stripeTax', () => ({
+  calculateTax: async (_key: string, input: { amountCents: number }) => ({ calculationId: 'taxcalc_1', amountTotalCents: input.amountCents, taxCents: 0 }),
+  recordTaxTransaction: async () => undefined,
+}));
 vi.mock('../../tenant/tenantRecipients', () => ({ listTenantRecipients: mocks.recipients }));
 vi.mock('../../email/sendEmail', () => ({
   sendTransactionalEmail: async (_e: unknown, _d: unknown, _to: string, send: (c: { locale: string }) => Promise<void>) => send({ locale: 'en' }),

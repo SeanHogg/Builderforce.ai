@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ grantCredits: vi.fn(async () => true) }));
+const mocks = vi.hoisted(() => ({ grantCredits: vi.fn(async (..._args: unknown[]) => true) }));
 
 vi.mock('./creditLedger', () => ({ grantCredits: mocks.grantCredits }));
 

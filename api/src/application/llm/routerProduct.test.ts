@@ -3,6 +3,7 @@ import {
   ROUTER_CATALOG_ENTRY, ROUTER_MODEL_ID, ROUTER_STATUS_ENTRY, applyRouterRequest, isRouterModel, platformDefaultBaseline,
   readBaselineField, resolveBaselineModel,
 } from './routerProduct';
+import { allVendorFlagships } from './vendors';
 
 describe('isRouterModel', () => {
   it('matches the public id case-insensitively and nothing else', () => {
@@ -54,6 +55,14 @@ describe('resolveBaselineModel', () => {
     expect(resolveBaselineModel({ requested: null, keyDefault: ' c/d ', role: undefined })).toBe('c/d');
     expect(resolveBaselineModel({ requested: null, keyDefault: null, role: undefined })).toBe(platformDefaultBaseline(undefined));
     expect(platformDefaultBaseline('code')).toMatch(/\//);
+  });
+});
+
+describe('the platform default baseline source', () => {
+  it('regression: the vendor catalog keeps an openrouter flagship with both an agentic and a chat model', () => {
+    const openrouter = allVendorFlagships().find((entry) => entry.vendor === 'openrouter');
+    expect(openrouter?.agentic).toBeTruthy();
+    expect(openrouter?.chat).toBeTruthy();
   });
 });
 

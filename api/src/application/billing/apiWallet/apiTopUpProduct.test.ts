@@ -141,7 +141,8 @@ describe('refund / lost dispute of a top-up', () => {
 
   it('regression: a refund that drives the wallet below zero blocks paid usage (no hold, reads exhausted)', async () => {
     // $20 granted, $18 spent, $20 refunded: -$18 of balance.
-    const db = fakeDb([aggregate('-1800'), aggregate('-1800')]);
+    // Reads in order: the balance, `hold`'s lookup of an existing hold under the id (none), the balance again.
+    const db = fakeDb([aggregate('-1800'), [], aggregate('-1800')]);
     expect(await apiUsdWallet.balance(asDb(db), env, 7)).toBe(-1800);
     const held = await apiUsdWallet.hold(asDb(db), env, 7, 5, 600);
     expect(held).toMatchObject({ ok: false, reason: 'insufficient_credit', balance: -1800 });

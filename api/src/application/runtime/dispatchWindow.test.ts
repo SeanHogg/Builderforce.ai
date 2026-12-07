@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ admit: vi.fn() }));
-vi.mock('../ratelimit/tenantWindows', () => ({ admitTenantWindow: h.admit }));
+vi.mock('../ratelimit/tenantWindows', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../ratelimit/tenantWindows')>()),
+  admitTenantWindow: h.admit,
+}));
 
 import { admitDispatchWindow } from './dispatchWindow';
 import { admissionOutcome, ADMISSION_REFUSALS } from './dispatchAdmission';
 
-beforeEach(() => h.admit.mockReset());
+beforeEach(() => {
+  h.admit.mockReset();
+});
 
 describe('admitDispatchWindow', () => {
   it('proceeds while the tenant has room, taking one slot from the dispatch window', async () => {

@@ -37,7 +37,7 @@ describe('brainComposerLabelsFrom', () => {
     const bundle = {
       'composer.add': 'Ajouter',
       'options.chooseModel': 'Choisir',
-      'status.meters.ai_tokens': 'Jetons IA',
+      'status.meters.ai_credits': 'Crédits IA',
       'spend.sources.prompt_cache': 'Cache',
       'mention.title': 'Adresser à',
       'composer.thinkingOnDesc': 'Budget {budget}',
@@ -46,7 +46,7 @@ describe('brainComposerLabelsFrom', () => {
     expect(labels.composer.add).toBe('Ajouter');
     expect(labels.composer.thinkingOnDesc(2048)).toBe('Budget #2048');
     expect(labels.options.chooseModel).toBe('Choisir');
-    expect(labels.status.meters.ai_tokens).toBe('Jetons IA');
+    expect(labels.status.meters.ai_credits).toBe('Crédits IA');
     expect(labels.status.meters.cloud_runs).toBe(DEFAULT_WORK_STATUS_LABELS.meters.cloud_runs);
     expect(labels.spend.sources.prompt_cache).toBe('Cache');
     expect(labels.mention.title).toBe('Adresser à');

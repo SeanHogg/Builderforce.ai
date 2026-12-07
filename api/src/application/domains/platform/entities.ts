@@ -20,6 +20,7 @@ import {
   uptimeMonitors,
   voiceClipProvenance,
 } from '../../../infrastructure/database/schema/platform';
+import { tenantStorageUsage } from '../../../infrastructure/database/schema/tenantStorageUsage';
 import { defineDomainEntities, entity } from '../entityDefinition';
 
 export const PLATFORM_ENTITIES = defineDomainEntities('platform', [
@@ -38,4 +39,7 @@ export const PLATFORM_ENTITIES = defineDomainEntities('platform', [
   /** Signed provenance of a synthesized voice clip (1329). The manifest is what the
    *  signature covers, so any edit would break the proof; the signature itself is redacted. */
   entity(voiceClipProvenance, { readOnly: true }),
+  /** Append-only storage measurement (1384), written only by the `tenant-storage-usage` operation,
+   *  which also stamps the notice columns; a hand edit would falsify what a tenant stores and move the cap. */
+  entity(tenantStorageUsage, { readOnly: true }),
 ]);

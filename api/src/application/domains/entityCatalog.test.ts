@@ -395,7 +395,16 @@ describe('the entity catalog', () => {
     //
     // The Daily AI Brief's staging tables (1379: `ai_brief_days`, `ai_brief_candidates`, `ai_brief_source_runs`,
     // `ai_brief_item_sources`) did NOT move the ceiling: they are registered, read-only, in `growth/entities.ts`.
-    expect(missing.length, `uncovered: ${missing.join(', ')}`).toBeLessThan(68);
+    // Ceiling moved 68 → 71 (2026-12-07) with the zero-cost platform's and the API wallet's tables, adjudicated
+    // rather than counted — none is a thing a person opens:
+    //  - `operation_runs` has no `tenant_id` AT ALL (platform operations, adjudicated in check-tenant-column.mjs): the
+    //    catalog registers into the tenant-scoped `objects` table, so it structurally cannot be entered. Written only
+    //    by `runOperation`; read as the newest run per operation by the superadmin Operations page.
+    //  - `api_wallet_funding` is ONE ROW PER TENANT of auto-reload SETTINGS holding a saved payment-method reference;
+    //    a credential-adjacent row the generic reader must not publish (the `lti_registrations` reason).
+    //  - `api_statement_sends` is a DEDUPE KEY (tenant x statement month): its primary key is the claim, an insert
+    //    the loser of a race does not make. Nobody opens a claim.
+    expect(missing.length, `uncovered: ${missing.join(', ')}`).toBeLessThan(71);
   });
 
   it('declares nothing that no migration creates', () => {

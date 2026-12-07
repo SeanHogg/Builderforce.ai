@@ -49,10 +49,10 @@ describe('the real registry', () => {
     expect(OPERATIONS.filter((o) => o.skipIfAfterFailed).map((o) => o.key)).toEqual(['phone-number-rent']);
   });
 
-  it('declares exactly the operations that can start billable runs as dispatching', () => {
+  it('declares exactly the operations that can start billable runs or Stripe writes as dispatching', () => {
     expect(OPERATIONS.filter((o) => o.dispatches).map((o) => o.key).sort()).toEqual([
       'agent-benchmark', 'auto-exec', 'deferred-dispatch', 'manager', 'mailbox-automation',
-      'pr-conduct', 'pr-merge', 'qa-sweep', 'security', 'specialist-evals', 'validator',
+      'plan-price-migrate', 'pr-conduct', 'pr-merge', 'qa-sweep', 'security', 'specialist-evals', 'validator',
     ].sort());
   });
 

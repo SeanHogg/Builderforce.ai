@@ -103,7 +103,7 @@ describe('startSkillCheckout', () => {
   });
 
   it('refuses when payments are not configured', async () => {
-    await expect(startSkillCheckout(asDb(fakeDb([[skill()], []])), {} as never, {
+    await expect(startSkillCheckout(asDb(fakeDb([[skill()], []])), { CORS_ORIGINS: 'https://app.example' } as never, {
       ...buyer, artifactType: 'skill', artifactSlug: 'code-review', returnUrl: 'https://app.example/cart',
     })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/not configured/i) });
   });

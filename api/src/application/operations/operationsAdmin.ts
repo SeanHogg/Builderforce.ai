@@ -5,9 +5,11 @@
  *   buildOperationsOverview  the page: indicators (KV only) + every operation with its last run
  *   setOperationEnabled      the per-operation switch
  *   runOperationAsAdmin      one operation run, refusing a dispatching one without confirmation
+ *   recordOperationAudit     the operator-trail row for a switch change or a run
  */
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
+import { writeAdminAudit, type AdminAuditOpts } from '../../infrastructure/audit/adminAudit';
 import type {
   OperationRunResult,
   OperationsOverview,
@@ -91,4 +93,9 @@ export async function runOperationAsAdmin(env: Env, db: Db, key: string, input: 
   });
   await invalidateLastRuns(env);
   return { kind: 'ran', result };
+}
+
+/** One `admin_audit_log` row for an Operations action, so the route never reaches the audit writer itself. */
+export function recordOperationAudit(db: Db, event: string, actorId: string | null, opts: AdminAuditOpts): Promise<void> {
+  return writeAdminAudit(db, event, actorId, opts);
 }

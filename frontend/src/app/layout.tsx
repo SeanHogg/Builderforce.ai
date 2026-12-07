@@ -43,7 +43,6 @@ import ThemeProvider from './ThemeProvider';
 import { ConfirmProvider } from '@/components/ConfirmProvider';
 import { ToastProvider } from '@/components/ToastProvider';
 import ConditionalAppShell from '@/components/ConditionalAppShell';
-import { PlanLimitWallHost } from '@/components/PlanLimitWall';
 import { PwaUpdateBanner } from '@/components/PwaUpdateBanner';
 import { PwaInstallPrompt } from '@/components/PwaInstallPrompt';
 import { GlobalErrorHandler } from '@/components/GlobalErrorHandler';
@@ -82,6 +81,8 @@ const PLATFORM_POLICY_BOOT_HOLD = `(function(){try{var meta=document.querySelect
 // Code-split: the recorder's gate (consent, entitlement, sensitive routes) is not
 // first-paint work, so it stays out of the root layout's static closure.
 const ReplayLoader = dynamic(() => import('@/components/ReplayLoader').then((m) => m.ReplayLoader));
+// The plan-limit wall opens only on a refusal, so it stays out of first paint; its store is module state, read when the chunk lands.
+const PlanLimitWallHost = dynamic(() => import('@/components/PlanLimitWall').then((m) => m.PlanLimitWallHost));
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://builderforce.ai';
 

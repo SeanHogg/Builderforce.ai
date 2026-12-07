@@ -119,6 +119,9 @@ export default {
   email_delivery_failures:
     'a bounce or reject recorded against a RECIPIENT ADDRESS by the mail provider. The address is frequently not a member of any workspace (invites, marketing, verification), and suppression has to hold for the address globally or the platform keeps mailing a dead inbox.',
 
+  operation_runs:
+    'PLATFORM-WIDE: the Operations page\'s last-run log of maintenance operations, keyed by operation registry key (`key`). An operation is a platform job (sweeps, exports, projections) run by an operator or a trigger with no tenant in the request, and the row records WHEN it ran and whether it succeeded. No column stores tenant data: `actor_user_id` is the operator who pressed run, `summary` is a short outcome line capped at 1000 characters, and the rest are timestamps, the outcome flag and the trigger kind. The table is read only through `operationRunsRepository` by the platform Operations page, and swept at 90 days. A tenant column would have to be invented for a run that belongs to none.',
+
   // ── PRE-TENANT ────────────────────────────────────────────────────────────
 
   email_otp_challenges:

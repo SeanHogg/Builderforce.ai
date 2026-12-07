@@ -658,4 +658,21 @@ export default {
       'produced and the retry count the 30-minute backoff reads. `runs` has a bigserial id and no (date, source) key, so ' +
       'folding it in would lose the idempotent upsert and turn the backoff into a scan of an `output` blob.',
 
+  operation_runs:
+    'the platform operator\'s maintenance-job ledger, keyed by operation registry key (`key`), with no tenant: ' +
+      'a sweep, export or projection the platform runs on its own behalf. Kernel `runs` is TENANT work and ' +
+      '`runs.tenant_id` is NOT NULL, so folding this in would need a nullable tenant on `runs`, which breaks ' +
+      'the tenant-scope invariant on every `runs` query. It also lives on the operational endpoint (no foreign ' +
+      'keys across Neon projects) with 90-day retention (`SWEPT_TABLES`), a different home and lifecycle from `runs`.',
+
+  api_statement_sends:
+    'not a `deliveries` row: it is the idempotency CLAIM that stands in front of a send, not a record of the send. ' +
+      'Its primary key IS (`tenant_id`, `month`), so the INSERT ... ON CONFLICT DO NOTHING that claims a ' +
+      'tenant\'s statement month is the atomic dedupe that keeps the monthly statement email at-most-once ' +
+      '(the claim is inserted BEFORE the send and deleted if the send fails). It carries no recipient, channel, ' +
+      'status, attempt count or provider reference: the email itself, if the platform keeps a record of it, is the ' +
+      '`deliveries` row. `deliveries` has a bigserial id and a required `recipient` / `channel`, and no ' +
+      'unique key over (tenant, month), so folding the claim in would lose the conflict target and turn the ' +
+      'dedupe into a read-then-write race.',
+
 };

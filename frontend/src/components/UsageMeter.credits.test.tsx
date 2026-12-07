@@ -5,6 +5,7 @@ import { meterDefinition, type MeterSnapshot } from '@builderforce/consumption-c
 
 vi.mock('next-intl', () => ({
   useTranslations: () => Object.assign((key: string) => key, { has: () => true }),
+  useLocale: () => 'en',
 }));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,

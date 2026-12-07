@@ -12,7 +12,7 @@ import { DAY_MS } from '../../domain/shared/time';
 import type { DueScheduleKind } from './dueSchedules';
 
 /** `schedule` + `rss` triggers; a NULL next run is never due, and a malformed cron disarms the row. */
-export const WORKFLOW_TRIGGER_SCHEDULES: DueScheduleKind = {
+export const WORKFLOW_TRIGGER_SCHEDULES = {
   name: 'workflow_triggers',
   table: workflowTriggers,
   id: workflowTriggers.id,
@@ -25,10 +25,10 @@ export const WORKFLOW_TRIGGER_SCHEDULES: DueScheduleKind = {
   disable: {},
   invalidCron: 'disarm',
   unsatisfiableRetryMs: null,
-};
+} satisfies DueScheduleKind<typeof workflowTriggers>;
 
 /** Ceremonies: armed at create/enable time; a bad cron retries in a day rather than wedging the row. */
-export const CEREMONY_SCHEDULES: DueScheduleKind = {
+export const CEREMONY_SCHEDULES = {
   name: 'ceremony_schedules',
   table: ceremonySchedules,
   id: ceremonySchedules.id,
@@ -40,10 +40,10 @@ export const CEREMONY_SCHEDULES: DueScheduleKind = {
   disable: {},
   invalidCron: { retryMs: DAY_MS },
   unsatisfiableRetryMs: DAY_MS,
-};
+} satisfies DueScheduleKind<typeof ceremonySchedules>;
 
 /** Report digests: a NULL next run is due (first send); their cadence is not a cron, so cron policy is moot. */
-export const REPORT_SCHEDULES: DueScheduleKind = {
+export const REPORT_SCHEDULES = {
   name: 'report_schedules',
   table: reportSchedules,
   id: reportSchedules.id,
@@ -55,10 +55,10 @@ export const REPORT_SCHEDULES: DueScheduleKind = {
   disable: { isEnabled: false },
   invalidCron: 'disarm',
   unsatisfiableRetryMs: null,
-};
+} satisfies DueScheduleKind<typeof reportSchedules>;
 
 /** QA exploration: a NULL next run is due, so a malformed cron DISABLES the row instead of leaving it due forever. */
-export const QA_SCHEDULES: DueScheduleKind = {
+export const QA_SCHEDULES = {
   name: 'qa_schedules',
   table: qaSchedules,
   id: qaSchedules.id,
@@ -70,7 +70,7 @@ export const QA_SCHEDULES: DueScheduleKind = {
   disable: { enabled: false },
   invalidCron: 'disarm',
   unsatisfiableRetryMs: DAY_MS,
-};
+} satisfies DueScheduleKind<typeof qaSchedules>;
 
 /** Every kind, in cron-gate probe order. */
 export const DUE_SCHEDULE_KINDS: readonly DueScheduleKind[] = [

@@ -63,7 +63,7 @@ interface RelayIdentity {
   channel?: string;
 }
 
-interface PeerRelayOptions {
+export interface PeerRelayOptions {
   /** Prefix for room-local peer ids, so a log line says which room shape it came from. */
   idPrefix?: string;
   /**

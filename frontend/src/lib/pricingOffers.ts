@@ -1,4 +1,5 @@
 import type { PlanTier } from '@builderforce/spend-contract';
+import { BRAND } from './content/brand';
 import { PRICING_CONTRACT_CURRENCY, type PricingContract } from './pricingContract';
 
 /** The shape `pricingSchema` (structured-data) turns into schema.org Offers. */
@@ -27,4 +28,16 @@ export function offerInputFromContract(
       ctaHref: ctaHrefOf(plan.tier),
     })),
   };
+}
+
+/** One schema.org Offer per plan of a pricing input: the rows `pricingSchema` and `competitorCompareSchema` both emit. */
+export function planOffers(pricing: PricingOfferInput) {
+  return pricing.plans.map((plan) => ({
+    '@type': 'Offer',
+    name: plan.name,
+    price: String(plan.monthly),
+    priceCurrency: pricing.currency,
+    url: `${BRAND.url}${plan.ctaHref}`,
+    ...(plan.minimumSeats > 1 ? { eligibleQuantity: { '@type': 'QuantitativeValue', minValue: plan.minimumSeats } } : {}),
+  }));
 }

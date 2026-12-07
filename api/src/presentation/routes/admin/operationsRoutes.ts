@@ -12,11 +12,11 @@
 import { Hono, type Context } from 'hono';
 import type { Env, HonoEnv } from '../../../env';
 import type { Db } from '../../../infrastructure/database/connection';
-import { writeAdminAudit } from '../../../infrastructure/audit/adminAudit';
 import { requestDb } from '../../../application/shared/dbHandle';
 import { loadMarginOverview } from '../../../application/operations/marginOverview';
 import {
   buildOperationsOverview,
+  recordOperationAudit,
   runOperationAsAdmin,
   setOperationEnabled,
 } from '../../../application/operations/operationsAdmin';
@@ -40,7 +40,7 @@ function adminScope(c: Context<HonoEnv>) {
     db,
     actorId,
     audit: (event: string, metadata: Record<string, unknown>) =>
-      writeAdminAudit(db, event, actorId, { metadata, ipAddress: getClientIp(c) }),
+      recordOperationAudit(db, event, actorId, { metadata, ipAddress: getClientIp(c) }),
   };
 }
 

@@ -1,7 +1,7 @@
 ---
 title: LLM API Pricing Compared — Pass-Through Gateways Versus a Router With a Ceiling
 date: 2026-12-06
-description: OpenRouter, Requesty and the AI gateways forward your call to a model and add a fee. The Builderforce API can do that too, or it can choose the model for you and promise never to bill more than your baseline. Here is how to tell the two apart, with prices read from a sourced table.
+description: OpenRouter, Requesty and the AI gateways forward your call to a model and add a fee. The Builderforce API can do that too, or it can choose the model for you and promise a ceiling: no more than your baseline. Here is how to tell the two apart, with prices read from a sourced table.
 tags: [api, llm-routing, pricing, comparison]
 author: Sean Hogg
 ---

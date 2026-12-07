@@ -1,12 +1,12 @@
 ---
-title: "Stop paying frontier prices for every call: the Builderforce Router API"
+title: "Stop paying frontier prices for calls that do not need them: the Builderforce Router API"
 date: 2026-12-06
-description: Most API calls do not need the most expensive model. Call builderforce/auto and the router picks one per request, then bills you the vendor's cost plus a small fee and a share of what it saved, never more than your baseline.
+description: Most API calls do not need the most expensive model. Call builderforce/auto and the router picks one per request, then bills you the vendor's cost plus a small fee and a share of what it saved, capped at your baseline.
 tags: [api, llm-routing, pricing, product]
 author: Sean Hogg
 ---
 
-# Stop paying frontier prices for every call: the Builderforce Router API
+# Stop paying frontier prices for calls that do not need them: the Builderforce Router API
 
 Look at what your app actually sends to a language model on a normal day. A title to shorten. A support email to classify. A field to extract from a form. A paragraph to translate. Every one of those goes to the same frontier model, because that is the one name in the config file, and every one is billed at frontier prices.
 

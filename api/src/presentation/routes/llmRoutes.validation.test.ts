@@ -45,13 +45,26 @@ vi.mock('../../application/llm/tenantProviderKeyService', async (orig) => ({
   resolveAnthropicResolution: vi.fn(async () => ({ auth: null })),
 }));
 
+// The credit gate's wallet / Auto-window reads are injected; fund the tenant (see llmRoutes.test.ts).
+vi.mock('./llm/creditGate', async (orig) => ({
+  ...(await orig<typeof import('./llm/creditGate')>()),
+  creditGateDeps: () => ({
+    balance: async () => 1_000_000,
+    admitAuto: async () => ({ allowed: true, used: 0, limit: 1_000 }),
+    pricing: async () => undefined,
+    placeHold: async () => ({ ok: true as const, holdId: 'hold-test', held: 1 }),
+    releaseHold: async () => true,
+  }),
+}));
+
 const { createLlmRoutes } = await import('./llmRoutes');
 
 /** Drizzle-shaped chain: `.limit(1)` pops the key row then the tenant row; a bare
  *  awaited `.where()` is the token-usage sum. Same shape as llmRoutes.test.ts. */
 function mockDb() {
   const queue: unknown[][] = [
-    [{ id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null }],
+    // A device-flow client key (`client` set) is billed to the credits wallet, not the API wallet.
+    [{ id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null, client: 'vscode' }],
     [{ id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null }],
   ];
   const select = vi.fn(() => ({

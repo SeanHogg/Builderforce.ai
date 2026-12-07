@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const source = readFileSync(new URL('./webhookRoutes.ts', import.meta.url), 'utf8');
+const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'webhookRoutes.ts'), 'utf8');
 
 describe('webhookRoutes layering', () => {
   it('regression: the route imports no infrastructure', () => {

@@ -166,7 +166,6 @@
     "domains/guest/presentation/useSampleWorkspace.ts",
     "hooks/usePanelTask.ts",
     "hooks/usePolledResource.ts",
-    "hooks/useSharedPoll.ts",
     "i18n/catalog.ts",
     "i18n/config.ts",
     "i18n/format.ts",

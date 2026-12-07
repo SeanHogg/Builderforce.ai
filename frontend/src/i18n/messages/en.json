@@ -10623,7 +10623,7 @@
       "creditsIncluded": "{count} credits / month",
       "meteringBuilderforce": "Credits cover premium models, images and video. Auto stays available when credits run out, and nothing is charged automatically.",
       "cheapDefault": "Auto, {count} requests in each rolling window",
-      "unlimited": "unlimited",
+      "unlimited": "uncapped",
       "meteredIn": {
         "dollar-credits": "Dollar credits",
         "credits": "Credits",
@@ -13446,11 +13446,11 @@
       },
       "builderforce-vs-lovable-replit-v0": {
         "title": "Builderforce.ai, Lovable, Replit and v0 — Compare AI App Builders by What Happens After the First Draft",
-        "description": "Every AI app builder can produce a first screen. The comparison that matters is what comes next, from idea to running app, where it runs, who owns the code and how a team works on it. A criteria-first guide, with prices read live from a sourced table."
+        "description": "Any AI app builder can produce a first screen. The comparison that matters is what comes next, from idea to running app, where it runs, who owns the code and how a team works on it. A criteria-first guide, with prices read live from a sourced table."
       },
       "llm-api-pricing-pass-through-vs-routing": {
         "title": "LLM API Pricing Compared — Pass-Through Gateways Versus a Router With a Ceiling",
-        "description": "OpenRouter, Requesty and the AI gateways forward your call to a model and add a fee. The Builderforce API can do that too, or it can choose the model for you and promise never to bill more than your baseline. Here is how to tell the two apart, with prices read from a sourced table."
+        "description": "OpenRouter, Requesty and the AI gateways forward your call to a model and add a fee. The Builderforce API can do that too, or it can choose the model for you and promise a ceiling: no more than your baseline. Here is how to tell the two apart, with prices read from a sourced table."
       },
       "brain-operates-the-creation-canvas": {
         "title": "Brain Is a Canvas Operator, Not a Chatbot Beside the Work",
@@ -13569,8 +13569,8 @@
         "description": "A big folder used to read as one tangled system, and stray copies polluted the map. Now every system in a monorepo or a workspace of many repos is its own system, and duplicated trees are found and offered as a one-click Exclude."
       },
       "builderforce-router-api": {
-        "title": "Stop paying frontier prices for every call: the Builderforce Router API",
-        "description": "Most API calls do not need the most expensive model. Call builderforce/auto and the router picks one per request, then bills you the vendor's cost plus a small fee and a share of what it saved, never more than your baseline."
+        "title": "Stop paying frontier prices for calls that do not need them: the Builderforce Router API",
+        "description": "Most API calls do not need the most expensive model. Call builderforce/auto and the router picks one per request, then bills you the vendor's cost plus a small fee and a share of what it saved, capped at your baseline."
       },
       "scan-your-codebase-before-the-next-pull-request": {
         "title": "Scan your codebase before the next pull request",

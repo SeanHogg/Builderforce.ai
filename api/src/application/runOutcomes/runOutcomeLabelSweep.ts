@@ -32,7 +32,6 @@ import { acrossTenants, scopedToTenant } from '../../infrastructure/database/ten
 import { ciLabelInput, pickRunPullRequest, reviewLabelInput, type RunReviewSignoff } from '../../domain/runOutcomes/labelInputs';
 import { contractLabelOf, labelRowOf, runOutcomesDatabase, upsertLabelRows, type LabelRow } from './runOutcomeStore';
 import { pullRequestsOfRun, pullRequestsOnBranches, reviewSignoffsByTask } from './runOutcomeLabelSources';
-import { BATCH_SIZES } from '../operations/batchSizes';
 
 /** Runs committed longer ago than this are no longer re-labelled (a PR open that long is abandoned). */
 export const LABEL_LOOKBACK_DAYS = 120;
@@ -111,7 +110,7 @@ export function candidateWindow<K extends { lastLabelledAt: string | Date | null
 export const sweepPassOf = (now: Date): number => Math.floor(now.getTime() / DAY_MS);
 
 /** Tenants with runs committed since `since`, ordered by id, rotated by {@link rotatingWindow} per pass. */
-export async function tenantsWithRecentRuns(ops: Db, since: Date, now: Date, cap = BATCH_SIZES['run-outcome-labels']): Promise<number[]> {
+export async function tenantsWithRecentRuns(ops: Db, since: Date, now: Date, cap: number = BATCH_SIZES['run-outcome-labels']): Promise<number[]> {
   const rows = await ops.select({ tenantId: runCommitAttributions.tenantId }).from(runCommitAttributions)
     .where(acrossTenants(runCommitAttributions, 'scheduled_sweep', gte(runCommitAttributions.committedAt, since)))
     .groupBy(runCommitAttributions.tenantId);

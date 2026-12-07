@@ -94,7 +94,9 @@ describe('an expired API hold', () => {
   it('regression: is released on the next balance read, with no reaper', async () => {
     const ledger = fakeLedger();
     const account = { kind: 'tenant', ref: '4' } as never;
-    const placed = await createLedgerHolds('api_usd', ledger).hold(db, env, account, { tenantId: 4, amount: 400, ttlSeconds: 600, holdId: 'h' });
+    // `hold` first looks for an existing hold under the same id (the idempotent replay); there is none.
+    const noStoredHold = { select: () => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) }) } as unknown as Db;
+    const placed = await createLedgerHolds('api_usd', ledger).hold(noStoredHold, env, account, { tenantId: 4, amount: 400, ttlSeconds: 600, holdId: 'h' });
     expect(placed.ok).toBe(true);
     expect(await ledger.balance(db, env, 4, account, new Date())).toBe(600);
     expect(await ledger.balance(db, env, 4, account, new Date(Date.now() + 601_000))).toBe(1_000);

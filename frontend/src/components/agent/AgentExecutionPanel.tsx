@@ -45,11 +45,10 @@ import { LateSteerNote } from './LateSteerNote';
 import { useFormat } from "@/i18n/useFormat";
 import { faultMessage } from '@/lib/apiClient';
 import { formatUsdSpend } from '@/lib/formatSpend';
-import { RunCostBreakdownButton } from './RunCostBreakdownButton';
+import { RunSpendSummary } from './RunSpendSummary';
 import { RunDeltaForRun } from '@/components/runDelta/RunDeltaForRun';
 import { cloudRunId } from '@/lib/runDeltasApi';
 import { settledRunStatus } from '@/lib/runDeltaSettle';
-import { RunCredits } from '@/components/RunCredits';
 /**
  * Live execution view for a task. Queued runs stream their status, output
  * (rendered as markdown in a fixed-height scroll region), file changes, and tool
@@ -863,16 +862,7 @@ export function AgentExecutionPanel({ task, agentHosts, onTaskChanged }: { task:
                     <span>{t('modelTurnsPromptTokens', { count: llmTurnTotals.promptTokens })}</span>
                     <span>{t('modelTurnsCompletionTokens', { count: llmTurnTotals.completionTokens })}</span>
                     <span>{t('modelTurnsTotalDuration', { ms: llmTurnTotals.durationMs })}</span>
-                    {runCost && runCost.requests > 0 && (
-                      <span
-                        style={{ color: 'var(--text-primary)', fontWeight: 600 }}
-                        title={t('runSpendTooltip', { tokens: fmt.number(runCost.totalTokens), requests: runCost.requests })}
-                      >
-                        {t('spentOnRun', { amount: formatUsdSpend(runCost.estimatedCostUsd) })}
-                      </span>
-                    )}
-                    <RunCredits credits={runCost?.creditsCharged} style={{ color: 'var(--text-primary)', fontWeight: 600 }} />
-                    {selected && <RunCostBreakdownButton executionId={selected.id} />}
+                    <RunSpendSummary cost={runCost} executionId={selected?.id} />
                   </div>
                   {llmTurns.map((turn) => (
                     <div

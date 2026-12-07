@@ -136,7 +136,7 @@ export const TRIAGE_DISCOVERY_SHARE = 1 / 3;
 export function selectTriageBatch<T extends { task: { id: number }; idleMs: number }>(
   candidates: T[],
   openStalls: ReadonlyMap<number, OpenStall>,
-  limit = MAX_TRIAGE_PER_RUN,
+  limit: number = MAX_TRIAGE_PER_RUN,
 ): T[] {
   const cap = Math.max(0, limit);
   if (cap === 0) return [];

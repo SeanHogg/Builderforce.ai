@@ -725,11 +725,8 @@ function MonitorPanel({
                 {MONITOR_TYPES.map((mt) => <option key={mt} value={mt}>{t(`type.${mt}`)}</option>)}
               </Select>
             </LabelField>
-
             {monitorType === 'heartbeat' && (
-              <LabelField label={t('fieldIntervalSeconds')}>
-                <input className="input" type="number" value={intervalSeconds} onChange={(e) => setIntervalSeconds(e.target.value)} />
-              </LabelField>
+              <LabelField label={t('fieldIntervalSeconds')}><input className="input" type="number" value={intervalSeconds} onChange={(e) => setIntervalSeconds(e.target.value)} /></LabelField>
             )}
             <ManualScheduleNote />
             {monitorType === 'http_check' && (

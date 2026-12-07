@@ -20,7 +20,14 @@ const cutoffIso = (days: number) => new Date(NOW.getTime() - days * DAY_MS).toIS
 function fakeDb(tenantRows: unknown[]) {
   const batches: unknown[][] = [];
   const db = Object.assign(Object.create(realDb) as Db, {
-    select: () => ({ from: async () => tenantRows }),
+    // The tenant read awaits `.from(...)`; the delete statements build `.from(...).where(...)` sub-selects, which must stay real.
+    select: (fields: Parameters<Db['select']>[0]) => ({
+      from: (table: Parameters<ReturnType<Db['select']>['from']>[0]) =>
+        Object.assign(Promise.resolve(tenantRows), {
+          where: (condition: Parameters<ReturnType<ReturnType<Db['select']>['from']>['where']>[0]) =>
+            realDb.select(fields).from(table).where(condition),
+        }),
+    }),
     batch: async (items: unknown[]) => { batches.push(items); return []; },
   });
   return { db, batches };

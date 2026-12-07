@@ -42,7 +42,8 @@ describe('executionCreditsCharged', () => {
   });
 
   it('charges nothing for an own-machine row and leaves a free execution out of the map', async () => {
-    h.rows.mockResolvedValue([{ executionId: 7, costUsdMillicents: 50_000, byo: false, surface: 'vsix' }]);
+    // Own-machine is outside the BYO service fee (chargeFor.byoServiceFeeRule); a platform-funded row is still charged its tokens.
+    h.rows.mockResolvedValue([{ executionId: 7, costUsdMillicents: 0, byo: true, surface: 'vsix' }]);
     expect((await executionCreditsCharged(env, db, 1, [7])).has(7)).toBe(false);
   });
 

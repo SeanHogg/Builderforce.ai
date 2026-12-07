@@ -113,9 +113,9 @@ export const PERMANENT_EXCLUSIONS = [
   // across columns, is not a browsable set of records: Card mode would destroy the
   // comparison it exists to make, and it has nothing to page or sort.
   {
-    path: 'app/pricing/PricingPageClient.tsx',
+    path: 'components/pricing/PlanComparisonTable.tsx',
     rules: ['table'],
-    reason: 'Plan × feature comparison matrix on the marketing pricing page.',
+    reason: 'Plan × feature comparison matrix on the marketing pricing page (extracted from PricingPageClient).',
   },
   {
     path: 'app/features/page.tsx',
@@ -131,6 +131,11 @@ export const PERMANENT_EXCLUSIONS = [
     path: 'components/marketing/CompetitorMatrix.tsx',
     rules: ['table', 'data-table-class'],
     reason: 'Competitor × capability comparison matrix (marketing).',
+  },
+  {
+    path: 'components/comparePricing/ComparePriceTable.tsx',
+    rules: ['table'],
+    reason: 'Competitor × price-model comparison matrix (marketing): rows are read across columns, nothing to page or sort.',
   },
   {
     path: 'components/marketplace/landing/landingSections.tsx',

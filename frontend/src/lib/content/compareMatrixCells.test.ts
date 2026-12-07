@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { arenaColumns, COMPARE_ARENAS, matrixColumns } from './compare';
 import { withSharedCells } from './compareMatrixCells';
 
-const categories = [
+const categories: { id: string; rows: { feature: string; values: Record<string, string> }[] }[] = [
   { id: 'a', rows: [{ feature: 'F', values: { builderforce: 'us', cursor: 'both vendors', other: 'x' } }] },
 ];
 

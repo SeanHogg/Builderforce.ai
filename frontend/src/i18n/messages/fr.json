@@ -10652,7 +10652,7 @@
       "creditsIncluded": "{count} crédits / mois",
       "meteringBuilderforce": "Les crédits couvrent les modèles premium, les images et la vidéo. Auto reste disponible quand les crédits sont épuisés, et rien n'est facturé automatiquement.",
       "cheapDefault": "Auto, {count} requêtes par fenêtre glissante",
-      "unlimited": "illimité",
+      "unlimited": "sans plafond",
       "meteredIn": {
         "dollar-credits": "Crédits en dollars",
         "credits": "Crédits",
@@ -13479,7 +13479,7 @@
       },
       "llm-api-pricing-pass-through-vs-routing": {
         "title": "Tarifs des API de LLM comparés : passerelles de transit contre un routeur avec plafond",
-        "description": "OpenRouter, Requesty et les passerelles IA transmettent votre appel à un modèle et ajoutent des frais. L'API Builderforce peut en faire autant, ou choisir le modèle à votre place en promettant de ne jamais facturer plus que votre référence. Voici comment les distinguer, avec des prix lus dans un tableau sourcé."
+        "description": "OpenRouter, Requesty et les passerelles IA transmettent votre appel à un modèle et ajoutent des frais. L'API Builderforce peut en faire autant, ou choisir le modèle à votre place en promettant un plafond : pas plus que votre référence. Voici comment les distinguer, avec des prix lus dans un tableau sourcé."
       },
       "brain-operates-the-creation-canvas": {
         "title": "Brain est un opérateur du canevas, pas un chatbot à côté du travail",
@@ -13598,8 +13598,8 @@
         "description": "Un gros dossier se lisait comme un seul système enchevêtré, et les copies parasites polluaient la carte. Désormais, chaque système d'un monorepo ou d'un espace de travail de plusieurs dépôts est son propre système, et les arborescences dupliquées sont repérées et proposées à l'exclusion en un clic."
       },
       "builderforce-router-api": {
-        "title": "Ne payez plus le prix fort à chaque appel : l’API Builderforce Router",
-        "description": "La plupart des appels d’API n’ont pas besoin du modèle le plus cher. Appelez builderforce/auto et le routeur en choisit un par requête ; vous payez le coût du fournisseur plus de petits frais et une part de ce qui a été économisé, jamais plus que votre référence."
+        "title": "Ne payez plus le prix fort pour des appels qui n’en ont pas besoin : l’API Builderforce Router",
+        "description": "La plupart des appels d’API n’ont pas besoin du modèle le plus cher. Appelez builderforce/auto et le routeur en choisit un par requête ; vous payez le coût du fournisseur plus de petits frais et une part de ce qui a été économisé, plafonné à votre référence."
       },
       "scan-your-codebase-before-the-next-pull-request": {
         "title": "Examiner le code avant la prochaine demande de fusion",

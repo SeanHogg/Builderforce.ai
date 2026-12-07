@@ -11,14 +11,14 @@
  * reader actually sees. None of them carries English of its own.
  */
 
-import { centsToDecimalString, type PlanTier } from '@builderforce/spend-contract';
+import { centsToDecimalString } from '@builderforce/spend-contract';
 import { BRAND, QUOTABLE_IDS } from './content/brand';
 import { COMPARE_ARENAS, type CompetitorSeo } from './content/compare';
 import { contentKey, rawList, type CopyReader } from './content/copy';
 import { faqAt, faqItems, type FaqItem } from './content/faq';
 import { featuresCopy, productSectionsCopy } from './content/product';
 import { definedTerms, integrationCopy, type IntegrationSeo } from './content/seo';
-import type { PricingOfferInput } from './pricingOffers';
+import { planOffers, type PricingOfferInput } from './pricingOffers';
 import { absoluteUrl, authorPerson, breadcrumbs, faqSchema, homeCrumb, organization, schemaCopy } from './structuredDataParts';
 
 /* ════════ Page-level schema graphs ════════ */
@@ -453,18 +453,8 @@ export function compareSchema(t: CopyReader) {
 }
 
 /** Pricing page: Product with Offers + FAQ + BreadcrumbList */
-export function pricingSchema(t: CopyReader, pricing?: {
-  currency: string;
-  plans: Array<{ id: PlanTier; name: string; monthly: number; minimumSeats: number; ctaHref: string }>;
-}) {
-  const offers = pricing?.plans.map((plan) => ({
-    '@type': 'Offer',
-    name: plan.name,
-    price: String(plan.monthly),
-    priceCurrency: pricing.currency,
-    url: `${BRAND.url}${plan.ctaHref}`,
-    ...(plan.minimumSeats > 1 ? { eligibleQuantity: { '@type': 'QuantitativeValue', minValue: plan.minimumSeats } } : {}),
-  }));
+export function pricingSchema(t: CopyReader, pricing?: PricingOfferInput) {
+  const offers = pricing && planOffers(pricing);
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -541,16 +531,7 @@ export function competitorCompareSchema(t: CopyReader, seo: CompetitorSeo, prici
   // Builderforce's own Offer rows come from the pricing contract (the same input
   // `pricingSchema` takes). The competitor's prices are deliberately NOT emitted
   // as structured data: they are third-party facts on a 30-day review.
-  const offers = pricing?.plans.length
-    ? pricing.plans.map((plan) => ({
-      '@type': 'Offer',
-      name: plan.name,
-      price: String(plan.monthly),
-      priceCurrency: pricing.currency,
-      url: `${BRAND.url}${plan.ctaHref}`,
-      ...(plan.minimumSeats > 1 ? { eligibleQuantity: { '@type': 'QuantitativeValue', minValue: plan.minimumSeats } } : {}),
-    }))
-    : { '@type': 'Offer', price: '0', priceCurrency: 'USD' };
+  const offers = pricing?.plans.length ? planOffers(pricing) : { '@type': 'Offer', price: '0', priceCurrency: 'USD' };
   return {
     '@context': 'https://schema.org',
     '@graph': [

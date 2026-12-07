@@ -154,3 +154,8 @@ export async function publishPricing(db: Db, env: Env, actorUserId: string): Pro
   await Promise.all([invalidateCached(env, PUBLIC_PRICING_CACHE_KEY), invalidateCached(env, PRICING_CONTRACT_CACHE_KEY)]);
   return publicContract(document, now);
 }
+
+/** What one seat costs per month on `cycle`: the monthly price, or a twelfth of the yearly one. The ONE price-by-billing-cycle pick. */
+export function monthlyPriceOnCycle(price: { monthly: number; yearly: number }, cycle: 'monthly' | 'yearly'): number {
+  return { monthly: price.monthly, yearly: price.yearly / 12 }[cycle];
+}

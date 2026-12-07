@@ -170,7 +170,7 @@ export const MAINTENANCE_OPERATIONS: readonly OperationDef[] = [
     run: async ({ env, db }) => tally(await runCeremonyReaper(env, db), ['due', 'completed', 'abandoned', 'errors']),
   },
   {
-    key: 'execution-lifecycle-outbox', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/activity/activityLog.ts', minIntervalMs: MINUTE_MS,
+    key: 'execution-lifecycle-outbox', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/operations/activityOperationHooks.ts', minIntervalMs: MINUTE_MS,
     // The outbox drains on save, and on activity-log read for rows a direct SQL writer left behind.
     description: 'Project durable execution lifecycle events (submitted/running/completed/failed) into the tenant activity log.',
     run: async ({ env, db }) => tally(await drainExecutionLifecycleOutbox(env, db, { limit: 500 }), ['claimed', 'projected', 'retried', 'dead']),

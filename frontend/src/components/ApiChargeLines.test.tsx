@@ -12,7 +12,7 @@ vi.mock('@/lib/apiBalanceClient', () => ({ apiBalanceApi: api }));
 import { ApiChargeLines } from './ApiChargeLines';
 
 describe('ApiChargeLines', () => {
-  beforeEach(() => api.charges.mockReset());
+  beforeEach(() => { api.charges.mockReset(); });
 
   it('lists each charged call with its model, vendor cost and fee lines', async () => {
     api.charges.mockResolvedValue({

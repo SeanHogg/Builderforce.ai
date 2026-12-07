@@ -33,9 +33,8 @@ export const ROUTER_HEADERS = {
   charged: 'x-builderforce-charged',
 } as const;
 
-/** The vendor the platform default baseline is read from, and the id used if its catalog names none. */
+/** The vendor the platform default baseline is read from (the first vendor declaring flagships stands in when it declares none). */
 const BASELINE_VENDOR = 'openrouter';
-const FALLBACK_BASELINE = 'anthropic/claude-sonnet-5.5';
 
 /** Roles whose turns are agentic code work: their strongest model is the coder flagship. */
 const CODING_ROLES = new Set(['code', 'verify']);
@@ -83,8 +82,11 @@ export function applyRouterRequest(body: Record<string, unknown>): RouterRequest
 /** The platform's default baseline for a role: the strongest model of the call's shape. */
 export function platformDefaultBaseline(role: unknown): string {
   const agentic = isModelRole(role) && CODING_ROLES.has(role);
-  const flagships = allVendorFlagships().find((entry) => entry.vendor === BASELINE_VENDOR);
-  return (agentic ? flagships?.agentic : flagships?.chat) ?? flagships?.agentic ?? FALLBACK_BASELINE;
+  const all = allVendorFlagships();
+  const flagships = all.find((entry) => entry.vendor === BASELINE_VENDOR) ?? all[0];
+  const model = (agentic ? flagships?.agentic : flagships?.chat) ?? flagships?.agentic;
+  if (!model) throw new Error('No vendor catalog declares a flagship model for the platform default baseline');
+  return model;
 }
 
 /** The baseline a router call is measured against: the request's, else the key's, else the platform's. */

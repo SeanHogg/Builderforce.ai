@@ -121,7 +121,7 @@ describe('startAgentCheckout — what it refuses to sell', () => {
 
   it('refuses when payments are not configured, rather than granting for free', async () => {
     await expect(
-      startAgentCheckout(fakeDb([[agent()], []]) as unknown as Db, {} as unknown as Env, {
+      startAgentCheckout(fakeDb([[agent()], []]) as unknown as Db, { CORS_ORIGINS: 'https://app.example.com' } as unknown as Env, {
         ...BUYER, agentId: 'agent-1', returnUrl: 'https://app.example.com/workforce',
       }),
     ).rejects.toMatchObject({ status: 400 });

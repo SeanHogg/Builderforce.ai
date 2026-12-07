@@ -16,10 +16,11 @@
  * A BYO call owes no token debit and is never expected to have one; every other API call owes at least
  * the request fee, so a platform-funded row with no debit line is flagged.
  */
-import { and, eq, gte, isNotNull, like, lt } from 'drizzle-orm';
+import { eq, gte, isNotNull, like, lt, and } from 'drizzle-orm';
 import type { Env } from '../../../env';
 import type { Db } from '../../../infrastructure/database/connection';
 import { ledgerEntries, llmUsageLog } from '../../../infrastructure/database/schema';
+import { acrossTenants } from '../../../infrastructure/database/tenantScope';
 import { API_USD } from '../../kernel/denominations';
 import { resolveUsageDatabase } from '../../llm/usageLedger';
 import { MILLICENTS_PER_CENT, passThroughMillicents } from '../../pricing/apiPriceCard';
@@ -146,7 +147,10 @@ export async function reconcileApiBilling(env: Env, db: Db, period: { from: Date
   const entries = await db
     .select({ reference: ledgerEntries.reference, amount: ledgerEntries.amount, metadata: ledgerEntries.metadata })
     .from(ledgerEntries)
-    .where(and(
+    // Cross-tenant by definition: the manual `billing-reconcile` operation (superadmin-gated before this
+    // is reached) compares the whole platform's API debits with the vendors' invoices.
+    .where(acrossTenants(
+      ledgerEntries, 'platform_admin',
       eq(ledgerEntries.denomination, API_USD),
       eq(ledgerEntries.entryKind, 'spend'),
       like(ledgerEntries.reference, 'api-usage:%'),

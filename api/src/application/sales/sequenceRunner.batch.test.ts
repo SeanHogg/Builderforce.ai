@@ -12,8 +12,8 @@ import type { Db } from '../../infrastructure/database/connection';
 /** Records every `.limit(n)`; the sweep read resolves no rows (an idle tick). */
 function fakeDb() {
   const limits: number[] = [];
-  const chain = (): Record<string, unknown> => {
-    const p = Promise.resolve([]);
+  const chain = (): Promise<never[]> => {
+    const p = Promise.resolve<never[]>([]);
     return Object.assign(p, {
       innerJoin: () => chain(), where: () => chain(), orderBy: () => chain(),
       limit: (n: number) => { limits.push(n); return p; },

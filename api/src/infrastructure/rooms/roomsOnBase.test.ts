@@ -132,14 +132,14 @@ describe('GuestRoomDO on the room base', () => {
     const { fake, state, holder } = guestState(store);
     const room = new TestGuest(state, { JWT_SECRET: SECRET });
     await holder.hydration;
-    const opened = await room.fetch(post('/open', { code: 'abc123', visitorId: 'v1', name: 'Ada' }));
+    const opened = await room.fetch(post('/open', { code: 'abcdefghjkmn', visitorId: 'v1', name: 'Ada' }));
     expect(opened.status).toBe(200);
     return { fake, room, store };
   }
 
   const guestWs = async (visitorId: string, channel = 'chat') =>
     new Request(
-      `https://room/ws?channel=${channel}&token=${await signGuestToken(visitorId, SECRET, 3600, 'abc123')}`,
+      `https://room/ws?channel=${channel}&token=${await signGuestToken(visitorId, SECRET, 3600, 'abcdefghjkmn')}`,
       { headers: { Upgrade: 'websocket' } },
     );
 

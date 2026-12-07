@@ -6,6 +6,7 @@
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
+import type { TenantRoleName } from '../../domain/shared/types';
 import { tenantMembers, users } from '../../infrastructure/database/schema';
 
 /** The audience for operational notifications: the people who run the workspace. */
@@ -20,7 +21,7 @@ interface TenantRecipient {
 export async function listTenantRecipients(
   db: Db,
   tenantId: number,
-  roles: readonly string[] = MANAGER_NOTIFICATION_ROLES,
+  roles: readonly TenantRoleName[] = MANAGER_NOTIFICATION_ROLES,
   limit?: number,
 ): Promise<TenantRecipient[]> {
   const query = db

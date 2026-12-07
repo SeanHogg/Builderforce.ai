@@ -70,14 +70,16 @@ describe('connectionMeasureSql', () => {
   });
 });
 
+/** A bucket whose every prefix lists the same pages: the page counter is per prefix, as a real listing is. */
 const bucket = (pages: Array<Array<{ size: number }>>) => {
-  let call = 0;
+  const calls = new Map<string, number>();
   return {
-    list: vi.fn(async () => {
+    list: vi.fn(async ({ prefix }: { prefix: string }) => {
+      const call = calls.get(prefix) ?? 0;
       const objects = pages[Math.min(call, pages.length - 1)] ?? [];
       const truncated = call < pages.length - 1;
-      call++;
-      return { objects, truncated, cursor: truncated ? `c${call}` : undefined };
+      calls.set(prefix, call + 1);
+      return { objects, truncated, cursor: truncated ? `c${call + 1}` : undefined };
     }),
   };
 };

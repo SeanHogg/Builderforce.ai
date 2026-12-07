@@ -758,14 +758,13 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
 
   // The three sheets the chrome hands to whichever host draws it — see each component.
   const inviteMenu = <CanvasInviteSheet open={shareOpen} onClose={closeShareSheet} inRoom={inRoom} sharedRoom={sharedRoom} draft={inviteDraft} currentUserId={currentUserId} allMembers={allMembers} setAllMembers={setAllMembers} pendingInvitations={pendingInvitations} setPendingInvitations={setPendingInvitations} onExport={exportSession} />;
-  const convertProject = persistence === 'server' && <CanvasAppPanel sessionId={sessionId} />;
   const boardMenuChrome = <CanvasBoardMenu
     open={moreOpen} onToggle={toggleMoreMenu} onClose={closeMoreMenu} phoneViewport={phoneViewport} showsBoard={surfaceDef.showsBoard}
     onZoomIn={zoomInAction} onZoomOut={zoomOutAction} onFit={fitViewAction} onArrange={cleanLayout} minimapOpen={minimapOpen} setMinimapOpen={setMinimapOpen}
     gesture={canvasGesture} setGesture={setCanvasGesture} threeD={threeDControls} dockPanel={dockPanel} toggleDockPanel={toggleDockPanel} allowPanel={connectedAccountGate}
     onTemplates={() => setTemplateOpen(true)} setConversationOpen={setConversationOpen} onHistory={openHistory} onTutorial={sectionTour.openOffer}
     showHidden={showHidden} setShowHidden={setShowHidden} onBranch={createBranch} onMerge={branchParentId ? prepareMerge : undefined}
-    projectActions={(phoneViewport || hostSurfaces) && convertProject}
+    projectActions={(phoneViewport || hostSurfaces) && persistence === 'server' && <CanvasAppPanel sessionId={sessionId} />}
     connectors={{ kind: connectionKind, onKindChange: setConnectionKind, style: connectionStyle, onStyleChange: setConnectionStyle }}
   >
     <CanvasTemplateMenu open={templateOpen} onClose={() => setTemplateOpen(false)} browser={templateBrowser} onPrompt={setPrompt} onPack={applyTemplate} serverTemplates={serverTemplates} onServerTemplate={applyServerTemplate} framePresets={framePresets} onFramePreset={addFramePreset} />

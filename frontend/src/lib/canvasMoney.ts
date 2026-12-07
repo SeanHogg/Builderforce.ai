@@ -491,3 +491,13 @@ export function percentBalance(rows: unknown, column: string, tolerance = 0.5): 
   const total = values.reduce((sum, value) => sum + value, 0);
   return { total: Number(total.toFixed(2)), balanced: values.length > 0 && Math.abs(total - 100) <= tolerance, counted: values.length };
 }
+
+/**
+ * THE AI-credit number format, with the money formatters in this module. Credits are whole
+ * units, so they never show a fraction; a missing or non-finite value is an em dash, as
+ * `formatCents` renders a price nobody has set. Bound to the active locale by `useMoneyFormat`.
+ */
+export function formatCredits(credits: number | null | undefined, options: { locale?: string } = {}): string {
+  if (credits == null || !Number.isFinite(credits)) return '—';
+  return new Intl.NumberFormat(options.locale, { maximumFractionDigits: 0 }).format(Math.round(credits));
+}

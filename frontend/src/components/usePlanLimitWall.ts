@@ -1,8 +1,7 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary.
 
 import { useCallback } from 'react';
-import { isPlanLimitError, type PlanLimitError } from '@/lib/planLimitError';
-import { closePlanLimitWall, openPlanLimitWall } from '@/lib/planLimitWallStore';
+import { closePlanLimitWall, isPlanLimitError, openPlanLimitWall, type PlanLimitError } from '@/lib/planLimitError';
 
 /**
  * Opens THE plan-limit wall (`PlanLimitWall`, mounted once by the app layout) for a caught error.

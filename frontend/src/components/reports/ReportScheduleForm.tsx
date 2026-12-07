@@ -11,7 +11,8 @@
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Select } from '@/components/Select';
-import { Button, LabelField, ManualScheduleNote } from '@/components/ui';
+import { Button, LabelField } from '@/components/ui';
+import { ManualScheduleNote } from '@/components/ui/ManualScheduleNote';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
 import {
   boardPackSessionId,

@@ -379,9 +379,12 @@ import { inProcessRouteReplay } from './application/llm/replayApp';
 import { configureRouteReplay } from './application/llm/routeReplay';
 import { stripGatewayPrefix } from './presentation/gatewayPrefix';
 import { taskCreatedHook } from './application/task/taskCreationHook';
+import { registerActivityOperationHooks } from './application/operations/activityOperationHooks';
 
 configureCaughtErrorReporter(persistCaughtError);
 configureDomainFailureSinks();
+// The activity log fires the operations engine through a listener port (the sites Worker registers none).
+registerActivityOperationHooks();
 
 // Bind the RouteReplay port for THIS Worker: a builtin MCP tool call replays an
 // `/api/*` route IN-PROCESS through the app. The gateway Worker binds the same

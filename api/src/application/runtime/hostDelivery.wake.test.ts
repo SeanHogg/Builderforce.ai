@@ -18,7 +18,10 @@ function relayAnswering(statuses: number[]) {
 }
 
 describe('dispatchToAgentHost wakes a sleeping managed host', () => {
-  beforeEach(() => wake.mockReset());
+  beforeEach(() => {
+    // A block body: an arrow returning the mock is run by vitest as the teardown callback, re-calling a rejecting mock.
+    wake.mockReset();
+  });
 
   it('regression: a 409 to a managed host wakes it and re-delivers once it attached', async () => {
     wake.mockResolvedValue({ managed: true, woke: true, online: true });

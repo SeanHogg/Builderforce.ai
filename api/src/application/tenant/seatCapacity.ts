@@ -22,6 +22,7 @@
  * the tenant bounded context and both layers depend downwards on it.
  */
 import { and, count, eq } from 'drizzle-orm';
+import { parsePlan } from '../../domain/tenant/effectivePlan';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { tenantMembers } from '../../infrastructure/database/schema';
@@ -52,7 +53,7 @@ export async function seatCapacityForTenant(db: Db, env: Env, tenantId: number):
     countPending(db, env, tenantId, 'tenant', SEAT_KIND.SEAT).then((total) => [{ total }]),
   ]);
   return {
-    plan: limitsInput.effectivePlan,
+    plan: parsePlan(limitsInput.effectivePlan),
     maxSeats: resolveTenantLimits(limitsInput).maxSeats,
     members: Number(memberRow?.total ?? 0),
     pendingInvites: Number(inviteRow?.total ?? 0),

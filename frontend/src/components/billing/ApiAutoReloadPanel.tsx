@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
@@ -41,10 +39,18 @@ export function ApiAutoReloadPanel({ open, onClose }: { open: boolean; onClose: 
     setDisabledReason(settings.disabledReason);
   };
 
+  // Each opening starts without the last opening's error or saved notice (state adjusted during render, not in an effect).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setError(null);
+      setSaved(false);
+    }
+  }
+
   useEffect(() => {
     if (!open) return;
-    setError(null);
-    setSaved(false);
     apiBalanceApi.autoReload().then(apply).catch((cause: unknown) => setError(faultText(cause, t('loadFailed'))));
   }, [open, t]);
 

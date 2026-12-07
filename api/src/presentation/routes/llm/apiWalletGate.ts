@@ -189,5 +189,7 @@ export function releaseApiHoldInBackground(
   const released = deps.releaseHold(tenantId, holdId).then(() => undefined).catch((error) => {
     reportCaughtError(error, { source: 'presentation/routes/llm/apiWalletGate.ts', operation: 'releaseApiHoldInBackground', context: { tenantId } });
   });
-  try { c.executionCtx.waitUntil(released); } catch { /* no execution context (a test double): the promise already reports its own failure */ }
+  try { c.executionCtx.waitUntil(released); } catch (error) { /* no execution context: the promise still runs and already reports its own failure */
+    reportCaughtError(error, { source: 'presentation/routes/llm/apiWalletGate.ts', operation: 'releaseApiHoldInBackground.waitUntil', context: { tenantId } });
+  }
 }

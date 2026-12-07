@@ -10652,7 +10652,7 @@
       "creditsIncluded": "{count} créditos / mes",
       "meteringBuilderforce": "Los créditos cubren modelos premium, imágenes y vídeo. Auto sigue disponible cuando se acaban los créditos y no se cobra nada automáticamente.",
       "cheapDefault": "Auto, {count} solicitudes en cada ventana móvil",
-      "unlimited": "ilimitado",
+      "unlimited": "sin tope",
       "meteredIn": {
         "dollar-credits": "Créditos en dólares",
         "credits": "Créditos",
@@ -13479,7 +13479,7 @@
       },
       "llm-api-pricing-pass-through-vs-routing": {
         "title": "Precios de las API de LLM comparados: pasarelas de paso directo frente a un enrutador con techo",
-        "description": "OpenRouter, Requesty y las pasarelas de IA reenvían tu llamada a un modelo y añaden una tarifa. La API de Builderforce puede hacer lo mismo, o elegir el modelo por ti y prometer no facturar nunca más que tu referencia. Así se distinguen, con precios leídos de una tabla con fuentes."
+        "description": "OpenRouter, Requesty y las pasarelas de IA reenvían tu llamada a un modelo y añaden una tarifa. La API de Builderforce puede hacer lo mismo, o elegir el modelo por ti y prometer un tope: no facturar más que tu referencia. Así se distinguen, con precios leídos de una tabla con fuentes."
       },
       "brain-operates-the-creation-canvas": {
         "title": "Brain es un operador del lienzo, no un chatbot junto al trabajo",
@@ -13598,8 +13598,8 @@
         "description": "Antes, una carpeta grande se leía como un único sistema enredado y las copias sueltas contaminaban el mapa. Ahora cada sistema de un monorepo o de un espacio de trabajo con muchos repositorios es su propio sistema, y los árboles duplicados se detectan y se ofrecen para excluirlos con un clic."
       },
       "builderforce-router-api": {
-        "title": "Deja de pagar precios de modelo puntero en cada llamada: la API del Builderforce Router",
-        "description": "La mayoría de las llamadas a una API no necesitan el modelo más caro. Llama a builderforce/auto y el router elige uno por solicitud; pagas el coste del proveedor más una comisión pequeña y una parte de lo ahorrado, nunca más que tu referencia."
+        "title": "Deja de pagar precios de modelo puntero en llamadas que no los necesitan: la API del Builderforce Router",
+        "description": "La mayoría de las llamadas a una API no necesitan el modelo más caro. Llama a builderforce/auto y el router elige uno por solicitud; pagas el coste del proveedor más una comisión pequeña y una parte de lo ahorrado, con tope en tu referencia."
       },
       "scan-your-codebase-before-the-next-pull-request": {
         "title": "Revisa el código antes de la próxima solicitud de cambios",

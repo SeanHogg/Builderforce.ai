@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   selectDue: vi.fn(),
-  rearm: vi.fn(async () => undefined),
+  rearm: vi.fn(async (..._args: unknown[]) => undefined),
   report: vi.fn(),
   policy: vi.fn(),
   conclude: vi.fn(),

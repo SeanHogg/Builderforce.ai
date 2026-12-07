@@ -126,8 +126,9 @@ export function startPollLoop<T>(
   }
   if (pauseWhenHidden && typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
 
-  if (immediate) void run();
-  schedule();
+  // The first wait is chosen from what the immediate load returned (nextDelayMs), so schedule once it settles.
+  if (immediate) void run().then(schedule);
+  else schedule();
 
   return { refresh: () => run(true), stop };
 }

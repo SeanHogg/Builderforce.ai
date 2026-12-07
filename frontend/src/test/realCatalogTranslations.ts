@@ -62,7 +62,8 @@ function splitTags(copy: string, tags: Record<string, (chunks: ReactNode) => Rea
  * second time that has been the bug.
  */
 const PLURAL = /\{(\w+),\s*plural,\s*((?:\s*(?:=\d+|zero|one|two|few|many|other)\s*\{[^{}]*\})+)\s*\}/g;
-const PLURAL_ARM = /(=\d+|zero|one|two|few|many|other)\s*\{([^{}]*)\}/g;
+const NUMBER_ARG = /\{(\w+),\s*number\s*\}/g;
+const PLURAL_ARM =/(=\d+|zero|one|two|few|many|other)\s*\{([^{}]*)\}/g;
 
 /** The arm ICU would pick for `count`: an exact `=N` wins, then the category. */
 function selectPluralArm(body: string, count: number): string {
@@ -155,9 +156,14 @@ function build(messages: Messages, namespace: string | undefined): RealCatalogTr
       const count = Number(values?.[name]);
       return selectPluralArm(body, count).replaceAll('#', String(count));
     });
+    // ICU `{name, number}`: grouped digits, as the English locale prints them.
+    const numbered = pluralized.replace(NUMBER_ARG, (whole, name: string) => {
+      const raw = values?.[name];
+      return typeof raw === 'number' ? raw.toLocaleString('en-US') : whole;
+    });
     return Object.entries(values ?? {}).reduce(
       (result, [name, replacement]) => result.replaceAll(`{${name}}`, String(replacement)),
-      pluralized,
+      numbered,
     );
   };
   translate.has = (key: string) => typeof lookup(messages, namespace, key) === 'string';

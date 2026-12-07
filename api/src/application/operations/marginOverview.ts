@@ -17,6 +17,7 @@ import type { MarginOverview, MarginPlanLine } from '@builderforce/operations-co
 import type { Env } from '../../env';
 import { siblingDatabaseOf, type Db } from '../../infrastructure/database/connection';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { ledgerEntries, llmUsageLog, tenants } from '../../infrastructure/database/schema';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { queryDatabaseSize } from '../maintenance/databaseSize';
@@ -26,7 +27,7 @@ import { utcMonthStart } from '../llm/tokenUsage';
 import { API_USD, CONTAINER_MINUTES } from '../kernel/denominations';
 import { workspaceAccount } from '../kernel/ledgerAccount';
 import { latestUsageForTenants } from '../storage/tenantStorageUsageRepository';
-import { getPublishedPricing } from '../tenant/pricingConfiguration';
+import { getPublishedPricing, monthlyPriceOnCycle } from '../tenant/pricingConfiguration';
 import {
   CONTAINER_CENTS_PER_MINUTE,
   MAX_TENANTS_BELOW_TARGET,
@@ -184,7 +185,7 @@ async function loadPayingTenants(env: Env, db: Db, now: Date): Promise<TenantMar
     const plan = row.plan as PaidPlan;
     const price = prices[plan];
     const yearly = row.cycle === 'yearly';
-    const perSeat = yearly ? price.yearly / 12 : price.monthly;
+    const perSeat = monthlyPriceOnCycle(price, yearly ? 'yearly' : 'monthly');
     const seats = plan === 'teams' ? Math.max(price.minimumSeats, row.seats ?? 1) : 1;
     return {
       tenantId: row.id,
@@ -239,7 +240,10 @@ async function loadApiTopUps(db: Db, since: Date): Promise<{ cents: number; coun
   const [row] = await db
     .select({ cents: sql<string>`coalesce(sum(${ledgerEntries.amount}), 0)`, count: sql<string>`count(*)` })
     .from(ledgerEntries)
-    .where(and(
+    // The platform total across every workspace, for the superadmin margin page: the projection is a sum and a count, no tenant row.
+    .where(acrossTenants(
+      ledgerEntries,
+      'platform_admin',
       eq(ledgerEntries.denomination, API_USD),
       eq(ledgerEntries.entryKind, 'grant'),
       sql`${ledgerEntries.metadata}->>'kind' = 'topup'`,

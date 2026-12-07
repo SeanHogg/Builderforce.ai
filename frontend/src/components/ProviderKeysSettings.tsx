@@ -6,7 +6,6 @@ import { ClickableCard } from '@/components/ClickableCard';
 import { ConnectToggleButton } from '@/components/integrations/ConnectToggleButton';
 import { millicentsToUsd } from '@/lib/spendLimits';
 import { ConsumptionMeterCard } from '@/components/UsageMeter';
-import type { MeterSnapshot } from '@builderforce/consumption-contract';
 import { ReorderableList } from '@/components/llm/ReorderableList';
 import { ProviderModelPicker } from '@/components/llm/ProviderModelPicker';
 import { buttonDanger, buttonPrimary, inputStyle, sectionTitle } from '@/components/llm/providerKeysStyles';
@@ -1239,7 +1238,7 @@ export function ProviderKeysSettings({
                         key: 'provider_tokens', unit: 'tokens',
                         used: usageByProvider[p.id]?.tokens ?? 0,
                         limit: -1, unlimited: true, remaining: -1, percentUsed: 0,
-                      } as unknown as MeterSnapshot}
+                      }}
                       isFree={false}
                       title={t('diagnostic.builderforceTokens')}
                       usageOnly

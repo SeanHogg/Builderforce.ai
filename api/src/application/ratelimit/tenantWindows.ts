@@ -40,7 +40,7 @@ export const TENANT_WINDOWS = {
   },
   dispatch: {
     windowMs: 5 * MINUTE_MS,
-    limitFor: () => TENANT_DISPATCHES_PER_WINDOW,
+    limitFor: (_plan: PlanTier) => TENANT_DISPATCHES_PER_WINDOW,
   },
 } as const satisfies Record<string, TenantWindowDef>;
 

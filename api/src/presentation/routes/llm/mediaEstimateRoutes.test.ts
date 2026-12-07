@@ -6,8 +6,13 @@ const h = vi.hoisted(() => ({
   paidModelsAllowed: true,
 }));
 vi.mock('./access', () => ({
-  requireTenantAccess: (...args: unknown[]) => h.access(...args),
-  respondToAccessError: (c: { json: (b: unknown, s: number) => Response }) => c.json({ error: 'Unauthorized' }, 401),
+  accessOrRefusal: async (c: { json: (b: unknown, s: number) => Response }) => {
+    try {
+      return await h.access(c);
+    } catch {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+  },
 }));
 vi.mock('../../../application/shared/dbHandle', () => ({ requestDb: () => ({}) }));
 vi.mock('../../../application/credits/mediaCreditPolicy', () => ({

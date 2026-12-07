@@ -1006,6 +1006,21 @@ Details, paths and order: `docs/specs/tasks/platform-duplication-audit.md` §8. 
 - `MAINT-G065` **Code review 2026-11-09, god files still over size:** `builtinMcpService.ts` (4,665 lines), `importSyncedTicket.ts` (466), `brain-embedded/src/streamChatCompletion.ts` (867). Everything else from that review is fixed (DONE.md 2026-11-10). *Blocker: other sessions are editing these files right now, so a split would collide with their uncommitted hunks.* [platform.md › PRD 22 §11.6](../../docs/specs/platform.md#116-behavioral-seam-reductions)
 - `MAINT-G066` **Smaller:** 24 of 113 `recordActivity` calls pass `objectId`; `buildMimeMessage` extraction; no sweep for pre-OTP accounts.
 - `MAINT-G071` **[gateway] The gateway code-size baseline was raised by 312 lines.** The baseline (`scripts/code-size.baseline.json`, scope `gateway`) went from 36,545 to 36,857 production lines on 2026-12-06, operator-approved, to unblock deploys. The growth is new feature code from 60c873bf2: `preDispatchGates.ts`, `sseUsageMeter.ts`, `anthropicErrors.ts`, `proxyCompletionOptions.ts`, `usageCostSource.ts` and `byoPassthroughTrace.ts`. To win it back, merge the Messages and Responses passthrough paths in `api/src/presentation/routes/llm/` and delete `parseAnthropicSseUsage` (`anthropicSseUsage.ts`, used only by its test), then lower the baseline with `--update`. That returns the scope to its pre-raise size.
+- `MAINT-G072` **[billing/gateway/durableObjects/pricingUi] Four code-size baselines were raised by about 2,800 lines for the zero-cost platform program.** On 2026-12-07, operator-approved, to turn main's Release CI green after the program's phases landed. These are the `scripts/code-size.baseline.json` scopes and the production lines each was over its baseline:
+
+  | Scope | Over baseline |
+  |---|---|
+  | `billing` | +1,674 |
+  | `gateway` | +687 |
+  | `durableObjects` | +28 |
+  | `pricingUi` | +438 |
+
+  The growth is new feature code: `domain/tenant/planLimitTable.ts`, prepaid packs, API wallet auto-reload / reconcile / charges, `apiWalletGate.ts` + `creditGate.ts`, `routerProduct.ts`, the managed-container Durable Objects, `PlanComparisonTable` and the billing panels, plus about 250 lines of `docs-site` pricing pages. To win the lines back:
+  - Give `planLimitTable.ts` a base-plus-override shape per plan instead of repeated rows.
+  - Merge the overlapping `docs-site` pricing pages (`llm-api/pricing.md` vs `link/pricing.md`).
+  - Extract the shared hold/release shape of `apiWalletGate.ts` and `creditGate.ts` into one pre-dispatch gate primitive.
+
+  Then lower each scope with `--update`.
 
 ### Identity `[identity]`
 

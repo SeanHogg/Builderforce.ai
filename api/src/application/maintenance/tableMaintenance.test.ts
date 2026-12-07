@@ -59,6 +59,7 @@ vi.mock('../../infrastructure/database/connection', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../infrastructure/database/connection')>()),
   buildDatabase: () => stubDb('primary'),
   buildTransactionalDatabase: () => stubDb('transactional'),
+  databaseForConnection: (_env: unknown, connection: string) => stubDb(connection),
 }));
 
 const reported: string[] = [];

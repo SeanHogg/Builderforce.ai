@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
-// @ts-expect-error — plain .mjs guard module, no declaration file.
 import { findEdgeRuntimeViolations, ROUTE_MODULE } from '../../scripts/lib/edgeRuntimeViolations.mjs';
 
 type Violation = { file: string; problem: string };

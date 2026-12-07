@@ -8,7 +8,10 @@ const m = vi.hoisted(() => ({
   notify: vi.fn(),
 }));
 vi.mock('./tenantStorageMeasure', () => ({ measureTenantStorage: m.measure }));
-vi.mock('./tenantStorageUsageRepository', () => ({ latestUsageForTenants: m.latest, recordTenantStorageMeasurements: m.record }));
+vi.mock('./tenantStorageUsageRepository', async () => {
+  const actual = await vi.importActual<typeof import('./tenantStorageUsageRepository')>('./tenantStorageUsageRepository');
+  return { ...actual, latestUsageForTenants: m.latest, recordTenantStorageMeasurements: m.record };
+});
 vi.mock('./tenantStorageCap', () => ({ tenantStorageStatus: m.status }));
 vi.mock('./storageCapNotifier', async () => {
   const actual = await vi.importActual<typeof import('./storageCapNotifier')>('./storageCapNotifier');

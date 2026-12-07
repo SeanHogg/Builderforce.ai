@@ -10638,7 +10638,7 @@
       "creditsIncluded": "{count} 积分 / 月",
       "meteringBuilderforce": "积分用于高级模型、图像和视频。积分用完后 Auto 仍然可用，也不会自动扣费。",
       "cheapDefault": "Auto，每个滚动周期 {count} 次请求",
-      "unlimited": "不限",
+      "unlimited": "不设上限",
       "meteredIn": {
         "dollar-credits": "美元积分",
         "credits": "积分",
@@ -13461,11 +13461,11 @@
       },
       "builderforce-vs-lovable-replit-v0": {
         "title": "Builderforce.ai、Lovable、Replit 与 v0：按“第一版草稿之后发生什么”比较 AI 应用构建器",
-        "description": "每个 AI 应用构建器都能生成第一个界面。真正重要的是之后的事：从想法到运行的应用、在哪里运行、代码归谁所有，以及团队如何协作。这是一份从标准出发的指南，价格读取自有来源的表格。"
+        "description": "任何 AI 应用构建器都能生成第一个界面。真正重要的是之后的事：从想法到运行的应用、在哪里运行、代码归谁所有，以及团队如何协作。这是一份从标准出发的指南，价格读取自有来源的表格。"
       },
       "llm-api-pricing-pass-through-vs-routing": {
         "title": "LLM API 定价对比：直通网关与带上限的路由器",
-        "description": "OpenRouter、Requesty 和各类 AI 网关会把你的调用转发给模型并加收费用。Builderforce API 既能这样做，也能替你选择模型，并承诺绝不超过你的基准计费。这里说明如何区分两者，价格读取自有来源的表格。"
+        "description": "OpenRouter、Requesty 和各类 AI 网关会把你的调用转发给模型并加收费用。Builderforce API 既能这样做，也能替你选择模型，并承诺设定上限：不超过你的基准计费。这里说明如何区分两者，价格读取自有来源的表格。"
       },
       "brain-operates-the-creation-canvas": {
         "title": "Brain 是画布操作者，而不是工作旁边的聊天机器人",
@@ -13584,8 +13584,8 @@
         "description": "过去，一个大文件夹会被当成一个纠缠不清的系统，多余的副本还会污染地图。现在，单体仓库或多仓库工作区中的每个系统都是独立的系统，重复的目录树会被找出来，并提供一键排除。"
       },
       "builderforce-router-api": {
-        "title": "别再为每次调用支付顶级模型的价格：Builderforce Router API",
-        "description": "大多数 API 调用并不需要最贵的模型。调用 builderforce/auto，路由器会为每个请求选一个模型；你只需支付供应商的成本，加上少量费用和所节省金额的一部分，绝不会超过你的基准。"
+        "title": "别再为不需要顶级模型的调用支付顶级价格：Builderforce Router API",
+        "description": "大多数 API 调用并不需要最贵的模型。调用 builderforce/auto，路由器会为每个请求选一个模型；你只需支付供应商的成本，加上少量费用和所节省金额的一部分，总额以你的基准为上限。"
       },
       "scan-your-codebase-before-the-next-pull-request": {
         "title": "在下一次提交合并请求前扫描代码库",

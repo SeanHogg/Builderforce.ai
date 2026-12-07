@@ -80,7 +80,7 @@ describe('POST /v1/embeddings — credit gate and debit', () => {
   });
 
   it('regression: a failed dispatch gives the hold back', async () => {
-    const exhausted = new EmbeddingCascadeExhaustedError('all down');
+    const exhausted = new EmbeddingCascadeExhaustedError([], []);
     mocks.dispatch.mockRejectedValue(exhausted);
     const res = await post();
     expect(res.status).toBe(502);

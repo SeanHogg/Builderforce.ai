@@ -6,7 +6,7 @@
  */
 import type { Context } from 'hono';
 import type { HonoEnv } from '../../../env';
-import { TenantAccessError } from '../../../application/llm/gatewayAccess';
+import { requireTenantAccess, TenantAccessError, type TenantAccess } from '../../../application/llm/gatewayAccess';
 import { isDatabaseUnavailable } from '../../../application/shared/databaseAvailability';
 
 export {
@@ -15,6 +15,19 @@ export {
   TenantAccessError,
   type TenantAccess,
 } from '../../../application/llm/gatewayAccess';
+
+/**
+ * Authenticate the request, or answer why not: the tenant's access, or the Response to return.
+ * The ONE spelling of the per-route `try { requireTenantAccess } catch { respondToAccessError }`
+ * pair (code signal G13), so a handler is `const access = await accessOrRefusal(c); if (access instanceof Response) return access;`.
+ */
+export async function accessOrRefusal(c: Context<HonoEnv>): Promise<TenantAccess | Response> {
+  try {
+    return await requireTenantAccess(c);
+  } catch (thrown) {
+    return respondToAccessError(c, thrown);
+  }
+}
 
 /** Convert any throwable from `requireTenantAccess` into a Hono JSON response. */
 export function respondToAccessError(c: Context<HonoEnv>, err: unknown) {

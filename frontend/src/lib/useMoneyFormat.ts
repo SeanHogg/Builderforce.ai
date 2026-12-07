@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 
 import { useFormat } from '@/i18n/useFormat';
-import { formatCents, formatMoney, formatMoneyField } from './canvasMoney';
-import { formatCredits } from './formatCredits';
+import { formatCents, formatCredits, formatMoney, formatMoneyField } from './canvasMoney';
 
 /**
  * The money formatters of `canvasMoney`, pre-bound to the ACTIVE locale.

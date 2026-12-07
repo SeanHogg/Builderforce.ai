@@ -56,7 +56,7 @@ describe('PlanComparisonTable', () => {
     credits.value = 5151;
     render(<PlanComparisonTable plans={changed.plans} columns={columns} />);
 
-    expect(rowOf('AI credits')).toHaveTextContent('5151');
+    expect(rowOf('AI credits')).toHaveTextContent('5,151');
     expect(rowOf('AI credits')).not.toHaveTextContent(String(FIXTURE_NUMBERS.pro.credits));
   });
 

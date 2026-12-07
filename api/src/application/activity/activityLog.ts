@@ -28,7 +28,7 @@ import { activityLog, agentHosts, freelancerEngagements, ideAgents, objects, ten
 import { bumpCacheVersion, getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { siblingDatabase } from '../../infrastructure/database/connection';
 import { boundedIntParam } from '../../domain/shared/boundedInt';
-import { triggerOperation } from '../operations/triggerOperation';
+import { notifyActivityRead, notifyActivityRecorded } from './activityHooks';
 
 /**
  * WHO acted. `visitor` is an ANONYMOUS one — no user row, no tenant, an opaque
@@ -186,8 +186,8 @@ export async function recordActivity(env: Env | undefined, db: Db, input: Activi
   try {
     await activityDatabase(env, db).insert(activityLog).values(toActivityRow(input));
     await bumpCacheVersion(env as Env, activityLogVersionKey(input.tenantId));
-    // An audit write is when audit events reach a collector: the event half of `otel-audit-export` (batched by its `minIntervalMs`).
-    if (env) void triggerOperation(env, undefined, 'otel-audit-export');
+    // An audit write is when audit events reach a collector (the API Worker's `otel-audit-export` listener, see activityHooks.ts).
+    if (env) notifyActivityRecorded(env);
   } catch (error) {
     // Best-effort — audit failures must not break the mutation, but they must be
     // diagnosable. Never include the free-form metadata because it may contain
@@ -508,8 +508,8 @@ async function queryActivityLog(db: Db, coreDb: Db, tenantId: number, filter: Ac
  * `recordActivity` write so a new event shows on the next read, on every feed.
  */
 export async function getActivityLog(env: Env, db: Db, tenantId: number, filter: ActivityLogFilter): Promise<ActivityLogPage> {
-  // A read also projects lifecycle rows a direct SQL writer left in the outbox: the lazy half of `execution-lifecycle-outbox` (throttled by the operation).
-  void triggerOperation(env, undefined, 'execution-lifecycle-outbox', 'lazy');
+  // A read also projects lifecycle rows a direct SQL writer left in the outbox (the API Worker's `execution-lifecycle-outbox` listener, see activityHooks.ts).
+  notifyActivityRead(env);
   const limit = activityPageSize(filter.limit);
   const version = await getCacheVersion(env, activityLogVersionKey(tenantId));
   const key = `activity-log:list:tenant:${tenantId}:v:${version}:${JSON.stringify({ ...filter, limit })}`;

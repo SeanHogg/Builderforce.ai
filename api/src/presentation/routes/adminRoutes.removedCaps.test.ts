@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const read = (relative: string): string => readFileSync(new URL(relative, import.meta.url), 'utf8');
+const read = (relative: string): string => readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), relative), 'utf8');
 
 /**
  * The paid-overflow, premium and image-credit caps are retired (zero-cost platform §7.3): the admin

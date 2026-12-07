@@ -105,7 +105,7 @@ export const INTEGRATIONS_OPERATIONS: readonly OperationDef[] = [
 
   // ── event: the GitHub / provider webhook runs them ────────────────────────────────────────
   {
-    key: 'otel-audit-export', group: 'integrations', mode: 'event', triggeredBy: 'api/src/application/activity/activityLog.ts', minIntervalMs: EVENT_MIN_INTERVAL_MS,
+    key: 'otel-audit-export', group: 'integrations', mode: 'event', triggeredBy: 'api/src/application/operations/activityOperationHooks.ts', minIntervalMs: EVENT_MIN_INTERVAL_MS,
     description:
       "Send each workspace's security and audit events (sign-ins, role and membership changes, API keys, exports, integrations, approvals, agent tool calls) to its audit-enabled OTel collectors as OTLP logs (PRD 39 §4a); batched at audit write.",
     run: async ({ env, db }) => tally(await runOtelAuditSweep(env, db), ['tenants', 'sent', 'failed']),

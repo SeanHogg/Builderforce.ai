@@ -9,6 +9,7 @@
  */
 
 import { and, eq, ne, sql } from 'drizzle-orm';
+import { parsePlan } from '../../domain/tenant/effectivePlan';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { creationSessions } from '../../infrastructure/database/schema';
@@ -23,7 +24,7 @@ export async function creationSessionQuota(
   input: { tenantId: number; userId: string },
 ): Promise<CreationSessionQuota> {
   const limitsInput = await resolveTenantLimitsInput(env, input.tenantId, db);
-  const currentPlan = limitsInput.effectivePlan;
+  const currentPlan = parsePlan(limitsInput.effectivePlan);
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(creationSessions)
