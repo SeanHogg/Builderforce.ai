@@ -31,7 +31,9 @@ declare global {
 }
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const launcherModule = pathToFileURL(join(root, 'clients/vscode/node_modules/@seanhogg/builderforce-webcontainers/dist/launcher/server/index.js')).href;
+// The launcher serves the process worker the page talks to, so it must come from the SAME WebContainers install as the
+// page under test (bundled from `frontend/`). The VS Code client may pin an older runtime while its publish waits on the API.
+const launcherModule = pathToFileURL(join(root, 'frontend/node_modules/@seanhogg/builderforce-webcontainers/dist/launcher/server/index.js')).href;
 
 const test = base.extend<{ directory: string }>({
   directory: async ({}, use) => {

@@ -499,7 +499,7 @@ const nextConfig = {
     };
     // Server only: ONE copy of the default-locale catalog per function.
     //
-    // `@/i18n/catalog` statically imports `messages/en.json` (~1.9 MB) and is reached
+    // `@/i18n/catalog` statically imports the English catalog (`en.json`, ~1.9 MB) and is reached
     // from BOTH App Router layers — the server-component layer (`i18n/request.ts`,
     // `getTranslations`) and the client/SSR layer (`LocaleProvider`). Webpack keys a
     // module by layer, so every server-translating route carried the catalog TWICE

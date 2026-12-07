@@ -1,0 +1,14 @@
+diff --git a/dist/cli/build/bundle-server.js b/dist/cli/build/bundle-server.js
+index 67b16cbc4944bd773d2f0b1c9787f258208fc918..47452a0adb5b98248feef2cb9ec1f61723726d67 100644
+--- a/dist/cli/build/bundle-server.js
++++ b/dist/cli/build/bundle-server.js
+@@ -82,6 +82,9 @@ export function getShimAliases(shimsDir, useOg) {
+         // `@next/env` is used by Next to load environment variables from files.
+         // OpenNext inlines the values at build time so this is not needed.
+         "@next/env": shim("env"),
++        // Builderforce patch: Next's image optimizer loads `sharp` in a try block; native sharp cannot run on
++        // Workers, and sharp 0.35's template-literal `require`s of its build output make esbuild fail the bundle.
++        "sharp": shim("throw"),
+     };
+ }
+ /**
