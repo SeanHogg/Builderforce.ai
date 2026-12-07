@@ -312,6 +312,27 @@ function traceRecorderBuild(outdir = "out") {
 }
 const traceRecorder = harness || integration ? null : traceRecorderBuild();
 
+/**
+ * The launcher page's `agents` plugin (`src/composerCommands/launcherAgents/plugin.ts`): a BROWSER ES module the
+ * launch page imports from its own origin (`createLocalLauncher({ plugins })` serves it), so it is built for the
+ * browser, not the extension host, and lands beside the launcher's assets in `out/bfwc/plugins/agents.js`, which
+ * `launcherPlugins.ts` reads. Built after `copyLauncherAssets`, which empties `out/bfwc`.
+ */
+const launcherAgentsPlugin = harness || integration ? null : {
+  entryPoints: ["src/composerCommands/launcherAgents/plugin.ts"],
+  bundle: true,
+  outfile: path.join("out", "bfwc", "plugins", "agents.js"),
+  platform: "browser",
+  format: "esm",
+  target: "es2022",
+  alias: sharedPackageAliases,
+  nodePaths: peerNodePaths,
+  plugins: [agentToolsTsResolve, pinnedMemoryResolve],
+  sourcemap: !production,
+  minify: production,
+  logLevel: "warning",
+};
+
 async function copyBfiWasm() {
   const wasm = createRequire(import.meta.url).resolve("@seanhogg/bfi-web/bfi_web_bg.wasm");
   fs.mkdirSync("out", { recursive: true });
@@ -529,6 +550,7 @@ if (traceOnlyDir !== undefined) {
     await (await esbuild.context(hostWorker)).watch();
     await copyBfiWasm();
   }
+  if (launcherAgentsPlugin) await (await esbuild.context(launcherAgentsPlugin)).watch();
   if (extractWorker) await (await esbuild.context(extractWorker)).watch();
   if (deltaWorker) await (await esbuild.context(deltaWorker)).watch();
   if (outcomeWorker) await (await esbuild.context(outcomeWorker)).watch();
@@ -543,7 +565,7 @@ if (traceOnlyDir !== undefined) {
   // it chains after the host worker as before. Any failure rejects the `Promise.all`, failing the build.
   await Promise.all([
     esbuild.build(options),
-    hostWorker ? esbuild.build(hostWorker).then(() => copyBfiWasm()) : null,
+    hostWorker ? esbuild.build(hostWorker).then(() => copyBfiWasm()).then(() => (launcherAgentsPlugin ? esbuild.build(launcherAgentsPlugin) : null)) : null,
     extractWorker ? esbuild.build(extractWorker) : null,
     deltaWorker ? esbuild.build(deltaWorker) : null,
     outcomeWorker ? esbuild.build(outcomeWorker) : null,

@@ -37,6 +37,10 @@ export interface KitAgentDeclaration {
   instructions: string;
   tools: string[];
   budget: { tokens?: number; usd?: number; steps?: number };
+  /** What starts it (core's `AgentTrigger`); absent: by hand. `{ event }` wakes it on a workforce event. */
+  triggers?: Array<{ manual: true } | { cron: string; timezone?: string } | { event: string }>;
+  /** Its own memory namespace beside the organisation's. */
+  memory?: string;
 }
 
 /** What an extra adds to a service another part declares (the postgres extra: `uses: ['db']` on the backend). */
@@ -103,6 +107,8 @@ export interface KitIssueParams {
   'path-conflict': KitConflictParams;
   'service-conflict': KitConflictParams;
   'resource-conflict': KitConflictParams;
+  /** Two parts configure one capability (`agents`, `workforce`, …): one config wins, so the other's agents may break its ceilings. */
+  'capability-conflict': KitConflictParams;
   'unknown-service': { part: string; service: string };
 }
 

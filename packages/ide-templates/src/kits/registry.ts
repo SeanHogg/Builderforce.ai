@@ -7,6 +7,7 @@
  */
 import type { KitFormFactor, KitPart, KitPartKind } from './types';
 import { AGENTS } from './parts/agents';
+import { GROWTH_WORKFORCE } from './parts/growthWorkforce';
 import { ANGULAR_PART } from './parts/angular';
 import { CAPACITOR } from './parts/capacitor';
 import { DOTNET_MINIMAL } from './parts/dotnetMinimal';
@@ -18,7 +19,7 @@ import { PYTHON_FASTAPI } from './parts/pythonFastapi';
 import { REACT_VITE } from './parts/reactVite';
 import { VUE_VITE } from './parts/vueVite';
 
-const PARTS: readonly KitPart[] = [REACT_VITE, ANGULAR_PART, VUE_VITE, EXPO, CAPACITOR, NODE_EXPRESS, PYTHON_FASTAPI, LARAVEL, DOTNET_MINIMAL, POSTGRES, AGENTS];
+const PARTS: readonly KitPart[] = [REACT_VITE, ANGULAR_PART, VUE_VITE, EXPO, CAPACITOR, NODE_EXPRESS, PYTHON_FASTAPI, LARAVEL, DOTNET_MINIMAL, POSTGRES, AGENTS, GROWTH_WORKFORCE];
 
 /** Every part, by canonical id. */
 export const KIT_PARTS: Readonly<Record<string, KitPart>> = Object.fromEntries(PARTS.map((part) => [part.id, part]));

@@ -120,7 +120,9 @@ export type EmittedResource =
   | { type: 'redis' }
   | { type: 'queue'; engine: 'native' }
   | { type: 'object-storage' }
-  | { type: 'mail' };
+  | { type: 'mail' }
+  /** The platform's AI gateway, host-delivered (core's `AiResource`): a model allowlist, never a key. */
+  | { type: 'ai'; models?: string[] };
 
 export interface EmittedJob {
   schedule: string;

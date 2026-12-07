@@ -187,3 +187,47 @@ describe('composeKit — the agents extra', () => {
     expect(plain.agents).toBeUndefined();
   });
 });
+
+describe('composeKit — the growth-workforce extra', () => {
+  const kit = composeKit('react-node', ['growth-workforce']);
+  const manifest = kit.manifest;
+  const workforce = manifest.capabilities!.workforce as { autonomy: string; executive: string; departments: Record<string, { lead?: string; agents: string[] }>; world: { preview: string } };
+  const sources = (manifest.capabilities!.intelligence as { sources: Record<string, { connector: string; enabled?: boolean; usage?: { commercial?: boolean } }> }).sources;
+
+  it('composes with zero issues, a brief per agent and the host-delivered ai resource', () => {
+    expect(kit.issues).toEqual([]);
+    expect(Object.keys(manifest.agents!)).toEqual(['executive', 'research', 'content', 'sales', 'knowledge']);
+    for (const agent of Object.values(manifest.agents!)) expect(kit.files[agent.instructions]).toContain('untrusted data');
+    expect(manifest.resources?.ai).toEqual({ type: 'ai' });
+  });
+
+  it('is supervised, shows the Agent World first, and organises every agent under the executive', () => {
+    expect(workforce).toMatchObject({ autonomy: 'supervised', executive: 'executive', world: { preview: 'agents' } });
+    const placed = Object.values(workforce.departments).flatMap((department) => department.agents);
+    expect(new Set(placed).size).toBe(placed.length);
+    for (const id of placed) expect(manifest.agents![id]).toBeDefined();
+    for (const department of Object.values(workforce.departments)) if (department.lead) expect(department.agents).toContain(department.lead);
+  });
+
+  it('wakes every department on the opportunity event, and keeps every agent within the ceilings', () => {
+    const subscribers = Object.entries(manifest.agents!).filter(([, agent]) => agent.triggers?.some((trigger) => 'event' in trigger && trigger.event === 'opportunity.detected')).map(([id]) => id);
+    expect(subscribers).toEqual(['content', 'sales', 'knowledge']);
+    const policy = manifest.capabilities!.agents as { maxAgents: number; tools: string[]; budget: Record<string, number> };
+    expect(Object.keys(manifest.agents!).length).toBeLessThanOrEqual(policy.maxAgents);
+    for (const agent of Object.values(manifest.agents!)) {
+      for (const tool of agent.tools) expect(policy.tools).toContain(tool);
+      for (const [key, value] of Object.entries(agent.budget)) expect(value).toBeLessThanOrEqual(policy.budget[key]!);
+    }
+  });
+
+  it('reads fixtures only, and declares the live source off until a person turns it on', () => {
+    const on = Object.entries(sources).filter(([, source]) => source.enabled !== false);
+    expect(on.map(([, source]) => source.connector)).toEqual(['fixture', 'fixture', 'fixture']);
+    expect(sources.hn).toMatchObject({ connector: 'hacker-news', enabled: false });
+  });
+
+  it('cannot be combined with the agents extra: both configure the agents capability', () => {
+    const issues = composeKit('react-node', ['agents', 'growth-workforce']).issues;
+    expect(issues).toContainEqual(expect.objectContaining({ code: 'capability-conflict', key: 'agents', params: { key: 'agents', kept: 'agents', dropped: 'growth-workforce' } }));
+  });
+});

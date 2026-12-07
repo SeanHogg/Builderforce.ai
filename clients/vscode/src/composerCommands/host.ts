@@ -28,6 +28,7 @@ import { locExecutor } from "./loc";
 import { nodeCodeSizePort } from "../runDelta/codeSizeNodePort";
 import { measureCodeSize } from "@builderforce/agent-tools";
 import { launcherPageLabels } from "./launcherLabels";
+import { launcherPlugins } from "./launcherAgents/launcherPlugins";
 import { manifestInitExecutor, type ReadFolderFiles } from "./manifestInit";
 import { MANIFEST_READ_ORDER } from "./manifestLocation";
 import { manifestMoveExecutor } from "./manifestMove";
@@ -180,7 +181,7 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
       text,
       launchers,
       // The page's own strings in the editor's language, worded when the launcher starts.
-      start: async (request) => createLocalLauncher({ ...await admitLaunchManifest(request, text), distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(), forwardAi: vsixForwardAi(ctx.secrets) }),
+      start: async (request) => createLocalLauncher({ ...await admitLaunchManifest(request, text), distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(), forwardAi: vsixForwardAi(ctx.secrets), plugins: launcherPlugins(distDir, logLine) }),
       trust: (ca, force) => ensureLauncherTrust(ca, launcherTrustDeps(ctx, text), force),
       openExternal: openUrlVerbatim((target) => vscode.env.openExternal(target)),
       editorBrowser,

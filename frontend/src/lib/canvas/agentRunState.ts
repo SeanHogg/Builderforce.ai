@@ -1,29 +1,15 @@
 import type { RunEvent } from '@builderforce/agent-run';
 import type { BrainRunActivity, BrainRunSnapshot, BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
+import { agentStateFromEvents, type AgentRunState } from '@builderforce/agent-world/run-state';
 
 /**
  * WHAT AN AGENT IN THE ROOM IS DOING — one of six states, read off its run, never off
  * an animation.
  *
- * The vocabulary is W12's `AgentRunState` (`@seanhogg/builderforce-webcontainers-core`
- * `agents/contract.ts`). The frontend does not depend on the core package (it takes the
- * published runtime only), so the union is restated here ONCE, word for word; a station,
- * its face and its panel all read it from this module.
- *
- * ── THE MAPPING (one table, {@link EVENT_STATE}) ─────────────────────────────────
- * A run's typed trace is folded left to right; the LAST event the table names decides:
- *  • `run.started`, `turn.started`, `model.*`, `steer.applied`, `turn.finished`  → thinking
- *    (a model call is open, or the next one is about to be);
- *  • `tool.dispatched`                                                         → executing;
- *  • `finish.blocked`, `policy.blocked`                                        → waiting
- *    (the run cannot go on until someone signs off or changes the rules);
- *  • `run.recovered`, `stall.recovered`                                        → recovering
- *    (a resumed run picking up, or a stalled turn sent back);
- *  • `run.finished` by outcome: `failed` → failed, `paused` → waiting,
- *    `finished` / `yielded` → idle;
- *  • no events at all                                                          → idle.
- * Every other event (context, budget, routing notes) says nothing about the state and
- * leaves it where it was.
+ * The state vocabulary and THE MAPPING from a run's events to a state are the one table
+ * `@builderforce/agent-world/run-state` holds: the Agent World (the launcher page and the
+ * Canvas) and these stations read the same table, so an agent never shows two states.
+ * This module adds what only the room has: reading the Brain's live run snapshot.
  *
  * ── FROM THE LIVE SNAPSHOT ───────────────────────────────────────────────────────
  * A mounted station reads `useRunSnapshot`, whose `trace` is the settled past and whose
@@ -33,45 +19,7 @@ import type { BrainRunActivity, BrainRunSnapshot, BrainTraceEvent } from '@seanh
  *
  * Pure: no React, no I/O.
  */
-export type AgentRunState = 'idle' | 'thinking' | 'executing' | 'waiting' | 'failed' | 'recovering';
-
-/** Every state, in the order a legend lists them. */
-export const AGENT_RUN_STATES: readonly AgentRunState[] = ['idle', 'thinking', 'executing', 'waiting', 'failed', 'recovering'];
-
-type EventState = AgentRunState | ((event: RunEvent) => AgentRunState);
-
-const OUTCOME_STATE: Readonly<Record<Extract<RunEvent, { kind: 'run.finished' }>['outcome'], AgentRunState>> = {
-  finished: 'idle',
-  yielded: 'idle',
-  paused: 'waiting',
-  failed: 'failed',
-};
-
-/** The one table: what each state-bearing event says the agent is doing. */
-const EVENT_STATE: Readonly<Partial<Record<RunEvent['kind'], EventState>>> = {
-  'run.started': 'thinking',
-  'turn.started': 'thinking',
-  'model.completed': 'thinking',
-  'model.cascade': 'thinking',
-  'model.coder_reask': 'thinking',
-  'steer.applied': 'thinking',
-  'turn.finished': 'thinking',
-  'tool.dispatched': 'executing',
-  'finish.blocked': 'waiting',
-  'policy.blocked': 'waiting',
-  'run.recovered': 'recovering',
-  'stall.recovered': 'recovering',
-  'run.finished': (event) => OUTCOME_STATE[(event as Extract<RunEvent, { kind: 'run.finished' }>).outcome] ?? 'idle',
-};
-
-/** The agent's state after `events`, in order. */
-export function agentStateFromEvents(events: readonly RunEvent[]): AgentRunState {
-  return events.reduce<AgentRunState>((state, event) => {
-    const mapped = EVENT_STATE[event.kind];
-    if (mapped === undefined) return state;
-    return typeof mapped === 'function' ? mapped(event) : mapped;
-  }, 'idle');
-}
+export { AGENT_RUN_STATES, ATTENTION_STATES, agentStateFromEvents, type AgentRunState } from '@builderforce/agent-world/run-state';
 
 /** The in-flight step's state, while one is open. */
 const ACTIVITY_STATE: Readonly<Record<BrainRunActivity['phase'], AgentRunState>> = {
@@ -139,6 +87,3 @@ export function agentStateFromSnapshot(snapshot: AgentRunSnapshot): AgentRunStat
 export function agentRunKey(sessionId: string, agentId: string): string {
   return `agent:${sessionId}:${agentId}`;
 }
-
-/** States a station shows as needing someone's attention. */
-export const ATTENTION_STATES: ReadonlySet<AgentRunState> = new Set<AgentRunState>(['waiting', 'failed']);

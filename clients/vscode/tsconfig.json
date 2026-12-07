@@ -28,7 +28,10 @@
       "smol-toml": ["./node_modules/smol-toml"],
       "@seanhogg/builderforce-mcp": ["../../packages/builderforce-mcp/src/index.ts"],
       "@builderforce/agent-loop": ["../../packages/agent-loop/src/index.ts"],
+      "@builderforce/agent-env": ["../../packages/agent-env/src/index.ts"],
       "@builderforce/agent-run": ["../../packages/agent-run/src/index.ts"],
+      "@builderforce/agent-workforce": ["../../packages/agent-workforce/src/index.ts"],
+      "@builderforce/agent-world": ["../../packages/agent-world/src/index.ts"],
       "@builderforce/agent-run/memory": ["../../packages/agent-run/src/policy/memory/commit.ts"],
       "@builderforce/agent-stall": ["../../packages/agent-stall/src/index.ts"],
 

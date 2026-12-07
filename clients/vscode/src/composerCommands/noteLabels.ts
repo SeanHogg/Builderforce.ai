@@ -27,6 +27,7 @@ export function kitIssueText(issue: KitIssue): string {
     case "path-conflict": return t("File \"{0}\" comes from both \"{1}\" and \"{2}\"; kept \"{1}\"'s.", issue.params.key, issue.params.kept, issue.params.dropped);
     case "service-conflict": return t("Service \"{0}\" comes from both \"{1}\" and \"{2}\"; kept \"{1}\"'s.", issue.params.key, issue.params.kept, issue.params.dropped);
     case "resource-conflict": return t("Resource \"{0}\" comes from both \"{1}\" and \"{2}\"; kept \"{1}\"'s.", issue.params.key, issue.params.kept, issue.params.dropped);
+    case "capability-conflict": return t("Capability \"{0}\" is configured by both \"{1}\" and \"{2}\"; kept \"{1}\"'s. Choose one of them.", issue.params.key, issue.params.kept, issue.params.dropped);
     case "unknown-service": return t("\"{0}\" adds to service \"{1}\", which no part in this kit declares.", issue.params.part, issue.params.service);
   }
 }

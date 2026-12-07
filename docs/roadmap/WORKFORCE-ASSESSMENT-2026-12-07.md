@@ -1,0 +1,128 @@
+# Autonomous workforce — Phase 0 assessment (2026-12-07)
+
+Phase 0 of the "Autonomous Agent Runtime, Intelligence Engine and Growth Workforce" brief: what exists, what is missing, and the smallest path to the Phase 1 POC (an agent manifest that `/launch` runs and the Agent World shows). Every "implemented" row cites code that was read; nothing here is claimed from a roadmap line alone. Program IDs are the existing ones in [03-AGENT-VIRTUALIZATION.md](./03-AGENT-VIRTUALIZATION.md) (AVR), [04-SECURITY-SHIELD.md](./04-SECURITY-SHIELD.md) (SEC) and [08-EVERMIND-KNOWLEDGE.md](./08-EVERMIND-KNOWLEDGE.md) (MEM); this brief adds no parallel program.
+
+Repositories read: `Builderforce.ai` at `HEAD` of 2026-12-07 (152 uncommitted files, none in the areas below), `builderforce-webcontainers` 2026.11.51 (3 uncommitted launcher files), `builderforce-memory` 2026.10.99.
+
+## 1. Headline
+
+The runtime pieces for declared agents exist and are tested **as libraries**. Nothing connects them:
+
+1. **Contract — implemented.** The manifest declares agents by role (never by model id), within `capabilities.agents` ceilings, refused rather than clamped. Owner: `builderforce-webcontainers` `packages/core/src/manifest/agents.ts`, `capabilities/agents.ts`, `manifest/agentsPolicy.ts`.
+2. **Executor — implemented, never called.** `packages/agent-env/src/createEnvAgentHost.ts` is the host `AgentHostPort`. It runs each declared agent through `openRun` (`packages/agent-run`), which enforces the USD and step caps (`policy/budget/usd.ts`, `runAgent.ts:127,167`) and approval gates (`policy/tools/gates.ts`), and it redacts all state and events. **No package imports `@builderforce/agent-env`.** It also passes `approvalGates: []`, so environment agents currently have no gates.
+3. **Environment tools — implemented, never wired.** `createEnvironmentToolPort` (allowlisted, idempotency-keyed `env.*` tools that report to the Shield), `createRuntimeAgents`, `createChildRuntimes` (policy narrowing, Web-Locks lease), `createEnvironmentRecovery` (checkpoint/restore, no repeated side effects) and `createJobScheduler` (cron agent triggers) live in `builderforce-webcontainers/packages/browser/src/{agents,recovery,app}/`. None is called by `startApplicationRuntime` or the launcher. The webcontainers ROADMAP entry 2026.11.24 ("shipped") covers these libraries only.
+4. **Agent World UI — implemented, always idle.** `frontend/src/lib/canvas/manifestAgents.ts` → `roomStations.ts:139` → `room-stations/agentStation.tsx` renders one station per manifest agent. Its state comes from `useRunSnapshot(agentRunKey(sessionId, agentId))`, read through `agentRunState.ts` as idle/thinking/executing/waiting/failed/recovering. **No code starts a run under `agentRunKey`**, so every station stays idle.
+5. **`/launch` — implemented, agent-blind.** `clients/vscode/src/composerCommands/launch.ts` → `admitLaunchManifest.ts` → `createLocalLauncher` (webcontainers `launcher/server`). Agents are validated through `parseManifest`, but neither the extension nor the launcher page (`launcher/page/launchPlan.ts`) runs them or shows them.
+
+So Phase 1 is mostly **wiring**, not new runtime. The Intelligence Engine, the Growth Workforce and durable cloud execution are the genuinely new work.
+
+## 2. Test baseline
+
+Runs on 2026-12-07: Windows 11, Intel Core Ultra 7 165H, 31.4 GB RAM, Node 26.13.1, pnpm 9.1.0. Wall seconds. Peak memory was not measured.
+
+| Suite | Command | Time | Passed | Failed | Skipped |
+|---|---|---|---|---|---|
+| webcontainers core (144 files) | `packages/core: pnpm exec vitest run` | 45.8 | 1468 | 0 | 2 |
+| webcontainers core typecheck | `packages/core: pnpm run typecheck` | 4.3 | clean | | |
+| webcontainers browser (198 files), stale core `dist` | `packages/browser: pnpm exec vitest run` | 88.7 | 1652 | 130 | 14 |
+| webcontainers browser typecheck | `packages/browser: pnpm run typecheck` | 13.1 | errors in `tests/` only | | |
+| vscode (composerCommands filter, 31 files) | `clients/vscode: pnpm exec vitest run composerCommands` | 34.0 | 379 | 0 | 0 |
+| app-detect (17 files) | `packages/app-detect: pnpm exec vitest run` | 7.9 | 199 | 0 | 0 |
+| frontend canvas + runTarget (131 files) | `frontend: node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run src/lib/canvas src/lib/runTarget` | 33.3 | 1707 | 0 | 0 |
+
+The 130 browser failures are almost all "`X` is not a function" on symbols core's source exports (for example `graph.buildDependenciesOf`, `isBundlerCrash`, `carriesContent`). `packages/core/dist` dates from 2026-11-24, so the browser tests were running against a stale build. §2.1 shows the rebuild-and-rerun: every failure disappears. Performance baselines (boot, inference) are not re-measured here; the existing ones are in [BASELINES.md](./BASELINES.md) and `evidence/ai-01-webgpu-2026-11-30.json`.
+
+### 2.1 Browser rerun after rebuilding core
+
+`packages/core: pnpm run build` (exit 0, ~5 s; `dist/` is gitignored), then the same browser commands:
+
+| Suite | Time | Files passed / skipped / failed | Tests passed / skipped / failed |
+|---|---|---|---|
+| webcontainers browser | 86 | 191 / 7 / 0 | 1782 / 14 / 0 |
+| webcontainers browser typecheck | 6 | clean | |
+
+**Baseline: every suite above is green.** The 130 failures were the stale build, not regressions, and the uncommitted launcher files pass as they are. Before running browser tests, rebuild core after pulling.
+
+## 3. Capability matrix
+
+Status codes:
+- **I**: implemented and wired.
+- **L**: implemented as a library but not wired into any product path.
+- **P**: partial.
+- **M**: missing.
+- **R**: needs refactoring.
+- **A**: needs an architectural decision.
+
+| # | Brief requirement | Status | Evidence | Gap |
+|---|---|---|---|---|
+| 1 | Manifest: agents, roles, instructions, tools, skills, memory namespace, triggers, budgets | I | core `manifest/types.ts` `AgentDeclaration`, `manifest/agents.ts` `validateAgents`, `schema.ts` agent entry (`additionalProperties:false`) | — |
+| 2 | Manifest: ceilings, inherited narrowing, nesting depth | I | `capabilities/agents.ts` `AGENTS_POLICY_SCHEMA`, `capabilities/childPolicy.ts` `narrowChildPolicy` | — |
+| 3 | Manifest: objectives, departments, hierarchy, sources, intelligence packs, autonomy, approvals, event subscriptions, visualization | M / A | Root and agent entry are closed schemas. `capabilities` is open but registry-validated, and every caller (`admitLaunchManifest.ts:15`, `manifestGate.ts:13`, `browserRunTarget.ts:75`, launcher `launchPlan.ts:96`) uses the built-in registry, where an unknown capability is an error | New capability definitions in core. See §4 D2 |
+| 4 | Model selection and routing | I (by design) | Roles never name a model (`agent-model-id` issue). `resources.<id>.type: ai` `models` allowlist. Routing in `agent-runtime/src/agents/model-routing.ts`, `api/src/application/llm/pickCloudModel.ts`, `packages/difficulty-router` | Keep it role-based: the brief's per-agent model choice maps to role → router plus the `ai` allowlist. Bonsai and Mellum providers are absent |
+| 5 | Local inference (WebGPU/WASM/CPU) | P | `builderforce-memory/packages/memory-engine/src/device/{webgpu,wasm,webnn}.ts`; `agent-runtime/src/agents/transformers-stream.ts` | Not reachable from the env agent host's `ModelTransport` |
+| 6 | Agent executor (loop, steer, cancel, events) | L | `packages/agent-env/src/createEnvAgentHost.ts` over `agent-run` `openRun` | No consumer (Phase 1 core) |
+| 7 | Runtime budget enforcement | L | `agent-run` `policy/budget/usd.ts`, step cap `runAgent.ts:167`. The token budget feeds compaction only (`policy/compaction/index.ts:152`) | Tokens are not a hard cap. A department-level shared budget is missing |
+| 8 | Approvals / supervised autonomy | L / P | `agent-run` `policy/tools/gates.ts`; exec approvals in `agent-runtime/src/infra/exec-approvals.ts`; `api/src/application/approval/` | `createEnvAgentHost` sets `approvalGates: []`. No autonomy-mode mapping |
+| 9 | Environment tools (`env.*`) | L | webcontainers `browser/src/agents/environmentToolPort.ts` | Not bound to a running application |
+| 10 | Agent lifecycle tools (`runtime.agents.*`) | L | webcontainers `browser/src/agents/runtimeAgents.ts`; API `api/src/application/llm/runtimeAgentsToolCatalog.ts` (answers `runtime-unavailable` with no port) | No port supplied |
+| 11 | Child / nested runtimes | L | webcontainers `browser/src/agents/childRuntimes.ts` (`boot` injected, no implementation) | No boot means no factory (AVR-11 blocked) |
+| 12 | Agent Factory (objective → agents) | M | AVR-10 `status: blocked` on AVR-04 + SEC-08. `api/src/application/agent/provisionBuiltinAgents.ts` is the tenant roster, not a factory | Phase 5 |
+| 13 | Checkpoint / restore, no repeated side effects | L | webcontainers `browser/src/recovery/environmentRecovery.ts`, `agentsCapability.ts` `parseAgentsCheckpoint`; `agent-env/src/resume.ts`, `idempotentTools.ts` | `capabilityParticipants` gets no factories. The `capabilities.state` policy is validated but not read. *Update, same day: `durability`, `source` and `tempFiles` are now read by core, the IDE launcher and the browser run target; `transcripts` and `checkpoints` are still only validated* |
+| 14 | Scheduling (cron triggers) | L | webcontainers `browser/src/app/jobScheduler.ts` (`collectTriggers`, `agentTriggerFire`) | Not started by `startApplicationRuntime` |
+| 15 | Event-driven triggers | P | `{service, event}` triggers validated (`manifest/agents.ts` `validateTriggers`) but ignored by `collectTriggers` | No event bus. Agent-to-agent and domain events (`opportunity.detected` …) are missing |
+| 16 | Run telemetry | I / P | `agent-run` `RunEvent` (`runEvents.ts`), Brain trace; OpenTelemetry in `agent-runtime/extensions/diagnostics-otel` | Not collected per environment. No workforce aggregate |
+| 17 | Agent World 3D | P | `frontend/src/components/creation-canvas/CanvasRoomSurface.tsx`, `world3d/*`, `room-stations/agentStation.tsx`, standup in `components/ceremony/*` | Runs are never started (§1.4). No auto-switch to the room when the manifest declares agents. No comms, tools or cost overlays (AVR-17 planned) |
+| 18 | Agent inspector | P | `agentStation.tsx` `AgentPanel` (declaration rows), `room/RoomPieceInspector.tsx` | Tasks, logs, cost, tools and approvals are missing |
+| 19 | 2D dashboard on the same state | P | `CanvasInsightsSurface.tsx`, `CanvasRunActivity.tsx` | No workforce view |
+| 20 | `/launch` agent detection + preview choice | M | `launch.ts`, `admitLaunchManifest.ts`; launcher `previewTarget.ts`, `launchPlan.ts` | The launcher has no agent notion and the page has no agent endpoint |
+| 21 | Security Shield in agent paths | P | webcontainers `browser/src/security/shieldRules.ts` (`agent.tool-allowlist`, `agent.workspace-path`, `agent.own-services`), preview CSP + egress (`previewEgress.ts`), `secret-redaction` in `createEnvAgentHost` | Prompt-injection handling is a regex in `agent-runtime/extensions/memory-lancedb`. DLP is absent. No external-action audit trail beyond the Shield ring buffer (`shieldTelemetry.ts`, 500 events) |
+| 22 | MCP tools | I | `agent-runtime/src/acp/mcp-config.ts`, `gateway/mcp-server-http.ts`, `packages/builderforce-mcp` | Not in the env agent's tool catalog (manifest tools are `env.*` keys only) |
+| 23 | Memory: working, knowledge, vectors, RAG, packs | I / P | `builderforce-memory` `./working`, `./knowledge` (review pipeline), `./knowledge/pack` (BFKP v1), `./vectorstore`, `./rag`, `./ingest` | No explicit episodic/organizational scopes. Retention fields are unconfirmed. The manifest `memory` namespace is not bound to a store |
+| 24 | Intelligence sources | P | `api/src/application/aiBrief/briefSources.ts` (`rss`, `arxiv`, `hf-daily-papers`, `github-search`, `openrouter-models`), `assessByRules.ts` | No source SDK contract, Hacker News, cursors, per-source usage/retention policy or subscriptions |
+| 25 | Processing pipeline (dedupe, classify, correlate) | P | aiBrief rule assessment; memory knowledge review dedups extracts by key (memory 2026.10.98) | No cross-source correlation or opportunity model |
+| 26 | Industry Intelligence Packs | M | — | New. Should ride on BFKP knowledge packs |
+| 27 | Growth Workforce starter kit | P | `packages/ide-templates/src/kits/parts/agents.ts` (coordinator/developer/tester) | Add a `growth-workforce` part on the same `KitPart` contract (AVR-16) |
+| 28 | Durable cloud execution | P | `api/wrangler.toml`: Durable Objects incl. `AGENT_HOST_RELAY`, `AGENT_CONTAINER`, `MANAGED_AGENT_HOST_CONTAINER`, `CLOUD_RUNNER`; Neon; R2; `scheduled()` sweeps | No Queues, Workflows or cron triggers block. No cloud host for manifest agents |
+| 29 | Multi-tenant scale (1,000+ logical runtimes) | M | — | Unmeasured. Needs the cloud host first |
+
+## 4. Decisions Phase 1 needs
+
+**D1 — Where the Phase 1 POC runs.** The brief joins two surfaces that are separate today:
+- `/launch` is a **VS Code** command that opens the webcontainers **launcher page**: plain DOM, no React or three.js, and a different repository.
+- The **Agent World** room lives in the **web Canvas/Studio** (`frontend`), which already has the role-routed AI gateway (`webHostRelay.ts`), the run snapshot store and the stations.
+
+Options:
+
+1. **Canvas first (recommended).** Start manifest agents in Studio through `createEnvAgentHost`, keyed by `agentRunKey`, so the existing stations light up. Switch the App surface to the room when the manifest declares agents, keeping the app preview one tab away. Then extend `/launch` to open the same Studio Agent World.
+2. **Launcher first.** Build an agents panel in the webcontainers launcher page and run agents through its `/__bf/ai` relay. This duplicates the room UI in a second stack, and the launcher cannot import `agent-env` (wrong dependency direction).
+
+**D2 — Where the new manifest sections live.** Every new key needs a webcontainers core change, because the launcher validates with the built-in registry. Recommended: add the vocabulary as **built-in capability definitions** (validation only, like `agents`), so the existing extension point carries it and every caller picks it up from one owner:
+- `capabilities.workforce`: objectives, departments, hierarchy, autonomy mode, approvals, visualization.
+- `capabilities.intelligence`: sources, packs, schedules, usage policy.
+
+Agent entries stay closed. Department membership and reporting lines sit in `capabilities.workforce`, keyed by agent id. Event triggers are the one agent-entry change: an `{ event }` trigger beside `{ service, event }`. The alternative is a Builderforce-side registry passed to all six callers plus a new launcher option, which spreads one contract over two repositories.
+
+**D3 — Autonomy default.** Map advisory/supervised/autonomous to `RunPolicy.approvalGates`: advisory blocks every mutating or external tool, supervised requires approval, and autonomous applies the allowlist only. The POC defaults to **supervised**, and external actions (publish, CRM, outreach) are simulated tools that write an audit row and never leave the environment.
+
+## 5. Phase 1 plan (once D1 and D2 are settled)
+
+1. Webcontainers core: `workforce` + `intelligence` capability definitions, the `{ event }` trigger, schema and tests, and a release. Bump `Builderforce.ai`.
+2. `frontend`: a single application service that builds `createEnvAgentHost` for the session app's manifest agents. It supplies the model transport (gateway, role-routed), the `env.*` port bound to the running app, a run store and a human channel. It publishes runs under `agentRunKey`. Unit tests use a scripted `ModelTransport`.
+3. Room auto-switch for agent manifests. Mixed apps keep the preview reachable. All copy goes through i18n in every locale, with a registry key test.
+4. Inspector: tasks, recent events, tools, budget used and approvals, read from the same run snapshot. A 2D list view of the same snapshot.
+5. `growth-workforce` kit part: executive, research, content, sales and knowledge agents with briefs, supervised gates, simulated external tools, and a fixture source set that is labelled as fixtures.
+6. `/launch` on an agent manifest offers "Open Agent World" (Studio) beside the app preview. Standard manifests keep today's behaviour (regression: the existing `launch.test.ts` and `admitLaunchManifest.test.ts`).
+
+Later phases map onto the existing programs:
+- Source SDK, packs and pipeline: MEM / AVR-13.
+- Factory and nesting: AVR-10 and AVR-11.
+- Durable cloud host: AVR-01 and AVR-09.
+- Shield hardening: SEC-08.
+- Visualization: AVR-17.
+
+## 6. Limitations of this assessment
+
+- Peak memory, CPU and model-inference latency were not measured. Existing evidence is referenced, not repeated.
+- Workers AI support and memory retention fields were not confirmed either way.
+- The screenshot's room (a named headquarters with a standup widget) matches `CanvasRoomSurface` and the ceremony components. Its labels are user data, not product copy, and were not matched literally.
+- The brief's acceptance targets (§19) are untested proposals. None is claimed.

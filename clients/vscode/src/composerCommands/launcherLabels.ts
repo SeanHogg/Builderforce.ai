@@ -12,7 +12,7 @@ import * as vscode from "vscode";
 import type { LauncherLabels } from "@seanhogg/builderforce-webcontainers/launcher/server";
 
 /** `t` for a page template: each `{name}` placeholder is passed as itself, so the page still fills it. */
-function template(message: string, ...names: string[]): string {
+export function template(message: string, ...names: string[]): string {
   return vscode.l10n.t(message, Object.fromEntries(names.map((name) => [name, `{${name}}`])));
 }
 
@@ -174,5 +174,7 @@ export function launcherPageLabels(): LauncherLabels {
     typeApplication: t("application"),
     typeDatabase: t("database"),
     typeTraining: t("training"),
+    appPanel: t("App"),
+    pluginFailed: template("{plugin} could not start: {message}", "plugin", "message"),
   };
 }

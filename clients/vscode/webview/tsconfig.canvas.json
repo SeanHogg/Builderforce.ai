@@ -88,6 +88,7 @@
       "@builderforce/agent-loop": ["../../../packages/agent-loop/src/index.ts"],
       // The canvas runs on the one agent: `@builderforce/agent-run` and everything it imports.
       "@builderforce/agent-run": ["../../../packages/agent-run/src/index.ts"],
+      "@builderforce/agent-world/run-state": ["../../../packages/agent-world/src/runState.ts"],
       "@builderforce/cost-levers": ["../../../packages/cost-levers/src/index.ts"],
       "@builderforce/difficulty-router": ["../../../packages/difficulty-router/src/index.ts"],
       "@builderforce/learned-routing": ["../../../packages/learned-routing/src/index.ts"],

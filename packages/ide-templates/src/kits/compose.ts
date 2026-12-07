@@ -36,6 +36,7 @@ const ISSUE_ENGLISH: { [C in KitIssueCode]: (params: KitIssueParams[C]) => strin
   'path-conflict': (p) => `File "${p.key}" comes from both "${p.kept}" and "${p.dropped}"; kept "${p.kept}"'s.`,
   'service-conflict': (p) => `Service "${p.key}" comes from both "${p.kept}" and "${p.dropped}"; kept "${p.kept}"'s.`,
   'resource-conflict': (p) => `Resource "${p.key}" comes from both "${p.kept}" and "${p.dropped}"; kept "${p.kept}"'s.`,
+  'capability-conflict': (p) => `Capability "${p.key}" is configured by both "${p.kept}" and "${p.dropped}"; kept "${p.kept}"'s. Choose one of them.`,
   'unknown-service': (p) => `"${p.part}" adds to service "${p.service}", which no part in this kit declares.`,
 };
 
@@ -101,7 +102,7 @@ export function composeParts(name: string, parts: readonly KitPart[]): ComposedK
   const agents: NonNullable<KitManifest['agents']> = {};
   const owner = new Map<string, string>();
 
-  const claim = (code: 'path-conflict' | 'service-conflict' | 'resource-conflict', key: string, partId: string): boolean => {
+  const claim = (code: 'path-conflict' | 'service-conflict' | 'resource-conflict' | 'capability-conflict', key: string, partId: string): boolean => {
     const held = owner.get(`${code}:${key}`);
     if (held === undefined) {
       owner.set(`${code}:${key}`, partId);
@@ -122,7 +123,9 @@ export function composeParts(name: string, parts: readonly KitPart[]): ComposedK
     for (const [id, resource] of Object.entries(part.manifest.resources ?? {})) {
       if (claim('resource-conflict', id, part.id)) resources[id] = { ...resource };
     }
-    Object.assign(capabilities, part.manifest.capabilities);
+    for (const [id, config] of Object.entries(part.manifest.capabilities ?? {})) {
+      if (claim('capability-conflict', id, part.id)) capabilities[id] = config;
+    }
     Object.assign(agents, part.manifest.agents);
   }
 

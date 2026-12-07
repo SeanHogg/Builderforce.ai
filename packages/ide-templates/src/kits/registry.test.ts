@@ -9,7 +9,7 @@ describe('the kit part registry', () => {
     expect(options.frontends.map((o) => o.id)).toEqual(['react-vite', 'angular', 'vue-vite', 'expo', 'capacitor']);
     expect(options.backends.map((o) => o.id)).toEqual(['node-express', 'python-fastapi', 'laravel', 'dotnet-minimal']);
     // Phase 3 shipped the postgres extra (§W11 Rev 2 item 6); `agents` is the manifest's agents capability.
-    expect(options.extras.map((o) => o.id)).toEqual(['postgres', 'agents']);
+    expect(options.extras.map((o) => o.id)).toEqual(['postgres', 'agents', 'growth-workforce']);
     expect(options.namedKits).toBe(NAMED_KITS);
     for (const option of [...options.frontends, ...options.backends, ...options.extras]) expect(option.label).not.toBe('');
   });
@@ -29,7 +29,7 @@ describe('the kit part registry', () => {
 
   it('roots every part at its service, with files relative to that root', () => {
     for (const part of Object.values(KIT_PARTS)) {
-      expect(part.root).toBe(part.id === 'agents' ? '/agents' : part.serviceId === 'web' ? '/web' : '/api');
+      expect(part.root).toBe(part.id === 'agents' || part.id === 'growth-workforce' ? '/agents' : part.serviceId === 'web' ? '/web' : '/api');
       for (const path of Object.keys(part.files)) expect(path).not.toMatch(/^\/|^(web|api)\//);
     }
   });
