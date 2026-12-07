@@ -24,9 +24,15 @@ const MONTH_RE = `(?:${MONTHS.join('|')}|jan|feb|mar|apr|jun|jul|aug|sep|sept|oc
 const DATE_RE = `(\\d{4}-\\d{2}-\\d{2}|${MONTH_RE}\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+\\d{4}|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH_RE},?\\s+\\d{4})`;
 const ANCHOR_RE = `(today|now|tomorrow|yesterday|${DATE_RE.slice(1, -1)})`;
 
-const LONG_DATE = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' });
-const DATE_ONLY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
+// Built on first use, never at import: the first Intl formatter loads ICU data, and module
+// scope counts toward the API Worker's startup CPU limit (deploy fails with code 10021).
+const lazyFormat = (options: Intl.DateTimeFormatOptions): { format(t: number): string } => {
+  let fmt: Intl.DateTimeFormat | undefined;
+  return { format: (t) => (fmt ??= new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options })).format(t) };
+};
+const LONG_DATE = lazyFormat({ weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+const WEEKDAY = lazyFormat({ weekday: 'long' });
+const DATE_ONLY = lazyFormat({ year: 'numeric', month: 'long', day: 'numeric' });
 
 /** UTC midnight of `y-m-d`, or null when that calendar date does not exist. */
 function utcDate(y: number, m: number, d: number): number | null {
