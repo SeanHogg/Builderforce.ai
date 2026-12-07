@@ -7,6 +7,7 @@ import { ConflictError, NotFoundError } from '../../domain/shared/errors';
 import type { Env, HonoEnv } from '../../env';
 import { authMiddleware, requestActor, requireRole } from '../middleware/authMiddleware';
 import { idempotentReplay } from '../middleware/idempotentReplay';
+import { planLimitRefusal } from '../middleware/planLimitRefusal';
 import { requirePermission } from '../middleware/requirePermission';
 import { PERMISSIONS } from '../../domain/permissions/permissionRegistry';
 import { TenantRole } from '../../domain/shared/types';
@@ -575,6 +576,7 @@ export function createTaskRoutes(taskService: TaskService, db: Db, runtimeServic
     const refused = (outcome: CloudDispatchOutcome, overrode?: CloudDispatchRefusalReason) => {
       const reason = outcome.refusal?.reason ?? ('no_agent' satisfies AutoRunReason);
       if (reason === 'concurrent_run_limit') c.header('Retry-After', String(CONCURRENT_RUN_RETRY_AFTER_SECONDS));
+      if (outcome.refusal?.planLimit) return planLimitRefusal(c, outcome.refusal.planLimit); // 402 + the shared body: the client opens the wall
       return c.json({
         error: outcome.refusal?.message
           ?? 'The run could not be started and the dispatcher gave no reason — see the ticket\'s Lifecycle panel for the recorded verdict.',

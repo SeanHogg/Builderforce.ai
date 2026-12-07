@@ -2292,6 +2292,10 @@
     "agreeAndEnable": "我同意并启用",
     "consentVersion": "同意版本 {version}"
   },
+  "runPlanLimit": {
+    "hint": "此次运行因套餐限额而停止。",
+    "action": "查看选项"
+  },
   "planLimitWall": {
     "onPlan": "您当前使用的是 <strong>{plan}</strong> 套餐",
     "dismiss": "暂不",

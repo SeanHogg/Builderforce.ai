@@ -3,6 +3,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { useTranslations } from 'next-intl';
+import { RunPlanLimitAction } from '@/components/runs/RunPlanLimitAction';
 import {
   runtimeApi,
   cloudAgents as cloudAgentsApi,
@@ -718,6 +719,7 @@ export function AgentExecutionPanel({ task, agentHosts, onTaskChanged }: { task:
             <div style={{ marginBottom: 12 }}>
               <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--danger)', marginBottom: 4 }}>{t('error')}</div>
               <div style={{ fontSize: 13, color: 'var(--danger)', whiteSpace: 'pre-wrap', lineHeight: 1.5, fontFamily: 'var(--font-mono)' }}>{errorMessage}</div>
+              <RunPlanLimitAction message={errorMessage} />
             </div>
           )}
 

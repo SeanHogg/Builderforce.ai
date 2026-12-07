@@ -260,6 +260,7 @@ async function dispatchAndQueue(
   const refusal = admissionRefusalOf(result); // the choke point's typed refusal -> 409 / 429
   if (refusal) return admissionRefusalToResponse(c, refusal);
   const cloudRefusal = cloudStartRefusalOf(result);
+  if (cloudRefusal?.planLimit) return planLimitRefusal(c, cloudRefusal.planLimit); // 402 + the shared body: the client opens the wall
   if (cloudRefusal) return c.json({ executionId: execution.id, error: cloudRefusal.message, reason: cloudRefusal.reason },
     cloudRefusal.reason === 'ticket_branch_unavailable' ? 409 : 402);
   return c.json(extra && result && typeof result === 'object' ? { ...(result as object), ...extra } : result, 201);

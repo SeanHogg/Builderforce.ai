@@ -23,7 +23,7 @@ import { nextCapacityWait, type SandboxOpenWait } from './sandboxOpenWait';
 import { createMailboxSandbox, SandboxMailbox, type SandboxMailPoll } from './sandboxMailbox';
 import { reportedFallback } from '../../observability/caughtErrorReporter';
 import type { PlanLimitRefusalInput } from '@builderforce/spend-contract';
-import { containerShellRefusal, needsContainerShell } from './containerShellGate';
+import { containerShellRefusal, needsContainerShell, SHELL_MINUTES_EXHAUSTED_MESSAGE } from './containerShellGate';
 import { shellNeedsOf } from './runNeedsShell';
 
 export type RunSandboxKind = 'container' | 'actions';
@@ -97,7 +97,7 @@ export class RunSandboxHost {
     if (!target || !needsContainerShell({ executor, containerBound: true, ...facts })) return { kind: undefined };
     const refusal = await containerShellRefusal(this.db, this.env, run);
     if (refusal) {
-      const error = 'This run needs a shell, but the workspace has used its container minutes and has no credits to cover more. Upgrade or buy credits to run it.';
+      const error = SHELL_MINUTES_EXHAUSTED_MESSAGE;
       await this.note(run, error, { opened: false, reason: refusal.code, needs: shellNeedsOf(facts), refusal });
       return { refused: { code: refusal.code, error, refusal } };
     }

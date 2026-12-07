@@ -2306,6 +2306,10 @@
     "agreeAndEnable": "J'accepte et j'active",
     "consentVersion": "Version du consentement {version}"
   },
+  "runPlanLimit": {
+    "hint": "Cette exécution a été arrêtée par une limite du forfait.",
+    "action": "Voir les options"
+  },
   "planLimitWall": {
     "onPlan": "Vous êtes sur le forfait <strong>{plan}</strong>",
     "dismiss": "Pas maintenant",

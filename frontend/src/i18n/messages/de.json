@@ -2306,6 +2306,10 @@
     "agreeAndEnable": "Ich stimme zu und aktiviere",
     "consentVersion": "Einwilligungsversion {version}"
   },
+  "runPlanLimit": {
+    "hint": "Dieser Lauf wurde durch ein Tarifkontingent gestoppt.",
+    "action": "Optionen ansehen"
+  },
   "planLimitWall": {
     "onPlan": "Sie nutzen den Tarif <strong>{plan}</strong>",
     "dismiss": "Jetzt nicht",

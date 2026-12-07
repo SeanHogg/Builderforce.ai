@@ -38,12 +38,14 @@ import { enforceCloudRunCap, type CloudRunCapResult } from './cloudRunLedger';
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
 import { reserveTicketRepoBranch, resolveTicketRepoContext } from '../repos/commitFileAsPendingChange';
 import { preflightDispatchEntitlements } from './dispatchEntitlements';
+import { shellRunStartRefusal } from './shellRunStartRefusal';
 import { agentExecutionEnabledCached } from './agentExecutionGate';
 import { assessRerunBackoff, AUTO_RUN_REASON_TEXT, type AutoRunReason } from '../swimlane/evaluateAutoRun';
 import { resolveProjectInferenceModel } from '../llm/projectEvermind';
 import { authorizeManagedTaskExecution } from '../kanban/managedExecutionGuard';
 import { markLifecycleNeutral, describeAuthority, MANAGED_OVERRIDE_EVENT } from './executionAuthority';
 import type { ExecutionReadMemo } from './executionReadMemo';
+import type { PlanLimitRefusalInput } from '@builderforce/spend-contract';
 import { ExecutionStatus } from '../../domain/shared/types';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -134,19 +136,21 @@ export function storedPayloadOf(execution: SubmittedExecution, fallback: string 
  * bare `null` has to invent a reason, and the one it invented (`no_agent`) sent a person
  * to staff a lane that was staffed. See {@link dispatchError}.
  */
-export type CloudDispatchRefusalReason = AutoRunReason | 'task_not_found' | 'dispatch_error' | 'concurrent_run_limit' | 'dispatch_window_full' | 'model_not_entitled' | 'agent_budget_exhausted' | 'ticket_branch_unavailable';
+export type CloudDispatchRefusalReason = AutoRunReason | 'task_not_found' | 'dispatch_error' | 'concurrent_run_limit' | 'dispatch_window_full' | 'model_not_entitled' | 'agent_budget_exhausted' | 'ticket_branch_unavailable' | 'container_minutes_exhausted';
 
 /** The refusals a person directing a run may NOT override: billing entitlements, and the
  *  workspace's own execution switch — none of them is backpressure, so a human click
  *  cannot clear them either. */
 export const ENTITLEMENT_REFUSALS: ReadonlySet<CloudDispatchRefusalReason> = new Set<CloudDispatchRefusalReason>([
-  'cloud_run_limit', 'tenant_token_limit', 'execution_disabled', 'model_not_entitled', 'agent_budget_exhausted',
+  'cloud_run_limit', 'tenant_token_limit', 'execution_disabled', 'model_not_entitled', 'agent_budget_exhausted', 'container_minutes_exhausted',
 ]);
 
 interface CloudDispatchRefusal {
   reason: CloudDispatchRefusalReason;
   /** Actionable prose — rendered straight into an HTTP error body and an agent's tool error. */
   message: string;
+  /** A plan-limit refusal's body: the route answers 402 with it so the client opens the wall. */
+  planLimit?: PlanLimitRefusalInput;
 }
 
 /** The outcome of a cloud dispatch: an execution id, or WHY there is none. */
@@ -179,7 +183,9 @@ function refuse(reason: CloudDispatchRefusalReason, detail?: string | null): Clo
             ? 'No run: this cloud agent has spent its own budget ceiling.'
             : reason === 'ticket_branch_unavailable'
             ? 'No run: the ticket branch could not be reserved.'
-            : AUTO_RUN_REASON_TEXT[reason];
+            : reason === 'container_minutes_exhausted'
+              ? 'No run: the workspace has used its container minutes and has no credits to cover more.'
+              : AUTO_RUN_REASON_TEXT[reason];
   return { executionId: null, refusal: { reason, message: detail?.trim() ? `${detail.trim()} ${base}` : base } };
 }
 
@@ -624,7 +630,9 @@ export async function startDispatchedExecution(
     : await resolveProjectInferenceModel(env as Env, db, tenantId, taskRow.projectId, { purpose: 'coding' });
   const effectivePayload = withDefaultModel(dispatched, agent.baseModel ?? projectEvermindPin);
 
-  const refuseCloudStart = async ({ reason, message }: CloudStartRefusal) => {
+  // Where the agent asked this run to execute (an On-Prem fall-back to the cloud is always durable).
+  const surface = resolveCloudSurface(agent.runtimeSurface, pinnedHostId != null);
+  const refuseCloudStart = async ({ reason, message, planLimit }: CloudStartRefusal) => {
     await recordCloudToolEvent(db, {
       tenantId, cloudAgentRef: agent.ref, executionId: execution.id,
       toolName: 'runtime.route', category: 'planning', detail: { reason }, result: message,
@@ -633,13 +641,18 @@ export async function startDispatchedExecution(
     notifyExecutionSubscribers(execution.id, {
       type: 'done', executionId: execution.id, status: result.status, execution: result.toPlain(), ts: new Date().toISOString(),
     });
-    return { ...result.toPlain(), refusal: { reason, message } };
+    return { ...result.toPlain(), refusal: { reason, message, ...(planLimit ? { planLimit } : {}) } };
   };
   const checkCloudStart = async (): Promise<CloudStartRefusal | null> => {
     const refusal = await preflightDispatchEntitlements(env, db, {
       tenantId, submittedBy: (execution.toPlain() as { submittedBy?: string | null } | null)?.submittedBy, payload: effectivePayload, cloudAgentRef: agent.ref ?? null,
     });
     if (refusal) return refusal;
+    // A run that needs a shell with no container minutes (or credits) left is refused here, so the wall opens now.
+    const noShell = await shellRunStartRefusal(env, db, {
+      tenantId, executionId: execution.id, surface, title: taskRow.title, description: taskRow.description, payload: effectivePayload,
+    });
+    if (noShell) return noShell;
     if (repoRef) {
       const repo = await resolveTicketRepoContext(db, integrationCredentialSecret(env), tenantId, taskRow.id);
       if (repo.ok) {
@@ -701,7 +714,6 @@ export async function startDispatchedExecution(
   // GitHub Actions runner — as its sandbox; an On-Prem host (the client's machine,
   // reached via the AGENT_HOST_RELAY) runs the same engine natively. The plan decides
   // only what the run is charged (the cloud-run allowance below), never where it runs.
-  const surface = resolveCloudSurface(agent.runtimeSurface, pinnedHostId != null);
   const typeLabel = cloudAgentTypeLabel(surface);
 
   // Dispatch to an On-Prem host when one is explicitly pinned AND the agent's

@@ -301,7 +301,7 @@ Two fixed costs, about $14.50/mo together, are covered by the first two Pro subs
 | Storage: Neon at the data cap, plus R2 artifacts | 1 GB → $0.35, R2 10 GB → $0.15 | 1 GB/seat → $0.35, R2 → $0.15 | 50 MB, inside Neon Free |
 | Requests, DO, KV, logs (WebSockets hibernate, see §3.2) | $0.30 | $0.20 | $0 (included) |
 | Email | $0.20 | $0.10 | Inside 3k/mo free |
-| **Container minutes** (new meter) | 500 min → **$0.62** | 300 min/seat → **$0.37** | **0** (runs work without a shell) |
+| **Container minutes** (new meter) | 500 min → **$0.62** | 300 min/seat → **$0.37** | **0** (runs that need no shell still work; a run that needs one is refused with an upgrade or buy-credits offer) |
 | **AI credits** (new, replaces token, image and video unit counts; see §2.1) | 500 credits → at most **$1.50** of vendor cost | 450/seat → at most **$1.35** | Auto only (free vendor tiers) |
 | **Cost before fee** | $3.12 | $2.52/seat | $0 |
 | **Margin, yearly** | $3.49 of $12 → **70.9%** | $2.82 of $10 → **71.8%** (3 seats; higher with more) | — |
@@ -452,7 +452,7 @@ Because nothing runs on a clock, the product UI must stop promising it does:
 - **Containers stay, cheaper:**
   - `AgentContainerDO` `sleepAfter` goes from 20 min to **3 min**.
   - Cloud runs use a container **only when the run needs a shell**: tests, build or lint. Everything else stays on CloudRunnerDO with git-API tools.
-  - Shell minutes draw on `containerMinutesMonthlyPerSeat`.
+  - Shell minutes draw on `containerMinutesMonthlyPerSeat`, then on credits. A run that needs a shell with the minutes used and no credits is refused with `container_minutes_exhausted`, never run without a shell: dispatch answers 402 and opens the plan-limit wall (Upgrade or Buy credits); a run refused later in the runner fails with that code and its failure line offers the same wall.
 - **Managed AgentHost** moves to a new `ManagedAgentHostContainerDO` with `instance_type = "basic"` and idle sleep. It is its own class because instance type is set per class.
 - **WebSocket hibernation:** `AgentHostRelayDO`, `SessionRoomDO`, `CeremonyRoomDO` and `GuestRoomDO` move from `server.accept()` to `state.acceptWebSocket()`. A guard fails on `server.accept()` in any DO.
 - **Agent-host presence leaves Postgres:**

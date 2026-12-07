@@ -2306,6 +2306,10 @@
     "agreeAndEnable": "Acepto y habilito",
     "consentVersion": "Versión de consentimiento {version}"
   },
+  "runPlanLimit": {
+    "hint": "Esta ejecución se detuvo por un límite del plan.",
+    "action": "Ver opciones"
+  },
   "planLimitWall": {
     "onPlan": "Estás en el plan <strong>{plan}</strong>",
     "dismiss": "Ahora no",

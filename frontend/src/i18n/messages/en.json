@@ -2292,6 +2292,10 @@
     "agreeAndEnable": "I agree & enable",
     "consentVersion": "Consent version {version}"
   },
+  "runPlanLimit": {
+    "hint": "This run was stopped by a plan limit.",
+    "action": "See options"
+  },
   "planLimitWall": {
     "onPlan": "You're on the <strong>{plan}</strong> plan",
     "dismiss": "Not now",

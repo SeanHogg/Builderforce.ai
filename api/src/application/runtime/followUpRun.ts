@@ -166,6 +166,6 @@ export async function startFollowUpRun(
   const lostAdmission = admissionRefusalOf(dispatch);
   if (lostAdmission) return refusedByAdmission(lostAdmission);
   const refusal = cloudStartRefusalOf(dispatch);
-  if (refusal) return { kind: 'refused', ...refusal };
+  if (refusal) return { kind: 'refused', reason: refusal.reason, message: refusal.message, ...(refusal.planLimit ? { refusal: refusal.planLimit } : {}) };
   return { kind: 'started', executionId: execution.id, dispatch };
 }
