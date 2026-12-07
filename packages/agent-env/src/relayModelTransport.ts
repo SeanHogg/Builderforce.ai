@@ -1,0 +1,82 @@
+/**
+ * A `ModelTransport` over an OpenAI-compatible chat-completions relay: the launcher page's AI relay (`/__bf/ai`, the
+ * host attaching the signed-in session), or any host function that posts a body and returns the JSON answer. The
+ * environment's agents reach a model only through it, so no credential is ever in the page.
+ *
+ * It translates and nothing else: the row shapes are agent-loop's (`toOpenAiToolCall`, `readOpenAiToolCalls`), the
+ * agent's role rides the body as `role` (the gateway routes by it; no model id is named unless the policy pinned one),
+ * and a turn is priced by the ONE call-cost arithmetic (`@builderforce/spend-contract` over the release's price book,
+ * as the Brain prices its gateway calls) into `ModelUsage.pricedMc`. A turn whose model or usage is unknown is UNPRICED,
+ * never free.
+ */
+import { readOpenAiToolCalls, toOpenAiToolCall } from "@builderforce/agent-loop";
+import { priceForUsage, snapshotPriceBook, type PriceBook } from "@builderforce/model-catalog";
+import { computeCostMillicents } from "@builderforce/spend-contract";
+import type { ModelCompletion, ModelRequest, ModelTransport, ModelUsage, RunMessage } from "@builderforce/agent-run";
+
+export interface RelayModelTransportDeps {
+  /** Send one chat-completions body (not streamed) and return the parsed JSON answer. A transport failure throws. */
+  complete(body: Record<string, unknown>, signal?: AbortSignal): Promise<unknown>;
+  /** Prices for `pricedMc`. Default: the release's bundled snapshot. */
+  book?: PriceBook;
+}
+
+/** One transcript row on the wire. */
+export function toWireMessage(message: RunMessage): Record<string, unknown> {
+  if (message.role === "tool") return { role: "tool", tool_call_id: message.toolCallId ?? "", content: message.content };
+  if (message.role === "assistant" && message.toolCalls && message.toolCalls.length > 0) {
+    return { role: "assistant", content: message.content, tool_calls: message.toolCalls.map(toOpenAiToolCall) };
+  }
+  return { role: message.role, content: message.content };
+}
+
+/** The request as a chat-completions body. */
+export function toWireBody(request: ModelRequest): Record<string, unknown> {
+  return {
+    messages: request.messages.map(toWireMessage),
+    ...(request.model ? { model: request.model } : {}),
+    ...(request.role ? { role: request.role } : {}),
+    ...(request.tools && request.tools.length > 0 ? { tools: request.tools, ...(request.toolChoice ? { tool_choice: request.toolChoice } : {}) } : {}),
+    ...(request.maxTokens ? { max_tokens: request.maxTokens } : {}),
+    stream: false,
+  };
+}
+
+const count = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0);
+
+/** The answer's usage, priced when its model has a known price. */
+export function usageOf(answer: Record<string, unknown>, book: PriceBook): ModelUsage | undefined {
+  const usage = answer.usage as Record<string, unknown> | undefined;
+  if (!usage || typeof usage !== "object") return undefined;
+  const inputTokens = count(usage.prompt_tokens);
+  const outputTokens = count(usage.completion_tokens);
+  const cacheReadTokens = count((usage.prompt_tokens_details as Record<string, unknown> | undefined)?.cached_tokens);
+  const model = typeof answer.model === "string" ? answer.model : undefined;
+  const price = model ? priceForUsage(book, model, { promptTokens: inputTokens }) : undefined;
+  const pricedMc = price
+    ? computeCostMillicents({ prompt: price.input, completion: price.output }, { promptTokens: inputTokens, completionTokens: outputTokens, totalTokens: inputTokens + outputTokens, cacheReadTokens: Math.min(cacheReadTokens, inputTokens) })
+    : undefined;
+  return { inputTokens, outputTokens, ...(cacheReadTokens > 0 ? { cacheReadTokens } : {}), ...(pricedMc !== undefined ? { pricedMc } : {}) };
+}
+
+export function createRelayModelTransport(deps: RelayModelTransportDeps): ModelTransport {
+  const book = deps.book ?? snapshotPriceBook();
+  return {
+    async complete(request, signal): Promise<ModelCompletion> {
+      const answer = (await deps.complete(toWireBody(request), signal)) as Record<string, unknown> | undefined;
+      const choice = (Array.isArray(answer?.choices) ? answer.choices[0] : undefined) as Record<string, unknown> | undefined;
+      const message = (choice?.message ?? {}) as Record<string, unknown>;
+      if (!answer || !choice) throw new Error("The model relay answered without a choice.");
+      const toolCalls = readOpenAiToolCalls(message);
+      const usage = usageOf(answer, book);
+      return {
+        content: typeof message.content === "string" ? message.content : "",
+        ...(toolCalls.length > 0 ? { toolCalls } : {}),
+        ...(usage ? { usage } : {}),
+        ...(typeof answer.model === "string" ? { model: answer.model } : {}),
+        // An answer cut off at its token ceiling is the kernel's to recover (`TurnInterruption`).
+        ...(choice.finish_reason === "length" ? { interrupted: "truncated" as const } : {}),
+      };
+    },
+  };
+}

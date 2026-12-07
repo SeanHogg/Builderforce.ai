@@ -5,3 +5,4 @@ export * from "./agentsParticipant.js";
 export * from "./envContract.js";
 export * from "./envCapabilities.js";
 export * from "./createEnvAgentHost.js";
+export * from "./relayModelTransport.js";

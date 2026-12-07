@@ -212,7 +212,8 @@ export const FIXTURE_CONNECTOR: SourceConnector = {
   name: "Fixture",
   category: "fixture",
   capabilities: ["fetch"],
-  commercialUse: false,
+  // Invented data carries no terms of its own: the source's declared `usage.commercial` alone decides, as it would for the real one.
+  commercialUse: true,
   fixture: true,
   async fetch(params, cursor) {
     const declared = Array.isArray(params.items) ? params.items : [];

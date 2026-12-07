@@ -76,8 +76,8 @@ export interface EnvAgentHostDeps {
    * always-approve tools, lowered to `block` / `require-approval` gates. Default: none.
    */
   gates?(agent: EnvAgentDeclaration): RunPolicy["approvalGates"];
-  /** A spend meter shared by every run of this host (a workforce's daily ceiling): each run's USD cap reads and feeds it. Default: each run keeps its own. */
-  spend?: SpendMeter;
+  /** One run's spend meter (a workforce's daily ceiling, as what is left of it): the run's USD cap reads and feeds it. Default: each run keeps its own. */
+  spend?(agent: EnvAgentDeclaration, runId: string): SpendMeter;
   /** Tools the host runs itself for one agent's run (a workforce's bus, shared memory, sources), already narrowed to its allowlist. Default: none. */
   extensions?(agent: EnvAgentDeclaration, runId: string): ToolExtension | undefined;
   /** A fresh run id. Default `crypto.randomUUID()`. */
@@ -209,7 +209,7 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
       const ports: RunPorts = {
         model: deps.model,
         ...(extensions ? { extensions } : {}),
-        ...(deps.spend ? { spend: deps.spend } : {}),
+        ...(deps.spend ? { spend: deps.spend(agent, runId) } : {}),
         capabilities,
         platform,
         store: redactingStore(deps.store(runId, agent)),
