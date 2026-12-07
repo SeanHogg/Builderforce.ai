@@ -11,12 +11,12 @@ import { buildGalleryCards, groupGalleryCards, type GalleryCard } from '@/compon
 import { useBoardConnectionStatusLabel } from '@/components/integrations/useBoardConnectionStatusLabel';
 import { btnPrimary, btnSubtle } from '@/components/integrations/integrationStyles';
 import {
-  boardConnectionsApi,
   integrationsApi,
   type BoardProviderMeta,
   type BoardConnection,
   type IntegrationCredential,
 } from '@/lib/builderforceApi';
+import { boardConnectionsApi } from '@/lib/boardConnectionsApi';
 import { loadBoardProviders, useConnectableCatalog } from '@/lib/connectableCatalog';
 import { getStoredTenant } from '@/lib/auth';
 import { useConsumption } from '@/lib/useConsumption';

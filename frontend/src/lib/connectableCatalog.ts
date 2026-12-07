@@ -19,7 +19,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { apiRequest } from './apiClient';
-import { boardConnectionsApi, type BoardProviderMeta } from './builderforceApi';
+import { type BoardProviderMeta } from './builderforceApi';
+import { boardConnectionsApi } from './boardConnectionsApi';
 import { getOrSetClientCached } from '@/infrastructure/http/readThrough';
 
 /** One credential input. `key` is also the i18n id: `integrationCredentials.fields.<key>`. */

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { boardConnectionsApi, type BoardProviderMeta, type BoardConnection } from '@/lib/builderforceApi';
+import { type BoardProviderMeta, type BoardConnection } from '@/lib/builderforceApi';
+import { boardConnectionsApi } from '@/lib/boardConnectionsApi';
 
 /**
  * Onboarding step: connect a ticketing / work-tracking system (Jira, Monday,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MigrationWizard } from '@/components/integrations/MigrationWizard';
-import { boardConnectionsApi, integrationsApi, type BoardProviderMeta, type IntegrationCredential } from '@/lib/builderforceApi';
+import { integrationsApi, type BoardProviderMeta, type IntegrationCredential } from '@/lib/builderforceApi';
+import { boardConnectionsApi } from '@/lib/boardConnectionsApi';
 
 /**
  * App-wide host for the Brain-driven migration panel. The Brain (docked on the

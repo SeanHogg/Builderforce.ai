@@ -4,12 +4,12 @@ import { useConfirm } from '@/components/ConfirmProvider';
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  boardConnectionsApi,
   integrationsApi,
   type BoardConnection,
   type BoardProviderMeta,
   type IntegrationCredential,
 } from '@/lib/builderforceApi';
+import { boardConnectionsApi } from '@/lib/boardConnectionsApi';
 import { useBoardProviders } from '@/lib/connectableCatalog';
 import { useFormat } from "@/i18n/useFormat";
 import { faultMessage } from '@/lib/apiClient';

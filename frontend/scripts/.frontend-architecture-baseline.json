@@ -14,17 +14,17 @@
     "components/ObservabilityContent.tsx": 1027,
     "components/ProviderKeysSettings.tsx": 1333,
     "components/TaskMgmtContent.tsx": 2657,
-    "components/agent/AgentExecutionPanel.tsx": 953,
+    "components/agent/AgentExecutionPanel.tsx": 948,
     "components/creation-canvas/CreationCanvas.tsx": 907,
     "components/manager/ManagerContent.tsx": 976,
-    "components/reliability/MonitoringSections.tsx": 954,
+    "components/reliability/MonitoringSections.tsx": 953,
     "components/workforce/WorkforceAgents.tsx": 803,
     "lib/adminApi.ts": 1594,
-    "lib/builderforceApi.ts": 9451,
+    "lib/builderforceApi.ts": 9427,
     "lib/founderObjects.ts": 1596,
     "lib/founderOpsApi.ts": 823,
     "lib/managerDiagnostics.ts": 1877,
-    "lib/structured-data.ts": 932
+    "lib/structured-data.ts": 928
   },
   "importCycles": []
 }

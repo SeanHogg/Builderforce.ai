@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntegrationsGallery } from './IntegrationsGallery';
 import * as api from '@/lib/builderforceApi';
+import { boardConnectionsApi } from '@/lib/boardConnectionsApi';
 import type { BoardConnection, BoardProviderMeta, IntegrationCredential } from '@/lib/builderforceApi';
 
 vi.mock('@/lib/useConsumption', () => ({ useConsumption: () => null }));
@@ -34,7 +35,7 @@ const connection = (id: string, provider: string): BoardConnection => ({
 });
 
 function mockGallery(credentials: IntegrationCredential[]) {
-  vi.spyOn(api.boardConnectionsApi, 'providers').mockResolvedValue([jira]);
+  vi.spyOn(boardConnectionsApi, 'providers').mockResolvedValue([jira]);
   vi.spyOn(api.integrationsApi, 'list').mockResolvedValue(credentials);
 }
 
@@ -54,12 +55,12 @@ describe('IntegrationsGallery — connect/disconnect on the card', () => {
 
   it('deletes the credentials AND the connections polling with them', async () => {
     mockGallery([credential('c1'), credential('c2')]);
-    vi.spyOn(api.boardConnectionsApi, 'list').mockResolvedValue([
+    vi.spyOn(boardConnectionsApi, 'list').mockResolvedValue([
       connection('bc1', 'jira'),
       // A different provider's connection must survive — disconnecting Jira is not a purge.
       connection('bc2', 'github'),
     ]);
-    const removeConnection = vi.spyOn(api.boardConnectionsApi, 'remove').mockResolvedValue(undefined as never);
+    const removeConnection = vi.spyOn(boardConnectionsApi, 'remove').mockResolvedValue(undefined as never);
     const removeCredential = vi.spyOn(api.integrationsApi, 'remove').mockResolvedValue({ deleted: true });
 
     render(<IntegrationsGallery />);
