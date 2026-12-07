@@ -49,8 +49,8 @@ export function createOperationsRoutes(): Hono<HonoEnv> {
   router.use('*', superAdminMiddleware);
 
   router.get('/', async (c) => {
-    const { env, db } = adminScope(c);
-    return c.json(await buildOperationsOverview(env, db));
+    const { env } = adminScope(c);
+    return c.json(await buildOperationsOverview(env));
   });
 
   // Registered before `/:key` so the static path wins the match.
@@ -63,10 +63,10 @@ export function createOperationsRoutes(): Hono<HonoEnv> {
     const key = c.req.param('key');
     const body = await parseOptionalBody(c, EnabledBody);
     if (typeof body.enabled !== 'boolean') return c.json({ error: 'enabled must be a boolean.' }, 400);
-    const { env, db, audit } = adminScope(c);
+    const { env, audit } = adminScope(c);
     let view;
     try {
-      view = await setOperationEnabled(env, db, key, body.enabled);
+      view = await setOperationEnabled(env, key, body.enabled);
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : 'Could not persist the operation switch.' }, 503);
     }

@@ -45,8 +45,11 @@ export interface OperationContext {
   controls?: Readonly<Record<string, boolean>>;
   /** The ONE per-tenant dispatch ceiling for this run, shared by every operation that can start a billable run. */
   budget: TickDispatchBudget;
-  /** Run-time parameters from a caller that is itself an operation (storage pressure re-runs `retention` at compressed windows). */
-  params?: { pressure?: number; noteIds?: string[] };
+  /**
+   * Run-time parameters from a caller that is itself an operation (storage pressure re-runs `retention`
+   * at compressed windows), or a tenant-scoped "Sync now" (`tenantId`: the run touches one tenant only).
+   */
+  params?: { pressure?: number; noteIds?: string[]; tenantId?: number };
   /** The operation's own `batchSize` (rows per pass), from its definition; undefined when it declares none. */
   batchSize?: number;
 }

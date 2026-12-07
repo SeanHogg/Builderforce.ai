@@ -114,8 +114,8 @@ describe('buildPriceModel (subscriptions)', () => {
 
 describe('buildPriceModel (gateway)', () => {
   const rows = [
-    rowOf({ key: 'tokenFee', unit: 'markup-percent', markupPercent: 5, markupBasis: 'tokens' }),
-    rowOf({ key: 'topUp', unit: 'markup-percent', markupPercent: 6, markupBasis: 'credit-purchases' }),
+    rowOf({ key: 'tokenFee', unit: 'markup-percent', markupPercent: 5, markupBasis: 'tokens', freeAllowance: { amount: 7, basis: 'usd-month' } }),
+    rowOf({ key: 'topUp', unit: 'markup-percent', markupPercent: 6, markupBasis: 'credit-purchases', freeAllowance: { amount: 41, basis: 'free-model-requests-day' } }),
     rowOf({ key: 'free', unit: 'markup-percent', markupPercent: 0, markupBasis: 'tokens' }),
     rowOf({ key: 'quote', unit: 'requests', includedNote: 'Custom only.' }),
     rowOf({ key: 'sub', unit: 'requests', entryMonthlyUsd: 52 }),
@@ -140,6 +140,16 @@ describe('buildPriceModel (gateway)', () => {
     expect(token[2]!.missing).toBeFalsy();
     expect(topUp[2]!.text).toContain('6%');
     expect(token[3]!.text).toBe(t('noFee'));
+  });
+
+  it("shows each vendor's free allowance in its own unit, and Builderforce's from the price card", () => {
+    const free = cellsOf(model, 'freeAllowance')!;
+    expect(free[0]!.text).toBe(t('noFreeCredit'));
+    expect(free[0]!.note).toContain('3');
+    expect(free[1]!.text).toBe(t('freeAllowance.usd-month', { amount: '$7' }));
+    expect(free[1]!.source?.href).toBe('https://example.com/tokenFee');
+    expect(free[2]!.text).toBe(t('freeAllowance.free-model-requests-day', { amount: '41' }));
+    expect(free[3]!.missing).toBe(true);
   });
 
   it('shows a custom quote as terms and a subscription as a monthly price', () => {

@@ -16,7 +16,8 @@ import { claimGuestRoom } from '../../application/guest/guestRoomClient';
 import { rateLimitMiddleware } from '../middleware/rateLimitMiddleware';
 import { idempotentReplay } from '../middleware/idempotentReplay';
 import { fetchWebDocumentCached } from '../../application/web/webFetch';
-import { recordOutboundFetch, enforceOutboundFetchCap } from '../../application/web/outboundFetchLedger';
+import { recordOutboundFetch, enforceOutboundFetchCap, outboundFetchRefusal } from '../../application/web/outboundFetchLedger';
+import { planLimitRefusal } from '../middleware/planLimitRefusal';
 import { agentHosts, users } from '../../infrastructure/database/schema';
 import { recordActivity, resolveActorFromContext } from '../../application/activity/activityLog';
 import { ChatTicketService } from '../../application/brain/ChatTicketService';
@@ -715,19 +716,14 @@ export function createBrainRoutes(brainService: BrainService, db: Db): Hono<Hono
   // Abuse controls (this is a tenant-authed but otherwise-arbitrary outbound GET
   // proxy): a per-tenant sliding-window rate limit (reuses rateLimitMiddleware)
   // caps burst, and a monthly consumption meter (outbound_fetches) caps sustained
-  // volume — graceful backpressure, refused with 429 once over the allowance.
+  // volume — a plan allowance, so it is refused with the shared 402 (`outbound_fetches_cap_reached`).
   router.post('/fetch-url', rateLimitMiddleware, async (c) => {
     const tenantId = c.get('tenantId') as number;
     const { url } = await parseOptionalBody(c, FetchUrlBody);
     if (!url || typeof url !== 'string') return c.json({ error: 'A url is required' }, 400);
 
-    const cap = await enforceOutboundFetchCap(db, tenantId, c.env as Env);
-    if (!cap.allowed) {
-      return c.json(
-        { error: 'Monthly outbound-fetch allowance reached for your plan.', used: cap.used, limit: cap.limit },
-        429,
-      );
-    }
+    const refusal = outboundFetchRefusal(await enforceOutboundFetchCap(db, tenantId, c.env as Env));
+    if (refusal) return planLimitRefusal(c, refusal);
 
     let result;
     try {

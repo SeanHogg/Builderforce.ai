@@ -43,6 +43,18 @@ describe('resolvePriceScope', () => {
     expect(keys).toContain('windsurf');
   });
 
+  it('compares several named vendors of one arena, by key or slug, in registry order', () => {
+    const scope = resolvePriceScope({ competitor: ['windsurf', 'cursor'] })!;
+    expect(scope.arena).toBe('agentic');
+    expect(scope.columns.map((c) => c.key)).toEqual(['cursor', 'windsurf']);
+    expect(resolvePriceScope({ competitor: ['claude-code', 'cursor'] })!.columns.map((c) => c.key)).toEqual(['cursor', 'claudeCode']);
+  });
+
+  it('is null when a listed vendor is unknown or belongs to another arena', () => {
+    expect(resolvePriceScope({ competitor: ['cursor', 'nope'] })).toBeNull();
+    expect(resolvePriceScope({ competitor: ['cursor', 'lovable'] })).toBeNull();
+  });
+
   it('is null for an unknown arena or vendor, and for a vendor with no researched price', () => {
     expect(resolvePriceScope({ arena: 'nope' })).toBeNull();
     expect(resolvePriceScope({ competitor: 'nope' })).toBeNull();
@@ -113,10 +125,11 @@ describe('parsePriceTable', () => {
     expect(parsePriceTable('{"arena":"builders"}')).toEqual({ arena: 'builders', competitor: undefined });
     expect(parsePriceTable('{"competitor":"lovable"}')).toEqual({ arena: undefined, competitor: 'lovable' });
     expect(parsePriceTable('{"arena":"gateway","competitor":"requesty"}')).toEqual({ arena: 'gateway', competitor: 'requesty' });
+    expect(parsePriceTable('{"competitor":["cursor","windsurf"]}')).toEqual({ arena: undefined, competitor: ['cursor', 'windsurf'] });
   });
 
   it('rejects anything that would render an empty table', () => {
-    for (const bad of ['', 'not json', '[]', '"x"', '{}', '{"arena":4}', '{"arena":"unknown"}', '{"competitor":"openhands"}']) {
+    for (const bad of ['', 'not json', '[]', '"x"', '{}', '{"arena":4}', '{"arena":"unknown"}', '{"competitor":"openhands"}', '{"competitor":[]}', '{"competitor":["cursor",4]}']) {
       expect(parsePriceTable(bad), bad).toBeNull();
     }
   });

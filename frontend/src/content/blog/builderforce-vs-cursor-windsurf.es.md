@@ -18,7 +18,7 @@ Elige un editor nativo de IA cuando la ergonomía del editor sea el trabajo prin
 ## Precio
 
 ```bf-price-table
-{"competitor":"cursor"}
+{"competitor":["cursor","windsurf"]}
 ```
 
 [Abrir la página de criterios →](/compare/cursor) · [Ver la evidencia del flujo de trabajo →](/product#workflow-proof)

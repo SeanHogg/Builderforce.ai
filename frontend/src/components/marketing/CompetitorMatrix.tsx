@@ -1,7 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { BRAND } from '@/lib/content/brand';
-import { COMPARE_ARENAS, DEFAULT_COMPARE_ARENA, matrixColumns } from '@/lib/content/compare';
-import { withSharedCells } from '@/lib/content/compareMatrixCells';
+import { COMPARE_ARENAS, DEFAULT_COMPARE_ARENA } from '@/lib/content/compare';
 import ComparePricing from '@/components/comparePricing/ComparePricing';
 
 /**
@@ -155,7 +154,7 @@ export default async function CompetitorMatrix({
   // catalog without the block renders nothing rather than an empty table shell.
   // A vendor that is only priced (no capability cells) has no matrix column, and
   // its leaf page shows the Pricing section alone.
-  const columns = (spec ? matrixColumns(spec) : []).filter((column) => !only || column.key === only);
+  const columns = (spec?.competitors ?? []).filter((column) => !only || column.key === only);
 
   return (
     <>
@@ -170,7 +169,7 @@ export default async function CompetitorMatrix({
           featureHeader={t('compare.capabilityHeader')}
           us={{ key: 'builderforce', label: BRAND.name }}
           columns={columns.map((column) => ({ key: column.key, label: t(`compare.competitorLabels.${column.key}`) }))}
-          categories={withSharedCells(categories, columns)}
+          categories={categories}
         />
       )}
       {/* The Pricing category of every arena that has researched prices: ONE

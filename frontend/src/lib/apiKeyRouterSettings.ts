@@ -1,5 +1,5 @@
 import type { TenantApiKeyRouterSettings } from './builderforceApi';
-import { dollarsToCents } from './apiTopUpAmount';
+import { centsToDollarsInput, dollarsToCents } from './apiTopUpAmount';
 
 /**
  * Per-key router settings as the form holds them (strings) and as the API takes them (numbers).
@@ -18,7 +18,7 @@ export function routerInputsFrom(settings: TenantApiKeyRouterSettings | null | u
   if (!settings) return EMPTY_ROUTER_INPUTS;
   return {
     baseline: settings.defaultBaseline ?? '',
-    budget: settings.monthlyBudgetCents == null ? '' : (settings.monthlyBudgetCents / 100).toFixed(2),
+    budget: centsToDollarsInput(settings.monthlyBudgetCents),
     rpm: settings.rpm == null ? '' : String(settings.rpm),
   };
 }

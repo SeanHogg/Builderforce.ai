@@ -117,6 +117,7 @@ export {
 } from './runBudget.js';
 export { PLAN_TIERS, isPaidPlan, isPlanTier, type PlanTier } from './plan.js';
 export {
+  API_TOP_UP_PATH,
   PLAN_LIMIT_CODES,
   buildPlanLimitRefusal,
   isPlanLimitCode,

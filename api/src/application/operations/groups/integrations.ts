@@ -168,7 +168,7 @@ export const INTEGRATIONS_OPERATIONS: readonly OperationDef[] = [
   {
     key: 'board-sync', group: 'integrations', mode: 'event', triggeredBy: 'api/src/presentation/routes/boardWebhookRoutes.ts', minIntervalMs: EVENT_MIN_INTERVAL_MS,
     description: 'Poll due external board connections and drain their reverse-sync outbox (provider webhook and "Sync now").',
-    run: async ({ env }) => tally(await runBoardSyncSweep(env), ['due', 'synced', 'drained', 'errors']),
+    run: async ({ env, params }) => tally(await runBoardSyncSweep(env, { tenantId: params?.tenantId }), ['due', 'synced', 'drained', 'errors']),
   },
 
   // ── lazy: a "Check now", a client poll while the settings page is open, or the next use ───

@@ -31,6 +31,7 @@ import { webhookSubscriptions, webhookDeliveries } from '../../infrastructure/da
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { hmacHex } from '../../infrastructure/crypto/hmac';
 import { indicatorsBound, signalPendingWork, signalPendingWorkIfDueWithin, type WorkIndicatorEnv } from '../operations/workIndicators';
+import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient';
 
 /**
  * Events an integrator may subscribe to.
@@ -116,7 +117,7 @@ export const WEBHOOK_SIGNALLED_ATTEMPTS = 2;
 export function webhookRetryDelaySec(attempts: number): number {
   const BASE_SEC = 300;
   const MAX_SEC = 6 * 60 * 60;
-  return Math.min(BASE_SEC * 2 ** Math.max(0, attempts - 1), MAX_SEC);
+  return exponentialBackoffMs(attempts - 1, { baseMs: BASE_SEC, capMs: MAX_SEC });
 }
 
 /** Extract a short, safe error string for the `last_error` audit column. */

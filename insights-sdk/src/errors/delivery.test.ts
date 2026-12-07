@@ -82,6 +82,20 @@ describe('error batch delivery', () => {
     client.close();
   });
 
+  it('regression: a 402 error_events_cap_reached is a quota stop — dropped, never retried or backed off', async () => {
+    // The monthly cap used to answer 429, which the transport waited out and retried; it is a plan
+    // limit (402), and repeating a batch the plan refuses changes nothing until the month turns.
+    const fetchFn = scripted([reply(402)]);
+    const client = new QualityClient({ ...base, fetchFn: fetchFn as never });
+    client.captureMessage('over the cap');
+    await vi.advanceTimersByTimeAsync(0);
+    const done = client.flush();
+    await vi.advanceTimersByTimeAsync(120_000);
+    await done;
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    client.close();
+  });
+
   it('drops a batch the ingest refuses outright, without retrying it', async () => {
     const fetchFn = scripted([reply(400)]);
     const client = new QualityClient({ ...base, fetchFn: fetchFn as never });

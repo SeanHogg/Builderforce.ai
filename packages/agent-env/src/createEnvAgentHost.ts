@@ -21,8 +21,10 @@ import {
   type RunPolicy,
   type RunPorts,
   type RunStore,
+  type SpendMeter,
   type SteerInput,
   type SteeringSource,
+  type ToolExtension,
 } from "@builderforce/agent-run";
 import { redactDeep } from "@builderforce/secret-redaction";
 import { createEnvCapabilities } from "./envCapabilities.js";
@@ -62,11 +64,22 @@ export interface EnvAgentHostDeps {
   /** Where one run's state lives. */
   store(runId: string, agent: EnvAgentDeclaration): RunStore;
   human: HumanChannel;
+  /** One run's own human channel (an approval names the agent that asked); absent: `human` serves every run. */
+  humanFor?(agent: EnvAgentDeclaration, runId: string): HumanChannel;
   context: ContextSource;
   /** Where every run's (redacted, correlated) events go, beside each run's own stream. */
   events?: EventSink;
   /** The host's catalog services; an agent sees only the capabilities its allowlist names. */
   catalog?: CapabilityProvider;
+  /**
+   * The governance gates one agent's runs are judged by (`RunPolicy.approvalGates`): a workforce's autonomy mode and its
+   * always-approve tools, lowered to `block` / `require-approval` gates. Default: none.
+   */
+  gates?(agent: EnvAgentDeclaration): RunPolicy["approvalGates"];
+  /** A spend meter shared by every run of this host (a workforce's daily ceiling): each run's USD cap reads and feeds it. Default: each run keeps its own. */
+  spend?: SpendMeter;
+  /** Tools the host runs itself for one agent's run (a workforce's bus, shared memory, sources), already narrowed to its allowlist. Default: none. */
+  extensions?(agent: EnvAgentDeclaration, runId: string): ToolExtension | undefined;
   /** A fresh run id. Default `crypto.randomUUID()`. */
   newRunId?: () => string;
   /** Clock, for tests. Default `Date.now`. */
@@ -144,7 +157,7 @@ function validateDeclaration(agent: EnvAgentDeclaration): void {
 }
 
 /** The policy DATA of one agent's run: its role and budgets, read off its declaration. */
-function agentPolicy(agent: EnvAgentDeclaration): RunPolicy {
+function agentPolicy(agent: EnvAgentDeclaration, gates: RunPolicy["approvalGates"]): RunPolicy {
   return {
     entryPoint: ENV_AGENT_ENTRY_POINT,
     toolScope: "subagent",
@@ -153,7 +166,7 @@ function agentPolicy(agent: EnvAgentDeclaration): RunPolicy {
     budgets: { ...agent.budget },
     inference: "hybrid",
     verify: "none",
-    approvalGates: [],
+    approvalGates: [...gates],
     delegation: NO_DELEGATION,
   };
 }
@@ -192,19 +205,22 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
       const { capabilities, platform, brief } = createEnvCapabilities({ port: deps.environment(agent), allowlist: agent.tools, runId, ...(deps.catalog ? { catalog: deps.catalog } : {}) });
       const steering = steeringQueue();
       const abort = new AbortController();
+      const extensions = deps.extensions?.(agent, runId);
       const ports: RunPorts = {
         model: deps.model,
+        ...(extensions ? { extensions } : {}),
+        ...(deps.spend ? { spend: deps.spend } : {}),
         capabilities,
         platform,
         store: redactingStore(deps.store(runId, agent)),
         events,
-        human: deps.human,
+        human: deps.humanFor?.(agent, runId) ?? deps.human,
         steering,
         context: deps.context,
       };
       const outcome = openRun({
         task: { runId, prompt: input.task, agentName: agent.id, persona: [agent.instructions, brief].filter(Boolean).join(PERSONA_SEPARATOR), dispatch: { source: "manual" } },
-        policy: agentPolicy(agent),
+        policy: agentPolicy(agent, deps.gates?.(agent) ?? []),
         ports,
         signal: abort.signal,
       });

@@ -46,7 +46,9 @@ export {
   priceBookFromPrices,
   priceForUsage,
   tieredPriceOf,
+  withoutRoutePrefix,
   type PriceBook,
+  type RoutePrefix,
 } from './priceBook.js';
 export { snapshotPriceBook } from './snapshotPriceBook.js';
 export { nativeModelId } from './modelId.js';

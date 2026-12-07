@@ -16,6 +16,16 @@ export type PricingUnit = (typeof PRICING_UNITS)[number];
 /** What a gateway's `markupPercent` is charged on. */
 export type MarkupBasis = 'tokens' | 'credit-purchases' | 'unified-credits';
 
+/** What a gateway's free allowance is counted in. The catalog carries one line for each (`compare.pricing.freeAllowance.<basis>`). */
+export const FREE_ALLOWANCE_BASES = ['usd-month', 'free-model-requests-day'] as const;
+export type FreeAllowanceBasis = (typeof FREE_ALLOWANCE_BASES)[number];
+
+/** What a gateway gives away before it charges: dollars of usage a month, or requests to its free models a day. */
+export interface FreeAllowance {
+  amount: number;
+  basis: FreeAllowanceBasis;
+}
+
 export interface CompetitorPricingRow {
   /** The vendor's comparison column key (`COMPARE_ARENAS`). */
   key: string;
@@ -30,6 +40,8 @@ export interface CompetitorPricingRow {
   markupPercent?: number;
   /** Says which gateway row `markupPercent` belongs to. */
   markupBasis?: MarkupBasis;
+  /** A gateway's free allowance, when its pricing page states one. */
+  freeAllowance?: FreeAllowance;
   /** The vendor's pricing page. */
   source: string;
   /** ISO calendar date the price was read. */

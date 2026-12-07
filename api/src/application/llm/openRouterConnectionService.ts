@@ -32,6 +32,7 @@
  */
 
 import { and, asc, eq, sql } from 'drizzle-orm';
+import { withoutRoutePrefix } from '@builderforce/model-catalog';
 import type { HonoEnv } from '../../env';
 import { buildDatabase } from '../../infrastructure/database/connection';
 import { resolveUsageDatabase, usageRequestCountSql } from './usageLedger';
@@ -82,7 +83,7 @@ export function connectionModelRef(bareModelId: string): string {
 
 /** Strip the `openrouter/` prefix back off — the id OpenRouter itself expects. */
 export function bareModelId(ref: string): string {
-  return ref.startsWith('openrouter/') ? ref.slice('openrouter/'.length) : ref;
+  return withoutRoutePrefix(ref, 'openrouter/') ?? ref;
 }
 
 /**

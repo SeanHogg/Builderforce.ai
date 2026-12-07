@@ -65,7 +65,7 @@ export async function buildUsageAttribution(db: Db, tenantId: number, windowStar
   // Every figure is one call into THE usage query use case; this module only names
   // the ids those breakdowns return. Requests are SUM(calls) there — this page used
   // COUNT(*), which under-reported every day the grain rollup had folded.
-  const [byKind, perModel, perAgentHost, byProject, byUser, byMemberRef, byTask, totalRow] = await Promise.all([
+  const [byKind, perModel, perAgentHost, byProject, byUser, byMemberRef, byTask, totalRow, byCostSource] = await Promise.all([
     readUsageBreakdown(db, f, 'kind', { orderBy: 'tokens' }),
     readUsageBreakdown(db, f, 'model', { orderBy: 'tokens', limit: 50 }),
     readUsageBreakdown(db, f, 'agentHost', { orderBy: 'tokens', limit: 50 }),
@@ -79,6 +79,9 @@ export async function buildUsageAttribution(db: Db, tenantId: number, windowStar
     readUsageBreakdown(db, f, 'memberRef'),
     readUsageBreakdown(db, f, 'task'),
     readUsageTotals(db, f),
+    // How the window's costs were arrived at, so the page can say whether its figures are what a
+    // vendor billed or a catalog estimate. BYO rows carry no platform cost and no source.
+    readUsageBreakdown(db, f, 'costSource', { orderBy: 'requests', skipNull: true }),
   ]);
 
   const projectIds = byProject.flatMap((r) => (r.projectId == null ? [] : [r.projectId]));
@@ -191,6 +194,11 @@ export async function buildUsageAttribution(db: Db, tenantId: number, windowStar
       requests: Number(k.requests ?? 0),
       estimatedCostUsd: mcToUsd(k.costMc),
     })).sort((a, b) => b.totalTokens - a.totalTokens),
+    byCostSource: byCostSource.map((c) => ({
+      costSource: c.costSource,
+      requests: Number(c.requests ?? 0),
+      costUsd: mcToUsd(c.costMc),
+    })),
     perModel: perModel.map((m) => ({
       model: m.model,
       totalTokens: Number(m.totalTokens ?? 0),

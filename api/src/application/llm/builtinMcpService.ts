@@ -3466,12 +3466,7 @@ const CATALOG: BuiltinTool[] = [
     description: 'Pull the items for every non-skipped project into staging so they can be reviewed before import.',
     parameters: obj({ id: S }, ['id']),
     run: async (ctx, a) => {
-      const env = requireEnv(ctx);
-      const svc = new MigrationService(createMigrationStore(ctx.db, ctx.env));
-      const detail = await svc.getDetail(str(a.id), ctx.tenantId);
-      if (!detail) throw new Error('Migration run not found');
-      const factory = await buildMigrationProviderFactory(ctx.db, env, ctx.tenantId, detail.run.provider, detail.run.credentialId);
-      if (!factory) throw new Error('Could not load integration credentials');
+      const { svc, factory } = await migrationRunProvider(ctx, str(a.id));
       return svc.stageItems(str(a.id), ctx.tenantId, factory);
     },
   },
@@ -3480,12 +3475,7 @@ const CATALOG: BuiltinTool[] = [
     description: 'Promote staged data into real projects/tasks/members and optional sync connections. Created artifacts retain run lineage and can be rolled back.',
     parameters: obj({ id: S }, ['id']),
     run: async (ctx, a) => {
-      const env = requireEnv(ctx);
-      const svc = new MigrationService(createMigrationStore(ctx.db, ctx.env));
-      const detail = await svc.getDetail(str(a.id), ctx.tenantId);
-      if (!detail) throw new Error('Migration run not found');
-      const factory = await buildMigrationProviderFactory(ctx.db, env, ctx.tenantId, detail.run.provider, detail.run.credentialId);
-      if (!factory) throw new Error('Could not load integration credentials');
+      const { svc, factory } = await migrationRunProvider(ctx, str(a.id));
       return svc.commit(str(a.id), ctx.tenantId, factory);
     },
   },
@@ -4214,6 +4204,17 @@ const CATALOG: BuiltinTool[] = [
   ...ROADMAP_ALIGNMENT_TOOLS,
 ];
 
+
+/** A migration run's service and the provider factory its stored credential builds; throws when either is missing. */
+async function migrationRunProvider(ctx: BuiltinCtx, runId: string) {
+  const env = requireEnv(ctx);
+  const svc = new MigrationService(createMigrationStore(ctx.db, ctx.env));
+  const detail = await svc.getDetail(runId, ctx.tenantId);
+  if (!detail) throw new Error('Migration run not found');
+  const factory = await buildMigrationProviderFactory(ctx.db, env, ctx.tenantId, detail.run.provider, detail.run.credentialId);
+  if (!factory) throw new Error('Could not load integration credentials');
+  return { svc, factory };
+}
 
 /** Persist an integration credential's connectivity-test result. */
 async function markTested(ctx: BuiltinCtx, credentialId: string, ok: boolean): Promise<void> {

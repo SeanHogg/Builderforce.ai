@@ -6,12 +6,13 @@ import { BRAND } from '@/lib/content/brand';
 import { useFormat } from '@/i18n/useFormat';
 import { formatCalendarDate } from '@/lib/calendarDate';
 import { buildPriceModel, type PriceTranslate } from '@/lib/comparePricing/priceModel';
+import type { PriceScopeInput } from '@/lib/comparePricing/priceScope';
 import { useComparePricing } from '@/lib/comparePricing/useComparePricing';
 import ComparePriceTable from './ComparePriceTable';
 
 /**
  * THE drop-in price comparison: Builderforce against the priced vendors of one
- * arena (`arena`), or against one vendor (`competitor`). A leaf page, an arena
+ * arena (`arena`), or against one or more of its vendors (`competitor`). A leaf page, an arena
  * tab, the `/pricing` "How we compare" strip and a blog post's `bf-price-table`
  * block all mount exactly this, with nothing between them to edit.
  *
@@ -20,7 +21,7 @@ import ComparePriceTable from './ComparePriceTable';
  * public pricing documents (`useComparePricing`); competitor cells come from the
  * bundled, source-stamped `competitorPricing.json`.
  */
-export default function ComparePricing({ arena, competitor }: { arena?: string; competitor?: string }) {
+export default function ComparePricing({ arena, competitor }: PriceScopeInput) {
   const headingId = `cp-heading-${useId()}`;
   const t = useTranslations('compare.pricing');
   const fmt = useFormat();

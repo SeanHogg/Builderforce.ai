@@ -18,7 +18,7 @@ Wählen Sie einen KI-nativen Editor, wenn die Ergonomie im Editor die Hauptaufga
 ## Preis
 
 ```bf-price-table
-{"competitor":"cursor"}
+{"competitor":["cursor","windsurf"]}
 ```
 
 [Zur Kriterienseite →](/compare/cursor) · [Die Workflow-Belege ansehen →](/product#workflow-proof)

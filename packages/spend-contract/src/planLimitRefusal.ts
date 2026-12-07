@@ -30,10 +30,18 @@ export const PLAN_LIMIT_CODES = [
   'daily_token_limit_reached',
   /** A seat's owner-set monthly spend cap is reached; it resets at `resetsAt`. */
   'seat_spend_cap_reached',
+  /** The workspace's monthly error-event allowance is used; new error ingest stops until `resetsAt`. */
+  'error_events_cap_reached',
+  /** A live canvas already has the plan's number of realtime editors; this editor reopens as view-only. */
+  'realtime_editor_limit_reached',
+  /** The workspace's monthly outbound-fetch allowance (the Brain's `/fetch-url`) is used; it resets at `resetsAt`. */
+  'outbound_fetches_cap_reached',
+  /** The workspace's monthly feedback-submission allowance is used; new submissions stop until `resetsAt`. */
+  'feedback_submissions_cap_reached',
 ] as const;
 export type PlanLimitCode = (typeof PLAN_LIMIT_CODES)[number];
 
-export type PlanLimitUnit = 'credits' | 'minutes' | 'bytes' | 'requests' | 'usd_cents' | 'tokens';
+export type PlanLimitUnit = 'credits' | 'minutes' | 'bytes' | 'requests' | 'usd_cents' | 'tokens' | 'events' | 'editors';
 export type PlanLimitAction = 'upgrade' | 'buy_credits' | 'top_up_api' | 'manage_storage';
 
 export interface PlanLimitRefusal {
@@ -48,7 +56,15 @@ export interface PlanLimitRefusal {
   /** ISO instant a window or period resets. */
   resetsAt?: string;
   actions: PlanLimitAction[];
+  /**
+   * Absolute URL of the page that answers `top_up_api` — set on `api_balance_exhausted`, so an API
+   * client that is not the web app (a script, an SDK) can show the person where to top up.
+   */
+  topUpUrl?: string;
 }
+
+/** The app path where an API balance is topped up — the web wall's `top_up_api` button and the 402's `topUpUrl`. */
+export const API_TOP_UP_PATH = '/settings/api-keys';
 
 /** True when `raw` names one of the {@link PLAN_LIMIT_CODES}. */
 export function isPlanLimitCode(raw: unknown): raw is PlanLimitCode {

@@ -26,7 +26,7 @@ La diferencia de precio es de ~108× en el nivel de entrada. La brecha de capaci
 
 **Cribado en vivo + integración con agentes.** El Agente Reclutador de IA v2 de Builderforce enlaza directamente con una sesión de Cribado en Vivo (`/sessions/:id/schedule`). LinkedIn obliga al reclutador a mover a mano a los candidatos preseleccionados entre Hiring Assistant y una herramienta de agenda externa.
 
-**Medición transparente de tokens.** Puedes ver exactamente cuánto cuesta en tokens cada función de IA. El AI Hiring Assistant de LinkedIn es un complemento por licencia con precios opacos.
+**Consumo transparente de créditos de IA.** Puedes ver exactamente cuántos créditos de IA consume cada función de IA. El AI Hiring Assistant de LinkedIn es un complemento por licencia con precios opacos.
 
 ## Función por función, 2026
 
@@ -70,7 +70,7 @@ Las notas y los proyectos que ya tienes en LinkedIn Recruiter no cuentan con una
 
 ### ¿El precio de Pro es realmente todo incluido?
 
-Sí, para el conjunto de funciones indicado. Los complementos opcionales —conexiones de buzón adicionales y paquetes de recarga de tokens de IA— se detallan en la [página de precios](/pricing) junto a la tarifa actual de Pro. No hay nivel de Hiring Assistant ni recargo empresarial; los límites de licencias de cada plan figuran en la [página de precios](/pricing).
+Sí, para el conjunto de funciones indicado. Los complementos opcionales —conexiones de buzón adicionales y paquetes de créditos de IA— se detallan en la [página de precios](/pricing) junto a la tarifa actual de Pro. No hay nivel de Hiring Assistant ni recargo empresarial; los límites de licencias de cada plan figuran en la [página de precios](/pricing).
 
 ---
 

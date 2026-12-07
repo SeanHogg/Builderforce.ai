@@ -23,6 +23,7 @@ import { lazyBrowserClientFirst, summarizeMeetingClientFirst } from './brain/web
 import { AMBIENT_REQUEST_ERRORS } from './errors/transportFailure';
 import type { SessionApp } from './embeddedApps';
 import type { OutcomeMetric, OutcomeMetricFamilyRef } from './outcomeMetrics';
+import type { UsageCostSourceRow } from './usageCostSource';
 import { defaultModelFor, type ListingTier, type LlmProvider } from '@builderforce/model-catalog';
 import type { ShipMode, ShipPolicy } from '@builderforce/run-guards';
 
@@ -2795,6 +2796,8 @@ export interface DashboardUsage {
   windowStart: string;
   totals: { tokens: number; requests: number; estimatedCostUsd: number };
   byKind: UsageByKind[];
+  /** The window's requests by how their cost was arrived at (billed / estimated / unpriced). */
+  byCostSource?: UsageCostSourceRow[];
   perModel: Array<{ model: string; totalTokens: number; requests: number; estimatedCostUsd: number }>;
   perAgentHost: Array<{ agentHostId: number | null; totalTokens: number; requests: number }>;
   /** Per-project spend (0103) — cost attributed to each project, rolling up to
@@ -6877,6 +6880,9 @@ export const boardConnectionsApi = {
   /** Kick off (or re-run) a sync for this connection. */
   sync: (id: string): Promise<{ result: unknown }> =>
     request(`/api/board-connections/${id}/sync`, { method: 'POST' }),
+  /** "Sync now" for every active board connection of the workspace (the tenant-scoped `board-sync` operation). */
+  syncAll: (): Promise<{ ok: boolean; summary: string | null }> =>
+    request('/api/board-connections/sync-now', { method: 'POST' }),
 
   links: (id: string) =>
     request<{ links: unknown[] }>(`/api/board-connections/${id}/links`).then((r) => r.links ?? []),
@@ -9178,6 +9184,10 @@ export const developerApi = {
       '/api/developer/publisher/verify-domain',
       { method: 'POST', body: JSON.stringify({ domain }) },
     ).then((r) => r.challenge),
+
+  /** "Check now": look the claimed domain's TXT record up right away (and settle other open claims). */
+  checkDomain: (): Promise<{ outcome: string; state: string }> =>
+    request<{ outcome: string; state: string }>('/api/developer/publisher/verify-domain/check', { method: 'POST' }),
 
   // ── Packages ───────────────────────────────────────────────────────────
   packages: (): Promise<ExtensionPackage[]> =>

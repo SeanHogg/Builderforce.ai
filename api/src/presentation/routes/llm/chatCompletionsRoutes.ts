@@ -44,7 +44,7 @@ import { releaseApiHoldInBackground } from './apiWalletGate';
 import { apiOutcomeOfStatus } from '../../../application/apiWallet/apiCallPricing';
 import { apiAnswerHeaders, apiRouterHeaders } from './apiCallHeaders';
 import { handleGuestChat } from './guestChat';
-import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
+import { accessOrRefusal } from './access';
 
 export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
   router.post('/v1/chat/completions', async (c) => {
@@ -54,12 +54,8 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
       return handleGuestChat(c);
     }
 
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
 
     // Loose on purpose: every SDK field (tools, response_format, temperature, vendor
     // extras…) rides through to the vendor untouched — see llmRoutes.schemas.ts.

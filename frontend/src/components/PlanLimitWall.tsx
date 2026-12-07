@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { isPlanLimitCode, type PlanLimitAction, type PlanLimitUnit } from '@builderforce/spend-contract';
+import { API_TOP_UP_PATH, isPlanLimitCode, type PlanLimitAction, type PlanLimitUnit } from '@builderforce/spend-contract';
 import { Button } from '@/components/ui/Button';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { formatBytes } from '@/lib/formatBytes';
@@ -13,8 +13,7 @@ import { upgradeHref } from '@/lib/upgradeHref';
 import { useMoneyFormat } from '@/lib/useMoneyFormat';
 import type { PrepaidPackDto } from '@/lib/prepaidPacks';
 
-/** Where the non-checkout buttons lead. The data meter's own entry point governs storage. */
-const API_TOP_UP_HREF = '/settings/api-keys';
+/** Where Manage storage leads (the data meter's own entry point); Top up API leads to the contract's `API_TOP_UP_PATH`. */
 const MANAGE_STORAGE_HREF = '/settings/integrations';
 
 /** The number of a refusal, in the unit its meter counts. */
@@ -125,7 +124,7 @@ export function PlanLimitWall({ error, onClose }: { error: PlanLimitError | null
             <Button variant="secondary" onClick={() => go(MANAGE_STORAGE_HREF)}>{t('actions.manageStorage')}</Button>
           )}
           {actions.includes('top_up_api') && (
-            <Button variant="secondary" onClick={() => go(API_TOP_UP_HREF)}>{t('actions.topUpApi')}</Button>
+            <Button variant="secondary" onClick={() => go(API_TOP_UP_PATH)}>{t('actions.topUpApi')}</Button>
           )}
           {actions.includes('buy_credits') && (
             <Button variant="secondary" aria-expanded={packsOpen} onClick={() => setPacksFor(packsOpen ? null : error)}>{t('actions.buyCredits')}</Button>

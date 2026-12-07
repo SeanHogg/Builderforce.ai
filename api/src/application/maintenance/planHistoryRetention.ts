@@ -45,14 +45,24 @@ export interface NamedPurgeStatement {
   statement: PurgeStatement;
 }
 
-/** Tenant ids grouped by the number of days their plan keeps history. */
+/**
+ * A window this purge may cut against: a positive, finite number of days. `-1` (the limit tables'
+ * "unlimited"), `0`, a negative or a missing value means "keep everything" — never a cutoff of now,
+ * which would purge the tenant's whole history.
+ */
+export function isPurgeableHistoryWindow(days: number | null | undefined): days is number {
+  return typeof days === 'number' && Number.isFinite(days) && days > 0;
+}
+
+/** Tenant ids grouped by the number of days their plan keeps history; unlimited plans are left out. */
 export async function tenantsByHistoryWindow(db: Db, now: Date = new Date()): Promise<Map<number, number[]>> {
   const rows = await db
     .select({ id: tenants.id, plan: tenants.plan, billingStatus: tenants.billingStatus, trialEndsAt: tenants.trialEndsAt, limitsEffectiveFrom: tenants.limitsEffectiveFrom, planChangeNotifiedAt: tenants.planChangeNotifiedAt, createdAt: tenants.createdAt })
     .from(tenants);
   const byDays = new Map<number, number[]>();
   for (const row of rows) {
-    const days = resolveHistoryRetentionDays(limitsInputOf(row, now));
+    const days: number | null | undefined = resolveHistoryRetentionDays(limitsInputOf(row, now));
+    if (!isPurgeableHistoryWindow(days)) continue;
     const ids = byDays.get(days) ?? [];
     ids.push(row.id);
     byDays.set(days, ids);

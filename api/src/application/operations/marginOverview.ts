@@ -14,6 +14,7 @@
  */
 import { and, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { MarginOverview, MarginPlanLine } from '@builderforce/operations-contract';
+import { millicentsToCents } from '@builderforce/spend-contract';
 import type { Env } from '../../env';
 import { siblingDatabaseOf, type Db } from '../../infrastructure/database/connection';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
@@ -41,7 +42,6 @@ const SOURCE = 'application/operations/marginOverview.ts';
 export const MARGIN_CACHE_KEY = 'operations:margin:v1';
 const CACHE_TTL_SECONDS = 15 * 60;
 const BYTES_PER_GB = 1_000_000_000;
-const MILLICENTS_PER_CENT = 1000;
 
 type PaidPlan = 'pro' | 'teams';
 
@@ -94,7 +94,6 @@ export function marginPct(revenueCents: number, costCents: number): number | nul
   return Math.round(((revenueCents - costCents) / revenueCents) * 1000) / 10;
 }
 
-const millicentsToCents = (millicents: number): number => Math.round(millicents / MILLICENTS_PER_CENT);
 
 const emptyLine = (plan: MarginPlanLine['plan']): MarginPlanLine => ({
   plan, revenueCents: 0, aiCostCents: 0, containerCostCents: 0, storageCostCents: 0, paymentFeeCents: 0, marginPct: null,

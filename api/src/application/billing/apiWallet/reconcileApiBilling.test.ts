@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeReconciliation, providerOf, reconcileUsage, type ReconcileReport } from './reconcileApiBilling';
+import { compareVendorExports, describeReconciliation, providerOf, reconcileUsage, type ReconcileReport } from './reconcileApiBilling';
 import { passThroughMillicents } from '../../pricing/apiPriceCard';
 
 const row = (id: number, model: string, costUsdMillicents: number, byo = false) => ({ id, model, costUsdMillicents, byo });
@@ -46,12 +46,41 @@ describe('reconcileUsage', () => {
 describe('describeReconciliation', () => {
   const base: ReconcileReport = {
     providers: [{ provider: 'openai', billedCents: 10, expectedCents: 11, ledgerCents: 9, driftPct: 18.2, flagged: true }],
-    unbilledRowIds: [2], from: '2026-12-01T00:00:00.000Z', to: '2026-12-06T00:00:00.000Z', rows: 2, truncated: false, vendorExport: null,
+    unbilledRowIds: [2], from: '2026-12-01T00:00:00.000Z', to: '2026-12-06T00:00:00.000Z', rows: 2, truncated: false, vendorExports: [],
   };
   it('states drift, the unbilled rows and that the vendor export is unavailable', () => {
     const text = describeReconciliation(base);
     expect(text).toContain('openai 18.2%');
     expect(text).toContain('1 rows with no debit (ids 2)');
     expect(text).toContain('vendor export unavailable');
+  });
+
+  it('names each skipped source and the key that would enable it', () => {
+    const text = describeReconciliation({ ...base, vendorExports: [
+      { source: 'openrouter', status: 'compared', vendorCents: 100, recordedCents: 100, driftPct: 0, flagged: false },
+      { source: 'anthropic', status: 'skipped', keyEnv: 'ANTHROPIC_ADMIN_KEY' },
+      { source: 'openai', status: 'unavailable' },
+    ] });
+    expect(text).toContain('openrouter export agrees (0%)');
+    expect(text).toContain('anthropic export skipped (ANTHROPIC_ADMIN_KEY unset)');
+    expect(text).toContain('openai export unavailable');
+  });
+});
+
+describe('compareVendorExports', () => {
+  const recorded = { totalCents: 300, byProvider: new Map([['anthropic', 100], ['openai', 200]]) };
+
+  it('compares a direct vendor with the recorded cost of its own providers, and OpenRouter with every row', () => {
+    const lines = compareVendorExports([
+      { source: 'openrouter', status: 'read', vendorMillicents: 300_000, providers: null },
+      { source: 'anthropic', status: 'read', vendorMillicents: 110_000, providers: ['anthropic'] },
+    ], recorded);
+    expect(lines[0]).toMatchObject({ status: 'compared', vendorCents: 300, recordedCents: 300, flagged: false });
+    expect(lines[1]).toMatchObject({ status: 'compared', vendorCents: 110, recordedCents: 100, driftPct: 10, flagged: true });
+  });
+
+  it('passes a skipped or unavailable source through untouched', () => {
+    const skipped = { source: 'openai', status: 'skipped' as const, keyEnv: 'OPENAI_ADMIN_KEY' };
+    expect(compareVendorExports([skipped, { source: 'anthropic', status: 'unavailable' }], recorded)).toEqual([skipped, { source: 'anthropic', status: 'unavailable' }]);
   });
 });

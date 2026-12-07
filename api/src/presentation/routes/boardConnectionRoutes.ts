@@ -26,6 +26,7 @@ import { createBoardProvider } from '../../application/boardsync/providers';
 import { isItsmProvider, syncItsmConnection } from '../../application/boardsync/itsmIngest';
 import { BOARD_PROVIDERS, BOARD_PROVIDER_IDS } from '../../application/boardsync/providerCatalog';
 import { invalidateProjectConnections } from '../../application/repos/projectConnectionStatus';
+import { syncTenantBoardsNow } from '../../application/boardsync/syncTenantBoardsNow';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { loadProjectInTenant } from '../../application/project/projectOwnership';
 import { parseBody, z } from './requestBody';
@@ -60,6 +61,15 @@ export function createBoardConnectionRoutes(db: Db): Hono<HonoEnv> {
   // Static in-process constant (no DB / no external IO), so no cache layer is
   // needed; the frontend renders its provider picker from this single source.
   router.get('/providers', (c) => c.json({ providers: BOARD_PROVIDERS }));
+
+  // POST /api/board-connections/sync-now — "Sync now" for every active connection of this
+  // workspace: the tenant-scoped `board-sync` operation (poll + drain the reverse-sync outbox).
+  router.post('/sync-now', async (c) => {
+    const result = await syncTenantBoardsNow(
+      c.env as Env, db, c.get('tenantId') as number, (c.get('userId') as string | undefined) ?? null,
+    );
+    return c.json(result, result.ok ? 200 : 502);
+  });
 
   // POST /api/board-connections
   router.post('/', async (c) => {

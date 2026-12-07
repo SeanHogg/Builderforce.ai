@@ -15,6 +15,7 @@ import type {
 } from './emailTemplateTypes';
 import { OPS_EMAIL_TEMPLATES } from './opsEmailTemplates';
 import { STORAGE_CAP_EMAIL_TEMPLATES } from './storageCapEmailTemplates';
+import { CREDIT_CAP_EMAIL_TEMPLATES } from './creditCapEmailTemplates';
 import { API_WALLET_EMAIL_TEMPLATES } from './apiWalletEmailTemplates';
 import { PLAN_CHANGE_EMAIL_TEMPLATES } from './planChangeEmailTemplates';
 
@@ -23,6 +24,7 @@ export const EMAIL_TEMPLATES: EmailTemplateRegistry = {
   ...ACCOUNT_EMAIL_TEMPLATES,
   ...OPS_EMAIL_TEMPLATES,
   ...STORAGE_CAP_EMAIL_TEMPLATES,
+  ...CREDIT_CAP_EMAIL_TEMPLATES,
   ...PLAN_CHANGE_EMAIL_TEMPLATES,
 };
 

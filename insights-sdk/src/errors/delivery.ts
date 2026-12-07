@@ -6,7 +6,9 @@
  * A batch the transport could not deliver — its retries with backoff and any 429
  * `Retry-After` wait are spent — is not dropped and not re-queued at once: the
  * outbox keeps it and tries again on its own exponential backoff. A 4xx the
- * server refused outright is dropped (repeating it changes nothing).
+ * server refused outright is dropped (repeating it changes nothing) — including the
+ * 402 `error_events_cap_reached` quota stop: the workspace's monthly error-event
+ * allowance is used, so the batch is not retried or backed off (429 stays a throttle).
  */
 
 import { createOutbox } from '@builderforce/write-outbox';

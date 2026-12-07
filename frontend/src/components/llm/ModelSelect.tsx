@@ -83,8 +83,8 @@ export function ModelSelect({
           {pool.map((m) => <option key={m} value={m}>{m}</option>)}
         </optgroup>
       )}
-      {/* Premium — any paid OpenRouter model, billed at OpenRouter's own price plus a
-          flat 1¢ per request. Only rendered with a validated billing profile/card;
+      {/* Premium — any paid OpenRouter model, paid for from the workspace's AI credits at the
+          model's price. Only rendered with a validated billing profile/card;
           everyone else gets the unlock CTA from PremiumModelUnlock. */}
       {showPremium && (
         <optgroup label={t('premiumModels')}>

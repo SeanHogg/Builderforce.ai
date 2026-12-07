@@ -6,8 +6,9 @@
  * report raised while offline until the platform answers — that wait is not a failed
  * send. Batched to the door's 20-event cap, scoped to the workspace the error happened
  * in, with its own `Idempotency-Key` (the door answers a replay with its first response,
- * so an error is never filed twice). 422 (no project to file into) and 429 (the
- * workspace's monthly cap) are settled outcomes, not failures: dropped, not retried.
+ * so an error is never filed twice). 422 (no project to file into) and 402
+ * `error_events_cap_reached` (the workspace's monthly cap; older APIs answered 429) are
+ * settled outcomes, not failures: dropped, not retried.
  */
 import {
   classifyQueue,

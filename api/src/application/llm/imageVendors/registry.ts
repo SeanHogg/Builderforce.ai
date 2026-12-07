@@ -56,11 +56,6 @@ export function anyImageVendorBound(env: ImageVendorEnv): boolean {
   return REGISTRY.anyBound(env);
 }
 
-/** Parse `fluxapi/flux-kontext-pro`-style ids; null for a bare id. */
-export function parseImageVendorPrefix(modelId: string): { vendor: ImageVendorId; modelId: string } | null {
-  return REGISTRY.parsePrefix(modelId);
-}
-
 export function vendorForImageModel(modelId: string): ImageVendorId {
   return REGISTRY.vendorFor(modelId);
 }

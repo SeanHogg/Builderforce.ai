@@ -670,8 +670,8 @@ export const socialCampaigns = pgTable('social_campaigns', {
   updatedAt:   timestamp('updated_at').notNull().defaultNow(),
 }, (t) => [
   index('idx_social_campaigns_tenant_status').on(t.tenantId, t.status, t.updatedAt),
-  // The cron gate's "earliest armed send time" probe (cronWorkSignal SCHEDULE_SOURCES) asks for
-  // scheduled rows by send time, across tenants. The social sweep's due read (`socialCampaignsDue`)
+  // The due-work probe (`dueSchedules` via operations/dueSources.ts, published to the Operations
+  // page as "N due since") asks for scheduled rows by send time, across tenants. The social sweep's due read (`socialCampaignsDue`)
   // does not use this index: it ORs the scheduled arm with an in-flight arm that nothing indexes.
   index('idx_social_campaigns_due').on(t.scheduledAt).where(sql`status = 'scheduled' AND scheduled_at IS NOT NULL`),
 ]);

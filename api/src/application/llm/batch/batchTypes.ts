@@ -97,9 +97,3 @@ export const BATCH_MAX_ATTEMPTS = 3;
 export function batchCustomId(jobId: number): string {
   return `job-${jobId}`;
 }
-
-/** The job id a provider `custom_id` names, or null for one this platform did not mint. */
-export function jobIdFromCustomId(customId: string): number | null {
-  const m = /^job-(\d+)$/.exec(customId);
-  return m ? Number(m[1]) : null;
-}

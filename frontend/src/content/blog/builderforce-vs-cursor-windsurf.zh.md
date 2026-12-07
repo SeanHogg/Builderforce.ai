@@ -18,7 +18,7 @@ BuilderForce Agents 可以单独部署在私有基础设施上，而 Builderforc
 ## 价格
 
 ```bf-price-table
-{"competitor":"cursor"}
+{"competitor":["cursor","windsurf"]}
 ```
 
 [打开评估标准页面 →](/compare/cursor) · [查看工作流实证 →](/product#workflow-proof)

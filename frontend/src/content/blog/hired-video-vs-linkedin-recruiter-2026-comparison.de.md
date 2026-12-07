@@ -26,7 +26,7 @@ Der Preisunterschied beträgt in der Einstiegsstufe etwa das 108-Fache. Die Funk
 
 **Live-Screening + Agenten-Integration.** Builderforces AI Recruiter Agent v2 übergibt direkt in eine Live-Screening-Session (`/sessions/:id/schedule`). Bei LinkedIn muss der Recruiter in die engere Auswahl gekommene Kandidaten manuell zwischen Hiring Assistant und einem externen Terminplanungstool verschieben.
 
-**Transparente Token-Abrechnung.** Sie sehen genau, was jede KI-Funktion in Tokens kostet. LinkedIns KI-Hiring-Assistant ist ein intransparentes Add-on mit Preis pro Seat.
+**Transparente Abrechnung in KI-Credits.** Sie sehen genau, wie viele KI-Credits jede KI-Funktion verbraucht. LinkedIns KI-Hiring-Assistant ist ein intransparentes Add-on mit Preis pro Seat.
 
 ## Funktion für Funktion, 2026
 
@@ -70,7 +70,7 @@ Ihre bestehenden LinkedIn-Recruiter-Notizen und -Projekte haben keine offizielle
 
 ### Ist der Pro-Preis wirklich alles inklusive?
 
-Ja, für den aufgeführten Funktionsumfang. Optionale Add-ons – zusätzliche Postfachverbindungen und KI-Token-Aufladepakete – sind auf der [Preisseite](/pricing) neben dem aktuellen Pro-Preis einzeln aufgeführt. Es gibt keine Hiring-Assistant-Stufe und keinen Enterprise-Aufschlag; die Seat-Limits der einzelnen Tarife stehen auf der [Preisseite](/pricing).
+Ja, für den aufgeführten Funktionsumfang. Optionale Add-ons – zusätzliche Postfachverbindungen und KI-Credit-Pakete – sind auf der [Preisseite](/pricing) neben dem aktuellen Pro-Preis einzeln aufgeführt. Es gibt keine Hiring-Assistant-Stufe und keinen Enterprise-Aufschlag; die Seat-Limits der einzelnen Tarife stehen auf der [Preisseite](/pricing).
 
 ---
 

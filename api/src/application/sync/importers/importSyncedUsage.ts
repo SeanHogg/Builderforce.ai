@@ -25,6 +25,7 @@
  * verbatim, so a pull round-trips it unchanged.
  */
 
+import { withoutRoutePrefix } from '@builderforce/model-catalog';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { normalizeByoProvider, SYNC_USAGE_IDEMPOTENCY_PREFIX } from '../../llm/usageLedger';
 import { readPipelineAttribution, type PipelineAttribution } from '../../llm/pipelineRouteAttribution';
@@ -121,8 +122,7 @@ function readUsage(payload: unknown, clientEntityId: string): Parsed<UsageFields
 
 /** The vendor a `direct/<vendor>/<model>` id names, as the ledger's provider id. */
 function directProvider(model: string): string | null {
-  if (!model.startsWith('direct/')) return null;
-  const vendor = model.slice('direct/'.length).split('/')[0];
+  const vendor = withoutRoutePrefix(model, 'direct/')?.split('/')[0];
   return vendor ? normalizeByoProvider(vendor) : null;
 }
 

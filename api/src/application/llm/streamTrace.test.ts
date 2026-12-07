@@ -103,4 +103,37 @@ describe('wrapStreamForTrace', () => {
     expect(onUsage).not.toHaveBeenCalled();
     expect(firstArg(onComplete).usage).toBeNull();
   });
+  it('regression: a client that disconnects before the usage frame is charged an estimate at once (§8.5)', async () => {
+    const onUsage = vi.fn<(u: LlmUsage) => void>();
+    const onComplete = vi.fn<(c: StreamedCompletion) => void>();
+    const upstreamCancelled = vi.fn();
+    const encoder = new TextEncoder();
+    // An upstream that sends one content frame and then stays open (the vendor is still generating).
+    const source = new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"12345678"}}]}\n\n')); },
+      cancel: upstreamCancelled,
+    });
+    const reader = wrapStreamForTrace(source, { onUsage, onComplete, promptTokensEstimate: 100 }).getReader();
+    await reader.read();
+    await reader.cancel('client went away');
+
+    expect(onUsage).toHaveBeenCalledTimes(1);
+    expect(firstArg(onUsage)).toEqual({ promptTokens: 100, completionTokens: 2, totalTokens: 102 });
+    expect(firstArg(onUsage).billedCostUsd).toBeUndefined(); // no vendor figure: the row is cost_source 'estimated'
+    expect(firstArg(onComplete)).toMatchObject({ content: '12345678', usageEstimated: true });
+    expect(upstreamCancelled).toHaveBeenCalledTimes(1); // the vendor stops generating for nobody
+  });
+
+  it('a cancel after the usage frame reports the vendor-reported counts, not an estimate', async () => {
+    const onUsage = vi.fn<(u: LlmUsage) => void>();
+    const encoder = new TextEncoder();
+    const source = new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(encoder.encode('data: {"usage":{"prompt_tokens":7,"completion_tokens":3,"total_tokens":10}}\n\n')); },
+    });
+    const reader = wrapStreamForTrace(source, { onUsage, promptTokensEstimate: 100 }).getReader();
+    await reader.read();
+    await reader.cancel();
+    expect(onUsage).toHaveBeenCalledTimes(1);
+    expect(firstArg(onUsage)).toMatchObject({ promptTokens: 7, completionTokens: 3, totalTokens: 10 });
+  });
 });

@@ -204,6 +204,19 @@ const GATEWAY_ROWS: RowSpec[] = [
     them: () => MISSING,
   },
   {
+    id: 'freeAllowance',
+    // Builderforce gives no free credit; its free models charge no tokens, only the request fee.
+    us: (h) => (h.card
+      ? cell(h.t('noFreeCredit'), { note: h.t('freeModels', { fee: cents(h, h.card.requestFeeCents) }) })
+      : MISSING),
+    them: ({ row }, h) => {
+      const free = row.freeAllowance;
+      if (!free) return MISSING;
+      const amount = free.basis === 'usd-month' ? h.fmt.money(free.amount) : h.fmt.number(free.amount);
+      return cell(h.t(`freeAllowance.${free.basis}`, { amount }));
+    },
+  },
+  {
     id: 'subscription',
     us: () => MISSING,
     them: ({ row }, h) => (row.entryMonthlyUsd === undefined ? MISSING : cell(perMonth(h, row.entryMonthlyUsd))),

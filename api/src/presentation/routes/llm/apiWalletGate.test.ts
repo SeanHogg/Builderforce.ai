@@ -8,6 +8,7 @@ import type { TenantAccess } from './access';
 const c = {
   json: (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }),
   req: { query: () => undefined },
+  env: { APP_URL: 'https://app.example.com/,https://other.example.com' },
 } as unknown as Context<HonoEnv>;
 
 const access = (over: Record<string, unknown> = {}): TenantAccess => ({
@@ -60,6 +61,8 @@ describe('gateApiWallet', () => {
     const { status, json } = await refusalOf(out.blocked);
     expect(status).toBe(402);
     expect(json).toMatchObject({ code: 'api_balance_exhausted', error: 'api_balance_exhausted', actions: ['top_up_api'] });
+    // regression: a non-browser client gets the door as a link, on the canonical app origin.
+    expect(json.topUpUrl).toBe('https://app.example.com/settings/api-keys');
     expect(d.countRequest).not.toHaveBeenCalled();
   });
 

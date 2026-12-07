@@ -20,19 +20,15 @@ import { McpCallBody } from '../llmRoutes.schemas';
 import { requestDb } from '../../../application/shared/dbHandle';
 import { callGatewayMcpTool, listGatewayMcpTools, UnknownToolSurfaceError } from '../../../application/llm/mcpGateway';
 import { DEFAULT_TOOL_SURFACE, describeToolSurfaces } from '../../../application/llm/toolSurfaces';
-import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
+import { accessOrRefusal } from './access';
 
 export function mountMcpGatewayRoutes(router: Hono<HonoEnv>): void {
   // The Brain's tool loop runs client-side, so it fetches the tenant's enabled
   // MCP tools here and registers each as a BrainAction whose run() posts to
   // /v1/mcp/call below.
   router.get('/v1/mcp/tools', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const db = requestDb(c);
     // THREE sources, one list — built by the shared gateway module so this REST
     // transport and the spec JSON-RPC transport (`POST /mcp`) can never drift.
@@ -71,21 +67,14 @@ export function mountMcpGatewayRoutes(router: Hono<HonoEnv>): void {
   // Static registry data, so it needs neither the tenant's tools nor a DB hit —
   // only proof that the caller is a real tenant.
   router.get('/v1/mcp/surfaces', async (c) => {
-    try {
-      await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const refusal = await accessOrRefusal(c);
+    if (refusal instanceof Response) return refusal;
     return c.json({ surfaces: describeToolSurfaces() });
   });
 
   router.post('/v1/mcp/call', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const body = await parseOptionalBody(c, McpCallBody);
     if (!body.extensionId || !body.tool) {
       return c.json({ error: 'extensionId and tool are required' }, 400);

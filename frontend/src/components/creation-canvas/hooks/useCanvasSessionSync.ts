@@ -3,6 +3,7 @@ import { type Dispatch, type RefObject, type SetStateAction, useEffect, useMemo,
 import { boardSignature } from '@/domains/canvas/application/PersistCanvas';
 import type { BoardSession, BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
+import { isPlanLimitError } from '@/lib/planLimitError';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { createReconnector, openSocket } from '@/lib/polling/reconnectPolicy';
 import { createCoalescedRefresh } from '@/lib/polling/coalescedRefresh';
@@ -169,11 +170,15 @@ export function useCanvasSessionSync({ activeMemberIdsRef, activePresenceInitial
   // drawn presence changed (`lib/canvas/presenceDelta`). One per board.
   const presenceTracker = useMemo(() => createPresenceTracker<PresenceMember>(), []);
   useEffect(() => { presenceTracker.reset(); }, [presenceTracker, sessionId]);
+  // The board this tab was refused a realtime-editor seat on (402 `realtime_editor_limit_reached`):
+  // the wall opened once, and the poll stops asking so it does not reopen every tick.
+  const realtimeRefusedRef = useRef<string | null>(null);
 
   // The board-reconcile poll. Its load reads the CURRENT selection, composer state
   // and follow target at call time (the hook holds the latest closure), so a click
   // or a keystroke no longer tears the timer down and fires a round-trip.
   usePolledResource(async (signal) => {
+      if (realtimeRefusedRef.current === sessionId) return;
       try {
         // The cursor is STILL written here, on purpose. The relay is what makes a
         // pointer live; this row is what makes it survive a client with no socket at
@@ -205,6 +210,10 @@ export function useCanvasSessionSync({ activeMemberIdsRef, activePresenceInitial
         if (presence.revision <= revisionRef.current) return;
         await refreshFromServer(t('noticeUpdatedByCollaborator'));
       } catch (error) {
+        if (isPlanLimitError(error) && error.code === 'realtime_editor_limit_reached') {
+          realtimeRefusedRef.current = sessionId;
+          return;
+        }
         // Presence and polling are best-effort and local edits continue — but an online failure is a fact
         // (offline, the poll failing is the expected shape of the outage, not a report per tick).
         if (typeof navigator === 'undefined' || navigator.onLine !== false) reportLocalFirstFailure('canvasPresencePoll', error);

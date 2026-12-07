@@ -64,7 +64,10 @@ import { resolveChatAccess } from '../../application/brain/chatAccess';
 import { BrainService } from '../../application/brain/BrainService';
 import type { PlanLimits } from '../../domain/tenant/planLimitTable';
 import { resolveTenantLimits, type TenantLimitsInput } from '../../domain/tenant/tenantLimits';
-import { limitsInputOf, resolveTenantPlanLimits } from '../../application/tenant/tenantPlanSnapshot';
+import { limitsInputOf, resolveTenantEffectivePlan, resolveTenantPlanLimits } from '../../application/tenant/tenantPlanSnapshot';
+import type { PlanTier } from '@builderforce/spend-contract';
+import { realtimeEditorLimitReached } from '../../application/credits/creditRefusals';
+import { planLimitRefusal } from '../middleware/planLimitRefusal';
 import {
   PRESENCE_ACTIVE_WINDOW_MS, listSessionRoster, presenceRowOn, presenceWriteDue, resolvePresenceAccess,
 } from '../../application/creation/sessionPresence';
@@ -2600,7 +2603,9 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const activeEditors = members.filter((member) => ROLE_RANK[member.role as SessionRole] >= ROLE_RANK.editor).length;
     if (limits.maxCreationRealtimeEditors !== -1 && activeEditors > limits.maxCreationRealtimeEditors && ROLE_RANK[access.role as SessionRole] >= ROLE_RANK.editor) {
       await writePresenceStatement(db, access.session.id, userId, { typing: false, followingUserId: null });
-      return c.json({ error: 'Realtime editor limit reached; reopen as view-only', code: 'CREATION_REALTIME_QUOTA', usage: activeEditors, limit: limits.maxCreationRealtimeEditors }, 429);
+      // A plan limit, not a rate limit (§7.1): the shared 402 body; the client reopens the canvas view-only.
+      const plan = await resolveTenantEffectivePlan(c.env, access.session.tenantId, db);
+      return planLimitRefusal(c, realtimeEditorLimitReached(plan as PlanTier, { used: activeEditors, limit: limits.maxCreationRealtimeEditors }));
     }
     // Only the members whose drawn presence changed since the caller's last answer
     // (when it sent `known`) — see `presenceDelta.ts`.

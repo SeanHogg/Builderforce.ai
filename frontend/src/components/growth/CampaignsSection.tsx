@@ -21,6 +21,7 @@ import { connectorsApi, type ConnectorConnection } from '@/lib/connectorsApi';
 import { CampaignComposer, type CampaignDraftBody } from './CampaignComposer';
 import { button, listItem, listReset, muted, primary, spread, Row } from './growthStyles';
 import { usePanelTask } from '@/hooks/usePanelTask';
+import { ManualScheduleNote } from '@/components/ui/ManualScheduleNote';
 /** Twilio's email product. The campaign transport resolves against this key. */
 const SENDGRID_CONNECTOR_KEY = 'sendgrid';
 
@@ -153,6 +154,8 @@ export function CampaignsSection() {
         </button>
         {audiences.length === 0 && <span style={muted}>{t('campaigns.blocker.audience')}</span>}
       </Row>
+      {/* Send starts the first batch; scheduled sends and the remaining batches wait for an operator. */}
+      <ManualScheduleNote />
 
       <CampaignComposer
         open={composerOpen}

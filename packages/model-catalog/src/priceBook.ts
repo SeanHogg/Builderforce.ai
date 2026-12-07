@@ -20,10 +20,18 @@ export interface PriceBook {
   listPriceOf?(model: string): ModelPrice | undefined;
 }
 
+/** A routed id's route prefixes: an OpenRouter connection, and a direct-vendor (BYO) route. */
+export type RoutePrefix = 'openrouter/' | 'direct/';
+
+/** THE prefix strip: `model` without its route prefix, or `undefined` when it does not carry that prefix. */
+export function withoutRoutePrefix(model: string, prefix: RoutePrefix): string | undefined {
+  return model.startsWith(prefix) ? model.slice(prefix.length) : undefined;
+}
+
 /** The catalog id a direct-vendor route names (`direct/<vendor>/<model>` → `<vendor>/<model>`,
  *  lower-cased as the catalog stores it), or `undefined` for any other id. */
 export function directCatalogId(model: string): string | undefined {
-  return model.startsWith('direct/') ? model.slice('direct/'.length).toLowerCase() : undefined;
+  return withoutRoutePrefix(model, 'direct/')?.toLowerCase();
 }
 
 /**
@@ -33,7 +41,7 @@ export function directCatalogId(model: string): string | undefined {
  * always priced by, so routing and billing never disagree on what a model costs.
  */
 export function catalogPriceId(model: string): string {
-  return model.startsWith('openrouter/') ? model.slice('openrouter/'.length) : model;
+  return withoutRoutePrefix(model, 'openrouter/') ?? model;
 }
 
 /** A book's list price for `model` (see `PriceBook.listPriceOf`). */

@@ -61,8 +61,8 @@ export interface TenantStorageStatus {
 
 const SEAT_KV_TTL_SECONDS = 300;
 
-/** Seats the allowance multiplies: the plan's own seat cap, else the purchased `seat_count`. */
-async function seatsFor(env: Env | undefined, db: Db, tenantId: number, tenant: TenantLimitsInput): Promise<number> {
+/** Seats a per-seat allowance multiplies (stored data, AI credits): the plan's own seat cap, else the purchased `seat_count`. */
+export async function seatsFor(env: Env | undefined, db: Db, tenantId: number, tenant: TenantLimitsInput): Promise<number> {
   const planSeats = resolveTenantLimits(tenant).maxSeats;
   if (planSeats !== -1) return Math.max(1, planSeats);
   return getOrSetCached(env, `tenant-seat-count:${tenantId}`, async () => {

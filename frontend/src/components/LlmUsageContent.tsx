@@ -4,6 +4,7 @@ import { llmApi, dashboardApi, type LlmUsageStats, type LlmModelStatus, type Llm
 import { useFormat } from "@/i18n/useFormat";
 import { useMoneyFormat } from '@/lib/useMoneyFormat';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
+import { costSourceNotes } from '@/lib/usageCostSource';
 
 const cardStyle: React.CSSProperties = {
   background: 'var(--bg-base)',
@@ -23,6 +24,48 @@ const KIND_META: Record<UsageByKind['kind'], { label: string; color: string }> =
   'on-prem': { label: 'On-prem', color: 'var(--cyan-bright, var(--cyan-bright))' },
   web: { label: 'Web / SDK', color: 'var(--text-secondary)' },
 };
+
+interface AttributionRow { totalTokens: number; requests: number; estimatedCostUsd: number }
+
+/** One spend-attribution breakdown (per project / user / team / repo): a row per bucket, hidden when there are none. */
+function AttributionCard<Row extends AttributionRow>({ title, subtitle, rows, rowKey, rowLabel, mono = false, fmtUsd }: {
+  title: React.ReactNode;
+  subtitle: React.ReactNode;
+  rows: Row[];
+  rowKey: (row: Row) => string | number;
+  rowLabel: (row: Row) => string;
+  /** Monospace labels (repo slugs). */
+  mono?: boolean;
+  fmtUsd: (n: number) => string;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <div style={cardStyle}>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 }}>
+        <div style={{ fontWeight: 600, fontSize: 14 }}>{title}</div>
+        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{subtitle}</div>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {rows.map((row) => (
+          <div
+            key={rowKey(row)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 12,
+              padding: '8px 10px', borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)',
+            }}
+          >
+            <span style={{ flex: 1, fontSize: 12, fontWeight: 600, ...(mono ? { fontFamily: 'var(--font-mono)' } : {}), color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rowLabel(row)}</span>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>{fmtNum(row.requests)} req</span>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--cyan-bright, var(--cyan-bright))', flexShrink: 0 }}>{fmtNum(row.totalTokens)} tok</span>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--coral-bright)', flexShrink: 0, minWidth: 56, textAlign: 'right' }}>
+              est. {fmtUsd(row.estimatedCostUsd)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function LlmUsageContent() {
   const errorMessage = useErrorMessage();
@@ -242,130 +285,43 @@ export function LlmUsageContent() {
                 })}
               </div>
               <div style={{ marginTop: 10, fontSize: 11, color: 'var(--text-muted)' }}>
-                Cost is estimated from catalog per-token prices, not an authoritative billed amount.
+                {costSourceNotes(bySource.byCostSource).map(({ key, values }) => t(key, values)).join(' ')}
               </div>
             </div>
           )}
 
           {/* By project — agent spend attributed to each project, rolling up to
               the account total above (0103). */}
-          {bySource && bySource.perProject.length > 0 && (
-            <div style={cardStyle}>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 }}>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>By Project · last 7 days</div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  rolls up to {fmtUsd(bySource.totals.estimatedCostUsd)} account total
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {bySource.perProject.map((p) => (
-                  <div
-                    key={p.projectId ?? 'none'}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 12,
-                      padding: '8px 10px', borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)',
-                    }}
-                  >
-                    <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.projectName}</span>
-                    <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>{fmtNum(p.requests)} req</span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--cyan-bright, var(--cyan-bright))', flexShrink: 0 }}>{fmtNum(p.totalTokens)} tok</span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--coral-bright)', flexShrink: 0, minWidth: 56, textAlign: 'right' }}>
-                      est. {fmtUsd(p.estimatedCostUsd)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {bySource && (
+            <AttributionCard
+              title="By Project · last 7 days"
+              subtitle={<>rolls up to {fmtUsd(bySource.totals.estimatedCostUsd)} account total</>}
+              rows={bySource.perProject} rowKey={(p) => p.projectId ?? 'none'} rowLabel={(p) => p.projectName} fmtUsd={fmtUsd}
+            />
           )}
 
           {/* By user — spend attributed to each individual human / SDK caller. */}
-          {bySource && bySource.perUser.length > 0 && (
-            <div style={cardStyle}>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 }}>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{t('byUser')}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  {t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {bySource.perUser.map((u) => (
-                  <div
-                    key={u.userId ?? 'none'}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 12,
-                      padding: '8px 10px', borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)',
-                    }}
-                  >
-                    <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.userName}</span>
-                    <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>{fmtNum(u.requests)} req</span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--cyan-bright, var(--cyan-bright))', flexShrink: 0 }}>{fmtNum(u.totalTokens)} tok</span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--coral-bright)', flexShrink: 0, minWidth: 56, textAlign: 'right' }}>
-                      est. {fmtUsd(u.estimatedCostUsd)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {bySource && (
+            <AttributionCard
+              title={t('byUser')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
+              rows={bySource.perUser} rowKey={(u) => u.userId ?? 'none'} rowLabel={(u) => u.userName} fmtUsd={fmtUsd}
+            />
           )}
 
           {/* By team — usage mapped to a team via team membership. */}
-          {bySource && bySource.perTeam.length > 0 && (
-            <div style={cardStyle}>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 }}>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{t('byTeam')}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  {t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {bySource.perTeam.map((tm) => (
-                  <div
-                    key={tm.teamId}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 12,
-                      padding: '8px 10px', borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)',
-                    }}
-                  >
-                    <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tm.teamName}</span>
-                    <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>{fmtNum(tm.requests)} req</span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--cyan-bright, var(--cyan-bright))', flexShrink: 0 }}>{fmtNum(tm.totalTokens)} tok</span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--coral-bright)', flexShrink: 0, minWidth: 56, textAlign: 'right' }}>
-                      est. {fmtUsd(tm.estimatedCostUsd)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {bySource && (
+            <AttributionCard
+              title={t('byTeam')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
+              rows={bySource.perTeam} rowKey={(tm) => tm.teamId} rowLabel={(tm) => tm.teamName} fmtUsd={fmtUsd}
+            />
           )}
 
           {/* By repo — spend attributed to the explicit repo of the originating task. */}
-          {bySource && bySource.perRepo.length > 0 && (
-            <div style={cardStyle}>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 }}>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{t('byRepo')}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  {t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {bySource.perRepo.map((r) => (
-                  <div
-                    key={r.repoId}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 12,
-                      padding: '8px 10px', borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)',
-                    }}
-                  >
-                    <span style={{ flex: 1, fontSize: 12, fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.repoLabel}</span>
-                    <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>{fmtNum(r.requests)} req</span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--cyan-bright, var(--cyan-bright))', flexShrink: 0 }}>{fmtNum(r.totalTokens)} tok</span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--coral-bright)', flexShrink: 0, minWidth: 56, textAlign: 'right' }}>
-                      est. {fmtUsd(r.estimatedCostUsd)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {bySource && (
+            <AttributionCard
+              title={t('byRepo')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
+              rows={bySource.perRepo} rowKey={(r) => r.repoId} rowLabel={(r) => r.repoLabel} mono fmtUsd={fmtUsd}
+            />
           )}
 
           {/* By model */}

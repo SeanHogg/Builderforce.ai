@@ -13,7 +13,8 @@ import BlogFigure, { parseFigure } from './BlogFigure';
  *
  * - `bf-figure`: a drawn figure (`figures/`).
  * - `bf-price-table`: the live price comparison, `{"arena": …}` and/or
- *   `{"competitor": …}`, so a post never types a price and never goes stale.
+ *   `{"competitor": …}` (one vendor or a list), so a post never types a price
+ *   and never goes stale.
  */
 const FENCED_BLOCKS: Record<string, (source: string) => ReactNode | null> = {
   'bf-figure': (source) => {

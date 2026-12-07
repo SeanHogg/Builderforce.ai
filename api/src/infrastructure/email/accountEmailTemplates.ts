@@ -12,7 +12,7 @@ import type { AccountType, EmailComposer, EmailTemplateRegistry } from './emailT
  *  cross-device email-link open (start on phone, click link on desktop) can adopt
  *  the originating device's anon id and reunite the pre-signup session. No-op when
  *  anonId is absent — fully backward compatible. */
-export function appendAnonId(url: string, anonId?: string | null): string {
+function appendAnonId(url: string, anonId?: string | null): string {
   if (!anonId) return url;
   return `${url}${url.includes('?') ? '&' : '?'}aid=${encodeURIComponent(anonId)}`;
 }

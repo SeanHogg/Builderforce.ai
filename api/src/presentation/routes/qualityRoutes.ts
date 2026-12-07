@@ -44,6 +44,7 @@ import { daysParam, limitParam } from './queryParams';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { loadProjectInTenant } from '../../application/project/projectOwnership';
 import { parseBody, parseOptionalBody, z } from './requestBody';
+import { errorEventsCapRefusal } from './qualityIngestRefusal';
 import { composeDispatcherLabel } from '../../application/runtime/dispatcherLabel';
 
 // Request bodies. Every field the handler answers its own "X is required" /
@@ -413,7 +414,8 @@ export function createQualityRoutes(db: Db, taskService: TaskService, runtimeSer
     }
 
     const result = await ingestErrorEvents(db, c.env as Env, collector, [event], rules);
-    if (result.capExceeded) return c.json({ error: 'Monthly error event limit reached', ...result }, 429);
+    const capped = errorEventsCapRefusal(c, result);
+    if (capped) return capped;
     if (result.accepted !== 1) return c.json({ error: 'The test event could not be routed to a project', ...result }, 422);
     return c.json({ ok: true, ...result });
   });

@@ -116,11 +116,6 @@ export function registerSchemaDialectResolver(resolver: SchemaDialectResolver): 
   dialectResolver = resolver;
 }
 
-/** The vendor's declared dialect, or `undefined` for a permissive vendor. */
-export function schemaDialectForVendor(vendorId: string): SchemaDialect | undefined {
-  return dialectResolver(vendorId);
-}
-
 /** The keywords a given vendor's strict-mode validator rejects, from its
  *  module's declared `schemaDialect`. Empty for permissive vendors. */
 export function schemaStripKeywordsForVendor(vendorId: string): ReadonlySet<string> {

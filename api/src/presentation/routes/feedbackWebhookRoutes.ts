@@ -21,13 +21,15 @@
  * A webhook sender is a robot deciding whether to retry, so each status is a
  * deliberate instruction: 404 for an address that will never work, 401 for a
  * signature that will never verify, 409 for an integration that is not configured
- * yet, 429 for a ceiling that WILL clear (retry later — and the delivery is
- * un-claimed so that retry can actually land), and 200 for a duplicate so a sender
+ * yet, 429 for the collector's ceiling that WILL clear (retry later — and the delivery is
+ * un-claimed so that retry can actually land), 402 for the workspace's monthly plan
+ * quota (the shared plan-limit refusal: an upgrade, not a retry, clears it), and 200 for a duplicate so a sender
  * retrying something we already accepted stops rather than escalating.
  */
 
 import { Hono } from 'hono';
 import { ingestFeedbackWebhook } from '../../application/feedback/feedbackWebhookIngest';
+import { feedbackQuotaRefusal } from './feedbackHttp';
 import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 
@@ -65,13 +67,7 @@ export function createFeedbackWebhookRoutes(db: Db): Hono<HonoEnv> {
       case 'rate_limited':
         return c.json({ error: 'Daily feedback limit reached for this collector', rateLimited: true }, 429);
       case 'quota_exceeded':
-        return c.json({
-          error: 'Monthly feedback submission limit reached for this workspace',
-          quotaExceeded: true,
-          effectivePlan: outcome.effectivePlan,
-          used: outcome.used,
-          limit: outcome.limit,
-        }, 429);
+        return feedbackQuotaRefusal(c, outcome);
       case 'accepted':
         return c.json({
           ok: true,

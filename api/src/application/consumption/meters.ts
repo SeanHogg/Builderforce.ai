@@ -2,7 +2,7 @@
  * Consumption-meter framework — ONE snapshot, N meters. Builds every metered
  * resource (AI credits, container minutes, data ingestion, …) into a single uniform shape so the
  * sidebar widget renders them with one card component and a new meter is added
- * here in ONE place, not as a parallel endpoint/widget/type.
+ * as ONE entry in `meterSources.ts`, not as a parallel endpoint/widget/type.
  *
  * Each meter reuses its own canonical accountant + plan resolver (no second
  * definition of "usage" or "limit"): credits → creditUsage.ts + resolveAiCreditsMonthly;
@@ -20,26 +20,18 @@ import { effectivePlanOf } from '../tenant/tenantPlanSnapshot';
 import { effectiveLimitsFrom } from '../../domain/tenant/tenantLimits';
 import { resolveAllFeatureEntitlements, type FeatureEntitlementSet } from '../tenant/featureEntitlements';
 import { heldCapabilityFeatures } from '../tenant/heldCapabilities';
-import { usageSnapshot } from '../replay/replayUsage';
-import { dataStorageMeterInput } from '../storage/tenantStorageCap';
 import { resolveAiCreditsMonthly, resolveContainerMinutesMonthly, resolveIngestionMonthlyBytes, resolveErrorEventsMonthly, resolveOutboundFetchesMonthly, resolveCloudRunsMonthly, resolveFeedbackSubmissionsMonthly } from '../../domain/tenant/PlanLimits';
 import { TenantPlan, TenantBillingStatus } from '../../domain/shared/types';
 import { utcDayStart } from '../llm/tokenUsage';
-import { dailyTenantIngestionBytes, tenantIngestionBytesByProvider } from '../ingestion/ingestionLedger';
-import { dailyTenantErrorEvents } from '../quality/errorEventsLedger';
-import { dailyTenantFeedbackSubmissions } from '../feedback/feedbackLedger';
-import { dailyTenantOutboundFetches } from '../web/outboundFetchLedger';
-import { dailyTenantCloudRuns } from '../runtime/cloudRunLedger';
-import { dailyTenantCreditSpend } from '../credits/creditUsage';
-import { dailyTenantContainerMinutes } from '../credits/containerMinutesUsage';
 import { resolveSuperadminUnlimited } from '../llm/tenantTokenAvailability';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { utcMonthStart, utcNextMonthStart } from '../llm/tokenUsage';
 import { DAY_MS } from '../../domain/shared/time';
 import { periodSpendSavings, type SpendSavingsSummary } from '../llm/spendSavingsSummary';
+import { meterSourcesOf, type MeterReadContext } from './meterSources';
 
 // The meter keys, units, order and wire shape are declared ONCE in the shared
-// registry — this module only supplies each meter's accountant.
+// registry — each meter's accountant is its one entry in `meterSources.ts`.
 import { knownMeterDefinition, orderMeters, type MeterKey, type MeterSnapshot } from '@builderforce/consumption-contract';
 
 /**
@@ -220,16 +212,13 @@ export async function buildConsumptionSnapshot(
    *  member of sees the unlimited allowance the gate actually grants them. */
   acting?: { actingUserId?: string | null; actingIsSuperadmin?: boolean },
 ): Promise<MeterSnapshotSet> {
-  const ingestionDb = siblingDatabase(env, db, 'operational');
-  const [creditsDaily, containerMinutesDaily, ingestionDaily, ingestionByProvider, errorEventsDaily, outboundFetchesDaily, cloudRunsDaily, feedbackSubmissionsDaily, tenantRows] = await Promise.all([
-    dailyTenantCreditSpend(db, tenantId, monthStart),
-    dailyTenantContainerMinutes(db, tenantId, monthStart),
-    dailyTenantIngestionBytes(ingestionDb, tenantId, monthStart),
-    tenantIngestionBytesByProvider(ingestionDb, tenantId, monthStart),
-    dailyTenantErrorEvents(db, tenantId, monthStart),
-    dailyTenantOutboundFetches(db, tenantId, monthStart),
-    dailyTenantCloudRuns(db, tenantId, monthStart),
-    dailyTenantFeedbackSubmissions(db, tenantId, monthStart),
+  const readCtx: MeterReadContext = { db, ingestionDb: siblingDatabase(env, db, 'operational'), tenantId, monthStart };
+  // Every flow meter's per-day scan (and breakdown), fanned out beside the one tenant read.
+  const [flowReads, tenantRows] = await Promise.all([
+    Promise.all(meterSourcesOf('flow').map(async ([key, source]) => {
+      const [daily, breakdown] = await Promise.all([source.daily(readCtx), source.breakdown?.(readCtx)]);
+      return { key, source, daily, breakdown };
+    })),
     db
       .select({
         seatCount: tenants.seatCount,
@@ -267,37 +256,26 @@ export async function buildConsumptionSnapshot(
   // The credit and container-minute allowances scale with the seats the workspace pays for.
   const seats = Math.max(1, tenantRow?.seatCount ?? 1);
 
-  const {
-    aiCredits: aiCreditsLimit,
-    containerMinutes: containerMinutesLimit,
-    ingestion: ingestionLimit,
-    errorEvents: errorEventsLimit,
-    outboundFetches: outboundFetchesLimit,
-    cloudRuns: cloudRunsLimit,
-    feedbackSubmissions: feedbackSubmissionsLimit,
-  } = resolveMeterLimits({ effectivePlan, limitsEffectiveFrom: limitsFrom, tenantUsageOverride: override, isSuperadmin, seats });
+  const limits = resolveMeterLimits({ effectivePlan, limitsEffectiveFrom: limitsFrom, tenantUsageOverride: override, isSuperadmin, seats });
 
-  // Every meter comes back per-day; the month-to-date total is the day sum (one
+  // Every flow meter comes back per-day; the month-to-date total is the day sum (one
   // grouped scan per meter does the work of the old single-total query) and the
   // dense series powers each meter's sparkline.
-  const [creditsUsed, creditsTrend] = densifyDaily(creditsDaily, monthStart);
-  const [containerMinutesUsed, containerMinutesTrend] = densifyDaily(containerMinutesDaily, monthStart);
-  const [ingestionUsed, ingestionTrend] = densifyDaily(ingestionDaily, monthStart);
-  const [errorEventsUsed, errorEventsTrend] = densifyDaily(errorEventsDaily, monthStart);
-  const [outboundFetchesUsed, outboundFetchesTrend] = densifyDaily(outboundFetchesDaily, monthStart);
-  const [cloudRunsUsed, cloudRunsTrend] = densifyDaily(cloudRunsDaily, monthStart);
-  const [feedbackSubmissionsUsed, feedbackSubmissionsTrend] = densifyDaily(feedbackSubmissionsDaily, monthStart);
+  const flowMeters: MeterSnapshot[] = flowReads.map(({ key, source, daily, breakdown }) => {
+    const [used, trend] = densifyDaily(daily, monthStart);
+    const meter = makeMeter(key, used, limits[source.limit], trend);
+    return breakdown ? { ...meter, breakdown } : meter;
+  });
 
-  // Insights recordings (PRD 33 D4) — only for a workspace that installed Insights, and
-  // from the SAME wallet snapshot ingest enforces (`replay/replayUsage`): used this
-  // month against free allowance + credits. Never superadmin-unlimited (D17).
   const heldFeatures = await heldCapabilityFeatures(env, db, tenantId);
-  const replayUsage = heldFeatures.includes('sessionReplay')
-    ? await usageSnapshot(env, db, tenantId)
-    : null;
   const replayExcluded = parseJsonObject<{ replayExcluded?: unknown }>(tenantRow?.settings).replayExcluded === true;
-  // The storage snapshot: the guard's own cap against the newest `tenant_storage_usage` row.
-  const dataStorage = await dataStorageMeterInput(db, tenantId, env, { effectivePlan, limitsEffectiveFrom: limitsFromIso, tenantUsageOverride: override, isSuperadmin });
+  // Snapshot meters measure against the resolved plan; a null measurement hides the meter.
+  const snapshotMeters = (await Promise.all(meterSourcesOf('snapshot').map(async ([key, source]) => {
+    const measured = await source.measure({
+      db, env, tenantId, effectivePlan, limitsEffectiveFrom: limitsFromIso, tenantUsageOverride: override, isSuperadmin, heldFeatures,
+    });
+    return measured ? makeMeter(key, measured.used, measured.limit) : null;
+  }))).filter((meter): meter is MeterSnapshot => meter !== null);
 
   return {
     period: { start: monthStart.toISOString(), resetsAt: monthEnd.toISOString() },
@@ -314,17 +292,7 @@ export async function buildConsumptionSnapshot(
       heldFeatures,
     }),
     replayExcluded,
-    // Emitted in registry order — the registry, not this list, owns the sequence.
-    meters: orderMeters([
-      makeMeter('ai_credits', creditsUsed, aiCreditsLimit, creditsTrend),
-      makeMeter('container_minutes', containerMinutesUsed, containerMinutesLimit, containerMinutesTrend),
-      makeMeter('cloud_runs', cloudRunsUsed, cloudRunsLimit, cloudRunsTrend),
-      { ...makeMeter('ingestion', ingestionUsed, ingestionLimit, ingestionTrend), breakdown: ingestionByProvider },
-      ...(dataStorage ? [makeMeter('data_storage', dataStorage.used, dataStorage.limit)] : []),
-      makeMeter('error_events', errorEventsUsed, errorEventsLimit, errorEventsTrend),
-      makeMeter('outbound_fetches', outboundFetchesUsed, outboundFetchesLimit, outboundFetchesTrend),
-      makeMeter('feedback_submissions', feedbackSubmissionsUsed, feedbackSubmissionsLimit, feedbackSubmissionsTrend),
-      ...(replayUsage ? [makeMeter('replay_recordings', replayUsage.used, replayUsage.limit)] : []),
-    ]),
+    // Emitted in registry order — the registry, not the source map, owns the sequence.
+    meters: orderMeters([...flowMeters, ...snapshotMeters]),
   };
 }

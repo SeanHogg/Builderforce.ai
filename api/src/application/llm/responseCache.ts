@@ -38,7 +38,7 @@
 
 import type { Env } from '../../env';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { getOrSetCached, peekCached, setCached } from '../../infrastructure/cache/readThroughCache';
+import { peekCached, setCached } from '../../infrastructure/cache/readThroughCache';
 import { sha256Hex } from '../../infrastructure/crypto/digest';
 import { stableStringify } from '@builderforce/agent-tools';
 import { cacheScopeKey, TENANT_PRINCIPAL, type CacheScope } from './cacheScope';
@@ -202,25 +202,4 @@ export async function storeCachedResponse(
     // must never propagate into the request that just succeeded.
     reportCaughtError(error, { source: 'application/llm/responseCache.ts', operation: 'storeCachedResponse' });
   }
-}
-
-/**
- * Read-through convenience for callers that have a loader in hand — the shape
- * `CachingBridge` presents. Kept separate from the read/write pair above because the
- * gateway needs them apart (it must dispatch, meter, and only THEN decide to store).
- */
-export async function getCachedOrGenerate(
-  env: ResponseCacheEnv,
-  key: string,
-  generate: () => Promise<Omit<CachedResponse, 'at'>>,
-): Promise<{ value: CachedResponse; cached: boolean }> {
-  const hit = await readCachedResponse(env, key);
-  if (hit) return { value: hit, cached: true };
-  const fresh = await getOrSetCached<CachedResponse>(
-    asEnv(env),
-    key,
-    async () => ({ ...(await generate()), at: Date.now() }),
-    { kvTtlSeconds: RESPONSE_CACHE_TTL_SECONDS },
-  );
-  return { value: fresh, cached: false };
 }

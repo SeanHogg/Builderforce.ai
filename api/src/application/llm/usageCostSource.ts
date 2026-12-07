@@ -11,7 +11,7 @@
  * call's price is built on.
  */
 import { isFreeModelId } from '@builderforce/model-catalog';
-import { MILLICENTS_PER_USD } from '../pricing/apiPriceCard';
+import { MILLICENTS_PER_USD } from '@builderforce/spend-contract';
 import { tierForModel, vendorForModel, vendorRunsOnDevice } from './vendors';
 
 type CostSource = 'billed' | 'estimated' | 'unpriced';

@@ -7,12 +7,14 @@ const h = vi.hoisted(() => ({
   superadmin: vi.fn(),
   reported: [] as Array<{ error: unknown; ctx: { operation: string } }>,
   pricing: vi.fn(),
+  note: vi.fn(),
 }));
 
 vi.mock('./creditLedger', () => ({
   debitForUsage: (...a: unknown[]) => h.debit(...a),
   releaseCreditHold: (...a: unknown[]) => h.release(...a),
 }));
+vi.mock('./creditThresholdNotifier', () => ({ noteCreditDebit: (...a: unknown[]) => h.note(...a) }));
 vi.mock('../tenant/tenantPlanSnapshot', () => ({
   loadTenantPlanRow: (...a: unknown[]) => h.planRow(...a),
   effectivePlanOf: (row: { plan?: string } | null) => row?.plan ?? 'free',
@@ -35,6 +37,7 @@ beforeEach(() => {
   h.superadmin.mockReset().mockResolvedValue(false);
   h.pricing.mockReset();
   h.reported.length = 0;
+  h.note.mockReset().mockResolvedValue(undefined);
 });
 
 describe('insertedRowId', () => {
@@ -64,6 +67,11 @@ describe('debitUsageRow', () => {
       usageRowId: 77, tenantId: 3, plan: 'pro', costUsdMillicents: 900, byo: false,
       ownMachine: false, freeRoute: false, holdId: 'hold-1',
     });
+  });
+
+  it('hands the settled debit to the credit-threshold notice (80% / 100% owner emails)', async () => {
+    await debitUsageRow(db, env, 78, { tenantId: 3, surface: 'web', creditRoute: { freeRoute: false, unmetered: false } }, 900);
+    expect(h.note).toHaveBeenCalledWith(env, db, { tenantId: 3, credits: 2, replayed: false });
   });
 
   it('regression: the debit hook never throws — a failed debit is reported under usageCreditDebit', async () => {

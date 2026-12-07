@@ -84,7 +84,7 @@ export function replayOnIdempotencyKey<E extends HonoEnv>(): MiddlewareHandler<E
  * EVERY pre-row gate of the two submit routes (`/executions`, `/tasks/submit`), in order, so the routes cannot drift:
  *   0. the chat binding - a `payload.chatId` the submitter cannot open -> 404 (same rule and words as run-now);
  *   1. admission - live-run dedupe, concurrent cap, budget floor (PRD 09 D6/D8/B3) -> 409 / 429;
- *   2. the token gate - no budget, no run (shared with Run-now and the board Run; the superadmin bypass lives there) -> 429;
+ *   2. the token gate - no budget, no run (shared with Run-now and the board Run; the superadmin bypass lives there) -> 402 with the shared plan-limit body;
  *   3. the approval gate - a ticket that needs sign-off answers 202 `awaiting_approval` instead of running.
  * Returns the Response to return straight from the handler, or null to proceed.
  *

@@ -26,7 +26,7 @@ L'écart de prix est d'environ 108× sur l'offre d'entrée. L'écart de fonction
 
 **Présélection en direct + intégration de l'agent.** L'agent Recruteur IA v2 de Builderforce passe directement le relais à une session de présélection en direct (`/sessions/:id/schedule`). LinkedIn oblige le recruteur à déplacer manuellement les candidats présélectionnés entre Hiring Assistant et un outil de planification externe.
 
-**Une facturation transparente des jetons.** Vous voyez exactement ce que coûte chaque fonctionnalité IA en jetons. L'AI Hiring Assistant de LinkedIn est une option facturée par siège, au tarif opaque.
+**Une consommation transparente des crédits IA.** Vous voyez exactement combien de crédits IA consomme chaque fonctionnalité IA. L'AI Hiring Assistant de LinkedIn est une option facturée par siège, au tarif opaque.
 
 ## Fonctionnalité par fonctionnalité, 2026
 
@@ -70,7 +70,7 @@ Vos Notes et Projets LinkedIn Recruiter existants ne disposent pas d'une API d'e
 
 ### Le prix Pro est-il vraiment tout compris ?
 
-Oui, pour l'ensemble des fonctionnalités listées. Les options facultatives — connexions de boîtes mail supplémentaires et packs de recharge de jetons IA — sont détaillées sur la [page des tarifs](/pricing), à côté du tarif Pro en vigueur. Aucun palier Hiring Assistant, aucun supplément entreprise ; les limites de sièges de chaque offre figurent sur la [page des tarifs](/pricing).
+Oui, pour l'ensemble des fonctionnalités listées. Les options facultatives — connexions de boîtes mail supplémentaires et packs de crédits IA — sont détaillées sur la [page des tarifs](/pricing), à côté du tarif Pro en vigueur. Aucun palier Hiring Assistant, aucun supplément entreprise ; les limites de sièges de chaque offre figurent sur la [page des tarifs](/pricing).
 
 ---
 

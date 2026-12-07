@@ -16,7 +16,7 @@
  */
 import type { Context } from 'hono';
 import { computeCostMillicents, type PlanTier } from '@builderforce/spend-contract';
-import type { HonoEnv } from '../../../env';
+import { resolveAppBaseUrl, type HonoEnv } from '../../../env';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { requestDb } from '../../../application/shared/dbHandle';
 import { hasUnlimitedUsageOverride } from '../../../domain/tenant/limitResolver';
@@ -158,7 +158,7 @@ export async function gateApiWallet(
     try {
       const placed = await deps.placeHold({ tenantId: access.tenantId, cents });
       if (!placed.ok) {
-        return { blocked: planLimitRefusalResponse(apiBalanceExhausted(plan, { balanceCents: placed.balance, requiredCents: placed.required })) };
+        return { blocked: planLimitRefusalResponse(apiBalanceExhausted(plan, { balanceCents: placed.balance, requiredCents: placed.required, appBaseUrl: resolveAppBaseUrl(c.env) })) };
       }
       holdId = placed.holdId;
     } catch (error) { /* a prepaid wallet fails CLOSED: an unreadable balance cannot vouch for the spend */

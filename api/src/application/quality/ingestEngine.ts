@@ -19,7 +19,10 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import { computeFingerprint, eventTitle, type NormalizedErrorEvent } from './errorSpec';
+import type { PlanLimitRefusalInput, PlanTier } from '@builderforce/spend-contract';
 import { enforceErrorEventsCap } from './errorEventsLedger';
+import { errorEventsCapReached } from '../credits/creditRefusals';
+import { utcNextMonthStart } from '../llm/tokenUsage';
 import { ignoredEventReason } from './ingestIgnoreList';
 import { resolveEventProjectId, type CollectorRef, type MappingRule } from './errorMapping';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -59,6 +62,8 @@ export interface IngestResult {
   unmapped: number;
   /** Set when the monthly cap rejected the batch. */
   capExceeded?: boolean;
+  /** The plan-limit refusal the route answers 402 with — set with `capExceeded`. */
+  refusal?: PlanLimitRefusalInput;
   /**
    * The subset of `dropped` matched by the declared ignore-list
    * (`ingestIgnoreList`) — benign notices dropped before metering, so they
@@ -94,7 +99,10 @@ export async function ingestErrorEvents(
   // 5-min read-through cache. Without it this ingest path — the hottest one in the
   // system — ran an extra uncached membership query per batch on every capped tenant.
   const cap = await enforceErrorEventsCap(db, collector.tenantId, env);
-  if (!cap.allowed) return { accepted: 0, dropped: events.length, unmapped: 0, capExceeded: true, ignored: ignoredCount };
+  if (!cap.allowed) {
+    const refusal = errorEventsCapReached(cap.effectivePlan as PlanTier, { used: cap.used, limit: cap.limit, resetsAt: utcNextMonthStart().toISOString() });
+    return { accepted: 0, dropped: events.length, unmapped: 0, capExceeded: true, refusal, ignored: ignoredCount };
+  }
 
   // Stored-data cap (402 at the allowance). Ingest is keyed, so the tenant is only known here, after
   // the collector resolved: this is the in-writer half of the guard (see `tenantStorageCap`).

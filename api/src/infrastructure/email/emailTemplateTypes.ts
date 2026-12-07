@@ -64,8 +64,10 @@ export interface EmailTemplateInputs {
   byoCredentialAlert: { rows: ByoCredentialAlertRow[]; timestampIso: string };
   /** The 80% / 100% storage-allowance notice to a workspace's owners. */
   storageCapNotice: { threshold: 80 | 100; usedBytes: number; capBytes: number; appBaseUrl: string };
+  /** The 80% / 100% AI-credit notice to a workspace's owners: what is left of the monthly allowance. */
+  creditCapNotice: { threshold: 80 | 100; remainingCredits: number; allowanceCredits: number; appBaseUrl: string };
   /** The one-time plan-change notice to a paid workspace's owners; `effectiveDate` is an ISO date (the renewal). */
-  planChangeNotice: { plan: 'pro' | 'teams'; effectiveDate: string; appBaseUrl: string };
+  planChangeNotice: { plan: 'pro' | 'teams'; effectiveDate: string; appBaseUrl: string; managedAgentHost?: boolean };
   /** The monthly API-wallet statement to a workspace's owners. Amounts are whole US cents. */
   apiBalanceStatement: {
     /** `YYYY-MM` (UTC). */

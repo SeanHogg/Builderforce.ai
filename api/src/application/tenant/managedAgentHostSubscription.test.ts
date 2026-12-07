@@ -105,6 +105,12 @@ describe('recordManagedAgentHostEvent', () => {
     expect(db.calls[1]?.kind).toBe('update');
   });
 
+  it('regression: stores the billed amount over the checkout metadata after a price migration', async () => {
+    const db = fakeDb([[]]);
+    await recordManagedAgentHostEvent(db as unknown as Db, event({ type: 'addon.activated', cartId: undefined, monthlyCents: 3900 }));
+    expect((db.calls[0]?.payload as { value: { monthlyCents: number } }).value.monthlyCents).toBe(3900);
+  });
+
   it('marks past_due and cancelled and cancels still-pending requests', async () => {
     const pastDue = fakeDb([[], []]);
     await recordManagedAgentHostEvent(pastDue as unknown as Db, event({ type: 'addon.past_due' }));

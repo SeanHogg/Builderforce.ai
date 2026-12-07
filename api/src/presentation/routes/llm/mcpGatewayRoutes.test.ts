@@ -3,8 +3,8 @@ import { Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { TenantRole } from '../../../domain/shared/types';
 
-vi.mock('./access', async (orig) => ({
-  ...(await orig<typeof import('./access')>()),
+vi.mock('../../../application/llm/gatewayAccess', async (orig) => ({
+  ...(await orig<typeof import('../../../application/llm/gatewayAccess')>()),
   requireTenantAccess: async () => ({ tenantId: 7, userId: 'user-1', role: TenantRole.OWNER }),
 }));
 

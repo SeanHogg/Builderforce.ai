@@ -27,6 +27,7 @@ const SAMPLE_INPUTS: { [K in EmailTemplateId]: EmailTemplateInputs[K] } = {
     timestampIso: '2026-12-06T00:00:00Z',
   },
   storageCapNotice: { threshold: 80, usedBytes: 40_000_000, capBytes: 50_000_000, appBaseUrl: 'https://builderforce.ai' },
+  creditCapNotice: { threshold: 80, remainingCredits: 90, allowanceCredits: 450, appBaseUrl: 'https://builderforce.ai' },
   planChangeNotice: { plan: 'pro', effectiveDate: '2027-01-10T00:00:00.000Z', appBaseUrl: 'https://builderforce.ai' },
   apiBalanceStatement: {
     month: '2026-11', openingCents: 1000, topUpsCents: 2500, refundsCents: 0,

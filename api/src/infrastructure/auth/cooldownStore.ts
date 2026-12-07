@@ -19,6 +19,7 @@ import { reportCaughtError } from '../../application/observability/caughtErrorRe
 
 import type { VendorId } from '../../application/llm/vendors';
 import { CAPACITY_LIMIT_MARKER } from '../../application/llm/vendors';
+import { exponentialBackoffMs } from '../shared/retryTransient';
 
 /**
  * Just the slice of `Env` this module needs. Narrowing it here keeps the
@@ -111,7 +112,7 @@ const COOLDOWN_MAX_TTL_SEC = 60 * 60;   // no class benches a model longer than 
  */
 export function escalatedTtlSeconds(cls: Exclude<CooldownClass, 'request_error'>, strikes: number): number {
   const n = Math.max(1, Math.floor(strikes) || 1);
-  return Math.min(TTL_SECONDS[cls] * 2 ** (n - 1), COOLDOWN_MAX_TTL_SEC);
+  return exponentialBackoffMs(n - 1, { baseMs: TTL_SECONDS[cls], capMs: COOLDOWN_MAX_TTL_SEC });
 }
 
 /**
@@ -605,7 +606,7 @@ export async function recordFailures(
  */
 export function escalatedVendorTtlSeconds(cls: 'transient' | 'auth' | 'capacity', strikes: number): number {
   const n = Math.max(1, Math.floor(strikes) || 1);
-  return Math.min(VENDOR_COOLDOWN_TTL_SEC[cls] * 2 ** (n - 1), COOLDOWN_MAX_TTL_SEC);
+  return exponentialBackoffMs(n - 1, { baseMs: VENDOR_COOLDOWN_TTL_SEC[cls], capMs: COOLDOWN_MAX_TTL_SEC });
 }
 
 /** Strike number this trip represents. A vendor still inside its previous cooldown (or

@@ -15,7 +15,7 @@ import type { OperationLastRun, OperationTrigger } from '@builderforce/operation
 
 /** More keys than the registry will ever hold: the bound on the one read the page makes. */
 const LAST_RUNS_LIMIT = 500;
-const SUMMARY_MAX_LENGTH = 1_000;
+export const SUMMARY_MAX_LENGTH = 1_000;
 
 const isTrigger = (value: string): value is OperationTrigger =>
   value === 'manual' || value === 'event' || value === 'lazy' || value === 'group';
@@ -67,7 +67,7 @@ export async function finishRun(
 }
 
 /** The newest run of every operation, keyed by operation key: ONE bounded statement. */
-async function loadLastRuns(db: Db): Promise<Array<[string, OperationLastRun]>> {
+export async function loadLastRuns(db: Db): Promise<Array<[string, OperationLastRun]>> {
   const rows = await siblingDatabaseOf(db, 'operational')
     .selectDistinctOn([operationRuns.key])
     .from(operationRuns)
@@ -78,7 +78,10 @@ async function loadLastRuns(db: Db): Promise<Array<[string, OperationLastRun]>> 
 
 const LAST_RUNS_CACHE_KEY = 'operations:last-runs';
 
-/** The page's read: cached through `getOrSetCached`, invalidated by {@link invalidateLastRuns} when a run finishes. */
+/**
+ * The trigger throttle's read: cached through `getOrSetCached`, invalidated by {@link invalidateLastRuns}
+ * when a run finishes. The Operations page reads KV only (`lastRunSummaries`), never this.
+ */
 export async function readLastRuns(env: Env, db: Db): Promise<Map<string, OperationLastRun>> {
   const entries = await getOrSetCached(env, LAST_RUNS_CACHE_KEY, () => loadLastRuns(db), { kvTtlSeconds: 3_600, l1TtlMs: 15_000 });
   return new Map(entries);

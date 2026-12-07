@@ -32,6 +32,9 @@ import { bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import { TaskPriority, TaskStatus } from '../../domain/shared/types';
 import { withDirectTaskKey } from '../task/taskKeys';
 import { enforceFeedbackSubmissionsCap } from './feedbackLedger';
+import type { PlanLimitRefusalInput, PlanTier } from '@builderforce/spend-contract';
+import { feedbackSubmissionsCapReached } from '../credits/creditRefusals';
+import { utcNextMonthStart } from '../llm/tokenUsage';
 import { assertTenantStorageAvailable } from '../storage/tenantStorageCap';
 import {
   FEEDBACK_APPROVED_TASK_SOURCE, FEEDBACK_TASK_SOURCE,
@@ -76,13 +79,15 @@ export interface SubmitResult {
  * different remedies, and collapsing them would tell a customer to "wait a day"
  * when the actual answer is "upgrade the plan". Carries the same
  * `effectivePlan / used / limit` triple every other consumption gate reports, so
- * one client can render any cap refusal.
+ * one client can render any cap refusal. `refusal` is the shared 402 body's facts
+ * (`feedback_submissions_cap_reached`): a plan limit, not a rate limit (§7.1).
  */
 export interface SubmitQuotaExceeded {
   quotaExceeded: true;
   effectivePlan: TenantPlan;
   used: number;
   limit: number;
+  refusal: PlanLimitRefusalInput;
 }
 
 /**
@@ -117,7 +122,8 @@ export async function submitFeedback(
   // a metering hiccup must never swallow a customer's request.
   const cap = await enforceFeedbackSubmissionsCap(db, target.tenantId, env);
   if (!cap.allowed) {
-    return { quotaExceeded: true, effectivePlan: cap.effectivePlan, used: cap.used, limit: cap.limit };
+    const refusal = feedbackSubmissionsCapReached(cap.effectivePlan as PlanTier, { used: cap.used, limit: cap.limit, resetsAt: utcNextMonthStart().toISOString() });
+    return { quotaExceeded: true, effectivePlan: cap.effectivePlan, used: cap.used, limit: cap.limit, refusal };
   }
 
   // Stored-data cap (402 at the allowance): feedback is keyed ingest, so the tenant is only known here.

@@ -21,39 +21,27 @@ import type { Env, HonoEnv } from '../../../env';
 import { requestDb } from '../../../application/shared/dbHandle';
 import { exportLibrarySkill, skillLibraryCatalog } from '../../../application/skills/skillLibrary';
 import { listHostSkills } from '../../../application/skills/hostSkillListing';
-import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
+import { accessOrRefusal } from './access';
 
 export function mountSkillLibraryRoutes(router: Hono<HonoEnv>): void {
   router.get('/v1/skills', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const skills = await skillLibraryCatalog(c.env as Env, requestDb(c), access.tenantId);
     return c.json({ skills });
   });
 
   router.get('/v1/skills/host', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     if (access.agentHostId == null) return c.json({ error: 'This listing is for an agent host; authenticate with its agent-host key.' }, 403);
     const skills = await listHostSkills(c.env as Env, requestDb(c), access.tenantId, access.agentHostId);
     return c.json({ skills });
   });
 
   router.get('/v1/skills/:name/package', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const folder = await exportLibrarySkill(c.env as Env, requestDb(c), access.tenantId, c.req.param('name'));
     if (!folder) return c.json({ error: `No skill named "${c.req.param('name')}" is available to this workspace.` }, 404);
     return c.json(folder);

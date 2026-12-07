@@ -20,6 +20,7 @@ import {
   BUILDERFORCE_PRIVACY_POLICY,
   BUILDERFORCE_TERMS_OF_USE,
   LEGAL_POLICY_VERSION,
+  TERMS_OF_USE_VERSION,
 } from './defaultLegalDocuments';
 
 export const LEGAL_DOC_TYPES = ['terms', 'privacy'] as const;
@@ -117,7 +118,7 @@ export class LegalDocError extends Error {
 
 const DEFAULT_LEGAL: Record<LegalDocType, Omit<LegalDocResponse, 'documentType'>> = {
   terms: {
-    version: LEGAL_POLICY_VERSION,
+    version: TERMS_OF_USE_VERSION,
     title: 'Terms of Use for BuilderForce.ai',
     content: BUILDERFORCE_TERMS_OF_USE,
     publishedAt: new Date(0).toISOString(),

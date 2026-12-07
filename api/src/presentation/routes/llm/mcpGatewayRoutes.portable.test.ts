@@ -4,8 +4,7 @@ import type { HonoEnv } from '../../../env';
 import { mountMcpGatewayRoutes } from './mcpGatewayRoutes';
 
 vi.mock('./access', () => ({
-  requireTenantAccess: async () => ({ tenantId: 7, userId: 'user-1', role: 'owner' }),
-  respondToAccessError: () => { throw new Error('Unexpected auth error'); },
+  accessOrRefusal: async () => ({ tenantId: 7, userId: 'user-1', role: 'owner' }),
 }));
 
 const readTool = {

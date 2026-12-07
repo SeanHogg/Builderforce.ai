@@ -9,7 +9,9 @@ const repo = vi.hoisted(() => ({
 const indicators = vi.hoisted(() => ({ clearPendingWork: vi.fn(), publishNextDue: vi.fn() }));
 
 vi.mock('./operationRunsRepository', () => repo);
+const summaries = vi.hoisted(() => ({ recordLastRunSummary: vi.fn() }));
 vi.mock('./workIndicators', () => indicators);
+vi.mock('./lastRunSummaries', () => summaries);
 vi.mock('../runtime/cronControls', () => ({
   readCronControls: vi.fn(async () => ({})),
   cronSweepEnabled: (controls: Record<string, boolean>, key: string) => controls[key] !== false,
@@ -48,6 +50,14 @@ describe('runOperation', () => {
     expect(repo.startRun).toHaveBeenCalledWith(DB, expect.objectContaining({ key: 'op', actorUserId: 'u1', trigger: 'manual' }));
     expect(repo.finishRun).toHaveBeenCalledWith(DB, 'run-1', expect.objectContaining({ ok: true, summary: 'swept=3' }));
     expect(repo.invalidateLastRuns).toHaveBeenCalled();
+  });
+
+  it('copies the finished run to the KV last-run summary the Operations page reads', async () => {
+    summaries.recordLastRunSummary.mockClear();
+    await runOperation(def(), { env: ENV, db: DB, actorUserId: 'u1', trigger: 'manual' });
+    expect(summaries.recordLastRunSummary).toHaveBeenCalledWith(ENV, DB, 'op', expect.objectContaining({
+      ok: true, summary: 'swept=3', actorUserId: 'u1', trigger: 'manual',
+    }));
   });
 
   it('logs ONE line in the [operations] form, never a [cron:x] tag', async () => {

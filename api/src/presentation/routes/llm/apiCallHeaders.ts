@@ -7,14 +7,13 @@
  * router figures and in whole `api_usd` cents for the charge.
  */
 import type { PlanTier } from '@builderforce/spend-contract';
-import { computeCostMillicents } from '@builderforce/spend-contract';
+import { MILLICENTS_PER_USD, computeCostMillicents } from '@builderforce/spend-contract';
 import type { Env } from '../../../env';
 import type { LlmUsage } from '../../../application/llm/proxyTypes';
 import { EMPTY_USAGE } from '../../../application/llm/proxyTypes';
 import { pricingOfCall } from '../../../application/llm/callPricing';
 import { billedCostMillicents } from '../../../application/llm/usageCostSource';
 import { ROUTER_HEADERS } from '../../../application/llm/routerProduct';
-import { MILLICENTS_PER_USD } from '../../../application/pricing/apiPriceCard';
 import { apiOutcomeOfStatus, priceApiCall, type ApiCallRecord } from '../../../application/apiWallet/apiCallPricing';
 
 const usd = (millicents: number): string => (millicents / MILLICENTS_PER_USD).toFixed(5);

@@ -31,6 +31,8 @@ describe('regression: every schedule editor carries the shared manual-processing
     'components/creation-canvas/CanvasSocialPanel.tsx',
     'components/freelance/JobAlertsPanel.tsx',
     'domains/workflow/presentation/StepConfigForm.tsx',
+    'components/growth/CampaignsSection.tsx',
+    'components/billing/CollectionsWorklist.tsx',
   ];
 
   it.each(EDITORS)('%s renders <ManualScheduleNote />', (file) => {

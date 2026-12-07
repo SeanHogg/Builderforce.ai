@@ -199,6 +199,7 @@ const DIMENSIONS = {
   day: { keys: { day: dayExpr } },
   user: { keys: { userId: llmUsageLog.userId } },
   kind: { keys: { kind: USAGE_KIND } },
+  costSource: { keys: { costSource: llmUsageLog.costSource } },
   agentHost: { keys: { agentHostId: llmUsageLog.agentHostId }, only: sql`${llmUsageLog.agentHostId} is not null` },
   project: { keys: { projectId: llmUsageLog.projectId }, only: sql`${llmUsageLog.projectId} is not null` },
   task: { keys: { taskId: llmUsageLog.taskId }, only: sql`${llmUsageLog.taskId} is not null` },
@@ -218,6 +219,8 @@ interface UsageDimensionKeys {
   day: { day: string };
   user: { userId: string | null };
   kind: { kind: UsageSourceKind };
+  /** How each row's cost was arrived at (`usageCostSource.ts`); null for a BYO row with no platform cost. */
+  costSource: { costSource: 'billed' | 'estimated' | 'unpriced' | null };
   agentHost: { agentHostId: number };
   project: { projectId: number };
   task: { taskId: number };

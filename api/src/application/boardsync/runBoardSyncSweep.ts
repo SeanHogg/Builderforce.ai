@@ -82,11 +82,16 @@ async function engineForConnection(
   );
 }
 
+export interface BoardSyncSweepOptions {
+  /** "Sync now": only this tenant's active connections, each one due regardless of its interval. */
+  tenantId?: number;
+}
+
 /**
- * Poll + drain every active board connection whose interval has elapsed.
- * Safe to call on every cron tick.
+ * Poll + drain every active board connection whose interval has elapsed, or, scoped to one
+ * tenant ("Sync now"), every active connection of that tenant.
  */
-export async function runBoardSyncSweep(env: BoardSyncSweepEnv): Promise<BoardSyncSweepResult> {
+export async function runBoardSyncSweep(env: BoardSyncSweepEnv, opts: BoardSyncSweepOptions = {}): Promise<BoardSyncSweepResult> {
   const db = buildDatabase(workerEnv(env));
   const secret = integrationCredentialSecret(env);
   const now = new Date();
@@ -94,12 +99,14 @@ export async function runBoardSyncSweep(env: BoardSyncSweepEnv): Promise<BoardSy
   const fetched = await db
     .select()
     .from(boardConnections)
-    .where(eq(boardConnections.status, 'active'))
+    .where(opts.tenantId === undefined
+      ? eq(boardConnections.status, 'active')
+      : and(eq(boardConnections.status, 'active'), eq(boardConnections.tenantId, opts.tenantId)))
     .orderBy(sql`${boardConnections.lastPolledAt} asc nulls first`)
     .limit(MAX_CONNECTIONS_PER_PASS + 1);
   const active = fetched.slice(0, MAX_CONNECTIONS_PER_PASS);
 
-  const due = active.filter((conn) => isDue(conn, now));
+  const due = opts.tenantId === undefined ? active.filter((conn) => isDue(conn, now)) : active;
 
   let synced = 0;
   let drained = 0;

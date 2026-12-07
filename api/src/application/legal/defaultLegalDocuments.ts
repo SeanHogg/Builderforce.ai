@@ -10,12 +10,41 @@
  * insurance, vendors, or data-transfer arrangements.
  */
 
+/** The Privacy Policy's version (and the version both documents shared before Terms 2.2.0). */
 export const LEGAL_POLICY_VERSION = '2.1.0';
+
+/** The Terms of Use version: 2.2.0 added "Data retention and storage limits" (migration 1391). */
+export const TERMS_OF_USE_VERSION = '2.2.0';
+
+/**
+ * The Terms section on data retention and storage limits. The figures are render tokens
+ * (`{{plan.<tier>.<limitKey>}}`, see `planTokens.ts`), substituted from the plan contract at read
+ * time, never typed. Migration 1391 publishes the same text into an existing environment's active
+ * Terms; a test holds the two identical.
+ */
+export const TERMS_DATA_RETENTION_SECTION = String.raw`## 10A. Data retention and storage limits
+
+Each workspace's plan sets how much data it may store and how long its history is kept. These are the current plan allowances.
+
+| Plan | Stored data allowance (per seat) | History retention |
+|---|---|---|
+| Free | {{plan.free.dataStorageBytesPerSeat}} | {{plan.free.historyRetentionDays}} |
+| Pro | {{plan.pro.dataStorageBytesPerSeat}} | {{plan.pro.historyRetentionDays}} |
+| Teams | {{plan.teams.dataStorageBytesPerSeat}} | {{plan.teams.historyRetentionDays}} |
+
+**Retention.** Chat messages, canvas session events and session recordings are kept for the plan's retention period and are deleted after it passes. Nothing is deleted before then because of the storage allowance.
+
+**The storage allowance.** A workspace's cap is the per-seat allowance for its plan multiplied by its seats. Platform-generated telemetry is not counted against it.
+
+**At the cap.** When a workspace reaches its cap, actions that add data, such as new chat messages, canvas edits and uploads, are blocked until space is freed or the plan changes. You can still read your data, export it from each surface that offers export, and delete it. Deleting old chats or canvases frees space immediately.
+
+**Plan changes.** If you upgrade, the new allowance and retention period apply immediately. If your plan changes at renewal, the new figures apply from the renewal date.`;
 
 export const BUILDERFORCE_TERMS_OF_USE = String.raw`# Terms of Use for BuilderForce.ai
 
-**Effective Date:** August 4, 2026  
-**Version:** 2.1.0
+**Effective Date:** December 7, 2026  
+**Last updated:** December 7, 2026  
+**Version:** 2.2.0
 
 These Terms of Use (the **Terms**) are an agreement between you and Fix Faster LLC, a Michigan limited liability company doing business as BuilderForce.ai (**BuilderForce**, **we**, **us**, or **our**). They govern your access to and use of BuilderForce.ai, its websites, applications, APIs, hosted agent runtime, collaboration features, integrations, and related services (collectively, the **Service**).
 
@@ -86,6 +115,8 @@ You are responsible for providing required notices, obtaining required consents,
 ## 10. Fees, Taxes, and Renewals
 
 Paid plans, usage charges, credits, limits, renewal terms, and cancellation rules are shown at purchase or in an order form. Unless stated otherwise, subscriptions renew automatically for the same period until canceled before renewal. You authorize applicable charges and are responsible for taxes other than taxes on our net income. Fees are nonrefundable except where required by law or expressly stated. We may change future prices with advance notice; changes apply at the next renewal unless otherwise stated.
+
+${TERMS_DATA_RETENTION_SECTION}
 
 ## 11. Suspension and Termination
 

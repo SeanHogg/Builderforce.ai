@@ -49,6 +49,7 @@ import { checkoutSessionParams, type CheckoutLineItem, type HostedCheckoutDescri
 import { stripePurchaseReversal } from './stripePurchaseReversal';
 import { stripeSubscriptionInvoicePaid } from './stripeSubscriptionInvoice';
 import { signedTenantField } from './signedTenantId';
+import { billedMonthlyCentsField, type StripeSubscriptionJson } from './stripeSubscriptionItem';
 import { verifyStripeSignature } from './stripeWebhookSignature';
 import { derivedIdempotencyKey, stripePost as stripePostWith, stripeRequest } from './stripeHttp';
 import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
@@ -789,6 +790,9 @@ export class StripeProvider implements PaymentProvider {
                 ...signedTenantField(meta, 'tenantId'),
                 externalCustomerId: customer,
                 externalSubscriptionId: obj['id'] as string,
+                // What the item bills NOW: after a price migration the signed metadata still names the
+                // checkout's amount, and recording that would undo the migration on every update.
+                ...billedMonthlyCentsField(obj as StripeSubscriptionJson),
                 metadata: meta,
                 raw: event,
               }
@@ -832,6 +836,7 @@ export class StripeProvider implements PaymentProvider {
             ...signedTenantField(meta, 'tenantId'),
             externalCustomerId: obj['customer'] as string,
             externalSubscriptionId: obj['id'] as string,
+            ...billedMonthlyCentsField(obj as StripeSubscriptionJson),
             metadata: meta,
             raw: event,
           };

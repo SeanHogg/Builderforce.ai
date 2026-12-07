@@ -14,7 +14,7 @@ import type { Db } from '../../../infrastructure/database/connection';
 import { ledgerEntries, llmUsageLog } from '../../../infrastructure/database/schema';
 import { apiUsageDebitKey } from '../../apiWallet/apiLedger';
 import { API_USD } from '../../kernel/denominations';
-import { MILLICENTS_PER_CENT } from '../../pricing/apiPriceCard';
+import { MILLICENTS_PER_CENT } from '@builderforce/spend-contract';
 import { resolveUsageDatabase } from '../../llm/usageLedger';
 
 export const MAX_CHARGES_PAGE_SIZE = 100;

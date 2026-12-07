@@ -125,11 +125,6 @@ export function parseRetryAfter(headers: Headers, now: number = Date.now()): num
  *  cache helpers so L1 invalidation and KV expiry stay in one place. */
 const memoryRecords = new Map<string, ByoCooldownRecord>();
 
-/** Test seam — drop in-memory benches between cases. */
-export function _resetMemoryByoCooldowns(): void {
-  memoryRecords.clear();
-}
-
 async function readRecord(env: ByoCooldownEnv, key: string): Promise<ByoCooldownRecord | null> {
   if (env.AUTH_CACHE_KV) {
     try {

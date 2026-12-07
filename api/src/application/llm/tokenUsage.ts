@@ -76,13 +76,6 @@ export function utcNextDayStart(now: Date = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 }
 
-/** Seconds remaining until the next UTC midnight — when every daily cap resets. */
-export function secondsUntilNextUtcMidnight(now: Date = new Date()): number {
-  const next = new Date(now);
-  next.setUTCHours(24, 0, 0, 0);
-  return Math.max(1, Math.ceil((next.getTime() - now.getTime()) / 1000));
-}
-
 /** Start of the current UTC calendar month — the monthly-allowance window start. */
 export function utcMonthStart(now: Date = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
@@ -108,28 +101,6 @@ export async function sumTenantTextTokens(db: Db, tenantId: number, since: Date)
     .from(llmUsageLog)
     .where(and(eq(llmUsageLog.tenantId, tenantId), gte(llmUsageLog.createdAt, since), billableRow));
   return toInt(row?.used);
-}
-
-/**
- * Per-day cache-discounted text-token usage since `since` (UTC day buckets,
- * sparse — only days with usage). Drives the consumption-meter sparkline; the
- * day totals sum to the SAME window total as {@link sumTenantTextTokens} (same
- * {@link rowWeight}, same image-exclusion), so meter + sparkline never disagree.
- * One grouped scan — it can stand in for the single-total query, not add to it.
- */
-export async function dailyTenantTextTokens(
-  db: Db,
-  tenantId: number,
-  since: Date,
-): Promise<Array<{ day: string; value: number }>> {
-  const dayExpr = sql<string>`to_char(${llmUsageLog.createdAt}, 'YYYY-MM-DD')`;
-  const rows = await usageDatabaseOf(db)
-    .select({ day: dayExpr, used: sql<number>`COALESCE(SUM(${rowWeight}), 0)` })
-    .from(llmUsageLog)
-    .where(and(eq(llmUsageLog.tenantId, tenantId), gte(llmUsageLog.createdAt, since), billableRow))
-    .groupBy(dayExpr)
-    .orderBy(dayExpr);
-  return rows.map((r) => ({ day: r.day, value: toInt(r.used) }));
 }
 
 /**

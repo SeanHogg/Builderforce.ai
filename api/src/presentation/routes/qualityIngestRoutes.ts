@@ -34,6 +34,7 @@ import { recordVisitorEvent } from '../../application/marketing/VisitorEventServ
 import { isValidVisitorId } from '../../application/marketing/MarketingService';
 import { VISITOR_JOURNEY_KINDS } from '../../domain/marketing/VisitorJourney';
 import { parseBody, z, zJsonObject } from './requestBody';
+import { errorEventsCapRefusal, ingestAnswer } from './qualityIngestRefusal';
 
 /**
  * The native batch as the SDKs send it: an array of events, `{ events: [...] }`, or
@@ -186,7 +187,8 @@ export function createQualityIngestRoutes(db: Db): Hono<HonoEnv> {
       defaultProjectId: null,
     };
     const result = await ingestErrorEvents(db, c.env as Env, collector, [event]);
-    if (result.capExceeded) return c.json({ error: 'Monthly error event limit reached', ...result }, 429);
+    const capped = errorEventsCapRefusal(c, result);
+    if (capped) return capped;
     if (result.accepted !== 1) return c.json({ error: 'Could not record the report', ...result }, 422);
 
     // ── The error also belongs on the VISITOR'S timeline ──────────────────────
@@ -253,7 +255,7 @@ export function createQualityIngestRoutes(db: Db): Hono<HonoEnv> {
     }
 
     const result = await ingestForCollector(db, c.env as Env, collector, parsed.events);
-    return c.json(result, result.capExceeded ? 429 : 202);
+    return ingestAnswer(c, result);
   });
 
   /** Keyed native ingest (browser SDK + server/compiled code). */
@@ -267,7 +269,7 @@ export function createQualityIngestRoutes(db: Db): Hono<HonoEnv> {
 
     const events = getErrorAdapter('native').normalize(body);
     const result = await ingestForCollector(db, c.env as Env, collector, events);
-    return c.json(result, result.capExceeded ? 429 : 202);
+    return ingestAnswer(c, result);
   });
 
   /**
@@ -299,7 +301,7 @@ export function createQualityIngestRoutes(db: Db): Hono<HonoEnv> {
 
     const events = getErrorAdapter('otlp').normalize(otlpJson);
     const result = await ingestForCollector(db, c.env as Env, collector, events);
-    return c.json(result, result.capExceeded ? 429 : 202);
+    return ingestAnswer(c, result);
   };
 
   router.post('/otlp/v1/logs', otlpIngest('logs'));
@@ -355,7 +357,7 @@ export function createQualityIngestRoutes(db: Db): Hono<HonoEnv> {
     const collector: CollectorRef = { id: col.id, tenantId: col.tenantId, projectId: col.projectId, defaultProjectId: col.defaultProjectId };
     const events = adapter.normalize(payload);
     const result = await ingestForCollector(db, c.env as Env, collector, events);
-    return c.json(result, result.capExceeded ? 429 : 202);
+    return ingestAnswer(c, result);
   });
 
   return router;

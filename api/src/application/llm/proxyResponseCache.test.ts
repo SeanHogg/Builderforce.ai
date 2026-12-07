@@ -4,7 +4,7 @@
  * replayed to another, and a project answer never leaks across projects.
  */
 import { describe, expect, it } from 'vitest';
-import { responseCacheKeyFor } from './proxyResponseCache';
+import { cachedUsageOf, responseCacheKeyFor } from './proxyResponseCache';
 import type { ChatCompletionRequest } from './proxyTypes';
 
 const body = {
@@ -35,5 +35,34 @@ describe('responseCacheKeyFor', () => {
     expect(alice).not.toBe(bob);
     expect(p1).not.toBe(p2);
     expect(alice).toContain(':member.user-alice:');
+  });
+});
+
+describe('cachedUsageOf', () => {
+  it('regression: a cached OpenAI-shaped body keeps its cache-read and reasoning tiers', () => {
+    const usage = cachedUsageOf({
+      usage: {
+        prompt_tokens: 1000,
+        completion_tokens: 300,
+        total_tokens: 1300,
+        prompt_tokens_details: { cached_tokens: 800 },
+        completion_tokens_details: { reasoning_tokens: 200 },
+      },
+    });
+    expect(usage).toMatchObject({ promptTokens: 1000, completionTokens: 300, totalTokens: 1300, cacheReadTokens: 800, reasoningTokens: 200 });
+  });
+
+  it('regression: a cached Anthropic-shaped body is translated with its cache-read and cache-write tiers', () => {
+    const usage = cachedUsageOf({
+      usage: { input_tokens: 500, output_tokens: 100, cache_read_input_tokens: 400, cache_creation_input_tokens: 50 },
+    });
+    expect(usage).toMatchObject({ promptTokens: expect.any(Number), completionTokens: 100, cacheReadTokens: 400, cacheCreationTokens: 50 });
+    expect(usage!.totalTokens).toBe(usage!.promptTokens + usage!.completionTokens);
+  });
+
+  it('no usage, or an empty one, is no usage', () => {
+    expect(cachedUsageOf({})).toBeUndefined();
+    expect(cachedUsageOf(null)).toBeUndefined();
+    expect(cachedUsageOf({ usage: { prompt_tokens: 0, completion_tokens: 0 } })).toBeUndefined();
   });
 });

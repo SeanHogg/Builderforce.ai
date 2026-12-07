@@ -156,12 +156,26 @@ export interface EmailCopy {
     cta: string;
     note: string;
   };
+  /** The 80% / 100% AI-credit notice to a workspace's owners. `{{Percent}}`, `{{Remaining}}` and
+   *  `{{Allowance}}` are substituted by fill(). */
+  creditCap: {
+    subject80: string;
+    subject100: string;
+    intro80: string;
+    intro100: string;
+    usage: string;
+    impact100: string;
+    cta: string;
+    note: string;
+  };
   /** The one-time plan-change notice to a paid workspace's owners. `{{Plan}}` and `{{Date}}` are substituted by fill(). */
   planChange: {
     subject: string;
     intro: string;
     schedule: string;
     nothingToDo: string;
+    /** Added when the workspace has a Managed AgentHost add-on: it moves to its new price at its own renewal. */
+    managedAgentHost: string;
     cta: string;
     note: string;
   };
@@ -429,11 +443,22 @@ const en: EmailCopy = {
     cta: 'Manage storage and plan',
     note: 'You receive this because you own this workspace. We send it once a month at each threshold.',
   },
+  creditCap: {
+    subject80: 'Your Builderforce workspace has used {{Percent}}% of its AI credits',
+    subject100: 'Your Builderforce workspace is out of AI credits',
+    intro80: 'Your workspace has used <strong>{{Percent}}%</strong> of this month\'s AI credits.',
+    intro100: 'Your workspace has used all of its AI credits, so paid models are paused. Auto keeps working.',
+    usage: '{{Remaining}} of {{Allowance}} monthly credits left.',
+    impact100: 'Buy a credit pack or upgrade your plan to keep using paid models now. Your monthly allowance refills when the next billing period starts.',
+    cta: 'Buy credits or upgrade',
+    note: 'You receive this because you own this workspace. We send it once a month at each threshold.',
+  },
   planChange: {
     subject: 'Your Builderforce {{Plan}} plan is changing on {{Date}}',
     intro: 'We are updating the <strong>{{Plan}}</strong> plan with a new allowance model and a lower price.',
     schedule: 'Your current limits stay in force until your next renewal on <strong>{{Date}}</strong>. From that date your subscription moves to the new price and the new plan limits apply.',
     nothingToDo: 'You do not need to do anything. The price change happens automatically at renewal, with no proration and no extra charge.',
+    managedAgentHost: 'Your Managed AgentHost add-on also moves to its new, lower price at its own next renewal, with no proration.',
     cta: 'See the new plan details',
     note: 'You receive this because you own a paid workspace. It is a one-time notice about your subscription.',
   },
@@ -650,11 +675,22 @@ const zh: EmailCopy = {
     cta: '管理存储与套餐',
     note: '您收到此邮件是因为您是该工作区的所有者。每个阈值我们每月最多发送一次。',
   },
+  creditCap: {
+    subject80: '您的 Builderforce 工作区已使用 {{Percent}}% 的 AI 积分',
+    subject100: '您的 Builderforce 工作区 AI 积分已用完',
+    intro80: '您的工作区已使用本月 AI 积分的 <strong>{{Percent}}%</strong>。',
+    intro100: '您的工作区已用完全部 AI 积分，付费模型已暂停。Auto 仍可继续使用。',
+    usage: '本月额度 {{Allowance}} 积分，剩余 {{Remaining}} 积分。',
+    impact100: '购买积分包或升级套餐即可立即继续使用付费模型。每月额度会在下一个计费周期开始时重置。',
+    cta: '购买积分或升级',
+    note: '您收到此邮件是因为您是该工作区的所有者。每个阈值每月最多发送一次。',
+  },
   planChange: {
     subject: '您的 Builderforce {{Plan}} 套餐将于 {{Date}} 调整',
     intro: '我们正在为 <strong>{{Plan}}</strong> 套餐引入新的额度模式，并降低价格。',
     schedule: '在 <strong>{{Date}}</strong> 下次续订之前，您当前的额度保持不变。从该日期起，您的订阅将切换为新价格，并适用新的套餐额度。',
     nothingToDo: '您无需任何操作。价格调整会在续订时自动生效，不按比例计费，也不会产生额外费用。',
+    managedAgentHost: '您的 Managed AgentHost 附加服务也将在其下次续订时切换为新的更低价格，不按比例计费。',
     cta: '查看新的套餐详情',
     note: '您收到此邮件是因为您拥有一个付费工作区。这是一封关于您订阅的一次性通知。',
   },
@@ -882,11 +918,22 @@ const es: EmailCopy = {
     cta: 'Gestionar almacenamiento y plan',
     note: 'Recibes este correo porque eres el propietario de este espacio de trabajo. Lo enviamos una vez al mes por cada umbral.',
   },
+  creditCap: {
+    subject80: 'Tu espacio de trabajo de Builderforce ha usado el {{Percent}}% de sus créditos de IA',
+    subject100: 'Tu espacio de trabajo de Builderforce se ha quedado sin créditos de IA',
+    intro80: 'Tu espacio de trabajo ha usado el <strong>{{Percent}}%</strong> de los créditos de IA de este mes.',
+    intro100: 'Tu espacio de trabajo ha usado todos sus créditos de IA, así que los modelos de pago están en pausa. Auto sigue funcionando.',
+    usage: 'Quedan {{Remaining}} de {{Allowance}} créditos mensuales.',
+    impact100: 'Compra un paquete de créditos o mejora tu plan para seguir usando modelos de pago ahora. Tu asignación mensual se renueva al empezar el siguiente periodo de facturación.',
+    cta: 'Comprar créditos o mejorar el plan',
+    note: 'Recibes este correo porque eres propietario de este espacio de trabajo. Lo enviamos una vez al mes en cada umbral.',
+  },
   planChange: {
     subject: 'Tu plan {{Plan}} de Builderforce cambia el {{Date}}',
     intro: 'Estamos actualizando el plan <strong>{{Plan}}</strong> con un nuevo modelo de asignación y un precio más bajo.',
     schedule: 'Tus límites actuales siguen vigentes hasta tu próxima renovación el <strong>{{Date}}</strong>. Desde esa fecha tu suscripción pasa al nuevo precio y se aplican los nuevos límites del plan.',
     nothingToDo: 'No tienes que hacer nada. El cambio de precio se aplica automáticamente en la renovación, sin prorrateo y sin cargos adicionales.',
+    managedAgentHost: 'Tu complemento Managed AgentHost también pasa a su nuevo precio, más bajo, en su próxima renovación, sin prorrateo.',
     cta: 'Ver los detalles del nuevo plan',
     note: 'Recibes este correo porque eres propietario de un espacio de trabajo de pago. Es un aviso único sobre tu suscripción.',
   },
@@ -1117,11 +1164,22 @@ const fr: EmailCopy = {
     cta: 'Gérer le stockage et l\'offre',
     note: 'Vous recevez cet e-mail car vous êtes propriétaire de cet espace de travail. Nous l\'envoyons une fois par mois pour chaque seuil.',
   },
+  creditCap: {
+    subject80: 'Votre espace de travail Builderforce a utilisé {{Percent}} % de ses crédits IA',
+    subject100: 'Votre espace de travail Builderforce n’a plus de crédits IA',
+    intro80: 'Votre espace de travail a utilisé <strong>{{Percent}} %</strong> des crédits IA de ce mois-ci.',
+    intro100: 'Votre espace de travail a utilisé tous ses crédits IA : les modèles payants sont en pause. Auto continue de fonctionner.',
+    usage: 'Il reste {{Remaining}} crédits sur {{Allowance}} ce mois-ci.',
+    impact100: 'Achetez un pack de crédits ou passez à une offre supérieure pour continuer à utiliser les modèles payants dès maintenant. Votre allocation mensuelle se renouvelle au début de la prochaine période de facturation.',
+    cta: 'Acheter des crédits ou changer d’offre',
+    note: 'Vous recevez ce message car vous êtes propriétaire de cet espace de travail. Nous l’envoyons une fois par mois à chaque seuil.',
+  },
   planChange: {
     subject: 'Votre offre {{Plan}} Builderforce change le {{Date}}',
     intro: 'Nous mettons à jour l\'offre <strong>{{Plan}}</strong> avec un nouveau modèle d\'allocation et un prix plus bas.',
     schedule: 'Vos limites actuelles restent en vigueur jusqu\'à votre prochain renouvellement le <strong>{{Date}}</strong>. À partir de cette date, votre abonnement passe au nouveau prix et les nouvelles limites de l\'offre s\'appliquent.',
     nothingToDo: 'Vous n\'avez rien à faire. Le changement de prix s\'applique automatiquement au renouvellement, sans prorata et sans frais supplémentaires.',
+    managedAgentHost: 'Votre module Managed AgentHost passe lui aussi à son nouveau prix, plus bas, à son prochain renouvellement, sans prorata.',
     cta: 'Voir les détails de la nouvelle offre',
     note: 'Vous recevez cet e-mail car vous êtes propriétaire d\'un espace de travail payant. Il s\'agit d\'un avis unique concernant votre abonnement.',
   },
@@ -1354,11 +1412,22 @@ const de: EmailCopy = {
     cta: 'Speicher und Tarif verwalten',
     note: 'Sie erhalten diese E-Mail, weil Sie Eigentümer dieses Arbeitsbereichs sind. Wir senden sie pro Schwellenwert einmal im Monat.',
   },
+  creditCap: {
+    subject80: 'Ihr Builderforce-Workspace hat {{Percent}} % seiner KI-Credits verbraucht',
+    subject100: 'Ihr Builderforce-Workspace hat keine KI-Credits mehr',
+    intro80: 'Ihr Workspace hat <strong>{{Percent}} %</strong> der KI-Credits dieses Monats verbraucht.',
+    intro100: 'Ihr Workspace hat alle KI-Credits verbraucht, daher sind kostenpflichtige Modelle pausiert. Auto funktioniert weiterhin.',
+    usage: '{{Remaining}} von {{Allowance}} monatlichen Credits übrig.',
+    impact100: 'Kaufen Sie ein Credit-Paket oder wechseln Sie in einen höheren Tarif, um kostenpflichtige Modelle sofort weiter zu nutzen. Ihr monatliches Kontingent wird zu Beginn des nächsten Abrechnungszeitraums aufgefüllt.',
+    cta: 'Credits kaufen oder Tarif upgraden',
+    note: 'Sie erhalten diese E-Mail, weil Sie Inhaber dieses Workspaces sind. Wir senden sie einmal im Monat pro Schwelle.',
+  },
   planChange: {
     subject: 'Ihr Builderforce-Tarif {{Plan}} ändert sich am {{Date}}',
     intro: 'Wir aktualisieren den Tarif <strong>{{Plan}}</strong> mit einem neuen Kontingentmodell und einem niedrigeren Preis.',
     schedule: 'Ihre aktuellen Limits gelten bis zu Ihrer nächsten Verlängerung am <strong>{{Date}}</strong>. Ab diesem Datum wechselt Ihr Abonnement zum neuen Preis und die neuen Tariflimits gelten.',
     nothingToDo: 'Sie müssen nichts tun. Die Preisänderung erfolgt bei der Verlängerung automatisch, ohne anteilige Berechnung und ohne zusätzliche Kosten.',
+    managedAgentHost: 'Ihr Managed-AgentHost-Add-on wechselt bei seiner nächsten Verlängerung ebenfalls zum neuen, niedrigeren Preis, ohne anteilige Berechnung.',
     cta: 'Details zum neuen Tarif ansehen',
     note: 'Sie erhalten diese E-Mail, weil Sie Eigentümer eines kostenpflichtigen Arbeitsbereichs sind. Es ist eine einmalige Mitteilung zu Ihrem Abonnement.',
   },

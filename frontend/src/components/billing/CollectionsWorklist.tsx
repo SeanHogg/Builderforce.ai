@@ -29,6 +29,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui';
+import { ManualScheduleNote } from '@/components/ui/ManualScheduleNote';
 import { useMoneyFormat } from '@/lib/useMoneyFormat';
 import {
   chaseInvoice,
@@ -147,6 +148,8 @@ export function CollectionsWorklist({ onChased }: CollectionsWorklistProps) {
             </li>
           ))}
         </ul>
+        {/* The ladder's rungs come due on these days, but nothing chases on a clock. */}
+        <ManualScheduleNote />
       </details>
     </>
   );

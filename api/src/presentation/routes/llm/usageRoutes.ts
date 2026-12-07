@@ -12,16 +12,12 @@ import { requestDb } from '../../../application/shared/dbHandle';
 import { tenantUsageDetail, tenantUsageSummary } from '../../../application/llm/usageReports';
 import { getCachedBuilderInsightsSnapshot } from '../../../application/insights/builderInsights';
 import { positiveIntOrNull, boundedIntParam, daysParam, limitParam } from '../queryParams';
-import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
+import { accessOrRefusal } from './access';
 
 export function mountUsageRoutes(router: Hono<HonoEnv>): void {
   router.get('/v1/usage', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
 
     const days = daysParam(c.req.query('days'), 30, 90);
     // A thin adapter over THE usage query use case (application/llm/usageQuery), which
@@ -51,12 +47,8 @@ export function mountUsageRoutes(router: Hono<HonoEnv>): void {
   // poll-once or render on demand. Tenant (and caller) scoped, optionally narrowed to
   // one project via ?projectId= (bad/blank values collapse to whole-tenant scope).
   router.get('/v1/builder-insights', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const db = requestDb(c);
     const snapshot = await getCachedBuilderInsightsSnapshot(db, c.env, {
       tenantId: access.tenantId,
@@ -76,12 +68,8 @@ export function mountUsageRoutes(router: Hono<HonoEnv>): void {
   // emits an `event: error` frame rather than tearing down the stream. Cloudflare
   // Workers compatible (ReadableStream + new Response).
   router.get('/v1/builder-insights/stream', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
 
     const db = requestDb(c);
     const scope = {

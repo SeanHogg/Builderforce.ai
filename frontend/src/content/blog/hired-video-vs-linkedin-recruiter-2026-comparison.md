@@ -36,7 +36,7 @@ The price difference is ~108× on the entry tier. The capability gap is much nar
 
 **Live screening + agent integration.** Builderforce's AI Recruiter Agent v2 hands directly off into a Live Screening session (`/sessions/:id/schedule`). LinkedIn requires the recruiter to manually move shortlisted candidates between Hiring Assistant and an external scheduling tool.
 
-**Transparent token metering.** You can see exactly what every AI feature costs in tokens. LinkedIn's AI Hiring Assistant is opaque per-seat add-on pricing.
+**Transparent AI credit usage.** You can see exactly how many AI credits every AI feature uses. LinkedIn's AI Hiring Assistant is opaque per-seat add-on pricing.
 
 ## Feature-by-Feature, 2026
 
@@ -80,7 +80,7 @@ Your existing LinkedIn Recruiter Notes and Projects don't have an official expor
 
 ### Is the Pro price genuinely all-in?
 
-Yes for the feature set listed. Optional add-ons — extra mailbox connections and AI token top-up packs — are itemised on the [pricing page](/pricing) alongside the current Pro rate. There is no Hiring Assistant tier and no enterprise upcharge; seat limits for each plan are on the pricing page.
+Yes for the feature set listed. Optional add-ons — extra mailbox connections and AI credit packs — are itemised on the [pricing page](/pricing) alongside the current Pro rate. There is no Hiring Assistant tier and no enterprise upcharge; seat limits for each plan are on the pricing page.
 
 ---
 

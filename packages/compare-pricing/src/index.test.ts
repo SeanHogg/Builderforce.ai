@@ -4,7 +4,7 @@ import { COMPETITOR_PRICING, PRICING_UNITS, pricingRowFor, type CompetitorPricin
 
 const REQUIRED: (keyof CompetitorPricingRow)[] = ['key', 'unit', 'source', 'observed', 'reviewer', 'reviewBy'];
 const NUMBERS = ['entryMonthlyUsd', 'entryYearlyMonthlyUsd', 'teamSeatMonthlyUsd', 'teamMinimum', 'markupPercent'] as const;
-const KNOWN = new Set<string>([...REQUIRED, ...NUMBERS, 'includedNote', 'markupBasis']);
+const KNOWN = new Set<string>([...REQUIRED, ...NUMBERS, 'includedNote', 'markupBasis', 'freeAllowance']);
 const BASES = ['tokens', 'credit-purchases', 'unified-credits'];
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 

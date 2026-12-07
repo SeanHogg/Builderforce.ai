@@ -26,8 +26,7 @@ vi.mock('../../../infrastructure/database/tenantScope', async (importOriginal) =
 }));
 vi.mock('../../../application/shared/dbHandle', () => ({ requestDb: () => ({}) }));
 vi.mock('./access', () => ({
-  requireTenantAccess: mocks.requireTenantAccess,
-  respondToAccessError: (c: { json: (b: unknown, s: number) => Response }, err: Error) => c.json({ error: err.message }, 401),
+  accessOrRefusal: mocks.requireTenantAccess,
 }));
 
 const { mountLearnedRoutingRoutes } = await import('./learnedRoutingRoutes');

@@ -15,13 +15,14 @@ export function formatNoticeDate(iso: string): string {
   return new Date(iso).toISOString().slice(0, 10);
 }
 
-const planChangeNotice: EmailComposer<'planChangeNotice'> = (copy, { plan, effectiveDate, appBaseUrl }) => {
+const planChangeNotice: EmailComposer<'planChangeNotice'> = (copy, { plan, effectiveDate, appBaseUrl, managedAgentHost }) => {
   const vars = { Plan: PLAN_NAME[plan], Date: formatNoticeDate(effectiveDate) };
   return {
     subject: fill(copy.planChange.subject, vars),
     body: greeting(copy, false)
       + p(fill(copy.planChange.intro, vars))
       + p(fill(copy.planChange.schedule, vars))
+      + (managedAgentHost ? p(copy.planChange.managedAgentHost) : '')
       + p(copy.planChange.nothingToDo)
       + cta(`${appBaseUrl}/pricing`, copy.planChange.cta)
       + p(copy.planChange.note, MUTED),

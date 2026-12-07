@@ -14,13 +14,6 @@ export interface CompetitorCol {
   key: string;
   /** Vendor name — a proper noun, shown untranslated. */
   label: string;
-  /**
-   * Priced columns only: the matrix column whose catalog cells this vendor shares.
-   * Cursor and Windsurf were one "Cursor / Windsurf" column until their prices
-   * diverged; their capability cells still describe both, so the split column
-   * reads them rather than carrying a second copy.
-   */
-  cellsFrom?: string;
 }
 
 /**
@@ -44,8 +37,8 @@ export interface CompareArena {
   competitors: CompetitorCol[];
   /**
    * Vendors compared on PRICE and given a leaf page, with no capability cells of
-   * their own (a column that shares another's cells names it in `cellsFrom`).
-   * A vendor moves into `competitors` when its capability rows are authored.
+   * their own, so the capability matrix does not show them. A vendor moves into
+   * `competitors` when its capability rows are authored in every catalog.
    */
   priced?: CompetitorCol[];
 }
@@ -55,11 +48,6 @@ export function arenaColumns(arena: CompareArena): CompetitorCol[] {
   return [...arena.competitors, ...(arena.priced ?? [])];
 }
 
-/** The columns the capability matrix shows: `competitors` plus priced columns that share another column's cells. */
-export function matrixColumns(arena: CompareArena): CompetitorCol[] {
-  return [...arena.competitors, ...(arena.priced ?? []).filter((c) => c.cellsFrom)];
-}
-
 /** Every arena in tab order. The first is the default tab. */
 export const COMPARE_ARENAS: CompareArena[] = [
   {
@@ -67,13 +55,13 @@ export const COMPARE_ARENAS: CompareArena[] = [
     competitors: [
       { key: 'copilot', label: 'GitHub Copilot' },
       { key: 'cursor', label: 'Cursor' },
+      { key: 'windsurf', label: 'Windsurf' },
       { key: 'claudeCode', label: 'Claude Code' },
       { key: 'devin', label: 'Devin' },
       { key: 'openhands', label: 'OpenHands' },
       { key: 'aider', label: 'Aider' },
       { key: 'continueDev', label: 'Continue.dev' },
     ],
-    priced: [{ key: 'windsurf', label: 'Windsurf', cellsFrom: 'cursor' }],
   },
   {
     key: 'builders',
@@ -122,8 +110,6 @@ export const COMPARE_ARENAS: CompareArena[] = [
       { key: 'portkey', label: 'Portkey' },
       { key: 'bedrock', label: 'Amazon Bedrock' },
       { key: 'helicone', label: 'Helicone' },
-    ],
-    priced: [
       { key: 'requesty', label: 'Requesty' },
       { key: 'vercelAiGateway', label: 'Vercel AI Gateway' },
       { key: 'cloudflareAiGateway', label: 'Cloudflare AI Gateway' },

@@ -2,10 +2,11 @@ import { and, eq, getTableColumns, isNull } from 'drizzle-orm';
 import type { Env } from '../../env';
 import { centsToDecimalString } from '../../domain/shared/money';
 import type { Db } from '../../infrastructure/database/connection';
-import { salesAssociateSettings, salesCommissionRules, salesReferrals, tenantMembers, tenants } from '../../infrastructure/database/schema';
+import { salesAssociateSettings, salesCommissionRules, salesReferrals, tenants } from '../../infrastructure/database/schema';
 import type { WebhookEvent } from '../../infrastructure/payment/PaymentProvider';
 import { notify } from '../notifications/notify';
 import { getPublishedPricing } from '../tenant/pricingConfiguration';
+import { listTenantRecipients } from '../tenant/tenantRecipients';
 import { commissionCents, salesDealRevenueCents } from './salesPolicy';
 import { invalidateSalesReferrals } from './salesReferralFacts';
 
@@ -21,8 +22,7 @@ export async function recordReferralConversion(db: Db, env: Env, event: WebhookE
   if (!referral) {
     // Backward-compatible fallback for an attribution created before checkout
     // binding existed: find an active owner of this workspace who was referred.
-    const [owner] = await db.select({ userId: tenantMembers.userId }).from(tenantMembers)
-      .where(and(eq(tenantMembers.tenantId, tenant.id), eq(tenantMembers.role, 'owner'), eq(tenantMembers.isActive, true))).limit(1);
+    const [owner] = await listTenantRecipients(db, tenant.id, ['owner'], 1);
     if (owner) [referral] = await db.select({ ...getTableColumns(salesReferrals), tenantId: salesReferrals.tenantId }).from(salesReferrals).where(and(eq(salesReferrals.referredUserId, owner.userId), isNull(salesReferrals.convertedAt))).limit(1);
   }
   if (!referral) return;

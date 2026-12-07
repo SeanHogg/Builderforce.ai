@@ -13,14 +13,16 @@ const mocks = vi.hoisted(() => ({
   release: vi.fn(),
   dispatch: vi.fn(),
   logUsage: vi.fn(),
+  apiKey: null as null | { keyId: string },
+  preDispatch: vi.fn(),
+  apiRelease: vi.fn(),
 }));
 
 vi.mock('./access', () => ({
-  requireTenantAccess: async () => ({
+  accessOrRefusal: async () => ({
     tenantId: 7, userId: 'u1', effectivePlan: 'pro', premiumOverride: false, isSuperadmin: false,
-    tenantUsageOverride: null, tenantApiKeyId: null, agentHostId: null,
+    tenantUsageOverride: null, tenantApiKeyId: null, agentHostId: null, apiKey: mocks.apiKey,
   }),
-  respondToAccessError: (c: { json: (b: unknown, s: number) => Response }, e: unknown) => c.json({ error: String(e) }, 401),
 }));
 vi.mock('./gatewayGuards', () => ({
   enforceTokenCaps: (...a: unknown[]) => mocks.caps(...a),
@@ -32,6 +34,11 @@ vi.mock('./creditGate', () => ({
   gateCredits: (...a: unknown[]) => mocks.gate(...a),
   holdCreditsForCall: (...a: unknown[]) => mocks.hold(...a),
   releaseHoldInBackground: (...a: unknown[]) => mocks.release(...a),
+}));
+vi.mock('./preDispatchGates', () => ({ runPreDispatchGates: (...a: unknown[]) => mocks.preDispatch(...a) }));
+vi.mock('./apiWalletGate', () => ({
+  isApiBilled: (access: { apiKey?: unknown }) => Boolean(access.apiKey),
+  releaseApiHoldInBackground: (...a: unknown[]) => mocks.apiRelease(...a),
 }));
 vi.mock('../../../application/llm/embeddingVendors', () => ({
   dispatchEmbeddingVendor: (...a: unknown[]) => mocks.dispatch(...a),
@@ -57,6 +64,7 @@ const vendorResult = { object: 'list', data: [], model: 'openai/text-embedding-3
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.apiKey = null;
   mocks.caps.mockResolvedValue({ usageToday: 0, planDailyLimit: 0 });
   mocks.gate.mockResolvedValue({ policy, pinnedByoModel: false, pinnedPaidModel: false });
   mocks.hold.mockResolvedValue({ creditHoldId: 'hold-e' });
@@ -110,5 +118,38 @@ describe('POST /v1/embeddings — credit gate and debit', () => {
     mocks.dispatch.mockResolvedValue(vendorResult);
     await post();
     expect(mocks.logUsage.mock.calls[0]![2]).toMatchObject({ creditHoldId: null, creditRoute: { freeRoute: true } });
+  });
+});
+
+describe('POST /v1/embeddings — a bfk_* API key bills the api_usd wallet', () => {
+  const apiCall = { keyId: 'key-1', requestNumber: 3, holdId: 'api-hold', baselineModel: null };
+  beforeEach(() => {
+    mocks.apiKey = { keyId: 'key-1' };
+    mocks.preDispatch.mockResolvedValue({ apiCall, creditHoldId: null });
+  });
+
+  it('regression: an API-key embedding runs the API wallet gate, not the credit gate, and its row settles the api_usd hold', async () => {
+    mocks.dispatch.mockResolvedValue(vendorResult);
+    const res = await post();
+    expect(res.status).toBe(200);
+    expect(mocks.gate).not.toHaveBeenCalled();
+    expect(mocks.hold).not.toHaveBeenCalled();
+    expect(mocks.caps).not.toHaveBeenCalled();
+    expect(mocks.preDispatch.mock.calls[0]![2]).toMatchObject({ model: 'openai/text-embedding-3-small', messages: [{ role: 'user', content: 'hello' }], max_tokens: 1 });
+    expect(mocks.logUsage.mock.calls[0]![2]).toMatchObject({ useCase: 'embedding', creditHoldId: null, apiCall: { ...apiCall, outcome: 'ok' } });
+    expect(mocks.apiRelease).not.toHaveBeenCalled();
+  });
+
+  it('a wallet refusal stops before any vendor call', async () => {
+    mocks.preDispatch.mockResolvedValue({ blocked: new Response('{}', { status: 402 }) });
+    expect((await post()).status).toBe(402);
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('regression: a failed dispatch gives the api_usd hold back', async () => {
+    mocks.dispatch.mockRejectedValue(new EmbeddingCascadeExhaustedError([], []));
+    expect((await post()).status).toBe(502);
+    expect(mocks.apiRelease.mock.calls[0]![2]).toBe('api-hold');
+    expect(mocks.logUsage).not.toHaveBeenCalled();
   });
 });

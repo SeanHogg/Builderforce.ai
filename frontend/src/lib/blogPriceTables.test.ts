@@ -64,7 +64,12 @@ describe('bf-price-table blocks in the blog corpus', () => {
       const { arena, competitor } = spec;
       if (arena === undefined && competitor === undefined) problems.push(`${file}: names neither arena nor competitor`);
       if (arena !== undefined && !ARENAS.includes(arena as string)) problems.push(`${file}: unknown arena ${String(arena)}`);
-      if (competitor !== undefined && !COMPETITORS.has(competitor as string)) problems.push(`${file}: unknown competitor ${String(competitor)}`);
+      // `competitor` names one vendor or a non-empty list of them.
+      const named = competitor === undefined ? [] : Array.isArray(competitor) ? competitor : [competitor];
+      if (Array.isArray(competitor) && competitor.length === 0) problems.push(`${file}: empty competitor list`);
+      for (const name of named) {
+        if (!COMPETITORS.has(name as string)) problems.push(`${file}: unknown competitor ${String(name)}`);
+      }
     }
     expect(problems).toEqual([]);
   });

@@ -7,9 +7,8 @@
  * holds only what that entry and its callers share: the purchase kind, the commerce
  * error and the packs on sale.
  *
- * Auto-recharge (an emailed top-up link — the provider has no off-session charge)
- * lives in `replayAutorecharge.ts`. Charging units for kept recordings is the data
- * plane's (`application/replay/replayUsage.ts`); nothing here debits.
+ * Charging units for kept recordings is the data plane's
+ * (`application/replay/replayUsage.ts`); nothing here debits.
  */
 
 import type { Db } from '../../infrastructure/database/connection';

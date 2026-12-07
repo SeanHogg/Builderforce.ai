@@ -7,6 +7,7 @@
  *
  *   • {@link signalPendingWork}   — a write that created work no event ran leaves "work waiting since".
  *                                    Writes only when the key is absent, so the stamp keeps the FIRST moment.
+ *                                    Also fires `deferred-dispatch` (the event half; throttled by the operation).
  *   • {@link publishNextDue}      — at the end of every operation that touches schedules: the due count,
  *                                    the earliest due time and the next due time, via `dueSchedules`.
  *   • {@link readScheduleStall}   — schedule tables whose earliest due row has waited past the stale window.
@@ -19,6 +20,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { HOUR_MS } from '../../domain/shared/time';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { collectDue } from './dueSources';
+import { triggerDeferredDispatch } from './deferredDispatchTrigger';
 
 const SOURCE = 'application/operations/workIndicators.ts';
 
@@ -67,6 +69,8 @@ export async function signalPendingWork(env: WorkIndicatorEnv): Promise<void> {
     if ((await kv.get(WORK_SIGNAL_KEY)) !== null) return;
     await kv.put(WORK_SIGNAL_KEY, new Date().toISOString(), { expirationTtl: WORK_SIGNAL_TTL_SECONDS });
   });
+  // Work moved, so capacity may have too: retry the parked dispatches (§3.1). Never awaited: it is background work.
+  void triggerDeferredDispatch(env);
 }
 
 /**

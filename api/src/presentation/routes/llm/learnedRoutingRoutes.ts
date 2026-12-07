@@ -22,7 +22,7 @@ import {
   parseRunOutcomeRequest,
   type ActionType,
 } from '@builderforce/learned-routing';
-import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
+import { accessOrRefusal } from './access';
 import { CLOUD_RUN_ID_PREFIX, isReservedClientRunId } from '../../../domain/execution/cloudRunId';
 
 export function mountLearnedRoutingRoutes(router: Hono<HonoEnv>): void {
@@ -31,12 +31,8 @@ export function mountLearnedRoutingRoutes(router: Hono<HonoEnv>): void {
   // it's O(1) and DB-free on a warm cache; a cold scope reconciles once from the
   // durable outcomes table. Tenant-scoped.
   router.get('/v1/model-analytics', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
 
     const rawScope = c.req.query('scope') ?? OWN_TENANT_SCOPE_TOKEN;
     // `tenant` resolves to the caller's own tenant id (a client cannot know it, so the
@@ -91,12 +87,8 @@ export function mountLearnedRoutingRoutes(router: Hono<HonoEnv>): void {
   // Warm a browser's LOCAL SSM recall memory from the tenant's recently-scored outcomes
   // (PRD 13 §6.6) — see `application/llm/recallSeed`.
   router.get('/v1/recall-seed', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const limit = limitParam(c.req.query('limit'), 50, 200);
     const seed = await getRecallSeed(c.env, requestDb(c), access.tenantId, limit);
     return c.json({ memories: seed });
@@ -108,12 +100,8 @@ export function mountLearnedRoutingRoutes(router: Hono<HonoEnv>): void {
   // client report its terminal outcome so the same routing table that cloud runs teach
   // also learns from them. Idempotent on `clientRunId`; best-effort.
   router.post('/v1/run-outcome', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const body = await parseOptionalBody(c, RunOutcomeBody);
 
     // Validation + normalization is the SHARED contract (`@builderforce/learned-routing`),

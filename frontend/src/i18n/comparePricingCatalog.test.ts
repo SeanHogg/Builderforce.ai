@@ -5,7 +5,7 @@ import es from './messages/es.json';
 import fr from './messages/fr.json';
 import de from './messages/de.json';
 import { arenaColumns, COMPARE_ARENAS } from '@/lib/content/compare';
-import { PRICING_UNITS } from '@builderforce/compare-pricing';
+import { FREE_ALLOWANCE_BASES, PRICING_UNITS } from '@builderforce/compare-pricing';
 
 const CATALOGS = { en, zh, es, fr, de } as unknown as Record<string, { compare: Record<string, any> }>;
 const LOCALES = Object.keys(CATALOGS);
@@ -23,9 +23,10 @@ const withoutPlaceholders = (text: string) => text.replace(/\{[^{}]*(\{[^{}]*\}[
 const PRICING_KEYS = [
   'heading', 'headingGateway', 'featureHeader', 'footnote',
   'row.entry', 'row.teamSeat', 'row.teamMinimum', 'row.included', 'row.metering', 'row.cheapDefault',
-  'row.tokenMarkup', 'row.topUpFee', 'row.byokFee', 'row.routingFee', 'row.subscription', 'row.terms',
+  'row.tokenMarkup', 'row.topUpFee', 'row.byokFee', 'row.routingFee', 'row.freeAllowance', 'row.subscription', 'row.terms',
   'perMonth', 'perSeatMonth', 'yearlyEquivalent', 'seats', 'creditsIncluded', 'meteringBuilderforce', 'cheapDefault', 'unlimited',
   'noFee', 'providerList', 'minTopUp', 'byokFee', 'perRequest', 'savingsShare', 'checked', 'source', 'sourceLabel',
+  'noFreeCredit', 'freeModels', ...FREE_ALLOWANCE_BASES.map((basis) => `freeAllowance.${basis}`),
   ...PRICING_UNITS.flatMap((unit) => [`meteredIn.${unit}`, `metering.${unit}`]),
   'markupBasis.tokens', 'markupBasis.credit-purchases', 'markupBasis.unified-credits',
 ];

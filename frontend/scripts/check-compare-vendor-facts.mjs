@@ -142,6 +142,7 @@ for (const raw of readRecords(SOURCES_JSON, 'sources')) {
 // file (the fixture the vendor-fact tests build) is still checked.
 const PRICE_UNITS = ['dollar-credits', 'credits', 'tokens', 'quota', 'requests', 'markup-percent'];
 const MARKUP_BASES = ['tokens', 'credit-purchases', 'unified-credits'];
+const FREE_ALLOWANCE_BASES = ['usd-month', 'free-model-requests-day'];
 const PRICE_NUMBERS = ['entryMonthlyUsd', 'entryYearlyMonthlyUsd', 'teamSeatMonthlyUsd', 'teamMinimum', 'markupPercent'];
 const priceKeys = new Set();
 for (const raw of readRecords(PRICING_JSON, 'pricing', { optional: true })) {
@@ -159,6 +160,12 @@ for (const raw of readRecords(PRICING_JSON, 'pricing', { optional: true })) {
   }
   if (raw?.markupBasis !== undefined && !MARKUP_BASES.includes(raw.markupBasis)) {
     fail(`[pricing] ${label}: markupBasis must be one of ${MARKUP_BASES.join(', ')}.`);
+  }
+  if (raw?.freeAllowance !== undefined) {
+    const free = raw.freeAllowance;
+    if (!(typeof free?.amount === 'number' && Number.isFinite(free.amount) && free.amount > 0) || !FREE_ALLOWANCE_BASES.includes(free?.basis)) {
+      fail(`[pricing] ${label}: freeAllowance must be { amount: a positive number, basis: one of ${FREE_ALLOWANCE_BASES.join(', ')} }.`);
+    }
   }
   if (raw?.markupPercent !== undefined && raw?.markupBasis === undefined) {
     fail(`[pricing] ${label}: markupPercent needs a markupBasis (what the percentage is charged on).`);

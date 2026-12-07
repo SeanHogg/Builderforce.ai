@@ -387,6 +387,31 @@ describe('self-named purchases never activate the workspace plan', () => {
     const event = await makeProvider().parseWebhook(body, await sign(body));
     expect(event).toMatchObject({ type: 'addon.cancelled', purchaseKind: 'spawn_plan', tenantId: 9 });
   });
+
+  // Regression: after plan-price-migrate moved a Managed AgentHost item from $49 to $39, the next
+  // subscription update carried the checkout's signed `monthlyCents: '4900'` and the recorder wrote
+  // it back over the migrated amount. The amount must come from what the item bills now.
+  it('regression: carries the billed item\'s unit amount, not the checkout\'s metadata amount', async () => {
+    const body = JSON.stringify({
+      type: 'customer.subscription.updated',
+      data: { object: {
+        id: 'sub_host', status: 'active', customer: 'cus_host',
+        metadata: { purchaseKind: 'managed_agent_host', tenantId: '7', monthlyCents: '4900', quantity: '2' },
+        items: { data: [{ id: 'si_host', price: { id: 'price_new', unit_amount: 3900, currency: 'usd', recurring: { interval: 'month' } } }] },
+      } },
+    });
+    const event = await makeProvider().parseWebhook(body, await sign(body));
+    expect(event).toMatchObject({ type: 'addon.activated', purchaseKind: 'managed_agent_host', tenantId: 7, monthlyCents: 3900 });
+  });
+
+  it('leaves the amount to the metadata when the payload carries no item', async () => {
+    const body = JSON.stringify({
+      type: 'customer.subscription.updated',
+      data: { object: { id: 'sub_host', status: 'active', customer: 'cus_host', metadata: { purchaseKind: 'managed_agent_host', tenantId: '7', monthlyCents: '4900' } } },
+    });
+    const event = await makeProvider().parseWebhook(body, await sign(body));
+    expect(event).not.toHaveProperty('monthlyCents');
+  });
 });
 
 describe('createCardValidationSession — billing profile collection', () => {

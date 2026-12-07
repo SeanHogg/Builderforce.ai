@@ -2,7 +2,7 @@
  * The Operations application port — what the superadmin routes call, so a route never reads KV,
  * the registry or `operation_runs` itself.
  *
- *   buildOperationsOverview  the page: indicators (KV only) + every operation with its last run
+ *   buildOperationsOverview  the page: indicators and every operation's last run, all from KV (never Neon)
  *   setOperationEnabled      the per-operation switch
  *   runOperationAsAdmin      one operation run, refusing a dispatching one without confirmation
  *   recordOperationAudit     the operator-trail row for a switch change or a run
@@ -18,7 +18,8 @@ import type {
 } from '@builderforce/operations-contract';
 import { cronSweepEnabled, readCronControls, writeCronControl } from '../runtime/cronControls';
 import { findOperation, OPERATION_GROUPS, OPERATIONS, type OperationDef } from './operationRegistry';
-import { invalidateLastRuns, readLastRuns } from './operationRunsRepository';
+import { invalidateLastRuns } from './operationRunsRepository';
+import { readLastRunSummaries } from './lastRunSummaries';
 import { runOperation } from './runOperation';
 import { readDueIndicator, readScheduleStall, readWorkWaitingSince } from './workIndicators';
 
@@ -46,14 +47,15 @@ function viewOf(
   };
 }
 
-async function readViews(env: Env, db: Db, nowMs: number): Promise<OperationView[]> {
-  const [controls, lastRuns] = await Promise.all([readCronControls(env), readLastRuns(env, db)]);
+async function readViews(env: Env, nowMs: number): Promise<OperationView[]> {
+  const [controls, lastRuns] = await Promise.all([readCronControls(env), readLastRunSummaries(env)]);
   return OPERATIONS.map((def) => viewOf(def, env, controls, lastRuns.get(def.key) ?? null, nowMs));
 }
 
-export async function buildOperationsOverview(env: Env, db: Db, nowMs: number = Date.now()): Promise<OperationsOverview> {
+/** The whole page from KV: opening it does not wake Neon (§4). */
+export async function buildOperationsOverview(env: Env, nowMs: number = Date.now()): Promise<OperationsOverview> {
   const [views, waiting, due, stalled] = await Promise.all([
-    readViews(env, db, nowMs),
+    readViews(env, nowMs),
     readWorkWaitingSince(env),
     readDueIndicator(env),
     readScheduleStall(env),
@@ -65,11 +67,11 @@ export async function buildOperationsOverview(env: Env, db: Db, nowMs: number = 
 }
 
 /** Flip one switch. `null` = unknown key. Throws when the switch cannot be persisted (KV unbound). */
-export async function setOperationEnabled(env: Env, db: Db, key: string, enabled: boolean): Promise<OperationView | null> {
+export async function setOperationEnabled(env: Env, key: string, enabled: boolean): Promise<OperationView | null> {
   const def = findOperation(key);
   if (!def) return null;
   const controls = await writeCronControl(env, key, enabled);
-  const lastRuns = await readLastRuns(env, db);
+  const lastRuns = await readLastRunSummaries(env);
   return viewOf(def, env, controls, lastRuns.get(key) ?? null, Date.now());
 }
 

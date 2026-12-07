@@ -10,8 +10,7 @@ const { requireTenantAccess, listGatewayMcpTools } = vi.hoisted(() => ({
 }));
 
 vi.mock('./access', () => ({
-  requireTenantAccess,
-  respondToAccessError: () => new Response('Unauthorized', { status: 401 }),
+  accessOrRefusal: () => requireTenantAccess().catch(() => new Response('Unauthorized', { status: 401 })),
 }));
 vi.mock('../../../application/llm/mcpGateway', () => ({
   listGatewayMcpTools,

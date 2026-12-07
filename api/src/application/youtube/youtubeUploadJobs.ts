@@ -42,6 +42,7 @@ import {
 } from './youtubeResumableUpload';
 import { r2UploadSource, urlUploadSource } from './youtubeUploadSources';
 import { freshYouTubeToken } from './youtubePublishing';
+import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient';
 
 /** The YouTube Data API v3 — the processing-status read after an upload. */
 const YOUTUBE_DATA_API = 'https://www.googleapis.com/youtube/v3';
@@ -94,7 +95,7 @@ const BACKOFF_CEILING_SECONDS = 30 * 60;
 /** Backoff after the Nth consecutive transient failure: 30s, 60s, 120s … capped at 30m. */
 export function youtubeRetryDelaySeconds(attempts: number): number {
   if (attempts <= 0) return 0;
-  return Math.min(BACKOFF_CEILING_SECONDS, BACKOFF_BASE_SECONDS * 2 ** (attempts - 1));
+  return exponentialBackoffMs(attempts - 1, { baseMs: BACKOFF_BASE_SECONDS, capMs: BACKOFF_CEILING_SECONDS });
 }
 
 /** The same backoff, in SQL, so the claim predicate and the function cannot disagree. */

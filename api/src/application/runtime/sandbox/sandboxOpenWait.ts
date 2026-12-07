@@ -7,6 +7,8 @@
  * waited {@link CAPACITY_WAIT_MAX_MS} in all, the wait is exhausted and the run carries on without
  * a shell, as it always did for an open that failed.
  */
+import { exponentialBackoffMs } from '../../../infrastructure/shared/retryTransient';
+
 export interface SandboxOpenWait {
   /** When the first capacity refusal came (ms epoch). */
   since: number;
@@ -31,7 +33,7 @@ export function nextCapacityWait(prev: SandboxOpenWait | undefined, now: number,
   const waitedMs = Math.max(0, now - since);
   if (waitedMs >= CAPACITY_WAIT_MAX_MS) return { exhausted: true, waitedMs };
   const attempts = (prev?.attempts ?? 0) + 1;
-  const backoff = Math.min(CAPACITY_WAIT_BASE_MS * 2 ** (attempts - 1), CAPACITY_WAIT_CAP_MS);
+  const backoff = exponentialBackoffMs(attempts - 1, { baseMs: CAPACITY_WAIT_BASE_MS, capMs: CAPACITY_WAIT_CAP_MS });
   const jittered = Math.round(backoff * (1 - CAPACITY_WAIT_JITTER + 2 * CAPACITY_WAIT_JITTER * random()));
   // Never past the deadline: the last retry lands AT it, so the wait ends when it says it does.
   const delayMs = Math.min(jittered, CAPACITY_WAIT_MAX_MS - waitedMs);

@@ -16,6 +16,10 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  *   • `onComplete` — the reassembled completion (content, tool calls, finish
  *                    reason, resolved model) once the stream ends.
  *
+ * A client that disconnects is charged for the tokens the vendor billed (§8.5,
+ * `streamCancel.ts`): when the client cancels before the final usage frame, `onUsage`
+ * still fires once, with an estimate, and the upstream is cancelled.
+ *
  * Hard rule inherited from the trace logger: this must never be able to break the
  * stream. Every callback is invoked inside a try/catch that reports and swallows,
  * chunks are enqueued before any parsing, and a malformed frame is skipped.
@@ -23,6 +27,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { createSseJsonReader } from './sseJsonFrames';
 import { pickUsage } from './vendors';
 import { toLlmUsage, type LlmUsage } from './proxyTypes';
+import { cancellableRelay, estimateCancelledUsage } from './streamCancel';
 
 /** The reassembled completion an SSE stream carried, as a trace can store it. */
 export interface StreamedCompletion {
@@ -36,6 +41,8 @@ export interface StreamedCompletion {
   toolCalls: Array<{ id: string | null; name: string; arguments: string }>;
   /** Token usage, when the stream reported it (same object handed to `onUsage`). */
   usage: LlmUsage | null;
+  /** True when `usage` is an estimate: the client cancelled before the usage frame. */
+  usageEstimated?: boolean;
 }
 
 interface StreamTraceHandlers {
@@ -43,6 +50,8 @@ interface StreamTraceHandlers {
   onUsage?: (usage: LlmUsage) => void;
   /** Called exactly once when the stream ends (or errors), with what it carried. */
   onComplete?: (completion: StreamedCompletion) => void;
+  /** The request's prompt tokens, estimated before dispatch: what a cancelled stream's estimate charges for its input. */
+  promptTokensEstimate?: number;
 }
 
 /** Run a tee callback without ever letting it reach the stream. */
@@ -105,9 +114,16 @@ export function wrapStreamForTrace(
   };
 
   /** Emit both callbacks exactly once, whatever ended the stream. */
-  const finish = (): void => {
+  const finish = (cancelled = false): void => {
     if (finished) return;
     finished = true;
+    let usageEstimated = false;
+    if (!usage && cancelled) {
+      let deliveredChars = content.length;
+      for (const call of toolCalls.values()) deliveredChars += call.name.length + call.arguments.length;
+      usage = estimateCancelledUsage({ promptTokens: handlers.promptTokensEstimate, deliveredChars });
+      usageEstimated = usage !== null;
+    }
     if (usage && handlers.onUsage) {
       const settled = usage;
       safely('wrapStreamForTrace.onUsage', () => handlers.onUsage!(settled));
@@ -119,31 +135,35 @@ export function wrapStreamForTrace(
         model,
         toolCalls: [...toolCalls.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v),
         usage,
+        ...(usageEstimated ? { usageEstimated: true } : {}),
       }));
     }
   };
 
-  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
+  const parse = (text: string, end = false): void => {
+    safely(end ? 'wrapStreamForTrace.flush' : 'wrapStreamForTrace.transform', () => {
+      for (const { json } of end ? [...sse.push(text), ...sse.end()] : sse.push(text)) readFrame(json);
+    });
+  };
+
+  return cancellableRelay(source, {
+    chunk(value, controller) {
       // Deliver FIRST — parsing must never sit between the vendor and the client.
-      controller.enqueue(chunk);
-      safely('wrapStreamForTrace.transform', () => {
-        for (const { json } of sse.push(decoder.decode(chunk, { stream: true }))) readFrame(json);
-      });
+      controller.enqueue(value);
+      parse(decoder.decode(value, { stream: true }));
     },
-    flush() {
-      safely('wrapStreamForTrace.flush', () => {
-        for (const { json } of [...sse.push(decoder.decode()), ...sse.end()]) readFrame(json);
-      });
+    done() {
+      parse(decoder.decode(), true);
       finish();
     },
+    failed(error) { // the upstream failed mid-stream: report what arrived, then the client's stream fails
+      finish();
+      reportCaughtError(error, { source: 'application/llm/streamTrace.ts', operation: 'wrapStreamForTrace' });
+    },
+    cancelled() {
+      // The client went away before the end: settle on what arrived (estimated when no usage frame came).
+      parse(decoder.decode(), true);
+      finish(true);
+    },
   });
-
-  source.pipeTo(writable).catch((error) => { /* stream may be cancelled by client */
-    // A cancelled stream still carries whatever arrived before the cancel — report
-    // it rather than losing the tokens the caller was already charged for.
-    finish();
-    reportCaughtError(error, { source: 'application/llm/streamTrace.ts', operation: 'wrapStreamForTrace' });
-  });
-  return readable;
 }

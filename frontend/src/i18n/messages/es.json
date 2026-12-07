@@ -2360,12 +2360,28 @@
       "body": "Has usado las solicitudes de Auto de esta ventana. Se reabre {resetsAt}. Compra créditos o mejora tu plan para usar modelos de pago ahora."
     },
     "daily_token_limit_reached": {
-      "title": "Límite diario de tokens alcanzado",
-      "body": "Has usado {used} de {limit} tokens hoy en el plan {plan}. Se restablece {resetsAt}. Mejora tu plan para un límite diario mayor."
+      "title": "Límite diario de ráfaga alcanzado",
+      "body": "Has usado {used} de {limit} tokens hoy, la protección diaria contra ráfagas del plan {plan}. Evita un uso descontrolado y no gasta tus créditos. Se restablece {resetsAt}. Mejora tu plan para una protección diaria mayor."
     },
     "seat_spend_cap_reached": {
       "title": "Límite de gasto del puesto alcanzado",
       "body": "Este puesto alcanzó su límite de gasto mensual de {limit} ({used} usados). Se restablece {resetsAt}. Pide a un propietario del espacio de trabajo que lo aumente."
+    },
+    "error_events_cap_reached": {
+      "title": "Eventos de error mensuales agotados",
+      "body": "Tu espacio de trabajo registró {used} de {limit} eventos de error este mes en el plan {plan}, así que los errores nuevos no se están registrando. Los errores registrados siguen disponibles. Se restablece {resetsAt}. Mejora tu plan para un límite mayor."
+    },
+    "realtime_editor_limit_reached": {
+      "title": "La edición en vivo está completa",
+      "body": "Este lienzo ya tiene {used} editores en vivo y el plan {plan} permite {limit}. Puedes seguir viéndolo. Vuelve a abrirlo más tarde para editar o mejora tu plan para tener más editores en vivo."
+    },
+    "outbound_fetches_cap_reached": {
+      "title": "Consultas web mensuales agotadas",
+      "body": "Tu espacio de trabajo usó {used} de {limit} consultas web este mes en el plan {plan}, así que el Brain no puede leer enlaces nuevos. Se restablece {resetsAt}. Mejora tu plan para un límite mayor."
+    },
+    "feedback_submissions_cap_reached": {
+      "title": "Envíos de comentarios mensuales agotados",
+      "body": "Tu espacio de trabajo recibió {used} de {limit} envíos de comentarios este mes en el plan {plan}, así que los comentarios nuevos no se están registrando. Se restablece {resetsAt}. Mejora tu plan para un límite mayor."
     }
   },
   "runCredits": {
@@ -2556,7 +2572,11 @@
     "rollsUpTo": "suma {total} del total de la cuenta",
     "noUser": "Sin gasto por usuario en este período.",
     "noTeam": "Sin gasto por equipo en este período.",
-    "noRepo": "Sin gasto por repositorio en este período."
+    "noRepo": "Sin gasto por repositorio en este período.",
+    "costSourceBilled": "Los costes son los importes que nuestros proveedores de modelos facturaron por estas solicitudes.",
+    "costSourceEstimated": "Los costes se estiman a partir de los precios por token del catálogo, no son un importe facturado por el proveedor.",
+    "costSourceMixed": "{billed} de {total} solicitudes con precio muestran el importe facturado por el proveedor; el resto se estima a partir de los precios por token del catálogo.",
+    "costSourceUnpriced": "{count, plural, one {# solicitud no tenía} other {# solicitudes no tenían}} precio disponible y aquí {count, plural, one {cuenta} other {cuentan}} como 0 $, lo que significa desconocido, no gratuito."
   },
   "usageMeter": {
     "title": "Uso",
@@ -9139,6 +9159,7 @@
                   "builderforce": "Gratis + planes de espacio de trabajo de pago",
                   "copilot": "Consulta el precio del proveedor",
                   "cursor": "Consulta el precio del proveedor",
+                  "windsurf": "Consulta el precio del proveedor",
                   "claudeCode": "Según uso",
                   "devin": "Consulta el precio del proveedor",
                   "openhands": "Código abierto + opciones alojadas",
@@ -9153,6 +9174,7 @@
                   "builderforce": "✅",
                   "copilot": "❌ Nube de MS",
                   "cursor": "❌ Nube del proveedor",
+                  "windsurf": "⚠️ Consulta la documentación del proveedor",
                   "claudeCode": "❌ Nube de Anthropic",
                   "devin": "❌ Solo en la nube",
                   "openhands": "✅",
@@ -9166,6 +9188,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "⚠️ Consulta la documentación del proveedor",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "✅",
@@ -9179,6 +9202,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "⚠️ Plan superior",
                   "claudeCode": "❌",
                   "devin": "⚠️ Básico",
                   "openhands": "❌",
@@ -9200,6 +9224,7 @@
                   "builderforce": "✅",
                   "copilot": "❌ GPT/Claude",
                   "cursor": "⚠️ Limitado",
+                  "windsurf": "⚠️ Limitado",
                   "claudeCode": "❌ Solo Anthropic",
                   "devin": "❌ Propietario",
                   "openhands": "✅",
@@ -9213,6 +9238,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "⚠️",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "✅",
@@ -9227,6 +9253,7 @@
                   "builderforce": "✅",
                   "copilot": "❌ VS Code",
                   "cursor": "❌ Fork de VS Code",
+                  "windsurf": "⚠️ Plugins para IDE",
                   "claudeCode": "⚠️ Terminal",
                   "devin": "✅ UI web",
                   "openhands": "✅ Web/CLI",
@@ -9240,6 +9267,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "✅ Nativo",
+                  "windsurf": "✅ Nativo",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9254,6 +9282,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9275,6 +9304,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9289,6 +9319,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9303,6 +9334,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9317,6 +9349,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9331,6 +9364,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9352,6 +9386,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9366,6 +9401,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "⚠️ Consulta la documentación del proveedor",
                   "claudeCode": "❌",
                   "devin": "⚠️ Plan básico",
                   "openhands": "❌",
@@ -9380,6 +9416,7 @@
                   "builderforce": "✅",
                   "copilot": "⚠️ En línea",
                   "cursor": "⚠️ En línea",
+                  "windsurf": "⚠️ En línea",
                   "claudeCode": "⚠️ En línea",
                   "devin": "✅",
                   "openhands": "⚠️ Una sola pasada",
@@ -9394,6 +9431,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "⚠️ Una sola pasada",
+                  "windsurf": "⚠️ Una sola pasada",
                   "claudeCode": "⚠️ Una sola pasada",
                   "devin": "⚠️ Una sola pasada",
                   "openhands": "⚠️ Una sola pasada",
@@ -9408,6 +9446,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9422,6 +9461,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "⚠️ Archivos de reglas",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9443,6 +9483,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "⚠️ Aprobación de comandos",
                   "claudeCode": "❌",
                   "devin": "⚠️ Básico",
                   "openhands": "❌",
@@ -9457,6 +9498,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "⚠️ Solo reintento",
                   "openhands": "⚠️ Solo reintento",
@@ -9471,6 +9513,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9485,6 +9528,7 @@
                   "builderforce": "✅",
                   "copilot": "⚠️ Sugerencia de PR",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "⚠️ Solo CLI",
                   "devin": "⚠️ API",
                   "openhands": "⚠️ API",
@@ -9499,6 +9543,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9513,6 +9558,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9533,6 +9579,7 @@
                   "builderforce": "✅",
                   "copilot": "⚠️",
                   "cursor": "✅",
+                  "windsurf": "✅",
                   "claudeCode": "⚠️ RAG básico",
                   "devin": "✅",
                   "openhands": "⚠️ Básico",
@@ -9547,6 +9594,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "⚠️ Solo vectorial",
+                  "windsurf": "⚠️ Consulta la documentación del proveedor",
                   "claudeCode": "⚠️ Solo vectorial",
                   "devin": "⚠️ Solo vectorial",
                   "openhands": "⚠️ Solo vectorial",
@@ -9560,6 +9608,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "⚠️ RAG básico",
+                  "windsurf": "⚠️ Consulta la documentación del proveedor",
                   "claudeCode": "⚠️ RAG básico",
                   "devin": "⚠️ RAG básico",
                   "openhands": "⚠️ RAG básico",
@@ -9574,6 +9623,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "✅ Composer",
+                  "windsurf": "✅ Cascade",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9588,6 +9638,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9609,6 +9660,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "⚠️ En sesión",
+                  "windsurf": "⚠️ Memorias guardadas",
                   "claudeCode": "⚠️ En sesión",
                   "devin": "⚠️ En sesión",
                   "openhands": "❌",
@@ -9623,6 +9675,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9637,6 +9690,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "⚠️ Basado en sesión",
                   "openhands": "❌",
@@ -9651,6 +9705,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "⚠️ Memorias generadas automáticamente",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9665,6 +9720,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9679,6 +9735,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9700,6 +9757,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9714,6 +9772,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9728,6 +9787,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -10266,7 +10326,11 @@
                   "litellm": "✅",
                   "portkey": "✅",
                   "bedrock": "⚠️ Catálogo propio",
-                  "helicone": "✅"
+                  "helicone": "✅",
+                  "requesty": "✅",
+                  "vercelAiGateway": "✅",
+                  "cloudflareAiGateway": "✅",
+                  "notDiamond": "⚠️ Solo elige el modelo"
                 }
               },
               {
@@ -10277,7 +10341,11 @@
                   "litellm": "✅",
                   "portkey": "✅",
                   "bedrock": "❌ Cuenta de nube",
-                  "helicone": "✅"
+                  "helicone": "✅",
+                  "requesty": "✅",
+                  "vercelAiGateway": "✅",
+                  "cloudflareAiGateway": "✅",
+                  "notDiamond": "✅"
                 }
               },
               {
@@ -10288,7 +10356,11 @@
                   "litellm": "✅",
                   "portkey": "⚠️ Autoalojado",
                   "bedrock": "❌",
-                  "helicone": "⚠️ Proxy de cualquier endpoint"
+                  "helicone": "⚠️ Proxy de cualquier endpoint",
+                  "requesty": "❌",
+                  "vercelAiGateway": "❌",
+                  "cloudflareAiGateway": "⚠️ Consulta la documentación del proveedor",
+                  "notDiamond": "⚠️ Consulta la documentación del proveedor"
                 }
               },
               {
@@ -10300,7 +10372,11 @@
                   "litellm": "❌",
                   "portkey": "❌",
                   "bedrock": "❌",
-                  "helicone": "❌"
+                  "helicone": "❌",
+                  "requesty": "❌",
+                  "vercelAiGateway": "❌",
+                  "cloudflareAiGateway": "❌",
+                  "notDiamond": "❌"
                 }
               }
             ]
@@ -10318,7 +10394,11 @@
                   "litellm": "✅",
                   "portkey": "✅",
                   "bedrock": "⚠️ Limitado",
-                  "helicone": "⚠️ Limitado"
+                  "helicone": "⚠️ Limitado",
+                  "requesty": "✅",
+                  "vercelAiGateway": "✅",
+                  "cloudflareAiGateway": "✅",
+                  "notDiamond": "⚠️ Consulta la documentación del proveedor"
                 }
               },
               {
@@ -10330,7 +10410,11 @@
                   "litellm": "⚠️ Según la latencia",
                   "portkey": "⚠️ Reglas condicionales",
                   "bedrock": "❌",
-                  "helicone": "❌"
+                  "helicone": "❌",
+                  "requesty": "⚠️ Consulta la documentación del proveedor",
+                  "vercelAiGateway": "⚠️ Orden de proveedores",
+                  "cloudflareAiGateway": "⚠️ Reglas condicionales",
+                  "notDiamond": "✅ Entrenado con evaluaciones"
                 }
               },
               {
@@ -10341,7 +10425,11 @@
                   "litellm": "✅",
                   "portkey": "✅",
                   "bedrock": "⚠️ Depende del proveedor",
-                  "helicone": "✅"
+                  "helicone": "✅",
+                  "requesty": "⚠️ Consulta la documentación del proveedor",
+                  "vercelAiGateway": "⚠️ Depende del proveedor",
+                  "cloudflareAiGateway": "✅ Caché de respuestas",
+                  "notDiamond": "❌ No es un proxy"
                 }
               },
               {
@@ -10352,7 +10440,11 @@
                   "litellm": "✅ Claves virtuales",
                   "portkey": "✅",
                   "bedrock": "⚠️ Facturación en la nube",
-                  "helicone": "⚠️ Solo analíticas"
+                  "helicone": "⚠️ Solo analíticas",
+                  "requesty": "⚠️ Límites por clave",
+                  "vercelAiGateway": "⚠️ Consulta la documentación del proveedor",
+                  "cloudflareAiGateway": "⚠️ Solo analíticas",
+                  "notDiamond": "❌"
                 }
               }
             ]
@@ -10370,7 +10462,11 @@
                   "litellm": "⚠️ Etiquetas de metadatos",
                   "portkey": "⚠️ Etiquetas de metadatos",
                   "bedrock": "❌",
-                  "helicone": "⚠️ Propiedades personalizadas"
+                  "helicone": "⚠️ Propiedades personalizadas",
+                  "requesty": "⚠️ Etiquetas de metadatos",
+                  "vercelAiGateway": "⚠️ Consulta la documentación del proveedor",
+                  "cloudflareAiGateway": "⚠️ Metadatos personalizados",
+                  "notDiamond": "❌"
                 }
               },
               {
@@ -10381,7 +10477,11 @@
                   "litellm": "❌",
                   "portkey": "❌",
                   "bedrock": "⚠️ Constrúyelo tú mismo",
-                  "helicone": "❌"
+                  "helicone": "❌",
+                  "requesty": "❌",
+                  "vercelAiGateway": "⚠️ Constrúyelo tú mismo",
+                  "cloudflareAiGateway": "⚠️ Constrúyelo tú mismo",
+                  "notDiamond": "❌"
                 }
               },
               {
@@ -10392,7 +10492,11 @@
                   "litellm": "✅",
                   "portkey": "✅",
                   "bedrock": "❌",
-                  "helicone": "✅"
+                  "helicone": "✅",
+                  "requesty": "❌",
+                  "vercelAiGateway": "❌",
+                  "cloudflareAiGateway": "❌",
+                  "notDiamond": "⚠️ Consulta la documentación del proveedor"
                 }
               }
             ]
@@ -10642,6 +10746,7 @@
         "topUpFee": "Comisión por recarga",
         "byokFee": "Comisión con tus propias claves",
         "routingFee": "Comisión de enrutamiento",
+        "freeAllowance": "Cuota gratuita",
         "subscription": "Suscripción",
         "terms": "Otras condiciones que indica el proveedor"
       },
@@ -10675,6 +10780,12 @@
       "byokFee": "{free} en Free, {paid} en planes de pago",
       "perRequest": "{value}¢ por solicitud",
       "savingsShare": "Más {value} de lo que ahorra el enrutamiento",
+      "noFreeCredit": "Sin crédito gratuito",
+      "freeModels": "Los modelos gratuitos no cobran tokens, solo {fee}",
+      "freeAllowance": {
+        "usd-month": "{amount} de uso gratis cada mes",
+        "free-model-requests-day": "{amount} solicitudes a modelos gratuitos al día"
+      },
       "markupBasis": {
         "tokens": "Sobre tokens",
         "credit-purchases": "Sobre compras de créditos",
@@ -17527,10 +17638,10 @@
         "updateFailed": "Error en la actualización"
       },
       "tokenOverride": {
-        "label": "Límite diario de tokens",
+        "label": "Protección diaria contra ráfagas de tokens",
         "summaryPlanDefault": "Usando el predeterminado del plan",
         "summaryUnlimited": "Ilimitado (control omitido)",
-        "summaryCustom": "{value} tokens / día",
+        "summaryCustom": "Protección contra ráfagas: {value} tokens / día",
         "suffix": "tokens / día",
         "placeholder": "p. ej. 250000"
       },
@@ -20645,6 +20756,10 @@
     "lastPolled": "última {time}",
     "syncing": "Sincronizando…",
     "syncNow": "Sincronizar ahora",
+    "syncAllNow": "Sincronizar ahora todos los tableros del espacio",
+    "syncingAll": "Sincronizando todos los tableros…",
+    "syncAllDone": "Se sincronizaron todos los tableros de este espacio de trabajo.",
+    "syncAllFailed": "La sincronización del espacio de trabajo falló.",
     "syncFailedPrefix": "Error de sincronización: {message}",
     "selectAccessKey": "— Selecciona una clave de acceso —",
     "workspaceSuffix": ", espacio de trabajo",
@@ -34442,6 +34557,8 @@
       "register": "Registrar este espacio",
       "publisherTitle": "Este espacio publica como",
       "verificationHint": "Verifica tu dominio para mostrar un distintivo en tus fichas. La verificación de identidad es obligatoria para cobrar por un paquete.",
+      "domainPending": "{domain} está esperando su registro TXT de DNS. Volvemos a comprobarlo cada 30 segundos mientras esta página esté abierta.",
+      "checkDomainNow": "Comprobar ahora",
       "verification": {
         "unverified": "Sin verificar",
         "domain_verified": "Dominio verificado",

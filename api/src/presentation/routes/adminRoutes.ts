@@ -1684,8 +1684,8 @@ export function createAdminRoutes(): Hono<HonoEnv> {
   // -------------------------------------------------------------------------
   // POST /api/admin/llm-health/:vendor — probe every model in the vendor's
   // catalog with a 1-token chat completion. Persists the result row so the
-  // scheduled() cron can diff against prior runs. Returns the live probe to
-  // the caller.
+  // manual `llm-health` operation (Operations page) can diff against prior
+  // runs. Returns the live probe to the caller.
   // -------------------------------------------------------------------------
   router.post('/llm-health/:vendor', async (c) => {
     const vendorParam = c.req.param('vendor');
@@ -1695,7 +1695,7 @@ export function createAdminRoutes(): Hono<HonoEnv> {
     }
     // Rate-limit the manual button: each probe fans out N upstream calls, so a
     // repeated click can burn free-tier quota. At most one manual probe per
-    // vendor per minute (the daily cron is unaffected). [1424]
+    // vendor per minute (the `llm-health` operation is unaffected). [1424]
     const slot = tryAcquireProbeSlot(vendorParam, Date.now());
     if (!slot.ok) {
       const retryAfterSeconds = Math.ceil(slot.retryAfterMs / 1000);

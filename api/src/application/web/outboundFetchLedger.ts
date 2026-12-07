@@ -8,14 +8,21 @@
  * allowance — graceful backpressure (the per-tenant rate limit caps burst, this caps
  * sustained volume). Count is the metered quantity (one fetch = one unit); the outbound
  * cost is the request, not the response, so we meter fetches that hit the wire.
+ *
+ * The allowance is a PLAN limit (an upgrade raises it), so a refused fetch is the shared
+ * 402 `outbound_fetches_cap_reached` (§7.1), never a 429: the per-tenant rate limit in
+ * front of the route is the true rate limit.
  */
 
 import { outboundFetchLog } from '../../infrastructure/database/schema';
 import type { Db } from '../../infrastructure/database/connection';
+import type { PlanLimitRefusalInput, PlanTier } from '@builderforce/spend-contract';
 import type { Env } from '../../env';
 import { resolveOutboundFetchesMonthly } from '../../domain/tenant/PlanLimits';
 import { enforceTenantCap, type MonthlyTenantCapResult } from '../shared/monthlyTenantCap';
 import { dailyTenantCounts, sumTenantRowCount, type DailyCount } from '../shared/dailyTenantCounts';
+import { outboundFetchesCapReached } from '../credits/creditRefusals';
+import { utcNextMonthStart } from '../llm/tokenUsage';
 
 /** The rows that count as one billable outbound fetch. */
 const OUTBOUND_FETCH_ROWS = {
@@ -57,4 +64,10 @@ export async function enforceOutboundFetchCap(db: Db, tenantId: number, env?: En
     resolveLimit: resolveOutboundFetchesMonthly,
     sumUsage: sumTenantOutboundFetches,
   });
+}
+
+/** The plan-limit refusal for a fetch the cap refused, or null when it is allowed. */
+export function outboundFetchRefusal(cap: OutboundFetchCapResult): PlanLimitRefusalInput | null {
+  if (cap.allowed) return null;
+  return outboundFetchesCapReached(cap.effectivePlan as PlanTier, { used: cap.used, limit: cap.limit, resetsAt: utcNextMonthStart().toISOString() });
 }

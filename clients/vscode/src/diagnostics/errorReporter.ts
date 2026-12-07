@@ -102,7 +102,7 @@ const laneOf = (projectId: number | null): string => (projectId == null ? "" : S
 /**
  * Queued reports, one lane per destination project, filed in batches. A failed send
  * (5xx, 401, or no answer) is dropped, not retried until acknowledged. 422 (no
- * destination project) and 429 (the workspace hit its monthly event cap) are settled
+ * destination project) and 402 `error_events_cap_reached` (the workspace hit its monthly event cap) are settled
  * outcomes the user can act on, so they are logged and the batch is acknowledged.
  */
 const ERROR_REPORTS = "error-reports";

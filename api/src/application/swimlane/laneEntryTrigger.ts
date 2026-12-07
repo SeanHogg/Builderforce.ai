@@ -54,6 +54,7 @@ import { composeDispatcherLabel } from '../runtime/dispatcherLabel';
 import { roleDisplayName } from '../kanban/roleCatalog';
 import { signalPendingWork } from '../operations/workIndicators';
 import { runningOperationKeys, triggerOperation } from '../operations/triggerOperation';
+import { triggerDeferredDispatch } from '../operations/deferredDispatchTrigger';
 import { createExecutionReadMemo } from '../runtime/executionReadMemo';
 import { currentRequestScope } from '../shared/requestScope';
 import { mutationCanTriggerLaneEntry, type LaneEntryInputs } from './laneEntryChange';
@@ -608,8 +609,9 @@ export async function routeLaneEntry(
       await args.onManagedBoard().catch((error) => {
         reportCaughtError(error, { source: 'application/swimlane/laneEntryTrigger.ts', operation: 'routeLaneEntry:managed' });
       });
-      // The manager pass re-ranks and assigns the backlog the lane entry just changed.
+      // The manager pass re-ranks and assigns the backlog the lane entry just changed; parked dispatches get a retry.
       void triggerOperation(env, undefined, 'manager');
+      void triggerDeferredDispatch(env);
       return true;
     }
   }

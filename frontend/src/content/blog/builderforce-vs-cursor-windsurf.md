@@ -28,7 +28,7 @@ Choose an AI-native editor when editor ergonomics are the main job. Choose a con
 ## Price
 
 ```bf-price-table
-{"competitor":"cursor"}
+{"competitor":["cursor","windsurf"]}
 ```
 
 [Open the criteria page →](/compare/cursor) · [See the workflow evidence →](/product#workflow-proof)

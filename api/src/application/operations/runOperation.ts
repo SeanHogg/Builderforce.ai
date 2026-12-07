@@ -19,6 +19,7 @@ import { summarize } from './operationResult';
 import type { OperationRunResult } from '@builderforce/operations-contract';
 import { finishRun, invalidateLastRuns, lastRunFor, startRun } from './operationRunsRepository';
 import { clearPendingWork, publishNextDue } from './workIndicators';
+import { recordLastRunSummary } from './lastRunSummaries';
 import { runInsideOperation } from './triggerOperation';
 
 const SOURCE = 'application/operations/runOperation.ts';
@@ -117,8 +118,14 @@ export async function runOperation(target: string | OperationDef, input: RunOper
     await recordSafely('finishRun', def.key, () => finishRun(db, id, { ok, summary, finishedAt: new Date(finishedMs) }));
     await recordSafely('invalidateLastRuns', def.key, () => invalidateLastRuns(env));
   }
+  // The Operations page reads this KV copy, never `operation_runs` (§4).
+  await recordLastRunSummary(env, db, def.key, {
+    startedAt: outcome.startedAt, finishedAt: outcome.finishedAt, ok, summary,
+    actorUserId: input.actorUserId ?? null, trigger, durationMs: outcome.durationMs,
+  });
   logRun(outcome);
   if (def.group === 'due') await publishNextDue(env, db, finishedMs);
-  if (ok && (def.mode === 'event' || def.group === 'due')) await clearPendingWork(env);
+  // A tenant-scoped run ("Sync now") drained one tenant's work, not the waiting work the stamp stands for.
+  if (ok && input.params?.tenantId === undefined && (def.mode === 'event' || def.group === 'due')) await clearPendingWork(env);
   return outcome;
 }

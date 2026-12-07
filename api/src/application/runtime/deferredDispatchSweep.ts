@@ -27,6 +27,7 @@ import type { dispatchCloudRunForTask as DispatchCloudRunForTask } from './dispa
 import type { Env } from '../../env';
 import type { TickDispatchBudget } from './tickDispatchBudget';
 import { BATCH_SIZES } from '../operations/batchSizes';
+import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient';
 
 /** A parked dispatch older than this is abandoned: the event that wanted it is stale. */
 export const DEFERRED_DISPATCH_WINDOW_MS = 6 * 60 * 60_000;
@@ -40,7 +41,7 @@ const BACKOFF_CAP_MS = 30 * 60_000;
 
 /** Exponential backoff with +-25% jitter, for the Nth attempt (1-based). `random` in [0,1). */
 export function deferredBackoffMs(attempts: number, random: number = Math.random()): number {
-  const base = Math.min(BACKOFF_CAP_MS, BACKOFF_BASE_MS * 2 ** Math.max(0, attempts - 1));
+  const base = exponentialBackoffMs(attempts - 1, { baseMs: BACKOFF_BASE_MS, capMs: BACKOFF_CAP_MS });
   return Math.round(base * (0.75 + random * 0.5));
 }
 

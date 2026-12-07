@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   sendTemplate: vi.fn(),
   invalidate: vi.fn(),
   report: vi.fn(),
+  managedHost: vi.fn(),
 }));
 
 vi.mock('./subscriptionFacts', () => ({ fetchSubscriptionFacts: mocks.facts }));
@@ -15,6 +16,7 @@ vi.mock('../../email/sendEmail', () => ({ sendTransactionalEmail: mocks.send }))
 vi.mock('../../../infrastructure/email/EmailService', () => ({ sendPlanChangeNoticeEmail: mocks.sendTemplate }));
 vi.mock('../../tenant/tenantPlanCache', () => ({ invalidateTenantPlan: mocks.invalidate }));
 vi.mock('../../observability/caughtErrorReporter', () => ({ reportCaughtError: mocks.report }));
+vi.mock('../../tenant/managedAgentHostSubscription', () => ({ getManagedAgentHostSubscription: mocks.managedHost }));
 
 import { isNoticeDue, runPlanChangeNotice } from './planChangeNotice';
 
@@ -39,6 +41,7 @@ beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.facts.mockResolvedValue({ periodEnd: PERIOD_END, itemId: 'si_1', priceId: 'price_old' });
   mocks.recipients.mockResolvedValue([{ userId: 'u1', email: 'owner@example.com' }]);
+  mocks.managedHost.mockResolvedValue(null);
   mocks.send.mockImplementation(async (_env, _db, _to, send: (ctx: { locale: string }) => Promise<void>) => { await send({ locale: 'en' }); return 'sent'; });
 });
 
@@ -60,7 +63,7 @@ describe('runPlanChangeNotice', () => {
     expect(result).toMatchObject({ candidates: 1, mailed: 1, stamped: 1, failed: 0 });
     expect(mocks.send).toHaveBeenCalledTimes(1);
     expect(mocks.send.mock.calls[0]![2]).toBe('owner@example.com');
-    expect(mocks.sendTemplate).toHaveBeenCalledWith(env, 'owner@example.com', { plan: 'pro', effectiveDate: PERIOD_END, appBaseUrl: expect.any(String) }, 'en');
+    expect(mocks.sendTemplate).toHaveBeenCalledWith(env, 'owner@example.com', { plan: 'pro', effectiveDate: PERIOD_END, appBaseUrl: expect.any(String), managedAgentHost: false }, 'en');
     // grandfathering stamp first, then the dedupe stamp
     expect(updates[0]).toMatchObject({ limitsEffectiveFrom: new Date(PERIOD_END) });
     expect(updates[1]).toMatchObject({ planChangeNotifiedAt: new Date('2026-12-10T00:00:00.000Z') });
@@ -94,5 +97,15 @@ describe('runPlanChangeNotice', () => {
   it('does nothing without a Stripe key', async () => {
     const { db } = fakeDb([paid(1)]);
     expect(await runPlanChangeNotice({} as never, db)).toMatchObject({ candidates: 0 });
+  });
+});
+
+describe('runPlanChangeNotice: the Managed AgentHost add-on', () => {
+  it('tells a workspace with an active add-on that it moves to its new price, and no one else', async () => {
+    mocks.managedHost.mockImplementation(async (_db, tenantId: number) => (tenantId === 1 ? { status: 'active' } : { status: 'cancelled' }));
+    const { db } = fakeDb([paid(1), paid(2)]);
+    await runPlanChangeNotice(env, db, { now: new Date('2026-12-10T00:00:00.000Z') });
+    const inputs = mocks.sendTemplate.mock.calls.map((call) => call[2] as { managedAgentHost?: boolean });
+    expect(inputs.map((input) => input.managedAgentHost)).toEqual([true, false]);
   });
 });

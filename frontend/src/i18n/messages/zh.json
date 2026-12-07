@@ -2346,12 +2346,28 @@
       "body": "您已用完本时段内 Auto 的请求次数，将于 {resetsAt} 重新开放。购买积分或升级套餐，即可立即使用付费模型。"
     },
     "daily_token_limit_reached": {
-      "title": "已达每日 token 上限",
-      "body": "你在{plan}套餐下今日已使用 {used} / {limit} 个 token，将于 {resetsAt} 重置。升级可获得更高的每日上限。"
+      "title": "已达每日突发上限",
+      "body": "你今日已使用 {used} / {limit} 个 token，这是{plan}套餐的每日突发保护上限。它用于防止失控的用量，不会消耗你的积分，将于 {resetsAt} 重置。升级可获得更高的每日上限。"
     },
     "seat_spend_cap_reached": {
       "title": "已达席位支出上限",
       "body": "此席位每月 {limit} 的支出上限已用完（已用 {used}），将于 {resetsAt} 重置。请联系工作区所有者提高上限。"
+    },
+    "error_events_cap_reached": {
+      "title": "本月错误事件额度已用完",
+      "body": "你的工作区本月在{plan}套餐下已记录 {used} / {limit} 个错误事件，因此新的错误不再记录。已记录的错误仍可使用。额度将于 {resetsAt} 重置。升级可获得更高额度。"
+    },
+    "realtime_editor_limit_reached": {
+      "title": "实时编辑人数已满",
+      "body": "此画布已有 {used} 位实时编辑者，而{plan}套餐允许 {limit} 位。你可以继续查看。请稍后重新打开以编辑，或升级以获得更多实时编辑者。"
+    },
+    "outbound_fetches_cap_reached": {
+      "title": "本月网页抓取额度已用完",
+      "body": "你的工作区本月在{plan}套餐下已使用 {used} / {limit} 次网页抓取，因此 Brain 无法读取新链接。额度将于 {resetsAt} 重置。升级可获得更高额度。"
+    },
+    "feedback_submissions_cap_reached": {
+      "title": "本月反馈提交额度已用完",
+      "body": "你的工作区本月在{plan}套餐下已收到 {used} / {limit} 条反馈提交，因此新的反馈不再记录。额度将于 {resetsAt} 重置。升级可获得更高额度。"
     }
   },
   "runCredits": {
@@ -2542,7 +2558,11 @@
     "rollsUpTo": "合计占账户总额 {total}",
     "noUser": "此时间段内没有按用户的支出。",
     "noTeam": "此时间段内没有按团队的支出。",
-    "noRepo": "此时间段内没有按仓库的支出。"
+    "noRepo": "此时间段内没有按仓库的支出。",
+    "costSourceBilled": "费用为模型供应商对这些请求实际收取的金额。",
+    "costSourceEstimated": "费用根据目录中的每 token 价格估算，并非供应商实际收取的金额。",
+    "costSourceMixed": "{total} 个已定价请求中有 {billed} 个显示供应商实际收取的金额；其余按目录中的每 token 价格估算。",
+    "costSourceUnpriced": "{count} 个请求没有可用价格，此处按 $0 计算，表示未知，而非免费。"
   },
   "usageMeter": {
     "title": "用量",
@@ -9125,6 +9145,7 @@
                   "builderforce": "免费 + 付费工作区方案",
                   "copilot": "见厂商定价",
                   "cursor": "见厂商定价",
+                  "windsurf": "见厂商定价",
                   "claudeCode": "按用量计费",
                   "devin": "见厂商定价",
                   "openhands": "开源 + 托管方案",
@@ -9139,6 +9160,7 @@
                   "builderforce": "✅",
                   "copilot": "❌ 微软云",
                   "cursor": "❌ 厂商云",
+                  "windsurf": "⚠️ 见厂商文档",
                   "claudeCode": "❌ Anthropic 云",
                   "devin": "❌ 仅云端",
                   "openhands": "✅",
@@ -9152,6 +9174,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "⚠️ 见厂商文档",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "✅",
@@ -9165,6 +9188,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "⚠️ 需更高套餐",
                   "claudeCode": "❌",
                   "devin": "⚠️ 基础",
                   "openhands": "❌",
@@ -9186,6 +9210,7 @@
                   "builderforce": "✅",
                   "copilot": "❌ GPT/Claude",
                   "cursor": "⚠️ 有限",
+                  "windsurf": "⚠️ 有限",
                   "claudeCode": "❌ 仅 Anthropic",
                   "devin": "❌ 专有",
                   "openhands": "✅",
@@ -9199,6 +9224,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "⚠️",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "✅",
@@ -9213,6 +9239,7 @@
                   "builderforce": "✅",
                   "copilot": "❌ VS Code",
                   "cursor": "❌ VS Code 分支",
+                  "windsurf": "⚠️ IDE 插件",
                   "claudeCode": "⚠️ 终端",
                   "devin": "✅ Web UI",
                   "openhands": "✅ Web/CLI",
@@ -9226,6 +9253,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "✅ 原生",
+                  "windsurf": "✅ 原生",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9240,6 +9268,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9261,6 +9290,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9275,6 +9305,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9289,6 +9320,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9303,6 +9335,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9317,6 +9350,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9338,6 +9372,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9352,6 +9387,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "⚠️ 见厂商文档",
                   "claudeCode": "❌",
                   "devin": "⚠️ 基础规划",
                   "openhands": "❌",
@@ -9366,6 +9402,7 @@
                   "builderforce": "✅",
                   "copilot": "⚠️ 内联",
                   "cursor": "⚠️ 内联",
+                  "windsurf": "⚠️ 内联",
                   "claudeCode": "⚠️ 内联",
                   "devin": "✅",
                   "openhands": "⚠️ 单次",
@@ -9380,6 +9417,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "⚠️ 单次",
+                  "windsurf": "⚠️ 单次",
                   "claudeCode": "⚠️ 单次",
                   "devin": "⚠️ 单次",
                   "openhands": "⚠️ 单次",
@@ -9394,6 +9432,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9408,6 +9447,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "⚠️ 规则文件",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9429,6 +9469,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "⚠️ 命令审批",
                   "claudeCode": "❌",
                   "devin": "⚠️ 基础",
                   "openhands": "❌",
@@ -9443,6 +9484,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "⚠️ 仅重试",
                   "openhands": "⚠️ 仅重试",
@@ -9457,6 +9499,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9471,6 +9514,7 @@
                   "builderforce": "✅",
                   "copilot": "⚠️ PR 建议",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "⚠️ 仅 CLI",
                   "devin": "⚠️ API",
                   "openhands": "⚠️ API",
@@ -9485,6 +9529,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9499,6 +9544,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9519,6 +9565,7 @@
                   "builderforce": "✅",
                   "copilot": "⚠️",
                   "cursor": "✅",
+                  "windsurf": "✅",
                   "claudeCode": "⚠️ 基础 RAG",
                   "devin": "✅",
                   "openhands": "⚠️ 基础",
@@ -9533,6 +9580,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "⚠️ 仅向量",
+                  "windsurf": "⚠️ 见厂商文档",
                   "claudeCode": "⚠️ 仅向量",
                   "devin": "⚠️ 仅向量",
                   "openhands": "⚠️ 仅向量",
@@ -9546,6 +9594,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "⚠️ 基础 RAG",
+                  "windsurf": "⚠️ 见厂商文档",
                   "claudeCode": "⚠️ 基础 RAG",
                   "devin": "⚠️ 基础 RAG",
                   "openhands": "⚠️ 基础 RAG",
@@ -9560,6 +9609,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "✅ Composer",
+                  "windsurf": "✅ Cascade",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9574,6 +9624,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9595,6 +9646,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "⚠️ 会话内",
+                  "windsurf": "⚠️ 已保存的记忆",
                   "claudeCode": "⚠️ 会话内",
                   "devin": "⚠️ 会话内",
                   "openhands": "❌",
@@ -9609,6 +9661,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9623,6 +9676,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "⚠️ 基于会话",
                   "openhands": "❌",
@@ -9637,6 +9691,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "⚠️ 自动生成的记忆",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9651,6 +9706,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9665,6 +9721,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9686,6 +9743,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9700,6 +9758,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -9714,6 +9773,7 @@
                   "builderforce": "✅",
                   "copilot": "❌",
                   "cursor": "❌",
+                  "windsurf": "❌",
                   "claudeCode": "❌",
                   "devin": "❌",
                   "openhands": "❌",
@@ -10252,7 +10312,11 @@
                   "litellm": "✅",
                   "portkey": "✅",
                   "bedrock": "⚠️ 仅自有模型目录",
-                  "helicone": "✅"
+                  "helicone": "✅",
+                  "requesty": "✅",
+                  "vercelAiGateway": "✅",
+                  "cloudflareAiGateway": "✅",
+                  "notDiamond": "⚠️ 仅选择模型"
                 }
               },
               {
@@ -10263,7 +10327,11 @@
                   "litellm": "✅",
                   "portkey": "✅",
                   "bedrock": "❌ 需云账号",
-                  "helicone": "✅"
+                  "helicone": "✅",
+                  "requesty": "✅",
+                  "vercelAiGateway": "✅",
+                  "cloudflareAiGateway": "✅",
+                  "notDiamond": "✅"
                 }
               },
               {
@@ -10274,7 +10342,11 @@
                   "litellm": "✅",
                   "portkey": "⚠️ 需自托管",
                   "bedrock": "❌",
-                  "helicone": "⚠️ 可代理任意端点"
+                  "helicone": "⚠️ 可代理任意端点",
+                  "requesty": "❌",
+                  "vercelAiGateway": "❌",
+                  "cloudflareAiGateway": "⚠️ 见厂商文档",
+                  "notDiamond": "⚠️ 见厂商文档"
                 }
               },
               {
@@ -10286,7 +10358,11 @@
                   "litellm": "❌",
                   "portkey": "❌",
                   "bedrock": "❌",
-                  "helicone": "❌"
+                  "helicone": "❌",
+                  "requesty": "❌",
+                  "vercelAiGateway": "❌",
+                  "cloudflareAiGateway": "❌",
+                  "notDiamond": "❌"
                 }
               }
             ]
@@ -10304,7 +10380,11 @@
                   "litellm": "✅",
                   "portkey": "✅",
                   "bedrock": "⚠️ 有限支持",
-                  "helicone": "⚠️ 有限支持"
+                  "helicone": "⚠️ 有限支持",
+                  "requesty": "✅",
+                  "vercelAiGateway": "✅",
+                  "cloudflareAiGateway": "✅",
+                  "notDiamond": "⚠️ 见厂商文档"
                 }
               },
               {
@@ -10316,7 +10396,11 @@
                   "litellm": "⚠️ 基于延迟",
                   "portkey": "⚠️ 条件规则",
                   "bedrock": "❌",
-                  "helicone": "❌"
+                  "helicone": "❌",
+                  "requesty": "⚠️ 见厂商文档",
+                  "vercelAiGateway": "⚠️ 按厂商顺序",
+                  "cloudflareAiGateway": "⚠️ 条件规则",
+                  "notDiamond": "✅ 基于评测数据训练"
                 }
               },
               {
@@ -10327,7 +10411,11 @@
                   "litellm": "✅",
                   "portkey": "✅",
                   "bedrock": "⚠️ 取决于厂商",
-                  "helicone": "✅"
+                  "helicone": "✅",
+                  "requesty": "⚠️ 见厂商文档",
+                  "vercelAiGateway": "⚠️ 取决于厂商",
+                  "cloudflareAiGateway": "✅ 响应缓存",
+                  "notDiamond": "❌ 非代理"
                 }
               },
               {
@@ -10338,7 +10426,11 @@
                   "litellm": "✅ 虚拟密钥",
                   "portkey": "✅",
                   "bedrock": "⚠️ 走云厂商账单",
-                  "helicone": "⚠️ 仅分析报表"
+                  "helicone": "⚠️ 仅分析报表",
+                  "requesty": "⚠️ 按密钥限额",
+                  "vercelAiGateway": "⚠️ 见厂商文档",
+                  "cloudflareAiGateway": "⚠️ 仅分析报表",
+                  "notDiamond": "❌"
                 }
               }
             ]
@@ -10356,7 +10448,11 @@
                   "litellm": "⚠️ 元数据标签",
                   "portkey": "⚠️ 元数据标签",
                   "bedrock": "❌",
-                  "helicone": "⚠️ 自定义属性"
+                  "helicone": "⚠️ 自定义属性",
+                  "requesty": "⚠️ 元数据标签",
+                  "vercelAiGateway": "⚠️ 见厂商文档",
+                  "cloudflareAiGateway": "⚠️ 自定义元数据",
+                  "notDiamond": "❌"
                 }
               },
               {
@@ -10367,7 +10463,11 @@
                   "litellm": "❌",
                   "portkey": "❌",
                   "bedrock": "⚠️ 需自行构建",
-                  "helicone": "❌"
+                  "helicone": "❌",
+                  "requesty": "❌",
+                  "vercelAiGateway": "⚠️ 需自行构建",
+                  "cloudflareAiGateway": "⚠️ 需自行构建",
+                  "notDiamond": "❌"
                 }
               },
               {
@@ -10378,7 +10478,11 @@
                   "litellm": "✅",
                   "portkey": "✅",
                   "bedrock": "❌",
-                  "helicone": "✅"
+                  "helicone": "✅",
+                  "requesty": "❌",
+                  "vercelAiGateway": "❌",
+                  "cloudflareAiGateway": "❌",
+                  "notDiamond": "⚠️ 见厂商文档"
                 }
               }
             ]
@@ -10628,6 +10732,7 @@
         "topUpFee": "充值费用",
         "byokFee": "使用自有密钥的费用",
         "routingFee": "路由费用",
+        "freeAllowance": "免费额度",
         "subscription": "订阅费",
         "terms": "厂商声明的其他条款"
       },
@@ -10661,6 +10766,12 @@
       "byokFee": "免费版 {free}，付费版 {paid}",
       "perRequest": "每次请求 {value}¢",
       "savingsShare": "外加路由节省金额的 {value}",
+      "noFreeCredit": "无免费额度",
+      "freeModels": "免费模型不收取 token 费用，仅收{fee}",
+      "freeAllowance": {
+        "usd-month": "每月免费 {amount} 用量",
+        "free-model-requests-day": "每天 {amount} 次免费模型请求"
+      },
       "markupBasis": {
         "tokens": "按令牌收取",
         "credit-purchases": "按积分购买收取",
@@ -17527,10 +17638,10 @@
         "updateFailed": "更新失败"
       },
       "tokenOverride": {
-        "label": "每日令牌上限",
+        "label": "每日令牌突发保护",
         "summaryPlanDefault": "使用套餐默认值",
         "summaryUnlimited": "无限制（跳过门控）",
-        "summaryCustom": "{value} 个令牌 / 天",
+        "summaryCustom": "突发保护：{value} 个令牌 / 天",
         "suffix": "个令牌 / 天",
         "placeholder": "例如 250000"
       },
@@ -20645,6 +20756,10 @@
     "lastPolled": "上次 {time}",
     "syncing": "同步中…",
     "syncNow": "立即同步",
+    "syncAllNow": "立即同步工作区的所有看板",
+    "syncingAll": "正在同步所有看板…",
+    "syncAllDone": "此工作区中的所有看板均已同步。",
+    "syncAllFailed": "工作区同步失败。",
     "syncFailedPrefix": "同步失败：{message}",
     "selectAccessKey": "— 选择访问密钥 —",
     "workspaceSuffix": "，工作区",
@@ -34442,6 +34557,8 @@
       "register": "注册本工作区",
       "publisherTitle": "本工作区的发布者身份",
       "verificationHint": "验证域名可在列表中显示徽章。收费扩展包必须先完成身份验证。",
+      "domainPending": "{domain} 正在等待其 DNS TXT 记录。此页面打开期间，我们每 30 秒重新检查一次。",
+      "checkDomainNow": "立即检查",
       "verification": {
         "unverified": "未验证",
         "domain_verified": "域名已验证",

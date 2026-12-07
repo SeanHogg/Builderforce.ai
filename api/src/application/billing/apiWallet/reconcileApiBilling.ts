@@ -8,9 +8,9 @@
  *   - what the ledger actually took as `tokens` debits for those rows;
  *   - the drift between them, flagged above {@link DRIFT_THRESHOLD_PCT}.
  * Plus the class this closes: usage rows on the API with no debit at all ("recorded but never billed").
- * Where an OpenRouter management key exists, the vendor's own spend export is compared against the
- * recorded total too; without it the report says "vendor export unavailable" and rests on the recorded
- * billed cost alone.
+ * Each vendor export in the reconcile-source seam (`vendorSpendSources.ts`: OpenRouter, Anthropic,
+ * OpenAI) whose admin key is set is compared against the recorded cost it covers too; a source with no
+ * key is named as skipped, and one that cannot be read as unavailable.
  *
  * {@link reconcileUsage} is pure; {@link reconcileApiBilling} gathers the period (bounded) and calls it.
  * A BYO call owes no token debit and is never expected to have one; every other API call owes at least
@@ -23,8 +23,9 @@ import { ledgerEntries, llmUsageLog } from '../../../infrastructure/database/sch
 import { acrossTenants } from '../../../infrastructure/database/tenantScope';
 import { API_USD } from '../../kernel/denominations';
 import { resolveUsageDatabase } from '../../llm/usageLedger';
-import { MILLICENTS_PER_CENT, passThroughMillicents } from '../../pricing/apiPriceCard';
-import { fetchOpenRouterSpendMillicents } from './openRouterSpend';
+import { MILLICENTS_PER_CENT } from '@builderforce/spend-contract';
+import { passThroughMillicents } from '../../pricing/apiPriceCard';
+import { readVendorSpend, type VendorSpendRead } from './vendorSpendSources';
 
 export const DRIFT_THRESHOLD_PCT = 2;
 /** Most usage rows one run reads; a bigger period is reported as truncated, never silently cut. */
@@ -68,6 +69,10 @@ export const providerOf = (model: string): string => model.split('/')[0]?.trim()
 /** Round-up of a price in millicents to whole cents — the wallet's one rounding rule. */
 const centsUp = (millicents: number): number => Math.ceil(millicents / MILLICENTS_PER_CENT);
 
+/** Drift of `actual` from `expected` in percent, one decimal; any spend against nothing expected is 100%. */
+const driftPctOf = (actual: number, expected: number): number =>
+  expected === 0 ? (actual === 0 ? 0 : 100) : Math.round((Math.abs(actual - expected) / expected) * 1000) / 10;
+
 export function reconcileUsage(rows: readonly ReconcileUsageRow[], debits: readonly ReconcileDebit[]): ReconcileResult {
   const debitsByRow = new Map<number, ReconcileDebit[]>();
   for (const debit of debits) debitsByRow.set(debit.usageRowId, [...(debitsByRow.get(debit.usageRowId) ?? []), debit]);
@@ -88,9 +93,7 @@ export function reconcileUsage(rows: readonly ReconcileUsageRow[], debits: reado
   }
 
   const providers = [...totals.entries()].map(([provider, total]): ProviderReconciliation => {
-    const driftPct = total.expectedCents === 0
-      ? (total.ledgerCents === 0 ? 0 : 100)
-      : Math.round((Math.abs(total.ledgerCents - total.expectedCents) / total.expectedCents) * 1000) / 10;
+    const driftPct = driftPctOf(total.ledgerCents, total.expectedCents);
     return {
       provider,
       billedCents: centsUp(total.billedMillicents),
@@ -108,9 +111,36 @@ export interface ReconcileReport extends ReconcileResult {
   to: string;
   rows: number;
   truncated: boolean;
-  /** The vendor's own spend for the period vs the recorded total, or null: "vendor export unavailable". */
-  vendorExport: { vendorCents: number; recordedCents: number; driftPct: number; flagged: boolean } | null;
+  /** One line per reconcile source: its spend vs the recorded cost it covers, or why it was not compared. */
+  vendorExports: VendorExportLine[];
 }
+
+export type VendorExportLine =
+  | { source: string; status: 'skipped'; keyEnv: string }
+  | { source: string; status: 'unavailable' }
+  | { source: string; status: 'compared'; vendorCents: number; recordedCents: number; driftPct: number; flagged: boolean };
+
+/** Compare each vendor read with the recorded cost of the rows it covers (every row, or its providers'). PURE. */
+export function compareVendorExports(
+  reads: readonly VendorSpendRead[],
+  recorded: { totalCents: number; byProvider: ReadonlyMap<string, number> },
+): VendorExportLine[] {
+  return reads.map((read): VendorExportLine => {
+    if (read.status !== 'read') return read;
+    const recordedCents = read.providers === null
+      ? recorded.totalCents
+      : read.providers.reduce((sum, provider) => sum + (recorded.byProvider.get(provider) ?? 0), 0);
+    const vendorCents = centsUp(read.vendorMillicents);
+    const driftPct = driftPctOf(vendorCents, recordedCents);
+    return { source: read.source, status: 'compared', vendorCents, recordedCents, driftPct, flagged: driftPct > DRIFT_THRESHOLD_PCT };
+  });
+}
+
+const describeExport = (line: VendorExportLine): string => {
+  if (line.status === 'skipped') return `${line.source} export skipped (${line.keyEnv} unset)`;
+  if (line.status === 'unavailable') return `${line.source} export unavailable`;
+  return `${line.source} export ${line.flagged ? 'DRIFT' : 'agrees'} (${line.driftPct}%)`;
+};
 
 /** One line for the operation's summary. */
 export function describeReconciliation(report: ReconcileReport): string {
@@ -121,9 +151,7 @@ export function describeReconciliation(report: ReconcileReport): string {
       ? 'no provider drift above 2%'
       : `drift above 2%: ${flagged.map((provider) => `${provider.provider} ${provider.driftPct}%`).join(', ')}`,
     `${report.unbilledRowIds.length} rows with no debit${report.unbilledRowIds.length > 0 ? ` (ids ${report.unbilledRowIds.slice(0, 10).join(',')}${report.unbilledRowIds.length > 10 ? ',…' : ''})` : ''}`,
-    report.vendorExport
-      ? `vendor export ${report.vendorExport.flagged ? 'DRIFT' : 'agrees'} (${report.vendorExport.driftPct}%)`
-      : 'vendor export unavailable',
+    ...(report.vendorExports.length > 0 ? report.vendorExports.map(describeExport) : ['vendor export unavailable']),
   ];
   if (report.truncated) parts.push(`truncated at ${MAX_RECONCILE_ROWS} rows`);
   return parts.join('; ');
@@ -170,12 +198,9 @@ export async function reconcileApiBilling(env: Env, db: Db, period: { from: Date
 
   const result = reconcileUsage(bounded, debits);
   const recordedCents = centsUp(bounded.reduce((sum, row) => sum + (row.byo ? 0 : row.costUsdMillicents), 0));
-  const vendorMillicents = await fetchOpenRouterSpendMillicents(env, period);
-  let vendorExport: ReconcileReport['vendorExport'] = null;
-  if (vendorMillicents !== null) {
-    const vendorCents = centsUp(vendorMillicents);
-    const driftPct = recordedCents === 0 ? (vendorCents === 0 ? 0 : 100) : Math.round((Math.abs(vendorCents - recordedCents) / recordedCents) * 1000) / 10;
-    vendorExport = { vendorCents, recordedCents, driftPct, flagged: driftPct > DRIFT_THRESHOLD_PCT };
-  }
-  return { ...result, from: period.from.toISOString(), to: period.to.toISOString(), rows: bounded.length, truncated, vendorExport };
+  const vendorExports = compareVendorExports(await readVendorSpend(env, period), {
+    totalCents: recordedCents,
+    byProvider: new Map(result.providers.map((provider) => [provider.provider, provider.billedCents])),
+  });
+  return { ...result, from: period.from.toISOString(), to: period.to.toISOString(), rows: bounded.length, truncated, vendorExports };
 }

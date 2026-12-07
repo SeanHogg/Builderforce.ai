@@ -1,9 +1,9 @@
 # Zero-cost platform: free infrastructure, 70% plan margin, manual operations
 
-> **Status (2026-12-07):** in progress, about **85% coded** (see [Implementation status](#implementation-status-audit-2026-12-07)).
-> - Phases 0a–5, 7 and 8 are coded with tests, one commit each (`c144f6b03`..`1a87835ee`).
-> - Phase 6 (the contract push) is not started.
-> - Nothing has been compiled, typechecked or run, and nothing is deployed.
+> **Status (2026-12-07):** code complete except Phase 6, about **95%** (see [Implementation status](#implementation-status-audit-and-gap-closure-2026-12-07)).
+> - Phases 0a–5, 7 and 8 are coded and tested, and the 21 audit gaps are closed.
+> - Typecheck, focused tests and the guards pass.
+> - Phase 6 (the contract push) and the deploy and console steps remain.
 > - The design was approved on 2026-12-05.
 >
 > **Operator decisions (2026-12-05):**
@@ -21,81 +21,101 @@
 >
 > **Related gaps:** HOST-G020, HOST-G021, HOST-G024, HOST-G026, HOST-G027, AUTH-G021, and the walkthrough bugs COM-G030–G034, AI-G022–G025 and HOST-G036–G038 ([GAP-REGISTER](../roadmap/GAP-REGISTER.md)).
 
-## Implementation status (audit 2026-12-07)
+## Implementation status (audit and gap closure 2026-12-07)
 
-This is a read-only audit of the code against this spec, made after the phase commits. DONE.md was not used as evidence.
+- **Audit.** A read-only check of the code against this spec, made after the phase commits, found 21 gaps. DONE.md was not used as evidence.
+- **Gap closure.** Every gap below was then closed in one pass. The only exceptions are the items marked *operator*, *deploy* or *not applicable*.
+- **Verified.** On the closing tree:
+  - `tsc` is clean for api, frontend and sdk.
+  - Focused vitest passes: api 518 tests, frontend 383, spend-contract, model-catalog, compare-pricing, learned-routing, sdk, and the VS Code and Chrome clients.
+  - The signal, DO-accept, vendor-fact, tenant-scope and code-size guards pass.
+- **Not verified.** Nothing is deployed, and `insights-sdk` tests could not run because its dependencies are not installed.
+- **How the percentage is read.** It is the share of each phase's spec items found in code, weighted by impact.
 
-- "Coded" means the code and its tests exist. Nothing has been compiled or run, so no item is verified working.
-- The percentage for each phase is the share of that phase's spec items found in code, weighted by impact.
-- Paths are relative to `api/src` unless they start with `frontend/`, `packages/`, `docs-site/` or `api/`.
-
-| Phase | Status | % coded | Open items |
+| Phase | Status | % coded | Left open |
 |---|---|---|---|
-| 0a Correctness fixes (§0.4) | Coded | **95%** | G16: 2 swallowed catches. No regression test for `proxyResponseCache`. `scopes_json` has had only its expand step. |
-| 0 Extractions | Coded, signals not closed | **85%** | 11 Phase 0 signals are above target. `appendAnonId` is still exported. `builderforceApi.ts` did not shrink. |
-| 1 Operations replace crons | Coded | **85%** | Due-work copy is missing from 3 editors. No "Sync now" or domain "Check now". `deferred-dispatch` is not fired at lane entry. The Operations page header reads Neon on a cache miss. |
-| 2 Credits, Auto, container minutes | Coded | **90%** | No credit emails at 80% and 100%. Some plan-limit refusals still return 429. Meters are not one registry entry each. |
-| 3 Storage caps and retention | Coded | **95%** | A `-1` retention value is not guarded (latent). Usage is measured only when an operator runs it (by design). |
-| 4 Cloudflare | Coded | **95%** | The agent-runtime 1 s poll is not located or recorded. The `basic` memory fit is unverified (HOST-G044). |
-| 5 Pricing, terms, grandfathering | Coded | **90%** | $49 AgentHost subscriptions are not migrated. Default Terms lack the new section. `_neon-vacuum.mjs` is not deleted. task-4785 has no pointer to this spec. One blog post is stale. The release note is a draft. |
-| 6 Contract push | Not started | **0%** | HOST-G043. Expected; it waits until Phases 1–5 are deployed. |
-| 7 Builderforce API | Coded, with billing gaps | **85%** | Embeddings bill the wrong wallet. A disconnected stream is not charged. The debit is not in the usage-row transaction. The 402 has no top-up link. Reconcile uses OpenRouter only. |
-| 8 Compare pages | Coded | **90%** | Windsurf and the 4 new gateways have no capability cells. No gateway "free allowance" row. The Cursor/Windsurf post embeds Cursor only. |
-| §0 code-health goals | Not met | **40%** | Touched scopes are ~92.5k lines (target ≤ 81,380). God files are 55 (target ≤ 45). The baseline was re-seeded above the spec's numbers. 573 stale signal baseline entries are not trimmed. |
-| **Overall** | **In progress** | **≈ 85%** of code items. **0%** compiled, run or deployed. | |
+| 0a Correctness fixes (§0.4) | Done | **100%** | The `scopes` text column is dropped in Phase 6. |
+| 0 Extractions | Done | **100%** | — |
+| 1 Operations replace crons | Done | **100%** | *Not applicable:* webhook retries and signature/form reminders have no settings UI to carry the due-work note. They are set only through AI tools. |
+| 2 Credits, Auto, container minutes | Done | **100%** | — |
+| 3 Storage caps and retention | Done | **100%** | Usage is measured when an operator runs `tenant-storage-usage` (by design). |
+| 4 Cloudflare | Done | **100%** | *Operator:* whether `basic` fits the image (HOST-G044). |
+| 5 Pricing, terms, grandfathering | Done | **100%** | *Deploy:* publish release note 1397; Stripe and Neon console steps (COM-G035). |
+| 6 Contract push | Not started | **0%** | *Deploy:* HOST-G043. It ships after Phases 1–5 are deployed. |
+| 7 Builderforce API | Done | **100%** | *Operator:* set `ANTHROPIC_ADMIN_KEY` and `OPENAI_ADMIN_KEY` to reconcile direct vendors. |
+| 8 Compare pages | Done | **100%** | *Operator:* confirm the new capability cells and the two free-allowance figures at the next price review. |
+| §0 Code-health goals | Partly met | **60%** | Signals and ratchets: met. Line and god-file goals: not met (see below). |
+| **Overall** | **Code complete except Phase 6** | **≈ 95%** | Phase 6 and the deploy steps. |
 
-### Open gaps, by priority
+### Gaps closed 2026-12-07
 
-**P1: wrong charge, or a refusal the client cannot show.** Fix these before deploy.
+**P1: wrong charge, or a refusal the client could not show.**
 
-1. **Embeddings bill the wrong wallet.** `/v1/embeddings` calls only `gateCredits` (`presentation/routes/llm/embeddingsRoutes.ts:65`), so a `bfk_*` key is charged in-app credits instead of `api_usd` (§8.4).
-2. **A client disconnect is not charged.** When a stream is cancelled before its usage frame, no usage row is written and nothing is charged; the hold waits for its 10-minute expiry (`application/llm/streamTrace.ts:107-146`; §8.5).
-3. **Some plan-limit refusals still return 429.** They must be 402 with a code (§7.1):
-   - the error-event cap: `presentation/routes/qualityIngestRoutes.ts:189,256,270,302,358` and `qualityRoutes.ts:416`;
-   - `CREATION_REALTIME_QUOTA`: `creationSessionRoutes.ts:2603`.
+1. **Embeddings bill the API wallet.** `/v1/embeddings` sends a `bfk_*` key through `runPreDispatchGates` (`gateEmbeddingCall`), so the `api_usd` hold, budget and volume tier apply.
+2. **A client disconnect is charged at once.** This covers chat completions, `/v1/messages` (the bridge and BYO), `/v1/responses` and guest chat.
+   - On cancel, the vendor's usage is used if it already arrived. Otherwise the charge is estimated as the prompt estimate plus about 4 characters per token delivered, with `cost_source: 'estimated'`.
+   - The hold settles immediately, and the upstream is cancelled.
+   - One module does this: `application/llm/streamCancel.ts`.
+3. **Plan-limit refusals are 402s with codes.** The new codes are:
+   - `error_events_cap_reached`: quality and error ingest;
+   - `realtime_editor_limit_reached`: canvas presence (the poll stops after a refusal);
+   - `outbound_fetches_cap_reached`: `/fetch-url`;
+   - `feedback_submissions_cap_reached`: the snippet, panel and webhook doors.
 
-   The comment at `executionAdmissionGate.ts:87` also still says 429.
-4. **No credit emails.** Nothing emails owners at 80% and 100% of AI credits (§2.1). Only the storage-cap emails exist.
-5. **Managed AgentHost subscriptions stay at $49.** `plan-price-migrate` moves only Pro and Teams to the new prices (§7.1).
-6. **The debit is not in the usage-row transaction.** It is a separate write after the `llm_usage_log` row, because the two are in different databases (`application/apiWallet/apiUsageDebit.ts:9-15`). It relies on idempotency plus `billing-reconcile`. Decide which way to go: amend §8.5, or move the two writes into one database.
+   The per-collector daily ceiling is abuse protection and stays 429. The SDKs treat the 402s as a stop, not a retry.
+4. **Credit emails at 80% and 100%.**
+   - `credits/creditThresholdNotifier.ts` runs after `debitForUsage`. It checks at most once per tenant per minute, so there is no Neon read per call.
+   - It shares the once-per-month policy with the storage cap (`notifications/ownerThresholdNotice.ts`).
+   - The `creditCapNotice` template is in 5 locales.
+   - The stamps are in KV, so a rare race can send a duplicate email. That is accepted.
+5. **Managed AgentHost moves to $39 at renewal.** `planPriceMigrate.ts` is data-driven (`PRICE_MIGRATIONS`), and the AgentHost entry updates the item's `price_data`.
+   - Webhooks now store `monthlyCents` from the item's actual `unit_amount` (`infrastructure/payment/stripeSubscriptionItem.ts`).
+   - The plan-change notice mentions the add-on.
+6. **Debit and usage row.** They cannot share a transaction, because they are in different databases. §8.4 and §8.5 are amended: the debit is idempotent on the usage row id, and `billing-reconcile` lists rows with no debit.
 
 **P2: correctness and observability.**
 
-7. **G16, two swallowed catches.** `gatewayAccess.ts:279` and `:300` return `null` without `reportCaughtError` (bug #12).
-8. **No top-up link on the 402.** The `api_balance_exhausted` body carries only `actions: ['top_up_api']`; only the web app renders the link (`credits/creditRefusals.ts:57-66`).
-9. **Reconcile covers OpenRouter only.** `billing-reconcile` compares the ledger with OpenRouter's export, and only when a management key is set. Direct-vendor exports are not compared (§8.5 #5).
-10. **Header reads Neon on a cache miss.** The Operations header reads last runs from Neon through a cache (`operationsAdmin.ts:50`). §4 requires KV only.
-11. **`deferred-dispatch` fires too late.** It runs only at run settle (`buildRuntimeService.ts:101`), not at lane entry or at the `signalPendingWork` sites.
-12. **Unlimited retention is not guarded.** `tenantsByHistoryWindow.ts:27-38` does not skip `-1`, which would purge everything. No plan uses `-1` today, so this is latent.
-13. **The agent-runtime 1 s poll.** It is neither replaced nor recorded as gone (§7.6).
+7. **G16.** `gatewayAccess.ts` reports key-lookup failures. An unverifiable JWT is the caller's mistake and is not reported.
+8. **Top-up link.** `api_balance_exhausted` carries `topUpUrl`, built from the shared `API_TOP_UP_PATH`.
+9. **Reconcile covers more vendors.** `billing-reconcile` reads `VENDOR_SPEND_SOURCES`:
+   - OpenRouter;
+   - Anthropic (cost API, `ANTHROPIC_ADMIN_KEY`);
+   - OpenAI (organization costs API, `OPENAI_ADMIN_KEY`).
+
+   A source without a key is reported as skipped, and a failed read is reported as unavailable, never as zero.
+10. **Operations header reads KV only.** `runOperation` keeps the newest run per operation in KV (`operations/lastRunSummaries.ts`), so opening the page does not wake Neon.
+11. **`deferred-dispatch`** fires from `signalPendingWork` and at managed-board lane entry (`operations/deferredDispatchTrigger.ts`).
+12. **Unlimited retention guard.** `tenantsByHistoryWindow` skips -1, 0, negative, null and non-finite windows.
+13. **The agent-runtime 1 s poll is gone.** Executions arrive by push as `task.assign` frames on the relay socket. What remains:
+    - 2 s log and 5 s presence loops, which call the local gateway only;
+    - a 5-minute control-plane poll (`infra/cron-poller.ts`).
 
 **P3: spec items not built.**
 
-14. **Due-work copy missing.** The "runs when an operator processes due work" note is missing from the campaigns (`CampaignComposer`, `CampaignsSection`), webhook-retry, reminders and collections editors.
-15. **No manual sync or check buttons.** No "Sync now" runs `board-sync`, and no "Check now" exists for custom, SSO or publisher domains. They are re-checked only on GET.
-16. **Meters are built by hand.** The consumption meters are a hand-written list in `consumption/meters.ts:317-327`, not one registry entry each.
-17. **Compare gaps.**
-    - Windsurf reuses Cursor's capability cells (`cellsFrom: 'cursor'`).
-    - Requesty, Vercel AI Gateway, Cloudflare AI Gateway and Not Diamond have prices only.
-    - There is no gateway "free allowance" row.
-    - `builderforce-vs-cursor-windsurf` embeds only Cursor's prices.
-18. **Default Terms.** `application/legal/defaultLegalDocuments.ts`, which a fresh environment publishes, lacks the "Data retention and storage limits" section.
+14. **The due-work note** is now in the campaigns and collections editors as well. Webhook retries and reminders have no settings UI (*not applicable*), and the campaign composer has no schedule field.
+15. **Sync and check buttons.**
+    - "Sync all workspace boards now" (`POST /api/board-connections/sync-now`, run through `runOperation`).
+    - "Check now" for publisher domains.
+    - One `useDomainCheckPoll` hook (`usePolledResource`, 30 s, only while a domain is pending) for custom, SSO and publisher domains.
+16. **Meters.** Each consumption meter is one entry in `consumption/meterSources.ts`.
+17. **Compare gaps closed.**
+    - Windsurf and the four new gateways have their own capability cells, and the cell-sharing code is deleted.
+    - A gateway "free allowance" row exists. OpenRouter is 50 free-model requests a day; Vercel AI Gateway is $5 a month.
+    - The `bf-price-table` fence accepts a list of competitors, and the Cursor/Windsurf post embeds both.
+18. **Default Terms.** They carry the §10A data-retention section, byte-identical to migration 1391 (Terms 2.2.0).
 19. **Leftovers.**
-    - `api/_neon-vacuum.mjs` is not deleted.
-    - `appendAnonId` is still exported (`accountEmailTemplates.ts:15`).
-    - task-4785 has no pointer to this spec.
-    - Stale cron comments remain in `adminRoutes.ts:1687,1698`, `schema/delivery.ts:2501` and `schema/growth.ts:673`.
-    - Stale copy: "Cost is estimated…" in `LlmUsageContent.tsx:245`, the comment at `ModelSelect.tsx:86-87`, the `TenantTokenLimitOverrideEditor` "tokens / day" label, and `daily_token_limit_reached` copy.
-20. **One stale blog post.** `hired-video-vs-linkedin-recruiter-2026-comparison` still says "token top-up packs" and "token metering" in all 5 locales.
-21. **Missing tests.**
-    - The `proxyResponseCache` usage fix has no `regression:` test.
-    - The expired-hold-released-on-read test is unverified.
+    - `api/_neon-vacuum.mjs` is deleted, and `appendAnonId` is un-exported.
+    - task-4785 points to this spec.
+    - The stale cron comments and the usage-page cost wording are fixed; the page now says billed, estimated, mixed or unpriced.
+    - The token burst-guard copy is fixed in all 5 locales.
+20. **Blog.** The `hired-video-vs-linkedin-recruiter` post uses AI-credit wording in all 5 locales.
+21. **Tests.** There is a `regression:` test for `proxyResponseCache` usage tiers. The expired-hold test already existed (`walletSettlement.test.ts:93`).
 
-**Code health (§0.2), not met.**
+### Code health (§0.2) after the closing pass
 
-- **Phase 0 signals above target:**
+- **Phase 0 signals: all at or under target.**
 
-  | Signal | Now | Target |
+  | Signal | Before | After |
   |---|---|---|
   | D7 | 10 | 1 |
   | B4 | 1 | 0 |
@@ -104,30 +124,31 @@ This is a read-only audit of the code against this spec, made after the phase co
   | B11 | 3 | 0 |
   | B13 | 6 | 2 |
   | B15 | 2 | 1 |
-  | G8 | 4 | 1 |
+  | G8 | 4 | 0 |
+  | G10 | 4 | 0 |
   | O9 | 7 | 0 |
   | O14 | 4 | 1 |
   | O15 | 4 | 0 |
 
-  G10 (4 against 1) over-matches the canonical `priceBook.ts` definitions and is effectively closed.
-- **Touched scopes:** about 92.5k production lines, against a target of 81,380 or fewer. The scheduled scope alone is down 1,182 lines.
-- **God files:** 55 against a target of 45. `builderforceApi.ts` is 9,449 lines against 9,450 before.
-- **Baselines:**
-  - `scripts/code-size.baseline.json` was re-seeded above this spec's §0.1 numbers (billing 11,414 vs 9,740; pricingUi 2,046 vs 1,669).
-  - `check-code-signals.mjs` reports 573 fixed entries waiting for `--update`.
+  Several of these were regex over-matches, such as comments, the canonical definitions themselves, or non-money numbers. The regexes in `scripts/code-signals.json` were tightened. The signal baselines were lowered with `--update`.
+- **Code-size ratchet.** It passes in every scope. The `scheduled` scope fell from 38,358 to 37,264 lines, and its god files from 27 to 23.
+- **Not met:** the −10% line goal for the touched scopes (about 92.5k lines against a target of 81,380 or fewer) and the god-file goal (≤ 45). Meeting them needs a dedicated refactor of `builderforceApi.ts` (9,449 lines) and the gateway scope. Neither was in this pass.
+- **Signals for later phases** (the P, G, O families listed in §0.3 against Phases 5 and 7) are still above target. They need their own clean-up.
 
-**Deliberate deviations (accepted; this spec should match them).**
+### Deliberate deviations (accepted)
 
 - Plan retention leaves `brain_chat_steps` alone, per §7.1.
 - `StorageCapWall` is folded into the shared `PlanLimitWall`.
 - `creationGraphWriter` is split into `creationEventWriter`, `boardEditWriter` and `rewriteBoardGraph`.
-- The replay chain sits in the `maintenance` group, which avoids a cross-group `after`.
+- The replay chain sits in the `maintenance` group.
 - `ai-brief` is lazy, with the email as a stage of it.
-- `heartbeatThrottle.ts` is repurposed, not deleted; the heartbeat no longer writes `last_seen_at`.
+- `heartbeatThrottle.ts` is repurposed; the heartbeat no longer writes `last_seen_at`.
 - The managed host's `sleepAfter` is 10 min, and it is woken on dispatch.
 - `competitorPricing.json` lives in `packages/compare-pricing`.
+- The API debit is not in the usage-row transaction (§8.5, amended).
+- Credit-threshold stamps are kept in KV.
 
-**Already tracked elsewhere:**
+### Still open (tracked)
 
 - COM-G035: console steps after deploy.
 - COM-G036: the OpenRouter spend endpoint.
@@ -851,7 +872,7 @@ The router adds 25% of the savings on top, at almost no cost to us: the classifi
 
 - **Billing:**
   - Read OpenRouter's billed `usage.cost` (`usage: { include: true }`) and the direct vendors' usage. Record it with `cost_source: 'billed' | 'estimated'`.
-  - Debit `api_usd` per call, in the same transaction as the `llm_usage_log` row.
+  - Debit `api_usd` per call, right after the `llm_usage_log` row is written. They are separate writes, because the wallet and the usage log live in different databases (amended 2026-12-07; see §8.5).
   - At zero balance, return 402 `api_balance_exhausted` with a top-up link.
   - Stripe checkout for top-ups goes through `purchaseRegistry` (`ONE_OFF_SETTLERS`); auto-reload goes through a saved payment method.
 - **Router as a product:**
@@ -885,7 +906,7 @@ The router adds 25% of the savings on top, at almost no cost to us: the classifi
 
 **2. Reserve, then settle, in the ledger.**
 - **Before the vendor call:** place a hold on the wallet for the call's maximum: the price of `max_tokens` output plus the prompt at list price, plus the fees. When the hold cannot be covered, return 402 `api_balance_exhausted` on the API, or show the upgrade-or-pack wall in the app. Auto calls skip the hold.
-- **After the call:** settle in the **same transaction** as the `llm_usage_log` row. Write the debit lines from `chargeFor` using the billed cost (`cost_source: 'billed'`, or `'estimated'` for a vendor that reports none), and release the rest of the hold.
+- **After the call:** settle right after the `llm_usage_log` row is written. The two cannot share a transaction, because the ledger and the usage log are in different databases (amended 2026-12-07). Correctness rests on two things: the debit is idempotent on the usage row id, and `billing-reconcile` lists any usage row that has no debit. Write the debit lines from `chargeFor` using the billed cost (`cost_source: 'billed'`, or `'estimated'` for a vendor that reports none), and release the rest of the hold.
 - **Idempotency:** the debit's key is the usage row id, so a retried write never debits twice.
 - **Streams:** settled when the stream closes. A client that disconnects is charged for the tokens the vendor billed.
 - **Failed calls:** a vendor 5xx, our own error, or a timeout before the first token releases the hold and charges nothing. A 4xx caused by the caller's request is charged the request fee only, and only on the API. That stops retry floods from being free.
@@ -912,7 +933,7 @@ The router adds 25% of the savings on top, at almost no cost to us: the classifi
 **Tests:**
 - `chargeFor` gives the right lines for each plan × surface × BYO combination. On Free with BYO it gives the fee only; on a paid plan with BYO it gives nothing, except the savings share on `builderforce/auto`.
 - A hold above the balance returns 402.
-- Settlement and the usage row commit together or not at all, and a replayed settlement debits once.
+- A replayed settlement debits once, and a usage row whose debit failed is listed by `billing-reconcile`.
 - A failed vendor call charges nothing.
 - A Stripe webhook replayed twice credits once. A refund drives the wallet negative and blocks paid usage.
 - An expired hold is released on the next read.

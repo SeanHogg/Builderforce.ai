@@ -8,6 +8,7 @@ import type { Env } from '../../env';
 import { bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import { activityDatabase, activityLogVersionKey, hostAgentActor, type ActorIdentity } from '../activity/activityLog';
 import { submittingUserId } from './dispatcherLabel';
+import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient';
 
 const MAX_ATTEMPTS = 8;
 
@@ -26,7 +27,7 @@ function errorMessage(error: unknown): string {
 
 /** Exponential retry delay, capped at one hour. Exported for contract tests. */
 export function lifecycleOutboxBackoffMs(attempts: number): number {
-  return Math.min(1_000 * 2 ** Math.min(Math.max(attempts, 0), 12), 60 * 60_000);
+  return exponentialBackoffMs(attempts, { baseMs: 1_000, capMs: 60 * 60_000, maxExponent: 12 });
 }
 
 function actorFor(row: {

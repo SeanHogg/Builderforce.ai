@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { enforceOutboundFetchCap, sumTenantOutboundFetches } from './outboundFetchLedger';
+import { isPlanLimitCode } from '@builderforce/spend-contract';
+import { enforceOutboundFetchCap, outboundFetchRefusal, sumTenantOutboundFetches } from './outboundFetchLedger';
 import type { Db } from '../../infrastructure/database/connection';
 
 /** Same chainable drizzle mock shape as errorEventsLedger.test.ts. */
@@ -54,5 +55,15 @@ describe('enforceOutboundFetchCap', () => {
   it('fails open on a query error → allowed', async () => {
     const throwing = { select: () => { throw new Error('db down'); } } as unknown as Db;
     expect(await enforceOutboundFetchCap(throwing, 1)).toEqual({ allowed: true });
+  });
+});
+
+describe('outboundFetchRefusal', () => {
+  it('regression: a refused fetch is the plan-limit refusal (402), not a rate limit', () => {
+    expect(outboundFetchRefusal({ allowed: true })).toBeNull();
+    const refusal = outboundFetchRefusal({ allowed: false, effectivePlan: 'free' as never, used: 100, limit: 100 });
+    expect(refusal).toMatchObject({ code: 'outbound_fetches_cap_reached', plan: 'free', used: 100, limit: 100, actions: ['upgrade'] });
+    expect(isPlanLimitCode(refusal?.code)).toBe(true);
+    expect(Date.parse(refusal!.resetsAt!)).toBeGreaterThan(Date.now());
   });
 });

@@ -5,13 +5,13 @@
  * vendor cannot be read, the answer is null and reconciliation reports "vendor export unavailable"
  * (a failed read is reported, never turned into a zero that would look like drift).
  */
+import { MILLICENTS_PER_USD } from '@builderforce/spend-contract';
 import type { Env } from '../../../env';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 
 const SOURCE = 'application/billing/apiWallet/openRouterSpend.ts';
 const ACTIVITY_URL = 'https://openrouter.ai/api/v1/activity';
 const MAX_DAYS = 32;
-const MILLICENTS_PER_USD = 100_000;
 const DAY_MS = 86_400_000;
 
 /** Total spend in millicents for `[from, to)`, or null when no export can be read. */

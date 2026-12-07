@@ -1,4 +1,3 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
  * Anthropic Messages ⇄ OpenAI Chat Completions translation.
  *
@@ -18,6 +17,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { createSseJsonReader, type SseJsonFrame } from './sseJsonFrames';
 import { pickUsage } from './vendors';
 import { toLlmUsage, type LlmUsage } from './proxyTypes';
+import { cancellableRelay, deliveredTextOf, estimateCancelledUsage } from './streamCancel';
 
 // ---------------------------------------------------------------------------
 // Request: Anthropic Messages → OpenAI Chat Completions
@@ -322,41 +322,44 @@ export function pipeOpenAiSseToAnthropic(
   openaiStream: ReadableStream<Uint8Array>,
   encoder: ReturnType<typeof createAnthropicStreamEncoder>,
   onUsage: (u: LlmUsage) => void,
+  opts: { promptTokensEstimate?: number } = {},
 ): ReadableStream<Uint8Array> {
   const textEnc = new TextEncoder();
   const textDec = new TextDecoder();
-  const reader = openaiStream.getReader();
   const sse = createSseJsonReader();
   // The last usage-bearing frame, through THE wire → ledger mapping so cache and
   // reasoning tiers reach the usage row.
   let usage: LlmUsage = toLlmUsage({});
+  let sawUsage = false;
+  let deliveredChars = 0;
 
   const feedFrames = (frames: SseJsonFrame[], controller: ReadableStreamDefaultController<Uint8Array>): void => {
     for (const { json: chunk } of frames) {
       const raw = (chunk as { usage?: unknown }).usage;
       if (raw) {
+        sawUsage = true;
         usage = toLlmUsage(pickUsage(raw));
         if (!usage.totalTokens) usage = { ...usage, totalTokens: usage.promptTokens + usage.completionTokens };
       }
+      deliveredChars += deliveredTextOf(chunk).length;
       const outSse = encoder.feed(chunk as Parameters<typeof encoder.feed>[0]);
       if (outSse) controller.enqueue(textEnc.encode(outSse));
     }
   };
 
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const { value, done } = await reader.read();
-      if (done) {
-        feedFrames([...sse.push(textDec.decode()), ...sse.end()], controller);
-        controller.enqueue(textEnc.encode(encoder.finish()));
-        onUsage(usage);
-        controller.close();
-        return;
-      }
-      feedFrames(sse.push(textDec.decode(value, { stream: true })), controller);
+  return cancellableRelay(openaiStream, {
+    chunk(value, controller) { feedFrames(sse.push(textDec.decode(value, { stream: true })), controller); },
+    done(controller) {
+      feedFrames([...sse.push(textDec.decode()), ...sse.end()], controller);
+      controller.enqueue(textEnc.encode(encoder.finish()));
+      onUsage(usage);
     },
-    cancel() { void reader.cancel().catch((error) => { /* already closed */ 
-      reportCaughtError(error, { source: "application/llm/anthropicMessagesBridge.ts", operation: "cancel" });
-    }); },
+    // A client that disconnects is charged for what the vendor billed (§8.5): its counts if the
+    // usage frame came, else an estimate — reported now, so the hold settles at once.
+    cancelled() {
+      if (sawUsage) { onUsage(usage); return; }
+      const estimated = estimateCancelledUsage({ promptTokens: opts.promptTokensEstimate, deliveredChars });
+      if (estimated) onUsage(estimated);
+    },
   });
 }

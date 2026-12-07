@@ -11,22 +11,27 @@
  * identical refusal, and a client cannot then tell "come back tomorrow" from
  * "upgrade the plan".
  *
- * 429 for both refusals matches the error-ingest gate (`qualityIngestRoutes`),
- * which is the convention for a CONSUMPTION cap: the request is well-formed and the
- * caller is authorized, there is simply no allowance left this period. 402 is this
- * repo's code for a plan FEATURE the tenant does not have at all (`featureGate` /
- * `planFeatures`) — a different answer, since no amount of waiting earns it. The
- * body carries `quotaExceeded` plus the `effectivePlan / used / limit` triple every
- * consumption gate reports, so a client can say which wall it hit and why.
+ * The collector's ceiling is abuse protection — a true rate limit — so it stays 429.
+ * The monthly quota is a PLAN limit (an upgrade raises it), so it is the shared 402
+ * `PlanLimitRefusal` (`feedback_submissions_cap_reached`, §7.1), as the error-ingest gate
+ * answers (`qualityIngestRefusal`). The body keeps `quotaExceeded` plus the
+ * `effectivePlan / used / limit` triple for callers that already read them.
  */
 
 import type { Context } from 'hono';
+import { buildPlanLimitRefusal } from '@builderforce/spend-contract';
 import type { HonoEnv } from '../../env';
 import type { SubmitQuotaExceeded, SubmitResult } from '../../application/feedback/feedbackEngine';
 import { parseFeedbackStatus, type FeedbackListFilter } from '../../application/feedback/feedbackQueries';
 import { limitParam } from './queryParams';
 
 export type FeedbackSubmitOutcome = SubmitResult | { rateLimited: true } | SubmitQuotaExceeded;
+
+/** The monthly quota's 402, written once for every feedback door (snippet, panel, provider webhook). */
+export function feedbackQuotaRefusal(c: Context<HonoEnv>, quota: Omit<SubmitQuotaExceeded, 'quotaExceeded'>): Response {
+  const { refusal, effectivePlan, used, limit } = quota;
+  return c.json({ quotaExceeded: true, effectivePlan, used, limit, ...buildPlanLimitRefusal(refusal) }, 402);
+}
 
 /**
  * Render a submit outcome as the response. `acceptedStatus` differs by door only
@@ -38,15 +43,7 @@ export function respondToFeedbackSubmit(
   result: FeedbackSubmitOutcome,
   acceptedStatus: 201 | 202 = 202,
 ): Response {
-  if ('quotaExceeded' in result) {
-    return c.json({
-      error: 'Monthly feedback submission limit reached for this workspace',
-      quotaExceeded: true,
-      effectivePlan: result.effectivePlan,
-      used: result.used,
-      limit: result.limit,
-    }, 429);
-  }
+  if ('quotaExceeded' in result) return feedbackQuotaRefusal(c, result);
   if ('rateLimited' in result && result.rateLimited) {
     return c.json({ error: 'Daily feedback limit reached for this collector', rateLimited: true }, 429);
   }

@@ -39,9 +39,6 @@ export const REPLAY_FREE_MONTHLY_UNITS = 5_000;
 /** Paid credits expire this many calendar months after the grant. */
 export const REPLAY_CREDIT_TTL_MONTHS = 12;
 
-/** Auto-recharge fires when remaining paid credits drop below this fraction of the chosen pack. */
-export const REPLAY_AUTORECHARGE_THRESHOLD = 0.1;
-
 /** Ledger denomination for recording units — named once, in `kernel/denominations.ts`. */
 export const REPLAY_RECORDINGS_DENOMINATION = REPLAY_RECORDINGS;
 

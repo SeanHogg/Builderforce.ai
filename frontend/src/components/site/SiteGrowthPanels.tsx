@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useDomainCheckPoll } from '@/hooks/useDomainCheckPoll';
 import {
   siteDomainApi,
   siteTrafficApi,
@@ -138,6 +139,13 @@ export function SiteDomainPanel({ projectId }: { projectId: number }) {
       .finally(() => { if (!cancelled) setLoaded(true); });
     return () => { cancelled = true; };
   }, [projectId]);
+
+  // While the claim waits on DNS or a certificate, re-read: the GET runs the lazy `custom-domains` check.
+  const domainPending = Boolean(state?.hostname) && state?.status !== 'active' && state?.status !== 'failed';
+  useDomainCheckPoll(async (signal) => {
+    const next = await siteDomainApi.get(projectId);
+    if (!signal.aborted) setState(next);
+  }, domainPending);
 
   const run = useCallback(async (op: () => Promise<CustomDomainState>) => {
     setBusy(true);

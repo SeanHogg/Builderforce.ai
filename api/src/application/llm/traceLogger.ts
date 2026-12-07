@@ -28,6 +28,7 @@ import { requestCarriesImages } from './vendors/capabilityGate';
 import { wrapStreamForTrace, type StreamedCompletion } from './streamTrace';
 import type { LlmUsage } from './LlmProxyService';
 import { pickPersistedMetadata } from './usageMetadata';
+import { estimateRequestTokens } from './requestFit';
 
 type Env = HonoEnv['Bindings'];
 
@@ -259,6 +260,8 @@ export function logStreamedTrace(
   const startedAt = input.startedAt ?? new Date();
   return wrapStreamForTrace(source, {
     ...(onUsage ? { onUsage } : {}),
+    // What a client disconnect before the usage frame is charged for its input (§8.5).
+    ...(input.requestBody ? { promptTokensEstimate: estimateRequestTokens(input.requestBody.messages, input.requestBody.tools) } : {}),
     onComplete: (completion) => logTrace(env, ctx, {
       ...input,
       startedAt,

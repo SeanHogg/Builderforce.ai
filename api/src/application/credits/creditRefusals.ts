@@ -6,7 +6,7 @@
  * copy is the client's own catalog keyed by `code`. A presentation responder
  * (`presentation/middleware/planLimitRefusal.ts`) turns the result into the 402.
  */
-import type { PlanLimitAction, PlanLimitRefusalInput, PlanTier } from '@builderforce/spend-contract';
+import { API_TOP_UP_PATH, type PlanLimitAction, type PlanLimitRefusalInput, type PlanTier } from '@builderforce/spend-contract';
 
 /** Upgrade is offered everywhere a higher plan helps; Teams has nowhere higher to go. */
 const upgradeFor = (plan: PlanTier): PlanLimitAction[] => (plan === 'teams' ? [] : ['upgrade']);
@@ -53,8 +53,11 @@ export function autoWindowExhausted(plan: PlanTier, facts: { used?: number; limi
   };
 }
 
-/** An API-key call whose `api_usd` balance cannot cover the call's hold. The door is a top-up, not an upgrade. */
-export function apiBalanceExhausted(plan: PlanTier, facts: { balanceCents: number; requiredCents: number }): PlanLimitRefusalInput {
+/**
+ * An API-key call whose `api_usd` balance cannot cover the call's hold. The door is a top-up, not an upgrade.
+ * `appBaseUrl` (from `resolveAppBaseUrl`) makes the door a link a non-browser client can print: `topUpUrl`.
+ */
+export function apiBalanceExhausted(plan: PlanTier, facts: { balanceCents: number; requiredCents: number; appBaseUrl: string }): PlanLimitRefusalInput {
   return {
     code: 'api_balance_exhausted',
     plan,
@@ -62,6 +65,7 @@ export function apiBalanceExhausted(plan: PlanTier, facts: { balanceCents: numbe
     used: facts.requiredCents,
     limit: facts.balanceCents,
     actions: ['top_up_api'],
+    topUpUrl: `${facts.appBaseUrl}${API_TOP_UP_PATH}`,
   };
 }
 
@@ -97,4 +101,24 @@ export function dailyTokenLimitReached(plan: PlanTier, facts: { used: number; li
 /** A seat's owner-set monthly spend cap is reached. */
 export function seatSpendCapReached(plan: PlanTier, facts: { usedUsdCents: number; limitUsdCents: number; resetsAt: string }): PlanLimitRefusalInput {
   return { code: 'seat_spend_cap_reached', plan, unit: 'usd_cents', used: facts.usedUsdCents, limit: facts.limitUsdCents, resetsAt: facts.resetsAt, actions: [] };
+}
+
+/** The workspace's monthly error-event allowance is used: new error ingest stops until the month turns. */
+export function errorEventsCapReached(plan: PlanTier, facts: { used: number; limit: number; resetsAt: string }): PlanLimitRefusalInput {
+  return { code: 'error_events_cap_reached', plan, unit: 'events', used: facts.used, limit: facts.limit, resetsAt: facts.resetsAt, actions: upgradeFor(plan) };
+}
+
+/** The workspace's monthly outbound-fetch allowance (the Brain's `/fetch-url`) is used. */
+export function outboundFetchesCapReached(plan: PlanTier, facts: { used: number; limit: number; resetsAt: string }): PlanLimitRefusalInput {
+  return { code: 'outbound_fetches_cap_reached', plan, unit: 'requests', used: facts.used, limit: facts.limit, resetsAt: facts.resetsAt, actions: upgradeFor(plan) };
+}
+
+/** The workspace's monthly feedback-submission allowance is used: new submissions stop until the month turns. */
+export function feedbackSubmissionsCapReached(plan: PlanTier, facts: { used: number; limit: number; resetsAt: string }): PlanLimitRefusalInput {
+  return { code: 'feedback_submissions_cap_reached', plan, unit: 'requests', used: facts.used, limit: facts.limit, resetsAt: facts.resetsAt, actions: upgradeFor(plan) };
+}
+
+/** A live canvas already holds the plan's realtime editors; the caller reopens it view-only. */
+export function realtimeEditorLimitReached(plan: PlanTier, facts: { used: number; limit: number }): PlanLimitRefusalInput {
+  return { code: 'realtime_editor_limit_reached', plan, unit: 'editors', used: facts.used, limit: facts.limit, actions: upgradeFor(plan) };
 }

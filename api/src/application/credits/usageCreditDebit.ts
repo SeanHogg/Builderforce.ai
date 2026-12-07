@@ -18,6 +18,7 @@ import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot
 import { pricingOfCall } from '../llm/callPricing';
 import { chargeFor, creditsOf } from '../pricing/chargeFor';
 import { debitForUsage, releaseCreditHold } from './creditLedger';
+import { noteCreditDebit } from './creditThresholdNotifier';
 import type { LlmUsage } from '../llm/proxyTypes';
 import type { ApiCallRecord } from '../apiWallet/apiCallPricing';
 import { debitApiUsageRow } from '../apiWallet/apiUsageDebit';
@@ -96,7 +97,7 @@ export async function debitUsageRow(
       if (holdId) await releaseCreditHold(db, env, row.tenantId, holdId);
       return;
     }
-    await debitForUsage(db, env, {
+    const debit = await debitForUsage(db, env, {
       usageRowId,
       tenantId: row.tenantId,
       plan,
@@ -106,6 +107,8 @@ export async function debitUsageRow(
       freeRoute: row.creditRoute?.freeRoute === true,
       holdId,
     });
+    // The 80% / 100% owner emails (§2.1); throttled and never throws, so the debit path stays cheap.
+    await noteCreditDebit(env, db, { tenantId: row.tenantId, credits: debit.credits, replayed: debit.replayed });
   } catch (error) { /* the row is written; a failed debit is for reconciliation, never a failed request */
     reportCaughtError(error, {
       source: 'application/credits/usageCreditDebit.ts',

@@ -3,9 +3,12 @@
   "commit": "7d873c211",
   "summary": {
     "files": 21376,
+    "physicalLines": 0,
     "codeLines": 1615065,
     "testCodeLines": 713576,
-    "godFiles": 986
+    "godFiles": 986,
+    "largest": [],
+    "byTopDir": {}
   },
   "scopes": [
     {
@@ -24,7 +27,7 @@
         "packages/spend-contract/**"
       ],
       "productionLines": 11414,
-      "testLines": 3681,
+      "testLines": 6159,
       "godFiles": 8
     },
     {
@@ -43,9 +46,9 @@
         "frontend/src/components/admin/**",
         "frontend/src/lib/adminApi.ts"
       ],
-      "productionLines": 38358,
-      "testLines": 20595,
-      "godFiles": 27
+      "productionLines": 37264,
+      "testLines": 21355,
+      "godFiles": 23
     },
     {
       "name": "gateway",
@@ -56,7 +59,7 @@
         "api/src/application/publicApi/**"
       ],
       "productionLines": 37544,
-      "testLines": 26240,
+      "testLines": 28537,
       "godFiles": 18
     },
     {
@@ -67,7 +70,7 @@
         "frontend/src/lib/agentHostGateway.ts"
       ],
       "productionLines": 4348,
-      "testLines": 3281,
+      "testLines": 3815,
       "godFiles": 5
     },
     {
@@ -87,7 +90,7 @@
         "docs-site/**"
       ],
       "productionLines": 2046,
-      "testLines": 0,
+      "testLines": 324,
       "godFiles": 1
     }
   ]

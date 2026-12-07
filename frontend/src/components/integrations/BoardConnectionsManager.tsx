@@ -29,9 +29,10 @@ import { btnPrimary, btnSubtle, formPanel, inputStyle, panelCard } from './integ
  * (`boardConnections.externalBoardIdHint.<id>`), falling back to the server's
  * English for a provider the catalogs have not caught up with.
  *
- * Recurring polling is driven by the Worker cron sweep (runBoardSyncSweep, every
- * 5 min) which polls each due connection and drains its reverse-sync outbox; the
- * "Sync now" button + the on-create sync are the manual triggers on top of that.
+ * Nothing polls on a clock: the `board-sync` operation (runBoardSyncSweep) runs on a
+ * provider webhook and polls each due connection and drains its reverse-sync outbox.
+ * "Sync all workspace boards now" runs that operation for this workspace; the per-row
+ * "Sync now" and the on-create sync pull one connection.
  */
 
 const DEFAULT_POLL_SEC = 300;
@@ -58,6 +59,8 @@ export function BoardConnectionsManager({ projectId, heading }: { projectId: num
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState<string | null>(null);
   const [syncMsg, setSyncMsg] = useState<Record<string, { text: string; error: boolean }>>({});
+  const [syncingAll, setSyncingAll] = useState(false);
+  const [syncAllMsg, setSyncAllMsg] = useState<{ text: string; error: boolean } | null>(null);
 
   // '' = the default provider, resolved once the board catalog has loaded.
   const [provider, setProvider] = useState('');
@@ -125,6 +128,18 @@ export function BoardConnectionsManager({ projectId, heading }: { projectId: num
       setSyncMsg((m) => ({ ...m, [id]: { text: e instanceof Error ? e.message : t('syncFailed'), error: true } }));
     } finally {
       setSyncing(null); load();
+    }
+  };
+
+  const syncAll = async () => {
+    setSyncingAll(true); setSyncAllMsg(null);
+    try {
+      await boardConnectionsApi.syncAll();
+      setSyncAllMsg({ text: t('syncAllDone'), error: false });
+    } catch (e) {
+      setSyncAllMsg({ text: faultMessage(e, t('syncAllFailed')) ?? t('syncAllFailed'), error: true });
+    } finally {
+      setSyncingAll(false); load();
     }
   };
 
@@ -210,7 +225,19 @@ export function BoardConnectionsManager({ projectId, heading }: { projectId: num
           </div>
         </div>
       ) : (
-        <button type="button" style={{ ...btnPrimary, marginTop: 14 }} onClick={() => setAdding(true)}>{t('connectExternalBoard')}</button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 14 }}>
+          <button type="button" style={btnPrimary} onClick={() => setAdding(true)}>{t('connectExternalBoard')}</button>
+          {connections.length > 0 && (
+            <button type="button" style={btnSubtle} disabled={syncingAll} onClick={syncAll}>
+              {syncingAll ? t('syncingAll') : t('syncAllNow')}
+            </button>
+          )}
+          {syncAllMsg && (
+            <span role={syncAllMsg.error ? 'alert' : 'status'} style={{ fontSize: 12, color: syncAllMsg.error ? 'var(--danger-text)' : 'var(--text-muted)' }}>
+              {syncAllMsg.text}
+            </span>
+          )}
+        </div>
       )}
     </div>
   );

@@ -49,4 +49,11 @@ describe('runBoardSyncSweep bound', () => {
     const r = await runBoardSyncSweep(env);
     expect(r).toEqual({ due: 0, synced: 0, drained: 0, errors: 0 });
   });
+
+  it('"Sync now" scoped to a tenant treats every active connection as due, whatever its interval', async () => {
+    mocks.rows = [fresh(1), fresh(2)];
+    const r = await runBoardSyncSweep(env, { tenantId: 1 });
+    // The fake credential loader returns nothing, so each due connection is counted as an error.
+    expect(r).toMatchObject({ due: 2, errors: 2 });
+  });
 });

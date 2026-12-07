@@ -18,7 +18,7 @@ Choisissez un éditeur nativement IA quand l'ergonomie de l'éditeur est l'enjeu
 ## Prix
 
 ```bf-price-table
-{"competitor":"cursor"}
+{"competitor":["cursor","windsurf"]}
 ```
 
 [Ouvrir la page des critères →](/compare/cursor) · [Voir les preuves du workflow →](/product#workflow-proof)

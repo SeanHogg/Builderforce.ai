@@ -7,7 +7,8 @@
  *   2. stamp `tenants.limits_effective_from` with it, so the tenant keeps its legacy limits until
  *      that instant (`domain/tenant/tenantLimits.ts`), and drop the cached plan snapshot;
  *   3. mail the owners through the TRANSACTIONAL seam (a notice about money they pay ignores the
- *      marketing opt-out) and stamp `plan_change_notified_at`.
+ *      marketing opt-out) and stamp `plan_change_notified_at`. A workspace with an active Managed
+ *      AgentHost add-on is also told that the add-on moves to its new price (`plan-price-migrate`).
  *
  * Deduplicated per tenant on `plan_change_notified_at`: a tenant already noticed is never a
  * candidate again, and a tenant with no reachable owner stays a candidate until one exists (its
@@ -24,6 +25,7 @@ import { sendTransactionalEmail } from '../../email/sendEmail';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { listTenantRecipients } from '../../tenant/tenantRecipients';
 import { invalidateTenantPlan } from '../../tenant/tenantPlanCache';
+import { getManagedAgentHostSubscription } from '../../tenant/managedAgentHostSubscription';
 import { TenantBillingStatus, TenantPlan } from '../../../domain/shared/types';
 import { fetchSubscriptionFacts } from './subscriptionFacts';
 
@@ -86,13 +88,14 @@ export async function runPlanChangeNotice(
       result.stamped++;
 
       const recipients = await listTenantRecipients(db, row.id, OWNER_ROLES);
+      const managedAgentHost = (await getManagedAgentHostSubscription(db, row.id))?.status === 'active';
       let mailed = 0;
       for (const { email } of recipients) {
         try {
           await sendTransactionalEmail(env, db, email, ({ locale }) => sendPlanChangeNoticeEmail(
             env,
             email,
-            { plan: row.plan === TenantPlan.TEAMS ? 'teams' : 'pro', effectiveDate: facts.periodEnd, appBaseUrl },
+            { plan: row.plan === TenantPlan.TEAMS ? 'teams' : 'pro', effectiveDate: facts.periodEnd, appBaseUrl, managedAgentHost },
             locale,
           ), { deliveryType: 'plan_change_notice' });
           mailed++;

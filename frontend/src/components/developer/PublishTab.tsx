@@ -25,6 +25,7 @@ import {
   type Publisher,
 } from '@/lib/builderforceApi';
 import { ExtensionPlansEditor } from './ExtensionPlansEditor';
+import { PublisherDomainCheck } from './PublisherDomainCheck';
 import {
   buttonPrimary,
   buttonQuiet,
@@ -110,6 +111,7 @@ export function PublishTab({ publisher, packages, versions, contract, busy, onRu
           </span>
         </p>
         <p style={{ ...muted, maxWidth: '70ch' }}>{t('publish.verificationHint')}</p>
+        <PublisherDomainCheck publisher={publisher} busy={busy} onRun={onRun} />
       </section>
 
       <section style={card}>

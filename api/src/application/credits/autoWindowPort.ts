@@ -8,6 +8,7 @@
  * {@link bindAutoWindow}; until one is bound, {@link autoWindow} admits every request (the
  * window is not enforced), which is what a deployment without the DO binding gets.
  */
+import type { PlanTier } from '@builderforce/spend-contract';
 import type { Env } from '../../env';
 
 export interface AutoWindowVerdict {
@@ -23,7 +24,7 @@ export interface AutoWindowVerdict {
 
 export interface AutoWindowPort {
   /** Count one Auto request against the tenant's window and say whether it is allowed. */
-  admit(env: Env, tenantId: number, plan: 'free' | 'pro' | 'teams'): Promise<AutoWindowVerdict>;
+  admit(env: Env, tenantId: number, plan: PlanTier): Promise<AutoWindowVerdict>;
 }
 
 const OPEN_WINDOW: AutoWindowPort = {

@@ -6,7 +6,8 @@ describe('planLimitRefusal contract', () => {
     expect(PLAN_LIMIT_CODES).toEqual([
       'ai_credits_exhausted', 'container_minutes_exhausted', 'storage_cap_reached', 'byo_fee_unfunded',
       'api_balance_exhausted', 'api_key_budget_exceeded', 'plan_feature_unavailable', 'auto_window_exhausted',
-      'daily_token_limit_reached', 'seat_spend_cap_reached',
+      'daily_token_limit_reached', 'seat_spend_cap_reached', 'error_events_cap_reached', 'realtime_editor_limit_reached',
+      'outbound_fetches_cap_reached', 'feedback_submissions_cap_reached',
     ]);
   });
 

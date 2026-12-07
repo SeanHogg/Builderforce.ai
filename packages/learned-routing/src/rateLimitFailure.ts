@@ -44,6 +44,10 @@ export const TENANT_BUDGET_CODES: readonly string[] = [
   'auto_window_exhausted',
   'daily_token_limit_reached',
   'seat_spend_cap_reached',
+  'error_events_cap_reached',
+  'realtime_editor_limit_reached',
+  'outbound_fetches_cap_reached',
+  'feedback_submissions_cap_reached',
 ];
 
 const BUDGET_CODE = new RegExp(`\\b(?:${TENANT_BUDGET_CODES.join('|')})\\b`);

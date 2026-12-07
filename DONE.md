@@ -1,3 +1,41 @@
+## ✅ RESOLVED 2026-12-07 — Zero-cost platform: audit gaps closed ([spec](docs/specs/zero-cost-platform.md#implementation-status-audit-and-gap-closure-2026-12-07))
+
+- **Audit.** A read-only audit against the spec found 21 gaps after the phase commits. All are closed, except items that are operator, deploy or not applicable; the spec's status section lists each one.
+- **Billing.**
+  - `/v1/embeddings` charges `bfk_*` keys to the `api_usd` wallet.
+  - A client disconnect is charged at once on every streaming path (`streamCancel.ts`).
+  - `api_balance_exhausted` carries `topUpUrl`.
+  - `billing-reconcile` reads a vendor source registry: OpenRouter, plus Anthropic and OpenAI behind admin keys.
+  - Managed AgentHost moves from $49 to $39 at renewal, and `monthlyCents` is stored from the item's real amount.
+  - Owners get credit emails at 80% and 100%.
+- **Plan walls.** The error-event, realtime-editor, outbound-fetch and feedback caps now return coded 402s and open `PlanLimitWall`.
+- **Operations.**
+  - The header reads KV only.
+  - `deferred-dispatch` fires at signal sites and at lane entry.
+  - "Sync all boards now", and a domain "Check now" with one `useDomainCheckPoll`.
+  - The due-work note is in the campaigns and collections editors.
+- **Other.**
+  - Unlimited retention is guarded.
+  - Consumption meters are one entry each.
+  - Default Terms carry §10A.
+  - Compare: own cells for Windsurf and the 4 gateways, a free-allowance row, and multi-competitor price embeds.
+  - Stale copy, comments and the blog post are fixed.
+  - `_neon-vacuum.mjs` is deleted.
+- **Code health.**
+  - All Phase 0 signals are at target, with their regexes tightened where they over-matched.
+  - Signal and tenant-scope baselines are lowered.
+  - The code-size ratchet passes.
+  - The −10% line goal is still not met.
+- **Spec.**
+  - §8.4 and §8.5 are amended: the debit is idempotent on the usage row id plus reconcile, because the two writes are in different databases.
+  - The agent-runtime 1 s poll is recorded as gone (relay push).
+- **Validation.**
+  - `tsc` is clean for api, frontend and sdk.
+  - Focused vitest passes: api 518 tests, frontend 383, plus the packages and clients.
+  - The signal, DO-accept, vendor-fact, tenant-scope and code-size guards pass.
+  - `insights-sdk` tests could not run because its dependencies are not installed.
+- **Still open:** COM-G035, COM-G036, COM-G037, HOST-G043 (Phase 6) and HOST-G044.
+
 ## ✅ RESOLVED 2026-12-06 — Zero-cost platform: Phases 0a–5, 7 and 8 coded ([spec](docs/specs/zero-cost-platform.md))
 
 - **Status.** Coded with tests under the code-all strategy. Nothing has been compiled, typechecked or run; the user-triggered review comes next. Committed locally, one commit per phase, not pushed.

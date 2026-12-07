@@ -11,18 +11,14 @@
 import type { Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { mintEmbedSessionToken } from '../../../application/llm/gatewayAccess';
-import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
+import { accessOrRefusal } from './access';
 
 const EMBED_SESSION_TTL_SECONDS = 600; // 10 minutes; the relay refreshes.
 
 export function mountEmbedSessionRoutes(router: Hono<HonoEnv>): void {
   router.post('/v1/embed-session', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
 
     // Only a tenant API key may mint embed sessions. A JWT (web/agentHost/embed)
     // can't — that would let a browser token bootstrap fresh tokens forever.

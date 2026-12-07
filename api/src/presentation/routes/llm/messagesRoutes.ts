@@ -17,7 +17,7 @@ import type { HonoEnv } from '../../../env';
 import { RequestValidationError } from '../../../domain/shared/errors';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { ResponsesBody, gatewayRefusalBody, parseGatewayBody } from '../llmRoutes.schemas';
-import { newTraceId, productNameForPlan, type ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
+import { estimateRequestTokens, newTraceId, productNameForPlan, type ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
 import { byoProviderStamp, normalizeByoProvider } from '../../../application/llm/usageLedger';
 import { EMPTY_USAGE } from '../../../application/llm/proxyTypes';
 import { vendorForModel } from '../../../application/llm/vendors';
@@ -172,7 +172,9 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
       return new Response(upstream.body, { status: upstream.status, headers });
     }
     if (upstream.body && (upstream.headers.get('content-type') ?? '').includes('text/event-stream')) {
-      const metered = meterResponsesStream(upstream.body, (usage) => logUsage(c.env, c.executionCtx, { ...usageRow, streamed: true, usage }));
+      // A disconnect before `response.completed` is charged an estimate at once (§8.5).
+      const promptTokensEstimate = estimateRequestTokens(responsesGateBody(body).messages, (body as { tools?: unknown }).tools);
+      const metered = meterResponsesStream(upstream.body, (usage) => logUsage(c.env, c.executionCtx, { ...usageRow, streamed: true, usage }), { promptTokensEstimate });
       return new Response(metered, { status: upstream.status, headers });
     }
     const text = await upstream.text();
@@ -347,7 +349,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
       const metered = meterAnthropicStream(upstream.body, (usage) => {
         logUsage(c.env, c.executionCtx, { ...byoRow, traceId: byoTrace.traceId, streamed: true, usage });
         logTrace(c.env, c.executionCtx, { ...byoTrace, streamed: true, usage, responseBody: null, errorMessage: null });
-      });
+      }, { promptTokensEstimate: estimateRequestTokens(body.messages, (body as { tools?: unknown }).tools) });
       return new Response(metered, {
         status: upstream.status,
         headers: { 'content-type': upstream.headers.get('content-type') ?? 'text/event-stream', 'cache-control': 'no-cache' },
@@ -432,7 +434,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
       );
       const stream = pipeOpenAiSseToAnthropic(traced ?? result.response.body, encoder, (usage) => {
         if (!undispatched) logUsage(c.env, c.executionCtx, { ...usageRow, streamed: true, usage });
-      });
+      }, { promptTokensEstimate: estimateRequestTokens(body.messages, (body as { tools?: unknown }).tools) });
       return new Response(stream, {
         status: 200,
         headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'x-builderforce-model': result.resolvedModel },

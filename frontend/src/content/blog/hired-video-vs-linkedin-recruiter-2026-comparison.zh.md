@@ -26,7 +26,7 @@
 
 **实时筛选 + 智能体集成。** Builderforce 的 AI 招聘智能体 v2 可以直接交接到一场实时筛选会话（`/sessions/:id/schedule`）。LinkedIn 则需要招聘人员手动把入围候选人在 Hiring Assistant 和外部排期工具之间来回搬运。
 
-**透明的 token 计量。** 你可以确切地看到每项 AI 功能消耗了多少 token。LinkedIn 的 AI Hiring Assistant 则是不透明的按席位附加定价。
+**透明的 AI 积分计量。** 你可以确切地看到每项 AI 功能消耗了多少 AI 积分。LinkedIn 的 AI Hiring Assistant 则是不透明的按席位附加定价。
 
 ## 逐项功能对比（2026）
 
@@ -70,7 +70,7 @@
 
 ### Pro 的价格真的是全包的吗？
 
-就所列的功能而言，是的。可选附加项——额外的邮箱连接和 AI token 充值包——都在[定价页面](/pricing)上与当前的 Pro 价格一起逐项列出。没有 Hiring Assistant 档位，也没有企业版加价；各套餐的席位上限见[定价页面](/pricing)。
+就所列的功能而言，是的。可选附加项——额外的邮箱连接和 AI 积分包——都在[定价页面](/pricing)上与当前的 Pro 价格一起逐项列出。没有 Hiring Assistant 档位，也没有企业版加价；各套餐的席位上限见[定价页面](/pricing)。
 
 ---
 

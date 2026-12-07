@@ -3,28 +3,28 @@
  * Workers AI as failover, metered onto the tenant's token budget.
  */
 import { isPaidPlan } from '@builderforce/spend-contract';
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { statusResponse } from '../../middleware/errorResponse';
 import { RequestValidationError } from '../../../domain/shared/errors';
 import { EmbeddingsBody, gatewayRefusalBody, parseGatewayBody } from '../llmRoutes.schemas';
-import { productNameForPlan } from '../../../application/llm/LlmProxyService';
+import { productNameForPlan, type ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
 import { dispatchEmbeddingVendor, EmbeddingCascadeExhaustedError, embeddingCostMillicents } from '../../../application/llm/embeddingVendors';
 import { VendorFatalError } from '../../../application/llm/vendors/types';
 import { estimateTokensFromChars } from '../../../application/llm/tokenUsage';
 import { logUsage } from '../../../application/llm/gatewayUsageLog';
 import { enforceTokenCaps, resolveUsageSurface, resolveWorkHints } from './gatewayGuards';
 import { creditGateDeps, gateCredits, holdCreditsForCall, releaseHoldInBackground } from './creditGate';
-import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
+import { isApiBilled, releaseApiHoldInBackground } from './apiWalletGate';
+import { runPreDispatchGates } from './preDispatchGates';
+import type { ApiCallRecord } from '../../../application/apiWallet/apiCallPricing';
+import type { UsageCreditRoute } from '../../../application/credits/usageCreditDebit';
+import { accessOrRefusal, type TenantAccess } from './access';
 
 export function mountEmbeddingsRoutes(router: Hono<HonoEnv>): void {
   router.post('/v1/embeddings', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
 
     // Per-plan OpenRouter key (primary vendor) + Voyage failover key. The
     // embeddings cascade tries OpenRouter first, then falls over to Voyage if
@@ -47,28 +47,16 @@ export function mountEmbeddingsRoutes(router: Hono<HonoEnv>): void {
     // cost against real work. Validated against THIS tenant before it is written.
     const workHints = await resolveWorkHints(c, access, body.metadata);
 
-    // Daily burst / seat spend cap — gate BEFORE the funded vendor call so a
-    // cap-exhausted (or per-agentHost-limited) tenant can't loop the operator's
-    // OpenRouter/Voyage key for free. Same shared gate the chat/messages handlers
-    // use; returns the 402 plan-limit refusal when blocked.
-    const capResult = await enforceTokenCaps(c, access);
-    if ('blocked' in capResult) return capResult.blocked;
-
     // Strip gateway-only fields before forwarding to the vendor.
     const { metadata, model, input, ...extraBody } = body;
 
-    // The SAME credit gate as chat/messages: an embedding is an unpinned model call, so it
-    // is never refused for a missing pin, is not counted against Auto's request window, and
-    // places the one-credit minimum hold when the tenant can fund a paid call. The usage-row
-    // debit settles it; a failed call gives the hold back.
-    const deps = creditGateDeps(c);
-    const credit = await gateCredits(access, { pinnedModel: '', premiumSelected: false, byoVendors: new Set(), consultAutoWindow: false }, deps);
-    if ('blocked' in credit) return credit.blocked;
-    const hold = await holdCreditsForCall(access, { model: typeof model === 'string' ? model : '', messages: [] }, { ...credit, pinnedModel: '' }, deps);
-    if ('blocked' in hold) return hold.blocked;
-    const { creditHoldId } = hold;
-    const creditRoute = { freeRoute: credit.policy.autoOnly, unmetered: credit.policy.unmetered };
-    const releaseHold = (): void => releaseHoldInBackground(c, access.tenantId, creditHoldId, deps);
+    const gate = await gateEmbeddingCall(c, access, typeof model === 'string' ? model : '', input);
+    if ('blocked' in gate) return gate.blocked;
+    const { creditHoldId, creditRoute, apiCall } = gate;
+    const releaseHold = (): void => {
+      releaseHoldInBackground(c, access.tenantId, creditHoldId);
+      releaseApiHoldInBackground(c, access.tenantId, apiCall?.holdId);
+    };
     const envelope = (raw: Record<string, unknown>) => ({
       ...raw,
       _builderforce: {
@@ -122,6 +110,8 @@ export function mountEmbeddingsRoutes(router: Hono<HonoEnv>): void {
         // Funded (operator key) — byo defaults false, so the row is always billable.
         surface: resolveUsageSurface(c, access),
         creditHoldId, creditRoute,
+        // A `bfk_*` key's row is charged to the `api_usd` wallet and settles its hold (§8.4).
+        apiCall: apiCall ? { ...apiCall, outcome: 'ok' as const } : null,
       });
 
       return c.json(envelope(out), 200);
@@ -138,4 +128,41 @@ export function mountEmbeddingsRoutes(router: Hono<HonoEnv>): void {
       throw err;
     }
   });
+}
+
+/** What the gate settled for an embedding: the hold to settle and, for a `bfk_*` key, the API wallet's facts. */
+type EmbeddingGate = { blocked: Response } | {
+  creditHoldId: string | null;
+  creditRoute: UsageCreditRoute;
+  apiCall: ApiCallRecord | null;
+};
+
+/**
+ * Gate an embedding before the funded vendor call. A `bfk_*` API key runs the SAME pre-dispatch
+ * pipeline chat completions and messages run (the `api_usd` hold, monthly budget and volume tier),
+ * so its embedding is charged to the API wallet, not to the plan's credits. Every other caller
+ * meets the daily burst / seat spend cap, then the credit gate: an embedding is an unpinned model
+ * call, so it is never refused for a missing pin, is not counted against Auto's request window, and
+ * places the one-credit minimum hold when the tenant can fund a paid call.
+ */
+async function gateEmbeddingCall(c: Context<HonoEnv>, access: TenantAccess, model: string, input: unknown): Promise<EmbeddingGate> {
+  if (isApiBilled(access)) {
+    const gates = await runPreDispatchGates(c, access, embeddingsGateBody(model, input), { byoVendors: new Set(), idempotencyKey: null });
+    if ('blocked' in gates) return gates;
+    return { creditHoldId: null, creditRoute: { freeRoute: false, unmetered: false }, apiCall: gates.apiCall };
+  }
+  const capResult = await enforceTokenCaps(c, access);
+  if ('blocked' in capResult) return capResult;
+  const deps = creditGateDeps(c);
+  const credit = await gateCredits(access, { pinnedModel: '', premiumSelected: false, byoVendors: new Set(), consultAutoWindow: false }, deps);
+  if ('blocked' in credit) return credit;
+  const hold = await holdCreditsForCall(access, { model, messages: [] }, { ...credit, pinnedModel: '' }, deps);
+  if ('blocked' in hold) return hold;
+  return { creditHoldId: hold.creditHoldId, creditRoute: { freeRoute: credit.policy.autoOnly, unmetered: credit.policy.unmetered }, apiCall: null };
+}
+
+/** The embedding as the API gate sizes it: the input is the prompt, and an embedding has no output. */
+export function embeddingsGateBody(model: string, input: unknown): ChatCompletionRequest {
+  const texts = Array.isArray(input) ? input.filter((s): s is string => typeof s === 'string') : typeof input === 'string' ? [input] : [];
+  return { model, messages: [{ role: 'user', content: texts.join('\n') }], max_tokens: 1 } as unknown as ChatCompletionRequest;
 }

@@ -274,9 +274,12 @@ export async function resolveBearerTenantId(c: Context<HonoEnv>): Promise<number
     }
     // `allowAudience`: a scoped (`aud`) token must still be throttled under its tenant. This
     // only SELECTS the tenant to rate-limit; it grants no access (authMiddleware enforces that).
-    const payload = await verifyJwt(token, c.env.JWT_SECRET, { allowAudience: true });
-    return typeof payload.tid === 'number' ? payload.tid : null;
-  } catch {
+    // An unverifiable JWT is the caller's mistake, not an outage: no tenant to throttle, nothing to report.
+    let payload: Awaited<ReturnType<typeof verifyJwt>> | null = null;
+    try { payload = await verifyJwt(token, c.env.JWT_SECRET, { allowAudience: true }); } catch { return null; }
+    return typeof payload?.tid === 'number' ? payload.tid : null;
+  } catch (error) { /* fail open (the route's own auth still runs), but a key-lookup outage must be visible */
+    reportCaughtError(error, { source: 'application/llm/gatewayAccess.ts', operation: 'resolveBearerTenantId', level: 'warning' });
     return null;
   }
 }
@@ -297,7 +300,8 @@ export async function resolveBearerKeyLimit(c: Context<HonoEnv>): Promise<{ keyI
     const key = resolved.payload as { id: string; client?: string | null; rpm?: number | null };
     const policy = apiKeyPolicyOf({ id: key.id, client: key.client ?? null, rpm: key.rpm ?? null });
     return policy?.rpm ? { keyId: key.id, rpm: policy.rpm } : null;
-  } catch {
+  } catch (error) { /* fail open (no per-key limit this request), but a key-lookup outage must be visible */
+    reportCaughtError(error, { source: 'application/llm/gatewayAccess.ts', operation: 'resolveBearerKeyLimit', level: 'warning' });
     return null;
   }
 }

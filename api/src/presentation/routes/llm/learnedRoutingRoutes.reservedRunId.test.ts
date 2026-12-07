@@ -13,8 +13,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../application/runtime/recordClientRunOutcome', () => ({ recordClientRunOutcome: mocks.recordClientRunOutcome }));
 vi.mock('../../../application/shared/dbHandle', () => ({ requestDb: () => ({}) }));
 vi.mock('./access', () => ({
-  requireTenantAccess: mocks.requireTenantAccess,
-  respondToAccessError: (c: { json: (b: unknown, s: number) => Response }, err: Error) => c.json({ error: err.message }, 401),
+  accessOrRefusal: mocks.requireTenantAccess,
 }));
 
 const { mountLearnedRoutingRoutes } = await import('./learnedRoutingRoutes');

@@ -24,16 +24,12 @@ import { requestDb } from '../../../application/shared/dbHandle';
 import { logTrace, imageTraceResult } from '../../../application/llm/traceLogger';
 import { logFailovers, logUsage } from '../../../application/llm/gatewayUsageLog';
 import { resolveCallerAttribution, resolveUsageSurface } from './gatewayGuards';
-import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
+import { accessOrRefusal } from './access';
 
 export function mountImageGenerationRoutes(router: Hono<HonoEnv>): void {
   router.post('/v1/images/generations', async (c) => {
-    let access: TenantAccess;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
 
     // Loose: the whole body is handed to the image proxy (size, n, response_format, extras…).
     const parsed = await parseGatewayBody(c, ImageGenerationBody);

@@ -77,6 +77,10 @@ export interface Env {
   OPENROUTER_API_KEY_PRO?: string;
   /** OpenRouter MANAGEMENT key — reads the vendor's activity export for `billing-reconcile`. Optional: without it the report says "vendor export unavailable". */
   OPENROUTER_MANAGEMENT_KEY?: string;
+  /** Anthropic Admin API key (`sk-ant-admin…`) — reads the organization cost export for `billing-reconcile`. Optional: unset = that source is skipped. */
+  ANTHROPIC_ADMIN_KEY?: string;
+  /** OpenAI admin key — reads the organization Costs API for `billing-reconcile`. Optional: unset = that source is skipped. */
+  OPENAI_ADMIN_KEY?: string;
   /** Cerebras API key — enables sub-200ms TTFT models in the vendor cascade.
    *  Set via `wrangler secret put CEREBRAS_API_KEY`. */
   CEREBRAS_API_KEY?: string;

@@ -146,14 +146,15 @@ describe('ingestFeedbackWebhook', () => {
   });
 
   it('UN-CLAIMS the delivery when the plan quota refuses it, so a retry can land', async () => {
-    submitFeedback.mockResolvedValue({ quotaExceeded: true, effectivePlan: 'free', used: 200, limit: 200 });
+    const refusal = { code: 'feedback_submissions_cap_reached' as const, plan: 'free' as const, used: 200, limit: 200, actions: ['upgrade' as const] };
+    submitFeedback.mockResolvedValue({ quotaExceeded: true, effectivePlan: 'free', used: 200, limit: 200, refusal });
     const calls: DbCalls = { inserts: 0, deletes: 0, updates: 0 };
     const { rawBody, getHeader } = await signedPosthog();
     const out = await ingestFeedbackWebhook(
       mockDb([[COLLECTOR], [INTEGRATION]], 'ok', calls), env,
       { collectorId: 'col-1', provider: 'posthog', rawBody, getHeader },
     );
-    expect(out).toEqual({ kind: 'quota_exceeded', effectivePlan: 'free', used: 200, limit: 200 });
+    expect(out).toEqual({ kind: 'quota_exceeded', effectivePlan: 'free', used: 200, limit: 200, refusal });
     // Leaving the row claimed would turn every later retry into a silent
     // "duplicate" and drop the customer's request permanently.
     expect(calls.deletes).toBe(1);

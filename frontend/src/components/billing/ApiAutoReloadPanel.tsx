@@ -3,11 +3,10 @@ import { useTranslations } from 'next-intl';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { Button } from '@/components/ui';
 import { apiBalanceApi, type ApiAutoReload } from '@/lib/apiBalanceClient';
-import { dollarsToCents } from '@/lib/apiTopUpAmount';
+import { centsToDollarsInput, dollarsToCents } from '@/lib/apiTopUpAmount';
 import { useApiPriceCard } from '@/lib/useApiPriceCard';
 import { faultText } from '@/lib/apiClient';
 
-const toDollars = (cents: number | null) => (cents === null ? '' : (cents / 100).toFixed(2));
 /** Why the platform switched the rule off, when the catalog has a message for it. */
 const KNOWN_DISABLED_REASONS = new Set(['card_declined']);
 
@@ -32,9 +31,9 @@ export function ApiAutoReloadPanel({ open, onClose }: { open: boolean; onClose: 
 
   const apply = (settings: ApiAutoReload) => {
     setEnabled(settings.enabled);
-    setThreshold(toDollars(settings.thresholdCents));
-    setReload(toDollars(settings.reloadCents));
-    setCeiling(toDollars(settings.monthlyCeilingCents));
+    setThreshold(centsToDollarsInput(settings.thresholdCents));
+    setReload(centsToDollarsInput(settings.reloadCents));
+    setCeiling(centsToDollarsInput(settings.monthlyCeilingCents));
     setHasSavedCard(settings.hasSavedCard);
     setDisabledReason(settings.disabledReason);
   };
@@ -79,7 +78,7 @@ export function ApiAutoReloadPanel({ open, onClose }: { open: boolean; onClose: 
     }
   };
 
-  const placeholderFor = (cents: number | null) => (cents === null || minimum === 0 ? '' : toDollars(cents));
+  const placeholderFor = (cents: number | null) => (cents === null || minimum === 0 ? '' : centsToDollarsInput(cents));
   const field = (label: string, value: string, set: (next: string) => void, placeholder: string) => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <span style={labelStyle}>{label}</span>

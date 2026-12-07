@@ -26,7 +26,6 @@ import type { EmailTemplateId, EmailTemplateInputs } from './emailTemplateTypes'
 export { EmailDeliveryError } from './emailProviderTypes';
 export { isEmailConfigured, type EmailEnv } from './emailProviders';
 export { cta, MUTED, p } from './emailChrome';
-export { appendAnonId } from './accountEmailTemplates';
 export type {
   AccountType, ByoCredentialAlertRow, LlmHealthChangeRow, ReleaseDigestItem,
 } from './emailTemplateTypes';
@@ -254,6 +253,20 @@ export function sendStorageCapNoticeEmail(
   locale: EmailLocale = DEFAULT_EMAIL_LOCALE,
 ): Promise<void> {
   return sendTemplate(env, 'storageCapNotice', to, locale, input);
+}
+
+/**
+ * TRANSACTIONAL — a workspace's owners are told their AI credits crossed 80% or 100% of the monthly
+ * allowance. Sent at most once a month per threshold; no opt-out, because at 100% paid models are
+ * paused and the owner is the only person who can buy credits or upgrade.
+ */
+export function sendCreditCapNoticeEmail(
+  env: EmailEnv,
+  to: string,
+  input: EmailTemplateInputs['creditCapNotice'],
+  locale: EmailLocale = DEFAULT_EMAIL_LOCALE,
+): Promise<void> {
+  return sendTemplate(env, 'creditCapNotice', to, locale, input);
 }
 
 /**

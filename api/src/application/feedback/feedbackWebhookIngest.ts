@@ -192,7 +192,7 @@ export async function ingestFeedbackWebhook(
     // one of those retries into a silent "duplicate" that drops the request.
     if ('quotaExceeded' in result) {
       await releaseDelivery(db, collector.tenantId, deliveryId);
-      return { kind: 'quota_exceeded', effectivePlan: result.effectivePlan, used: result.used, limit: result.limit };
+      return { kind: 'quota_exceeded', effectivePlan: result.effectivePlan, used: result.used, limit: result.limit, refusal: result.refusal };
     }
     if ('rateLimited' in result && result.rateLimited && !('submissionId' in result)) {
       await releaseDelivery(db, collector.tenantId, deliveryId);

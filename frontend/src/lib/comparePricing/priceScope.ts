@@ -14,7 +14,8 @@ export type PriceMode = 'plans' | 'gateway';
 
 export interface PriceScopeInput {
   arena?: string;
-  competitor?: string;
+  /** One vendor, or several vendors of the same arena (a post comparing two editors). */
+  competitor?: string | readonly string[];
 }
 
 export interface PriceScopeColumn extends CompetitorCol {
@@ -41,13 +42,17 @@ export function resolvePriceScope(
 ): PriceScope | null {
   // A vendor is named by its column key (`claudeCode`) or its leaf URL slug
   // (`claude-code`): a blog post writes the slug it links to.
-  const competitor = named === undefined ? undefined : (COMPETITOR_SLUG_TO_KEY[named] ?? named);
+  const keys = (named === undefined ? [] : typeof named === 'string' ? [named] : named)
+    .map((name) => COMPETITOR_SLUG_TO_KEY[name] ?? name);
   const spec = arena
     ? COMPARE_ARENAS.find((a) => a.key === arena)
-    : competitor ? arenaForCompetitor(competitor) : undefined;
+    : keys.length ? arenaForCompetitor(keys[0]!) : undefined;
   if (!spec) return null;
-  const columns = arenaColumns(spec)
-    .filter((column) => !competitor || column.key === competitor)
+  // Every named vendor must be a column of the one arena, so a typo resolves to nothing.
+  const inArena = arenaColumns(spec);
+  if (!keys.every((key) => inArena.some((column) => column.key === key))) return null;
+  const columns = inArena
+    .filter((column) => !keys.length || keys.includes(column.key))
     .flatMap((column) => {
       const pricing = rows.find((row) => row.key === column.key);
       return pricing ? [{ ...column, pricing }] : [];

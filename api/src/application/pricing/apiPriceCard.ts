@@ -11,7 +11,7 @@
  * loss that grows exactly with usage. All arithmetic here is on integer millicents so a
  * decimal like 0.30 never produces a float that ceils one credit too high.
  */
-import type { PlanTier } from '@builderforce/spend-contract';
+import { MILLICENTS_PER_CENT, type PlanTier } from '@builderforce/spend-contract';
 
 /** One credit is worth a cent of retail price. Retail cents per credit. */
 export const CREDIT_RETAIL_CENTS = 1;
@@ -54,12 +54,6 @@ export function byoServiceFee(plan: PlanTier): number {
 // price below is in MILLICENTS (1/1000 cent) so a tier of 0.2¢ and a 5.5% markup are exact
 // integers, and the one round-up to cents happens in `apiCharge.ts`, once per call.
 // ─────────────────────────────────────────────────────────────────────────────
-
-/** Millicents in one cent — the `api_usd` minor unit. */
-export const MILLICENTS_PER_CENT = 1_000;
-
-/** Millicents in one US dollar. */
-export const MILLICENTS_PER_USD = 100_000;
 
 /** The fee OpenRouter takes on credit purchases, passed on at cost, in basis points. */
 export const API_PASS_THROUGH_FEE_BPS = 550;

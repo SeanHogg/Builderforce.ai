@@ -15,10 +15,9 @@
  *    applies on any plan;
  *  - a call the CALLER broke (a 4xx) pays the request fee only, so a retry flood is never free.
  */
-import type { PlanTier } from '@builderforce/spend-contract';
+import { MILLICENTS_PER_CENT, type PlanTier } from '@builderforce/spend-contract';
 import {
   API_SAVINGS_SHARE_PERCENT,
-  MILLICENTS_PER_CENT,
   apiByoRequestFeeMillicents,
   apiRequestFeeMillicents,
   passThroughMillicents,

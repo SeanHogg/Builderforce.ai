@@ -75,27 +75,38 @@ export interface ArtifactStore {
   get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer>; text(): Promise<string> } | null>;
 }
 
-/** Load (and cache) a published model + tokenizer from R2 by its ref. */
-export async function loadEvermindModel(store: ArtifactStore, ref: string): Promise<LoadedModel> {
-  const cached = MODEL_CACHE.get(ref);
-  if (cached) return cached;
-
+/** The validated `.evermind` package at `ref`, and its modality (text when unset). */
+async function readEvermindPackage(store: ArtifactStore, ref: string): Promise<{ pkg: EvermindModelPackage; modality: EvermindModality }> {
   const modelObj = await store.get(`${ref}/model.evermind`);
   if (!modelObj) throw new Error(`Evermind model artifact not found at ${ref}/model.evermind`);
   const pkg = EvermindModelPackage.fromBlob(await modelObj.arrayBuffer());
   const verdict = pkg.validate();
   if (!verdict.ok) throw new Error(`invalid .evermind artifact: ${verdict.errors.join('; ')}`);
-  const modality = pkg.manifest.modality ?? 'text';
+  return { pkg, modality: pkg.manifest.modality ?? 'text' };
+}
+
+/** The BPE tokenizer bundled at `ref`, or null when the artifact carries none. */
+async function readEvermindTokenizer(store: ArtifactStore, ref: string): Promise<BPETokenizer | null> {
+  const tokObj = await store.get(`${ref}/tokenizer.json`);
+  if (!tokObj) return null;
+  const tokDesc = JSON.parse(await tokObj.text()) as { vocab: Record<string, number>; merges: string[] };
+  const tok = new BPETokenizer();
+  tok.loadFromObjects(tokDesc.vocab, tokDesc.merges);
+  return tok;
+}
+
+/** Load (and cache) a published model + tokenizer from R2 by its ref. */
+export async function loadEvermindModel(store: ArtifactStore, ref: string): Promise<LoadedModel> {
+  const cached = MODEL_CACHE.get(ref);
+  if (cached) return cached;
+
+  const { pkg, modality } = await readEvermindPackage(store, ref);
   if (modality !== 'text') {
     throw new Error(`Evermind artifact at ${ref} is a '${modality}' model — use the media generation endpoint, not text chat`);
   }
   const lm = pkg.loadLM();
-
-  const tokObj = await store.get(`${ref}/tokenizer.json`);
-  if (!tokObj) throw new Error(`Evermind tokenizer not found at ${ref}/tokenizer.json`);
-  const tokDesc = JSON.parse(await tokObj.text()) as { vocab: Record<string, number>; merges: string[] };
-  const tok = new BPETokenizer();
-  tok.loadFromObjects(tokDesc.vocab, tokDesc.merges);
+  const tok = await readEvermindTokenizer(store, ref);
+  if (!tok) throw new Error(`Evermind tokenizer not found at ${ref}/tokenizer.json`);
 
   const loaded: LoadedModel = { lm, tok };
   MODEL_CACHE.set(ref, loaded);
@@ -333,12 +344,7 @@ export async function loadEvermindMediaModel(store: ArtifactStore, ref: string):
   const cached = MEDIA_CACHE.get(ref);
   if (cached) return cached;
 
-  const modelObj = await store.get(`${ref}/model.evermind`);
-  if (!modelObj) throw new Error(`Evermind model artifact not found at ${ref}/model.evermind`);
-  const pkg = EvermindModelPackage.fromBlob(await modelObj.arrayBuffer());
-  const verdict = pkg.validate();
-  if (!verdict.ok) throw new Error(`invalid .evermind artifact: ${verdict.errors.join('; ')}`);
-  const modality = pkg.manifest.modality ?? 'text';
+  const { pkg, modality } = await readEvermindPackage(store, ref);
   if (modality !== 'video' && modality !== 'image') {
     throw new Error(`Evermind artifact at ${ref} is a '${modality}' model, not video/image`);
   }
@@ -347,13 +353,8 @@ export async function loadEvermindMediaModel(store: ArtifactStore, ref: string):
 
   // Text-conditioned media models carry a tokenizer for the caption prefix.
   if (codec.vocab.textVocabSize > 0) {
-    const tokObj = await store.get(`${ref}/tokenizer.json`);
-    if (tokObj) {
-      const tokDesc = JSON.parse(await tokObj.text()) as { vocab: Record<string, number>; merges: string[] };
-      const tok = new BPETokenizer();
-      tok.loadFromObjects(tokDesc.vocab, tokDesc.merges);
-      loaded.tok = tok;
-    }
+    const tok = await readEvermindTokenizer(store, ref);
+    if (tok) loaded.tok = tok;
   }
 
   MEDIA_CACHE.set(ref, loaded);
