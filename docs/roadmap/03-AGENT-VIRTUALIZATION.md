@@ -351,7 +351,7 @@ blocker: null
 id: AVR-16
 program: agent-virtualization
 priority: P1
-status: planned
+status: in-progress
 arc: make
 source: PRD-49
 dependencies: []
@@ -360,7 +360,8 @@ acceptance:
   - Install a versioned starter kit into an empty workspace and start its agents from the generated manifests. A repeat install is idempotent and a partial failure permits retry.
   - Show requested grants before activation and exercise least-privilege defaults with the kit's reference workload.
 evidence:
-  - CI acceptance results
+  - 2026-12-07 the versioned growth-workforce kit composes a manifest with five agents. The local Chromium launcher test starts the workforce, exercises approval gates for simulated actions, and recovers on reload with published WebContainers 2026.11.53.
+  - Empty-workspace install retry, installer idempotency and the pre-activation grant review still need acceptance evidence.
 blocker: null
 ```
 
@@ -372,7 +373,7 @@ Package declarative role manifests, default scopes and sample objectives in a ve
 id: AVR-17
 program: agent-virtualization
 priority: P1
-status: planned
+status: in-progress
 arc: make
 source: PRD-49
 dependencies: []
@@ -381,7 +382,8 @@ acceptance:
   - Render a three-agent fixture with waiting, running and failed states in a browser. State changes match the same execution transitions seen in the accessible workforce list.
   - Keyboard and reduced-motion modes provide equivalent status and navigation. The view avoids stale or cross-tenant agent events.
 evidence:
-  - CI acceptance results
+  - 2026-12-07 the local Chromium launcher test renders the isometric Agent World, displays the workforce state and approvals, and recovers the view on reload.
+  - The 3D renderer, equivalent keyboard and reduced-motion navigation, and event-scope acceptance remain open.
 blocker: null
 ```
 

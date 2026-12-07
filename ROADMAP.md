@@ -19,14 +19,14 @@ Enabling work never outranks a broken execution or Idea→Real journey.
 
 ## Programs
 
-**Overall completion on 2026-12-04 is 16.9% (26 of 154 entries).** Each entry marked `done` counts once. The remaining 128 comprise 37 in progress, 19 blocked and 72 planned. The percentages below measure completed entries.
+**Overall completion on 2026-12-07 is 18.2% (28 of 154 entries).** Each entry marked `done` counts once. The remaining 126 comprise 43 in progress, 19 blocked and 64 planned. The percentages below measure completed entries.
 
 Capacity groups are the proposed 90-day allocation from the strategy, not existing staffing commitments. "Open P0" counts P0 entries not yet `done`.
 
 | Program | Priority | Capacity group | Open P0 | Done / total | Complete | File |
 |---|---|---|---|---|---|---|
 | WC — WebContainers | P0 | WebContainers and execution infrastructure: 35% | 3 | 17 / 20 | 85.0% | [01](./docs/roadmap/01-WEBCONTAINERS.md) |
-| AE — Autonomous Execution | P0 | Autonomous agents and delivery: 30% (with AVR) | 17 | 0 / 22 | 0.0% | [02](./docs/roadmap/02-AUTONOMOUS-EXECUTION.md) |
+| AE — Autonomous Execution | P0 | Autonomous agents and delivery: 30% (with AVR) | 15 | 2 / 22 | 9.1% | [02](./docs/roadmap/02-AUTONOMOUS-EXECUTION.md) |
 | AVR — Agent Virtualization | P0 | Autonomous agents and delivery: 30% (with AE) | 9 | 0 / 19 | 0.0% | [03](./docs/roadmap/03-AGENT-VIRTUALIZATION.md) |
 | SEC — Security Shield | P0 | Security, reliability and release: 15% (with REL) | 11 | 0 / 15 | 0.0% | [04](./docs/roadmap/04-SECURITY-SHIELD.md) |
 | REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 9 | 5 / 16 | 31.3% | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) |
@@ -39,6 +39,8 @@ Capacity groups are the proposed 90-day allocation from the strategy, not existi
 Everything else is in [MAINTENANCE.md](./docs/roadmap/MAINTENANCE.md), [DEFERRED.md](./docs/roadmap/DEFERRED.md) or [RETIREMENT.md](./docs/roadmap/RETIREMENT.md). Other capabilities get no primary engineering time unless they enable execution, satisfy a contractual obligation or fix a critical security issue.
 
 **Studio local-first — about 90% complete (2026-12-01).** Implementation is in place. All 344 focused tests and the local Chromium service-worker check passed. Release acceptance remains open for the authenticated QA suite, prepared-model generation on WebGPU, and a live database outage in an isolated environment (`WC-G007`). [Studio local-first status and acceptance](./docs/specs/make.md#design--studio-local-first)
+
+**Growth Workforce — 0 of 2 related program entries done.** `AVR-16` and `AVR-17` are in progress. The launcher proof passed locally on published WebContainers `2026.11.53`. Starter-kit installation recovery and the 3D visualization acceptance criteria remain open. [December 7 assessment](./docs/roadmap/WORKFORCE-ASSESSMENT-2026-12-07.md#6-phase-1-status-2026-12-07)
 
 ## Immediate execution order
 
@@ -81,22 +83,23 @@ Progression depends on exit gates, not calendar dates. Weeks are indicative. Sec
 | 5 — Agent Factory and intelligent execution | 17–22 | Agent-generated agents, bounded nested runtimes, local routing, knowledge packs, outcome learning | A parent workforce provisions a child, delegates, verifies and releases the resources |
 | 6 — Scale and commercialization | 21–24 | Multi-tenant load, adversarial and failure-injection testing, cost optimization, billing validation | Commercially viable, secure, repeatable autonomous execution and hosting |
 
-Status 2026-12-01. Phase membership is assigned from the scope above. Each program entry is counted once. Each done entry scores 1, each in-progress entry scores 0.5, and planned and blocked entries score 0.
+Status 2026-12-07. Phase membership follows the scope above. Each program entry is counted once. Each done entry scores 1, each in-progress entry scores 0.5, and planned and blocked entries score 0.
 
 | Phase | Entries | Done | In progress | Blocked | Planned | Weighted | Entry IDs |
 |---|---:|---:|---:|---:|---:|---:|---|
 | 0 | 12 | 5 | 1 | 2 | 4 | 45.8% | `AE-01`, `REL-01..08`, `REL-10`, `REL-13..14` |
 | 1 | 27 | 13 | 1 | 4 | 9 | 50.0% | `WC-01..13`, `WC-15..17`, `SEC-01..04`, `SEC-09`, `REL-11..12`, `HOST-02`, `UX-01`, `UX-03..04` |
-| 2 | 25 | 0 | 4 | 0 | 21 | 8.0% | `AE-02..13`, `AE-15..17`, `AE-19..21`, `REL-09`, `SEC-07`, `SEC-12`, `UX-02`, `UX-05..06`, `UX-11` |
-| 3 | 25 | 0 | 13 | 0 | 12 | 26.0% | `AVR-01..09`, `AVR-16..17`, `AE-14`, `MEM-01..06`, `MEM-09..10`, `MEM-12..14`, `UX-07`, `SEC-08` |
+| 2 | 25 | 2 | 9 | 0 | 14 | 26.0% | `AE-02..13`, `AE-15..17`, `AE-19..21`, `REL-09`, `SEC-07`, `SEC-12`, `UX-02`, `UX-05..06`, `UX-11` |
+| 3 | 27 | 0 | 16 | 0 | 11 | 29.6% | `AVR-01..09`, `AVR-16..19`, `AE-14`, `MEM-01..06`, `MEM-09..10`, `MEM-12..14`, `UX-07`, `SEC-08` |
 | 4 | 11 | 0 | 2 | 2 | 7 | 9.1% | `HOST-01`, `HOST-03..12` |
 | 5 | 27 | 5 | 13 | 8 | 1 | 42.6% | `AVR-10..15`, `AI-01..13`, `MEM-07..08`, `MEM-11`, `WC-14`, `WC-20`, `AE-22`, `UX-08..09` |
 | 6 | 25 | 3 | 1 | 3 | 18 | 14.0% | `COM-01..10`, `WC-18..19`, `HOST-13`, `AI-14`, `AE-18`, `SEC-05..06`, `SEC-10..11`, `SEC-13..15`, `REL-15..16`, `UX-10` |
-| **Overall** | 152 | 26 | 35 | 19 | 72 | 28.6% |  |
+| **Overall** | 154 | 28 | 43 | 19 | 64 | 32.1% |  |
 
 - Phase 0. The November 26 release exercised all three order gates in REL-06. The November 30 Worker build passed the REL-05 size budget at 89.0%. REL-03 still needs a green post-deploy Playwright job. REL-02 passed the full local frontend suite, all four hosted unit shards and 30 frontend guards. The current versions need a fresh release run.
 - Phase 1. 17 of the 20 WC entries are done, including WC-04, whose reference app ran in the browser and IDE launcher on 2026-12-01. WC-02, WC-05 and WC-06 are blocked: their local browser and IDE checks pass, but deployed enforcement for SEC-03 (in progress) is still unverified.
 - Phase 2. AE-05, AE-07, AE-10 and AE-12 have focused evidence. AE-G004 through AE-G006 are closed. Cross-host acceptance workloads still need live verification.
+- Phase 3. AVR-16 and AVR-17 have a working launcher proof of concept. AVR-18 and AVR-19 track the web composer and shared coding-agent catalog.
 - Phases 3 through 6. Acceptance and designs are recorded in the program files. Hosted runtime and TLS evidence need provider and staging actions. COM-01 is in progress. Stripe is configured in GitHub Actions CI/CD, and a deployed test-mode upgrade is still needed. See [operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md) and [completed gaps](./DONE.md).
 
 ## Idea → Deploy (2026-12-02)
@@ -123,19 +126,19 @@ Can someone take an idea from capture to a live deployment from any modality, on
 - **Studio re-scored.** A signed-in Studio project mounts `LazyBuilderWorkspace` (`StudioProject.tsx:69`) with `publishPanel: 'site'`, and the Studio home opens a creation session on the canvas lens, so Idea, Plan, Make, Preview, Verify and Operate inherit the workspace. Deploy is 60, not 65, because local-first `/studio/local` has no publish.
 - **VSIX Deploy 35→60.** The `builderforce.publishSite` command uploads the workspace `dist/` (or `build/`, `out/`) to the same publish route the Web IDE uses (`clients/vscode/src/projects/publishSite.ts`).
 - **CLI / MCP / REST Deploy 15→60, Operate 15→55.** The `site.*` tools (`site.deploy_targets`, `site.status`, `site.publish`, `site.releases`, `site.restore_release`, `site.deploy_runs`, `site.redeploy_worker`) replay the real publish and rollback routes, so tenant and role checks are the routes' own. The three writers refuse an agent identity and hand off to the Approval desk (`api/src/application/llm/siteDeployToolCatalog.ts`).
-- **Ceiling.** The overall figure moves 46% → 55% (rows 69 / 69 / 70 / 45 / 42 / 33). Going further is not reachable from code alone: it needs `HOST-G007` (operator secret), `HOST-G015` (Workers-for-Platforms), `HOST-G034` (an unpublished webcontainers release), `UX-G008` and persistent jobs (product decisions), and canvas tools outside the frontend (the rest of `UP-G009`). The weakest stages are still Operate (43%) and Idea (42%).
+- **Ceiling.** The December 2 readiness estimate moves 46% → 55% (rows 69 / 69 / 70 / 45 / 42 / 33). Going further is not reachable from code alone: it needs `HOST-G007` (operator secret), `HOST-G015` (Workers-for-Platforms), `HOST-G034` (the preview service worker response CSP), `UX-G008` and persistent jobs (product decisions), and canvas tools outside the frontend (the rest of `UP-G009`). The weakest stages are still Operate (43%) and Idea (42%).
 - **Convergence (no re-score).** Canvas, Studio and the Web IDE already share one runtime, but they keep separate Publish, Files and chat panels and three entry routes. Status 2026-12-02: `UP-G019` is closed as not a duplicate (`CanvasAppWorkspace` already renders the shared `WorkspaceSidePanels`; `CanvasPublishPanel` is the marketplace listing and `CanvasFilesPanel` the board library, so merging them would mix two concepts). `UP-G022` is decided and shipped: the video engine is in the Media lens at `/media/<sessionId>`, with the timeline editor lazy-loaded (the `VideoBody` card path still imports `CanvasVideoEditor` eagerly), and `/studio/local` honours `?lens=media`. `UP-G020` is done except that chat and Publish deep links still render the IDE page (plain `/studio/project/<id>` links open the board's Studio lens), and `UP-G021` is done (the webview already mounts the web `CreationCanvas`; `builderforce.openAppWorkspace` opens the app surface). `UP-G004` (one agent chat) is still open. On its own, convergence moves the overall score only about 55% → 58%. Its value is that each later fix (for example `VER-G001`, `UX-G004`/`UX-G005`/`UX-G008`) lands in every web row at once. Design: `.universalcode/designs/mockup-4aab854e-4553-404b-bbb8-dc3e71018906.html`.
 
 **Phases.** Ordered by how many Idea → Deploy paths each unblocks. Each phase has a measurable exit gate. Deploy work adds one entry to the deploy-target registry, not per-modality code.
 
 | Phase | Scope | Status 2026-12-02 | Exit gate |
 |---|---|---|---|
-| R0 — Unblock live preview (Dec 2026) | Finish the `SEC-03` deployed security check (ticket 7056): signed container preview and egress isolation. Enable live container preview (`HOST-G007`). Accept the next webcontainers CSP in the `sw.js` gate (`HOST-G034`). Fix the Windows `node.cmd` guard (`WC-G006`) and the VSIX webview typecheck (`AE-G069`). Close the public `/queue` and `/pilot-report` contacts (`UX-G008`). | `AE-G069` done. `WC-G006`: Windows guard done, other misfires open. `SEC-03` in progress (deployed enforcement unverified). `HOST-G007` *blocked on an operator secret* (`PREVIEW_INGRESS_ENABLED`). `HOST-G034` *blocked on the unpublished webcontainers release*. `UX-G008` *blocked on a product-owner decision* (console location, auth or signed links). | WebContainers 20/20; the cloud pipeline preview URL is live; Cloud pipeline Preview ≥ 70% |
+| R0 — Unblock live preview (Dec 2026) | Finish the `SEC-03` deployed security check (ticket 7056): signed container preview and egress isolation. Enable live container preview (`HOST-G007`). Accept the next webcontainers CSP in the `sw.js` gate (`HOST-G034`). Fix the Windows `node.cmd` guard (`WC-G006`) and the VSIX webview typecheck (`AE-G069`). Close the public `/queue` and `/pilot-report` contacts (`UX-G008`). | `AE-G069` done. `WC-G006`: Windows guard done, other misfires open. `SEC-03` in progress (deployed enforcement unverified). `HOST-G007` *blocked on an operator secret* (`PREVIEW_INGRESS_ENABLED`). `HOST-G034` needs the authorized CDN origins in the response CSP and deployed verification. `UX-G008` *blocked on a product-owner decision* (console location, auth or signed links). | WebContainers 20/20; the cloud pipeline preview URL is live; Cloud pipeline Preview ≥ 70% |
 | R1 — Deploy becomes first-class (Jan 2027) | Deploy-target registry with `static-r2`, `cloudflare-workers` and `github-actions` (`DEP-G001`). One-click full-stack deploy: Worker plus managed Postgres from the manifest (`DEP-G002`). Canvas Realize → Build → Publish behind a human approval gate (`DEP-G003`). Repo creation for every provider (`DEP-G004`). | `DEP-G001`, `DEP-G003` and `DEP-G004` done ([DONE.md](./DONE.md)). `DEP-G002` open ([GAP-REGISTER](./docs/roadmap/GAP-REGISTER.md)). | A manifest app reaches a production URL from the Web IDE and Canvas with no manual workflow edits; Deploy ≥ 70% |
-| R2 — Every modality, one core (Feb 2027) | Merge `SwimlaneCoordinator` / `ticket_runs` into one execution core (`AE-G044`). Parallel tool calls in the IDE agent (`AE-G041`). Arc stage model in the VSIX (`UP-G010`). Canvas tools over MCP/REST/CLI (`UP-G009`). Studio QA deploy and WebGPU release check (`WC-G007`), plus publish from Studio. Converge Canvas, Studio and the Web IDE into one workspace (`UP-G019`–`UP-G022`, plus the chat step of `UP-G004`). | Open. `UP-G019`–`UP-G022` are closed (chat/Publish deep links on the board are the only remaining part of `UP-G020`); the chat step of `UP-G004` is open. `WC-G007` needs a QA-workspace deploy and a WebGPU browser run. | Each modality ≥ 60%; the autonomous-ticket rate is measured again, with a target of ≥ 25% |
+| R2 — Every modality, one core (Feb 2027) | Merge `SwimlaneCoordinator` / `ticket_runs` into one execution core (`AE-G044`). Parallel tool calls in the IDE agent (`AE-G041`). Arc stage model in the VSIX (`UP-G010`). Canvas tools over MCP/REST/CLI (`UP-G009`). Studio QA deploy and WebGPU release check (`WC-G007`), plus publish from Studio. Converge Canvas, Studio and the Web IDE into one workspace (`UP-G019`–`UP-G022`, plus the chat step of `UP-G004`). | Open. `UP-G019`, `UP-G021` and `UP-G022` are closed. Chat and Publish deep links remain under `UP-G020`, and the chat step of `UP-G004` is open. `WC-G007` needs the authenticated QA suite, WebGPU generation and an isolated live database-outage run. | Each modality ≥ 60%; the autonomous-ticket rate is measured again, with a target of ≥ 25% |
 | R3 — Operate and close the loop (Mar 2027) | Persistent jobs through the gateway (browser runs end with the session). Rollback, versioned releases and log streaming on deployed targets (`DEP-G005`). Offline Read/Prove path (`WC-G013`). Experiment verdicts (pursue / pivot / kill) feed Measure (`UX-G005`). Optional Vercel/Netlify deploy entries. | `DEP-G005` done ([DONE.md](./DONE.md)): Worker rollback to a recorded commit and live deploy-run steps in the Publish panel. Persistent jobs, `WC-G013`, `UX-G005` and the Vercel/Netlify entries are open. | Operate ≥ 60%; overall Idea → Deploy ≥ 75% |
 
-Projected overall from the review: 54% after R0, 64% after R1, 72% after R2, 79% after R3. These are projections, not measurements. This section does not change the 152-entry program counts above.
+Projected overall from the review: 54% after R0, 64% after R1, 72% after R2, 79% after R3. These are projections, not measurements. The readiness scores are independent of the formal program completion counts.
 
 ## Key targets
 
@@ -163,7 +166,7 @@ Public copy states today's evidence. **Available** = shipped and repeatably veri
 | P | Promise | Status | Proof still missing | Entry |
 |---|---|---|---|---|
 | P0 | One canvas from idea to real | Beta | A release check per marketed artifact. `qa-e2e` runs after deploy as an advisory check: a failure shows on the run and in its summary but does not fail the release. The QA secrets are present. The first green Playwright job is still pending | `REL-03` |
-| P0 | People control agent work | Beta | Wired, failing closed and guarded in CI (2026-11-08). Still missing: a release that ships it on green CI | `AE-19` |
+| P0 | People control agent work | Beta | AE-19 is done with route and ledger acceptance tests. Deployed release evidence for the public claim is still pending | `AE-19` |
 | P0 | Complete agent auditability | Beta | The `mutationAudit` envelope exists and covers the governance and security writes. Still missing: coverage at every other mutation entry point | `AE-20` |
 | P0 | Private, local AI work | Planned | A boundary manifest per action, shown before execution | `SEC-04` |
 | P1 | Evermind stays current | Beta | Freshness budgets, stale-recall evals, contradiction detection beyond docs | `MEM-11` |

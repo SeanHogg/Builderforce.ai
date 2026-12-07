@@ -6,6 +6,8 @@ Repositories read: `Builderforce.ai` at `HEAD` of 2026-12-07 (152 uncommitted fi
 
 ## 1. Headline
 
+This section records the Phase 0 baseline. The implementation and verification update is in [Phase 1 status](#6-phase-1-status-2026-12-07).
+
 The runtime pieces for declared agents exist and are tested **as libraries**. Nothing connects them:
 
 1. **Contract — implemented.** The manifest declares agents by role (never by model id), within `capabilities.agents` ceilings, refused rather than clamped. Owner: `builderforce-webcontainers` `packages/core/src/manifest/agents.ts`, `capabilities/agents.ts`, `manifest/agentsPolicy.ts`.
@@ -148,9 +150,9 @@ Later phases map onto the existing programs:
   - API focused 139
   - VS Code launcherAgents and source packages 11
 - **Type checks:** clean for the frontend, the three packages, and VS Code against the 2026.11.53 build.
+- **Release and pins verified:** WebContainers and Core `2026.11.53` are published. The frontend and VS Code manifests and lockfiles pin them. The launcher harness passed in Chromium using the frontend's installed package, with one test passing in 13.9 seconds and no `BFWC_LAUNCHER_MODULE` override.
 
 **Open.**
-- Release webcontainers 2026.11.53, then pin it in `clients/vscode` and `frontend`. Until then the harness needs `BFWC_LAUNCHER_MODULE`.
 - The plugin bundle is 1.7 MB.
 - Plural forms in some world labels.
 - A turn with an unknown price counts as $0.
