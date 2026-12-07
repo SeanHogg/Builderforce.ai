@@ -161,9 +161,7 @@ export function ratingLeaders(buckets: readonly RatingBucket[]): RatingLeader[] 
   for (const b of buckets) {
     // Grouped by action AND tool: the two axes a "which model is best at X" verdict needs.
     const key = `${b.actionType}|${b.toolName ?? ''}`;
-    const group = byAction.get(key);
-    if (group) group.push(b);
-    else byAction.set(key, [b]);
+    (byAction.get(key) ?? byAction.set(key, []).get(key)!).push(b);
   }
   const leaders: RatingLeader[] = [];
   for (const group of byAction.values()) {
