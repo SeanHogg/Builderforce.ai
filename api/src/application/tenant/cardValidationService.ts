@@ -153,33 +153,6 @@ export async function clearCardValidation(env: Env, tenantId: number): Promise<v
 }
 
 /**
- * Clear a tenant's card by the processor's customer id, returning the
- * payment-method id that was on file so the caller can detach it.
- *
- * Retained for explicit administrative cleanup. Subscription cancellation does
- * not call this: a Free tenant may keep the card for metered OpenRouter usage.
- *
- * Returns null when no tenant matches, or when there was nothing on file.
- */
-export async function clearCardValidationByCustomer(
-  env: Env,
-  externalCustomerId: string,
-): Promise<{ known: boolean; clearedPaymentMethodId: string | null }> {
-  const [row] = await buildDatabase(env)
-    .select({ id: tenants.id, paymentMethodId: tenants.externalPaymentMethodId, status: tenants.cardValidationStatus })
-    .from(tenants)
-    .where(eq(tenants.externalCustomerId, externalCustomerId))
-    .limit(1);
-  if (!row) return { known: false, clearedPaymentMethodId: null };
-  // Nothing recorded ⇒ nothing to clear or detach; avoid a pointless write.
-  if (row.status === 'none' && !row.paymentMethodId) {
-    return { known: true, clearedPaymentMethodId: null };
-  }
-  await clearCardValidation(env, row.id);
-  return { known: true, clearedPaymentMethodId: row.paymentMethodId ?? null };
-}
-
-/**
  * Resolve a tenant by the payment provider's external customer id + mark validated.
  * Used by the webhook path (which keys off external_customer_id).
  *

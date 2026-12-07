@@ -38,10 +38,6 @@ export const SPAWN_CREDIT_PACKS: readonly SpawnCreditPack[] = [
   { id: 'spawn-100', cents: 10000, credits: 10_000 },
 ];
 
-export function spawnCreditPack(id: string): SpawnCreditPack | null {
-  return SPAWN_CREDIT_PACKS.find((pack) => pack.id === id) ?? null;
-}
-
 /**
  * What a typical build costs in credits — shown as "about N builds" next to a pack, never
  * charged. A documented constant (a ~12k-token build on the coding pool), not a usage-ledger

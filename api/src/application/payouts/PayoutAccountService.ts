@@ -159,6 +159,14 @@ const payoutConfig = (row: ConnectionRow): PayoutConfig => (row.config ?? {}) as
  *  the predicate and the partial index can never drift apart. */
 const IS_DEFAULT = sql`coalesce(${connections.config}->>'isDefault', 'false') = 'true'`;
 
+/** One person's payout connections in one workspace, narrowed by `extra`. */
+const ownPayouts = (tenantId: number, userId: string, ...extra: Array<SQL | undefined>) => and(
+  eq(connections.tenantId, tenantId),
+  eq(connections.userId, userId),
+  eq(connections.capability, PAYOUT),
+  ...extra,
+);
+
 function view(row: ConnectionRow): PayoutAccountView {
   const config = payoutConfig(row);
   return {
@@ -220,12 +228,7 @@ export class PayoutAccountService {
     // Reconnecting must not silently demote a destination that was already the
     // default, so the existing flag is carried forward rather than reset.
     const [current] = await this.db.select({ config: connections.config }).from(connections)
-      .where(and(
-        eq(connections.tenantId, input.tenantId),
-        eq(connections.userId, input.userId),
-        eq(connections.capability, PAYOUT),
-        eq(connections.vendor, input.provider),
-      )).limit(1);
+      .where(ownPayouts(input.tenantId, input.userId, eq(connections.vendor, input.provider))).limit(1);
     const wasDefault = ((current?.config ?? {}) as PayoutConfig).isDefault === true;
 
     const values = {
@@ -268,12 +271,7 @@ export class PayoutAccountService {
     // with exactly one connected account and no default would be told they have
     // nowhere to be paid, which is false.
     const [existing] = await this.db.select({ id: connections.id }).from(connections)
-      .where(and(
-        eq(connections.tenantId, input.tenantId),
-        eq(connections.userId, input.userId),
-        eq(connections.capability, PAYOUT),
-        IS_DEFAULT,
-      )).limit(1);
+      .where(ownPayouts(input.tenantId, input.userId, IS_DEFAULT)).limit(1);
     if (!input.makeDefault && existing) return view(row);
     return (await this.setDefault(input.tenantId, input.userId, row.id)) ?? view(row);
   }
@@ -288,19 +286,9 @@ export class PayoutAccountService {
     // Clear before setting: the partial unique index would refuse the moment two
     // rows claimed the flag, which is the point of having it.
     await this.db.update(connections).set(setFlag(false))
-      .where(and(
-        eq(connections.tenantId, tenantId),
-        eq(connections.userId, userId),
-        eq(connections.capability, PAYOUT),
-        IS_DEFAULT,
-      ));
+      .where(ownPayouts(tenantId, userId, IS_DEFAULT));
     const [row] = await this.db.update(connections).set(setFlag(true))
-      .where(and(
-        eq(connections.tenantId, tenantId),
-        eq(connections.userId, userId),
-        eq(connections.capability, PAYOUT),
-        eq(connections.id, id),
-      ))
+      .where(ownPayouts(tenantId, userId, eq(connections.id, id)))
       .returning();
     return row ? view(row) : null;
   }
@@ -310,22 +298,13 @@ export class PayoutAccountService {
   async disconnect(tenantId: number, userId: string, id: number): Promise<boolean> {
     // The sealed credential goes with it: `credentials.connectionId` cascades.
     const rows = await this.db.delete(connections)
-      .where(and(
-        eq(connections.tenantId, tenantId),
-        eq(connections.userId, userId),
-        eq(connections.capability, PAYOUT),
-        eq(connections.id, id),
-      ))
+      .where(ownPayouts(tenantId, userId, eq(connections.id, id)))
       .returning({ id: connections.id });
     if (rows.length === 0) return false;
     // Promote whatever is left, so removing the default never leaves a person
     // with connected accounts and nowhere to be paid.
     const [next] = await this.db.select({ id: connections.id }).from(connections)
-      .where(and(
-        eq(connections.tenantId, tenantId),
-        eq(connections.userId, userId),
-        eq(connections.capability, PAYOUT),
-      ))
+      .where(ownPayouts(tenantId, userId))
       .orderBy(desc(connections.createdAt)).limit(1);
     if (next) await this.setDefault(tenantId, userId, next.id);
     return true;
@@ -488,12 +467,7 @@ export class PayoutAccountService {
           eq(connections.capability, PAYOUT),
         )).limit(1)
       : await this.db.select().from(connections)
-        .where(and(
-          eq(connections.tenantId, input.tenantId),
-          eq(connections.userId, input.destination.defaultForUserId),
-          eq(connections.capability, PAYOUT),
-          IS_DEFAULT,
-        )).limit(1);
+        .where(ownPayouts(input.tenantId, input.destination.defaultForUserId, IS_DEFAULT)).limit(1);
 
     let result: PayoutResult;
     let providerName = 'webhook';

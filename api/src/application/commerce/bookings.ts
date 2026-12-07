@@ -73,19 +73,23 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 // ── Services ────────────────────────────────────────────────────────────────
 
+const SERVICE_COLUMNS = {
+  id: bookingServices.id,
+  slug: bookingServices.slug,
+  name: bookingServices.name,
+  description: bookingServices.description,
+  durationMin: bookingServices.durationMin,
+  bufferMin: bookingServices.bufferMin,
+  priceCents: bookingServices.priceCents,
+  currency: bookingServices.currency,
+  mode: bookingServices.mode,
+  capacity: bookingServices.capacity,
+};
+
 export async function listServices(db: Db, tenantId: number) {
   return db
     .select({
-      id: bookingServices.id,
-      slug: bookingServices.slug,
-      name: bookingServices.name,
-      description: bookingServices.description,
-      durationMin: bookingServices.durationMin,
-      bufferMin: bookingServices.bufferMin,
-      priceCents: bookingServices.priceCents,
-      currency: bookingServices.currency,
-      mode: bookingServices.mode,
-      capacity: bookingServices.capacity,
+      ...SERVICE_COLUMNS,
       hostCount: sql<number>`(
         select count(*)::int from ${bookingHosts}
         where ${bookingHosts.serviceId} = ${bookingServices.id} and ${bookingHosts.isActive}
@@ -110,16 +114,7 @@ export async function listServicesForHost(db: Db, hostRef: string) {
   if (!ref) return [];
   const rows = await db
     .select({
-      id: bookingServices.id,
-      slug: bookingServices.slug,
-      name: bookingServices.name,
-      description: bookingServices.description,
-      durationMin: bookingServices.durationMin,
-      bufferMin: bookingServices.bufferMin,
-      priceCents: bookingServices.priceCents,
-      currency: bookingServices.currency,
-      mode: bookingServices.mode,
-      capacity: bookingServices.capacity,
+      ...SERVICE_COLUMNS,
       tenantId: bookingServices.tenantId,
     })
     .from(bookingServices)

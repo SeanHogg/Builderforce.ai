@@ -23,8 +23,7 @@ import { catalogItems } from '../../infrastructure/database/schema';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { REPLAY_RECORDINGS } from '../kernel/denominations';
-import { addUtcMonths } from '../kernel/ledgerExpiry';
-import { billableUnits, REPLAY_UNIT_BYTES } from '../../domain/replay/billing';
+import { REPLAY_UNIT_BYTES } from '../../domain/replay/billing';
 import { CAPABILITY_LISTING_KIND, CAPABILITY_PUBLISHER_REF } from '../../domain/tenant/capabilityFeatures';
 
 export const SESSION_REPLAY_SLUG = 'session-replay';
@@ -57,42 +56,11 @@ export const REPLAY_PACKS: readonly ReplayPack[] = [
   { id: 'p1m', units: 1_000_000, amountCents: 120_000 },
 ];
 
-/** Body shape the `session-replay` catalog item is expected to carry. */
-interface ReplayCatalogBody {
-  addon: typeof SESSION_REPLAY_ADDON;
-  freeMonthlyUnits: number;
-  unitBytes: number;
-  packs: ReplayPack[];
-}
-
-export const DEFAULT_REPLAY_CATALOG_BODY: ReplayCatalogBody = {
-  addon: SESSION_REPLAY_ADDON,
-  freeMonthlyUnits: REPLAY_FREE_MONTHLY_UNITS,
-  unitBytes: REPLAY_UNIT_BYTES,
-  packs: [...REPLAY_PACKS],
-};
-
-export function replayPack(id: string, packs: readonly ReplayPack[] = REPLAY_PACKS): ReplayPack | null {
-  return packs.find((pack) => pack.id === id) ?? null;
-}
-
-/**
- * Units charged for a visit. Zero or negative bytes still cost one unit — a
- * heartbeat with no payload is still a visit that occupied a slot.
- */
-export function unitsForBytes(bytes: number): number {
-  return billableUnits(bytes);
-}
-
 /** Calendar month key (`yyyy-mm`, UTC) the free allowance resets on. */
 export function replayPeriod(at: Date = new Date()): string {
   const y = at.getUTCFullYear();
   const m = String(at.getUTCMonth() + 1).padStart(2, '0');
   return `${y}-${m}`;
-}
-
-export function replayCreditExpiresAt(grantedAt: Date, months: number = REPLAY_CREDIT_TTL_MONTHS): Date {
-  return addUtcMonths(grantedAt, months);
 }
 
 /**

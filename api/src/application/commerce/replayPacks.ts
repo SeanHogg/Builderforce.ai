@@ -11,10 +11,6 @@
  * (`application/replay/replayUsage.ts`); nothing here debits.
  */
 
-import type { Db } from '../../infrastructure/database/connection';
-import type { Env } from '../../env';
-import { loadReplayCatalog, type ReplayPack } from './replayCatalog';
-
 /** The `purchaseKind` stamped on a recording-pack session. */
 export const REPLAY_PACK_KIND = 'replay_pack';
 
@@ -23,9 +19,4 @@ export class ReplayCommerceError extends Error {
     super(message);
     this.name = 'ReplayCommerceError';
   }
-}
-
-/** The packs on sale right now (the published listing's body, else the D4 ladder). */
-export async function loadReplayPacks(env: Env | undefined, db: Db): Promise<readonly ReplayPack[]> {
-  return (await loadReplayCatalog(env, db)).packs;
 }

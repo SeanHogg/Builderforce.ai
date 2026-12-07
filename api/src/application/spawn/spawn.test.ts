@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { forbiddenSourceReason, readPath, readSpawnOps, readValue, MAX_OPS } from './spawnOps';
 import { isOldEnough, readBirthMonth } from './spawnAge';
 import { readBuildRequest, renderBuildUserMessage, SPAWN_SYSTEM_PROMPT } from './spawnPrompt';
-import { SPAWN_CREDIT_PACKS, SPAWN_PLAN, spawnCreditPack } from './spawnCatalog';
+import { SPAWN_CREDIT_PACKS, SPAWN_PLAN } from './spawnCatalog';
 import { spawnPriceList } from './spawnAccount';
 
 describe('the Spawn price list', () => {
@@ -14,11 +14,6 @@ describe('the Spawn price list', () => {
   it('never gives fewer credits per dollar for a bigger pack', () => {
     const rates = SPAWN_CREDIT_PACKS.map((p) => p.credits / p.cents);
     for (let i = 1; i < rates.length; i++) expect(rates[i]!).toBeGreaterThanOrEqual(rates[i - 1]!);
-  });
-
-  it('finds a pack by id and refuses one that does not exist', () => {
-    expect(spawnCreditPack('spawn-50')?.cents).toBe(5000);
-    expect(spawnCreditPack('spawn-5')).toBeNull();
   });
 
   it('shows an estimated build count for each pack', () => {

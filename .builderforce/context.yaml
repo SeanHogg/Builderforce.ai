@@ -1,4 +1,4 @@
-project: bf-push
+project: Builderforce.ai
 files: 25407
 languages: ".ts:17292, .tsx:2901, .md:1945, .sql:814, .swift:509, .json:368, .mjs:328, .png:276"
 subProjects:

@@ -241,12 +241,8 @@ export class Tenant {
     });
   }
 
-  /**
-   * Change an existing active member's role. Owners and managers may manage
-   * roles, but only an owner may grant or alter the OWNER role, and the last
-   * remaining owner can never be demoted (the workspace must always have one).
-   */
-  changeMemberRole(actorUserId: string, targetUserId: string, role: TenantRole): Tenant {
+  /** The authority guards shared by every role change; returns the target member. */
+  private authorizeRoleChange(actorUserId: string, targetUserId: string, role: TenantRole): TenantMemberProps {
     if (!this.canManageMembers(actorUserId)) {
       throw new ForbiddenError('Only owners and managers can change member roles');
     }
@@ -265,6 +261,16 @@ export class Tenant {
         throw new ValidationError('Cannot demote the last owner — promote another member to owner first');
       }
     }
+    return target;
+  }
+
+  /**
+   * Change an existing active member's role. Owners and managers may manage
+   * roles, but only an owner may grant or alter the OWNER role, and the last
+   * remaining owner can never be demoted (the workspace must always have one).
+   */
+  changeMemberRole(actorUserId: string, targetUserId: string, role: TenantRole): Tenant {
+    const target = this.authorizeRoleChange(actorUserId, targetUserId, role);
     if (target.role === role) return this;
 
     return new Tenant({
@@ -291,24 +297,7 @@ export class Tenant {
    * `rosterWith` upsert pattern, as on every other roster write.
    */
   upgradeMember(actorUserId: string, targetUserId: string, role: TenantRole, seatKind: SeatKind): Tenant {
-    if (!this.canManageMembers(actorUserId)) {
-      throw new ForbiddenError('Only owners and managers can change member roles');
-    }
-    const actor  = this.getMember(actorUserId);
-    const target = this.getMember(targetUserId);
-    if (!target) throw new ValidationError(`User '${targetUserId}' is not an active member`);
-
-    // Granting OWNER, or touching an existing owner's role, is owner-only.
-    if ((role === TenantRole.OWNER || target.role === TenantRole.OWNER) && actor?.role !== TenantRole.OWNER) {
-      throw new ForbiddenError('Only an owner can assign or change the owner role');
-    }
-    // The workspace must always retain at least one owner.
-    if (target.role === TenantRole.OWNER && role !== TenantRole.OWNER) {
-      const owners = this.props.members.filter(m => m.isActive && m.role === TenantRole.OWNER);
-      if (owners.length <= 1) {
-        throw new ValidationError('Cannot demote the last owner — promote another member to owner first');
-      }
-    }
+    const target = this.authorizeRoleChange(actorUserId, targetUserId, role);
     if (target.role === role && target.seatKind === seatKind) return this;
 
     return new Tenant({

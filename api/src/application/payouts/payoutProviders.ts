@@ -115,6 +115,13 @@ async function vendorError(label: string, res: Response): Promise<PayoutResult> 
   return { ok: false, error: `${label} failed (${res.status}): ${body.slice(0, 240)}`, retryable: retryableStatus(res.status) };
 }
 
+/** An authenticated JSON POST to a vendor API. */
+const postJson = (url: string, token: string, payload: unknown): Promise<Response> => fetch(url, {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify(payload),
+});
+
 /* ── Stripe Connect ──────────────────────────────────────────────────────── */
 
 /**
@@ -187,19 +194,15 @@ const paypalPayout: PayoutProvider = {
     const token = credential.accessToken;
     if (!receiver) return { ok: false, error: 'PayPal account has no payout email', retryable: false };
     if (!token) return { ok: false, error: 'PayPal grant has expired — reconnect the account', retryable: false };
-    const res = await fetch('https://api-m.paypal.com/v1/payments/payouts', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        sender_batch_header: { sender_batch_id: request.reference, email_subject: request.memo.slice(0, 120) },
-        items: [{
-          recipient_type: 'EMAIL',
-          receiver,
-          amount: { value: centsToDecimalString(request.amountCents), currency: request.currency.toUpperCase() },
-          note: request.memo.slice(0, 200),
-          sender_item_id: request.reference,
-        }],
-      }),
+    const res = await postJson('https://api-m.paypal.com/v1/payments/payouts', token, {
+      sender_batch_header: { sender_batch_id: request.reference, email_subject: request.memo.slice(0, 120) },
+      items: [{
+        recipient_type: 'EMAIL',
+        receiver,
+        amount: { value: centsToDecimalString(request.amountCents), currency: request.currency.toUpperCase() },
+        note: request.memo.slice(0, 200),
+        sender_item_id: request.reference,
+      }],
     });
     if (!res.ok) return vendorError('PayPal payout', res);
     const json = await res.json().catch(() => ({})) as { batch_header?: { payout_batch_id?: string } };
@@ -276,29 +279,21 @@ const wisePayout: PayoutProvider = {
     }
     // Wise is a two-step rail: quote, then transfer against it. The quote is
     // priced per request, so it cannot be cached across payouts.
-    const quoteRes = await fetch(`https://api.wise.com/v3/profiles/${encodeURIComponent(fields.profileId)}/quotes`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${fields.apiToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        sourceCurrency: request.currency.toUpperCase(),
-        targetCurrency: (fields.currency || request.currency).toUpperCase(),
-        sourceAmount: request.amountCents / 100,
-        targetAccount: Number(fields.recipientId),
-      }),
+    const quoteRes = await postJson(`https://api.wise.com/v3/profiles/${encodeURIComponent(fields.profileId)}/quotes`, fields.apiToken, {
+      sourceCurrency: request.currency.toUpperCase(),
+      targetCurrency: (fields.currency || request.currency).toUpperCase(),
+      sourceAmount: request.amountCents / 100,
+      targetAccount: Number(fields.recipientId),
     });
     if (!quoteRes.ok) return vendorError('Wise quote', quoteRes);
     const quote = await quoteRes.json().catch(() => ({})) as { id?: string };
     if (!quote.id) return { ok: false, error: 'Wise returned a quote with no id', retryable: true };
 
-    const transferRes = await fetch('https://api.wise.com/v1/transfers', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${fields.apiToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        targetAccount: Number(fields.recipientId),
-        quoteUuid: quote.id,
-        customerTransactionId: request.reference,
-        details: { reference: request.memo.slice(0, 100) },
-      }),
+    const transferRes = await postJson('https://api.wise.com/v1/transfers', fields.apiToken, {
+      targetAccount: Number(fields.recipientId),
+      quoteUuid: quote.id,
+      customerTransactionId: request.reference,
+      details: { reference: request.memo.slice(0, 100) },
     });
     if (!transferRes.ok) return vendorError('Wise transfer', transferRes);
     const transfer = await transferRes.json().catch(() => ({})) as { id?: number | string };
