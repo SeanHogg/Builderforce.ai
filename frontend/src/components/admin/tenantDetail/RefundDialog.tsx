@@ -43,7 +43,7 @@ export default function RefundDialog({ tenantId, workspaceName, row, onClose, on
   const label = useTranslations('admin.tenantDetail');
   const fmt = useFormat();
   const ledgerAmount = useLedgerAmount();
-  const nonce = useMemo(newNonce, []);
+  const nonce = useMemo(() => newNonce(), []);
   const remaining = row.remainingRefundableCents;
   const [amountText, setAmountText] = useState(centsToDollarsInput(remaining));
   const [reason, setReason] = useState<RefundReason>('requested_by_customer');
