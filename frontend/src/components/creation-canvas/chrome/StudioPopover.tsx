@@ -15,13 +15,14 @@ export interface StudioPopoverProps {
   children: (close: () => void) => ReactNode;
   /** Which edge of the trigger the panel lines up with. */
   align?: 'start' | 'end';
+  dismissible?: boolean;
 }
 
 /**
  * A header control that opens a panel. Positioning and dismissal are `AnchoredPopover`'s;
  * this adds the trigger and carries the canvas palette (and the phase hue) across the portal.
  */
-export function StudioPopover({ label, trigger, tone, children, align = 'end' }: StudioPopoverProps) {
+export function StudioPopover({ label, trigger, tone, children, align = 'end', dismissible = true }: StudioPopoverProps) {
   const anchorRef = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -43,7 +44,7 @@ export function StudioPopover({ label, trigger, tone, children, align = 'end' }:
     <AnchoredPopover
       open={open}
       anchorRef={anchorRef}
-      onDismiss={close}
+      onDismiss={dismissible ? close : undefined}
       align={align}
       role="dialog"
       aria-label={label}

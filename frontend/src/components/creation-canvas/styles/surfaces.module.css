@@ -170,6 +170,9 @@
 /* Run is the loudest control on the surface, and the only one that is loud. Its height is
    the bar's own control height: a 32px pill among 28px glyphs sets the row's height on its
    own, for no reason a reader could name. */
+@media (min-width:768px) {
+  :global([data-canvas-shell]:not([data-host=editor])) .appLocalBadge[data-shares-persistence] { display:none; }
+}
 .appRunButton {
   display:inline-flex; align-items:center; gap:7px; flex:none; min-height:28px; padding:5px 12px;
   border:1px solid transparent; border-radius:var(--radius-full);

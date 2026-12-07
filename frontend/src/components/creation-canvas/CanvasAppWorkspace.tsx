@@ -63,7 +63,7 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
   // "Open in Studio" is the SAME board seen through the Studio lens — every app has it,
   // a guest's included, because the lens needs no durable project. The lens decides
   // (`appSurfaceLink`): Studio's own bar already carries "Open on canvas", so it has none.
-  const { sessionId, lens } = useCanvasSessionFacts();
+  const { sessionId, lens, persistence } = useCanvasSessionFacts();
   const linkLens = canvasLensDefinition(lens).appSurfaceLink;
   const studioHref = linkLens ? canvasLensSessionPath(linkLens, sessionId) : null;
   const runLabel = RUN_LABEL[runner.phase];
@@ -85,7 +85,8 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
     // instead of a second glyph beside it (operator decision, 2026-10-04).
     publish: publishes ? { run: () => ws.openRail('publish'), active: publishOpen } : undefined,
     readings: ws.centerViews.length > 0 ? { available: ws.centerViews, active: ws.centerView } : undefined,
-    status: (
+    // The preview address bar already reports the runtime state.
+    status: (!livePreview || ws.centerView !== 'preview') && (
       <span className={styles.appAddress} data-running={runner.phase === 'live'} role="status" aria-live="polite">
         {t(`phase.${runner.phase}` as 'phase.idle')}
       </span>
@@ -136,11 +137,11 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
               </select>
             </label>
           )}
-          {!ws.durable && <span className={styles.appLocalBadge} title={t('localHint')}>{t('localBadge')}</span>}
+          {!ws.durable && <span data-shares-persistence={persistence === 'local' || undefined} className={styles.appLocalBadge} title={t('localHint')}>{t('localBadge')}</span>}
         </div>
       </CanvasBarGroup>
     ),
-  }), [runner.phase, runLabel, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, studioHref, store.id, ws.durable, livePreview, modalityDef.showRunButton, voiceState, runner.run, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t, tViews]);
+  }), [runner.phase, runLabel, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, studioHref, store.id, ws.durable, persistence, livePreview, modalityDef.showRunButton, voiceState, runner.run, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t, tViews]);
 
   return (
     <div className={shellStyles.appWorkspace} data-testid="canvas-app-workspace">

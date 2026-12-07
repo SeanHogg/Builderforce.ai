@@ -1,5 +1,6 @@
 // No 'use client' directive: imported only from client chrome (the global top bar).
 
+import { PublishCanvasIcon, ShareCanvasIcon } from '@/components/canvas/CanvasCommands';
 import { useTranslations } from 'next-intl';
 import { StudioSyncIndicator } from '@/components/studio/StudioSyncStatus';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
@@ -45,13 +46,13 @@ export function BoardActionButtons({ share, run, publish }: {
   return <>
       {share && share.available !== false && (
         <button type="button" className={`ui-text-small ${styles.share}`} disabled={share.disabled} aria-haspopup="dialog" aria-expanded={share.active ?? false} data-tour="creation-share" title={t('shareTitle')} onClick={share.run}>
-          {t('share')}
+          <ShareCanvasIcon />{t('share')}
         </button>
       )}
       {run}
       {publish && publish.available !== false && (
         <button type="button" className={`ui-text-small ${styles.publish}`} disabled={publish.disabled} aria-pressed={publish.active ?? false} title={t('publishTitle')} onClick={publish.run}>
-          {t('publish')}
+          <PublishCanvasIcon />{t('publish')}
         </button>
       )}
   </>;

@@ -7,7 +7,6 @@ import { BoardActionButtons } from './CanvasTopBarActions';
 import type { CanvasSessionActionHandler } from '../CanvasSessionActions';
 import { useCanvasSessionFacts } from './canvasSessionContext';
 import styles from '../styles/studioHeader.module.css';
-import { canvasChromeShows } from '@/lib/canvasChrome';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
 import { useTerminalHotkey } from './useTerminalHotkey';
 import { CanvasRunButton } from './CanvasRunButton';
@@ -31,26 +30,25 @@ export function StudioHeaderActions({ people, surface, openApp, hosted, terminal
   return <StudioPeople {...people} />;
 }
 
-export function StudioPrimaryActions({ handlers, hosted, inviteMenu, collapsed, openApp, makeItReal }: {
-  collapsed: boolean;
+export function StudioPrimaryActions({ handlers, inviteMenu, openApp }: {
   openApp?: () => void;
-  makeItReal: ReactNode;
   handlers: Record<'share' | 'publish', CanvasSessionActionHandler>;
-  hosted: boolean;
   inviteMenu: ReactNode;
 }) {
-  const { persistence } = useCanvasSessionFacts();
   const { runControl } = useContributedSurfaceActions();
-  return <>
-    {canvasChromeShows('handoff', collapsed) && makeItReal}
-    {!hosted && (persistence === 'local' ? <CanvasSaveChip /> : <StudioSyncIndicator />)}
+  return (
     <div className={styles.shareAnchor} data-testid="canvas-roster-invite">
       <BoardActionButtons
-        share={canvasChromeShows('actions', collapsed) ? handlers.share : null}
+        share={handlers.share}
         run={openApp ? <CanvasRunButton onRun={openApp} /> : runControl}
         publish={handlers.publish}
       />
       {inviteMenu}
     </div>
-  </>;
+  );
+}
+
+export function StudioPersistence() {
+  const { persistence } = useCanvasSessionFacts();
+  return persistence === 'local' ? <CanvasSaveChip /> : <StudioSyncIndicator />;
 }

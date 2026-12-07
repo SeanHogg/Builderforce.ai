@@ -548,7 +548,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     const controls = screen.getByRole('group', { name: 'Canvas view controls' });
     expect(controls).toContainElement(screen.getByRole('button', { name: 'Zoom in' }));
     expect(controls).toContainElement(screen.getByRole('button', { name: 'Zoom out' }));
-    expect(within(controls).getByRole('button', { name: 'Fit canvas to view' })).toBeInTheDocument();
+    const fit = screen.getByRole('button', { name: 'Fit canvas to view' });
+    expect(screen.getByTestId('stage-toolbar')).toContainElement(fit);
     expect(controls).toContainElement(screen.getByRole('button', { name: 'Arrange canvas objects' }));
   });
 
@@ -1384,7 +1385,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // board is the most direct thing you can do TO it, and the top-right corner is for
     // work LEAVING the canvas. Asserted as "exactly one, and it is in the bar" — the
     // failure this replaces was a SECOND Run drawn on the object.
-    const runs = screen.getAllByRole('button', { name: 'Run' });
+    const runs = screen.getAllByRole('button', { name: 'Run workflow' });
     expect(runs).toHaveLength(1);
     expect(screen.getByTestId('canvas-command-bar')).toContainElement(runs[0]);
     fireEvent.click(runs[0]);
@@ -1403,20 +1404,6 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // the same word. The gate itself is unchanged — it is reached from the durable
     // actions that genuinely need a saved session.
     expect(screen.queryByRole('button', { name: 'Save & collaborate' })).toBeNull();
-
-    // MAKE IT REAL IS A MENU, and what is IN it is what withdraws. The button used to
-    // BE the proof picker and stood down entirely on a local board, because opening its
-    // own "create an account" gate was the same offer the header CTA already makes
-    // ("Keep your work"). It is the one worded control on the bar now, holding every
-    // door out — so it stays, and `Prove it` is the row that withdraws until the session
-    // has a server to name. Export needs no server at all, which is the point: a guest
-    // can take their board with them without taking an account first.
-    fireEvent.click(screen.getByTestId('canvas-make-it-real'));
-    const doors = screen.getByTestId('canvas-make-it-real-menu');
-    expect(within(doors).queryByRole('button', { name: 'Prove it' })).toBeNull();
-    expect(within(doors).getByRole('button', { name: 'Export' })).toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: /Create an account/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('canvas-make-it-real'));
 
     // Sharing is deliberately NOT gated: a guest invites by link into a shared
     // free session, and signing up is offered as the way to KEEP that board, not

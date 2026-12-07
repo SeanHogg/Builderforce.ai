@@ -9,7 +9,7 @@ import commandBarStyles from '../styles/commandBar.module.css';
 
 export interface CanvasBoardMenuProps {
   open: boolean;
-  /** Opens or closes the sheet, closing the invite sheet and Make it real. */
+  /** Opens or closes the sheet, closing the invite sheet. */
   onToggle: () => void;
   onClose: () => void;
   /** A phone hosts this in its app bar, where the sheet is full width. */
@@ -39,6 +39,7 @@ export interface CanvasBoardMenuProps {
   connectors: CanvasBoardMenuBodyProps['connectors'];
   /** The template browser, which anchors against this same group. */
   children?: ReactNode;
+  projectActions?: ReactNode;
 }
 
 /**
@@ -60,7 +61,7 @@ export interface CanvasBoardMenuProps {
 export function CanvasBoardMenu({
   open, onToggle, onClose, phoneViewport, showsBoard, onZoomIn, onZoomOut, onFit, onArrange, minimapOpen, setMinimapOpen,
   gesture, setGesture, threeD, dockPanel, toggleDockPanel, allowPanel, onTemplates, setConversationOpen, onHistory, onTutorial,
-  showHidden, setShowHidden, onBranch, onMerge, connectors, children,
+  showHidden, setShowHidden, onBranch, onMerge, connectors, children, projectActions,
 }: CanvasBoardMenuProps) {
   const t = useTranslations('creationCanvas');
   return (
@@ -88,7 +89,7 @@ export function CanvasBoardMenu({
               view={{
                 onZoomIn,
                 onZoomOut,
-                onFit,
+                onFit: phoneViewport || !showsBoard ? onFit : undefined,
                 onArrange,
                 minimapOpen,
                 onToggleMinimap: () => setMinimapOpen((value) => !value),
@@ -112,6 +113,7 @@ export function CanvasBoardMenu({
               connectors={connectors}
               onDismiss={onClose}
             />
+            {projectActions}
           </CanvasMenuSheet>}
           {children}
       </span>

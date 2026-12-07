@@ -131,7 +131,7 @@ import { useCanvasLens } from './hooks/useCanvasLens';
 import { useCanvasEntryApp } from './hooks/useCanvasEntryApp'; import { useCanvasEntryObject } from './hooks/useCanvasEntryObject';
 import type { CanvasScopeMode } from './chrome/CanvasScopeChip';
 import { CanvasInviteSheet, useInviteDraft } from './chrome/CanvasInviteSheet';
-import { CanvasMakeItReal } from './chrome/CanvasMakeItReal';
+import { CanvasAppPanel } from '@/components/apps/CanvasAppPanel';
 import { CanvasBoardMenu } from './chrome/CanvasBoardMenu';
 import { CanvasTemplateMenu, useCanvasTemplateBrowser } from './chrome/CanvasTemplateMenu';
 import { CanvasTopChrome } from './chrome/CanvasTopChrome';
@@ -219,7 +219,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
   const [title, setTitle] = useState('Untitled session');
   const [minimapOpen, setMinimapOpen] = useState(true);
   const { comparisonModelIds, setSurfaceState, surfaceTarget, surface, exitSurface, surfaceDef, setSurface, promptPlacement, setPromptPlacement, barCollapsed, phase, setPhase, phaseReadiness, settleLoadedPhase, setBarCollapsed } = useCanvasSurfaceState({ initialModelComparisonIds, initialSurface, sessionId, nodes });
-  const { shareOpen, setShareOpen, closeShareSheet, moreOpen, setMoreOpen, closeMoreMenu, toggleMoreMenu, realOpen, closeRealMenu, toggleRealMenu, actionsOpen, closeActionsSheet, toggleActionsSheet, closeActionMenus } = useCanvasChromeMenus(initialShareOpen);
+  const { shareOpen, setShareOpen, closeShareSheet, moreOpen, setMoreOpen, closeMoreMenu, toggleMoreMenu, actionsOpen, closeActionsSheet, toggleActionsSheet, closeActionMenus } = useCanvasChromeMenus(initialShareOpen);
   const [accountGate, setAccountGate] = useState<AccountGate | null>(null);
   /** The two phone decisions CSS cannot make: which host renders the board menu and the
    *  invite sheet (rendering, not hiding — see `usePhoneViewport`), and which verb the
@@ -757,14 +757,15 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
   const closeAccountGate = useCallback(() => setAccountGate(null), []);
 
   // The three sheets the chrome hands to whichever host draws it — see each component.
-  const inviteMenu = <CanvasInviteSheet open={shareOpen} onClose={closeShareSheet} inRoom={inRoom} sharedRoom={sharedRoom} draft={inviteDraft} currentUserId={currentUserId} allMembers={allMembers} setAllMembers={setAllMembers} pendingInvitations={pendingInvitations} setPendingInvitations={setPendingInvitations} />;
-  const makeItRealChrome = <CanvasMakeItReal open={realOpen} onToggle={toggleRealMenu} onClose={closeRealMenu} surface={surface} collapsed={barCollapsed} handlers={sessionActionHandlers} onExport={exportSession} />;
+  const inviteMenu = <CanvasInviteSheet open={shareOpen} onClose={closeShareSheet} inRoom={inRoom} sharedRoom={sharedRoom} draft={inviteDraft} currentUserId={currentUserId} allMembers={allMembers} setAllMembers={setAllMembers} pendingInvitations={pendingInvitations} setPendingInvitations={setPendingInvitations} onExport={exportSession} />;
+  const convertProject = persistence === 'server' && <CanvasAppPanel sessionId={sessionId} />;
   const boardMenuChrome = <CanvasBoardMenu
     open={moreOpen} onToggle={toggleMoreMenu} onClose={closeMoreMenu} phoneViewport={phoneViewport} showsBoard={surfaceDef.showsBoard}
     onZoomIn={zoomInAction} onZoomOut={zoomOutAction} onFit={fitViewAction} onArrange={cleanLayout} minimapOpen={minimapOpen} setMinimapOpen={setMinimapOpen}
     gesture={canvasGesture} setGesture={setCanvasGesture} threeD={threeDControls} dockPanel={dockPanel} toggleDockPanel={toggleDockPanel} allowPanel={connectedAccountGate}
     onTemplates={() => setTemplateOpen(true)} setConversationOpen={setConversationOpen} onHistory={openHistory} onTutorial={sectionTour.openOffer}
     showHidden={showHidden} setShowHidden={setShowHidden} onBranch={createBranch} onMerge={branchParentId ? prepareMerge : undefined}
+    projectActions={(phoneViewport || hostSurfaces) && convertProject}
     connectors={{ kind: connectionKind, onKindChange: setConnectionKind, style: connectionStyle, onStyleChange: setConnectionStyle }}
   >
     <CanvasTemplateMenu open={templateOpen} onClose={() => setTemplateOpen(false)} browser={templateBrowser} onPrompt={setPrompt} onPack={applyTemplate} serverTemplates={serverTemplates} onServerTemplate={applyServerTemplate} framePresets={framePresets} onFramePreset={addFramePreset} />
@@ -785,8 +786,8 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
       {lensDef.chrome.topChrome && <CanvasTopChrome
         phoneViewport={phoneViewport} topChromeRef={topChromeSpaceRef} title={title} surface={surface} setSurface={setSurface}
         collapsed={barCollapsed} roster={rosterMembers} share={sessionActionHandlers.share} inviteMenu={inviteMenu} boardMenu={boardMenuChrome} onExitToLibrary={onExitToLibrary} notice={notice} sessionId={hostSurfaces ? null : sessionId}
-        actions={<StudioPrimaryActions openApp={surface === 'graph' && runnableApp ? showApp : undefined} makeItReal={makeItRealChrome} collapsed={barCollapsed} handlers={sessionActionHandlers} hosted={!!hostSurfaces} inviteMenu={inviteMenu} />}
-        compact={lens === 'studio'}
+        actions={<StudioPrimaryActions openApp={surface === 'graph' && runnableApp ? showApp : undefined} handlers={sessionActionHandlers} inviteMenu={inviteMenu} />}
+        showProjectActions={persistence === 'server'} prove={sessionActionHandlers.prove}
         commands={lensDef.chrome.commandBar && <CanvasDesktopCommandBar
           surface={surface} collapsed={barCollapsed} setCollapsed={setBarCollapsed} handlers={sessionActionHandlers} boardMenu={boardMenuChrome}
           canvasUsesTwilio={twilioPromptSelected || boardUsesTwilio(nodes)} selectedNode={selectedNode} captureDisabled={!canEdit || lockBlocked} onCapture={addHostCapture}

@@ -132,9 +132,8 @@ describe('the captioned groups on the bar', () => {
     const header = screen.getByTestId('studio-header');
     expect(within(header).getByLabelText('Active collaborators')).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'Share' })).toBeInTheDocument();
-    expect(within(header).getByTestId('canvas-make-it-real')).toBeInTheDocument();
+    expect(within(header).queryByRole('button', { name: 'Make it real' })).toBeNull();
     expect(within(header).getByRole('button', { name: 'Publish' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('canvas-command-bar')).queryByTestId('canvas-make-it-real')).toBeNull();
   });
 
   /**

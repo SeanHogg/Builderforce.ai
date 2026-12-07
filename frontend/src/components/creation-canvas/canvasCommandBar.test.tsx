@@ -8,37 +8,21 @@ import { canvasAppEntry, canvasAppFiles } from '@/lib/canvasApp';
 import { CreationCanvas } from './CreationCanvas';
 
 describe('the floating command bar', () => {
-  it('opens Studio with one compact header and reveals its workspace and board commands together', () => {
+  it('keeps workspace navigation and commands visible in Studio', () => {
     render(<CreationCanvas sessionId="studio-header-tools" lens="studio" persistence="local" />);
-    const header = screen.getByTestId('studio-header');
-    const toggle = within(header).getByRole('button', { name: 'View tools' });
-    const commands = screen.getByTestId('canvas-command-bar');
-    expect(header).toContainElement(commands);
-    expect(commands).not.toBeVisible();
-    expect(within(header).getByRole('button', { name: 'Share' })).toBeVisible();
-    expect(within(header).getByRole('button', { name: 'Publish' })).toBeVisible();
-    expect(within(header).getByTestId('canvas-make-it-real')).toBeVisible();
-    expect(within(header).queryByRole('button', { name: 'Keep your work' })).toBeNull();
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(commands).toBeVisible();
-    expect(within(header).getByRole('tab', { name: 'Board' })).toBeVisible();
-    expect(within(header).queryByRole('button', { name: 'Board' })).toBeNull();
-    expect(within(header).getByRole('tablist', { name: 'Workspace view' })).toBeVisible();
-    fireEvent.click(toggle);
-    expect(commands).not.toBeVisible();
+    const header = within(screen.getByTestId('studio-header'));
+    expect(header.getByTestId('canvas-command-bar')).toBeVisible();
+    expect(header.getByRole('button', { name: 'Share' })).toBeVisible();
+    expect(header.getAllByRole('button', { name: 'Publish' })).toHaveLength(1);
+    expect(header.queryByRole('button', { name: 'Make it real' })).toBeNull();
+    expect(header.getByRole('tab', { name: 'Board' })).toBeVisible();
+    expect(header.queryByRole('button', { name: 'Board' })).toBeNull();
   });
 
   it('is one bar, and the chrome band it replaced is gone', () => {
     render(<CreationCanvas sessionId="command-bar-one" persistence="local" />);
 
     expect(screen.getAllByTestId('canvas-command-bar')).toHaveLength(1);
-    // The pieces the band used to hold are still here — sorted by what they SAY, into
-    // the regions `canvasChrome.ts` gives them, rather than deleted with it. (The
-    // session pill is one of those pieces too, but it has nothing to say at rest —
-    // no ambient "Saved on this device" — so there is nothing to assert on here.)
-    // Invite draws as the roster's own trailing chip now, not inside `canvas-handoff`
-    // beside Publish — see `canvasChrome.test.tsx` for the dedicated coverage of that.
     expect(within(screen.getByTestId('canvas-roster-invite')).getByRole('button', { name: 'Share' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Canvas view' })).toBeInTheDocument();
   });

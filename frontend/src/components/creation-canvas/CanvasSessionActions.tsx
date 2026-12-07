@@ -49,10 +49,6 @@ import styles from './styles/chrome.module.css';
  *           whole command bar rather than an overflow from one. It replaces the `menu`
  *           variant, whose job was "the complement of what the phone bar could fit";
  *           there is no phone bar to be the complement of.
- * `doors` — the rows inside **Make it real**: the ways work LEAVES this canvas. It
- *           replaces the old `handoff` variant, which drew each of them as its own worded
- *           button on the bar and so put *Make it real* and *Publish* side by side,
- *           reading as a fork between two things that mean the same thing.
  * `roster`— the trailing chip on the live roster: Share, drawn as a bare glyph the same
  *           size as the avatars it follows, because it answers the same question the
  *           roster does ("who is part of this") instead of opening a second place.
@@ -134,7 +130,7 @@ export type CanvasBarGroupSlots = Partial<Record<CanvasBarGroupId, {
 
 export interface CanvasSessionActionsProps {
   handlers: Record<CanvasSessionActionId, CanvasSessionActionHandler>;
-  variant: 'bar' | 'tiles' | 'doors';
+  variant: 'bar' | 'tiles';
   /**
    * The surface being read. The registry decides which actions mean anything on it —
    * an outcome scorecard over a conversation with no objects is a button whose only
@@ -189,7 +185,7 @@ export function CanvasSessionActions({
     };
   };
 
-  /** A worded row — the shape the Make it real menu and the phone actions sheet share. */
+  /** A labeled row in the phone actions sheet. */
   const wordedRow = (def: CanvasSessionActionDef) => {
     const { handler, active, label, title, ...aria } = describe(def);
     const Glyph = (active && ACTIVE_ACTION_ICON[def.id]) || ACTION_ICON[def.id];
@@ -210,14 +206,6 @@ export function CanvasSessionActions({
     ><span aria-hidden><Glyph /></span>{label}</button>;
   };
 
-  if (variant === 'doors') {
-    // The ways work leaves this canvas, as rows under the one worded button on the bar.
-    // Filtering by chrome rather than by id is what keeps that true for a door added
-    // later. The collapse rule still gates the group they hang under, not these rows —
-    // the host asks `canvasChromeShows('handoff', …)` before it draws the trigger at all.
-    return <>{offered(canvasSessionActionsFor(surface).filter((def) => def.chrome === 'door')).map(wordedRow)}</>;
-  }
-
   // The bar, and the phone sheet that IS the bar at 767px and under. ONE pass over the
   // arc; the registry's clusters are looked up per stage rather than iterated, so a stage
   // with nothing filed under it still draws whatever the host contributed to it.
@@ -237,9 +225,6 @@ export function CanvasSessionActions({
         what Run does can still never disagree, and there is no second row of them. */}
     {CANVAS_BAR_GROUP_ORDER.map((group) => {
       const slots = groupSlots?.[group];
-      // The worded doors are drawn by the `doors` variant inside the menu the host hangs
-      // off this group's `trail`. Filtering by chrome rather than by id keeps that true
-      // for a door added later.
       const actions = showsActions
         ? offered((byCluster.get(group) ?? []).filter((def) => tiles || def.chrome === 'icon'))
         : [];

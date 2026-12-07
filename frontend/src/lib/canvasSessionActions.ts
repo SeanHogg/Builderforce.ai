@@ -195,7 +195,7 @@ export const CANVAS_SESSION_ACTIONS: readonly CanvasSessionActionDef[] = [
   // lit up with nothing to run; the host decides that from the same predicate Run itself
   // resolves with (`canvasFlowTarget.ts`), so the button cannot be offered for one object
   // and then act on another.
-  { id: 'run', cluster: 'run', order: 20, chrome: 'icon', state: 'none', labelKey: 'runCanvas', titleKey: 'runWorkflow', needs: 'objects' },
+  { id: 'run', cluster: 'run', order: 20, chrome: 'icon', state: 'none', labelKey: 'runWorkflow', needs: 'objects' },
   // Present is showing the board running to somebody in the room. It was a ••• row under
   // "Create and view", a heading that filed "start something" with "show what you
   // started".

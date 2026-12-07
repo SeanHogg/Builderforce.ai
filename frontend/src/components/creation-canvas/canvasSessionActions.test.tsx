@@ -359,11 +359,6 @@ describe('the session actions on the canvas', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByTestId('canvas-more-menu')).toBeNull();
 
-    // The same header on the other sheet, so a second sheet cannot ship without a way out.
-    fireEvent.click(screen.getByTestId('canvas-make-it-real'));
-    const doors = screen.getByTestId('canvas-make-it-real-menu');
-    fireEvent.click(within(doors).getByRole('button', { name: 'Close Make it real' }));
-    expect(screen.queryByTestId('canvas-make-it-real-menu')).toBeNull();
   });
 });
 
@@ -396,7 +391,7 @@ describe('the board rail', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: 'More session actions' }));
     const tools = within(screen.getByTestId('canvas-more-menu')).getByRole('group', { name: 'Canvas view controls' });
-    for (const name of ['Zoom in', 'Zoom out', 'Fit canvas to view', 'Arrange canvas objects']) {
+    for (const name of ['Zoom in', 'Zoom out', 'Arrange canvas objects']) {
       expect(within(tools).getByRole('button', { name })).toBeInTheDocument();
     }
     // Zoom is a control you press repeatedly. A sheet that closed under the second press

@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react';
 import { useTranslations } from 'next-intl';
+import { Icon } from '@/components/ui/Icon';
 import { GuestInviteLink } from '@/components/guest/GuestInviteLink';
 import { GuestCollaboratorNotice } from '@/components/guest/GuestCollaboratorNotice';
 import { creationSessionsApi, type CreationSessionDetail, type CreationSessionInvitation, type CreationSessionSummary } from '@/lib/builderforceApi';
@@ -44,6 +45,7 @@ function RoleOptions() {
 
 export interface CanvasInviteSheetProps {
   open: boolean;
+  onExport: () => void;
   onClose: () => void;
   /** This account-less board is being shared through a guest room right now. */
   inRoom: boolean;
@@ -64,7 +66,7 @@ export interface CanvasInviteSheetProps {
  * sitting right under the button that opened it, not the doors-out group at the
  * OTHER end of the bar.
  */
-export function CanvasInviteSheet({ open, onClose, inRoom, sharedRoom, draft, currentUserId, allMembers, setAllMembers, pendingInvitations, setPendingInvitations }: CanvasInviteSheetProps) {
+export function CanvasInviteSheet({ open, onClose, onExport, inRoom, sharedRoom, draft, currentUserId, allMembers, setAllMembers, pendingInvitations, setPendingInvitations }: CanvasInviteSheetProps) {
   const t = useTranslations('creationCanvas');
   const { sessionId, persistence, role: sessionRole, notify, requireAccount } = useCanvasSessionFacts();
   if (!open) return null;
@@ -111,6 +113,9 @@ export function CanvasInviteSheet({ open, onClose, inRoom, sharedRoom, draft, cu
         <span>{invitation.email}</span><small>{invitation.role}</small><button type="button" aria-label={t('revokeInvitation', { email: invitation.email })} onClick={() => revokeInvitation(invitation)}>×</button>
       </div>)}</div>}</div>}
     </>}
+    <div className={styles.shareRoomActions}>
+      <button type="button" onClick={onExport}><Icon name="download" size={14} /> {t('exportCanvas')}</button>
+    </div>
     <small>{t('accessLabel', { access: persistence === 'local' ? (inRoom ? t('sharedAnyoneWithLink') : t('privateOnDevice')) : draft.role })}</small>
     {/* The other side of the same link: somebody who took one and declined to sign up.
         They are a real member of this board, so this is an offer of a workspace of

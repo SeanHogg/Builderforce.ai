@@ -30,6 +30,11 @@
    view's tools read as one line, so the caption stays off (the group keeps its aria-label). */
 .tools [class*='barGroupCaption'] { display:none; }
 
+@container (max-width:1100px) {
+  .tab { padding-inline:7px; }
+  .tab:not([aria-selected=true]) .tabLabel { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+}
+
 /* A phone: the tabs collapse to their glyphs; the tools wrap below, never past the 360px column. */
 @media (max-width:640px) {
   .viewBar { padding:4px 8px; gap:6px; }

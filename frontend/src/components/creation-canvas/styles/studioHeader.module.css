@@ -9,9 +9,10 @@
 }
 .header, .toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:6px 12px; min-width:0; }
 .header { min-height:40px; box-sizing:border-box; padding:4px 10px; gap:4px 8px; }
-.tools:not([hidden]) { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:6px 10px; border-top:1px solid var(--canvas-line); background:var(--canvas-panel-muted); }
-.toolbar { padding:0; }
-.shareAnchor { position:relative; display:inline-flex; gap:4px; }
+.tools { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:6px 10px; border-top:1px solid var(--canvas-line); background:var(--canvas-panel-muted); }
+.toolbar { padding:0; flex:1 1 auto; }
+.project { display:flex; align-items:center; gap:8px; min-width:0; }
+.shareAnchor { position:relative; display:inline-flex; align-items:stretch; gap:5px; }
 .breadcrumb .pill { min-width:0; border-color:transparent; border-radius:4px; background:transparent; }
 .breadcrumb .pill:last-child { max-width: min(26vw, 280px); }
 .header .phase [role='tab'] { height:26px; padding:2px 7px; border-radius:4px; }

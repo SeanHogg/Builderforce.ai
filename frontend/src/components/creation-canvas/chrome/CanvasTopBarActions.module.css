@@ -1,8 +1,10 @@
 /* The board's top-bar actions: Saved, Share, Publish. Theme tokens only. */
 .actions { display:inline-flex; align-items:center; gap:var(--space-2); min-width:0; }
-.share, .publish { padding:4px 10px; border-radius:var(--radius-md); cursor:pointer; white-space:nowrap; }
+.share, .publish { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:var(--radius-md); cursor:pointer; white-space:nowrap; }
 .share { border:1px solid var(--border-subtle); background:var(--bg-elevated); color:var(--text-primary); }
 .publish { padding-inline:12px; border:1px solid var(--accent); background:var(--accent); color:var(--text-on-accent); font-weight:600; }
+
+.share svg, .publish svg { width:14px; height:14px; flex:none; }
 
 /* A phone keeps Saved as a dot (the status text folds away, its title and aria-label stay) and
    leaves Share and Publish to the phone app bar, so the row fits 360px beside the account menu. */

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import { canvasChromeShows } from '@/lib/canvasChrome';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { CanvasPhoneAppBar } from '../CanvasPhoneAppBar';
 import { CanvasSurfaceStrip } from '../CanvasSurfaceStrip';
 import { CanvasSessionPill } from '../CanvasSessionPill';
 import { PhaseStepper } from '../phase/PhaseStepper';
 import { PhaseNextStep } from '../phase/PhaseNextStep';
+import { StudioPersistence } from './StudioHeaderActions';
 import { StudioHeader } from './StudioHeader';
 import { StudioBreadcrumb } from './StudioBreadcrumb';
 import { ProjectSwitcher } from './ProjectSwitcher';
@@ -41,7 +41,8 @@ export interface CanvasTopChromeProps {
   actions?: ReactNode;
   commands?: ReactNode;
   secondaryActions?: ReactNode;
-  compact?: boolean;
+  showProjectActions?: boolean;
+  prove?: CanvasSessionActionHandler;
   /** The session the project switcher marks as current; null where a host owns navigation. */
   sessionId?: string | null;
   /** The prompt's placement control, when this view lets the reader move the prompt. */
@@ -49,7 +50,7 @@ export interface CanvasTopChromeProps {
 }
 
 /** Desktop and phone each mount their own controls and measure the space they occupy. */
-export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, setSurface, collapsed, roster, share, inviteMenu, boardMenu, onExitToLibrary, notice, health, actions, commands, secondaryActions, compact = false, sessionId, promptControl }: CanvasTopChromeProps) {
+export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, setSurface, collapsed, roster, share, inviteMenu, boardMenu, onExitToLibrary, notice, health, actions, commands, secondaryActions, showProjectActions, prove, sessionId, promptControl }: CanvasTopChromeProps) {
   const phaseValue = useCanvasPhase();
   // The Room says it in its scene (its sign station); everywhere else the chrome does.
   const pathInChrome = !useCanvasSurfaceDefinition().phasePathInScene;
@@ -92,15 +93,15 @@ export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, s
           `--canvas-top-chrome-space` covers both. A phone has its own chrome above, and
           exactly one of the two is handed the ref and the status pieces. */}
       {!phoneViewport && <div ref={topChromeRef} className={headerStyles.region}>
-        <StudioHeader key={String(compact)} initiallyExpanded={!compact}
-          breadcrumb={<StudioBreadcrumb title={title} {...(onExitToLibrary ? { onExit: onExitToLibrary } : {})} {...(sessionId ? { switcher: <ProjectSwitcher title={title} currentId={sessionId} /> } : {})} />}
+        <StudioHeader persistence={sessionId ? <StudioPersistence /> : undefined}
+          breadcrumb={<StudioBreadcrumb title={title} {...(onExitToLibrary ? { onExit: onExitToLibrary } : {})} {...(sessionId ? { switcher: <ProjectSwitcher title={title} currentId={sessionId} showProjectActions={showProjectActions ?? false} /> } : {})} />}
           actions={actions}
           tools={<>
-            <StageToolbar phase={phase} surface={surface} setSurface={setSurface} collapsed={collapsed} promptControl={promptControl} />
+            <StageToolbar phase={phase} surface={surface} setSurface={setSurface} collapsed={collapsed} promptControl={promptControl} prove={prove} />
             {secondaryActions}
             {commands}
           </>}
-          phase={canvasChromeShows('surfaces', collapsed) && <>
+          phase={<>
             <PhaseStepper phase={phase} onPhaseChange={setPhase} />
             {pathInChrome && <PhaseNextStep />}
           </>}

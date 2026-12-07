@@ -1,5 +1,7 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
 import Link from 'next/link';
+import { useState } from 'react';
+import { CanvasAppPanel } from '@/components/apps/CanvasAppPanel';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import { useNewCanvas } from '@/components/navigation/useNewCanvas';
@@ -11,6 +13,7 @@ import styles from '../styles/studioHeader.module.css';
 export interface ProjectSwitcherProps {
   title: string;
   currentId: string;
+  showProjectActions?: boolean;
 }
 
 /** How many boards the menu lists; the library holds the rest. */
@@ -39,13 +42,19 @@ function SwitcherList({ currentId, close }: { currentId: string; close: () => vo
 }
 
 /** The session's name, as the way to another of your apps. */
-export function ProjectSwitcher({ title, currentId }: ProjectSwitcherProps) {
+export function ProjectSwitcher({ title, currentId, showProjectActions }: ProjectSwitcherProps) {
   const t = useTranslations('creationCanvas.studioHeader');
-  return <StudioPopover
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  return <StudioPopover dismissible={!drawerOpen}
     label={t('projectSwitcher', { title })}
     align="start"
     trigger={<><strong className={styles.title} aria-current="page">{title}</strong><Icon name="chevron-down" size={13} /></>}
   >
-    {(close) => <SwitcherList currentId={currentId} close={close} />}
+    {(close) => <>
+      <SwitcherList currentId={currentId} close={close} />
+      {showProjectActions && (
+        <CanvasAppPanel sessionId={currentId} onOpenChange={(open) => { setDrawerOpen(open); if (!open) close(); }} />
+      )}
+    </>}
   </StudioPopover>;
 }

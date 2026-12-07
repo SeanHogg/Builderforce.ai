@@ -80,7 +80,7 @@ export interface CanvasBoardMenuBodyProps {
     onZoomIn: () => void;
     onZoomOut: () => void;
     /** Fit, or — while a scene is up — reset that scene's camera. */
-    onFit: () => void;
+    onFit?: () => void;
     onArrange: () => void;
     minimapOpen: boolean;
     onToggleMinimap: () => void;
@@ -150,7 +150,7 @@ export function CanvasBoardMenuBody({
     <div className={styles.moreMenuTools} role="group" aria-label={t('canvasViewControls')}>
       <button type="button" className={styles.sessionActionButton} onClick={view.onZoomIn} aria-label={t('zoomIn')} title={t('zoomIn')}><ZoomInIcon /></button>
       <button type="button" className={styles.sessionActionButton} onClick={view.onZoomOut} aria-label={t('zoomOut')} title={t('zoomOut')}><ZoomOutIcon /></button>
-      <button type="button" className={styles.sessionActionButton} onClick={view.onFit} aria-label={threeD ? tCommands('threeD.reset') : t('fitCanvas')} title={threeD ? tCommands('threeD.reset') : t('fitCanvas')}>{threeD ? <ResetViewIcon /> : <FitViewIcon />}</button>
+      {view.onFit && <button type="button" className={styles.sessionActionButton} onClick={view.onFit} aria-label={threeD ? tCommands('threeD.reset') : t('fitCanvas')} title={threeD ? tCommands('threeD.reset') : t('fitCanvas')}>{threeD ? <ResetViewIcon /> : <FitViewIcon />}</button>}
       <button type="button" className={styles.sessionActionButton} onClick={view.onArrange} aria-label={t('arrangeObjects')} title={t('arrangeObjects')}><CleanLayoutIcon /></button>
       {/* WHAT THE BOARD ALONE HAS — see `showsBoard` above. */}
       {showsBoard && <>

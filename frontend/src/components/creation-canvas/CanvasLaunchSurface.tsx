@@ -45,7 +45,7 @@ const TELL_KINDS = ['socialPost', 'socialCampaign', 'emailCampaign'] as const;
  *   3. Sell       — `SellInMarketplace` for the first sellable object on the board.
  *   4. Tell people — the board's posts and campaigns, and `CanvasSocialPanel`.
  *
- * The door stays: every row of `CanvasMakeItReal` keeps working, so nothing moved.
+ * Reach keeps the release and proof steps together in the phase surface.
  */
 export function CanvasLaunchSurface({ nodes, doors, onExit }: CanvasLaunchSurfaceProps) {
   const t = useTranslations('creationCanvas.launch');
