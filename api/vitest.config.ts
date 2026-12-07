@@ -29,7 +29,9 @@ const API_ROOT = fileURLToPath(new URL('.', import.meta.url));
 // which the API never installs).
 // `documents` runs in the documents Worker's own suite (`documents/vitest.config.ts`): its libraries (pdf-lib, pptxgenjs)
 // are not this install's, which no longer carries them.
-const TESTED_BY_THEIR_HOST = new Set(['knowledge-graph-view', 'run-delta', 'documents']);
+// `agent-world` draws DOM: its view tests run under jsdom, which only the frontend install carries, so they run in the
+// frontend's guards leg (`pnpm --dir ../packages/agent-world run test`).
+const TESTED_BY_THEIR_HOST = new Set(['knowledge-graph-view', 'run-delta', 'documents', 'agent-world']);
 const sourcePackageTests = sourcePackageRoots(REPO_ROOT)
   .filter((root) => !TESTED_BY_THEIR_HOST.has(path.basename(path.dirname(root))))
   .map(

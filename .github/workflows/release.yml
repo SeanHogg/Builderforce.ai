@@ -1551,6 +1551,7 @@ jobs:
               "pnpm --dir ../packages/brain-ui run test"
               "pnpm --dir ../packages/knowledge-graph-view run test"
               "pnpm --dir ../packages/knowledge-browser run test"
+              "pnpm --dir ../packages/agent-world run test"
               "pnpm run check"
           # The marketing release gate (docs/specs/reach.md › Design — Marketing claims review process): the Claim-to-Proof
           # register's evidence, freshness and catalog-key contract, and the blog locale
