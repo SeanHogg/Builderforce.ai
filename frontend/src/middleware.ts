@@ -29,8 +29,8 @@ import { LOCAL_WORK_ROUTE, localWorkRouteLocale } from '@/lib/localFirst/localWo
 // Cross-origin isolation for Canvas Builder workspaces: it is what gives the
 // in-browser WASM runtimes (onnxruntime-web) SharedArrayBuffer and their threads.
 // public/_headers + next.config.js set it for static/prerendered routes, but
-// @cloudflare/next-on-pages applies _headers ONLY to static assets and does NOT
-// reliably emit next.config headers() for dynamically-rendered (SSR) routes, so
+// the Workers assets layer applies _headers ONLY to static assets, and OpenNext does
+// NOT reliably emit next.config headers() for dynamically-rendered (SSR) routes, so
 // the SSR canvas and Studio project routes get it here. Scoped on purpose:
 // blanket credentialless on /embed/* or auth-popup routes can break
 // credentialed cross-origin frames. The preview itself runs on
@@ -232,8 +232,8 @@ async function route(request: NextRequest): Promise<NextResponse> {
   // answers true ONLY for a single-segment, dot-free, non-underscore path that
   // no route and no public destination claims; everything else falls straight
   // through to the rules below. The rewrite target has two segments and no
-  // matching directory, so next-on-pages serves its own not-found — the same
-  // branded body, with a real 404.
+  // matching directory, so Next's router serves its own not-found (OpenNext runs
+  // that same router) — the same branded body, with a real 404.
   if (isUnknownRootSlug(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = NOT_FOUND_REWRITE_PATH;

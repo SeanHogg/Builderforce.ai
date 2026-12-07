@@ -10,8 +10,6 @@ import { Icon } from '@/components/ui/Icon';
 import { REFERENCE_DOMAINS, REFERENCE_FOUNDATIONS } from '@/lib/publicDestinations';
 import styles from './AboutPage.module.css';
 
-export const runtime = 'edge';
-
 type PromiseCopy = { title: string; description: string };
 type PrincipleCopy = { title: string; description: string };
 

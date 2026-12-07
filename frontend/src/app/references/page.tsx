@@ -11,8 +11,6 @@ import ReferencesClient from '@/app/references/ReferencesClient';
  * private data, so there is no `metadata` export and nothing here for a crawler;
  * logged-out visitors get the route teaser from middleware.
  */
-export const runtime = 'edge';
-
 export default async function ReferencesPage() {
   const t = await getTranslations('references');
   return (

@@ -3,9 +3,6 @@ import { getTranslations } from 'next-intl/server';
 import { pageMetadata } from '@/lib/seo';
 import { TemplateGallery } from '@/components/templates/TemplateGallery';
 
-// Non-static route under @cloudflare/next-on-pages — the build fails without it.
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('templates');
   return pageMetadata({ title: t('title'), description: t('subtitle'), path: '/templates' });

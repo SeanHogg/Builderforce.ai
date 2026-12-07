@@ -4,9 +4,8 @@ import PageContainer from '@/components/PageContainer';
 import { ReferenceCard } from '@/components/references/ReferenceCard';
 import { getSharedReferences } from '@/lib/referencesApi';
 
-// Dynamic on the Edge Runtime — the token is resolved per request, and a revoked
-// link must stop working immediately, which any caching would delay.
-export const runtime = 'edge';
+// The token is a revocable credential: never serve a cached render of it.
+export const dynamic = 'force-dynamic';
 
 /**
  * `noindex`, deliberately and non-negotiably.

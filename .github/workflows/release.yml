@@ -619,7 +619,7 @@ jobs:
         if: ${{ needs.build-frontend.result == 'success' }}
         with:
           name: frontend-output
-          path: frontend/.vercel/output/static
+          path: frontend/.open-next
       - name: Install browser test runtime
         working-directory: qa-e2e
         run: |
@@ -644,7 +644,8 @@ jobs:
           BF_OFFLINE_WEB_URL: http://127.0.0.1:8788
         run: |
           pnpm --dir frontend install --frozen-lockfile
-          (cd frontend && pnpm dlx wrangler@4.87.0 dev --local --no-bundle --port 8788) > "$RUNNER_TEMP/offline-wrangler.log" 2>&1 &
+          smoke_sha="offline-smoke-${GITHUB_SHA}"
+          (cd frontend && pnpm exec wrangler dev --local --port 8788 --var "GIT_SHA:${smoke_sha}") > "$RUNNER_TEMP/offline-wrangler.log" 2>&1 &
           worker=$!
           trap 'kill "$worker" 2>/dev/null || true' EXIT
           if ! curl --silent --show-error --fail --retry 30 --retry-connrefused --retry-delay 2 \
@@ -652,6 +653,20 @@ jobs:
             cat "$RUNNER_TEMP/offline-wrangler.log"
             exit 1
           fi
+          # Smoke the built Worker itself: the middleware's 404 rewrite (NOT_FOUND_REWRITE_PATH) and /health.
+          smoke_fail() {
+            echo "::error::offline smoke failed: $1"
+            cat "$RUNNER_TEMP/offline-wrangler.log"
+            exit 1
+          }
+          for unknown in /some-unknown-slug-zz9/x /zz9-unknown-slug; do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --header 'X-Forwarded-Proto: https' "$BF_OFFLINE_WEB_URL$unknown")"
+            [ "$status" = "404" ] || smoke_fail "GET $unknown returned $status, expected 404 (middleware not-found rewrite)"
+          done
+          health_status="$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' --header 'X-Forwarded-Proto: https' "$BF_OFFLINE_WEB_URL/health")"
+          [ "$health_status" = "200" ] || smoke_fail "GET /health returned $health_status, expected 200"
+          health_commit="$(node -e "process.stdout.write(String(JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8')).commit))" "$RUNNER_TEMP/health.json")"
+          [ "$health_commit" = "$smoke_sha" ] || smoke_fail "/health commit is '$health_commit', expected '$smoke_sha' (the --var GIT_SHA passed to wrangler dev)"
           pnpm --dir qa-e2e exec playwright test --config playwright.offline.config.ts web-offline-work.spec.ts
       - name: Upload offline acceptance traces and report
         if: ${{ failure() }}
@@ -1629,9 +1644,9 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         env:
-          # Vercel's artifact collection exceeded Node's default ~4 GiB heap
-          # after building the 90-route frontend, and 6 GiB was later exceeded too
-          # ("Reached heap limit", `vercel build`). This job runs a single Node
+          # The frontend build (Next, then OpenNext's bundling of every route) exceeded
+          # Node's default ~4 GiB heap on the 90-route frontend, and 6 GiB was later
+          # exceeded too ("Reached heap limit"). This job runs a single Node
           # process tree on a public-repo ubuntu-latest runner (16 GiB), so a
           # 12 GiB old-space ceiling leaves headroom for the OS and Next's workers.
           NODE_OPTIONS: --max-old-space-size=12288
@@ -1640,20 +1655,29 @@ jobs:
           NEXT_SKIP_BUILD_CHECKS: '1'
         run: |
           pnpm install --frozen-lockfile
-          # next-on-pages' chunk dedup is patched (frontend/patches/@cloudflare__next-on-pages@1.13.16.patch).
-          # Upstream rebuilt each edge-function file as a new string once per shared chunk (~250s). The patch runs
-          # the SAME replace-last-occurrence steps on a Buffer edited in place, and logs `[nop-patch]` lines. It
-          # replays the first 5 functions (all with NOP_PATCH_VERIFY=1) through upstream's code and fails on a
-          # difference. An earlier offset-splice patch was reverted: it could not be byte-identical.
+          # `opennextjs-cloudflare build` (next build + OpenNext bundling), then the asset prune, the service-worker
+          # stamp, a wrangler dry-run bundle and the worker-size budget (frontend/package.json cf-build).
           pnpm run cf-build
 
-      # Exactly what wrangler.toml deploys: the worker (`_worker.js/`) and the static
-      # assets beside it. Hidden files included — `.assetsignore` is what keeps the
-      # worker bundle from being uploaded as public assets.
+      # Exactly what wrangler.toml deploys: the worker (`.open-next/worker.js` and the modules it imports)
+      # and the static assets (`.open-next/assets`). Hidden files included — OpenNext keeps build
+      # internals under `.open-next/.build`, which the worker imports.
       - uses: actions/upload-artifact@v4
         with:
           name: frontend-output
-          path: frontend/.vercel/output/static
+          path: frontend/.open-next
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # The exact bundle `cf-build:bundle` produced and `check-worker-size` measured (wrangler's dry-run
+      # output of `.open-next/worker.js` plus everything it imports). The deploy job uploads THIS with
+      # `--no-bundle`, so what ships is byte-for-byte what the size budget checked, bundled by the
+      # lockfile's wrangler — not re-bundled by whatever wrangler the deploy job happens to install.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-worker-bundle
+          path: frontend/.wrangler/bundle
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
@@ -1711,13 +1735,17 @@ jobs:
         with:
           node-version: 24
 
-      - name: Install Wrangler
-        run: npm install --global wrangler
-
+      # Static assets (`.open-next/assets`) — the Worker itself ships from the bundle below.
       - uses: actions/download-artifact@v4
         with:
           name: frontend-output
-          path: frontend/.vercel/output/static
+          path: frontend/.open-next
+
+      # wrangler's own dry-run bundle of `.open-next/worker.js`, the very files `check-worker-size` measured.
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-worker-bundle
+          path: frontend/.wrangler/bundle
 
       # See deploy-api: nothing newer may be live already.
       - name: Refuse to roll the frontend back
@@ -1732,7 +1760,16 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         # GIT_SHA → the frontend's GET /health `commit` (see deploy-api).
-        run: wrangler deploy --no-bundle --var "GIT_SHA:${{ github.sha }}"
+        # Uploads the pre-bundled worker (`--no-bundle`, entry given explicitly because wrangler.toml's `main` is the
+        # unbundled `.open-next/worker.js`; wrangler finds the bundle's sibling modules next to the entry). Wrangler is
+        # PINNED to the version in frontend/pnpm-lock.yaml, so deploy uses the same wrangler that built and measured the
+        # bundle. No `opennextjs-cloudflare deploy` — that only adds the incremental-cache upload, and
+        # open-next.config.ts configures no cache.
+        run: |
+          test -f .wrangler/bundle/worker.js || { echo "::error::frontend-worker-bundle has no worker.js entry"; ls -la .wrangler/bundle; exit 1; }
+          WRANGLER_VERSION="$(grep -m1 -oE '^  wrangler@[0-9]+\.[0-9]+\.[0-9]+:' pnpm-lock.yaml | sed -E 's/^  wrangler@//; s/:$//')"
+          test -n "$WRANGLER_VERSION" || { echo "::error::no wrangler version in frontend/pnpm-lock.yaml"; exit 1; }
+          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --no-bundle .wrangler/bundle/worker.js --var "GIT_SHA:${{ github.sha }}"
 
   # The advisory post-deploy Playwright suite (REL-03) is its own workflow, qa-e2e.yml, started by this
   # workflow's completion. It used to be a job here and held the run (and the next push) open for ~11 minutes.

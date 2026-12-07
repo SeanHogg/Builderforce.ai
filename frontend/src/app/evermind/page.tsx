@@ -12,8 +12,6 @@ import { pageMetadata } from '@/lib/seo';
 import { EVERMIND } from '@/lib/content/brand';
 import { Icon } from '@/components/ui/Icon';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('evermind.seo');
   return pageMetadata({

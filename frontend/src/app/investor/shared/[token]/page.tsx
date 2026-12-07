@@ -1,5 +1,8 @@
 import { InvestorGrantView } from '@/components/investor/InvestorGrantView';
 
+// The token is a revocable credential: never serve a cached render of it.
+export const dynamic = 'force-dynamic';
+
 /**
  * `/investor/shared/<token>` — where a fund opens a COMPANY it was invited to (IN-2).
  *
@@ -15,11 +18,7 @@ import { InvestorGrantView } from '@/components/investor/InvestorGrantView';
  * own, the watermark — is enforced server-side in `companyInvestorAccess.ts` and,
  * under it, in the same `dataRoomSharing.ts` resolve a room link flows through.
  * So this page can only ever show what the token actually opens.
- *
- * `runtime = 'edge'` because this route is not static.
  */
-export const runtime = 'edge';
-
 export default async function InvestorGrantPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   return <InvestorGrantView token={token} />;

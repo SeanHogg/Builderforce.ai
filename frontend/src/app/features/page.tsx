@@ -18,8 +18,6 @@ import MethodologySection from '@/components/marketing/MethodologySection';
 import RelatedArticles from '@/components/blog/RelatedArticles';
 import { Icon } from '@/components/ui/Icon';
 
-export const runtime = 'edge';
-
 /**
  * `/features` — the marketing surface, and a PROJECTION of the registry
  * (PRD 21 §11.10.3).

@@ -2,8 +2,6 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import SalesHubClient from '@/components/sales/SalesHubClient';
 
-export const runtime = 'edge';
-
 export const metadata: Metadata = {
   title: 'Sales Hub',
   description: 'Referral links, leads, reports, payouts, inbox and the sales kit — the associate hub.',

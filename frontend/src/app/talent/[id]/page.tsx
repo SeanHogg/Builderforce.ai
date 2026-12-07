@@ -5,8 +5,6 @@ import { BRAND } from '@/lib/content/brand';
 import { publicApiGet } from '@/lib/publicApi';
 import TalentDetailClient from './TalentDetailClient';
 
-export const runtime = 'edge';
-
 interface PublicFreelancer {
   userId: string; displayName?: string | null; headline?: string | null; discipline?: string | null;
   bio?: string | null; skills?: string[] | null; visibility?: string; rating?: number | null; ratingCount?: number;

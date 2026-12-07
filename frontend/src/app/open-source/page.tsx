@@ -15,11 +15,9 @@ import { openSourceIndexSchema } from '@/lib/openSourceSchema';
  * Every package card is a projection of `OPEN_SOURCE_PACKAGES`; every word is
  * the `openSource` catalog. The page is a Server Component; the related-reading
  * cards and the closing ask are the shared marketing primitives
- * (`RelatedArticles`, `CreationCtaSection`). Edge runtime because
+ * (`RelatedArticles`, `CreationCtaSection`). Rendered per request because
  * `getTranslations()` reads the locale cookie.
  */
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('openSource.seo');
   return pageMetadata({

@@ -4,8 +4,6 @@ import { redirect } from 'next/navigation';
 // as its "Gigs" category — this standalone route now just forwards there, covering old
 // bookmarks and in-app links that haven't been repointed. In-app nav links point
 // straight at /marketplace?category=gigs.
-export const runtime = 'edge';
-
 export default function FreelancerGigsPage() {
   redirect('/marketplace?category=gigs');
 }

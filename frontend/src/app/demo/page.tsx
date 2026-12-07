@@ -7,8 +7,6 @@ import { DemoShowcase } from '@/components/demo/DemoShowcase';
 import { pageMetadata } from '@/lib/seo';
 import { BRAND } from '@/lib/content/brand';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('marketingDeck.seo');
   return pageMetadata({

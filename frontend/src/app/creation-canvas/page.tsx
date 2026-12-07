@@ -4,8 +4,6 @@ import Link from 'next/link';
 import { pageMetadata } from '@/lib/seo';
 import RelatedArticles from '@/components/blog/RelatedArticles';
 
-export const runtime = 'edge';
-
 export const metadata: Metadata = pageMetadata({
   title: 'Creation Canvas — Turn Any Idea Into Something Real',
   description: 'One visual workspace where your team and AI agents design, build, review, and deliver websites, workflows, models, data stories, and products.',

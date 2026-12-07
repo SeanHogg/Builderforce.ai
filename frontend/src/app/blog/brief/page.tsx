@@ -6,9 +6,6 @@ import { getLatestBrief } from '@/lib/aiBriefApi';
 import { recordedFailure } from '@/lib/reportError';
 import { pageMetadata } from '@/lib/seo';
 
-// next-on-pages requires every non-static route to opt into the Edge Runtime.
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('aiBrief.seo');
   return pageMetadata({

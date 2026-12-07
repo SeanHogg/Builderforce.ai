@@ -12,8 +12,6 @@ import { routeTeaserMetadata } from '@/lib/routeTeaserMetadata';
  * workspace), but the URL is a named destination the sitemap submits, so its head is the
  * destination's — see `routeTeaserMetadata`.
  */
-export const runtime = 'edge';
-
 export async function generateMetadata() {
   return routeTeaserMetadata('/career');
 }

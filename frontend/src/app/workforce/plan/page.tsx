@@ -12,9 +12,6 @@ import PageContainer from '@/components/PageContainer';
 import { RoleGate } from '@/components/RoleGate';
 import { WorkforcePlanView } from '@/components/workforce/WorkforcePlanView';
 
-// getTranslations reads the locale cookie, which makes the route per-request.
-export const runtime = 'edge';
-
 export default async function WorkforcePlanPage() {
   const t = await getTranslations('workforcePlan');
 

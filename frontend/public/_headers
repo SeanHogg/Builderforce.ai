@@ -1,7 +1,7 @@
 # Cloudflare Workers static-asset headers.
 #
-# `next.config.js` headers() are honoured by `next dev`, but @cloudflare/next-on-pages
-# does NOT reliably emit them for the deployed worker/assets. Without these the
+# `next.config.js` headers() are honoured by `next dev`, but OpenNext does
+# NOT emit them for the static assets the Worker serves. Without these the
 # Canvas Builder document is not cross-origin isolated, so `self.crossOriginIsolated` is
 # false and the in-page WASM runtimes (onnxruntime-web) lose SharedArrayBuffer and
 # their threads. The app runtime itself (BuilderForce WebContainers) does NOT need
@@ -12,7 +12,7 @@
 # Keep this in sync with next.config.js headers().
 #
 # NOTE: this file (and next.config headers()) only reliably cover STATIC /
-# prerendered routes under next-on-pages. Dynamically-rendered Canvas routes are
+# prerendered routes served by the assets layer. Dynamically-rendered Canvas routes are
 # SSR, so _headers does not apply to them — their COOP/COEP are set
 # in src/middleware.ts (withCoi). Keep all three in sync.
 #

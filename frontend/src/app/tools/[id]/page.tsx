@@ -5,8 +5,6 @@ import { pageMetadata } from '@/lib/seo';
 import { routeMarketingSchema } from '@/lib/structured-data';
 import ToolReferenceClient from './ToolReferenceClient';
 
-export const runtime = 'edge';
-
 const ACRONYMS: Record<string, string> = { dora: 'DORA', ai: 'AI', cobit: 'COBIT' };
 function humanize(id: string): string {
   return id.split('-').map((w) => ACRONYMS[w] ?? (w.charAt(0).toUpperCase() + w.slice(1))).join(' ');

@@ -1,8 +1,6 @@
 import { routeTeaserMetadata } from '@/lib/routeTeaserMetadata';
 import { MyLlmsContent } from '@/components/settings/MyLlmsContent';
 
-export const runtime = 'edge';
-
 /**
  * SERVER route entry. The interactive part is the client component below;
  * this module only names it, so a `'use client'` here put the route's own

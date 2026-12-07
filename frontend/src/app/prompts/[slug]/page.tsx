@@ -22,8 +22,6 @@ import PromptUseActions from './PromptUseActions';
  * worse than the static branded one. See `lib/seo.ts`. The per-entity card is
  * complete per-entity METADATA plus JSON-LD over one static branded image.
  */
-export const runtime = 'edge';
-
 const page = makePublicDetailPage({
   namespace: 'promptDetail',
   load: getPublicPrompt,

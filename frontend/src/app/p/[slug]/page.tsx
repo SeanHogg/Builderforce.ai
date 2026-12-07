@@ -10,12 +10,7 @@ import { PollJoin } from '@/components/facilitation/PollJoin';
  * Unauthenticated by construction. A poll is answered by whoever is in the room — that
  * is the entire point of the primitive — so the slug is the credential and the row it
  * resolves to reports which tenant it belongs to.
- *
- * `runtime = 'edge'` because this route is not static; without it `next-on-pages`
- * refuses the build.
  */
-export const runtime = 'edge';
-
 export default async function PublicPollPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   return <PollJoin slug={slug} />;

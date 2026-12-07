@@ -18,9 +18,6 @@ import { getTranslations } from 'next-intl/server';
 import PageContainer from '@/components/PageContainer';
 import PersonaSelector from '@/components/settings/PersonaSelector';
 
-// getTranslations reads the locale cookie, which makes the route per-request.
-export const runtime = 'edge';
-
 export default async function ViewpointSettingsPage() {
   const t = await getTranslations('personaLens');
   return (

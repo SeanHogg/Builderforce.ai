@@ -7,8 +7,6 @@ import CanvasLibraryClient from './CanvasLibraryClient';
  * module cannot. A page, not a layout: every board under `/create/*` would
  * otherwise inherit this canonical. See `routeTeaserMetadata`.
  */
-export const runtime = 'edge';
-
 export async function generateMetadata() {
   return routeTeaserMetadata('/create');
 }

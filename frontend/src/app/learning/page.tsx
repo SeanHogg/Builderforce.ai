@@ -2,8 +2,6 @@ import { pageMetadata } from '@/lib/seo';
 import { LearningView } from '@/components/learning/LearningView';
 import PageContainer from '@/components/PageContainer';
 
-export const runtime = 'edge';
-
 export const metadata = pageMetadata({
   title: 'Learning',
   description:

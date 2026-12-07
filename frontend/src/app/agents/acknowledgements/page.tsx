@@ -6,8 +6,6 @@ import ProsePage from '../ProsePage';
 import { BRAND } from '@/lib/content/brand';
 import { pageMetadata } from '@/lib/seo';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('agents.acknowledgements');
   return pageMetadata({ title: t('metaTitle'), description: t('metaDescription'), path: '/agents/acknowledgements' });

@@ -4,8 +4,6 @@ import { getTranslations } from 'next-intl/server';
 import { pageMetadata } from '@/lib/seo';
 import PersonProfileClient from '@/components/people/PersonProfileClient';
 
-export const runtime = 'edge';
-
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const t = await getTranslations('personProfile');

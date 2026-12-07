@@ -22,8 +22,6 @@ import { BRAND } from '@/lib/content/brand';
  * invisible to search is a product nobody finds); the launch surface itself is a
  * client island, because running a stranger's creation is interactive by nature.
  */
-export const runtime = 'edge';
-
 async function loadListing(slug: string): Promise<CreationListing | null> {
   const body = await publicApiGet<{ listing?: CreationListing }>(
     `/api/listings/${encodeURIComponent(slug)}`,

@@ -5,9 +5,6 @@
  */
 import { retiredRoute } from '@/lib/routing/retiredRoute';
 
-// Reading the incoming query string makes this route per-request.
-export const runtime = 'edge';
-
 export default retiredRoute(({ project }) => {
   const params = new URLSearchParams({ tab: 'tasks' });
   if (project) params.set('project', project);

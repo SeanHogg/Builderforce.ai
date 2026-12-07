@@ -5,6 +5,7 @@ import {
   APP_ROUTE_SEGMENTS,
   BURNRATE_DOMAIN_SEGMENTS,
   isUnknownRootSlug,
+  NOT_FOUND_REWRITE_PATH,
 } from './rootRoutes';
 import { REFERENCE_DESTINATIONS } from './publicDestinations';
 
@@ -51,5 +52,13 @@ describe('root route matrix', () => {
   it('reports a genuinely unknown root slug', () => {
     expect(isUnknownRootSlug('/does-not-exist-xyz')).toBe(true);
     expect(isUnknownRootSlug('/hired-video')).toBe(true);
+  });
+
+  it('regression: the 404 rewrite target is a two-segment path whose first segment is no route directory (the Next not-found page, on OpenNext too)', () => {
+    const segments = NOT_FOUND_REWRITE_PATH.split('/').filter(Boolean);
+    expect(segments).toHaveLength(2);
+    expect(isUnknownRootSlug(NOT_FOUND_REWRITE_PATH)).toBe(false);
+    const dirs = readdirSync(join(__dirname, '../app'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+    expect(dirs).not.toContain(segments[0]);
   });
 });

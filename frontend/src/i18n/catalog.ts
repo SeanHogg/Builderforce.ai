@@ -1,7 +1,7 @@
 import { fetchPublishedAsset } from '@/infrastructure/http/publishedAsset';
 import { getOrSetClientCached } from '@/infrastructure/http/readThrough';
 import { DEFAULT_LOCALE, type Locale } from './config';
-// `undefined` in the edge server build, which aliases this file to `./unbundledCatalog`.
+// `undefined` in the Node server build, which aliases this file to `./unbundledCatalog`.
 import enMessages from './messages/en.json';
 
 /**
@@ -26,13 +26,15 @@ import enMessages from './messages/en.json';
  * a network hop in front of the first paint to save a file that every render needs
  * anyway would be a bad trade.
  *
- * ── THE EDGE SERVER READS THE DEFAULT CATALOG TOO ───────────────────────────
+ * ── THE SERVER READS THE DEFAULT CATALOG TOO ────────────────────────────────
+ * (Under OpenNext every ROUTE runs on Node.js, `nextRuntime === 'nodejs'`; that is the compile
+ * the alias below applies to. Middleware, the only edge compile, never imports the catalog.)
  * On Cloudflare the import was ~0.5 MiB of the Worker's 10 MiB compressed ceiling
- * (the largest single module in it), so the edge server build aliases
+ * (the largest single module in it), so the Node server build aliases
  * `./messages/en.json` to an empty stand-in (`./unbundledCatalog`, wired in
  * `next.config.js`) and reads the
  * published `en.json` through the ASSETS binding instead — once per route per
- * isolate (next-on-pages gives every route its own `globalThis`), by
+ * isolate (a route compiled for the edge gets its own `globalThis`), by
  * {@link primeDefaultCatalog}. The root layout awaits it, so everything rendered
  * inside the layout (client components' SSR, `LocaleProvider` first of all) can
  * read it synchronously through {@link defaultCatalog}, which answers from the

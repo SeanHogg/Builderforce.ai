@@ -16,8 +16,6 @@ import type { CustomSvg, IconSpec } from '../BrandIcon';
 import { LUCIDE } from '../lucideIcons';
 import { pageMetadata } from '@/lib/seo';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('agents.integrationsPage');
   return pageMetadata({ title: t('metaTitle'), description: t('metaDescription'), path: '/agents/integrations' });

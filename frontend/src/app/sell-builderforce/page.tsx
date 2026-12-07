@@ -9,8 +9,6 @@ import { pageMetadata } from '@/lib/seo';
 import styles from './sell-builderforce.module.css';
 import { signInHref } from '@/lib/auth';
 
-export const runtime = 'edge';
-
 /**
  * `/sell-builderforce` — the referral and sales-associate programme.
  *

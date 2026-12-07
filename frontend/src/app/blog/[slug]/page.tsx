@@ -7,8 +7,6 @@ import { pageMetadata } from '@/lib/seo';
 import { requestOrigin } from '@/i18n/requestOrigin';
 import BlogPostClient from './BlogPostClient';
 
-export const runtime = 'edge';
-
 export async function generateMetadata({
   params,
 }: {

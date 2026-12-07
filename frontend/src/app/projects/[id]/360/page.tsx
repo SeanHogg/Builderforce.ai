@@ -1,8 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { ProjectAnalyticsPanel } from '@/components/project360/ProjectAnalyticsPanel';
 
-export const runtime = 'edge';
-
 /**
  * Project 360 / Analytics — the single consolidated Analytics surface
  * (PRD: consolidate Analytics with Diagnostics; the page stays "Analytics",

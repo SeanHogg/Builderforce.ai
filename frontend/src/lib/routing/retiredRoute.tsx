@@ -32,8 +32,8 @@
  * particular one is genuinely gone for good; expensive to discover the other way.
  *
  * A destination FUNCTION reads the query string, which makes the route dynamic —
- * declare `export const runtime = 'edge'` beside it (check:edge-runtime enforces
- * this). A constant destination needs no runtime export: it prerenders.
+ * no declaration is needed (and none may be `runtime = 'edge'`: OpenNext runs Node.js,
+ * `check:edge-runtime` enforces that). A constant destination prerenders.
  */
 import { redirect } from 'next/navigation';
 

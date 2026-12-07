@@ -8,9 +8,6 @@ import { CityTable, SeniorityTable } from '@/components/salary/SalaryTables';
 import { pageMetadata } from '@/lib/seo';
 import { getSalaryCityGuide, money } from '@/lib/salary';
 
-// See /salary — cookie-based locale forces this dynamic, hence the Edge Runtime.
-export const runtime = 'edge';
-
 export async function generateMetadata(
   { params }: { params: Promise<{ role: string; city: string }> },
 ): Promise<Metadata> {

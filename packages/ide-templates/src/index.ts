@@ -19,7 +19,7 @@
  * mapped to a scaffold, so a new modality is one edit or it is nothing.
  *
  * Source-only, zero runtime deps: consumers alias the bare specifier straight at
- * this file (tsconfig `paths` for tsc/wrangler/next-on-pages, `resolve.alias` for
+ * this file (tsconfig `paths` for tsc/wrangler/Next, `resolve.alias` for
  * vitest), exactly as `@builderforce/creation-canvas-contract` already does
  * across the same Worker/Next split.
  */

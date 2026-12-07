@@ -1,19 +1,19 @@
 name = "builderforce-frontend"
-main = ".vercel/output/static/_worker.js/index.js"
+main = ".open-next/worker.js"
 compatibility_date = "2026-03-07"
 compatibility_flags = ["nodejs_compat"]
 
-# next-on-pages builds middleware/functions as separate modules under __next-on-pages-dist__.
-# They must be uploaded with the worker; use no-bundle + find_additional_modules.
-find_additional_modules = true
-base_dir = ".vercel/output/static/_worker.js"
-rules = [
-  { type = "ESModule", globs = ["**/*.js"] },
-]
+# Built by `opennextjs-cloudflare build` (see package.json cf-build). The Worker is OpenNext's
+# `worker.js`, bundled by wrangler at deploy (no `--no-bundle`: OpenNext's server, middleware and
+# routing modules are imported from `.open-next/`, which wrangler resolves and bundles itself).
 
 [assets]
-directory = ".vercel/output/static"
+directory = ".open-next/assets"
 binding = "ASSETS"
+# OpenNext's ensureAssetsConfig requires both explicitly: Next.js serves public files only at
+# their exact path, and any other value would let the asset layer bypass the middleware.
+html_handling = "none"
+not_found_handling = "none"
 # `/` must reach the Worker. With the assets binding, a request whose path has a
 # matching static file is answered by the asset layer and the Worker script is
 # NEVER invoked — and `/` is prerendered to `index.html`. That silently killed

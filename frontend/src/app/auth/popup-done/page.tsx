@@ -1,8 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { ClosePopupWindow } from './ClosePopupWindow';
 
-export const runtime = 'edge';
-
 /**
  * Where a sign-in pop-up lands once its session is stored. The page that opened
  * it has already signed in from that storage write (`AuthProvider` listens), so

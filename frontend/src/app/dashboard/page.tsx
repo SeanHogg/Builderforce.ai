@@ -8,8 +8,6 @@ import DashboardClient from './DashboardClient';
  * module cannot. The sitemap submits this URL from the teaser registry — see
  * `routeTeaserMetadata`.
  */
-export const runtime = 'edge';
-
 export async function generateMetadata() {
   return routeTeaserMetadata('/dashboard');
 }

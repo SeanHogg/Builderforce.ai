@@ -4,8 +4,6 @@ import { StudioProject } from '@/components/studio/StudioProject';
 import { StudioProjectRoute } from '@/components/studio/StudioProjectRoute';
 import { namesProjectChat, studioChatLinkFrom, studioPublishLinkFrom } from '@/lib/studio/studioDeepLink';
 
-export const runtime = 'edge';
-
 type SearchParams = Record<string, string | string[] | undefined>;
 
 export default async function StudioProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<SearchParams> }) {

@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 import { routeTeaserMetadata } from '@/lib/routeTeaserMetadata';
 
-export const runtime = 'edge';
-
 /**
  * The head for every seat, decided on the server. The page below is a client
  * component and cannot export `generateMetadata`; this layout has exactly one

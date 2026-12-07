@@ -17,8 +17,6 @@ import { SkillFolderExportButton } from '@/components/skills/SkillFolderExportBu
  * which is that shape written once; the visual result is unchanged and four new
  * detail pages share it rather than forking it.
  */
-export const runtime = 'edge';
-
 export async function generateMetadata({
   params,
 }: {

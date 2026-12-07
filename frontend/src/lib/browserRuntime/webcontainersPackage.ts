@@ -4,8 +4,8 @@
  *
  * WHY a loader and not a plain `import()` at each call site: a dynamic import is
  * still part of the SERVER build. Webpack emits the package as an async chunk of
- * the edge compilation, and because these call sites sit in the root layout's
- * closure (the canvas run target, the site tools), next-on-pages copied the whole
+ * the server compilation, and because these call sites sit in the root layout's
+ * closure (the canvas run target, the site tools), OpenNext copied the whole
  * runtime — ~0.8 MB of `webcontainers` + `webcontainers-core` + `esbuild-wasm` +
  * `es-module-lexer` — into the Worker, which must stay under Cloudflare's 10 MiB
  * compressed ceiling. None of it can run there: the runtime boots a service worker

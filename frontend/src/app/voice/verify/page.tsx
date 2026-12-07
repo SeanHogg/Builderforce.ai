@@ -4,8 +4,6 @@ import { Suspense } from 'react';
 import { pageMetadata } from '@/lib/seo';
 import VoiceVerifyClient from './VoiceVerifyClient';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('voice.provenance.verifyPage');
   return pageMetadata({

@@ -13,14 +13,9 @@ import { websiteCanonicalUrl, websitePagePath } from '@/lib/websitePagePath';
  * `/`. Unauthenticated by construction: the page is public and the API serves it
  * from its version-token cache. A missing page is a real 404: `middleware.ts`
  * resolves existence BEFORE render (`websitePageGate`) and rewrites to the hard-404
- * route, because a `notFound()` thrown here can stream a 200 on the edge. The
+ * route, because a `notFound()` thrown here can stream a 200. The
  * `notFound()` below is only the fallback for a page that vanishes in between.
- *
- * `runtime = 'edge'` because this route is not static; without it `next-on-pages`
- * refuses the build.
  */
-export const runtime = 'edge';
-
 type Params = { owner: string; path?: string[] };
 
 /** One API read per render: `generateMetadata` and the page share it. */

@@ -2,8 +2,6 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import DeviceBoardClient from './DeviceBoardClient';
 
-export const runtime = 'edge';
-
 /** Someone's own board — never an indexable page. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 

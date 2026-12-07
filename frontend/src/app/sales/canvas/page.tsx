@@ -1,8 +1,6 @@
 import type { Metadata } from 'next';
 import SalesCanvasLauncher from '../SalesCanvasLauncher';
 
-export const runtime = 'edge';
-
 export const metadata: Metadata = {
   title: 'Opening your sales canvas',
   description: 'Provisions the associate workspace and opens the prescriptive sales canvas.',

@@ -12,8 +12,6 @@ import {
   getIntegrationCatalog, integrationCategoryLabelKey, integrationSurfaceLabelKey, leafPageFor, listingPageFor,
 } from '@/lib/integrationCatalog';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('integrationsIndex.seo');
   return pageMetadata({

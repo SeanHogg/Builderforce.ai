@@ -20,13 +20,6 @@ import { AutonomyLens } from '@/components/insights/AutonomyLens';
  * may render a client child, and the child keeps its own directive.
  */
 /**
- * The head is decided per request (the teaser copy is localized, and the locale
- * lives in a cookie), so the route is dynamic and next-on-pages requires the
- * Edge Runtime. `check-edge-runtime.mjs` enforces the pairing.
- */
-export const runtime = 'edge';
-
-/**
  * The signed-out teaser's head, decided on the SERVER.
  *
  * Every authenticated route renders a marketing teaser to a logged-out visitor,

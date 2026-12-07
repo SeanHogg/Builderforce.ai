@@ -1,8 +1,6 @@
 import { pageMetadata } from '@/lib/seo';
 import QualityClient from '@/components/quality/QualityClient';
 
-export const runtime = 'edge';
-
 export const metadata = pageMetadata({
   title: 'Product Quality',
   description:

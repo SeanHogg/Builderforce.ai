@@ -3,8 +3,6 @@ import { SpawnFaq, SpawnGetStarted, SpawnSafety, SpawnSteps } from '@/components
 import { SpawnPricing } from '@/components/spawn/SpawnPricing';
 import styles from '@/components/spawn/spawn.module.css';
 
-export const runtime = 'edge';
-
 /** Spawn's landing page — tap-first: the toy, three steps, the safety badges, the prices, the button. */
 export default function SpawnPage() {
   return (

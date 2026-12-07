@@ -37,7 +37,7 @@ const LEGAL_CURRENT_PATH = '/api/auth/legal/current';
 /**
  * Where each document lives publicly.
  *
- * Under `/legal/` so it inherits that segment's edge runtime and compliance
+ * Under `/legal/` so it inherits that segment's compliance
  * chrome, and so the trust centre's nav is one list rather than two.
  */
 const LEGAL_DOC_ROUTES: Record<LegalDocType, string> = {

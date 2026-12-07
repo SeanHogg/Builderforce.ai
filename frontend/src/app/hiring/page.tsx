@@ -1,8 +1,6 @@
 import { pageMetadata } from '@/lib/seo';
 import HiringClient from '@/components/hiring/HiringClient';
 
-export const runtime = 'edge';
-
 export const metadata = pageMetadata({
   title: 'Hiring',
   description:

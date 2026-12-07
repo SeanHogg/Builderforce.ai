@@ -10,8 +10,6 @@ import { canvasIntentHref } from '@/lib/canvasIntent';
 import styles from './TutorialsPage.module.css';
 import { Icon } from '@/components/ui/Icon';
 
-export const runtime = 'edge';
-
 type TopicCopy = { title: string; summary: string; agent: string; focus: string; outcomes: string[] };
 
 export async function generateMetadata(): Promise<Metadata> {

@@ -11,8 +11,6 @@ import { pageMetadata } from '@/lib/seo';
 import { arenaColumns, COMPARE_ARENAS, COMPARE_PILLAR_ICONS, COMPETITOR_SEO } from '@/lib/content/compare';
 import { Icon } from '@/components/ui/Icon';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('compare.seo');
   return pageMetadata({

@@ -1,7 +1,5 @@
 import { ProjectCanvasRedirect } from './ProjectCanvasRedirect';
 
-export const runtime = 'edge';
-
 /**
  * A Project opens as live context in the user's most recent Creation Session.
  * Administrative project lists/details remain available from /projects.

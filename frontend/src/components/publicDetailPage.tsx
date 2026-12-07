@@ -30,9 +30,9 @@ export interface PublicDetailPageSpec<E> {
  * slug, 404 metadata, JSON-LD, {@link PublicDetailLayout}, back link — and
  * differed only in data, so that shape lives here once.
  *
- * `export const runtime = 'edge'` must stay a literal in each route file (Next
+ * Segment config (`dynamic`, `revalidate`…) must stay a literal in each route file (Next
  * reads it statically), so the route re-exports `generateMetadata`/default from
- * the returned pair and declares its own runtime.
+ * the returned pair and declares its own.
  */
 export function makePublicDetailPage<E>(spec: PublicDetailPageSpec<E>) {
   async function generateMetadata({ params }: Params): Promise<Metadata> {

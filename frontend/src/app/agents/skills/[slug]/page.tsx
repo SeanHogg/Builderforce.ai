@@ -6,8 +6,6 @@ import { getTranslations } from 'next-intl/server';
 import { pageMetadata } from '@/lib/seo';
 import { getSkillBySlug } from '../skillsData';
 
-export const runtime = 'edge';
-
 export async function generateMetadata({
   params,
 }: {

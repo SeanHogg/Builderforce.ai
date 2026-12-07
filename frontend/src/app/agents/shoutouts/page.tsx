@@ -5,8 +5,6 @@ import testimonials from '@/data/agents/testimonials.json';
 import extraTestimonials from '@/data/agents/testimonials-extra.json';
 import ShoutoutsView, { type Testimonial } from './ShoutoutsView';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('agents.shoutouts');
   return pageMetadata({ title: t('metaTitle'), description: t('metaDescription'), path: '/agents/shoutouts' });

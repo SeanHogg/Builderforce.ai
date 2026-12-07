@@ -7,8 +7,6 @@ import { getBrief } from '@/lib/aiBriefApi';
 import { recordedFailure } from '@/lib/reportError';
 import { pageMetadata } from '@/lib/seo';
 
-export const runtime = 'edge';
-
 export async function generateMetadata({ params }: { params: Promise<{ date: string }> }): Promise<Metadata> {
   const { date } = await params;
   const t = await getTranslations('aiBrief.seo');

@@ -16,8 +16,6 @@ import { startMovieStarter } from '@/lib/canvas/startMovieStarter';
 import { canvasKitById, startAppKit } from '@/lib/canvas/startAppKit';
 import { reportStudioFailure } from '@/lib/pendingWork';
 
-export const runtime = 'edge';
-
 /**
  * "Make me a canvas" — and, with `?room=`, the landing point for a SHARED free
  * canvas invite.

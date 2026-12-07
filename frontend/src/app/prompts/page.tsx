@@ -5,8 +5,6 @@ import { pageMetadata } from '@/lib/seo';
 import { routeMarketingSchema } from '@/lib/structured-data';
 import PromptsPageClient from './PromptsPageClient';
 
-export const runtime = 'edge';
-
 export const metadata: Metadata = pageMetadata({
   title: 'Prompt Library — Reusable AI Prompt Templates',
   description:

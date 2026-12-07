@@ -15,8 +15,6 @@ import { AGENT_CAPABILITIES } from '@/lib/content/product';
 import { pageMetadata } from '@/lib/seo';
 import { routeMarketingSchema } from '@/lib/structured-data';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('agents.seo');
   return pageMetadata({

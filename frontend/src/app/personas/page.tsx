@@ -9,8 +9,6 @@ import PersonasClient from './PersonasClient';
  * head, and a layout's canonical would have been inherited by any child that
  * did not. See `routeTeaserMetadata`.
  */
-export const runtime = 'edge';
-
 export async function generateMetadata() {
   return routeTeaserMetadata('/personas');
 }

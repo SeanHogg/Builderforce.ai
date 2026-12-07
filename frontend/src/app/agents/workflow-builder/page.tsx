@@ -7,8 +7,6 @@ import { NODE_KINDS, NODE_GROUPS } from '@/domains/workflow/domain/stepCatalog';
 import { INTEGRATIONS, INTEGRATION_CATEGORIES } from '@/domains/workflow/domain/stepIntegrations';
 import { Icon } from '@/components/ui/Icon';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('agents.workflowBuilder');
   return pageMetadata({

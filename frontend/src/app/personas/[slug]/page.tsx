@@ -22,8 +22,6 @@ import { loadPersonaDetail } from './personaDetail';
  * `lib/seo.ts`. The per-entity card is therefore complete per-entity METADATA
  * plus JSON-LD over one static branded image.
  */
-export const runtime = 'edge';
-
 const page = makePublicDetailPage({
   namespace: 'personaDetail',
   load: loadPersonaDetail,

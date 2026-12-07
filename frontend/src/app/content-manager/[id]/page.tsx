@@ -6,6 +6,4 @@
  */
 import { retiredRoute } from '@/lib/routing/retiredRoute';
 
-export const runtime = 'edge';
-
 export default retiredRoute('/content-manager');

@@ -27,8 +27,6 @@ import { loadSkillDetail } from './skillDetail';
  * complete per-entity METADATA — title, description, canonical, og:type, author,
  * tags — plus JSON-LD, over the one static branded image.
  */
-export const runtime = 'edge';
-
 const page = makePublicDetailPage({
   namespace: 'skillDetail',
   load: loadSkillDetail,

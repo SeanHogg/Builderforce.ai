@@ -41,8 +41,6 @@ import { publishedAgentSchema } from '@/lib/structured-data';
  * METADATA plus JSON-LD (including the real `offers` price) over one static
  * branded image.
  */
-export const runtime = 'edge';
-
 export async function generateMetadata({
   params,
 }: {

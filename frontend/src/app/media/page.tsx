@@ -4,8 +4,6 @@ import { getTranslations } from 'next-intl/server';
 import { MEDIA_KIT } from '@/lib/content/brand';
 import { pageMetadata } from '@/lib/seo';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('media.seo');
   return pageMetadata({

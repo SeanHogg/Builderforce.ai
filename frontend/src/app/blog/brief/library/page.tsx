@@ -5,8 +5,6 @@ import { BRIEF_PATHS } from '@builderforce/ai-brief-contract';
 import BriefLibrary from '@/components/aiBrief/BriefLibrary';
 import { pageMetadata } from '@/lib/seo';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('aiBrief.seo');
   return pageMetadata({

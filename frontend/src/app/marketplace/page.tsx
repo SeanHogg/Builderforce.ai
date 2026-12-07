@@ -6,12 +6,6 @@ import { marketplaceAgentsSchema, talentMarketplaceSchema } from '@/lib/structur
 import { publicApiGet } from '@/lib/publicApi';
 import MarketplacePageClient from './MarketplacePageClient';
 
-// Server-side data fetch (published-agents JSON-LD) must run on the edge runtime
-// under @cloudflare/next-on-pages — same convention as marketplace/[slug]. The
-// previous async layout omitted this, which broke the route in production while
-// the fully-client page rendered fine in dev.
-export const runtime = 'edge';
-
 export const metadata: Metadata = pageMetadata({
   title: 'Workforce Marketplace — Hire, Install & Publish AI Agents, Skills & Personas',
   description:
@@ -36,6 +30,10 @@ async function fetchPublicFreelancers(): Promise<PublicFreelancer[]> {
   const body = await publicApiGet<{ items?: PublicFreelancer[] }>('/api/freelancers?pageSize=48');
   return Array.isArray(body?.items) ? body.items : [];
 }
+
+// Per-request, as it was on the Edge Runtime: the JSON-LD reads the live API, which a build-time prerender
+// would freeze (and would call production from the build machine).
+export const dynamic = 'force-dynamic';
 
 export default async function MarketplacePage() {
   const [agents, freelancers] = await Promise.all([fetchPublishedAgents(), fetchPublicFreelancers()]);

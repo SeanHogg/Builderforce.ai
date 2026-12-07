@@ -27,8 +27,6 @@ import {
   productSectionsCopy,
 } from '@/lib/content/product';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('product.seo');
   return pageMetadata({

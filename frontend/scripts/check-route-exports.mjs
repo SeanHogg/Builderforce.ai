@@ -2,7 +2,7 @@
 /**
  * Route modules export a combination Next.js will actually compile.
  *
- * Sibling of `check-edge-runtime.mjs`, and it exists for the same reason: Next
+ * Sibling of `check-edge-runtime.mjs` (the no-edge guard), and it exists for the same reason: Next
  * enforces rules about what a `page`/`layout`/`route` module may export, and it
  * enforces them in the WEBPACK BUILD — so the cost of breaking one is a red
  * deploy several minutes in, long after typecheck, lint, the guards and vitest

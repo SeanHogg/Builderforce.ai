@@ -12,11 +12,7 @@ import { PublicInvoice } from '@/components/invoice/PublicInvoice';
  * redirects back to this URL with its own parameter appended, and a token in the
  * path would make that return address a second thing to reassemble. The reference
  * on its own authorises nothing.
- *
- * `runtime = 'edge'` because this route is not static.
  */
-export const runtime = 'edge';
-
 export default function InvoicePage() {
   return <PublicInvoice />;
 }

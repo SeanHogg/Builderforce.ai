@@ -6,11 +6,6 @@ import RelatedArticles from '@/components/blog/RelatedArticles';
 import { pageMetadata } from '@/lib/seo';
 import { getSalaryDirectory } from '@/lib/salary';
 
-// Dynamic on the Edge Runtime, same as /compare/[competitor]: `getTranslations()`
-// reads the locale cookie, which forces the route dynamic, and next-on-pages then
-// requires every non-static route to opt in explicitly.
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('salary');
   return pageMetadata({ title: t('index.metaTitle'), description: t('index.metaDescription'), path: '/salary' });

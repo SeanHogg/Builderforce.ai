@@ -6,9 +6,6 @@ import { EmbeddedCapabilities } from '@/components/embedded/EmbeddedCapabilities
 import { pageMetadata } from '@/lib/seo';
 import { routeMarketingSchema } from '@/lib/structured-data';
 
-// Reads the locale cookie via `next-intl/server`, so it is rendered per request.
-export const runtime = 'edge';
-
 /**
  * A reference page that is also the surface it describes (PRD 21 §11.4.5).
  *

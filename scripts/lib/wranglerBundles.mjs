@@ -99,7 +99,7 @@ export function wranglerConfigsIn(dir) {
  */
 export function wranglerBundleProblems({ project, nodes }) {
   // A TypeScript entry only: a `main` that is already a bundle (`frontend/wrangler.toml` →
-  // the Next build's `_worker.js`) was resolved by the toolchain that emitted it.
+  // OpenNext's `.open-next/worker.js`) was resolved by the toolchain that emitted it.
   const configs = wranglerConfigsIn(project.dir).filter(
     (config) =>
       config.main &&

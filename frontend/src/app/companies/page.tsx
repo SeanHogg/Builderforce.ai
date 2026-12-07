@@ -2,8 +2,6 @@ import { pageMetadata } from '@/lib/seo';
 import { EmployersView } from '@/components/employers/EmployersView';
 import PageContainer from '@/components/PageContainer';
 
-export const runtime = 'edge';
-
 export const metadata = pageMetadata({
   title: 'Companies',
   description:

@@ -15,9 +15,6 @@ import { RoleGate } from '@/components/RoleGate';
 import { PersonaLensChip } from '@/components/insights/PersonaLensChip';
 import { LensSnapshotsPanel } from '@/components/insights/LensSnapshotsPanel';
 
-// getTranslations reads the locale cookie, which makes the route per-request.
-export const runtime = 'edge';
-
 export default async function LensSnapshotsHubPage() {
   const t = await getTranslations('lensSnapshots');
 

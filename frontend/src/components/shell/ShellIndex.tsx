@@ -17,7 +17,7 @@
  * boundary. So a statically prerendered page failed the build outright
  * ("useSearchParams() should be wrapped in a suspense boundary at page
  * /freelancer/timecard") — the shell chrome was reading the query with nothing
- * above it to bail into, and every page without `runtime = 'edge'` inherited it.
+ * above it to bail into, and every statically prerendered page inherited it.
  *
  * The split is what fixes it rather than a blanket boundary: only a QUERY group
  * ("which `?tab=` am I on") needs the URL's query, and only that path suspends —

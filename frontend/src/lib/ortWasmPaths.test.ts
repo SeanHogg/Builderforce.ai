@@ -18,7 +18,7 @@ describe('resolveOrtWasmPaths', () => {
   });
 });
 
-describe('ortWasmDecision (strip-worker-assets pass 2)', () => {
+describe('ortWasmDecision (prune-oversize-assets)', () => {
   it('keeps the pinned runtime files, which are under the cap', () => {
     expect(ortWasmDecision('ort-wasm-simd-threaded.jsep.wasm', 21_596_019)).toBe('keep');
     expect(ortWasmDecision('ort-wasm-simd-threaded.wasm', 11_133_407)).toBe('keep');

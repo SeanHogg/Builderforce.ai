@@ -10,7 +10,7 @@
  *       Your Worker exceeded the size limit of 10 MiB. [code: 10027]
  *
  * That arrives roughly eleven minutes into `cf-build` — after `next build`, after
- * `next-on-pages`, after the asset strip — and it names no file, so it tells you that
+ * `opennextjs-cloudflare build`, after the asset prune — and it names no file, so it tells you that
  * you are over without telling you by how much or because of what. Worse, it is a
  * CLIFF: the bundle grows a few hundred KB per feature and everything is green until
  * one route tips it, at which point the deploy that breaks is whichever one happened
@@ -21,10 +21,12 @@
  * nothing checks is a limit you discover by hitting it.
  *
  * ── WHAT IT MEASURES ─────────────────────────────────────────────────────────
- * Every `*.js` module under `_worker.js`, because `wrangler.toml` uploads exactly that
- * (`find_additional_modules` + `rules: [{ type: 'ESModule', globs: ['**\/*.js'] }]`).
- * Static assets are NOT counted: `strip-worker-assets.js` has already moved them to the
- * assets directory, which has its own separate per-file cap.
+ * Every `.js`/`.mjs`/`.wasm` file in the bundle that `wrangler deploy --dry-run --outdir .wrangler/bundle`
+ * writes (`cf-build:bundle`) — the exact modules Cloudflare would receive, AFTER wrangler has bundled
+ * `.open-next/worker.js` with everything it imports. Measuring the `.open-next` source tree instead would
+ * overcount (unbundled duplicates, tree-shaken code) and undercount nothing.
+ * Static assets are NOT counted: they live in `.open-next/assets`, which has its own separate per-file cap
+ * (`prune-oversize-assets.cjs`).
  *
  * Compressed, because that is what Cloudflare weighs. The whole bundle is gzipped as
  * one stream rather than per file and summed — summing per-file overstates the total
@@ -39,7 +41,8 @@ import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
-const workerDir = resolve(here, '../.vercel/output/static/_worker.js');
+/** Overridable so the guard can be exercised against a fixture (checkWorkerSize.test.ts). */
+const workerDir = resolve(process.env.WORKER_BUNDLE_DIR ?? resolve(here, '../.wrangler/bundle'));
 
 const MIB = 1024 * 1024;
 /** Cloudflare's hard ceiling. Not a number this repo chooses. */
@@ -60,7 +63,7 @@ function collect(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = resolve(dir, entry.name);
     if (entry.isDirectory()) collect(full, out);
-    else if (entry.name.endsWith('.js')) out.push(full);
+    else if (/\.(m?js|wasm)$/.test(entry.name)) out.push(full);
   }
   return out;
 }
@@ -115,7 +118,7 @@ if (compressed > WARN_BYTES) {
     '\n   What actually reduces this: a route function carries everything it can REACH,\n' +
     '   so the lever is what the SERVER renders, not what the browser downloads.\n' +
     '     \u2022 Load a heavy component with `dynamic(..., { ssr: false })` so it never enters\n' +
-    '       the edge bundle at all.\n' +
+    '       the server bundle at all.\n' +
     '     \u2022 Keep large data out of module scope \u2014 the message catalogs are fetched as\n' +
     '       static assets for exactly this reason (see src/i18n/catalog.ts).\n' +
     '     \u2022 Prefer a server component over a client-rooted page, which drags its whole\n' +
@@ -136,7 +139,7 @@ if (compressed > WARN_BYTES) {
    * which is what data-shaped weight looks like (JSON, base64, path data, wordlists), and
    * the most repeated long identifiers, which is what code-shaped weight looks like.
    */
-  const biggest = sized[0];
+  const biggest = sized.find((entry) => !entry.file.endsWith('.wasm'));
   if (biggest) {
     const text = readFileSync(biggest.file, 'utf8');
     say(`\n   Inside ${relative(workerDir, biggest.file).split('\\').join('/')}:\n`);

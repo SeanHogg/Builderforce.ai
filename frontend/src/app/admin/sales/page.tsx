@@ -2,8 +2,6 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import AdminSalesClient from '@/components/sales/AdminSalesClient';
 
-export const runtime = 'edge';
-
 export const metadata: Metadata = {
   title: 'Sales programme',
   description: 'Aggregate sales-programme reporting across every associate, filterable to one.',

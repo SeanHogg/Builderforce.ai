@@ -407,6 +407,33 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
 - `REL-G016` **One-time steps are declared as services in `.builderforce/builderforce.json`.** `install-web`, `install-api` and `migrate` are services that end once they succeed (`readiness.exitZero`, `restart: "never"`). So they show in the service list under "Starting services…" and take part in readiness and restart rules. The manifest's `setup: string[]` can't replace them: an entry can't name a folder, entries run strictly in order, and there are no dependencies. Decision (user, 2026-12-06): builderforce-webcontainers gains a first-class `tasks` kind (root, command, dependsOn, uses, env), which runs once and in parallel where dependencies allow. Services can `dependsOn` a task. The panel shows tasks as setup progress. `setup` becomes simple tasks, and the three steps above move to `tasks`. Sequenced after the `/launch` is green. Open.
 
 - `REL-G017` **The WebContainer's page holds the whole VFS in memory (builderforce-webcontainers).** The page is the single owner of the in-browser file system and keeps every file's content in memory. After three `pnpm install`s that is about 1.4 GB, and the `/` compile ran out of memory (`DataCloneError … out of memory`). Short-term fix (2026-12-06, in progress): store contents as UTF-8 bytes instead of JS strings. That takes them off the V8 heap (no 4 GB cap), but the renderer's process memory is unchanged. End state (open): move the VFS owner off the page into a dedicated owner Worker, where FileReaderSync and OPFS sync handles work. File contents then live in Blob/OPFS-backed append-only packs with compaction, and only metadata stays in memory, so memory is about the hot set. Every synchronous page-side reader talks to the owner: VfsSnapshots, FsSync, viewSupply, writeScan, linkedPackages, the php/python/rust/dotnet providers, check/, recovery/ and agents. Storage format plus cross-package architecture, so it needs an Opus review. Open.
+- `REL-G018` **The frontend deploys through the deprecated `@cloudflare/next-on-pages` adapter.** It is pinned at 1.13.16, which supports Next only up to 15.5.2 (we run 15.5.29). It also requires `export const runtime = 'edge'` in 173 route files, and the build depends on four post-build worker patches (`strip-worker-assets.js`, `patch-worker-fetch.mjs`, `stamp-sw-version.js`, `check-worker-size.mjs`) plus the `.vercel/output/static` layout that `wrangler.toml` and `release.yml` read. Decision (user, 2026-12-06): move to OpenNext (`@opennextjs/cloudflare`) on Workers, keeping Next 15.5.29, in phase 1. Then upgrade to Next 16 in phase 2, pinned to the newest minor version the adapter release supports. This unblocks a supported Next and drops the edge-only runtime and the worker patches. Phase 1 code is written but not yet run or reviewed:
+  - `@opennextjs/cloudflare@1.20.20`, whose peer range is `next >=15.5.29 <16 || >=16.4.5`;
+  - `wrangler ^4.157.0`;
+  - 170 edge exports removed, and the `check:edge-runtime` guard inverted;
+  - `publishedAsset.ts` reads `getCloudflareContext`;
+  - the `.open-next` output wired into `wrangler.toml` and `release.yml`;
+  - `patch-worker-fetch.mjs` and `strip-worker-assets.js` deleted, with the ORT size pruning kept as `prune-oversize-assets.cjs`.
+
+  `frontend/pnpm-lock.yaml` was refreshed on 2026-12-06: no next-on-pages, and OpenNext resolved.
+
+  Review fixes (Opus review, 2026-12-06):
+  - `[assets]` sets `html_handling`/`not_found_handling = "none"`, as OpenNext's build requires;
+  - the deploy job ships the exact dry-run bundle (`.wrangler/bundle`) with `--no-bundle` and the lockfile's wrangler;
+  - the offline `wrangler dev` smoke asserts the 404 status for unknown root slugs and that `/health` returns 200 with the passed `GIT_SHA`;
+  - `[token]` pages are `force-dynamic`, with a guard (`secretRouteDynamic.mjs`) so a revoked link can never be served from cache;
+  - `marketplace` is `force-dynamic`;
+  - `publishedAsset` reports unexpected context failures at error level;
+  - the catalog alias is re-pointed at the Node server compile;
+  - the empty `legal/layout.tsx` is deleted.
+
+  Open: the first green `opennextjs-cloudflare build` and offline smoke in CI (the first local build failed on the `[assets]` check, now fixed). Phase 2 (Next 16) must target `>=16.4.5`.
+
+- `WC-G015` **`/launch` of Builderforce.ai: Next answers `/` with its 404 page on webcontainers 2026.11.50 (builderforce-webcontainers).** The `web` readiness request for `/` makes Next compile `/_not-found`, which only happens after a 404 (`base-server.js` `renderErrorToResponseImpl`), so readiness never passes and every restart fails the same way. The same app and config compiled `/` on 2026.11.48. A one-page Next 15 app passes on 11.50 (validation `07-frameworks` "next dev (Next 15) serves its first page"), and the `/starter-kit react-node` launch renders. Diagnosed (2026-12-06):
+- **With `BFWC_ASYNC_CONTEXT_SWC` removed from `web.env`**, Next routes `/` correctly but renders a 500: "Invariant: Expected workUnitAsyncStorage to have a store". That is native `await` dropping the `AsyncLocalStorage` frame.
+- **With the setting on** (commit `80828345b`), the SWC async lowering (`core/src/node/asyncLowering.ts`) restores the frame but breaks Next's routing, so `/` gets the 404.
+
+The fix belongs in the lowering, in builderforce-webcontainers. A native-Node repro applying the same SWC options (`scratchpad/mini-next` plus `lower-hook.cjs`) separates "the transform changes semantics" from "the runtime's context Promise mis-drives the lowered generators". Fixing it unblocks the Builderforce.ai `/launch`. In progress.
 
 ### LLM gateway and routing `[agents]`
 

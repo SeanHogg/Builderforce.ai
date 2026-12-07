@@ -1,6 +1,6 @@
 {
   "name": "builderforce-frontend",
-  "version": "2026.10.107",
+  "version": "2026.10.108",
   "private": true,
   "scripts": {
     "postinstall": "node ../scripts/ensure-linked-deps.mjs",
@@ -10,13 +10,15 @@
     "dev:webcontainer": "pnpm run gen && next dev --port 3000 --hostname 0.0.0.0",
     "prebuild": "node scripts/gen-route-namespaces.mjs && node scripts/split-message-catalogs.mjs && node scripts/copy-ort-runtime.mjs && node scripts/copy-bfi-threads.mjs && node scripts/build-training-extension.mjs && node scripts/publish-manifest-schema.mjs && node scripts/publish-message-catalogs.mjs && node scripts/publish-blog-content.mjs && node scripts/gen-blog-og.mjs",
     "build": "next build && node scripts/check-client-router-context.mjs",
-    "cf-build": "pnpm run cf-build:pages && pnpm run cf-build:finish",
-    "cf-build:pages": "pnpm exec next-on-pages",
-    "cf-build:finish": "echo '_worker.js' > .vercel/output/static/.assetsignore && node scripts/strip-worker-assets.js && node scripts/stamp-sw-version.js && node scripts/patch-worker-fetch.mjs && node scripts/check-worker-size.mjs",
+    "cf-build": "pnpm run cf-build:opennext && pnpm run cf-build:finish",
+    "cf-build:opennext": "opennextjs-cloudflare build",
+    "cf-build:finish": "node scripts/prune-oversize-assets.cjs && node scripts/stamp-sw-version.js && pnpm run cf-build:bundle && node scripts/check-worker-size.mjs",
+    "cf-build:bundle": "node -e \"require('node:fs').rmSync('.wrangler/bundle',{recursive:true,force:true})\" && wrangler deploy --dry-run --outdir .wrangler/bundle",
+    "cf-deploy:bundle": "wrangler deploy --no-bundle .wrangler/bundle/worker.js",
     "check:worker-size": "node scripts/check-worker-size.mjs",
     "check:client-router-context": "node scripts/check-client-router-context.mjs",
     "gen:brand-paths": "node scripts/gen-brand-paths.mjs",
-    "cf-deploy": "npm run cf-build && npx wrangler deploy --no-bundle",
+    "cf-deploy": "pnpm run cf-build && pnpm run cf-deploy:bundle",
     "start": "next start",
     "lint": "eslint .",
     "check:api-transport": "node scripts/check-api-transport.mjs",
@@ -51,7 +53,7 @@
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "0.14.1",
-    "@cloudflare/next-on-pages": "1.13.16",
+    "@opennextjs/cloudflare": "1.20.20",
     "@fontsource/inter": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@huggingface/hub": "^2.17.5",
@@ -141,9 +143,9 @@
     "tailwindcss": "^3.4.1",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-7": "npm:typescript@^7.0.2",
-    "vercel": "^47.1.4",
     "vite": "^8.1.6",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "wrangler": "^4.157.0"
   },
   "packageManager": "pnpm@10.23.0",
   "pnpm": {
@@ -170,9 +172,6 @@
       "ajv@>=7 <8.18.0": "^8.18.0",
       "glob": "^14.0.2",
       "minimatch": "^11.0.1"
-    },
-    "patchedDependencies": {
-      "@cloudflare/next-on-pages@1.13.16": "patches/@cloudflare__next-on-pages@1.13.16.patch"
     }
   }
 }

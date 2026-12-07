@@ -73,9 +73,9 @@ export function isUnknownRootSlug(pathname: string): boolean {
 
 /**
  * Where an unknown root slug is rewritten to. Any path with two segments whose
- * first segment has no route directory matches nothing, so next-on-pages falls
- * through to its own not-found handling — which serves the SAME branded static
- * 404 body with a real 404 status. That is the already-verified good path
+ * first segment has no route directory matches nothing, so Next's router (under
+ * OpenNext, the same server Next runs anywhere) falls through to its own not-found
+ * handling — which serves the SAME branded 404 body with a real 404 status. That is the already-verified good path
  * (`/foo/bar-unknown`), reused rather than re-implemented.
  */
 export const NOT_FOUND_REWRITE_PATH = '/_bf-not-found/404';

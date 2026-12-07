@@ -3,8 +3,6 @@ import { getTranslations } from 'next-intl/server';
 import BurnrateDomainPage, { type BurnrateDomainCopy, type BurnrateSharedCopy } from '@/components/marketing/BurnrateDomainPage';
 import { referenceBySlug } from '@/lib/publicDestinations';
 
-export const runtime = 'edge';
-
 export async function generateMetadata({ params }: { params: Promise<{ burnrateDomain: string }> }) {
   const { burnrateDomain } = await params;
   const domain = referenceBySlug(burnrateDomain);

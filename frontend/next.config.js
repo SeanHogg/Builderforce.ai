@@ -194,7 +194,7 @@ const SIDE_EFFECT_FREE_SERVER_PACKAGES =
   /[\\/](?:node_modules[\\/]@seanhogg[\\/]builderforce-memory(?:-engine)?|builderforce-memory[\\/]packages[\\/]memory(?:-engine)?)[\\/]/;
 
 /**
- * Edge alias of the bundled default-locale catalog to its empty stand-in (webpack
+ * Node-server alias of the bundled default-locale catalog to its empty stand-in (webpack
  * only; see `src/i18n/catalog.ts` for the reasoning, and the alias below). Keyed by
  * the absolute path, which is how `catalog.ts`'s relative `./messages/en.json`
  * import is matched; the `@/` spelling covers any future direct import (only tests
@@ -318,9 +318,9 @@ const nextConfig = {
     NEXT_PUBLIC_RUNTIME_VERSION: runtimeVersion,
     NEXT_PUBLIC_DOTNET_BUNDLE_VERSION: runtimeVersion === dotnetRepair.runtimeVersion ? dotnetRepair.bundleVersion : runtimeVersion,
   },
-  // Cloudflare Pages (next-on-pages) does not run Next's default image
-  // optimizer endpoint (/_next/image), so optimized <Image> requests 404 and
-  // render broken. Serve images unoptimized — they emit plain <img src> tags.
+  // The Worker deploys no image optimizer (OpenNext would need a Cloudflare Images
+  // binding for /_next/image), so optimized <Image> requests would 404 and render
+  // broken. Serve images unoptimized — they emit plain <img src> tags.
   images: { unoptimized: true },
   // The release workflow lints and type-checks on runners of their own (verify-frontend
   // in .github/workflows/release.yml), alongside this build instead of inside it, where
@@ -455,6 +455,10 @@ const nextConfig = {
       // takes the FIRST matching alias, so this exact-match key must not exist there.
       ...(isServer ? {} : { 'onnxruntime-web$': path.resolve(__dirname, 'node_modules/onnxruntime-web/dist/ort.bundle.min.mjs'), 'onnxruntime-web/webgpu$': path.resolve(__dirname, 'node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs') }),
       sharp$: false,
+      // Client only: `src/infrastructure/http/publishedAsset.ts` imports OpenNext's
+      // `getCloudflareContext` on demand, on the server. The package entry also holds the
+      // dev bootstrap that loads wrangler, which has no business in a browser chunk.
+      ...(isServer ? {} : { '@opennextjs/cloudflare$': false }),
       // Server AND edge only: the browser build of this package touches the DOM
       // at module scope and cannot be evaluated in either. The client bundle is
       // deliberately left alone — the browser build exists to keep that bundle
@@ -473,19 +477,20 @@ const nextConfig = {
       // joined path; the extensionless form is what `./workerFactory` produces) plus
       // the bare subpath export.
       ...(isServer ? knowledgeWorkerFactoryServerAlias : {}),
-      // EDGE only: the default-locale catalog (~1.6 MB of JSON, ~0.5 MiB compressed —
-      // the largest single module the Worker carried) is not bundled; the edge server
-      // reads the published `en.json` once per isolate instead (`primeDefaultCatalog`,
-      // awaited by the root layout). The browser keeps the bundled copy for its first
-      // paint, and the Node build keeps it to prerender the static routes.
-      ...(nextRuntime === 'edge' ? defaultCatalogEdgeAlias : {}),
+      // Node SERVER compile (every route under OpenNext; `nextRuntime === 'nodejs'`): the
+      // default-locale catalog (~2 MB of JSON, ~0.5 MiB compressed — the largest single module the
+      // Worker carries, against its 10 MiB budget) is not bundled; the server reads the published
+      // `en.json` once per isolate instead (`primeDefaultCatalog`, awaited by the root layout). The
+      // browser keeps the bundled copy for its first paint. Middleware (the only edge compile) never
+      // imports the catalog, so it needs no alias.
+      ...(nextRuntime === 'nodejs' ? defaultCatalogEdgeAlias : {}),
       // Server AND edge only: the in-browser inference runtimes become empty modules.
       // Each names its binary with `new URL('<x>.wasm', import.meta.url)` — onnxruntime-web
       // (~46 MB across its jsep + asyncify builds, reached through transformers.js, the
       // studio voice/LoRA engines and `@webdit/runtime`) and the vendored WebGPU `bfi` engine (PRD 34,
       // 3.7 MB, in its glue and in `wasm-url`). On the edge build that URL makes the wasm
       // an ASSET of the function, and because these modules are reachable from the root
-      // layout, all ~165 edge functions carried every copy: `vercel build` ran out of
+      // layout, all ~165 edge functions carried every copy: the deploy build ran out of
       // heap collecting ~7.6 GB of them. None of these runs on the server (every caller
       // touches them inside a function, and localFirst probes there as "no local
       // runtime"), so stubbing them costs nothing; the browser bundle still emits each
@@ -500,7 +505,7 @@ const nextConfig = {
             '@seanhogg/bfi-web',
             // WebLLM (PRD 34 page engine, ~6 MB): no asset, but it sat in the one shared
             // edge chunk every function carries — 165 copies, 1.3 GB of the ~2 GB of edge
-            // JS `vercel build` reads into memory.
+            // JS the deploy build reads into memory.
             '@mlc-ai/web-llm',
             // pdf.js (via `unpdf`, ~1.6 MB): `@builderforce/agent-tools`' document reader
             // imports it lazily to read an attached PDF in the browser, but the root layout

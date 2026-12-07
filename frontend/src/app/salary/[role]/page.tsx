@@ -10,8 +10,6 @@ import { getSalaryRoleGuide, money } from '@/lib/salary';
 
 // See /salary — cookie-based locale forces this dynamic, so it opts into the Edge
 // Runtime rather than being prerendered. Unknown roles 404 from the API read.
-export const runtime = 'edge';
-
 export async function generateMetadata({ params }: { params: Promise<{ role: string }> }): Promise<Metadata> {
   const { role } = await params;
   const data = await getSalaryRoleGuide(role);

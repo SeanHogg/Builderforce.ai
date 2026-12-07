@@ -14,14 +14,10 @@ import {
 } from '@/lib/content/compare';
 import { contentKey } from '@/lib/content/copy';
 
-// Dynamic on the Edge Runtime — NOT statically prerendered. `getTranslations()`
-// reads the locale cookie (cookie-based i18n), which forces this route dynamic, so
-// it can't use `generateStaticParams` (and Next 15.5 forbids combining that with
-// `runtime = 'edge'` anyway). next-on-pages then requires every non-static route to
-// opt into the Edge Runtime. Invalid slugs 404 via `notFound()` in `resolve()`, so
+// Dynamic — NOT statically prerendered. `getTranslations()` reads the locale cookie
+// (cookie-based i18n), which forces this route dynamic, so it uses no
+// `generateStaticParams`. Invalid slugs 404 via `notFound()` in `resolve()`, so
 // no slug enumeration is needed. Same shape as /integrations/[tool].
-export const runtime = 'edge';
-
 // Resolve the URL slug to its stable key + route record (content/compare.ts
 // COMPETITOR_SEO: slug and vendor name); every word — the page and its JSON-LD —
 // is pulled from the localized catalogs by key.

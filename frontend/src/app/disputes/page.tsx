@@ -6,8 +6,6 @@ import WorkspaceDisputesClient from './WorkspaceDisputesClient';
  * this module exists so the route can declare a head, which a `'use client'`
  * module cannot. See `routeTeaserMetadata`.
  */
-export const runtime = 'edge';
-
 export async function generateMetadata() {
   return routeTeaserMetadata('/disputes');
 }

@@ -11,8 +11,6 @@ import { soc2Schema } from '@/lib/structured-data';
 import { pageMetadata } from '@/lib/seo';
 import { Icon } from '@/components/ui/Icon';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('soc2.seo');
   return pageMetadata({

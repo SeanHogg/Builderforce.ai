@@ -1,7 +1,5 @@
 import type { NextRequest } from 'next/server';
 
-export const runtime = 'edge';
-
 const DOCS_ORIGIN = 'https://builderforce-docs.pages.dev';
 
 type RouteContext = {

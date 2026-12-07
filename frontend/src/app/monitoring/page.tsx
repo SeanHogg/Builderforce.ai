@@ -1,7 +1,5 @@
 import { redirect } from 'next/navigation';
 
-export const runtime = 'edge';
-
 /**
  * Monitoring was consolidated into the Reliability destination — it is now the
  * "Monitors" and "Reporting" tabs of the incidents page. This route only survives

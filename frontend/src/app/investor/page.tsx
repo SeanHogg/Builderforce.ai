@@ -2,8 +2,6 @@ import { Suspense } from 'react';
 import { pageMetadata } from '@/lib/seo';
 import InvestorClient from '@/components/investor/InvestorClient';
 
-export const runtime = 'edge';
-
 export const metadata = pageMetadata({
   title: 'Investors',
   description:

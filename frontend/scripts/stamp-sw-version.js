@@ -12,14 +12,14 @@
  * unique per build even when multiple deploys share one package.json version
  * (the common case: several same-day deploys under one YYYY.M.D version).
  *
- * Runs after `@cloudflare/next-on-pages`, which copies public/ → the static
- * output root, so the SW lives at .vercel/output/static/sw.js.
+ * Runs after `opennextjs-cloudflare build`, which copies public/ into the assets
+ * directory, so the SW lives at .open-next/assets/sw.js.
  */
 const fs = require('fs');
 const path = require('path');
 
 const { version } = require('../package.json');
-const swPath = path.join(process.cwd(), '.vercel/output/static/sw.js');
+const swPath = path.join(process.cwd(), '.open-next/assets/sw.js');
 
 if (!fs.existsSync(swPath)) {
   console.warn('[stamp-sw] No sw.js at', swPath, '— skipping (nothing to stamp).');

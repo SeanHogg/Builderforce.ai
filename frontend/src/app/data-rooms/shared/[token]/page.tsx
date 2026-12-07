@@ -1,5 +1,8 @@
 import { DataRoomShareViewer } from '@/components/investor/DataRoomShareViewer';
 
+// The token is a revocable credential: never serve a cached render of it.
+export const dynamic = 'force-dynamic';
+
 /**
  * `/data-rooms/shared/<token>` — where a firm opens a data room it was sent.
  *
@@ -10,11 +13,7 @@ import { DataRoomShareViewer } from '@/components/investor/DataRoomShareViewer';
  * expiry as well as the link's, and the watermark — is enforced server-side in
  * `dataRoomSharing.ts`, so this page can only ever show what the token actually
  * opens.
- *
- * `runtime = 'edge'` because this route is not static.
  */
-export const runtime = 'edge';
-
 export default async function DataRoomSharePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   return <DataRoomShareViewer token={token} />;

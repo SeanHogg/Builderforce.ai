@@ -13,8 +13,7 @@ import { ignoreEnvironmentFallback } from '@/i18n/onError';
  * cookie on the server (getLocale/getMessages in the root layout) calls
  * `cookies()`, which opts EVERY route out of static generation — turning all
  * marketing/public pages into per-request dynamic renders (an SEO/perf
- * regression) and forcing every route (incl. /_not-found) onto the Edge Runtime
- * for the Cloudflare build.
+ * regression).
  *
  * Instead we render statically in the default locale (English) — great for SEO
  * and prerendering — and switch to the user's chosen locale on the client after

@@ -9,8 +9,6 @@ import { CapabilityAppView } from '@/components/marketplace/capability/Capabilit
  * data (`CAPABILITY_APPS`); what this workspace sees of it (the listing, set-up
  * or the app) is decided client-side by its entitlement.
  */
-export const runtime = 'edge';
-
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const app = capabilityAppFor(slug);

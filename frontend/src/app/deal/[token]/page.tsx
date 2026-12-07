@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { ProspectDealView } from '@/components/sell/ProspectDealView';
 
-export const runtime = 'edge';
+// The token is a revocable credential: never serve a cached render of it.
+export const dynamic = 'force-dynamic';
 
 /**
  * The buyer's door. One dynamic segment, no auth, no shell.

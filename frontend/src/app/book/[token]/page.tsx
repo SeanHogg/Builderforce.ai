@@ -12,7 +12,8 @@
  */
 import { BookingClient } from './BookingClient';
 
-export const runtime = 'edge';
+// The token is a revocable credential: never serve a cached render of it.
+export const dynamic = 'force-dynamic';
 
 export default async function BookingPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;

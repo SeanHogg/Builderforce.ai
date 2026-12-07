@@ -5,7 +5,7 @@
 **/dist
 **/build
 **/coverage
-**/.vercel
+**/.open-next
 
 # Local dev state
 **/*.log

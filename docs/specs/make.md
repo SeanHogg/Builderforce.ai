@@ -1682,7 +1682,7 @@ This design closes three ROADMAP › Local-first entries. Sources: the [Web, Rov
 - `test-integration/runTests.ts` runs from source with `--disable-extensions`.
 - The VS Code self-check runs once at activation, fetches `example.com`, and is not a command [R15].
 - `fakeGateway.ts` fakes the LLM stream, not sync [R15].
-- Web production is `next-on-pages` deployed with `wrangler deploy` [R16].
+- Web production is the OpenNext adapter (`@opennextjs/cloudflare`) on Workers, deployed with `wrangler deploy` [R16].
 - Web has no production local record store: `bootLocalWorkManagement` is called only from tests
   [R16].
 - There is no Rovr package job in CI [R17].

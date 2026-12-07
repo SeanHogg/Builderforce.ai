@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl';
  * `MermaidDiagramView` already loads mermaid with `await import('mermaid')` inside an
  * effect, so it never RUNS on the server. That is not the same as never being BUILT for
  * it: two client components import the view statically, the server build follows them,
- * and webpack emits mermaid's chunk into the server graph — where `next-on-pages` bundles
+ * and webpack emits mermaid's chunk into the server graph — where OpenNext bundles
  * it into the Worker.
  *
  * It is not a small passenger. Mermaid carries cytoscape (for architecture and mindmap

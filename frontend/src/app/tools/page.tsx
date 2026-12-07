@@ -8,8 +8,6 @@ import { pageMetadata } from '@/lib/seo';
 import { routeMarketingSchema } from '@/lib/structured-data';
 import ToolsHubClient from './ToolsHubClient';
 
-export const runtime = 'edge';
-
 export const metadata: Metadata = pageMetadata({
   title: 'Free Diagnostics & Tools for Engineering Leaders',
   description:

@@ -1,7 +1,5 @@
 import { redirect } from 'next/navigation';
 
-export const runtime = 'edge';
-
 /**
  * Meetings moved to a tab of Talent / Workforce (`/workforce?tab=meetings`).
  * This route only survives for old bookmarks and in-flight calendar OAuth returns

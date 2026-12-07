@@ -11,8 +11,6 @@ import { CapabilitySetup } from '@/components/marketplace/capability/CapabilityS
  * because a static `insights` folder would shadow `/apps/[slug]` for
  * `/apps/insights` itself.
  */
-export const runtime = 'edge';
-
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const app = capabilityAppFor(slug);

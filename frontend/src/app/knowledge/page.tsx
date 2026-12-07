@@ -1,8 +1,6 @@
 import { pageMetadata } from '@/lib/seo';
 import KnowledgeClient from './KnowledgeClient';
 
-export const runtime = 'edge';
-
 export const metadata = pageMetadata({
   title: 'Knowledge & Processes',
   description:

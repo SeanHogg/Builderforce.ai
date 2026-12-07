@@ -5,8 +5,6 @@ import { pageMetadata } from '@/lib/seo';
 import showcaseData from '@/data/agents/showcase.json';
 import ShowcaseGrid from './ShowcaseGrid';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('agents.showcase');
   return pageMetadata({ title: t('metaTitle'), description: t('metaDescription'), path: '/agents/showcase' });

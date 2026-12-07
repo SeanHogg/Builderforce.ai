@@ -9,12 +9,7 @@ import { PublicFormResponder } from '@/components/forms/PublicFormResponder';
  * Unauthenticated by construction. A form is answered by people who are not in
  * the workspace — that is the entire point of the primitive — so the slug is the
  * credential and the row it resolves to reports which tenant it belongs to.
- *
- * `runtime = 'edge'` because this route is not static; without it `next-on-pages`
- * refuses the build.
  */
-export const runtime = 'edge';
-
 export default async function PublicFormPage({
   params,
   searchParams,

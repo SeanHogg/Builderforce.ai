@@ -8,8 +8,6 @@ import InsightsHomeClient from './InsightsHomeClient';
  * their own heads, and a layout's canonical would have been inherited by any
  * that did not. See `routeTeaserMetadata`.
  */
-export const runtime = 'edge';
-
 export async function generateMetadata() {
   return routeTeaserMetadata('/insights');
 }

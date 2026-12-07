@@ -6,8 +6,6 @@ import MethodologySection from '@/components/marketing/MethodologySection';
 import RelatedArticles from '@/components/blog/RelatedArticles';
 import styles from './Method.module.css';
 
-export const runtime = 'edge';
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('method');
   return {
