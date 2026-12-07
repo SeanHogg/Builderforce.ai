@@ -16,8 +16,7 @@
 
 import { normalizeQuestion, type DeterministicAnswer, type DeterministicHandler } from './types';
 
-const DAY_MS = 86_400_000;
-const MAX_OFFSET_DAYS = 36_500;
+const DAY_MS = 86_400_000, MAX_OFFSET_DAYS = 36_500;
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const MONTH_RE = `(?:${MONTHS.join('|')}|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)`;
@@ -26,10 +25,7 @@ const ANCHOR_RE = `(today|now|tomorrow|yesterday|${DATE_RE.slice(1, -1)})`;
 
 // Built on first use, never at import: the first Intl formatter loads ICU data, and module
 // scope counts toward the API Worker's startup CPU limit (deploy fails with code 10021).
-const lazyFormat = (options: Intl.DateTimeFormatOptions): { format(t: number): string } => {
-  let fmt: Intl.DateTimeFormat | undefined;
-  return { format: (t) => (fmt ??= new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options })).format(t) };
-};
+const lazyFormat = (o: Intl.DateTimeFormatOptions, c: { f?: Intl.DateTimeFormat } = {}) => ({ format: (t: number) => (c.f ??= new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...o })).format(t) });
 const LONG_DATE = lazyFormat({ weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 const WEEKDAY = lazyFormat({ weekday: 'long' });
 const DATE_ONLY = lazyFormat({ year: 'numeric', month: 'long', day: 'numeric' });
