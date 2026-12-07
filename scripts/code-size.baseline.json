@@ -26,7 +26,7 @@
         "api/src/application/developer/extensionBilling*",
         "packages/spend-contract/**"
       ],
-      "productionLines": 11414,
+      "productionLines": 11609,
       "testLines": 6159,
       "godFiles": 8
     },
@@ -46,7 +46,7 @@
         "frontend/src/components/admin/**",
         "frontend/src/lib/adminApi.ts"
       ],
-      "productionLines": 37264,
+      "productionLines": 37281,
       "testLines": 21355,
       "godFiles": 23
     },
@@ -58,7 +58,7 @@
         "api/src/presentation/routes/llmRoutes*",
         "api/src/application/publicApi/**"
       ],
-      "productionLines": 37544,
+      "productionLines": 37583,
       "testLines": 28537,
       "godFiles": 18
     },
@@ -89,9 +89,9 @@
         "frontend/src/app/*/**/compare/**",
         "docs-site/**"
       ],
-      "productionLines": 2046,
+      "productionLines": 2000,
       "testLines": 324,
-      "godFiles": 1
+      "godFiles": 0
     }
   ]
 }
