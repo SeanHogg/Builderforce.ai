@@ -4647,10 +4647,14 @@ function recognitionCtor() {
   const w = window;
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
+var subscribeToSupport = () => () => {
+};
+var browserSupportsDictation = () => recognitionCtor() != null;
+var serverSupportsDictation = () => false;
 function useVoiceDictation(getValue, onChange) {
   const recognitionRef = (0, import_react30.useRef)(null);
   const [recording, setRecording] = (0, import_react30.useState)(false);
-  const [supported] = (0, import_react30.useState)(() => recognitionCtor() != null);
+  const supported = (0, import_react30.useSyncExternalStore)(subscribeToSupport, browserSupportsDictation, serverSupportsDictation);
   const stopVoice = (0, import_react30.useCallback)(() => {
     recognitionRef.current?.stop();
     recognitionRef.current = null;
@@ -10401,16 +10405,16 @@ var DEFAULT_WORK_STATUS_LABELS = {
   billing: { past_due: "Past due", canceled: "Canceled", trialing: "Trial", incomplete: "Incomplete" },
   plans: { free: "Free", pro: "Pro", teams: "Teams", enterprise: "Enterprise" },
   meters: {
-    ai_tokens: "AI tokens",
+    ai_credits: "AI credits",
     cloud_runs: "Cloud runs",
-    stage_sandbox_runs: "Sandbox runs",
+    container_minutes: "Container minutes",
     ingestion: "Ingestion",
     error_events: "Error events",
     outbound_fetches: "Outbound fetches",
     feedback_submissions: "Feedback",
     replay_recordings: "Recordings"
   },
-  units: { tokens: "tokens", bytes: "bytes", runs: "runs", events: "events", fetches: "fetches", submissions: "submissions", sandbox_runs: "runs", recordings: "recordings" },
+  units: { credits: "credits", minutes: "minutes", bytes: "bytes", runs: "runs", events: "events", fetches: "fetches", submissions: "submissions", recordings: "recordings" },
   evermind: "Evermind",
   evermindVersion: "v{version}",
   evermindLearning: "Learning",

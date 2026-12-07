@@ -4387,16 +4387,20 @@ function promptTrailingAction({ canSubmit, running, canStop, voice, recording })
 }
 
 // src/useVoiceDictation.ts
-import { useCallback as useCallback8, useEffect as useEffect9, useRef as useRef13, useState as useState14 } from "react";
+import { useCallback as useCallback8, useEffect as useEffect9, useRef as useRef13, useState as useState14, useSyncExternalStore as useSyncExternalStore2 } from "react";
 function recognitionCtor() {
   if (typeof window === "undefined") return null;
   const w = window;
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
+var subscribeToSupport = () => () => {
+};
+var browserSupportsDictation = () => recognitionCtor() != null;
+var serverSupportsDictation = () => false;
 function useVoiceDictation(getValue, onChange) {
   const recognitionRef = useRef13(null);
   const [recording, setRecording] = useState14(false);
-  const [supported] = useState14(() => recognitionCtor() != null);
+  const supported = useSyncExternalStore2(subscribeToSupport, browserSupportsDictation, serverSupportsDictation);
   const stopVoice = useCallback8(() => {
     recognitionRef.current?.stop();
     recognitionRef.current = null;
@@ -5415,7 +5419,7 @@ function PromptOptionsMenu({
 }
 
 // src/promptOptions/composerMenuRequest.ts
-import { useCallback as useCallback12, useSyncExternalStore as useSyncExternalStore2 } from "react";
+import { useCallback as useCallback12, useSyncExternalStore as useSyncExternalStore3 } from "react";
 var requests = /* @__PURE__ */ new Map();
 var listeners = /* @__PURE__ */ new Set();
 var lastToken = 0;
@@ -5432,7 +5436,7 @@ function subscribe(listener) {
 }
 function useComposerMenuRequest(composerId) {
   const current = useCallback12(() => composerId ? requests.get(composerId) : void 0, [composerId]);
-  return useSyncExternalStore2(subscribe, current, () => void 0);
+  return useSyncExternalStore3(subscribe, current, () => void 0);
 }
 
 // src/inferenceMode/InferenceModeFirstRun.tsx
@@ -10195,16 +10199,16 @@ var DEFAULT_WORK_STATUS_LABELS = {
   billing: { past_due: "Past due", canceled: "Canceled", trialing: "Trial", incomplete: "Incomplete" },
   plans: { free: "Free", pro: "Pro", teams: "Teams", enterprise: "Enterprise" },
   meters: {
-    ai_tokens: "AI tokens",
+    ai_credits: "AI credits",
     cloud_runs: "Cloud runs",
-    stage_sandbox_runs: "Sandbox runs",
+    container_minutes: "Container minutes",
     ingestion: "Ingestion",
     error_events: "Error events",
     outbound_fetches: "Outbound fetches",
     feedback_submissions: "Feedback",
     replay_recordings: "Recordings"
   },
-  units: { tokens: "tokens", bytes: "bytes", runs: "runs", events: "events", fetches: "fetches", submissions: "submissions", sandbox_runs: "runs", recordings: "recordings" },
+  units: { credits: "credits", minutes: "minutes", bytes: "bytes", runs: "runs", events: "events", fetches: "fetches", submissions: "submissions", recordings: "recordings" },
   evermind: "Evermind",
   evermindVersion: "v{version}",
   evermindLearning: "Learning",
@@ -10412,7 +10416,7 @@ function healthLabel(health, labels) {
 }
 
 // src/connections/useProviderReconnect.ts
-import { useCallback as useCallback26, useEffect as useEffect27, useMemo as useMemo21, useRef as useRef25, useSyncExternalStore as useSyncExternalStore3 } from "react";
+import { useCallback as useCallback26, useEffect as useEffect27, useMemo as useMemo21, useRef as useRef25, useSyncExternalStore as useSyncExternalStore4 } from "react";
 
 // src/connections/reconnectFlow.ts
 var REASONS = ["unavailable", "denied", "expired", "failed"];
@@ -10549,7 +10553,7 @@ function reconnectFlow(client, provider) {
 // src/connections/useProviderReconnect.ts
 function useProviderReconnect(client, provider, { openUrl, onConnected }) {
   const flow = useMemo21(() => reconnectFlow(client, provider), [client, provider]);
-  const state = useSyncExternalStore3(flow.subscribe, flow.snapshot, flow.snapshot);
+  const state = useSyncExternalStore4(flow.subscribe, flow.snapshot, flow.snapshot);
   const seen = useRef25(state.connected);
   const onConnectedRef = useRef25(onConnected);
   onConnectedRef.current = onConnected;

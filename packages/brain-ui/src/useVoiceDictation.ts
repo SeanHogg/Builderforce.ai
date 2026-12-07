@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 /** Browser Web Speech API (not in all TS libs). */
 type SpeechRecognitionResultEvent = { resultIndex: number; results: { length: number; [i: number]: { isFinal: boolean; [0]: { transcript: string } } } };
@@ -20,6 +20,12 @@ function recognitionCtor(): RecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+// Speech recognition has no capability-change event. During hydration use the
+// server snapshot so the empty prompt keeps its Send button until React mounts.
+const subscribeToSupport = () => () => {};
+const browserSupportsDictation = () => recognitionCtor() != null;
+const serverSupportsDictation = () => false;
+
 /**
  * Dictation into a composer through the runtime's Speech Recognition — the one hook
  * every React prompt surface uses (web composer, editor panel).
@@ -33,7 +39,7 @@ function recognitionCtor(): RecognitionCtor | null {
 export function useVoiceDictation(getValue: () => string, onChange: (value: string) => void) {
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const [recording, setRecording] = useState(false);
-  const [supported] = useState(() => recognitionCtor() != null);
+  const supported = useSyncExternalStore(subscribeToSupport, browserSupportsDictation, serverSupportsDictation);
 
   const stopVoice = useCallback(() => {
     recognitionRef.current?.stop();
