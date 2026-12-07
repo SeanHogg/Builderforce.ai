@@ -128,6 +128,40 @@ describe.each([['the shared host', 'preview.builderforce.ai'], ['an app host', A
     expectDocumentHeaders(res, host);
   });
 
+  // The worker REPLACES the app's own framing controls with the `ancestors` its URL carries: only the pages the platform
+  // itself lets frame a preview may be named, or a same-site page (evil.builderforce.ai) could frame it.
+  it('serves sw.js naming only frame ancestors the platform vouches for', async () => {
+    const sw = (ancestors: string, options: Partial<PreviewOriginOptions> = {}) =>
+      get(`https://${host}/__bfwc/sw.js?${new URLSearchParams({ ...RELAY_SW, ancestors })}`, options);
+    expect((await sw('https://builderforce.ai')).status).toBe(200);
+    expect((await sw('https://builderforce.ai https://www.builderforce.ai')).status).toBe(200);
+    expect((await sw('HTTPS://Builderforce.ai')).status).toBe(200);
+    // local dev origins are vouched for only in development
+    expect((await sw('http://localhost:3000', { environment: 'development' })).status).toBe(200);
+  });
+
+  it.each([
+    ['an origin the platform does not vouch for', 'https://evil.example'],
+    ['a same-site published site', 'https://evil.builderforce.ai'],
+    ['a vouched origin beside an unvouched one', 'https://builderforce.ai https://evil.builderforce.ai'],
+    ['a wildcard', '*'],
+    ['a keyword', "'self'"],
+    ['an injected directive', 'https://builderforce.ai;script-src'],
+    ['a comma', 'https://builderforce.ai,https://evil.example'],
+    ['a duplicate', 'https://builderforce.ai https://builderforce.ai'],
+    ['more than eight entries', Array.from({ length: 9 }, () => 'https://builderforce.ai').join(' ')],
+    ['a local dev origin in production', 'http://localhost:3000'],
+  ])('regression: refuses sw.js with ancestors naming %s (403, document headers)', async (_case, ancestors) => {
+    const res = await get(`https://${host}/__bfwc/sw.js?${new URLSearchParams({ ...RELAY_SW, ancestors })}`);
+    expect(res.status).toBe(403);
+    expectDocumentHeaders(res, host);
+  });
+
+  it('regression: refuses sw.js that names ancestors twice, even when both are vouched for', async () => {
+    const query = `${new URLSearchParams({ ...RELAY_SW, ancestors: 'https://builderforce.ai' })}&ancestors=${encodeURIComponent('https://www.builderforce.ai')}`;
+    expect((await get(`https://${host}/__bfwc/sw.js?${query}`)).status).toBe(403);
+  });
+
   it.each(WORKERS)('serves %s with the contract worker CSP and its reporting endpoint', async (name) => {
     const res = await get(`https://${host}/__bfwc/${name}`);
     expect(res.status).toBe(200);

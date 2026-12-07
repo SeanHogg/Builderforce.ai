@@ -434,7 +434,16 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - **With the setting on** (commit `80828345b`), the SWC async lowering (`core/src/node/asyncLowering.ts`) restores the frame but breaks Next's routing, so `/` gets the 404.
   - **Root cause, reproduced under plain Node with a minimal Next 15 app:** an SWC bug in `transform-async-to-generator`, present in the latest version 1.16.30. An async arrow that uses `super` loses its return value. Next's `next-dev-server.js` `handleRequest` wraps `super.handleRequest` in exactly such an arrow, so the result is `undefined` and Next falls through to its 404. Babel 8 lowers the same code correctly.
 
-  The fix goes upstream (SWC PR) and into the lowering in builderforce-webcontainers. Lowering arrows in a separate pass first fixes the isolated repro, but a full Next run still returns 404, so that is not yet the complete fix. Fixing it unblocks the Builderforce.ai `/launch`. In progress.
+  Fixed in builderforce-webcontainers 2026.11.51, proven by a local `/launch` (2026-12-07):
+  - all services running with 0 restarts;
+  - `/gateway/health` 200 and `/` 200, rendered in the launcher preview ("Any idea into real.") in 423 s.
+
+  Three fixes:
+  1. **Babel lowering.** `web.env` sets `BFWC_ASYNC_CONTEXT_LOWERING=@babel/standalone`. The upstream SWC fix is swc-project/swc#12883.
+  2. **Framing.** Next's `X-Frame-Options: SAMEORIGIN` / `frame-ancestors 'self'` blanked the preview. The service worker now replaces an app's framing controls with the host's `frame-ancestors`, vouched through `ancestors` on `sw.js` and checked by the API gate in `previewOriginHeaders.ts`.
+  3. **Router.** The service-worker router dropped the page's port after 30 s while Next compiled `/` (about 3.5 min). Requests are now acknowledged and get 290 s.
+
+  Remaining: the runtime pins (api 2026.11.33; frontend, studio and clients/vscode 2026.11.38) move to 2026.11.51, together with every lockfile. This waits until the API gate that accepts `ancestors` is deployed: a host on 2026.11.51 sends `ancestors`, and the old gate answers 403 to it.
 
 ### LLM gateway and routing `[agents]`
 

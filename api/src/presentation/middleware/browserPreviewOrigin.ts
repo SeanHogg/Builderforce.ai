@@ -129,7 +129,7 @@ async function serveScript(request: Request, url: URL, name: PreviewScript | 're
   if (name === 'relay.html') return respond(200, body(relayHtml), PREVIEW_HEADERS.relay(frameAncestors));
   const resolved = await resolveWorkerEgressPolicy(options.secret, url.searchParams.get('policy'), url.hostname);
   if (name === 'sw.js') {
-    if (!serviceWorkerAllowed(serviceWorkerQueryOf(url), resolved, cspReportUrls(options.cspReportHosts))) return refused();
+    if (!serviceWorkerAllowed(serviceWorkerQueryOf(url), resolved, cspReportUrls(options.cspReportHosts), frameAncestors)) return refused();
     return respond(200, body(SCRIPT_SOURCES['sw.js']), PREVIEW_HEADERS.serviceWorker());
   }
   // The policy's declared origins, then the path-scoped own sources (only the .NET Worker has any).

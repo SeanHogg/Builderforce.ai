@@ -59,11 +59,16 @@ export function previewFrameAncestors(corsOrigins: string | undefined, environme
  */
 export const INGRESS_HEADERS: Readonly<HeaderSet> = Object.freeze({ 'X-Content-Type-Options': 'nosniff', 'Origin-Agent-Cluster': '?1' });
 
-/** The configuration a `sw.js` URL carries (`?mode=relay&policy=<id>&egress=<sources>&report=<url>`). */
+/** The configuration a `sw.js` URL carries (`?mode=relay&policy=<id>&egress=<sources>&report=<url>&ancestors=<origins>`). */
 interface ServiceWorkerQuery {
   mode: string | null;
   policy: string | null;
   egress: string[];
+  /**
+   * The pages the runtime's worker lets frame the preview, REPLACING the app's own `X-Frame-Options`/`frame-ancestors`
+   * (lowercased, as the runtime writes them). Empty when the key is absent: the app keeps its own framing controls.
+   */
+  ancestors: string[];
   report: string | null;
   /** Query keys outside {@link SERVICE_WORKER_KEYS} (`csp`, anything newer): any one refuses the script. */
   unknownKeys: string[];
@@ -81,10 +86,16 @@ interface ServiceWorkerQuery {
  * that is not checked here (`csp=report-only` turns the whole preview CSP report-only) would be
  * the preview's to set. Builderforce never runs report-only, so `csp` is always refused.
  */
-const SERVICE_WORKER_KEYS: ReadonlySet<string> = new Set(['mode', 'policy', 'egress', 'report']);
+const SERVICE_WORKER_KEYS: ReadonlySet<string> = new Set(['mode', 'policy', 'egress', 'report', 'ancestors']);
 
 /** An egress source as the runtime writes one: an https/wss origin, optionally `*.`-wildcarded, no path. */
 const EGRESS_SOURCE = /^(?:https|wss):\/\/(?:\*\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?$/i;
+
+/** The most `ancestors` entries the runtime writes. */
+const MAX_ANCESTORS = 8;
+
+/** An `ancestors` entry as the runtime writes one: a lowercase origin, with no `;`, `,`, quote, whitespace, wildcard or path. */
+const ANCESTOR_SOURCE = /^(?:https?|vscode-webview):\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/;
 
 /** Read a `sw.js` URL's configuration. Egress entries are lowercased, as the runtime writes them. */
 export function serviceWorkerQueryOf(url: URL): ServiceWorkerQuery {
@@ -92,7 +103,8 @@ export function serviceWorkerQueryOf(url: URL): ServiceWorkerQuery {
   const keys = [...url.searchParams.keys()];
   const unknownKeys = [...new Set(keys)].filter((key) => !SERVICE_WORKER_KEYS.has(key));
   const repeatedKeys = [...new Set(keys.filter((key, index) => keys.indexOf(key) !== index))];
-  return { mode: url.searchParams.get('mode'), policy: url.searchParams.get('policy'), egress, report: url.searchParams.get('report'), unknownKeys, repeatedKeys };
+  const ancestors = (url.searchParams.get('ancestors') ?? '').split(' ').filter(Boolean).map((s) => s.toLowerCase());
+  return { mode: url.searchParams.get('mode'), policy: url.searchParams.get('policy'), egress, report: url.searchParams.get('report'), ancestors, unknownKeys, repeatedKeys };
 }
 
 /**
@@ -122,13 +134,23 @@ export function cspReportUrls(extraHosts: string | undefined): string[] {
  *   A narrower egress only makes the preview stricter, so it is accepted (the README's
  *   "exactly" read as "never wider"); a wider one is not;
  * - `report` must be one of `reportUrls` ({@link cspReportUrls}) exactly — a configuration
- *   without it would hide the preview's violations.
+ *   without it would hide the preview's violations;
+ * - every `ancestors` entry must be one of `frameAncestors` ({@link previewFrameAncestors}, the pages the
+ *   platform itself lets frame a preview document) exactly. The worker replaces the app's own framing
+ *   controls with them, so a forged one would let any same-site page (a user-published
+ *   `*.builderforce.ai`) frame the preview. Absent: accepted (an older runtime: the app keeps its own).
  */
 export function serviceWorkerAllowed(
   query: ServiceWorkerQuery,
   resolved: WorkerEgressPolicy,
   reportUrls: readonly string[] = [CSP_REPORT_URL],
+  frameAncestors: readonly string[] = [],
 ): boolean {
+  const vouched = new Set(frameAncestors.map((s) => s.toLowerCase()));
+  const { ancestors } = query;
+  // Well-formed as the runtime writes them (nothing that could end or extend a CSP directive), at most 8, none twice, each vouched for.
+  if (ancestors.length > MAX_ANCESTORS || new Set(ancestors).size !== ancestors.length) return false;
+  if (!ancestors.every((origin) => ANCESTOR_SOURCE.test(origin) && vouched.has(origin))) return false;
   if (query.unknownKeys.length > 0 || query.repeatedKeys.length > 0) return false;
   if (query.mode !== 'relay') return false;
   if (query.policy !== null && resolved.id !== query.policy) return false;

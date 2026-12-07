@@ -116,8 +116,8 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
+    "@babel/standalone": "8.1.5",
     "@next/swc-wasm-nodejs": "15.5.29",
-    "@swc/wasm": "1.16.30",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/d3-axis": "^3.0.6",
