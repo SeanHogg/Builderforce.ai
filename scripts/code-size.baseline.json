@@ -26,7 +26,7 @@
         "api/src/application/developer/extensionBilling*",
         "packages/spend-contract/**"
       ],
-      "productionLines": 11609,
+      "productionLines": 11684,
       "testLines": 6159,
       "godFiles": 8,
       "exclude": [
@@ -50,7 +50,7 @@
         "frontend/src/components/admin/**",
         "frontend/src/lib/adminApi.ts"
       ],
-      "productionLines": 37281,
+      "productionLines": 37143,
       "testLines": 21355,
       "godFiles": 23,
       "exclude": [
@@ -69,7 +69,7 @@
         "api/src/presentation/routes/llmRoutes*",
         "api/src/application/publicApi/**"
       ],
-      "productionLines": 37583,
+      "productionLines": 37584,
       "testLines": 28537,
       "godFiles": 18
     },
@@ -128,8 +128,8 @@
         "frontend/src/components/admin/panels/ManagedAgentHostsPanel*",
         "frontend/src/components/admin/panels/managedAgentHostActions*"
       ],
-      "productionLines": 0,
-      "testLines": 0,
+      "productionLines": 2289,
+      "testLines": 519,
       "godFiles": 0
     }
   ]
