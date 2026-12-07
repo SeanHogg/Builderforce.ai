@@ -1,4 +1,4 @@
-# Schluss mit Spitzenpreisen für jeden Aufruf: die Builderforce-Router-API
+# Schluss mit Spitzenpreisen für Aufrufe, die sie nicht brauchen: die Builderforce-Router-API
 
 Schauen Sie sich an, was Ihre App an einem normalen Tag tatsächlich an ein Sprachmodell schickt. Ein Titel, der gekürzt werden soll. Eine Support-Mail, die einsortiert wird. Ein Feld, das aus einem Formular gelesen wird. Ein Absatz, der übersetzt wird. Alles davon geht an dasselbe Spitzenmodell, weil es der einzige Name in der Konfigurationsdatei ist, und alles wird zu Spitzenpreisen abgerechnet.
 

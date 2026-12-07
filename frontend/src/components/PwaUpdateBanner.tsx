@@ -11,8 +11,19 @@ import { recordedFailure } from '@/lib/reportError';
 const AUTORELOAD_SECONDS = 60;
 /** How long "Update now" waits for the new worker to take control before reloading anyway. */
 const ACTIVATION_FALLBACK_MS = 3000;
-/** A missed update check is non-fatal (the next tick retries), but the reason is recorded, not dropped. */
-const reportUpdateCheckFailure = recordedFailure('Checking for a service-worker update', undefined);
+/**
+ * A missed update check is non-fatal (the next tick retries), but the reason is recorded, not dropped.
+ * A persistent failure would repeat on every 60 s tick, so only the first one per page session is reported.
+ */
+export function onceReporter(report: (caught: unknown) => void): (caught: unknown) => void {
+  let reported = false;
+  return (caught) => {
+    if (reported) return;
+    reported = true;
+    report(caught);
+  };
+}
+const reportUpdateCheckFailure = onceReporter(recordedFailure('Checking for a service-worker update', undefined));
 /** How often the service worker script is re-checked while the tab is visible. */
 const UPDATE_CHECK_MS = 60_000;
 

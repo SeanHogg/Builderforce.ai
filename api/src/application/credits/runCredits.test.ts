@@ -17,6 +17,7 @@ vi.mock('./creditLedger', () => ({ debitForUsage: vi.fn(), releaseCreditHold: vi
 
 import { executionCreditsCharged } from './runCredits';
 import { creditsChargedFor } from './usageCreditDebit';
+import { BYO_SERVICE_FEE_CREDITS } from '../pricing/apiPriceCard';
 
 const db = {} as never;
 const env = {} as never;
@@ -42,9 +43,23 @@ describe('executionCreditsCharged', () => {
   });
 
   it('charges nothing for an own-machine row and leaves a free execution out of the map', async () => {
-    // Own-machine is outside the BYO service fee (chargeFor.byoServiceFeeRule); a platform-funded row is still charged its tokens.
+    // Own-machine is outside the BYO service fee (chargeFor.byoServiceFeeRule); only the free plan has a fee to waive.
+    h.planRow.mockResolvedValue({ plan: 'free', tenantUsageOverride: null });
     h.rows.mockResolvedValue([{ executionId: 7, costUsdMillicents: 0, byo: true, surface: 'vsix' }]);
     expect((await executionCreditsCharged(env, db, 1, [7])).has(7)).toBe(false);
+  });
+
+  it('charges the BYO service fee for the same free-plan BYO row on the web surface', async () => {
+    h.planRow.mockResolvedValue({ plan: 'free', tenantUsageOverride: null });
+    h.rows.mockResolvedValue([{ executionId: 7, costUsdMillicents: 0, byo: true, surface: 'web' }]);
+    expect((await executionCreditsCharged(env, db, 1, [7])).get(7)).toBe(BYO_SERVICE_FEE_CREDITS);
+  });
+
+  it('regression: a vsix row that is not BYO-funded and has a cost is still charged its tokens', async () => {
+    h.rows.mockResolvedValue([{ executionId: 7, costUsdMillicents: 9_000, byo: false, surface: 'vsix' }]);
+    const expected = creditsChargedFor({ plan: 'pro', vendorCostMillicents: 9_000, byoFunded: false, freeRoute: false, ownMachine: true });
+    expect(expected).toBeGreaterThan(0);
+    expect((await executionCreditsCharged(env, db, 1, [7])).get(7)).toBe(expected);
   });
 
   it('reads 0 for an unmetered tenant (the wallet never moved)', async () => {

@@ -23,7 +23,7 @@
         "api/src/application/developer/extensionBilling*",
         "packages/spend-contract/**"
       ],
-      "productionLines": 9740,
+      "productionLines": 11414,
       "testLines": 3681,
       "godFiles": 8
     },
@@ -55,7 +55,7 @@
         "api/src/presentation/routes/llmRoutes*",
         "api/src/application/publicApi/**"
       ],
-      "productionLines": 36857,
+      "productionLines": 37544,
       "testLines": 26240,
       "godFiles": 18
     },
@@ -66,7 +66,7 @@
         "api/src/infrastructure/ratelimit/**",
         "frontend/src/lib/agentHostGateway.ts"
       ],
-      "productionLines": 4320,
+      "productionLines": 4348,
       "testLines": 3281,
       "godFiles": 5
     },
@@ -86,7 +86,7 @@
         "frontend/src/app/*/**/compare/**",
         "docs-site/**"
       ],
-      "productionLines": 1608,
+      "productionLines": 2046,
       "testLines": 0,
       "godFiles": 1
     }

@@ -1,4 +1,4 @@
-# Ne payez plus le prix fort à chaque appel : l’API Builderforce Router
+# Ne payez plus le prix fort pour des appels qui n’en ont pas besoin : l’API Builderforce Router
 
 Regardez ce que votre application envoie réellement à un modèle de langage un jour ordinaire. Un titre à raccourcir. Un e-mail de support à classer. Un champ à extraire d’un formulaire. Un paragraphe à traduire. Tout cela part vers le même modèle haut de gamme, parce que c’est le seul nom dans le fichier de configuration, et tout est facturé au prix fort.
 

@@ -12,8 +12,21 @@ const checkRunBudgetViable = vi.fn();
 vi.mock('./concurrentRunCap', () => ({ enforceConcurrentRunCap: (...a: unknown[]) => enforceConcurrentRunCap(...a) }));
 vi.mock('./runBudgetEstimate', () => ({ checkRunBudgetViable: (...a: unknown[]) => checkRunBudgetViable(...a) }));
 
-import { admitHumanDispatch } from './humanDispatchAdmission';
+import { admissionRefusalResponse, admitHumanDispatch } from './humanDispatchAdmission';
 import { findLiveExecutionForTask } from './dispatchAdmission';
+
+describe('admissionRefusalResponse', () => {
+  it('a full dispatch window retries after the window resets, at least 1 second', () => {
+    const resetsAt = new Date(Date.now() + 90_000).toISOString();
+    const refusal = { code: 'dispatch_window_full' as const, limit: 5, resetsAt, message: 'full' };
+    const out = admissionRefusalResponse(refusal, 30);
+    expect(out.retryAfterSeconds).toBeGreaterThanOrEqual(89);
+    expect(out.retryAfterSeconds).toBeLessThanOrEqual(90);
+    expect((out.body as { retryAfterSeconds: number }).retryAfterSeconds).toBe(out.retryAfterSeconds);
+    const past = admissionRefusalResponse({ ...refusal, resetsAt: new Date(Date.now() - 5_000).toISOString() }, 30);
+    expect(past.retryAfterSeconds).toBe(1);
+  });
+});
 
 function dbReturning(rows: Array<{ id: number; status: string }>): Db {
   const chain: Record<string, unknown> = {};

@@ -1,4 +1,4 @@
-# Deja de pagar precios de modelo puntero en cada llamada: la API del Builderforce Router
+# Deja de pagar precios de modelo puntero en llamadas que no los necesitan: la API del Builderforce Router
 
 Mira lo que tu aplicación envía de verdad a un modelo de lenguaje en un día normal. Un título que acortar. Un correo de soporte que clasificar. Un campo que extraer de un formulario. Un párrafo que traducir. Todo eso va al mismo modelo puntero, porque es el único nombre del archivo de configuración, y todo se factura a precio de modelo puntero.
 
