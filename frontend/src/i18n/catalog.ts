@@ -1,7 +1,6 @@
 import { fetchPublishedAsset } from '@/infrastructure/http/publishedAsset';
 import { getOrSetClientCached } from '@/infrastructure/http/readThrough';
 import { DEFAULT_LOCALE, type Locale } from './config';
-// `undefined` in the Node server build, which aliases this file to `./unbundledCatalog`.
 import enMessages from './messages/en.json';
 
 /**
@@ -21,30 +20,11 @@ import enMessages from './messages/en.json';
  *
  * Catalogs are DATA, so they are published as static assets by
  * `scripts/publish-message-catalogs.mjs` (prebuild) and fetched on demand. The
- * default locale stays a static import in the BROWSER (and the Node build that
- * prerenders static routes): it is what the first client render uses, and putting
- * a network hop in front of the first paint to save a file that every render needs
- * anyway would be a bad trade.
- *
- * ── THE SERVER READS THE DEFAULT CATALOG TOO ────────────────────────────────
- * (Under OpenNext every ROUTE runs on Node.js, `nextRuntime === 'nodejs'`; that is the compile
- * the alias below applies to. Middleware, the only edge compile, never imports the catalog.)
- * On Cloudflare the import was ~0.5 MiB of the Worker's 10 MiB compressed ceiling
- * (the largest single module in it), so the Node server build aliases
- * `./messages/en.json` to an empty stand-in (`./unbundledCatalog`, wired in
- * `next.config.js`) and reads the
- * published `en.json` through the ASSETS binding instead — once per route per
- * isolate (a route compiled for the edge gets its own `globalThis`), by
- * {@link primeDefaultCatalog}. The root layout awaits it, so everything rendered
- * inside the layout (client components' SSR, `LocaleProvider` first of all) can
- * read it synchronously through {@link defaultCatalog}, which answers from the
- * bundle where there is one and from the primed copy on the edge. A SERVER
- * component in a nested segment must not rely on that ordering — segments render
- * in parallel with the root layout, and alone on a client-side navigation — so it
- * awaits the prime itself (`serverDefaultCopy`, `getTranslations` via
- * `request.ts`). The copy is held on `globalThis` because the server-component
- * layer and the SSR layer each get their own instance of this module; both see the
- * same per-route global.
+ * default locale stays a static import everywhere — browser, Node server and the
+ * build-time prerender of static routes (nothing primes a catalog there, so it must
+ * be bundled): it is what the first client render uses, and putting a network hop in
+ * front of the first paint to save a file that every render needs anyway would be a
+ * bad trade. It is read synchronously through {@link defaultCatalog}.
  *
  * ── CHUNKED LOADING (client) ────────────────────────────────────────────────
  * A non-default locale is NOT one ~1.2 MB (gzipped) file on the browser anymore.
@@ -72,7 +52,7 @@ import enMessages from './messages/en.json';
  *     surface that swaps locale without a reload; its result is likewise merged
  *     into the live catalog, never a replacement of the whole thing.
  *   - The default locale (`en`) never fetches in the browser: it is the bundled
- *     static import there (the edge server reads it once per isolate, above).
+ *     static import everywhere, bundled.
  *
  * Both the flat catalog and the chunks are versioned with
  * `NEXT_PUBLIC_APP_VERSION` and marked immutable in `public/_headers`, so the
@@ -81,95 +61,12 @@ import enMessages from './messages/en.json';
 
 export type Messages = Record<string, unknown>;
 
-/**
- * The one catalog that stays in the bundle — `undefined` in the edge server build,
- * which never bundles it. Read it through {@link defaultCatalog}, which also covers
- * the edge.
- */
-export const defaultMessages = enMessages as Messages | undefined;
+/** The one catalog that stays in every bundle (server, prerender and browser). */
+export const defaultMessages: Messages = enMessages;
 
-/** Where the edge server keeps the default catalog it read (see the header comment). */
-const PRIMED_DEFAULT = Symbol.for('builderforce.i18n.defaultCatalog');
-
-interface PrimedDefault {
-  messages?: Messages;
-  loading?: Promise<Messages>;
-}
-
-function primedSlot(): PrimedDefault {
-  const scope = globalThis as unknown as Record<symbol, PrimedDefault | undefined>;
-  return (scope[PRIMED_DEFAULT] ??= {});
-}
-
-/**
- * The default-locale catalog, synchronously: the bundled one, or — on the edge
- * server — the copy {@link primeDefaultCatalog} read. Throws when the edge copy has
- * not been read yet, which means a render started without the root layout's prime.
- */
+/** The default-locale catalog, synchronously. */
 export function defaultCatalog(): Messages {
-  if (defaultMessages) return defaultMessages;
-  const primed = primedSlot().messages;
-  if (!primed) throw new Error('[i18n] the default catalog was read before primeDefaultCatalog() resolved.');
-  return primed;
-}
-
-/**
- * Make {@link defaultCatalog} answerable. Free wherever the catalog is bundled; on
- * the edge server it reads the published `en.json` (the ASSETS binding on the
- * deployed Worker; `origin` is the network fallback elsewhere) once per isolate and
- * shares one in-flight read. The read is retried once; a read that still fails is
- * reported, rejects, and is not cached, so the next render retries. A caller that
- * only WAITED on another caller's failed read makes one read of its own (the first
- * caller's request may simply have been cancelled).
- */
-export async function primeDefaultCatalog(origin = ''): Promise<Messages> {
-  if (defaultMessages) return defaultMessages;
-  const slot = primedSlot();
-  if (slot.messages) return slot.messages;
-  const owner = !slot.loading;
-  try {
-    return await startDefaultLoad(slot, origin);
-  } catch (error) {
-    if (owner) throw error;
-    return slot.messages ?? startDefaultLoad(slot, origin);
-  }
-}
-
-function startDefaultLoad(slot: PrimedDefault, origin: string): Promise<Messages> {
-  slot.loading ??= readDefaultCatalogWithRetry(origin)
-    .then((messages) => {
-      slot.messages = messages;
-      return messages;
-    })
-    .finally(() => {
-      slot.loading = undefined;
-    });
-  return slot.loading;
-}
-
-async function readDefaultCatalog(origin: string): Promise<Messages> {
-  const response = await fetchPublishedAsset(catalogUrl(DEFAULT_LOCALE), origin);
-  if (!response.ok) throw new Error(`[i18n] default catalog: HTTP ${response.status}`);
-  return (await response.json()) as Messages;
-}
-
-async function readDefaultCatalogWithRetry(origin: string): Promise<Messages> {
-  try {
-    return await readDefaultCatalog(origin);
-  } catch {
-    try {
-      return await readDefaultCatalog(origin);
-    } catch (error) {
-      // Imported on demand: the reporter (and its API client) stays out of this module's closure.
-      const { reportBackgroundFailure } = await import('@/lib/reportError');
-      await reportBackgroundFailure({
-        title: 'Default message catalog could not be read',
-        message: error instanceof Error ? error.message : String(error),
-        level: 'fatal',
-      });
-      throw error;
-    }
-  }
+  return defaultMessages;
 }
 
 /**
@@ -245,7 +142,7 @@ async function loadFlatCatalog(locale: Locale, origin: string): Promise<Messages
     });
   } catch (error) {
     console.warn(`[i18n] catalog "${locale}" unavailable — rendering in ${DEFAULT_LOCALE}.`, error);
-    return primeDefaultCatalog(origin);
+    return defaultMessages;
   }
 }
 
@@ -267,7 +164,7 @@ async function loadFlatCatalog(locale: Locale, origin: string): Promise<Messages
  *   root-relative URL resolves against the current document.
  */
 export async function loadCatalog(locale: Locale, origin = ''): Promise<Messages> {
-  if (locale === DEFAULT_LOCALE) return primeDefaultCatalog(origin);
+  if (locale === DEFAULT_LOCALE) return defaultMessages;
   const flat = await loadFlatCatalog(locale, origin);
   if (typeof window === 'undefined') return flat; // server: full catalog, unchanged
 
@@ -298,7 +195,7 @@ export async function loadCatalog(locale: Locale, origin = ''): Promise<Messages
  */
 export async function loadNamespace(locale: Locale, namespace: string, origin = ''): Promise<Messages | null> {
   if (locale === DEFAULT_LOCALE) {
-    const node = (await primeDefaultCatalog(origin))[namespace];
+    const node = defaultMessages[namespace];
     return node === undefined ? null : { [namespace]: node };
   }
   try {

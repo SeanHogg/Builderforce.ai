@@ -194,19 +194,6 @@ const SIDE_EFFECT_FREE_SERVER_PACKAGES =
   /[\\/](?:node_modules[\\/]@seanhogg[\\/]builderforce-memory(?:-engine)?|builderforce-memory[\\/]packages[\\/]memory(?:-engine)?)[\\/]/;
 
 /**
- * Node-server alias of the bundled default-locale catalog to its empty stand-in (webpack
- * only; see `src/i18n/catalog.ts` for the reasoning, and the alias below). Keyed by
- * the absolute path, which is how `catalog.ts`'s relative `./messages/en.json`
- * import is matched; the `@/` spelling covers any future direct import (only tests
- * import it that way today).
- */
-const unbundledCatalogStub = path.join(__dirname, 'src/i18n/unbundledCatalog.ts');
-const defaultCatalogEdgeAlias = {
-  [`${path.join(__dirname, 'src/i18n/messages/en.json')}$`]: unbundledCatalogStub,
-  '@/i18n/messages/en.json$': unbundledCatalogStub,
-};
-
-/**
  * Every compilation (client, server AND edge): ONE module per physical package directory.
  *
  * `resolve.symlinks = false` (see the webpack hook below) keys every module by the path
@@ -391,7 +378,7 @@ const nextConfig = {
       sharp: './src/lib/turbopackEmptyModule.ts',
     },
   },
-  webpack(config, { isServer, nextRuntime, webpack }) {
+  webpack(config, { isServer, webpack }) {
     // pnpm + linked workspace packages: when webpack follows the symlinked
     // package into its real .pnpm/<hash>/ location, peer-dep resolution
     // from that deep path fails to find sibling packages. symlinks:false
@@ -477,13 +464,6 @@ const nextConfig = {
       // joined path; the extensionless form is what `./workerFactory` produces) plus
       // the bare subpath export.
       ...(isServer ? knowledgeWorkerFactoryServerAlias : {}),
-      // Node SERVER compile (every route under OpenNext; `nextRuntime === 'nodejs'`): the
-      // default-locale catalog (~2 MB of JSON, ~0.5 MiB compressed — the largest single module the
-      // Worker carries, against its 10 MiB budget) is not bundled; the server reads the published
-      // `en.json` once per isolate instead (`primeDefaultCatalog`, awaited by the root layout). The
-      // browser keeps the bundled copy for its first paint. Middleware (the only edge compile) never
-      // imports the catalog, so it needs no alias.
-      ...(nextRuntime === 'nodejs' ? defaultCatalogEdgeAlias : {}),
       // Server AND edge only: the in-browser inference runtimes become empty modules.
       // Each names its binary with `new URL('<x>.wasm', import.meta.url)` — onnxruntime-web
       // (~46 MB across its jsep + asyncify builds, reached through transformers.js, the
@@ -517,9 +497,7 @@ const nextConfig = {
           ].map((specifier) => [specifier, false]))
         : {}),
     };
-    // Server only: ONE copy of the default-locale catalog per function. Since the edge
-    // build stopped bundling the catalog (the alias above) this matters to the Node
-    // build that prerenders the static routes; on the edge nothing matches it.
+    // Server only: ONE copy of the default-locale catalog per function.
     //
     // `@/i18n/catalog` statically imports `messages/en.json` (~1.9 MB) and is reached
     // from BOTH App Router layers — the server-component layer (`i18n/request.ts`,

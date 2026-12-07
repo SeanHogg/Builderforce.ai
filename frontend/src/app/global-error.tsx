@@ -37,7 +37,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   return (
     <html lang="en" data-theme="dark">
       <body>
-        <NextIntlClientProvider locale="en" messages={defaultMessages ?? {}} onError={ignoreEnvironmentFallback}>
+        <NextIntlClientProvider locale="en" messages={defaultMessages} onError={ignoreEnvironmentFallback}>
           {isChunkLoadError(error) ? <ChunkRecovery error={error} /> : <GenericError error={error} reset={reset} />}
         </NextIntlClientProvider>
       </body>

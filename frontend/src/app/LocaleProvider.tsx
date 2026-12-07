@@ -27,8 +27,6 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
   // Start in the default locale so SSR + first client render match (no hydration
   // mismatch); swap to the cookie locale after mount.
   const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
-  // `defaultCatalog` (not the import): on the edge server the default catalog is
-  // the copy the root layout primed, not a bundled module (see `@/i18n/catalog`).
   const [messages, setMessages] = useState<Messages>(defaultCatalog);
 
   useEffect(() => {

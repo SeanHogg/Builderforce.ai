@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const frontend = join(__dirname, '../..');
-const read = (...parts: string[]) => readFileSync(join(frontend, ...parts), 'utf8');
+// Windows checkouts may carry CRLF; the assertions below match on `\n`.
+const read = (...parts: string[]) => readFileSync(join(frontend, ...parts), 'utf8').replace(/\r\n/g, '\n');
 const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
-const release = readFileSync(join(frontend, '../.github/workflows/release.yml'), 'utf8');
+const release = read('../.github/workflows/release.yml');
 const wrangler = read('wrangler.toml');
 
 describe('OpenNext build and deploy pipeline', () => {
