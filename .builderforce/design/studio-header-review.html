@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Atlas · Builderforce Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#0a101a;--surface:#101926;--panel:#162130;--line:#2a3749;--muted:#a0aec1;--white:#eff4fc;--blue:#96b9ff;--mint:#80e4bc}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--white);font:14px/1.5 Inter,"Segoe UI",sans-serif}button,select,input{font:inherit}button,select{background:transparent;color:inherit;border:0;cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:7px;padding:7px 10px;white-space:nowrap}button:hover{background:#243143}button:disabled{color:#647388;cursor:default}svg.ic{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}h1,h2,h3,p{margin:0}.sub,small{color:var(--muted)}.mono,code,pre{font:12px/1.65 Consolas,monospace}.top,.context,.tools,.panehead,.actions,.row,.terminalhead{display:flex;align-items:center;gap:10px}.top{position:relative;z-index:5;min-height:67px;background:#101723;border-bottom:1px solid var(--line);padding:12px 20px;gap:16px}.brand{display:flex;align-items:center;gap:9px;letter-spacing:-.6px;font-weight:750;font-size:18px}.logo{display:grid;place-items:center;width:30px;height:32px;border-radius:9px;background:linear-gradient(130deg,#64ccff,#5642f6 75%);color:#fff;font-size:23px;font-style:italic}.divider{height:22px;border-left:1px solid var(--line)}.project{font-size:15px;font-weight:600}.save{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px}.save svg{color:var(--mint)}.actions{margin-left:auto;gap:6px}.outline,.run,.publish{min-height:35px;font-weight:600;border:1px solid var(--line);padding-inline:13px}.run{color:#aff2d2;border-color:#31594e;background:#15312b}.publish{background:#9cbbff;color:#101d35;border-color:transparent}.publish:hover{background:#bad0ff}.context{padding:0 21px;border-bottom:1px solid var(--line);min-height:48px;background:#101722;justify-content:space-between}.phases{display:flex;align-items:center;gap:3px}.phases button{border-radius:20px;font-size:12px;color:var(--muted);padding:4px 12px}.phases button[aria-current=step]{background:#233550;color:#b4ceff}.phases i,.ok{width:6px;height:6px;border-radius:100%;background:currentColor;display:inline-block}.workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(275px,24vw,365px);min-height:calc(100vh - 115px)}main{min-width:0}.tools{min-height:50px;padding:7px 18px;border-bottom:1px solid var(--line);gap:4px;background:#0e1622;flex-wrap:wrap}.switch,.menuwrap{position:relative}.tools button{font-size:13px}.switch>button{background:#1c2a3c}.push{margin-left:auto}.canvas{padding:24px;background-image:radial-gradient(#263449 1px,transparent 1px);background-size:18px 18px}.frame{border:1px solid #334155;border-radius:12px;overflow:hidden;background:#111b29;box-shadow:0 12px 34px #04091255}.panehead,.terminalhead{padding:10px 16px;background:#151f2d;border-bottom:1px solid var(--line);font-size:12px}.host{flex:1;color:var(--muted)}.device{border-radius:5px;background:#243348;padding:4px 8px}.stage{min-height:clamp(320px,49vh,580px);display:grid;place-items:center;padding:32px;background:radial-gradient(ellipse at center,#172338,#101824 72%)}.message{width:min(100%,415px)}.alert{display:grid;place-items:center;width:42px;height:42px;border:1px solid #744d42;border-radius:12px;background:#332724;color:#ffbd9c;margin-bottom:18px}.message h1{font-size:clamp(23px,2.3vw,34px);line-height:1.18;letter-spacing:-1.2px}.message p{margin:12px 0 18px;color:#b4c1d3;max-width:37ch}.issue{border-top:1px solid var(--line);padding-top:12px;color:#d9a89d}.terminal{background:#0c131e;border-top:1px solid var(--line)}.terminalhead{font-weight:600}.terminal pre{padding:8px 16px 18px;white-space:pre-wrap;color:#aebdd0}.error{color:#f6ad99}.brain{background:#131825;border-left:1px solid var(--line);display:flex;flex-direction:column}.brain .panehead{height:50px;background:#191b2b}.brainIcon{color:#c6afff}.body{padding:24px 20px;flex:1}.label{font-size:11px;font-weight:700;letter-spacing:.08em;color:#b8a4ec}.bubble{padding:12px 14px;margin:7px 0 23px;border-radius:3px 12px 12px;background:#262238;border:1px solid #403851}.reply{margin-top:9px;color:#c4ccda}.compose{margin:16px;border:1px solid #444052;background:#1b1d2b;border-radius:12px;padding:12px}.compose input{background:none;color:inherit;border:none;width:100%;padding-bottom:16px}.compose .row{justify-content:space-between;color:#bcadcf}.popover{z-index:10;position:absolute;top:calc(100% + 10px);right:0;width:285px;border:1px solid #41516a;border-radius:12px;padding:8px;background:#192434;box-shadow:0 16px 44px #0009}.popover strong{display:block;padding:7px 9px}.popover button{display:flex;width:100%;justify-content:flex-start;text-align:left;padding:10px}.popover small{display:block;font-size:12px;font-weight:400}.popover hr{border:0;border-top:1px solid var(--line)}.switch .popover,.projectwrap .popover{left:0;right:auto}.popover button span{white-space:normal}.modal{border:1px solid #41516a;background:#192434;color:var(--white);padding:22px;border-radius:14px;width:min(400px,90vw)}.modal::backdrop{background:#020710aa}.modal p{color:#bdc9da;margin:10px 0 16px}.review{max-width:960px;margin:auto;padding:40px 24px}.review h1{margin:12px 0 22px}.review table{width:100%;border-collapse:collapse}.review td,.review th{padding:12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.review a{color:var(--blue)}.brainToggle{display:none}
+@media(max-width:1020px){.brand .word{display:none}.canvas{padding:14px}.top{gap:9px}.workspace{grid-template-columns:minmax(0,1fr) 270px}}@media(max-width:760px){.workspace{display:block}.brain{display:none}.brainToggle{display:inline-flex}.brain.open{display:flex;position:fixed;z-index:4;inset:140px 8px 8px;border:1px solid var(--line);border-radius:12px}.save{font-size:0;gap:0}.top{padding:8px;flex-wrap:wrap;gap:4px}.top .divider{display:none}.context{padding:0 8px}.phases{gap:0}.phases button{padding:5px 7px}.phases i{display:none}.canvas{padding:8px}.tools{padding:6px}.project{font-size:13px}.actions{gap:3px}.actions button{padding-inline:7px}.actions .ic{width:14px}.stage{padding:24px}.sharewrap .popover{position:fixed;top:60px;right:8px}.host{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.panehead{padding:8px}.brain .body{overflow:auto}}@media(max-width:460px){.brand{display:none}.top{min-height:82px}.actions{margin-left:auto}.phases button{font-size:11px}.context{gap:3px}.context button{padding-inline:6px}.canvas{padding:6px}.projectwrap .popover{width:235px}}
+@media(min-width:761px){.context{display:none}.workspace{min-height:calc(100vh - 67px)}.top .phases{margin:auto}.phases button{padding:5px 9px}}@media(min-width:761px) and (max-width:1090px){.top{flex-wrap:wrap}.top .phases{margin:0}.top .save{font-size:0;gap:0}}@media(max-width:760px){.top{flex-wrap:wrap}.top .phases{order:4;width:100%;margin-top:4px}.context{position:absolute;right:4px;top:48px;z-index:6;min-height:24px;border:0;background:transparent}.workspace{min-height:calc(100vh - 85px)}}
+
+.tools{container-type:inline-size;gap:6px 16px;justify-content:space-between;padding:6px 14px}
+.iconstrip{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.iconstrip button{height:34px;min-width:34px;padding:0 8px;color:#aebed2;gap:6px}
+.iconstrip button:hover{color:#fff}.iconstrip button[aria-current="page"],.iconstrip button[aria-pressed="true"]{color:#c2d7ff;background:#20324c;box-shadow:inset 0 0 0 1px #405d84}
+.iconstrip .ic{width:17px;height:17px}.contextual{padding-left:12px;border-left:1px solid var(--line)}
+.iconstrip .caption{display:none}.iconstrip [aria-current="page"] .caption{display:inline}
+@container(min-width:1080px){.iconstrip.views .caption,#views .caption{display:inline}}
+@container(max-width:660px){.contextual{border:0;padding:0}.iconstrip{gap:2px}.tools button{min-width:32px}}
+
+.top .account{margin-left:0}.top .account .popover{max-width:calc(100vw - 18px)}
+.menuwrap .popover{max-height:55dvh;overflow:auto}.tools .popover{width:245px}
+.workspace[data-brain="hidden"]{grid-template-columns:minmax(0,1fr)}
+.workspace[data-brain="left"]{grid-template-columns:clamp(235px,23vw,345px) minmax(0,1fr)}
+.workspace[data-brain="left"] .brain{grid-row:1;grid-column:1}
+.workspace[data-brain="left"] main{grid-row:1;grid-column:2}
+.brain .panehead{gap:4px}.brain .panehead button,.panehead .iconstrip button{padding:4px;min-width:26px}
+.terminalhead{flex-wrap:wrap}.terminalhead button{font-size:12px}
+.terminalhead [aria-pressed="true"]{color:var(--blue);background:#20324c}
+.terminalhead label{font-weight:400;color:var(--muted);display:flex;gap:5px;align-items:center}
+.board-demo{display:flex;flex-wrap:wrap;gap:15px;margin-top:16px;transform-origin:top left}
+.board-demo button{border:1px solid var(--line);background:#1a293c}
+.status-note{font-size:12px;color:var(--blue);min-height:20px}
+.preview-nav{display:flex;gap:3px}.preview-nav button{padding:5px}
+@media(max-width:760px){.top .account .popover{position:fixed;top:60px;right:8px}.terminalhead .push{margin-left:0}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-adduser" viewBox="0 0 16 16"><circle cx="6.5" cy="5.5" r="2.5"/><path d="M2 13.2a4.5 4.5 0 0 1 9 0M12.5 5.5v4M10.5 7.5h4"/></symbol><symbol id="i-checkc" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.4 8.2 1.9 1.9 3.4-3.6"/></symbol><symbol id="i-code" viewBox="0 0 16 16"><path d="m5.5 4.5-3.5 3.5 3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/></symbol><symbol id="i-desk" viewBox="0 0 16 16"><rect x="1.8" y="2.8" width="12.4" height="8.4" rx="1"/><path d="M6 13.5h4M8 11.2v2.3"/></symbol><symbol id="i-down" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol><symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M14.2 8h-1.6M3.4 8H1.8M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1M12.4 12.4l-1.1-1.1M4.7 4.7 3.6 3.6"/></symbol><symbol id="i-panel" viewBox="0 0 16 16"><rect x="1.8" y="2.5" width="12.4" height="11" rx="1"/><path d="M6.2 2.5v11"/></symbol><symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.2v9.6L12.5 8z"/></symbol><symbol id="i-rocket" viewBox="0 0 16 16"><path d="M9.5 2.2c2.3-.6 4.3-.4 4.3-.4s.2 2-.4 4.3a8 8 0 0 1-2.7 3.9L8 12.5 3.5 8l2.5-2.7a8 8 0 0 1 3.5-3.1zM5.5 10.5 3 13M3.5 8 1.8 7.5l2-2h2.5M8 12.5l.5 1.7 2-2V9.7"/><circle cx="10.3" cy="5.7" r="1.1"/></symbol><symbol id="i-send" viewBox="0 0 16 16"><path d="M8 13V3.5M3.8 7.5 8 3.3l4.2 4.2"/></symbol><symbol id="i-sheet" viewBox="0 0 16 16"><rect x="1.8" y="2.5" width="12.4" height="11" rx="1"/><path d="M6.5 2.5v11"/><path d="M2.6 3.3h3.1v9.4H2.6z" fill="currentColor" stroke="none" opacity=".35"/></symbol><symbol id="i-spark" viewBox="0 0 16 16"><path d="M8 1.8 9.4 6.6 14.2 8 9.4 9.4 8 14.2 6.6 9.4 1.8 8l4.8-1.4z"/></symbol><symbol id="i-team" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.3"/><path d="M1.8 13.2a4.3 4.3 0 0 1 8.4 0M10.5 3.4a2.2 2.2 0 0 1 0 4.2M12 9.3a4 4 0 0 1 2.2 3.9"/></symbol><symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2.2 14.3 13H1.7z"/><path d="M8 6.5v3"/><circle cx="8" cy="11.2" r=".5" fill="currentColor"/></symbol><symbol id="i-board" viewBox="0 0 16 16"><rect x="1.8" y="2.5" width="4.4" height="4" rx="1"/><rect x="9.8" y="9.5" width="4.4" height="4" rx="1"/><path d="M6.2 4.5H8a1 1 0 0 1 1 1V10a1 1 0 0 0 .8 1"/></symbol><symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></symbol><symbol id="i-db" viewBox="0 0 16 16"><ellipse cx="8" cy="3.8" rx="5" ry="1.8"/><path d="M3 3.8v8.4c0 1 2.2 1.8 5 1.8s5-.8 5-1.8V3.8M3 8c0 1 2.2 1.8 5 1.8S13 9 13 8"/></symbol><symbol id="i-history" viewBox="0 0 16 16"><path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8M2.5 2.5v2.8h2.8M8 5v3.2l2.2 1.4"/></symbol><symbol id="i-chart" viewBox="0 0 16 16"><path d="M2.5 13.5h11M4.5 11V8M8 11V4.5M11.5 11V6.5"/></symbol><symbol id="i-idea" viewBox="0 0 16 16"><path d="M5.8 11.5h4.4M6.3 13.8h3.4M8 1.8a4.2 4.2 0 0 0-2.4 7.7c.4.3.6.8.6 1.3v.7h3.6v-.7c0-.5.2-1 .6-1.3A4.2 4.2 0 0 0 8 1.8z"/></symbol><symbol id="i-book" viewBox="0 0 16 16"><path d="M8 4c-1.5-1-3.5-1.3-5.5-1v9.5c2-.3 4 0 5.5 1 1.5-1 3.5-1.3 5.5-1V3c-2-.3-4 0-5.5 1zm0 0v9.5"/></symbol><symbol id="i-reload" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/></symbol><symbol id="i-ext" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v3.5a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5h3.5"/></symbol><symbol id="i-bug" viewBox="0 0 16 16"><ellipse cx="8" cy="9" rx="3.3" ry="4.2"/><path d="M8 4.8V13M5.8 3.5 6.8 5M10.2 3.5 9.2 5M4.7 8H2.3M13.7 8h-2.4M4.9 11.2 3 12.6M11.1 11.2 13 12.6"/></symbol><symbol id="i-term" viewBox="0 0 16 16"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1"/><path d="m4.5 6.3 2 1.7-2 1.7M8 10.2h3.5"/></symbol><symbol id="i-pick" viewBox="0 0 16 16"><path d="m3 3 3.5 10 1.6-4.4L12.5 7z"/><path d="m8.5 8.5 4 4"/></symbol><symbol id="i-undo" viewBox="0 0 16 16"><path d="M5 6.5H10a3 3 0 0 1 0 6H6.5M5 6.5 7.5 4M5 6.5 7.5 9"/></symbol><symbol id="i-fit" viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></symbol><symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.8 4a1 1 0 0 1 1-1h3.3l1.4 1.5h5.7a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1z"/></symbol><symbol id="i-pkg" viewBox="0 0 16 16"><path d="M8 1.8 13.5 4.8v6.4L8 14.2 2.5 11.2V4.8zM2.5 4.8 8 7.8l5.5-3M8 7.8v6.4"/></symbol><symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol><symbol id="i-flow" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.6"/><circle cx="12.5" cy="3.8" r="1.6"/><circle cx="12.5" cy="12.2" r="1.6"/><path d="M5.1 8h2.4V3.8h3.4M7.5 8v4.2h3.4"/></symbol><symbol id="i-chat" viewBox="0 0 16 16"><path d="M2.5 3.5h11v7.5H7l-3 2.5V11H2.5z"/></symbol><symbol id="i-mic" viewBox="0 0 16 16"><rect x="5.8" y="2" width="4.4" height="7.5" rx="2.2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2"/></symbol><symbol id="i-apps" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol><symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.8h5.2L12 4.6v9.1a.5.5 0 0 1-.5.5h-7.5a.5.5 0 0 1-.5-.5V2.3a.5.5 0 0 1 .5-.5zM9 1.8v3h3"/></symbol><symbol id="i-share" viewBox="0 0 16 16"><circle cx="4" cy="8" r="1.8"/><circle cx="12" cy="4" r="1.8"/><circle cx="12" cy="12" r="1.8"/><path d="m5.6 7.1 4.8-2.3M5.6 8.9l4.8 2.3"/></symbol><symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8"/><path d="M6.3 6.3a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.4"/><circle cx="8" cy="11.4" r=".5" fill="currentColor"/></symbol><symbol id="i-back" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></symbol><symbol id="i-fwd" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5L6 12.5"/></symbol><symbol id="i-dots" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".9" fill="currentColor"/><circle cx="8" cy="8" r=".9" fill="currentColor"/><circle cx="12.5" cy="8" r=".9" fill="currentColor"/></symbol><symbol id="i-x" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol><symbol id="i-wide" viewBox="0 0 16 16"><rect x="1.8" y="2.5" width="12.4" height="11" rx="1"/><path d="M11 2.5v11"/><path d="M2.6 3.3h7.6v9.4H2.6z" fill="currentColor" stroke="none" opacity=".35"/></symbol><symbol id="i-full" viewBox="0 0 16 16"><rect x="1.8" y="2.5" width="12.4" height="11" rx="1"/><path d="M2.6 3.3h10.8v9.4H2.6z" fill="currentColor" stroke="none" opacity=".35"/></symbol><symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8a5.5 5.5 0 1 0 6.8 6.8z"/></symbol><symbol id="i-store" viewBox="0 0 16 16"><path d="M2.5 6 3.5 2.5h9l1 3.5M2.5 6h11M2.5 6v1a1.8 1.8 0 0 0 3.6 0 1.8 1.8 0 0 0 3.6 0 1.8 1.8 0 0 0 3.6 0V6M3.5 8.5v5h9v-5"/></symbol><symbol id="i-target" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8"/><circle cx="8" cy="8" r="3.2"/><circle cx="8" cy="8" r=".6" fill="currentColor"/></symbol><symbol id="i-stop" viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" stroke="none"/></symbol><symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M14.5 8h-1.6M3.1 8H1.5M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1M12.6 12.6l-1.1-1.1M4.5 4.5 3.4 3.4"/></symbol><symbol id="i-coin" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8"/><path d="M9.8 5.8c-.4-.6-1.1-.9-1.8-.9-1 0-1.8.6-1.8 1.4 0 1.9 3.8 1 3.8 3 0 .8-.9 1.4-2 1.4-.8 0-1.5-.3-1.9-.9M8 3.8v1.1M8 11.1v1.1"/></symbol><symbol id="i-chip" viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1"/><path d="M6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14"/></symbol></defs></svg>
+<div id="studio">
+<header class="top">
+<div class="brand"><span class="logo">ϟ</span><span class="word">Builderforce.ai</span></div><span class="divider"></span>
+<div class="menuwrap projectwrap"><button class="project" data-pop="projectMenu">Atlas landing page <i data-icon="down"></i></button><div hidden class="popover" id="projectMenu"><strong>Project</strong><button data-info="Your apps"><i data-icon="apps"></i>Your apps</button><button data-info="Project settings"><i data-icon="gear"></i>Project settings</button><button data-info="Create project from canvas"><i data-icon="plus"></i>Create project from canvas</button><button data-info="Keep your work"><i data-icon="checkc"></i>Keep your work</button></div></div>
+<span class="save" title="Saved in this browser"><i data-icon="checkc"></i>Saved in this browser</span>
+<nav class="phases" aria-label="Methodology"></nav><div class="actions"><div class="menuwrap sharewrap"><button class="outline" data-pop="shareMenu"><i data-icon="team"></i>Share</button><div hidden class="popover" id="shareMenu"><strong>Share this project</strong><button data-info="Collaborators"><i data-icon="team"></i><span>Collaborators<small>You · Builder · Reviewer</small></span></button><button data-info="Invite people"><i data-icon="adduser"></i><span>Invite people<small>Give teammates access to the workspace</small></span></button><hr><button id="export"><i data-icon="sheet"></i><span>Export canvas<small>Download a copy of the board</small></span></button></div></div>
+<button class="run" id="run"><i data-icon="play"></i><span>Run</span></button><button class="publish" data-info="Publish project"><i data-icon="rocket"></i>Publish</button></div>
+<div class="account menuwrap"><button data-pop="accountMenu" aria-label="Account and site" title="Account and site"><i data-icon="dots"></i></button>
+<div class="popover" id="accountMenu" hidden><button data-info="Sign in"><i data-icon="team"></i>Sign in</button><button data-info="Cart"><i data-icon="store"></i>Cart</button><button data-info="Appearance"><i data-icon="moon"></i>Appearance</button><hr><button data-info="Product"><i data-icon="apps"></i>Product</button><button data-info="Learn"><i data-icon="book"></i>Learn</button><button data-info="Features"><i data-icon="spark"></i>Features</button><button data-info="Marketplace"><i data-icon="store"></i>Marketplace</button><button data-info="Pricing"><i data-icon="coin"></i>Pricing</button><button data-info="About"><i data-icon="help"></i>About</button></div></div>
+</header>
+<div class="context"><button class="brainToggle" id="brainToggle">Brain</button></div>
+<div class="workspace"><main>
+<nav class="tools" aria-label="Workspace">
+<div id="views" class="iconstrip" role="group" aria-label="Workspace views"></div>
+<div class="iconstrip contextual" role="group" aria-label="Current view actions">
+<div class="iconstrip" id="utilities"></div>
+<div class="menuwrap"><button data-pop="moreTools" aria-label="More tools" title="More tools"><i data-icon="dots"></i></button><div class="popover" id="moreTools" hidden></div></div>
+</div>
+</nav>
+<section class="canvas"><div class="frame"><div class="panehead"><div class="preview-nav" id="previewNav"><button id="back" title="Preview back" aria-label="Preview back" disabled><i data-icon="back"></i></button><button id="forward" title="Preview forward" aria-label="Preview forward" disabled><i data-icon="fwd"></i></button></div><span class="host mono">atlas / index.html</span><select class="device" id="device" aria-label="Preview device"><option>Desktop</option><option>Tablet</option><option>Phone</option></select></div>
+<div class="stage"><div class="message"><span class="alert"><i data-icon="warn"></i></span><h1>Preview stopped</h1><p>The preview service couldn’t start. Check the terminal for details, then run the project again.</p><div class="issue mono">HTTP 403 · Service worker registration</div></div></div>
+<section class="terminal"><div class="terminalhead" aria-label="Runtime panels">
+<button data-log="Terminal" aria-pressed="true">Terminal</button><button data-log="Output" aria-pressed="false">Output</button><button data-log="Problems" aria-pressed="false">Problems (1)</button><button data-log="Console" aria-pressed="false">Console</button>
+<button id="check" class="push"><i data-icon="checkc"></i>Check</button><label><input type="checkbox" checked>Block preview on failed checks</label></div><pre id="log">$ studio preview
+Mounting project files … done
+<span class="error">Service worker registration failed (403).</span></pre></section></div></section>
+</main><aside class="brain"><div class="panehead"><i class="brainIcon" data-icon="spark"></i><b>Brain</b><div class="iconstrip push" id="brainTools" aria-label="Brain tools"></div></div><div class="body"><span class="label">YOU</span><div class="bubble">Build a landing page for my product with a sign-up form.</div><span class="label">BRAIN</span><p class="reply">The page and sign-up form are ready. The browser blocked the preview service while it was starting.</p></div><form class="compose"><input aria-label="Message Brain" placeholder="Ask Brain about this project"><div class="row"><div class="iconstrip"><button type="button" data-info="Attach context" aria-label="Attach context" title="Attach context"><i data-icon="plus"></i></button><select aria-label="Brain mode"><option>Work</option><option>Ask</option></select></div><button aria-label="Send message"><i data-icon="send"></i></button></div></form></aside></div>
+</div><dialog class="modal"><h2></h2><p></p><button class="outline" onclick="this.closest('dialog').close()">Close</button></dialog>
+<section hidden class="review" id="review"><a href="?">← Open prototype</a><h1>Studio header inventory</h1><table><thead><tr><th>Control or state</th><th>Home in the proposed design</th></tr></thead><tbody></tbody></table></section>
+<script>
+const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
+const icon=n=>'<svg class="ic" aria-hidden="true"><use href="#i-'+n+'"/></svg>';
+all('[data-icon]').forEach(e=>e.outerHTML=icon(e.dataset.icon));
+const rows=[
+['Brand, marketing navigation, cart, account and theme','Account and site opens Sign in, Cart, Appearance, and the original site destinations. Keep your work stays in the project menu.'],
+['Your apps, breadcrumb, switch project','Project title opens the project menu and library. The library also handles switching.'],
+['Idea, Make, Run, Measure, Reach and readiness count','One methodology strip highlights the active phase. Future phases expose their prerequisite in the phase detail. A numbered next-step badge becomes a named next step there.'],
+['Saved in this browser, In this browser, sync indicator','One project-level persistence indicator. Its wording changes with sync or storage state. On small screens the icon retains the full status as its accessible text.'],
+['Share, invite, avatars and Export','Share owns project access, collaborators and canvas export. App source downloads belong in Code tools and are labeled Download source.'],
+['Run, Restart, Starting, Try again','One runtime button directly before Publish. Its label follows runtime state. Workflow execution is a separate board tool labeled Run workflow.'],
+['Publish, Make it real, prove idea, convert board','Publish owns the release flow. Make it real is retired. Proof actions belong to Idea, and eligible board-to-project conversion belongs in the project menu.'],
+['Board, Preview, Code, Data, Runs, Insights, App, Back to board','The icon toolbar shows each destination once. Preview is the app entry, Board returns to the canvas, and Run history is distinct from starting the runtime.'],
+['Chat, Brain, Ideas, Knowledge and Room','The dock owns the current conversation. The view toolbar includes Ideas, Knowledge and Room. On small screens Brain opens the same dock as a sheet.'],
+['View tools, overflow, collapse, roster and presentation','Visible shortcuts cover common editing and preview actions. More tools holds board utilities, session history, layout and fullscreen. Share owns collaborator access.'],
+['Files, terminal, problems, status, refresh, devices and open preview','Files live in Code. Build details live in the terminal. Preview owns its device selector and runtime error. Device reload and external preview actions belong to preview tools.'],
+['Undo, redo, draw, fit, arrange, fullscreen and canvas commands','Board tools expose editing and camera commands. Measure owns outcome metrics, and Room owns calls, standups and recordings.'],
+['Brain information, documents, history and dock placement','Conversation-specific history and settings belong inside the Brain panel. Workspace documents use Knowledge; dock visibility and placement are layout preferences.']
+];
+rows.forEach(([a,b])=>{const tr=$('#review tbody').insertRow();tr.insertCell().textContent=a;tr.insertCell().textContent=b});
+const review=new URLSearchParams(location.search).has('review');$('#review').hidden=!review;$('#studio').hidden=review;
+const phases=['Idea','Make','Run','Measure','Reach'];
+const destinations={Board:'board',Preview:'eye',Code:'code',Data:'db','Run history':'history',Insights:'chart',Ideas:'idea',Knowledge:'book',Room:'team'};
+const moreActions=[
+  ['Toggle Brain','spark'],['Move Brain to other side','panel'],['Fullscreen','full'],
+  ['Project history','history'],['Canvas tutorial','help']
+];
+const boardTools=[
+  ['Zoom in','plus'],['Zoom out','search'],['Toggle minimap','board'],['Pan or select','pick'],
+  ['Canvas outline','sheet'],['Templates','apps'],['Connected sources','book'],
+  ['Show hidden objects','eye'],['Create branch','flow'],['Merge branch','share'],['Connector settings','gear']
+];
+const actionsByView={
+  Board:[['Add to board','plus'],['Draw','pick'],['Undo','undo'],['Redo','undo'],['Fit board','fit'],['Arrange','flow'],['Present','desk'],['Run workflow','flow']],
+  Preview:[['Reload preview','reload'],['Toggle terminal','term'],['Select to edit','pick'],['Diagnostics','bug'],['Open preview in tab','ext']],
+  Code:[['Files','folder'],['Download source','pkg']],
+  Ideas:[['Prove this idea','target']],
+  Insights:[['Outcome metrics','chart']],
+  Room:[['Start call','chat'],['Start standup','team'],['Record talktrack','mic']]
+};
+let currentView='Preview', terminalOpen=true, brainSide='right';
+let boardObjects=['Product idea','Landing page','Sign-up form'], zoom=1;
+const boardUndo=[], boardRedo=[];
+function renderBoard(){
+  $('.message').innerHTML='<h1>Board</h1><div class="board-demo"></div>';
+  const board=$('.board-demo');board.style.transform='scale('+zoom+')';
+  for(const title of boardObjects){
+    const card=document.createElement('button');card.textContent=title;card.onclick=()=>info(title,'Canvas object');board.append(card);
+  }
+}
+function boardEdit(next){boardUndo.push(boardObjects);boardRedo.length=0;boardObjects=next;renderBoard()}
+const commands={
+  'Add to board':()=>boardEdit([...boardObjects,'Untitled note']),
+  Undo:()=>{if(boardUndo.length){boardRedo.push(boardObjects);boardObjects=boardUndo.pop();renderBoard()}},
+  Redo:()=>{if(boardRedo.length){boardUndo.push(boardObjects);boardObjects=boardRedo.pop();renderBoard()}},
+  'Zoom in':()=>{zoom=Math.min(1.5,zoom+.1);renderBoard()},
+  'Zoom out':()=>{zoom=Math.max(.5,zoom-.1);renderBoard()},
+  'Fit board':()=>{zoom=1;renderBoard()},
+  Arrange:()=>boardEdit([...boardObjects].sort()),
+  'Toggle Brain':()=>{const w=$('.workspace');w.dataset.brain=w.dataset.brain==='hidden'?brainSide:'hidden';$('.brain').classList.toggle('open',w.dataset.brain!=='hidden')},
+  'Move Brain to other side':()=>{brainSide=brainSide==='right'?'left':'right';$('.workspace').dataset.brain=brainSide},
+  Fullscreen:()=>{if(document.fullscreenElement)void document.exitFullscreen();else void $('#studio').requestFullscreen().catch(()=>info('Fullscreen','Fullscreen is unavailable in this viewer.'))}
+};
+
+function toolbarButton(parent,label,glyph,click,showLabel=false){
+  const button=document.createElement('button');
+  button.type='button';button.title=label;button.setAttribute('aria-label',label);
+  button.innerHTML=icon(glyph);
+  if(label==='Redo')button.firstElementChild.style.transform='scaleX(-1)';
+  if(parent.id==='views'||showLabel){const name=document.createElement('span');name.className='caption';name.textContent=label;button.append(name)}
+  button.onclick=click;parent.append(button);return button;
+}
+const hints={'Your apps':'Open the project library to switch projects.','Project settings':'Manage the project name, appearance and workspace preferences.','Keep your work':'Create an account to sync this browser draft.','Invite people':'Save this browser draft to an account to invite collaborators.','Publish project':'Review the production build and destination before making the project public.'};
+function info(name,description){const d=$('dialog');d.querySelector('h2').textContent=name;d.querySelector('p').textContent=description||hints[name]||'This prototype shows where the action opens.';d.showModal()}
+function closeMenus(){all('[data-pop]').forEach(b=>{b.setAttribute('aria-expanded','false');$('#'+b.dataset.pop).hidden=true})}
+all('[data-pop]').forEach(b=>{b.setAttribute('aria-controls',b.dataset.pop);b.onclick=()=>{const menu=$('#'+b.dataset.pop),open=menu.hidden;closeMenus();menu.hidden=!open;b.setAttribute('aria-expanded',String(open))}});closeMenus();
+document.addEventListener('click',e=>{if(!e.target.closest('.menuwrap,.switch'))closeMenus();const b=e.target.closest('[data-info]');if(b){closeMenus();info(b.dataset.info)}});
+document.onkeydown=e=>{if(e.key==='Escape'){const trigger=$('[data-pop][aria-expanded=true]');closeMenus();trigger?.focus()}};
+function item(parent,text,fn){const button=document.createElement('button');button.textContent=text;button.onclick=fn;$(parent).append(button);return button}
+phases.forEach((p,i)=>{const b=item('.phases',p,()=>info(p,['Review the product idea and its intended audience.','Current phase. Run the landing page and check the sign-up form.','Next step: finish checking the preview.','Review outcomes after a successful run.','Prepare distribution after measuring results.'][i]));if(i===1)b.setAttribute('aria-current','step')});
+const initial=$('.message').innerHTML;let live=false;
+function runtime(){if(currentView!=='Preview')return;$('.message').innerHTML=live?'<h1>Atlas</h1><p>Join the waitlist for early access.</p><input aria-label="Email address" placeholder="Email address">':initial}
+function selectView(v){
+  currentView=v;closeMenus();
+  for(const button of $('#views').children){
+    if(button.title===v)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+  }
+  $('.host').textContent=v==='Preview'?'atlas / index.html':'atlas / '+v.toLowerCase();
+  $('#device').hidden=v!=='Preview';$('.terminal').hidden=v!=='Preview'||!terminalOpen;
+  $('#previewNav').hidden=v!=='Preview';
+  if(v==='Preview')runtime();else if(v==='Board')renderBoard();else{const h=document.createElement('h1');h.textContent=v;$('.message').replaceChildren(h)}
+  const tools=$('#utilities');tools.replaceChildren();
+  for(const [name,glyph] of actionsByView[v]||[['View settings','gear']]){
+    const button=toolbarButton(tools,name,glyph,()=>{
+      if(name==='Toggle terminal'){terminalOpen=!terminalOpen;$('.terminal').hidden=!terminalOpen;button.setAttribute('aria-pressed',String(terminalOpen))}
+      else if(name==='Reload preview'){runtime();$('#log').append(document.createTextNode('\nPreview reloaded.'))}
+      else if(name==='Open preview in tab'){const url=new URL(location.href);url.search='preview';window.open(url,'_blank','noopener')}
+      else if(commands[name])commands[name]();
+      else if(['Draw','Select to edit','Present'].includes(name))button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed')!=='true'));
+      else info(name);
+    });
+    if(name==='Toggle terminal')button.setAttribute('aria-pressed',String(terminalOpen));
+  }
+  const more=$('#moreTools');more.replaceChildren();
+  for(const [name,glyph] of [...moreActions,...(v==='Board'?boardTools:[])])
+    toolbarButton(more,name,glyph,()=>{closeMenus();if(commands[name])commands[name]();else info(name)},true);
+}
+for(const [name,glyph] of Object.entries(destinations))toolbarButton($('#views'),name,glyph,()=>selectView(name));
+selectView('Preview');
+for(const [name,glyph] of [['Brain information','help'],['Conversation documents','file'],['Conversation history','history'],['Close Brain','x']])
+  toolbarButton($('#brainTools'),name,glyph,()=>name==='Close Brain'?commands['Toggle Brain']():info(name));
+const log=$('#log');
+const terminalContent=log.textContent;
+const logs={Terminal:terminalContent,Output:'Project files mounted successfully.',Problems:'1 error · Preview service worker registration returned HTTP 403.',Console:'Preview stopped before application scripts loaded.'};
+for(const button of all('[data-log]'))button.onclick=()=>{
+  for(const tab of all('[data-log]'))tab.setAttribute('aria-pressed',String(tab===button));
+  log.textContent=logs[button.dataset.log];
+};
+$('#check').onclick=()=>{logs.Output='Checks complete · Type check passed.';$('[data-log="Output"]').click()};
+if(new URLSearchParams(location.search).has('preview')){
+  const stage=$('.stage');document.body.append(stage);$('#studio').hidden=true;stage.style.minHeight='100vh';
+}
+$('#run').onclick=()=>{selectView('Preview');const b=$('#run');b.disabled=true;b.querySelector('span').textContent='Starting…';setTimeout(()=>{live=true;runtime();b.disabled=false;b.querySelector('span').textContent='Restart';$('#log').textContent='$ studio preview\nPreview ready.'},550)};
+$('#export').onclick=()=>{const a=document.createElement('a');const url=URL.createObjectURL(new Blob([JSON.stringify({project:'Atlas landing page',phase:'Make',view:currentView},null,2)],{type:'application/json'}));a.download='atlas-canvas-demo.json';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);closeMenus()};
+$('#device').onchange=e=>{$('.stage').style.maxWidth=({Phone:'375px',Tablet:'768px',Desktop:'100%'})[e.target.value];$('.stage').style.margin='auto'};
+$('#brainToggle').onclick=()=>$('.brain').classList.toggle('open');$('.compose').onsubmit=e=>{e.preventDefault();const input=$('.compose input');if(input.value.trim()){const p=document.createElement('p');p.className='bubble';p.textContent=input.value;$('.body').append(p);input.value=''}};
+</script></body></html>
