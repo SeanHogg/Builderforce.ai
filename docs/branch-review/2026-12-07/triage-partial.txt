@@ -1,0 +1,100 @@
+clean builderforce/task-1032  1f, 52+, 93-
+clean builderforce/task-1033  1f, 49+, 94-
+clean builderforce/task-1035  1f, 59+, 92-
+clean builderforce/task-1078  1f, 55+, 93-
+clean builderforce/task-1145  1f, 172+, 113-
+clean builderforce/task-1211  1f, 87+, 92-
+clean builderforce/task-1215  1f, 72+, 92-
+clean builderforce/task-1218  1f, 66+, 92-
+clean builderforce/task-1221  1f, 78+, 92-
+clean builderforce/task-1222  1f, 110+, 95-
+clean builderforce/task-1223  1f, 59+, 93-
+clean builderforce/task-1224  1f, 71+, 95-
+clean builderforce/task-1225  1f, 61+, 92-
+clean builderforce/task-1226  1f, 168+, 90-
+clean builderforce/task-1268  1f, 57+, 95-
+clean builderforce/task-1269  1f, 66+, 94-
+conflict builderforce/task-134
+conflict builderforce/task-135
+conflict builderforce/task-136
+clean builderforce/task-1368  1f, 97+, 92-
+clean builderforce/task-1369  1f, 67+, 91-
+conflict builderforce/task-137
+clean builderforce/task-1372  1f, 111+, 92-
+clean builderforce/task-1373  1f, 68+, 92-
+clean builderforce/task-1375  1f, 99+, 92-
+clean builderforce/task-1376  1f, 73+, 111-
+conflict builderforce/task-1378
+clean builderforce/task-1379  1f, 78+, 95-
+conflict builderforce/task-138
+clean builderforce/task-1380  1f, 62+, 92-
+conflict builderforce/task-139
+conflict builderforce/task-140
+conflict builderforce/task-141
+conflict builderforce/task-142
+clean builderforce/task-1426  1f, 64+, 95-
+clean builderforce/task-1427  1f, 92+, 92-
+clean builderforce/task-1428  1f, 86+, 93-
+clean builderforce/task-1429  1f, 67+, 92-
+conflict builderforce/task-143
+clean builderforce/task-1432  1f, 76+, 99-
+clean builderforce/task-1433  1f, 73+, 95-
+clean builderforce/task-1434  1f, 66+, 93-
+clean builderforce/task-1435  2f, 158+, 101-
+clean builderforce/task-1436  1f, 71+, 92-
+conflict builderforce/task-144
+conflict builderforce/task-145
+clean builderforce/task-146  4f, 673+
+conflict builderforce/task-147
+conflict builderforce/task-148
+conflict builderforce/task-1484
+conflict builderforce/task-149
+clean builderforce/task-1490  1f, 80+, 94-
+clean builderforce/task-1491  1f, 98+, 96-
+clean builderforce/task-1492  1f, 72+, 92-
+clean builderforce/task-1493  1f, 69+, 94-
+clean builderforce/task-1494  1f, 58+, 93-
+clean builderforce/task-1495  1f, 84+, 91-
+conflict builderforce/task-150
+clean builderforce/task-1501  1f, 68+, 95-
+clean builderforce/task-1506  1f, 49+, 92-
+conflict builderforce/task-151
+clean builderforce/task-1515  1f, 52+, 93-
+clean builderforce/task-1519  1f, 88+, 92-
+conflict builderforce/task-152
+clean builderforce/task-1520  1f, 72+, 92-
+clean builderforce/task-1522  1f, 54+, 92-
+clean builderforce/task-1524  1f, 68+, 92-
+clean builderforce/task-1525  1f, 77+, 97-
+clean builderforce/task-1526  1f, 71+, 93-
+conflict builderforce/task-153
+clean builderforce/task-1530  1f, 106+, 92-
+clean builderforce/task-1531  1f, 243+, 92-
+clean builderforce/task-1532  1f, 91+, 92-
+clean builderforce/task-1534  2f, 112+, 95-
+clean builderforce/task-1535  1f, 67+, 81-
+clean builderforce/task-1536  1f, 57+, 98-
+clean builderforce/task-1537  1f, 76+, 113-
+clean builderforce/task-1539  1f, 217+, 92-
+conflict builderforce/task-154
+clean builderforce/task-1540  1f, 43+, 99-
+clean builderforce/task-1541  1f, 41+, 94-
+clean builderforce/task-1543  1f, 41+, 96-
+clean builderforce/task-1546  1f, 94+, 95-
+clean builderforce/task-1547  1f, 56+, 92-
+conflict builderforce/task-155
+conflict builderforce/task-156
+conflict builderforce/task-157
+conflict builderforce/task-158
+conflict builderforce/task-159
+clean builderforce/task-1590  1f, 61+, 98-
+clean builderforce/task-1598  1f, 65+, 95-
+conflict builderforce/task-160
+conflict builderforce/task-161
+clean builderforce/task-1612  1f, 92+, 106-
+clean builderforce/task-1614  1f, 57+, 96-
+conflict builderforce/task-162
+clean builderforce/task-1628  1f, 93+, 90-
+clean builderforce/task-1629  1f, 51+, 98-
+conflict builderforce/task-163
+clean builderforce/task-1632  1f, 66+, 93-

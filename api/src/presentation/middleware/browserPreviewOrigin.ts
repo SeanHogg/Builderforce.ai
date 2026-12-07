@@ -129,8 +129,11 @@ async function serveScript(request: Request, url: URL, name: PreviewScript | 're
   if (name === 'relay.html') return respond(200, body(relayHtml), PREVIEW_HEADERS.relay(frameAncestors));
   const resolved = await resolveWorkerEgressPolicy(options.secret, url.searchParams.get('policy'), url.hostname);
   if (name === 'sw.js') {
-    if (!serviceWorkerAllowed(serviceWorkerQueryOf(url), resolved, cspReportUrls(options.cspReportHosts), frameAncestors)) return refused();
-    return respond(200, body(SCRIPT_SOURCES['sw.js']), PREVIEW_HEADERS.serviceWorker());
+    const query = serviceWorkerQueryOf(url);
+    if (!serviceWorkerAllowed(query, resolved, cspReportUrls(options.cspReportHosts), frameAncestors)) return refused();
+    // The worker's module cache fetch()es the package CDN itself, so its own CSP must name the `cdn` origins
+    // (the gate above has held them to the granted egress); without them every CDN import is refused.
+    return respond(200, body(SCRIPT_SOURCES['sw.js']), PREVIEW_HEADERS.serviceWorker(query.cdn));
   }
   // The policy's declared origins, then the path-scoped own sources (only the .NET Worker has any).
   const ownPaths = name === 'dotnet-worker.js' ? dotnetBundleSources(url.host) : [];

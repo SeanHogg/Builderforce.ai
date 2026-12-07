@@ -103,6 +103,14 @@ describe.each([['the shared host', 'preview.builderforce.ai'], ['an app host', A
     expect((await get(`https://${host}/__bfwc/sw.js?${query}`)).status).toBe(200);
   });
 
+  // Served, but with `connect-src 'self'`: the worker's own fetch() of every esm.sh module was refused by its CSP,
+  // so a Studio preview loaded no React at all. The cdn the gate accepted must reach the worker's connect-src.
+  it("regression: names the cdn in sw.js's own connect-src, and nothing else of the egress", async () => {
+    const query = new URLSearchParams({ mode: 'relay', egress: 'https://esm.sh', cdn: 'https://esm.sh', report: CSP_REPORT_URL });
+    const csp = (await get(`https://${host}/__bfwc/sw.js?${query}`)).headers.get('content-security-policy');
+    expect(csp).toBe("default-src 'none'; connect-src 'self' https://esm.sh");
+  });
+
   it.each([
     ['a cdn outside the egress', { egress: 'https://esm.sh', cdn: 'https://evil.example' }],
     ['a cdn with no egress', { cdn: 'https://esm.sh' }],
