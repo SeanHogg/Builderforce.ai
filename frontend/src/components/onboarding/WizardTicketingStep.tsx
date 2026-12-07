@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { type BoardProviderMeta, type BoardConnection } from '@/lib/builderforceApi';
-import { boardConnectionsApi } from '@/lib/boardConnectionsApi';
+/** The board client loads on demand: this step is reachable from the app shell. */
+const loadBoardClient = () => import('@/lib/boardConnectionsApi').then((m) => m.boardConnectionsApi);
 
 /**
  * Onboarding step: connect a ticketing / work-tracking system (Jira, Monday,
@@ -21,7 +22,7 @@ export function WizardTicketingStep({ projectId }: { projectId: number }) {
 
   useEffect(() => {
     let live = true;
-    Promise.all([boardConnectionsApi.providers(), boardConnectionsApi.list(projectId)])
+    loadBoardClient().then((boards) => Promise.all([boards.providers(), boards.list(projectId)]))
       .then(([p, c]) => { if (live) { setProviders(p.filter((x) => x.category === 'pm' || x.category === 'itsm')); setConnections(c); } })
       .catch(() => { if (live) setError(t('errLoad')); })
       .finally(() => { if (live) setLoading(false); });
@@ -34,7 +35,7 @@ export function WizardTicketingStep({ projectId }: { projectId: number }) {
     setBusy(provider);
     setError(null);
     try {
-      const conn = await boardConnectionsApi.create({ projectId, provider });
+      const conn = await (await loadBoardClient()).create({ projectId, provider });
       setConnections((prev) => [...prev, conn]);
     } catch {
       setError(t('errConnect'));

@@ -20,7 +20,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { apiRequest } from './apiClient';
 import { type BoardProviderMeta } from './builderforceApi';
-import { boardConnectionsApi } from './boardConnectionsApi';
 import { getOrSetClientCached } from '@/infrastructure/http/readThrough';
 
 /** One credential input. `key` is also the i18n id: `integrationCredentials.fields.<key>`. */
@@ -73,7 +72,7 @@ export function loadConnectableCatalog(): Promise<ConnectableCatalog> {
 
 /** The synced-board catalog (`GET /api/board-connections/providers`), cached the same way. */
 export function loadBoardProviders(): Promise<BoardProviderMeta[]> {
-  return getOrSetClientCached(`${INTEGRATION_CATALOG_CACHE_PREFIX}board-providers`, () => boardConnectionsApi.providers());
+  return getOrSetClientCached(`${INTEGRATION_CATALOG_CACHE_PREFIX}board-providers`, () => import('./boardConnectionsApi').then(({ boardConnectionsApi }) => boardConnectionsApi.providers()));
 }
 
 export interface UseConnectableCatalog {

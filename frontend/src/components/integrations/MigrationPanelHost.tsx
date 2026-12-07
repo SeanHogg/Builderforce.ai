@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MigrationWizard } from '@/components/integrations/MigrationWizard';
 import { integrationsApi, type BoardProviderMeta, type IntegrationCredential } from '@/lib/builderforceApi';
-import { boardConnectionsApi } from '@/lib/boardConnectionsApi';
 
 /**
  * App-wide host for the Brain-driven migration panel. The Brain (docked on the
@@ -32,7 +31,7 @@ export function MigrationPanelHost() {
   // Load the provider catalog + this provider's credentials when the panel opens.
   useEffect(() => {
     if (!open) return;
-    boardConnectionsApi.providers().then(setProvidersMeta).catch(() => undefined);
+    import('@/lib/boardConnectionsApi').then(({ boardConnectionsApi }) => boardConnectionsApi.providers()).then(setProvidersMeta).catch(() => undefined);
     if (provider) {
       integrationsApi.list({ scope: 'global' })
         .then((all) => setCredentials(all.filter((c) => c.provider === provider)))
