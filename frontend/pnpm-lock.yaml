@@ -30,7 +30,7 @@ overrides:
 
 patchedDependencies:
   '@opennextjs/cloudflare@1.20.20':
-    hash: 3e595c812a73838bf65985cce204e8db18f0851fe13981c6a24b3a30ae7a2d64
+    hash: 4e8c0b1277d9745a8bbd718cadc78355a03aa15e8f6a9536724bea6382ed4461
     path: patches/@opennextjs__cloudflare@1.20.20.patch
 
 importers:
@@ -60,7 +60,7 @@ importers:
         version: 4.7.0(monaco-editor@0.55.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@opennextjs/cloudflare':
         specifier: 1.20.20
-        version: 1.20.20(patch_hash=3e595c812a73838bf65985cce204e8db18f0851fe13981c6a24b3a30ae7a2d64)(next@15.5.29(@babel/core@7.29.13)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(wrangler@4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1))))
+        version: 1.20.20(patch_hash=4e8c0b1277d9745a8bbd718cadc78355a03aa15e8f6a9536724bea6382ed4461)(next@15.5.29(@babel/core@7.29.13)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(wrangler@4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1))))
       '@react-three/drei':
         specifier: ^10.7.8
         version: 10.7.9(@react-three/fiber@9.8.2(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.185.1))(@types/react@19.3.0)(@types/three@0.185.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.185.1)
@@ -7450,7 +7450,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@opennextjs/cloudflare@1.20.20(patch_hash=3e595c812a73838bf65985cce204e8db18f0851fe13981c6a24b3a30ae7a2d64)(next@15.5.29(@babel/core@7.29.13)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(wrangler@4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1))))':
+  '@opennextjs/cloudflare@1.20.20(patch_hash=4e8c0b1277d9745a8bbd718cadc78355a03aa15e8f6a9536724bea6382ed4461)(next@15.5.29(@babel/core@7.29.13)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(wrangler@4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1))))':
     dependencies:
       '@ast-grep/napi': 0.45.3
       '@dotenvx/dotenvx': 2.38.2

@@ -12,3 +12,21 @@ index 67b16cbc4944bd773d2f0b1c9787f258208fc918..47452a0adb5b98248feef2cb9ec1f617
      };
  }
  /**
+diff --git a/dist/cli/build/patches/plugins/resolve-packages.js b/dist/cli/build/patches/plugins/resolve-packages.js
+index e14ee630995228c336c890a03390aa77fd851bb0..d7424e766089698dfac747e6b557a45af67b848e 100644
+--- a/dist/cli/build/patches/plugins/resolve-packages.js
++++ b/dist/cli/build/patches/plugins/resolve-packages.js
+@@ -68,7 +68,12 @@ export function resolvePackages(buildOpts, outputRoot) {
+                 if (target === undefined) {
+                     // Without a `workerd` condition, Next.js traced the package with the conditions used by
+                     // esbuild: an import from the output is resolved by esbuild
+-                    return fromOutput ? undefined : resolveFrom(build, specifier, resolveDir, args, mapper);
++                    // Builderforce patch: from the output too, resolve with esbuild and prefer the output copy. Left to
++                    // esbuild, a bare import from the output (`index.mjs` -> `next/dist/server/next-server.js`) can
++                    // walk up past the output's `node_modules` to the installed, UNPATCHED file, so the code patches
++                    // applied to the traced copy are lost (`getMiddlewareManifest` keeps its dynamic `require`, which
++                    // throws "Dynamic require of .../middleware-manifest.json is not supported" on every request).
++                    return resolveFrom(build, specifier, fromOutput ? args.resolveDir : resolveDir, args, mapper);
+                 }
+                 if (target.file) {
+                     if (mapper.isFile(target.file)) {
