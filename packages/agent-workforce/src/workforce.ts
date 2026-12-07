@@ -94,7 +94,7 @@ export interface WorkforceDeps {
   now?: () => number;
 }
 
-const MC_PER_USD = 100_000;
+export const MC_PER_USD = 100_000;
 const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 const DEFAULT_LIMITS: Required<WorkforceLimits> = { concurrentRuns: 2, assignments: 60, eventDepth: 4, approvalTimeoutMs: 30 * 60_000 };

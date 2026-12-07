@@ -731,9 +731,49 @@ describe('purchase.reversed mapping (refunds and disputes)', () => {
     expect(e).toMatchObject({ type: 'purchase.reversed', purchaseKind: 'marketplace_voice', tenantId: 9, metadata: { cloneId: '7' } });
   });
 
-  it('ignores a PARTIAL refund', async () => {
+  const refundList = (...refunds: Array<[string, number, string?]>) =>
+    ({ data: refunds.map(([id, amount, status = 'succeeded']) => ({ id, amount, status })), has_more: false });
+
+  it('maps a PARTIAL refund with its distinct refund objects, and ignores a charge with nothing refunded', async () => {
     intentFetch(VOICE_META);
+    expect(await parse(event('charge.refunded', {
+      refunded: false, amount: 1000, amount_refunded: 300, payment_intent: 'pi_1', refunds: refundList(['re_a', 200], ['re_b', 100], ['re_x', 50, 'failed']),
+    }))).toMatchObject({
+      type: 'purchase.reversed', purchaseKind: 'marketplace_voice',
+      refundProgress: { chargeCents: 1000, full: false, refunds: [{ id: 're_a', cents: 200 }, { id: 're_b', cents: 100 }] },
+    });
     expect(await parse(event('charge.refunded', { refunded: false, payment_intent: 'pi_1' }))).toBeNull();
+    // A partial refund with no refund to key on (no list, no charge id) reverses nothing.
+    expect(await parse(event('charge.refunded', { refunded: false, amount: 1000, amount_refunded: 300, payment_intent: 'pi_1' }))).toBeNull();
+    const full = await parse(event('charge.refunded', { refunded: true, amount: 1000, amount_refunded: 1000, payment_intent: 'pi_1', refunds: refundList(['re_a', 1000]) }));
+    expect(full?.refundProgress).toEqual({ chargeCents: 1000, full: true, refunds: [{ id: 're_a', cents: 1000 }] });
+    const bare = await parse(event('charge.refunded', { refunded: true, payment_intent: 'pi_1' }));
+    expect(bare).toMatchObject({ type: 'purchase.reversed' });
+    expect(bare?.refundProgress).toBeUndefined();
+  });
+
+  it('fetches every page of the refund list when the payload list is absent or truncated', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(url);
+      if (url.includes('/payment_intents/')) return new Response(JSON.stringify({ metadata: VOICE_META }), { status: 200 });
+      if (!url.includes('starting_after')) return new Response(JSON.stringify({ data: [{ id: 're_a', amount: 200, status: 'succeeded' }], has_more: true }), { status: 200 });
+      return new Response(JSON.stringify({ data: [{ id: 're_b', amount: 300, status: 'pending' }], has_more: false }), { status: 200 });
+    }));
+    const e = await parse(event('charge.refunded', {
+      id: 'ch_1', refunded: false, amount: 1000, amount_refunded: 500, payment_intent: 'pi_1', refunds: { data: [{ id: 're_a', amount: 200 }], has_more: true },
+    }));
+    expect(e?.refundProgress).toEqual({ chargeCents: 1000, full: false, refunds: [{ id: 're_a', cents: 200 }, { id: 're_b', cents: 300 }] });
+    expect(urls.filter((url) => url.includes('/v1/refunds?charge=ch_1'))).toHaveLength(2);
+    expect(urls.some((url) => url.includes('starting_after=re_a'))).toBe(true);
+  });
+
+  it('hands a FULLY refunded plan invoice on as plan_invoice; a partial one reverses nothing', async () => {
+    intentFetch({});
+    expect(await parse(event('charge.refunded', { refunded: true, invoice: 'in_1', customer: 'cus_1', payment_intent: 'pi_9' })))
+      .toMatchObject({ type: 'purchase.reversed', purchaseKind: 'plan_invoice', metadata: { invoiceId: 'in_1', customerId: 'cus_1' } });
+    expect(await parse(event('charge.refunded', { refunded: false, amount: 1000, amount_refunded: 10, invoice: 'in_1', customer: 'cus_1', payment_intent: 'pi_9' })))
+      .toBeNull();
   });
 
   it('does NOT reverse on charge.dispute.created or funds_withdrawn (only a lost close does)', async () => {

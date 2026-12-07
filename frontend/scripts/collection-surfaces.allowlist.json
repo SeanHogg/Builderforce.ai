@@ -58,6 +58,10 @@
     "app/projects/rfp/[id]/RfpDetailClient.tsx": {
       "table": 1
     },
+    "components/admin/operations/MarginStrip.tsx": {
+      "table": 1,
+      "data-table-class": 1
+    },
     "components/admin/panels/AuditLogPanel.tsx": {
       "table": 1,
       "data-table-class": 1
@@ -71,10 +75,6 @@
       "data-table-class": 1
     },
     "components/admin/panels/CreationSessionsPanel.tsx": {
-      "table": 1,
-      "data-table-class": 1
-    },
-    "components/admin/operations/MarginStrip.tsx": {
       "table": 1,
       "data-table-class": 1
     },
@@ -146,7 +146,7 @@
       "data-table-class": 1
     },
     "components/admin/panels/TenantsPanel.tsx": {
-      "table": 3,
+      "table": 2,
       "data-table-class": 1,
       "view-toggle": 1
     },

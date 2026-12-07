@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import { useFormat } from '@/i18n/useFormat';
 import { AdminError, AdminLoading, useAdminData } from '../adminShared';
 import { operationsApi, type MarginOverview } from './operationsClient';
+import { useOpenTenantDetailTab } from '../tenantDetail/useOpenTenantDetail';
 
 const CLOUDFLARE_DASHBOARD_URL = 'https://dash.cloudflare.com';
 const NEON_DASHBOARD_URL = 'https://console.neon.tech';
@@ -15,6 +16,8 @@ const NEON_DASHBOARD_URL = 'https://console.neon.tech';
 export default function MarginStrip() {
   const t = useTranslations('admin.operations.margin');
   const fmt = useFormat();
+  const tDetail = useTranslations('admin.tenantDetail');
+  const openTenant = useOpenTenantDetailTab();
   const { data, loading, error } = useAdminData<MarginOverview>(() => operationsApi.margin());
 
   if (loading && !data) return <AdminLoading />;
@@ -73,8 +76,16 @@ export default function MarginStrip() {
             <ul className="ui-text-body" style={{ margin: '4px 0 0', paddingInlineStart: 20 }} data-testid="tenants-below-target">
               {data.tenantsBelowTarget.map((tenant) => (
                 <li key={tenant.tenantId}>
-                  {tenant.name} <span className="text-muted">({t(`planName.${tenant.plan}`)})</span>{' '}
-                  <span style={{ color: 'var(--warning)', fontWeight: 600 }}>{pct(tenant.marginPct)}</span>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    style={{ padding: 0, textAlign: 'start' }}
+                    onClick={() => openTenant(Number(tenant.tenantId), 'costs')}
+                    aria-label={tDetail('openCosts', { name: tenant.name })}
+                  >
+                    {tenant.name} <span className="text-muted">({t(`planName.${tenant.plan}`)})</span>{' '}
+                    <span style={{ color: 'var(--warning)', fontWeight: 600 }}>{pct(tenant.marginPct)}</span>
+                  </button>
                 </li>
               ))}
             </ul>

@@ -67,6 +67,49 @@ export interface AccountLedger extends LedgerHolds {
 const asDate = (value: unknown): Date => (value instanceof Date ? value : new Date(String(value)));
 const holdKindsSql = sql.raw(HOLD_KINDS.map((kind) => `'${kind}'`).join(', '));
 
+/**
+ * THE BALANCE RULE's SQL, shared by the one-account read below and the batched
+ * many-tenant read (`tenantBalances.ts`): the three aggregates a balance needs.
+ */
+export function balanceAggregateFields(now: Date) {
+  return {
+    // Everything that is not a hold row: the plain SUM when nothing expires.
+    total: sql<string>`coalesce(sum(${ledgerEntries.amount}) filter (where ${ledgerEntries.entryKind} not in (${holdKindsSql})), 0)`,
+    // Expiring grants present? Then the SUM is wrong and the FIFO replay is needed.
+    expiring: sql<string>`count(*) filter (where ${ledgerEntries.expiresAt} is not null and ${ledgerEntries.amount} > 0 and ${ledgerEntries.entryKind} not in (${holdKindsSql}))`,
+    // Holds (and their releases) that have not lapsed. A live release cancels its hold;
+    // a lapsed pair is ignored — the lazy release.
+    holds: sql<string>`coalesce(sum(${ledgerEntries.amount}) filter (where ${ledgerEntries.entryKind} in (${holdKindsSql}) and ${ledgerEntries.expiresAt} > ${now.toISOString()}::timestamp), 0)`,
+  };
+}
+
+/** The columns an expiring balance replays, and their mapping to an {@link ExpiryRow}. */
+export const movementFields = {
+  id: ledgerEntries.id,
+  amount: ledgerEntries.amount,
+  reference: ledgerEntries.reference,
+  occurredAt: ledgerEntries.occurredAt,
+  expiresAt: ledgerEntries.expiresAt,
+};
+export const toExpiryRow = (row: { id: unknown; amount: unknown; reference: string | null; occurredAt: unknown; expiresAt: unknown }): ExpiryRow => ({
+  id: Number(row.id),
+  amount: Math.round(Number(row.amount)),
+  reference: row.reference,
+  occurredAt: asDate(row.occurredAt),
+  expiresAt: row.expiresAt == null ? null : asDate(row.expiresAt),
+});
+
+/** One account's balance from its aggregates: the SUM, or the FIFO replay when a grant expires; plus live holds. */
+export async function settleBalance(
+  aggregate: { total?: string | null; expiring?: string | null; holds?: string | null } | undefined,
+  loadMovements: () => Promise<ExpiryRow[]>,
+  now: Date,
+): Promise<number> {
+  const holds = Math.round(Number(aggregate?.holds ?? 0));
+  if (Number(aggregate?.expiring ?? 0) > 0) return fifoBalance(await loadMovements(), now).balance + holds;
+  return Math.round(Number(aggregate?.total ?? 0)) + holds;
+}
+
 export function accountLedger(
   denomination: Denomination,
   cachePrefix: string,
@@ -120,44 +163,16 @@ export function accountLedger(
   /** The movements an expiring balance replays: everything but the hold rows. */
   async function loadMovements(db: Db, tenantId: number, account: LedgerAccount): Promise<ExpiryRow[]> {
     const rows = await db
-      .select({
-        id: ledgerEntries.id,
-        amount: ledgerEntries.amount,
-        reference: ledgerEntries.reference,
-        occurredAt: ledgerEntries.occurredAt,
-        expiresAt: ledgerEntries.expiresAt,
-      })
+      .select(movementFields)
       .from(ledgerEntries)
       .where(and(where(tenantId, account), notInArray(ledgerEntries.entryKind, [...HOLD_KINDS])))
       .orderBy(asc(ledgerEntries.occurredAt), asc(ledgerEntries.id));
-    return rows.map((row) => ({
-      id: Number(row.id),
-      amount: Math.round(Number(row.amount)),
-      reference: row.reference,
-      occurredAt: asDate(row.occurredAt),
-      expiresAt: row.expiresAt == null ? null : asDate(row.expiresAt),
-    }));
+    return rows.map(toExpiryRow);
   }
 
   async function readBalance(db: Db, tenantId: number, account: LedgerAccount, now: Date): Promise<number> {
-    const [row] = await db
-      .select({
-        // Everything that is not a hold row: the plain SUM when nothing expires.
-        total: sql<string>`coalesce(sum(${ledgerEntries.amount}) filter (where ${ledgerEntries.entryKind} not in (${holdKindsSql})), 0)`,
-        // Expiring grants present? Then the SUM is wrong and the FIFO replay is needed.
-        expiring: sql<string>`count(*) filter (where ${ledgerEntries.expiresAt} is not null and ${ledgerEntries.amount} > 0 and ${ledgerEntries.entryKind} not in (${holdKindsSql}))`,
-        // Holds (and their releases) that have not lapsed. A live release cancels its hold;
-        // a lapsed pair is ignored — the lazy release.
-        holds: sql<string>`coalesce(sum(${ledgerEntries.amount}) filter (where ${ledgerEntries.entryKind} in (${holdKindsSql}) and ${ledgerEntries.expiresAt} > ${now.toISOString()}::timestamp), 0)`,
-      })
-      .from(ledgerEntries)
-      .where(where(tenantId, account));
-
-    const holds = Math.round(Number(row?.holds ?? 0));
-    if (Number(row?.expiring ?? 0) > 0) {
-      return fifoBalance(await loadMovements(db, tenantId, account), now).balance + holds;
-    }
-    return Math.round(Number(row?.total ?? 0)) + holds;
+    const [row] = await db.select(balanceAggregateFields(now)).from(ledgerEntries).where(where(tenantId, account));
+    return settleBalance(row, () => loadMovements(db, tenantId, account), now);
   }
 
   const balance: AccountLedger['balance'] = (db, env, tenantId, account, now) =>

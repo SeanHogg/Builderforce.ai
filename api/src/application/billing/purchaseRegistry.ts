@@ -26,7 +26,10 @@ import type { WebhookEvent } from '../../infrastructure/payment/PaymentProvider'
 import { signedTenantId } from '../../infrastructure/payment/signedTenantId';
 import { PREPAID_PACK_PRODUCTS } from './prepaidPackProducts';
 import { prepaidPackSettler } from './prepaidPacks';
+import type { RefundProgress } from '@builderforce/spend-contract';
 import { prepaidPackReverser } from './prepaidPackReversal';
+import { PLAN_INVOICE_REVERSAL_KIND } from '../../infrastructure/payment/stripePurchaseReversal';
+import { reversePlanInvoiceGrant } from '../credits/planCreditReversal';
 import { AGENT_PURCHASE_KIND, completeAgentCheckout } from '../marketplace/agentCommerce';
 import { VOICE_PURCHASE_KIND, completeVoiceCheckout, reverseVoicePurchase } from '../studio/voiceCommerce';
 import { SKILL_PURCHASE_KIND, completeSkillCheckout } from '../marketplace/skillCommerce';
@@ -120,13 +123,21 @@ const ORDER_REFUNDERS: Readonly<Record<string, OrderRefunder>> = {
 
 /**
  * Purchase kind → the flow that takes back what a purchase granted when the money
- * went back to the buyer (a full refund or a dispute, as `purchase.reversed`).
+ * went back to the buyer (a full or partial refund, or a dispute, as `purchase.reversed`).
  * The processor's refund/dispute events carry no order number, only the purchase's
  * signed metadata, so these key on `purchaseKind` rather than on an order prefix.
  * Reversers are idempotent, so a redelivered event is a no-op. Resolves to whether
  * this call reversed anything, or null when the metadata names nothing to reverse.
  */
-type PurchaseReverser = (db: Db, env: Env, input: { metadata: Record<string, string>; paymentRef?: string }) => Promise<boolean | null>;
+type PurchaseReverser = (
+  db: Db,
+  env: Env,
+  input: { metadata: Record<string, string>; paymentRef?: string; refundProgress?: RefundProgress },
+) => Promise<boolean | null>;
+
+/** A reverser that undoes a whole grant (a licence) acts on a FULL refund only; a partial one is acknowledged. */
+const fullRefundOnly = (reverse: PurchaseReverser): PurchaseReverser =>
+  async (db, env, input) => (input.refundProgress && !input.refundProgress.full ? false : reverse(db, env, input));
 
 const PURCHASE_REVERSERS: Readonly<Record<string, PurchaseReverser>> = {
   // Wallet packs that claw back on a refund (AI credits, API top-ups): a refund entry on the wallet
@@ -134,12 +145,14 @@ const PURCHASE_REVERSERS: Readonly<Record<string, PurchaseReverser>> = {
   ...Object.fromEntries(
     PREPAID_PACK_PRODUCTS.filter((product) => product.reversesOnRefund).map((product) => [product.kind, prepaidPackReverser(product)]),
   ),
-  [VOICE_PURCHASE_KIND]: async (db, env, { metadata }) => {
+  [VOICE_PURCHASE_KIND]: fullRefundOnly(async (db, env, { metadata }) => {
     const tenantId = signedTenantId(metadata, 'buyerTenantId');
     const cloneId = Number(metadata.cloneId);
     if (tenantId === null || !Number.isInteger(cloneId) || cloneId <= 0) return null;
     return (await reverseVoicePurchase(db, env, { tenantId, cloneId })).reversed;
-  },
+  }),
+  // A fully refunded plan invoice: the period's credit grant, pro rata (rule in planCreditReversal.ts).
+  [PLAN_INVOICE_REVERSAL_KIND]: fullRefundOnly(reversePlanInvoiceGrant),
 };
 
 const ADDON_RECORDERS: Readonly<Record<string, AddonRecorder>> = {

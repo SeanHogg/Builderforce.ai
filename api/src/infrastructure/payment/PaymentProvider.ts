@@ -18,6 +18,7 @@
  * money moved — never synchronously from user-supplied input.
  */
 
+import type { RefundProgress } from '@builderforce/spend-contract';
 import { TenantBillingCycle, TenantPlan } from '../../domain/shared/types';
 
 /**
@@ -253,6 +254,8 @@ export interface WebhookEvent {
   metadata?: Record<string, string>;
   /** `purchase.reversed` — the payment intent that was refunded or disputed: the key the original credit was written under. */
   paymentRef?: string;
+  /** `purchase.reversed` from a refund: the charge's distinct refunds (`full` once all of it went back). Absent = a dispute, or a full refund of unknown refunds. */
+  refundProgress?: RefundProgress;
   activationCents?: number;
   monthlyCents?: number;
   cartId?: string;

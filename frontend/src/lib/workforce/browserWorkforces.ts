@@ -1,0 +1,102 @@
+/**
+ * The workforces THIS TAB runs, by project: a manifest's agents (`agents`, `capabilities.workforce`) provisioned
+ * inside the project's browser run (`RunSession.workforceHost`) — the web Studio's `/launch`. One per project, bound
+ * to the run it was launched in: when that run stops, its workforce stops with it.
+ *
+ * Launched by a person (the preview's Agents view) or by an agent (`runtime.workforce_launch`, `workforceTools.ts`);
+ * either way the Agent World (`components/workforce/AgentWorldView`) shows it, and only a person approves what it
+ * asks to do. The workforce itself — gates, spend cap, checkpoints, the relay transport — is
+ * `@builderforce/agent-workforce/browser`, shared with the VS Code launcher; nothing here restates it.
+ */
+import type { Workforce, WorkforceOrg } from '@builderforce/agent-workforce';
+import { recordedFailure } from '@/lib/reportError';
+import type { RunSession } from '@/lib/runTarget/runTarget';
+
+export interface LaunchedWorkforce {
+  projectId: string;
+  session: RunSession;
+  org: WorkforceOrg;
+  workforce: Workforce;
+}
+
+export type WorkforceLaunch =
+  | { ok: true; launched: LaunchedWorkforce; already: boolean }
+  /** `not-declared`: the run's manifest has no agents (or the run cannot host them). `no-model`: agents but no `ai` resource. */
+  | { ok: false; code: 'not-declared' | 'no-model' };
+
+const launched = new Map<string, LaunchedWorkforce>();
+const launching = new Map<string, Promise<WorkforceLaunch>>();
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((listener) => listener());
+
+/** The workforce launched for a project in this tab, if any. */
+export function workforceFor(projectId: string): LaunchedWorkforce | undefined {
+  return launched.get(projectId);
+}
+
+/** Hear every launch and stop. Returns the unsubscribe. */
+export function subscribeWorkforces(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Whether a run can host its app's agents (its manifest declares some). */
+export function runDeclaresAgents(session: RunSession | null | undefined): boolean {
+  return typeof session?.workforceHost === 'function';
+}
+
+const runStopped = (session: RunSession) => {
+  const services = session.services();
+  return services.length > 0 && services.every((service) => service.state === 'stopped');
+};
+
+/** Stop a project's workforce (cancel its work, decline what waits) and forget it. */
+export async function stopWorkforce(projectId: string, reason: string): Promise<boolean> {
+  const held = launched.get(projectId);
+  if (!held) return false;
+  launched.delete(projectId);
+  notify();
+  await held.workforce.stop(reason);
+  return true;
+}
+
+async function launch(projectId: string, session: RunSession): Promise<WorkforceLaunch> {
+  if (!session.workforceHost) return { ok: false, code: 'not-declared' };
+  const ports = await session.workforceHost();
+  const { startBrowserWorkforce } = await import('@builderforce/agent-workforce/browser');
+  const started = await startBrowserWorkforce({
+    ...ports,
+    report: (kind, subject, text) => {
+      // A failed run is in the world's feed already; what is reported here is the host's own trouble (a store).
+      if (kind === 'diagnostics') recordedFailure(`Workforce ${subject}`, undefined)(new Error(text));
+    },
+  });
+  if (!started.ok) return { ok: false, code: started.code === 'no-model' ? 'no-model' : 'not-declared' };
+  const entry: LaunchedWorkforce = { projectId, session, org: started.org, workforce: started.workforce };
+  launched.set(projectId, entry);
+  // The workforce lives in its run: when the run stops (a new start, the editor taking the runtime), it stops too.
+  const off = session.onState(() => {
+    if (launched.get(projectId) !== entry || !runStopped(session)) return;
+    off();
+    void stopWorkforce(projectId, 'The app stopped.').catch(recordedFailure('Stopping the workforce', false));
+  });
+  notify();
+  return { ok: true, launched: entry, already: false };
+}
+
+/**
+ * Launch the app's workforce in its run — or report the one already launched there (idempotent). A workforce still
+ * bound to an earlier run of the project is stopped first. Nothing runs until someone gives it work.
+ */
+export async function launchWorkforce(projectId: string, session: RunSession): Promise<WorkforceLaunch> {
+  const held = launched.get(projectId);
+  if (held?.session === session) return { ok: true, launched: held, already: true };
+  const pending = launching.get(projectId);
+  if (pending) return pending;
+  const started = (async () => {
+    if (held) await stopWorkforce(projectId, 'The app was started again.');
+    return launch(projectId, session);
+  })().finally(() => launching.delete(projectId));
+  launching.set(projectId, started);
+  return started;
+}

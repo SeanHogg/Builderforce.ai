@@ -15,6 +15,7 @@ export const MANAGER_NOTIFICATION_ROLES = ['owner', 'manager'] as const;
 interface TenantRecipient {
   userId: string;
   email: string;
+  displayName: string | null;
 }
 
 /** Active members of a tenant holding any of `roles`, with their email addresses. */
@@ -25,7 +26,7 @@ export async function listTenantRecipients(
   limit?: number,
 ): Promise<TenantRecipient[]> {
   const query = db
-    .select({ userId: users.id, email: users.email })
+    .select({ userId: users.id, email: users.email, displayName: users.displayName })
     .from(tenantMembers)
     .innerJoin(users, eq(tenantMembers.userId, users.id))
     .where(and(

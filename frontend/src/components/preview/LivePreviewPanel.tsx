@@ -8,6 +8,9 @@
  * the browser runtime and the container look the same here. The iframe is
  * {@link CanvasDeviceFrame} so desktop/tablet/phone actually change the document
  * width. `exp://` URLs cannot load in an iframe, so those render a QR instead.
+ *
+ * When the run's manifest declares agents, an Agents view sits beside the app: the Agent World of the workforce
+ * launched in this run (`components/workforce`). It opens by itself when an agent launches the workforce.
  */
 
 import { useMemo, useState } from 'react';
@@ -20,6 +23,9 @@ import { UpgradeGate } from '@/components/insights/UpgradeGate';
 import { isExpoPreviewUrl, useLivePreview } from './useLivePreview';
 import { RunTargetNote } from './RunTargetNote';
 import { RunLogsView } from './RunLogsView';
+import { AgentsView } from '@/components/workforce/AgentsView';
+import { useLaunchedWorkforce } from '@/components/workforce/useLaunchedWorkforce';
+import { runDeclaresAgents } from '@/lib/workforce/browserWorkforces';
 import styles from './LivePreviewPanel.module.css';
 
 export function LivePreviewPanel({
@@ -32,7 +38,18 @@ export function LivePreviewPanel({
   enabled?: boolean;
 }) {
   const t = useTranslations('livePreview');
+  const tAgents = useTranslations('agentWorkforce');
   const preview = useLivePreview({ projectId, executionId, enabled });
+  const projectKey = projectId === undefined ? undefined : String(projectId);
+  const launched = useLaunchedWorkforce(projectKey);
+  const hasAgents = runDeclaresAgents(preview.session);
+  const [showAgents, setShowAgents] = useState(false);
+  // A launch (by the person, or by an agent's tool) opens the Agent World once; the viewer can switch back.
+  const [shownLaunch, setShownLaunch] = useState(launched);
+  if (launched !== shownLaunch) {
+    setShownLaunch(launched);
+    if (launched) setShowAgents(true);
+  }
   const [viewport, setViewport] = useState<CanvasViewport>('desktop');
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [showLogs, setShowLogs] = useState(false);
@@ -152,6 +169,11 @@ export function LivePreviewPanel({
             </button>
           )}
           {active.url && <a className={styles.action} href={active.url} target="_blank" rel="noreferrer">{t('open')}</a>}
+          {hasAgents && (
+            <button type="button" className={styles.action} aria-pressed={showAgents} onClick={() => setShowAgents((v) => !v)}>
+              {tAgents('tab')}
+            </button>
+          )}
         </div>
         {active.state === 'starting' && <span className={styles.status}>{t('starting')}</span>}
       </div>
@@ -163,7 +185,9 @@ export function LivePreviewPanel({
       {persistence?.status === 'unavailable' && <p className={styles.hint}>{t('stateUnavailable')}</p>}
       {failures}
       {showLogs && hasLogs && <RunLogsView key={active.id} session={preview.session} serviceId={active.id} />}
-      {expo && active.url ? (
+      {showAgents && hasAgents && preview.session && projectKey ? (
+        <AgentsView projectId={projectKey} session={preview.session} />
+      ) : expo && active.url ? (
         <div className={styles.expo}>
           <QrCode value={active.url} size={180} label={t('expoQrLabel')} />
           <p className={styles.hint}>{t('expoQr')}</p>

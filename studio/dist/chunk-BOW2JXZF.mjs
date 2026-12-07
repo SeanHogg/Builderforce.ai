@@ -526,10 +526,10 @@ async function storeTokenizerFiles(repo, signal) {
   return bytes;
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/manager.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/manager.js
 import { probeRamBytes } from "@seanhogg/builderforce-memory-engine/device";
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/eviction.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/eviction.js
 function byNumber(pick, direction2) {
   const sign = direction2 === "asc" ? 1 : -1;
   return (a, b) => {
@@ -558,7 +558,7 @@ function clamp01(value) {
   return Math.min(1, Math.max(0, value));
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/pressure.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/pressure.js
 function detectPressure(input) {
   const budget = input.byteBudget > 0 ? input.byteBudget : 1;
   const used = Math.max(0, input.usedBytes);
@@ -614,7 +614,7 @@ function clamp012(value) {
   return Math.min(1, Math.max(0, value));
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/spillTier.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/spillTier.js
 function resolveStorageBudget(configured2, storageQuotaBytes, byteBudget) {
   if (configured2 === 0)
     return 0;
@@ -721,7 +721,7 @@ function createSpillTier(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/victims.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/victims.js
 function quotaApplies(quota, entry) {
   if (quota.group !== entry.group)
     return false;
@@ -778,7 +778,7 @@ function selectVictims(query) {
   return void 0;
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/workspace.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/workspace.js
 function createWorkspaceController(options) {
   const { bounds, byteBudget } = options;
   const active = bounds.maxBytes > 0 || bounds.minBytes > 0;
@@ -822,7 +822,7 @@ function createWorkspaceController(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/manager.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/manager.js
 var DEFAULT_PRESSURE = 0.85;
 var DEFAULT_WATERMARK = 0.7;
 var DEFAULT_EVENT_LIMIT = 256;
@@ -1386,7 +1386,7 @@ var LOCAL_MODEL_CATALOG2 = [
   ...WEBLLM_CATALOG2.map(webllm2)
 ];
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/estimates.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/estimates.js
 var DEFAULT_THROUGHPUT = {
   // A RAM hit is not a reload; callers should not ask. Kept non-zero for safety.
   ram: 1e6,
@@ -1403,13 +1403,13 @@ function estimateReloadCostMs(input) {
   return bytes / throughput;
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/shared/clock.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/shared/clock.js
 function now() {
   const g = globalThis;
   return g.performance?.now?.() ?? Date.now();
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/admission.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/admission.js
 function createAdmissionGate(options) {
   const { ledger } = options;
   const counters = ledger.counters;
@@ -1442,7 +1442,7 @@ function createAdmissionGate(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/loadRegistry.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/loadRegistry.js
 function abortErrorOf(signal) {
   const reason = signal.reason;
   if (reason instanceof Error)
@@ -1539,7 +1539,7 @@ function createLoadRegistry(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/predictor.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/predictor.js
 function targetFor(index, id) {
   const known = index.get(id);
   if (known)
@@ -1678,7 +1678,7 @@ function clamp013(value) {
   return Math.min(1, Math.max(0, value));
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/residentStore.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/residentStore.js
 function isUnclaimedPrefetch(entry) {
   return entry.source === "prefetch" && !entry.claimed;
 }
@@ -1753,7 +1753,7 @@ function createResidentStore(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/selfTuner.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/selfTuner.js
 function createSelfTuner(options) {
   const maxTracked = Math.max(1, options.maxTrackedLoads);
   let outstanding = [];
@@ -1817,7 +1817,7 @@ function createSelfTuner(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/stats.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/stats.js
 function createPrefetchLedger(options) {
   const counters = {
     hits: 0,
@@ -1884,7 +1884,7 @@ function createPrefetchLedger(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/targetIndex.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/targetIndex.js
 function createTargetIndex(declared, maxLearned) {
   const index = /* @__PURE__ */ new Map();
   for (const target of declared)
@@ -1909,7 +1909,7 @@ function createTargetIndex(declared, maxLearned) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_e844b085a67404c2c997ee4a28dbf03c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/prefetcher.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_c05833cd217888380814df3d4b2aedd8/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/prefetcher.js
 var DEFAULT_MAX_CONCURRENT = 2;
 var DEFAULT_MAX_TARGETS_PER_REQUEST = 8;
 var DEFAULT_HISTORY_WINDOW = 32;
@@ -6479,4 +6479,4 @@ export {
   encodeWav,
   encodeWavBlob
 };
-//# sourceMappingURL=chunk-QPBBBBC6.mjs.map
+//# sourceMappingURL=chunk-BOW2JXZF.mjs.map

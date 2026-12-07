@@ -178,11 +178,9 @@ import { background } from '../middleware/background';
 import { runOperation } from '../../application/operations/runOperation';
 import { isSafeRelationName, vacuumRelation } from '../../application/maintenance/tableMaintenance';
 import { getPricingDraft, publishPricing, savePricingDraft } from '../../application/tenant/pricingConfiguration';
-import {
-  listManagedAgentHostRequests,
-  provisionManagedAgentHostRequest,
-  type ManagedAgentHostRequestStatus,
-} from '../../application/tenant/managedAgentHostSubscription';
+import { provisionManagedAgentHostRequest, type ManagedAgentHostRequestStatus } from '../../application/tenant/managedAgentHostSubscription';
+import { listManagedAgentHostQueue } from '../../application/admin/managedAgentHostQueue';
+import { createAdminDirectoryRoutes } from './admin/directoryAdminRoutes';
 import { coerceStringArray } from '../../domain/shared/jsonColumn';
 import { daysParam } from './queryParams';
 import { adminAuditFilterFrom, listAdminAuditLog } from '../../application/audit/adminAuditLog';
@@ -225,7 +223,7 @@ export function createAdminRoutes(): Hono<HonoEnv> {
   router.get('/pricing', async (c) => c.json(await getPricingDraft(requestDb(c))));
 
   router.get('/managed-agent-hosts', async (c) => {
-    return c.json({ requests: await listManagedAgentHostRequests(requestDb(c), 'platform', c.req.query('status')) });
+    return c.json({ requests: await listManagedAgentHostQueue(requestDb(c), c.req.query('status')) });
   });
 
   router.patch('/managed-agent-hosts/:id', async (c) => {
@@ -799,34 +797,8 @@ export function createAdminRoutes(): Hono<HonoEnv> {
     tenantOf: (c) => parseTenantId(c.req.query('tenantId')) ?? c.json({ error: 'tenantId is required' }, 400),
   });
 
-  // -------------------------------------------------------------------------
-  // GET /api/admin/users
-  // -------------------------------------------------------------------------
-  router.get('/users', async (c) => {
-    const db = requestDb(c);
-
-    const rows = await db.execute(sql`
-      SELECT
-        u.id,
-        u.email,
-        u.username,
-        u.display_name  AS "displayName",
-        u.is_superadmin AS "isSuperadmin",
-        u.created_at    AS "createdAt",
-        -- Which shell the account is: only a builder ('standard') is provisioned a
-        -- workspace, so without this a hired/sales account's legitimate zero reads
-        -- identically to a broken builder's.
-        u.account_type  AS "accountType",
-        COUNT(DISTINCT tm.tenant_id)::int AS "tenantCount"
-      FROM users u
-      LEFT JOIN tenant_members tm ON tm.user_id = u.id AND tm.is_active = true
-      GROUP BY u.id, u.email, u.username, u.display_name, u.is_superadmin, u.created_at, u.account_type
-      ORDER BY u.created_at DESC
-      LIMIT 500
-    `);
-
-    return c.json({ users: rows.rows });
-  });
+  // GET /api/admin/users and /api/admin/tenants — the directories (search + paging).
+  router.route('/', createAdminDirectoryRoutes());
 
   // -------------------------------------------------------------------------
   // GET  /api/admin/accounts/suspect          — accounts the OTP gate never tested
@@ -1208,55 +1180,6 @@ export function createAdminRoutes(): Hono<HonoEnv> {
       metadata: { discountCodeId: updated.id, code: updated.code },
     });
     return c.json({ discountCode: updated });
-  });
-
-  // -------------------------------------------------------------------------
-  // GET /api/admin/tenants
-  // -------------------------------------------------------------------------
-  router.get('/tenants', async (c) => {
-    const db = requestDb(c);
-
-    const rows = await db.execute(sql`
-      SELECT
-        t.id,
-        t.name,
-        t.slug,
-        t.status,
-        t.plan,
-        t.billing_status AS "billingStatus",
-        t.billing_email AS "billingEmail",
-        t.billing_updated_at AS "billingUpdatedAt",
-        t.external_customer_id AS "externalCustomerId",
-        t.external_subscription_id AS "externalSubscriptionId",
-        t.token_daily_limit_override AS "tenantUsageOverride",
-        t.premium_override AS "premiumOverride",
-        d.code AS "discountCode",
-        d.percent_off AS "discountPercentOff",
-        d.duration_years AS "discountDurationYears",
-        d.status AS "discountStatus",
-        d.applied_at AS "discountAppliedAt",
-        CASE WHEN t.plan = 'pro' AND t.billing_status = 'active' AND t.is_demo = false THEN true ELSE false END AS "isPaid",
-        CASE WHEN t.plan = 'pro' AND t.billing_status = 'active' THEN 'pro' ELSE 'free' END AS "effectivePlan",
-        t.created_at AS "createdAt",
-        COUNT(DISTINCT tm.user_id)::int  AS "memberCount",
-        COUNT(DISTINCT ci.id)::int       AS "agentHostCount"
-      FROM tenants t
-      LEFT JOIN tenant_members tm ON tm.tenant_id = t.id AND tm.is_active = true
-      LEFT JOIN agent_hosts ci ON ci.tenant_id = t.id
-      LEFT JOIN LATERAL (
-        SELECT dc.code, dc.percent_off, dc.duration_years, dr.status, dr.applied_at
-        FROM discount_redemptions dr
-        JOIN discount_codes dc ON dc.id = dr.discount_code_id
-        WHERE dr.tenant_id = t.id
-        ORDER BY dr.applied_at DESC
-        LIMIT 1
-      ) d ON true
-      GROUP BY t.id, t.name, t.slug, t.status, t.plan, t.billing_status, t.billing_email, t.billing_updated_at, t.external_customer_id, t.external_subscription_id, t.token_daily_limit_override, t.premium_override, t.created_at, d.code, d.percent_off, d.duration_years, d.status, d.applied_at
-      ORDER BY t.created_at DESC
-      LIMIT 500
-    `);
-
-    return c.json({ tenants: rows.rows });
   });
 
   // -------------------------------------------------------------------------

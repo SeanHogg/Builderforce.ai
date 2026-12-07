@@ -51,7 +51,7 @@ import { stripeSubscriptionInvoicePaid } from './stripeSubscriptionInvoice';
 import { signedTenantField } from './signedTenantId';
 import { billedMonthlyCentsField, type StripeSubscriptionJson } from './stripeSubscriptionItem';
 import { verifyStripeSignature } from './stripeWebhookSignature';
-import { derivedIdempotencyKey, stripePost as stripePostWith, stripeRequest } from './stripeHttp';
+import { derivedIdempotencyKey, stripeGet, stripePost as stripePostWith, stripeRequest } from './stripeHttp';
 import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
 import { TenantBillingCycle, TenantPlan } from '../../domain/shared/types';
 
@@ -500,16 +500,9 @@ export class StripeProvider implements PaymentProvider {
       params.set(`metadata[${key}]`, value);
     }
 
-    const res = await stripeRequest(this.config.secretKey, 'https://api.stripe.com/v1/invoiceitems', {
-      method: 'POST',
-      params,
-      idempotencyKey: opts.idempotencyKey,
-    });
-    if (!res.ok) {
-      const err = await res.json() as { error?: { message?: string } };
-      throw new Error(`Stripe invoice item error: ${err?.error?.message ?? res.status}`);
-    }
-    const item = await res.json() as { id: string };
+    const item = await this.stripePost<{ id: string }>(
+      'https://api.stripe.com/v1/invoiceitems', params, 'Stripe invoice item error', opts.idempotencyKey,
+    );
     return { itemId: item.id };
   }
 
@@ -574,18 +567,15 @@ export class StripeProvider implements PaymentProvider {
     if (opts.paymentMethodId) return this.detachOne(opts.paymentMethodId);
     if (!opts.externalCustomerId) return 0;
 
-    const listRes = await stripeRequest(
+    const list = await stripeGet<{ data?: Array<{ id: string }> }>(
       this.config.secretKey,
       `https://api.stripe.com/v1/payment_methods?customer=${encodeURIComponent(opts.externalCustomerId)}&type=card&limit=100`,
+      'Stripe payment-method list error',
     );
-    // A deleted/unknown customer has nothing attached — treat as already-clean
+    // A deleted/unknown customer (null = 404) has nothing attached — treat as already-clean
     // rather than failing a removal the user asked for.
-    if (listRes.status === 404) return 0;
-    if (!listRes.ok) {
-      const err = await listRes.json() as { error?: { message?: string } };
-      throw new Error(`Stripe payment-method list error: ${err?.error?.message ?? listRes.status}`);
-    }
-    const { data = [] } = await listRes.json() as { data?: Array<{ id: string }> };
+    if (!list) return 0;
+    const { data = [] } = list;
 
     let detached = 0;
     for (const pm of data) detached += await this.detachOne(pm.id);

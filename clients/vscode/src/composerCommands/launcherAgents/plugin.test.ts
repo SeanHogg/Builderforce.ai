@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { LauncherPluginContext } from "@seanhogg/builderforce-webcontainers/launcher/server";
 import { DEFAULT_WORLD_LABELS } from "@builderforce/agent-world";
-import { activate, aiResourceOf, type AgentsPluginConfig } from "./plugin";
+import { activate, type AgentsPluginConfig } from "./plugin";
 
 const CONFIG: AgentsPluginConfig = { tab: "Agents", failed: "Failed: {message}", noModel: "No model relay.", labels: {} };
 
@@ -49,11 +49,6 @@ function page(overrides: Partial<LauncherPluginContext> = {}) {
 }
 
 describe("the agents launcher plugin", () => {
-  it("finds the manifest's ai resource", () => {
-    expect(aiResourceOf(MANIFEST)).toEqual({ resourceId: "brain", models: ["acme/model"] });
-    expect(aiResourceOf({ resources: { db: { type: "postgres" } } })).toBeUndefined();
-  });
-
   it("mounts the world as the first view, and runs the executive through the relay when a person starts it", async () => {
     const { context, panels, sent } = page();
     await activate(context);

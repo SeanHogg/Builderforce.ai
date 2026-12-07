@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeMargin,
+  computeTenantMargin,
   containerCostCents,
   marginPct,
   paymentFeeCents,
+  planChargesPerMonth,
   storageCostCents,
   type MarginInputs,
   type TenantMarginInput,
@@ -22,13 +24,14 @@ const inputs = (over: Partial<MarginInputs> = {}): MarginInputs => ({
 
 describe('unit math', () => {
   it('prices the card fee as 2.9% + 30 cents, spreading the fixed part of a yearly charge over 12 months', () => {
-    expect(paymentFeeCents(2900, false)).toBe(Math.round(2900 * 0.029 + 30));
-    expect(paymentFeeCents(2900, true)).toBe(Math.round(2900 * 0.029 + 2.5));
-    expect(paymentFeeCents(0, false)).toBe(0);
+    expect(paymentFeeCents(2900, planChargesPerMonth(false))).toBe(Math.round(2900 * 0.029 + 30));
+    expect(paymentFeeCents(2900, planChargesPerMonth(true))).toBe(Math.round(2900 * 0.029 + 2.5));
+    expect(paymentFeeCents(0, 1)).toBe(0);
   });
 
   it('prices container minutes and storage from the unit costs', () => {
-    expect(containerCostCents(1000)).toBe(100);
+    // The §1.2 standard-1 rate, $0.00123/min — the price card's number, not a copy.
+    expect(containerCostCents(1000)).toBe(123);
     expect(storageCostCents(2_000_000_000)).toBe(70);
     expect(storageCostCents(0)).toBe(0);
   });
@@ -60,9 +63,9 @@ describe('computeMargin', () => {
     }));
     const pro = result.plans.find((p) => p.plan === 'pro')!;
     expect(pro).toMatchObject({
-      revenueCents: 2900, aiCostCents: 500, containerCostCents: 10, storageCostCents: 35, paymentFeeCents: paymentFeeCents(2900, false),
+      revenueCents: 2900, aiCostCents: 500, containerCostCents: 12, storageCostCents: 35, paymentFeeCents: paymentFeeCents(2900, 1),
     });
-    expect(pro.marginPct).toBe(marginPct(2900, 500 + 10 + 35 + paymentFeeCents(2900, false)));
+    expect(pro.marginPct).toBe(marginPct(2900, 500 + 12 + 35 + paymentFeeCents(2900, 1)));
     expect(result.plans.find((p) => p.plan === 'teams')?.revenueCents).toBe(10_000);
   });
 
@@ -108,5 +111,19 @@ describe('computeMargin', () => {
     const result = computeMargin(inputs({ databases, aiCosts: [{ tenantId: 99, channel: 'direct', millicents: 9_000_000 }] }));
     expect(result.databases).toEqual(databases);
     expect(result.plans.every((p) => p.aiCostCents === 0)).toBe(true);
+  });
+});
+
+describe('computeTenantMargin — the ONE per-tenant formula', () => {
+  it('equals what the strip lists for a tenant under target, and the strip line sums it', () => {
+    const t = tenant({ tenantId: 9, revenueCents: 1_200, billedYearly: true, containerMinutes: 900, storageBytes: 3_000_000_000 });
+    const strip = computeMargin(inputs({ tenants: [t], aiCosts: [{ tenantId: 9, channel: 'direct', millicents: 150_000 }, { tenantId: 9, channel: 'api', millicents: 50_000 }] }));
+    const own = computeTenantMargin({
+      revenueCents: t.revenueCents, paymentCharges: planChargesPerMonth(true), aiCostCents: 200,
+      containerMinutes: t.containerMinutes, storageBytes: t.storageBytes,
+    });
+    expect(strip.tenantsBelowTarget).toEqual([{ tenantId: '9', name: 'T9', plan: 'pro', marginPct: own.marginPct }]);
+    const pro = strip.plans.find((p) => p.plan === 'pro')!;
+    expect(pro).toMatchObject({ containerCostCents: own.containerCostCents, storageCostCents: own.storageCostCents, paymentFeeCents: own.paymentFeeCents });
   });
 });

@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { adminApi, type AdminUser, type AdminTenant } from '@/lib/adminApi';
+import { adminApi, type AdminUser } from '@/lib/adminApi';
 import { ViewToggle, type ViewMode } from '@/components/ViewToggle';
 import UserDetailDrawer from '@/components/UserDetailDrawer';
 import { useEmulationLauncher } from '@/components/admin/EmulationLauncher';
 import { AdminError, AdminLoading, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
+import { AdminDirectoryControls, useAdminDirectory } from '@/components/admin/AdminDirectoryControls';
+import { PlanStateBadges } from '@/components/admin/AdminTenantBadges';
 
 /**
  * A user's workspace count, read as a verdict rather than a number.
@@ -28,6 +30,11 @@ function WorkspaceCount({ user, label }: { user: AdminUser; label?: boolean }) {
   );
 }
 
+/** The user's best workspace plan (the API's canonical read), and whether any workspace is paid. */
+function BestPlan({ user }: { user: AdminUser }) {
+  return <PlanStateBadges state={{ effectivePlan: user.highestPlan ?? 'free', isPaid: user.hasPaidWorkspace === true }} />;
+}
+
 /** The account's shell. Explains a legitimate zero above, so it sits beside it. */
 function AccountTypeBadge({ accountType }: { accountType: AdminUser['accountType'] }) {
   const t = useTranslations('admin');
@@ -42,23 +49,21 @@ export default function UsersPanel() {
   const t = useTranslations('admin');
   const { startEmulation } = useEmulationLauncher();
 
-  const { data, loading, error, reload } = useAdminData(async () => {
-    const [u, t] = await Promise.all([adminApi.users(), adminApi.tenants()]);
-    return { users: u as AdminUser[], tenants: t as AdminTenant[] };
-  });
-  const users = data?.users ?? [];
-  const tenants = data?.tenants ?? [];
+  const directory = useAdminDirectory(adminApi.usersPage);
+  const { rows: users, loading, error, reload } = directory;
+  // The user drawer's workspace picker.
+  const tenants = useAdminData(() => adminApi.tenants()).data ?? [];
 
   const [usersViewMode, setUsersViewMode] = useState<ViewMode>('table');
   const [drawerUser, setDrawerUser] = useState<AdminUser | null>(null);
 
-  if (loading && users.length === 0) return <AdminLoading />;
+  if (loading && users.length === 0 && !directory.q) return <AdminLoading />;
 
   return (
     <div>
       <AdminError message={error} />
       <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-        <span className="text-muted" style={{ fontSize: 14 }}>{t('users.count', { count: users.length })}</span>
+        <span className="text-muted" style={{ fontSize: 14 }}>{t('users.count', { count: directory.total })}</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <ViewToggle value={usersViewMode} onChange={setUsersViewMode} />
           <button type="button" className="btn-ghost" onClick={reload}>
@@ -66,6 +71,7 @@ export default function UsersPanel() {
           </button>
         </div>
       </div>
+      <AdminDirectoryControls placeholder={t('users.searchPlaceholder')} q={directory.q} offset={directory.offset} total={directory.total} onSearch={directory.search} onOffset={directory.setOffset} />
       {users.length === 0 ? (
         <p className="text-muted" style={{ padding: 24 }}>{t('users.empty')}</p>
       ) : usersViewMode === 'table' ? (
@@ -77,6 +83,7 @@ export default function UsersPanel() {
                 <th>{t('users.colUsername')}</th>
                 <th>{t('users.colType')}</th>
                 <th>{t('users.colWorkspaces')}</th>
+                <th>{t('users.colPlan')}</th>
                 <th>{t('users.colJoined')}</th>
                 <th>{t('users.colRole')}</th>
                 <th></th>
@@ -89,6 +96,7 @@ export default function UsersPanel() {
                   <td className="text-muted">{u.username ?? '—'}</td>
                   <td><AccountTypeBadge accountType={u.accountType} /></td>
                   <td><WorkspaceCount user={u} /></td>
+                  <td><BestPlan user={u} /></td>
                   <td className="text-muted">{fmtDate(u.createdAt)}</td>
                   <td>
                     {u.isSuperadmin ? (
@@ -138,6 +146,7 @@ export default function UsersPanel() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--text-muted)' }}>
                 <span style={{ wordBreak: 'break-all' }}>{u.username ?? '—'}</span>
                 <AccountTypeBadge accountType={u.accountType} />
+                <BestPlan user={u} />
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--text-muted)' }}>
                 <WorkspaceCount user={u} label />

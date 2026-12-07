@@ -120,7 +120,44 @@ Later phases map onto the existing programs:
 - Shield hardening: SEC-08.
 - Visualization: AVR-17.
 
-## 6. Limitations of this assessment
+## 6. Phase 1 status (2026-12-07)
+
+**D1 as decided.** `/launch` first, validated locally through the test harness, then Studio/Canvas. The Agent World is one reusable component, and `/launch` is also an MCP tool for cloud agents. This reverses the §4 recommendation: the launcher reaches `agent-env` through a page plugin the host bundles, so the dependency-direction concern does not apply. D2 and D3 were taken as recommended.
+
+**One workforce, one world, three hosts.**
+- **Packages:**
+  - `packages/agent-workforce`: the workforce over agent-env's one kernel (`createEnvAgentHost`). It covers autonomy gates, the event bus, knowledge, fixture-labelled sources, simulated and audited actions, the daily spend cap and checkpoint recovery.
+  - Its `/browser` entry is the host glue every page shares: the relay model transport, the IndexedDB checkpoint store per the state policy, and the start sequence.
+  - `packages/agent-world`: the framework-free Agent World. It is a reducer plus an isometric office, dashboard, approvals, feed and inspector, with injected labels.
+- **VS Code `/launch`:** the `agents` launcher page plugin, which needs webcontainers 2026.11.53 (launcher page plugins).
+- **Studio and Canvas:**
+  - The browser run exposes `RunSession.workforceHost` (the app's own relay, files, `env.*` port and state policy).
+  - `lib/workforce` holds one workforce per project, bound to its run.
+  - The preview panel's Agents view (`components/workforce`) appears in the Canvas app panel, the project app panel and the execution drawer.
+- **Cloud agents:** `runtime.workforce_launch|status|assign|stop` sit in the shared runtime-tool contract and the cloud-agent allowlist.
+  - They are answered in the tab that holds the browser run.
+  - The server answers `browser_run_not_attached`.
+  - There is no approve tool: approvals are a person's, in the Agent World.
+
+**Evidence.**
+- **The harness:** `qa-e2e/tests/webcontainer-workforce.spec.ts` drives the real launcher and plugin with a scripted model relay. It checks five agents, two gated and simulated actions, the four woken agents finishing, the fixture notice, and reload recovery with no new model calls. It passes.
+- **Unit tests:**
+  - agent-workforce 23, agent-world 13, agent-env 22
+  - creation-canvas-contract 72
+  - frontend focused 390, including the workforce tools and the per-locale Agent World label test
+  - API focused 139
+  - VS Code launcherAgents and source packages 11
+- **Type checks:** clean for the frontend, the three packages, and VS Code against the 2026.11.53 build.
+
+**Open.**
+- Release webcontainers 2026.11.53, then pin it in `clients/vscode` and `frontend`. Until then the harness needs `BFWC_LAUNCHER_MODULE`.
+- The plugin bundle is 1.7 MB.
+- Plural forms in some world labels.
+- A turn with an unknown price counts as $0.
+- The live Hacker News source is blocked by the page CSP.
+- Cloud-agent tool calls reach only a tab of the same user that holds the run. A durable cloud host is AVR-01 and AVR-09.
+
+## 7. Limitations of this assessment
 
 - Peak memory, CPU and model-inference latency were not measured. Existing evidence is referenced, not repeated.
 - Workers AI support and memory retention fields were not confirmed either way.

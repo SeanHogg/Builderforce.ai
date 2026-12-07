@@ -7,6 +7,7 @@
  * Pure: no DOM, no I/O. `reduceWorld` returns a new state and leaves the old one as it was.
  */
 import type { WorkforceEvent, WorkforceOrg } from "@builderforce/agent-workforce";
+import { usdToMillicents } from "@builderforce/spend-contract";
 import { agentStateAfter, type AgentRunState } from "./runState.js";
 
 export interface WorldAgent {
@@ -127,7 +128,7 @@ export function initialWorld(org?: Pick<WorkforceOrg, "name" | "autonomy" | "age
     knowledge: 0,
     actions: 0,
     spentMc: 0,
-    ...(org?.budget.usdPerDay !== undefined ? { capMc: Math.round(org.budget.usdPerDay * 100_000) } : {}),
+    ...(org?.budget.usdPerDay !== undefined ? { capMc: usdToMillicents(org.budget.usdPerDay) } : {}),
     budgetReached: false,
     fixture: false,
     feed: [],

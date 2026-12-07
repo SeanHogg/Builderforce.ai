@@ -45,8 +45,8 @@ export function ApiChargeLines() {
 
   return (
     <section style={{ marginTop: 20 }} aria-labelledby="api-charge-lines-title">
-      <h3 id="api-charge-lines-title" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px' }}>{t('title')}</h3>
-      <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '0 0 10px' }}>{t('intro')}</p>
+      <h3 id="api-charge-lines-title" style={{ fontSize: 'var(--font-size-card-title)', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px' }}>{t('title')}</h3>
+      <p style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-secondary)', margin: '0 0 10px' }}>{t('intro')}</p>
       <LocalCollection descriptor={descriptor} rows={charges} />
       {charges.length < total && (
         <button type="button" className="ui-button" disabled={loading} onClick={() => setPage((current) => current + 1)} style={{ marginTop: 10 }}>

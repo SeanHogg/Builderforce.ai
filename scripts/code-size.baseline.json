@@ -28,7 +28,11 @@
       ],
       "productionLines": 11609,
       "testLines": 6159,
-      "godFiles": 8
+      "godFiles": 8,
+      "exclude": [
+        "api/src/infrastructure/payment/stripeTenantPayments*",
+        "packages/spend-contract/src/refund*"
+      ]
     },
     {
       "name": "scheduled",
@@ -48,7 +52,14 @@
       ],
       "productionLines": 37281,
       "testLines": 21355,
-      "godFiles": 23
+      "godFiles": 23,
+      "exclude": [
+        "frontend/src/components/admin/tenantDetail/**",
+        "frontend/src/components/admin/AdminTenantBadges*",
+        "frontend/src/components/admin/AdminDirectoryControls*",
+        "frontend/src/components/admin/panels/ManagedAgentHostsPanel*",
+        "frontend/src/components/admin/panels/managedAgentHostActions*"
+      ]
     },
     {
       "name": "gateway",
@@ -91,6 +102,34 @@
       ],
       "productionLines": 2000,
       "testLines": 324,
+      "godFiles": 0
+    },
+    {
+      "name": "adminConsole",
+      "include": [
+        "api/src/application/admin/adminDirectoryPage*",
+        "api/src/application/admin/adminTenantBilling*",
+        "api/src/application/admin/adminTenantDirectory*",
+        "api/src/application/admin/adminUserDirectory*",
+        "api/src/application/admin/managedAgentHostQueue*",
+        "api/src/application/admin/tenantDetail/**",
+        "api/src/presentation/routes/admin/directoryAdminRoutes*",
+        "api/src/presentation/routes/admin/tenantDetailRoutes*",
+        "api/src/application/kernel/tenantBalances*",
+        "api/src/infrastructure/payment/stripeTenantPayments*",
+        "api/src/application/credits/planCreditReversal*",
+        "packages/operations-contract/src/tenantDetail*",
+        "packages/spend-contract/src/refund*",
+        "frontend/src/lib/adminDirectoryApi*",
+        "frontend/src/lib/adminTenantDetailApi*",
+        "frontend/src/components/admin/tenantDetail/**",
+        "frontend/src/components/admin/AdminTenantBadges*",
+        "frontend/src/components/admin/AdminDirectoryControls*",
+        "frontend/src/components/admin/panels/ManagedAgentHostsPanel*",
+        "frontend/src/components/admin/panels/managedAgentHostActions*"
+      ],
+      "productionLines": 0,
+      "testLines": 0,
       "godFiles": 0
     }
   ]

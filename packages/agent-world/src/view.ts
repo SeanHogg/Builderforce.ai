@@ -7,6 +7,7 @@
  * mount the same component. Every word comes from `WorldLabels`; every text node is set with `textContent`, never parsed
  * as markup — summaries rest on untrusted source content. Styles are `WORLD_CSS`, which the host links (`styles.ts`).
  */
+import { millicentsToUsd } from "@builderforce/spend-contract";
 import { arcPath, layoutOffice, pointsAttr, type Point } from "./geometry.js";
 import { formatLabel, resolveWorldLabels, type DeepPartial, type WorldLabels } from "./labels.js";
 import { ATTENTION_STATES } from "./runState.js";
@@ -51,7 +52,7 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
   const locale = options.locale ?? (doc.documentElement.lang || undefined);
   const number = new Intl.NumberFormat(locale);
   const money = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
-  const usd = (mc: number) => money.format(mc / 100_000);
+  const usd = (mc: number) => money.format(millicentsToUsd(mc));
   const schedule = options.schedule ?? ((render: () => void) => void (doc.defaultView?.requestAnimationFrame ?? setTimeout)(() => render()));
 
   // ── Element helpers: text only through textContent ─────────────────────────────

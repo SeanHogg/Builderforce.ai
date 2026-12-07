@@ -19,6 +19,7 @@ import {
   BROWSER_RUN_NOT_ATTACHED,
   RUNTIME_LOG_LINES,
   VERIFY_OUTPUT_TAIL_CHARS,
+  WORKFORCE_TOOL_IDS,
   type RuntimeToolId,
 } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../infrastructure/database/connection';
@@ -99,6 +100,21 @@ export function browserRunNotAttached(detail?: string): Json {
       + ". If it runs in the browser tier, it runs in the user's own tab, which this run cannot reach. "
       + 'Ask the user to open the project and press "Run in your browser" in its preview; while that tab is open, '
       + 'the browser agent answers these tools there.',
+  };
+}
+
+const WORKFORCE_TOOLS: ReadonlySet<RuntimeToolId> = new Set(WORKFORCE_TOOL_IDS);
+
+/** A workforce runs inside the browser run, in the user's tab; no container ever holds one. */
+export function workforceNotAttached(): Json {
+  return {
+    ok: false,
+    code: BROWSER_RUN_NOT_ATTACHED,
+    target: null,
+    reason:
+      "A manifest's agents run as a workforce inside the browser run, in the user's own tab, which this run cannot reach. "
+      + 'Ask the user to open the project and press "Run in your browser" in its preview; while that tab is open, '
+      + 'the workforce tools are answered there and the Agent World shows the agents.',
   };
 }
 
@@ -187,6 +203,7 @@ export async function runContainerRuntimeTool(
   if (!(await deps.projectInTenant(caller.db, caller.tenantId, projectId))) {
     return { ok: false, error: 'Project not found in this workspace', projectId };
   }
+  if (WORKFORCE_TOOLS.has(tool)) return workforceNotAttached();
   if (tool === 'runtime.run_verify' && typeof args.command === 'string' && args.command.trim() && !mayRunAdHoc(caller)) {
     return {
       ok: false, code: 'forbidden',

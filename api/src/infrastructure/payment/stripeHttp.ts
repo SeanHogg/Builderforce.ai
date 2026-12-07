@@ -37,6 +37,13 @@ export function stripeRequest(secretKey: string, url: string, init: StripeReques
   });
 }
 
+/** `"<failure>: <Stripe error message | status>"`. A body that is not Stripe's JSON error (a proxy page) leaves the status. */
+async function stripeFailure(res: Response, failure: string): Promise<Error> {
+  const body = await res.text();
+  const message = body.trimStart().startsWith('{') ? (JSON.parse(body) as { error?: { message?: string } }).error?.message : undefined;
+  return new Error(`${failure}: ${message ?? res.status}`);
+}
+
 /** ONE form-encoded POST: throws `"<failure>: <Stripe error message | status>"` when not ok. */
 export async function stripePost<T>(
   secretKey: string,
@@ -46,10 +53,15 @@ export async function stripePost<T>(
   idempotencyKey?: string,
 ): Promise<T> {
   const res = await stripeRequest(secretKey, url, { method: 'POST', params, idempotencyKey });
-  if (!res.ok) {
-    const err = await res.json() as { error?: { message?: string } };
-    throw new Error(`${failure}: ${err.error?.message ?? res.status}`);
-  }
+  if (!res.ok) throw await stripeFailure(res, failure);
+  return await res.json() as T;
+}
+
+/** ONE authenticated GET: the parsed body, or null on 404 (no such object); throws `"<failure>: <message | status>"` otherwise. */
+export async function stripeGet<T>(secretKey: string, url: string, failure: string): Promise<T | null> {
+  const res = await stripeRequest(secretKey, url);
+  if (res.status === 404) return null;
+  if (!res.ok) throw await stripeFailure(res, failure);
   return await res.json() as T;
 }
 

@@ -106,3 +106,5 @@ export interface MarginOverview {
   /** Cached 15 minutes via getOrSetCached. */
   computedAt: string;
 }
+
+export * from './tenantDetail.js';

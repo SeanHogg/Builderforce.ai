@@ -121,8 +121,9 @@ async function writeProject(directory: string): Promise<string> {
 
 test('launches the Growth Workforce into the Agent World, gates its actions, and recovers it after a reload', async ({ page, directory }, info) => {
   const launcher = await import(launcherModule);
-  test.skip(typeof launcher.launcherPluginStylePath !== 'function', 'This webcontainers build has no launcher page plugins; set BFWC_LAUNCHER_MODULE.');
-  test.skip(!existsSync(pluginBundle), 'Build the VS Code extension first (node esbuild.mjs in clients/vscode): it writes the agents plugin.');
+  // A missing prerequisite fails the run with its fix: a skipped acceptance run reads as a passed one.
+  if (typeof launcher.launcherPluginStylePath !== 'function') throw new Error('This webcontainers build has no launcher page plugins (2026.11.53+); set BFWC_LAUNCHER_MODULE.');
+  if (!existsSync(pluginBundle)) throw new Error('Build the VS Code extension first (node esbuild.mjs in clients/vscode): it writes the agents plugin.');
 
   const projectDir = await writeProject(directory);
   const asked: string[] = [];

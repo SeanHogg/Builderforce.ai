@@ -25,7 +25,8 @@ const read = (name: string) => readFileSync(join(__dirname, `${name}.tsx`), 'utf
 describe('regression: admin panels load through useAdminData', () => {
   for (const name of PANELS) {
     it(`${name} imports useAdminData`, () => {
-      expect(read(name)).toMatch(/import\s*\{[^}]*\buseAdminData\b[^}]*\}\s*from/);
+      // A directory panel loads through `useAdminDirectory`: `useAdminData` plus search + paging.
+      expect(read(name)).toMatch(/import\s*\{[^}]*\b(useAdminData|useAdminDirectory)\b[^}]*\}\s*from/);
     });
     it(`${name} has no hand-rolled loading flag`, () => {
       expect(read(name)).not.toMatch(/\[\s*loading\s*,\s*setLoading\s*\]\s*=\s*useState\(\s*true\s*\)/);

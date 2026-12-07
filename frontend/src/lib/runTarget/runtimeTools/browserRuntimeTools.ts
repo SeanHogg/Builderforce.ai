@@ -110,7 +110,8 @@ async function runVerify(run: ActiveRun, args: Json, deps: BrowserToolDeps): Pro
 export async function runBrowserRuntimeTool(run: ActiveRun, tool: RuntimeToolId, args: Json, deps: BrowserToolDeps): Promise<Json> {
   const base = { target: 'browser' as const };
   const { session } = run;
-  const acting = tool === 'runtime.preview_restart' || tool === 'runtime.run_verify' || tool === 'runtime.preview_screenshot';
+  const acting = tool === 'runtime.preview_restart' || tool === 'runtime.run_verify' || tool === 'runtime.preview_screenshot'
+    || tool === 'runtime.workforce_launch' || tool === 'runtime.workforce_assign';
   if (acting && !deps.ownsRuntime()) return { ok: false, ...base, stopped: true, reason: STOPPED_REASON };
   switch (tool) {
     case 'runtime.preview_status': {
@@ -155,6 +156,14 @@ export async function runBrowserRuntimeTool(run: ActiveRun, tool: RuntimeToolId,
     }
     case 'runtime.run_verify':
       return runVerify(run, args, deps);
+    case 'runtime.workforce_launch':
+    case 'runtime.workforce_status':
+    case 'runtime.workforce_assign':
+    case 'runtime.workforce_stop': {
+      // The app's own agents, launched in this run (`lib/workforce`); loaded on call, like the runtime itself.
+      const { runWorkforceTool } = await import('@/lib/workforce/workforceTools');
+      return runWorkforceTool(run, tool, args);
+    }
   }
 }
 

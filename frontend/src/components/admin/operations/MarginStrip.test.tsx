@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { useRouter } from 'next/navigation';
 import MarginStrip from './MarginStrip';
 import { operationsApi, type MarginOverview } from './operationsClient';
 
@@ -41,6 +42,14 @@ describe('MarginStrip', () => {
     expect(screen.getByTestId('db-operational')).toBeInTheDocument();
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
     expect(hrefs).toEqual(expect.arrayContaining(['https://dash.cloudflare.com', 'https://console.neon.tech']));
+  });
+
+  it('opens the workspace drawer on its Costs tab from a tenant under target', async () => {
+    vi.spyOn(operationsApi, 'margin').mockResolvedValue(overview());
+    render(<MarginStrip />);
+    const row = await screen.findByRole('button', { name: /admin\.tenantDetail\.openCosts Acme Robotics/ });
+    fireEvent.click(row);
+    expect(useRouter().push).toHaveBeenLastCalledWith('/?tenant=7&tenantTab=costs', { scroll: false });
   });
 
   it('says so when no tenant is below target', async () => {

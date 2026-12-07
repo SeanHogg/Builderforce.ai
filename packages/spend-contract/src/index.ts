@@ -116,6 +116,7 @@ export {
   type RunBudgetUsage,
 } from './runBudget.js';
 export { PLAN_TIERS, isPaidPlan, isPlanTier, type PlanTier } from './plan.js';
+export { refundClawbackSteps, refundClawbackUnits, type RefundClawbackStep, type RefundProgress, type RefundSlice } from './refund.js';
 export {
   API_TOP_UP_PATH,
   PLAN_LIMIT_CODES,

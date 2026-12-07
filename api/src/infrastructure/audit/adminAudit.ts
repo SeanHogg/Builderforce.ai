@@ -21,6 +21,8 @@ export interface AdminAuditOpts {
   tenantId?: number | null;
   metadata?: Record<string, unknown>;
   ipAddress?: string | null;
+  /** With a caller-minted `id`: a row already written under it makes this write a no-op (a replayed action is audited once). */
+  onceById?: boolean;
 }
 
 /** Insert one `admin_audit_log` row. Errors propagate to the caller — audit a
@@ -31,7 +33,7 @@ export async function writeAdminAudit(
   actorId: string | null,
   opts: AdminAuditOpts = {},
 ): Promise<void> {
-  await db.insert(adminAuditLog).values({
+  const insert = db.insert(adminAuditLog).values({
     ...(opts.id ? { id: opts.id } : {}),
     event,
     actorId:      actorId ?? null,
@@ -40,4 +42,5 @@ export async function writeAdminAudit(
     metadata:     opts.metadata ?? {},
     ipAddress:    opts.ipAddress ?? null,
   });
+  await (opts.id && opts.onceById ? insert.onConflictDoNothing({ target: adminAuditLog.id }) : insert);
 }

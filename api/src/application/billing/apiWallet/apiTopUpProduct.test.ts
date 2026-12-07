@@ -121,15 +121,35 @@ describe('completing a top-up', () => {
 
 describe('refund / lost dispute of a top-up', () => {
   it('regression: writes ONE refund entry for the whole top-up, keyed on its payment, once', async () => {
-    const db = fakeDb([[{ id: 5 }], []]);
+    // nothing reversed yet, insert → applied; the replay finds the full (base-key) reversal and writes nothing.
+    const db = fakeDb([[{ total: '0', full: '0' }], [{ id: 5 }], [{ total: '2000', full: '1' }]]);
     const reverse = prepaidPackReverser(apiTopUpProduct);
     const input = { metadata: paid(2_000).metadata, paymentRef: 'pi_1' };
     expect(await reverse(asDb(db), env, input)).toBe(true);
     expect(await reverse(asDb(db), env, input)).toBe(false);
-    expect(db.calls[0]!.payload).toMatchObject({
+    expect(db.calls[1]!.payload).toMatchObject({
       denomination: 'api_usd', amount: '-2000', entryKind: 'refund', reference: packReversalReference(apiTopUpProduct, 'pi_1'),
     });
     expect(packReversalReference(apiTopUpProduct, 'pi_1')).toBe('api-usd:topup:pi_1:reversal');
+  });
+
+  it('regression: a partial refund writes one entry per refund object, keyed on the refund id, with no running-total read', async () => {
+    // no full reversal yet; both refund inserts apply.
+    const db = fakeDb([[{ total: '0', full: '0' }], [{ id: 6 }], [{ id: 7 }]]);
+    const refundProgress = { chargeCents: 2_000, refunds: [{ id: 're_a', cents: 500 }, { id: 're_b', cents: 300 }], full: false };
+    expect(await prepaidPackReverser(apiTopUpProduct)(asDb(db), env, { metadata: paid(2_000).metadata, paymentRef: 'pi_1', refundProgress })).toBe(true);
+    const inserts = db.calls.filter((call) => call.kind === 'insert').map((call) => call.payload);
+    expect(inserts).toMatchObject([
+      { amount: '-500', reference: 'api-usd:topup:pi_1:reversal:re_a' },
+      { amount: '-300', reference: 'api-usd:topup:pi_1:reversal:re_b' },
+    ]);
+  });
+
+  it('regression: a legacy full reversal (the :reversal key present) takes nothing more on a later refund event', async () => {
+    const db = fakeDb([[{ total: '2000', full: '1' }]]);
+    const refundProgress = { chargeCents: 2_000, refunds: [{ id: 're_a', cents: 2_000 }], full: true };
+    expect(await prepaidPackReverser(apiTopUpProduct)(asDb(db), env, { metadata: paid(2_000).metadata, paymentRef: 'pi_1', refundProgress })).toBe(false);
+    expect(db.calls.filter((call) => call.kind === 'insert')).toHaveLength(0);
   });
 
   it('acknowledges unreadable metadata without writing', async () => {

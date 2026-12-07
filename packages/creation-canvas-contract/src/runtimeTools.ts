@@ -18,7 +18,34 @@ export const RUNTIME_TOOL_IDS = [
   'runtime.preview_restart',
   'runtime.preview_screenshot',
   'runtime.run_verify',
+  'runtime.workforce_launch',
+  'runtime.workforce_status',
+  'runtime.workforce_assign',
+  'runtime.workforce_stop',
 ] as const;
+
+/**
+ * The workforce tools: `/launch` for an agent. A manifest's agents (`agents`, `capabilities.workforce`) run as a
+ * workforce INSIDE the browser run — in the user's tab, through the app's own model relay and environment tool port —
+ * and the tab shows them in the Agent World. A person decides every approval there; no tool can.
+ */
+export const WORKFORCE_TOOL_IDS = [
+  'runtime.workforce_launch',
+  'runtime.workforce_status',
+  'runtime.workforce_assign',
+  'runtime.workforce_stop',
+] as const satisfies readonly RuntimeToolId[];
+
+/** The `code` a workforce tool answers with when the running app declares no agents. */
+export const WORKFORCE_NOT_DECLARED = 'workforce_not_declared';
+/** The `code` when the app declares agents but no `ai` resource reaches a model. */
+export const WORKFORCE_NO_MODEL = 'workforce_no_model';
+/** The `code` a status, assign or stop answers with before `workforce_launch`. */
+export const WORKFORCE_NOT_LAUNCHED = 'workforce_not_launched';
+
+/** Bounds on the text a workforce tool takes. */
+export const WORKFORCE_TASK_MAX_LENGTH = 8_000;
+export const WORKFORCE_AGENT_ID_MAX_LENGTH = 64;
 
 export type RuntimeToolId = typeof RUNTIME_TOOL_IDS[number];
 
@@ -43,6 +70,7 @@ const target = {
 };
 const service = { ...S, description: 'The service to act on (e.g. "web", "api"). Default: the first one that serves pages.' };
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required });
+const projectOnly = { projectId: target.projectId };
 
 export const RUNTIME_TOOLS: readonly RuntimeToolSpec[] = [
   {
@@ -85,6 +113,41 @@ export const RUNTIME_TOOLS: readonly RuntimeToolSpec[] = [
       "Run the app's declared verify commands (type-check, tests) where the app runs, and report each command's exit code "
       + 'and output tail. `command` runs one command instead of the declared ones.',
     parameters: obj({ ...target, command: { ...S, description: 'One command to run instead of the declared verify commands.' } }, ['projectId']),
+  },
+  {
+    tool: 'runtime.workforce_launch',
+    // It provisions agents that spend the app's model budget once given work: gated like a write.
+    mutates: true,
+    description:
+      "Launch the agents the running app's manifest declares (builderforce.json `agents`, `capabilities.workforce`) as a "
+      + "workforce in the user's browser run, and open the Agent World there. Idempotent: a launched workforce is "
+      + 'reported, not launched twice. `start: true` also hands the executive the objectives. Autonomy is the '
+      + "manifest's (supervised by default): every external action waits for a person in the Agent World.",
+    parameters: obj({ ...projectOnly, start: { type: 'boolean', description: "Kick the workforce off on its objectives. Default false: it waits for work." } }, ['projectId']),
+  },
+  {
+    tool: 'runtime.workforce_status',
+    mutates: false,
+    description:
+      "The launched workforce's state: each agent's status and task, the approvals waiting for a person, recent "
+      + 'assignments and messages between agents, knowledge and simulated-action counts, and the spend against its daily cap.',
+    parameters: obj(projectOnly, ['projectId']),
+  },
+  {
+    tool: 'runtime.workforce_assign',
+    mutates: true,
+    description: 'Give one agent of the launched workforce a task (it runs under its declared tools, budget and autonomy).',
+    parameters: obj({
+      ...projectOnly,
+      agentId: { ...S, maxLength: WORKFORCE_AGENT_ID_MAX_LENGTH, description: 'The agent id: its key under `agents` in builderforce.json.' },
+      task: { ...S, maxLength: WORKFORCE_TASK_MAX_LENGTH, description: 'What the agent should do.' },
+    }, ['projectId', 'agentId', 'task']),
+  },
+  {
+    tool: 'runtime.workforce_stop',
+    mutates: true,
+    description: 'Stop the launched workforce: cancel its running and queued work and decline what waits for approval.',
+    parameters: obj(projectOnly, ['projectId']),
   },
 ];
 

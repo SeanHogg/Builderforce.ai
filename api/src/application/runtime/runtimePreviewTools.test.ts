@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BROWSER_RUN_NOT_ATTACHED, RUNTIME_TOOL_IDS } from '@builderforce/creation-canvas-contract';
+import { BROWSER_RUN_NOT_ATTACHED, RUNTIME_TOOL_IDS, WORKFORCE_TOOL_IDS } from '@builderforce/creation-canvas-contract';
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
 import { runContainerRuntimeTool, type ContainerRuntimeDeps, type RuntimeToolCaller } from './runtimePreviewTools';
 import { runWithinBudget } from './containerPreviewControl';
@@ -97,6 +97,20 @@ describe('runContainerRuntimeTool — gates', () => {
     expect(String(out.reason)).toMatch(/open the project and press "Run in your browser"/);
     expect(await runContainerRuntimeTool(developer, 'runtime.preview_status', { projectId: 9 }, d))
       .toMatchObject({ ok: true, live: false, code: BROWSER_RUN_NOT_ATTACHED, declined: [{ targetId: 'container', code: 'noContainerPreview' }] });
+  });
+
+  it('answers every workforce tool with the browser run, even with a container preview live — a workforce runs only in the tab', async () => {
+    const d = deps();
+    for (const tool of WORKFORCE_TOOL_IDS) {
+      const out = await runContainerRuntimeTool(developer, tool, { projectId: 9, agentId: 'executive', task: 'Go.' }, d);
+      expect(out).toMatchObject({ ok: false, code: BROWSER_RUN_NOT_ATTACHED, target: null });
+      expect(String(out.reason)).toMatch(/Run in your browser/);
+    }
+    expect(d.mintPreviewForExecution).not.toHaveBeenCalled();
+    expect(d.loadProjectPreviewSession).not.toHaveBeenCalled();
+    // The tenant boundary still comes first.
+    const outside = deps({ projectInTenant: vi.fn(async () => false) });
+    expect(await runContainerRuntimeTool(developer, 'runtime.workforce_launch', { projectId: 9 }, outside)).toMatchObject({ ok: false, error: 'Project not found in this workspace' });
   });
 });
 

@@ -5,7 +5,8 @@
   "type": "module",
   "description": "A manifest's agents as a workforce: departments, autonomy gates, an event bus, shared knowledge, intelligence sources and simulated external actions, run through agent-env's createEnvAgentHost. Source-only.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

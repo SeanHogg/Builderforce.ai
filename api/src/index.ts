@@ -156,6 +156,7 @@ import { createLlmRatingRoutes }   from './presentation/routes/llmRatingRoutes';
 import { createSemanticCacheRoutes } from './presentation/routes/semanticCacheRoutes';
 import { createAdminRoutes }        from './presentation/routes/adminRoutes';
 import { createOperationsRoutes } from './presentation/routes/admin/operationsRoutes';
+import { createTenantDetailRoutes } from './presentation/routes/admin/tenantDetailRoutes';
 import { createBacklogDispositionRoutes } from './presentation/routes/backlogDispositionRoutes';
 import { createCollectionBulkRoutes } from './presentation/routes/collectionBulkRoutes';
 import { createChatRoutes }         from './presentation/routes/chatRoutes';
@@ -1071,6 +1072,7 @@ export function buildApp(env: Env): Hono<HonoEnv> {
   app.route('/api/runtime',  createRuntimeRoutes(runtimeService, db));
   app.route('/api/audit',    createAuditRoutes(auditService));
   app.route('/api/admin/operations', createOperationsRoutes());
+  app.route('/api/admin/tenants/:tenantId', createTenantDetailRoutes()); // workspace detail drawer + refunds
   app.route('/api/admin',    createAdminRoutes());
   app.route('/api/specs',    createSpecRoutes(db));
   // Spec subresources (versions / freeze / generate / audit). `/api/specs` is the

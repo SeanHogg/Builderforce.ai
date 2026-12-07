@@ -7,6 +7,7 @@
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import { centsToDecimalString } from '@builderforce/spend-contract';
 
 const state = vi.hoisted(() => ({ sub: 'leads' }));
 const api = vi.hoisted(() => ({
@@ -31,7 +32,7 @@ vi.mock('@/lib/referenceChrome', () => ({
   usePublishReferenceSelect: () => undefined,
   useReferenceRailActive: () => true,
 }));
-vi.mock('@/lib/useMoneyFormat', () => ({ useMoneyFormat: () => ({ formatCents: (cents: number) => `$${(cents / 100).toFixed(2)}` }) }));
+vi.mock('@/lib/useMoneyFormat', () => ({ useMoneyFormat: () => ({ formatCents: (cents: number) => `$${centsToDecimalString(cents)}` }) }));
 vi.mock('@/i18n/useFormat', () => ({ useFormat: () => ({ dateWith: (iso: string) => iso.slice(0, 10) }) }));
 vi.mock('@/lib/apiClient', () => ({ faultText: (_cause: unknown, fallback: string) => fallback }));
 vi.mock('@/lib/content/brand', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), MEDIA_KIT: { assets: [] } }));

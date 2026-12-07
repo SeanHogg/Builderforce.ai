@@ -1,0 +1,15 @@
+/* The Agent World's host: the view's own stylesheet (agent-world WORLD_CSS) draws inside; this maps the app's theme to it. */
+.world {
+  --bf-bg: var(--bg-base);
+  --bf-surface: var(--bg-elevated);
+  --bf-text: var(--text-primary);
+  --bf-muted: var(--text-muted);
+  --bf-border: var(--border-subtle);
+  --bf-accent: var(--coral-bright);
+  --bf-accent-text: var(--text-on-accent);
+  --bf-radius: var(--radius-md);
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}

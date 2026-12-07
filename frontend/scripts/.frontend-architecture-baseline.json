@@ -19,7 +19,7 @@
     "components/manager/ManagerContent.tsx": 976,
     "components/reliability/MonitoringSections.tsx": 953,
     "components/workforce/WorkforceAgents.tsx": 803,
-    "lib/adminApi.ts": 1594,
+    "lib/adminApi.ts": 1545,
     "lib/builderforceApi.ts": 9427,
     "lib/founderObjects.ts": 1596,
     "lib/founderOpsApi.ts": 823,

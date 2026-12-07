@@ -3,7 +3,6 @@
  * All requests use the Web JWT (not tenant token). Requires user.isSuperadmin and WebJWT with sa: true.
  */
 
-import type { PlanTier } from '@builderforce/spend-contract';
 import { adminRequest, apiRequestText } from './apiClient';
 import { getStoredWebToken } from './auth';
 import type { LlmModelStatus, VendorId } from './builderforceApi';
@@ -14,8 +13,13 @@ import type { PublicPricingContract, PublicPricingPlan } from './publicPricing';
 import type { OutcomeMetric, OutcomeMetricFamilyRef } from './outcomeMetrics';
 import { adminTenantKeysApi } from './adminTenantKeysApi';
 import { adminLlmApi } from './adminLlmApi';
+import { adminDirectoryApi } from './adminDirectoryApi';
 
 export type { LlmModelStatus, VendorId };
+export type {
+  AdminUser, AdminTenant, AdminPlanState, AdminDirectoryQuery, AdminDirectoryPage,
+  AdminManagedAgentHostRequest, ManagedAgentHostRequestStatus,
+} from './adminDirectoryApi';
 export type {
   AdminTenantApiKey,
   AdminMintedTenantApiKey,
@@ -48,50 +52,6 @@ export interface AdminPricingDocument {
 // ---------------------------------------------------------------------------
 // Types (mirror api/admin routes)
 // ---------------------------------------------------------------------------
-
-export interface AdminUser {
-  id: string;
-  email: string;
-  username: string | null;
-  displayName: string | null;
-  isSuperadmin: boolean;
-  createdAt: string;
-  /** Which shell the account is. Only 'standard' (builder) gets a workspace. */
-  accountType: 'standard' | 'freelancer' | 'sales';
-  tenantCount: number;
-}
-
-export interface AdminTenant {
-  id: number;
-  name: string;
-  slug: string;
-  status: string;
-  plan: PlanTier;
-  effectivePlan: PlanTier;
-  billingStatus: string;
-  billingEmail: string | null;
-  billingUpdatedAt: string | null;
-  isPaid: boolean;
-  createdAt: string;
-  memberCount: number;
-  agentHostCount: number;
-  /**
-   * Superadmin override for the daily token cap.
-   *   null → use plan default
-   *   -1   → unlimited
-   *   >= 0 → use this value
-   */
-  tenantUsageOverride: number | null;
-  /** Superadmin grant of premium routing — when true the LLM proxy uses the
-   *  premium model pool (top PREMIUM-tier models) and the extended per-vendor
-   *  timeout regardless of plan/billingStatus. */
-  premiumOverride: boolean;
-  discountCode: string | null;
-  discountPercentOff: number | null;
-  discountDurationYears: number | null;
-  discountStatus: 'pending' | 'redeemed' | null;
-  discountAppliedAt: string | null;
-}
 
 export interface AdminDiscountCode {
   id: string;
@@ -850,11 +810,6 @@ export const adminApi = {
     });
   },
 
-  async users(): Promise<AdminUser[]> {
-    const res = await adminRequest<{ users: AdminUser[] }>('/api/admin/users');
-    return res.users;
-  },
-
   async guestSessions(): Promise<AdminGuestSessionsPage> {
     return adminRequest<AdminGuestSessionsPage>('/api/admin/guest-sessions');
   },
@@ -953,11 +908,6 @@ export const adminApi = {
   },
   async updateSalesLead(id: string, status: SalesLeadStatus): Promise<void> {
     await adminRequest(`/api/admin/sales-leads/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
-  },
-
-  async tenants(): Promise<AdminTenant[]> {
-    const res = await adminRequest<{ tenants: AdminTenant[] }>('/api/admin/tenants');
-    return res.tenants ?? [];
   },
 
   async tenantMembers(tenantId: number): Promise<TenantMember[]> {
@@ -1590,4 +1540,5 @@ export const adminApi = {
 
   ...adminTenantKeysApi,
   ...adminLlmApi,
+  ...adminDirectoryApi,
 };

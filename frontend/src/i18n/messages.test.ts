@@ -12,6 +12,7 @@ import de from './messages/de.json';
 import { DIAGRAM_IDS } from '../../../packages/knowledge-graph-view/src/surface/diagrams/catalog';
 import { VIEWPOINT_LABELS } from '../../../packages/knowledge-graph-view/src/stage/host/DiagramPicker';
 import { DEFAULT_RUN_DELTA_HISTORY_LABELS, RUN_DELTA_HISTORY_NAMESPACE } from '../../../packages/knowledge-graph-view/src/delta/history/historyLabels';
+import { DEFAULT_WORLD_LABELS } from '@builderforce/agent-world';
 import { LOCALES, DEFAULT_LOCALE, type Locale } from './config';
 
 import {
@@ -106,6 +107,18 @@ it.each(LOCALES)('resolves every run-delta history label in %s', (locale) => {
   const t = createTranslator({ locale, messages: CATALOGS[locale] });
   for (const { path } of leaves({ ...DEFAULT_RUN_DELTA_HISTORY_LABELS })) {
     expect(t.has(`${RUN_DELTA_HISTORY_NAMESPACE}.${path}` as never)).toBe(true);
+  }
+});
+
+// The Agent World (`components/workforce/AgentWorldView`) is handed `agentWorld` whole (`t.raw`) and fills its own
+// `{name}` placeholders, so every label must exist in every locale with exactly the English placeholders.
+it.each(LOCALES)('resolves every Agent World label in %s, with its placeholders', (locale) => {
+  const catalog = (CATALOGS[locale] as unknown as { agentWorld: Record<string, unknown> }).agentWorld;
+  const translated = new Map(leaves(catalog).map(({ path, message }) => [path, message]));
+  const names = (message: string) => [...message.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+  for (const { path, message } of leaves({ ...DEFAULT_WORLD_LABELS })) {
+    expect(translated.get(path), `agentWorld.${path}`).toBeTruthy();
+    expect(names(translated.get(path) ?? ''), `agentWorld.${path}`).toEqual(names(message));
   }
 });
 

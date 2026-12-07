@@ -47,6 +47,11 @@ export const CLOUD_AGENT_PLATFORM_TOOLS: readonly string[] = [
   'app_manifest.schema', 'app_manifest.validate',
   'runtime.preview_status', 'runtime.preview_url', 'runtime.preview_logs',
   'runtime.preview_restart', 'runtime.preview_screenshot', 'runtime.run_verify',
+  // The app's own agents (`/launch` for an agent): launch the workforce its manifest declares in the
+  // user's browser run, read its state, hand an agent a task, stop it. Its spend is capped by the
+  // manifest's daily budget, and under its autonomy (supervised by default) every external action
+  // waits for a PERSON in the Agent World — no tool approves one.
+  'runtime.workforce_launch', 'runtime.workforce_status', 'runtime.workforce_assign', 'runtime.workforce_stop',
   // Projects — read + write (no delete)
   'projects.list', 'projects.get', 'projects.create', 'projects.update', 'projects.check_key',
   // Tasks — read + write + move + assignees (no delete). "create other tasks for gaps".

@@ -11,6 +11,7 @@
  * reason instead of a half-broken preview.
  */
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
+import type { BrowserWorkforceHost } from '@builderforce/agent-workforce/browser';
 
 export type RunTargetId = 'browser' | 'container';
 
@@ -104,6 +105,9 @@ export interface RunPersistence {
   detail?: string;
 }
 
+/** What a run hands the workforce: the host minus what the workforce's owner (`lib/workforce`) supplies. */
+export type WorkforceHostPorts = Omit<BrowserWorkforceHost, 'report' | 'indexedDB'>;
+
 export interface RunSession {
   readonly targetId: RunTargetId;
   /** Every service, in start order. */
@@ -120,6 +124,11 @@ export interface RunSession {
   checkpoint?(): Promise<void>;
   /** Whether and how the run's state is being kept. Changes are announced through `onState`. */
   persistence?(): RunPersistence | undefined;
+  /**
+   * The ports a workforce of the app's own agents runs on (`lib/workforce`): present when the run's manifest
+   * declares agents and the target can host them in this tab; absent otherwise.
+   */
+  workforceHost?(): Promise<WorkforceHostPorts>;
   /** Stop every service and release the session. */
   stop(): Promise<void>;
   /** Called whenever any service's state or URL changes. Returns the unsubscribe. */

@@ -1,14 +1,18 @@
-import { isPaidPlan } from '@builderforce/spend-contract';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { adminApi, type AdminTenant, type AdminDiscountCode, type AdminError as AdminErrorRow } from '@/lib/adminApi';
 import { AdminError, AdminLoading, composeMailto, errText, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
+import { PlanStateBadges, TenantDetailsButton } from '@/components/admin/AdminTenantBadges';
+
+/** Invoice-relevant billing states. */
+const INVOICE_STATUSES = ['active', 'past_due', 'pending'];
 
 export default function BillingPanel() {
   const { fmtDateTime } = useAdminFormat();
   const t = useTranslations('admin');
+  const tPlan = useTranslations('planBadge');
   const router = useRouter();
 
   const [newCode, setNewCode] = useState('');
@@ -21,6 +25,9 @@ export default function BillingPanel() {
     return { tenants: t as AdminTenant[], errors: e.errors as AdminErrorRow[], discounts: d as AdminDiscountCode[] };
   });
   const tenants = data?.tenants ?? [];
+  // Paid and lead status come from the API's canonical plan rules (Teams counts; a trial is a lead, not paid).
+  const invoiceQueue = tenants.filter((tn) => INVOICE_STATUSES.includes(tn.billingStatus));
+  const upgradeLeads = tenants.filter((tn) => !tn.isPaid);
   const errors = data?.errors ?? [];
   const discounts = data?.discounts ?? [];
 
@@ -47,22 +54,22 @@ export default function BillingPanel() {
       <AdminError message={error} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <div>
-          <div style={{ marginBottom: 12, fontWeight: 600 }}>Signup discount codes</div>
+          <div style={{ marginBottom: 12, fontWeight: 600 }}>{t('billing.discountTitle')}</div>
           <form onSubmit={createDiscount} style={{ display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap', marginBottom: 12 }}>
-            <label style={{ fontSize: 12 }}>Code<input className="input" value={newCode} onChange={(e) => setNewCode(e.target.value.toUpperCase())} placeholder="ANNUAL50" style={{ display: 'block', marginTop: 4 }} /></label>
-            <label style={{ fontSize: 12 }}>Percent off<input className="input" type="number" min={1} max={100} value={percentOff} onChange={(e) => setPercentOff(Number(e.target.value))} style={{ display: 'block', marginTop: 4, width: 90 }} /></label>
-            <label style={{ fontSize: 12 }}>Years<input className="input" type="number" min={1} max={20} value={durationYears} onChange={(e) => setDurationYears(Number(e.target.value))} style={{ display: 'block', marginTop: 4, width: 70 }} /></label>
-            <button className="btn-primary" type="submit" disabled={savingDiscount || !newCode.trim()}>{savingDiscount ? 'Creating…' : 'Create annual Individual code'}</button>
+            <label style={{ fontSize: 12 }}>{t('billing.discountCode')}<input className="input" value={newCode} onChange={(e) => setNewCode(e.target.value.toUpperCase())} placeholder="ANNUAL50" style={{ display: 'block', marginTop: 4 }} /></label>
+            <label style={{ fontSize: 12 }}>{t('billing.discountPercentOff')}<input className="input" type="number" min={1} max={100} value={percentOff} onChange={(e) => setPercentOff(Number(e.target.value))} style={{ display: 'block', marginTop: 4, width: 90 }} /></label>
+            <label style={{ fontSize: 12 }}>{t('billing.discountYears')}<input className="input" type="number" min={1} max={20} value={durationYears} onChange={(e) => setDurationYears(Number(e.target.value))} style={{ display: 'block', marginTop: 4, width: 70 }} /></label>
+            <button className="btn-primary" type="submit" disabled={savingDiscount || !newCode.trim()}>{savingDiscount ? t('common.creating') : t('billing.discountCreate', { plan: tPlan('tier.pro') })}</button>
           </form>
           <div className="table-wrap">
-            <table className="data-table"><thead><tr><th>Code</th><th>Offer</th><th>Duration</th><th>Uses</th><th>Status</th><th></th></tr></thead>
+            <table className="data-table"><thead><tr><th>{t('billing.discountCode')}</th><th>{t('billing.discountOfferCol')}</th><th>{t('billing.discountDurationCol')}</th><th>{t('billing.discountUsesCol')}</th><th>{t('tenants.colStatus')}</th><th></th></tr></thead>
               <tbody>{discounts.map((d) => <tr key={d.id}>
                 <td style={{ fontFamily: 'var(--font-mono)' }}>{d.code}</td>
-                <td>{d.percentOff}% off {d.billingCycle} {d.applicablePlan === 'pro' ? 'Individual' : 'Teams'}</td>
-                <td>{d.durationYears} {d.durationYears === 1 ? 'year' : 'years'}</td>
-                <td>{d.redeemedCount} redeemed / {d.redemptionCount} applied</td>
-                <td><span className={`badge ${d.isActive ? 'badge-success' : 'badge-neutral'}`}>{d.isActive ? 'active' : 'inactive'}</span></td>
-                <td><button type="button" className="btn-ghost" onClick={async () => { try { await adminApi.updateDiscountCode(d.id, { isActive: !d.isActive }); reload(); } catch (e) { setError(errText(e)); } }}>{d.isActive ? 'Deactivate' : 'Activate'}</button></td>
+                <td>{t('billing.discountOffer', { percent: d.percentOff, cycle: d.billingCycle, plan: tPlan(`tier.${d.applicablePlan}`) })}</td>
+                <td>{t('billing.discountDuration', { count: d.durationYears })}</td>
+                <td>{t('billing.discountUses', { redeemed: d.redeemedCount, applied: d.redemptionCount })}</td>
+                <td><span className={`badge ${d.isActive ? 'badge-success' : 'badge-neutral'}`}>{t(d.isActive ? 'billing.discountActive' : 'billing.discountInactive')}</span></td>
+                <td><button type="button" className="btn-ghost" onClick={async () => { try { await adminApi.updateDiscountCode(d.id, { isActive: !d.isActive }); reload(); } catch (e) { setError(errText(e)); } }}>{t(d.isActive ? 'billing.discountDeactivate' : 'billing.discountActivate')}</button></td>
               </tr>)}</tbody>
             </table>
           </div>
@@ -71,7 +78,7 @@ export default function BillingPanel() {
           <div className="health-card">
             <div className="health-label">{t('billing.paidWorkspaces')}</div>
             <div className="health-value">
-              {tenants.filter((t) => t.billingStatus === 'active' && t.effectivePlan === 'pro').length}
+              {tenants.filter((tn) => tn.isPaid).length}
             </div>
           </div>
           <div className="health-card">
@@ -84,13 +91,13 @@ export default function BillingPanel() {
           </div>
           <div className="health-card">
             <div className="health-label">{t('billing.upgradeLeads')}</div>
-            <div className="health-value">{tenants.filter((t) => !isPaidPlan(t.effectivePlan)).length}</div>
+            <div className="health-value">{upgradeLeads.length}</div>
           </div>
         </div>
         <div>
           <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="text-muted">
-              {t('billing.invoiceQueue', { n: tenants.filter((tn) => ['active', 'past_due', 'pending'].includes(tn.billingStatus)).length })}
+              {t('billing.invoiceQueue', { n: invoiceQueue.length })}
             </span>
             <button type="button" className="btn-ghost" onClick={reload}>↻ {t('common.refresh')}</button>
           </div>
@@ -103,28 +110,23 @@ export default function BillingPanel() {
                   <th>{t('billing.billing')}</th>
                   <th>{t('billing.billingEmail')}</th>
                   <th>{t('billing.updated')}</th>
-                  <th>Discount</th>
+                  <th>{t('billing.discountCol')}</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                {tenants
-                  .filter((tn) => ['active', 'past_due', 'pending'].includes(tn.billingStatus))
-                  .map((tn) => (
+                {invoiceQueue.map((tn) => (
                     <tr key={tn.id}>
                       <td>{tn.name}</td>
-                      <td>
-                        <span className={`badge ${tn.effectivePlan === 'pro' ? 'badge-success' : 'badge-neutral'}`}>
-                          {tn.effectivePlan}
-                        </span>
-                      </td>
+                      <td><PlanStateBadges state={tn} /></td>
                       <td className="text-muted">{tn.billingStatus}</td>
                       <td className="text-muted">{tn.billingEmail ?? '—'}</td>
                       <td className="text-muted">
                         {tn.billingUpdatedAt ? fmtDateTime(tn.billingUpdatedAt) : '—'}
                       </td>
-                      <td>{tn.discountCode ? <span title={`${tn.discountStatus} · applied ${tn.discountAppliedAt ? fmtDateTime(tn.discountAppliedAt) : '—'}`}><strong>{tn.discountCode}</strong> · {tn.discountPercentOff}% / {tn.discountDurationYears}y</span> : '—'}</td>
+                      <td>{tn.discountCode ? <span title={t('billing.discountApplied', { status: tn.discountStatus ?? '—', date: tn.discountAppliedAt ? fmtDateTime(tn.discountAppliedAt) : '—' })}><strong>{tn.discountCode}</strong> · {tn.discountPercentOff}% / {tn.discountDurationYears}y</span> : '—'}</td>
                       <td>
+                        <TenantDetailsButton tenantId={tn.id} />
                         {tn.billingEmail ? (
                           <>
                             <a
@@ -172,13 +174,12 @@ export default function BillingPanel() {
                 </tr>
               </thead>
               <tbody>
-                {tenants
-                  .filter((tn) => !isPaidPlan(tn.effectivePlan))
-                  .map((tn) => (
+                {upgradeLeads.map((tn) => (
                     <tr key={tn.id}>
-                      <td>{tn.name}</td>
+                      <td>{tn.name} <PlanStateBadges state={tn} /></td>
                       <td className="text-muted">{tn.billingEmail ?? '—'}</td>
                       <td>
+                        <TenantDetailsButton tenantId={tn.id} />
                         {tn.billingEmail ? (
                           <a
                             className="btn-ghost"

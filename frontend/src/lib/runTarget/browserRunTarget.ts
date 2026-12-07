@@ -86,8 +86,14 @@ async function acceptWorkspace(
       detail: describeManifestIssue({ code: 'invalid-value', path: 'environments', severity: 'error', detail: 'No browser environment is declared.' }),
     };
   }
+  const environmentManifest = resolveEnvironment(manifest, browser[0]).manifest ?? manifest;
   // State management is opt-out: the browser environment's `capabilities.state` (default durable).
-  const state = resolveStatePolicy(resolveEnvironment(manifest, browser[0]).manifest ?? manifest);
+  const state = resolveStatePolicy(environmentManifest);
+  // The app's own agents run as a workforce in this run (`lib/workforce`), provisioned from the environment's manifest.
+  const declared = environmentManifest.agents;
+  const agents = declared && typeof declared === 'object' && Object.keys(declared).length > 0
+    ? { manifest: environmentManifest as unknown as NonNullable<Extract<BrowserAcceptance, { ok: true }>['agents']>['manifest'], environment: browser[0], durable: state.checkpoints === 'durable' }
+    : undefined;
   const denied = previewNetworkIssue(manifest, browser[0], PREVIEW_DEFAULT_EGRESS);
   if (denied) return { ok: false, code: 'invalidSpec', detail: describeManifestIssue(denied) };
   const { budget, issue: budgetIssue } = readResourceBudget(manifest);
@@ -106,7 +112,7 @@ async function acceptWorkspace(
         return { ok: false, code: 'invalidSpec', detail: error instanceof Error ? error.message : String(error) };
       }
     }
-    return { ...accepted, state, ...(budget ? { resourceBudget: budget } : {}), ...(tree ? { tree } : {}) };
+    return { ...accepted, state, ...(agents ? { agents } : {}), ...(budget ? { resourceBudget: budget } : {}), ...(tree ? { tree } : {}) };
   };
   if (manifest.services !== undefined) {
     const result = toApplicationSpec(manifest, browser[0], { projectId });
@@ -208,12 +214,13 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     const spec = durable && statePolicy.tempFiles === 'durable'
       ? (await import('./previewState')).prepareDurableScratch(judged.spec, runtime.root, runtime.fs)
       : judged.spec;
+    const hostRelay = webHostRelay(app, judged.spec);
     const application = app.startApplicationRuntime(spec, {
       // The runtime the services spawn on: its port policy puts the app's `dependsOn`
       // graph in force while it runs, and its attributed processes end when it stops.
       runtime,
       // Models for the services that declare an `ai` resource: through the signed-in session, never an env key.
-      hostRelay: webHostRelay(app, judged.spec),
+      hostRelay,
       providers: [
         scheduled?.provider(node) ?? node,
         app.createPgliteProvider(runtime),
@@ -249,6 +256,26 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       runtime.setPreviewScripts([]);
       releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
     }, judged.previewServices, runtime);
+    if (judged.agents) {
+      const { manifest, environment, durable: checkpoints } = judged.agents;
+      // The same ports the app's services have: its model relay, its files, and the `env.*` port per agent
+      // (allowlist, idempotency, the Shield's refusals) — the workforce adds no second channel to anything.
+      handle.session.workforceHost = async () => {
+        const { createEnvironmentToolPort } = await import('@seanhogg/builderforce-webcontainers/agents');
+        const shield = runtime.security();
+        return {
+          manifest,
+          environment,
+          applicationId: application.applicationId,
+          relay: hostRelay,
+          // The environment's state policy: `checkpoints: durable` keeps the workforce across reloads.
+          durable: checkpoints,
+          environmentPort: (agent) => createEnvironmentToolPort({ fs: runtime.fs, runtime, app: application, shield }, { id: agent.id, tools: agent.tools }),
+          readText: (path) => runtime.fs.readText(path),
+          blocked: (detail) => shield.report('agent.tool_not_allowed', undefined, { applicationId: application.applicationId, ...detail }),
+        };
+      };
+    }
     handle.session.serviceRoot = (id) => {
       const service = judged.spec.services.find(item => item.id === id);
       return service ? (service.root ?? '/') : undefined;

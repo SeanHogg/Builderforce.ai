@@ -1,0 +1,161 @@
+/**
+ * `@builderforce/agent-workforce/browser` — a manifest's workforce in a BROWSER host: the glue every page that runs one
+ * shares, so the VS Code launcher's `agents` plugin and the web Studio's browser run hold one copy of it.
+ *  - the model: the host's AI relay (`forwardAi`, the same relay an app's `ai` resource uses) to the manifest's first
+ *    `ai` resource — the host attaches the signed-in session, so no credential is ever in the page;
+ *  - state: the checkpoint in IndexedDB when the environment's state policy keeps checkpoints;
+ *  - governance: a gate that blocks a call is reported to the host (its Shield) as well as to the world.
+ * Kept off the package root so a non-browser consumer never loads IndexedDB code.
+ */
+import { createRelayModelTransport, type EnvironmentToolPort } from "@builderforce/agent-env";
+import { declaresAgents, readWorkforce, type WorkforceAgent, type WorkforceManifest, type WorkforceOrg } from "./org.js";
+import { createWorkforce, type Workforce, type WorkforceSnapshot, type WorkforceStore } from "./workforce.js";
+
+/** The host's model relay: structurally the webcontainers `HostRelay.forwardAi`. */
+export interface AiForwarder {
+  forwardAi(request: { resourceId: string; models?: readonly string[]; body: Uint8Array; stream: boolean }): AsyncIterable<Uint8Array>;
+}
+
+export interface AiResourceRef {
+  resourceId: string;
+  models?: string[];
+}
+
+/** The manifest's first `ai` resource: the model relay's target. */
+export function aiResourceOf(manifest: { resources?: Record<string, unknown> }): AiResourceRef | undefined {
+  for (const [resourceId, spec] of Object.entries(manifest.resources ?? {})) {
+    if (!spec || typeof spec !== "object" || (spec as { type?: unknown }).type !== "ai") continue;
+    const models = (spec as { models?: unknown }).models;
+    return { resourceId, ...(Array.isArray(models) && models.length > 0 ? { models: models.filter((model): model is string => typeof model === "string") } : {}) };
+  }
+  return undefined;
+}
+
+/** POST a chat-completions body through the relay and parse the whole answer. */
+export function relayCompletion(relay: AiForwarder, ai: AiResourceRef): (body: Record<string, unknown>) => Promise<unknown> {
+  return async (body) => {
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of relay.forwardAi({ resourceId: ai.resourceId, ...(ai.models ? { models: ai.models } : {}), body: new TextEncoder().encode(JSON.stringify(body)), stream: false })) chunks.push(chunk);
+    const bytes = chunks.length === 1 ? chunks[0]! : new Uint8Array(chunks.flatMap((chunk) => [...chunk]));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  };
+}
+
+const DB_NAME = "builderforce-workforce";
+const STORE = "checkpoints";
+
+/** The record's key: what identifies a workforce across launches of the same project. */
+export const checkpointKey = (application: string, environment: string): string => `${application}\u0000${environment}`;
+
+function request<T>(req: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error("IndexedDB request failed."));
+  });
+}
+
+function open(factory: IDBFactory): Promise<IDBDatabase> {
+  const req = factory.open(DB_NAME, 1);
+  req.onupgradeneeded = () => {
+    if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
+  };
+  return request(req);
+}
+
+/**
+ * The checkpoint store the state policy asks for (`checkpoints: durable`), or none: IndexedDB on the page's own origin,
+ * one record per `key`. A store that cannot open (private browsing, a quota refusal) degrades to no checkpoint, never to
+ * a failed launch; `onError` hears why.
+ */
+export function checkpointStore(options: { durable: boolean; key: string; factory?: IDBFactory | undefined; onError?(message: string): void }): WorkforceStore | undefined {
+  const factory = options.factory ?? (typeof indexedDB === "undefined" ? undefined : indexedDB);
+  if (!options.durable || !factory) return undefined;
+  let db: Promise<IDBDatabase | undefined> | undefined;
+  const database = () =>
+    (db ??= open(factory).catch((error: unknown) => {
+      options.onError?.(error instanceof Error ? error.message : String(error));
+      return undefined;
+    }));
+  return {
+    async load() {
+      const handle = await database();
+      if (!handle) return undefined;
+      const saved = await request(handle.transaction(STORE, "readonly").objectStore(STORE).get(options.key)).catch(() => undefined);
+      return saved && typeof saved === "object" && (saved as WorkforceSnapshot).version === 1 ? (saved as WorkforceSnapshot) : undefined;
+    },
+    async save(snapshot) {
+      const handle = await database();
+      if (!handle) return;
+      await request(handle.transaction(STORE, "readwrite").objectStore(STORE).put(snapshot, options.key)).catch((error: unknown) => options.onError?.(error instanceof Error ? error.message : String(error)));
+    },
+  };
+}
+
+/** What a browser host hands {@link startBrowserWorkforce}: the launched application's own ports, nothing more. */
+export interface BrowserWorkforceHost {
+  manifest: WorkforceManifest & { resources?: Record<string, unknown> };
+  /** The launch's model relay; absent when the host has none. */
+  relay?: AiForwarder | undefined;
+  /** The environment the application runs in (`local`, `preview`, …): half of the checkpoint key. */
+  environment: string;
+  applicationId: string;
+  /** The page's `env.*` tool port for one agent (allowlist, idempotency, Shield). */
+  environmentPort(agent: WorkforceAgent): EnvironmentToolPort;
+  /** A project file as text; absent or unreadable is `undefined`. */
+  readText(path: string): string | null | undefined;
+  /** Whether the environment's state policy keeps checkpoints. */
+  durable: boolean;
+  /** Something the person should hear: why the workforce cannot run, a run that failed, a store that cannot open. */
+  report(kind: "error" | "diagnostics", subject: string, text: string): void;
+  /** A gate blocked an agent's call: policy telemetry for the host's Shield. */
+  blocked?(detail: { agentId: string; tool?: string; gateId?: string }): void;
+  /** Tests: an IndexedDB of their own. */
+  indexedDB?: IDBFactory;
+}
+
+export type BrowserWorkforceStart =
+  | { ok: true; org: WorkforceOrg; workforce: Workforce }
+  /** `no-agents`: the manifest declares none. `no-model`: it has agents but no `ai` resource, or the host no relay. */
+  | { ok: false; code: "no-agents" | "no-model"; org?: WorkforceOrg };
+
+/** An agent's brief from the project, when it names one; unreadable is absent, never a failed launch. */
+function briefOf(host: BrowserWorkforceHost, agent: WorkforceAgent): string | undefined {
+  if (!agent.instructions) return undefined;
+  try {
+    return host.readText(`/${agent.instructions.replace(/^\/+/, "")}`) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Provision the manifest's workforce in the page and start it — recovering its checkpoint when the state policy kept one.
+ * Nothing runs (and nothing is spent) until someone assigns work or kicks it off. Rejects when the workforce cannot start.
+ */
+export async function startBrowserWorkforce(host: BrowserWorkforceHost): Promise<BrowserWorkforceStart> {
+  if (!declaresAgents(host.manifest)) return { ok: false, code: "no-agents" };
+  const org = readWorkforce(host.manifest);
+  const ai = aiResourceOf(host.manifest);
+  if (!ai || !host.relay) return { ok: false, code: "no-model", org };
+
+  const workforce = createWorkforce({
+    org,
+    model: createRelayModelTransport({ complete: relayCompletion(host.relay, ai) }),
+    environment: (agent) => host.environmentPort(agent),
+    instructions: (agent) => briefOf(host, agent),
+    store: checkpointStore({
+      durable: host.durable,
+      key: checkpointKey(org.name, host.environment),
+      factory: host.indexedDB,
+      onError: (message) => host.report("diagnostics", "agents", message),
+    }),
+    correlation: { environmentId: host.environment, runtimeId: host.applicationId },
+  });
+  workforce.events.subscribe((event) => {
+    if (event.type === "run.event" && event.kind === "policy.blocked") host.blocked?.({ agentId: event.agentId, ...(event.tool ? { tool: event.tool } : {}), ...(event.gateId ? { gateId: event.gateId } : {}) });
+    if (event.type === "run.settled" && event.outcome === "failed") host.report("error", `agent:${event.agentId}`, event.error ?? "failed");
+  });
+  // A checkpoint puts its history back before anyone draws the world from it.
+  await workforce.start();
+  return { ok: true, org, workforce };
+}

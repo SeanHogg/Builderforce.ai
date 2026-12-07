@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
@@ -42,6 +43,10 @@ import FeedbackPanel from '@/components/admin/panels/FeedbackPanel';
 import PricingPanel from '@/components/admin/panels/PricingPanel';
 import OutcomeMetricsPanel from '@/components/admin/panels/OutcomeMetricsPanel';
 import EmailDeliveriesPanel from '@/components/admin/panels/EmailDeliveriesPanel';
+import ManagedAgentHostsPanel from '@/components/admin/panels/ManagedAgentHostsPanel';
+
+/** The workspace detail drawer (`?tenant=`), opened from any panel; loaded only when /admin renders. */
+const TenantDetailDrawer = dynamic(() => import('@/components/admin/tenantDetail/TenantDetailDrawer'), { ssr: false });
 
 /**
  * Platform Admin shell — a THIN router.
@@ -83,6 +88,7 @@ const ADMIN_PANELS: Record<string, () => React.JSX.Element> = {
   salesLeads: SalesLeadsPanel,
   broadcasts: BroadcastsPanel,
   salesCommissions: SalesCommissionsPanel,
+  managedAgentHosts: ManagedAgentHostsPanel,
   errors: ErrorsPanel,
   emailDeliveries: EmailDeliveriesPanel,
   audit: AuditLogPanel,
@@ -133,6 +139,7 @@ export default function AdminPage() {
             style={{ marginBottom: 20 }}
           />
           <Panel />
+          <TenantDetailDrawer />
         </EmulationLauncherProvider>
       </div>
     </PageContainer>
