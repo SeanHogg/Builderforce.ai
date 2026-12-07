@@ -430,10 +430,11 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   Open: the first green `opennextjs-cloudflare build` and offline smoke in CI (the first local build failed on the `[assets]` check, now fixed). Phase 2 (Next 16) must target `>=16.4.5`.
 
 - `WC-G015` **`/launch` of Builderforce.ai: Next answers `/` with its 404 page on webcontainers 2026.11.50 (builderforce-webcontainers).** The `web` readiness request for `/` makes Next compile `/_not-found`, which only happens after a 404 (`base-server.js` `renderErrorToResponseImpl`), so readiness never passes and every restart fails the same way. The same app and config compiled `/` on 2026.11.48. A one-page Next 15 app passes on 11.50 (validation `07-frameworks` "next dev (Next 15) serves its first page"), and the `/starter-kit react-node` launch renders. Diagnosed (2026-12-06):
-- **With `BFWC_ASYNC_CONTEXT_SWC` removed from `web.env`**, Next routes `/` correctly but renders a 500: "Invariant: Expected workUnitAsyncStorage to have a store". That is native `await` dropping the `AsyncLocalStorage` frame.
-- **With the setting on** (commit `80828345b`), the SWC async lowering (`core/src/node/asyncLowering.ts`) restores the frame but breaks Next's routing, so `/` gets the 404.
+  - **With `BFWC_ASYNC_CONTEXT_SWC` removed from `web.env`**, Next routes `/` correctly but renders a 500: "Invariant: Expected workUnitAsyncStorage to have a store". That is native `await` dropping the `AsyncLocalStorage` frame.
+  - **With the setting on** (commit `80828345b`), the SWC async lowering (`core/src/node/asyncLowering.ts`) restores the frame but breaks Next's routing, so `/` gets the 404.
+  - **Root cause, reproduced under plain Node with a minimal Next 15 app:** an SWC bug in `transform-async-to-generator`, present in the latest version 1.16.30. An async arrow that uses `super` loses its return value. Next's `next-dev-server.js` `handleRequest` wraps `super.handleRequest` in exactly such an arrow, so the result is `undefined` and Next falls through to its 404. Babel 8 lowers the same code correctly.
 
-The fix belongs in the lowering, in builderforce-webcontainers. A native-Node repro applying the same SWC options (`scratchpad/mini-next` plus `lower-hook.cjs`) separates "the transform changes semantics" from "the runtime's context Promise mis-drives the lowered generators". Fixing it unblocks the Builderforce.ai `/launch`. In progress.
+  The fix goes upstream (SWC PR) and into the lowering in builderforce-webcontainers. Lowering arrows in a separate pass first fixes the isolated repro, but a full Next run still returns 404, so that is not yet the complete fix. Fixing it unblocks the Builderforce.ai `/launch`. In progress.
 
 ### LLM gateway and routing `[agents]`
 
