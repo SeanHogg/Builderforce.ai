@@ -26,7 +26,7 @@
     "web": {
       "runtime": "node", "root": "/frontend", "command": "pnpm run dev:webcontainer",
       "port": 3000, "role": "frontend", "readiness": { "http": "/", "timeout": "8m" }, "restart": "on-failure", "dependsOn": ["install-web", "api"], "reads": ["/scripts/lib"],
-      "env": { "NEXT_PUBLIC_WORKER_URL": "/gateway", "NEXT_PUBLIC_AUTH_API_URL": "/gateway", "BF_GATEWAY_PROXY": "${API_URL}" }
+      "env": { "NEXT_PUBLIC_WORKER_URL": "/gateway", "NEXT_PUBLIC_AUTH_API_URL": "/gateway", "BF_GATEWAY_PROXY": "${API_URL}", "BFWC_ASYNC_CONTEXT_SWC": "@swc/wasm" }
     }
   },
   "ingress": { "routes": [ { "path": "/gateway", "service": "api" }, { "path": "/", "service": "web" } ] },
