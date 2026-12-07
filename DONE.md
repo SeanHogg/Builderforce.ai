@@ -76,17 +76,21 @@
   - New posts `builderforce-vs-lovable-replit-v0` and `llm-api-pricing-pass-through-vs-routing`, and price embeds in 25 existing posts.
 - **Closing pass.**
   - A sleeping managed AgentHost is woken on dispatch (`wakeManagedAgentHost` in `hostDelivery.ts`).
-  - Stripe Tax on checkout and auto-reload, behind `STRIPE_TAX_ENABLED`, with wallets credited pre-tax.
+  - Stripe Tax on checkout and auto-reload, with wallets credited pre-tax.
   - The dead heartbeat throttle is deleted.
   - Code-health signals: D3 84→0, B8 20→0, O3 53→4, O8 32→0, O13 17→0.
+- **Operator decisions (2026-12-06), coded.**
+  - The plan-limits cutover is the deploy date, 2026-12-06, as a constant; no secret.
+  - Stripe Tax is always on: the `STRIPE_TAX_ENABLED` flag is deleted.
+  - AI-G028, Auto windows: Free 75, Pro 600 and Teams 1,500 requests per 5 hours. Free covers one real session and is the upgrade trigger for daily users. Pro, at two requests a minute sustained, is above any one person's pace. Teams is 500 a seat at the 3-seat minimum. Legacy Pro and Teams match, so no grandfathered tenant gets a smaller window.
+  - AI-G028, container minutes: a run that needs a shell, with the minutes used and no credits, is refused with `container_minutes_exhausted`. It no longer runs without a shell. Dispatch answers 402 and opens the `PlanLimitWall` (upgrade or buy credits). A run refused later in the runner fails with that code, and its failure line offers the same wall.
+  - HOST-G045: the unused `BuilderforceTransportAdapter` and its test are deleted.
 - **Still open:**
-  - COM-G035: console steps and the cutover date.
+  - COM-G035: webhook events, Neon and email console steps, and `plan-change-notice` after deploy.
   - COM-G036: the OpenRouter spend endpoint, unverified.
   - COM-G037: media price calibration.
-  - AI-G028: the Auto window and container-minutes decisions.
   - HOST-G043: the Phase 6 contract push.
   - HOST-G044: the `basic` memory fit.
-  - HOST-G045: the unused agent-runtime transport adapter (wire or retire).
 
 ## ✅ RESOLVED 2026-12-06 — The agent fixes the code it changed: `session_delta` MCP tool and the fix turn
 

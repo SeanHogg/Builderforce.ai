@@ -55,6 +55,22 @@ export function isPlanLimitCode(raw: unknown): raw is PlanLimitCode {
   return typeof raw === 'string' && (PLAN_LIMIT_CODES as readonly string[]).includes(raw);
 }
 
+const CODE_ALTERNATION = PLAN_LIMIT_CODES.join('|');
+/** A message that LEADS with a code and a colon: `container_minutes_exhausted: …` (how a failed run records it). */
+const LEADING_CODE = new RegExp(`^\\s*(${CODE_ALTERNATION})\\s*:`);
+/** A JSON fragment naming the code: `{"code":"ai_credits_exhausted"}` (a gateway body quoted into a failure). */
+const JSON_CODE = new RegExp(`"code"\\s*:\\s*"(${CODE_ALTERNATION})"`);
+
+/**
+ * The {@link PlanLimitCode} a free-text failure message carries, or null. Reads a leading `<code>:` or a
+ * `"code":"<code>"` JSON fragment only — a code merely mentioned mid-sentence is not a refusal.
+ */
+export function planLimitCodeOfMessage(text: string | null | undefined): PlanLimitCode | null {
+  if (!text) return null;
+  const hit = LEADING_CODE.exec(text) ?? JSON_CODE.exec(text);
+  return hit ? (hit[1] as PlanLimitCode) : null;
+}
+
 /** True when a parsed 402 body is a {@link PlanLimitRefusal} the wall can render. */
 export function isPlanLimitRefusal(body: unknown): body is PlanLimitRefusal {
   if (body == null || typeof body !== 'object') return false;

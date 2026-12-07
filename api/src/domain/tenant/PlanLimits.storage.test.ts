@@ -6,6 +6,7 @@ import {
   resolveDataStorageBytes,
   resolveHistoryRetentionDays,
 } from './PlanLimits';
+import { LEGACY_PLAN_LIMITS } from './legacyPlanLimits';
 import { resolvePerSeatLimit } from './limitResolver';
 import { TenantPlan } from '../shared/types';
 
@@ -14,6 +15,16 @@ const input = (effectivePlan: TenantPlan, seats: number, extra: Partial<{ tenant
   tenantUsageOverride: null,
   seats,
   ...extra,
+});
+
+describe('PlanLimits: Auto request windows', () => {
+  it('regression: Auto windows are 75 / 600 / 1500 per 5 hours and legacy Pro/Teams match', () => {
+    expect(PLAN_LIMITS[TenantPlan.FREE].autoRequestsPer5Hours).toBe(75);
+    expect(PLAN_LIMITS[TenantPlan.PRO].autoRequestsPer5Hours).toBe(600);
+    expect(PLAN_LIMITS[TenantPlan.TEAMS].autoRequestsPer5Hours).toBe(1500);
+    expect(LEGACY_PLAN_LIMITS[TenantPlan.PRO].autoRequestsPer5Hours).toBe(600);
+    expect(LEGACY_PLAN_LIMITS[TenantPlan.TEAMS].autoRequestsPer5Hours).toBe(1500);
+  });
 });
 
 describe('PlanLimits: storage, retention, container and credit fields', () => {

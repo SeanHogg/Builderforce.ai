@@ -192,24 +192,3 @@ export type TransportConfig = {
   enabled: boolean;
   options?: Record<string, unknown>;
 };
-
-/**
- * Configuration for the Builderforce transport adapter.
- * Points BuilderForceAgents at the Builderforce orchestration API (api.builderforce.ai).
- */
-export type BuilderforceConfig = {
-  /** Base URL of the Builderforce API, e.g. "https://api.builderforce.ai" */
-  baseUrl: string;
-  /** Optional tenant JWT used for authenticated API routes */
-  authToken?: string;
-  /** Optional agentNode instance id for execution attribution */
-  agentNodeId?: number;
-  /** Optional user ID to attach to the session */
-  userId?: string;
-  /** Optional device ID to attach to the session */
-  deviceId?: string;
-  /** How often (ms) to poll for task state updates. Default: 1000 */
-  pollIntervalMs?: number;
-  /** Request timeout in ms. Default: 30000 */
-  timeoutMs?: number;
-};

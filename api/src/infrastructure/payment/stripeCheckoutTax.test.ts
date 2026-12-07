@@ -14,25 +14,24 @@ const base: HostedCheckoutDescriptor = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('checkoutSessionParams tax', () => {
-  it('flag on, no customer: automatic tax and required billing address', () => {
-    const p = checkoutSessionParams({ ...base, automaticTax: true });
+  it('no customer: automatic tax and required billing address', () => {
+    const p = checkoutSessionParams(base);
     expect(p.get('automatic_tax[enabled]')).toBe('true');
     expect(p.get('billing_address_collection')).toBe('required');
     expect(p.has('customer_update[address]')).toBe(false);
   });
 
-  it('flag on, customer attached: customer address is updated from the page', () => {
-    const p = checkoutSessionParams({ ...base, customerEmail: null, extraParams: { customer: 'cus_1' }, automaticTax: true });
+  it('customer attached: customer address is updated from the page', () => {
+    const p = checkoutSessionParams({ ...base, customerEmail: null, extraParams: { customer: 'cus_1' } });
     expect(p.get('automatic_tax[enabled]')).toBe('true');
     expect(p.get('customer_update[address]')).toBe('auto');
     expect(p.has('billing_address_collection')).toBe(false);
   });
 
-  it('flag off: params are unchanged', () => {
-    const off = checkoutSessionParams(base).toString();
-    expect(off).not.toContain('automatic_tax');
-    expect(off).not.toContain('billing_address_collection');
-    expect(checkoutSessionParams({ ...base, automaticTax: false }).toString()).toBe(off);
+  it('regression: hosted checkout always requests automatic tax', () => {
+    for (const descriptor of [base, { ...base, mode: 'subscription' as const }, { ...base, extraParams: { customer: 'cus_1' } }]) {
+      expect(checkoutSessionParams(descriptor).get('automatic_tax[enabled]')).toBe('true');
+    }
   });
 });
 

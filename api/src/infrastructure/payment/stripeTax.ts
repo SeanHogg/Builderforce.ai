@@ -7,18 +7,10 @@
  * {@link recordTaxTransaction} (`POST /v1/tax/transactions/create_from_calculation`) commits that
  * calculation so Stripe reports and files it. Both go through `stripePost`, keyed, so a retried
  * call returns the SAME calculation / transaction instead of a second one.
- *
- * {@link stripeTaxEnabled} is the one switch: off, callers charge the plain amount as before.
  */
-import type { Env } from '../../env';
 import { stripePost } from './stripeHttp';
 
 const STRIPE = 'https://api.stripe.com/v1';
-
-/** `STRIPE_TAX_ENABLED` = `true` / `1` / `on`. */
-export function stripeTaxEnabled(env: Pick<Env, 'STRIPE_TAX_ENABLED'>): boolean {
-  return ['true', '1', 'on'].includes(String(env.STRIPE_TAX_ENABLED ?? '').trim().toLowerCase());
-}
 
 export interface TaxCalculation {
   calculationId: string;

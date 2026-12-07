@@ -11,7 +11,8 @@ import { executionContainer } from './executionContainer';
  *     {@link SandboxMailbox}. Ticks hold until the runner has said hello.
  *
  * A run with neither (no binding, no clonable repo, the container could not open) runs
- * without a shell — the git-API tools only — and its timeline says why.
+ * without a shell — the git-API tools only — and its timeline says why. A run that NEEDS a
+ * shell and has no container minutes (or credits) left is not in that group: it is refused.
  */
 import type { Db } from '../../../infrastructure/database/connection';
 import type { Env } from '../../../env';
@@ -20,19 +21,19 @@ import { createContainerSandbox, openRunSandbox, type RunSandbox, type SandboxTa
 import { buildSandboxOpenSpec } from './sandboxOpenSpec';
 import { nextCapacityWait, type SandboxOpenWait } from './sandboxOpenWait';
 import { createMailboxSandbox, SandboxMailbox, type SandboxMailPoll } from './sandboxMailbox';
-import { reportCaughtError, reportedFallback } from '../../observability/caughtErrorReporter';
+import { reportedFallback } from '../../observability/caughtErrorReporter';
 import type { PlanLimitRefusalInput } from '@builderforce/spend-contract';
-import { containerMinutesGate } from '../../credits/containerMinutesGate';
+import { containerShellRefusal, needsContainerShell } from './containerShellGate';
 import { shellNeedsOf } from './runNeedsShell';
 
 export type RunSandboxKind = 'container' | 'actions';
 
 /** The prep tick's answer: the sandbox the run has (or none), or a wait the cursor must carry to the next tick. */
 type SandboxPrepared =
-  /** `shellRefusal` is set when the run needed a shell and the plan's container minutes were spent. */
-  | { kind: RunSandboxKind | undefined; shellRefusal?: PlanLimitRefusalInput }
+  | { kind: RunSandboxKind | undefined }
   | { wait: SandboxOpenWait; delayMs: number }
-  | { refused: { code: string; error: string } };
+  /** The run cannot proceed: a repository the sandbox refuses, or a shell run with no container minutes left (`refusal` is the plan-limit body). */
+  | { refused: { code: string; error: string; refusal?: PlanLimitRefusalInput } };
 
 /** What the host needs to know about the run. */
 interface SandboxRun {
@@ -76,20 +77,6 @@ export class RunSandboxHost {
   }
 
   /**
-   * The container-minutes gate before anything is provisioned: the plan's allowance, then credits
-   * past it, then a refusal. A lookup that fails admits the run (the gate bounds spend, it is not a
-   * second point of failure) and is reported.
-   */
-  private async shellRefusalFor(run: SandboxRun): Promise<PlanLimitRefusalInput | null> {
-    try {
-      return await containerMinutesGate.check(this.db, this.env, run.tenantId);
-    } catch (error) {
-      reportCaughtError(error, { source: 'application/runtime/sandbox/runSandboxHost.ts', operation: 'containerMinutesGate', context: { executionId: run.executionId, tenantId: run.tenantId } });
-      return null;
-    }
-  }
-
-  /**
    * The prep tick: which sandbox this run has. An Actions run always has its runner. Any
    * other run gets the container ONLY when it needs a shell ({@link runNeedsShell}: tests, a
    * build, a linter, an explicit shell tool), a container is bound, the repository can be cloned
@@ -103,17 +90,16 @@ export class RunSandboxHost {
     waiting?: SandboxOpenWait, now: number = Date.now(),
   ): Promise<SandboxPrepared> {
     if (executor === 'github_actions') return { kind: 'actions' };
-    // A caller that cannot say what the run is for (no ticket text, no payload) keeps the previous
-    // behaviour and gets the sandbox; the durable runner always states it, so a real run is decided.
-    const needs = shellNeedsOf({ title: run.taskTitle, description: run.taskDescription, payload: run.payload });
-    const planKnown = run.taskTitle !== undefined || run.taskDescription !== undefined || run.payload !== undefined;
-    if (planKnown && needs.length === 0) return { kind: undefined };
+    // The same predicate the dispatch choke point asks: a caller that cannot say what the run is for keeps
+    // the previous behaviour and gets the sandbox; the durable runner always states it, so a real run is decided.
     const target = this.containerTarget(run);
-    if (!target) return { kind: undefined };
-    const refusal = await this.shellRefusalFor(run);
+    const facts = { title: run.taskTitle, description: run.taskDescription, payload: run.payload };
+    if (!target || !needsContainerShell({ executor, containerBound: true, ...facts })) return { kind: undefined };
+    const refusal = await containerShellRefusal(this.db, this.env, run);
     if (refusal) {
-      await this.note(run, 'This run needs a shell, but the workspace has used its container minutes and has no credits to cover more: it edits through the git API and has no shell.', { opened: false, reason: refusal.code, needs, refusal });
-      return { kind: undefined, shellRefusal: refusal };
+      const error = 'This run needs a shell, but the workspace has used its container minutes and has no credits to cover more. Upgrade or buy credits to run it.';
+      await this.note(run, error, { opened: false, reason: refusal.code, needs: shellNeedsOf(facts), refusal });
+      return { refused: { code: refusal.code, error, refusal } };
     }
     const spec = await buildSandboxOpenSpec(this.env, this.db, run);
     if (!spec) return { kind: undefined };

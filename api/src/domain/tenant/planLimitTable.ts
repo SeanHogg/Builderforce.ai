@@ -116,6 +116,10 @@ export interface PlanLimits {
   /**
    * Auto requests per tenant in the rolling 5-hour window (`application/ratelimit/tenantWindows.ts`).
    * Auto spends no credits, so this window is what bounds it. -1 = unlimited.
+   * Auto runs free models, so a request costs ~nothing but draws on the shared free-model pool.
+   * Free covers one real session and is the upgrade trigger for daily users; Pro is above any one
+   * person's pace (2/min sustained), so a payer never meets it and it only stops scripted abuse;
+   * Teams is 500 per seat at the 3-seat minimum.
    */
   autoRequestsPer5Hours: number;
   /** Whether approval workflow gates are available */
@@ -214,7 +218,7 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     historyRetentionDays: 90,
     containerMinutesMonthlyPerSeat: 0,
     aiCreditsMonthlyPerSeat: 0,
-    autoRequestsPer5Hours: 100,
+    autoRequestsPer5Hours: 75,
     approvalWorkflows: false,
     fleetMesh: false,
     fullTelemetry: false,
@@ -253,7 +257,7 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     historyRetentionDays: 365,
     containerMinutesMonthlyPerSeat: 500,
     aiCreditsMonthlyPerSeat: 500,
-    autoRequestsPer5Hours: 500,
+    autoRequestsPer5Hours: 600,
     approvalWorkflows: true,
     fleetMesh: true,
     fullTelemetry: true,
@@ -292,7 +296,7 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     historyRetentionDays: 730,
     containerMinutesMonthlyPerSeat: 300,
     aiCreditsMonthlyPerSeat: 450,
-    autoRequestsPer5Hours: 1000,
+    autoRequestsPer5Hours: 1500,
     approvalWorkflows: true,
     fleetMesh: true,
     fullTelemetry: true,

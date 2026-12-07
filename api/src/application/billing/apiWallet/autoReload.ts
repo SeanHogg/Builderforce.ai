@@ -23,7 +23,7 @@ import { resolveAppBaseUrl } from '../../../env';
 import { buildDatabase, type Db } from '../../../infrastructure/database/connection';
 import { sendApiAutoReloadDeclinedEmail } from '../../../infrastructure/email/EmailService';
 import { chargeSavedCard } from '../../../infrastructure/payment/stripeOffSession';
-import { calculateTax, recordTaxTransaction, stripeTaxEnabled } from '../../../infrastructure/payment/stripeTax';
+import { calculateTax, recordTaxTransaction } from '../../../infrastructure/payment/stripeTax';
 import { sendTransactionalEmail } from '../../email/sendEmail';
 import { addUtcMonths } from '../../kernel/ledgerExpiry';
 import { utcMonthStart } from '../../llm/tokenUsage';
@@ -97,22 +97,20 @@ export async function maybeAutoReload(
     }
 
     const chargeKey = `api-reload:${tenantId}:${monthKey(now)}:${reloaded.count + 1}`;
-    // Stripe Tax (when on): the card is charged the tax-inclusive total; the wallet is still
+    // Stripe Tax: the card is charged the tax-inclusive total; the wallet is still
     // credited the pre-tax amount below. The calculation shares the charge's key, so a retried
     // reload prices the SAME total.
-    const tax = stripeTaxEnabled(env)
-      ? await calculateTax(env.STRIPE_SECRET_KEY, {
-        customerId: settings.stripeCustomerId,
-        amountCents: verdict.amountCents,
-        currency: 'usd',
-        reference: chargeKey,
-        idempotencyKey: `${chargeKey}:tax`,
-      })
-      : null;
+    const tax = await calculateTax(env.STRIPE_SECRET_KEY, {
+      customerId: settings.stripeCustomerId,
+      amountCents: verdict.amountCents,
+      currency: 'usd',
+      reference: chargeKey,
+      idempotencyKey: `${chargeKey}:tax`,
+    });
 
     const charge = await chargeSavedCard(env.STRIPE_SECRET_KEY, {
       card: { customerId: settings.stripeCustomerId, paymentMethodId: settings.stripePaymentMethodId },
-      amountCents: tax?.amountTotalCents ?? verdict.amountCents,
+      amountCents: tax.amountTotalCents,
       currency: 'usd',
       description: 'Builderforce API balance auto-reload',
       metadata: {
@@ -121,7 +119,7 @@ export async function maybeAutoReload(
         packId: apiTopUpPackId(verdict.amountCents),
         amountCents: String(verdict.amountCents),
         autoReload: 'true',
-        ...(tax ? { tax_calculation: tax.calculationId } : {}),
+        tax_calculation: tax.calculationId,
       },
       idempotencyKey: chargeKey,
     });
@@ -132,18 +130,16 @@ export async function maybeAutoReload(
       return { status: 'declined' };
     }
 
-    if (tax) {
-      // The money moved; a failed commit must not strand the credit. It is reported and the
-      // keyed call is repeatable by an operator (same calculation, same PaymentIntent reference).
-      try {
-        await recordTaxTransaction(env.STRIPE_SECRET_KEY, {
-          calculationId: tax.calculationId,
-          reference: `${API_RELOAD_REFERENCE_PREFIX}${charge.paymentIntentId}`,
-          idempotencyKey: `${chargeKey}:tax-transaction`,
-        });
-      } catch (error) {
-        reportCaughtError(error, { source: SOURCE, operation: 'recordTaxTransaction', context: { tenantId, paymentIntentId: charge.paymentIntentId } });
-      }
+    // The money moved; a failed commit must not strand the credit. It is reported and the
+    // keyed call is repeatable by an operator (same calculation, same PaymentIntent reference).
+    try {
+      await recordTaxTransaction(env.STRIPE_SECRET_KEY, {
+        calculationId: tax.calculationId,
+        reference: `${API_RELOAD_REFERENCE_PREFIX}${charge.paymentIntentId}`,
+        idempotencyKey: `${chargeKey}:tax-transaction`,
+      });
+    } catch (error) {
+      reportCaughtError(error, { source: SOURCE, operation: 'recordTaxTransaction', context: { tenantId, paymentIntentId: charge.paymentIntentId } });
     }
 
     const credited = await apiUsdWallet.credit(db, env, {

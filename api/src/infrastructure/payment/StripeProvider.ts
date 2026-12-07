@@ -64,8 +64,6 @@ function billingQuantity(raw: unknown): number {
 interface StripeConfig {
   secretKey: string;
   webhookSecret: string;
-  /** Stripe Tax on every hosted checkout (`stripeTaxEnabled`). */
-  taxEnabled?: boolean;
   /** Pro plan flat-rate price IDs */
   priceProMonthly: string;
   priceProYearly: string;
@@ -117,7 +115,6 @@ export class StripeProvider implements PaymentProvider {
       customerEmail: opts.billingEmail ?? null,
       successUrl: opts.successUrl,
       cancelUrl: opts.cancelUrl,
-      automaticTax: this.config.taxEnabled === true,
     });
     return this.stripePost<StripeSession>(
       'https://api.stripe.com/v1/checkout/sessions',

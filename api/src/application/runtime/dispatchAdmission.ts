@@ -29,6 +29,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import { inTransaction, type Db, type Tx } from '../../infrastructure/database/connection';
 import { executions } from '../../infrastructure/database/schema';
+import type { PlanLimitRefusalInput } from '@builderforce/spend-contract';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { AUTO_RUN_REASON_TEXT } from '../swimlane/evaluateAutoRun';
 import { ADMISSION_CANCEL_ACTOR } from './admissionActor';
@@ -344,8 +345,10 @@ export async function admissionOutcome(env: Env, db: Db, refusal: AdmissionRefus
 }
 
 export type CloudStartRefusal = {
-  reason: 'model_not_entitled' | 'agent_budget_exhausted' | 'ticket_branch_unavailable';
+  reason: 'model_not_entitled' | 'agent_budget_exhausted' | 'ticket_branch_unavailable' | 'container_minutes_exhausted';
   message: string;
+  /** Set for a plan-limit refusal: the route answers it with the shared 402 `PlanLimitRefusal` body, so the wall opens. */
+  planLimit?: PlanLimitRefusalInput;
 };
 
 export function cloudStartRefusalOf(result: unknown): CloudStartRefusal | undefined {

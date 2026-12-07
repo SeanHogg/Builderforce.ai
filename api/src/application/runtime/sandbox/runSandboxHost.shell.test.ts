@@ -64,7 +64,7 @@ describe('RunSandboxHost.prepare: a run that needs a shell', () => {
   it('regression: container_minutes_exhausted refuses the shell, provisions nothing, and says why', async () => {
     h.gate.mockResolvedValue(REFUSAL);
     const out = await host().prepare(shellRun, 'durable');
-    expect(out).toEqual({ kind: undefined, shellRefusal: REFUSAL });
+    expect(out).toMatchObject({ refused: { code: 'container_minutes_exhausted', error: expect.stringContaining('container minutes') } });
     expect(h.spec).not.toHaveBeenCalled();
     expect(h.open).not.toHaveBeenCalled();
     expect(h.record.mock.calls[0]![1]).toMatchObject({
@@ -72,6 +72,13 @@ describe('RunSandboxHost.prepare: a run that needs a shell', () => {
       detail: { opened: false, reason: 'container_minutes_exhausted', needs: expect.arrayContaining(['test']) },
       result: expect.stringContaining('container minutes'),
     });
+  });
+
+  it('regression: an out-of-minutes shell run is refused, not run without a shell', async () => {
+    h.gate.mockResolvedValue(REFUSAL);
+    const out = await host().prepare(shellRun, 'durable');
+    expect(out).not.toHaveProperty('kind');
+    expect(out).toMatchObject({ refused: { code: 'container_minutes_exhausted', refusal: REFUSAL } });
   });
 
   it('a gate that cannot be read admits the run (it bounds spend, it is not a second outage)', async () => {

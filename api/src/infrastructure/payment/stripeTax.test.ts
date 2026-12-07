@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { calculateTax, recordTaxTransaction, stripeTaxEnabled } from './stripeTax';
+import { calculateTax, recordTaxTransaction } from './stripeTax';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -8,16 +8,6 @@ function stubStripe(status: number, body: unknown) {
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
-
-describe('stripeTaxEnabled', () => {
-  it('is on only for true / 1 / on', () => {
-    expect(stripeTaxEnabled({ STRIPE_TAX_ENABLED: 'true' })).toBe(true);
-    expect(stripeTaxEnabled({ STRIPE_TAX_ENABLED: ' ON ' })).toBe(true);
-    expect(stripeTaxEnabled({ STRIPE_TAX_ENABLED: '1' })).toBe(true);
-    expect(stripeTaxEnabled({ STRIPE_TAX_ENABLED: 'false' })).toBe(false);
-    expect(stripeTaxEnabled({})).toBe(false);
-  });
-});
 
 describe('calculateTax', () => {
   it('posts the customer and an exclusive line, keyed, and returns the total to charge', async () => {

@@ -121,6 +121,7 @@ export {
   buildPlanLimitRefusal,
   isPlanLimitCode,
   isPlanLimitRefusal,
+  planLimitCodeOfMessage,
   type PlanLimitAction,
   type PlanLimitCode,
   type PlanLimitRefusal,

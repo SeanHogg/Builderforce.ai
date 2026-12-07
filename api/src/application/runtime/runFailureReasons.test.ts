@@ -113,6 +113,10 @@ describe('run failure classification', () => {
     expect(classifyRunFailure('chat completion failed with HTTP 429: {"error":{"code":"rate_limit_exceeded"}}')).toBe('rate_limited');
   });
 
+  it('regression: a run the durable runner refused for container minutes is quota_exhausted (the exact `${code}: ${error}` it records)', () => {
+    expect(classifyRunFailure('container_minutes_exhausted: This run needs a shell, but the workspace has used its container minutes and has no credits to cover more. Upgrade or buy credits to run it.')).toBe('quota_exhausted');
+  });
+
   /**
    * `unknown` is the USEFUL answer, never a bug to be tuned away: a wrong class sends
    * the reader to the wrong subsystem, which is worse than an honest "unclassified".

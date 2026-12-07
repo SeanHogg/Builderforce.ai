@@ -50,6 +50,10 @@ describe('regression: existing subscribers keep legacy limits until noticed (spe
   const AFTER_CUTOVER = new Date(PLAN_LIMITS_CUTOVER_AT.getTime() + 86_400_000).toISOString();
   const AFTER_NOW = new Date(PLAN_LIMITS_CUTOVER_AT.getTime() + 2 * 86_400_000);
 
+  it('regression: the cutover is the deploy date, 2026-12-06T00:00:00Z', () => {
+    expect(PLAN_LIMITS_CUTOVER_AT.toISOString()).toBe('2026-12-06T00:00:00.000Z');
+  });
+
   it('an unstamped, unnoticed paid tenant created before the cutover gets the legacy limits', () => {
     expect(resolveTenantLimits({ effectivePlan: TenantPlan.PRO, createdAt: BEFORE_CUTOVER }, NOW)).toBe(LEGACY_PLAN_LIMITS[TenantPlan.PRO]);
     expect(resolveTenantLimits({ effectivePlan: TenantPlan.TEAMS, createdAt: new Date(BEFORE_CUTOVER), limitsEffectiveFrom: null, planChangeNotifiedAt: null }, AFTER_NOW)).toBe(LEGACY_PLAN_LIMITS[TenantPlan.TEAMS]);

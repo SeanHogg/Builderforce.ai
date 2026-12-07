@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLAN_LIMIT_CODES, buildPlanLimitRefusal, isPlanLimitCode, isPlanLimitRefusal } from './planLimitRefusal';
+import { PLAN_LIMIT_CODES, buildPlanLimitRefusal, isPlanLimitCode, isPlanLimitRefusal, planLimitCodeOfMessage } from './planLimitRefusal';
 
 describe('planLimitRefusal contract', () => {
   it('names every code the wall can receive', () => {
@@ -22,5 +22,26 @@ describe('planLimitRefusal contract', () => {
     expect(isPlanLimitRefusal({ code: 'ai_credits_exhausted' })).toBe(false);
     expect(isPlanLimitRefusal(null)).toBe(false);
     expect(isPlanLimitCode('nope')).toBe(false);
+  });
+});
+
+describe('planLimitCodeOfMessage', () => {
+  it('reads a leading code and colon', () => {
+    expect(planLimitCodeOfMessage('container_minutes_exhausted: The workspace has used its container minutes.')).toBe('container_minutes_exhausted');
+    expect(planLimitCodeOfMessage('  ai_credits_exhausted:x')).toBe('ai_credits_exhausted');
+  });
+
+  it('reads a quoted JSON code fragment', () => {
+    expect(planLimitCodeOfMessage('chat completion failed with HTTP 402: {"code":"storage_cap_reached","actions":[]}')).toBe('storage_cap_reached');
+    expect(planLimitCodeOfMessage('{ "code" : "seat_spend_cap_reached" }')).toBe('seat_spend_cap_reached');
+  });
+
+  it('returns null for no message, an unrelated one, an unknown code, or a code only mentioned in prose', () => {
+    expect(planLimitCodeOfMessage(null)).toBeNull();
+    expect(planLimitCodeOfMessage(undefined)).toBeNull();
+    expect(planLimitCodeOfMessage('')).toBeNull();
+    expect(planLimitCodeOfMessage('Cloud execution could not start')).toBeNull();
+    expect(planLimitCodeOfMessage('nope_exhausted: x')).toBeNull();
+    expect(planLimitCodeOfMessage('the run hit container_minutes_exhausted earlier')).toBeNull();
   });
 });

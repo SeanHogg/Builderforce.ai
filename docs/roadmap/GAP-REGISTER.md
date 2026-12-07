@@ -352,13 +352,11 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
 - `COM-G011` **Freelance:** avatars are served full-size.
 - `COM-G012` **[integrations] Canvas packs and prompts can't be listed.** *Blocker: decide what a purchased pack becomes.*
 - `COM-G013` **[integrations] Developer Portal:** hyperscaler listings need seller accounts.
-- `COM-G035` **Zero-cost rollout needs the operator's console steps (found 2026-12-06).** Code for Phases 0a–5 and 7 is committed but not deployed. Before deploy:
-  - set `PLAN_LIMITS_CUTOVER_AT` (`api/src/domain/tenant/tenantLimits.ts`, placeholder 2026-12-15) to the real deploy date;
-  - create the new Stripe prices (Pro $15/$144, Teams $12/$120, Managed AgentHost $39), set `STRIPE_PRICE_*`, and keep the old prices active until every subscription moves;
+- `COM-G035` **Zero-cost rollout: the remaining console steps (found 2026-12-06).** The cutover date is set to 2026-12-06, Stripe Tax is on and the Stripe prices match (operator, 2026-12-06). Still to do:
   - enable `invoice.paid`, `charge.refunded` and `charge.dispute.closed` on the Stripe webhook endpoint;
   - verify the Cloudflare Email Sending domain; Neon core Launch → Free at 0.25 CU on all three projects;
   - run the `plan-change-notice` operation after deploy.
-  *Blocker: Stripe, Cloudflare and Neon console access, and the deploy date.* [zero-cost-platform §5](../specs/zero-cost-platform.md#5-rollout)
+  *Blocker: Stripe, Cloudflare and Neon console access, and the deploy.* [zero-cost-platform §5](../specs/zero-cost-platform.md#5-rollout)
 - `COM-G036` **`billing-reconcile` calls an OpenRouter activity endpoint recalled from memory (found 2026-12-06)** (`application/billing/apiWallet/openRouterSpend.ts`); it has not been called against the real API. *Blocker: `OPENROUTER_MANAGEMENT_KEY` and one live call.*
 - `COM-G037` **`mediaCost` and the embedding prices are estimates (found 2026-12-06)** (`application/credits/mediaCost.ts`), so image, video, voice and embedding credit debits may drift from what vendors bill. `billing-reconcile` reports the drift. *Blocker: one month of vendor invoices to calibrate against.*
 
@@ -434,10 +432,6 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
 - `AI-G019` **SDK long tail:** split `connectTimeoutMs`/`streamTimeoutMs`; date the `coderclawllm/` prefix removal; register `vision.describe` and `ocr.extract`; move hired.video's own client and cascade onto the SDK.
 - `AI-G020` **Rovr has no BYO pool pin.** The row is hidden; add a typed pin read by `inference/route.ts`.
 - `AI-G021` **No on-device model has answered a turn in a real browser.** Add a Playwright + WebGPU run recording telemetry.
-- `AI-G028` **Two plan-limit numbers are defaults, not decisions (found 2026-12-06).**
-  - Auto's rolling window is 100 / 500 / 1,000 requests per 5 hours for Free / Pro / Teams (`autoRequestsPer5Hours`, `planLimitTable.ts`); the spec gives no numbers.
-  - A run that needs a shell when container minutes and credits are both exhausted falls back to running without a shell (`runNeedsShell`, `runSandboxHost.ts`) instead of failing with 402 `container_minutes_exhausted`.
-  *Blocker: operator decision on both.*
 - `AI-G026` **Routing decisions are hand-written rules, not a trained model (found 2026-12-06).** `classifyTask.ts`, the specialist registry (`specialists/registry.ts`) and `difficultyGate.ts` decide task kind, specialist and difficulty from rules. Unsloth's "train your own decision model" recipe (a LoRA plus a scoring head trained on state, question and correct-answer rows) could learn these from our recorded routing outcomes (learned-routing stats, run failovers). Fix: export the training rows, train a small decision model, serve it, and shadow-score it against the rules before switching. *Blocker: operator decision to start (user, 2026-12-06: "don't start the unsloth"), and serving needs a GPU host.*
 - `AI-G027` **Qwen4-35B-A3B has no free path (found 2026-12-06).** It runs only as a paid OpenRouter coder (`qwen/qwen4-35b-a3b`, in the coding pool, the premium fallback chain and `WEAK_FLASH_CODERS`). It has no `:free` variant, and Cloudflare Workers AI doesn't list it, so it can't replace `@cf/qwen/qwen3-30b-a3b-fp8` in the free coding pool. `bfi` rejects MoE (`crates/bfi-models/src/qwen3.rs`), so Synapse can't run it locally either. Fix: swap the `@cf` Qwen coder once Workers AI lists Qwen4, and add MoE support to `bfi` for the local path. *Blocker: Cloudflare's model listing.*
 
@@ -1007,7 +1001,6 @@ Details, paths and order: `docs/specs/tasks/platform-duplication-audit.md` §8. 
   - set `agent_hosts.connected` NOT NULL, and remove the legacy `connectedAt` branch in `isAgentHostOnline` / `agentHostOnlineCondition`;
   - make `limits_effective_from` NOT NULL where intended.
   *Blocker: Phases 1–5 and 7 deployed and their migrations applied in production.* [zero-cost-platform §7.5](../specs/zero-cost-platform.md#75-phases)
-- `HOST-G045` **`BuilderforceTransportAdapter` is unused (found 2026-12-06).** `agent-runtime/src/transport/builderforce-adapter.ts` polls `/api/runtime/executions/:id` every second (`streamTaskUpdates`). Nothing outside its own test and the `transport/index.ts` re-export uses it, and no other package imports it. Wiring it means replacing the poll with the relay push (spec §3.2); retiring it means deleting the adapter and its test. *Blocker: operator decision, wire or retire.*
 - `HOST-G044` **Whether the managed AgentHost image fits the `basic` 1 GiB instance is unmeasured (found 2026-12-06).** `ManagedAgentHostContainerDO` runs on `basic`; `node:24-bookworm-slim` plus git should fit at idle, but `run_command` builds may not. If it does not fit, re-cost spec §1.4 for `standard-1` with idle sleep. *Blocker: building the image and measuring memory on a live container.*
 - `HOST-G041` **The import graph is `not_measured` on cloud runs (found 2026-12-06).** HOST-G040 replaced dependency-cruiser with the in-house `import-graph`, which has no npm form. Cloud `analyze_codebase` launches analyzers in the sandbox container through `npm exec`, so on cloud the dependency graph, `/cycles` and `/boundaries` report not measured, never a false clean graph. Fix: the sandbox image (`api/container/Dockerfile`) installs `clients/vscode/analyzers/package.json`'s pins plus the bundled `import-graph.mjs`, and the worker registers those in-container entries with `setBundledAnalyzers`. *Blocker: an image rebuild and deploy, then a live cloud run to prove the entries start.*
 - `HOST-G042` **No session delta or fix turn outside the VS Code extension (found 2026-12-06).** `computeSessionDelta` and the L3 analyzer host it uses (`clients/vscode/src/runDelta/{sessionDelta,prepareRepoDelta,sideTexts,gitSide,analyzers/*}`) live in the VS Code client. Because of that:

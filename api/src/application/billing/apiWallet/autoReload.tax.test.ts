@@ -32,8 +32,7 @@ vi.mock('../../observability/caughtErrorReporter', () => ({ reportCaughtError: m
 
 import { maybeAutoReload } from './autoReload';
 
-const taxOn = { STRIPE_SECRET_KEY: 'sk_test', STRIPE_TAX_ENABLED: 'true' } as unknown as Env;
-const taxOff = { STRIPE_SECRET_KEY: 'sk_test' } as unknown as Env;
+const taxOn = { STRIPE_SECRET_KEY: 'sk_test' } as unknown as Env;
 const db = {} as Db;
 const now = new Date('2026-12-10T00:00:00Z');
 const enabled = {
@@ -68,13 +67,14 @@ describe('maybeAutoReload with Stripe Tax', () => {
     expect(mocks.credit).toHaveBeenCalledWith(db, taxOn, expect.objectContaining({ tenantId: 7, amount: 2_000 }));
   });
 
-  it('tax off: no calculation, the plain amount is charged, no tax metadata, no transaction', async () => {
-    expect(await maybeAutoReload(taxOff, 7, { db, now })).toEqual({ status: 'reloaded', amountCents: 2_000, credited: true });
-    expect(mocks.calculate).not.toHaveBeenCalled();
-    expect(mocks.record).not.toHaveBeenCalled();
+  it('regression: auto-reload always charges tax-inclusive and credits pre-tax with no flag set', async () => {
+    expect(await maybeAutoReload(taxOn, 7, { db, now })).toEqual({ status: 'reloaded', amountCents: 2_000, credited: true });
+    expect(mocks.calculate).toHaveBeenCalledTimes(1);
+    expect(mocks.record).toHaveBeenCalledTimes(1);
     const input = mocks.charge.mock.calls[0]?.[1] as { amountCents: number; metadata: Record<string, string> };
-    expect(input.amountCents).toBe(2_000);
-    expect(input.metadata).not.toHaveProperty('tax_calculation');
+    expect(input.amountCents).toBe(2_170);
+    expect(input.metadata.tax_calculation).toBe('taxcalc_1');
+    expect(mocks.credit).toHaveBeenCalledWith(db, taxOn, expect.objectContaining({ amount: 2_000 }));
   });
 
   it('regression: a failed tax calculation charges nothing and is reported (retried on the next settle)', async () => {

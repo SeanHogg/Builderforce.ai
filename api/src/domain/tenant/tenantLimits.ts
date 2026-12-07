@@ -28,8 +28,11 @@ export interface TenantLimitsInput extends LimitsStampFields {
   effectivePlan: TenantPlan | PlanTier;
 }
 
-/** Cutover marker: a tenant created before this instant is an existing subscriber (spec 7.1) and keeps legacy limits until stamped. */
-export const PLAN_LIMITS_CUTOVER_AT = new Date('2026-12-15T00:00:00.000Z');
+/**
+ * Cutover marker: the instant the new plan table went live (the deploy date). A tenant created
+ * before it is an existing subscriber (spec 7.1) and keeps legacy limits until stamped.
+ */
+export const PLAN_LIMITS_CUTOVER_AT = new Date('2026-12-06T00:00:00.000Z');
 
 /** Stand-in stamp for an existing, not-yet-noticed subscriber: legacy limits until the notice operation stamps a real date. */
 const LEGACY_UNTIL_NOTICED = new Date('9999-12-31T00:00:00.000Z');
