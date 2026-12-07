@@ -65,6 +65,12 @@ interface ServiceWorkerQuery {
   policy: string | null;
   egress: string[];
   /**
+   * The package CDN's origins whose immutable modules the worker caches (lowercased, as the runtime writes them).
+   * Always a subset of `egress`: the runtime filters it so, and the gate refuses one that is not. Empty when
+   * absent (a runtime older than the module cache).
+   */
+  cdn: string[];
+  /**
    * The pages the runtime's worker lets frame the preview, REPLACING the app's own `X-Frame-Options`/`frame-ancestors`
    * (lowercased, as the runtime writes them). Empty when the key is absent: the app keeps its own framing controls.
    */
@@ -86,7 +92,7 @@ interface ServiceWorkerQuery {
  * that is not checked here (`csp=report-only` turns the whole preview CSP report-only) would be
  * the preview's to set. Builderforce never runs report-only, so `csp` is always refused.
  */
-const SERVICE_WORKER_KEYS: ReadonlySet<string> = new Set(['mode', 'policy', 'egress', 'report', 'ancestors']);
+const SERVICE_WORKER_KEYS: ReadonlySet<string> = new Set(['mode', 'policy', 'egress', 'cdn', 'report', 'ancestors']);
 
 /** An egress source as the runtime writes one: an https/wss origin, optionally `*.`-wildcarded, no path. */
 const EGRESS_SOURCE = /^(?:https|wss):\/\/(?:\*\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?$/i;
@@ -103,8 +109,9 @@ export function serviceWorkerQueryOf(url: URL): ServiceWorkerQuery {
   const keys = [...url.searchParams.keys()];
   const unknownKeys = [...new Set(keys)].filter((key) => !SERVICE_WORKER_KEYS.has(key));
   const repeatedKeys = [...new Set(keys.filter((key, index) => keys.indexOf(key) !== index))];
+  const cdn = (url.searchParams.get('cdn') ?? '').split(' ').filter(Boolean).map((s) => s.toLowerCase());
   const ancestors = (url.searchParams.get('ancestors') ?? '').split(' ').filter(Boolean).map((s) => s.toLowerCase());
-  return { mode: url.searchParams.get('mode'), policy: url.searchParams.get('policy'), egress, report: url.searchParams.get('report'), ancestors, unknownKeys, repeatedKeys };
+  return { mode: url.searchParams.get('mode'), policy: url.searchParams.get('policy'), egress, cdn, report: url.searchParams.get('report'), ancestors, unknownKeys, repeatedKeys };
 }
 
 /**
@@ -135,6 +142,8 @@ export function cspReportUrls(extraHosts: string | undefined): string[] {
  *   "exactly" read as "never wider"); a wider one is not;
  * - `report` must be one of `reportUrls` ({@link cspReportUrls}) exactly — a configuration
  *   without it would hide the preview's violations;
+ * - every `cdn` origin is well-formed, listed once, and one of `egress` (so within the grant too): it only
+ *   lets the worker cache that origin's immutable modules, never reach anything the egress does not;
  * - every `ancestors` entry must be one of `frameAncestors` ({@link previewFrameAncestors}, the pages the
  *   platform itself lets frame a preview document) exactly. The worker replaces the app's own framing
  *   controls with them, so a forged one would let any same-site page (a user-published
@@ -155,6 +164,8 @@ export function serviceWorkerAllowed(
   if (query.mode !== 'relay') return false;
   if (query.policy !== null && resolved.id !== query.policy) return false;
   if (query.report === null || !reportUrls.includes(query.report)) return false;
+  if (new Set(query.cdn).size !== query.cdn.length) return false;
+  if (!query.cdn.every((origin) => EGRESS_SOURCE.test(origin) && query.egress.includes(origin))) return false;
   const granted = new Set([...PREVIEW_DEFAULT_EGRESS, ...resolved.connectSources].map((s) => s.toLowerCase()));
   return query.egress.every((source) => EGRESS_SOURCE.test(source) && granted.has(source));
 }

@@ -96,6 +96,29 @@ describe.each([['the shared host', 'preview.builderforce.ai'], ['an app host', A
     expect((await get(`https://${host}/__bfwc/sw.js?${query}`)).status).toBe(200);
   });
 
+  // The runtime's module cache (webcontainers >= the cdn key) names the package CDN's origins as `cdn`: every
+  // Studio preview registered this URL and got a 403 while the gate treated `cdn` as an unknown key.
+  it('regression: serves sw.js carrying the cdn the runtime caches modules from, within the egress', async () => {
+    const query = new URLSearchParams({ mode: 'relay', egress: 'https://esm.sh', cdn: 'https://esm.sh', report: CSP_REPORT_URL });
+    expect((await get(`https://${host}/__bfwc/sw.js?${query}`)).status).toBe(200);
+  });
+
+  it.each([
+    ['a cdn outside the egress', { egress: 'https://esm.sh', cdn: 'https://evil.example' }],
+    ['a cdn with no egress', { cdn: 'https://esm.sh' }],
+    ['a malformed cdn origin', { egress: 'https://esm.sh', cdn: "'unsafe-inline'" }],
+    ['a duplicated cdn origin', { egress: 'https://esm.sh', cdn: 'https://esm.sh https://esm.sh' }],
+  ])('regression: refuses sw.js with %s (403, document headers)', async (_case, params) => {
+    const res = await get(`https://${host}/__bfwc/sw.js?${new URLSearchParams({ ...RELAY_SW, ...params })}`);
+    expect(res.status).toBe(403);
+    expectDocumentHeaders(res, host);
+  });
+
+  it('regression: refuses sw.js with a repeated cdn', async () => {
+    const query = new URLSearchParams({ mode: 'relay', egress: 'https://esm.sh', cdn: 'https://esm.sh', report: CSP_REPORT_URL });
+    expect((await get(`https://${host}/__bfwc/sw.js?${query}&cdn=https%3A%2F%2Fevil.example`)).status).toBe(403);
+  });
+
   it.each([
     ['egress no policy grants', { egress: 'https://esm.sh https://api.example.com' }],
     ['a malformed egress source', { egress: "https://esm.sh 'unsafe-inline'" }],

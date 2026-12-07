@@ -7,7 +7,7 @@ export function writeIdeLauncherAssets(target) {
   const server = fileURLToPath(import.meta.resolve('@seanhogg/builderforce-webcontainers/launcher/server'));
   const dist = resolve(dirname(server), '..', '..');
   mkdirSync(join(target, 'launcher'), { recursive: true });
-  for (const name of ['assets.js', 'launcher/index.html', 'launcher/page.js', 'launcher/launcher.css']) {
+  for (const name of ['assets.js', 'launcher/index.html', 'launcher/page.js', 'launcher/launcher.css', 'launcher/brand-mark.png']) {
     const source = join(dist, name);
     if (!existsSync(source)) throw new Error(`Missing pinned launcher asset ${source}`);
     copyFileSync(source, join(target, name));
