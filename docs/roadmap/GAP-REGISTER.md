@@ -443,7 +443,9 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   2. **Framing.** Next's `X-Frame-Options: SAMEORIGIN` / `frame-ancestors 'self'` blanked the preview. The service worker now replaces an app's framing controls with the host's `frame-ancestors`, vouched through `ancestors` on `sw.js` and checked by the API gate in `previewOriginHeaders.ts`.
   3. **Router.** The service-worker router dropped the page's port after 30 s while Next compiled `/` (about 3.5 min). Requests are now acknowledged and get 290 s.
 
-  Remaining: the runtime pins (api 2026.11.33; frontend, studio and clients/vscode 2026.11.38) move to 2026.11.51, together with every lockfile. This waits until the API gate that accepts `ancestors` is deployed: a host on 2026.11.51 sends `ancestors`, and the old gate answers 403 to it.
+  Local `/launch` already gets the fix, because 2026.11.51 is npm `latest`. The api, frontend and studio pins and their lockfiles moved to 2026.11.51 (2026-12-07). This is safe because `release.yml` runs Deploy frontend only after Deploy API, so the gate that accepts `ancestors` ships first.
+  Remaining: clients/vscode stays on 2026.11.38. Its publish job does not wait for Deploy API, and a host on 2026.11.51 sends `ancestors`, which the old gate answers with 403.
+  Blocker: no Release run has deployed the API since 2026-12-06. Every run on main fails in work from other sessions: API type errors in ceremony, pricing, QA and triage, the API and frontend guard suites, the unit shards, and the frontend build's `sharp` resolve error. Once the API deploys, bump clients/vscode with its lockfile and a new VSIX version, then move this entry to DONE.md.
 
 ### LLM gateway and routing `[agents]`
 

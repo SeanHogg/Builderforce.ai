@@ -100,7 +100,7 @@
     "@webdit/torch": "file:../webdit/torch",
     "@huggingface/transformers": "^3.8.1",
     "@seanhogg/builderforce-sdk": "^0.8.1",
-    "@seanhogg/builderforce-webcontainers": "2026.11.38",
+    "@seanhogg/builderforce-webcontainers": "2026.11.51",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.7.2",

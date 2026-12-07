@@ -45,8 +45,8 @@ importers:
         specifier: ^0.8.1
         version: 0.8.2
       '@seanhogg/builderforce-webcontainers':
-        specifier: 2026.11.38
-        version: 2026.11.38(@typescript/typescript6@6.0.2)
+        specifier: 2026.11.51
+        version: 2026.11.51(@typescript/typescript6@6.0.2)
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -94,7 +94,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       tsup:
         specifier: ^8.5.0
-        version: 8.5.1(@typescript/typescript6@6.0.2)(postcss@8.5.32)(tsx@4.23.15)
+        version: 8.5.1(@typescript/typescript6@6.0.2)(postcss@8.5.32)(tsx@4.23.15)(yaml@2.9.1)
       typescript:
         specifier: npm:@typescript/typescript6@^6.0.2
         version: '@typescript/typescript6@6.0.2'
@@ -103,7 +103,7 @@ importers:
         version: typescript@7.0.2
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@types/node@24.13.2)(jsdom@28.1.0)(vite@7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15))
+        version: 4.1.12(@types/node@24.13.2)(jsdom@28.1.0)(vite@7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15)(yaml@2.9.1))
 
 packages:
 
@@ -854,8 +854,8 @@ packages:
     resolution: {integrity: sha512-zzkySkqTT514Ibxwc6S6ObPEIRTarp0mb4l5uD/rpzE5inHUfnBfPU8KicASmjKhmaUt/A5AYetckYx/nRAqrA==}
     engines: {node: '>=18'}
 
-  '@seanhogg/builderforce-webcontainers-core@2026.11.38':
-    resolution: {integrity: sha512-SVUoJ8Nsm9ALdoOmReVVjLNB6etrIVRMxvo1ExyvPVyCj0qCn84bHXXXM92FKKpLKw2r0RV4P3O7wUUh5e5qRQ==}
+  '@seanhogg/builderforce-webcontainers-core@2026.11.51':
+    resolution: {integrity: sha512-8W90e1ju85W53SbrSxzTcnnPpoV4WnuoePLkcVyEfNZ6kURTTBol+hH6cVfjlG1uy8b3FgPuzOB53HS1isjcIw==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       typescript: '>=5.0.0 <7'
@@ -863,8 +863,8 @@ packages:
       typescript:
         optional: true
 
-  '@seanhogg/builderforce-webcontainers@2026.11.38':
-    resolution: {integrity: sha512-gBa2yqqjg3wd1oVBZLL39aoqFmhYtWbG2M4YQnVMOuI/OgYO95Y2QNAlCU0A38eJifhJAcSkVAbchvbzQ8u6EA==}
+  '@seanhogg/builderforce-webcontainers@2026.11.51':
+    resolution: {integrity: sha512-OBn/b3PsmAVJKo7yFg7EIemVW9pgK0RUxtBvBvxvfIUlP0LmO7t75Qp9HYPjeNBruZ/5K2UOa3TIkJUYiDegjQ==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -1095,6 +1095,11 @@ packages:
 
   acorn@8.17.0:
     resolution: {integrity: sha512-xRQbDb9BnwDafYNn6Vwl839DYVjqXYb1XVGtWAZ1kcDc6iwAL4hg3B1dZlRiuENFeO2H53gFG3in621AdERVAg==}
+    engines: {node: '>=0.4.0'}
+    hasBin: true
+
+  acorn@8.18.0:
+    resolution: {integrity: sha512-lGq+9yr1/GuAWaVYIHRjvvySG5/4VfKIvC8EWxStPdcDh/Ka7FG3twP6v4d5BkravUilhIAsG4Qj83t02LWUPQ==}
     engines: {node: '>=0.4.0'}
     hasBin: true
 
@@ -1401,6 +1406,10 @@ packages:
   https-proxy-agent@7.0.6:
     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
     engines: {node: '>= 14'}
+
+  ignore@7.0.17:
+    resolution: {integrity: sha512-0c3zcBRlWmcKhcIQWckzkYncJRv5HHB8O32wO/FcWL8DDXWDJgiEF6SX9ThbTv5h/eZ+xJK+VvDjjQ+cQJhp3Q==}
+    engines: {node: '>= 4'}
 
   is-potential-custom-element-name@1.0.1:
     resolution: {integrity: sha512-bCYeRA2rVibKZd+s2625gGnGF/t7DSqDs4dP7CrLA1m7jKWz6pps0LpYLJN8Q64HtmPKJ1hrN3nzPNKFEKOUiQ==}
@@ -1969,6 +1978,11 @@ packages:
   xmlchars@2.2.0:
     resolution: {integrity: sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==}
 
+  yaml@2.9.1:
+    resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
+    engines: {node: '>= 14.6'}
+    hasBin: true
+
 snapshots:
 
   '@acemir/cssom@0.9.33': {}
@@ -2438,21 +2452,25 @@ snapshots:
 
   '@seanhogg/builderforce-sdk@0.8.2': {}
 
-  '@seanhogg/builderforce-webcontainers-core@2026.11.38(@typescript/typescript6@6.0.2)':
+  '@seanhogg/builderforce-webcontainers-core@2026.11.51(@typescript/typescript6@6.0.2)':
     dependencies:
+      acorn: 8.18.0
       es-module-lexer: 1.7.0
       fflate: 0.8.3
+      sucrase: 3.35.1
+      yaml: 2.9.1
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@seanhogg/builderforce-webcontainers@2026.11.38(@typescript/typescript6@6.0.2)':
+  '@seanhogg/builderforce-webcontainers@2026.11.51(@typescript/typescript6@6.0.2)':
     dependencies:
       '@seanhogg/builderforce-local-inference': 2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory': 2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
-      '@seanhogg/builderforce-webcontainers-core': 2026.11.38(@typescript/typescript6@6.0.2)
+      '@seanhogg/builderforce-webcontainers-core': 2026.11.51(@typescript/typescript6@6.0.2)
       drizzle-orm: 0.45.4
       esbuild-wasm: 0.24.2
+      ignore: 7.0.17
       node-forge: 1.4.4
       smol-toml: 1.4.2
       workers-qb: 1.16.0
@@ -2614,13 +2632,13 @@ snapshots:
       chai: 6.2.2
       tinyrainbow: 3.1.0
 
-  '@vitest/mocker@4.1.12(vite@7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15))':
+  '@vitest/mocker@4.1.12(vite@7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15)
+      vite: 7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15)(yaml@2.9.1)
 
   '@vitest/pretty-format@4.1.12':
     dependencies:
@@ -2669,6 +2687,8 @@ snapshots:
   '@webgpu/types@0.1.74': {}
 
   acorn@8.17.0: {}
+
+  acorn@8.18.0: {}
 
   agent-base@7.1.4: {}
 
@@ -2876,6 +2896,8 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  ignore@7.0.17: {}
+
   is-potential-custom-element-name@1.0.1: {}
 
   joycon@3.1.1: {}
@@ -3067,12 +3089,13 @@ snapshots:
 
   platform@1.3.6: {}
 
-  postcss-load-config@6.0.1(postcss@8.5.32)(tsx@4.23.15):
+  postcss-load-config@6.0.1(postcss@8.5.32)(tsx@4.23.15)(yaml@2.9.1):
     dependencies:
       lilconfig: 3.1.3
     optionalDependencies:
       postcss: 8.5.32
       tsx: 4.23.15
+      yaml: 2.9.1
 
   postcss@8.5.32:
     dependencies:
@@ -3308,7 +3331,7 @@ snapshots:
   tslib@2.8.1:
     optional: true
 
-  tsup@8.5.1(@typescript/typescript6@6.0.2)(postcss@8.5.32)(tsx@4.23.15):
+  tsup@8.5.1(@typescript/typescript6@6.0.2)(postcss@8.5.32)(tsx@4.23.15)(yaml@2.9.1):
     dependencies:
       bundle-require: 5.1.0(esbuild@0.28.2)
       cac: 6.7.14
@@ -3319,7 +3342,7 @@ snapshots:
       fix-dts-default-cjs-exports: 1.0.1
       joycon: 3.1.1
       picocolors: 1.1.1
-      postcss-load-config: 6.0.1(postcss@8.5.32)(tsx@4.23.15)
+      postcss-load-config: 6.0.1(postcss@8.5.32)(tsx@4.23.15)(yaml@2.9.1)
       resolve-from: 5.0.0
       rollup: 4.62.2
       source-map: 0.7.6
@@ -3376,7 +3399,7 @@ snapshots:
 
   undici@7.30.2: {}
 
-  vite@7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15):
+  vite@7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15)(yaml@2.9.1):
     dependencies:
       esbuild: 0.28.2
       fdir: 6.5.0(picomatch@4.0.7)
@@ -3389,11 +3412,12 @@ snapshots:
       fsevents: 2.3.3
       lightningcss: 1.32.0
       tsx: 4.23.15
+      yaml: 2.9.1
 
-  vitest@4.1.12(@types/node@24.13.2)(jsdom@28.1.0)(vite@7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15)):
+  vitest@4.1.12(@types/node@24.13.2)(jsdom@28.1.0)(vite@7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15))
+      '@vitest/mocker': 4.1.12(vite@7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15)(yaml@2.9.1))
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -3410,7 +3434,7 @@ snapshots:
       tinyexec: 1.2.4
       tinyglobby: 0.2.17
       tinyrainbow: 3.1.0
-      vite: 7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15)
+      vite: 7.3.7(@types/node@24.13.2)(lightningcss@1.32.0)(tsx@4.23.15)(yaml@2.9.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 24.13.2
@@ -3449,3 +3473,5 @@ snapshots:
   xml-name-validator@5.0.0: {}
 
   xmlchars@2.2.0: {}
+
+  yaml@2.9.1: {}
