@@ -132,7 +132,7 @@ export const adminDirectoryApi = {
   },
   /** Move a request along the provisioning path; `active` needs the provisioned AgentHost id. */
   async updateManagedAgentHost(id: number, body: { status: ManagedAgentHostRequestStatus; agentHostId?: number | null }): Promise<ManagedAgentHostRequest> {
-    const res = await adminRequest<{ request: ManagedAgentHostRequest }>(`/api/admin/managed-agent-hosts/${id}`, body);
+    const res = await adminSend<{ request: ManagedAgentHostRequest }>('PATCH', `/api/admin/managed-agent-hosts/${id}`, body);
     return res.request;
   },
 };

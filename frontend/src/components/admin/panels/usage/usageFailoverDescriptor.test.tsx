@@ -14,8 +14,8 @@ describe('usageFailoverDescriptor', () => {
 
   it('orders vendor first, then count descending', () => {
     const vendor = descriptor.columns[0].compare!;
-    const rows = [row({ vendor: 'b', count: 1 }), row({ vendor: 'a', count: 2 }), row({ vendor: 'a', count: 9 })];
-    expect([...rows].sort(vendor).map((r) => `${r.vendor}${r.count}`)).toEqual(['a9', 'a2', 'b1']);
+    const rows = [row({ vendor: 'nvidia', count: 1 }), row({ vendor: 'cerebras', count: 2 }), row({ vendor: 'cerebras', count: 9 })];
+    expect([...rows].sort(vendor).map((r) => `${r.vendor}${r.count}`)).toEqual(['cerebras9', 'cerebras2', 'nvidia1']);
   });
 
   it('flags 429 rows only', () => {
