@@ -21,6 +21,20 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
+    file: 'brain-embedded/src/run/parity/recorder.ts',
+    blob: 'f69fdaac4cd6fce4e61b415ac37af27d4ecf4a0a',
+    changed: 'The recording persistence fake takes `chatId: RunKey`: the persisted row records `savedChatOf(chatId)` (a string key records chat 0) and getMessages compares the stored RunKey. Every recorded field and expectation is unchanged for numeric chats.',
+    reason: 'Intended change (6c00eec96, 2026-12-08): BrainRunPersistence.sendMessages/getMessages widen chatId to RunKey so canvas session runs type-check; the fake must implement the widened port or the brain-embedded dts build (and VSIX packaging) fails.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'brain-embedded/src/test/continueHarness.ts',
+    blob: 'c4291ead95f27dc67ccbcc07bff57c9c0b83838e',
+    changed: "The harness's saved-row type `Saved.chatId` widens from number to RunKey; no behaviour or expectation changes.",
+    reason: 'Intended change (6c00eec96, 2026-12-08): the harness persistence implements the widened BrainRunPersistence port (chatId: RunKey).',
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'agent-runtime/src/agents/candidate-ranking.test.ts',
     blob: '9b955f3fde1d576bd1a4693080820b196bd84901',
     changed: "\"plan keeps the operator's order exactly\" becomes \"plan and review lead with the strongest tier\"; the balanced-order and learned-evidence cases move from `plan` to `chat`. Every other expectation is unchanged.",
