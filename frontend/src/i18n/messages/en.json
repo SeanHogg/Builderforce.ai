@@ -41658,6 +41658,8 @@
       "nodeOnlyImport": "Node-only module in browser or Worker code",
       "catchAllAdded": "Catch-all error handler added",
       "outOfScopeChange": "File changed outside the planned scope",
+      "commentedOutCode": "Commented-out code left in",
+      "longParameterList": "Function takes too many parameters",
       "methodWidened": "Route accepts more HTTP methods",
       "newUntrustedInput": "Route reads new untrusted input",
       "taintPath": "Untrusted input reaches a risky call",

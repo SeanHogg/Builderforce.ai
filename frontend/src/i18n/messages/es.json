@@ -42585,6 +42585,8 @@
       "nodeOnlyImport": "Módulo exclusivo de Node en código de navegador o Worker",
       "catchAllAdded": "Controlador que captura todos los errores añadido",
       "outOfScopeChange": "Archivo modificado fuera del alcance previsto",
+      "commentedOutCode": "Código comentado sin eliminar",
+      "longParameterList": "La función recibe demasiados parámetros",
       "methodWidened": "La ruta acepta más métodos HTTP",
       "newUntrustedInput": "La ruta lee una nueva entrada no confiable",
       "taintPath": "Una entrada no confiable llega a una llamada riesgosa",

@@ -42587,6 +42587,8 @@
       "nodeOnlyImport": "浏览器或 Worker 代码中引入了仅限 Node 的模块",
       "catchAllAdded": "新增了捕获所有错误的处理器",
       "outOfScopeChange": "文件修改超出计划范围",
+      "commentedOutCode": "遗留了被注释掉的代码",
+      "longParameterList": "函数参数过多",
       "methodWidened": "路由接受更多 HTTP 方法",
       "newUntrustedInput": "路由读取新的不可信输入",
       "taintPath": "不可信输入到达危险调用",

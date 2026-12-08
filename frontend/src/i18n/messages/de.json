@@ -42585,6 +42585,8 @@
       "nodeOnlyImport": "Nur-Node-Modul in Browser- oder Worker-Code",
       "catchAllAdded": "Allumfassender Fehler-Handler hinzugefügt",
       "outOfScopeChange": "Datei außerhalb des geplanten Umfangs geändert",
+      "commentedOutCode": "Auskommentierter Code zurückgelassen",
+      "longParameterList": "Funktion hat zu viele Parameter",
       "methodWidened": "Route akzeptiert mehr HTTP-Methoden",
       "newUntrustedInput": "Route liest neue nicht vertrauenswürdige Eingabe",
       "taintPath": "Nicht vertrauenswürdige Eingabe erreicht einen riskanten Aufruf",
