@@ -46,20 +46,19 @@ jobs:
           fi
 
   # fail-open by design: the deploy has already shipped, so a red suite must not fail anything upstream. The job
-  # still shows red, writes a job-summary warning and uploads its report. qa-e2e's `ci` script keeps Playwright's
-  # exit status. Needs the BF_QA_EMAIL / BF_QA_PASSWORD repository secrets (set 2026-11-25).
+  # still records the failure. Manual validation propagates the job result to the caller.
   qa-e2e:
     name: QA end-to-end
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: true
+    continue-on-error: ${{ github.event_name == 'workflow_run' }}
     needs: gate
     if: ${{ needs.gate.outputs.deployed == 'true' }}
     # A newer deploy makes this run moot, so it cancels an older one. On the job, not the workflow: this
     # workflow also starts for Release runs that deployed nothing, and those must not cancel a QA run that
     # is still testing the previous deploy (a skipped job never takes the group).
     concurrency:
-      group: qa-e2e-main
+      group: qa-e2e-${{ github.ref_name }}
       cancel-in-progress: true
     env:
       BF_BASE_URL: https://builderforce.ai
@@ -93,15 +92,30 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
 
-      - name: Run the suite
+      - name: Authenticate and load QA specs
         working-directory: qa-e2e
-        run: pnpm run ci
+        run: pnpm run pull
 
-      - name: Report advisory failure
+      - name: Run Playwright
+        id: playwright
+        working-directory: qa-e2e
+        run: pnpm test
+
+      - name: Report Playwright results
+        if: ${{ !cancelled() && (steps.playwright.outcome == 'success' || steps.playwright.outcome == 'failure') }}
+        working-directory: qa-e2e
+        run: pnpm run report
+
+      - name: Summarize failure
         if: failure()
+        env:
+          PLAYWRIGHT_OUTCOME: ${{ steps.playwright.outcome }}
         run: |
-          echo "::warning::qa-e2e failed; the release is not blocked (advisory, REL-03). See the qa-e2e-report artifact."
-          echo "⚠️ qa-e2e failed (advisory, does not block the release). See the \`qa-e2e-report\` artifact." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$PLAYWRIGHT_OUTCOME" = "skipped" ]; then
+            echo "QA setup failed before Playwright started. See the first failed step." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Playwright outcome: $PLAYWRIGHT_OUTCOME. See the job log and available report." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()

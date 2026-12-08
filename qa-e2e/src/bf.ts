@@ -127,6 +127,11 @@ export async function login(): Promise<BfSession> {
     }
     webToken = result.token;
     user = result.user ?? { id: 'qa', email };
+    // Tenant selection can refuse an otherwise valid sign-in. Identify the account
+    // from the successful login response before making that request.
+    if (process.env.GITHUB_ACTIONS === 'true' && result.user?.id) {
+      console.info(`[qa-e2e] Signed in with BF_QA_EMAIL as Builderforce user ID ${result.user.id}`);
+    }
   }
 
   const tenantsRes = await getJson<Tenant[] | { tenants: Tenant[] }>('/api/tenants', webToken);
