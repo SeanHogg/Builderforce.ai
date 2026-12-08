@@ -18,9 +18,10 @@ describe("lintFailureMessage", () => {
     expect(lintFailureMessage({ kind: "timeout", seconds: 300 }, workspace, project)).toBe("ESLint did not finish within 300 s in frontend.");
     expect(lintFailureMessage({ kind: "failed", detail: "exit code 2" }, workspace, project)).toBe("ESLint failed in frontend: exit code 2");
   });
-  it("names the workspace root as '.'", () => {
-    expect(projectLabel(workspace, workspace)).toBe(".");
-    expect(lintFailureMessage({ kind: "missing" }, workspace, workspace)).toBe("ESLint is not installed for ..");
+  it("names the workspace root by its folder name", () => {
+    expect(projectLabel(workspace, workspace)).toBe("ws");
+    expect(projectLabel(path.sep, path.sep)).toBe(".");
+    expect(lintFailureMessage({ kind: "missing" }, workspace, workspace)).toBe("ESLint is not installed for ws.");
   });
   it.each(["", ".de", ".es", ".fr", ".zh-cn"])("resolves its messages in %s", locale => {
     const source = readFileSync(new URL("./scanLintMessage.ts", import.meta.url), "utf8");

@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("node:child_process", () => ({ execFile: state.exec }));
 vi.mock("../process/consoleNode", () => ({ consoleNodePath: () => "/usr/bin/node", needsRunAsNode: () => false }));
-import { LINT_TIMEOUT_MS, scanLint, supportsConcurrencyFlag } from "./scanLint";
+import { ignoreGlobOf, LINT_TIMEOUT_MS, scanLint, supportsConcurrencyFlag } from "./scanLint";
 
 let root: string;
 const install = (version = "9.0.0") => {
@@ -29,6 +29,13 @@ describe("supportsConcurrencyFlag", () => {
     "%s -> %s", (version, expected) => expect(supportsConcurrencyFlag(version)).toBe(expected));
 });
 
+describe("ignoreGlobOf", () => {
+  it("escapes glob metacharacters so Next.js folders exclude correctly", () => {
+    expect(ignoreGlobOf("app/[id]/(group)/@modal")).toBe("app/\\[id\\]/\\(group\\)/\\@modal/**");
+    expect(ignoreGlobOf("plain/sub")).toBe("plain/sub/**");
+  });
+});
+
 describe("scanLint", () => {
   it("regression: a project with no eslint install is {kind: missing}", async () => {
     expect(await scanLint(root)).toEqual({ error: { kind: "missing" } });
@@ -39,6 +46,12 @@ describe("scanLint", () => {
     install();
     answer({ killed: true, signal: "SIGTERM", code: null });
     expect(await scanLint(root)).toEqual({ error: { kind: "timeout", seconds: LINT_TIMEOUT_MS / 1000 } });
+  });
+
+  it("regression: a maxBuffer overflow is a failure naming the limit, not a timeout", async () => {
+    install();
+    answer({ killed: true, signal: "SIGTERM", code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" });
+    expect(await scanLint(root)).toEqual({ error: { kind: "failed", detail: "ESLint output exceeded 64 MB" } });
   });
 
   it("regression: exit 2 with empty stderr names the exit code, never an empty failure", async () => {

@@ -1901,5 +1901,6 @@
   "Use workspace #{0}": "Utiliser l’espace de travail #{0}",
   "BuilderForce couldn't switch to workspace #{0} (the server didn't answer{1}). Retrying automatically.": "BuilderForce n’a pas pu basculer vers l’espace de travail #{0} (le serveur n’a pas répondu{1}). Nouvelle tentative automatique.",
   "Your editor key can only act in its own workspace (#{0}). Sign in again to work in workspace #{1}.": "Votre clé d’éditeur ne peut agir que dans son propre espace de travail (#{0}). Reconnectez-vous pour travailler dans l’espace de travail #{1}.",
-  "BuilderForce couldn't switch to workspace #{0} (unexpected answer{1}). Retrying automatically.": "BuilderForce n’a pas pu basculer vers l’espace de travail #{0} (réponse inattendue{1}). Nouvelle tentative automatique."
+  "BuilderForce couldn't switch to workspace #{0} (unexpected answer{1}). Retrying automatically.": "BuilderForce n’a pas pu basculer vers l’espace de travail #{0} (réponse inattendue{1}). Nouvelle tentative automatique.",
+  "The editor was low on memory, so a heap snapshot was saved to {0} for diagnosis.": "L’éditeur manquait de mémoire ; un instantané du tas a donc été enregistré dans {0} pour le diagnostic."
 }

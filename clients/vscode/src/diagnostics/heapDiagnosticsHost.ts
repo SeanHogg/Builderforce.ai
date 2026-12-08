@@ -9,15 +9,19 @@
 import * as vscode from "vscode";
 import { messageOf } from "../shared/messageOf";
 import { knowledgeLogFile, sharedRollingLog } from "../knowledge/knowledgeRollingLog";
-import { observeMajorGc, setHostHeapBudget } from "../knowledge/hostHeapBudget";
+import { observeMajorGc, onHeapRefusal, setHostHeapBudget } from "../knowledge/hostHeapBudget";
+import { refusalSnapshotPolicy } from "./refusalSnapshot";
 import { useHeapCostSink } from "./heapCost";
-import { heapFolder, installNearLimitSnapshot, nodeSnapshotFolder, SNAPSHOTS_KEPT, writeSnapshot } from "./heapSnapshots";
+import { AUTO_SNAPSHOT_PREFIX, heapFolder, installNearLimitSnapshot, nodeSnapshotFolder, SNAPSHOTS_KEPT, writeSnapshot } from "./heapSnapshots";
 import { logLine, reportExtensionError } from "./errorReporter";
 
 export const WRITE_HEAP_SNAPSHOT_COMMAND = "builderforce.diagnostics.writeHeapSnapshot";
 
 /** The setting that sets the host heap gate's budget (MB of used heap). */
 export const HOST_HEAP_BUDGET_SETTING = { section: "builderforce.knowledge", key: "hostHeapBudgetMB" } as const;
+
+/** The setting that lets the host write one heap snapshot the first time the gate refuses (default on). */
+export const SNAPSHOT_ON_REFUSAL_SETTING = { section: "builderforce.diagnostics", key: "snapshotOnHeapRefusal" } as const;
 
 const MB = 1048576;
 
@@ -35,8 +39,20 @@ export function registerHeapDiagnostics(context: Pick<vscode.ExtensionContext, "
   const applyBudget = (): void => setHostHeapBudget(budgetBytesOfSetting(vscode.workspace.getConfiguration(HOST_HEAP_BUDGET_SETTING.section).get<number>(HOST_HEAP_BUDGET_SETTING.key)));
   applyBudget();
   const stopGc = observeMajorGc((error) => logLine(`[diagnostics] post-GC heap reading unavailable: ${messageOf(error)}`));
+  // Evidence at the moment of refusal: every refusal reaches the persisted log, and the first one also writes a snapshot.
+  const record = (line: string): void => { rolling.append(line); logLine(`[diagnostics] ${line}`); };
+  const snapshotOnRefusal = refusalSnapshotPolicy({
+    write: (onPruneError) => writeSnapshot(heapFolder(storageDir), undefined, undefined, onPruneError, AUTO_SNAPSHOT_PREFIX),
+    log: record,
+    enabled: () => vscode.workspace.getConfiguration(SNAPSHOT_ON_REFUSAL_SETTING.section).get<boolean>(SNAPSHOT_ON_REFUSAL_SETTING.key, true),
+    onWritten: (path) => { void vscode.window.showInformationMessage(vscode.l10n.t("The editor was low on memory, so a heap snapshot was saved to {0} for diagnosis.", path)); },
+  });
+  const stopRefusals = onHeapRefusal((refusal) => {
+    record(`heap: refused op=${refusal.op} used=${Math.round(refusal.usedBytes / MB)}MB budget=${Math.round(refusal.budgetBytes / MB)}MB`);
+    snapshotOnRefusal(refusal);
+  });
   context.subscriptions.push(
-    { dispose: () => { useHeapCostSink(undefined); stopGc(); } },
+    { dispose: () => { useHeapCostSink(undefined); stopGc(); stopRefusals(); } },
     vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${HOST_HEAP_BUDGET_SETTING.section}.${HOST_HEAP_BUDGET_SETTING.key}`)) applyBudget(); }),
     vscode.commands.registerCommand(WRITE_HEAP_SNAPSHOT_COMMAND, async () => {
       try {

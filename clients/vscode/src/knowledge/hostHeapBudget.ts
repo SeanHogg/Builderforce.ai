@@ -45,6 +45,28 @@ export interface AdmitDeps {
   wait?: (ms: number) => Promise<void>;
 }
 
+/** What a refusal listener is told (once per op per {@link REFUSAL_LOG_WINDOW_MS}, same moment the refusal is journaled). */
+export interface HeapRefusal { op: string; usedBytes: number; budgetBytes: number; at: number }
+export type HeapRefusalListener = (refusal: HeapRefusal) => void;
+
+const refusalListeners = new Set<HeapRefusalListener>();
+
+/** Subscribes to journaled refusals (evidence capture); returns the unsubscribe. A throwing listener never changes admission. */
+export function onHeapRefusal(listener: HeapRefusalListener): () => void {
+  refusalListeners.add(listener);
+  return () => { refusalListeners.delete(listener); };
+}
+
+function notifyRefusal(refusal: HeapRefusal): void {
+  for (const listener of [...refusalListeners]) {
+    try {
+      listener(refusal);
+    } catch (error) {
+      journal("heap-admission-listener-error", { op: refusal.op, message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+}
+
 let budgetBytes = HOST_HEAP_BUDGET_BYTES;
 let heapReader: () => number = () => getHeapStatistics().used_heap_size;
 let afterGc: { bytes: number; at: number } | undefined;
@@ -69,6 +91,7 @@ export function resetHostHeapBudget(): void {
   heapReader = (): number => getHeapStatistics().used_heap_size;
   afterGc = undefined;
   lastLogged.clear();
+  refusalListeners.clear();
 }
 
 /** Records the heap in use now as "right after a major GC" (called when the GC observer reports one). */
@@ -117,6 +140,7 @@ export function admitHeavy(op: string, deps: AdmitDeps = {}): Admission {
   if (last === undefined || now - last >= REFUSAL_LOG_WINDOW_MS) {
     lastLogged.set(op, now);
     journal("heap-admission", { op, admitted: false, code: "host_memory_low", usedBytes, budgetBytes: budget });
+    notifyRefusal({ op, usedBytes, budgetBytes: budget, at: now });
   }
   return { admitted: false, code: "host_memory_low", usedBytes, budgetBytes: budget };
 }

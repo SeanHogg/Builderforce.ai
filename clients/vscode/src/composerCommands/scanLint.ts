@@ -23,6 +23,14 @@ export type LintComparable = { files: LintFile[] } | { error: unknown };
 
 /** How long one project's ESLint may run before it is stopped. */
 export const LINT_TIMEOUT_MS = 300_000;
+/** The most JSON one project's ESLint may print. */
+const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
+
+/** A relative folder as an ESLint ignore glob: glob metacharacters in its name are escaped (`[id]`, `(group)`, `@scope`). */
+export function ignoreGlobOf(relative: string): string {
+  return relative.replace(/[[\](){}!*?+@]/g, "\\$&") + "/**";
+}
+
 /** The first ESLint release with `--concurrency`. */
 const CONCURRENCY_MIN = [9, 34, 0] as const;
 
@@ -74,6 +82,8 @@ function run(exe: string, args: string[], options: Parameters<typeof execFile>[2
 
 /** Map a failed ESLint process to a typed failure. A report with violations (exit 1 plus stdout) is not one. */
 function failureOf(failure: ExecFailure): LintFailure {
+  // Node kills the child on overflow too (killed = true): check the code first so it is not reported as a timeout.
+  if (failure.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") return { kind: "failed", detail: `ESLint output exceeded ${MAX_OUTPUT_BYTES / 1024 / 1024} MB` };
   if (failure.killed === true || failure.signal) return { kind: "timeout", seconds: LINT_TIMEOUT_MS / 1000 };
   const stderr = failure.stderr?.trim();
   const reason = stderr || (typeof failure.code === "number" ? `exit code ${failure.code}` : String(failure.code ?? failure.message));
@@ -96,12 +106,12 @@ export async function scanLint(root: string, fix = false, excludes: readonly str
   const exe = consoleNodePath();
   const args = [cli, ".", "--format", "json",
     "--ignore-pattern", `${CACHE_DIR[0]}/**`,
-    ...excludes.flatMap(dir => ["--ignore-pattern", path.relative(root, dir).split(path.sep).join("/") + "/**"]),
+    ...excludes.flatMap(dir => ["--ignore-pattern", ignoreGlobOf(path.relative(root, dir).split(path.sep).join("/"))]),
     ...await cacheArgs(root),
     ...(supportsConcurrencyFlag(await eslintVersion(cli)) ? ["--concurrency", "auto"] : []),
     ...(fix ? ["--fix"] : [])];
   const result = await run(exe, args, {
-    cwd: root, windowsHide: true, encoding: "utf8", timeout: LINT_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024,
+    cwd: root, windowsHide: true, encoding: "utf8", timeout: LINT_TIMEOUT_MS, maxBuffer: MAX_OUTPUT_BYTES,
     env: needsRunAsNode(exe) ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env,
   });
   let stdout: string;

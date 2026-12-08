@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { admitHeavy, HOST_HEAP_BUDGET_BYTES, REFUSAL_LOG_WINDOW_MS, resetHostHeapBudget, setHostHeapBudget, useHostHeapReader } from "./hostHeapBudget";
+import { admitHeavy, HOST_HEAP_BUDGET_BYTES, onHeapRefusal, REFUSAL_LOG_WINDOW_MS, resetHostHeapBudget, setHostHeapBudget, useHostHeapReader } from "./hostHeapBudget";
 import { clearJournal, journalTail } from "./knowledgeJournal";
 
 const MB = 1048576;
@@ -37,6 +37,38 @@ describe("admitHeavy", () => {
     now += REFUSAL_LOG_WINDOW_MS;
     admitHeavy("indexer.pass", deps);
     expect(journalTail(10).filter((l) => l.includes("heap-admission"))).toHaveLength(3);
+  });
+
+  it("regression: a refusal notifies the refusal listener once per window", () => {
+    let now = 1_000;
+    const deps = { readHeap: () => 2 * HOST_HEAP_BUDGET_BYTES, now: () => now };
+    const seen: unknown[] = [];
+    const stop = onHeapRefusal((r) => seen.push(r));
+    admitHeavy("indexer.pass", deps);
+    admitHeavy("indexer.pass", deps);
+    expect(seen).toEqual([{ op: "indexer.pass", usedBytes: 2 * HOST_HEAP_BUDGET_BYTES, budgetBytes: HOST_HEAP_BUDGET_BYTES, at: 1_000 }]);
+    now += REFUSAL_LOG_WINDOW_MS;
+    admitHeavy("indexer.pass", deps);
+    expect(seen).toHaveLength(2);
+    stop();
+    now += REFUSAL_LOG_WINDOW_MS;
+    admitHeavy("indexer.pass", deps);
+    expect(seen).toHaveLength(2);
+  });
+
+  it("regression: a throwing refusal listener does not change the admission result and is journaled", () => {
+    onHeapRefusal(() => { throw new Error("listener boom"); });
+    const result = admitHeavy("review.start", { readHeap: () => HOST_HEAP_BUDGET_BYTES + 1 });
+    expect(result).toEqual({ admitted: false, code: "host_memory_low", usedBytes: HOST_HEAP_BUDGET_BYTES + 1, budgetBytes: HOST_HEAP_BUDGET_BYTES });
+    expect(journalTail(10).some((l) => l.includes("heap-admission-listener-error") && l.includes("listener boom"))).toBe(true);
+  });
+
+  it("resetHostHeapBudget drops the refusal listeners", () => {
+    const seen: unknown[] = [];
+    onHeapRefusal((r) => seen.push(r));
+    resetHostHeapBudget();
+    admitHeavy("review.start", { readHeap: () => 2 * HOST_HEAP_BUDGET_BYTES });
+    expect(seen).toEqual([]);
   });
 
   it("journals nothing for an admitted operation", () => {

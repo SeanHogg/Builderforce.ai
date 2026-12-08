@@ -1901,5 +1901,6 @@
   "Use workspace #{0}": "Arbeitsbereich #{0} verwenden",
   "BuilderForce couldn't switch to workspace #{0} (the server didn't answer{1}). Retrying automatically.": "BuilderForce konnte nicht zu Arbeitsbereich #{0} wechseln (der Server hat nicht geantwortet{1}). Es wird automatisch erneut versucht.",
   "Your editor key can only act in its own workspace (#{0}). Sign in again to work in workspace #{1}.": "Dein Editor-Schlüssel kann nur in seinem eigenen Arbeitsbereich (#{0}) handeln. Melde dich erneut an, um in Arbeitsbereich #{1} zu arbeiten.",
-  "BuilderForce couldn't switch to workspace #{0} (unexpected answer{1}). Retrying automatically.": "BuilderForce konnte nicht zu Arbeitsbereich #{0} wechseln (unerwartete Antwort{1}). Es wird automatisch erneut versucht."
+  "BuilderForce couldn't switch to workspace #{0} (unexpected answer{1}). Retrying automatically.": "BuilderForce konnte nicht zu Arbeitsbereich #{0} wechseln (unerwartete Antwort{1}). Es wird automatisch erneut versucht.",
+  "The editor was low on memory, so a heap snapshot was saved to {0} for diagnosis.": "Dem Editor fehlte Arbeitsspeicher, daher wurde zur Diagnose ein Heap-Snapshot in {0} gespeichert."
 }

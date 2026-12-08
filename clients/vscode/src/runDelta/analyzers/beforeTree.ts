@@ -211,30 +211,44 @@ export async function materializeBeforeTree(
  * Where trees can live for the workspace `folders`: each folder itself plus its immediate child directories that hold a
  * `.git` entry (a nested repository; trees are made under the REPOSITORY root). Symlinks/junctions are never followed.
  */
-export async function candidateRoots(folders: readonly string[]): Promise<string[]> {
+export async function candidateRoots(folders: readonly string[], onError: SweepErrorSink = () => undefined): Promise<string[]> {
   const roots = new Set(folders);
   for (const folder of folders) {
-    const children = await fs.readdir(folder, { withFileTypes: true }).catch(() => []);
+    const children = await fs.readdir(folder, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") onError(error, folder); // a missing folder is not an error; anything else is reported
+      return [];
+    });
     for (const child of children) {
       if (!child.isDirectory() || child.isSymbolicLink()) continue; // a Dirent is one or the other; the link is never followed
       const at = path.join(folder, child.name);
-      if (await fs.lstat(path.join(at, ".git")).then(() => true, () => false)) roots.add(at);
+      const gitPath = path.join(at, ".git");
+      const isRepo = await fs.lstat(gitPath).then(() => true, (error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") onError(error, gitPath); // no `.git` = not a repository, not an error
+        return false;
+      });
+      if (isRepo) roots.add(at);
     }
   }
   return [...roots];
 }
 
+/** Receives a folder read failure the sweep cannot recover from (ENOENT is not one). */
+export type SweepErrorSink = (error: unknown, path: string) => void;
+
 /** At activation: before trees (and scratch folders) an earlier session left, older than an hour, removed links first. */
-export async function sweepOrphanedTrees(folders: readonly string[], now = Date.now()): Promise<void> {
+export async function sweepOrphanedTrees(folders: readonly string[], now = Date.now(), onError: SweepErrorSink = () => undefined): Promise<void> {
   // `bf-delta-` in the OS temp folder: scratch folders AND `copy`-mode trees ({@link COPY_PREFIX}).
-  const parents = [...(await candidateRoots(folders)).map((f) => ({ dir: path.join(f, ...TREE_PARENT), prefix: TREE_PREFIX })), { dir: tmpdir(), prefix: COPY_PREFIX }];
+  const parents = [...(await candidateRoots(folders, onError)).map((f) => ({ dir: path.join(f, ...TREE_PARENT), prefix: TREE_PREFIX })), { dir: tmpdir(), prefix: COPY_PREFIX }];
   for (const { dir, prefix } of parents) {
-    const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+    const entries = await fs.readdir(dir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") onError(error, dir); // no cache folder yet is the normal case
+      return [];
+    });
     for (const e of entries) {
       if (!e.isDirectory() || !e.name.startsWith(prefix)) continue;
       const p = path.join(dir, e.name);
       const age = now - (await fs.stat(p).then((s) => s.mtimeMs, () => now));
-      if (age > ORPHAN_AGE_MS) await removeTree(p).catch(() => undefined);
+      if (age > ORPHAN_AGE_MS) await removeTree(p).catch((error) => onError(error, p));
     }
   }
 }

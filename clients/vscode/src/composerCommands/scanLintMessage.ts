@@ -2,9 +2,9 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import type { LintFailure } from "./scanLint";
 
-/** The project folder as the person sees it: relative to the scanned workspace folder, "." for the folder itself. */
+/** The project folder as the person sees it: relative to the scanned workspace folder; the folder itself by its own name. */
 export function projectLabel(workspace: string, project: string): string {
-  return path.relative(workspace, project).split(path.sep).join("/") || ".";
+  return path.relative(workspace, project).split(path.sep).join("/") || path.basename(workspace) || ".";
 }
 
 /** The ONE place a lint failure becomes a sentence; every kind names the project it happened in. */

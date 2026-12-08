@@ -11,7 +11,7 @@ import type { AnalyzerResult, SideFacts } from "@builderforce/run-delta";
 import { computePrepared, preparedPorts, type PreparedDelta } from "../preparedPorts";
 import { cacheKeyOf, type AnalyzerCache } from "./analyzerCache";
 import { l3KeyOf } from "./l3Binding";
-import { ignoredFolders, materializeBeforeTree, sweepOrphanedTrees } from "./beforeTree";
+import { candidateRoots, ignoredFolders, materializeBeforeTree, sweepOrphanedTrees } from "./beforeTree";
 import { coverageAnalyzer } from "./coverageAnalyzer";
 import { searchPath, whichOnPath } from "../../process/programSearch";
 import { analyzeRepo } from "./repoAnalyzers";
@@ -285,6 +285,20 @@ describe("materializeBeforeTree", () => {
       expect(fs.readFileSync(path.join(real, "keep.txt"), "utf8")).toBe("keep");
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("regression: candidateRoots reports a non-ENOENT read failure and stays silent for a missing folder", async () => {
+    const parent = fs.mkdtempSync(path.join(os.tmpdir(), "bf-tree-"));
+    try {
+      const file = path.join(parent, "afile");
+      fs.writeFileSync(file, "x");
+      const reported: string[] = [];
+      // readdir of a FILE is ENOTDIR (not ENOENT): reported. A missing folder: not.
+      await candidateRoots([file, path.join(parent, "missing")], (_e, at) => reported.push(at));
+      expect(reported).toEqual([file]);
+    } finally {
+      fs.rmSync(parent, { recursive: true, force: true });
     }
   });
 

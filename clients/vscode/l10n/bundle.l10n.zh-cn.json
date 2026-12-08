@@ -1901,5 +1901,6 @@
   "Use workspace #{0}": "使用工作区 #{0}",
   "BuilderForce couldn't switch to workspace #{0} (the server didn't answer{1}). Retrying automatically.": "BuilderForce 无法切换到工作区 #{0}（服务器没有响应{1}）。将自动重试。",
   "Your editor key can only act in its own workspace (#{0}). Sign in again to work in workspace #{1}.": "您的编辑器密钥只能在其自身所属的工作区（#{0}）中操作。请重新登录以在工作区 #{1} 中工作。",
-  "BuilderForce couldn't switch to workspace #{0} (unexpected answer{1}). Retrying automatically.": "BuilderForce 无法切换到工作区 #{0}（收到意外响应{1}）。将自动重试。"
+  "BuilderForce couldn't switch to workspace #{0} (unexpected answer{1}). Retrying automatically.": "BuilderForce 无法切换到工作区 #{0}（收到意外响应{1}）。将自动重试。",
+  "The editor was low on memory, so a heap snapshot was saved to {0} for diagnosis.": "编辑器内存不足，因此已将堆快照保存到 {0} 以供诊断。"
 }

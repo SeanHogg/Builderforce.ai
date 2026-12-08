@@ -26,6 +26,15 @@ describe("pruneSnapshots", () => {
     expect((await readdir(dir)).sort()).toEqual(["b.heapsnapshot", "c.heapsnapshot", "d.heapsnapshot", "note.txt"]);
   });
 
+  it("regression: pruning the auto- prefix leaves host- files alone", async () => {
+    await seed("host-1.heapsnapshot", 1);
+    await seed("auto-1.heapsnapshot", 2);
+    await seed("auto-2.heapsnapshot", 3);
+    const removed = await pruneSnapshots(dir, 1, vi.fn(), "auto-");
+    expect(removed).toEqual([join(dir, "auto-1.heapsnapshot")]);
+    expect((await readdir(dir)).sort()).toEqual(["auto-2.heapsnapshot", "host-1.heapsnapshot"]);
+  });
+
   it("a folder that does not exist is nothing to prune (no error)", async () => {
     const onError = vi.fn();
     expect(await pruneSnapshots(join(dir, "missing"), 3, onError)).toEqual([]);

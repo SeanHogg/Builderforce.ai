@@ -61,7 +61,7 @@ it("regression: /scan does not lint .builderforce/cache", async () => {
 it("regression: every ESLint failure line names the project folder", async () => {
   state.lint.mockResolvedValue({ error: { kind: "missing" } });
   const reply = await run(false);
-  expect(reply).toMatchObject({ lines: expect.arrayContaining(["ESLint is not installed for ."]) });
+  expect(reply).toMatchObject({ lines: expect.arrayContaining(["ESLint is not installed for repo."]) });
 });
 
 it("regression: an untrusted folder never executes workspace checks", async () => {

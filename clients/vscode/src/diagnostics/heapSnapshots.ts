@@ -45,6 +45,10 @@ export function installNearLimitSnapshot(api: Pick<typeof v8, "setHeapSnapshotNe
 /** Snapshot files kept in the extension's own `heap/` folder: each is about as large as the heap it captured (hundreds of MB). */
 export const SNAPSHOTS_KEPT = 3;
 
+/** File-name prefix of an on-demand snapshot, and of the one written automatically when the heap gate refuses. */
+export const SNAPSHOT_PREFIX = "host-";
+export const AUTO_SNAPSHOT_PREFIX = "auto-";
+
 /**
  * Deletes the oldest `.heapsnapshot` files of `folder` past the newest `keep` (by modified time). A file that cannot be removed
  * is reported through `onError` and the rest are still tried; a folder that cannot be read is reported the same way.
@@ -53,7 +57,7 @@ export const SNAPSHOTS_KEPT = 3;
  * where Node puts it, outside this folder, so it is never pruned here, and it is itself best-effort: serialising a heap that is
  * about to run out of memory can take long and may fail or take the process down before the file is complete.
  */
-export async function pruneSnapshots(folder: string, keep: number, onError: (error: unknown) => void): Promise<string[]> {
+export async function pruneSnapshots(folder: string, keep: number, onError: (error: unknown) => void, prefix = ""): Promise<string[]> {
   let names: string[];
   try {
     names = await readdir(folder);
@@ -63,7 +67,7 @@ export async function pruneSnapshots(folder: string, keep: number, onError: (err
   }
   const dated: Array<{ path: string; at: number }> = [];
   for (const name of names) {
-    if (!name.endsWith(".heapsnapshot")) continue;
+    if (!name.endsWith(".heapsnapshot") || !name.startsWith(prefix)) continue;
     const path = join(folder, name);
     try { dated.push({ path, at: (await stat(path)).mtimeMs }); } catch (error) { onError(error); }
   }
@@ -81,11 +85,13 @@ export async function pruneSnapshots(folder: string, keep: number, onError: (err
  */
 export async function writeSnapshot(
   folder: string, now: () => Date = () => new Date(), api: Pick<typeof v8, "writeHeapSnapshot"> = v8, onPruneError: (error: unknown) => void = () => undefined,
+  prefix: string = SNAPSHOT_PREFIX,
 ): Promise<string> {
   await mkdir(folder, { recursive: true });
   const stamp = now().toISOString().replace(/[:.]/g, "-");
-  const path = api.writeHeapSnapshot(join(folder, `host-${stamp}.heapsnapshot`));
-  await pruneSnapshots(folder, SNAPSHOTS_KEPT, onPruneError);
+  const path = api.writeHeapSnapshot(join(folder, `${prefix}${stamp}.heapsnapshot`));
+  // Only this prefix is pruned, so automatic snapshots never evict manual ones (and the reverse).
+  await pruneSnapshots(folder, SNAPSHOTS_KEPT, onPruneError, prefix);
   return path;
 }
 
