@@ -918,6 +918,12 @@
   background: transparent;
 }
 .bf-tl__tool-group-list .bf-tl__tool-head { padding: 5px 0; }
+/* A `run.retry` line inside a turn's executions group: muted, wraps at any width (360px included). */
+.bf-tl__retry-line {
+  color: var(--bf-text-muted, #8a8a8a);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
 
 .bf-tl__tool {
   border: 1px solid var(--bf-border, rgba(128, 128, 128, 0.25));

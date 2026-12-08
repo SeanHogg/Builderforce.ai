@@ -61,6 +61,8 @@ export interface CanvasBrainRequestInput {
   prefetch?: PrefetchPort;
   /** Where the run's window fit learns a model's window - the web chat's `browserRunWindowSources`. */
   windowSources?: RunWindowSources;
+  /** The shared failover selector (`webPickFallbackModel`), exactly what the web chat passes: the delivery ladder's hand-off rungs need it. */
+  pickFallbackModel?: BrainRunRequest['pickFallbackModel'];
   runId?: RunRef;
   /** The canvas session timeline, as the run's persistence port. */
   runPersistence: BrainRunPersistence;
@@ -121,5 +123,6 @@ export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRu
     ...(input.evermind ? { evermind: input.evermind } : {}),
     ...(input.prefetch ? { prefetch: input.prefetch } : {}),
     ...(input.windowSources ? { windowSources: input.windowSources } : {}),
+    ...(input.pickFallbackModel ? { pickFallbackModel: input.pickFallbackModel } : {}),
   };
 }

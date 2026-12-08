@@ -3,7 +3,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { settings } from '../../infrastructure/database/schema';
 import type { UserId } from '../../domain/shared/types';
 import { getOrSetCached, invalidateCached, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
-import { MAX_FAILOVER_MODELS, cleanFailoverModelIds, isCloudOrder, type CloudOrder } from '@builderforce/model-catalog';
+import { cleanFailoverModelIds, isCloudOrder, type CloudOrder } from '@builderforce/model-catalog';
 
 export const BRAIN_EFFORTS = ['quick', 'balanced', 'thorough'] as const;
 export const BRAIN_MODEL_MODES = ['auto', 'byo_pool', 'model'] as const;
@@ -23,6 +23,8 @@ export interface AccountBrainPreferences {
   autoSelectOnFailover?: boolean;
   /** PRD 51 D3: the person's ordered failover list for a specifically picked model. */
   failoverModels?: string[];
+  /** PRD 51 D1: "Show execution steps" — one choice for the web chat, the Canvas and the VS Code extension. Absent = ON; only an explicit `false` is stored. */
+  showExecutionSteps?: boolean;
 }
 
 export const DEFAULT_ACCOUNT_BRAIN_PREFERENCES: AccountBrainPreferences = {
@@ -74,7 +76,8 @@ export function parseAccountBrainPreferences(input: unknown): AccountBrainPrefer
     ? selection.mode as AccountBrainModelMode
     : 'auto';
   const model = typeof selection.model === 'string' ? selection.model.trim().slice(0, 500) : '';
-  const failoverModels = cleanFailoverModelIds(body.failoverModels).slice(0, MAX_FAILOVER_MODELS);
+  // `cleanFailoverModelIds` bounds the list itself (MAX_FAILOVER_MODELS, one linear pass).
+  const failoverModels = cleanFailoverModelIds(body.failoverModels);
   return {
     effort,
     thinking: body.thinking === true,
@@ -85,6 +88,8 @@ export function parseAccountBrainPreferences(input: unknown): AccountBrainPrefer
     // Absent = the default (off, empty): the stored row only carries what the person set.
     ...(body.autoSelectOnFailover === true ? { autoSelectOnFailover: true } : {}),
     ...(failoverModels.length > 0 ? { failoverModels } : {}),
+    // Absent = ON (the default): the stored row only carries the person's explicit OFF.
+    ...(body.showExecutionSteps === false ? { showExecutionSteps: false } : {}),
   };
 }
 

@@ -21,10 +21,11 @@ import type { AttachmentDownload } from './attachments/types';
 import { useTranscriptScroll } from './timeline/useTranscriptScroll';
 import { TIMELINE_PAGE_SIZE, useRenderWindow } from './timeline/useRenderWindow';
 import { AssistantRow, UserRow } from './timeline/MessageRows';
-import { CompactedRow, LearnRow, MemoryAnswerRow, RecallRow, ReconcileRow, type TimelinePrefetch } from './timeline/MemoryRows';
-import { ActivityRow, ErrorRow, StreamingRow, ThinkingRow } from './timeline/StepRows';
+import { CompactedRow, MemoryAnswerRow, type TimelinePrefetch } from './timeline/MemoryRows';
+import { ActivityRow, ErrorRow, StreamingRow } from './timeline/StepRows';
 import { groupToolNodes } from './timeline/toolGroups';
 import { ToolGroupRow } from './timeline/ToolGroupRow';
+import { withoutExecutionNodes } from './timeline/executionNodes';
 
 // The public surface stays HERE: the labels and the rating type live beside the row
 // components that use them (`./timeline/*`), and are re-exported unchanged.
@@ -112,6 +113,12 @@ export interface BrainTimelineProps {
   /** Auto-scroll to the newest node while near the bottom (default true). */
   autoScroll?: boolean;
   /**
+   * The person's "Show execution steps" choice (default true, `useExecutionStepsPreference`). When true each turn's
+   * executions (thinking, tool calls, retries, memory steps) sit in ONE collapsed group above its reply; when false that
+   * group is not drawn at all. Diagnostics carry the steps either way.
+   */
+  showExecutionSteps?: boolean;
+  /**
    * A PreFetch answer's copy and chips (brain-ui `PrefetchAnswerChips`): the host's label
    * lookup for action names, and the handler that runs a chip's command. Omitted ⇒ the
    * answer row still names its action in English and offers no chips. Pass a stable object.
@@ -171,6 +178,7 @@ function BrainTimelineInner({
   onCreateFile,
   onAnswerQuestion,
   autoScroll = true,
+  showExecutionSteps = true,
   revealMessage = null,
   conversationKey,
   prefetch,
@@ -184,10 +192,12 @@ function BrainTimelineInner({
   // and trace, so they're memoized apart from the streaming text — which ticks on every
   // token and would otherwise re-map + re-sort the whole conversation each time.
   const settled = useMemo(() => buildSettledTimeline(messages, trace), [messages, trace]);
+  // "Show execution steps" off: the turns' execution group is not drawn at all (the steps stay in the trace and in diagnostics).
+  const shown = useMemo(() => (showExecutionSteps ? settled : withoutExecutionNodes(settled)), [settled, showExecutionSteps]);
   const nodes = useMemo(() => {
     const streaming = streamingNode(streamingText, isRunning);
-    return streaming ? [...settled, streaming] : settled;
-  }, [settled, streamingText, isRunning]);
+    return streaming ? [...shown, streaming] : shown;
+  }, [shown, streamingText, isRunning]);
   // The one reply (if any) whose text is stranded inside its own `<think>` block
   // because the run ENDED there. Derived over the whole node list — it is a fact about
   // the turn's position, not its content — so the assistant branch below can render
@@ -298,24 +308,17 @@ function BrainTimelineInner({
                   renderAfterMessage={renderAfterMessage}
                 />
               );
-            case 'thinking':
-              return <ThinkingRow key={node.key} node={node} labels={labels} />;
+            // Thinking, tool calls, retries and the recall / learn / reconcile steps are the group's (`groupToolNodes`).
             case 'toolGroup':
               return <ToolGroupRow key={node.key} group={node} labels={labels} />;
             case 'error':
               return <ErrorRow key={node.key} node={node} labels={labels} />;
-            case 'recall':
-              return <RecallRow key={node.key} node={node} labels={labels} />;
             case 'memoryAnswer':
               return <MemoryAnswerRow key={node.key} node={node} labels={labels} {...(prefetch ? { prefetch } : {})} />;
-            case 'learn':
-              return <LearnRow key={node.key} node={node} labels={labels} />;
             case 'activity':
               return <ActivityRow key={node.key} node={node} labels={labels} />;
             case 'modelMove':
               return <ModelMoveStep key={node.key} move={node.move} labels={labels} />;
-            case 'reconcile':
-              return <ReconcileRow key={node.key} node={node} labels={labels} />;
             case 'compacted':
               return <CompactedRow key={node.key} node={node} labels={labels} />;
             default:

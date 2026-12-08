@@ -114,6 +114,11 @@ describe('the local workspace toolset', () => {
     expect(isUnscopedMutationTool('edit_file')).toBe(false);
     expect(LOCAL_WORKSPACE_TOOLS.has('run_command')).toBe(true);
   });
+
+  it('regression: an agent team writes the manifest and briefs without naming them, so it is an unscoped mutation', () => {
+    expect(isUnscopedMutationTool('workspace_add_agent_team')).toBe(true);
+    expect(isUnscopedMutationTool('canvas_add_agent_team')).toBe(true);
+  });
 });
 
 describe('isRepoPublishTool', () => {

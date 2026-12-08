@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakeDb } from '../../../test/fakeDb';
-import { parseAccountBrainPreferences, setAccountBrainPreferences } from './accountBrainPreferences';
+import { getAccountBrainPreferences, parseAccountBrainPreferences, setAccountBrainPreferences } from './accountBrainPreferences';
 import type { Db } from '../../infrastructure/database/connection';
 import type { UserId } from '../../domain/shared/types';
 
@@ -16,6 +16,21 @@ describe('regression: PUT merges a partial body - an absent field keeps its stor
     expect(saved.effort).toBe('thorough');
     expect(saved.failoverModels).toEqual(['or/b']);
     expect(saved).not.toHaveProperty('autoSelectOnFailover');
+  });
+});
+
+describe('regression: the gateway reads autoSelectOnFailover through the cache and a PUT invalidates it (PRD 51 D3)', () => {
+  it('a save is visible to the very next read - the cached off value is not served after opting in', async () => {
+    const user = 'user-f-cache' as UserId;
+    const db = fakeDb([[], [], [], [{ value: { autoSelectOnFailover: true } }]]);
+    const before = await getAccountBrainPreferences(undefined, db as unknown as Db, 7, user);
+    expect(before.autoSelectOnFailover).toBeUndefined();
+    // Served from the cache: no second query.
+    await getAccountBrainPreferences(undefined, db as unknown as Db, 7, user);
+    expect(db.calls).toHaveLength(1);
+    await setAccountBrainPreferences(undefined, db as unknown as Db, 7, user, { autoSelectOnFailover: true });
+    const after = await getAccountBrainPreferences(undefined, db as unknown as Db, 7, user);
+    expect(after.autoSelectOnFailover).toBe(true);
   });
 });
 

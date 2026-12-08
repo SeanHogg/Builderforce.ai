@@ -7,7 +7,8 @@
  * Pure view: the host owns the value (`FailoverSettings`, one per-user preference read by
  * the web chat and the editor alike) and its localized copy.
  */
-import type { FailoverSettings } from '@seanhogg/builderforce-brain-embedded';
+import { useEffect, useRef } from 'react';
+import { MAX_FAILOVER_MODELS, type FailoverSettings } from '@seanhogg/builderforce-brain-embedded';
 import { nativeOptionStyle } from '../optionStyle';
 
 export interface FailoverLabels {
@@ -21,6 +22,8 @@ export interface FailoverLabels {
   listEmpty: string;
   /** The add-a-model control's accessible name / placeholder option. */
   addModel: string;
+  /** Shown in place of the add control once the list holds {@link MAX_FAILOVER_MODELS} models. */
+  listFull: string;
   moveUp: string;
   moveDown: string;
   remove: string;
@@ -32,6 +35,7 @@ export const DEFAULT_FAILOVER_LABELS: FailoverLabels = {
   listHeading: 'Failover models, in order',
   listEmpty: 'No failover models yet - the turn stops if your pick fails.',
   addModel: 'Add a failover model',
+  listFull: 'The failover list is full - remove a model to add another.',
   moveUp: 'Move up',
   moveDown: 'Move down',
   remove: 'Remove',
@@ -48,6 +52,8 @@ export interface PromptOptionsFailover {
   settings: FailoverSettings;
   onChange: (next: FailoverSettings) => void;
   labels?: Partial<FailoverLabels>;
+  /** Why the last change could not be saved (the host reverted it); shown under the control until the next change. */
+  error?: string | null;
 }
 
 export interface FailoverControlProps {
@@ -56,9 +62,21 @@ export interface FailoverControlProps {
   pickedModel?: string;
   /** Every model the person could add. The picked one and the ones already listed are left out here. */
   candidates: readonly FailoverCandidate[];
+  /** Take the keyboard focus (and scroll into view) once, when the host opened the menu to this control. */
+  focus?: boolean;
+  /** Called after `focus` was honoured, so the host stops asking. */
+  onFocused?: () => void;
 }
 
-export function FailoverControl({ failover, pickedModel, candidates }: FailoverControlProps) {
+export function FailoverControl({ failover, pickedModel, candidates, focus, onFocused }: FailoverControlProps) {
+  const switchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!focus) return;
+    const el = switchRef.current;
+    el?.focus();
+    el?.scrollIntoView?.({ block: 'nearest' });
+    onFocused?.();
+  }, [focus, onFocused]);
   const labels = { ...DEFAULT_FAILOVER_LABELS, ...failover.labels };
   const { settings, onChange } = failover;
   const list = settings.failoverModels;
@@ -72,10 +90,13 @@ export function FailoverControl({ failover, pickedModel, candidates }: FailoverC
   };
   const labelOf = (id: string) => candidates.find((c) => c.id === id)?.label ?? id;
   const addable = candidates.filter((c) => c.id !== pickedModel && !list.includes(c.id));
+  // The list is bounded (the stored preference keeps no more): stop offering adds at the limit and say why.
+  const full = list.length >= MAX_FAILOVER_MODELS;
   return (
     <div className="bf-pmenu__failover">
       <label className="bf-pmenu__failoverSwitch">
         <input
+          ref={switchRef}
           type="checkbox"
           role="switch"
           checked={settings.autoSelectOnFailover}
@@ -106,14 +127,17 @@ export function FailoverControl({ failover, pickedModel, candidates }: FailoverC
               className="bf-pmenu__search"
               aria-label={labels.addModel}
               value=""
-              onChange={(e) => { if (e.target.value) set({ failoverModels: [...list, e.target.value] }); }}
+              disabled={full}
+              onChange={(e) => { if (e.target.value && list.length < MAX_FAILOVER_MODELS) set({ failoverModels: [...list, e.target.value] }); }}
             >
               <option value="" style={nativeOptionStyle}>{labels.addModel}</option>
               {addable.map((c) => <option key={c.id} value={c.id} style={nativeOptionStyle}>{c.label}</option>)}
             </select>
           )}
+          {full && <span className="bf-pmenu__desc" role="status">{labels.listFull}</span>}
         </div>
       )}
+      {failover.error && <span className="bf-pmenu__desc" role="alert">{failover.error}</span>}
     </div>
   );
 }

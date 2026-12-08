@@ -11,6 +11,9 @@ describe("readFailureKind: a parked workspace", () => {
   it("editor_key_required park is a refusal", () => {
     expect(readFailureKind(parked("editor_key_required"))).toBe("refused");
   });
+  it("regression: a sign_in_required park is a refusal - a stale snapshot must not paper over an expired session", () => {
+    expect(readFailureKind(parked("sign_in_required"))).toBe("refused");
+  });
   it("an unexpected-answer park is other (strict)", () => {
     expect(readFailureKind(parked("invalid_response"))).toBe("other");
   });

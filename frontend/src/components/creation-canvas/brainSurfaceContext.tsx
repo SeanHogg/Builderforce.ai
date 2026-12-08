@@ -43,7 +43,8 @@ export interface BrainSurfaceContextValue {
   /** False while presenting, where nothing can reveal Brain — so nothing offers to. */
   canOpen: boolean;
   mode: BrainDockMode;
-  showExecutionDetail: boolean;
+  /** The person's ONE "Show execution steps" choice (`useExecutionStepsPreference`) - default ON. */
+  showExecutionSteps: boolean;
   running: boolean;
   /** Epoch ms the in-flight turn began, so every surface narrates the same phase. */
   runStartedAt: number | null;
@@ -80,7 +81,7 @@ export interface BrainSurfaceContextValue {
   /** Select the Brain Object and reveal the conversation, wherever it lives. */
   onOpen: (nodeId: string) => void;
   onModeChange: (mode: BrainDockMode) => void;
-  onExecutionDetailChange: (show: boolean) => void;
+  onShowExecutionStepsChange: (show: boolean) => void;
   onClose: () => void;
 }
 

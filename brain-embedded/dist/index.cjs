@@ -77,6 +77,7 @@ __export(src_exports, {
   DEFAULT_PERSONA: () => DEFAULT_PERSONA,
   DEFAULT_QUALITY_TOLERANCE: () => DEFAULT_QUALITY_TOLERANCE,
   DEFAULT_ROUTE_THRESHOLD: () => DEFAULT_ROUTE_THRESHOLD,
+  DEFAULT_SHOW_EXECUTION_STEPS: () => DEFAULT_SHOW_EXECUTION_STEPS,
   DEFAULT_TOOL_FAILURE_STREAK: () => DEFAULT_TOOL_FAILURE_STREAK,
   DEFAULT_TOOL_LIMIT: () => DEFAULT_TOOL_LIMIT,
   DEVICE_STRATEGIES: () => DEVICE_STRATEGIES,
@@ -86,6 +87,8 @@ __export(src_exports, {
   ENGINE_WORKER_FATAL: () => ENGINE_WORKER_FATAL,
   ENGINE_WORKER_IDLE_MS: () => ENGINE_WORKER_IDLE_MS,
   ENGINE_WORKER_INVALIDATE: () => ENGINE_WORKER_INVALIDATE,
+  EXECUTION_STEPS_STORAGE_KEY: () => EXECUTION_STEPS_STORAGE_KEY,
+  FAILOVER_DISABLED: () => FAILOVER_DISABLED,
   FAILURE_HARD_AT: () => FAILURE_HARD_AT,
   FAILURE_NUDGE_AT: () => FAILURE_NUDGE_AT,
   FILE_DELIVERY_RULE: () => FILE_DELIVERY_RULE,
@@ -297,6 +300,7 @@ __export(src_exports, {
   displayModelName: () => displayModelName,
   downloadBuiltInModel: () => downloadBuiltInModel,
   drainRunSteering: () => drainRunSteering2,
+  dropRun: () => dropRun,
   editorContextDirective: () => editorContextDirective,
   effortProfile: () => effortProfile,
   emptyStat: () => emptyStat,
@@ -436,6 +440,7 @@ __export(src_exports, {
   nextFallbackModel: () => nextFallbackModel,
   normalizeChatMode: () => normalizeChatMode,
   noteRunStep: () => noteRunStep,
+  numericChatId: () => numericChatId,
   observationFromExecution: () => observationFromExecution,
   observeStat: () => observeStat,
   observedTask: () => observedTask,
@@ -507,6 +512,7 @@ __export(src_exports, {
   ratedTurnTool: () => ratedTurnTool,
   readChatRunHistory: () => readChatRunHistory,
   readChatTicketLinks: () => readChatTicketLinks,
+  readStoredExecutionSteps: () => readStoredExecutionSteps,
   readWithIdleWatchdog: () => readWithIdleWatchdog,
   reasoningForRun: () => reasoningForRun,
   recordPublishRefusal: () => recordPublishRefusal,
@@ -521,6 +527,7 @@ __export(src_exports, {
   resolveFailoverPolicy: () => resolveFailoverPolicy,
   resolveRecipient: () => resolveRecipient,
   resolveRunConfirm: () => resolveRunConfirm,
+  resolveShowExecutionSteps: () => resolveShowExecutionSteps,
   restoreTurn: () => restoreTurn,
   resumeStateOf: () => resumeStateOf,
   retryOnConnectFailure: () => retryOnConnectFailure,
@@ -617,6 +624,7 @@ __export(src_exports, {
   useDraftIsEmpty: () => useDraftIsEmpty,
   useDraftSelector: () => useDraftSelector,
   useDraftText: () => useDraftText,
+  useExecutionStepsPreference: () => useExecutionStepsPreference,
   useMcpExtensions: () => useMcpExtensions,
   useOptionalBrainContext: () => useOptionalBrainContext,
   useQueuedTurns: () => useQueuedTurns,
@@ -640,7 +648,8 @@ __export(src_exports, {
   withRunUsage: () => withRunUsage,
   withUsageSurface: () => withUsageSurface,
   withWorkspaceMap: () => withWorkspaceMap,
-  workFiledNotStaffedVerdict: () => workFiledNotStaffedVerdict
+  workFiledNotStaffedVerdict: () => workFiledNotStaffedVerdict,
+  writeStoredExecutionSteps: () => writeStoredExecutionSteps
 });
 module.exports = __toCommonJS(src_exports);
 
@@ -649,6 +658,11 @@ var import_react = require("react");
 
 // src/chatError.ts
 var PROVIDER_AUTH_REQUIRED = "provider_auth_required";
+var FAILOVER_DISABLED = "FAILOVER_DISABLED";
+function markFailoverDisabled(err) {
+  if (err && typeof err === "object") err.failoverDisabled = true;
+  return err;
+}
 var CONTINUATION_TIMED_OUT = "continuation_timed_out";
 var NOT_SIGNED_IN = "not_signed_in";
 var NO_LOCAL_MODEL = "no_local_model";
@@ -726,7 +740,9 @@ var CARD_PROSE = /validated card|add a card|card on file/i;
 var UPGRADE_PROSE = /requires? a paid plan|upgrade to (pro|teams)|plan (token )?limit|not included in your plan/i;
 function chatErrorAction(err) {
   const message2 = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  if (err?.failoverDisabled === true) return { kind: "failover_off" };
   if (err instanceof BrainRequestError) {
+    if (err.code === FAILOVER_DISABLED) return { kind: "failover_off" };
     const base = { requiredPlan: err.requiredPlan, feature: err.feature };
     if (err.code === PROVIDER_AUTH_REQUIRED && err.provider) {
       return { kind: "provider_sign_in", provider: err.provider, label: err.providerLabel ?? err.provider };
@@ -2809,6 +2825,9 @@ function BrainProvider({
   }, [runtime.persistence]);
   return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BrainConfigContext.Provider, { value: runtime, children });
 }
+function useOptionalBrainConfig() {
+  return (0, import_react.useContext)(BrainConfigContext);
+}
 function useBrainConfig() {
   const ctx = (0, import_react.useContext)(BrainConfigContext);
   if (!ctx) throw new Error("useBrainConfig must be used within a BrainProvider");
@@ -4095,14 +4114,15 @@ var INFO_BY_ID = new Map(LLM_PROVIDER_INFO.map((p) => [p.id, p]));
 // ../packages/model-catalog/src/failoverModels.ts
 var MAX_FAILOVER_MODELS = 10;
 var MAX_MODEL_ID_LENGTH = 500;
-function cleanFailoverModelIds(value, exclude) {
+function cleanFailoverModelIds(value, exclude, limit = MAX_FAILOVER_MODELS) {
   if (!Array.isArray(value)) return [];
-  const out = [];
+  const seen = /* @__PURE__ */ new Set();
   for (const id of value) {
+    if (seen.size >= limit) break;
     const model = typeof id === "string" ? id.trim().slice(0, MAX_MODEL_ID_LENGTH) : "";
-    if (model && model !== exclude && !out.includes(model)) out.push(model);
+    if (model && model !== exclude) seen.add(model);
   }
-  return out;
+  return [...seen];
 }
 
 // ../packages/spend-contract/src/fold.ts
@@ -4302,6 +4322,11 @@ function slotKeyedRows(rows, find) {
     firstOf.set(key, index);
     return { kind: "new", row, key };
   });
+}
+
+// src/runStore/numericChatId.ts
+function numericChatId(key) {
+  return typeof key === "number" ? key : void 0;
 }
 
 // ../packages/creation-canvas-contract/src/canvasTools.ts
@@ -7990,21 +8015,32 @@ function createLocalBrainPersistence(options) {
       return summary ? { summary } : { error: options.summarizeFailed ?? options.summarizeUnavailable };
     },
     ...options.bindChat ? { bindChat: options.bindChat } : {},
-    getMessages: (chatId, limit) => options.store.read((tx) => chatMessagesInOrder(tx, options.deviceId, chatId, limit)),
+    // A string run key (a canvas session) names no local chat: it has no rows here.
+    getMessages: (key, limit) => {
+      const chatId = numericChatId(key);
+      return chatId === void 0 ? Promise.resolve([]) : options.store.read((tx) => chatMessagesInOrder(tx, options.deviceId, chatId, limit));
+    },
     /** Several chats' messages in ONE store read (one journal refresh), each through the chat index. */
     getMessagesForChats: (chatIds) => options.store.read((tx) => chatsMessagesInOrder(tx, options.deviceId, chatIds)),
     // Only a commit that touched THIS chat's message rows (or whose change is unknown) is
     // worth a reload: a step row in another chat, a usage row, a sync receipt is not.
-    subscribeMessages: (chatId, onChanged) => options.store.subscribe((change) => {
-      if (!change) {
-        onChanged();
-        return;
-      }
-      void touchesChatMessages(chatId, change).then((touched) => {
-        if (touched) onChanged();
-      }).catch(() => onChanged());
-    }),
-    async sendMessages(chatId, input) {
+    subscribeMessages: (key, onChanged) => {
+      const chatId = numericChatId(key);
+      if (chatId === void 0) return () => {
+      };
+      return options.store.subscribe((change) => {
+        if (!change) {
+          onChanged();
+          return;
+        }
+        void touchesChatMessages(chatId, change).then((touched) => {
+          if (touched) onChanged();
+        }).catch(() => onChanged());
+      });
+    },
+    async sendMessages(key, input) {
+      const chatId = numericChatId(key);
+      if (chatId === void 0) throw new Error(`No such local chat: ${key}`);
       return options.store.transact(async (tx) => {
         const chat = await chatFor(tx, chatId);
         const firstId = await nextId(tx);
@@ -8019,7 +8055,7 @@ function createLocalBrainPersistence(options) {
         const results = [];
         const added = [];
         const keys = [];
-        for (const slot of slotKeyedRows(input, (key) => known.get(key))) {
+        for (const slot of slotKeyedRows(input, (key2) => known.get(key2))) {
           if (slot.kind === "known") {
             results.push(structuredClone(slot.prior));
             continue;
@@ -8064,7 +8100,7 @@ function createLocalBrainPersistence(options) {
     },
     async setMessageFeedback(messageId, feedback, context) {
       return options.store.transact(async (tx) => {
-        const row = await messageRecordById(tx, options.deviceId, messageId, context?.chatId ?? void 0);
+        const row = await messageRecordById(tx, options.deviceId, messageId, typeof context?.chatId === "number" ? context.chatId : void 0);
         if (!row) return {};
         const metadata = JSON.parse(row.payload.message.metadata ?? "{}");
         metadata.feedback = feedback;
@@ -18815,7 +18851,7 @@ async function pickThenAuto(pinned, fallback, handlers, signal, pick3) {
     const reason = err instanceof Error ? err.message : String(err);
     const key = pick3.conversationKey !== void 0 ? { conversationKey: pick3.conversationKey } : {};
     const policy = pick3.local ? void 0 : pick3.policy;
-    if (policy?.mode === "none") throw err;
+    if (policy?.mode === "none") throw policy.unverified ? err : markFailoverDisabled(err);
     if (policy?.mode === "auto-select") {
       const via = pick3.viaModel;
       let last = err;
@@ -19745,6 +19781,9 @@ function workspaceParkSignal(park) {
   if (park.reason === "editor_key_required") {
     return `\u26A0\uFE0F Workspace #${park.tenantId} is PARKED: the editor key only acts in its own workspace (#${park.keyTenantId})${httpSuffix(park)}, so ${effect}. REMEDY: sign in again to work in #${park.tenantId}, or switch to workspace #${park.keyTenantId}.`;
   }
+  if (park.reason === "sign_in_required") {
+    return `\u26A0\uFE0F Workspace #${park.tenantId} is PARKED: the session was refused and could not be refreshed${httpSuffix(park)}, so ${effect}. It will NOT recover by itself. REMEDY: sign in again.`;
+  }
   const why = park.reason === "unreachable" ? "the server did not answer" : "the server answered with something that is not a workspace token";
   return `\u26A0\uFE0F Workspace #${park.tenantId} is PARKED: re-scoping the token to it failed (${why}${httpSuffix(park)}), so ${effect}. The host retries automatically; the base connection itself is not what failed. REMEDY: switch to workspace #${park.keyTenantId} until it answers.`;
 }
@@ -19773,6 +19812,10 @@ function isTransportFailure(err) {
 
 // ../packages/agent-run/src/runRetry.ts
 var MAX_INTERRUPTED_RETRIES = 2;
+var TRUNCATED_CONTINUE_DIRECTIVE = "Your last reply was cut off by the output limit. Continue exactly where it stopped, without repeating what you already wrote. If it is long, finish the part you were on and keep the rest short.";
+function continuesTruncated(facts, interruption) {
+  return interruption === "truncated" && (facts.retries ?? 0) <= MAX_INTERRUPTED_RETRIES;
+}
 function nextRetry(facts, interruption) {
   if (!interruption) {
     facts.retries = 0;
@@ -27592,6 +27635,10 @@ ${notice}` : notice };
       else await requeue2(pctx, ctx.step, turn.content, stalled2.note ?? "Continue: do the work, do not describe it.", kept, [], false);
       return { action: "continue" };
     }
+    if (!finalTurn && !run.watch.hasInterrupt?.() && run.hasStepAfter(ctx) && continuesTruncated(run.facts, run.facts.interruption)) {
+      await requeue2(pctx, ctx.step, turn.content, TRUNCATED_CONTINUE_DIRECTIVE);
+      return { action: "continue" };
+    }
     const owed = hooks.finish.settleBlock(pctx);
     if (owed) await emit(ports.events, { kind: "finish.blocked", step: ctx.step, reason: "review_verdict_missing", block: owed, detail: { ...policy.signoff } });
     const block = owed ?? hooks.subagents.backstop(pctx);
@@ -27997,7 +28044,7 @@ function usdBudget(usdCap, meter) {
     },
     afterTurn(usage) {
       const priced = usage?.pricedMc;
-      meter.add(priced);
+      meter.add(priced, usage);
       if (priced !== void 0 || unpricedSaid) return false;
       unpricedSaid = true;
       return true;
@@ -28096,6 +28143,8 @@ async function runAgent(input) {
     offered,
     tally,
     watch: portInterruptWatch(ports.steering),
+    // Mirrors the loop's own bounds (`stepCap` and `maxSteps` below): the next step runs only inside both.
+    hasStepAfter: (at2) => at2.step + 1 < (policy.budgets.steps ?? Number.POSITIVE_INFINITY) && at2.stepInCall + 1 < (input.maxSteps ?? Number.POSITIVE_INFINITY),
     turnContent: "",
     stopped: false,
     facts: { refused: false },
@@ -28591,7 +28640,7 @@ function modelInUse(selection, items, labels, effective, identity = DEFAULT_MODE
   return routed;
 }
 
-// src/chatDiagnostics.ts
+// src/chatDiagnosticsAccount.ts
 function classifyModelFunding(model, surface2) {
   if (!model) return "auto";
   if (model.startsWith(PROJECT_EVERMIND_MODEL_PREFIX)) return "evermind";
@@ -28599,10 +28648,6 @@ function classifyModelFunding(model, surface2) {
   if (byo?.vendor) return `byo:${byo.vendor}`;
   if ((surface2?.data ?? []).some((m) => m.id === model)) return "plan";
   return "premium";
-}
-function fmtProject(id, name) {
-  if (id == null) return "none";
-  return name ? `${name} (#${id})` : `#${id}`;
 }
 var METER_LABEL = {
   ai_credits: "AI credits",
@@ -28636,6 +28681,102 @@ function allowanceState(meter) {
   if (!meter || meter.unlimited) return "ok";
   if (meter.remaining <= 0) return "exhausted";
   return meter.percentUsed >= 80 ? "warn" : "ok";
+}
+function usd2(n2) {
+  return String.fromCharCode(36) + n2.toFixed(n2 >= 1 ? 2 : 4);
+}
+function formatChatSpend(spend) {
+  if (!spend?.spend) return null;
+  const s = spend.spend;
+  const saved = spend.saved;
+  const savedBit = saved && (saved.measuredUsd > 0 || saved.estimatedUsd > 0) ? ` \xB7 saved ${usd2(saved.measuredUsd)} measured / ${usd2(saved.estimatedUsd)} estimated (${saved.tokensSaved.toLocaleString("en-US")} tok)` : "";
+  const unpriced = s.unpricedTokens > 0 ? ` \xB7 ${s.unpricedTokens.toLocaleString("en-US")} tok unpriced` : "";
+  return `- This chat's cost: platform ${usd2(s.platformUsd)} \xB7 your key ${usd2(s.yourKeyUsd)} \xB7 total ${usd2(s.totalUsd)} \xB7 ${s.promptTokens.toLocaleString("en-US")} prompt + ${s.completionTokens.toLocaleString("en-US")} completion tok \xB7 ${s.requests} request(s)${unpriced}${savedBit}`;
+}
+
+// src/chatDiagnosticsRuns.ts
+var MAX_RUNS_LISTED = 10;
+function dispatcherGloss(submittedBy) {
+  if (submittedBy.startsWith("user:")) return "a human pressed Run";
+  if (submittedBy.startsWith("system:lane-auto")) return "board autonomy, not this conversation";
+  if (submittedBy.startsWith("system:coordinator")) return "the manager's coordination pass";
+  if (submittedBy.startsWith("manager:")) return "the manager";
+  if (submittedBy.includes("lane-approver")) return "a lane approver";
+  if (submittedBy.startsWith("system:auto-exec")) return autoExecGloss(submittedBy);
+  return "unrecognised dispatcher";
+}
+function autoExecGloss(submittedBy) {
+  const rest = submittedBy.slice("system:auto-exec".length).replace(/^:/, "");
+  const [kind, ...roleParts] = rest.split(":").filter(Boolean);
+  const role = roleParts.join(":");
+  if (kind === "producer") return role ? `board autonomy, producing as ${role}` : "board autonomy (auto-exec producer)";
+  if (kind === "reviewer") return role ? `board autonomy, reviewing as ${role}` : "board autonomy (auto-exec reviewer)";
+  return "board autonomy (auto-exec)";
+}
+function executorGloss(executor, sandbox) {
+  if (executor === "on-prem") return "on-prem machine (real shell, the machine's own clone)";
+  if (sandbox === "container") return "cloud, container sandbox (real shell + clone \u2014 can build, type-check and test)";
+  if (sandbox === "actions" || executor === "github_actions") return "cloud, GitHub Actions sandbox (the repo's own runner)";
+  if (sandbox === "none") return "cloud, NO sandbox (edits over the git API; cannot build or test)";
+  if (executor === "container") return "container (real shell + local clone \u2014 can build, type-check and test)";
+  if (executor === "durable") return "durable (serverless, NO shell \u2014 edits over the git API; cannot build or test)";
+  return "executor not recorded";
+}
+function runHasShell(run) {
+  if (run.sandbox) return run.sandbox !== "none";
+  if (run.executor === "durable") return false;
+  if (run.executor === "container" || run.executor === "on-prem" || run.executor === "github_actions") return true;
+  return null;
+}
+function shortTime(iso) {
+  if (!iso) return "\u2014";
+  return iso.length >= 16 ? `${iso.slice(0, 10)} ${iso.slice(11, 16)}` : iso;
+}
+function runHistoryLines(runs, sessionWork) {
+  if (!runs) {
+    return [`- Execution history: not gathered (this surface did not read the chat's runs \u2014 absent is NOT the same as "nothing ran")`];
+  }
+  if (runs.linkedRunnableTickets === 0 && runs.runs.length === 0) {
+    return ["- Execution history: this snapshot shows zero linked runnable tickets and zero runs. Recent local work and ticket links may appear separately in the trace."];
+  }
+  if (runs.runs.length === 0 && sessionWork > 0) {
+    return [
+      `- Execution history: self-served. The snapshot shows zero runs for ${runs.linkedRunnableTickets} linked runnable ticket(s). The trace records ${sessionWork} successful local work calls.`
+    ];
+  }
+  if (runs.runs.length === 0) {
+    return [
+      `- Execution history: ZERO runs against ${runs.linkedRunnableTickets} linked runnable ticket(s). No cloud agent has ever been dispatched for this chat \u2014 any code that changed was changed by the session itself.`
+    ];
+  }
+  const out = [];
+  out.push(
+    `- Execution history (${runs.runs.length} run(s) over ${runs.linkedRunnableTickets} linked runnable ticket(s), newest first) \xB7 started by: ${runs.dispatchers.map((dsp) => `${dsp} (${dispatcherGloss(dsp)})`).join(", ")}`
+  );
+  const executors = runs.executors ?? [];
+  if (executors.length > 0) {
+    out.push(`  - ran on: ${executors.map((e) => executorGloss(e)).join("; ")}`);
+  }
+  for (const run of runs.runs.slice(0, MAX_RUNS_LISTED)) {
+    const who = run.agentName?.trim() || run.agentRef || "no agent recorded";
+    const ticket = `#${run.taskId}${run.taskTitle ? ` "${run.taskTitle}"` : ""}`;
+    const produced = run.produced === true ? " \xB7 produced output" : run.produced === false ? " \xB7 produced NOTHING" : "";
+    const failed6 = run.errorMessage ? ` \xB7 ${run.errorMessage}` : "";
+    const where = run.hostName ? ` \xB7 on on-prem "${run.hostName}"` : run.executor ? ` \xB7 on ${run.executor}${run.sandbox ? ` (sandbox: ${run.sandbox})` : ""}` : " \xB7 on ? (executor not recorded)";
+    out.push(
+      `  - run #${run.executionId} \xB7 ${who} \xB7 ${ticket} \xB7 ${run.status}${produced}${where} \xB7 by ${run.submittedBy}${run.source ? ` via ${run.source}` : ""} \xB7 ${shortTime(run.createdAt)}${run.completedAt ? ` \u2192 ${shortTime(run.completedAt)}` : ""}${failed6}`
+    );
+  }
+  if (runs.runs.length > MAX_RUNS_LISTED) {
+    out.push(`  - \u2026and ${runs.runs.length - MAX_RUNS_LISTED} earlier run(s) not listed.`);
+  }
+  return out;
+}
+
+// src/chatDiagnosticsSignals.ts
+function fmtProject(id, name) {
+  if (id == null) return "none";
+  return name ? `${name} (#${id})` : `#${id}`;
 }
 var TASK_TERMINAL = /* @__PURE__ */ new Set(["done", "completed", "archived", "cancelled", "canceled"]);
 var CEREMONY_TERMINAL = /* @__PURE__ */ new Set(["completed", "done", "closed", "cancelled", "canceled", "archived"]);
@@ -28820,94 +28961,8 @@ function diagnosticsSignals(d) {
   }
   return out;
 }
-var MAX_RUNS_LISTED = 10;
-function dispatcherGloss(submittedBy) {
-  if (submittedBy.startsWith("user:")) return "a human pressed Run";
-  if (submittedBy.startsWith("system:lane-auto")) return "board autonomy, not this conversation";
-  if (submittedBy.startsWith("system:coordinator")) return "the manager's coordination pass";
-  if (submittedBy.startsWith("manager:")) return "the manager";
-  if (submittedBy.includes("lane-approver")) return "a lane approver";
-  if (submittedBy.startsWith("system:auto-exec")) return autoExecGloss(submittedBy);
-  return "unrecognised dispatcher";
-}
-function autoExecGloss(submittedBy) {
-  const rest = submittedBy.slice("system:auto-exec".length).replace(/^:/, "");
-  const [kind, ...roleParts] = rest.split(":").filter(Boolean);
-  const role = roleParts.join(":");
-  if (kind === "producer") return role ? `board autonomy, producing as ${role}` : "board autonomy (auto-exec producer)";
-  if (kind === "reviewer") return role ? `board autonomy, reviewing as ${role}` : "board autonomy (auto-exec reviewer)";
-  return "board autonomy (auto-exec)";
-}
-function executorGloss(executor, sandbox) {
-  if (executor === "on-prem") return "on-prem machine (real shell, the machine's own clone)";
-  if (sandbox === "container") return "cloud, container sandbox (real shell + clone \u2014 can build, type-check and test)";
-  if (sandbox === "actions" || executor === "github_actions") return "cloud, GitHub Actions sandbox (the repo's own runner)";
-  if (sandbox === "none") return "cloud, NO sandbox (edits over the git API; cannot build or test)";
-  if (executor === "container") return "container (real shell + local clone \u2014 can build, type-check and test)";
-  if (executor === "durable") return "durable (serverless, NO shell \u2014 edits over the git API; cannot build or test)";
-  return "executor not recorded";
-}
-function runHasShell(run) {
-  if (run.sandbox) return run.sandbox !== "none";
-  if (run.executor === "durable") return false;
-  if (run.executor === "container" || run.executor === "on-prem" || run.executor === "github_actions") return true;
-  return null;
-}
-function shortTime(iso) {
-  if (!iso) return "\u2014";
-  return iso.length >= 16 ? `${iso.slice(0, 10)} ${iso.slice(11, 16)}` : iso;
-}
-function runHistoryLines(runs, sessionWork) {
-  if (!runs) {
-    return [`- Execution history: not gathered (this surface did not read the chat's runs \u2014 absent is NOT the same as "nothing ran")`];
-  }
-  if (runs.linkedRunnableTickets === 0 && runs.runs.length === 0) {
-    return ["- Execution history: this snapshot shows zero linked runnable tickets and zero runs. Recent local work and ticket links may appear separately in the trace."];
-  }
-  if (runs.runs.length === 0 && sessionWork > 0) {
-    return [
-      `- Execution history: self-served. The snapshot shows zero runs for ${runs.linkedRunnableTickets} linked runnable ticket(s). The trace records ${sessionWork} successful local work calls.`
-    ];
-  }
-  if (runs.runs.length === 0) {
-    return [
-      `- Execution history: ZERO runs against ${runs.linkedRunnableTickets} linked runnable ticket(s). No cloud agent has ever been dispatched for this chat \u2014 any code that changed was changed by the session itself.`
-    ];
-  }
-  const out = [];
-  out.push(
-    `- Execution history (${runs.runs.length} run(s) over ${runs.linkedRunnableTickets} linked runnable ticket(s), newest first) \xB7 started by: ${runs.dispatchers.map((dsp) => `${dsp} (${dispatcherGloss(dsp)})`).join(", ")}`
-  );
-  const executors = runs.executors ?? [];
-  if (executors.length > 0) {
-    out.push(`  - ran on: ${executors.map((e) => executorGloss(e)).join("; ")}`);
-  }
-  for (const run of runs.runs.slice(0, MAX_RUNS_LISTED)) {
-    const who = run.agentName?.trim() || run.agentRef || "no agent recorded";
-    const ticket = `#${run.taskId}${run.taskTitle ? ` "${run.taskTitle}"` : ""}`;
-    const produced = run.produced === true ? " \xB7 produced output" : run.produced === false ? " \xB7 produced NOTHING" : "";
-    const failed6 = run.errorMessage ? ` \xB7 ${run.errorMessage}` : "";
-    const where = run.hostName ? ` \xB7 on on-prem "${run.hostName}"` : run.executor ? ` \xB7 on ${run.executor}${run.sandbox ? ` (sandbox: ${run.sandbox})` : ""}` : " \xB7 on ? (executor not recorded)";
-    out.push(
-      `  - run #${run.executionId} \xB7 ${who} \xB7 ${ticket} \xB7 ${run.status}${produced}${where} \xB7 by ${run.submittedBy}${run.source ? ` via ${run.source}` : ""} \xB7 ${shortTime(run.createdAt)}${run.completedAt ? ` \u2192 ${shortTime(run.completedAt)}` : ""}${failed6}`
-    );
-  }
-  if (runs.runs.length > MAX_RUNS_LISTED) {
-    out.push(`  - \u2026and ${runs.runs.length - MAX_RUNS_LISTED} earlier run(s) not listed.`);
-  }
-  return out;
-}
-function usd2(n2) {
-  return String.fromCharCode(36) + n2.toFixed(n2 >= 1 ? 2 : 4);
-}
-function formatChatSpend(spend) {
-  if (!spend?.spend) return null;
-  const s = spend.spend;
-  const saved = spend.saved;
-  const savedBit = saved && (saved.measuredUsd > 0 || saved.estimatedUsd > 0) ? ` \xB7 saved ${usd2(saved.measuredUsd)} measured / ${usd2(saved.estimatedUsd)} estimated (${saved.tokensSaved.toLocaleString("en-US")} tok)` : "";
-  const unpriced = s.unpricedTokens > 0 ? ` \xB7 ${s.unpricedTokens.toLocaleString("en-US")} tok unpriced` : "";
-  return `- This chat's cost: platform ${usd2(s.platformUsd)} \xB7 your key ${usd2(s.yourKeyUsd)} \xB7 total ${usd2(s.totalUsd)} \xB7 ${s.promptTokens.toLocaleString("en-US")} prompt + ${s.completionTokens.toLocaleString("en-US")} completion tok \xB7 ${s.requests} request(s)${unpriced}${savedBit}`;
-}
+
+// src/chatDiagnostics.ts
 var MAX_LISTED_LINKED_TICKETS = 10;
 function formatChatDiagnostics(d) {
   const lines = ["## Chat diagnostics"];
@@ -29074,7 +29129,7 @@ function parseFailoverSettings(input) {
 }
 function resolveFailoverPolicy(input) {
   const { settings } = input;
-  const pool = cleanIds(input.byoAccounts ?? []);
+  const pool = cleanIds(input.byoAccounts ?? [], null, Number.POSITIVE_INFINITY);
   if (input.routingMode === "byo_pool") {
     return pool.length > 1 && settings.autoSelectOnFailover ? { mode: "auto-select", candidates: pool, notify: true } : NONE3;
   }
@@ -33331,7 +33386,7 @@ function isMalformedToolCall(finishReason) {
 
 // src/run/canvasRequestConformance.ts
 var SURFACE_OWNED_KEYS = ["modelPort", "transport", "maxTurns", "maxIterations", "turnBudget", "budget", "maxRunBudgetUsd"];
-function canvasRequestViolations(request, shaping) {
+function canvasRequestViolations(request, shaping, failover) {
   const bad = [];
   if (request.entryPoint !== "canvas") bad.push(`entryPoint is ${String(request.entryPoint)}, expected 'canvas'`);
   if (typeof request.resolvedSystemPrompt !== "string" || request.resolvedSystemPrompt.trim() === "") bad.push("resolvedSystemPrompt is empty");
@@ -33343,6 +33398,11 @@ function canvasRequestViolations(request, shaping) {
   if (typeof request.reportRunRecord !== "function") bad.push("reportRunRecord (the uniform outcome row) is not set");
   if (typeof request.afterSettle !== "function") bad.push("afterSettle (the surface tail) is not set");
   if (!request.deliveryRungs) bad.push("deliveryRungs (surface data for the shared ladder) is not set");
+  if (failover) {
+    const expected = failoverPickFallback(failover.policy, { ...failover.strict ? { strict: true } : {}, internalNext: () => void 0 });
+    if (expected && typeof request.pickFallbackModel !== "function") bad.push("pickFallbackModel (the shared failover selector) is not set");
+    if (!expected && typeof request.pickFallbackModel === "function") bad.push("pickFallbackModel is set but the failover policy forbids it (a silent failover)");
+  }
   if (request.serverChatId !== null) bad.push("serverChatId must be null on a string-keyed canvas run");
   for (const key of SURFACE_OWNED_KEYS) {
     if (request[key] !== void 0) bad.push(`surface-owned field ${key} is set (the shared run owns it)`);
@@ -35032,6 +35092,11 @@ function midRunNotice(activity, capturedAtMs) {
   return `\u26A0 CAPTURED MID-RUN \u2014 the agent was STILL EXECUTING when this report was taken.${doing} Anything below that reads as "it never did X" may simply be work it had not reached yet; re-copy once the run settles to get a verdict on a finished run.`;
 }
 
+// src/runStore/runDriverFor.ts
+function driverFor(key) {
+  return typeof key === "number" ? getRunDriver() : null;
+}
+
 // src/runStore/turnPersistence.ts
 function provenanceMetadata(result, requested, base) {
   const model = result.resolvedModel;
@@ -35115,67 +35180,7 @@ function connectRetryStep(c, step) {
   };
 }
 
-// src/runStore/runControl.ts
-function driverFor(key) {
-  return typeof key === "number" ? getRunDriver() : null;
-}
-function resetBrainRunStore() {
-  cells.clear();
-  runStoreResetHooks();
-  forgetResolvedModels();
-}
-function subscribeRunStore(listener) {
-  storeListeners.add(listener);
-  return () => {
-    storeListeners.delete(listener);
-  };
-}
-function getGlobalRunState() {
-  const running = [];
-  const awaiting = [];
-  for (const [id, cell] of cells) {
-    if (typeof id !== "number") continue;
-    if (cell.pendingConfirm) awaiting.push(id);
-    else if (cell.running) running.push(id);
-    else if (cell.pendingQuestion) awaiting.push(id);
-  }
-  return { running, awaiting };
-}
-function subscribeRun(chatId, listener) {
-  const c = getCell(chatId);
-  c.listeners.add(listener);
-  return () => {
-    c.listeners.delete(listener);
-  };
-}
-function runAbortSignal(chatId) {
-  return cells.get(chatId)?.abort?.signal;
-}
-function appendRunMessage(chatId, msg) {
-  const c = cells.get(chatId);
-  if (!c) return;
-  recordAppended(c, msg);
-  emit2(c);
-}
-function getRunSnapshot(chatId) {
-  if (chatId == null) return EMPTY_SNAPSHOT;
-  return cells.get(chatId)?.snapshot ?? EMPTY_SNAPSHOT;
-}
-function isRunning(chatId) {
-  return chatId != null && (cells.get(chatId)?.running ?? false);
-}
-function isLive2(chatId) {
-  const c = chatId == null ? void 0 : cells.get(chatId);
-  return !!c && (c.running || c.claim !== null);
-}
-function getRunTrace(chatId) {
-  if (chatId == null) return [];
-  return cells.get(chatId)?.trace ?? [];
-}
-function getRunWorkflow(chatId) {
-  if (chatId == null) return [];
-  return cells.get(chatId)?.workflow ?? [];
-}
+// src/runStore/runStop.ts
 async function stopBeforeStart(runKey, chatId, persistence, still = () => true, runId) {
   const c = getCell(runKey);
   const step = { ts: nowIso(), category: "message", label: STOPPED_TURN_STEP, result: "Stopped by user before the run started." };
@@ -35188,7 +35193,8 @@ async function stopBeforeStart(runKey, chatId, persistence, still = () => true, 
       emit2(c);
     }
     return row;
-  } catch {
+  } catch (error) {
+    console.warn(`BuilderForce run store: the stopped-before-start row was not saved (${errorMessage(error)})`);
     return void 0;
   }
 }
@@ -35243,6 +35249,70 @@ function stopRun(chatId) {
   c.activity = null;
   c.turn = null;
   pushTrace(c, stopped.event);
+}
+
+// src/runStore/runControl.ts
+function resetBrainRunStore() {
+  cells.clear();
+  runStoreResetHooks();
+  forgetResolvedModels();
+}
+function dropRun(key) {
+  const cell = cells.get(key);
+  if (!cell || cell.running || cell.listeners.size > 0) return false;
+  return cells.delete(key);
+}
+function subscribeRunStore(listener) {
+  storeListeners.add(listener);
+  return () => {
+    storeListeners.delete(listener);
+  };
+}
+function getGlobalRunState() {
+  const running = [];
+  const awaiting = [];
+  for (const [id, cell] of cells) {
+    if (typeof id !== "number") continue;
+    if (cell.pendingConfirm) awaiting.push(id);
+    else if (cell.running) running.push(id);
+    else if (cell.pendingQuestion) awaiting.push(id);
+  }
+  return { running, awaiting };
+}
+function subscribeRun(chatId, listener) {
+  const c = getCell(chatId);
+  c.listeners.add(listener);
+  return () => {
+    c.listeners.delete(listener);
+  };
+}
+function runAbortSignal(chatId) {
+  return cells.get(chatId)?.abort?.signal;
+}
+function appendRunMessage(chatId, msg) {
+  const c = cells.get(chatId);
+  if (!c) return;
+  recordAppended(c, msg);
+  emit2(c);
+}
+function getRunSnapshot(chatId) {
+  if (chatId == null) return EMPTY_SNAPSHOT;
+  return cells.get(chatId)?.snapshot ?? EMPTY_SNAPSHOT;
+}
+function isRunning(chatId) {
+  return chatId != null && (cells.get(chatId)?.running ?? false);
+}
+function isLive2(chatId) {
+  const c = chatId == null ? void 0 : cells.get(chatId);
+  return !!c && (c.running || c.claim !== null);
+}
+function getRunTrace(chatId) {
+  if (chatId == null) return [];
+  return cells.get(chatId)?.trace ?? [];
+}
+function getRunWorkflow(chatId) {
+  if (chatId == null) return [];
+  return cells.get(chatId)?.workflow ?? [];
 }
 function clearRunError(chatId) {
   if (chatId == null) return;
@@ -36846,144 +36916,6 @@ async function listChatTickets(req, chatId, report3, scope) {
   return null;
 }
 
-// src/workflowDiagnostics.ts
-function workflowDiagnostics(events) {
-  return summarizeWorkflow(events.flatMap((event) => {
-    if (event.label !== "workflow.stage" && !event.label.startsWith("workflow.stage.")) return [];
-    const metric = workflowMetricOf(event.args);
-    return metric ? [metric] : [];
-  }));
-}
-function formatWorkflowDiagnostics(workflow) {
-  const row = (stage, s) => `| ${stage} | ${s.status} | ${s.attempts} | ${s.completed} | ${s.failed} | ${s.blocked} | ${s.cancelled} | ${s.running} | ${s.totalMs ?? "null"} | ${s.maxMs ?? "null"} | ${s.latestCounters ? JSON.stringify(s.latestCounters) : ""} |`;
-  return [
-    "",
-    "### `workflow.metrics`",
-    "",
-    `\`observedStages=${workflow.observedStages}/${workflow.totalStages}\``,
-    "",
-    "| stage | status | attempts | completed | failed | blocked | cancelled | running | totalMs | maxMs | latestCounters |",
-    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
-    ...workflow.stages.flatMap((s) => [row(s.stage, s), ...(s.operations ?? []).map((op) => row(`${s.stage}.${op.operation}`, op))])
-  ];
-}
-
-// src/modelReply.ts
-var import_working12 = require("@seanhogg/builderforce-memory/working");
-
-// src/chatActivity.ts
-var PHASES = ["started", "completed", "failed", "paused", "resumed", "cancelled"];
-function isPhase(v) {
-  return typeof v === "string" && PHASES.includes(v);
-}
-function str5(v) {
-  return typeof v === "string" && v.trim() ? v : void 0;
-}
-function parseChatActivity(msg) {
-  if (!msg.metadata) return null;
-  let meta;
-  try {
-    const parsed = JSON.parse(msg.metadata);
-    if (!parsed || typeof parsed !== "object") return null;
-    meta = parsed;
-  } catch {
-    return null;
-  }
-  const ticketKind = str5(meta.ticketKind) ?? "task";
-  const ticketRef = str5(meta.ticketRef) ?? "";
-  const agentName = str5(meta.agentName) ?? str5(meta.agentRef) ?? "";
-  if (meta.runMilestone != null && isPhase(meta.phase)) {
-    return {
-      kind: "milestone",
-      phase: meta.phase,
-      agentName,
-      ticketKind,
-      ticketRef,
-      executionId: typeof meta.executionId === "number" ? meta.executionId : null,
-      ...str5(meta.toStatus) ? { toStatus: str5(meta.toStatus) } : {},
-      ...str5(meta.note) ? { note: str5(meta.note) } : {},
-      ...str5(meta.question) ? { question: str5(meta.question) } : {}
-    };
-  }
-  if (meta.agentDispatch === true) {
-    return { kind: "dispatch", agentName, ticketKind, ticketRef };
-  }
-  return null;
-}
-function isActivityMessage(msg) {
-  return parseChatActivity(msg) !== null;
-}
-function activityMessageCount(messages) {
-  let n2 = 0;
-  for (const m of messages) if (isActivityMessage(m)) n2 += 1;
-  return n2;
-}
-var DEFAULT_CHAT_ACTIVITY_LABELS = {
-  milestoneStarted: "{agent} started working on {kind} #{ref}",
-  milestoneCompleted: "{agent} finished {kind} #{ref}",
-  milestoneCompletedWithLane: "{agent} finished {kind} #{ref} \u2014 moved to {lane}",
-  milestoneFailed: "{agent}\u2019s run on {kind} #{ref} failed",
-  milestonePaused: "{agent} paused on {kind} #{ref} \u2014 waiting on a human answer",
-  milestonePausedWithQuestion: "{agent} paused on {kind} #{ref} \u2014 needs an answer: {question}",
-  milestoneResumed: "{agent} resumed work on {kind} #{ref}",
-  milestoneCancelled: "{agent}\u2019s run on {kind} #{ref} was cancelled",
-  agentDispatched: "{agent} was assigned to {kind} #{ref}"
-};
-function activityIcon(activity) {
-  if (activity.kind === "dispatch") return "\u{1F464}";
-  switch (activity.phase) {
-    case "started":
-      return "\u25B6";
-    case "completed":
-      return "\u2713";
-    case "failed":
-      return "!";
-    case "paused":
-      return "?";
-    case "resumed":
-      return "\u25B6";
-    case "cancelled":
-      return "\u25A0";
-    default:
-      return "\u2022";
-  }
-}
-function activityTone(activity) {
-  if (activity.kind === "dispatch") return "neutral";
-  if (activity.phase === "completed") return "good";
-  if (activity.phase === "failed") return "bad";
-  if (activity.phase === "paused") return "waiting";
-  return "neutral";
-}
-function fill(template, values) {
-  return template.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? "");
-}
-function chatActivityText(activity, labels) {
-  const base = { agent: activity.agentName, kind: activity.ticketKind, ref: activity.ticketRef };
-  if (activity.kind === "dispatch") return fill(labels.agentDispatched, base);
-  switch (activity.phase) {
-    case "started":
-      return fill(labels.milestoneStarted, base);
-    case "completed":
-      return activity.toStatus ? fill(labels.milestoneCompletedWithLane, { ...base, lane: activity.toStatus }) : fill(labels.milestoneCompleted, base);
-    case "failed":
-      return fill(labels.milestoneFailed, base);
-    case "paused":
-      return activity.question ? fill(labels.milestonePausedWithQuestion, { ...base, question: activity.question }) : fill(labels.milestonePaused, base);
-    case "resumed":
-      return fill(labels.milestoneResumed, base);
-    case "cancelled":
-      return fill(labels.milestoneCancelled, base);
-    default:
-      return "";
-  }
-}
-
-// src/modelReply.ts
-function isModelReply(m) {
-  return m.role === "assistant" && !isStepMessage(m) && !(0, import_working12.isConsolidationMarker)(m) && !isActivityMessage(m) && !isStoppedBeforeStart(m) && !isComposerCommandMessage(m);
-}
-
 // src/persistedSteps.ts
 function stepSig(category, label, tsIso) {
   return `${category}|${label}|${tsIso ?? ""}`;
@@ -37139,7 +37071,12 @@ var UNSCOPED_MUTATION_TOOLS = /* @__PURE__ */ new Set([
   // Cleanup checks out the base branch and fast-forwards it, so every file in the
   // checkout can differ from what a read before it returned — the same reason the
   // three above are here.
-  "git_cleanup_merged"
+  "git_cleanup_merged",
+  // An agent team writes a manifest and the briefs under `agents/`, without naming them in its
+  // arguments: a read of the manifest before it is stale after it, so it forgets every cached
+  // answer. The Studio's twin is here for the same reason.
+  "workspace_add_agent_team",
+  "canvas_add_agent_team"
 ]);
 var PROJECT_MEMORY_TOOLS = /* @__PURE__ */ new Set(["recall_facts", "remember_fact"]);
 function isRepoPublishTool(name) {
@@ -37179,6 +37116,110 @@ function studioToolsIn(toolNames) {
 function memoryToolsIn(toolNames) {
   return toolNames.filter(isProjectMemoryTool);
 }
+
+// src/staffingSummary.ts
+function sessionWorkInTrace(events) {
+  let n2 = 0;
+  for (const ev of events) {
+    if (ev.category !== "tool" || ev.isError || isFailedToolResult(ev.result)) continue;
+    if (isCodeChangeTool(ev.label) || ev.label === "git_commit" || ev.label === "git_push") n2 += 1;
+  }
+  return n2;
+}
+function sessionShippedInTrace(events) {
+  const lastWrite = events.reduce((index, event, i) => event.category === "tool" && !event.isError && !isFailedToolResult(event.result) && (isCodeChangeTool(event.label) || event.label === "git_commit") ? i : index, -1);
+  return shippedToBaseBranch(events.slice(lastWrite + 1)) ? 1 : 0;
+}
+var DISPATCH_TOOL = /chats[._](dispatch_agent|execute_as_agent)|kanban[._](coordinate|materialize_work_items|assess_resource|assign_participant)|executions[._]submit|run[._-]?now/i;
+function isDispatchTool(label) {
+  return DISPATCH_TOOL.test(label);
+}
+var MAX_REFUSAL_CHARS = 180;
+function didDispatch(ev) {
+  if (ev.isError || isFailedToolResult(ev.result)) return false;
+  const r = toolResultRecord(ev.result);
+  if (!r) return true;
+  const autoRun = r.autoRun && typeof r.autoRun === "object" ? r.autoRun : null;
+  if (autoRun && typeof autoRun.dispatched === "boolean") return autoRun.dispatched;
+  if (typeof r.dispatched === "boolean") return r.dispatched;
+  return true;
+}
+function refusalMessage(ev) {
+  const r = toolResultRecord(ev.result);
+  const raw = r && typeof r.error === "string" && r.error || r && typeof r.detail === "string" && r.detail || (r && r.autoRun && typeof r.autoRun === "object" && typeof r.autoRun.detail === "string" ? String(r.autoRun.detail) : "") || (typeof ev.result === "string" ? ev.result : "") || (r ? JSON.stringify(r) : "") || "no reason given";
+  const flat = String(raw).replace(/\s+/g, " ").trim();
+  return flat.length > MAX_REFUSAL_CHARS ? `${flat.slice(0, MAX_REFUSAL_CHARS)}\u2026` : flat || "no reason given";
+}
+function asAgentOf(args) {
+  const a = args && typeof args === "object" ? args : null;
+  const v = a?.as_agent;
+  return typeof v === "string" ? v.trim() : "";
+}
+function staffingSummaryInTrace(events) {
+  let ticketsCreated = 0;
+  let filedLocally = 0;
+  let dispatchAttempts = 0;
+  let dispatched = 0;
+  const dispatchRefusals = [];
+  const personaSubagents = [];
+  for (const ev of events) {
+    if (ev.category !== "tool") continue;
+    if (isTicketWriteTool(ev.label) && !ev.isError && !isFailedToolResult(ev.result)) {
+      ticketsCreated += 1;
+      if (isLocalTicketCreateLabel(ev.label)) filedLocally += 1;
+    }
+    if (isDispatchTool(ev.label)) {
+      dispatchAttempts += 1;
+      if (didDispatch(ev)) dispatched += 1;
+      else dispatchRefusals.push({ label: ev.label, message: refusalMessage(ev) });
+    }
+    if (ev.label === "spawn_agent") {
+      const agent = asAgentOf(ev.args);
+      if (!agent) continue;
+      const args = ev.args;
+      const result = toolResultRecord(ev.result);
+      const label = typeof args?.label === "string" && args.label.trim() || typeof result?.label === "string" && result.label.trim() || (typeof args?.task === "string" ? args.task.trim().slice(0, 60) : "") || "delegated work";
+      personaSubagents.push({
+        agent,
+        label,
+        ok: !ev.isError && !isFailedToolResult(ev.result) && result?.ok !== false
+      });
+    }
+  }
+  const verdict = dispatched > 0 || personaSubagents.some((p) => p.ok) ? "staffed" : dispatchRefusals.length > 0 ? "staffing-refused" : ticketsCreated > 0 && filedLocally === ticketsCreated ? "filed-locally" : ticketsCreated > 0 ? sessionWorkInTrace(events) > 0 ? "self-served" : "filed-not-staffed" : "no-work-filed";
+  return { ticketsCreated, filedLocally, dispatchAttempts, dispatched, dispatchRefusals, personaSubagents, verdict };
+}
+function formatDispatchRefusals(refusals) {
+  const counts2 = /* @__PURE__ */ new Map();
+  for (const r of refusals) counts2.set(r.message, (counts2.get(r.message) ?? 0) + 1);
+  return [...counts2.entries()].map(([msg, n2]) => n2 > 1 ? `${msg} \xD7${n2}` : msg).join("; ");
+}
+function workFiledNotStaffedVerdict(s) {
+  const refused = s.dispatchRefusals.length ? ` (${s.dispatchRefusals.length} refused: ${formatDispatchRefusals(s.dispatchRefusals)})` : "";
+  return `Likely WORK FILED BUT NOT STAFFED \u2014 ${s.ticketsCreated} ticket(s) created, ${s.dispatched} dispatched${refused}. Nobody is running the work.`;
+}
+function formatStaffingSummary(s, opts) {
+  if (s.verdict === "no-work-filed" && s.dispatchAttempts === 0 && s.personaSubagents.length === 0) return [];
+  const refused = s.dispatchRefusals.length ? ` (${s.dispatchRefusals.length} refused: ${formatDispatchRefusals(s.dispatchRefusals)})` : "";
+  const work = opts?.sessionWork ?? 0;
+  const sessionDidIt = work > 0 && (s.verdict === "filed-not-staffed" || s.verdict === "staffing-refused" || s.verdict === "self-served");
+  const tail = sessionDidIt ? ` \u2014 the session performed local work (${work} successful edit, commit, or push calls)` : s.verdict === "self-served" ? " \u2014 self-served: the session itself changed the code; a cloud dispatch was not required" : s.verdict === "filed-not-staffed" ? " \u2014 the work was filed but nobody is running it" : s.verdict === "filed-locally" ? " \u2014 filed on this device; the work runs here, by the session and its local sub-agents, and the tickets sync to the account when sync is on" : s.verdict === "staffing-refused" ? " \u2014 every attempt to staff the work was refused, so nobody is running it" : "";
+  const lines = [
+    `Staffing: ${s.ticketsCreated} ticket(s) filed \xB7 ${s.dispatched} dispatched${refused} \xB7 ${s.personaSubagents.length} persona sub-agent(s)${tail}`
+  ];
+  if (s.personaSubagents.length) {
+    lines.push(
+      `Persona sub-agents: ${s.personaSubagents.map((p) => `${p.agent} \u2014 ${p.label}${p.ok ? "" : " (no answer)"}`).join("; ")}`
+    );
+  }
+  return lines;
+}
+
+// src/brainDiagnosticsText.ts
+var import_working13 = require("@seanhogg/builderforce-memory/working");
+
+// src/brainVerdict.ts
+var import_working12 = require("@seanhogg/builderforce-memory/working");
 
 // src/workItemBookkeeping.ts
 var WORK_ITEM_TOOL = /^(builtin_(tasks|tickets|kanban)_|ticket[-_.])/i;
@@ -37440,6 +37481,49 @@ function progressOf(events, editIntent, workItemsAsked) {
     toolMs,
     slowestStep
   };
+}
+
+// src/brainVerdict.ts
+var CONTEXT_PROMPT_PEAK = Math.round(import_working12.HISTORY_TOKEN_BUDGET * 1.5);
+var LARGE_LOSSY_RESULT_BYTES = 2e4;
+var VERDICT_RULES = [
+  ["run-in-progress", (s) => s.running],
+  ["workspace-parked", (s) => s.workspaceParked === true],
+  ["stopped", (s) => s.outcome === "stopped"],
+  ["memory-answered", (s) => s.memoryOnlyRun],
+  ["provider-failure", (s) => s.providerFailure],
+  ["spec-validation-incomplete", (s) => s.specValidationIncomplete === true],
+  ["spec-check-failed", (s) => s.specValidationFailed === true],
+  ["unanswered-question", (s) => s.outcome === "unanswered-question"],
+  ["no-tools-advertised", (s) => s.noToolsAdvertised],
+  ["tool-not-advertised", (s) => s.narratedUnadvertised],
+  ["tool-calls-not-emitted", (s) => s.announcedUnmadeToolCall],
+  ["answered-in-prose", (s) => s.answeredInProse],
+  ["no-progress", (s) => s.noProgress],
+  ["context-exhaustion", (s) => s.contextSignal && !s.degradationSignal],
+  ["model-degradation", (s) => s.degradationSignal && !s.contextSignal],
+  ["app-errors-unresolved", (s) => s.unresolvedAppFailures > 0],
+  ["work-filed-not-staffed", (s) => s.workFiledNotStaffed],
+  ["run-findings", (s) => (s.findingKinds?.length ?? 0) > 0],
+  ["healthy", (s) => s.healthy]
+];
+function decideLikelyCause(signals) {
+  return VERDICT_RULES.find(([, matches]) => matches(signals))?.[0] ?? "inconclusive";
+}
+var succeeded7 = (ev) => ev.category === "tool" && !ev.isError && !isFailedToolResult(ev.result);
+function recoveredFailuresInTrace(events) {
+  const lastOnTarget = /* @__PURE__ */ new Map();
+  for (const ev of events) if (ev.category === "tool") lastOnTarget.set(callTargetKey(ev), ev);
+  const recovered = /* @__PURE__ */ new Set();
+  for (const ev of events) {
+    if (!ev.isError || ev.category !== "tool") continue;
+    const last = lastOnTarget.get(callTargetKey(ev));
+    if (last && last !== ev && succeeded7(last)) recovered.add(ev);
+  }
+  return recovered;
+}
+function isHealthyRun(h) {
+  return h.errors === h.recoveredFailures && !h.loopExhausted && h.emptyOrLengthFinishes === 0 && !h.contextSignal && !h.announcedUnmadeToolCall && !h.answeredInProse && !h.noProgress && h.unresolvedAppFailures === 0 && h.didWork;
 }
 
 // src/runProgressReport.ts
@@ -37728,106 +37812,573 @@ function formatRoutingByRole(r) {
   return lines;
 }
 
-// src/staffingSummary.ts
-function sessionWorkInTrace(events) {
-  let n2 = 0;
-  for (const ev of events) {
-    if (ev.category !== "tool" || ev.isError || isFailedToolResult(ev.result)) continue;
-    if (isCodeChangeTool(ev.label) || ev.label === "git_commit" || ev.label === "git_push") n2 += 1;
+// src/toolResultBudget.ts
+var MAX_TOOL_RESULT_CHARS = DEFAULT_TOOL_OUTPUT_CHARS;
+var READ_FILE_RESULT_CHARS2 = READ_FILE_RESULT_CHARS;
+var READ_FILE_TOOL2 = READ_FILE_TOOL;
+function trimToolResult(tool, out, opts = {}) {
+  return shapeToolResult(tool, out, {
+    advisory: opts.advisory,
+    attachAdvisory: withAdvisory,
+    summarize: opts.summarize ?? isCostLeverOn(void 0, "c7_tool_output_policy", null),
+    ...opts.contextWindowTokens !== void 0 ? { contextWindowTokens: opts.contextWindowTokens } : {}
+  });
+}
+function requestedReadWindow2(out, start, end) {
+  return isReadFileResult(out) ? sliceReadFile(out, start, end) : out;
+}
+
+// src/workflowDiagnostics.ts
+function workflowDiagnostics(events) {
+  return summarizeWorkflow(events.flatMap((event) => {
+    if (event.label !== "workflow.stage" && !event.label.startsWith("workflow.stage.")) return [];
+    const metric = workflowMetricOf(event.args);
+    return metric ? [metric] : [];
+  }));
+}
+function formatWorkflowDiagnostics(workflow) {
+  const row = (stage, s) => `| ${stage} | ${s.status} | ${s.attempts} | ${s.completed} | ${s.failed} | ${s.blocked} | ${s.cancelled} | ${s.running} | ${s.totalMs ?? "null"} | ${s.maxMs ?? "null"} | ${s.latestCounters ? JSON.stringify(s.latestCounters) : ""} |`;
+  return [
+    "",
+    "### `workflow.metrics`",
+    "",
+    `\`observedStages=${workflow.observedStages}/${workflow.totalStages}\``,
+    "",
+    "| stage | status | attempts | completed | failed | blocked | cancelled | running | totalMs | maxMs | latestCounters |",
+    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+    ...workflow.stages.flatMap((s) => [row(s.stage, s), ...(s.operations ?? []).map((op) => row(`${s.stage}.${op.operation}`, op))])
+  ];
+}
+
+// src/providerFailureCause.ts
+var RETRY_LABELS = /* @__PURE__ */ new Set(["llm.stream_interrupted", "llm.transport_error", "loop.model_failover"]);
+var isFailedCompletion = (ev) => ev.label === "llm.complete" && (ev.isError === true || ev.category === "error");
+var argsOf3 = (ev) => ev.args && typeof ev.args === "object" ? ev.args : {};
+function providerFailureInTrace(events, messages = []) {
+  const slices = splitRuns(events, messages);
+  const run = slices[slices.length - 1]?.events ?? [];
+  const completions = run.map((ev, i) => ({ ev, i })).filter(({ ev }) => ev.label === "llm.complete");
+  const last = completions[completions.length - 1];
+  if (!last || !isFailedCompletion(last.ev)) return null;
+  const args = argsOf3(last.ev);
+  const failure = args.failure && typeof args.failure === "object" ? args.failure : void 0;
+  const previous = completions[completions.length - 2];
+  const since = run.slice(previous ? previous.i + 1 : 0, last.i);
+  const retried = since.some((ev) => RETRY_LABELS.has(ev.label));
+  const reprompted = since.some((ev) => ev.label.startsWith("loop.recover_"));
+  return {
+    model: typeof args.model === "string" && args.model ? args.model : "default",
+    message: typeof last.ev.result === "string" ? last.ev.result : String(last.ev.result ?? "unknown error"),
+    failoverTried: retried,
+    gateRepromptedNoTools: reprompted && failure?.toolCount === 0,
+    answerKept: run.slice(last.i + 1).some((ev) => ev.label === "loop.reprompt_failed_answer_kept")
+  };
+}
+function providerFailureVerdict(f) {
+  const failover = f.failoverTried ? "A failover to another model was tried and failed too." : "No failover to another model was tried.";
+  const gate = f.gateRepromptedNoTools ? " The request that failed came right after a delivery gate re-prompted the run: a delivery gate re-prompted a turn that offered no tools (the model was asked to act with nothing to act with)." : "";
+  const headline = f.answerKept ? `PROVIDER FAILURE on the re-prompt \u2014 the run kept the answer it had already given. The re-prompt's completion on ${f.model} failed (${f.message}) and was not recovered.` : `PROVIDER FAILURE \u2014 the run's last completion on ${f.model} failed (${f.message}) and was not recovered, and the run ended on the error.`;
+  return `${headline} ${failover}${gate} This is the provider's stream failing, not a tool the model was not offered: read the failed \`llm.complete\` step below.`;
+}
+
+// src/brainDiagnosticsText.ts
+var kb = formatBytes;
+function contextEvidence(d) {
+  const parts = [];
+  if (d.promptTokenPeak >= CONTEXT_PROMPT_PEAK) parts.push(`the prompt peaked at ${d.promptTokenPeak.toLocaleString("en-US")} tokens`);
+  if (d.truncatedToolResults > 0) parts.push(`${d.truncatedToolResults} tool result(s) were trimmed to the ${toolResultBudgetText()} tool-result budget (by design)`);
+  if (d.downgradeEvents > 0) parts.push(`${d.downgradeEvents} turn(s) were served by a smaller model than asked`);
+  if (parts.length === 0 && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${kb(d.largestToolResult.bytes)}`);
+  return parts.length ? parts.join("; ") : "context pressure without a single dominant signal";
+}
+function toolResultBudgetText() {
+  return `${Math.round(MAX_TOOL_RESULT_CHARS / 1e3)} KB`;
+}
+function contextPressureLine(d) {
+  if (!d.contextPressureOnly) return null;
+  const parts = [];
+  if (d.tokensMeasured && d.promptTokenPeak > 0) parts.push(`prompt peaked at ${d.promptTokenPeak.toLocaleString("en-US")} tokens`);
+  if (d.truncatedToolResults > 0) parts.push(`${d.truncatedToolResults} tool result(s) trimmed to the ${toolResultBudgetText()} budget by design`);
+  if (!parts.length && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${kb(d.largestToolResult.bytes)}`);
+  return `Context: pressure noted (${parts.join(", ")}) \u2014 no turn was cut short by it. The working transcript has a ${import_working13.HISTORY_TOKEN_BUDGET.toLocaleString("en-US")}-token budget.`;
+}
+function healthyVerdict(d) {
+  const recovered = d.recoveredFailures ?? 0;
+  const pressure = d.contextPressureOnly ? " Context pressure was observed without a turn being cut short." : "";
+  const failure = recovered > 0 ? `Completed \u2014 ${recovered} failed step(s) recovered. No unrecovered failure was recorded.` : "No failure signal was recorded.";
+  return failure + pressure;
+}
+function verdictText(d) {
+  const evermindAnswers = d.memoryAnswers?.filter((m) => m.source === "evermind") ?? [];
+  switch (d.likelyCause) {
+    case "run-in-progress":
+      return 'Run in progress \u2014 verdict pending. The capture was taken while the run was still executing, so no cause is named and no "nothing was changed" claim is made; copy the report again once the run settles.';
+    case "workspace-parked":
+      return 'WORKSPACE PARKED \u2014 the workspace this chat selected could not be acted in (re-scoping the token to it failed), so identity, the tool catalog and the policy gates were refused before they were sent and the run never reached a model. This is not a model, tool or connection fault: read the "Workspace tenant (selected)" line and the Signals entry in the Chat diagnostics block for the reason and the remedy. Switching models changes nothing.';
+    case "memory-answered":
+      return `ANSWERED FROM MEMORY \u2014 no model ran this turn. The reply was served by the memory-first short-circuit (${(d.memoryAnswers ?? []).map((m) => m.source === "evermind" ? `the project Evermind SSM${m.projectId != null ? ` of project #${m.projectId}` : ""}${m.version != null ? ` v${m.version}` : ""}` : m.source === "symbol-index" ? "the workspace symbol index" : m.source === "deterministic" ? `the deterministic workspace action ${m.actionId ?? ""}`.trim() : "the Q&A cache").join(", ")}), so zero turns, zero tokens and zero tool calls is EXPECTED, not a fault. ${evermindAnswers.length ? "The Evermind SSM cannot call tools and answers only from what it has learned, so it can neither fetch live data nor do work \u2014 if the reply was wrong, garbled or stale, that is the cause. Turn Memory off for this chat, or disable inference on that head." : (d.memoryAnswers ?? []).every((m) => m.source === "symbol-index") ? 'The request was only "where is X defined?" and the symbol index resolved every name, so the definitions were listed without a model; ask for anything more to reach the model.' : (d.memoryAnswers ?? []).every((m) => m.source === "symbol-index" || m.source === "deterministic") ? "A deterministic workspace action (the PreFetch gate) settled the request without a model; ask for anything more to reach the model." : "The reply is a replay of an earlier answer to the same question; ask a differently-worded question to reach the model."} Switching models changes nothing here.`;
+    case "provider-failure":
+      return d.providerFailure ? providerFailureVerdict(d.providerFailure) : "PROVIDER FAILURE \u2014 the run's last completion failed and was not recovered.";
+    case "spec-validation-incomplete":
+      return "PRD validation ended with unverified acceptance requirements.";
+    case "spec-check-failed":
+      return "One or more PRD acceptance checks exited with a failure.";
+    case "no-tools-advertised":
+      return 'NO TOOLS ADVERTISED \u2014 at least one turn was handed ZERO tool definitions, so it could not have emitted a call whatever it wanted to do. This is a catalog/config failure on our side, not a model fault: the gateway MCP catalog (`/llm/v1/mcp/tools`) failed to load, or no actions were registered for this surface. See the "Tools available to the model" line in the Chat diagnostics block for the fetch error. Switching models will not help.';
+    case "tool-not-advertised":
+      return `TOOL NOT ADVERTISED \u2014 a turn wrote out ${d.narratedUnadvertisedTools.map((n2) => `\`${n2}\``).join(", ")} as prose while that tool was NOT among the ones it was offered that turn. No model can emit a call for a function it was never given, so this is OUR per-turn tool selection dropping a tool the prompt asked for \u2014 not a model that "won't call tools". Fix the selection (pin the tool, or name it in the system prompt so it is force-included) rather than switching models.`;
+    case "tool-calls-not-emitted":
+      return 'TOOL CALLS NOT EMITTED \u2014 a turn NARRATED a tool call in prose ("I\'ll call the tool\u2026", a bare `builtin_\u2026` name) but the run recorded ZERO tool steps, so nothing executed and the answer never got its data. The tools WERE advertised and the agent loop only runs structured `tool_calls`, so this is a model/provider fault: the model is describing calls instead of emitting them. Try a different model.';
+    case "answered-in-prose":
+      return "ANSWERED IN PROSE \u2014 at least one turn was handed tool definitions but replied with text and ZERO tool calls, so nothing ran. The tools were advertised; the model described the work instead of doing it. This is a model/provider fault: try a different model, or pin one that emits structured calls.";
+    case "no-progress":
+      return (d.progress && runProgressVerdict(d.progress)) ?? "NO PROGRESS \u2014 the run repeated work without advancing.";
+    case "stopped":
+      return "The latest run stopped before normal settlement.";
+    case "unanswered-question":
+      return "The latest run ended without answering the question.";
+    case "run-findings":
+      return `The trace recorded these findings: ${d.findingKinds?.join(", ")}.`;
+    case "context-exhaustion":
+      return `Likely CONTEXT EXHAUSTION (case A) \u2014 ${contextEvidence(d)}.`;
+    case "model-degradation":
+      return "Likely MODEL DEGRADATION (case B) \u2014 an Evermind/SSM turn returned empty while tokens stayed low.";
+    case "app-errors-unresolved":
+      return `APP STILL BROKEN \u2014 every tool call succeeded, but the run's last diagnostics read still reported ${d.unresolvedAppFailures} build/runtime failure(s) in the app it was working on. The tools are fine; the app is not. Read that diagnostics result in the trace below for the error \u2014 if it points into a package CDN or the preview runtime rather than the project's own files, the fault is the platform's, and rewriting project files will not fix it.`;
+    case "work-filed-not-staffed":
+      return workFiledNotStaffedVerdict(d.staffing);
+    case "healthy":
+      return healthyVerdict(d);
+    case "inconclusive":
+      return "Inconclusive \u2014 not enough signal to separate context exhaustion from model degradation.";
+    default: {
+      const unhandled = d.likelyCause;
+      return `Unrecognised verdict: ${String(unhandled)}`;
+    }
   }
+}
+function formatBrainDiagnostics(d) {
+  const lines = ["--- Diagnostics ---", `Likely cause: ${verdictText(d)}`];
+  if (d.specValidation) {
+    const { completed, failed: failed6, pending, unverified } = d.specValidation;
+    lines.push(completed === 0 ? `PRD validation is unverified. No check completed. Background jobs still pending at settlement: ${pending}.` : `PRD validation recorded ${completed} completed check(s), including ${failed6} with a failing exit. Background jobs still pending at settlement: ${pending}.`);
+    if (unverified > 0) lines.push(`Declared acceptance checks still unverified: ${unverified}.`);
+  }
+  const scope = d.turnCoveragePartial ? " (this session)" : "";
+  lines.push(`Turns${scope}: ${d.turns} \xB7 Tool calls: ${d.toolCalls} \xB7 Errors: ${d.errors}${d.recoveredFailures ? ` (${d.recoveredFailures} recovered)` : ""}${d.loopExhausted ? " \xB7 LOOP EXHAUSTED" : ""}`);
+  if (d.tokensMeasured) {
+    lines.push(
+      `Tokens${scope}: prompt peak ${d.promptTokenPeak.toLocaleString()} \xB7 last-turn prompt ${d.lastPromptTokens.toLocaleString()} \xB7 completion total ${d.completionTokenTotal.toLocaleString()}`
+    );
+  } else {
+    lines.push("Tokens: not reported by the gateway for this run.");
+  }
+  if (d.turnCoveragePartial) {
+    lines.push(
+      "Coverage: tool steps were recovered from this chat's durable history, but its earlier TURNS predate durable turn records \u2014 so the turn and token counts above describe only the current session, not the whole conversation. Send a new turn to capture a fully-measured run."
+    );
+  }
+  lines.push(
+    `Tool results: ${kb(d.toolResultBytes)} total${d.largestToolResult ? ` \xB7 largest ${d.largestToolResult.label} (${kb(d.largestToolResult.bytes)})` : ""}${d.truncatedToolResults ? ` \xB7 ${d.truncatedToolResults} trimmed to the ${toolResultBudgetText()} per-result budget (by design)` : ""}${d.pagedReadWindows ? ` \xB7 ${d.pagedReadWindows} read_file window(s) paged (continued by offset, not lost)` : ""}`
+  );
+  const pressure = contextPressureLine(d);
+  if (pressure) lines.push(pressure);
+  lines.push(...d.progress ? formatRunProgress(d.progress, { running: d.running }) : []);
+  if (d.memoryUsage) lines.push(formatMemoryUsage(d.memoryUsage));
+  lines.push(...d.staffing ? formatStaffingSummary(d.staffing, { sessionWork: d.sessionWork }) : []);
+  if (d.errorSteps?.length) {
+    for (const e of d.errorSteps) {
+      lines.push(
+        `Failed step: ${e.label}${e.model ? ` on ${e.model}` : ""}${e.recovered ? " (recovered by a later successful retry)" : ""} \u2014 ${e.message}` + (e.requiredRole || e.callerRole ? ` \u2014 requires ${e.requiredRole ?? "unknown"}, caller is ${e.callerRole ?? "unknown"}${e.remediation ? `; ${e.remediation}` : ""}` : "")
+      );
+      if (e.failure) lines.push(`  ${describeStreamFailure(e.failure)}`);
+    }
+    if (d.errors > d.errorSteps.length) lines.push(`(+${d.errors - d.errorSteps.length} earlier failure(s) not listed)`);
+  }
+  if (d.advertisedToolsLastTurn != null) {
+    const range = d.advertisedToolsMin != null && d.advertisedToolsMin !== d.advertisedToolsLastTurn ? `${d.advertisedToolsMin}\u2013${d.advertisedToolsLastTurn}` : `${d.advertisedToolsLastTurn}`;
+    lines.push(
+      `Tools advertised per turn: ${range}${d.catalogTools ? ` (of ${d.catalogTools} in the catalog)` : ""}${d.advertisedToolsMin === 0 ? " \xB7 \u26A0 a turn was offered NONE" : ""}`
+    );
+  } else {
+    lines.push("Tools advertised per turn: not recorded (this run predates per-turn tool accounting).");
+  }
+  if (d.narratedUnadvertisedTools.length) {
+    lines.push(`Narrated but never advertised: ${d.narratedUnadvertisedTools.join(", ")} \u2014 the model was told to call a tool it was not given.`);
+  }
+  if (d.stallRecoveries > 0 || d.modelFailovers > 0 || d.stallUnrecovered) {
+    lines.push(
+      `Stall handling: ${d.stallRecoveries} re-prompt(s) \xB7 ${d.modelFailovers} model failover(s)${d.stallUnrecovered ? " \xB7 GAVE UP (the stall survived every attempt)" : d.stallRecovered ? " \xB7 recovered" : " \xB7 NOT recovered (no tool ran after the last re-prompt \u2014 the run ended on a turn the stall detector accepted as an answer)"}`
+    );
+  }
+  if (d.streamRetries?.length) {
+    lines.push(`Stream retries: ${d.streamRetries.length} \u2014 ${d.streamRetries.join(", ")} broke mid-turn and the turn was retried on another model (one retry per turn).`);
+  }
+  lines.push(...formatModelScorecard(d.modelScores ?? []));
+  lines.push(...formatRoutingByRole(d.routing));
+  lines.push(...formatModelTurnLog(d.modelTurns ?? []));
+  if (d.downgradeEvents > 0) lines.push(`Model downgrades: ${d.downgradeEvents} turn(s) answered by a different model than requested (gateway failover).`);
+  if (d.emptyOrLengthFinishes > 0) lines.push(`Degenerate turns: ${d.emptyOrLengthFinishes} ended on \`length\` or returned empty text.`);
+  if (d.evermindUsed.length) lines.push(`Evermind/SSM answered: ${d.evermindUsed.join(", ")}`);
+  if (d.memoryAnswers?.length) {
+    lines.push(
+      `Answered from memory (LLM skipped): ${d.memoryAnswers.length} turn(s) \u2014 ` + d.memoryAnswers.map((m) => m.source === "evermind" ? `Evermind SSM${m.projectId != null ? ` (project #${m.projectId}` : ""}${m.version != null ? `${m.projectId != null ? ", " : " ("}v${m.version}` : ""}${m.projectId != null || m.version != null ? ")" : ""}` : m.source === "symbol-index" ? "symbol index" : m.source === "deterministic" ? `workspace action ${m.actionId ?? ""}`.trim() : "Q&A cache").join(", ")
+    );
+  }
+  if (d.workflow) lines.push(...formatWorkflowDiagnostics(d.workflow));
+  return lines;
+}
+
+// src/modelReply.ts
+var import_working14 = require("@seanhogg/builderforce-memory/working");
+
+// src/chatActivity.ts
+var PHASES = ["started", "completed", "failed", "paused", "resumed", "cancelled"];
+function isPhase(v) {
+  return typeof v === "string" && PHASES.includes(v);
+}
+function str5(v) {
+  return typeof v === "string" && v.trim() ? v : void 0;
+}
+function parseChatActivity(msg) {
+  if (!msg.metadata) return null;
+  let meta;
+  try {
+    const parsed = JSON.parse(msg.metadata);
+    if (!parsed || typeof parsed !== "object") return null;
+    meta = parsed;
+  } catch {
+    return null;
+  }
+  const ticketKind = str5(meta.ticketKind) ?? "task";
+  const ticketRef = str5(meta.ticketRef) ?? "";
+  const agentName = str5(meta.agentName) ?? str5(meta.agentRef) ?? "";
+  if (meta.runMilestone != null && isPhase(meta.phase)) {
+    return {
+      kind: "milestone",
+      phase: meta.phase,
+      agentName,
+      ticketKind,
+      ticketRef,
+      executionId: typeof meta.executionId === "number" ? meta.executionId : null,
+      ...str5(meta.toStatus) ? { toStatus: str5(meta.toStatus) } : {},
+      ...str5(meta.note) ? { note: str5(meta.note) } : {},
+      ...str5(meta.question) ? { question: str5(meta.question) } : {}
+    };
+  }
+  if (meta.agentDispatch === true) {
+    return { kind: "dispatch", agentName, ticketKind, ticketRef };
+  }
+  return null;
+}
+function isActivityMessage(msg) {
+  return parseChatActivity(msg) !== null;
+}
+function activityMessageCount(messages) {
+  let n2 = 0;
+  for (const m of messages) if (isActivityMessage(m)) n2 += 1;
   return n2;
 }
-function sessionShippedInTrace(events) {
-  const lastWrite = events.reduce((index, event, i) => event.category === "tool" && !event.isError && !isFailedToolResult(event.result) && (isCodeChangeTool(event.label) || event.label === "git_commit") ? i : index, -1);
-  return shippedToBaseBranch(events.slice(lastWrite + 1)) ? 1 : 0;
+var DEFAULT_CHAT_ACTIVITY_LABELS = {
+  milestoneStarted: "{agent} started working on {kind} #{ref}",
+  milestoneCompleted: "{agent} finished {kind} #{ref}",
+  milestoneCompletedWithLane: "{agent} finished {kind} #{ref} \u2014 moved to {lane}",
+  milestoneFailed: "{agent}\u2019s run on {kind} #{ref} failed",
+  milestonePaused: "{agent} paused on {kind} #{ref} \u2014 waiting on a human answer",
+  milestonePausedWithQuestion: "{agent} paused on {kind} #{ref} \u2014 needs an answer: {question}",
+  milestoneResumed: "{agent} resumed work on {kind} #{ref}",
+  milestoneCancelled: "{agent}\u2019s run on {kind} #{ref} was cancelled",
+  agentDispatched: "{agent} was assigned to {kind} #{ref}"
+};
+function activityIcon(activity) {
+  if (activity.kind === "dispatch") return "\u{1F464}";
+  switch (activity.phase) {
+    case "started":
+      return "\u25B6";
+    case "completed":
+      return "\u2713";
+    case "failed":
+      return "!";
+    case "paused":
+      return "?";
+    case "resumed":
+      return "\u25B6";
+    case "cancelled":
+      return "\u25A0";
+    default:
+      return "\u2022";
+  }
 }
-var DISPATCH_TOOL = /chats[._](dispatch_agent|execute_as_agent)|kanban[._](coordinate|materialize_work_items|assess_resource|assign_participant)|executions[._]submit|run[._-]?now/i;
-function isDispatchTool(label) {
-  return DISPATCH_TOOL.test(label);
+function activityTone(activity) {
+  if (activity.kind === "dispatch") return "neutral";
+  if (activity.phase === "completed") return "good";
+  if (activity.phase === "failed") return "bad";
+  if (activity.phase === "paused") return "waiting";
+  return "neutral";
 }
-var MAX_REFUSAL_CHARS = 180;
-function didDispatch(ev) {
-  if (ev.isError || isFailedToolResult(ev.result)) return false;
-  const r = toolResultRecord(ev.result);
-  if (!r) return true;
-  const autoRun = r.autoRun && typeof r.autoRun === "object" ? r.autoRun : null;
-  if (autoRun && typeof autoRun.dispatched === "boolean") return autoRun.dispatched;
-  if (typeof r.dispatched === "boolean") return r.dispatched;
-  return true;
+function fill(template, values) {
+  return template.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? "");
 }
-function refusalMessage(ev) {
-  const r = toolResultRecord(ev.result);
-  const raw = r && typeof r.error === "string" && r.error || r && typeof r.detail === "string" && r.detail || (r && r.autoRun && typeof r.autoRun === "object" && typeof r.autoRun.detail === "string" ? String(r.autoRun.detail) : "") || (typeof ev.result === "string" ? ev.result : "") || (r ? JSON.stringify(r) : "") || "no reason given";
-  const flat = String(raw).replace(/\s+/g, " ").trim();
-  return flat.length > MAX_REFUSAL_CHARS ? `${flat.slice(0, MAX_REFUSAL_CHARS)}\u2026` : flat || "no reason given";
+function chatActivityText(activity, labels) {
+  const base = { agent: activity.agentName, kind: activity.ticketKind, ref: activity.ticketRef };
+  if (activity.kind === "dispatch") return fill(labels.agentDispatched, base);
+  switch (activity.phase) {
+    case "started":
+      return fill(labels.milestoneStarted, base);
+    case "completed":
+      return activity.toStatus ? fill(labels.milestoneCompletedWithLane, { ...base, lane: activity.toStatus }) : fill(labels.milestoneCompleted, base);
+    case "failed":
+      return fill(labels.milestoneFailed, base);
+    case "paused":
+      return activity.question ? fill(labels.milestonePausedWithQuestion, { ...base, question: activity.question }) : fill(labels.milestonePaused, base);
+    case "resumed":
+      return fill(labels.milestoneResumed, base);
+    case "cancelled":
+      return fill(labels.milestoneCancelled, base);
+    default:
+      return "";
+  }
 }
-function asAgentOf(args) {
-  const a = args && typeof args === "object" ? args : null;
-  const v = a?.as_agent;
-  return typeof v === "string" ? v.trim() : "";
+
+// src/modelReply.ts
+function isModelReply(m) {
+  return m.role === "assistant" && !isStepMessage(m) && !(0, import_working14.isConsolidationMarker)(m) && !isActivityMessage(m) && !isStoppedBeforeStart(m) && !isComposerCommandMessage(m);
 }
-function staffingSummaryInTrace(events) {
-  let ticketsCreated = 0;
-  let filedLocally = 0;
-  let dispatchAttempts = 0;
-  let dispatched = 0;
-  const dispatchRefusals = [];
-  const personaSubagents = [];
+
+// src/brainClaimDetectors.ts
+var FILE_WRITE_TOOL = /(attachments|files?|project_files)[._](write|save|update)/i;
+function isFileWriteTool(label) {
+  return isCodeChangeTool(label) || FILE_WRITE_TOOL.test(label);
+}
+var UNBACKED_WRITE_CLAIM_NOTICE = "\u26A0 UNBACKED WRITE CLAIM \u2014 an assistant turn claimed it saved/updated a file, but no file-write tool (write_file / edit_file / attachments.write / project_files.save) succeeded in this run. The file was NOT modified.";
+var UNBACKED_TICKET_CLAIM_NOTICE = "\u26A0 UNBACKED TICKET CLAIM \u2014 an assistant turn claimed it created/filed/linked a ticket or gap, but no create/link tool (tasks.create / chats.link_ticket / tickets.from_delta) succeeded in this run. Nothing was filed or linked to the chat.";
+var FILE_SAVE_CLAIM = /\b(saved|updated|wrote|written|edited|persisted|added)\b[^.!?\n]*\b(file|attachment|roadmap|document|upload|\.md|\.csv|\.txt|\.json)\b/i;
+var TICKET_CLAIM = /\b(created|filed|opened|logged|added|linked|tracked)\b[^.!?\n]*\b(ticket|task|gap|epic|issue|objective|bug|card|board)\b/i;
+function detectUnbackedWriteClaim(events, messages) {
+  const wroteOk = events.some(
+    (e) => e.category === "tool" && isFileWriteTool(e.label) && !e.isError && !isFailedToolResult(e.result)
+  );
+  if (wroteOk) return false;
+  return messages.some((m) => isModelReply(m) && typeof m.content === "string" && FILE_SAVE_CLAIM.test(m.content));
+}
+function detectUnbackedTicketClaim(events, messages) {
+  const filedOk = events.some(
+    (e) => e.category === "tool" && isTicketWriteTool(e.label) && !e.isError && !isFailedToolResult(e.result)
+  );
+  if (filedOk) return false;
+  return messages.some((m) => isModelReply(m) && typeof m.content === "string" && TICKET_CLAIM.test(m.content));
+}
+function detectAnnouncedButUnmadeToolCall(events, messages) {
+  if (events.some((e) => e.category === "tool")) return false;
+  return messages.some(
+    (m) => isModelReply(m) && typeof m.content === "string" && announcesUntakenAction(m.content)
+  );
+}
+
+// src/brainTraceReaders.ts
+var LOOP_STEP = {
+  recovery: "loop.recover_announced_tool_call",
+  failover: "loop.model_failover",
+  unrecovered: "loop.stall_unrecovered"
+};
+function stallRecoveriesInTrace(events) {
+  return events.filter((e) => e.label === LOOP_STEP.recovery).length;
+}
+function modelFailoversInTrace(events) {
+  return events.reduce((count2, event) => {
+    if (event.label === LOOP_STEP.failover) return count2 + 1;
+    if (event.label !== "llm.complete") return count2;
+    const value = event.args?.failovers;
+    return count2 + (typeof value === "string" ? value.split(FAILOVER_SEPARATOR).filter((part) => part.trim()).length : 0);
+  }, 0);
+}
+function stallUnrecoveredInTrace(events) {
+  return events.some((e) => e.label === LOOP_STEP.unrecovered);
+}
+function stallRecoveredInTrace(events) {
+  let lastRecovery = -1;
+  events.forEach((e, i) => {
+    if (e.label === LOOP_STEP.recovery) lastRecovery = i;
+  });
+  return lastRecovery >= 0 && events.slice(lastRecovery + 1).some((e) => e.category === "tool");
+}
+function streamRetriesInTrace(events) {
+  return events.filter((e) => e.label === "llm.stream_interrupted").map((e) => {
+    const model = e.args?.model;
+    return typeof model === "string" && model ? model : "unknown model";
+  });
+}
+function narratedUnadvertisedInTrace(events) {
+  const seen = [];
   for (const ev of events) {
-    if (ev.category !== "tool") continue;
-    if (isTicketWriteTool(ev.label) && !ev.isError && !isFailedToolResult(ev.result)) {
-      ticketsCreated += 1;
-      if (isLocalTicketCreateLabel(ev.label)) filedLocally += 1;
-    }
-    if (isDispatchTool(ev.label)) {
-      dispatchAttempts += 1;
-      if (didDispatch(ev)) dispatched += 1;
-      else dispatchRefusals.push({ label: ev.label, message: refusalMessage(ev) });
-    }
-    if (ev.label === "spawn_agent") {
-      const agent = asAgentOf(ev.args);
-      if (!agent) continue;
-      const args = ev.args;
-      const result = toolResultRecord(ev.result);
-      const label = typeof args?.label === "string" && args.label.trim() || typeof result?.label === "string" && result.label.trim() || (typeof args?.task === "string" ? args.task.trim().slice(0, 60) : "") || "delegated work";
-      personaSubagents.push({
-        agent,
-        label,
-        ok: !ev.isError && !isFailedToolResult(ev.result) && result?.ok !== false
-      });
+    const raw = ev.args?.narratedUnadvertised;
+    if (!Array.isArray(raw)) continue;
+    for (const n2 of raw) {
+      if (typeof n2 === "string" && n2 && !seen.includes(n2)) seen.push(n2);
     }
   }
-  const verdict = dispatched > 0 || personaSubagents.some((p) => p.ok) ? "staffed" : dispatchRefusals.length > 0 ? "staffing-refused" : ticketsCreated > 0 && filedLocally === ticketsCreated ? "filed-locally" : ticketsCreated > 0 ? sessionWorkInTrace(events) > 0 ? "self-served" : "filed-not-staffed" : "no-work-filed";
-  return { ticketsCreated, filedLocally, dispatchAttempts, dispatched, dispatchRefusals, personaSubagents, verdict };
+  return seen;
 }
-function formatDispatchRefusals(refusals) {
-  const counts2 = /* @__PURE__ */ new Map();
-  for (const r of refusals) counts2.set(r.message, (counts2.get(r.message) ?? 0) + 1);
-  return [...counts2.entries()].map(([msg, n2]) => n2 > 1 ? `${msg} \xD7${n2}` : msg).join("; ");
+function answeredInProseInTrace(events) {
+  return events.some(
+    (ev) => ev.args?.answeredInProse === true
+  );
 }
-function workFiledNotStaffedVerdict(s) {
-  const refused = s.dispatchRefusals.length ? ` (${s.dispatchRefusals.length} refused: ${formatDispatchRefusals(s.dispatchRefusals)})` : "";
-  return `Likely WORK FILED BUT NOT STAFFED \u2014 ${s.ticketsCreated} ticket(s) created, ${s.dispatched} dispatched${refused}. Nobody is running the work.`;
+var SYMBOL_ANSWER_ACTION = "symbols.where-defined";
+function memoryAnswersInTrace(events) {
+  const out = [];
+  for (const ev of events) {
+    if (ev.category !== "recall") continue;
+    const r = ev.result;
+    const prefetched = r?.route === "answer";
+    if (!prefetched && ev.label !== "evermind.answer" && ev.label !== "memory.answer" && ev.label !== "symbols.answer") continue;
+    if (r?.skippedLlm !== true) continue;
+    const symbolIndex = r.source === "symbol-index" || r.source === SYMBOL_ANSWER_ACTION;
+    out.push({
+      source: r.source === "evermind" ? "evermind" : symbolIndex ? "symbol-index" : prefetched ? "deterministic" : "qa-cache",
+      ...prefetched && !symbolIndex && typeof r.source === "string" ? { actionId: r.source } : {},
+      ...typeof r.version === "number" ? { version: r.version } : {},
+      ...typeof r.evermindProjectId === "number" ? { projectId: r.evermindProjectId } : {}
+    });
+  }
+  return out;
 }
-function formatStaffingSummary(s, opts) {
-  if (s.verdict === "no-work-filed" && s.dispatchAttempts === 0 && s.personaSubagents.length === 0) return [];
-  const refused = s.dispatchRefusals.length ? ` (${s.dispatchRefusals.length} refused: ${formatDispatchRefusals(s.dispatchRefusals)})` : "";
-  const work = opts?.sessionWork ?? 0;
-  const sessionDidIt = work > 0 && (s.verdict === "filed-not-staffed" || s.verdict === "staffing-refused" || s.verdict === "self-served");
-  const tail = sessionDidIt ? ` \u2014 the session performed local work (${work} successful edit, commit, or push calls)` : s.verdict === "self-served" ? " \u2014 self-served: the session itself changed the code; a cloud dispatch was not required" : s.verdict === "filed-not-staffed" ? " \u2014 the work was filed but nobody is running it" : s.verdict === "filed-locally" ? " \u2014 filed on this device; the work runs here, by the session and its local sub-agents, and the tickets sync to the account when sync is on" : s.verdict === "staffing-refused" ? " \u2014 every attempt to staff the work was refused, so nobody is running it" : "";
-  const lines = [
-    `Staffing: ${s.ticketsCreated} ticket(s) filed \xB7 ${s.dispatched} dispatched${refused} \xB7 ${s.personaSubagents.length} persona sub-agent(s)${tail}`
-  ];
-  if (s.personaSubagents.length) {
-    lines.push(
-      `Persona sub-agents: ${s.personaSubagents.map((p) => `${p.agent} \u2014 ${p.label}${p.ok ? "" : " (no answer)"}`).join("; ")}`
-    );
+function isEvermindModel(model) {
+  return /(^|\/)evermind\b|^project_evermind:|^tenant_model:/i.test(model);
+}
+function modelsUsedInTrace(events) {
+  const seen = [];
+  for (const ev of events) {
+    if (ev.category !== "llm" && ev.category !== "error" && ev.label !== STOPPED_TURN_STEP) continue;
+    const m = ev.args?.model;
+    if (typeof m === "string" && m && m !== "default" && !seen.includes(m)) seen.push(m);
+  }
+  return seen;
+}
+function accountUsedInTrace(events) {
+  let account;
+  for (const ev of events) {
+    if (ev.category !== "llm") continue;
+    const a = ev.args?.account;
+    if (typeof a === "string" && a) account = a;
+  }
+  return account;
+}
+function byoUnresolvedInTrace(events) {
+  const seen = [];
+  for (const ev of events) {
+    if (ev.category !== "llm") continue;
+    const raw = ev.args?.byoUnresolved;
+    if (typeof raw !== "string" || !raw) continue;
+    for (const p of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
+      if (!seen.includes(p)) seen.push(p);
+    }
+  }
+  return seen;
+}
+function unresolvedAppFailuresInTrace(events) {
+  let last = 0;
+  for (const ev of events) {
+    if (ev.category !== "tool" || ev.isError) continue;
+    const r = ev.result;
+    if (!r || typeof r !== "object" || Array.isArray(r)) continue;
+    const o = r;
+    if (typeof o.failures !== "number") continue;
+    if (o.failures > 0 && typeof o.report !== "string") continue;
+    last = o.failures;
+  }
+  return last;
+}
+var MEMORY_READ_TOOLS = /* @__PURE__ */ new Set(["recall_facts", "builtin_recall_facts"]);
+function memoryUsageInTrace(events) {
+  const out = {
+    evermindRecalls: 0,
+    evermindItems: 0,
+    evermindPromptTokens: 0,
+    learnSteps: 0,
+    reconcileSteps: 0,
+    factsRead: 0,
+    factsWritten: 0
+  };
+  for (const ev of events) {
+    if (ev.category === "recall" && ev.label === "evermind.recall") {
+      out.evermindRecalls += 1;
+      const result = ev.result;
+      if (result && typeof result === "object") {
+        const count2 = result.count;
+        if (typeof count2 === "number") out.evermindItems += count2;
+        const tokens = result.blockTokens;
+        if (typeof tokens === "number") out.evermindPromptTokens += tokens;
+      }
+    } else if (ev.category === "learn") {
+      out.learnSteps += 1;
+    } else if (ev.category === "reconcile") {
+      out.reconcileSteps += 1;
+    } else if (ev.category === "tool" && !ev.isError && !isFailedToolResult(ev.result)) {
+      if (MEMORY_READ_TOOLS.has(ev.label)) out.factsRead += 1;
+      if (REMEMBER_FACT_TOOLS.has(ev.label)) out.factsWritten += 1;
+    }
+  }
+  return out;
+}
+function formatMemoryUsage(m) {
+  const used = m.evermindRecalls + m.learnSteps + m.reconcileSteps + m.factsRead + m.factsWritten;
+  if (used === 0) {
+    return "BuilderForce memory: none recorded in this run \u2014 no Evermind recall step, no learn/reconcile, no recall_facts/remember_fact. A recall the loop did not trace is indistinguishable from one that never ran.";
+  }
+  const tok = m.evermindPromptTokens > 0 ? `, ~${m.evermindPromptTokens.toLocaleString("en-US")} prompt tok` : "";
+  return `BuilderForce memory: Evermind recalls ${m.evermindRecalls} (${m.evermindItems} item(s)${tok}) \xB7 learn steps ${m.learnSteps} \xB7 reconcile ${m.reconcileSteps} \xB7 project-fact reads ${m.factsRead} \xB7 project-fact writes ${m.factsWritten}`;
+}
+
+// src/brainProvenance.ts
+function parseByoUnresolved(entries) {
+  return entries.map((e) => {
+    const i = e.indexOf(":");
+    return i === -1 ? { provider: e, reason: "" } : { provider: e.slice(0, i), reason: e.slice(i + 1) };
+  });
+}
+function byoReasonHint(reason) {
+  switch (reason) {
+    case "revoked":
+      return "its token was revoked or expired \u2014 reconnect it in the web app under Settings \u25B8 API Keys";
+    case "expired":
+      return "its token expired and the refresh failed (often transient) \u2014 retry, or reconnect it under Settings \u25B8 API Keys";
+    case "undecryptable":
+      return "its stored credential could not be read \u2014 re-enter it under Settings \u25B8 API Keys";
+    case "unsupported-auth":
+      return "it is stored as a subscription (OAuth) but this provider only supports an API key \u2014 re-connect it with an API key under Settings \u25B8 API Keys";
+    case "other-workspace":
+      return "you connected this account in a DIFFERENT workspace \u2014 switch to that workspace, or connect it in this one under Settings \u25B8 API Keys";
+    default:
+      return "it could not be used this run \u2014 reconnect it under Settings \u25B8 API Keys";
+  }
+}
+function byoUnresolvedSummary(entry) {
+  return `${entry.provider}${entry.reason ? ` (${entry.reason})` : ""}: ${byoReasonHint(entry.reason)}`;
+}
+function accountLabel(account) {
+  return account === "own" ? "the tenant's own connected account" : account === "shared_byo_unused" ? "the shared model pool (a connected account existed but was NOT used)" : account === "shared" ? "the shared model pool" : account;
+}
+function formatBrainProvenance(events, opts = {}) {
+  const lines = [];
+  if (opts.surface) lines.push(`Surface: ${opts.surface}`);
+  lines.push(`Configured model: ${opts.configuredModel || "(gateway auto-select)"}`);
+  const used = modelsUsedInTrace(events);
+  if (used.length) lines.push(`Models used: ${used.join(", ")}`);
+  const evermind = used.filter(isEvermindModel);
+  if (evermind.length) lines.push(`Evermind: yes \u2014 ${evermind.join(", ")}`);
+  const account = accountUsedInTrace(events);
+  if (account) lines.push(`Account: ${accountLabel(account)}`);
+  const byoUnresolved = parseByoUnresolved(byoUnresolvedInTrace(events));
+  if (byoUnresolved.length) {
+    lines.push("\u26A0 CONNECTED ACCOUNT NOT USED \u2014 a connected account existed but the run fell back to the shared pool instead of your own model:");
+    for (const e of byoUnresolved) lines.push(`  \u2022 ${byoUnresolvedSummary(e)}`);
   }
   return lines;
 }
 
 // src/runFindings/policy.ts
-var import_working13 = require("@seanhogg/builderforce-memory/working");
+var import_working15 = require("@seanhogg/builderforce-memory/working");
 var RUN_FINDING_POLICY = Object.freeze({
   /** Read-only turns before the first write that make an analysis overrun. */
   analysisReadTurns: 8,
@@ -37848,7 +38399,7 @@ var RUN_FINDING_POLICY = Object.freeze({
   slowTurnMs: 6e4,
   /** Word-set overlap at which a pre-call text repeats the last kept one: memory's B7 fold threshold, so the
    *  diagnostic and the fold agree (`NARRATION_OVERLAP`, `@seanhogg/builderforce-memory/working`). */
-  narrationOverlap: import_working13.NARRATION_OVERLAP,
+  narrationOverlap: import_working15.NARRATION_OVERLAP,
   /** Longest excerpt an evidence row quotes. */
   excerptChars: 160
 });
@@ -38102,14 +38653,14 @@ function promptBloat(view) {
 }
 
 // src/runFindings/detectors/repeatedNarration.ts
-var import_working14 = require("@seanhogg/builderforce-memory/working");
+var import_working16 = require("@seanhogg/builderforce-memory/working");
 function asNarration(t) {
   return { role: "assistant", content: t.text, tool_calls: t.calls.map(() => ({})) };
 }
 var isCandidate = (t) => t.calls.length > 0 && t.text.trim().length > 0;
 function repeatedNarration(view) {
   const msgs = view.turns.map(asNarration);
-  const folded = (0, import_working14.foldRepeatedNarration)(msgs, RUN_FINDING_POLICY.narrationOverlap);
+  const folded = (0, import_working16.foldRepeatedNarration)(msgs, RUN_FINDING_POLICY.narrationOverlap);
   const repeats = /* @__PURE__ */ new Set();
   let lastKept = null;
   for (let i = 0; i < view.turns.length; i++) {
@@ -38403,441 +38954,11 @@ function detectRunFindings(events, messages = [], identity = {}) {
   };
 }
 
-// src/toolResultBudget.ts
-var MAX_TOOL_RESULT_CHARS = DEFAULT_TOOL_OUTPUT_CHARS;
-var READ_FILE_RESULT_CHARS2 = READ_FILE_RESULT_CHARS;
-var READ_FILE_TOOL2 = READ_FILE_TOOL;
-function trimToolResult(tool, out, opts = {}) {
-  return shapeToolResult(tool, out, {
-    advisory: opts.advisory,
-    attachAdvisory: withAdvisory,
-    summarize: opts.summarize ?? isCostLeverOn(void 0, "c7_tool_output_policy", null),
-    ...opts.contextWindowTokens !== void 0 ? { contextWindowTokens: opts.contextWindowTokens } : {}
-  });
-}
-function requestedReadWindow2(out, start, end) {
-  return isReadFileResult(out) ? sliceReadFile(out, start, end) : out;
-}
-
-// src/providerFailureCause.ts
-var RETRY_LABELS = /* @__PURE__ */ new Set(["llm.stream_interrupted", "llm.transport_error", "loop.model_failover"]);
-var isFailedCompletion = (ev) => ev.label === "llm.complete" && (ev.isError === true || ev.category === "error");
-var argsOf3 = (ev) => ev.args && typeof ev.args === "object" ? ev.args : {};
-function providerFailureInTrace(events, messages = []) {
-  const slices = splitRuns(events, messages);
-  const run = slices[slices.length - 1]?.events ?? [];
-  const completions = run.map((ev, i) => ({ ev, i })).filter(({ ev }) => ev.label === "llm.complete");
-  const last = completions[completions.length - 1];
-  if (!last || !isFailedCompletion(last.ev)) return null;
-  const args = argsOf3(last.ev);
-  const failure = args.failure && typeof args.failure === "object" ? args.failure : void 0;
-  const previous = completions[completions.length - 2];
-  const since = run.slice(previous ? previous.i + 1 : 0, last.i);
-  const retried = since.some((ev) => RETRY_LABELS.has(ev.label));
-  const reprompted = since.some((ev) => ev.label.startsWith("loop.recover_"));
-  return {
-    model: typeof args.model === "string" && args.model ? args.model : "default",
-    message: typeof last.ev.result === "string" ? last.ev.result : String(last.ev.result ?? "unknown error"),
-    failoverTried: retried,
-    gateRepromptedNoTools: reprompted && failure?.toolCount === 0,
-    answerKept: run.slice(last.i + 1).some((ev) => ev.label === "loop.reprompt_failed_answer_kept")
-  };
-}
-function providerFailureVerdict(f) {
-  const failover = f.failoverTried ? "A failover to another model was tried and failed too." : "No failover to another model was tried.";
-  const gate = f.gateRepromptedNoTools ? " The request that failed came right after a delivery gate re-prompted the run: a delivery gate re-prompted a turn that offered no tools (the model was asked to act with nothing to act with)." : "";
-  const headline = f.answerKept ? `PROVIDER FAILURE on the re-prompt \u2014 the run kept the answer it had already given. The re-prompt's completion on ${f.model} failed (${f.message}) and was not recovered.` : `PROVIDER FAILURE \u2014 the run's last completion on ${f.model} failed (${f.message}) and was not recovered, and the run ended on the error.`;
-  return `${headline} ${failover}${gate} This is the provider's stream failing, not a tool the model was not offered: read the failed \`llm.complete\` step below.`;
-}
-
-// src/brainVerdict.ts
-var import_working15 = require("@seanhogg/builderforce-memory/working");
-var CONTEXT_PROMPT_PEAK = Math.round(import_working15.HISTORY_TOKEN_BUDGET * 1.5);
-var LARGE_LOSSY_RESULT_BYTES = 2e4;
-var VERDICT_RULES = [
-  ["run-in-progress", (s) => s.running],
-  ["workspace-parked", (s) => s.workspaceParked === true],
-  ["stopped", (s) => s.outcome === "stopped"],
-  ["memory-answered", (s) => s.memoryOnlyRun],
-  ["provider-failure", (s) => s.providerFailure],
-  ["spec-validation-incomplete", (s) => s.specValidationIncomplete === true],
-  ["spec-check-failed", (s) => s.specValidationFailed === true],
-  ["unanswered-question", (s) => s.outcome === "unanswered-question"],
-  ["no-tools-advertised", (s) => s.noToolsAdvertised],
-  ["tool-not-advertised", (s) => s.narratedUnadvertised],
-  ["tool-calls-not-emitted", (s) => s.announcedUnmadeToolCall],
-  ["answered-in-prose", (s) => s.answeredInProse],
-  ["no-progress", (s) => s.noProgress],
-  ["context-exhaustion", (s) => s.contextSignal && !s.degradationSignal],
-  ["model-degradation", (s) => s.degradationSignal && !s.contextSignal],
-  ["app-errors-unresolved", (s) => s.unresolvedAppFailures > 0],
-  ["work-filed-not-staffed", (s) => s.workFiledNotStaffed],
-  ["run-findings", (s) => (s.findingKinds?.length ?? 0) > 0],
-  ["healthy", (s) => s.healthy]
-];
-function decideLikelyCause(signals) {
-  return VERDICT_RULES.find(([, matches]) => matches(signals))?.[0] ?? "inconclusive";
-}
-var succeeded7 = (ev) => ev.category === "tool" && !ev.isError && !isFailedToolResult(ev.result);
-function recoveredFailuresInTrace(events) {
-  const lastOnTarget = /* @__PURE__ */ new Map();
-  for (const ev of events) if (ev.category === "tool") lastOnTarget.set(callTargetKey(ev), ev);
-  const recovered = /* @__PURE__ */ new Set();
-  for (const ev of events) {
-    if (!ev.isError || ev.category !== "tool") continue;
-    const last = lastOnTarget.get(callTargetKey(ev));
-    if (last && last !== ev && succeeded7(last)) recovered.add(ev);
-  }
-  return recovered;
-}
-function isHealthyRun(h) {
-  return h.errors === h.recoveredFailures && !h.loopExhausted && h.emptyOrLengthFinishes === 0 && !h.contextSignal && !h.announcedUnmadeToolCall && !h.answeredInProse && !h.noProgress && h.unresolvedAppFailures === 0 && h.didWork;
-}
-
-// src/brainDiagnosticsText.ts
-var import_working16 = require("@seanhogg/builderforce-memory/working");
-var kb = formatBytes;
-function contextEvidence(d) {
-  const parts = [];
-  if (d.promptTokenPeak >= CONTEXT_PROMPT_PEAK) parts.push(`the prompt peaked at ${d.promptTokenPeak.toLocaleString("en-US")} tokens`);
-  if (d.truncatedToolResults > 0) parts.push(`${d.truncatedToolResults} tool result(s) were trimmed to the ${toolResultBudgetText()} tool-result budget (by design)`);
-  if (d.downgradeEvents > 0) parts.push(`${d.downgradeEvents} turn(s) were served by a smaller model than asked`);
-  if (parts.length === 0 && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${kb(d.largestToolResult.bytes)}`);
-  return parts.length ? parts.join("; ") : "context pressure without a single dominant signal";
-}
-function toolResultBudgetText() {
-  return `${Math.round(MAX_TOOL_RESULT_CHARS / 1e3)} KB`;
-}
-function contextPressureLine(d) {
-  if (!d.contextPressureOnly) return null;
-  const parts = [];
-  if (d.tokensMeasured && d.promptTokenPeak > 0) parts.push(`prompt peaked at ${d.promptTokenPeak.toLocaleString("en-US")} tokens`);
-  if (d.truncatedToolResults > 0) parts.push(`${d.truncatedToolResults} tool result(s) trimmed to the ${toolResultBudgetText()} budget by design`);
-  if (!parts.length && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${kb(d.largestToolResult.bytes)}`);
-  return `Context: pressure noted (${parts.join(", ")}) \u2014 no turn was cut short by it. The working transcript has a ${import_working16.HISTORY_TOKEN_BUDGET.toLocaleString("en-US")}-token budget.`;
-}
-function healthyVerdict(d) {
-  const recovered = d.recoveredFailures ?? 0;
-  const pressure = d.contextPressureOnly ? " Context pressure was observed without a turn being cut short." : "";
-  const failure = recovered > 0 ? `Completed \u2014 ${recovered} failed step(s) recovered. No unrecovered failure was recorded.` : "No failure signal was recorded.";
-  return failure + pressure;
-}
-function verdictText(d) {
-  const evermindAnswers = d.memoryAnswers?.filter((m) => m.source === "evermind") ?? [];
-  switch (d.likelyCause) {
-    case "run-in-progress":
-      return 'Run in progress \u2014 verdict pending. The capture was taken while the run was still executing, so no cause is named and no "nothing was changed" claim is made; copy the report again once the run settles.';
-    case "workspace-parked":
-      return 'WORKSPACE PARKED \u2014 the workspace this chat selected could not be acted in (re-scoping the token to it failed), so identity, the tool catalog and the policy gates were refused before they were sent and the run never reached a model. This is not a model, tool or connection fault: read the "Workspace tenant (selected)" line and the Signals entry in the Chat diagnostics block for the reason and the remedy. Switching models changes nothing.';
-    case "memory-answered":
-      return `ANSWERED FROM MEMORY \u2014 no model ran this turn. The reply was served by the memory-first short-circuit (${(d.memoryAnswers ?? []).map((m) => m.source === "evermind" ? `the project Evermind SSM${m.projectId != null ? ` of project #${m.projectId}` : ""}${m.version != null ? ` v${m.version}` : ""}` : m.source === "symbol-index" ? "the workspace symbol index" : m.source === "deterministic" ? `the deterministic workspace action ${m.actionId ?? ""}`.trim() : "the Q&A cache").join(", ")}), so zero turns, zero tokens and zero tool calls is EXPECTED, not a fault. ${evermindAnswers.length ? "The Evermind SSM cannot call tools and answers only from what it has learned, so it can neither fetch live data nor do work \u2014 if the reply was wrong, garbled or stale, that is the cause. Turn Memory off for this chat, or disable inference on that head." : (d.memoryAnswers ?? []).every((m) => m.source === "symbol-index") ? 'The request was only "where is X defined?" and the symbol index resolved every name, so the definitions were listed without a model; ask for anything more to reach the model.' : (d.memoryAnswers ?? []).every((m) => m.source === "symbol-index" || m.source === "deterministic") ? "A deterministic workspace action (the PreFetch gate) settled the request without a model; ask for anything more to reach the model." : "The reply is a replay of an earlier answer to the same question; ask a differently-worded question to reach the model."} Switching models changes nothing here.`;
-    case "provider-failure":
-      return d.providerFailure ? providerFailureVerdict(d.providerFailure) : "PROVIDER FAILURE \u2014 the run's last completion failed and was not recovered.";
-    case "spec-validation-incomplete":
-      return "PRD validation ended with unverified acceptance requirements.";
-    case "spec-check-failed":
-      return "One or more PRD acceptance checks exited with a failure.";
-    case "no-tools-advertised":
-      return 'NO TOOLS ADVERTISED \u2014 at least one turn was handed ZERO tool definitions, so it could not have emitted a call whatever it wanted to do. This is a catalog/config failure on our side, not a model fault: the gateway MCP catalog (`/llm/v1/mcp/tools`) failed to load, or no actions were registered for this surface. See the "Tools available to the model" line in the Chat diagnostics block for the fetch error. Switching models will not help.';
-    case "tool-not-advertised":
-      return `TOOL NOT ADVERTISED \u2014 a turn wrote out ${d.narratedUnadvertisedTools.map((n2) => `\`${n2}\``).join(", ")} as prose while that tool was NOT among the ones it was offered that turn. No model can emit a call for a function it was never given, so this is OUR per-turn tool selection dropping a tool the prompt asked for \u2014 not a model that "won't call tools". Fix the selection (pin the tool, or name it in the system prompt so it is force-included) rather than switching models.`;
-    case "tool-calls-not-emitted":
-      return 'TOOL CALLS NOT EMITTED \u2014 a turn NARRATED a tool call in prose ("I\'ll call the tool\u2026", a bare `builtin_\u2026` name) but the run recorded ZERO tool steps, so nothing executed and the answer never got its data. The tools WERE advertised and the agent loop only runs structured `tool_calls`, so this is a model/provider fault: the model is describing calls instead of emitting them. Try a different model.';
-    case "answered-in-prose":
-      return "ANSWERED IN PROSE \u2014 at least one turn was handed tool definitions but replied with text and ZERO tool calls, so nothing ran. The tools were advertised; the model described the work instead of doing it. This is a model/provider fault: try a different model, or pin one that emits structured calls.";
-    case "no-progress":
-      return (d.progress && runProgressVerdict(d.progress)) ?? "NO PROGRESS \u2014 the run repeated work without advancing.";
-    case "stopped":
-      return "The latest run stopped before normal settlement.";
-    case "unanswered-question":
-      return "The latest run ended without answering the question.";
-    case "run-findings":
-      return `The trace recorded these findings: ${d.findingKinds?.join(", ")}.`;
-    case "context-exhaustion":
-      return `Likely CONTEXT EXHAUSTION (case A) \u2014 ${contextEvidence(d)}.`;
-    case "model-degradation":
-      return "Likely MODEL DEGRADATION (case B) \u2014 an Evermind/SSM turn returned empty while tokens stayed low.";
-    case "app-errors-unresolved":
-      return `APP STILL BROKEN \u2014 every tool call succeeded, but the run's last diagnostics read still reported ${d.unresolvedAppFailures} build/runtime failure(s) in the app it was working on. The tools are fine; the app is not. Read that diagnostics result in the trace below for the error \u2014 if it points into a package CDN or the preview runtime rather than the project's own files, the fault is the platform's, and rewriting project files will not fix it.`;
-    case "work-filed-not-staffed":
-      return workFiledNotStaffedVerdict(d.staffing);
-    case "healthy":
-      return healthyVerdict(d);
-    case "inconclusive":
-      return "Inconclusive \u2014 not enough signal to separate context exhaustion from model degradation.";
-    default: {
-      const unhandled = d.likelyCause;
-      return `Unrecognised verdict: ${String(unhandled)}`;
-    }
-  }
-}
-function formatBrainDiagnostics(d) {
-  const lines = ["--- Diagnostics ---", `Likely cause: ${verdictText(d)}`];
-  if (d.specValidation) {
-    const { completed, failed: failed6, pending, unverified } = d.specValidation;
-    lines.push(completed === 0 ? `PRD validation is unverified. No check completed. Background jobs still pending at settlement: ${pending}.` : `PRD validation recorded ${completed} completed check(s), including ${failed6} with a failing exit. Background jobs still pending at settlement: ${pending}.`);
-    if (unverified > 0) lines.push(`Declared acceptance checks still unverified: ${unverified}.`);
-  }
-  const scope = d.turnCoveragePartial ? " (this session)" : "";
-  lines.push(`Turns${scope}: ${d.turns} \xB7 Tool calls: ${d.toolCalls} \xB7 Errors: ${d.errors}${d.recoveredFailures ? ` (${d.recoveredFailures} recovered)` : ""}${d.loopExhausted ? " \xB7 LOOP EXHAUSTED" : ""}`);
-  if (d.tokensMeasured) {
-    lines.push(
-      `Tokens${scope}: prompt peak ${d.promptTokenPeak.toLocaleString()} \xB7 last-turn prompt ${d.lastPromptTokens.toLocaleString()} \xB7 completion total ${d.completionTokenTotal.toLocaleString()}`
-    );
-  } else {
-    lines.push("Tokens: not reported by the gateway for this run.");
-  }
-  if (d.turnCoveragePartial) {
-    lines.push(
-      "Coverage: tool steps were recovered from this chat's durable history, but its earlier TURNS predate durable turn records \u2014 so the turn and token counts above describe only the current session, not the whole conversation. Send a new turn to capture a fully-measured run."
-    );
-  }
-  lines.push(
-    `Tool results: ${kb(d.toolResultBytes)} total${d.largestToolResult ? ` \xB7 largest ${d.largestToolResult.label} (${kb(d.largestToolResult.bytes)})` : ""}${d.truncatedToolResults ? ` \xB7 ${d.truncatedToolResults} trimmed to the ${toolResultBudgetText()} per-result budget (by design)` : ""}${d.pagedReadWindows ? ` \xB7 ${d.pagedReadWindows} read_file window(s) paged (continued by offset, not lost)` : ""}`
-  );
-  const pressure = contextPressureLine(d);
-  if (pressure) lines.push(pressure);
-  lines.push(...d.progress ? formatRunProgress(d.progress, { running: d.running }) : []);
-  if (d.memoryUsage) lines.push(formatMemoryUsage(d.memoryUsage));
-  lines.push(...d.staffing ? formatStaffingSummary(d.staffing, { sessionWork: d.sessionWork }) : []);
-  if (d.errorSteps?.length) {
-    for (const e of d.errorSteps) {
-      lines.push(
-        `Failed step: ${e.label}${e.model ? ` on ${e.model}` : ""}${e.recovered ? " (recovered by a later successful retry)" : ""} \u2014 ${e.message}` + (e.requiredRole || e.callerRole ? ` \u2014 requires ${e.requiredRole ?? "unknown"}, caller is ${e.callerRole ?? "unknown"}${e.remediation ? `; ${e.remediation}` : ""}` : "")
-      );
-      if (e.failure) lines.push(`  ${describeStreamFailure(e.failure)}`);
-    }
-    if (d.errors > d.errorSteps.length) lines.push(`(+${d.errors - d.errorSteps.length} earlier failure(s) not listed)`);
-  }
-  if (d.advertisedToolsLastTurn != null) {
-    const range = d.advertisedToolsMin != null && d.advertisedToolsMin !== d.advertisedToolsLastTurn ? `${d.advertisedToolsMin}\u2013${d.advertisedToolsLastTurn}` : `${d.advertisedToolsLastTurn}`;
-    lines.push(
-      `Tools advertised per turn: ${range}${d.catalogTools ? ` (of ${d.catalogTools} in the catalog)` : ""}${d.advertisedToolsMin === 0 ? " \xB7 \u26A0 a turn was offered NONE" : ""}`
-    );
-  } else {
-    lines.push("Tools advertised per turn: not recorded (this run predates per-turn tool accounting).");
-  }
-  if (d.narratedUnadvertisedTools.length) {
-    lines.push(`Narrated but never advertised: ${d.narratedUnadvertisedTools.join(", ")} \u2014 the model was told to call a tool it was not given.`);
-  }
-  if (d.stallRecoveries > 0 || d.modelFailovers > 0 || d.stallUnrecovered) {
-    lines.push(
-      `Stall handling: ${d.stallRecoveries} re-prompt(s) \xB7 ${d.modelFailovers} model failover(s)${d.stallUnrecovered ? " \xB7 GAVE UP (the stall survived every attempt)" : d.stallRecovered ? " \xB7 recovered" : " \xB7 NOT recovered (no tool ran after the last re-prompt \u2014 the run ended on a turn the stall detector accepted as an answer)"}`
-    );
-  }
-  if (d.streamRetries?.length) {
-    lines.push(`Stream retries: ${d.streamRetries.length} \u2014 ${d.streamRetries.join(", ")} broke mid-turn and the turn was retried on another model (one retry per turn).`);
-  }
-  lines.push(...formatModelScorecard(d.modelScores ?? []));
-  lines.push(...formatRoutingByRole(d.routing));
-  lines.push(...formatModelTurnLog(d.modelTurns ?? []));
-  if (d.downgradeEvents > 0) lines.push(`Model downgrades: ${d.downgradeEvents} turn(s) answered by a different model than requested (gateway failover).`);
-  if (d.emptyOrLengthFinishes > 0) lines.push(`Degenerate turns: ${d.emptyOrLengthFinishes} ended on \`length\` or returned empty text.`);
-  if (d.evermindUsed.length) lines.push(`Evermind/SSM answered: ${d.evermindUsed.join(", ")}`);
-  if (d.memoryAnswers?.length) {
-    lines.push(
-      `Answered from memory (LLM skipped): ${d.memoryAnswers.length} turn(s) \u2014 ` + d.memoryAnswers.map((m) => m.source === "evermind" ? `Evermind SSM${m.projectId != null ? ` (project #${m.projectId}` : ""}${m.version != null ? `${m.projectId != null ? ", " : " ("}v${m.version}` : ""}${m.projectId != null || m.version != null ? ")" : ""}` : m.source === "symbol-index" ? "symbol index" : m.source === "deterministic" ? `workspace action ${m.actionId ?? ""}`.trim() : "Q&A cache").join(", ")
-    );
-  }
-  if (d.workflow) lines.push(...formatWorkflowDiagnostics(d.workflow));
-  return lines;
-}
-
-// src/brainTriage.ts
-var FILE_WRITE_TOOL = /(attachments|files?|project_files)[._](write|save|update)/i;
-function isFileWriteTool(label) {
-  return isCodeChangeTool(label) || FILE_WRITE_TOOL.test(label);
-}
-var UNBACKED_WRITE_CLAIM_NOTICE = "\u26A0 UNBACKED WRITE CLAIM \u2014 an assistant turn claimed it saved/updated a file, but no file-write tool (write_file / edit_file / attachments.write / project_files.save) succeeded in this run. The file was NOT modified.";
-var UNBACKED_TICKET_CLAIM_NOTICE = "\u26A0 UNBACKED TICKET CLAIM \u2014 an assistant turn claimed it created/filed/linked a ticket or gap, but no create/link tool (tasks.create / chats.link_ticket / tickets.from_delta) succeeded in this run. Nothing was filed or linked to the chat.";
-var FILE_SAVE_CLAIM = /\b(saved|updated|wrote|written|edited|persisted|added)\b[^.!?\n]*\b(file|attachment|roadmap|document|upload|\.md|\.csv|\.txt|\.json)\b/i;
-var TICKET_CLAIM = /\b(created|filed|opened|logged|added|linked|tracked)\b[^.!?\n]*\b(ticket|task|gap|epic|issue|objective|bug|card|board)\b/i;
-function detectUnbackedWriteClaim(events, messages) {
-  const wroteOk = events.some(
-    (e) => e.category === "tool" && isFileWriteTool(e.label) && !e.isError && !isFailedToolResult(e.result)
-  );
-  if (wroteOk) return false;
-  return messages.some((m) => isModelReply(m) && typeof m.content === "string" && FILE_SAVE_CLAIM.test(m.content));
-}
-function detectUnbackedTicketClaim(events, messages) {
-  const filedOk = events.some(
-    (e) => e.category === "tool" && isTicketWriteTool(e.label) && !e.isError && !isFailedToolResult(e.result)
-  );
-  if (filedOk) return false;
-  return messages.some((m) => isModelReply(m) && typeof m.content === "string" && TICKET_CLAIM.test(m.content));
-}
-function detectAnnouncedButUnmadeToolCall(events, messages) {
-  if (events.some((e) => e.category === "tool")) return false;
-  return messages.some(
-    (m) => isModelReply(m) && typeof m.content === "string" && announcesUntakenAction(m.content)
-  );
-}
-var LOOP_STEP = {
-  recovery: "loop.recover_announced_tool_call",
-  failover: "loop.model_failover",
-  unrecovered: "loop.stall_unrecovered"
-};
-function stallRecoveriesInTrace(events) {
-  return events.filter((e) => e.label === LOOP_STEP.recovery).length;
-}
-function modelFailoversInTrace(events) {
-  return events.reduce((count2, event) => {
-    if (event.label === LOOP_STEP.failover) return count2 + 1;
-    if (event.label !== "llm.complete") return count2;
-    const value = event.args?.failovers;
-    return count2 + (typeof value === "string" ? value.split(FAILOVER_SEPARATOR).filter((part) => part.trim()).length : 0);
-  }, 0);
-}
-function stallUnrecoveredInTrace(events) {
-  return events.some((e) => e.label === LOOP_STEP.unrecovered);
-}
-function stallRecoveredInTrace(events) {
-  let lastRecovery = -1;
-  events.forEach((e, i) => {
-    if (e.label === LOOP_STEP.recovery) lastRecovery = i;
-  });
-  return lastRecovery >= 0 && events.slice(lastRecovery + 1).some((e) => e.category === "tool");
-}
-function streamRetriesInTrace(events) {
-  return events.filter((e) => e.label === "llm.stream_interrupted").map((e) => {
-    const model = e.args?.model;
-    return typeof model === "string" && model ? model : "unknown model";
-  });
-}
-function narratedUnadvertisedInTrace(events) {
-  const seen = [];
-  for (const ev of events) {
-    const raw = ev.args?.narratedUnadvertised;
-    if (!Array.isArray(raw)) continue;
-    for (const n2 of raw) {
-      if (typeof n2 === "string" && n2 && !seen.includes(n2)) seen.push(n2);
-    }
-  }
-  return seen;
-}
-function answeredInProseInTrace(events) {
-  return events.some(
-    (ev) => ev.args?.answeredInProse === true
-  );
-}
-var SYMBOL_ANSWER_ACTION = "symbols.where-defined";
-function memoryAnswersInTrace(events) {
-  const out = [];
-  for (const ev of events) {
-    if (ev.category !== "recall") continue;
-    const r = ev.result;
-    const prefetched = r?.route === "answer";
-    if (!prefetched && ev.label !== "evermind.answer" && ev.label !== "memory.answer" && ev.label !== "symbols.answer") continue;
-    if (r?.skippedLlm !== true) continue;
-    const symbolIndex = r.source === "symbol-index" || r.source === SYMBOL_ANSWER_ACTION;
-    out.push({
-      source: r.source === "evermind" ? "evermind" : symbolIndex ? "symbol-index" : prefetched ? "deterministic" : "qa-cache",
-      ...prefetched && !symbolIndex && typeof r.source === "string" ? { actionId: r.source } : {},
-      ...typeof r.version === "number" ? { version: r.version } : {},
-      ...typeof r.evermindProjectId === "number" ? { projectId: r.evermindProjectId } : {}
-    });
-  }
-  return out;
-}
-function cap(s, n2 = 2e3) {
-  const str7 = typeof s === "string" ? s : JSON.stringify(s ?? "");
-  return str7.length > n2 ? str7.slice(0, n2) + `\u2026 (+${str7.length - n2} chars)` : str7;
-}
-function isEvermindModel(model) {
-  return /(^|\/)evermind\b|^project_evermind:|^tenant_model:/i.test(model);
-}
-function modelsUsedInTrace(events) {
-  const seen = [];
-  for (const ev of events) {
-    if (ev.category !== "llm" && ev.category !== "error" && ev.label !== STOPPED_TURN_STEP) continue;
-    const m = ev.args?.model;
-    if (typeof m === "string" && m && m !== "default" && !seen.includes(m)) seen.push(m);
-  }
-  return seen;
-}
-function accountUsedInTrace(events) {
-  let account;
-  for (const ev of events) {
-    if (ev.category !== "llm") continue;
-    const a = ev.args?.account;
-    if (typeof a === "string" && a) account = a;
-  }
-  return account;
-}
-function byoUnresolvedInTrace(events) {
-  const seen = [];
-  for (const ev of events) {
-    if (ev.category !== "llm") continue;
-    const raw = ev.args?.byoUnresolved;
-    if (typeof raw !== "string" || !raw) continue;
-    for (const p of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
-      if (!seen.includes(p)) seen.push(p);
-    }
-  }
-  return seen;
-}
-function parseByoUnresolved(entries) {
-  return entries.map((e) => {
-    const i = e.indexOf(":");
-    return i === -1 ? { provider: e, reason: "" } : { provider: e.slice(0, i), reason: e.slice(i + 1) };
-  });
-}
-function byoReasonHint(reason) {
-  switch (reason) {
-    case "revoked":
-      return "its token was revoked or expired \u2014 reconnect it in the web app under Settings \u25B8 API Keys";
-    case "expired":
-      return "its token expired and the refresh failed (often transient) \u2014 retry, or reconnect it under Settings \u25B8 API Keys";
-    case "undecryptable":
-      return "its stored credential could not be read \u2014 re-enter it under Settings \u25B8 API Keys";
-    case "unsupported-auth":
-      return "it is stored as a subscription (OAuth) but this provider only supports an API key \u2014 re-connect it with an API key under Settings \u25B8 API Keys";
-    case "other-workspace":
-      return "you connected this account in a DIFFERENT workspace \u2014 switch to that workspace, or connect it in this one under Settings \u25B8 API Keys";
-    default:
-      return "it could not be used this run \u2014 reconnect it under Settings \u25B8 API Keys";
-  }
-}
-function byoUnresolvedSummary(entry) {
-  return `${entry.provider}${entry.reason ? ` (${entry.reason})` : ""}: ${byoReasonHint(entry.reason)}`;
-}
-function accountLabel(account) {
-  return account === "own" ? "the tenant's own connected account" : account === "shared_byo_unused" ? "the shared model pool (a connected account existed but was NOT used)" : account === "shared" ? "the shared model pool" : account;
-}
-function formatBrainProvenance(events, opts = {}) {
-  const lines = [];
-  if (opts.surface) lines.push(`Surface: ${opts.surface}`);
-  lines.push(`Configured model: ${opts.configuredModel || "(gateway auto-select)"}`);
-  const used = modelsUsedInTrace(events);
-  if (used.length) lines.push(`Models used: ${used.join(", ")}`);
-  const evermind = used.filter(isEvermindModel);
-  if (evermind.length) lines.push(`Evermind: yes \u2014 ${evermind.join(", ")}`);
-  const account = accountUsedInTrace(events);
-  if (account) lines.push(`Account: ${accountLabel(account)}`);
-  const byoUnresolved = parseByoUnresolved(byoUnresolvedInTrace(events));
-  if (byoUnresolved.length) {
-    lines.push("\u26A0 CONNECTED ACCOUNT NOT USED \u2014 a connected account existed but the run fell back to the shared pool instead of your own model:");
-    for (const e of byoUnresolved) lines.push(`  \u2022 ${byoUnresolvedSummary(e)}`);
-  }
-  return lines;
-}
+// src/brainDiagnosticsCompute.ts
 var ROLE_GATE_REMEDIATION = "Re-select the workspace or ask a manager to raise your role.";
 function parseRoleGateRefusal(message2) {
   const m = typeof message2 === "string" ? message2.match(/requires at least the '([^']+)' role \(caller has '([^']+)'\)/) : null;
   return { requiredRole: m?.[1] ?? null, callerRole: m?.[2] ?? null };
-}
-function unresolvedAppFailuresInTrace(events) {
-  let last = 0;
-  for (const ev of events) {
-    if (ev.category !== "tool" || ev.isError) continue;
-    const r = ev.result;
-    if (!r || typeof r !== "object" || Array.isArray(r)) continue;
-    const o = r;
-    if (typeof o.failures !== "number") continue;
-    if (o.failures > 0 && typeof o.report !== "string") continue;
-    last = o.failures;
-  }
-  return last;
 }
 var MAX_REPORTED_ERRORS = 5;
 var MAX_ERROR_CHARS = 240;
@@ -38855,46 +38976,6 @@ function errorMessageOf(e) {
 function byteLen(v) {
   const s = typeof v === "string" ? v : JSON.stringify(v ?? "");
   return s.length;
-}
-var MEMORY_READ_TOOLS = /* @__PURE__ */ new Set(["recall_facts", "builtin_recall_facts"]);
-function memoryUsageInTrace(events) {
-  const out = {
-    evermindRecalls: 0,
-    evermindItems: 0,
-    evermindPromptTokens: 0,
-    learnSteps: 0,
-    reconcileSteps: 0,
-    factsRead: 0,
-    factsWritten: 0
-  };
-  for (const ev of events) {
-    if (ev.category === "recall" && ev.label === "evermind.recall") {
-      out.evermindRecalls += 1;
-      const result = ev.result;
-      if (result && typeof result === "object") {
-        const count2 = result.count;
-        if (typeof count2 === "number") out.evermindItems += count2;
-        const tokens = result.blockTokens;
-        if (typeof tokens === "number") out.evermindPromptTokens += tokens;
-      }
-    } else if (ev.category === "learn") {
-      out.learnSteps += 1;
-    } else if (ev.category === "reconcile") {
-      out.reconcileSteps += 1;
-    } else if (ev.category === "tool" && !ev.isError && !isFailedToolResult(ev.result)) {
-      if (MEMORY_READ_TOOLS.has(ev.label)) out.factsRead += 1;
-      if (REMEMBER_FACT_TOOLS.has(ev.label)) out.factsWritten += 1;
-    }
-  }
-  return out;
-}
-function formatMemoryUsage(m) {
-  const used = m.evermindRecalls + m.learnSteps + m.reconcileSteps + m.factsRead + m.factsWritten;
-  if (used === 0) {
-    return "BuilderForce memory: none recorded in this run \u2014 no Evermind recall step, no learn/reconcile, no recall_facts/remember_fact. A recall the loop did not trace is indistinguishable from one that never ran.";
-  }
-  const tok = m.evermindPromptTokens > 0 ? `, ~${m.evermindPromptTokens.toLocaleString("en-US")} prompt tok` : "";
-  return `BuilderForce memory: Evermind recalls ${m.evermindRecalls} (${m.evermindItems} item(s)${tok}) \xB7 learn steps ${m.learnSteps} \xB7 reconcile ${m.reconcileSteps} \xB7 project-fact reads ${m.factsRead} \xB7 project-fact writes ${m.factsWritten}`;
 }
 function computeBrainDiagnostics(events, requestedModel, messages = [], ctx = {}) {
   const llm = events.filter((e) => e.category === "llm");
@@ -39083,6 +39164,12 @@ function computeBrainDiagnostics(events, requestedModel, messages = [], ctx = {}
     providerFailure,
     likelyCause
   };
+}
+
+// src/brainTriage.ts
+function cap(s, n2 = 2e3) {
+  const str7 = typeof s === "string" ? s : JSON.stringify(s ?? "");
+  return str7.length > n2 ? str7.slice(0, n2) + `\u2026 (+${str7.length - n2} chars)` : str7;
 }
 function buildBrainTriageReport(opts) {
   const { capturedAt, messages = [], chatId, chatTitle, agentLabel, configuredModel, surface: surface2, error, running, workspaceParked, activity } = opts;
@@ -45237,7 +45324,16 @@ function useArmedNewChat(chats) {
 }
 
 // src/useBrainConversation.ts
-var import_react15 = require("react");
+var import_react17 = require("react");
+
+// src/hostTranscriptRuntime.ts
+var noStream = () => Promise.reject(new Error("This conversation has no Brain provider: its host stores the transcript and starts its own turns."));
+var HOST_TRANSCRIPT_RUNTIME = {
+  transport: { baseUrl: "", getToken: () => null },
+  persistence: {},
+  resolveSystemPrompt: () => "",
+  stream: noStream
+};
 
 // src/useRunSnapshot.ts
 var import_react8 = require("react");
@@ -45396,7 +45492,7 @@ function useChatTranscript(persistence, chatId, snapshot, callbacks) {
     };
   }, [persistence, chatId, reloadNonce, reloadMessages]);
   (0, import_react9.useEffect)(() => {
-    if (chatId == null) return;
+    if (typeof chatId !== "number") return;
     let cancelled = false;
     void replayPendingWords(chatId, persistence).then((saved) => {
       if (saved > 0 && !cancelled) reloadMessages();
@@ -45504,9 +45600,9 @@ function unansweredTurnIndex(messages) {
 }
 
 // src/useAutoReplyTrailingTurn.ts
-function useAutoReplyTrailingTurn({ chatId, loadingMessages, localSending, messages, repliedRef, reply }) {
+function useAutoReplyTrailingTurn({ chatId, enabled = true, loadingMessages, localSending, messages, repliedRef, reply }) {
   (0, import_react11.useEffect)(() => {
-    if (chatId == null || loadingMessages || localSending || messages.length === 0) return;
+    if (!enabled || chatId == null || loadingMessages || localSending || messages.length === 0) return;
     if (isLive2(chatId)) return;
     const last = messages[messages.length - 1];
     if (last.role !== "user") return;
@@ -45516,7 +45612,7 @@ function useAutoReplyTrailingTurn({ chatId, loadingMessages, localSending, messa
     if (repliedRef.current === chatId) return;
     repliedRef.current = chatId;
     reply(chatId, last);
-  }, [chatId, loadingMessages, localSending, messages, repliedRef, reply]);
+  }, [enabled, chatId, loadingMessages, localSending, messages, repliedRef, reply]);
 }
 
 // src/useComposerAttachments.ts
@@ -45661,9 +45757,6 @@ function useContinuation(persistence, prepareRun) {
   }, []);
 }
 
-// src/useBrainConversation.ts
-var import_working23 = require("@seanhogg/builderforce-memory/working");
-
 // src/contextUsage.ts
 var LLM_COMPLETE = "llm.complete";
 var positive2 = (n2) => typeof n2 === "number" && Number.isFinite(n2) && n2 > 0 ? Math.floor(n2) : void 0;
@@ -45701,6 +45794,47 @@ function contextUsageOf(messages, trace2) {
   }
   return null;
 }
+
+// src/launchCancel.ts
+var import_react14 = require("react");
+function useLaunchCancel(sendingRef) {
+  const cancelledLaunchRef = (0, import_react14.useRef)(/* @__PURE__ */ new Set());
+  const launchingRef = (0, import_react14.useRef)(/* @__PURE__ */ new Set());
+  const draftMadeRef = (0, import_react14.useRef)(/* @__PURE__ */ new Map());
+  const beginDraftSend = (0, import_react14.useCallback)((token) => {
+    const send = { token, chat: null, cancelled: false };
+    const sends = draftMadeRef.current.get(token);
+    if (sends) sends.add(send);
+    else draftMadeRef.current.set(token, /* @__PURE__ */ new Set([send]));
+    return send;
+  }, []);
+  const endDraftSend = (0, import_react14.useCallback)((send) => {
+    const sends = draftMadeRef.current.get(send.token);
+    if (!sends) return;
+    sends.delete(send);
+    if (sends.size === 0) draftMadeRef.current.delete(send.token);
+  }, []);
+  const stopChat = (0, import_react14.useCallback)((id) => {
+    if ((sendingRef.current.has(id) || launchingRef.current.has(id)) && !isRunning(id)) cancelledLaunchRef.current.add(id);
+    stopRun(id);
+  }, [sendingRef]);
+  const stopConversation = (0, import_react14.useCallback)((chatId, draft) => {
+    if (chatId != null) {
+      for (const sends of draftMadeRef.current.values()) for (const send of sends) if (send.chat === chatId) send.cancelled = true;
+      stopChat(chatId);
+      return;
+    }
+    if (draft === void 0) {
+      if (sendingRef.current.has(null)) cancelledLaunchRef.current.add(null);
+      return;
+    }
+    for (const send of draftMadeRef.current.get(draft) ?? []) send.cancelled = true;
+  }, [stopChat, sendingRef]);
+  return { cancelledLaunchRef, launchingRef, beginDraftSend, endDraftSend, stopConversation };
+}
+
+// src/buildConversationRequest.ts
+var import_working23 = require("@seanhogg/builderforce-memory/working");
 
 // src/priorResearch.ts
 var ENTRY_RESULT_CHARS = 1200;
@@ -45748,6 +45882,65 @@ function priorResearchDigest(history) {
   return entries.length > 0 ? [HEADER, ...entries].join("\n") : null;
 }
 
+// src/buildConversationRequest.ts
+function buildConversationRequest(base, history, researchFrom, userTurn, userTurnMessageId, turnInjected = false) {
+  const seed = transcriptSeedOf(history);
+  const injectedTurnIds = [...injectedTurnIdsOf(history), ...turnInjected && userTurnMessageId != null ? [userTurnMessageId] : []];
+  return {
+    entryPoint: base.entryPoint,
+    resolvedSystemPrompt: base.fullSystemPrompt,
+    ...base.opening ? { opening: base.opening } : {},
+    tools: base.toolSpecs && base.toolSpecs.length > 0 ? base.toolSpecs : void 0,
+    model: base.model,
+    modelStrict: base.modelStrict,
+    routingMode: base.routingMode,
+    pickFallbackModel: base.pickFallbackModel,
+    ...base.windowSources ? { windowSources: base.windowSources } : {},
+    ...base.onDeviceTasks ? { onDeviceTasks: base.onDeviceTasks } : {},
+    maxTokens: base.maxTokens,
+    reasoning: base.reasoning,
+    runTool: base.runTool,
+    needsConfirm: base.needsConfirm,
+    answerQuestion: base.answerQuestion,
+    stream: base.stream,
+    persistence: base.persistence,
+    onActivity: base.onActivity,
+    evermind: base.evermind,
+    augmentSystemPrompt: base.augmentSystemPrompt,
+    seed: seed.messages,
+    seedIds: seed.ids,
+    ...injectedTurnIds.length > 0 ? { injectedTurnIds } : {},
+    priorResearch: priorResearchDigest((0, import_working23.scopeToConsolidation)(researchFrom)),
+    userTurn,
+    ...userTurnMessageId != null ? { userTurnMessageId } : {},
+    projectId: base.projectId,
+    chatMode: base.chatMode,
+    chatRoster: base.chatRoster
+  };
+}
+
+// src/requestAddressedReplies.ts
+async function requestAddressedReplies(opts) {
+  const { persistence, chatId, addressedTo, onReply, onError } = opts;
+  const agents = directedAgentRecipients(addressedTo);
+  if (agents.length === 0) return;
+  if (!persistence.requestAgentReply) {
+    onError("This session cannot ask an agent to reply.");
+    return;
+  }
+  for (const agent of agents) {
+    try {
+      const reply = await persistence.requestAgentReply(chatId, { agentRef: agent.ref, agentName: agent.name });
+      if (reply) onReply(reply);
+    } catch (e) {
+      onError(e instanceof Error ? e.message : "The agent could not reply.");
+    }
+  }
+}
+
+// src/useConversationRatings.ts
+var import_react15 = require("react");
+
 // src/turnRating.ts
 function ratedTurnTool(messages, messageId) {
   const index = messages.findIndex((m) => m.id === messageId);
@@ -45783,50 +45976,76 @@ function withRating(ratings, messageId, rating) {
   return next;
 }
 
-// src/launchCancel.ts
-var import_react14 = require("react");
-function useLaunchCancel(sendingRef) {
-  const cancelledLaunchRef = (0, import_react14.useRef)(/* @__PURE__ */ new Set());
-  const launchingRef = (0, import_react14.useRef)(/* @__PURE__ */ new Set());
-  const draftMadeRef = (0, import_react14.useRef)(/* @__PURE__ */ new Map());
-  const beginDraftSend = (0, import_react14.useCallback)((token) => {
-    const send = { token, chat: null, cancelled: false };
-    const sends = draftMadeRef.current.get(token);
-    if (sends) sends.add(send);
-    else draftMadeRef.current.set(token, /* @__PURE__ */ new Set([send]));
-    return send;
-  }, []);
-  const endDraftSend = (0, import_react14.useCallback)((send) => {
-    const sends = draftMadeRef.current.get(send.token);
-    if (!sends) return;
-    sends.delete(send);
-    if (sends.size === 0) draftMadeRef.current.delete(send.token);
-  }, []);
-  const stopChat = (0, import_react14.useCallback)((id) => {
-    if ((sendingRef.current.has(id) || launchingRef.current.has(id)) && !isRunning(id)) cancelledLaunchRef.current.add(id);
-    stopRun(id);
-  }, [sendingRef]);
-  const stopConversation = (0, import_react14.useCallback)((chatId, draft) => {
-    if (chatId != null) {
-      for (const sends of draftMadeRef.current.values()) for (const send of sends) if (send.chat === chatId) send.cancelled = true;
-      stopChat(chatId);
-      return;
+// src/useConversationRatings.ts
+function ratingsFromMessages(messages) {
+  const map = {};
+  for (const msg of messages) {
+    if (!msg.metadata) continue;
+    try {
+      const meta = JSON.parse(msg.metadata);
+      if (meta.feedback === "up") map[msg.id] = 1;
+      else if (meta.feedback === "down") map[msg.id] = -1;
+    } catch {
     }
-    if (draft === void 0) {
-      if (sendingRef.current.has(null)) cancelledLaunchRef.current.add(null);
-      return;
+  }
+  return map;
+}
+function useConversationRatings(persistence, chatId, messages, onFailure, failureLabel) {
+  const [ratings, setRatings] = (0, import_react15.useState)({});
+  const messagesRef = (0, import_react15.useRef)(messages);
+  messagesRef.current = messages;
+  const ratingsRef = (0, import_react15.useRef)(ratings);
+  ratingsRef.current = ratings;
+  (0, import_react15.useEffect)(() => {
+    setRatings(ratingsFromMessages(messages));
+  }, [messages]);
+  const rateMessage = (0, import_react15.useCallback)(async (msg, rating) => {
+    const before = ratingsRef.current[msg.id] ?? 0;
+    setRatings((prev) => withRating(prev, msg.id, rating));
+    const revert = () => setRatings((prev) => withRating(prev, msg.id, before));
+    const context = ratedTurnContext(messagesRef.current, msg.id);
+    const localVerdict = localRatingVerdict(messagesRef.current, msg.id, rating, typeof chatId === "number" ? chatId : null);
+    if (localVerdict) submitLocalTurnVerdict(localVerdict.chatId, localVerdict.passed);
+    try {
+      const filed = await persistence.setMessageFeedback(
+        msg.id,
+        rating === 1 ? "up" : rating === -1 ? "down" : null,
+        { toolName: context.toolName, chatId, ...localVerdict ? { localVerdict } : {} }
+      );
+      if (filed?.ok === false) revert();
+    } catch (error) {
+      revert();
+      const reason = error instanceof Error ? error.message : String(error);
+      onFailure?.(failureLabel ? failureLabel(reason) : reason);
     }
-    for (const send of draftMadeRef.current.get(draft) ?? []) send.cancelled = true;
-  }, [stopChat, sendingRef]);
-  return { cancelledLaunchRef, launchingRef, beginDraftSend, endDraftSend, stopConversation };
+  }, [persistence, chatId, onFailure, failureLabel]);
+  return { ratings, rateMessage };
+}
+
+// src/useRatingNotice.ts
+var import_react16 = require("react");
+function useRatingNotice(chatId, chatIdRef) {
+  const [ratingNotice, setRatingNotice] = (0, import_react16.useState)("");
+  (0, import_react16.useEffect)(() => {
+    setRatingNotice("");
+  }, [chatId]);
+  const reportRatingFailure = (0, import_react16.useCallback)((message2) => {
+    if (chatIdRef.current === chatId) setRatingNotice(message2);
+  }, [chatId, chatIdRef]);
+  const clearRatingNotice = (0, import_react16.useCallback)(() => setRatingNotice(""), []);
+  return { ratingNotice, reportRatingFailure, clearRatingNotice };
 }
 
 // src/useBrainConversation.ts
 function useBrainConversation(options) {
-  const { persistence, resolveSystemPrompt, stream, imagePrep } = useBrainConfig();
+  const runtime = useOptionalBrainConfig();
+  if (!runtime && !options.hostTranscript) throw new Error("useBrainConfig must be used within a BrainProvider");
+  const { persistence, resolveSystemPrompt, stream, imagePrep } = runtime ?? HOST_TRANSCRIPT_RUNTIME;
   const {
     entryPoint: entryPoint2,
     chatId,
+    hostTranscript,
+    hostRatingPersistence,
     modality = "designer",
     projectId,
     extraSystem,
@@ -45852,12 +46071,13 @@ function useBrainConversation(options) {
     augmentSystemPrompt,
     chatMode,
     chatRoster,
-    prepareRun
+    prepareRun,
+    ratingFailureLabel
   } = options;
-  const sendingRef = (0, import_react15.useRef)(/* @__PURE__ */ new Set());
-  const [sendingChats, setSendingChats] = (0, import_react15.useState)(sendingRef.current);
+  const sendingRef = (0, import_react17.useRef)(/* @__PURE__ */ new Set());
+  const [sendingChats, setSendingChats] = (0, import_react17.useState)(sendingRef.current);
   const { cancelledLaunchRef, launchingRef, beginDraftSend, endDraftSend, stopConversation } = useLaunchCancel(sendingRef);
-  const markSending = (0, import_react15.useCallback)((key, on) => {
+  const markSending = (0, import_react17.useCallback)((key, on) => {
     const next = new Set(sendingRef.current);
     if (on) next.add(key);
     else next.delete(key);
@@ -45865,85 +46085,66 @@ function useBrainConversation(options) {
     setSendingChats(next);
   }, []);
   const localSending = sendingChats.has(chatId);
-  const chatIdRef = (0, import_react15.useRef)(chatId);
+  const chatIdRef = (0, import_react17.useRef)(chatId);
   chatIdRef.current = chatId;
-  const [localError, setLocalError] = (0, import_react15.useState)("");
-  const [ratings, setRatings] = (0, import_react15.useState)({});
+  const [localError, setLocalError] = (0, import_react17.useState)("");
   const composer = useComposerAttachments(persistence, imagePrep);
   const { pending: pendingAttachments, chips: attachmentChips, uploading } = composer;
-  const autoRepliedChatIdRef = (0, import_react15.useRef)(null);
+  const autoRepliedChatIdRef = (0, import_react17.useRef)(null);
   const snapshot = useRunSnapshot(chatId);
-  const { messages, updateMessages, loadingMessages, reloadMessages } = useChatTranscript(persistence, chatId, snapshot, {
+  const loaded = useChatTranscript(persistence, hostTranscript ? null : chatId, snapshot, {
     onLoadStart: () => setLocalError(""),
     onLoadError: setLocalError
   });
-  const messagesRef = (0, import_react15.useRef)(messages);
-  messagesRef.current = messages;
+  const { updateMessages, reloadMessages } = loaded;
+  const messages = hostTranscript ?? loaded.messages;
+  const loadingMessages = hostTranscript ? false : loaded.loadingMessages;
   const pending = usePendingTurns(chatId, messages, {
     currentChat: () => chatIdRef.current,
     servedBy: snapshot.servedBy
   });
   const { open: openPending, close: closePending, rekey: rekeyPending, announceTurn } = pending;
-  (0, import_react15.useEffect)(() => {
-    const map = {};
-    for (const msg of messages) {
-      if (!msg.metadata) continue;
-      try {
-        const meta = JSON.parse(msg.metadata);
-        if (meta.feedback === "up") map[msg.id] = 1;
-        else if (meta.feedback === "down") map[msg.id] = -1;
-      } catch {
-      }
-    }
-    setRatings(map);
-  }, [messages]);
+  const { ratingNotice, reportRatingFailure, clearRatingNotice } = useRatingNotice(chatId, chatIdRef);
+  const { ratings, rateMessage } = useConversationRatings(hostRatingPersistence ?? persistence, chatId, messages, reportRatingFailure, ratingFailureLabel);
   const resolvedSystemPrompt = systemPrompt ?? resolveSystemPrompt(modality);
   const fullSystemPrompt = extraSystem ? `${resolvedSystemPrompt}
 ${extraSystem}` : resolvedSystemPrompt;
-  const buildRequest = (0, import_react15.useCallback)(
-    (history, researchFrom, userTurn, userTurnMessageId, turnInjected = false) => {
-      const seed = transcriptSeedOf(history);
-      const injectedTurnIds = [...injectedTurnIdsOf(history), ...turnInjected && userTurnMessageId != null ? [userTurnMessageId] : []];
-      return {
-        entryPoint: entryPoint2,
-        resolvedSystemPrompt: fullSystemPrompt,
-        ...opening ? { opening } : {},
-        tools: toolSpecs && toolSpecs.length > 0 ? toolSpecs : void 0,
-        model,
-        modelStrict,
-        routingMode,
-        pickFallbackModel,
-        ...windowSources ? { windowSources } : {},
-        ...onDeviceTasks ? { onDeviceTasks } : {},
-        maxTokens,
-        reasoning,
-        runTool: runTool2,
-        needsConfirm,
-        answerQuestion,
-        stream,
-        persistence,
-        onActivity,
-        evermind,
-        augmentSystemPrompt,
-        seed: seed.messages,
-        seedIds: seed.ids,
-        ...injectedTurnIds.length > 0 ? { injectedTurnIds } : {},
-        priorResearch: priorResearchDigest((0, import_working23.scopeToConsolidation)(researchFrom)),
-        userTurn,
-        ...userTurnMessageId != null ? { userTurnMessageId } : {},
-        projectId,
-        chatMode,
-        chatRoster
-      };
-    },
-    [entryPoint2, fullSystemPrompt, opening, toolSpecs, model, modelStrict, routingMode, pickFallbackModel, windowSources, onDeviceTasks, maxTokens, reasoning, runTool2, needsConfirm, answerQuestion, stream, persistence, onActivity, evermind, augmentSystemPrompt, projectId, chatMode, chatRoster]
+  const runOnActivity = typeof chatId === "number" ? onActivity : void 0;
+  const requestBase = (0, import_react17.useMemo)(() => ({
+    entryPoint: entryPoint2,
+    fullSystemPrompt,
+    opening,
+    toolSpecs,
+    model,
+    modelStrict,
+    routingMode,
+    pickFallbackModel,
+    windowSources,
+    onDeviceTasks,
+    maxTokens,
+    reasoning,
+    runTool: runTool2,
+    needsConfirm,
+    answerQuestion,
+    stream,
+    persistence,
+    onActivity: runOnActivity,
+    evermind,
+    augmentSystemPrompt,
+    projectId,
+    chatMode,
+    chatRoster
+  }), [entryPoint2, fullSystemPrompt, opening, toolSpecs, model, modelStrict, routingMode, pickFallbackModel, windowSources, onDeviceTasks, maxTokens, reasoning, runTool2, needsConfirm, answerQuestion, stream, persistence, runOnActivity, evermind, augmentSystemPrompt, projectId, chatMode, chatRoster]);
+  const buildRequest = (0, import_react17.useCallback)(
+    (history, researchFrom, userTurn, userTurnMessageId, turnInjected = false) => buildConversationRequest(requestBase, history, researchFrom, userTurn, userTurnMessageId, turnInjected),
+    [requestBase]
   );
   const bindContinuation = useContinuation(persistence, prepareRun);
-  const launch = (0, import_react15.useCallback)(async (id, request, draftSend = null) => {
+  const launch = (0, import_react17.useCallback)(async (id, request, draftSend = null) => {
     launchingRef.current.add(id);
     try {
       let extra = null;
-      if (prepareRun) {
+      if (prepareRun && typeof id === "number") {
         try {
           extra = await prepareRun(id);
         } catch (e) {
@@ -45957,14 +46158,14 @@ ${extraSystem}` : resolvedSystemPrompt;
         return;
       }
       if (draftSend) endDraftSend(draftSend);
-      bindContinuation(id);
+      if (typeof id === "number") bindContinuation(id);
       await startRun(id, { ...request, ...extra });
     } finally {
       launchingRef.current.delete(id);
       cancelledLaunchRef.current.delete(id);
     }
   }, [prepareRun, persistence, updateMessages, bindContinuation, endDraftSend]);
-  const send = (0, import_react15.useCallback)(
+  const send = (0, import_react17.useCallback)(
     async (text2, opts) => {
       const trimmed = text2.trim();
       if (!trimmed || sendingRef.current.has(chatId) || isLive2(chatId)) return false;
@@ -45997,7 +46198,7 @@ ${extraSystem}` : resolvedSystemPrompt;
       }
       const runChatId = id;
       const stillOpen = () => chatIdRef.current === runChatId || chatIdRef.current === origin;
-      autoRepliedChatIdRef.current = id;
+      autoRepliedChatIdRef.current = runChatId;
       const given = opts?.attachments !== void 0;
       let attachments = [];
       try {
@@ -46006,39 +46207,35 @@ ${extraSystem}` : resolvedSystemPrompt;
         setLocalError("");
         const { displayContent, turn } = await composeUserTurn(trimmed, attachments, persistence);
         const metadata = withDirectedMetadata(directedRecipientList(addressedTo), opts?.injected ? withInjectedMeta(turn.meta) : turn.meta);
-        const [userMsg] = await persistence.sendMessages(id, [{ role: "user", content: displayContent, metadata }]);
-        updateMessages(id, (prev) => [...prev, userMsg]);
-        closePending(id);
-        onActivity?.(id);
-        if (messages.length === 0) onFirstUserTurn?.(id, trimmed, displayContent);
-        if (addressedTo) {
-          const agents = directedAgentRecipients(addressedTo);
-          if (agents.length > 0) {
-            if (!persistence.requestAgentReply) {
-              if (stillOpen()) setLocalError("This session cannot ask an agent to reply.");
-            } else {
-              for (const agent of agents) {
-                try {
-                  const reply = await persistence.requestAgentReply(id, { agentRef: agent.ref, agentName: agent.name });
-                  if (reply) {
-                    updateMessages(id, (prev) => reply.id != null && prev.some((m) => m.id === reply.id) ? prev : [...prev, reply]);
-                    onActivity?.(id);
-                  }
-                } catch (e) {
-                  if (stillOpen()) setLocalError(e instanceof Error ? e.message : "The agent could not reply.");
-                }
+        const [userMsg] = await persistence.sendMessages(runChatId, [{ role: "user", content: displayContent, metadata }]);
+        updateMessages(runChatId, (prev) => [...prev, userMsg]);
+        closePending(runChatId);
+        if (typeof runChatId === "number") {
+          onActivity?.(runChatId);
+          if (messages.length === 0) onFirstUserTurn?.(runChatId, trimmed, displayContent);
+          if (addressedTo) {
+            await requestAddressedReplies({
+              persistence,
+              chatId: runChatId,
+              addressedTo,
+              onReply: (reply) => {
+                updateMessages(runChatId, (prev) => reply.id != null && prev.some((m) => m.id === reply.id) ? prev : [...prev, reply]);
+                onActivity?.(runChatId);
+              },
+              onError: (message2) => {
+                if (stillOpen()) setLocalError(message2);
               }
-            }
+            });
+            return true;
           }
-          return true;
         }
         const runs = attachments.length > 0 || startsRun(trimmed);
-        if (runs) await launch(id, buildRequest(messages, messages, turn.content, userMsg?.id, opts?.injected === true), draftSend).catch((err) => {
+        if (runs) await launch(runChatId, buildRequest(messages, messages, turn.content, userMsg?.id, opts?.injected === true), draftSend).catch((err) => {
           if (stillOpen()) setLocalError(err instanceof Error ? err.message : "Run failed");
         });
         return true;
       } catch (e) {
-        closePending(id);
+        closePending(runChatId);
         if (!given) composer.restore(attachments);
         if (stillOpen()) setLocalError(e instanceof Error ? e.message : "Send failed");
         return false;
@@ -46051,12 +46248,12 @@ ${extraSystem}` : resolvedSystemPrompt;
     },
     [persistence, chatId, markSending, openPending, closePending, rekeyPending, composer.take, composer.restore, pendingAttachments, messages, ensureChatId, drafts, buildRequest, launch, onActivity, onFirstUserTurn, updateMessages, beginDraftSend, endDraftSend]
   );
-  const replyToTrailingTurn = (0, import_react15.useCallback)((id, last) => {
+  const replyToTrailingTurn = (0, import_react17.useCallback)((id, last) => {
     setLocalError("");
     void launch(id, buildRequest(messages.slice(0, -1), messages, userTurnContentOf(last), last.id, isInjectedTurnMetadata(last.metadata)));
   }, [messages, buildRequest, launch]);
-  useAutoReplyTrailingTurn({ chatId, loadingMessages, localSending, messages, repliedRef: autoRepliedChatIdRef, reply: replyToTrailingTurn });
-  const retryLastTurn = (0, import_react15.useCallback)(() => {
+  useAutoReplyTrailingTurn({ chatId, enabled: !hostTranscript, loadingMessages, localSending, messages, repliedRef: autoRepliedChatIdRef, reply: replyToTrailingTurn });
+  const retryLastTurn = (0, import_react17.useCallback)(() => {
     if (chatId == null || sendingRef.current.has(chatId) || isLive2(chatId)) return false;
     const index = unansweredTurnIndex(messages);
     if (index < 0) return false;
@@ -46068,34 +46265,20 @@ ${extraSystem}` : resolvedSystemPrompt;
     void launch(chatId, buildRequest(messages.slice(0, index), messages, userTurnContentOf(turn), turn.id, isInjectedTurnMetadata(turn.metadata)));
     return true;
   }, [chatId, messages, buildRequest, launch]);
-  const rateMessage = (0, import_react15.useCallback)(async (msg, rating) => {
-    setRatings((prev) => withRating(prev, msg.id, rating));
-    const context = ratedTurnContext(messagesRef.current, msg.id);
-    const localVerdict = localRatingVerdict(messagesRef.current, msg.id, rating, chatId);
-    if (localVerdict) submitLocalTurnVerdict(localVerdict.chatId, localVerdict.passed);
-    try {
-      await persistence.setMessageFeedback(
-        msg.id,
-        rating === 1 ? "up" : rating === -1 ? "down" : null,
-        { toolName: context.toolName, chatId, ...localVerdict ? { localVerdict } : {} }
-      );
-    } catch {
-    }
-  }, [persistence, chatId]);
-  const resolveConfirm = (0, import_react15.useCallback)((ok) => {
+  const resolveConfirm = (0, import_react17.useCallback)((ok) => {
     if (chatId != null) resolveRunConfirm(chatId, ok);
   }, [chatId]);
-  const clearError = (0, import_react15.useCallback)(() => {
+  const clearError = (0, import_react17.useCallback)(() => {
     setLocalError("");
     clearRunError(chatId);
   }, [chatId]);
-  const stop = (0, import_react15.useCallback)((draft) => stopConversation(chatId, draft), [chatId, stopConversation]);
-  const buildTriageReport = (0, import_react15.useCallback)(
+  const stop = (0, import_react17.useCallback)((draft) => stopConversation(chatId, draft), [chatId, stopConversation]);
+  const buildTriageReport = (0, import_react17.useCallback)(
     (agentLabel, surface2) => buildBrainTriageReport({
       capturedAt: (/* @__PURE__ */ new Date()).toISOString(),
       events: [...getRunTrace(chatId), ...getRunWorkflow(chatId)],
       messages,
-      chatId,
+      chatId: typeof chatId === "number" ? chatId : null,
       agentLabel,
       surface: surface2,
       configuredModel: model,
@@ -46103,7 +46286,7 @@ ${extraSystem}` : resolvedSystemPrompt;
     }),
     [chatId, messages, localError, snapshot.error, model]
   );
-  const contextUsage = (0, import_react15.useMemo)(() => contextUsageOf(messages, snapshot.trace), [messages, snapshot.trace]);
+  const contextUsage = (0, import_react17.useMemo)(() => contextUsageOf(messages, snapshot.trace), [messages, snapshot.trace]);
   return {
     messages,
     pendingTurn: pending.pendingTurn,
@@ -46116,9 +46299,8 @@ ${extraSystem}` : resolvedSystemPrompt;
     sending: localSending || isLive2(chatId) || pending.pendingTurn != null,
     runLive: isLive2(chatId),
     error: localError || snapshot.error,
-    /** What the user can DO about `error` (reconnect / upgrade / add a card), when
-     *  the failure was actionable. Only meaningful for a RUN error — a local error
-     *  (e.g. a failed rename) has no gateway verdict behind it. */
+    // What the user can DO about `error` (reconnect / upgrade / add a card), when the failure was actionable.
+    // Only meaningful for a RUN error — a local error (e.g. a failed rename) has no gateway verdict behind it.
     errorAction: localError ? null : snapshot.errorAction,
     streamingText: snapshot.streamingText,
     activity: snapshot.activity,
@@ -46130,6 +46312,8 @@ ${extraSystem}` : resolvedSystemPrompt;
     retryLastTurn,
     stop,
     rateMessage,
+    ratingNotice,
+    clearRatingNotice,
     attach: composer.attach,
     removeAttachment: composer.remove,
     restoreAttachments: composer.restore,
@@ -46140,13 +46324,44 @@ ${extraSystem}` : resolvedSystemPrompt;
     hasTrace: snapshot.hasTrace,
     trace: snapshot.trace,
     contextUsage,
-    /** Connected providers the gateway couldn't use this run (e.g. an expired Claude
-     *  subscription) — a mounted view renders a passive "reconnect your account"
-     *  banner off this. Empty when everything resolved. */
+    // Connected providers the gateway couldn't use this run (e.g. an expired Claude subscription) — a mounted view
+    // renders a passive "reconnect your account" banner off this. Empty when everything resolved.
     byoUnresolved: snapshot.byoUnresolved,
     providerCap: snapshot.providerCap,
     buildTriageReport
   };
+}
+
+// src/useExecutionStepsPreference.ts
+var import_react18 = require("react");
+var DEFAULT_SHOW_EXECUTION_STEPS = true;
+function resolveShowExecutionSteps(stored) {
+  return typeof stored === "boolean" ? stored : DEFAULT_SHOW_EXECUTION_STEPS;
+}
+function useExecutionStepsPreference(store) {
+  const { value, save: save2 } = store;
+  const setShowExecutionSteps = (0, import_react18.useCallback)((show) => save2(show), [save2]);
+  return (0, import_react18.useMemo)(
+    () => ({ showExecutionSteps: resolveShowExecutionSteps(value), setShowExecutionSteps }),
+    [value, setShowExecutionSteps]
+  );
+}
+var EXECUTION_STEPS_STORAGE_KEY = "builderforce:brain:show-execution-steps";
+function readStoredExecutionSteps(storage) {
+  try {
+    const raw = storage?.getItem(EXECUTION_STEPS_STORAGE_KEY);
+    return raw === "true" ? true : raw === "false" ? false : void 0;
+  } catch (error) {
+    console.warn(`BuilderForce execution-steps preference: the stored choice could not be read (${errorMessage(error)})`);
+    return void 0;
+  }
+}
+function writeStoredExecutionSteps(storage, show) {
+  try {
+    storage?.setItem(EXECUTION_STEPS_STORAGE_KEY, String(show));
+  } catch (error) {
+    console.warn(`BuilderForce execution-steps preference: the choice could not be saved (${errorMessage(error)})`);
+  }
 }
 
 // src/chatMessageSubscription.ts
@@ -46209,9 +46424,13 @@ function listQuery(params) {
 }
 function createBrainRestPersistence(opts) {
   const { baseUrl, request, getToken } = opts;
-  const getMessages = (chatId, limit) => request(
-    `/api/brain/chats/${chatId}/messages${limit != null ? `?limit=${limit}` : ""}`
-  ).then((r) => r.messages);
+  const getMessages = (key, limit) => {
+    const chatId = numericChatId(key);
+    if (chatId === void 0) return Promise.resolve([]);
+    return request(
+      `/api/brain/chats/${chatId}/messages${limit != null ? `?limit=${limit}` : ""}`
+    ).then((r) => r.messages);
+  };
   return {
     listChats: (params) => request(`/api/brain/chats${listQuery(params)}`).then((r) => r.chats),
     /**
@@ -46254,17 +46473,25 @@ function createBrainRestPersistence(opts) {
       );
     },
     getMessages,
-    subscribeMessages: (chatId, onChanged) => subscribeToChatMessages(baseUrl, getToken, chatId, onChanged),
+    subscribeMessages: (key, onChanged) => {
+      const chatId = numericChatId(key);
+      return chatId === void 0 ? () => {
+      } : subscribeToChatMessages(baseUrl, getToken, chatId, onChanged);
+    },
     /**
      * Advance this viewer's unread high-water mark (omit `seq` for "all read").
      *
      * Reading a chat in VS Code clears its badge on the web too — it is the same
      * server conversation. Best-effort: the run loop never blocks on it.
      */
-    markChatRead: (chatId, seq) => request(`/api/brain/chats/${chatId}/read`, {
-      method: "POST",
-      body: JSON.stringify(seq != null ? { seq } : {})
-    }),
+    markChatRead: (key, seq) => {
+      const chatId = numericChatId(key);
+      if (chatId === void 0) return Promise.resolve({ lastReadSeq: seq ?? 0 });
+      return request(`/api/brain/chats/${chatId}/read`, {
+        method: "POST",
+        body: JSON.stringify(seq != null ? { seq } : {})
+      });
+    },
     /**
      * Post turns, and attach the server's TRUTHFUL learn-gate outcome to the
      * assistant turn(s) this POST persisted.
@@ -46274,10 +46501,14 @@ function createBrainRestPersistence(opts) {
      * "Connected, yet nothing learned" became an unexplained mystery in the VSIX.
      * Folding it HERE is what stops one host from forgetting again.
      */
-    sendMessages: (chatId, messages) => request(
-      `/api/brain/chats/${chatId}/messages`,
-      { method: "POST", body: JSON.stringify({ messages }) }
-    ).then((r) => attachEvermindLearn(r.messages, r.evermindLearn)),
+    sendMessages: (key, messages) => {
+      const chatId = numericChatId(key);
+      if (chatId === void 0) return Promise.reject(new Error(`No such server chat: ${key}`));
+      return request(
+        `/api/brain/chats/${chatId}/messages`,
+        { method: "POST", body: JSON.stringify({ messages }) }
+      ).then((r) => attachEvermindLearn(r.messages, r.evermindLearn));
+    },
     /**
      * Set thumbs up/down on a message (null clears).
      *
@@ -47105,7 +47336,7 @@ function isManagerRole(role) {
 }
 
 // src/ui/PromptInput.tsx
-var import_react16 = require("react");
+var import_react19 = require("react");
 var import_jsx_runtime4 = require("react/jsx-runtime");
 var boxStyle = (active) => ({
   display: "flex",
@@ -47170,7 +47401,7 @@ function PromptInput({
   className,
   submitOnEnter = true
 }) {
-  const [focused, setFocused] = (0, import_react16.useState)(false);
+  const [focused, setFocused] = (0, import_react19.useState)(false);
   const empty = value.trim().length === 0;
   const canSubmit = !empty && !disabled && !busy;
   const showStop = busy && empty && !!onStop && !!stopLabel;
@@ -47216,22 +47447,22 @@ function withUsageSurface(fetchImpl, surface2) {
 }
 
 // src/useChatTurns.ts
-var import_react21 = require("react");
+var import_react24 = require("react");
 
 // src/doorStop.ts
-var import_react17 = require("react");
+var import_react20 = require("react");
 function useDoorStopMarks(running) {
-  const stoppingRef = (0, import_react17.useRef)(false);
-  const [, repaint] = (0, import_react17.useState)(false);
-  const markStopping = (0, import_react17.useCallback)((on) => {
+  const stoppingRef = (0, import_react20.useRef)(false);
+  const [, repaint] = (0, import_react20.useState)(false);
+  const markStopping = (0, import_react20.useCallback)((on) => {
     stoppingRef.current = on;
     repaint(on);
   }, []);
-  (0, import_react17.useEffect)(() => {
+  (0, import_react20.useEffect)(() => {
     if (!running && stoppingRef.current) markStopping(false);
   }, [running, markStopping]);
-  const stopEpochs = (0, import_react17.useRef)(/* @__PURE__ */ new Map());
-  return (0, import_react17.useMemo)(() => ({ stoppingRef, markStopping, stopEpochs }), [markStopping]);
+  const stopEpochs = (0, import_react20.useRef)(/* @__PURE__ */ new Map());
+  return (0, import_react20.useMemo)(() => ({ stoppingRef, markStopping, stopEpochs }), [markStopping]);
 }
 var stopEpochKey = (runKey, draftToken) => runKey === null && typeof draftToken === "number" ? `draft:${draftToken}` : runKey;
 var sendEpochKey = (ports) => stopEpochKey(ports.runKey, ports.runKey === null ? ports.drafts?.adopt() : void 0);
@@ -47251,10 +47482,10 @@ function stopDoorTurns(ports, marks, clear) {
 }
 
 // src/turnLanding.ts
-var import_react19 = require("react");
+var import_react22 = require("react");
 
 // src/useQueuedTurns.ts
-var import_react18 = require("react");
+var import_react21 = require("react");
 
 // src/draftBinding.ts
 function createDraftBinding() {
@@ -47340,31 +47571,31 @@ function turnBody(turn, textOf2) {
   return (typeof turn === "string" ? turn : textOf2?.(turn) ?? "").trim();
 }
 function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFlush, handOff: handOff2, drafts = NO_DRAFTS, landDraft }) {
-  const [queued, setQueued] = (0, import_react18.useState)([]);
-  const queueRef = (0, import_react18.useRef)([]);
-  const update = (0, import_react18.useCallback)((change) => {
+  const [queued, setQueued] = (0, import_react21.useState)([]);
+  const queueRef = (0, import_react21.useRef)([]);
+  const update = (0, import_react21.useCallback)((change) => {
     const next = change(queueRef.current);
     if (next === queueRef.current) return;
     queueRef.current = next;
     setQueued(next);
   }, []);
-  const nextId = (0, import_react18.useRef)(0);
-  const sendRef = (0, import_react18.useRef)(send);
+  const nextId = (0, import_react21.useRef)(0);
+  const sendRef = (0, import_react21.useRef)(send);
   sendRef.current = send;
-  const textOfRef = (0, import_react18.useRef)(textOf2);
+  const textOfRef = (0, import_react21.useRef)(textOf2);
   textOfRef.current = textOf2;
-  const handOffRef = (0, import_react18.useRef)(handOff2);
+  const handOffRef = (0, import_react21.useRef)(handOff2);
   handOffRef.current = handOff2;
-  const mayFlushRef = (0, import_react18.useRef)(mayFlush);
+  const mayFlushRef = (0, import_react21.useRef)(mayFlush);
   mayFlushRef.current = mayFlush;
-  const landDraftRef = (0, import_react18.useRef)(landDraft);
+  const landDraftRef = (0, import_react21.useRef)(landDraft);
   landDraftRef.current = landDraft;
-  const draftOnScreen = (0, import_react18.useSyncExternalStore)(drafts.subscribe, drafts.current, drafts.current);
+  const draftOnScreen = (0, import_react21.useSyncExternalStore)(drafts.subscribe, drafts.current, drafts.current);
   const shown = resetKey === null ? draftOnScreen : null;
-  const shownRef = (0, import_react18.useRef)(shown);
+  const shownRef = (0, import_react21.useRef)(shown);
   shownRef.current = shown;
-  const runningRef = (0, import_react18.useRef)(running);
-  const submit = (0, import_react18.useCallback)((value, opts) => {
+  const runningRef = (0, import_react21.useRef)(running);
+  const submit = (0, import_react21.useCallback)((value, opts) => {
     const text2 = turnBody(value, textOfRef.current);
     if (!text2) return false;
     if (!runningRef.current) return false;
@@ -47378,26 +47609,26 @@ function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFl
     return true;
   }, [update]);
   runningRef.current = running;
-  const remove = (0, import_react18.useCallback)((id) => update((current) => current.filter((item) => item.id !== id)), [update]);
-  const clear = (0, import_react18.useCallback)(() => update((current) => {
+  const remove = (0, import_react21.useCallback)((id) => update((current) => current.filter((item) => item.id !== id)), [update]);
+  const clear = (0, import_react21.useCallback)(() => update((current) => {
     const own2 = (item) => !item.draft || item.draft.token === shownRef.current;
     return current.some(own2) ? current.filter((item) => !own2(item)) : current;
   }), [update]);
-  const requeue2 = (0, import_react18.useCallback)((value) => update((current) => [{ id: nextId.current += 1, value }, ...current]), [update]);
-  const pushBack = (0, import_react18.useCallback)((value) => update((current) => [...current, { id: nextId.current += 1, value }]), [update]);
-  const takeFront = (0, import_react18.useCallback)(() => {
+  const requeue2 = (0, import_react21.useCallback)((value) => update((current) => [{ id: nextId.current += 1, value }, ...current]), [update]);
+  const pushBack = (0, import_react21.useCallback)((value) => update((current) => [...current, { id: nextId.current += 1, value }]), [update]);
+  const takeFront = (0, import_react21.useCallback)(() => {
     const first = queueRef.current.find((item) => !item.draft);
     if (!first) return void 0;
     update((current) => current.filter((item) => item !== first));
     return first.value;
   }, [update]);
-  (0, import_react18.useEffect)(() => drafts.onOutcome((token, outcome) => {
+  (0, import_react21.useEffect)(() => drafts.onOutcome((token, outcome) => {
     const mine = queueRef.current.filter((item) => item.draft?.token === token);
     if (mine.length > 0) update((current) => current.filter((item) => item.draft?.token !== token));
     landDraftRef.current?.(mine.map((item) => ({ value: item.value, followUp: item.draft.followUp })), outcome, token);
   }), [drafts, update]);
-  const prev = (0, import_react18.useRef)({ key: resetKey, running });
-  (0, import_react18.useEffect)(() => {
+  const prev = (0, import_react21.useRef)({ key: resetKey, running });
+  (0, import_react21.useEffect)(() => {
     const was = prev.current;
     prev.current = { key: resetKey, running };
     if (was.key !== resetKey || !was.running || running) return;
@@ -47405,8 +47636,8 @@ function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFl
     const next = takeFront();
     if (next !== void 0) sendRef.current(next);
   }, [running, resetKey, takeFront]);
-  const heldIn = (0, import_react18.useRef)(resetKey);
-  (0, import_react18.useEffect)(() => {
+  const heldIn = (0, import_react21.useRef)(resetKey);
+  (0, import_react21.useEffect)(() => {
     const from = heldIn.current;
     if (from === resetKey) return;
     heldIn.current = resetKey;
@@ -47415,20 +47646,20 @@ function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFl
     update((current) => current.filter((item) => item.draft));
     handOffRef.current?.(held, from);
   }, [resetKey, update]);
-  const items = (0, import_react18.useMemo)(() => queued.filter((item) => !item.draft || item.draft.token === shown), [queued, shown]);
+  const items = (0, import_react21.useMemo)(() => queued.filter((item) => !item.draft || item.draft.token === shown), [queued, shown]);
   return { items, count: items.length, submit, remove, requeue: requeue2, pushBack, takeFront, clear };
 }
 
 // src/turnLanding.ts
 function useTurnLanding(ports) {
-  const flights = (0, import_react19.useRef)(/* @__PURE__ */ new Map());
-  const giveBackAll = (0, import_react19.useCallback)((turns) => {
+  const flights = (0, import_react22.useRef)(/* @__PURE__ */ new Map());
+  const giveBackAll = (0, import_react22.useCallback)((turns) => {
     const { restore: giveBack, join: join2 } = ports.current;
     if (!giveBack || turns.length === 0) return;
     if (join2 && turns.length > 1) giveBack(join2(turns));
     else for (const turn of turns) giveBack(turn);
   }, [ports]);
-  const handOff2 = (0, import_react19.useCallback)((held, from) => {
+  const handOff2 = (0, import_react22.useCallback)((held, from) => {
     const { textOf: text2, attachmentsOf: attached2, isDirected: directed } = ports.current;
     const back = [];
     const chat = [];
@@ -47439,12 +47670,12 @@ function useTurnLanding(ports) {
     giveBackAll(back);
     if (chat.length > 0 && typeof from === "number") handToChat(from, chat);
   }, [giveBackAll, ports]);
-  const restoreFailed = (0, import_react19.useCallback)((token, flight) => {
+  const restoreFailed = (0, import_react22.useCallback)((token, flight) => {
     const turns = [...(flight.owned ?? []).map((send) => send.turn), ...flight.held];
     flights.current.delete(token);
     giveBackAll(turns);
   }, [giveBackAll]);
-  const landDraft = (0, import_react19.useCallback)((held, outcome, token) => {
+  const landDraft = (0, import_react22.useCallback)((held, outcome, token) => {
     const flight = flights.current.get(token);
     if (outcome === null) {
       if (!ports.current.restore) return;
@@ -47470,7 +47701,7 @@ function useTurnLanding(ports) {
     if (flight && flight.flying.length > 0) flight.chat = outcome;
     else releaseChat(outcome);
   }, [giveBackAll, ports]);
-  const sendOnce = (0, import_react19.useCallback)(async (turn) => {
+  const sendOnce = (0, import_react22.useCallback)(async (turn) => {
     const { send: deliver, runKey: key, drafts: binding } = ports.current;
     if (key !== null || !binding) return deliver(turn);
     const token = binding.begin();
@@ -47509,9 +47740,9 @@ function useTurnLanding(ports) {
 }
 
 // src/waitingTurns.ts
-var import_react20 = require("react");
+var import_react23 = require("react");
 function useQueueWithWaiting(queued, runKey) {
-  (0, import_react20.useSyncExternalStore)(subscribeWaiting, waitingVersion, waitingVersion);
+  (0, import_react23.useSyncExternalStore)(subscribeWaiting, waitingVersion, waitingVersion);
   const waiting2 = typeof runKey === "number" ? waitingFor(runKey).map((turn) => ({ id: turn.id, value: waitedTurn(turn) })) : [];
   if (waiting2.length === 0) return queued;
   return {
@@ -47530,16 +47761,16 @@ function chatDoorLiveness(conv, extraInFlight = false) {
   return { running: conv.sending || extraInFlight, steerable: conv.runLive };
 }
 function useChatTurns({ running, steerable = running, runKey, drafts, send, steer, stop, restore, join: join2, textOf: textOf2, isDirected, attachmentsOf }) {
-  const ports = (0, import_react21.useRef)({ send, steer, stop, restore, join: join2, textOf: textOf2, isDirected, attachmentsOf, runKey, running, steerable, drafts });
+  const ports = (0, import_react24.useRef)({ send, steer, stop, restore, join: join2, textOf: textOf2, isDirected, attachmentsOf, runKey, running, steerable, drafts });
   ports.current = { send, steer, stop, restore, join: join2, textOf: textOf2, isDirected, attachmentsOf, runKey, running, steerable, drafts };
   const marks = useDoorStopMarks(running);
   const { stoppingRef } = marks;
-  const requeueRef = (0, import_react21.useRef)(() => void 0);
-  const takeFrontRef = (0, import_react21.useRef)(() => void 0);
-  const flushing = (0, import_react21.useRef)(/* @__PURE__ */ new Map());
+  const requeueRef = (0, import_react24.useRef)(() => void 0);
+  const takeFrontRef = (0, import_react24.useRef)(() => void 0);
+  const flushing = (0, import_react24.useRef)(/* @__PURE__ */ new Map());
   const flushingIn = (key) => flushing.current.get(key) ?? 0;
   const { handOff: handOff2, landDraft, sendOnce } = useTurnLanding(ports);
-  const flush = (0, import_react21.useCallback)(async (first) => {
+  const flush = (0, import_react24.useCallback)(async (first) => {
     const chat = ports.current.runKey;
     flushing.current.set(chat, flushingIn(chat) + 1);
     try {
@@ -47588,7 +47819,7 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
   });
   const shown = useQueueWithWaiting(queued, runKey);
   const { submit: hold, clear, takeFront, pushBack } = queued;
-  const holdForDraft = (0, import_react21.useCallback)((turn, followUp) => {
+  const holdForDraft = (0, import_react24.useCallback)((turn, followUp) => {
     const { runKey: key, drafts: binding, running: live3 } = ports.current;
     const token = key === null && live3 ? binding?.current() : null;
     if (token == null || !binding) return false;
@@ -47601,20 +47832,20 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
   }, [hold, landDraft]);
   requeueRef.current = queued.requeue;
   takeFrontRef.current = takeFront;
-  const itemsRef = (0, import_react21.useRef)(shown.items);
+  const itemsRef = (0, import_react24.useRef)(shown.items);
   itemsRef.current = shown.items;
-  const carriedIds = (0, import_react21.useRef)(/* @__PURE__ */ new Set());
-  const wasRunning = (0, import_react21.useRef)(false);
-  const wasSteerable = (0, import_react21.useRef)(false);
+  const carriedIds = (0, import_react24.useRef)(/* @__PURE__ */ new Set());
+  const wasRunning = (0, import_react24.useRef)(false);
+  const wasSteerable = (0, import_react24.useRef)(false);
   if (running !== wasRunning.current || steerable !== wasSteerable.current) {
     if (running && !wasRunning.current || steerable && !wasSteerable.current) carriedIds.current = new Set(shown.items.map((item) => item.id));
     wasRunning.current = running;
     wasSteerable.current = steerable;
   }
-  const heldThisRun = (0, import_react21.useCallback)(() => itemsRef.current.filter((item) => !carriedIds.current.has(item.id)).length, []);
-  const steers = (0, import_react21.useCallback)((preview) => ports.current.steerable && typeof ports.current.runKey === "number" && !stoppingRef.current && steersByDefault({ ...preview, held: heldThisRun() }), [heldThisRun]);
+  const heldThisRun = (0, import_react24.useCallback)(() => itemsRef.current.filter((item) => !carriedIds.current.has(item.id)).length, []);
+  const steers = (0, import_react24.useCallback)((preview) => ports.current.steerable && typeof ports.current.runKey === "number" && !stoppingRef.current && steersByDefault({ ...preview, held: heldThisRun() }), [heldThisRun]);
   const { remove } = queued;
-  (0, import_react21.useEffect)(() => {
+  (0, import_react24.useEffect)(() => {
     if (!running || !steerable) return;
     const { steer: route, runKey: key, textOf: text2, isDirected: directed, attachmentsOf: attached2 } = ports.current;
     if (typeof key !== "number" || stoppingRef.current) return;
@@ -47633,8 +47864,8 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
       carriedIds.current = new Set([...carriedIds.current].filter((id) => id !== item.id));
     }
   }, [running, steerable, remove, runKey]);
-  const stopTurns = (0, import_react21.useCallback)(() => stopDoorTurns(ports.current, marks, clear), [clear, marks]);
-  const submit = (0, import_react21.useCallback)(async (turn) => {
+  const stopTurns = (0, import_react24.useCallback)(() => stopDoorTurns(ports.current, marks, clear), [clear, marks]);
+  const submit = (0, import_react24.useCallback)(async (turn) => {
     const { steer: route, textOf: text2, isDirected: directed, attachmentsOf: attached2, runKey: key, running: live3 } = ports.current;
     const body = turnBody(turn, text2);
     if (!body) return false;
@@ -47666,7 +47897,7 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
     }
     return await sendOnce(turn) !== false;
   }, [hold, holdForDraft, stopTurns, takeFront, pushBack, flush, steers, sendOnce]);
-  const queueAfter = (0, import_react21.useCallback)(async (turn) => {
+  const queueAfter = (0, import_react24.useCallback)(async (turn) => {
     const { textOf: text2 } = ports.current;
     if (!turnBody(turn, text2)) return false;
     if (holdForDraft(turn, false) || hold(turn)) return true;
@@ -47702,14 +47933,14 @@ function restoreTurn(turn, composer) {
 }
 
 // src/useComposerDraft.ts
-var import_react22 = require("react");
+var import_react25 = require("react");
 function useComposerDraft(inputOrStore, setInput) {
   const store = typeof inputOrStore === "string" ? null : inputOrStore;
-  const ref = (0, import_react22.useRef)(typeof inputOrStore === "string" ? inputOrStore : "");
+  const ref = (0, import_react25.useRef)(typeof inputOrStore === "string" ? inputOrStore : "");
   if (typeof inputOrStore === "string") {
     ref.current = inputOrStore;
   }
-  return (0, import_react22.useMemo)(() => {
+  return (0, import_react25.useMemo)(() => {
     if (store) return { draft: store.get, setInput: store.set };
     return {
       draft: () => ref.current,
@@ -47722,7 +47953,7 @@ function useComposerDraft(inputOrStore, setInput) {
 }
 
 // src/composerDraftStore.ts
-var import_react23 = require("react");
+var import_react26 = require("react");
 function createComposerDraftStore(initial = "") {
   let text2 = initial;
   const listeners = /* @__PURE__ */ new Set();
@@ -47743,13 +47974,13 @@ function createComposerDraftStore(initial = "") {
   };
 }
 function useComposerDraftStore(initial = "") {
-  return (0, import_react23.useState)(() => createComposerDraftStore(initial))[0];
+  return (0, import_react26.useState)(() => createComposerDraftStore(initial))[0];
 }
 function useDraftSelector(store, select) {
-  return (0, import_react23.useSyncExternalStore)(store.subscribe, () => select(store.get()), () => select(store.get()));
+  return (0, import_react26.useSyncExternalStore)(store.subscribe, () => select(store.get()), () => select(store.get()));
 }
 function useDraftText(store) {
-  return (0, import_react23.useSyncExternalStore)(store.subscribe, store.get, store.get);
+  return (0, import_react26.useSyncExternalStore)(store.subscribe, store.get, store.get);
 }
 var isBlank = (text2) => text2.trim().length === 0;
 function useDraftIsEmpty(store) {
@@ -47757,12 +47988,12 @@ function useDraftIsEmpty(store) {
 }
 
 // src/useRunRefreshTick.ts
-var import_react24 = require("react");
+var import_react27 = require("react");
 var RUN_REFRESH_MS = 3e4;
 function useRunRefreshTick(running, intervalMs = RUN_REFRESH_MS) {
-  const [tick, setTick] = (0, import_react24.useState)(0);
-  const wasRunning = (0, import_react24.useRef)(running);
-  (0, import_react24.useEffect)(() => {
+  const [tick, setTick] = (0, import_react27.useState)(0);
+  const wasRunning = (0, import_react27.useRef)(running);
+  (0, import_react27.useEffect)(() => {
     if (wasRunning.current && !running) setTick((n2) => n2 + 1);
     wasRunning.current = running;
     if (!running) return;
@@ -47773,32 +48004,32 @@ function useRunRefreshTick(running, intervalMs = RUN_REFRESH_MS) {
 }
 
 // src/useChatCreation.ts
-var import_react25 = require("react");
+var import_react28 = require("react");
 function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }) {
-  const chatIdRef = (0, import_react25.useRef)(chatId);
+  const chatIdRef = (0, import_react28.useRef)(chatId);
   chatIdRef.current = chatId;
-  const createRef = (0, import_react25.useRef)(create);
+  const createRef = (0, import_react28.useRef)(create);
   createRef.current = create;
-  const autoTitleRef = (0, import_react25.useRef)(autoTitle);
+  const autoTitleRef = (0, import_react28.useRef)(autoTitle);
   autoTitleRef.current = autoTitle;
-  const captureRef = (0, import_react25.useRef)(onCaptureOriginalRequest);
+  const captureRef = (0, import_react28.useRef)(onCaptureOriginalRequest);
   captureRef.current = onCaptureOriginalRequest;
-  const [drafts] = (0, import_react25.useState)(createDraftBinding);
-  const creations = (0, import_react25.useRef)(/* @__PURE__ */ new Map());
-  const resolved = (0, import_react25.useRef)(/* @__PURE__ */ new Set());
-  (0, import_react25.useEffect)(() => {
+  const [drafts] = (0, import_react28.useState)(createDraftBinding);
+  const creations = (0, import_react28.useRef)(/* @__PURE__ */ new Map());
+  const resolved = (0, import_react28.useRef)(/* @__PURE__ */ new Set());
+  (0, import_react28.useEffect)(() => {
     if (chatId == null) return;
     for (const token of resolved.current) creations.current.delete(token);
     resolved.current.clear();
     drafts.leave();
   }, [chatId, drafts]);
-  (0, import_react25.useEffect)(() => onChatDeleted((chat) => {
+  (0, import_react28.useEffect)(() => onChatDeleted((chat) => {
     for (const token of drafts.forgetChat(chat)) {
       creations.current.delete(token);
       resolved.current.delete(token);
     }
   }), [drafts]);
-  const ensureChatId = (0, import_react25.useCallback)((draft) => {
+  const ensureChatId = (0, import_react28.useCallback)((draft) => {
     const answered2 = draft === void 0 ? void 0 : drafts.outcomeOf(draft);
     if (typeof answered2 === "number") return Promise.resolve(answered2);
     const open2 = chatIdRef.current;
@@ -47830,7 +48061,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
     creations.current.set(token, mine);
     return mine;
   }, [drafts]);
-  const onFirstUserTurn = (0, import_react25.useCallback)(async (id, firstUserText, composedText) => {
+  const onFirstUserTurn = (0, import_react28.useCallback)(async (id, firstUserText, composedText) => {
     void captureRef.current?.(id, composedText ?? firstUserText);
     await autoTitleRef.current?.(id, firstUserText);
   }, []);
@@ -47885,6 +48116,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   DEFAULT_PERSONA,
   DEFAULT_QUALITY_TOLERANCE,
   DEFAULT_ROUTE_THRESHOLD,
+  DEFAULT_SHOW_EXECUTION_STEPS,
   DEFAULT_TOOL_FAILURE_STREAK,
   DEFAULT_TOOL_LIMIT,
   DEVICE_STRATEGIES,
@@ -47894,6 +48126,8 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   ENGINE_WORKER_FATAL,
   ENGINE_WORKER_IDLE_MS,
   ENGINE_WORKER_INVALIDATE,
+  EXECUTION_STEPS_STORAGE_KEY,
+  FAILOVER_DISABLED,
   FAILURE_HARD_AT,
   FAILURE_NUDGE_AT,
   FILE_DELIVERY_RULE,
@@ -48105,6 +48339,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   displayModelName,
   downloadBuiltInModel,
   drainRunSteering,
+  dropRun,
   editorContextDirective,
   effortProfile,
   emptyStat,
@@ -48244,6 +48479,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   nextFallbackModel,
   normalizeChatMode,
   noteRunStep,
+  numericChatId,
   observationFromExecution,
   observeStat,
   observedTask,
@@ -48315,6 +48551,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   ratedTurnTool,
   readChatRunHistory,
   readChatTicketLinks,
+  readStoredExecutionSteps,
   readWithIdleWatchdog,
   reasoningForRun,
   recordPublishRefusal,
@@ -48329,6 +48566,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   resolveFailoverPolicy,
   resolveRecipient,
   resolveRunConfirm,
+  resolveShowExecutionSteps,
   restoreTurn,
   resumeStateOf,
   retryOnConnectFailure,
@@ -48425,6 +48663,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   useDraftIsEmpty,
   useDraftSelector,
   useDraftText,
+  useExecutionStepsPreference,
   useMcpExtensions,
   useOptionalBrainContext,
   useQueuedTurns,
@@ -48448,6 +48687,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   withRunUsage,
   withUsageSurface,
   withWorkspaceMap,
-  workFiledNotStaffedVerdict
+  workFiledNotStaffedVerdict,
+  writeStoredExecutionSteps
 });
 //# sourceMappingURL=index.cjs.map

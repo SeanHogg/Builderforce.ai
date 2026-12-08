@@ -61,7 +61,8 @@ import { editorSessionDelta } from "../runDelta/editorSessionDelta";
 import { withWorkspaceStaleness } from "../memory/memoryStaleness";
 import { evermindWithinBudget } from "../memory/evermindBudget";
 import { routeStreamForRun } from "./runStream";
-import { readFailoverSettings } from "../bfApi/failoverPreferences";
+import type { HostFailoverPolicy } from "./brainRunHostContract";
+import { lastKnownFailoverSettings, readFailoverSettings } from "../bfApi/failoverPreferences";
 
 /** The Sessions-tree overlay source for host-owned runs (one bucket, not per panel). */
 const RUNS_SOURCE = "brain-host";
@@ -184,8 +185,8 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
   // (lazy on purpose: localBrainApplication mints the device id only after
   // globalState persists it, so an eager bind at construction would throw
   // local_device_id_required and crash the extension host on first activation).
-  const streamForRoute = (onFallback?: (event: ModelFallbackEvent) => void, choice?: EffectiveModelChoice): Promise<BrainStreamFn> =>
-    routeStreamForRun(secrets, onFallback, choice);
+  const streamForRoute = (onFallback?: (event: ModelFallbackEvent) => void, choice?: EffectiveModelChoice, failoverPolicy?: HostFailoverPolicy): Promise<BrainStreamFn> =>
+    routeStreamForRun(secrets, onFallback, choice, failoverPolicy);
   /** Each chat's latest run's file-tool writes (paths as its tools named them), for the run delta. */
   const runWrites = new Map<number, string[]>();
   const host = createBrainRunHost({
@@ -203,6 +204,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     stream: streamForRoute,
     modelChoice: (personaModel) => resolveRunModelChoice(secrets, personaModel),
     failoverSettings: () => readFailoverSettings(secrets),
+    lastFailoverSettings: lastKnownFailoverSettings,
     localProbes: localWindowProbes,
     localModels: localWindowModels,
     onDeviceTasks,

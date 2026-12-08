@@ -1,7 +1,8 @@
 import * as vscode from "vscode";
 import { renderWebviewHtml } from "./webviewShared";
 import { handleSharedHostMessage } from "./webviewHostBridge";
-import { WorkspaceSurface, type BrainInbound, type BrainIntent } from "../workspace/workspaceSurface";
+import { WorkspaceSurface } from "../workspace/workspaceSurface";
+import type { BrainInbound, BrainIntent } from "../workspace/workspaceSurfaceTypes";
 
 /** The chat view in the SECONDARY sidebar — the agent chat area, beside Chat / Claude
  *  Code / Codex. Contributed under `viewsContainers.secondarySidebar`. */

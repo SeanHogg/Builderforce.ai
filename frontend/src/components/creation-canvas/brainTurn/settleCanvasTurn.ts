@@ -25,6 +25,8 @@ export interface CanvasTurnSettleContext extends Pick<UseCanvasBrainTurnDeps,
   brainId: string;
   /** `performance.now()` when the turn began. */
   promptStartedAt: number;
+  /** Where a failed outcome write is reported (the board's action journal). */
+  journalRef?: UseCanvasBrainTurnDeps['journalRef'];
   /** Closes the turn's journal span. */
   turnDone: ReturnType<CanvasJournal['begin']>;
   /** The executive use case the prompt carried a contract for, if any. */
@@ -91,7 +93,24 @@ export function settleCanvasTurnSuccess(ctx: CanvasTurnSettleContext, answer: st
     ? `${executiveUseCase.label} did not produce its required Canvas artifact.`
     : changes.length ? t(shouldAutoApply ? 'noticeApplyingBrainChanges' : 'noticeBrainChangesAwaitReview', { count: changes.length }) : t('noticeBrainFinished'));
   trackActivity('creation_ai_evaluation_completed', { sessionId, metadata: { clientSurface: canvasSurface(), proposedChangeCount: changes.length, objectKinds: [...new Set(nodes.map((node) => node.data.kind))], ...(executiveUseCase ? { useCaseId: executiveUseCase.id, contractSatisfied: executiveContractSatisfied } : {}) } });
-  if (persistence === 'server') void creationSessionsApi.recordOutcome(sessionId, { correlationId: requestMessageId, action: 'prompt.evaluate', phase: executiveContractSatisfied ? 'succeeded' : 'failed', actorType: 'brain', durationMs: performance.now() - promptStartedAt, metricKey: 'artifacts_proposed', metricValue: changes.length, unit: 'count', metadata: executiveUseCase ? { useCaseId: executiveUseCase.id, contractSatisfied: executiveContractSatisfied, allowedOutputs: executiveWorkflow?.outputs } : undefined }).catch(() => undefined);
+  if (persistence === 'server') void creationSessionsApi.recordOutcome(sessionId, { correlationId: requestMessageId, action: 'prompt.evaluate', phase: executiveContractSatisfied ? 'succeeded' : 'failed', actorType: 'brain', durationMs: performance.now() - promptStartedAt, metricKey: 'artifacts_proposed', metricValue: changes.length, unit: 'count', metadata: executiveUseCase ? { useCaseId: executiveUseCase.id, contractSatisfied: executiveContractSatisfied, allowedOutputs: executiveWorkflow?.outputs } : undefined }).catch((outcomeError) => reportOutcomeFailure(ctx.journalRef, outcomeError));
+}
+
+/** The outcome write failed: the journal (the diagnostics report's record of the board's actions) keeps the reason. */
+export function reportOutcomeFailure(journalRef: CanvasTurnSettleContext['journalRef'], error: unknown): void {
+  journalRef?.current.record({ kind: 'turn', label: 'prompt.outcome', at: new Date().toISOString(), ok: false, detail: error instanceof Error ? error.message : String(error) });
+}
+
+/**
+ * The turn threw BEFORE it had a settle context (while setting itself up - writing its request into the transcript, laying out the
+ * board): there is no span to close and no transcript row to key a failure on, so the reason goes where the person and the
+ * diagnostics report both see it - the board's notice and the action journal.
+ */
+export function reportTurnSetupFailure(deps: Pick<CanvasTurnSettleContext, 'describeTurnError' | 'journalRef' | 'setActiveAgentIds' | 'setNotice'>, error: unknown): void {
+  const detail = deps.describeTurnError(error, 'noticeBrainFailed');
+  deps.journalRef?.current.record({ kind: 'turn', label: 'brain.turn', at: new Date().toISOString(), ok: false, detail });
+  deps.setActiveAgentIds(new Set());
+  deps.setNotice(detail);
 }
 
 /** The turn threw: close it as stopped, or record the failure where the user and diagnostics see it. */
@@ -102,6 +121,8 @@ export function settleCanvasTurnFailure(ctx: CanvasTurnSettleContext, error: unk
     // would make the next diagnostics report unreadable), and the transcript
     // entry was written by `stopCanvasRun` at the moment the user asked.
     turnDone({ ok: false, detail: 'stopped by user' });
+    // The server keeps the stop as the turn's outcome, keyed by the request's id (the shared run has no narrated `turn` to read it from).
+    if (persistence === 'server') void creationSessionsApi.recordOutcome(sessionId, { correlationId: requestMessageId, action: 'prompt.evaluate', phase: 'failed', actorType: 'user', durationMs: performance.now() - promptStartedAt, metadata: { stopped: true } }).catch((outcomeError) => reportOutcomeFailure(ctx.journalRef, outcomeError));
     return;
   }
   const detail = describeTurnError(error, 'noticeBrainFailed');
@@ -115,5 +136,5 @@ export function settleCanvasTurnFailure(ctx: CanvasTurnSettleContext, error: unk
   else appendTimeline('system', detail, { scope: resolvedScopeMode, objectIds: [...scopedNodeIds], error: true }, `${requestMessageId}:error`);
   setActiveAgentIds(new Set());
   setNotice(detail);
-  if (persistence === 'server') void creationSessionsApi.recordOutcome(sessionId, { correlationId: requestMessageId, action: 'prompt.evaluate', phase: 'failed', actorType: 'brain', durationMs: performance.now() - promptStartedAt, metadata: executiveUseCase ? { useCaseId: executiveUseCase.id, contractSatisfied: false } : undefined }).catch(() => undefined);
+  if (persistence === 'server') void creationSessionsApi.recordOutcome(sessionId, { correlationId: requestMessageId, action: 'prompt.evaluate', phase: 'failed', actorType: 'brain', durationMs: performance.now() - promptStartedAt, metadata: executiveUseCase ? { useCaseId: executiveUseCase.id, contractSatisfied: false } : undefined }).catch((outcomeError) => reportOutcomeFailure(ctx.journalRef, outcomeError));
 }

@@ -1,6 +1,7 @@
 import {
   BrainRequestError,
   CONTINUATION_TIMED_OUT,
+  FAILOVER_DISABLED,
   LOCAL_ENGINE_FAILURE_CODES,
   NOT_SIGNED_IN,
   NO_LOCAL_MODEL,
@@ -8,11 +9,13 @@ import {
   PROVIDER_AUTH_REQUIRED,
   TOOLS_UNSUPPORTED,
   brainRequestError,
-  chatErrorAction
-} from "./chunk-S4KLZNF5.mjs";
+  chatErrorAction,
+  markFailoverDisabled
+} from "./chunk-DBJ3HAA6.mjs";
 export {
   BrainRequestError,
   CONTINUATION_TIMED_OUT,
+  FAILOVER_DISABLED,
   LOCAL_ENGINE_FAILURE_CODES,
   NOT_SIGNED_IN,
   NO_LOCAL_MODEL,
@@ -20,6 +23,7 @@ export {
   PROVIDER_AUTH_REQUIRED,
   TOOLS_UNSUPPORTED,
   brainRequestError,
-  chatErrorAction
+  chatErrorAction,
+  markFailoverDisabled
 };
 //# sourceMappingURL=chatError.mjs.map

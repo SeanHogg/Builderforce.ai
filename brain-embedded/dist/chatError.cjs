@@ -22,6 +22,7 @@ var chatError_exports = {};
 __export(chatError_exports, {
   BrainRequestError: () => BrainRequestError,
   CONTINUATION_TIMED_OUT: () => CONTINUATION_TIMED_OUT,
+  FAILOVER_DISABLED: () => FAILOVER_DISABLED,
   LOCAL_ENGINE_FAILURE_CODES: () => LOCAL_ENGINE_FAILURE_CODES,
   NOT_SIGNED_IN: () => NOT_SIGNED_IN,
   NO_LOCAL_MODEL: () => NO_LOCAL_MODEL,
@@ -29,10 +30,16 @@ __export(chatError_exports, {
   PROVIDER_AUTH_REQUIRED: () => PROVIDER_AUTH_REQUIRED,
   TOOLS_UNSUPPORTED: () => TOOLS_UNSUPPORTED,
   brainRequestError: () => brainRequestError,
-  chatErrorAction: () => chatErrorAction
+  chatErrorAction: () => chatErrorAction,
+  markFailoverDisabled: () => markFailoverDisabled
 });
 module.exports = __toCommonJS(chatError_exports);
 var PROVIDER_AUTH_REQUIRED = "provider_auth_required";
+var FAILOVER_DISABLED = "FAILOVER_DISABLED";
+function markFailoverDisabled(err) {
+  if (err && typeof err === "object") err.failoverDisabled = true;
+  return err;
+}
 var CONTINUATION_TIMED_OUT = "continuation_timed_out";
 var NOT_SIGNED_IN = "not_signed_in";
 var NO_LOCAL_MODEL = "no_local_model";
@@ -110,7 +117,9 @@ var CARD_PROSE = /validated card|add a card|card on file/i;
 var UPGRADE_PROSE = /requires? a paid plan|upgrade to (pro|teams)|plan (token )?limit|not included in your plan/i;
 function chatErrorAction(err) {
   const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  if (err?.failoverDisabled === true) return { kind: "failover_off" };
   if (err instanceof BrainRequestError) {
+    if (err.code === FAILOVER_DISABLED) return { kind: "failover_off" };
     const base = { requiredPlan: err.requiredPlan, feature: err.feature };
     if (err.code === PROVIDER_AUTH_REQUIRED && err.provider) {
       return { kind: "provider_sign_in", provider: err.provider, label: err.providerLabel ?? err.provider };
@@ -149,6 +158,7 @@ function chatErrorAction(err) {
 0 && (module.exports = {
   BrainRequestError,
   CONTINUATION_TIMED_OUT,
+  FAILOVER_DISABLED,
   LOCAL_ENGINE_FAILURE_CODES,
   NOT_SIGNED_IN,
   NO_LOCAL_MODEL,
@@ -156,6 +166,7 @@ function chatErrorAction(err) {
   PROVIDER_AUTH_REQUIRED,
   TOOLS_UNSUPPORTED,
   brainRequestError,
-  chatErrorAction
+  chatErrorAction,
+  markFailoverDisabled
 });
 //# sourceMappingURL=chatError.cjs.map

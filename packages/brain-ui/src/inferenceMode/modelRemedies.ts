@@ -59,8 +59,9 @@ export function modelRemedies({ mode, setMode, composerId, onDismiss, downloadLo
       (downloadLocalModel ?? openModelTab)();
       onDismiss();
     },
-    onPickModel: () => {
-      openModelTab();
+    // `failover` opens the Model tab focused on the failover control (the `failover_off` remedy).
+    onPickModel: (section) => {
+      requestComposerMenu(composerId, 'model', section);
       onDismiss();
     },
   };

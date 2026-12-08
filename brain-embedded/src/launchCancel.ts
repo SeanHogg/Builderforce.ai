@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useRef, type MutableRefObject } from 'react';
-import { isRunning, stopRun } from './brainRunStore';
+import { isRunning, stopRun, type RunKey } from './brainRunStore';
 import type { DraftToken } from './draftBinding';
 
 /**
@@ -18,16 +18,16 @@ import type { DraftToken } from './draftBinding';
 export interface DraftSend {
   token: DraftToken;
   /** `null` while the draft's chat is being created, then the chat the send moved to. */
-  chat: number | null;
+  chat: RunKey | null;
   /** A Stop reached this send before its run started: its launch drops (`launch` reads it, and a launch of another send on the same chat does not consume it). */
   cancelled: boolean;
 }
 
-export function useLaunchCancel(sendingRef: MutableRefObject<ReadonlySet<number | null>>) {
+export function useLaunchCancel(sendingRef: MutableRefObject<ReadonlySet<RunKey | null>>) {
   /** Chats whose Stop came while a send was getting ready - its launch is dropped. `null` is a draft whose row is still being created; the mark moves to the chat it becomes. */
-  const cancelledLaunchRef = useRef(new Set<number | null>());
+  const cancelledLaunchRef = useRef(new Set<RunKey | null>());
   /** Chats with a launch (send, auto-reply or Retry) not yet started - a Stop drops it. */
-  const launchingRef = useRef(new Set<number>());
+  const launchingRef = useRef(new Set<RunKey>());
   /** A draft's sends by token, one entry per SEND, until its run starts (or it ends). */
   const draftMadeRef = useRef(new Map<DraftToken, Set<DraftSend>>());
 
@@ -48,7 +48,7 @@ export function useLaunchCancel(sendingRef: MutableRefObject<ReadonlySet<number 
     if (sends.size === 0) draftMadeRef.current.delete(send.token);
   }, []);
 
-  const stopChat = useCallback((id: number) => {
+  const stopChat = useCallback((id: RunKey) => {
     // A send still getting ready has no run to stop yet: its launch is dropped instead.
     if ((sendingRef.current.has(id) || launchingRef.current.has(id)) && !isRunning(id)) cancelledLaunchRef.current.add(id);
     stopRun(id); // ...and what waits for the chat's run (the turns a draft's creation delivered) is dropped with it
@@ -59,7 +59,7 @@ export function useLaunchCancel(sendingRef: MutableRefObject<ReadonlySet<number 
    * `undefined` when the host names no token and has no binding (its one creation is the draft). A new draft with
    * nothing sent has no token, and the door never calls Stop for it.
    */
-  const stopConversation = useCallback((chatId: number | null, draft?: DraftToken) => {
+  const stopConversation = useCallback((chatId: RunKey | null, draft?: DraftToken) => {
     if (chatId != null) {
       // A send that made this chat and is still getting ready is dropped with the Stop, whichever chat is selected now.
       for (const sends of draftMadeRef.current.values()) for (const send of sends) if (send.chat === chatId) send.cancelled = true;

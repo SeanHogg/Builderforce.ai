@@ -13,6 +13,8 @@ export function workspaceParkMessage(park: WorkspacePark): string {
       return t("Your editor key can only act in its own workspace (#{0}). Sign in again to work in workspace #{1}.", park.keyTenantId, park.tenantId);
     case "invalid_response":
       return t("BuilderForce couldn't switch to workspace #{0} (unexpected answer{1}). Retrying automatically.", park.tenantId, http);
+    case "sign_in_required":
+      return t("Your BuilderForce session expired, so workspace #{0} can't be reached{1}. Sign in again to continue.", park.tenantId, http);
   }
 }
 

@@ -51,6 +51,17 @@ export function makeT(labels: LabelBundle) {
 }
 
 /**
+ * The editor's wording for a thumb that could not be saved (`useBrainConversation`'s
+ * `ratingFailureLabel`): the host bundle's `app.ratingSaveFailed` with the reason filled
+ * in. Pure over the bundle, so the surface memoizes it by `init.labels` and the callback
+ * stays stable.
+ */
+export function ratingFailureLabelOf(labels: LabelBundle): (reason: string) => string {
+  const t = makeT(labels);
+  return (reason) => t('app.ratingSaveFailed', 'Could not save your rating: {reason}').replace('{reason}', reason);
+}
+
+/**
  * The host bundle's `tl.*` keys, addressed by the CANONICAL transcript key paths that
  * brain-ui's one catalog → label table (`timelineLabelsFrom`) reads — `live.starting` is
  * `tl.liveStarting`, the live `thinking` line shares `tl.thinking`, `live.ariaLabel` is

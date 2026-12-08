@@ -8,6 +8,7 @@ import type { ChatInputProps } from './types';
 
 export type ComposerOptionProps = Pick<ChatInputProps,
   | 'effort' | 'onEffortChange' | 'effortMinAnswerTokens' | 'thinking' | 'onThinkingChange'
+  | 'executionSteps' | 'onExecutionStepsChange'
   | 'modelSelection' | 'modelOptions' | 'onModelSelectionChange' | 'effectiveModel' | 'modelIdentity' | 'composerId' | 'failover'
   | 'chatMode' | 'onChatModeChange' | 'memoryEnabled' | 'onMemoryChange' | 'memoryUnavailableReason'
   | 'canConsolidate' | 'consolidating' | 'forking' | 'onConsolidate' | 'onFork'
@@ -21,7 +22,7 @@ export type ComposerOptionProps = Pick<ChatInputProps,
  */
 export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
   const {
-    effort, onEffortChange, effortMinAnswerTokens, thinking, onThinkingChange,
+    effort, onEffortChange, effortMinAnswerTokens, thinking, onThinkingChange, executionSteps, onExecutionStepsChange,
     modelSelection, modelOptions, onModelSelectionChange, effectiveModel, modelIdentity, composerId, failover,
     chatMode, onChatModeChange, memoryEnabled, onMemoryChange, memoryUnavailableReason,
     canConsolidate = false, consolidating = false, forking = false, onConsolidate, onFork,
@@ -42,6 +43,7 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
     ...(onMemoryChange ? { memory: { enabled: !!memoryEnabled, onChange: onMemoryChange, available: !memoryUnavailableReason } } : {}),
     ...(onEffortChange ? { effort: { value: effort ?? 'balanced', onChange: onEffortChange, minAnswerTokens: effortMinAnswerTokens } } : {}),
     ...(onThinkingChange ? { thinking: { value: !!thinking, onChange: onThinkingChange } } : {}),
+    ...(onExecutionStepsChange ? { executionSteps: { value: !!executionSteps, onChange: onExecutionStepsChange } } : {}),
     ...(onModelSelectionChange && modelOptions && modelSelection
       ? {
           // brain-ui's ONE Model-section builder (the editor and Rovr build theirs there too).
@@ -69,7 +71,7 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
     ...(onAutoModeChange ? { autoMode: { enabled: !!autoMode, onChange: onAutoModeChange } } : {}),
     ...(onConsolidate && onFork ? { session: { canConsolidate, consolidating, forking, onConsolidate, onFork } } : {}),
   }), [
-    effort, onEffortChange, effortMinAnswerTokens, thinking, onThinkingChange,
+    effort, onEffortChange, effortMinAnswerTokens, thinking, onThinkingChange, executionSteps, onExecutionStepsChange,
     modelSelection, modelOptions, onModelSelectionChange, effectiveModel, modelIdentity, failover,
     chatMode, onChatModeChange, memoryEnabled, onMemoryChange, memoryUnavailableReason,
     canConsolidate, consolidating, forking, onConsolidate, onFork, autoMode, onAutoModeChange,

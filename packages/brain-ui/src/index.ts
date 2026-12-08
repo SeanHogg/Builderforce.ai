@@ -8,6 +8,8 @@
  */
 
 export { BrainTimeline, DEFAULT_TIMELINE_LABELS } from './BrainTimeline';
+export { BrainConversationView } from './BrainConversationView';
+export type { BrainConversationSource, BrainConversationViewProps } from './BrainConversationView';
 export { ownMessageOf } from './ownMessage';
 export type { BrainTimelineProps, BrainTimelineLabels, MessageRating, TimelinePrefetch } from './BrainTimeline';
 // The ONE catalog → label table every host reads its transcript copy through.
@@ -163,7 +165,7 @@ export {
 // first-run question every host's composer asks through `ComposerOptions.inferenceMode`.
 export { InferenceModeControl } from './inferenceMode/InferenceModeControl';
 export type { InferenceModeControlProps, PromptOptionsInferenceMode } from './inferenceMode/InferenceModeControl';
-export type { PromptOptionsOpenRequest, PromptOptionsTab } from './promptOptions/PromptOptionsMenu';
+export type { ComposerMenuSection, PromptOptionsOpenRequest, PromptOptionsTab } from './promptOptions/PromptOptionsMenu';
 export { requestComposerMenu, useComposerMenuRequest } from './promptOptions/composerMenuRequest';
 export { InferenceModeFirstRun } from './inferenceMode/InferenceModeFirstRun';
 // THE first-run gate (Send and a host's own send alike) and THE radio-group keyboard model.

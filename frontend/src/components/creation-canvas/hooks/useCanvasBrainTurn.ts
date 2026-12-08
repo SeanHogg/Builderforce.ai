@@ -9,7 +9,7 @@ import { newNode } from '../canvasNodeHelpers';
 import type { CreationFlowNode } from '../CreationNode';
 import { unverifiedCreationClaim } from '@/lib/canvasTurnOutcome';
 import type { CanvasTurnState } from '@/lib/canvasTurnState';
-import type { BrainRunSettled } from '@seanhogg/builderforce-brain-embedded';
+import type { BrainRunSettled, RunWindowSources } from '@seanhogg/builderforce-brain-embedded';
 import type { BrainEffort } from '@/lib/brain';
 import { isRunning, setPendingRunTurn, type BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import type { ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
@@ -26,14 +26,12 @@ import type { GuestLimitRefusal } from '@/lib/guestLimit';
 import { canvasTurnSnapshot } from '../brainTurn/turnSnapshot';
 import { turnAgentNodes } from '../brainTurn/turnParticipants';
 import { runCanvasGroupTurn } from '../brainTurn/runCanvasGroupTurn';
-import { type CanvasTurnSettleContext, settleCanvasTurnFailure, settleCanvasTurnSuccess } from '../brainTurn/settleCanvasTurn';
+import { type CanvasTurnSettleContext, reportOutcomeFailure, reportTurnSetupFailure, settleCanvasTurnFailure, settleCanvasTurnSuccess } from '../brainTurn/settleCanvasTurn';
 import { previewPicksContext, takePreviewPicks } from '@/lib/workspace/previewPick';
 import { canvasRunKey } from '../brainTurn/canvasRunKey';
 import type { CanvasModelRefusal } from '../brainTurn/modelRefusal';
 import type { InferenceModeGate } from '@seanhogg/builderforce-brain-ui';
 import { useLatestRef } from './useLatestRef';
-import { useLlmModels } from '@/lib/useLlmModels';
-import { useBrowserRunWindowSources } from '@/lib/brain/runWindowSources';
 
 export interface UseCanvasBrainTurnDeps {
   appendTimeline: (role: 'user' | 'assistant' | 'system', body: string, metadata?: CreationTimelineMessage['metadata'], clientMessageId?: string) => string;
@@ -62,6 +60,10 @@ export interface UseCanvasBrainTurnDeps {
   modelSelection: ChatModelSelection;
   /** The composer's Effort and Thinking for this session. */
   runShaping: { effort: BrainEffort; thinking: boolean };
+  /** The shared failover selector (`useBrainPanelModels`), the web chat's own: the canvas's hand-off rungs hand off through it. */
+  pickFallbackModel?: (tried: readonly string[]) => string | undefined;
+  /** The window fit's sources, from the SAME failover wiring (`useBrainFailoverWiring`) - read once, not recomputed here. */
+  windowSources?: RunWindowSources;
   nodes: CanvasObject[];
   persistence: 'local' | 'server';
   prompt: string;
@@ -91,11 +93,9 @@ export interface UseCanvasBrainTurnDeps {
   turnToolCallsRef: RefObject<Set<string>>;
 }
 
-export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions, canvasNotices, currentUserId, describeTurnError, edges, effectiveSelectedIds, evermindProjectId, inFlightUseCaseIdRef, initialPromptSubmittedRef, journalRef, members, memoryEnabled, modeGate, modelSelection, runShaping, nodes, persistence, prompt, requireAccount, resolvedScopeMode, scopedNodeIds, scopedNodes, sessionId, sessionMode, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setNodes, setNotice, setPrompt, setProposedChanges, setSelectedId, setSelectedIds, stage, t, timeline, title, turnToolCallsRef }: UseCanvasBrainTurnDeps) {
+export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions, canvasNotices, currentUserId, describeTurnError, edges, effectiveSelectedIds, evermindProjectId, inFlightUseCaseIdRef, initialPromptSubmittedRef, journalRef, members, memoryEnabled, modeGate, modelSelection, runShaping, pickFallbackModel, windowSources, nodes, persistence, prompt, requireAccount, resolvedScopeMode, scopedNodeIds, scopedNodes, sessionId, sessionMode, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setNodes, setNotice, setPrompt, setProposedChanges, setSelectedId, setSelectedIds, stage, t, timeline, title, turnToolCallsRef }: UseCanvasBrainTurnDeps) {
   // The session's run cell is claimed by the first shared run of a turn; this covers the stretch before it (the canonical group turn).
   const turnInFlightRef = useRef(false);
-  // The web chat's window-fit sources, from the same cached model surface (a failover onto a smaller model is packed for its window).
-  const windowSources = useBrowserRunWindowSources(useLlmModels().fundingSurface);
   const runTurn = useCallback((promptOverride?: string) => {
     const requestText = (promptOverride ?? prompt).trim();
     const runKey = canvasRunKey(sessionId);
@@ -142,80 +142,90 @@ export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions
     setPendingRunTurn(runKey, { text: requestText });
     turnInFlightRef.current = true;
     void (async () => {
-      setNotice(t('noticeBrainEvaluating'));
-      // A new turn answers the last refusal's banner, whichever way it was sent.
-      setModelRefusal(null);
-      const initialMessage = initialPromptSubmittedRef.current ? adoptableInitialMessage(timeline, requestText) : undefined;
-      const promptAuthor = persistence === 'server' ? members.find((member) => member.userId === currentUserId) : null;
-      const requestMessageId = appendTimeline('user', requestText, { scope: resolvedScopeMode, objectIds: [...scopedNodeIds], authoredBy: { kind: 'human', ref: currentUserId || 'local', name: promptAuthor?.displayName || 'You' } }, initialMessage?.clientMessageId);
-      const promptStartedAt = performance.now();
-      if (persistence === 'server') void creationSessionsApi.recordOutcome(sessionId, { correlationId: requestMessageId, action: 'prompt.evaluate', phase: 'started', metadata: { scope: resolvedScopeMode, ...(executiveUseCase ? { useCaseId: executiveUseCase.id } : {}) } }).catch(() => undefined);
-      // A composer submission is a chat interaction, so reveal its Brain object
-      // immediately. Waiting for the vendor request to succeed left a blank canvas
-      // (and hid useful streaming/failure state) whenever the provider cascade
-      // rejected the turn.
-      const existingChat = nodes.find((node) => node.data.kind === 'chat');
-      const brainId = existingChat?.id ?? crypto.randomUUID();
-      if (!existingChat) {
-        const brain = { ...newNode('chat', { x: 120, y: 120 }), id: brainId };
-        brain.data = { ...brain.data, title: 'Brain', subtitle: requestText };
-        setNodes((current) => current.some((node) => node.data.kind === 'chat') ? current : [...current, brain]);
-      }
-      setSelectedId(brainId);
-      setSelectedIds([brainId]);
-      stage.reset();
-      turnToolCallsRef.current = new Set();
-      setNodes((current) => current.map((node) => node.data.kind === 'chat' ? { ...node, data: { ...node.data, trace: [] } } : node));
-      setProposedChanges([]);
-      const request = requestText;
-      // The board as ONE loop of this turn sees it. A function rather than a value,
-      // because a turn can run more than one loop — the invited agents first, then the
-      // Brain synthesis — and the synthesis must see what the agents just put on the
-      // board. Built once from the turn-start `nodes`, it showed the synthesis the
-      // board the agents had already changed as if they had not, and the synthesis
-      // re-made their objects (session bf886fc1: the same app built twice). Anything
-      // added since the turn began is in scope for a later loop whatever the selection
-      // was — it is this turn's own work.
-      const startIds = new Set(nodes.map((node) => node.id));
-      // The elements picked for the composer — in the app's preview ("Select to edit") or by
-      // Insights' "Apply in composer" (selector-anchored) — are what a TYPED turn is about;
-      // every pick's note rides every loop's view of the board and is spent by this turn. A
-      // replay or a queued turn carries its own text and leaves standing picks for the next one.
-      const pickNotes = promptOverride === undefined ? previewPicksContext(takePreviewPicks()) : '';
-      const pickNote = pickNotes ? `\n\n${pickNotes}` : '';
-      const turnSnapshot = (board: readonly CreationFlowNode[]): string => canvasTurnSnapshot(board, stage.edges(), { sessionId, scope: resolvedScopeMode, selectedObjectIds: effectiveSelectedIds, scopedNodeIds, startIds }) + pickNote;
-      clearComposer();
-      const connectedAgentNodes = turnAgentNodes(requestText, nodes, edges, effectiveSelectedIds, brainId);
-      setActiveAgentIds(new Set(connectedAgentNodes.map((agent) => agent.id)));
-      // The turn, start to finish — including the SCOPE it ran against, which is
-      // the fact that explained the reported "I don't see that file" answer and
-      // which nothing was recording.
-      const turnDone = journalRef.current.begin(
-        'turn', 'brain.turn',
-        `scope=${resolvedScopeMode} (${scopedNodes.length}/${nodes.length} objects) · ${request.slice(0, 80)}`,
-      );
-      const settle: CanvasTurnSettleContext = { appendTimeline, autoApplyRef, brainId, describeTurnError, effectiveSelectedIds, executiveUseCase, executiveWorkflow, nodes, persistence, promptStartedAt, request, requestMessageId, resolvedScopeMode, scopedNodeIds, sessionId, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setNodes, setNotice, setProposedChanges, stage, t, turnDone };
+      // Set once the turn has its journal span and settle context; a throw before that has neither to close.
+      let settle: CanvasTurnSettleContext | null = null;
+      // The `try` opens right after the optimistic bubble: ANYTHING between it and the run's start (the transcript write,
+      // laying out the board) can throw, and without this the pending bubble stayed up and `turnInFlightRef` stayed true.
       try {
+        setNotice(t('noticeBrainEvaluating'));
+        // A new turn answers the last refusal's banner, whichever way it was sent.
+        setModelRefusal(null);
+        const initialMessage = initialPromptSubmittedRef.current ? adoptableInitialMessage(timeline, requestText) : undefined;
+        const promptAuthor = persistence === 'server' ? members.find((member) => member.userId === currentUserId) : null;
+        const requestMessageId = appendTimeline('user', requestText, { scope: resolvedScopeMode, objectIds: [...scopedNodeIds], authoredBy: { kind: 'human', ref: currentUserId || 'local', name: promptAuthor?.displayName || 'You' } }, initialMessage?.clientMessageId);
+        const promptStartedAt = performance.now();
+        if (persistence === 'server') void creationSessionsApi.recordOutcome(sessionId, { correlationId: requestMessageId, action: 'prompt.evaluate', phase: 'started', metadata: { scope: resolvedScopeMode, ...(executiveUseCase ? { useCaseId: executiveUseCase.id } : {}) } }).catch((outcomeError) => reportOutcomeFailure(journalRef, outcomeError));
+        // A composer submission is a chat interaction, so reveal its Brain object
+        // immediately. Waiting for the vendor request to succeed left a blank canvas
+        // (and hid useful streaming/failure state) whenever the provider cascade
+        // rejected the turn.
+        const existingChat = nodes.find((node) => node.data.kind === 'chat');
+        const brainId = existingChat?.id ?? crypto.randomUUID();
+        if (!existingChat) {
+          const brain = { ...newNode('chat', { x: 120, y: 120 }), id: brainId };
+          brain.data = { ...brain.data, title: 'Brain', subtitle: requestText };
+          setNodes((current) => current.some((node) => node.data.kind === 'chat') ? current : [...current, brain]);
+        }
+        setSelectedId(brainId);
+        setSelectedIds([brainId]);
+        stage.reset();
+        turnToolCallsRef.current = new Set();
+        setNodes((current) => current.map((node) => node.data.kind === 'chat' ? { ...node, data: { ...node.data, trace: [] } } : node));
+        setProposedChanges([]);
+        const request = requestText;
+        // The board as ONE loop of this turn sees it. A function rather than a value,
+        // because a turn can run more than one loop — the invited agents first, then the
+        // Brain synthesis — and the synthesis must see what the agents just put on the
+        // board. Built once from the turn-start `nodes`, it showed the synthesis the
+        // board the agents had already changed as if they had not, and the synthesis
+        // re-made their objects (session bf886fc1: the same app built twice). Anything
+        // added since the turn began is in scope for a later loop whatever the selection
+        // was — it is this turn's own work.
+        const startIds = new Set(nodes.map((node) => node.id));
+        // The elements picked for the composer — in the app's preview ("Select to edit") or by
+        // Insights' "Apply in composer" (selector-anchored) — are what a TYPED turn is about;
+        // every pick's note rides every loop's view of the board and is spent by this turn. A
+        // replay or a queued turn carries its own text and leaves standing picks for the next one.
+        const pickNotes = promptOverride === undefined ? previewPicksContext(takePreviewPicks()) : '';
+        const pickNote = pickNotes ? `\n\n${pickNotes}` : '';
+        const turnSnapshot = (board: readonly CreationFlowNode[]): string => canvasTurnSnapshot(board, stage.edges(), { sessionId, scope: resolvedScopeMode, selectedObjectIds: effectiveSelectedIds, scopedNodeIds, startIds }) + pickNote;
+        clearComposer();
+        const connectedAgentNodes = turnAgentNodes(requestText, nodes, edges, effectiveSelectedIds, brainId);
+        setActiveAgentIds(new Set(connectedAgentNodes.map((agent) => agent.id)));
+        // The turn, start to finish — including the SCOPE it ran against, which is
+        // the fact that explained the reported "I don't see that file" answer and
+        // which nothing was recording.
+        const turnDone = journalRef.current.begin(
+          'turn', 'brain.turn',
+          `scope=${resolvedScopeMode} (${scopedNodes.length}/${nodes.length} objects) · ${request.slice(0, 80)}`,
+        );
+        const turnSettle: CanvasTurnSettleContext = { appendTimeline, autoApplyRef, brainId, describeTurnError, effectiveSelectedIds, executiveUseCase, executiveWorkflow, journalRef, nodes, persistence, promptStartedAt, request, requestMessageId, resolvedScopeMode, scopedNodeIds, sessionId, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setNodes, setNotice, setProposedChanges, stage, t, turnDone };
+        settle = turnSettle;
         // The board's tail runs as the Brain run's `afterSettle` port: stage or apply what the turn proposed, check the executive contract.
         const settleBrainRun = (settled: BrainRunSettled, state: CanvasTurnState): void => {
           if (settled.kind === 'failed' || settled.kind === 'yielded') return;
           const unverified = settled.aborted ? null : unverifiedCreationClaim(canvasNotices, settled.answer, state.canvasChanged, state.hasTabularData, state.mutationRequested);
-          settleCanvasTurnSuccess(settle, settled.answer, { aborted: settled.aborted, unverified });
+          settleCanvasTurnSuccess(turnSettle, settled.answer, { aborted: settled.aborted, unverified });
         };
-        await runCanvasGroupTurn({ appendTimeline, autoApplyRef, brainId, canvasActions, canvasNotices, connectedAgentNodes, describeTurnError, evermindProjectId, journalRef, memoryEnabled, modelSelection, runShaping, nodes, persistence, request, requestMessageId, resolvedScopeMode, scopedNodeIds, sessionId, sessionMode, setActiveAgentIds, setNodes, stage, t, timeline, title, turnSnapshot, turnToolCallsRef, settleBrainRun, windowSources });
+        await runCanvasGroupTurn({ appendTimeline, autoApplyRef, brainId, canvasActions, canvasNotices, connectedAgentNodes, describeTurnError, evermindProjectId, journalRef, memoryEnabled, modelSelection, runShaping, nodes, persistence, request, requestMessageId, resolvedScopeMode, scopedNodeIds, sessionId, sessionMode, setActiveAgentIds, setNodes, stage, t, timeline, title, turnSnapshot, turnToolCallsRef, settleBrainRun, windowSources, ...(pickFallbackModel ? { pickFallbackModel } : {}) });
       } catch (error) {
         // The canvas narrates its own failure (transcript row, notice, outcome record), so
-        // the run settles cleanly rather than repeating it as the cell's error.
-        settleCanvasTurnFailure(settle, error);
+        // the run settles cleanly rather than repeating it as the cell's error. A throw BEFORE
+        // the turn had its settle context is narrated by the notice and the journal instead.
+        if (settle) settleCanvasTurnFailure(settle, error);
+        else reportTurnSetupFailure({ describeTurnError, journalRef, setActiveAgentIds, setNotice }, error);
       } finally {
         // EVERY `brain.turn` ends ok or failed. The settle paths close it themselves (and
         // the span ignores a second close); this is the floor for a settle that threw
         // part-way, so no turn is ever left reading "never completed".
-        turnDone({ ok: false, detail: 'ended without settling' });
+        (settle as CanvasTurnSettleContext | null)?.turnDone({ ok: false, detail: 'ended without settling' });
         turnInFlightRef.current = false;
+        // The run's start (`beginRun`) closes the optimistic bubble; a Stop or a throw BEFORE the run started never reaches it,
+        // and "thinking" would stay up for a turn that was given back.
+        setPendingRunTurn(runKey, null);
       }
     })();
-  }, [prompt, persistence, inFlightUseCaseIdRef, sessionId, resolvedScopeMode, scopedNodes, setNotice, t, initialPromptSubmittedRef, timeline, members, appendTimeline, scopedNodeIds, currentUserId, nodes, setSelectedId, setSelectedIds, stage, turnToolCallsRef, setNodes, setProposedChanges, edges, effectiveSelectedIds, setActiveAgentIds, journalRef, autoApplyRef, describeTurnError, setAcceptedProposalIds, setAutoApplyPending, setEdges, setGuestLimit, canvasActions, canvasNotices, evermindProjectId, memoryEnabled, modelSelection, runShaping, sessionMode, title, requireAccount, setPrompt, setModelRefusal, windowSources]);
+  }, [prompt, persistence, inFlightUseCaseIdRef, sessionId, resolvedScopeMode, scopedNodes, setNotice, t, initialPromptSubmittedRef, timeline, members, appendTimeline, scopedNodeIds, currentUserId, nodes, setSelectedId, setSelectedIds, stage, turnToolCallsRef, setNodes, setProposedChanges, edges, effectiveSelectedIds, setActiveAgentIds, journalRef, autoApplyRef, describeTurnError, setAcceptedProposalIds, setAutoApplyPending, setEdges, setGuestLimit, canvasActions, canvasNotices, evermindProjectId, memoryEnabled, modelSelection, runShaping, sessionMode, title, requireAccount, setPrompt, setModelRefusal, windowSources, pickFallbackModel]);
   /**
    * THE canvas turn entry: through the first-run gate, then the turn. Let through at once,
    * it is exactly the turn it always was (this render's `runTurn`). HELD, it runs the

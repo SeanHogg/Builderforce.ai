@@ -4,7 +4,7 @@
  * the host is told through {@link ModelFallbackEvent} so a fallback is never silent.
  */
 
-import { BrainRequestError } from './chatError';
+import { BrainRequestError, markFailoverDisabled } from './chatError';
 import { StreamInterruptedError, TransportError } from './streamErrors';
 import type { StreamChatResult, StreamHandlers } from './streamChatCompletion';
 import type { FailoverPolicy } from './failoverPolicy';
@@ -96,7 +96,9 @@ export async function pickThenAuto(
     // A device pick is not a funded model: the policy never applies to it.
     const policy = pick.local ? undefined : pick.policy;
     // The turn stops with the remedy banner: no other model answers silently.
-    if (policy?.mode === 'none') throw err;
+    // Marked so it reads like the gateway's FAILOVER_DISABLED refusal: the same remedy banner either way.
+    // An unverified `none` (the model surface was unreadable) stops the turn with the plain error: failover was not "off".
+    if (policy?.mode === 'none') throw policy.unverified ? err : markFailoverDisabled(err);
     if (policy?.mode === 'auto-select') {
       const via = pick.viaModel;
       let last: unknown = err;

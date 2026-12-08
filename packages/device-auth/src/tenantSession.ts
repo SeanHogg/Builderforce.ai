@@ -79,8 +79,19 @@ type WorkspaceTokenResult =
   | { state: 'forbidden'; error: unknown; baseToken: string }
   | { state: 'unavailable'; baseToken: string; cause: WorkspaceTokenFailureCause; status?: number };
 
-/** Why a re-scope came back `unavailable`: an HTTP answer, no answer at all, or an answer with no usable token. */
-export type WorkspaceTokenFailureCause = 'http' | 'network' | 'invalid_body';
+/**
+ * Why a re-scope came back `unavailable`: an HTTP answer, no answer at all, an answer with no usable token,
+ * or a session the server refused (401, or a stale session) that a refresh of the base token could not
+ * renew - only a fresh sign-in can fix that one, so it is never "retry automatically".
+ */
+export type WorkspaceTokenFailureCause = 'http' | 'network' | 'invalid_body' | 'unauthorized';
+
+/**
+ * What a base-token refresh answers: the new token, `'rejected'` (the key was refused - only a fresh sign-in
+ * helps) or `'unreachable'` (no verdict: offline / gateway error - retry later). `null` / `undefined` is the
+ * legacy "no token, no reason" answer and maps to cause `http` (no verdict on the key).
+ */
+export type BaseRefreshResult = { token: string } | 'rejected' | 'unreachable' | null | undefined;
 
 /** Re-scope an editor session, refreshing a stale base token at most once. */
 export async function resolveEditorWorkspaceToken(options: {
@@ -90,7 +101,7 @@ export async function resolveEditorWorkspaceToken(options: {
   fetch: SessionFetch;
   now(): number;
   isCurrent(): boolean;
-  refreshBase(): Promise<{ token: string } | null | undefined>;
+  refreshBase(): Promise<BaseRefreshResult>;
 }): Promise<WorkspaceTokenResult | undefined> {
   let baseToken = options.baseToken;
   // Recorded where the exit happens, so the host can say WHY the workspace could not be reached.
@@ -105,10 +116,15 @@ export async function resolveEditorWorkspaceToken(options: {
       const stale = response.status === 401 || error?.code === 'session_stale';
       if (stale && attempt === 0) {
         const fresh = await options.refreshBase();
+        if (fresh === 'unreachable') { cause = 'network'; status = undefined; break; }
+        if (fresh === 'rejected') { cause = 'unauthorized'; status = response.status; break; }
+        // Legacy "no token, no reason" answer: no verdict on the key, so it stays an http failure.
         if (!fresh) { cause = 'http'; status = response.status; break; }
         baseToken = fresh.token;
         continue;
       }
+      // Still stale / unauthorized AFTER a successful refresh: only a fresh sign-in helps, never "retry automatically".
+      if (stale) { cause = 'unauthorized'; status = response.status; break; }
       if (response.status === 403 && !stale) return { state: 'forbidden', error, baseToken };
       if (!response.ok) { cause = 'http'; status = response.status; break; }
       const jwt = await readEditorTenantToken(response, options.now, options.tenantId);
@@ -147,6 +163,11 @@ export async function exchangeEditorKey(
   } catch {
     return { ok: false, rejected: false };
   }
+}
+
+/** The verdict of a failed key exchange: a refused key needs a fresh sign-in; anything else is "no verdict, retry later". */
+export function editorKeyFailure(result: { rejected: boolean }): 'rejected' | 'unreachable' {
+  return result.rejected ? 'rejected' : 'unreachable';
 }
 
 export function tenantSessionExpiresAt(now: number, expiresIn?: number): number {

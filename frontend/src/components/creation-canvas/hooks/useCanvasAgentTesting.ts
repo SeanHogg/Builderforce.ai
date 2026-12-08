@@ -10,8 +10,13 @@ import type { Edge } from '@xyflow/react';
 import type { useTranslations } from 'next-intl';
 import type { CanvasNotices } from '@/lib/canvasNotices';
 import type { ChatModelSelection } from '@/components/ChatInput';
-import { routingModeForSelection } from '@seanhogg/builderforce-brain-embedded';
+import { dropRun, routingModeForSelection } from '@seanhogg/builderforce-brain-embedded';
+import type { BrainEffort } from '@/lib/brain';
 
+/** One agent test's run key: unique per run (the nonce), so a re-run starts from an empty transcript. */
+export function agentTestRunKey(agentId: string): string {
+  return `canvas-test:${agentId}:${crypto.randomUUID()}`;
+}
 
 export interface UseCanvasAgentTestingDeps {
   canEdit: boolean;
@@ -21,6 +26,8 @@ export interface UseCanvasAgentTestingDeps {
   modelSelection: ChatModelSelection;
   nodes: CanvasObject[];
   persistence: 'local' | 'server';
+  /** The shared, persisted run shaping (`useBrainAccountPreferences().runShaping`). */
+  runShaping: { effort: BrainEffort; thinking: boolean };
   placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
   setEdges: Dispatch<SetStateAction<Edge[]>>;
   setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
@@ -28,7 +35,7 @@ export interface UseCanvasAgentTestingDeps {
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasAgentTesting({ canEdit, canvasNotices, describeTurnError, edges, modelSelection, nodes, persistence, placeAppendedRef, setEdges, setNodes, setNotice, t }: UseCanvasAgentTestingDeps) {
+export function useCanvasAgentTesting({ canEdit, canvasNotices, describeTurnError, edges, modelSelection, nodes, persistence, placeAppendedRef, runShaping, setEdges, setNodes, setNotice, t }: UseCanvasAgentTestingDeps) {
   const addAgentKnowledge = useCallback((agentId: string, content: string) => {
     const agent = nodes.find((node) => node.id === agentId && node.data.kind === 'agent');
     const authored = content.trim();
@@ -58,11 +65,13 @@ export function useCanvasAgentTesting({ canEdit, canvasNotices, describeTurnErro
     });
     setNodes((current) => current.map((node) => node.id === agentId ? { ...node, data: { ...node.data, testPrompt, testExpected: expected, testStatus: 'Running', testResponse: '' } } : node));
     setNotice(t('noticeTestingAgent', { name: agent.data.title }));
+    // A FRESH key per run: a re-run of the same agent must not carry the earlier run's transcript.
+    const runKey = agentTestRunKey(agentId);
     try {
       const response = await runCreationCanvasAi({
-        prompt: testPrompt.trim(), runKey: `canvas-test:${agentId}`, canvasSnapshot: snapshot, persistence, canvasActions: [], notices: canvasNotices,
-        // The shared run shaping default (Balanced, thinking off); a test turn keeps no timeline of its own.
-        effort: 'balanced', thinking: false,
+        prompt: testPrompt.trim(), runKey, canvasSnapshot: snapshot, persistence, canvasActions: [], notices: canvasNotices,
+        // The shared, persisted run shaping (the composer's Effort and Thinking); a test turn keeps no timeline of its own.
+        effort: runShaping.effort, thinking: runShaping.thinking,
         ...(modelSelection.mode === 'model' ? { model: modelSelection.model, modelStrict: true } : {}),
         routingMode: routingModeForSelection(modelSelection),
         participant: { ref: agent.data.resourceId || agent.id, name: agent.data.title, instructions: typeof agent.data.instructions === 'string' ? agent.data.instructions : agent.data.subtitle },
@@ -87,7 +96,10 @@ export function useCanvasAgentTesting({ canEdit, canvasNotices, describeTurnErro
       const message = describeTurnError(error, 'noticeAgentTestFailed');
       setNodes((current) => current.map((node) => node.id === agentId ? { ...node, data: { ...node.data, testStatus: t('noticeAgentTestStatusError', { reason: message }) } } : node));
       setNotice(message);
+    } finally {
+      // The run's cell served this one test: drop it so its transcript and trace do not pile up in the run store.
+      dropRun(runKey);
     }
-  }, [canvasNotices, describeTurnError, edges, modelSelection, nodes, persistence, setEdges, setNodes, setNotice, t]);
+  }, [canvasNotices, describeTurnError, edges, modelSelection, nodes, persistence, runShaping, setEdges, setNodes, setNotice, t]);
   return { addAgentKnowledge, runAgentTest };
 }

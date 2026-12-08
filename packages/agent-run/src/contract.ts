@@ -38,7 +38,7 @@ import type { RunEvent } from "./runEvents.js";
 import type { RunBlockerReport } from "./policy/guards/forced/blocker.js";
 import type { RunRef } from "./runRef.js";
 import type { RunState } from "./runStateTypes.js";
-import type { ModelTransport, RunMessage, RunPart } from "./contractModel.js";
+import type { ModelTransport, ModelUsage, RunMessage, RunPart } from "./contractModel.js";
 
 // The run's trace events and its state types live in their own modules; one import here gives a consumer the whole contract.
 export * from "./runEvents.js";
@@ -313,7 +313,7 @@ export interface SpendMeter {
   /** The tightest cap any run on the meter was started with, when one is tighter than this run's own. */
   capMc?(): number | undefined;
   /** One turn answered: its price, or undefined when it has none. */
-  add(pricedMc: number | undefined): void;
+  add(pricedMc: number | undefined, usage?: ModelUsage): void;
 }
 
 /** The live run, handed to the surface once (`RunPorts.attach`): the one place it reads the model policy and advances it. */

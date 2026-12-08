@@ -17,7 +17,7 @@
  */
 import type { KeyValueStore } from '../platform/keyValue';
 import { isWrappedCredential, type CredentialVault } from './credentialVault';
-import { createEditorSessionCache, createEditorSessionFlights, exchangeEditorKey, resolveEditorWorkspaceToken, revokeKey, type EditorTenantToken } from '@builderforce/device-auth';
+import { type BaseRefreshResult, createEditorSessionCache, createEditorSessionFlights, editorKeyFailure, exchangeEditorKey, resolveEditorWorkspaceToken, revokeKey, type EditorTenantToken } from '@builderforce/device-auth';
 
 /** Where the credential lives in `chrome.storage.local` — read by the platform policy
  *  too, which derives the default inference mode from "signed in". */
@@ -32,6 +32,13 @@ export interface SessionDeps {
   fetch: (input: string, init?: RequestInit) => Promise<Response>;
   now(): number;
   vault?: CredentialVault;
+  /** Told why a base-key exchange (the first mint or a refresh) failed, so an offline exchange is visible rather than silent. Called only when the outcome changes. */
+  report?(event: { kind: 'base-exchange-failed'; outcome: 'rejected' | 'unreachable' }): void;
+}
+
+/** The one `SessionDeps.report` both Chrome contexts pass: a failed base-key exchange is logged, never silent. */
+export function reportSessionEvent(event: Parameters<NonNullable<SessionDeps['report']>>[0]): void {
+  console.warn(`Rovr session: ${event.kind} (${event.outcome})`);
 }
 
 export interface Session {
@@ -62,6 +69,8 @@ export function createSession(deps: SessionDeps): Session {
   const exchanges = createEditorSessionFlights<string | null>();
   let identityEpoch = 0;
   let loadSequence = 0;
+  // The outcome last reported, so an offline client warns once, not on every `jwt()` call; a success resets it.
+  let lastReported: 'rejected' | 'unreachable' | undefined;
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const l of [...listeners]) l();
@@ -114,15 +123,30 @@ export function createSession(deps: SessionDeps): Session {
     if (!exchangeKey) return null;
     const epoch = identityEpoch;
     const isCurrent = () => epoch === identityEpoch;
-    const refreshBase = async () => {
+    // Says WHY there is no token: `rejected` = the key was refused (only a fresh sign-in helps), `unreachable` = no
+    // verdict (offline / gateway error), or the identity moved on meanwhile.
+    const exchangeBase = async (): Promise<EditorTenantToken | 'rejected' | 'unreachable'> => {
       const result = await exchangeEditorKey(deps.baseUrl, exchangeKey, deps.fetch, deps.now);
-      if (!isCurrent()) return null;
-      if (result.ok) return result.jwt;
-      if (result.rejected) await clear();
-      return null;
+      if (!isCurrent()) return 'unreachable';
+      if (result.ok) {
+        lastReported = undefined;
+        return result.jwt;
+      }
+      const failure = editorKeyFailure(result);
+      if (failure !== lastReported) {
+        lastReported = failure;
+        deps.report?.({ kind: 'base-exchange-failed', outcome: failure });
+      }
+      if (failure === 'rejected') await clear();
+      return failure;
     };
-    const base = await refreshBase();
-    if (!base) return null;
+    const refreshBase = async (): Promise<BaseRefreshResult> => {
+      const result = await exchangeBase();
+      return typeof result === 'string' ? result : { token: result.token };
+    };
+    const exchanged = await exchangeBase();
+    if (typeof exchanged === 'string') return null;
+    const base = exchanged;
     if (target === null || target === base.tenantId) return base;
     const scoped = await resolveEditorWorkspaceToken({
       baseUrl: deps.baseUrl, tenantId: target, baseToken: base.token,

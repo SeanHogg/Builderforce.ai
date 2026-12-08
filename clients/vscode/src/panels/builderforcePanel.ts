@@ -3,7 +3,8 @@ import { getSessionTabMode, type SessionTabMode } from "../gateway/gateway";
 import { editorChatState, sessionTabIcon, sessionTabPrefix } from "../diagnostics/attention";
 import { WebviewPanelBase } from "./webviewShared";
 import { workspaceCanvasSession, type WorkspaceCanvasSession } from "../workspace/workspaceSession";
-import { WorkspaceSurface, type BrainInbound, type BrainIntent } from "../workspace/workspaceSurface";
+import { WorkspaceSurface } from "../workspace/workspaceSurface";
+import type { BrainInbound, BrainIntent } from "../workspace/workspaceSurfaceTypes";
 import type { WorkspaceEntrySurface } from "../workspace/workspaceInit";
 
 

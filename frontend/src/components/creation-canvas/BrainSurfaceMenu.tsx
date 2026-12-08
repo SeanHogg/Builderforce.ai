@@ -30,7 +30,7 @@ export type BrainSurfaceMenuProps = Omit<BrainSurfaceActionsProps, 'onClose'>;
  * means no menu.
  */
 export function BrainSurfaceMenu({
-  mode, showExecutionDetail, onModeChange, onExecutionDetailChange,
+  mode, showExecutionSteps, onModeChange, onShowExecutionStepsChange,
   side, size, onSideChange, onSizeChange, onUndockPrompt,
 }: BrainSurfaceMenuProps) {
   const t = useTranslations('creationCanvas');
@@ -71,7 +71,7 @@ export function BrainSurfaceMenu({
       ><Icon name="more-horizontal" size={16} /></button>
       <AnchoredPopover open={open} anchorRef={anchorRef} onDismiss={() => setOpen(false)} placement="below" align="end">
         <div role="menu" aria-label={t('brainMenu.label')} className={styles.brainMenu}>
-          {row('steps', 'activity', t('brainMenu.executionSteps'), () => onExecutionDetailChange(!showExecutionDetail), showExecutionDetail)}
+          {row('steps', 'activity', t('brainMenu.executionSteps'), () => onShowExecutionStepsChange(!showExecutionSteps), showExecutionSteps)}
           {onUndockPrompt && row('float', 'external-link', t('floatPrompt'), onUndockPrompt)}
           {boardAvailable && onModeChange && row(
             'placement',

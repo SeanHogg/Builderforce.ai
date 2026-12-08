@@ -18,11 +18,11 @@ import type { BrainDockMode, BrainDockSide, BrainDockSize } from './brainDockPre
 
 export interface BrainSurfaceActionsProps {
   mode: BrainDockMode;
-  showExecutionDetail: boolean;
+  showExecutionSteps: boolean;
   /** Move the conversation between the edge and the Brain Object. Omitted by a
    *  placement that has nowhere to move to (the Chat lens) — the row is then not offered. */
   onModeChange?: (mode: BrainDockMode) => void;
-  onExecutionDetailChange: (show: boolean) => void;
+  onShowExecutionStepsChange: (show: boolean) => void;
   /** Put the conversation away. Omitted by a placement that IS the conversation, where
    *  there is nothing left on screen once it goes — the way out of that one is the
    *  surface switcher, not a dismiss. */

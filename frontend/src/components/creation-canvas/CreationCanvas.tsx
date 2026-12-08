@@ -86,7 +86,8 @@ import { useCanvasArtifactExport } from './hooks/useCanvasArtifactExport';
 import { useCanvasHistory } from './hooks/useCanvasHistory';
 import { useCanvasRenderedBoard } from './hooks/useCanvasRenderedBoard';
 import { useCanvasDiagnostics } from './hooks/useCanvasDiagnostics';
-import { useCanvasConversation } from './hooks/useCanvasConversation';
+import { useBrainRunStartedAt } from './hooks/useBrainRunStartedAt';
+import { useCanvasBrainConversation } from './hooks/useCanvasBrainConversation';
 import { useCanvasBrainSurface } from './hooks/useCanvasBrainSurface';
 import { useCanvasSurfaceState } from './hooks/useCanvasSurfaceState';
 import { useCanvasNodePanels } from './hooks/useCanvasNodePanels';
@@ -280,7 +281,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
   const [twilioPromptSelected, setTwilioPromptSelected] = useState(false);
   /**
    * THE run — this session's Brain turn lives in the shared run store (brain-embedded,
-   * `startEngineRun` under `canvasRunKey`), the same store every chat surface runs in:
+   * `startRun` under `canvasRunKey`), the same store every chat surface runs in:
    * whether a turn is in flight and its live trace are READ from it, never mirrored here.
    */
   const canvasRun = useRunSnapshot(canvasRunKey(sessionId));
@@ -290,7 +291,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
   // A turn on the shared `startRun` never narrates `turn` (only the engine host does): it is in flight while its run is live or its
   // request is still pending, so Stop is offered across the same stretch it can reach.
   const thinking = canvasRun.turn != null || canvasRun.running || canvasRun.pendingTurn != null;
-  const brainRunStartedAt = canvasRun.turn?.startedAt ?? null;
+  const brainRunStartedAt = useBrainRunStartedAt(thinking, canvasRun.activity?.startedAt ?? null);
   const brainTrace = canvasRun.trace;
   const [activeAgentIds, setActiveAgentIds] = useState<Set<string>>(() => new Set());
   const [modelSelection, setModelSelection] = useState<ChatModelSelection>({ mode: 'auto' });
@@ -506,6 +507,8 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
    */
   const assistantGate = usePublishBoardToShell(sessionId, nodes, thinking);
   const evermindProjectId = useCanvasEvermindProject(nodes, scopedNodes, scopedNodeIds);
+  // PRD 51: the Canvas's Brain conversation (the shared hook over the session timeline) and the web chat's own failover wiring - read once.
+  const { conversation: canvasConversation, modelSurface: canvasModelSurface, failoverPolicy, failoverControl, pickFallbackModel, windowSources } = useCanvasBrainConversation({ sessionId, timeline, modelSelection, failover: runShapingControls.failover, setFailover: runShapingControls.setFailover, notify: setNotice, evermindProjectId });
 
   /** One writer for an object's content, wherever the edit was made — the
    * inspector, a cell edited on the card itself, or the Files library. */
@@ -566,8 +569,8 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
   const { convertObjectToDiagram } = useCanvasDiagramConversion({ canEdit, nodes, setEdges, setNodes, setNotice, setSelectedId, setSelectedIds, t });
 
   const { canvasActions } = useCanvasBrainVocabulary({ buildsRef: sessionApp.buildsRef, createApp: sessionApp.createApp, appWritten: sessionApp.appWritten, buildSocialFeedNode, canEdit, canvasText, convertObjectToDiagram, effectiveSelectedIds, fmt, inFlightUseCaseIdRef, layoutViewportRef, localizedTourDefaults, nodes, nodesRef, openAccountGate, persistence, promptRef, recentJournalEvidence, requireAccount, resolvedScopeMode, scopedNodeIds, sessionId, setDockPanel, socialAccountGate, stage, t, tSocial, turnToolCallsRef });
-  const { addAgentKnowledge, runAgentTest } = useCanvasAgentTesting({ canEdit, canvasNotices, describeTurnError, edges, modelSelection, nodes, persistence, placeAppendedRef, setEdges, setNodes, setNotice, t });
-  const { evaluateCanvas } = useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions, canvasNotices, currentUserId, describeTurnError, edges, effectiveSelectedIds, evermindProjectId, inFlightUseCaseIdRef, initialPromptSubmittedRef, journalRef, members, memoryEnabled, modeGate, modelSelection, runShaping: runShapingControls.runShaping, nodes, persistence, prompt, requireAccount, resolvedScopeMode, scopedNodeIds, scopedNodes, sessionId, sessionMode, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setNodes, setNotice, setPrompt, setProposedChanges, setSelectedId, setSelectedIds, stage, t, timeline, title, turnToolCallsRef });
+  const { addAgentKnowledge, runAgentTest } = useCanvasAgentTesting({ canEdit, canvasNotices, describeTurnError, edges, modelSelection, nodes, persistence, placeAppendedRef, runShaping: runShapingControls.runShaping, setEdges, setNodes, setNotice, t });
+  const { evaluateCanvas } = useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions, canvasNotices, currentUserId, describeTurnError, edges, effectiveSelectedIds, evermindProjectId, inFlightUseCaseIdRef, initialPromptSubmittedRef, journalRef, members, memoryEnabled, modeGate, modelSelection, runShaping: runShapingControls.runShaping, pickFallbackModel, windowSources, nodes, persistence, prompt, requireAccount, resolvedScopeMode, scopedNodeIds, scopedNodes, sessionId, sessionMode, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setNodes, setNotice, setPrompt, setProposedChanges, setSelectedId, setSelectedIds, stage, t, timeline, title, turnToolCallsRef });
   const { rejectProposedChanges, applyAndEnableAutoApply, applyProposedChanges } = useCanvasProposalReview({ acceptedProposalIds, autoApplyPending, comparisonModelIds, describeTurnError, entryAppPending: entryApp.pending, evaluateCanvas, flowRef, hydratedRef, initialFocusId, initialPrompt, initialPromptSubmittedRef, layoutViewportRef, modelComparisonStartedRef, nodes, persistence, proposedChanges, selectedId, sessionId, setAcceptedProposalIds, setAutoApplyMode, setAutoApplyPending, setEdges, setNodes, setNotice, setPendingBrainActions, setProposedChanges, setSelectedId, setSelectedIds, setSurface, stage, t, thinking, timeline });
   const { resolveWorkflowNode, buildFlowFromFrame, buildFlow, openEvermindBuild, loadEvermindTemplate, evermindBuild, setEvermindBuild } = useCanvasFlowBuild({ connectionKind, edgesRef, errorText, framedBoardRef, nodes, nodesRef, persistence, requireAccount, selectedNode, sessionId, setEdges, setNodes, setNotice, t, updateNodeData });
   const { compileWorkflow, runWorkflow, unpackWorkflow, saveAgent } = useCanvasWorkflowRun({ buildFlowFromFrame, canRun, connectionKind, errorText, framedBoardRef, persistence, requireAccount, resolveWorkflowNode, selectedNode, sessionId, setEdges, setNodes, setNotice, setSelectedId, setSelectedIds, t });
@@ -718,9 +721,8 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
     (node: CreationFlowNode) => <CanvasNodeFace node={node} nodeTypes={canvasNodeTypes} />,
     [canvasNodeTypes],
   );
-  const canvasConversation = useCanvasConversation(sessionId, timeline, modelSelection.mode === 'model' ? modelSelection.model : undefined);
-  const { openOutcomeMetrics, openDiagnostics, buildDiagnostics, buildProofJourneyDiagnostics } = useCanvasDiagnostics({ allMembers, canvasActions, conv: canvasConversation, currentGraphRef, edges, effectiveSelectedIds, journalRef, lastSavedGraphRef, nodes, pendingInvitations, persistence, proposedChanges, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes, sessionId, sessionMode, sessionRole, setDiagnosticsOpen, setHistoryOpen, setOutcomeMetrics, setOutcomeMetricsError, setOutcomeMetricsLoading, setOutcomeMetricsOpen, t, thinking, title, toast, undoStackRef });
-  const { brainSurfaceOpen, brainPlacement, rosterMembers, seatedAgents, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage } = useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainTrace, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath: lensState.boardPath, refusal: { modelRefusal, setModelRefusal, composerId: canvasComposerId }, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData });
+  const { openOutcomeMetrics, openDiagnostics, buildDiagnostics, buildProofJourneyDiagnostics } = useCanvasDiagnostics({ allMembers, canvasActions, conv: canvasConversation, currentGraphRef, edges, effectiveSelectedIds, failoverPolicy, modelSurface: canvasModelSurface, journalRef, lastSavedGraphRef, nodes, pendingInvitations, persistence, proposedChanges, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes, sessionId, sessionMode, sessionRole, setDiagnosticsOpen, setHistoryOpen, setOutcomeMetrics, setOutcomeMetricsError, setOutcomeMetricsLoading, setOutcomeMetricsOpen, t, thinking, title, toast, undoStackRef });
+  const { brainSurfaceOpen, brainPlacement, rosterMembers, seatedAgents, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage } = useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainMessages: canvasConversation.messages, brainRatings: canvasConversation.ratings, rateBrainMessage: canvasConversation.rateMessage, showExecutionSteps: runShapingControls.showExecutionSteps, setShowExecutionSteps: runShapingControls.setShowExecutionSteps, brainTrace, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath: lensState.boardPath, refusal: { modelRefusal, setModelRefusal, composerId: canvasComposerId }, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData });
 
   /* The prompt sits bottom-centre, where every chat product people already use puts it,
      and is deliberately NOT part of the Brain surface: it stays reachable whether Brain
@@ -744,7 +746,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
       onAttach: attachCanvasArtifact, onAddContext: openObjectPicker, autoMode: autoApply, onAutoModeChange: setAutoApplyMode,
       modelSelection, modelOptions: canvasModelOptions, onModelSelectionChange: setModelSelection, modelIdentity,
       chatMode: sessionMode, onChatModeChange: setSessionMode, memoryEnabled, onMemoryChange: setMemoryMode,
-      effort: runShapingControls.effort, onEffortChange: runShapingControls.setEffort, thinking: runShapingControls.thinking, onThinkingChange: runShapingControls.setThinking, contextUsage: brainContextUsage,
+      effort: runShapingControls.effort, onEffortChange: runShapingControls.setEffort, thinking: runShapingControls.thinking, onThinkingChange: runShapingControls.setThinking, contextUsage: brainContextUsage, failover: failoverControl,
     }}
   />;
 
@@ -757,7 +759,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
   const sessionFacts = useMemo<CanvasSessionFacts>(() => ({ sessionId, persistence, role: sessionRole, canEdit, notify: setNotice, requireAccount, lens, boardPath: lensState.boardPath }), [canEdit, lens, lensState.boardPath, persistence, requireAccount, sessionId, sessionRole, setNotice]);
   const brainConversation = useCanvasConversationProps({
     brain: { brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, brainSurface, guestSignupPrompt },
-    showExecutionDetail: brainDock.showExecutionDetail, updateBrainDock, trace: brainTrace, nodes, edges, joinedCollaborator, refusal: brainRefusal,
+    trace: brainTrace, nodes, edges, joinedCollaborator, refusal: brainRefusal,
   });
   const closeAccountGate = useCallback(() => setAccountGate(null), []);
 

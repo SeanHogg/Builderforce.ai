@@ -3,14 +3,14 @@ import { canvasRunKey } from '../brainTurn/canvasRunKey';
 import { type BrainDockMode, type BrainDockPreferences, brainDockReservedWidth } from '../brainDockPreferences';
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useMemo, useState } from 'react';
 import type { BrainMessage, BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
-import { contextUsageOf, stepRow, useRunSnapshot, withRating, type MessageRatings } from '@seanhogg/builderforce-brain-embedded';
+import { contextUsageOf, useRunSnapshot, type MessageRatings } from '@seanhogg/builderforce-brain-embedded';
 import { useTranscriptReplies } from '@/lib/brain/useTranscriptReplies';
 import { boardAgentOccupants, boardAgents } from '@/lib/canvas/boardAgents';
 import { roomSpeech } from '@/lib/canvas/roomSpeech';
 import { useCanvasBoardBridgeFor } from '../canvasBoardBridge';
 import type { CanvasSpacePresenceValue } from '../canvasSpacePresence';
 import { type LivePresenceEntry, peerBrainRuns } from '@/lib/canvas/livePresence';
-import { type CreationSessionSummary, llmApi } from '@/lib/builderforceApi';
+import type { CreationSessionSummary } from '@/lib/builderforceApi';
 import type { GuestSignupPrompt } from '@/components/GuestSignupCta';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
@@ -33,6 +33,14 @@ export interface UseCanvasBrainSurfaceDeps {
   activeAgentIds: Set<string>;
   brainDock: BrainDockPreferences;
   brainRunStartedAt: number | null;
+  /** The transcript the canvas's `useBrainConversation` serves (`canvasTimelineAsBrainMessages`). */
+  brainMessages: BrainMessage[];
+  /** This viewer's thumbs and the press that files one: the shared conversation's `ratings` / `rateMessage` (`useCanvasBrainConversation`). */
+  brainRatings: MessageRatings;
+  rateBrainMessage: (message: BrainMessage, rating: 1 | -1 | 0) => void | Promise<void>;
+  /** The person's ONE "Show execution steps" choice (account preference, default ON). */
+  showExecutionSteps: boolean;
+  setShowExecutionSteps: (show: boolean) => void;
   brainTrace: BrainTraceEvent[];
   cardActBoard: CardActBoardBinding;
   cardsEditable: boolean;
@@ -71,7 +79,7 @@ export interface UseCanvasBrainSurfaceDeps {
   updateNodeData: (nodeId: string, patch: Partial<CreationNodeData>) => void;
 }
 
-export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainTrace, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath, refusal, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData }: UseCanvasBrainSurfaceDeps) {
+export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainMessages, brainRatings, rateBrainMessage, showExecutionSteps, setShowExecutionSteps, brainTrace, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath, refusal, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData }: UseCanvasBrainSurfaceDeps) {
   const brainNode = nodes.find((node) => node.data.kind === 'chat') ?? null;
   // The project's launched workforce lights the room's agent stations (each agent's state under `agentRunKey`).
   useWorkforceRoomRuns(sessionId, evermindProjectId);
@@ -93,21 +101,6 @@ export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStart
   const brainPlacement: BrainDockMode = surfaceDef.showsBoard ? brainDock.mode : 'docked';
   // An inline Brain IS an Object on the board, so only a docked one is reserved.
   const brainDockReserved = brainDockReservedWidth({ ...brainDock, mode: brainPlacement });
-  // A failed turn is an error STEP (the shared step-row shape), so the timeline draws
-  // it as the error card every surface shows — never as a "Brain" reply bubble.
-  const brainMessages = useMemo<BrainMessage[]>(() => timeline.map((message, index) => {
-    const base = { id: index + 1, seq: index + 1, createdAt: message.createdAt };
-    if (message.metadata?.error) {
-      const row = stepRow({ category: 'error', label: 'canvas.turn', result: message.body, isError: true, ts: message.createdAt });
-      return { ...base, ...row };
-    }
-    return {
-      ...base,
-      role: message.messageRole,
-      content: message.body,
-      metadata: message.metadata?.authoredBy ? JSON.stringify({ authoredBy: message.metadata.authoredBy }) : null,
-    };
-  }), [timeline]);
 
   /**
    * WHO IS HERE — the one roster, read by the command bar's collapsed cluster AND
@@ -213,33 +206,6 @@ export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStart
    */
   const { onReplayMessage: replayBrainMessage, onAnswerQuestion: answerBrainQuestion } = useTranscriptReplies((text) => startCanvasTurnRef.current(text));
   /**
-   * Rate a Brain reply on this board.
-   *
-   * The Canvas has no Brain chat and therefore no brain-message id, so it posts to
-   * the surface-agnostic ratings endpoint keyed on the transcript's own stable
-   * `clientMessageId`. The model and the tool come off the message we stamped at
-   * append time (`lastTurnProvenance`), which is what makes a press on a reloaded
-   * board still attributable rather than anonymous.
-   */
-  const [brainRatings, setBrainRatings] = useState<MessageRatings>({});
-  const rateBrainMessage = useCallback((message: BrainMessage, rating: 1 | -1 | 0) => {
-    const entry = timeline[message.id - 1];
-    const model = entry?.metadata?.model;
-    if (!entry || !model) return;
-    setBrainRatings((prev) => withRating(prev, message.id, rating));
-    void llmApi.rateAction({
-      surface: 'canvas',
-      subjectKind: 'turn',
-      subjectRef: `canvas:${sessionId}:${entry.clientMessageId}`,
-      resolvedModel: model,
-      // The LAST tool of the turn is the one the reply is reporting on, so it is the
-      // one the verdict is about.
-      toolName: entry.metadata?.tools?.[entry.metadata.tools.length - 1] ?? null,
-      projectId: evermindProjectId ?? null,
-      rating,
-    }).catch(() => { /* telemetry: a lost rating must never disturb the board */ });
-  }, [evermindProjectId, sessionId, timeline]);
-  /**
    * Exactly one surface renders the conversation. When it is inline, the Brain Object
    * reads this and becomes the chat; the edge dock is not rendered at all. Feeding both
    * placements from ONE value is what guarantees the board can never show two.
@@ -269,7 +235,7 @@ export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStart
     unreadReplies: brainUnreadReplies,
     canOpen: !presentMode,
     mode: brainPlacement,
-    showExecutionDetail: brainDock.showExecutionDetail,
+    showExecutionSteps,
     running: brainRunning,
     runStartedAt: brainRunShownStartedAt,
     // The run store's own reading — the optimistic bubble (`setPendingRunTurn` in
@@ -288,14 +254,15 @@ export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStart
     onAnswerQuestion: answerBrainQuestion,
     // A guest board has no tenant to file a rating against, so the thumbs hide
     // rather than pretend — the component decides its own visibility from this.
+    // Filed by the shared `rateMessage` (`canvasRatingPersistence`), keyed on the row's stable clientMessageId.
     ...(persistence === 'server' ? { onRateMessage: rateBrainMessage, ratings: brainRatings } : {}),
     guestSignup: guestSignupPrompt,
     refusal: brainRefusal,
     composerId: refusalComposerId,
     onOpen: (nodeId) => { setSelectedId(nodeId); setSelectedIds([nodeId]); openBrainDock(); },
     onModeChange: (mode) => updateBrainDock({ mode }),
-    onExecutionDetailChange: (showExecutionDetail) => updateBrainDock({ showExecutionDetail }),
+    onShowExecutionStepsChange: setShowExecutionSteps,
     onClose: () => updateBrainDock({ open: false }),
-  }), [brainCollaborators, brainDock.showExecutionDetail, brainMessages, brainPlacement, brainRatings, brainRunShownStartedAt, brainRunning, brainSurfaceOpen, brainTrace, brainUnreadReplies, edges, guestSignupPrompt, joinedCollaborator, nodes, openBrainDock, persistence, presentMode, rateBrainMessage, brainRefusal, refusalComposerId, replayBrainMessage, answerBrainQuestion, runSnapshot.pendingTurn, runSnapshot.servedBy, sessionId, setSelectedId, setSelectedIds, updateBrainDock]);
+  }), [brainCollaborators, showExecutionSteps, setShowExecutionSteps, brainMessages, brainPlacement, brainRatings, brainRunShownStartedAt, brainRunning, brainSurfaceOpen, brainTrace, brainUnreadReplies, edges, guestSignupPrompt, joinedCollaborator, nodes, openBrainDock, persistence, presentMode, rateBrainMessage, brainRefusal, refusalComposerId, replayBrainMessage, answerBrainQuestion, runSnapshot.pendingTurn, runSnapshot.servedBy, sessionId, setSelectedId, setSelectedIds, updateBrainDock]);
   return { brainSurfaceOpen, brainPlacement, rosterMembers, seatedAgents, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage };
 }

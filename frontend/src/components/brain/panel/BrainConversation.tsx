@@ -1,6 +1,6 @@
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import { BrainTimeline, StarterGroup, StarterTile, SurfaceEmptyState, TranslationPickerScope, requestComposerMenu } from '@seanhogg/builderforce-brain-ui';
+import { BrainConversationView, StarterGroup, StarterTile, SurfaceEmptyState, TranslationPickerScope, requestComposerMenu } from '@seanhogg/builderforce-brain-ui';
 import { WebAiSurface } from '@/components/ai-surface/WebAiSurface';
 import { ThemeSelect } from '@/components/ThemeSelect';
 import { Icon } from '@/components/ui/Icon';
@@ -55,7 +55,7 @@ export function BrainConversation() {
     rows,
     newProject,
     timeline,
-    timelineTrace,
+    showExecutionSteps,
     timelinePrefetch,
     modelIdentity,
     repoContext,
@@ -63,6 +63,7 @@ export function BrainConversation() {
     composerId,
   } = useBrainPanel();
   const tBrain = useTranslations('brain');
+  const tCommon = useTranslations('common');
   const activeChat = chats.activeChatId == null ? null : chats.activeChat;
   const emptyLayout = isPage ? 'page' : 'docked';
 
@@ -162,18 +163,12 @@ export function BrainConversation() {
         thread={(
           <div className="bs-messages" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <TranslationPickerScope openModelPicker={openModelMenu}>
-            <BrainTimeline
+            <BrainConversationView
+              conv={conv}
+              showExecutionSteps={showExecutionSteps}
+              noticeDismissLabel={tCommon('dismiss')}
               onDownloadAttachment={webAttachmentDownload}
               conversationKey={chats.activeChatId}
-              messages={conv.messages}
-              trace={timelineTrace}
-              streamingText={conv.sending ? conv.streamingText : ''}
-              isRunning={conv.sending}
-              activity={conv.activity}
-              pendingUserText={conv.pendingTurn?.text}
-              liveModel={conv.servedBy?.model}
-              liveAccount={conv.servedBy?.account}
-              loading={conv.loadingMessages}
               labels={timeline.timelineLabels}
               isOwnMessage={isOwnMessage}
               modelIdentity={modelIdentity}

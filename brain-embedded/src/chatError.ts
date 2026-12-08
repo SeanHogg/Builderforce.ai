@@ -73,6 +73,12 @@ export type ChatErrorActionKind =
    */
   | 'model_unresponsive'
   /**
+   * PRD 51 D3: the model the person chose failed and failover is OFF (their "Auto-select another model on failover"
+   * is off, or no list is set), so no other model answered. The banner says so and offers the model menu, where the
+   * failover control lives. Raised by the gateway (`code: FAILOVER_DISABLED`) and by the client transport's own refusal.
+   */
+  | 'failover_off'
+  /**
    * A provider the person's OWN account backs (Kimi Code, called directly from this machine) refused the credential
    * ({@link ChatErrorAction.provider}, named for the person by {@link ChatErrorAction.label}). That is NOT a
    * BuilderForce session problem - re-exchanging the BuilderForce token would fix nothing - so it is checked before
@@ -82,6 +88,19 @@ export type ChatErrorActionKind =
 
 /** The `code` a transport gives a hosted runtime's credential refusal (see `localTransport`'s `mapError`). */
 export const PROVIDER_AUTH_REQUIRED = 'provider_auth_required';
+
+/** The `code` the gateway stamps on a `byo_pool` failure it was told not to rotate (`reason: auto_select_off`). */
+export const FAILOVER_DISABLED = 'FAILOVER_DISABLED';
+
+/**
+ * Mark the failure a pick-first transport re-throws because the failover policy is `none`, so it reads the
+ * same as the gateway's own `FAILOVER_DISABLED` refusal ({@link chatErrorAction} -> `failover_off`). The error
+ * keeps its class: only a flag is added.
+ */
+export function markFailoverDisabled<T>(err: T): T {
+  if (err && typeof err === 'object') (err as { failoverDisabled?: true }).failoverDisabled = true;
+  return err;
+}
 
 /** The code a bounded continuation step rejects with (`runStore/deadline.ts`) - never shown raw. */
 export const CONTINUATION_TIMED_OUT = 'continuation_timed_out';
@@ -268,8 +287,11 @@ const UPGRADE_PROSE = /requires? a paid plan|upgrade to (pro|teams)|plan (token 
 export function chatErrorAction(err: unknown): ChatErrorAction | null {
   const message = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
 
+  if ((err as { failoverDisabled?: unknown } | null)?.failoverDisabled === true) return { kind: 'failover_off' };
+
   if (err instanceof BrainRequestError) {
-    const base = { requiredPlan: err.requiredPlan, feature: err.feature };
+    if (err.code === FAILOVER_DISABLED) return { kind: 'failover_off' };
+    const base ={ requiredPlan: err.requiredPlan, feature: err.feature };
     if (err.code === PROVIDER_AUTH_REQUIRED && err.provider) {
       return { kind: 'provider_sign_in', provider: err.provider, label: err.providerLabel ?? err.provider };
     }

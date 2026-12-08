@@ -52,6 +52,8 @@ export interface KernelRun {
   tally: RunTally;
   /** Where an interrupting steer is watched (the steering port). */
   watch: InterruptWatch;
+  /** Whether the loop will run another step after the one at `at` (its step cap and per-call cap leave room), so a recovery that needs a next turn is only asked for when one exists. */
+  hasStepAfter(at: { step: number; stepInCall: number }): boolean;
   /** The current turn's text, for the guards' turn fold (A3's readiness claims). */
   turnContent: string;
   /** The current turn's native blocks and fields, put back on any row that restates what the model said. */

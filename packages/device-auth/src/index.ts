@@ -18,8 +18,8 @@
  */
 
 export {
-  createEditorSessionCache, createEditorSessionFlights, exchangeEditorKey, isTenantSessionFresh, readEditorTenantToken, requestWorkspaceToken, resolveEditorWorkspaceToken, sendWithTenantSession, tenantSessionExpiresAt,
-  type EditorTenantToken, type WorkspaceTokenFailureCause,
+  createEditorSessionCache, createEditorSessionFlights, editorKeyFailure, exchangeEditorKey, isTenantSessionFresh, readEditorTenantToken, requestWorkspaceToken, resolveEditorWorkspaceToken, sendWithTenantSession, tenantSessionExpiresAt,
+  type BaseRefreshResult, type EditorTenantToken, type WorkspaceTokenFailureCause,
 } from './tenantSession.js';
 export { GATEWAY_WORKSPACE_HEADER, TENANT_SESSION_TTL_SECONDS, WORKSPACE_TOKEN_PATH, WORKSPACE_TOKEN_ROUTE } from './tenantSessionContract.js';
 export { BUILDERFORCE_API_ORIGIN, BUILDERFORCE_PLATFORM_ORIGINS, BUILDERFORCE_URL_ENV, BUILDERFORCE_WEB_ORIGIN, derivePlatformWebBase, EDITOR_GATEWAY_BASE, resolvePlatformBaseUrl } from './platformOrigins.js';

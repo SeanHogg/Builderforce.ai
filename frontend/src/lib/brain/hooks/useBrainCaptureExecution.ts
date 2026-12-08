@@ -16,6 +16,7 @@ import { brain } from '@/lib/builderforceApi';
 import { fetchConsumptionSnapshot } from '@/lib/useConsumption';
 import type { useLlmModels } from '@/lib/useLlmModels';
 import { useCopyToClipboard } from '@/lib/useCopyToClipboard';
+import { diagnosticsModelSurface } from '@/lib/brain/failoverSurface';
 import type { Project } from '@/lib/types';
 import { captureDiagnosticsBlock } from '../captureDiagnostics';
 /**
@@ -111,11 +112,7 @@ export function useBrainCaptureExecution({
         // Shared cached model surface — `fundingSurface` keeps the vendor tagging the
         // classifier needs, so this reads the list the pickers already loaded instead
         // of re-fetching /llm/v1/models on every capture.
-        modelSurface: {
-          data: llmModels.fundingSurface.data,
-          byo: { models: llmModels.fundingSurface.byo.models, providers: llmModels.byoProviders },
-          canUsePremiumModels: llmModels.canUsePremiumModels,
-        },
+        modelSurface: diagnosticsModelSurface(llmModels),
         // Which build produced this capture — without it, a dump taken just before a
         // deploy is indistinguishable from one taken after.
         uiVersion: APP_VERSION,

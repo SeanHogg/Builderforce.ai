@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -37,14 +38,16 @@ describe('regression: the account preference writer sends only the keys it chang
   it('sends just the failover key after a failover change, and nothing on load', async () => {
     await act(async () => { root.render(<Probe />); await vi.advanceTimersByTimeAsync(400); });
     expect(update).not.toHaveBeenCalled();
-    await act(async () => { api.setFailover({ autoSelectOnFailover: true, failoverModels: [] }); await vi.advanceTimersByTimeAsync(400); });
+    await act(async () => { api.setFailover({ autoSelectOnFailover: true, failoverModels: [] }); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
     expect(update).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledWith({ autoSelectOnFailover: true });
   });
 
   it('sends just effort after an effort change, leaving the failover keys to other surfaces', async () => {
     await act(async () => { root.render(<Probe />); await vi.advanceTimersByTimeAsync(400); });
-    await act(async () => { api.setEffort('thorough'); await vi.advanceTimersByTimeAsync(400); });
+    await act(async () => { api.setEffort('thorough'); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
     expect(update).toHaveBeenCalledWith({ effort: 'thorough' });
   });
 });

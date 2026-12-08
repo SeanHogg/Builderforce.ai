@@ -1,10 +1,11 @@
 import * as vscode from "vscode";
-import { createEditorSessionCache, createEditorSessionFlights, exchangeEditorKey, resolveEditorWorkspaceToken } from "@builderforce/device-auth";
+import { createEditorSessionCache, createEditorSessionFlights, editorKeyFailure, exchangeEditorKey, resolveEditorWorkspaceToken } from "@builderforce/device-auth";
 import { getApiKey, getBaseUrl } from "../gateway/gateway";
 import { setOutboxScope, trackReachability } from "../sync/outboxStorage";
 import { setCurrentWorkspace } from "../workspace/workspaceSelection";
 import { classifyWorkspaceRefusal, reportWorkspaceRefusal } from "../auth/gatewayAuth";
 import { clearWorkspacePark, parkReasonOfUnavailable, recordWorkspacePark, type WorkspacePark } from "./workspacePark";
+import { setSessionIdentityProvider } from "./sessionIdentity";
 
 // The reason a workspace is parked lives in `workspacePark.ts` (one owner); this module writes it.
 export { onWorkspaceParkChange, workspacePark } from "./workspacePark";
@@ -23,6 +24,10 @@ export type { WorkspacePark, WorkspaceParkReason } from "./workspacePark";
 const cache = createEditorSessionCache(Date.now);
 const tokens = cache.tokens;
 let selectedTenantId: number | undefined;
+
+// Per-identity caches elsewhere (failover preference) key on tenant + user, so a workspace switch or a
+// sign-out / sign-in as someone else never reads the previous identity's value.
+setSessionIdentityProvider(() => `${selectedTenantId ?? tokens.base?.tenantId ?? ""}:${tokens.base?.userId ?? ""}`);
 
 /** Set the active workspace (tenant) to act as. `undefined` = the key's own tenant. */
 export function setSelectedWorkspace(tenantId: number | undefined): void {
@@ -172,26 +177,38 @@ function requestBaseJwt(key: string) {
   return exchangeEditorKey(getBaseUrl(), key, (url, init) => trackReachability(fetch(url, init)), Date.now);
 }
 
-/** Exchange the stored editor key for its OWN tenant JWT (the key's bound workspace). */
-async function exchangeBaseJwt(
+/**
+ * Exchange the stored editor key for its OWN tenant JWT (the key's bound workspace). Says WHY there is
+ * none: `rejected` = no key, or the gateway refused it (only a fresh sign-in helps); `unreachable` = no
+ * verdict (offline / gateway error) or the identity moved on meanwhile.
+ */
+async function exchangeBaseJwtResult(
   secrets: vscode.SecretStorage,
   force: boolean,
-): Promise<{ token: string; tenantId: number } | undefined> {
+): Promise<{ token: string; tenantId: number } | "rejected" | "unreachable"> {
   const cached = !force && cache.fresh("base");
   if (cached) return cached;
   const epoch = jwtEpoch;
   const key = await getApiKey(secrets);
-  if (!key) return undefined;
+  if (!key) return "rejected";
   const result = await requestBaseJwt(key);
   // Signed out or re-keyed meanwhile: this token belongs to the identity that left.
-  if (epoch !== jwtEpoch) return undefined;
+  if (epoch !== jwtEpoch) return "unreachable";
   if (!result.ok) {
     if (result.rejected) editorKeyRejected.fire(key);
-    return undefined;
+    return editorKeyFailure(result);
   }
   tokens.base = result.jwt;
   syncOutboxScope();
   return tokens.base;
+}
+
+async function exchangeBaseJwt(
+  secrets: vscode.SecretStorage,
+  force: boolean,
+): Promise<{ token: string; tenantId: number } | undefined> {
+  const result = await exchangeBaseJwtResult(secrets, force);
+  return typeof result === "string" ? undefined : result;
 }
 
 /**
@@ -212,7 +229,7 @@ export async function probeEditorKey(
     syncOutboxScope();
     return "ok";
   }
-  return result.rejected ? "rejected" : "unreachable";
+  return editorKeyFailure(result);
 }
 
 /**
@@ -246,7 +263,8 @@ async function mintJwt(secrets: vscode.SecretStorage, force: boolean): Promise<s
     fetch,
     now: Date.now,
     isCurrent,
-    refreshBase: () => exchangeBaseJwt(secrets, true),
+    // The discriminated answer: an unreachable gateway parks as `network`, only a refused key as `unauthorized`.
+    refreshBase: () => exchangeBaseJwtResult(secrets, true),
   });
   if (!result || !isCurrent()) return undefined;
   if (result.state === "minted") {

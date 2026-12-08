@@ -99,6 +99,9 @@ export interface ChatInputProps {
   /** When set, the `/` options menu shows a "Thinking" toggle bound to this state. */
   thinking?: boolean;
   onThinkingChange?: (on: boolean) => void;
+  /** When `onExecutionStepsChange` is set, the `/` options menu shows a "Show execution steps" toggle bound to this state. */
+  executionSteps?: boolean;
+  onExecutionStepsChange?: (on: boolean) => void;
   /** When set, the `/` options menu shows an "Account settings" link to this href. */
   accountSettingsHref?: string;
   /** Model routing for the next turn, shown and changed in the `/` menu. A named
@@ -107,7 +110,7 @@ export interface ChatInputProps {
   modelOptions?: ChatModelOptions;
   onModelSelectionChange?: (selection: ChatModelSelection) => void;
   /** PRD 51 D3: the person's failover preference, mounted in the Model tab as brain-ui's one
-   *  `FailoverControl`. Omit where the host has no per-user preference (guest, canvas). */
+   *  `FailoverControl`. The web chat and the Canvas both pass it; omit it only where the host has no per-user preference (guest). */
   failover?: PromptOptionsFailover;
   /**
    * This composer's id on its surface — the key a banner beside it opens ITS `/` menu

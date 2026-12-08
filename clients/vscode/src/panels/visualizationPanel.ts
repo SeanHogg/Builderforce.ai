@@ -1,7 +1,8 @@
 import * as vscode from "vscode";
 import { WebviewPanelBase } from "./webviewShared";
 import { workspaceCanvasSession, type WorkspaceCanvasSession } from "../workspace/workspaceSession";
-import { WorkspaceSurface, type BrainInbound } from "../workspace/workspaceSurface";
+import { WorkspaceSurface } from "../workspace/workspaceSurface";
+import type { BrainInbound } from "../workspace/workspaceSurfaceTypes";
 import { asVisualizationFrame } from "./visualizationInitFrame";
 import { KnowledgeBridge, setPendingKnowledgeFocus } from "../knowledge/knowledgeBridge";
 import { KNOWLEDGE_CALL, KNOWLEDGE_EDITOR, KNOWLEDGE_FOCUS, type KnowledgeCall, type KnowledgeEditorFrame, type KnowledgeFocusFrame } from "../knowledge/knowledgeProtocol";

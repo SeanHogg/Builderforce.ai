@@ -136,7 +136,29 @@ describe('<PromptOptionsMenu> Actions tab', () => {
       { describe: (id) => `About ${id}` },
     );
     const { el, unmount } = mount(<ActionsPane commands={{ help: open.help('run'), onChoose: () => {} }} labels={DEFAULT_PROMPT_OPTIONS_LABELS} />);
-    expect(el.querySelector('.bf-pmenu__choices')?.textContent).toContain('or a path');
+    expect(el.querySelector('.bf-pmenu__choices')?.textContent).toContain('or another value');
+    unmount();
+  });
+
+  it('regression: an open argument with an openHint shows that hint, not the generic note', () => {
+    const open = createComposerCommandRegistry(
+      [{ id: 'run', syntax: '/run [target]', args: [{ name: 'target', required: false, open: true, openHint: 'commandOpenPath', choices: [{ value: 'dev' }] }], example: '/run dev' }],
+      { describe: (id) => `About ${id}` },
+    );
+    const { el, unmount } = mount(<ActionsPane commands={{ help: open.help('run'), onChoose: () => {} }} labels={DEFAULT_PROMPT_OPTIONS_LABELS} />);
+    const text = el.querySelector('.bf-pmenu__choices')?.textContent;
+    expect(text).toContain('or a file or folder path');
+    expect(text).not.toContain('or another value');
+    unmount();
+  });
+
+  it('an unknown openHint falls back to the generic note', () => {
+    const open = createComposerCommandRegistry(
+      [{ id: 'run', syntax: '/run [target]', args: [{ name: 'target', required: false, open: true, openHint: 'nope', choices: [{ value: 'dev' }] }], example: '/run dev' }],
+      { describe: (id) => `About ${id}` },
+    );
+    const { el, unmount } = mount(<ActionsPane commands={{ help: open.help('run'), onChoose: () => {} }} labels={DEFAULT_PROMPT_OPTIONS_LABELS} />);
+    expect(el.querySelector('.bf-pmenu__choices')?.textContent).toContain('or another value');
     unmount();
   });
 

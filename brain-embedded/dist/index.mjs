@@ -86,9 +86,10 @@ import {
   settledWithin,
   steerMetadata,
   within
-} from "./chunk-NBOKL3LH.mjs";
+} from "./chunk-GWKISFYU.mjs";
 import {
   BrainRequestError,
+  FAILOVER_DISABLED,
   LOCAL_ENGINE_FAILURE_CODES,
   NOT_SIGNED_IN,
   NO_LOCAL_MODEL,
@@ -96,8 +97,9 @@ import {
   PROVIDER_AUTH_REQUIRED,
   TOOLS_UNSUPPORTED,
   brainRequestError,
-  chatErrorAction
-} from "./chunk-S4KLZNF5.mjs";
+  chatErrorAction,
+  markFailoverDisabled
+} from "./chunk-DBJ3HAA6.mjs";
 import {
   PageEngineError,
   abortReason,
@@ -454,7 +456,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-PQ7KNGBL.mjs";
+} from "./chunk-MUHEBTQ6.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -1421,6 +1423,9 @@ function BrainProvider({
   }, [runtime.persistence]);
   return /* @__PURE__ */ jsx(BrainConfigContext.Provider, { value: runtime, children });
 }
+function useOptionalBrainConfig() {
+  return useContext(BrainConfigContext);
+}
 function useBrainConfig() {
   const ctx = useContext(BrainConfigContext);
   if (!ctx) throw new Error("useBrainConfig must be used within a BrainProvider");
@@ -1443,6 +1448,11 @@ function slotKeyedRows(rows, find) {
     firstOf.set(key, index);
     return { kind: "new", row, key };
   });
+}
+
+// src/runStore/numericChatId.ts
+function numericChatId(key) {
+  return typeof key === "number" ? key : void 0;
 }
 
 // ../packages/creation-canvas-contract/src/canvasTools.ts
@@ -4402,21 +4412,32 @@ function createLocalBrainPersistence(options) {
       return summary ? { summary } : { error: options.summarizeFailed ?? options.summarizeUnavailable };
     },
     ...options.bindChat ? { bindChat: options.bindChat } : {},
-    getMessages: (chatId, limit) => options.store.read((tx) => chatMessagesInOrder(tx, options.deviceId, chatId, limit)),
+    // A string run key (a canvas session) names no local chat: it has no rows here.
+    getMessages: (key, limit) => {
+      const chatId = numericChatId(key);
+      return chatId === void 0 ? Promise.resolve([]) : options.store.read((tx) => chatMessagesInOrder(tx, options.deviceId, chatId, limit));
+    },
     /** Several chats' messages in ONE store read (one journal refresh), each through the chat index. */
     getMessagesForChats: (chatIds) => options.store.read((tx) => chatsMessagesInOrder(tx, options.deviceId, chatIds)),
     // Only a commit that touched THIS chat's message rows (or whose change is unknown) is
     // worth a reload: a step row in another chat, a usage row, a sync receipt is not.
-    subscribeMessages: (chatId, onChanged) => options.store.subscribe((change) => {
-      if (!change) {
-        onChanged();
-        return;
-      }
-      void touchesChatMessages(chatId, change).then((touched) => {
-        if (touched) onChanged();
-      }).catch(() => onChanged());
-    }),
-    async sendMessages(chatId, input) {
+    subscribeMessages: (key, onChanged) => {
+      const chatId = numericChatId(key);
+      if (chatId === void 0) return () => {
+      };
+      return options.store.subscribe((change) => {
+        if (!change) {
+          onChanged();
+          return;
+        }
+        void touchesChatMessages(chatId, change).then((touched) => {
+          if (touched) onChanged();
+        }).catch(() => onChanged());
+      });
+    },
+    async sendMessages(key, input) {
+      const chatId = numericChatId(key);
+      if (chatId === void 0) throw new Error(`No such local chat: ${key}`);
       return options.store.transact(async (tx) => {
         const chat = await chatFor(tx, chatId);
         const firstId = await nextId(tx);
@@ -4431,7 +4452,7 @@ function createLocalBrainPersistence(options) {
         const results = [];
         const added = [];
         const keys = [];
-        for (const slot of slotKeyedRows(input, (key) => known.get(key))) {
+        for (const slot of slotKeyedRows(input, (key2) => known.get(key2))) {
           if (slot.kind === "known") {
             results.push(structuredClone(slot.prior));
             continue;
@@ -4476,7 +4497,7 @@ function createLocalBrainPersistence(options) {
     },
     async setMessageFeedback(messageId, feedback, context) {
       return options.store.transact(async (tx) => {
-        const row = await messageRecordById(tx, options.deviceId, messageId, context?.chatId ?? void 0);
+        const row = await messageRecordById(tx, options.deviceId, messageId, typeof context?.chatId === "number" ? context.chatId : void 0);
         if (!row) return {};
         const metadata = JSON.parse(row.payload.message.metadata ?? "{}");
         metadata.feedback = feedback;
@@ -5682,7 +5703,7 @@ async function pickThenAuto(pinned, fallback, handlers, signal, pick) {
     const reason = err instanceof Error ? err.message : String(err);
     const key = pick.conversationKey !== void 0 ? { conversationKey: pick.conversationKey } : {};
     const policy = pick.local ? void 0 : pick.policy;
-    if (policy?.mode === "none") throw err;
+    if (policy?.mode === "none") throw policy.unverified ? err : markFailoverDisabled(err);
     if (policy?.mode === "auto-select") {
       const via = pick.viaModel;
       let last = err;
@@ -6556,6 +6577,9 @@ function workspaceParkSignal(park) {
   if (park.reason === "editor_key_required") {
     return `\u26A0\uFE0F Workspace #${park.tenantId} is PARKED: the editor key only acts in its own workspace (#${park.keyTenantId})${httpSuffix(park)}, so ${effect}. REMEDY: sign in again to work in #${park.tenantId}, or switch to workspace #${park.keyTenantId}.`;
   }
+  if (park.reason === "sign_in_required") {
+    return `\u26A0\uFE0F Workspace #${park.tenantId} is PARKED: the session was refused and could not be refreshed${httpSuffix(park)}, so ${effect}. It will NOT recover by itself. REMEDY: sign in again.`;
+  }
   const why = park.reason === "unreachable" ? "the server did not answer" : "the server answered with something that is not a workspace token";
   return `\u26A0\uFE0F Workspace #${park.tenantId} is PARKED: re-scoping the token to it failed (${why}${httpSuffix(park)}), so ${effect}. The host retries automatically; the base connection itself is not what failed. REMEDY: switch to workspace #${park.keyTenantId} until it answers.`;
 }
@@ -6739,7 +6763,7 @@ function modelInUse(selection, items, labels, effective, identity = DEFAULT_MODE
   return routed;
 }
 
-// src/chatDiagnostics.ts
+// src/chatDiagnosticsAccount.ts
 function classifyModelFunding(model, surface2) {
   if (!model) return "auto";
   if (model.startsWith(PROJECT_EVERMIND_MODEL_PREFIX)) return "evermind";
@@ -6747,10 +6771,6 @@ function classifyModelFunding(model, surface2) {
   if (byo?.vendor) return `byo:${byo.vendor}`;
   if ((surface2?.data ?? []).some((m) => m.id === model)) return "plan";
   return "premium";
-}
-function fmtProject(id, name) {
-  if (id == null) return "none";
-  return name ? `${name} (#${id})` : `#${id}`;
 }
 var METER_LABEL = {
   ai_credits: "AI credits",
@@ -6784,6 +6804,102 @@ function allowanceState(meter) {
   if (!meter || meter.unlimited) return "ok";
   if (meter.remaining <= 0) return "exhausted";
   return meter.percentUsed >= 80 ? "warn" : "ok";
+}
+function usd(n2) {
+  return String.fromCharCode(36) + n2.toFixed(n2 >= 1 ? 2 : 4);
+}
+function formatChatSpend(spend) {
+  if (!spend?.spend) return null;
+  const s = spend.spend;
+  const saved = spend.saved;
+  const savedBit = saved && (saved.measuredUsd > 0 || saved.estimatedUsd > 0) ? ` \xB7 saved ${usd(saved.measuredUsd)} measured / ${usd(saved.estimatedUsd)} estimated (${saved.tokensSaved.toLocaleString("en-US")} tok)` : "";
+  const unpriced = s.unpricedTokens > 0 ? ` \xB7 ${s.unpricedTokens.toLocaleString("en-US")} tok unpriced` : "";
+  return `- This chat's cost: platform ${usd(s.platformUsd)} \xB7 your key ${usd(s.yourKeyUsd)} \xB7 total ${usd(s.totalUsd)} \xB7 ${s.promptTokens.toLocaleString("en-US")} prompt + ${s.completionTokens.toLocaleString("en-US")} completion tok \xB7 ${s.requests} request(s)${unpriced}${savedBit}`;
+}
+
+// src/chatDiagnosticsRuns.ts
+var MAX_RUNS_LISTED = 10;
+function dispatcherGloss(submittedBy) {
+  if (submittedBy.startsWith("user:")) return "a human pressed Run";
+  if (submittedBy.startsWith("system:lane-auto")) return "board autonomy, not this conversation";
+  if (submittedBy.startsWith("system:coordinator")) return "the manager's coordination pass";
+  if (submittedBy.startsWith("manager:")) return "the manager";
+  if (submittedBy.includes("lane-approver")) return "a lane approver";
+  if (submittedBy.startsWith("system:auto-exec")) return autoExecGloss(submittedBy);
+  return "unrecognised dispatcher";
+}
+function autoExecGloss(submittedBy) {
+  const rest = submittedBy.slice("system:auto-exec".length).replace(/^:/, "");
+  const [kind, ...roleParts] = rest.split(":").filter(Boolean);
+  const role = roleParts.join(":");
+  if (kind === "producer") return role ? `board autonomy, producing as ${role}` : "board autonomy (auto-exec producer)";
+  if (kind === "reviewer") return role ? `board autonomy, reviewing as ${role}` : "board autonomy (auto-exec reviewer)";
+  return "board autonomy (auto-exec)";
+}
+function executorGloss(executor, sandbox) {
+  if (executor === "on-prem") return "on-prem machine (real shell, the machine's own clone)";
+  if (sandbox === "container") return "cloud, container sandbox (real shell + clone \u2014 can build, type-check and test)";
+  if (sandbox === "actions" || executor === "github_actions") return "cloud, GitHub Actions sandbox (the repo's own runner)";
+  if (sandbox === "none") return "cloud, NO sandbox (edits over the git API; cannot build or test)";
+  if (executor === "container") return "container (real shell + local clone \u2014 can build, type-check and test)";
+  if (executor === "durable") return "durable (serverless, NO shell \u2014 edits over the git API; cannot build or test)";
+  return "executor not recorded";
+}
+function runHasShell(run) {
+  if (run.sandbox) return run.sandbox !== "none";
+  if (run.executor === "durable") return false;
+  if (run.executor === "container" || run.executor === "on-prem" || run.executor === "github_actions") return true;
+  return null;
+}
+function shortTime(iso) {
+  if (!iso) return "\u2014";
+  return iso.length >= 16 ? `${iso.slice(0, 10)} ${iso.slice(11, 16)}` : iso;
+}
+function runHistoryLines(runs, sessionWork) {
+  if (!runs) {
+    return [`- Execution history: not gathered (this surface did not read the chat's runs \u2014 absent is NOT the same as "nothing ran")`];
+  }
+  if (runs.linkedRunnableTickets === 0 && runs.runs.length === 0) {
+    return ["- Execution history: this snapshot shows zero linked runnable tickets and zero runs. Recent local work and ticket links may appear separately in the trace."];
+  }
+  if (runs.runs.length === 0 && sessionWork > 0) {
+    return [
+      `- Execution history: self-served. The snapshot shows zero runs for ${runs.linkedRunnableTickets} linked runnable ticket(s). The trace records ${sessionWork} successful local work calls.`
+    ];
+  }
+  if (runs.runs.length === 0) {
+    return [
+      `- Execution history: ZERO runs against ${runs.linkedRunnableTickets} linked runnable ticket(s). No cloud agent has ever been dispatched for this chat \u2014 any code that changed was changed by the session itself.`
+    ];
+  }
+  const out = [];
+  out.push(
+    `- Execution history (${runs.runs.length} run(s) over ${runs.linkedRunnableTickets} linked runnable ticket(s), newest first) \xB7 started by: ${runs.dispatchers.map((dsp) => `${dsp} (${dispatcherGloss(dsp)})`).join(", ")}`
+  );
+  const executors = runs.executors ?? [];
+  if (executors.length > 0) {
+    out.push(`  - ran on: ${executors.map((e) => executorGloss(e)).join("; ")}`);
+  }
+  for (const run of runs.runs.slice(0, MAX_RUNS_LISTED)) {
+    const who = run.agentName?.trim() || run.agentRef || "no agent recorded";
+    const ticket = `#${run.taskId}${run.taskTitle ? ` "${run.taskTitle}"` : ""}`;
+    const produced = run.produced === true ? " \xB7 produced output" : run.produced === false ? " \xB7 produced NOTHING" : "";
+    const failed2 = run.errorMessage ? ` \xB7 ${run.errorMessage}` : "";
+    const where = run.hostName ? ` \xB7 on on-prem "${run.hostName}"` : run.executor ? ` \xB7 on ${run.executor}${run.sandbox ? ` (sandbox: ${run.sandbox})` : ""}` : " \xB7 on ? (executor not recorded)";
+    out.push(
+      `  - run #${run.executionId} \xB7 ${who} \xB7 ${ticket} \xB7 ${run.status}${produced}${where} \xB7 by ${run.submittedBy}${run.source ? ` via ${run.source}` : ""} \xB7 ${shortTime(run.createdAt)}${run.completedAt ? ` \u2192 ${shortTime(run.completedAt)}` : ""}${failed2}`
+    );
+  }
+  if (runs.runs.length > MAX_RUNS_LISTED) {
+    out.push(`  - \u2026and ${runs.runs.length - MAX_RUNS_LISTED} earlier run(s) not listed.`);
+  }
+  return out;
+}
+
+// src/chatDiagnosticsSignals.ts
+function fmtProject(id, name) {
+  if (id == null) return "none";
+  return name ? `${name} (#${id})` : `#${id}`;
 }
 var TASK_TERMINAL = /* @__PURE__ */ new Set(["done", "completed", "archived", "cancelled", "canceled"]);
 var CEREMONY_TERMINAL = /* @__PURE__ */ new Set(["completed", "done", "closed", "cancelled", "canceled", "archived"]);
@@ -6968,94 +7084,8 @@ function diagnosticsSignals(d) {
   }
   return out;
 }
-var MAX_RUNS_LISTED = 10;
-function dispatcherGloss(submittedBy) {
-  if (submittedBy.startsWith("user:")) return "a human pressed Run";
-  if (submittedBy.startsWith("system:lane-auto")) return "board autonomy, not this conversation";
-  if (submittedBy.startsWith("system:coordinator")) return "the manager's coordination pass";
-  if (submittedBy.startsWith("manager:")) return "the manager";
-  if (submittedBy.includes("lane-approver")) return "a lane approver";
-  if (submittedBy.startsWith("system:auto-exec")) return autoExecGloss(submittedBy);
-  return "unrecognised dispatcher";
-}
-function autoExecGloss(submittedBy) {
-  const rest = submittedBy.slice("system:auto-exec".length).replace(/^:/, "");
-  const [kind, ...roleParts] = rest.split(":").filter(Boolean);
-  const role = roleParts.join(":");
-  if (kind === "producer") return role ? `board autonomy, producing as ${role}` : "board autonomy (auto-exec producer)";
-  if (kind === "reviewer") return role ? `board autonomy, reviewing as ${role}` : "board autonomy (auto-exec reviewer)";
-  return "board autonomy (auto-exec)";
-}
-function executorGloss(executor, sandbox) {
-  if (executor === "on-prem") return "on-prem machine (real shell, the machine's own clone)";
-  if (sandbox === "container") return "cloud, container sandbox (real shell + clone \u2014 can build, type-check and test)";
-  if (sandbox === "actions" || executor === "github_actions") return "cloud, GitHub Actions sandbox (the repo's own runner)";
-  if (sandbox === "none") return "cloud, NO sandbox (edits over the git API; cannot build or test)";
-  if (executor === "container") return "container (real shell + local clone \u2014 can build, type-check and test)";
-  if (executor === "durable") return "durable (serverless, NO shell \u2014 edits over the git API; cannot build or test)";
-  return "executor not recorded";
-}
-function runHasShell(run) {
-  if (run.sandbox) return run.sandbox !== "none";
-  if (run.executor === "durable") return false;
-  if (run.executor === "container" || run.executor === "on-prem" || run.executor === "github_actions") return true;
-  return null;
-}
-function shortTime(iso) {
-  if (!iso) return "\u2014";
-  return iso.length >= 16 ? `${iso.slice(0, 10)} ${iso.slice(11, 16)}` : iso;
-}
-function runHistoryLines(runs, sessionWork) {
-  if (!runs) {
-    return [`- Execution history: not gathered (this surface did not read the chat's runs \u2014 absent is NOT the same as "nothing ran")`];
-  }
-  if (runs.linkedRunnableTickets === 0 && runs.runs.length === 0) {
-    return ["- Execution history: this snapshot shows zero linked runnable tickets and zero runs. Recent local work and ticket links may appear separately in the trace."];
-  }
-  if (runs.runs.length === 0 && sessionWork > 0) {
-    return [
-      `- Execution history: self-served. The snapshot shows zero runs for ${runs.linkedRunnableTickets} linked runnable ticket(s). The trace records ${sessionWork} successful local work calls.`
-    ];
-  }
-  if (runs.runs.length === 0) {
-    return [
-      `- Execution history: ZERO runs against ${runs.linkedRunnableTickets} linked runnable ticket(s). No cloud agent has ever been dispatched for this chat \u2014 any code that changed was changed by the session itself.`
-    ];
-  }
-  const out = [];
-  out.push(
-    `- Execution history (${runs.runs.length} run(s) over ${runs.linkedRunnableTickets} linked runnable ticket(s), newest first) \xB7 started by: ${runs.dispatchers.map((dsp) => `${dsp} (${dispatcherGloss(dsp)})`).join(", ")}`
-  );
-  const executors = runs.executors ?? [];
-  if (executors.length > 0) {
-    out.push(`  - ran on: ${executors.map((e) => executorGloss(e)).join("; ")}`);
-  }
-  for (const run of runs.runs.slice(0, MAX_RUNS_LISTED)) {
-    const who = run.agentName?.trim() || run.agentRef || "no agent recorded";
-    const ticket = `#${run.taskId}${run.taskTitle ? ` "${run.taskTitle}"` : ""}`;
-    const produced = run.produced === true ? " \xB7 produced output" : run.produced === false ? " \xB7 produced NOTHING" : "";
-    const failed2 = run.errorMessage ? ` \xB7 ${run.errorMessage}` : "";
-    const where = run.hostName ? ` \xB7 on on-prem "${run.hostName}"` : run.executor ? ` \xB7 on ${run.executor}${run.sandbox ? ` (sandbox: ${run.sandbox})` : ""}` : " \xB7 on ? (executor not recorded)";
-    out.push(
-      `  - run #${run.executionId} \xB7 ${who} \xB7 ${ticket} \xB7 ${run.status}${produced}${where} \xB7 by ${run.submittedBy}${run.source ? ` via ${run.source}` : ""} \xB7 ${shortTime(run.createdAt)}${run.completedAt ? ` \u2192 ${shortTime(run.completedAt)}` : ""}${failed2}`
-    );
-  }
-  if (runs.runs.length > MAX_RUNS_LISTED) {
-    out.push(`  - \u2026and ${runs.runs.length - MAX_RUNS_LISTED} earlier run(s) not listed.`);
-  }
-  return out;
-}
-function usd(n2) {
-  return String.fromCharCode(36) + n2.toFixed(n2 >= 1 ? 2 : 4);
-}
-function formatChatSpend(spend) {
-  if (!spend?.spend) return null;
-  const s = spend.spend;
-  const saved = spend.saved;
-  const savedBit = saved && (saved.measuredUsd > 0 || saved.estimatedUsd > 0) ? ` \xB7 saved ${usd(saved.measuredUsd)} measured / ${usd(saved.estimatedUsd)} estimated (${saved.tokensSaved.toLocaleString("en-US")} tok)` : "";
-  const unpriced = s.unpricedTokens > 0 ? ` \xB7 ${s.unpricedTokens.toLocaleString("en-US")} tok unpriced` : "";
-  return `- This chat's cost: platform ${usd(s.platformUsd)} \xB7 your key ${usd(s.yourKeyUsd)} \xB7 total ${usd(s.totalUsd)} \xB7 ${s.promptTokens.toLocaleString("en-US")} prompt + ${s.completionTokens.toLocaleString("en-US")} completion tok \xB7 ${s.requests} request(s)${unpriced}${savedBit}`;
-}
+
+// src/chatDiagnostics.ts
 var MAX_LISTED_LINKED_TICKETS = 10;
 function formatChatDiagnostics(d) {
   const lines = ["## Chat diagnostics"];
@@ -7222,7 +7252,7 @@ function parseFailoverSettings(input) {
 }
 function resolveFailoverPolicy(input) {
   const { settings } = input;
-  const pool = cleanIds(input.byoAccounts ?? []);
+  const pool = cleanIds(input.byoAccounts ?? [], null, Number.POSITIVE_INFINITY);
   if (input.routingMode === "byo_pool") {
     return pool.length > 1 && settings.autoSelectOnFailover ? { mode: "auto-select", candidates: pool, notify: true } : NONE;
   }
@@ -9294,7 +9324,7 @@ function createKvCacheRuntime(options = {}) {
 
 // src/run/canvasRequestConformance.ts
 var SURFACE_OWNED_KEYS = ["modelPort", "transport", "maxTurns", "maxIterations", "turnBudget", "budget", "maxRunBudgetUsd"];
-function canvasRequestViolations(request, shaping) {
+function canvasRequestViolations(request, shaping, failover) {
   const bad = [];
   if (request.entryPoint !== "canvas") bad.push(`entryPoint is ${String(request.entryPoint)}, expected 'canvas'`);
   if (typeof request.resolvedSystemPrompt !== "string" || request.resolvedSystemPrompt.trim() === "") bad.push("resolvedSystemPrompt is empty");
@@ -9306,6 +9336,11 @@ function canvasRequestViolations(request, shaping) {
   if (typeof request.reportRunRecord !== "function") bad.push("reportRunRecord (the uniform outcome row) is not set");
   if (typeof request.afterSettle !== "function") bad.push("afterSettle (the surface tail) is not set");
   if (!request.deliveryRungs) bad.push("deliveryRungs (surface data for the shared ladder) is not set");
+  if (failover) {
+    const expected = failoverPickFallback(failover.policy, { ...failover.strict ? { strict: true } : {}, internalNext: () => void 0 });
+    if (expected && typeof request.pickFallbackModel !== "function") bad.push("pickFallbackModel (the shared failover selector) is not set");
+    if (!expected && typeof request.pickFallbackModel === "function") bad.push("pickFallbackModel is set but the failover policy forbids it (a silent failover)");
+  }
   if (request.serverChatId !== null) bad.push("serverChatId must be null on a string-keyed canvas run");
   for (const key of SURFACE_OWNED_KEYS) {
     if (request[key] !== void 0) bad.push(`surface-owned field ${key} is set (the shared run owns it)`);
@@ -10457,6 +10492,11 @@ function withObservedModel(chatId, tool, args) {
   return { ...supplied, model: observed };
 }
 
+// src/runStore/runDriverFor.ts
+function driverFor(key) {
+  return typeof key === "number" ? getRunDriver() : null;
+}
+
 // src/runStore/turnPersistence.ts
 function provenanceMetadata(result, requested, base) {
   const model = result.resolvedModel;
@@ -10540,67 +10580,7 @@ function connectRetryStep(c, step) {
   };
 }
 
-// src/runStore/runControl.ts
-function driverFor(key) {
-  return typeof key === "number" ? getRunDriver() : null;
-}
-function resetBrainRunStore() {
-  cells.clear();
-  runStoreResetHooks();
-  forgetResolvedModels();
-}
-function subscribeRunStore(listener) {
-  storeListeners.add(listener);
-  return () => {
-    storeListeners.delete(listener);
-  };
-}
-function getGlobalRunState() {
-  const running = [];
-  const awaiting = [];
-  for (const [id, cell] of cells) {
-    if (typeof id !== "number") continue;
-    if (cell.pendingConfirm) awaiting.push(id);
-    else if (cell.running) running.push(id);
-    else if (cell.pendingQuestion) awaiting.push(id);
-  }
-  return { running, awaiting };
-}
-function subscribeRun(chatId, listener) {
-  const c = getCell(chatId);
-  c.listeners.add(listener);
-  return () => {
-    c.listeners.delete(listener);
-  };
-}
-function runAbortSignal(chatId) {
-  return cells.get(chatId)?.abort?.signal;
-}
-function appendRunMessage(chatId, msg) {
-  const c = cells.get(chatId);
-  if (!c) return;
-  recordAppended(c, msg);
-  emit(c);
-}
-function getRunSnapshot(chatId) {
-  if (chatId == null) return EMPTY_SNAPSHOT;
-  return cells.get(chatId)?.snapshot ?? EMPTY_SNAPSHOT;
-}
-function isRunning(chatId) {
-  return chatId != null && (cells.get(chatId)?.running ?? false);
-}
-function isLive(chatId) {
-  const c = chatId == null ? void 0 : cells.get(chatId);
-  return !!c && (c.running || c.claim !== null);
-}
-function getRunTrace(chatId) {
-  if (chatId == null) return [];
-  return cells.get(chatId)?.trace ?? [];
-}
-function getRunWorkflow(chatId) {
-  if (chatId == null) return [];
-  return cells.get(chatId)?.workflow ?? [];
-}
+// src/runStore/runStop.ts
 async function stopBeforeStart(runKey, chatId, persistence, still = () => true, runId) {
   const c = getCell(runKey);
   const step = { ts: nowIso(), category: "message", label: STOPPED_TURN_STEP, result: "Stopped by user before the run started." };
@@ -10613,7 +10593,8 @@ async function stopBeforeStart(runKey, chatId, persistence, still = () => true, 
       emit(c);
     }
     return row;
-  } catch {
+  } catch (error) {
+    console.warn(`BuilderForce run store: the stopped-before-start row was not saved (${errorMessage(error)})`);
     return void 0;
   }
 }
@@ -10668,6 +10649,70 @@ function stopRun(chatId) {
   c.activity = null;
   c.turn = null;
   pushTrace(c, stopped.event);
+}
+
+// src/runStore/runControl.ts
+function resetBrainRunStore() {
+  cells.clear();
+  runStoreResetHooks();
+  forgetResolvedModels();
+}
+function dropRun(key) {
+  const cell = cells.get(key);
+  if (!cell || cell.running || cell.listeners.size > 0) return false;
+  return cells.delete(key);
+}
+function subscribeRunStore(listener) {
+  storeListeners.add(listener);
+  return () => {
+    storeListeners.delete(listener);
+  };
+}
+function getGlobalRunState() {
+  const running = [];
+  const awaiting = [];
+  for (const [id, cell] of cells) {
+    if (typeof id !== "number") continue;
+    if (cell.pendingConfirm) awaiting.push(id);
+    else if (cell.running) running.push(id);
+    else if (cell.pendingQuestion) awaiting.push(id);
+  }
+  return { running, awaiting };
+}
+function subscribeRun(chatId, listener) {
+  const c = getCell(chatId);
+  c.listeners.add(listener);
+  return () => {
+    c.listeners.delete(listener);
+  };
+}
+function runAbortSignal(chatId) {
+  return cells.get(chatId)?.abort?.signal;
+}
+function appendRunMessage(chatId, msg) {
+  const c = cells.get(chatId);
+  if (!c) return;
+  recordAppended(c, msg);
+  emit(c);
+}
+function getRunSnapshot(chatId) {
+  if (chatId == null) return EMPTY_SNAPSHOT;
+  return cells.get(chatId)?.snapshot ?? EMPTY_SNAPSHOT;
+}
+function isRunning(chatId) {
+  return chatId != null && (cells.get(chatId)?.running ?? false);
+}
+function isLive(chatId) {
+  const c = chatId == null ? void 0 : cells.get(chatId);
+  return !!c && (c.running || c.claim !== null);
+}
+function getRunTrace(chatId) {
+  if (chatId == null) return [];
+  return cells.get(chatId)?.trace ?? [];
+}
+function getRunWorkflow(chatId) {
+  if (chatId == null) return [];
+  return cells.get(chatId)?.workflow ?? [];
 }
 function clearRunError(chatId) {
   if (chatId == null) return;
@@ -18118,7 +18163,16 @@ function useArmedNewChat(chats) {
 }
 
 // src/useBrainConversation.ts
-import { useCallback as useCallback12, useEffect as useEffect11, useMemo as useMemo8, useRef as useRef11, useState as useState10 } from "react";
+import { useCallback as useCallback14, useMemo as useMemo8, useRef as useRef12, useState as useState12 } from "react";
+
+// src/hostTranscriptRuntime.ts
+var noStream = () => Promise.reject(new Error("This conversation has no Brain provider: its host stores the transcript and starts its own turns."));
+var HOST_TRANSCRIPT_RUNTIME = {
+  transport: { baseUrl: "", getToken: () => null },
+  persistence: {},
+  resolveSystemPrompt: () => "",
+  stream: noStream
+};
 
 // src/useRunSnapshot.ts
 import { useCallback as useCallback6, useSyncExternalStore } from "react";
@@ -18277,7 +18331,7 @@ function useChatTranscript(persistence, chatId, snapshot, callbacks) {
     };
   }, [persistence, chatId, reloadNonce, reloadMessages]);
   useEffect7(() => {
-    if (chatId == null) return;
+    if (typeof chatId !== "number") return;
     let cancelled = false;
     void replayPendingWords(chatId, persistence).then((saved) => {
       if (saved > 0 && !cancelled) reloadMessages();
@@ -18385,9 +18439,9 @@ function unansweredTurnIndex(messages) {
 }
 
 // src/useAutoReplyTrailingTurn.ts
-function useAutoReplyTrailingTurn({ chatId, loadingMessages, localSending, messages, repliedRef, reply }) {
+function useAutoReplyTrailingTurn({ chatId, enabled = true, loadingMessages, localSending, messages, repliedRef, reply }) {
   useEffect8(() => {
-    if (chatId == null || loadingMessages || localSending || messages.length === 0) return;
+    if (!enabled || chatId == null || loadingMessages || localSending || messages.length === 0) return;
     if (isLive(chatId)) return;
     const last = messages[messages.length - 1];
     if (last.role !== "user") return;
@@ -18397,7 +18451,7 @@ function useAutoReplyTrailingTurn({ chatId, loadingMessages, localSending, messa
     if (repliedRef.current === chatId) return;
     repliedRef.current = chatId;
     reply(chatId, last);
-  }, [chatId, loadingMessages, localSending, messages, repliedRef, reply]);
+  }, [enabled, chatId, loadingMessages, localSending, messages, repliedRef, reply]);
 }
 
 // src/useComposerAttachments.ts
@@ -18542,9 +18596,6 @@ function useContinuation(persistence, prepareRun) {
   }, []);
 }
 
-// src/useBrainConversation.ts
-import { scopeToConsolidation as scopeToConsolidation2 } from "@seanhogg/builderforce-memory/working";
-
 // src/contextUsage.ts
 var LLM_COMPLETE = "llm.complete";
 var positive2 = (n2) => typeof n2 === "number" && Number.isFinite(n2) && n2 > 0 ? Math.floor(n2) : void 0;
@@ -18582,6 +18633,47 @@ function contextUsageOf(messages, trace2) {
   }
   return null;
 }
+
+// src/launchCancel.ts
+import { useCallback as useCallback11, useRef as useRef10 } from "react";
+function useLaunchCancel(sendingRef) {
+  const cancelledLaunchRef = useRef10(/* @__PURE__ */ new Set());
+  const launchingRef = useRef10(/* @__PURE__ */ new Set());
+  const draftMadeRef = useRef10(/* @__PURE__ */ new Map());
+  const beginDraftSend = useCallback11((token) => {
+    const send = { token, chat: null, cancelled: false };
+    const sends = draftMadeRef.current.get(token);
+    if (sends) sends.add(send);
+    else draftMadeRef.current.set(token, /* @__PURE__ */ new Set([send]));
+    return send;
+  }, []);
+  const endDraftSend = useCallback11((send) => {
+    const sends = draftMadeRef.current.get(send.token);
+    if (!sends) return;
+    sends.delete(send);
+    if (sends.size === 0) draftMadeRef.current.delete(send.token);
+  }, []);
+  const stopChat = useCallback11((id) => {
+    if ((sendingRef.current.has(id) || launchingRef.current.has(id)) && !isRunning(id)) cancelledLaunchRef.current.add(id);
+    stopRun(id);
+  }, [sendingRef]);
+  const stopConversation = useCallback11((chatId, draft) => {
+    if (chatId != null) {
+      for (const sends of draftMadeRef.current.values()) for (const send of sends) if (send.chat === chatId) send.cancelled = true;
+      stopChat(chatId);
+      return;
+    }
+    if (draft === void 0) {
+      if (sendingRef.current.has(null)) cancelledLaunchRef.current.add(null);
+      return;
+    }
+    for (const send of draftMadeRef.current.get(draft) ?? []) send.cancelled = true;
+  }, [stopChat, sendingRef]);
+  return { cancelledLaunchRef, launchingRef, beginDraftSend, endDraftSend, stopConversation };
+}
+
+// src/buildConversationRequest.ts
+import { scopeToConsolidation as scopeToConsolidation2 } from "@seanhogg/builderforce-memory/working";
 
 // src/priorResearch.ts
 var ENTRY_RESULT_CHARS = 1200;
@@ -18629,6 +18721,65 @@ function priorResearchDigest(history) {
   return entries.length > 0 ? [HEADER, ...entries].join("\n") : null;
 }
 
+// src/buildConversationRequest.ts
+function buildConversationRequest(base, history, researchFrom, userTurn, userTurnMessageId, turnInjected = false) {
+  const seed = transcriptSeedOf(history);
+  const injectedTurnIds = [...injectedTurnIdsOf(history), ...turnInjected && userTurnMessageId != null ? [userTurnMessageId] : []];
+  return {
+    entryPoint: base.entryPoint,
+    resolvedSystemPrompt: base.fullSystemPrompt,
+    ...base.opening ? { opening: base.opening } : {},
+    tools: base.toolSpecs && base.toolSpecs.length > 0 ? base.toolSpecs : void 0,
+    model: base.model,
+    modelStrict: base.modelStrict,
+    routingMode: base.routingMode,
+    pickFallbackModel: base.pickFallbackModel,
+    ...base.windowSources ? { windowSources: base.windowSources } : {},
+    ...base.onDeviceTasks ? { onDeviceTasks: base.onDeviceTasks } : {},
+    maxTokens: base.maxTokens,
+    reasoning: base.reasoning,
+    runTool: base.runTool,
+    needsConfirm: base.needsConfirm,
+    answerQuestion: base.answerQuestion,
+    stream: base.stream,
+    persistence: base.persistence,
+    onActivity: base.onActivity,
+    evermind: base.evermind,
+    augmentSystemPrompt: base.augmentSystemPrompt,
+    seed: seed.messages,
+    seedIds: seed.ids,
+    ...injectedTurnIds.length > 0 ? { injectedTurnIds } : {},
+    priorResearch: priorResearchDigest(scopeToConsolidation2(researchFrom)),
+    userTurn,
+    ...userTurnMessageId != null ? { userTurnMessageId } : {},
+    projectId: base.projectId,
+    chatMode: base.chatMode,
+    chatRoster: base.chatRoster
+  };
+}
+
+// src/requestAddressedReplies.ts
+async function requestAddressedReplies(opts) {
+  const { persistence, chatId, addressedTo, onReply, onError } = opts;
+  const agents = directedAgentRecipients(addressedTo);
+  if (agents.length === 0) return;
+  if (!persistence.requestAgentReply) {
+    onError("This session cannot ask an agent to reply.");
+    return;
+  }
+  for (const agent of agents) {
+    try {
+      const reply = await persistence.requestAgentReply(chatId, { agentRef: agent.ref, agentName: agent.name });
+      if (reply) onReply(reply);
+    } catch (e) {
+      onError(e instanceof Error ? e.message : "The agent could not reply.");
+    }
+  }
+}
+
+// src/useConversationRatings.ts
+import { useCallback as useCallback12, useEffect as useEffect11, useRef as useRef11, useState as useState10 } from "react";
+
 // src/turnRating.ts
 function ratedTurnTool(messages, messageId) {
   const index = messages.findIndex((m) => m.id === messageId);
@@ -18664,50 +18815,76 @@ function withRating(ratings, messageId, rating) {
   return next;
 }
 
-// src/launchCancel.ts
-import { useCallback as useCallback11, useRef as useRef10 } from "react";
-function useLaunchCancel(sendingRef) {
-  const cancelledLaunchRef = useRef10(/* @__PURE__ */ new Set());
-  const launchingRef = useRef10(/* @__PURE__ */ new Set());
-  const draftMadeRef = useRef10(/* @__PURE__ */ new Map());
-  const beginDraftSend = useCallback11((token) => {
-    const send = { token, chat: null, cancelled: false };
-    const sends = draftMadeRef.current.get(token);
-    if (sends) sends.add(send);
-    else draftMadeRef.current.set(token, /* @__PURE__ */ new Set([send]));
-    return send;
-  }, []);
-  const endDraftSend = useCallback11((send) => {
-    const sends = draftMadeRef.current.get(send.token);
-    if (!sends) return;
-    sends.delete(send);
-    if (sends.size === 0) draftMadeRef.current.delete(send.token);
-  }, []);
-  const stopChat = useCallback11((id) => {
-    if ((sendingRef.current.has(id) || launchingRef.current.has(id)) && !isRunning(id)) cancelledLaunchRef.current.add(id);
-    stopRun(id);
-  }, [sendingRef]);
-  const stopConversation = useCallback11((chatId, draft) => {
-    if (chatId != null) {
-      for (const sends of draftMadeRef.current.values()) for (const send of sends) if (send.chat === chatId) send.cancelled = true;
-      stopChat(chatId);
-      return;
+// src/useConversationRatings.ts
+function ratingsFromMessages(messages) {
+  const map = {};
+  for (const msg of messages) {
+    if (!msg.metadata) continue;
+    try {
+      const meta = JSON.parse(msg.metadata);
+      if (meta.feedback === "up") map[msg.id] = 1;
+      else if (meta.feedback === "down") map[msg.id] = -1;
+    } catch {
     }
-    if (draft === void 0) {
-      if (sendingRef.current.has(null)) cancelledLaunchRef.current.add(null);
-      return;
+  }
+  return map;
+}
+function useConversationRatings(persistence, chatId, messages, onFailure, failureLabel) {
+  const [ratings, setRatings] = useState10({});
+  const messagesRef = useRef11(messages);
+  messagesRef.current = messages;
+  const ratingsRef = useRef11(ratings);
+  ratingsRef.current = ratings;
+  useEffect11(() => {
+    setRatings(ratingsFromMessages(messages));
+  }, [messages]);
+  const rateMessage = useCallback12(async (msg, rating) => {
+    const before = ratingsRef.current[msg.id] ?? 0;
+    setRatings((prev) => withRating(prev, msg.id, rating));
+    const revert = () => setRatings((prev) => withRating(prev, msg.id, before));
+    const context = ratedTurnContext(messagesRef.current, msg.id);
+    const localVerdict = localRatingVerdict(messagesRef.current, msg.id, rating, typeof chatId === "number" ? chatId : null);
+    if (localVerdict) submitLocalTurnVerdict(localVerdict.chatId, localVerdict.passed);
+    try {
+      const filed = await persistence.setMessageFeedback(
+        msg.id,
+        rating === 1 ? "up" : rating === -1 ? "down" : null,
+        { toolName: context.toolName, chatId, ...localVerdict ? { localVerdict } : {} }
+      );
+      if (filed?.ok === false) revert();
+    } catch (error) {
+      revert();
+      const reason = error instanceof Error ? error.message : String(error);
+      onFailure?.(failureLabel ? failureLabel(reason) : reason);
     }
-    for (const send of draftMadeRef.current.get(draft) ?? []) send.cancelled = true;
-  }, [stopChat, sendingRef]);
-  return { cancelledLaunchRef, launchingRef, beginDraftSend, endDraftSend, stopConversation };
+  }, [persistence, chatId, onFailure, failureLabel]);
+  return { ratings, rateMessage };
+}
+
+// src/useRatingNotice.ts
+import { useCallback as useCallback13, useEffect as useEffect12, useState as useState11 } from "react";
+function useRatingNotice(chatId, chatIdRef) {
+  const [ratingNotice, setRatingNotice] = useState11("");
+  useEffect12(() => {
+    setRatingNotice("");
+  }, [chatId]);
+  const reportRatingFailure = useCallback13((message) => {
+    if (chatIdRef.current === chatId) setRatingNotice(message);
+  }, [chatId, chatIdRef]);
+  const clearRatingNotice = useCallback13(() => setRatingNotice(""), []);
+  return { ratingNotice, reportRatingFailure, clearRatingNotice };
 }
 
 // src/useBrainConversation.ts
 function useBrainConversation(options) {
-  const { persistence, resolveSystemPrompt, stream, imagePrep } = useBrainConfig();
+  const runtime = useOptionalBrainConfig();
+  if (!runtime && !options.hostTranscript) throw new Error("useBrainConfig must be used within a BrainProvider");
+  const { persistence, resolveSystemPrompt, stream, imagePrep } = runtime ?? HOST_TRANSCRIPT_RUNTIME;
   const {
     entryPoint,
     chatId,
+    hostTranscript,
+    hostRatingPersistence,
     modality = "designer",
     projectId,
     extraSystem,
@@ -18733,12 +18910,13 @@ function useBrainConversation(options) {
     augmentSystemPrompt,
     chatMode,
     chatRoster,
-    prepareRun
+    prepareRun,
+    ratingFailureLabel
   } = options;
-  const sendingRef = useRef11(/* @__PURE__ */ new Set());
-  const [sendingChats, setSendingChats] = useState10(sendingRef.current);
+  const sendingRef = useRef12(/* @__PURE__ */ new Set());
+  const [sendingChats, setSendingChats] = useState12(sendingRef.current);
   const { cancelledLaunchRef, launchingRef, beginDraftSend, endDraftSend, stopConversation } = useLaunchCancel(sendingRef);
-  const markSending = useCallback12((key, on) => {
+  const markSending = useCallback14((key, on) => {
     const next = new Set(sendingRef.current);
     if (on) next.add(key);
     else next.delete(key);
@@ -18746,85 +18924,66 @@ function useBrainConversation(options) {
     setSendingChats(next);
   }, []);
   const localSending = sendingChats.has(chatId);
-  const chatIdRef = useRef11(chatId);
+  const chatIdRef = useRef12(chatId);
   chatIdRef.current = chatId;
-  const [localError, setLocalError] = useState10("");
-  const [ratings, setRatings] = useState10({});
+  const [localError, setLocalError] = useState12("");
   const composer = useComposerAttachments(persistence, imagePrep);
   const { pending: pendingAttachments, chips: attachmentChips, uploading } = composer;
-  const autoRepliedChatIdRef = useRef11(null);
+  const autoRepliedChatIdRef = useRef12(null);
   const snapshot = useRunSnapshot(chatId);
-  const { messages, updateMessages, loadingMessages, reloadMessages } = useChatTranscript(persistence, chatId, snapshot, {
+  const loaded = useChatTranscript(persistence, hostTranscript ? null : chatId, snapshot, {
     onLoadStart: () => setLocalError(""),
     onLoadError: setLocalError
   });
-  const messagesRef = useRef11(messages);
-  messagesRef.current = messages;
+  const { updateMessages, reloadMessages } = loaded;
+  const messages = hostTranscript ?? loaded.messages;
+  const loadingMessages = hostTranscript ? false : loaded.loadingMessages;
   const pending = usePendingTurns(chatId, messages, {
     currentChat: () => chatIdRef.current,
     servedBy: snapshot.servedBy
   });
   const { open: openPending, close: closePending, rekey: rekeyPending, announceTurn } = pending;
-  useEffect11(() => {
-    const map = {};
-    for (const msg of messages) {
-      if (!msg.metadata) continue;
-      try {
-        const meta = JSON.parse(msg.metadata);
-        if (meta.feedback === "up") map[msg.id] = 1;
-        else if (meta.feedback === "down") map[msg.id] = -1;
-      } catch {
-      }
-    }
-    setRatings(map);
-  }, [messages]);
+  const { ratingNotice, reportRatingFailure, clearRatingNotice } = useRatingNotice(chatId, chatIdRef);
+  const { ratings, rateMessage } = useConversationRatings(hostRatingPersistence ?? persistence, chatId, messages, reportRatingFailure, ratingFailureLabel);
   const resolvedSystemPrompt = systemPrompt ?? resolveSystemPrompt(modality);
   const fullSystemPrompt = extraSystem ? `${resolvedSystemPrompt}
 ${extraSystem}` : resolvedSystemPrompt;
-  const buildRequest = useCallback12(
-    (history, researchFrom, userTurn, userTurnMessageId, turnInjected = false) => {
-      const seed = transcriptSeedOf(history);
-      const injectedTurnIds = [...injectedTurnIdsOf(history), ...turnInjected && userTurnMessageId != null ? [userTurnMessageId] : []];
-      return {
-        entryPoint,
-        resolvedSystemPrompt: fullSystemPrompt,
-        ...opening ? { opening } : {},
-        tools: toolSpecs && toolSpecs.length > 0 ? toolSpecs : void 0,
-        model,
-        modelStrict,
-        routingMode,
-        pickFallbackModel,
-        ...windowSources ? { windowSources } : {},
-        ...onDeviceTasks ? { onDeviceTasks } : {},
-        maxTokens,
-        reasoning,
-        runTool,
-        needsConfirm,
-        answerQuestion,
-        stream,
-        persistence,
-        onActivity,
-        evermind,
-        augmentSystemPrompt,
-        seed: seed.messages,
-        seedIds: seed.ids,
-        ...injectedTurnIds.length > 0 ? { injectedTurnIds } : {},
-        priorResearch: priorResearchDigest(scopeToConsolidation2(researchFrom)),
-        userTurn,
-        ...userTurnMessageId != null ? { userTurnMessageId } : {},
-        projectId,
-        chatMode,
-        chatRoster
-      };
-    },
-    [entryPoint, fullSystemPrompt, opening, toolSpecs, model, modelStrict, routingMode, pickFallbackModel, windowSources, onDeviceTasks, maxTokens, reasoning, runTool, needsConfirm, answerQuestion, stream, persistence, onActivity, evermind, augmentSystemPrompt, projectId, chatMode, chatRoster]
+  const runOnActivity = typeof chatId === "number" ? onActivity : void 0;
+  const requestBase = useMemo8(() => ({
+    entryPoint,
+    fullSystemPrompt,
+    opening,
+    toolSpecs,
+    model,
+    modelStrict,
+    routingMode,
+    pickFallbackModel,
+    windowSources,
+    onDeviceTasks,
+    maxTokens,
+    reasoning,
+    runTool,
+    needsConfirm,
+    answerQuestion,
+    stream,
+    persistence,
+    onActivity: runOnActivity,
+    evermind,
+    augmentSystemPrompt,
+    projectId,
+    chatMode,
+    chatRoster
+  }), [entryPoint, fullSystemPrompt, opening, toolSpecs, model, modelStrict, routingMode, pickFallbackModel, windowSources, onDeviceTasks, maxTokens, reasoning, runTool, needsConfirm, answerQuestion, stream, persistence, runOnActivity, evermind, augmentSystemPrompt, projectId, chatMode, chatRoster]);
+  const buildRequest = useCallback14(
+    (history, researchFrom, userTurn, userTurnMessageId, turnInjected = false) => buildConversationRequest(requestBase, history, researchFrom, userTurn, userTurnMessageId, turnInjected),
+    [requestBase]
   );
   const bindContinuation = useContinuation(persistence, prepareRun);
-  const launch = useCallback12(async (id, request, draftSend = null) => {
+  const launch = useCallback14(async (id, request, draftSend = null) => {
     launchingRef.current.add(id);
     try {
       let extra = null;
-      if (prepareRun) {
+      if (prepareRun && typeof id === "number") {
         try {
           extra = await prepareRun(id);
         } catch (e) {
@@ -18838,14 +18997,14 @@ ${extraSystem}` : resolvedSystemPrompt;
         return;
       }
       if (draftSend) endDraftSend(draftSend);
-      bindContinuation(id);
+      if (typeof id === "number") bindContinuation(id);
       await startRun(id, { ...request, ...extra });
     } finally {
       launchingRef.current.delete(id);
       cancelledLaunchRef.current.delete(id);
     }
   }, [prepareRun, persistence, updateMessages, bindContinuation, endDraftSend]);
-  const send = useCallback12(
+  const send = useCallback14(
     async (text2, opts) => {
       const trimmed = text2.trim();
       if (!trimmed || sendingRef.current.has(chatId) || isLive(chatId)) return false;
@@ -18878,7 +19037,7 @@ ${extraSystem}` : resolvedSystemPrompt;
       }
       const runChatId = id;
       const stillOpen = () => chatIdRef.current === runChatId || chatIdRef.current === origin;
-      autoRepliedChatIdRef.current = id;
+      autoRepliedChatIdRef.current = runChatId;
       const given = opts?.attachments !== void 0;
       let attachments = [];
       try {
@@ -18887,39 +19046,35 @@ ${extraSystem}` : resolvedSystemPrompt;
         setLocalError("");
         const { displayContent, turn } = await composeUserTurn(trimmed, attachments, persistence);
         const metadata = withDirectedMetadata(directedRecipientList(addressedTo), opts?.injected ? withInjectedMeta(turn.meta) : turn.meta);
-        const [userMsg] = await persistence.sendMessages(id, [{ role: "user", content: displayContent, metadata }]);
-        updateMessages(id, (prev) => [...prev, userMsg]);
-        closePending(id);
-        onActivity?.(id);
-        if (messages.length === 0) onFirstUserTurn?.(id, trimmed, displayContent);
-        if (addressedTo) {
-          const agents = directedAgentRecipients(addressedTo);
-          if (agents.length > 0) {
-            if (!persistence.requestAgentReply) {
-              if (stillOpen()) setLocalError("This session cannot ask an agent to reply.");
-            } else {
-              for (const agent of agents) {
-                try {
-                  const reply = await persistence.requestAgentReply(id, { agentRef: agent.ref, agentName: agent.name });
-                  if (reply) {
-                    updateMessages(id, (prev) => reply.id != null && prev.some((m) => m.id === reply.id) ? prev : [...prev, reply]);
-                    onActivity?.(id);
-                  }
-                } catch (e) {
-                  if (stillOpen()) setLocalError(e instanceof Error ? e.message : "The agent could not reply.");
-                }
+        const [userMsg] = await persistence.sendMessages(runChatId, [{ role: "user", content: displayContent, metadata }]);
+        updateMessages(runChatId, (prev) => [...prev, userMsg]);
+        closePending(runChatId);
+        if (typeof runChatId === "number") {
+          onActivity?.(runChatId);
+          if (messages.length === 0) onFirstUserTurn?.(runChatId, trimmed, displayContent);
+          if (addressedTo) {
+            await requestAddressedReplies({
+              persistence,
+              chatId: runChatId,
+              addressedTo,
+              onReply: (reply) => {
+                updateMessages(runChatId, (prev) => reply.id != null && prev.some((m) => m.id === reply.id) ? prev : [...prev, reply]);
+                onActivity?.(runChatId);
+              },
+              onError: (message) => {
+                if (stillOpen()) setLocalError(message);
               }
-            }
+            });
+            return true;
           }
-          return true;
         }
         const runs = attachments.length > 0 || startsRun(trimmed);
-        if (runs) await launch(id, buildRequest(messages, messages, turn.content, userMsg?.id, opts?.injected === true), draftSend).catch((err) => {
+        if (runs) await launch(runChatId, buildRequest(messages, messages, turn.content, userMsg?.id, opts?.injected === true), draftSend).catch((err) => {
           if (stillOpen()) setLocalError(err instanceof Error ? err.message : "Run failed");
         });
         return true;
       } catch (e) {
-        closePending(id);
+        closePending(runChatId);
         if (!given) composer.restore(attachments);
         if (stillOpen()) setLocalError(e instanceof Error ? e.message : "Send failed");
         return false;
@@ -18932,12 +19087,12 @@ ${extraSystem}` : resolvedSystemPrompt;
     },
     [persistence, chatId, markSending, openPending, closePending, rekeyPending, composer.take, composer.restore, pendingAttachments, messages, ensureChatId, drafts, buildRequest, launch, onActivity, onFirstUserTurn, updateMessages, beginDraftSend, endDraftSend]
   );
-  const replyToTrailingTurn = useCallback12((id, last) => {
+  const replyToTrailingTurn = useCallback14((id, last) => {
     setLocalError("");
     void launch(id, buildRequest(messages.slice(0, -1), messages, userTurnContentOf(last), last.id, isInjectedTurnMetadata(last.metadata)));
   }, [messages, buildRequest, launch]);
-  useAutoReplyTrailingTurn({ chatId, loadingMessages, localSending, messages, repliedRef: autoRepliedChatIdRef, reply: replyToTrailingTurn });
-  const retryLastTurn = useCallback12(() => {
+  useAutoReplyTrailingTurn({ chatId, enabled: !hostTranscript, loadingMessages, localSending, messages, repliedRef: autoRepliedChatIdRef, reply: replyToTrailingTurn });
+  const retryLastTurn = useCallback14(() => {
     if (chatId == null || sendingRef.current.has(chatId) || isLive(chatId)) return false;
     const index = unansweredTurnIndex(messages);
     if (index < 0) return false;
@@ -18949,34 +19104,20 @@ ${extraSystem}` : resolvedSystemPrompt;
     void launch(chatId, buildRequest(messages.slice(0, index), messages, userTurnContentOf(turn), turn.id, isInjectedTurnMetadata(turn.metadata)));
     return true;
   }, [chatId, messages, buildRequest, launch]);
-  const rateMessage = useCallback12(async (msg, rating) => {
-    setRatings((prev) => withRating(prev, msg.id, rating));
-    const context = ratedTurnContext(messagesRef.current, msg.id);
-    const localVerdict = localRatingVerdict(messagesRef.current, msg.id, rating, chatId);
-    if (localVerdict) submitLocalTurnVerdict(localVerdict.chatId, localVerdict.passed);
-    try {
-      await persistence.setMessageFeedback(
-        msg.id,
-        rating === 1 ? "up" : rating === -1 ? "down" : null,
-        { toolName: context.toolName, chatId, ...localVerdict ? { localVerdict } : {} }
-      );
-    } catch {
-    }
-  }, [persistence, chatId]);
-  const resolveConfirm = useCallback12((ok) => {
+  const resolveConfirm = useCallback14((ok) => {
     if (chatId != null) resolveRunConfirm(chatId, ok);
   }, [chatId]);
-  const clearError = useCallback12(() => {
+  const clearError = useCallback14(() => {
     setLocalError("");
     clearRunError(chatId);
   }, [chatId]);
-  const stop = useCallback12((draft) => stopConversation(chatId, draft), [chatId, stopConversation]);
-  const buildTriageReport = useCallback12(
+  const stop = useCallback14((draft) => stopConversation(chatId, draft), [chatId, stopConversation]);
+  const buildTriageReport = useCallback14(
     (agentLabel, surface2) => buildBrainTriageReport({
       capturedAt: (/* @__PURE__ */ new Date()).toISOString(),
       events: [...getRunTrace(chatId), ...getRunWorkflow(chatId)],
       messages,
-      chatId,
+      chatId: typeof chatId === "number" ? chatId : null,
       agentLabel,
       surface: surface2,
       configuredModel: model,
@@ -18997,9 +19138,8 @@ ${extraSystem}` : resolvedSystemPrompt;
     sending: localSending || isLive(chatId) || pending.pendingTurn != null,
     runLive: isLive(chatId),
     error: localError || snapshot.error,
-    /** What the user can DO about `error` (reconnect / upgrade / add a card), when
-     *  the failure was actionable. Only meaningful for a RUN error — a local error
-     *  (e.g. a failed rename) has no gateway verdict behind it. */
+    // What the user can DO about `error` (reconnect / upgrade / add a card), when the failure was actionable.
+    // Only meaningful for a RUN error — a local error (e.g. a failed rename) has no gateway verdict behind it.
     errorAction: localError ? null : snapshot.errorAction,
     streamingText: snapshot.streamingText,
     activity: snapshot.activity,
@@ -19011,6 +19151,8 @@ ${extraSystem}` : resolvedSystemPrompt;
     retryLastTurn,
     stop,
     rateMessage,
+    ratingNotice,
+    clearRatingNotice,
     attach: composer.attach,
     removeAttachment: composer.remove,
     restoreAttachments: composer.restore,
@@ -19021,13 +19163,44 @@ ${extraSystem}` : resolvedSystemPrompt;
     hasTrace: snapshot.hasTrace,
     trace: snapshot.trace,
     contextUsage,
-    /** Connected providers the gateway couldn't use this run (e.g. an expired Claude
-     *  subscription) — a mounted view renders a passive "reconnect your account"
-     *  banner off this. Empty when everything resolved. */
+    // Connected providers the gateway couldn't use this run (e.g. an expired Claude subscription) — a mounted view
+    // renders a passive "reconnect your account" banner off this. Empty when everything resolved.
     byoUnresolved: snapshot.byoUnresolved,
     providerCap: snapshot.providerCap,
     buildTriageReport
   };
+}
+
+// src/useExecutionStepsPreference.ts
+import { useCallback as useCallback15, useMemo as useMemo9 } from "react";
+var DEFAULT_SHOW_EXECUTION_STEPS = true;
+function resolveShowExecutionSteps(stored) {
+  return typeof stored === "boolean" ? stored : DEFAULT_SHOW_EXECUTION_STEPS;
+}
+function useExecutionStepsPreference(store) {
+  const { value, save } = store;
+  const setShowExecutionSteps = useCallback15((show) => save(show), [save]);
+  return useMemo9(
+    () => ({ showExecutionSteps: resolveShowExecutionSteps(value), setShowExecutionSteps }),
+    [value, setShowExecutionSteps]
+  );
+}
+var EXECUTION_STEPS_STORAGE_KEY = "builderforce:brain:show-execution-steps";
+function readStoredExecutionSteps(storage) {
+  try {
+    const raw = storage?.getItem(EXECUTION_STEPS_STORAGE_KEY);
+    return raw === "true" ? true : raw === "false" ? false : void 0;
+  } catch (error) {
+    console.warn(`BuilderForce execution-steps preference: the stored choice could not be read (${errorMessage(error)})`);
+    return void 0;
+  }
+}
+function writeStoredExecutionSteps(storage, show) {
+  try {
+    storage?.setItem(EXECUTION_STEPS_STORAGE_KEY, String(show));
+  } catch (error) {
+    console.warn(`BuilderForce execution-steps preference: the choice could not be saved (${errorMessage(error)})`);
+  }
 }
 
 // src/chatMessageSubscription.ts
@@ -19090,9 +19263,13 @@ function listQuery(params) {
 }
 function createBrainRestPersistence(opts) {
   const { baseUrl, request, getToken } = opts;
-  const getMessages = (chatId, limit) => request(
-    `/api/brain/chats/${chatId}/messages${limit != null ? `?limit=${limit}` : ""}`
-  ).then((r) => r.messages);
+  const getMessages = (key, limit) => {
+    const chatId = numericChatId(key);
+    if (chatId === void 0) return Promise.resolve([]);
+    return request(
+      `/api/brain/chats/${chatId}/messages${limit != null ? `?limit=${limit}` : ""}`
+    ).then((r) => r.messages);
+  };
   return {
     listChats: (params) => request(`/api/brain/chats${listQuery(params)}`).then((r) => r.chats),
     /**
@@ -19135,17 +19312,25 @@ function createBrainRestPersistence(opts) {
       );
     },
     getMessages,
-    subscribeMessages: (chatId, onChanged) => subscribeToChatMessages(baseUrl, getToken, chatId, onChanged),
+    subscribeMessages: (key, onChanged) => {
+      const chatId = numericChatId(key);
+      return chatId === void 0 ? () => {
+      } : subscribeToChatMessages(baseUrl, getToken, chatId, onChanged);
+    },
     /**
      * Advance this viewer's unread high-water mark (omit `seq` for "all read").
      *
      * Reading a chat in VS Code clears its badge on the web too — it is the same
      * server conversation. Best-effort: the run loop never blocks on it.
      */
-    markChatRead: (chatId, seq) => request(`/api/brain/chats/${chatId}/read`, {
-      method: "POST",
-      body: JSON.stringify(seq != null ? { seq } : {})
-    }),
+    markChatRead: (key, seq) => {
+      const chatId = numericChatId(key);
+      if (chatId === void 0) return Promise.resolve({ lastReadSeq: seq ?? 0 });
+      return request(`/api/brain/chats/${chatId}/read`, {
+        method: "POST",
+        body: JSON.stringify(seq != null ? { seq } : {})
+      });
+    },
     /**
      * Post turns, and attach the server's TRUTHFUL learn-gate outcome to the
      * assistant turn(s) this POST persisted.
@@ -19155,10 +19340,14 @@ function createBrainRestPersistence(opts) {
      * "Connected, yet nothing learned" became an unexplained mystery in the VSIX.
      * Folding it HERE is what stops one host from forgetting again.
      */
-    sendMessages: (chatId, messages) => request(
-      `/api/brain/chats/${chatId}/messages`,
-      { method: "POST", body: JSON.stringify({ messages }) }
-    ).then((r) => attachEvermindLearn(r.messages, r.evermindLearn)),
+    sendMessages: (key, messages) => {
+      const chatId = numericChatId(key);
+      if (chatId === void 0) return Promise.reject(new Error(`No such server chat: ${key}`));
+      return request(
+        `/api/brain/chats/${chatId}/messages`,
+        { method: "POST", body: JSON.stringify({ messages }) }
+      ).then((r) => attachEvermindLearn(r.messages, r.evermindLearn));
+    },
     /**
      * Set thumbs up/down on a message (null clears).
      *
@@ -19995,7 +20184,7 @@ function isManagerRole(role) {
 }
 
 // src/ui/PromptInput.tsx
-import { useState as useState11 } from "react";
+import { useState as useState13 } from "react";
 import { jsx as jsx4, jsxs } from "react/jsx-runtime";
 var boxStyle = (active) => ({
   display: "flex",
@@ -20060,7 +20249,7 @@ function PromptInput({
   className,
   submitOnEnter = true
 }) {
-  const [focused, setFocused] = useState11(false);
+  const [focused, setFocused] = useState13(false);
   const empty = value.trim().length === 0;
   const canSubmit = !empty && !disabled && !busy;
   const showStop = busy && empty && !!onStop && !!stopLabel;
@@ -20106,22 +20295,22 @@ function withUsageSurface(fetchImpl, surface2) {
 }
 
 // src/useChatTurns.ts
-import { useCallback as useCallback16, useEffect as useEffect14, useRef as useRef15 } from "react";
+import { useCallback as useCallback19, useEffect as useEffect15, useRef as useRef16 } from "react";
 
 // src/doorStop.ts
-import { useCallback as useCallback13, useEffect as useEffect12, useMemo as useMemo9, useRef as useRef12, useState as useState12 } from "react";
+import { useCallback as useCallback16, useEffect as useEffect13, useMemo as useMemo10, useRef as useRef13, useState as useState14 } from "react";
 function useDoorStopMarks(running) {
-  const stoppingRef = useRef12(false);
-  const [, repaint] = useState12(false);
-  const markStopping = useCallback13((on) => {
+  const stoppingRef = useRef13(false);
+  const [, repaint] = useState14(false);
+  const markStopping = useCallback16((on) => {
     stoppingRef.current = on;
     repaint(on);
   }, []);
-  useEffect12(() => {
+  useEffect13(() => {
     if (!running && stoppingRef.current) markStopping(false);
   }, [running, markStopping]);
-  const stopEpochs = useRef12(/* @__PURE__ */ new Map());
-  return useMemo9(() => ({ stoppingRef, markStopping, stopEpochs }), [markStopping]);
+  const stopEpochs = useRef13(/* @__PURE__ */ new Map());
+  return useMemo10(() => ({ stoppingRef, markStopping, stopEpochs }), [markStopping]);
 }
 var stopEpochKey = (runKey, draftToken) => runKey === null && typeof draftToken === "number" ? `draft:${draftToken}` : runKey;
 var sendEpochKey = (ports) => stopEpochKey(ports.runKey, ports.runKey === null ? ports.drafts?.adopt() : void 0);
@@ -20141,10 +20330,10 @@ function stopDoorTurns(ports, marks, clear) {
 }
 
 // src/turnLanding.ts
-import { useCallback as useCallback15, useRef as useRef14 } from "react";
+import { useCallback as useCallback18, useRef as useRef15 } from "react";
 
 // src/useQueuedTurns.ts
-import { useCallback as useCallback14, useEffect as useEffect13, useMemo as useMemo10, useRef as useRef13, useState as useState13, useSyncExternalStore as useSyncExternalStore2 } from "react";
+import { useCallback as useCallback17, useEffect as useEffect14, useMemo as useMemo11, useRef as useRef14, useState as useState15, useSyncExternalStore as useSyncExternalStore2 } from "react";
 
 // src/draftBinding.ts
 function createDraftBinding() {
@@ -20230,31 +20419,31 @@ function turnBody(turn, textOf2) {
   return (typeof turn === "string" ? turn : textOf2?.(turn) ?? "").trim();
 }
 function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFlush, handOff, drafts = NO_DRAFTS, landDraft }) {
-  const [queued, setQueued] = useState13([]);
-  const queueRef = useRef13([]);
-  const update = useCallback14((change) => {
+  const [queued, setQueued] = useState15([]);
+  const queueRef = useRef14([]);
+  const update = useCallback17((change) => {
     const next = change(queueRef.current);
     if (next === queueRef.current) return;
     queueRef.current = next;
     setQueued(next);
   }, []);
-  const nextId = useRef13(0);
-  const sendRef = useRef13(send);
+  const nextId = useRef14(0);
+  const sendRef = useRef14(send);
   sendRef.current = send;
-  const textOfRef = useRef13(textOf2);
+  const textOfRef = useRef14(textOf2);
   textOfRef.current = textOf2;
-  const handOffRef = useRef13(handOff);
+  const handOffRef = useRef14(handOff);
   handOffRef.current = handOff;
-  const mayFlushRef = useRef13(mayFlush);
+  const mayFlushRef = useRef14(mayFlush);
   mayFlushRef.current = mayFlush;
-  const landDraftRef = useRef13(landDraft);
+  const landDraftRef = useRef14(landDraft);
   landDraftRef.current = landDraft;
   const draftOnScreen = useSyncExternalStore2(drafts.subscribe, drafts.current, drafts.current);
   const shown = resetKey === null ? draftOnScreen : null;
-  const shownRef = useRef13(shown);
+  const shownRef = useRef14(shown);
   shownRef.current = shown;
-  const runningRef = useRef13(running);
-  const submit = useCallback14((value, opts) => {
+  const runningRef = useRef14(running);
+  const submit = useCallback17((value, opts) => {
     const text2 = turnBody(value, textOfRef.current);
     if (!text2) return false;
     if (!runningRef.current) return false;
@@ -20268,26 +20457,26 @@ function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFl
     return true;
   }, [update]);
   runningRef.current = running;
-  const remove = useCallback14((id) => update((current) => current.filter((item) => item.id !== id)), [update]);
-  const clear = useCallback14(() => update((current) => {
+  const remove = useCallback17((id) => update((current) => current.filter((item) => item.id !== id)), [update]);
+  const clear = useCallback17(() => update((current) => {
     const own = (item) => !item.draft || item.draft.token === shownRef.current;
     return current.some(own) ? current.filter((item) => !own(item)) : current;
   }), [update]);
-  const requeue2 = useCallback14((value) => update((current) => [{ id: nextId.current += 1, value }, ...current]), [update]);
-  const pushBack = useCallback14((value) => update((current) => [...current, { id: nextId.current += 1, value }]), [update]);
-  const takeFront = useCallback14(() => {
+  const requeue2 = useCallback17((value) => update((current) => [{ id: nextId.current += 1, value }, ...current]), [update]);
+  const pushBack = useCallback17((value) => update((current) => [...current, { id: nextId.current += 1, value }]), [update]);
+  const takeFront = useCallback17(() => {
     const first = queueRef.current.find((item) => !item.draft);
     if (!first) return void 0;
     update((current) => current.filter((item) => item !== first));
     return first.value;
   }, [update]);
-  useEffect13(() => drafts.onOutcome((token, outcome) => {
+  useEffect14(() => drafts.onOutcome((token, outcome) => {
     const mine = queueRef.current.filter((item) => item.draft?.token === token);
     if (mine.length > 0) update((current) => current.filter((item) => item.draft?.token !== token));
     landDraftRef.current?.(mine.map((item) => ({ value: item.value, followUp: item.draft.followUp })), outcome, token);
   }), [drafts, update]);
-  const prev = useRef13({ key: resetKey, running });
-  useEffect13(() => {
+  const prev = useRef14({ key: resetKey, running });
+  useEffect14(() => {
     const was = prev.current;
     prev.current = { key: resetKey, running };
     if (was.key !== resetKey || !was.running || running) return;
@@ -20295,8 +20484,8 @@ function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFl
     const next = takeFront();
     if (next !== void 0) sendRef.current(next);
   }, [running, resetKey, takeFront]);
-  const heldIn = useRef13(resetKey);
-  useEffect13(() => {
+  const heldIn = useRef14(resetKey);
+  useEffect14(() => {
     const from = heldIn.current;
     if (from === resetKey) return;
     heldIn.current = resetKey;
@@ -20305,20 +20494,20 @@ function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFl
     update((current) => current.filter((item) => item.draft));
     handOffRef.current?.(held, from);
   }, [resetKey, update]);
-  const items = useMemo10(() => queued.filter((item) => !item.draft || item.draft.token === shown), [queued, shown]);
+  const items = useMemo11(() => queued.filter((item) => !item.draft || item.draft.token === shown), [queued, shown]);
   return { items, count: items.length, submit, remove, requeue: requeue2, pushBack, takeFront, clear };
 }
 
 // src/turnLanding.ts
 function useTurnLanding(ports) {
-  const flights = useRef14(/* @__PURE__ */ new Map());
-  const giveBackAll = useCallback15((turns) => {
+  const flights = useRef15(/* @__PURE__ */ new Map());
+  const giveBackAll = useCallback18((turns) => {
     const { restore: giveBack, join } = ports.current;
     if (!giveBack || turns.length === 0) return;
     if (join && turns.length > 1) giveBack(join(turns));
     else for (const turn of turns) giveBack(turn);
   }, [ports]);
-  const handOff = useCallback15((held, from) => {
+  const handOff = useCallback18((held, from) => {
     const { textOf: text2, attachmentsOf: attached2, isDirected: directed } = ports.current;
     const back = [];
     const chat = [];
@@ -20329,12 +20518,12 @@ function useTurnLanding(ports) {
     giveBackAll(back);
     if (chat.length > 0 && typeof from === "number") handToChat(from, chat);
   }, [giveBackAll, ports]);
-  const restoreFailed = useCallback15((token, flight) => {
+  const restoreFailed = useCallback18((token, flight) => {
     const turns = [...(flight.owned ?? []).map((send) => send.turn), ...flight.held];
     flights.current.delete(token);
     giveBackAll(turns);
   }, [giveBackAll]);
-  const landDraft = useCallback15((held, outcome, token) => {
+  const landDraft = useCallback18((held, outcome, token) => {
     const flight = flights.current.get(token);
     if (outcome === null) {
       if (!ports.current.restore) return;
@@ -20360,7 +20549,7 @@ function useTurnLanding(ports) {
     if (flight && flight.flying.length > 0) flight.chat = outcome;
     else releaseChat(outcome);
   }, [giveBackAll, ports]);
-  const sendOnce = useCallback15(async (turn) => {
+  const sendOnce = useCallback18(async (turn) => {
     const { send: deliver, runKey: key, drafts: binding } = ports.current;
     if (key !== null || !binding) return deliver(turn);
     const token = binding.begin();
@@ -20420,16 +20609,16 @@ function chatDoorLiveness(conv, extraInFlight = false) {
   return { running: conv.sending || extraInFlight, steerable: conv.runLive };
 }
 function useChatTurns({ running, steerable = running, runKey, drafts, send, steer, stop, restore, join, textOf: textOf2, isDirected, attachmentsOf }) {
-  const ports = useRef15({ send, steer, stop, restore, join, textOf: textOf2, isDirected, attachmentsOf, runKey, running, steerable, drafts });
+  const ports = useRef16({ send, steer, stop, restore, join, textOf: textOf2, isDirected, attachmentsOf, runKey, running, steerable, drafts });
   ports.current = { send, steer, stop, restore, join, textOf: textOf2, isDirected, attachmentsOf, runKey, running, steerable, drafts };
   const marks = useDoorStopMarks(running);
   const { stoppingRef } = marks;
-  const requeueRef = useRef15(() => void 0);
-  const takeFrontRef = useRef15(() => void 0);
-  const flushing = useRef15(/* @__PURE__ */ new Map());
+  const requeueRef = useRef16(() => void 0);
+  const takeFrontRef = useRef16(() => void 0);
+  const flushing = useRef16(/* @__PURE__ */ new Map());
   const flushingIn = (key) => flushing.current.get(key) ?? 0;
   const { handOff, landDraft, sendOnce } = useTurnLanding(ports);
-  const flush = useCallback16(async (first) => {
+  const flush = useCallback19(async (first) => {
     const chat = ports.current.runKey;
     flushing.current.set(chat, flushingIn(chat) + 1);
     try {
@@ -20478,7 +20667,7 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
   });
   const shown = useQueueWithWaiting(queued, runKey);
   const { submit: hold, clear, takeFront, pushBack } = queued;
-  const holdForDraft = useCallback16((turn, followUp) => {
+  const holdForDraft = useCallback19((turn, followUp) => {
     const { runKey: key, drafts: binding, running: live } = ports.current;
     const token = key === null && live ? binding?.current() : null;
     if (token == null || !binding) return false;
@@ -20491,20 +20680,20 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
   }, [hold, landDraft]);
   requeueRef.current = queued.requeue;
   takeFrontRef.current = takeFront;
-  const itemsRef = useRef15(shown.items);
+  const itemsRef = useRef16(shown.items);
   itemsRef.current = shown.items;
-  const carriedIds = useRef15(/* @__PURE__ */ new Set());
-  const wasRunning = useRef15(false);
-  const wasSteerable = useRef15(false);
+  const carriedIds = useRef16(/* @__PURE__ */ new Set());
+  const wasRunning = useRef16(false);
+  const wasSteerable = useRef16(false);
   if (running !== wasRunning.current || steerable !== wasSteerable.current) {
     if (running && !wasRunning.current || steerable && !wasSteerable.current) carriedIds.current = new Set(shown.items.map((item) => item.id));
     wasRunning.current = running;
     wasSteerable.current = steerable;
   }
-  const heldThisRun = useCallback16(() => itemsRef.current.filter((item) => !carriedIds.current.has(item.id)).length, []);
-  const steers = useCallback16((preview) => ports.current.steerable && typeof ports.current.runKey === "number" && !stoppingRef.current && steersByDefault({ ...preview, held: heldThisRun() }), [heldThisRun]);
+  const heldThisRun = useCallback19(() => itemsRef.current.filter((item) => !carriedIds.current.has(item.id)).length, []);
+  const steers = useCallback19((preview) => ports.current.steerable && typeof ports.current.runKey === "number" && !stoppingRef.current && steersByDefault({ ...preview, held: heldThisRun() }), [heldThisRun]);
   const { remove } = queued;
-  useEffect14(() => {
+  useEffect15(() => {
     if (!running || !steerable) return;
     const { steer: route, runKey: key, textOf: text2, isDirected: directed, attachmentsOf: attached2 } = ports.current;
     if (typeof key !== "number" || stoppingRef.current) return;
@@ -20523,8 +20712,8 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
       carriedIds.current = new Set([...carriedIds.current].filter((id) => id !== item.id));
     }
   }, [running, steerable, remove, runKey]);
-  const stopTurns = useCallback16(() => stopDoorTurns(ports.current, marks, clear), [clear, marks]);
-  const submit = useCallback16(async (turn) => {
+  const stopTurns = useCallback19(() => stopDoorTurns(ports.current, marks, clear), [clear, marks]);
+  const submit = useCallback19(async (turn) => {
     const { steer: route, textOf: text2, isDirected: directed, attachmentsOf: attached2, runKey: key, running: live } = ports.current;
     const body = turnBody(turn, text2);
     if (!body) return false;
@@ -20556,7 +20745,7 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
     }
     return await sendOnce(turn) !== false;
   }, [hold, holdForDraft, stopTurns, takeFront, pushBack, flush, steers, sendOnce]);
-  const queueAfter = useCallback16(async (turn) => {
+  const queueAfter = useCallback19(async (turn) => {
     const { textOf: text2 } = ports.current;
     if (!turnBody(turn, text2)) return false;
     if (holdForDraft(turn, false) || hold(turn)) return true;
@@ -20592,14 +20781,14 @@ function restoreTurn(turn, composer) {
 }
 
 // src/useComposerDraft.ts
-import { useMemo as useMemo11, useRef as useRef16 } from "react";
+import { useMemo as useMemo12, useRef as useRef17 } from "react";
 function useComposerDraft(inputOrStore, setInput) {
   const store = typeof inputOrStore === "string" ? null : inputOrStore;
-  const ref = useRef16(typeof inputOrStore === "string" ? inputOrStore : "");
+  const ref = useRef17(typeof inputOrStore === "string" ? inputOrStore : "");
   if (typeof inputOrStore === "string") {
     ref.current = inputOrStore;
   }
-  return useMemo11(() => {
+  return useMemo12(() => {
     if (store) return { draft: store.get, setInput: store.set };
     return {
       draft: () => ref.current,
@@ -20612,7 +20801,7 @@ function useComposerDraft(inputOrStore, setInput) {
 }
 
 // src/composerDraftStore.ts
-import { useState as useState14, useSyncExternalStore as useSyncExternalStore4 } from "react";
+import { useState as useState16, useSyncExternalStore as useSyncExternalStore4 } from "react";
 function createComposerDraftStore(initial = "") {
   let text2 = initial;
   const listeners = /* @__PURE__ */ new Set();
@@ -20633,7 +20822,7 @@ function createComposerDraftStore(initial = "") {
   };
 }
 function useComposerDraftStore(initial = "") {
-  return useState14(() => createComposerDraftStore(initial))[0];
+  return useState16(() => createComposerDraftStore(initial))[0];
 }
 function useDraftSelector(store, select) {
   return useSyncExternalStore4(store.subscribe, () => select(store.get()), () => select(store.get()));
@@ -20647,12 +20836,12 @@ function useDraftIsEmpty(store) {
 }
 
 // src/useRunRefreshTick.ts
-import { useEffect as useEffect15, useRef as useRef17, useState as useState15 } from "react";
+import { useEffect as useEffect16, useRef as useRef18, useState as useState17 } from "react";
 var RUN_REFRESH_MS = 3e4;
 function useRunRefreshTick(running, intervalMs = RUN_REFRESH_MS) {
-  const [tick, setTick] = useState15(0);
-  const wasRunning = useRef17(running);
-  useEffect15(() => {
+  const [tick, setTick] = useState17(0);
+  const wasRunning = useRef18(running);
+  useEffect16(() => {
     if (wasRunning.current && !running) setTick((n2) => n2 + 1);
     wasRunning.current = running;
     if (!running) return;
@@ -20663,32 +20852,32 @@ function useRunRefreshTick(running, intervalMs = RUN_REFRESH_MS) {
 }
 
 // src/useChatCreation.ts
-import { useCallback as useCallback17, useEffect as useEffect16, useRef as useRef18, useState as useState16 } from "react";
+import { useCallback as useCallback20, useEffect as useEffect17, useRef as useRef19, useState as useState18 } from "react";
 function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }) {
-  const chatIdRef = useRef18(chatId);
+  const chatIdRef = useRef19(chatId);
   chatIdRef.current = chatId;
-  const createRef = useRef18(create);
+  const createRef = useRef19(create);
   createRef.current = create;
-  const autoTitleRef = useRef18(autoTitle);
+  const autoTitleRef = useRef19(autoTitle);
   autoTitleRef.current = autoTitle;
-  const captureRef = useRef18(onCaptureOriginalRequest);
+  const captureRef = useRef19(onCaptureOriginalRequest);
   captureRef.current = onCaptureOriginalRequest;
-  const [drafts] = useState16(createDraftBinding);
-  const creations = useRef18(/* @__PURE__ */ new Map());
-  const resolved = useRef18(/* @__PURE__ */ new Set());
-  useEffect16(() => {
+  const [drafts] = useState18(createDraftBinding);
+  const creations = useRef19(/* @__PURE__ */ new Map());
+  const resolved = useRef19(/* @__PURE__ */ new Set());
+  useEffect17(() => {
     if (chatId == null) return;
     for (const token of resolved.current) creations.current.delete(token);
     resolved.current.clear();
     drafts.leave();
   }, [chatId, drafts]);
-  useEffect16(() => onChatDeleted((chat) => {
+  useEffect17(() => onChatDeleted((chat) => {
     for (const token of drafts.forgetChat(chat)) {
       creations.current.delete(token);
       resolved.current.delete(token);
     }
   }), [drafts]);
-  const ensureChatId = useCallback17((draft) => {
+  const ensureChatId = useCallback20((draft) => {
     const answered2 = draft === void 0 ? void 0 : drafts.outcomeOf(draft);
     if (typeof answered2 === "number") return Promise.resolve(answered2);
     const open2 = chatIdRef.current;
@@ -20720,7 +20909,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
     creations.current.set(token, mine);
     return mine;
   }, [drafts]);
-  const onFirstUserTurn = useCallback17(async (id, firstUserText, composedText) => {
+  const onFirstUserTurn = useCallback20(async (id, firstUserText, composedText) => {
     void captureRef.current?.(id, composedText ?? firstUserText);
     await autoTitleRef.current?.(id, firstUserText);
   }, []);
@@ -20774,6 +20963,7 @@ export {
   DEFAULT_PERSONA,
   DEFAULT_QUALITY_TOLERANCE,
   DEFAULT_ROUTE_THRESHOLD,
+  DEFAULT_SHOW_EXECUTION_STEPS,
   DEFAULT_TOOL_FAILURE_STREAK,
   DEFAULT_TOOL_LIMIT,
   DEVICE_STRATEGIES,
@@ -20783,6 +20973,8 @@ export {
   ENGINE_WORKER_FATAL,
   ENGINE_WORKER_IDLE_MS,
   ENGINE_WORKER_INVALIDATE,
+  EXECUTION_STEPS_STORAGE_KEY,
+  FAILOVER_DISABLED,
   FAILURE_HARD_AT,
   FAILURE_NUDGE_AT,
   FILE_DELIVERY_RULE,
@@ -20994,6 +21186,7 @@ export {
   displayModelName,
   downloadBuiltInModel,
   drainRunSteering2 as drainRunSteering,
+  dropRun,
   editorContextDirective,
   effortProfile,
   emptyStat,
@@ -21133,6 +21326,7 @@ export {
   nextFallbackModel,
   normalizeChatMode,
   noteRunStep,
+  numericChatId,
   observationFromExecution,
   observeStat,
   observedTask,
@@ -21204,6 +21398,7 @@ export {
   ratedTurnTool,
   readChatRunHistory,
   readChatTicketLinks,
+  readStoredExecutionSteps,
   readWithIdleWatchdog,
   reasoningForRun,
   recordPublishRefusal,
@@ -21218,6 +21413,7 @@ export {
   resolveFailoverPolicy,
   resolveRecipient,
   resolveRunConfirm,
+  resolveShowExecutionSteps,
   restoreTurn,
   resumeStateOf,
   retryOnConnectFailure,
@@ -21314,6 +21510,7 @@ export {
   useDraftIsEmpty,
   useDraftSelector,
   useDraftText,
+  useExecutionStepsPreference,
   useMcpExtensions,
   useOptionalBrainContext,
   useQueuedTurns,
@@ -21337,6 +21534,7 @@ export {
   withRunUsage,
   withUsageSurface,
   withWorkspaceMap,
-  workFiledNotStaffedVerdict
+  workFiledNotStaffedVerdict,
+  writeStoredExecutionSteps
 };
 //# sourceMappingURL=index.mjs.map

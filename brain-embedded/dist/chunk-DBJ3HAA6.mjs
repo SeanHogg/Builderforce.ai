@@ -1,5 +1,10 @@
 // src/chatError.ts
 var PROVIDER_AUTH_REQUIRED = "provider_auth_required";
+var FAILOVER_DISABLED = "FAILOVER_DISABLED";
+function markFailoverDisabled(err) {
+  if (err && typeof err === "object") err.failoverDisabled = true;
+  return err;
+}
 var CONTINUATION_TIMED_OUT = "continuation_timed_out";
 var NOT_SIGNED_IN = "not_signed_in";
 var NO_LOCAL_MODEL = "no_local_model";
@@ -77,7 +82,9 @@ var CARD_PROSE = /validated card|add a card|card on file/i;
 var UPGRADE_PROSE = /requires? a paid plan|upgrade to (pro|teams)|plan (token )?limit|not included in your plan/i;
 function chatErrorAction(err) {
   const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  if (err?.failoverDisabled === true) return { kind: "failover_off" };
   if (err instanceof BrainRequestError) {
+    if (err.code === FAILOVER_DISABLED) return { kind: "failover_off" };
     const base = { requiredPlan: err.requiredPlan, feature: err.feature };
     if (err.code === PROVIDER_AUTH_REQUIRED && err.provider) {
       return { kind: "provider_sign_in", provider: err.provider, label: err.providerLabel ?? err.provider };
@@ -115,6 +122,8 @@ function chatErrorAction(err) {
 
 export {
   PROVIDER_AUTH_REQUIRED,
+  FAILOVER_DISABLED,
+  markFailoverDisabled,
   CONTINUATION_TIMED_OUT,
   NOT_SIGNED_IN,
   NO_LOCAL_MODEL,
@@ -125,4 +134,4 @@ export {
   brainRequestError,
   chatErrorAction
 };
-//# sourceMappingURL=chunk-S4KLZNF5.mjs.map
+//# sourceMappingURL=chunk-DBJ3HAA6.mjs.map

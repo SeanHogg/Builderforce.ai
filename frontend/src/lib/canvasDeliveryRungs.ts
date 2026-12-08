@@ -38,7 +38,7 @@ export const MUTATION_ACT_NOW_DIRECTIVE = 'Your prior response described or disc
 export const MUTATION_PROSE_IS_NOT_ARTIFACT_DIRECTIVE = 'You have now answered twice in prose without creating anything. Prose in a reply is NOT a canvas artifact and the user cannot keep, edit or export it — only a canvas_add_object call puts it on their board. Make that call now, passing the full text you just wrote as the new object\'s authored content, and write nothing else in this response.';
 
 /** Hand-off wording when the model that would not act is replaced by one that did. */
-export const MUTATION_HANDOFF_DIRECTIVE = 'The prior model did not execute the Canvas command after a retry and has been disabled for this session. Stop researching and use canvas_add_object or canvas_update_object now to complete the user\'s requested artifact.';
+export const MUTATION_HANDOFF_DIRECTIVE = 'The prior model did not execute the Canvas command after a retry, so you are taking over. Stop researching and use canvas_add_object or canvas_update_object now to complete the user\'s requested artifact.';
 
 /** A C-suite teammate request answered without adding the Agent or its deliverable. */
 export const EXECUTIVE_ACT_NOW_DIRECTIVE = 'Your prior response did not execute the requested teammate action. Act now: add the named executive Agent, add the fully authored requested deliverable, and connect them with the available Canvas tools. A new canvas is sufficient context; put assumptions and open questions in the deliverable instead of asking a follow-up question.';

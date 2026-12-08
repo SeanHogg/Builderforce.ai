@@ -77,14 +77,14 @@ export interface BrainDockProps extends BrainSurfaceBodyProps {
   onSizeChange: (size: BrainDockSize) => void;
   /** commit=false during a drag (live reflow only); true when the user settles. */
   onWidthChange: (width: number, commit: boolean) => void;
-  onExecutionDetailChange: (show: boolean) => void;
+  onShowExecutionStepsChange: (show: boolean) => void;
   onClose: () => void;
 }
 
 /** The edge placement: a full-height panel the board reserves width for. */
 export function BrainDock({
   mode, side, size, width, composer, onUndockPrompt, onHistory,
-  onModeChange, onSideChange, onSizeChange, onWidthChange, onExecutionDetailChange, onClose,
+  onModeChange, onSideChange, onSizeChange, onWidthChange, onShowExecutionStepsChange, onClose,
   ...conversation
 }: BrainDockProps) {
   const t = useTranslations('creationCanvas');
@@ -173,11 +173,11 @@ export function BrainDock({
             mode={mode}
             side={side}
             size={size}
-            showExecutionDetail={conversation.showExecutionDetail}
+            showExecutionSteps={conversation.showExecutionSteps}
             onModeChange={onModeChange}
             onSideChange={onSideChange}
             onSizeChange={onSizeChange}
-            onExecutionDetailChange={onExecutionDetailChange}
+            onShowExecutionStepsChange={onShowExecutionStepsChange}
             onClose={onClose}
             {...(onHistory ? { onHistory } : {})}
             {...(composer && onUndockPrompt ? { onUndockPrompt } : {})}

@@ -42,6 +42,7 @@ import {
   NOT_SIGNED_IN,
   pageRuntimePin,
   type BrainStreamFn,
+  type HostModelStreamInput,
   type ModelFallbackEvent,
 } from "@seanhogg/builderforce-brain-embedded";
 import {
@@ -286,6 +287,7 @@ export function routeStream(
   route: ModelRoute,
   apiKey: string | undefined,
   onFallback?: (event: ModelFallbackEvent) => void,
+  failoverPolicy?: NonNullable<HostModelStreamInput["failoverPolicy"]>,
 ): BrainStreamFn {
   if (route.unauthorized) throw unauthorizedError(route.unauthorized);
   if (routeNeedsLocalModel(route)) throw new Error(NO_LOCAL_MODEL);
@@ -320,6 +322,8 @@ export function routeStream(
     localSuccessTuning,
     localSuccessFederation,
     ...(onFallback ? { onFallback } : {}),
+    // Who may answer when a pick fails (PRD 51 D3) — the same seam the web passes `webFailoverPolicy` to.
+    ...(failoverPolicy ? { failoverPolicy } : {}),
   });
 }
 

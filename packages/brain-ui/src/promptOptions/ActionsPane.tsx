@@ -21,7 +21,7 @@ export interface PromptOptionsCommands {
 
 export interface ActionsPaneProps {
   commands: PromptOptionsCommands;
-  labels: Pick<PromptOptionsLabels, 'actionsEmpty' | 'commandUnavailable' | 'noSuchCommand' | 'commandValues' | 'commandOpenValue'>;
+  labels: Pick<PromptOptionsLabels, 'actionsEmpty' | 'commandUnavailable' | 'noSuchCommand' | 'commandValues' | 'commandOpenValue' | 'commandOpenPath'>;
   /** Close the menu after a choice. */
   close?: () => void;
 }

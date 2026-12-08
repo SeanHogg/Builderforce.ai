@@ -20,7 +20,7 @@
  * `useChatCreation` in `ChatView.tsx`) — never through this adapter — and Rovr offers no
  * attachments or thumbs. A call that reaches one of those is a wiring bug, said as one.
  */
-import type { BrainPersistenceAdapter, BrainRunPersistence } from '@seanhogg/builderforce-brain-embedded';
+import { numericChatId, type BrainPersistenceAdapter, type BrainRunPersistence } from '@seanhogg/builderforce-brain-embedded';
 import type { RovrRecords } from '../store/records';
 
 /** "Chat N's messages changed" between extension contexts. */
@@ -62,14 +62,22 @@ export function createRovrBrainPersistence(
   };
   channel?.listen(notify);
   return {
-    getMessages: (chatId) => records.listMessages(chatId),
-    async sendMessages(chatId, messages) {
+    // A string run key (a canvas session) names no device-record chat: no rows, no subscription, no write.
+    getMessages: (key) => {
+      const chatId = numericChatId(key);
+      return chatId === undefined ? Promise.resolve([]) : records.listMessages(chatId);
+    },
+    async sendMessages(key, messages) {
+      const chatId = numericChatId(key);
+      if (chatId === undefined) throw new Error(`No such Rovr chat: ${key}`);
       const saved = await run.sendMessages(chatId, messages);
       notify(chatId);
       channel?.post(chatId);
       return saved;
     },
-    subscribeMessages(chatId, onChanged) {
+    subscribeMessages(key, onChanged) {
+      const chatId = numericChatId(key);
+      if (chatId === undefined) return () => {};
       const set = listeners.get(chatId) ?? new Set<() => void>();
       set.add(onChanged);
       listeners.set(chatId, set);

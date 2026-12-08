@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BrainPersistenceAdapter } from './config';
 import { mergeTranscript } from './mergeTranscript';
 import { replayPendingWords } from './pendingWords';
-import { getRunSnapshot, type BrainRunSnapshot } from './brainRunStore';
+import { getRunSnapshot, type BrainRunSnapshot, type RunKey } from './brainRunStore';
 import type { BrainMessage } from './types';
 
 /** The list a chat reads before its own has loaded — one identity, so effects keyed on
@@ -26,7 +26,7 @@ export interface ChatTranscriptCallbacks {
 
 export function useChatTranscript(
   persistence: BrainPersistenceAdapter,
-  chatId: number | null,
+  chatId: RunKey | null,
   snapshot: Pick<BrainRunSnapshot, 'appended' | 'messagesEpoch'>,
   callbacks: ChatTranscriptCallbacks,
 ) {
@@ -41,9 +41,9 @@ export function useChatTranscript(
   // its live run) and started a run in the chat just switched to — an "only do analysis"
   // typed in one chat stopped a different chat's work. Every write names its chat and
   // is dropped when that is no longer the one held.
-  const [held, setHeld] = useState<{ chatId: number | null; list: BrainMessage[] }>({ chatId, list: [] });
+  const [held, setHeld] = useState<{ chatId: RunKey | null; list: BrainMessage[] }>({ chatId, list: [] });
   const messages = held.chatId === chatId ? held.list : NO_MESSAGES;
-  const updateMessages = useCallback((forChat: number | null, update: (prev: BrainMessage[]) => BrainMessage[]) => {
+  const updateMessages = useCallback((forChat: RunKey | null, update: (prev: BrainMessage[]) => BrainMessage[]) => {
     setHeld((cur) => (cur.chatId === forChat ? { chatId: forChat, list: update(cur.list) } : cur));
   }, []);
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -108,7 +108,8 @@ export function useChatTranscript(
   // in front of the read above: the transcript shows at once, in parallel with a bounded replay, and is read again
   // when the replay saved anything. (A read held behind the replay landed after a send's own user row and replaced it.)
   useEffect(() => {
-    if (chatId == null) return;
+    // Only a chat's words are journalled on this device (by its numeric id): a session-keyed conversation has none.
+    if (typeof chatId !== 'number') return;
     let cancelled = false;
     void replayPendingWords(chatId, persistence).then((saved) => {
       if (saved > 0 && !cancelled) reloadMessages();
@@ -129,7 +130,7 @@ export function useChatTranscript(
   // marks the same server chat. Fires whenever the mounted chat's high-water seq
   // advances (initial load, each `changed` push, an in-run append). Only ever moves
   // forward (ref guard) so it doesn't spam the endpoint on every re-render.
-  const lastMarkedRef = useRef<{ chatId: number; seq: number } | null>(null);
+  const lastMarkedRef = useRef<{ chatId: RunKey; seq: number } | null>(null);
   useEffect(() => {
     if (chatId == null || !persistence.markChatRead || messages.length === 0) return;
     let maxSeq = 0;

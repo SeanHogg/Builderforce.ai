@@ -30,6 +30,7 @@ function input(overrides: Partial<CanvasBrainRequestInput> = {}): CanvasBrainReq
     thinking: false,
     autoApprove: () => false,
     runPersistence: { sendMessages: async () => [] },
+    // No `pickFallbackModel` by default: the web chat omits it for policy `none` (the case a test overrides).
     afterSettle: () => undefined,
     ...overrides,
   };
@@ -47,6 +48,20 @@ describe('buildCanvasBrainRequest conforms to the shared canvas-request invarian
 
   it('regression: a guest (local) board conforms too, on the same builder', () => {
     expect(canvasRequestViolations(buildCanvasBrainRequest(input({ persistence: 'local' })), { effort: 'balanced', thinking: false })).toEqual([]);
+  });
+
+  it('regression: pickFallbackModel rides the request; its absence is a violation only under auto-select, never under policy none', () => {
+    const shaping = { effort: 'balanced' as const, thinking: false };
+    const pickFallbackModel = () => 'gw/next';
+    const auto = { policy: { mode: 'auto-select' as const, candidates: ['gw/next'], notify: true } };
+    const none = { policy: { mode: 'none' as const, candidates: [], notify: false } };
+    const withSelector = buildCanvasBrainRequest(input({ pickFallbackModel }));
+    expect(withSelector.pickFallbackModel).toBe(pickFallbackModel);
+    expect(canvasRequestViolations(withSelector, shaping, auto)).toEqual([]);
+    const without = buildCanvasBrainRequest(input());
+    expect(without.pickFallbackModel).toBeUndefined();
+    expect(canvasRequestViolations(without, shaping, none)).toEqual([]);
+    expect(canvasRequestViolations(without, shaping, auto)).toEqual([expect.stringContaining('pickFallbackModel')]);
   });
 
   it('regression: windowSources, when passed, ride the request (the web chat\'s window-fit port)', () => {

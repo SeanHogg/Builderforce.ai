@@ -87,11 +87,15 @@ export interface ModelPaneProps {
   inferenceMode?: PromptOptionsInferenceMode;
   /** Close the menu after a pick. */
   onPicked: () => void;
+  /** A `failover_off` remedy opened the menu: focus and scroll to the failover control. */
+  focusFailover?: boolean;
+  /** The failover control took the focus (clears the request). */
+  onFailoverFocused?: () => void;
 }
 
 type Filter = 'all' | ModelCategory;
 
-export function ModelPane({ model, labels, identity, inUse, inferenceMode, onPicked }: ModelPaneProps) {
+export function ModelPane({ model, labels, identity, inUse, inferenceMode, onPicked, focusFailover, onFailoverFocused }: ModelPaneProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const local = useLocalModels(model.localStore);
@@ -196,7 +200,7 @@ export function ModelPane({ model, labels, identity, inUse, inferenceMode, onPic
             {!listed.length && filter !== 'local' && <div className="bf-pmenu__empty">{labels.noModels}</div>}
           </div>
           {filter === 'local' && localSection}
-          {model.failover && <FailoverControl failover={model.failover} {...(activeRef ? { pickedModel: activeRef } : {})} candidates={failoverCandidates} />}
+          {model.failover && <FailoverControl failover={model.failover} {...(activeRef ? { pickedModel: activeRef } : {})} candidates={failoverCandidates} {...(focusFailover ? { focus: true } : {})} {...(onFailoverFocused ? { onFocused: onFailoverFocused } : {})} />}
         </>
       ) : (
         <>

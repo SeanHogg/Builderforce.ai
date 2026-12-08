@@ -909,9 +909,9 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
   it('visualizes a person joining, composing, and authoring a shared prompt', () => {
     render(<BrainDock
-      mode="docked" side="right" size="slim" width={330} showExecutionDetail={false}
+      mode="docked" side="right" size="slim" width={330} showExecutionSteps={false}
       onModeChange={vi.fn()} onSideChange={vi.fn()} onSizeChange={vi.fn()} onWidthChange={vi.fn()}
-      onExecutionDetailChange={vi.fn()} onClose={vi.fn()}
+      onShowExecutionStepsChange={vi.fn()} onClose={vi.fn()}
       messages={[{ id: 1, seq: 1, role: 'user', content: 'Let us compare the research themes.', metadata: JSON.stringify({ authoredBy: { kind: 'human', ref: 'user-ada', name: 'Ada Rivera' } }), createdAt: new Date().toISOString() }]}
       trace={[]} running={false} node={null} nodes={[]} edges={[]}
       joinedCollaborator={{ userId: 'user-ada', displayName: 'Ada Rivera' }}
@@ -1344,15 +1344,16 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.getByRole('separator', { name: 'Resize Brain chat' })).toHaveAttribute('aria-valuenow', '520');
   });
 
-  it('hides Brain execution steps until the user turns that feedback on', () => {
+  it('regression: shows Brain execution steps by default and hides them when the user turns that feedback off', () => {
     render(<CreationCanvas sessionId="brain-execution-detail-test" persistence="local" />);
 
     const toggle = brainMenuItem('Show execution steps');
-    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(toggle);
 
-    expect(brainMenuItem('Show execution steps')).toHaveAttribute('aria-checked', 'true');
-    expect(JSON.parse(localStorage.getItem('builderforce:create:brain-dock')!)).toMatchObject({ showExecutionDetail: true });
+    expect(brainMenuItem('Show execution steps')).toHaveAttribute('aria-checked', 'false');
+    // The choice is the account-wide preference now, never a dock preference.
+    expect(JSON.parse(localStorage.getItem('builderforce:create:brain-dock') ?? '{}')).not.toHaveProperty('showExecutionSteps');
   });
 
   it('opens the Brain chat and shows canvas-global working feedback as soon as a prompt is submitted', () => {

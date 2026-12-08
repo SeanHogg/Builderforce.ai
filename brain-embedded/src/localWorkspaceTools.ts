@@ -173,6 +173,11 @@ export const UNSCOPED_MUTATION_TOOLS: ReadonlySet<string> = new Set([
   // checkout can differ from what a read before it returned — the same reason the
   // three above are here.
   'git_cleanup_merged',
+  // An agent team writes a manifest and the briefs under `agents/`, without naming them in its
+  // arguments: a read of the manifest before it is stale after it, so it forgets every cached
+  // answer. The Studio's twin is here for the same reason.
+  'workspace_add_agent_team',
+  'canvas_add_agent_team',
 ]);
 
 /**

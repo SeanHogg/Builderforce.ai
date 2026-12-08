@@ -179,3 +179,37 @@ describe('<PromptOptionsMenu> Model tab — on-device models', () => {
     expect(pending.el.querySelectorAll('.bf-lmodel').length).toBe(3);
   });
 });
+
+describe('<PromptOptionsMenu> open request with a section', () => {
+  const failover = { settings: { autoSelectOnFailover: false, failoverModels: [] }, onChange: vi.fn() };
+  const menu = (openOn?: { tab: 'model'; token: number; section?: 'failover' }) => (
+    <PromptOptionsMenu
+      model={{ selection: { mode: 'auto' }, options: { byo: [], free: ['meta/llama'], plan: [], paid: [] }, onChange: vi.fn(), identity: { product: 'pro', canChoose: true }, failover }}
+      {...(openOn ? { openOn } : {})}
+    />
+  );
+  // The menu answers only a token NEWER than the one it mounted with, so the request arrives on a re-render.
+  const request = (section?: 'failover') => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    act(() => root.render(menu({ tab: 'model', token: 1 })));
+    act(() => root.render(menu({ tab: 'model', token: 2, ...(section ? { section } : {}) })));
+    cleanup = () => { act(() => root.unmount()); el.remove(); };
+    return el;
+  };
+
+  it('regression: a failover-section request opens the Model tab and focuses the failover switch', async () => {
+    const el = request('failover');
+    await flush();
+    expect(el.querySelector('input[role=switch]')).not.toBeNull();
+    expect(document.activeElement).toBe(el.querySelector('input[role=switch]'));
+  });
+
+  it('a plain model-tab request opens the tab without stealing the focus', async () => {
+    const el = request();
+    await flush();
+    expect(el.querySelector('input[role=switch]')).not.toBeNull();
+    expect(document.activeElement).not.toBe(el.querySelector('input[role=switch]'));
+  });
+});

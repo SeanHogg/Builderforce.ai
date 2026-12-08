@@ -139,7 +139,7 @@ export type { TurnInterruption } from './finishReason';
 // Actionable chat errors: the gateway's structured entitlement fields survive the
 // fetch boundary, and ONE classifier turns any failure into the fix a user can take
 // (reconnect / upgrade / add a card). Consumed by the run store AND the banner UI.
-export { BrainRequestError, brainRequestError, chatErrorAction, LOCAL_ENGINE_FAILURE_CODES, NO_LOCAL_MODEL, NO_SPECIFIC_MODEL, NOT_SIGNED_IN, TOOLS_UNSUPPORTED } from './chatError';
+export { BrainRequestError, brainRequestError, chatErrorAction, FAILOVER_DISABLED,LOCAL_ENGINE_FAILURE_CODES, NO_LOCAL_MODEL, NO_SPECIFIC_MODEL, NOT_SIGNED_IN, TOOLS_UNSUPPORTED } from './chatError';
 export type { ChatErrorAction, ChatErrorActionKind, LocalEngineFailureCode, PlatformRefusedCapability } from './chatError';
 
 // Composer Effort → real request params (max_tokens + vendor-neutral reasoning
@@ -149,6 +149,7 @@ export { effortProfile, isEffort, reasoningForRun } from './effort';
 export type { Effort, EffortProfile, ReasoningLevel, ReasoningIntent } from './effort';
 // The ONE list of invariants a canvas-shaped run request holds (asserted by the brain-embedded and the frontend conformance tests).
 export { canvasRequestViolations } from './run/canvasRequestConformance';
+export type { CanvasFailoverFacts } from './run/canvasRequestConformance';
 
 // The composer's toggles → prompt directives. ONE compiler, both surfaces: the web and
 // VS Code copies had drifted on the effort prose, on a redundant "think step by step"
@@ -237,6 +238,16 @@ export type { UseBrainChats, UseBrainChatsOptions } from './useBrainChats';
 export { useArmedNewChat } from './useArmedNewChat';
 export type { ArmedNewChat } from './useArmedNewChat';
 export { useBrainConversation } from './useBrainConversation';
+// "Show execution steps": ONE preference hook (default ON) over a per-surface storage port (PRD 51 D1).
+export {
+  DEFAULT_SHOW_EXECUTION_STEPS,
+  EXECUTION_STEPS_STORAGE_KEY,
+  readStoredExecutionSteps,
+  resolveShowExecutionSteps,
+  useExecutionStepsPreference,
+  writeStoredExecutionSteps,
+} from './useExecutionStepsPreference';
+export type { ExecutionStepsPreference, ExecutionStepsStore } from './useExecutionStepsPreference';
 export { subscribeToChatMessages } from './chatMessageSubscription';
 
 // The /api/brain REST client, ONE implementation. The web app and the VS Code
@@ -273,6 +284,7 @@ export {
   clearRunError,
   setPendingRunTurn,
   setRunServedBy,
+  dropRun,
   resolveRunConfirm,
   // A run's Stop, read by tools that wait (`wait_agents`) — and a message persisted
   // OUTSIDE the loop (a direction to a sub-agent) spliced into a chat's live view.
@@ -286,6 +298,7 @@ export {
   startEngineRun,
 } from './brainRunStore';
 export type { BrainRunRequest, BrainRunSnapshot, BrainRunPersistence, BrainStreamFn, BrainRunEngine, RunEngineControl, RunKey, RunServedBy, RunTurn } from './brainRunStore';
+export { numericChatId } from './runStore/numericChatId';
 export type { AvoidedRunCall, BrainDeliveryRungs, BrainRunSettled, RunOutcomeReport, RunPipelineSettings, RunStageModels } from './runStore/runTypes';
 // PRD 45 §4.4 host ports (verifier / git / reviewer) — the deterministic run gates read these.
 export type { VerifierPort, GitPort, ReviewerPort } from './runStore/runTypes';

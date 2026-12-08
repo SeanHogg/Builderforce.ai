@@ -42,6 +42,7 @@ import {
   type AnthropicMessagesRequest,
 } from '../../../application/llm/anthropicMessagesBridge';
 import { proxyCanServe, proxyForCompletion, requestedRoutingMode } from '../../../application/llm/gatewayCompletionProxy';
+import { requestByoRotation } from './requestByoRotation';
 import { logCascadeFailovers, logUsage } from '../../../application/llm/gatewayUsageLog';
 import { readUsageRunTelemetry } from '../../../application/llm/usageRunTelemetry';
 import { logTrace, logStreamedTrace } from '../../../application/llm/traceLogger';
@@ -241,7 +242,11 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     }));
     let result: Awaited<ReturnType<typeof service.complete>>;
     try {
-      result = await service.complete(body, undefined, traceId);
+      // PRD 51 D3: a byo_pool turn rotates across the person's accounts only when they opted in.
+      result = await service.complete(body, undefined, traceId, undefined, await requestByoRotation(c, access, {
+        source: SOURCE,
+        ...(requestedRouting ? { requested: requestedRouting } : {}),
+      }));
     } catch (error) { /* a thrown dispatch writes no usage row: give the hold back, then fail as before */
       releaseHold();
       throw error;

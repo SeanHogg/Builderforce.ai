@@ -218,4 +218,30 @@ describe('the one composer', () => {
     expect(setPromptPlacement).toHaveBeenCalledWith('docked');
     expect(updateBrainDock).toHaveBeenCalledWith({ open: true, mode: 'docked' });
   });
+
+  /** PRD 51 D3: the Canvas Model tab carries the SAME failover control the web chat does. */
+  const modelTabInput = (failover?: Props['input']['failover']): Props['input'] => ({
+    value: 'x', onChange: vi.fn(),
+    modelSelection: { mode: 'model', model: 'free/qwen' },
+    modelOptions: { configured: [], byo: [], free: ['free/qwen'], plan: [], paid: [] },
+    modelIdentity: { product: 'pro', canChoose: true },
+    onModelSelectionChange: vi.fn(),
+    ...(failover ? { failover } : {}),
+  });
+  const openModelTab = () => {
+    fireEvent.click(document.querySelector('.bf-pmenu__trigger')!);
+    fireEvent.click(document.getElementById('bf-pmenu-tab-model')!);
+  };
+
+  it('regression: the Canvas composer mounts the failover control in its Model tab', () => {
+    renderComposer({ surface: 'graph', input: modelTabInput({ settings: { autoSelectOnFailover: false, failoverModels: [] }, onChange: vi.fn() }) });
+    openModelTab();
+    expect(screen.getByRole('switch')).toBeInTheDocument();
+  });
+
+  it('shows no failover control where the host passes none', () => {
+    renderComposer({ surface: 'graph', input: modelTabInput() });
+    openModelTab();
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
 });

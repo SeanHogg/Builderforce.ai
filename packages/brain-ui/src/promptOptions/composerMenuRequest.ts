@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import type { PromptOptionsOpenRequest, PromptOptionsTab } from './PromptOptionsMenu';
+import type { ComposerMenuSection, PromptOptionsOpenRequest, PromptOptionsTab } from './PromptOptionsMenu';
 
 /**
  * Open ONE composer's `/` menu on a tab — the remedy a chat banner offers when the fix
@@ -19,9 +19,9 @@ const requests = new Map<string, PromptOptionsOpenRequest>();
 const listeners = new Set<() => void>();
 let lastToken = 0;
 
-export function requestComposerMenu(composerId: string, tab: PromptOptionsTab = 'model'): void {
+export function requestComposerMenu(composerId: string, tab: PromptOptionsTab = 'model', section?: ComposerMenuSection): void {
   lastToken += 1;
-  requests.set(composerId, { tab, token: lastToken });
+  requests.set(composerId, { tab, token: lastToken, ...(section ? { section } : {}) });
   for (const listener of [...listeners]) listener();
 }
 

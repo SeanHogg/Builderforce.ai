@@ -19,7 +19,7 @@ import { bootDeniedHost, replayDeniedBatch, type DeniedReplayPorts, type DeniedR
 import { createIndexedDbLocalFirstStore, createIndexedDbSyncLease } from '@builderforce/local-first/indexed-db';
 import { createIndexedDbOutboxStore, createOnlineSignal } from '@builderforce/write-outbox';
 import { createApiClient } from '../api/apiClient';
-import { createSession } from '../auth/session';
+import { createSession, reportSessionEvent } from '../auth/session';
 import { createCredentialVault } from '../auth/credentialVault';
 import { DEFAULT_BASE_URL, ERROR_OUTBOX_DB, LOCAL_DB, SYNC_ALARM, SYNC_ALARM_MINUTES, SYNC_OUTBOX_DB, WORK_SYNC_DB } from '../config';
 import { createRovrGuardedFetch } from '../platform/guardedFetch';
@@ -104,7 +104,7 @@ export function bootRovrServiceWorker(options: BootRovrServiceWorkerOptions = {}
       .catch((error: unknown) => console.error('Rovr network-denial self-check: failed to run', error));
   }
 
-  const session = createSession({ storage: local, baseUrl: DEFAULT_BASE_URL, fetch: fetchImpl, now: Date.now, vault: createCredentialVault(indexedDB) });
+  const session = createSession({ storage: local, baseUrl: DEFAULT_BASE_URL, fetch: fetchImpl, now: Date.now, vault: createCredentialVault(indexedDB), report: reportSessionEvent });
   const settings = createSettings(local, session);
   const api = createApiClient({ session, baseUrl: DEFAULT_BASE_URL, fetch: fetchImpl });
   const records = createIdbRecords(indexedDB, LOCAL_DB);

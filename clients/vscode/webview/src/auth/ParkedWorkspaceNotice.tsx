@@ -27,7 +27,7 @@ export function ParkedWorkspaceNotice({ park, labels, onRetry, buttonClassName =
         <button type="button" className={buttonClassName} onClick={() => post('workspace.use', { tenantId: park.keyTenantId })}>
           {park.useWorkspaceLabel}
         </button>
-        {park.reason === 'editor_key_required' ? (
+        {park.reason === 'editor_key_required' || park.reason === 'sign_in_required' ? (
           <button type="button" className={buttonClassName} onClick={() => post('signin')}>{t('app.signInAgain', 'Sign in again')}</button>
         ) : null}
       </span>

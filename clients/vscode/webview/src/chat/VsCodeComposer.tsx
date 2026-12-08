@@ -188,6 +188,7 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
     memory: { enabled: memory.enabled, onChange: memory.onChange, available: projectId != null },
     effort: { value: shaping.effort, onChange: shaping.setEffort },
     thinking: { value: shaping.thinking, onChange: shaping.setThinking },
+    executionSteps: { value: shaping.showExecutionSteps, onChange: shaping.setShowExecutionSteps },
     model: composerModel({ catalog: composerModels, selection: modelSelection, onChange: chooseModel, effective: servedModel ?? init.model, localStore: webviewLocalModelStore, identityPending: !catalogLoaded, failover }),
     inferenceMode: webviewInferenceMode(init),
     ...(openMenu ? { openMenu } : {}),

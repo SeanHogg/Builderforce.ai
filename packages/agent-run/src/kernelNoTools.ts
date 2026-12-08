@@ -16,6 +16,7 @@ import { emit } from "./runContext.js";
 import { LINKED_WORK_OPEN } from "./policy/finish/index.js";
 import { missingSpecEvidence, specUnverifiedReason } from "./policy/verify/specValidation.js";
 import type { KernelRun } from "./kernelHooks.js";
+import { continuesTruncated, TRUNCATED_CONTINUE_DIRECTIVE } from "./runRetry.js";
 import { INVALID_BLOCKER_TURN, REPORT_BLOCKER_TOOL } from "./policy/guards/forced/blocker.js";
 
 type StepAt = { step: number; stepInCall: number };
@@ -130,6 +131,14 @@ export function noToolCallsHook(run: KernelRun, deps: NoToolCallsDeps): NonNulla
       const kept = stalled.action === "escalate" ? "reply" : "block";
       if (stalled.rows) append(...stalled.rows);
       else await requeue(pctx, ctx.step, turn.content, stalled.note ?? "Continue: do the work, do not describe it.", kept, [], false);
+      return { action: "continue" };
+    }
+    // A text reply the output limit cut short (PRD 51) is recovered by the kernel for EVERY surface: a surface whose ladder has its own
+    // truncation rung acted above; for the rest the partial reply is kept as a block and the model is sent one directive per recovery, up to
+    // `MAX_INTERRUPTED_RETRIES`; past that it settles exactly as before. Never on a final turn (it offers no tools and its report is the
+    // answer), never while a person's steer is pending (the steer path takes it), and only when the loop has another step to run.
+    if (!finalTurn && !run.watch.hasInterrupt?.() && run.hasStepAfter(ctx) && continuesTruncated(run.facts, run.facts.interruption)) {
+      await requeue(pctx, ctx.step, turn.content, TRUNCATED_CONTINUE_DIRECTIVE);
       return { action: "continue" };
     }
     // A prose answer is a finish too: the sign-off a reviewer owes and the sub-agents

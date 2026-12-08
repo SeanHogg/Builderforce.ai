@@ -19,6 +19,10 @@ describe('chatErrorMessage', () => {
     expect(chatErrorMessage('no_specific_model', { kind: 'no_specific_model' }, labels)).toBe(labels.noSpecificModel);
   });
 
+  it('regression: failover_off is worded as the remedy, not the gateway rate-limit text', () => {
+    expect(chatErrorMessage('Rate limit exceeded', { kind: 'failover_off' }, labels)).toBe(labels.failoverOff);
+  });
+
   it('names the unresponsive model', () => {
     const message = chatErrorMessage('timeout', { kind: 'model_unresponsive', model: 'x' }, labels);
     expect(message).toBe(labels.modelUnresponsive.replace('{model}', 'x'));

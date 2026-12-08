@@ -10,7 +10,7 @@ vi.mock("vscode", () => ({
 vi.mock("../gateway/gateway", () => ({ getApiKey: async () => "bfk_stored", getBaseUrl: () => "https://api.example" }));
 vi.mock("../sync/outboxStorage", () => ({ setOutboxScope: () => undefined, trackReachability: <T>(p: T) => p }));
 
-import { clearJwt, dropWorkspaceSelection, exchangeJwt, onWorkspaceParkChange, setSelectedWorkspace, workspacePark } from "./session";
+import { clearJwt, dropWorkspaceSelection, exchangeJwt, onEditorKeyRejected, onWorkspaceParkChange, setSelectedWorkspace, workspacePark } from "./session";
 
 const realFetch = globalThis.fetch;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -80,6 +80,28 @@ describe("the session records WHY a workspace is parked", () => {
     off();
     expect(workspacePark()?.since).toBe(since);
     expect(seen).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a stale base whose refresh cannot reach the gateway", () => {
+  it("regression: an offline base refresh parks the workspace as unreachable and does not fire editorKeyRejected", async () => {
+    setSelectedWorkspace(7);
+    let baseCalls = 0;
+    globalThis.fetch = (async (url: string) => {
+      if (String(url).includes("/tenant-api-key-token")) {
+        baseCalls += 1;
+        if (baseCalls > 1) throw new TypeError("offline");
+        return json({ token: "base.jwt", expiresIn: 3600, tenantId: 1 });
+      }
+      return json({}, 401);
+    }) as typeof fetch;
+    const rejected = vi.fn();
+    const off = onEditorKeyRejected(rejected);
+    await exchangeJwt({} as never);
+    off.dispose();
+    expect(baseCalls).toBe(2);
+    expect(workspacePark()).toMatchObject({ tenantId: 7, reason: "unreachable" });
+    expect(rejected).not.toHaveBeenCalled();
   });
 });
 

@@ -1,6 +1,6 @@
 import * as react from 'react';
 import react__default, { ReactNode, HTMLAttributes, KeyboardEvent, RefObject } from 'react';
-import { BrainMessage, ChatActivity, EvermindRecallItem, EvermindLearnTarget, ChatInputAttachment, BrainTraceEvent, BrainRunActivity, ChatErrorAction, ChatActivityLabels, PrefetchResult, PrefetchConfirm, ModelIdentityContext, AskUserPayload, ModelFallbackChannel, ModelFallbackEvent, QueuedItem, LocalModelRow as LocalModelRow$1, InferenceMode, ModelChoiceLabels, ChatModelSelection, ChatModelOptions, LocalModelStore, ComposerHelpModel, Effort, DirectedRecipient, RecipientChoice, ComposerDraftStore, BrainPersonaChoice, BrainPersonaAgent, LocalAgentOption, SavingsSourceKey, SpendSavingsSummary, ChatTicket, ChatDiagnosticsSources, ChatDiagnosticsPlanSnapshot, ChatMode, ContextUsage, OnDeviceTasks } from '@seanhogg/builderforce-brain-embedded';
+import { BrainMessage, ChatActivity, EvermindRecallItem, EvermindLearnTarget, ChatInputAttachment, BrainTraceEvent, BrainRunActivity, LocalModelRow as LocalModelRow$1, InferenceMode, ModelChoiceLabels, FailoverSettings, ChatModelSelection, ChatModelOptions, ModelIdentityContext, LocalModelStore, ComposerHelpModel, Effort, ChatErrorAction, ChatActivityLabels, PrefetchResult, PrefetchConfirm, UseBrainConversation, AskUserPayload, ModelFallbackChannel, ModelFallbackEvent, QueuedItem, DirectedRecipient, RecipientChoice, ComposerDraftStore, BrainPersonaChoice, BrainPersonaAgent, LocalAgentOption, SavingsSourceKey, SpendSavingsSummary, ChatTicket, ChatDiagnosticsSources, ChatDiagnosticsPlanSnapshot, ChatMode, ContextUsage, OnDeviceTasks } from '@seanhogg/builderforce-brain-embedded';
 export { AskUserMessageLike, AskUserOption, AskUserPayload, BUILDERFORCE_PRODUCT_NAME, ChatModelOptions, ChatModelSelection, DEFAULT_MODEL_IDENTITY, MODEL_CATEGORIES, ModelCategory, ModelChoiceLabels, ModelIdentityContext, ModelItem, PROJECT_EVERMIND_MODEL_PREFIX, PendingAskUser, QueuedItem, QueuedTurns, QueuedTurnsOptions, RoutedProduct, activeModelKey, askUserAnchorId, buildModelItems, byoVendorLabel, displayModelName, filterModelItems, isManagerRole, modelCategoryLabel, modelInUse, parseAskUser, perMillionUsd, premiumCostLabel, productForPlan, productModelName, revealsModelId, selectPendingAskUser, serializeAskUser, stripAskUser } from '@seanhogg/builderforce-brain-embedded';
 
 /**
@@ -115,6 +115,20 @@ declare const DEFAULT_MODEL_MOVE_LABELS: ModelMoveLabels;
 declare function modelMoveOf(label: string, args: unknown): ModelMove | null;
 /** The reader's line for a move, in the catalog's words. */
 declare function modelMoveLine(move: ModelMove, labels: ModelMoveLabels): string;
+
+type RetryReason = 'truncated' | 'malformed';
+interface RetryFacts {
+    reason: RetryReason;
+    attempt: number;
+    max: number;
+}
+/** The catalog strings a retry line is composed from (`brain.timeline.retry*`). */
+interface RetryLabels {
+    /** Must contain `{attempt}` and `{max}`. */
+    retryTruncated: string;
+    /** Must contain `{attempt}` and `{max}`. */
+    retryMalformed: string;
+}
 
 /**
  * The transcript's NODES — what each durable message or trace step becomes on the
@@ -239,7 +253,12 @@ type TimelineNode = {
     ts: number;
     order: number;
     move: ModelMove;
-} | {
+} | ({
+    key: string;
+    kind: 'retry';
+    ts: number;
+    order: number;
+} & RetryFacts) | {
     key: string;
     kind: 'compacted';
     ts: number;
@@ -328,10 +347,16 @@ declare function streamingNode(streamingText: string, isRunning: boolean): Timel
 /** Compact human duration for a "Thought for …" label (e.g. 0s, 2s, 12s). */
 declare function formatDuration(ms: number | undefined): string;
 
-interface ToolGroupLabels {
+interface ToolGroupLabels extends RetryLabels {
     toolGroupCommands: string;
     toolGroupUsed: string;
     toolGroupFailed: string;
+    /** A stretch that retried - must contain `{count}`. */
+    toolGroupRetried: string;
+    /** A stretch's memory steps (recall / learn / reconcile) - must contain `{count}`. */
+    toolGroupMemory: string;
+    /** "Thought for {duration}" - must contain the literal `{duration}` token. */
+    thoughtFor: string;
 }
 
 /**
@@ -410,6 +435,463 @@ declare function LiveActivityInner({ activity, isRunning, labels: partial, model
 declare const LiveActivity: react__default.MemoExoticComponent<typeof LiveActivityInner>;
 
 /**
+ * The copy of the on-device model list — the page engines' catalog rows a person
+ * downloads, runs and removes. Hosts pass their own localized bundle (the web app via
+ * next-intl, the editor webview via `vscode.l10n`, Rovr via `chrome.i18n`); the English
+ * defaults keep the list readable unmapped. Model and engine names are brands and come
+ * from the catalog untranslated.
+ *
+ * Placeholders are substituted by the list itself: `{size}` (a formatted byte count),
+ * `{percent}` (0–100), `{tokens}` (a formatted context window) and `{count}` (a number
+ * of models).
+ */
+
+interface LocalModelLabels {
+    /** Heading above the downloadable catalog. */
+    localCatalogHeading: string;
+    /** The download action, e.g. "Download (1.2 GB)". */
+    localDownload: string;
+    /** Progress line while downloading. */
+    localDownloading: string;
+    localCancel: string;
+    localRemove: string;
+    /** Accessible name of a ready row's overflow (⋯) button. */
+    localMoreActions: string;
+    /** Badge on a model that may take a tool (agent) turn. */
+    localTools: string;
+    /** The context window, e.g. "32K context". */
+    localContext: string;
+    localDownloadFailed: string;
+    /** The built-in browser model's download action (its size is the browser's, unknown). */
+    localDownloadBuiltIn: string;
+    /** Progress line when the percentage is unknown (a download started before a reload). */
+    localDownloadingUnknown: string;
+    /** The browser's stated hardware requirement for its built-in model (a row's meta line). */
+    localBuiltInRequirement: string;
+    localReasonWebgpu: string;
+    localReasonF16: string;
+    localReasonBuffer: string;
+    localReasonVram: string;
+    /** Runs without a GPU only on a device with more memory than this one has. */
+    localReasonMemory: string;
+    localReasonEngine: string;
+    /** Badge on a `bfi` row saying where it runs here: on the GPU (WebGPU) or the CPU. */
+    localBackendGpu: string;
+    localBackendCpu: string;
+    /** Section headings: what the curated models are for. */
+    localGroupTools: string;
+    localGroupChat: string;
+    localGroupCoding: string;
+    localGroupReasoning: string;
+    localGroupMath: string;
+    /** The expander over every other model, e.g. "All models (63)". */
+    localAllModels: string;
+    /** Collapses that expander again. */
+    localFewerModels: string;
+}
+declare const DEFAULT_LOCAL_MODEL_LABELS: LocalModelLabels;
+/** Every field of {@link LocalModelLabels} — the ONE key table hosts read their catalog by. */
+declare const LOCAL_MODEL_LABEL_FIELDS: ReadonlyArray<keyof LocalModelLabels>;
+/** A host's string for one label field, or undefined when its catalog has none. */
+type LocalModelLabelLookup = (field: keyof LocalModelLabels) => string | undefined;
+/**
+ * The on-device list's copy from a host catalog. Each host used to hand-map the same
+ * fields onto its own keys (next-intl, `vscode.l10n`, `chrome.i18n`); a host now
+ * passes a lookup by field and every label it lacks falls back to the English default.
+ * Placeholders (`{size}`, `{percent}`, `{tokens}`) must come back literal.
+ */
+declare function localModelLabelsFrom(lookup: LocalModelLabelLookup): LocalModelLabels;
+/** Why a row is unsupported → the label that says so. A registry, so a new fit code
+ *  is one entry here rather than a branch in the row. */
+declare const LOCAL_UNSUPPORTED_LABEL: Record<NonNullable<LocalModelRow$1['reason']>, keyof LocalModelLabels>;
+/** Where a row runs → its badge. A registry, so a new backend is one entry here. */
+declare const LOCAL_BACKEND_LABEL: Record<NonNullable<LocalModelRow$1['backend']>, keyof LocalModelLabels>;
+
+/**
+ * The copy of the INFERENCE MODE control (the `/` menu's Model tab) and its first-run
+ * prompt — the same strings on the web app, Rovr and the VS Code webview. Hosts read them
+ * through the `/` menu's key table (`promptOptionsLabelsFrom` — these fields are part of
+ * `PromptOptionsLabels`), so a host maps each canonical key onto its own catalog once.
+ */
+
+interface InferenceModeLabels {
+    /** Heading of the control in the Model tab. */
+    inferenceMode: string;
+    inferenceModeHybrid: string;
+    inferenceModeHybridHint: string;
+    inferenceModeLocalOnly: string;
+    inferenceModeLocalOnlyHint: string;
+    inferenceModeSpecific: string;
+    inferenceModeSpecificHint: string;
+    /** Tag beside the recommended mode. */
+    inferenceModeRecommended: string;
+    /** The first-run prompt's question. */
+    inferenceModeAskTitle: string;
+    /** One line under it: that the choice can be changed later, and where. */
+    inferenceModeAskBody: string;
+}
+declare const DEFAULT_INFERENCE_MODE_LABELS: InferenceModeLabels;
+/** The canonical key fields, for a host's catalog-coverage test. */
+declare const INFERENCE_MODE_LABEL_FIELDS: ReadonlyArray<keyof InferenceModeLabels>;
+/** A mode's name and one-line description. */
+declare function inferenceModeCopy(mode: InferenceMode, labels: InferenceModeLabels): {
+    name: string;
+    hint: string;
+};
+
+/** Figures a parameterised label is rendered with. */
+type LabelValues = Readonly<Record<string, string | number>>;
+/** A host's string for a canonical label key, or undefined when its catalog has none. */
+type LabelLookup = (key: string, values?: LabelValues) => string | undefined;
+/**
+ * Every string field of `defaults`, read at `prefix + field`. Functions and nested
+ * objects are carried over untouched; an empty string counts as "none".
+ */
+declare function stringsFrom<T extends object>(defaults: T, lookup: LabelLookup, prefix?: string): T;
+/**
+ * A lookup over a FLAT host bundle (`key → text`, `{name}` placeholders) — the shape the
+ * VS Code extension posts. `keyOf` maps a canonical key to the bundle's key (return
+ * undefined to leave it to the default); `format` renders a numeric figure for the
+ * host's locale before it is substituted.
+ */
+declare function bundleLookup(bundle: Readonly<Record<string, string>>, keyOf: (key: string) => string | undefined, format?: (value: number) => string): LabelLookup;
+
+/**
+ * The contract for the composer's `/` control — the ONE place a prompt panel
+ * exposes run shaping (effort, thinking), WHICH MODEL IS IN USE, and how to
+ * change it.
+ *
+ * Model choice used to live in a second control beside the `/` menu (a labelled
+ * chip on the web, a chip that punted to a VS Code QuickPick in the editor), so
+ * the composer had two different affordances for "what runs this turn" and the
+ * editor's list could not even be read without leaving the panel. One control,
+ * one contract, both hosts.
+ *
+ * The MODEL half of that contract (which models exist, their order, and who pays
+ * for each) lives in brain-embedded's `modelChoice` — the VS Code extension HOST
+ * shares it too, and it cannot import React.
+ */
+
+/**
+ * Every user-facing string in the menu. Hosts pass their own localized bundle
+ * (the web app via next-intl, the VS Code webview via the host's `vscode.l10n`
+ * bundle); the English defaults below keep the component usable unmapped.
+ */
+interface PromptOptionsLabels extends ModelChoiceLabels, LocalModelLabels, InferenceModeLabels {
+    /** Trigger title/aria — the menu as a whole. */
+    options: string;
+    /** Section heading for the conversation-mode block (Chat | Work). */
+    mode: string;
+    /** Section heading + row label for persistent project memory. */
+    memory: string;
+    /** Auto-approve canvas/tool actions for the next turn. */
+    autoMode: string;
+    /** Explains that Auto mode executes actions without a confirmation step. */
+    autoModeHint: string;
+    /** Section heading for the actions that act on the CHAT itself (consolidate, fork). */
+    conversation: string;
+    consolidate: string;
+    consolidating: string;
+    /** What consolidating actually does to the rest of the conversation. */
+    consolidateHint: string;
+    fork: string;
+    forking: string;
+    forkHint: string;
+    /** Why neither conversation action can run yet (too short a chat, or a live run). */
+    sessionUnavailable: string;
+    effort: string;
+    effortQuick: string;
+    effortBalanced: string;
+    effortThorough: string;
+    thinking: string;
+    /** The "Show execution steps" row: whether each turn's executions show in a collapsed group above its reply. */
+    executionSteps: string;
+    on: string;
+    off: string;
+    /** Section heading for the model block. */
+    model: string;
+    /** Heading of the read-only "what is running this turn" row. */
+    modelInUse: string;
+    searchModels: string;
+    filterModels: string;
+    chooseModel: string;
+    noModels: string;
+    all: string;
+    /** Shown instead of the list when the tenant may not pin a model at all. */
+    modelLocked: string;
+    accountSettings: string;
+    /** Tab heading for account / usage / Evermind details. Hosts may omit it — the merge fills English "Status". */
+    status?: string;
+    /** Tab heading for the composer commands (`/starter-kit`, `/help` …). */
+    actionsTab: string;
+    /** The Actions tab when the host registered no command. */
+    actionsEmpty: string;
+    /** Badge on a command the current host or plan cannot run (its reason is shown beside it). */
+    commandUnavailable: string;
+    /** Heads a `/help` answer to an unknown command; `{name}` is filled with what was typed. */
+    noSuchCommand: string;
+    /** Heads the accepted values of one argument or flag in a focused `/help <command>`; `{name}` is the argument or `--flag`. */
+    commandValues: string;
+    /** Beside an open argument's values: any other value is accepted too. */
+    commandOpenValue: string;
+    /** Beside an open argument whose `openHint` is `commandOpenPath`: a file or folder path is accepted too. */
+    commandOpenPath: string;
+}
+declare const DEFAULT_PROMPT_OPTIONS_LABELS: PromptOptionsLabels;
+/** Merge a host's partial overrides over the English defaults. */
+declare function promptOptionsLabels(overrides?: Partial<PromptOptionsLabels>): PromptOptionsLabels;
+/**
+ * THE `/` menu's copy from a host catalog — the ONE key table every host reads it
+ * through (every field by name, the on-device list's included). A key the catalog lacks
+ * keeps the English default; row templates (`{runtime}`, `{size}` …) must come back
+ * literal — the menu fills them per row.
+ */
+declare function promptOptionsLabelsFrom(lookup: LabelLookup): PromptOptionsLabels;
+
+/** One selectable conversation mode. `value` is the host's stable, non-translatable id. */
+interface PromptOptionsModeChoice {
+    value: string;
+    label: string;
+    hint?: string;
+    icon?: string;
+}
+/**
+ * Conversation mode for this turn — on BuilderForce, Chat vs Work.
+ *
+ * It lives in the `/` menu rather than beside it for the same reason the model does:
+ * a composer that grows one pill per setting is a composer nobody can use on a phone.
+ * The trigger keeps naming the ARMED mode, so "can this turn dispatch real work?" is
+ * still answerable without opening anything.
+ */
+interface PromptOptionsMode {
+    value: string;
+    onChange: (value: string) => void;
+    choices: PromptOptionsModeChoice[];
+}
+/** Persistent memory for this conversation, when the host has one to offer. */
+interface PromptOptionsMemory {
+    enabled: boolean;
+    onChange: (on: boolean) => void;
+    /** What being on/off means here — shown under the label. */
+    describe?: (on: boolean) => string;
+    /** Why it cannot be used right now. Set ⇒ the row is inert and states the reason. */
+    unavailableReason?: string;
+}
+/** Whether tool and canvas actions run without a separate approval prompt. */
+interface PromptOptionsAutoMode {
+    enabled: boolean;
+    onChange: (on: boolean) => void;
+    /** What enabling this setting means on the current host. */
+    description?: string;
+}
+/**
+ * The two actions that act on the CONVERSATION rather than on the next turn:
+ * consolidate it into a compact summary, or fork that summary into a new chat.
+ *
+ * They used to be two always-visible pills in the action row on both hosts (the
+ * web composer through a `ConsolidateForkControl`, the VS Code webview through a
+ * hand-rolled copy of the same two buttons) — four controls that were inert for
+ * most of a chat's life and, on a narrow panel, crowded out Send. Here they get
+ * room to say what they do, and the host only supplies state + handlers.
+ */
+interface PromptOptionsSession {
+    /** The chat is long enough / idle enough for a summary to mean anything. */
+    canConsolidate: boolean;
+    consolidating?: boolean;
+    forking?: boolean;
+    onConsolidate: () => void;
+    onFork: () => void;
+}
+
+/** The mode wiring a host hands the composer. */
+interface PromptOptionsInferenceMode {
+    /** The mode in force (the chosen one, else the host's derived default). */
+    value: InferenceMode;
+    onChange: (mode: InferenceMode) => void | Promise<void>;
+    /**
+     * The person has not chosen yet and should be asked before their next turn (a first run —
+     * the host decides who is asked: signed in everywhere, and on the web an anonymous
+     * visitor too, for whom it is the Hybrid opt-in). THE first-run gate
+     * (`useInferenceModeGate`) then holds that turn behind the question.
+     */
+    needsChoice?: boolean;
+}
+interface InferenceModeControlProps {
+    inferenceMode?: PromptOptionsInferenceMode;
+    labels: InferenceModeLabels;
+    /** Called after a pick (the menu closes itself). */
+    onPicked?: () => void;
+}
+declare function InferenceModeControl({ inferenceMode, labels, onPicked }: InferenceModeControlProps): react.JSX.Element | null;
+
+interface FailoverLabels {
+    /** The switch's label. */
+    autoSelect: string;
+    /** What the switch does, in one line. */
+    autoSelectHint: string;
+    /** Heading of the ordered list. */
+    listHeading: string;
+    /** The list while it is empty. */
+    listEmpty: string;
+    /** The add-a-model control's accessible name / placeholder option. */
+    addModel: string;
+    /** Shown in place of the add control once the list holds {@link MAX_FAILOVER_MODELS} models. */
+    listFull: string;
+    moveUp: string;
+    moveDown: string;
+    remove: string;
+}
+declare const DEFAULT_FAILOVER_LABELS: FailoverLabels;
+/** One model the person may add to their list. */
+interface FailoverCandidate {
+    id: string;
+    label: string;
+}
+/** The control's wiring for a host; omit it where there is no failover choice. */
+interface PromptOptionsFailover {
+    settings: FailoverSettings;
+    onChange: (next: FailoverSettings) => void;
+    labels?: Partial<FailoverLabels>;
+    /** Why the last change could not be saved (the host reverted it); shown under the control until the next change. */
+    error?: string | null;
+}
+interface FailoverControlProps {
+    failover: PromptOptionsFailover;
+    /** The specifically picked model, when there is one (the list is offered only then). */
+    pickedModel?: string;
+    /** Every model the person could add. The picked one and the ones already listed are left out here. */
+    candidates: readonly FailoverCandidate[];
+    /** Take the keyboard focus (and scroll into view) once, when the host opened the menu to this control. */
+    focus?: boolean;
+    /** Called after `focus` was honoured, so the host stops asking. */
+    onFocused?: () => void;
+}
+declare function FailoverControl({ failover, pickedModel, candidates, focus, onFocused }: FailoverControlProps): react.JSX.Element;
+
+/** Model wiring for the `/` menu. Omit it on a surface with no model choice. */
+interface PromptOptionsModel {
+    selection: ChatModelSelection;
+    options: ChatModelOptions;
+    onChange: (selection: ChatModelSelection) => void;
+    /**
+     * What the host will actually send while the selection is `auto` — a configured
+     * default or a `project_evermind:<id>` pin. Shown as the model in use, because
+     * "Auto" alone does not answer the question the user opened the menu to ask.
+     */
+    effective?: string;
+    /**
+     * Who is reading: which routing product funds their turns, and whether the gateway
+     * would accept a pin from them at all. ONE object rather than a `canChoose` boolean
+     * beside it, because the two answers are the same fact — a viewer who may not pin is
+     * on the product, and must be told so by name instead of being shown an upstream id
+     * next to a list they cannot use. Omitted ⇒ free + no choice (fail closed).
+     */
+    identity?: ModelIdentityContext;
+    /**
+     * The host's on-device model store (brain-embedded `createPageEngineSet().store`) —
+     * the port through which the menu lists, downloads and removes page-engine models.
+     * The menu never learns which host it is in; omit it where no page engine runs.
+     */
+    localStore?: LocalModelStore;
+    /**
+     * The viewer's entitlement is not known yet (the host's catalog has not loaded, or
+     * could not be read). The menu then offers what needs no entitlement — on-device
+     * models — and does NOT claim the plan forbids choosing: that sentence is shown only
+     * once `identity.canChoose` is known to be false.
+     */
+    identityPending?: boolean;
+    /**
+     * PRD 51 D3: the person's failover preference (auto-select switch + ordered list for a
+     * specific pick). Omit it where the host cannot persist the preference.
+     */
+    failover?: PromptOptionsFailover;
+}
+
+/** The host's composer commands for the Actions tab. Absent ⇒ no tab. */
+interface PromptOptionsCommands {
+    help: ComposerHelpModel;
+    /** An available entry was chosen. */
+    onChoose: (id: string) => void;
+}
+interface ActionsPaneProps {
+    commands: PromptOptionsCommands;
+    labels: Pick<PromptOptionsLabels, 'actionsEmpty' | 'commandUnavailable' | 'noSuchCommand' | 'commandValues' | 'commandOpenValue' | 'commandOpenPath'>;
+    /** Close the menu after a choice. */
+    close?: () => void;
+}
+declare function ActionsPane({ commands, labels, close }: ActionsPaneProps): react.JSX.Element;
+
+interface PromptOptionsMenuProps {
+    labels?: Partial<PromptOptionsLabels>;
+    disabled?: boolean;
+    mode?: PromptOptionsMode;
+    memory?: PromptOptionsMemory;
+    autoMode?: PromptOptionsAutoMode;
+    /** Consolidate / fork this chat. Omit on a surface with no chat behind it. */
+    session?: PromptOptionsSession;
+    effort?: Effort;
+    onEffortChange?: (effort: Effort) => void;
+    /** What a level really costs at this host's current state (answer/thinking budgets). */
+    describeEffort?: (effort: Effort) => string;
+    thinking?: boolean;
+    onThinkingChange?: (on: boolean) => void;
+    describeThinking?: (on: boolean) => string;
+    /** "Show execution steps" — the person's ONE choice, the same on every Brain surface. */
+    executionSteps?: boolean;
+    onExecutionStepsChange?: (on: boolean) => void;
+    model?: PromptOptionsModel;
+    /** Where models run (Hybrid · Local only · Specific) — the top of the Model tab. */
+    inferenceMode?: PromptOptionsInferenceMode;
+    /**
+     * A host's request to OPEN the menu on a tab (e.g. a "Download a local model" remedy
+     * sending the person to the Model tab). Each new `token` opens it once; the same token
+     * again does nothing, so a re-render never re-opens a menu the person closed.
+     */
+    openOn?: PromptOptionsOpenRequest;
+    /**
+     * Host-owned account / usage / Evermind details for the Status tab. The menu
+     * never fetches billing itself — each host already has its own plan snapshot.
+     * Omit on a surface with nothing to show besides `onAccountSettings`.
+     */
+    status?: ReactNode;
+    /** The Spend tab: its name and body (the composer wires `WorkSpendPanel`). Absent ⇒ no tab. */
+    spend?: {
+        label: string;
+        content: ReactNode;
+    };
+    /** The composer commands for the Actions tab, rendered from brain-embedded's `/help` model. Absent ⇒ no tab. */
+    commands?: PromptOptionsCommands;
+    onAccountSettings?: () => void;
+    className?: string;
+}
+type PromptOptionsTab = 'mode' | 'effort' | 'model' | 'actions' | 'status' | 'spend';
+/** A part of a tab a request can scroll to and focus: the Model tab's failover control (the `failover_off` remedy). */
+type ComposerMenuSection = 'failover';
+/** Open the `/` menu on `tab`; bump `token` for each new request. */
+interface PromptOptionsOpenRequest {
+    tab: PromptOptionsTab;
+    token: number;
+    /** Scroll to and focus this part of the tab once it is open. */
+    section?: ComposerMenuSection;
+}
+/**
+ * The composer's `/` control: everything that shapes the NEXT TURN — the mode it
+ * runs in, whether it remembers, whether actions auto-apply, run shaping (effort,
+ * thinking), the model in use and the model picker, the composer commands (Actions),
+ * plus account status. One
+ * affordance, shared by every BuilderForce prompt surface (web Brain, Creation
+ * Canvas, the VS Code webview).
+ *
+ * The popover is tabbed (Mode, Effort, Model, Actions, Status, Spent) so the user is not scrolling
+ * a single mixed list to find the setting they opened the menu for. The trigger
+ * still states the two consequential ones (the armed mode, the model in use) so
+ * nothing has to be opened to read what will happen.
+ *
+ * Self-gating: renders nothing until a host wires at least one section.
+ */
+declare function PromptOptionsMenu({ labels: labelOverrides, disabled, mode, memory, autoMode, session, effort, onEffortChange, describeEffort, thinking, onThinkingChange, describeThinking, executionSteps, onExecutionStepsChange, model, inferenceMode, openOn, status, spend, commands, onAccountSettings, className, }: PromptOptionsMenuProps): react.JSX.Element | null;
+
+/**
  * The chat's error banner — the message AND the fix.
  *
  * A turn that fails on an entitlement ("…require a validated card on file. Add
@@ -466,6 +948,10 @@ interface ChatErrorBannerLabels {
     modelUnresponsive: string;
     /** Open the composer's model menu so the person picks another model. */
     chooseAnotherModel: string;
+    /** `failover_off` (PRD 51 D3): the chosen model failed and failover is off, so nothing else answered. */
+    failoverOff: string;
+    /** The button that opens the model menu, where the failover control lives. */
+    failoverSettings: string;
     /** `provider_sign_in`: a provider on the person's own account refused the credential. Must contain the literal `{label}` token. */
     providerSignIn: string;
     /** The button that starts that provider's sign-in. Must contain the literal `{label}` token. */
@@ -513,7 +999,7 @@ interface ChatErrorBannerProps {
     /** For the `no_specific_model` verdict: open the composer's Model tab (the one that
      *  raised it), where a model is picked or the mode changed. Also "try another model"
      *  for a model that keeps crashing. */
-    onPickModel?: () => void;
+    onPickModel?: (section?: ComposerMenuSection) => void;
     /** For the `provider_sign_in` verdict: start that provider's sign-in. Omit where the surface cannot (the web
      *  points at Settings in the message instead) - the button then isn't offered. */
     onProviderSignIn?: (provider: string, label: string) => void;
@@ -530,23 +1016,6 @@ interface ChatErrorBannerProps {
     role?: 'alert' | 'status';
 }
 declare function ChatErrorBanner({ error, action, onDismiss, onReconnect, onUpgrade, onValidateCard, onSignIn, onSwitchToHybrid, onDownloadLocalModel, onPickModel, onProviderSignIn, labels: labelOverrides, style, className, role, }: ChatErrorBannerProps): react__default.JSX.Element | null;
-
-/** Figures a parameterised label is rendered with. */
-type LabelValues = Readonly<Record<string, string | number>>;
-/** A host's string for a canonical label key, or undefined when its catalog has none. */
-type LabelLookup = (key: string, values?: LabelValues) => string | undefined;
-/**
- * Every string field of `defaults`, read at `prefix + field`. Functions and nested
- * objects are carried over untouched; an empty string counts as "none".
- */
-declare function stringsFrom<T extends object>(defaults: T, lookup: LabelLookup, prefix?: string): T;
-/**
- * A lookup over a FLAT host bundle (`key → text`, `{name}` placeholders) — the shape the
- * VS Code extension posts. `keyOf` maps a canonical key to the bundle's key (return
- * undefined to leave it to the default); `format` renders a numeric figure for the
- * host's locale before it is substituted.
- */
-declare function bundleLookup(bundle: Readonly<Record<string, string>>, keyOf: (key: string) => string | undefined, format?: (value: number) => string): LabelLookup;
 
 /**
  * The copy of the attachment preview (`AttachmentPreview`) — the same strings wherever a
@@ -895,6 +1364,12 @@ interface BrainTimelineProps {
     /** Auto-scroll to the newest node while near the bottom (default true). */
     autoScroll?: boolean;
     /**
+     * The person's "Show execution steps" choice (default true, `useExecutionStepsPreference`). When true each turn's
+     * executions (thinking, tool calls, retries, memory steps) sit in ONE collapsed group above its reply; when false that
+     * group is not drawn at all. Diagnostics carry the steps either way.
+     */
+    showExecutionSteps?: boolean;
+    /**
      * A PreFetch answer's copy and chips (brain-ui `PrefetchAnswerChips`): the host's label
      * lookup for action names, and the handler that runs a chip's command. Omitted ⇒ the
      * answer row still names its action in English and offers no chips. Pass a stable object.
@@ -929,7 +1404,7 @@ interface BrainTimelineProps {
  * Input/Output, or an error. Presentational and theme-driven (CSS variables), so
  * it renders identically in the web app and a VS Code webview.
  */
-declare function BrainTimelineInner({ messages, trace, streamingText, isRunning, activity, pendingUserText, liveModel, liveAccount, loading, labels: labelOverrides, modelIdentity, assistantName, emptyState, renderMessage, isOwnMessage, renderStreaming, renderAssistantActions, renderAfterMessage, onReplayMessage, onRateMessage, ratings, onInternalLink, onApplyCode, onCreateFile, onAnswerQuestion, autoScroll, revealMessage, conversationKey, prefetch, onDownloadAttachment, }: BrainTimelineProps): react__default.JSX.Element;
+declare function BrainTimelineInner({ messages, trace, streamingText, isRunning, activity, pendingUserText, liveModel, liveAccount, loading, labels: labelOverrides, modelIdentity, assistantName, emptyState, renderMessage, isOwnMessage, renderStreaming, renderAssistantActions, renderAfterMessage, onReplayMessage, onRateMessage, ratings, onInternalLink, onApplyCode, onCreateFile, onAnswerQuestion, autoScroll, showExecutionSteps, revealMessage, conversationKey, prefetch, onDownloadAttachment, }: BrainTimelineProps): react__default.JSX.Element;
 /**
  * Memoized so an unrelated re-render of the host (e.g. every keystroke in the
  * composer, which lives in the same component tree) does not re-render the whole
@@ -937,6 +1412,34 @@ declare function BrainTimelineInner({ messages, trace, streamingText, isRunning,
  * stable props (memoize `labels` and any `on*` callbacks) for this to take effect.
  */
 declare const BrainTimeline: react__default.MemoExoticComponent<typeof BrainTimelineInner>;
+
+/**
+ * What the view reads off a conversation (`useBrainConversation`, keyed by a chat id or a canvas session key): the
+ * durable messages, the live trace, the streaming reply, the in-flight step and the turn just sent.
+ */
+type BrainConversationSource = Pick<UseBrainConversation, 'messages' | 'trace' | 'streamingText' | 'sending' | 'activity' | 'pendingTurn' | 'servedBy' | 'loadingMessages'> & Partial<Pick<UseBrainConversation, 'ratingNotice' | 'clearRatingNotice'>>;
+interface BrainConversationViewProps extends Omit<BrainTimelineProps, 'messages' | 'trace' | 'streamingText' | 'isRunning' | 'activity' | 'pendingUserText' | 'liveModel' | 'liveAccount' | 'loading' | 'showExecutionSteps'> {
+    conv: BrainConversationSource;
+    /**
+     * The person's "Show execution steps" choice (`useExecutionStepsPreference`). Required: no surface assumes it. ON puts each
+     * turn's executions in ONE collapsed group above its reply; OFF draws no group (diagnostics carry the steps either way).
+     */
+    showExecutionSteps: boolean;
+    /** A run that is not only this browser's (a collaborator's turn on a shared board) overrides `conv.sending`. */
+    running?: boolean;
+    /** The in-flight step, when the surface reads it from somewhere richer than the conversation; `undefined` = `conv.activity`. */
+    activity?: BrainRunActivity | null;
+    /** The dismiss button's accessible name for the rating-failure notice (the surface's localized "Dismiss"). */
+    noticeDismissLabel?: string;
+}
+/**
+ * THE conversation view (PRD 51 "One view"): the timeline, the live activity row and the streaming reply, drawn from a
+ * conversation. The VS Code webview, the web Brain chat and the Canvas dock all render exactly this, so a turn reads the
+ * same wherever it is read: its executions (thinking, tool calls, `run.retry`, recall / learn) in one collapsed group above
+ * the reply, and only when the person wants them. A surface passes its own render hooks (`renderMessage`, labels, links);
+ * it never keeps a second copy of the view.
+ */
+declare function BrainConversationView({ conv, showExecutionSteps, running, activity, noticeDismissLabel, ...timeline }: BrainConversationViewProps): react.JSX.Element;
 
 /**
  * THE `isOwnMessage` every host hands `<BrainTimeline>` (PRD 42 Part E): whether the viewer wrote a message.
@@ -1223,6 +1726,8 @@ interface ModelFallbackNoticeLabels {
     fallback: string;
     /** The line for a `PIN_REMAPPED` event — must contain `{model}` and `{to}`. */
     remapped: string;
+    /** The line for a `FAILED_OVER` event (the person's own failover list answered) — must contain `{model}` and `{to}`. */
+    failedOver: string;
     dismiss: string;
 }
 declare const DEFAULT_MODEL_FALLBACK_LABELS: ModelFallbackNoticeLabels;
@@ -2021,382 +2526,6 @@ declare function useVoiceDictation(getValue: () => string, onChange: (value: str
     stopVoice: () => void;
 };
 
-/**
- * The copy of the on-device model list — the page engines' catalog rows a person
- * downloads, runs and removes. Hosts pass their own localized bundle (the web app via
- * next-intl, the editor webview via `vscode.l10n`, Rovr via `chrome.i18n`); the English
- * defaults keep the list readable unmapped. Model and engine names are brands and come
- * from the catalog untranslated.
- *
- * Placeholders are substituted by the list itself: `{size}` (a formatted byte count),
- * `{percent}` (0–100), `{tokens}` (a formatted context window) and `{count}` (a number
- * of models).
- */
-
-interface LocalModelLabels {
-    /** Heading above the downloadable catalog. */
-    localCatalogHeading: string;
-    /** The download action, e.g. "Download (1.2 GB)". */
-    localDownload: string;
-    /** Progress line while downloading. */
-    localDownloading: string;
-    localCancel: string;
-    localRemove: string;
-    /** Accessible name of a ready row's overflow (⋯) button. */
-    localMoreActions: string;
-    /** Badge on a model that may take a tool (agent) turn. */
-    localTools: string;
-    /** The context window, e.g. "32K context". */
-    localContext: string;
-    localDownloadFailed: string;
-    /** The built-in browser model's download action (its size is the browser's, unknown). */
-    localDownloadBuiltIn: string;
-    /** Progress line when the percentage is unknown (a download started before a reload). */
-    localDownloadingUnknown: string;
-    /** The browser's stated hardware requirement for its built-in model (a row's meta line). */
-    localBuiltInRequirement: string;
-    localReasonWebgpu: string;
-    localReasonF16: string;
-    localReasonBuffer: string;
-    localReasonVram: string;
-    /** Runs without a GPU only on a device with more memory than this one has. */
-    localReasonMemory: string;
-    localReasonEngine: string;
-    /** Badge on a `bfi` row saying where it runs here: on the GPU (WebGPU) or the CPU. */
-    localBackendGpu: string;
-    localBackendCpu: string;
-    /** Section headings: what the curated models are for. */
-    localGroupTools: string;
-    localGroupChat: string;
-    localGroupCoding: string;
-    localGroupReasoning: string;
-    localGroupMath: string;
-    /** The expander over every other model, e.g. "All models (63)". */
-    localAllModels: string;
-    /** Collapses that expander again. */
-    localFewerModels: string;
-}
-declare const DEFAULT_LOCAL_MODEL_LABELS: LocalModelLabels;
-/** Every field of {@link LocalModelLabels} — the ONE key table hosts read their catalog by. */
-declare const LOCAL_MODEL_LABEL_FIELDS: ReadonlyArray<keyof LocalModelLabels>;
-/** A host's string for one label field, or undefined when its catalog has none. */
-type LocalModelLabelLookup = (field: keyof LocalModelLabels) => string | undefined;
-/**
- * The on-device list's copy from a host catalog. Each host used to hand-map the same
- * fields onto its own keys (next-intl, `vscode.l10n`, `chrome.i18n`); a host now
- * passes a lookup by field and every label it lacks falls back to the English default.
- * Placeholders (`{size}`, `{percent}`, `{tokens}`) must come back literal.
- */
-declare function localModelLabelsFrom(lookup: LocalModelLabelLookup): LocalModelLabels;
-/** Why a row is unsupported → the label that says so. A registry, so a new fit code
- *  is one entry here rather than a branch in the row. */
-declare const LOCAL_UNSUPPORTED_LABEL: Record<NonNullable<LocalModelRow$1['reason']>, keyof LocalModelLabels>;
-/** Where a row runs → its badge. A registry, so a new backend is one entry here. */
-declare const LOCAL_BACKEND_LABEL: Record<NonNullable<LocalModelRow$1['backend']>, keyof LocalModelLabels>;
-
-/**
- * The copy of the INFERENCE MODE control (the `/` menu's Model tab) and its first-run
- * prompt — the same strings on the web app, Rovr and the VS Code webview. Hosts read them
- * through the `/` menu's key table (`promptOptionsLabelsFrom` — these fields are part of
- * `PromptOptionsLabels`), so a host maps each canonical key onto its own catalog once.
- */
-
-interface InferenceModeLabels {
-    /** Heading of the control in the Model tab. */
-    inferenceMode: string;
-    inferenceModeHybrid: string;
-    inferenceModeHybridHint: string;
-    inferenceModeLocalOnly: string;
-    inferenceModeLocalOnlyHint: string;
-    inferenceModeSpecific: string;
-    inferenceModeSpecificHint: string;
-    /** Tag beside the recommended mode. */
-    inferenceModeRecommended: string;
-    /** The first-run prompt's question. */
-    inferenceModeAskTitle: string;
-    /** One line under it: that the choice can be changed later, and where. */
-    inferenceModeAskBody: string;
-}
-declare const DEFAULT_INFERENCE_MODE_LABELS: InferenceModeLabels;
-/** The canonical key fields, for a host's catalog-coverage test. */
-declare const INFERENCE_MODE_LABEL_FIELDS: ReadonlyArray<keyof InferenceModeLabels>;
-/** A mode's name and one-line description. */
-declare function inferenceModeCopy(mode: InferenceMode, labels: InferenceModeLabels): {
-    name: string;
-    hint: string;
-};
-
-/**
- * The contract for the composer's `/` control — the ONE place a prompt panel
- * exposes run shaping (effort, thinking), WHICH MODEL IS IN USE, and how to
- * change it.
- *
- * Model choice used to live in a second control beside the `/` menu (a labelled
- * chip on the web, a chip that punted to a VS Code QuickPick in the editor), so
- * the composer had two different affordances for "what runs this turn" and the
- * editor's list could not even be read without leaving the panel. One control,
- * one contract, both hosts.
- *
- * The MODEL half of that contract (which models exist, their order, and who pays
- * for each) lives in brain-embedded's `modelChoice` — the VS Code extension HOST
- * shares it too, and it cannot import React.
- */
-
-/**
- * Every user-facing string in the menu. Hosts pass their own localized bundle
- * (the web app via next-intl, the VS Code webview via the host's `vscode.l10n`
- * bundle); the English defaults below keep the component usable unmapped.
- */
-interface PromptOptionsLabels extends ModelChoiceLabels, LocalModelLabels, InferenceModeLabels {
-    /** Trigger title/aria — the menu as a whole. */
-    options: string;
-    /** Section heading for the conversation-mode block (Chat | Work). */
-    mode: string;
-    /** Section heading + row label for persistent project memory. */
-    memory: string;
-    /** Auto-approve canvas/tool actions for the next turn. */
-    autoMode: string;
-    /** Explains that Auto mode executes actions without a confirmation step. */
-    autoModeHint: string;
-    /** Section heading for the actions that act on the CHAT itself (consolidate, fork). */
-    conversation: string;
-    consolidate: string;
-    consolidating: string;
-    /** What consolidating actually does to the rest of the conversation. */
-    consolidateHint: string;
-    fork: string;
-    forking: string;
-    forkHint: string;
-    /** Why neither conversation action can run yet (too short a chat, or a live run). */
-    sessionUnavailable: string;
-    effort: string;
-    effortQuick: string;
-    effortBalanced: string;
-    effortThorough: string;
-    thinking: string;
-    on: string;
-    off: string;
-    /** Section heading for the model block. */
-    model: string;
-    /** Heading of the read-only "what is running this turn" row. */
-    modelInUse: string;
-    searchModels: string;
-    filterModels: string;
-    chooseModel: string;
-    noModels: string;
-    all: string;
-    /** Shown instead of the list when the tenant may not pin a model at all. */
-    modelLocked: string;
-    accountSettings: string;
-    /** Tab heading for account / usage / Evermind details. Hosts may omit it — the merge fills English "Status". */
-    status?: string;
-    /** Tab heading for the composer commands (`/starter-kit`, `/help` …). */
-    actionsTab: string;
-    /** The Actions tab when the host registered no command. */
-    actionsEmpty: string;
-    /** Badge on a command the current host or plan cannot run (its reason is shown beside it). */
-    commandUnavailable: string;
-    /** Heads a `/help` answer to an unknown command; `{name}` is filled with what was typed. */
-    noSuchCommand: string;
-}
-declare const DEFAULT_PROMPT_OPTIONS_LABELS: PromptOptionsLabels;
-/** Merge a host's partial overrides over the English defaults. */
-declare function promptOptionsLabels(overrides?: Partial<PromptOptionsLabels>): PromptOptionsLabels;
-/**
- * THE `/` menu's copy from a host catalog — the ONE key table every host reads it
- * through (every field by name, the on-device list's included). A key the catalog lacks
- * keeps the English default; row templates (`{runtime}`, `{size}` …) must come back
- * literal — the menu fills them per row.
- */
-declare function promptOptionsLabelsFrom(lookup: LabelLookup): PromptOptionsLabels;
-
-/** One selectable conversation mode. `value` is the host's stable, non-translatable id. */
-interface PromptOptionsModeChoice {
-    value: string;
-    label: string;
-    hint?: string;
-    icon?: string;
-}
-/**
- * Conversation mode for this turn — on BuilderForce, Chat vs Work.
- *
- * It lives in the `/` menu rather than beside it for the same reason the model does:
- * a composer that grows one pill per setting is a composer nobody can use on a phone.
- * The trigger keeps naming the ARMED mode, so "can this turn dispatch real work?" is
- * still answerable without opening anything.
- */
-interface PromptOptionsMode {
-    value: string;
-    onChange: (value: string) => void;
-    choices: PromptOptionsModeChoice[];
-}
-/** Persistent memory for this conversation, when the host has one to offer. */
-interface PromptOptionsMemory {
-    enabled: boolean;
-    onChange: (on: boolean) => void;
-    /** What being on/off means here — shown under the label. */
-    describe?: (on: boolean) => string;
-    /** Why it cannot be used right now. Set ⇒ the row is inert and states the reason. */
-    unavailableReason?: string;
-}
-/** Whether tool and canvas actions run without a separate approval prompt. */
-interface PromptOptionsAutoMode {
-    enabled: boolean;
-    onChange: (on: boolean) => void;
-    /** What enabling this setting means on the current host. */
-    description?: string;
-}
-/**
- * The two actions that act on the CONVERSATION rather than on the next turn:
- * consolidate it into a compact summary, or fork that summary into a new chat.
- *
- * They used to be two always-visible pills in the action row on both hosts (the
- * web composer through a `ConsolidateForkControl`, the VS Code webview through a
- * hand-rolled copy of the same two buttons) — four controls that were inert for
- * most of a chat's life and, on a narrow panel, crowded out Send. Here they get
- * room to say what they do, and the host only supplies state + handlers.
- */
-interface PromptOptionsSession {
-    /** The chat is long enough / idle enough for a summary to mean anything. */
-    canConsolidate: boolean;
-    consolidating?: boolean;
-    forking?: boolean;
-    onConsolidate: () => void;
-    onFork: () => void;
-}
-
-/** The mode wiring a host hands the composer. */
-interface PromptOptionsInferenceMode {
-    /** The mode in force (the chosen one, else the host's derived default). */
-    value: InferenceMode;
-    onChange: (mode: InferenceMode) => void | Promise<void>;
-    /**
-     * The person has not chosen yet and should be asked before their next turn (a first run —
-     * the host decides who is asked: signed in everywhere, and on the web an anonymous
-     * visitor too, for whom it is the Hybrid opt-in). THE first-run gate
-     * (`useInferenceModeGate`) then holds that turn behind the question.
-     */
-    needsChoice?: boolean;
-}
-interface InferenceModeControlProps {
-    inferenceMode?: PromptOptionsInferenceMode;
-    labels: InferenceModeLabels;
-    /** Called after a pick (the menu closes itself). */
-    onPicked?: () => void;
-}
-declare function InferenceModeControl({ inferenceMode, labels, onPicked }: InferenceModeControlProps): react.JSX.Element | null;
-
-/** Model wiring for the `/` menu. Omit it on a surface with no model choice. */
-interface PromptOptionsModel {
-    selection: ChatModelSelection;
-    options: ChatModelOptions;
-    onChange: (selection: ChatModelSelection) => void;
-    /**
-     * What the host will actually send while the selection is `auto` — a configured
-     * default or a `project_evermind:<id>` pin. Shown as the model in use, because
-     * "Auto" alone does not answer the question the user opened the menu to ask.
-     */
-    effective?: string;
-    /**
-     * Who is reading: which routing product funds their turns, and whether the gateway
-     * would accept a pin from them at all. ONE object rather than a `canChoose` boolean
-     * beside it, because the two answers are the same fact — a viewer who may not pin is
-     * on the product, and must be told so by name instead of being shown an upstream id
-     * next to a list they cannot use. Omitted ⇒ free + no choice (fail closed).
-     */
-    identity?: ModelIdentityContext;
-    /**
-     * The host's on-device model store (brain-embedded `createPageEngineSet().store`) —
-     * the port through which the menu lists, downloads and removes page-engine models.
-     * The menu never learns which host it is in; omit it where no page engine runs.
-     */
-    localStore?: LocalModelStore;
-    /**
-     * The viewer's entitlement is not known yet (the host's catalog has not loaded, or
-     * could not be read). The menu then offers what needs no entitlement — on-device
-     * models — and does NOT claim the plan forbids choosing: that sentence is shown only
-     * once `identity.canChoose` is known to be false.
-     */
-    identityPending?: boolean;
-}
-
-/** The host's composer commands for the Actions tab. Absent ⇒ no tab. */
-interface PromptOptionsCommands {
-    help: ComposerHelpModel;
-    /** An available entry was chosen. */
-    onChoose: (id: string) => void;
-}
-interface ActionsPaneProps {
-    commands: PromptOptionsCommands;
-    labels: Pick<PromptOptionsLabels, 'actionsEmpty' | 'commandUnavailable' | 'noSuchCommand'>;
-    /** Close the menu after a choice. */
-    close?: () => void;
-}
-declare function ActionsPane({ commands, labels, close }: ActionsPaneProps): react.JSX.Element;
-
-interface PromptOptionsMenuProps {
-    labels?: Partial<PromptOptionsLabels>;
-    disabled?: boolean;
-    mode?: PromptOptionsMode;
-    memory?: PromptOptionsMemory;
-    autoMode?: PromptOptionsAutoMode;
-    /** Consolidate / fork this chat. Omit on a surface with no chat behind it. */
-    session?: PromptOptionsSession;
-    effort?: Effort;
-    onEffortChange?: (effort: Effort) => void;
-    /** What a level really costs at this host's current state (answer/thinking budgets). */
-    describeEffort?: (effort: Effort) => string;
-    thinking?: boolean;
-    onThinkingChange?: (on: boolean) => void;
-    describeThinking?: (on: boolean) => string;
-    model?: PromptOptionsModel;
-    /** Where models run (Hybrid · Local only · Specific) — the top of the Model tab. */
-    inferenceMode?: PromptOptionsInferenceMode;
-    /**
-     * A host's request to OPEN the menu on a tab (e.g. a "Download a local model" remedy
-     * sending the person to the Model tab). Each new `token` opens it once; the same token
-     * again does nothing, so a re-render never re-opens a menu the person closed.
-     */
-    openOn?: PromptOptionsOpenRequest;
-    /**
-     * Host-owned account / usage / Evermind details for the Status tab. The menu
-     * never fetches billing itself — each host already has its own plan snapshot.
-     * Omit on a surface with nothing to show besides `onAccountSettings`.
-     */
-    status?: ReactNode;
-    /** The Spend tab: its name and body (the composer wires `WorkSpendPanel`). Absent ⇒ no tab. */
-    spend?: {
-        label: string;
-        content: ReactNode;
-    };
-    /** The composer commands for the Actions tab, rendered from brain-embedded's `/help` model. Absent ⇒ no tab. */
-    commands?: PromptOptionsCommands;
-    onAccountSettings?: () => void;
-    className?: string;
-}
-type PromptOptionsTab = 'mode' | 'effort' | 'model' | 'actions' | 'status' | 'spend';
-/** Open the `/` menu on `tab`; bump `token` for each new request. */
-interface PromptOptionsOpenRequest {
-    tab: PromptOptionsTab;
-    token: number;
-}
-/**
- * The composer's `/` control: everything that shapes the NEXT TURN — the mode it
- * runs in, whether it remembers, whether actions auto-apply, run shaping (effort,
- * thinking), the model in use and the model picker, the composer commands (Actions),
- * plus account status. One
- * affordance, shared by every BuilderForce prompt surface (web Brain, Creation
- * Canvas, the VS Code webview).
- *
- * The popover is tabbed (Mode, Effort, Model, Actions, Status, Spent) so the user is not scrolling
- * a single mixed list to find the setting they opened the menu for. The trigger
- * still states the two consequential ones (the armed mode, the model in use) so
- * nothing has to be opened to read what will happen.
- *
- * Self-gating: renders nothing until a host wires at least one section.
- */
-declare function PromptOptionsMenu({ labels: labelOverrides, disabled, mode, memory, autoMode, session, effort, onEffortChange, describeEffort, thinking, onThinkingChange, describeThinking, model, inferenceMode, openOn, status, spend, commands, onAccountSettings, className, }: PromptOptionsMenuProps): react.JSX.Element | null;
-
 interface LocalModelRowProps {
     row: LocalModelRow$1;
     labels: LocalModelLabels;
@@ -2436,7 +2565,7 @@ interface LocalModelListProps {
 }
 declare function LocalModelList({ state, labels, activeRef, locale, hideHeading, onSelect }: LocalModelListProps): react.JSX.Element | null;
 
-declare function requestComposerMenu(composerId: string, tab?: PromptOptionsTab): void;
+declare function requestComposerMenu(composerId: string, tab?: PromptOptionsTab, section?: ComposerMenuSection): void;
 /** The latest open request for THIS composer, for `ComposerOptions.openMenu`. */
 declare function useComposerMenuRequest(composerId: string | undefined): PromptOptionsOpenRequest | undefined;
 
@@ -5137,6 +5266,11 @@ interface ComposerOptions {
         value: boolean;
         onChange: (on: boolean) => void;
     };
+    /** "Show execution steps" (`useExecutionStepsPreference`) — the one choice every Brain surface reads. */
+    executionSteps?: {
+        value: boolean;
+        onChange: (on: boolean) => void;
+    };
     model?: PromptOptionsModel;
     /** Where models run (Hybrid · Local only · Specific). `needsChoice` holds the next turn
      *  behind the first-run question. */
@@ -5529,6 +5663,8 @@ interface ComposerModelInput {
     identityPending?: boolean;
     /** `false` on a host that cannot carry the BYO pool route (`ChatModelOptions.byoPool`). */
     byoPool?: boolean;
+    /** PRD 51 D3: the failover preference both surfaces read (`/api/account/brain-preferences`). */
+    failover?: PromptOptionsModel['failover'];
 }
 /** `ComposerOptions.model` for one host. Pure — memoize on its inputs. */
 declare function composerModel(input: ComposerModelInput): PromptOptionsModel;
@@ -5715,4 +5851,4 @@ type CloudTranslateRequest = (body: CloudTranslateBody) => Promise<{
 }>;
 declare function createCloudTranslate(request: CloudTranslateRequest): CloudTranslate;
 
-export { ActionsPane, type ActionsPaneProps, type AgentOptionVM, AiSurface, type AiSurfaceProps, type AskUserLabels, type AttachmentDownload, AttachmentPreview, type AttachmentPreviewItem, type AttachmentPreviewLabels, type AttachmentPreviewProps, type AttachmentPreviewState, Avatar, type AvatarProps, BrainComposer, type BrainComposerLabels, type BrainComposerProps, BrainMark, type BrainMarkProps, BrainTimeline, type BrainTimelineLabels, type BrainTimelineProps, type BuildTimelineInput, type ChatAgentVM, type ChatDiagnosticsChatReads, type ChatDiagnosticsReadAdapter, ChatErrorBanner, type ChatErrorBannerLabels, type ChatErrorBannerProps, type ChatHistoryChat, type ChatHistoryLabels, ChatHistoryList, type ChatHistoryListProps, ChatHistoryRow, type ChatHistoryRowProps, type ChatOptionVM, type ChatQuestionVM, type ChatRowActionProps, type ChatRowActions, type ChatRowRef, type ChatRunHistoryVM, type ChatRunVM, type ChatSubagentVM, ChatTicketStats, type ChatTicketStatsInput, type ChatTicketStatsLabels, type ChatTicketStatsText, type ChatTicketsAdapter, type ChatTicketsExtension, type ChatTicketsLabels, ChatTicketsPanel, type ChatTicketsPanelProps, type ChatTicketsRequest, type ChatTicketsRestOptions, type CloudTranslate, type CloudTranslateBody, type CloudTranslateRequest, type CommandRun, type ComposerAddMenuItem, type ComposerAttachment, type ComposerConnections, type ComposerLabels, type ComposerModelCatalog, type ComposerModelInput, type ComposerOptions, type ComposerSuggestion, type ConnectionHealth, type ConnectionsLabels, ConnectionsPanel, type ConnectionsPanelProps, type ConsumptionSnapshot, ContextChip, type ContextChipOption, type ContextChipProps, CopyButton, type CopyLabels, DEFAULT_ASK_USER_LABELS, DEFAULT_ATTACHMENT_PREVIEW_LABELS, DEFAULT_CHAT_ERROR_LABELS, DEFAULT_CHAT_HISTORY_LABELS, DEFAULT_CHAT_TICKETS_LABELS, DEFAULT_COMPOSER_LABELS, DEFAULT_CONNECTIONS_LABELS, DEFAULT_EVERMIND_LABELS, DEFAULT_INFERENCE_MODE_LABELS, DEFAULT_INLINE_CHAT_TITLE_LABELS, DEFAULT_LIVE_ACTIVITY_LABELS, DEFAULT_LOCAL_MODEL_LABELS, DEFAULT_LOCAL_RAIL_LABELS, DEFAULT_MENTION_LABELS, DEFAULT_MODEL_FALLBACK_LABELS, DEFAULT_MODEL_MOVE_LABELS, DEFAULT_PENDING_CHANGES_LABELS, DEFAULT_PERSONA_PICKER_LABELS, DEFAULT_PREFETCH_CHIP_LABELS, DEFAULT_PROJECT360_LABELS, DEFAULT_PROJECT_LIST_LABELS, DEFAULT_PROMPT_OPTIONS_LABELS, DEFAULT_QUEUED_TURN_LABELS, DEFAULT_RECIPIENT_PICKER_LABELS, DEFAULT_SPEND_LABELS, DEFAULT_SURFACE_HEADER_LABELS, DEFAULT_TICKET_TAG_LABELS, DEFAULT_TIMELINE_LABELS, DEFAULT_TOOL_CONFIRM_LABELS, DEFAULT_TRANSLATION_LABELS, DEFAULT_WORK_STATUS_LABELS, type DetectedForeign, EXPAND_ICON_PATH, type EngineResult, type EvermindActionGuideInput, type EvermindActionId, type EvermindBuild, type EvermindCleanupResult, type EvermindCodingGateView, EvermindConsole, type EvermindConsoleAdapter, type EvermindConsoleData, type EvermindConsoleLabels, type EvermindConsoleProps, type EvermindContributionState, type EvermindContributionStatus, type EvermindEvalPoint, type EvermindHost, type EvermindHostPowers, type EvermindKnowledgeAnalysis, type EvermindKnowledgeFinding, type EvermindKnowledgeRepair, type EvermindKnowledgeVerdict, type EvermindLearnedStatus, type EvermindMode, type EvermindNextAction, type EvermindProbeResult, type EvermindProbeSample, type EvermindRecentEntry, type EvermindReindexResult, type EvermindRequest, type EvermindRestOptions, type EvermindSeedModel, type EvermindTarget, type EvermindTeachResult, type EvermindTeacherOptions, type EvermindTeacherSkipReason, type EvermindValidateMatch, type EvermindValidateResult, type FullBrainComposerLabels, HeaderIcon, HealthRing, type HealthRingProps, type HealthTier, INFERENCE_MODE_LABEL_FIELDS, InferenceModeControl, type InferenceModeControlProps, InferenceModeFirstRun, type InferenceModeFirstRunProps, type InferenceModeGate, type InferenceModeLabels, InlineChatTitle, type InlineChatTitleLabels, type InlineChatTitleProps, type InterruptedChatState, InterruptedRunRow, type JsonRequest, LOCAL_BACKEND_LABEL, LOCAL_MODEL_LABEL_FIELDS, LOCAL_UNSUPPORTED_LABEL, type LabelLookup, type LabelValues, type LearnedStatusInput, type LineageVM, type LinkType, LiveActivity, type LiveActivityLabels, type LiveActivityProps, type LocalModelLabelLookup, type LocalModelLabels, LocalModelList, type LocalModelListProps, LocalModelRow, type LocalModelRowProps, type LocalModelsState, type LocalRailLabels, MIN_DETECT_CONFIDENCE, Markdown, type MarkdownLabels, type MarkdownProps, type MemoryCompactRequest, type MentionLabels, type MessageRating, ModelFallbackNotice, type ModelFallbackNoticeLabels, type ModelFallbackNoticeProps, type ModelMove, type ModelMoveLabels, type ModelRemedies, type ModelRemedyPorts, OriginalRequest, type PendingChangeKind, type PendingChangeVM, type PendingChangesLabels, PendingChangesList, type PendingChangesListProps, PendingQuestionBanner, type PersonaModalityOption, PersonaPicker, type PersonaPickerLabels, type PersonaPickerProps, type PickedMemory, type PlanTier, type PrefetchAnswerChip, PrefetchAnswerChips, type PrefetchAnswerChipsProps, type PrefetchChipLabels, PrefetchConfirmChip, type PrefetchConfirmChipProps, type PrefetchLabelOf, type Project360, type Project360Action, type Project360Dimension, type Project360Gap, type Project360Labels, type Project360Member, type Project360Pillar, Project360View, type Project360ViewProps, type ProjectListAction, type ProjectListBadge, type ProjectListGroup, type ProjectListItem, type ProjectListLabels, type ProjectListModel, type ProjectListTicketRef, type ProjectListTone, ProjectListView, type ProjectListViewProps, type PromptOptionsAutoMode, type PromptOptionsCommands, type PromptOptionsInferenceMode, type PromptOptionsLabels, type PromptOptionsMemory, PromptOptionsMenu, type PromptOptionsMenuProps, type PromptOptionsMode, type PromptOptionsModeChoice, type PromptOptionsModel, type PromptOptionsOpenRequest, type PromptOptionsSession, type PromptOptionsTab, PromptPanel, type PromptPanelProps, type PromptTrailingAction, type PromptTrailingState, type ProviderConnectStart, type ProviderConnection, type ProviderConnectionsPort, type ProviderReconnect, QuestionCard, QueuedTurnChips, type QueuedTurnChipsLabels, type QueuedTurnChipsProps, RUNNABLE_KINDS, RailFreshnessLine, type RailFreshnessVM, type RailSyncStatus, RailSyncSummary, type RailSyncSummaryVM, RecipientPicker, type RecipientPickerLabels, type RecipientPickerProps, RecipientsBadge, type ReconnectFailure, type ReconnectFailureReason, type ReconnectPhase, type RovingRadioItemProps, SLOW_AFTER_MS, SpendBreakdown, type SpendLabels, SpendPill, StarterGroup, StarterTile, type StarterTileProps, SuggestionRow, Sunburst, type SunburstProps, SurfaceEmptyState, type SurfaceEmptyStateProps, SurfaceFooter, type SurfaceFooterProps, SurfaceHeader, type SurfaceHeaderHistory, type SurfaceHeaderLabels, type SurfaceHeaderProps, SurfaceLauncher, type SurfaceLauncherBadge, type SurfaceLauncherProps, type SurfaceTab, SurfaceTabs, type SurfaceTabsProps, SyncStatusBadge, TICKET_KINDS, TRANSLATE_BATCH_MAX, TRANSLATION_LABEL_FIELDS, type TeacherModelsPayload, type TenantModelRow, type TicketAutocompleteLabels, type TicketKind, type TicketLinkVM, type TicketOptionVM, type TicketParentVM, type TimelineCatalogLookup, type TimelineFile, type TimelineImage, type TimelineNode, type TimelinePrefetch, ToolConfirmBar, type ToolConfirmBarLabels, type ToolConfirmBarProps, type ToolPreview, ToolStep, type ToolStepLabels, type ToolStepNode, type ToolStepView, TranslatableText, type TranslatableTextProps, type TranslateSend, type TranslatedTextState, type TranslationCache, type TranslationContextValue, type TranslationEntry, type TranslationLabels, TranslationPickerScope, TranslationProvider, type TranslationProviderProps, type UpgradeTarget, type UploadGate, type UploadGateNotice, type UseChatRowActionsOptions, type UseMentionAutocompleteOptions, type UseTicketAutocompleteOptions, WorkSpendPanel, type WorkSpendPanelProps, type WorkStatusLabels, WorkStatusPanel, type WorkStatusPanelProps, attachmentPreviewLabels, attachmentPreviewLabelsFrom, attachmentsOf, avatarColor, brainComposerLabelsFrom, browserDownload, buildSettledTimeline, buildTimeline, bundleLookup, cachedConsumptionSnapshot, chatActivityLabelsFrom, chatDiagnosticsReads, chatErrorMessage, chatHistoryLabelsFrom, chatQuestionsReader, chatSwitcherLabel, chatTicketStatsText, chatTicketsLabelsFrom, chatTicketsLabelsFromBundle, chipPreviewItem, commandOf, composerCatalogLoaded, composerLabels, composerLabelsFrom, composerModel, connectionsLabelsFrom, createChatTicketsRestAdapter, createCloudTranslate, createEvermindRestAdapter, createTranslateBatcher, dataCopyOf, defaultTranslationCache, detectForeignLanguage, evermindLabelsFromBundle, evermindLearnedStatus, evermindNextAction, fetchConsumptionSnapshot, formatContextTokens, formatDownloadSize, formatDuration, formatElapsed, formatFileSize, formatParams, formatTokens, formatUsd, groupAbsorbed, healthRingColor, indexedDbTranslationCache, inferenceModeCopy, inferenceModeOption, initialsOf, invalidateConsumptionSnapshot, languageDisplayName, liveActivityLabelsFrom, loadEvermindBuilds, localModelLabelsFrom, localRailLabelsFrom, localRailLabelsFromBundle, memoryTranslationCache, modelMoveLine, modelMoveOf, modelRemedies, modelSelectionFrom, ownMessageOf, pendingChangesSummary, planIsPaid, preferredEvermindBuild, prefetchChipLabelsFrom, prefetchLabelText, promptOptionsLabels, promptOptionsLabelsFrom, promptTrailingAction, publishedEvermindModels, railTicketLabel, requestComposerMenu, resolvePendingChangesLabels, resolveTeacherOptions, rovingRadioNextIndex, safeAttachmentUrl, saveBlobAs, shellOutcomeOf, spendLabels, spendLabelsFrom, strandedReplyKey, streamingNode, stringsFrom, subscribeConsumptionSnapshot, timelineCatalogLookup, timelineLabelsFrom, toolConfirmLabelsFrom, toolConfirmPreview, toolPreview, toolStepView, translateWithEngines, translationCacheKey, translationLabelsFrom, useAttachmentPreview, useChatActivitySignal, useChatMemorySwitch, useChatParticipants, useChatRowActions, useComposerMenuRequest, useConsumptionSnapshot, useDismissibleNotice, useHideDoneTickets, useInferenceModeGate, useLocalModels, useMentionAutocomplete, useModelFallback, usePickerOpener, usePopover, useProviderReconnect, useRecipientChoice, useRovingRadioGroup, useTicketAutocomplete, useTranslatedText, useTranslationContext, useUploadGate, useVoiceDictation, withLocalModels, workStatusLabels, workStatusLabelsFrom };
+export { ActionsPane, type ActionsPaneProps, type AgentOptionVM, AiSurface, type AiSurfaceProps, type AskUserLabels, type AttachmentDownload, AttachmentPreview, type AttachmentPreviewItem, type AttachmentPreviewLabels, type AttachmentPreviewProps, type AttachmentPreviewState, Avatar, type AvatarProps, BrainComposer, type BrainComposerLabels, type BrainComposerProps, type BrainConversationSource, BrainConversationView, type BrainConversationViewProps, BrainMark, type BrainMarkProps, BrainTimeline, type BrainTimelineLabels, type BrainTimelineProps, type BuildTimelineInput, type ChatAgentVM, type ChatDiagnosticsChatReads, type ChatDiagnosticsReadAdapter, ChatErrorBanner, type ChatErrorBannerLabels, type ChatErrorBannerProps, type ChatHistoryChat, type ChatHistoryLabels, ChatHistoryList, type ChatHistoryListProps, ChatHistoryRow, type ChatHistoryRowProps, type ChatOptionVM, type ChatQuestionVM, type ChatRowActionProps, type ChatRowActions, type ChatRowRef, type ChatRunHistoryVM, type ChatRunVM, type ChatSubagentVM, ChatTicketStats, type ChatTicketStatsInput, type ChatTicketStatsLabels, type ChatTicketStatsText, type ChatTicketsAdapter, type ChatTicketsExtension, type ChatTicketsLabels, ChatTicketsPanel, type ChatTicketsPanelProps, type ChatTicketsRequest, type ChatTicketsRestOptions, type CloudTranslate, type CloudTranslateBody, type CloudTranslateRequest, type CommandRun, type ComposerAddMenuItem, type ComposerAttachment, type ComposerConnections, type ComposerLabels, type ComposerMenuSection, type ComposerModelCatalog, type ComposerModelInput, type ComposerOptions, type ComposerSuggestion, type ConnectionHealth, type ConnectionsLabels, ConnectionsPanel, type ConnectionsPanelProps, type ConsumptionSnapshot, ContextChip, type ContextChipOption, type ContextChipProps, CopyButton, type CopyLabels, DEFAULT_ASK_USER_LABELS, DEFAULT_ATTACHMENT_PREVIEW_LABELS, DEFAULT_CHAT_ERROR_LABELS, DEFAULT_CHAT_HISTORY_LABELS, DEFAULT_CHAT_TICKETS_LABELS, DEFAULT_COMPOSER_LABELS, DEFAULT_CONNECTIONS_LABELS, DEFAULT_EVERMIND_LABELS, DEFAULT_FAILOVER_LABELS, DEFAULT_INFERENCE_MODE_LABELS, DEFAULT_INLINE_CHAT_TITLE_LABELS, DEFAULT_LIVE_ACTIVITY_LABELS, DEFAULT_LOCAL_MODEL_LABELS, DEFAULT_LOCAL_RAIL_LABELS, DEFAULT_MENTION_LABELS, DEFAULT_MODEL_FALLBACK_LABELS, DEFAULT_MODEL_MOVE_LABELS, DEFAULT_PENDING_CHANGES_LABELS, DEFAULT_PERSONA_PICKER_LABELS, DEFAULT_PREFETCH_CHIP_LABELS, DEFAULT_PROJECT360_LABELS, DEFAULT_PROJECT_LIST_LABELS, DEFAULT_PROMPT_OPTIONS_LABELS, DEFAULT_QUEUED_TURN_LABELS, DEFAULT_RECIPIENT_PICKER_LABELS, DEFAULT_SPEND_LABELS, DEFAULT_SURFACE_HEADER_LABELS, DEFAULT_TICKET_TAG_LABELS, DEFAULT_TIMELINE_LABELS, DEFAULT_TOOL_CONFIRM_LABELS, DEFAULT_TRANSLATION_LABELS, DEFAULT_WORK_STATUS_LABELS, type DetectedForeign, EXPAND_ICON_PATH, type EngineResult, type EvermindActionGuideInput, type EvermindActionId, type EvermindBuild, type EvermindCleanupResult, type EvermindCodingGateView, EvermindConsole, type EvermindConsoleAdapter, type EvermindConsoleData, type EvermindConsoleLabels, type EvermindConsoleProps, type EvermindContributionState, type EvermindContributionStatus, type EvermindEvalPoint, type EvermindHost, type EvermindHostPowers, type EvermindKnowledgeAnalysis, type EvermindKnowledgeFinding, type EvermindKnowledgeRepair, type EvermindKnowledgeVerdict, type EvermindLearnedStatus, type EvermindMode, type EvermindNextAction, type EvermindProbeResult, type EvermindProbeSample, type EvermindRecentEntry, type EvermindReindexResult, type EvermindRequest, type EvermindRestOptions, type EvermindSeedModel, type EvermindTarget, type EvermindTeachResult, type EvermindTeacherOptions, type EvermindTeacherSkipReason, type EvermindValidateMatch, type EvermindValidateResult, type FailoverCandidate, FailoverControl, type FailoverControlProps, type FailoverLabels, type FullBrainComposerLabels, HeaderIcon, HealthRing, type HealthRingProps, type HealthTier, INFERENCE_MODE_LABEL_FIELDS, InferenceModeControl, type InferenceModeControlProps, InferenceModeFirstRun, type InferenceModeFirstRunProps, type InferenceModeGate, type InferenceModeLabels, InlineChatTitle, type InlineChatTitleLabels, type InlineChatTitleProps, type InterruptedChatState, InterruptedRunRow, type JsonRequest, LOCAL_BACKEND_LABEL, LOCAL_MODEL_LABEL_FIELDS, LOCAL_UNSUPPORTED_LABEL, type LabelLookup, type LabelValues, type LearnedStatusInput, type LineageVM, type LinkType, LiveActivity, type LiveActivityLabels, type LiveActivityProps, type LocalModelLabelLookup, type LocalModelLabels, LocalModelList, type LocalModelListProps, LocalModelRow, type LocalModelRowProps, type LocalModelsState, type LocalRailLabels, MIN_DETECT_CONFIDENCE, Markdown, type MarkdownLabels, type MarkdownProps, type MemoryCompactRequest, type MentionLabels, type MessageRating, ModelFallbackNotice, type ModelFallbackNoticeLabels, type ModelFallbackNoticeProps, type ModelMove, type ModelMoveLabels, type ModelRemedies, type ModelRemedyPorts, OriginalRequest, type PendingChangeKind, type PendingChangeVM, type PendingChangesLabels, PendingChangesList, type PendingChangesListProps, PendingQuestionBanner, type PersonaModalityOption, PersonaPicker, type PersonaPickerLabels, type PersonaPickerProps, type PickedMemory, type PlanTier, type PrefetchAnswerChip, PrefetchAnswerChips, type PrefetchAnswerChipsProps, type PrefetchChipLabels, PrefetchConfirmChip, type PrefetchConfirmChipProps, type PrefetchLabelOf, type Project360, type Project360Action, type Project360Dimension, type Project360Gap, type Project360Labels, type Project360Member, type Project360Pillar, Project360View, type Project360ViewProps, type ProjectListAction, type ProjectListBadge, type ProjectListGroup, type ProjectListItem, type ProjectListLabels, type ProjectListModel, type ProjectListTicketRef, type ProjectListTone, ProjectListView, type ProjectListViewProps, type PromptOptionsAutoMode, type PromptOptionsCommands, type PromptOptionsFailover, type PromptOptionsInferenceMode, type PromptOptionsLabels, type PromptOptionsMemory, PromptOptionsMenu, type PromptOptionsMenuProps, type PromptOptionsMode, type PromptOptionsModeChoice, type PromptOptionsModel, type PromptOptionsOpenRequest, type PromptOptionsSession, type PromptOptionsTab, PromptPanel, type PromptPanelProps, type PromptTrailingAction, type PromptTrailingState, type ProviderConnectStart, type ProviderConnection, type ProviderConnectionsPort, type ProviderReconnect, QuestionCard, QueuedTurnChips, type QueuedTurnChipsLabels, type QueuedTurnChipsProps, RUNNABLE_KINDS, RailFreshnessLine, type RailFreshnessVM, type RailSyncStatus, RailSyncSummary, type RailSyncSummaryVM, RecipientPicker, type RecipientPickerLabels, type RecipientPickerProps, RecipientsBadge, type ReconnectFailure, type ReconnectFailureReason, type ReconnectPhase, type RovingRadioItemProps, SLOW_AFTER_MS, SpendBreakdown, type SpendLabels, SpendPill, StarterGroup, StarterTile, type StarterTileProps, SuggestionRow, Sunburst, type SunburstProps, SurfaceEmptyState, type SurfaceEmptyStateProps, SurfaceFooter, type SurfaceFooterProps, SurfaceHeader, type SurfaceHeaderHistory, type SurfaceHeaderLabels, type SurfaceHeaderProps, SurfaceLauncher, type SurfaceLauncherBadge, type SurfaceLauncherProps, type SurfaceTab, SurfaceTabs, type SurfaceTabsProps, SyncStatusBadge, TICKET_KINDS, TRANSLATE_BATCH_MAX, TRANSLATION_LABEL_FIELDS, type TeacherModelsPayload, type TenantModelRow, type TicketAutocompleteLabels, type TicketKind, type TicketLinkVM, type TicketOptionVM, type TicketParentVM, type TimelineCatalogLookup, type TimelineFile, type TimelineImage, type TimelineNode, type TimelinePrefetch, ToolConfirmBar, type ToolConfirmBarLabels, type ToolConfirmBarProps, type ToolPreview, ToolStep, type ToolStepLabels, type ToolStepNode, type ToolStepView, TranslatableText, type TranslatableTextProps, type TranslateSend, type TranslatedTextState, type TranslationCache, type TranslationContextValue, type TranslationEntry, type TranslationLabels, TranslationPickerScope, TranslationProvider, type TranslationProviderProps, type UpgradeTarget, type UploadGate, type UploadGateNotice, type UseChatRowActionsOptions, type UseMentionAutocompleteOptions, type UseTicketAutocompleteOptions, WorkSpendPanel, type WorkSpendPanelProps, type WorkStatusLabels, WorkStatusPanel, type WorkStatusPanelProps, attachmentPreviewLabels, attachmentPreviewLabelsFrom, attachmentsOf, avatarColor, brainComposerLabelsFrom, browserDownload, buildSettledTimeline, buildTimeline, bundleLookup, cachedConsumptionSnapshot, chatActivityLabelsFrom, chatDiagnosticsReads, chatErrorMessage, chatHistoryLabelsFrom, chatQuestionsReader, chatSwitcherLabel, chatTicketStatsText, chatTicketsLabelsFrom, chatTicketsLabelsFromBundle, chipPreviewItem, commandOf, composerCatalogLoaded, composerLabels, composerLabelsFrom, composerModel, connectionsLabelsFrom, createChatTicketsRestAdapter, createCloudTranslate, createEvermindRestAdapter, createTranslateBatcher, dataCopyOf, defaultTranslationCache, detectForeignLanguage, evermindLabelsFromBundle, evermindLearnedStatus, evermindNextAction, fetchConsumptionSnapshot, formatContextTokens, formatDownloadSize, formatDuration, formatElapsed, formatFileSize, formatParams, formatTokens, formatUsd, groupAbsorbed, healthRingColor, indexedDbTranslationCache, inferenceModeCopy, inferenceModeOption, initialsOf, invalidateConsumptionSnapshot, languageDisplayName, liveActivityLabelsFrom, loadEvermindBuilds, localModelLabelsFrom, localRailLabelsFrom, localRailLabelsFromBundle, memoryTranslationCache, modelMoveLine, modelMoveOf, modelRemedies, modelSelectionFrom, ownMessageOf, pendingChangesSummary, planIsPaid, preferredEvermindBuild, prefetchChipLabelsFrom, prefetchLabelText, promptOptionsLabels, promptOptionsLabelsFrom, promptTrailingAction, publishedEvermindModels, railTicketLabel, requestComposerMenu, resolvePendingChangesLabels, resolveTeacherOptions, rovingRadioNextIndex, safeAttachmentUrl, saveBlobAs, shellOutcomeOf, spendLabels, spendLabelsFrom, strandedReplyKey, streamingNode, stringsFrom, subscribeConsumptionSnapshot, timelineCatalogLookup, timelineLabelsFrom, toolConfirmLabelsFrom, toolConfirmPreview, toolPreview, toolStepView, translateWithEngines, translationCacheKey, translationLabelsFrom, useAttachmentPreview, useChatActivitySignal, useChatMemorySwitch, useChatParticipants, useChatRowActions, useComposerMenuRequest, useConsumptionSnapshot, useDismissibleNotice, useHideDoneTickets, useInferenceModeGate, useLocalModels, useMentionAutocomplete, useModelFallback, usePickerOpener, usePopover, useProviderReconnect, useRecipientChoice, useRovingRadioGroup, useTicketAutocomplete, useTranslatedText, useTranslationContext, useUploadGate, useVoiceDictation, withLocalModels, workStatusLabels, workStatusLabelsFrom };

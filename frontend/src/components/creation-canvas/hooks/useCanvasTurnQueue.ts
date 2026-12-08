@@ -4,7 +4,7 @@ import type { CanvasExportAction } from '@/lib/canvasExports';
 import { useLatestRef } from './useLatestRef';
 import { clearRunError, startsRun, useChatTurns, type BrainRunSnapshot } from '@seanhogg/builderforce-brain-embedded';
 import { canvasRunKey } from '../brainTurn/canvasRunKey';
-import { creationSessionsApi, type CreationTimelineMessage } from '@/lib/builderforceApi';
+import type { CreationTimelineMessage } from '@/lib/builderforceApi';
 import type { useTranslations } from 'next-intl';
 import type { AssessmentGate } from '@/lib/academic/assessment';
 
@@ -26,7 +26,7 @@ export interface UseCanvasTurnQueueDeps {
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasTurnQueue({ appendTimeline, assistantGate, canvasRun, evaluateCanvas, exportArtifact, persistence, prompt, resolvedScopeMode, scopedNodeIds, sessionId, setActiveAgentIds, setNotice, setPrompt, t }: UseCanvasTurnQueueDeps) {
+export function useCanvasTurnQueue({ appendTimeline, assistantGate, canvasRun, evaluateCanvas, exportArtifact, prompt, resolvedScopeMode, scopedNodeIds, sessionId, setActiveAgentIds, setNotice, setPrompt, t }: UseCanvasTurnQueueDeps) {
   /**
    * Export from a card, at the identity React Flow needs.
    *
@@ -87,11 +87,9 @@ export function useCanvasTurnQueue({ appendTimeline, assistantGate, canvasRun, e
     setActiveAgentIds(new Set());
     setNotice(t('noticeBrainStopped'));
     appendTimeline('system', t('noticeBrainStopped'), { scope: resolvedScopeMode, objectIds: [...scopedNodeIds] }, turn?.id ? `${turn.id}:stopped` : undefined);
-    if (persistence === 'server' && turn?.id) void creationSessionsApi.recordOutcome(sessionId, {
-      correlationId: turn.id, action: 'prompt.evaluate', phase: 'failed', actorType: 'user',
-      durationMs: Date.now() - turn.startedAt, metadata: { stopped: true },
-    }).catch(() => undefined);
-  }, [appendTimeline, canvasRun.pendingTurn, canvasRun.running, persistence, resolvedScopeMode, scopedNodeIds, sessionId, setActiveAgentIds, setNotice, stopTurns, t, turn]);
+    // The server outcome of a stop (`prompt.evaluate` failed `{stopped:true}`) is recorded by the turn's own settle
+    // (`settleCanvasTurnFailure`), which knows the request's id; a shared-run turn has no narrated `turn` to read it from here.
+  }, [appendTimeline, canvasRun.pendingTurn, canvasRun.running, resolvedScopeMode, scopedNodeIds, setActiveAgentIds, setNotice, stopTurns, t, turn]);
   /**
    * The canvas narrates its own turn failures (`settleCanvasTurnFailure`). An error that
    * escaped the engine body before it could — the run cell's error — is said here once,

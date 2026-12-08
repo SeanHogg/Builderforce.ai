@@ -577,14 +577,15 @@ var RESNAPSHOT2 = Object.freeze({ resnapshotRequired: true });
 // ../packages/model-catalog/src/failoverModels.ts
 var MAX_FAILOVER_MODELS = 10;
 var MAX_MODEL_ID_LENGTH = 500;
-function cleanFailoverModelIds(value, exclude) {
+function cleanFailoverModelIds(value, exclude, limit = MAX_FAILOVER_MODELS) {
   if (!Array.isArray(value)) return [];
-  const out = [];
+  const seen = /* @__PURE__ */ new Set();
   for (const id of value) {
+    if (seen.size >= limit) break;
     const model = typeof id === "string" ? id.trim().slice(0, MAX_MODEL_ID_LENGTH) : "";
-    if (model && model !== exclude && !out.includes(model)) out.push(model);
+    if (model && model !== exclude) seen.add(model);
   }
-  return out;
+  return [...seen];
 }
 
 // ../packages/model-catalog/src/price.ts
@@ -13862,6 +13863,10 @@ function isTransportFailure(err) {
 
 // ../packages/agent-run/src/runRetry.ts
 var MAX_INTERRUPTED_RETRIES = 2;
+var TRUNCATED_CONTINUE_DIRECTIVE = "Your last reply was cut off by the output limit. Continue exactly where it stopped, without repeating what you already wrote. If it is long, finish the part you were on and keep the rest short.";
+function continuesTruncated(facts, interruption) {
+  return interruption === "truncated" && (facts.retries ?? 0) <= MAX_INTERRUPTED_RETRIES;
+}
 function nextRetry(facts, interruption) {
   if (!interruption) {
     facts.retries = 0;
@@ -18980,6 +18985,10 @@ ${notice}` : notice };
       else await requeue(pctx, ctx.step, turn.content, stalled2.note ?? "Continue: do the work, do not describe it.", kept, [], false);
       return { action: "continue" };
     }
+    if (!finalTurn && !run.watch.hasInterrupt?.() && run.hasStepAfter(ctx) && continuesTruncated(run.facts, run.facts.interruption)) {
+      await requeue(pctx, ctx.step, turn.content, TRUNCATED_CONTINUE_DIRECTIVE);
+      return { action: "continue" };
+    }
     const owed = hooks.finish.settleBlock(pctx);
     if (owed) await emit(ports.events, { kind: "finish.blocked", step: ctx.step, reason: "review_verdict_missing", block: owed, detail: { ...policy.signoff } });
     const block = owed ?? hooks.subagents.backstop(pctx);
@@ -19385,7 +19394,7 @@ function usdBudget(usdCap, meter) {
     },
     afterTurn(usage) {
       const priced = usage?.pricedMc;
-      meter.add(priced);
+      meter.add(priced, usage);
       if (priced !== void 0 || unpricedSaid) return false;
       unpricedSaid = true;
       return true;
@@ -19484,6 +19493,8 @@ async function runAgent(input) {
     offered,
     tally,
     watch: portInterruptWatch(ports.steering),
+    // Mirrors the loop's own bounds (`stepCap` and `maxSteps` below): the next step runs only inside both.
+    hasStepAfter: (at2) => at2.step + 1 < (policy.budgets.steps ?? Number.POSITIVE_INFINITY) && at2.stepInCall + 1 < (input.maxSteps ?? Number.POSITIVE_INFINITY),
     turnContent: "",
     stopped: false,
     facts: { refused: false },
@@ -20671,120 +20682,6 @@ function shippedToBaseBranch(events, opts) {
   return false;
 }
 
-// src/chatActivity.ts
-var PHASES = ["started", "completed", "failed", "paused", "resumed", "cancelled"];
-function isPhase(v) {
-  return typeof v === "string" && PHASES.includes(v);
-}
-function str4(v) {
-  return typeof v === "string" && v.trim() ? v : void 0;
-}
-function parseChatActivity(msg) {
-  if (!msg.metadata) return null;
-  let meta;
-  try {
-    const parsed = JSON.parse(msg.metadata);
-    if (!parsed || typeof parsed !== "object") return null;
-    meta = parsed;
-  } catch {
-    return null;
-  }
-  const ticketKind = str4(meta.ticketKind) ?? "task";
-  const ticketRef = str4(meta.ticketRef) ?? "";
-  const agentName = str4(meta.agentName) ?? str4(meta.agentRef) ?? "";
-  if (meta.runMilestone != null && isPhase(meta.phase)) {
-    return {
-      kind: "milestone",
-      phase: meta.phase,
-      agentName,
-      ticketKind,
-      ticketRef,
-      executionId: typeof meta.executionId === "number" ? meta.executionId : null,
-      ...str4(meta.toStatus) ? { toStatus: str4(meta.toStatus) } : {},
-      ...str4(meta.note) ? { note: str4(meta.note) } : {},
-      ...str4(meta.question) ? { question: str4(meta.question) } : {}
-    };
-  }
-  if (meta.agentDispatch === true) {
-    return { kind: "dispatch", agentName, ticketKind, ticketRef };
-  }
-  return null;
-}
-function isActivityMessage(msg) {
-  return parseChatActivity(msg) !== null;
-}
-function activityMessageCount(messages) {
-  let n = 0;
-  for (const m of messages) if (isActivityMessage(m)) n += 1;
-  return n;
-}
-var DEFAULT_CHAT_ACTIVITY_LABELS = {
-  milestoneStarted: "{agent} started working on {kind} #{ref}",
-  milestoneCompleted: "{agent} finished {kind} #{ref}",
-  milestoneCompletedWithLane: "{agent} finished {kind} #{ref} \u2014 moved to {lane}",
-  milestoneFailed: "{agent}\u2019s run on {kind} #{ref} failed",
-  milestonePaused: "{agent} paused on {kind} #{ref} \u2014 waiting on a human answer",
-  milestonePausedWithQuestion: "{agent} paused on {kind} #{ref} \u2014 needs an answer: {question}",
-  milestoneResumed: "{agent} resumed work on {kind} #{ref}",
-  milestoneCancelled: "{agent}\u2019s run on {kind} #{ref} was cancelled",
-  agentDispatched: "{agent} was assigned to {kind} #{ref}"
-};
-function activityIcon(activity) {
-  if (activity.kind === "dispatch") return "\u{1F464}";
-  switch (activity.phase) {
-    case "started":
-      return "\u25B6";
-    case "completed":
-      return "\u2713";
-    case "failed":
-      return "!";
-    case "paused":
-      return "?";
-    case "resumed":
-      return "\u25B6";
-    case "cancelled":
-      return "\u25A0";
-    default:
-      return "\u2022";
-  }
-}
-function activityTone(activity) {
-  if (activity.kind === "dispatch") return "neutral";
-  if (activity.phase === "completed") return "good";
-  if (activity.phase === "failed") return "bad";
-  if (activity.phase === "paused") return "waiting";
-  return "neutral";
-}
-function fill(template, values) {
-  return template.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? "");
-}
-function chatActivityText(activity, labels) {
-  const base = { agent: activity.agentName, kind: activity.ticketKind, ref: activity.ticketRef };
-  if (activity.kind === "dispatch") return fill(labels.agentDispatched, base);
-  switch (activity.phase) {
-    case "started":
-      return fill(labels.milestoneStarted, base);
-    case "completed":
-      return activity.toStatus ? fill(labels.milestoneCompletedWithLane, { ...base, lane: activity.toStatus }) : fill(labels.milestoneCompleted, base);
-    case "failed":
-      return fill(labels.milestoneFailed, base);
-    case "paused":
-      return activity.question ? fill(labels.milestonePausedWithQuestion, { ...base, question: activity.question }) : fill(labels.milestonePaused, base);
-    case "resumed":
-      return fill(labels.milestoneResumed, base);
-    case "cancelled":
-      return fill(labels.milestoneCancelled, base);
-    default:
-      return "";
-  }
-}
-
-// src/modelReply.ts
-import { isConsolidationMarker } from "@seanhogg/builderforce-memory/working";
-function isModelReply(m) {
-  return m.role === "assistant" && !isStepMessage(m) && !isConsolidationMarker(m) && !isActivityMessage(m) && !isStoppedBeforeStart(m) && !isComposerCommandMessage(m);
-}
-
 // src/persistedSteps.ts
 function stepSig(category, label, tsIso) {
   return `${category}|${label}|${tsIso ?? ""}`;
@@ -20940,7 +20837,12 @@ var UNSCOPED_MUTATION_TOOLS = /* @__PURE__ */ new Set([
   // Cleanup checks out the base branch and fast-forwards it, so every file in the
   // checkout can differ from what a read before it returned — the same reason the
   // three above are here.
-  "git_cleanup_merged"
+  "git_cleanup_merged",
+  // An agent team writes a manifest and the briefs under `agents/`, without naming them in its
+  // arguments: a read of the manifest before it is stale after it, so it forgets every cached
+  // answer. The Studio's twin is here for the same reason.
+  "workspace_add_agent_team",
+  "canvas_add_agent_team"
 ]);
 var PROJECT_MEMORY_TOOLS = /* @__PURE__ */ new Set(["recall_facts", "remember_fact"]);
 function isRepoPublishTool(name) {
@@ -20981,6 +20883,104 @@ function memoryToolsIn(toolNames) {
   return toolNames.filter(isProjectMemoryTool);
 }
 
+// src/staffingSummary.ts
+function sessionWorkInTrace(events) {
+  let n = 0;
+  for (const ev of events) {
+    if (ev.category !== "tool" || ev.isError || isFailedToolResult(ev.result)) continue;
+    if (isCodeChangeTool(ev.label) || ev.label === "git_commit" || ev.label === "git_push") n += 1;
+  }
+  return n;
+}
+function sessionShippedInTrace(events) {
+  const lastWrite = events.reduce((index, event, i) => event.category === "tool" && !event.isError && !isFailedToolResult(event.result) && (isCodeChangeTool(event.label) || event.label === "git_commit") ? i : index, -1);
+  return shippedToBaseBranch(events.slice(lastWrite + 1)) ? 1 : 0;
+}
+var DISPATCH_TOOL = /chats[._](dispatch_agent|execute_as_agent)|kanban[._](coordinate|materialize_work_items|assess_resource|assign_participant)|executions[._]submit|run[._-]?now/i;
+function isDispatchTool(label) {
+  return DISPATCH_TOOL.test(label);
+}
+var MAX_REFUSAL_CHARS = 180;
+function didDispatch(ev) {
+  if (ev.isError || isFailedToolResult(ev.result)) return false;
+  const r = toolResultRecord(ev.result);
+  if (!r) return true;
+  const autoRun = r.autoRun && typeof r.autoRun === "object" ? r.autoRun : null;
+  if (autoRun && typeof autoRun.dispatched === "boolean") return autoRun.dispatched;
+  if (typeof r.dispatched === "boolean") return r.dispatched;
+  return true;
+}
+function refusalMessage(ev) {
+  const r = toolResultRecord(ev.result);
+  const raw = r && typeof r.error === "string" && r.error || r && typeof r.detail === "string" && r.detail || (r && r.autoRun && typeof r.autoRun === "object" && typeof r.autoRun.detail === "string" ? String(r.autoRun.detail) : "") || (typeof ev.result === "string" ? ev.result : "") || (r ? JSON.stringify(r) : "") || "no reason given";
+  const flat = String(raw).replace(/\s+/g, " ").trim();
+  return flat.length > MAX_REFUSAL_CHARS ? `${flat.slice(0, MAX_REFUSAL_CHARS)}\u2026` : flat || "no reason given";
+}
+function asAgentOf(args) {
+  const a = args && typeof args === "object" ? args : null;
+  const v = a?.as_agent;
+  return typeof v === "string" ? v.trim() : "";
+}
+function staffingSummaryInTrace(events) {
+  let ticketsCreated = 0;
+  let filedLocally = 0;
+  let dispatchAttempts = 0;
+  let dispatched = 0;
+  const dispatchRefusals = [];
+  const personaSubagents = [];
+  for (const ev of events) {
+    if (ev.category !== "tool") continue;
+    if (isTicketWriteTool(ev.label) && !ev.isError && !isFailedToolResult(ev.result)) {
+      ticketsCreated += 1;
+      if (isLocalTicketCreateLabel(ev.label)) filedLocally += 1;
+    }
+    if (isDispatchTool(ev.label)) {
+      dispatchAttempts += 1;
+      if (didDispatch(ev)) dispatched += 1;
+      else dispatchRefusals.push({ label: ev.label, message: refusalMessage(ev) });
+    }
+    if (ev.label === "spawn_agent") {
+      const agent = asAgentOf(ev.args);
+      if (!agent) continue;
+      const args = ev.args;
+      const result = toolResultRecord(ev.result);
+      const label = typeof args?.label === "string" && args.label.trim() || typeof result?.label === "string" && result.label.trim() || (typeof args?.task === "string" ? args.task.trim().slice(0, 60) : "") || "delegated work";
+      personaSubagents.push({
+        agent,
+        label,
+        ok: !ev.isError && !isFailedToolResult(ev.result) && result?.ok !== false
+      });
+    }
+  }
+  const verdict = dispatched > 0 || personaSubagents.some((p) => p.ok) ? "staffed" : dispatchRefusals.length > 0 ? "staffing-refused" : ticketsCreated > 0 && filedLocally === ticketsCreated ? "filed-locally" : ticketsCreated > 0 ? sessionWorkInTrace(events) > 0 ? "self-served" : "filed-not-staffed" : "no-work-filed";
+  return { ticketsCreated, filedLocally, dispatchAttempts, dispatched, dispatchRefusals, personaSubagents, verdict };
+}
+function formatDispatchRefusals(refusals) {
+  const counts = /* @__PURE__ */ new Map();
+  for (const r of refusals) counts.set(r.message, (counts.get(r.message) ?? 0) + 1);
+  return [...counts.entries()].map(([msg, n]) => n > 1 ? `${msg} \xD7${n}` : msg).join("; ");
+}
+function workFiledNotStaffedVerdict(s) {
+  const refused = s.dispatchRefusals.length ? ` (${s.dispatchRefusals.length} refused: ${formatDispatchRefusals(s.dispatchRefusals)})` : "";
+  return `Likely WORK FILED BUT NOT STAFFED \u2014 ${s.ticketsCreated} ticket(s) created, ${s.dispatched} dispatched${refused}. Nobody is running the work.`;
+}
+function formatStaffingSummary(s, opts) {
+  if (s.verdict === "no-work-filed" && s.dispatchAttempts === 0 && s.personaSubagents.length === 0) return [];
+  const refused = s.dispatchRefusals.length ? ` (${s.dispatchRefusals.length} refused: ${formatDispatchRefusals(s.dispatchRefusals)})` : "";
+  const work = opts?.sessionWork ?? 0;
+  const sessionDidIt = work > 0 && (s.verdict === "filed-not-staffed" || s.verdict === "staffing-refused" || s.verdict === "self-served");
+  const tail = sessionDidIt ? ` \u2014 the session performed local work (${work} successful edit, commit, or push calls)` : s.verdict === "self-served" ? " \u2014 self-served: the session itself changed the code; a cloud dispatch was not required" : s.verdict === "filed-not-staffed" ? " \u2014 the work was filed but nobody is running it" : s.verdict === "filed-locally" ? " \u2014 filed on this device; the work runs here, by the session and its local sub-agents, and the tickets sync to the account when sync is on" : s.verdict === "staffing-refused" ? " \u2014 every attempt to staff the work was refused, so nobody is running it" : "";
+  const lines = [
+    `Staffing: ${s.ticketsCreated} ticket(s) filed \xB7 ${s.dispatched} dispatched${refused} \xB7 ${s.personaSubagents.length} persona sub-agent(s)${tail}`
+  ];
+  if (s.personaSubagents.length) {
+    lines.push(
+      `Persona sub-agents: ${s.personaSubagents.map((p) => `${p.agent} \u2014 ${p.label}${p.ok ? "" : " (no answer)"}`).join("; ")}`
+    );
+  }
+  return lines;
+}
+
 // src/workItemBookkeeping.ts
 var WORK_ITEM_TOOL = /^(builtin_(tasks|tickets|kanban)_|ticket[-_.])/i;
 var LOCAL_TICKET_READ = /^ticket[-_.](list|get|search|read)/i;
@@ -21014,27 +21014,11 @@ function asksForWorkItemsIn(messages) {
   return messages.some((m) => m.role === "user" && asksForWorkItems(m.content));
 }
 
-// src/workflowDiagnostics.ts
-function workflowDiagnostics(events) {
-  return summarizeWorkflow(events.flatMap((event) => {
-    if (event.label !== "workflow.stage" && !event.label.startsWith("workflow.stage.")) return [];
-    const metric = workflowMetricOf(event.args);
-    return metric ? [metric] : [];
-  }));
-}
-function formatWorkflowDiagnostics(workflow) {
-  const row = (stage, s) => `| ${stage} | ${s.status} | ${s.attempts} | ${s.completed} | ${s.failed} | ${s.blocked} | ${s.cancelled} | ${s.running} | ${s.totalMs ?? "null"} | ${s.maxMs ?? "null"} | ${s.latestCounters ? JSON.stringify(s.latestCounters) : ""} |`;
-  return [
-    "",
-    "### `workflow.metrics`",
-    "",
-    `\`observedStages=${workflow.observedStages}/${workflow.totalStages}\``,
-    "",
-    "| stage | status | attempts | completed | failed | blocked | cancelled | running | totalMs | maxMs | latestCounters |",
-    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
-    ...workflow.stages.flatMap((s) => [row(s.stage, s), ...(s.operations ?? []).map((op) => row(`${s.stage}.${op.operation}`, op))])
-  ];
-}
+// src/brainDiagnosticsText.ts
+import { HISTORY_TOKEN_BUDGET as HISTORY_TOKEN_BUDGET3 } from "@seanhogg/builderforce-memory/working";
+
+// src/brainVerdict.ts
+import { HISTORY_TOKEN_BUDGET as HISTORY_TOKEN_BUDGET2 } from "@seanhogg/builderforce-memory/working";
 
 // src/runSlices.ts
 var at = (iso) => {
@@ -21250,6 +21234,49 @@ function progressOf(events, editIntent, workItemsAsked) {
     toolMs,
     slowestStep
   };
+}
+
+// src/brainVerdict.ts
+var CONTEXT_PROMPT_PEAK = Math.round(HISTORY_TOKEN_BUDGET2 * 1.5);
+var LARGE_LOSSY_RESULT_BYTES = 2e4;
+var VERDICT_RULES = [
+  ["run-in-progress", (s) => s.running],
+  ["workspace-parked", (s) => s.workspaceParked === true],
+  ["stopped", (s) => s.outcome === "stopped"],
+  ["memory-answered", (s) => s.memoryOnlyRun],
+  ["provider-failure", (s) => s.providerFailure],
+  ["spec-validation-incomplete", (s) => s.specValidationIncomplete === true],
+  ["spec-check-failed", (s) => s.specValidationFailed === true],
+  ["unanswered-question", (s) => s.outcome === "unanswered-question"],
+  ["no-tools-advertised", (s) => s.noToolsAdvertised],
+  ["tool-not-advertised", (s) => s.narratedUnadvertised],
+  ["tool-calls-not-emitted", (s) => s.announcedUnmadeToolCall],
+  ["answered-in-prose", (s) => s.answeredInProse],
+  ["no-progress", (s) => s.noProgress],
+  ["context-exhaustion", (s) => s.contextSignal && !s.degradationSignal],
+  ["model-degradation", (s) => s.degradationSignal && !s.contextSignal],
+  ["app-errors-unresolved", (s) => s.unresolvedAppFailures > 0],
+  ["work-filed-not-staffed", (s) => s.workFiledNotStaffed],
+  ["run-findings", (s) => (s.findingKinds?.length ?? 0) > 0],
+  ["healthy", (s) => s.healthy]
+];
+function decideLikelyCause(signals) {
+  return VERDICT_RULES.find(([, matches]) => matches(signals))?.[0] ?? "inconclusive";
+}
+var succeeded7 = (ev) => ev.category === "tool" && !ev.isError && !isFailedToolResult(ev.result);
+function recoveredFailuresInTrace(events) {
+  const lastOnTarget = /* @__PURE__ */ new Map();
+  for (const ev of events) if (ev.category === "tool") lastOnTarget.set(callTargetKey(ev), ev);
+  const recovered = /* @__PURE__ */ new Set();
+  for (const ev of events) {
+    if (!ev.isError || ev.category !== "tool") continue;
+    const last = lastOnTarget.get(callTargetKey(ev));
+    if (last && last !== ev && succeeded7(last)) recovered.add(ev);
+  }
+  return recovered;
+}
+function isHealthyRun(h) {
+  return h.errors === h.recoveredFailures && !h.loopExhausted && h.emptyOrLengthFinishes === 0 && !h.contextSignal && !h.announcedUnmadeToolCall && !h.answeredInProse && !h.noProgress && h.unresolvedAppFailures === 0 && h.didWork;
 }
 
 // src/runProgressReport.ts
@@ -21538,100 +21565,567 @@ function formatRoutingByRole(r) {
   return lines;
 }
 
-// src/staffingSummary.ts
-function sessionWorkInTrace(events) {
-  let n = 0;
-  for (const ev of events) {
-    if (ev.category !== "tool" || ev.isError || isFailedToolResult(ev.result)) continue;
-    if (isCodeChangeTool(ev.label) || ev.label === "git_commit" || ev.label === "git_push") n += 1;
+// src/toolResultBudget.ts
+var MAX_TOOL_RESULT_CHARS = DEFAULT_TOOL_OUTPUT_CHARS;
+var READ_FILE_RESULT_CHARS2 = READ_FILE_RESULT_CHARS;
+var READ_FILE_TOOL2 = READ_FILE_TOOL;
+function trimToolResult(tool, out, opts = {}) {
+  return shapeToolResult(tool, out, {
+    advisory: opts.advisory,
+    attachAdvisory: withAdvisory,
+    summarize: opts.summarize ?? isCostLeverOn(void 0, "c7_tool_output_policy", null),
+    ...opts.contextWindowTokens !== void 0 ? { contextWindowTokens: opts.contextWindowTokens } : {}
+  });
+}
+function requestedReadWindow2(out, start, end) {
+  return isReadFileResult(out) ? sliceReadFile(out, start, end) : out;
+}
+
+// src/workflowDiagnostics.ts
+function workflowDiagnostics(events) {
+  return summarizeWorkflow(events.flatMap((event) => {
+    if (event.label !== "workflow.stage" && !event.label.startsWith("workflow.stage.")) return [];
+    const metric = workflowMetricOf(event.args);
+    return metric ? [metric] : [];
+  }));
+}
+function formatWorkflowDiagnostics(workflow) {
+  const row = (stage, s) => `| ${stage} | ${s.status} | ${s.attempts} | ${s.completed} | ${s.failed} | ${s.blocked} | ${s.cancelled} | ${s.running} | ${s.totalMs ?? "null"} | ${s.maxMs ?? "null"} | ${s.latestCounters ? JSON.stringify(s.latestCounters) : ""} |`;
+  return [
+    "",
+    "### `workflow.metrics`",
+    "",
+    `\`observedStages=${workflow.observedStages}/${workflow.totalStages}\``,
+    "",
+    "| stage | status | attempts | completed | failed | blocked | cancelled | running | totalMs | maxMs | latestCounters |",
+    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+    ...workflow.stages.flatMap((s) => [row(s.stage, s), ...(s.operations ?? []).map((op) => row(`${s.stage}.${op.operation}`, op))])
+  ];
+}
+
+// src/providerFailureCause.ts
+var RETRY_LABELS = /* @__PURE__ */ new Set(["llm.stream_interrupted", "llm.transport_error", "loop.model_failover"]);
+var isFailedCompletion = (ev) => ev.label === "llm.complete" && (ev.isError === true || ev.category === "error");
+var argsOf3 = (ev) => ev.args && typeof ev.args === "object" ? ev.args : {};
+function providerFailureInTrace(events, messages = []) {
+  const slices = splitRuns(events, messages);
+  const run = slices[slices.length - 1]?.events ?? [];
+  const completions = run.map((ev, i) => ({ ev, i })).filter(({ ev }) => ev.label === "llm.complete");
+  const last = completions[completions.length - 1];
+  if (!last || !isFailedCompletion(last.ev)) return null;
+  const args = argsOf3(last.ev);
+  const failure = args.failure && typeof args.failure === "object" ? args.failure : void 0;
+  const previous = completions[completions.length - 2];
+  const since = run.slice(previous ? previous.i + 1 : 0, last.i);
+  const retried = since.some((ev) => RETRY_LABELS.has(ev.label));
+  const reprompted = since.some((ev) => ev.label.startsWith("loop.recover_"));
+  return {
+    model: typeof args.model === "string" && args.model ? args.model : "default",
+    message: typeof last.ev.result === "string" ? last.ev.result : String(last.ev.result ?? "unknown error"),
+    failoverTried: retried,
+    gateRepromptedNoTools: reprompted && failure?.toolCount === 0,
+    answerKept: run.slice(last.i + 1).some((ev) => ev.label === "loop.reprompt_failed_answer_kept")
+  };
+}
+function providerFailureVerdict(f) {
+  const failover = f.failoverTried ? "A failover to another model was tried and failed too." : "No failover to another model was tried.";
+  const gate = f.gateRepromptedNoTools ? " The request that failed came right after a delivery gate re-prompted the run: a delivery gate re-prompted a turn that offered no tools (the model was asked to act with nothing to act with)." : "";
+  const headline = f.answerKept ? `PROVIDER FAILURE on the re-prompt \u2014 the run kept the answer it had already given. The re-prompt's completion on ${f.model} failed (${f.message}) and was not recovered.` : `PROVIDER FAILURE \u2014 the run's last completion on ${f.model} failed (${f.message}) and was not recovered, and the run ended on the error.`;
+  return `${headline} ${failover}${gate} This is the provider's stream failing, not a tool the model was not offered: read the failed \`llm.complete\` step below.`;
+}
+
+// src/brainDiagnosticsText.ts
+var kb = formatBytes;
+function contextEvidence(d) {
+  const parts = [];
+  if (d.promptTokenPeak >= CONTEXT_PROMPT_PEAK) parts.push(`the prompt peaked at ${d.promptTokenPeak.toLocaleString("en-US")} tokens`);
+  if (d.truncatedToolResults > 0) parts.push(`${d.truncatedToolResults} tool result(s) were trimmed to the ${toolResultBudgetText()} tool-result budget (by design)`);
+  if (d.downgradeEvents > 0) parts.push(`${d.downgradeEvents} turn(s) were served by a smaller model than asked`);
+  if (parts.length === 0 && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${kb(d.largestToolResult.bytes)}`);
+  return parts.length ? parts.join("; ") : "context pressure without a single dominant signal";
+}
+function toolResultBudgetText() {
+  return `${Math.round(MAX_TOOL_RESULT_CHARS / 1e3)} KB`;
+}
+function contextPressureLine(d) {
+  if (!d.contextPressureOnly) return null;
+  const parts = [];
+  if (d.tokensMeasured && d.promptTokenPeak > 0) parts.push(`prompt peaked at ${d.promptTokenPeak.toLocaleString("en-US")} tokens`);
+  if (d.truncatedToolResults > 0) parts.push(`${d.truncatedToolResults} tool result(s) trimmed to the ${toolResultBudgetText()} budget by design`);
+  if (!parts.length && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${kb(d.largestToolResult.bytes)}`);
+  return `Context: pressure noted (${parts.join(", ")}) \u2014 no turn was cut short by it. The working transcript has a ${HISTORY_TOKEN_BUDGET3.toLocaleString("en-US")}-token budget.`;
+}
+function healthyVerdict(d) {
+  const recovered = d.recoveredFailures ?? 0;
+  const pressure = d.contextPressureOnly ? " Context pressure was observed without a turn being cut short." : "";
+  const failure = recovered > 0 ? `Completed \u2014 ${recovered} failed step(s) recovered. No unrecovered failure was recorded.` : "No failure signal was recorded.";
+  return failure + pressure;
+}
+function verdictText(d) {
+  const evermindAnswers = d.memoryAnswers?.filter((m) => m.source === "evermind") ?? [];
+  switch (d.likelyCause) {
+    case "run-in-progress":
+      return 'Run in progress \u2014 verdict pending. The capture was taken while the run was still executing, so no cause is named and no "nothing was changed" claim is made; copy the report again once the run settles.';
+    case "workspace-parked":
+      return 'WORKSPACE PARKED \u2014 the workspace this chat selected could not be acted in (re-scoping the token to it failed), so identity, the tool catalog and the policy gates were refused before they were sent and the run never reached a model. This is not a model, tool or connection fault: read the "Workspace tenant (selected)" line and the Signals entry in the Chat diagnostics block for the reason and the remedy. Switching models changes nothing.';
+    case "memory-answered":
+      return `ANSWERED FROM MEMORY \u2014 no model ran this turn. The reply was served by the memory-first short-circuit (${(d.memoryAnswers ?? []).map((m) => m.source === "evermind" ? `the project Evermind SSM${m.projectId != null ? ` of project #${m.projectId}` : ""}${m.version != null ? ` v${m.version}` : ""}` : m.source === "symbol-index" ? "the workspace symbol index" : m.source === "deterministic" ? `the deterministic workspace action ${m.actionId ?? ""}`.trim() : "the Q&A cache").join(", ")}), so zero turns, zero tokens and zero tool calls is EXPECTED, not a fault. ${evermindAnswers.length ? "The Evermind SSM cannot call tools and answers only from what it has learned, so it can neither fetch live data nor do work \u2014 if the reply was wrong, garbled or stale, that is the cause. Turn Memory off for this chat, or disable inference on that head." : (d.memoryAnswers ?? []).every((m) => m.source === "symbol-index") ? 'The request was only "where is X defined?" and the symbol index resolved every name, so the definitions were listed without a model; ask for anything more to reach the model.' : (d.memoryAnswers ?? []).every((m) => m.source === "symbol-index" || m.source === "deterministic") ? "A deterministic workspace action (the PreFetch gate) settled the request without a model; ask for anything more to reach the model." : "The reply is a replay of an earlier answer to the same question; ask a differently-worded question to reach the model."} Switching models changes nothing here.`;
+    case "provider-failure":
+      return d.providerFailure ? providerFailureVerdict(d.providerFailure) : "PROVIDER FAILURE \u2014 the run's last completion failed and was not recovered.";
+    case "spec-validation-incomplete":
+      return "PRD validation ended with unverified acceptance requirements.";
+    case "spec-check-failed":
+      return "One or more PRD acceptance checks exited with a failure.";
+    case "no-tools-advertised":
+      return 'NO TOOLS ADVERTISED \u2014 at least one turn was handed ZERO tool definitions, so it could not have emitted a call whatever it wanted to do. This is a catalog/config failure on our side, not a model fault: the gateway MCP catalog (`/llm/v1/mcp/tools`) failed to load, or no actions were registered for this surface. See the "Tools available to the model" line in the Chat diagnostics block for the fetch error. Switching models will not help.';
+    case "tool-not-advertised":
+      return `TOOL NOT ADVERTISED \u2014 a turn wrote out ${d.narratedUnadvertisedTools.map((n) => `\`${n}\``).join(", ")} as prose while that tool was NOT among the ones it was offered that turn. No model can emit a call for a function it was never given, so this is OUR per-turn tool selection dropping a tool the prompt asked for \u2014 not a model that "won't call tools". Fix the selection (pin the tool, or name it in the system prompt so it is force-included) rather than switching models.`;
+    case "tool-calls-not-emitted":
+      return 'TOOL CALLS NOT EMITTED \u2014 a turn NARRATED a tool call in prose ("I\'ll call the tool\u2026", a bare `builtin_\u2026` name) but the run recorded ZERO tool steps, so nothing executed and the answer never got its data. The tools WERE advertised and the agent loop only runs structured `tool_calls`, so this is a model/provider fault: the model is describing calls instead of emitting them. Try a different model.';
+    case "answered-in-prose":
+      return "ANSWERED IN PROSE \u2014 at least one turn was handed tool definitions but replied with text and ZERO tool calls, so nothing ran. The tools were advertised; the model described the work instead of doing it. This is a model/provider fault: try a different model, or pin one that emits structured calls.";
+    case "no-progress":
+      return (d.progress && runProgressVerdict(d.progress)) ?? "NO PROGRESS \u2014 the run repeated work without advancing.";
+    case "stopped":
+      return "The latest run stopped before normal settlement.";
+    case "unanswered-question":
+      return "The latest run ended without answering the question.";
+    case "run-findings":
+      return `The trace recorded these findings: ${d.findingKinds?.join(", ")}.`;
+    case "context-exhaustion":
+      return `Likely CONTEXT EXHAUSTION (case A) \u2014 ${contextEvidence(d)}.`;
+    case "model-degradation":
+      return "Likely MODEL DEGRADATION (case B) \u2014 an Evermind/SSM turn returned empty while tokens stayed low.";
+    case "app-errors-unresolved":
+      return `APP STILL BROKEN \u2014 every tool call succeeded, but the run's last diagnostics read still reported ${d.unresolvedAppFailures} build/runtime failure(s) in the app it was working on. The tools are fine; the app is not. Read that diagnostics result in the trace below for the error \u2014 if it points into a package CDN or the preview runtime rather than the project's own files, the fault is the platform's, and rewriting project files will not fix it.`;
+    case "work-filed-not-staffed":
+      return workFiledNotStaffedVerdict(d.staffing);
+    case "healthy":
+      return healthyVerdict(d);
+    case "inconclusive":
+      return "Inconclusive \u2014 not enough signal to separate context exhaustion from model degradation.";
+    default: {
+      const unhandled = d.likelyCause;
+      return `Unrecognised verdict: ${String(unhandled)}`;
+    }
   }
+}
+function formatBrainDiagnostics(d) {
+  const lines = ["--- Diagnostics ---", `Likely cause: ${verdictText(d)}`];
+  if (d.specValidation) {
+    const { completed, failed: failed5, pending, unverified } = d.specValidation;
+    lines.push(completed === 0 ? `PRD validation is unverified. No check completed. Background jobs still pending at settlement: ${pending}.` : `PRD validation recorded ${completed} completed check(s), including ${failed5} with a failing exit. Background jobs still pending at settlement: ${pending}.`);
+    if (unverified > 0) lines.push(`Declared acceptance checks still unverified: ${unverified}.`);
+  }
+  const scope = d.turnCoveragePartial ? " (this session)" : "";
+  lines.push(`Turns${scope}: ${d.turns} \xB7 Tool calls: ${d.toolCalls} \xB7 Errors: ${d.errors}${d.recoveredFailures ? ` (${d.recoveredFailures} recovered)` : ""}${d.loopExhausted ? " \xB7 LOOP EXHAUSTED" : ""}`);
+  if (d.tokensMeasured) {
+    lines.push(
+      `Tokens${scope}: prompt peak ${d.promptTokenPeak.toLocaleString()} \xB7 last-turn prompt ${d.lastPromptTokens.toLocaleString()} \xB7 completion total ${d.completionTokenTotal.toLocaleString()}`
+    );
+  } else {
+    lines.push("Tokens: not reported by the gateway for this run.");
+  }
+  if (d.turnCoveragePartial) {
+    lines.push(
+      "Coverage: tool steps were recovered from this chat's durable history, but its earlier TURNS predate durable turn records \u2014 so the turn and token counts above describe only the current session, not the whole conversation. Send a new turn to capture a fully-measured run."
+    );
+  }
+  lines.push(
+    `Tool results: ${kb(d.toolResultBytes)} total${d.largestToolResult ? ` \xB7 largest ${d.largestToolResult.label} (${kb(d.largestToolResult.bytes)})` : ""}${d.truncatedToolResults ? ` \xB7 ${d.truncatedToolResults} trimmed to the ${toolResultBudgetText()} per-result budget (by design)` : ""}${d.pagedReadWindows ? ` \xB7 ${d.pagedReadWindows} read_file window(s) paged (continued by offset, not lost)` : ""}`
+  );
+  const pressure = contextPressureLine(d);
+  if (pressure) lines.push(pressure);
+  lines.push(...d.progress ? formatRunProgress(d.progress, { running: d.running }) : []);
+  if (d.memoryUsage) lines.push(formatMemoryUsage(d.memoryUsage));
+  lines.push(...d.staffing ? formatStaffingSummary(d.staffing, { sessionWork: d.sessionWork }) : []);
+  if (d.errorSteps?.length) {
+    for (const e of d.errorSteps) {
+      lines.push(
+        `Failed step: ${e.label}${e.model ? ` on ${e.model}` : ""}${e.recovered ? " (recovered by a later successful retry)" : ""} \u2014 ${e.message}` + (e.requiredRole || e.callerRole ? ` \u2014 requires ${e.requiredRole ?? "unknown"}, caller is ${e.callerRole ?? "unknown"}${e.remediation ? `; ${e.remediation}` : ""}` : "")
+      );
+      if (e.failure) lines.push(`  ${describeStreamFailure(e.failure)}`);
+    }
+    if (d.errors > d.errorSteps.length) lines.push(`(+${d.errors - d.errorSteps.length} earlier failure(s) not listed)`);
+  }
+  if (d.advertisedToolsLastTurn != null) {
+    const range = d.advertisedToolsMin != null && d.advertisedToolsMin !== d.advertisedToolsLastTurn ? `${d.advertisedToolsMin}\u2013${d.advertisedToolsLastTurn}` : `${d.advertisedToolsLastTurn}`;
+    lines.push(
+      `Tools advertised per turn: ${range}${d.catalogTools ? ` (of ${d.catalogTools} in the catalog)` : ""}${d.advertisedToolsMin === 0 ? " \xB7 \u26A0 a turn was offered NONE" : ""}`
+    );
+  } else {
+    lines.push("Tools advertised per turn: not recorded (this run predates per-turn tool accounting).");
+  }
+  if (d.narratedUnadvertisedTools.length) {
+    lines.push(`Narrated but never advertised: ${d.narratedUnadvertisedTools.join(", ")} \u2014 the model was told to call a tool it was not given.`);
+  }
+  if (d.stallRecoveries > 0 || d.modelFailovers > 0 || d.stallUnrecovered) {
+    lines.push(
+      `Stall handling: ${d.stallRecoveries} re-prompt(s) \xB7 ${d.modelFailovers} model failover(s)${d.stallUnrecovered ? " \xB7 GAVE UP (the stall survived every attempt)" : d.stallRecovered ? " \xB7 recovered" : " \xB7 NOT recovered (no tool ran after the last re-prompt \u2014 the run ended on a turn the stall detector accepted as an answer)"}`
+    );
+  }
+  if (d.streamRetries?.length) {
+    lines.push(`Stream retries: ${d.streamRetries.length} \u2014 ${d.streamRetries.join(", ")} broke mid-turn and the turn was retried on another model (one retry per turn).`);
+  }
+  lines.push(...formatModelScorecard(d.modelScores ?? []));
+  lines.push(...formatRoutingByRole(d.routing));
+  lines.push(...formatModelTurnLog(d.modelTurns ?? []));
+  if (d.downgradeEvents > 0) lines.push(`Model downgrades: ${d.downgradeEvents} turn(s) answered by a different model than requested (gateway failover).`);
+  if (d.emptyOrLengthFinishes > 0) lines.push(`Degenerate turns: ${d.emptyOrLengthFinishes} ended on \`length\` or returned empty text.`);
+  if (d.evermindUsed.length) lines.push(`Evermind/SSM answered: ${d.evermindUsed.join(", ")}`);
+  if (d.memoryAnswers?.length) {
+    lines.push(
+      `Answered from memory (LLM skipped): ${d.memoryAnswers.length} turn(s) \u2014 ` + d.memoryAnswers.map((m) => m.source === "evermind" ? `Evermind SSM${m.projectId != null ? ` (project #${m.projectId}` : ""}${m.version != null ? `${m.projectId != null ? ", " : " ("}v${m.version}` : ""}${m.projectId != null || m.version != null ? ")" : ""}` : m.source === "symbol-index" ? "symbol index" : m.source === "deterministic" ? `workspace action ${m.actionId ?? ""}`.trim() : "Q&A cache").join(", ")
+    );
+  }
+  if (d.workflow) lines.push(...formatWorkflowDiagnostics(d.workflow));
+  return lines;
+}
+
+// src/modelReply.ts
+import { isConsolidationMarker } from "@seanhogg/builderforce-memory/working";
+
+// src/chatActivity.ts
+var PHASES = ["started", "completed", "failed", "paused", "resumed", "cancelled"];
+function isPhase(v) {
+  return typeof v === "string" && PHASES.includes(v);
+}
+function str4(v) {
+  return typeof v === "string" && v.trim() ? v : void 0;
+}
+function parseChatActivity(msg) {
+  if (!msg.metadata) return null;
+  let meta;
+  try {
+    const parsed = JSON.parse(msg.metadata);
+    if (!parsed || typeof parsed !== "object") return null;
+    meta = parsed;
+  } catch {
+    return null;
+  }
+  const ticketKind = str4(meta.ticketKind) ?? "task";
+  const ticketRef = str4(meta.ticketRef) ?? "";
+  const agentName = str4(meta.agentName) ?? str4(meta.agentRef) ?? "";
+  if (meta.runMilestone != null && isPhase(meta.phase)) {
+    return {
+      kind: "milestone",
+      phase: meta.phase,
+      agentName,
+      ticketKind,
+      ticketRef,
+      executionId: typeof meta.executionId === "number" ? meta.executionId : null,
+      ...str4(meta.toStatus) ? { toStatus: str4(meta.toStatus) } : {},
+      ...str4(meta.note) ? { note: str4(meta.note) } : {},
+      ...str4(meta.question) ? { question: str4(meta.question) } : {}
+    };
+  }
+  if (meta.agentDispatch === true) {
+    return { kind: "dispatch", agentName, ticketKind, ticketRef };
+  }
+  return null;
+}
+function isActivityMessage(msg) {
+  return parseChatActivity(msg) !== null;
+}
+function activityMessageCount(messages) {
+  let n = 0;
+  for (const m of messages) if (isActivityMessage(m)) n += 1;
   return n;
 }
-function sessionShippedInTrace(events) {
-  const lastWrite = events.reduce((index, event, i) => event.category === "tool" && !event.isError && !isFailedToolResult(event.result) && (isCodeChangeTool(event.label) || event.label === "git_commit") ? i : index, -1);
-  return shippedToBaseBranch(events.slice(lastWrite + 1)) ? 1 : 0;
+var DEFAULT_CHAT_ACTIVITY_LABELS = {
+  milestoneStarted: "{agent} started working on {kind} #{ref}",
+  milestoneCompleted: "{agent} finished {kind} #{ref}",
+  milestoneCompletedWithLane: "{agent} finished {kind} #{ref} \u2014 moved to {lane}",
+  milestoneFailed: "{agent}\u2019s run on {kind} #{ref} failed",
+  milestonePaused: "{agent} paused on {kind} #{ref} \u2014 waiting on a human answer",
+  milestonePausedWithQuestion: "{agent} paused on {kind} #{ref} \u2014 needs an answer: {question}",
+  milestoneResumed: "{agent} resumed work on {kind} #{ref}",
+  milestoneCancelled: "{agent}\u2019s run on {kind} #{ref} was cancelled",
+  agentDispatched: "{agent} was assigned to {kind} #{ref}"
+};
+function activityIcon(activity) {
+  if (activity.kind === "dispatch") return "\u{1F464}";
+  switch (activity.phase) {
+    case "started":
+      return "\u25B6";
+    case "completed":
+      return "\u2713";
+    case "failed":
+      return "!";
+    case "paused":
+      return "?";
+    case "resumed":
+      return "\u25B6";
+    case "cancelled":
+      return "\u25A0";
+    default:
+      return "\u2022";
+  }
 }
-var DISPATCH_TOOL = /chats[._](dispatch_agent|execute_as_agent)|kanban[._](coordinate|materialize_work_items|assess_resource|assign_participant)|executions[._]submit|run[._-]?now/i;
-function isDispatchTool(label) {
-  return DISPATCH_TOOL.test(label);
+function activityTone(activity) {
+  if (activity.kind === "dispatch") return "neutral";
+  if (activity.phase === "completed") return "good";
+  if (activity.phase === "failed") return "bad";
+  if (activity.phase === "paused") return "waiting";
+  return "neutral";
 }
-var MAX_REFUSAL_CHARS = 180;
-function didDispatch(ev) {
-  if (ev.isError || isFailedToolResult(ev.result)) return false;
-  const r = toolResultRecord(ev.result);
-  if (!r) return true;
-  const autoRun = r.autoRun && typeof r.autoRun === "object" ? r.autoRun : null;
-  if (autoRun && typeof autoRun.dispatched === "boolean") return autoRun.dispatched;
-  if (typeof r.dispatched === "boolean") return r.dispatched;
-  return true;
+function fill(template, values) {
+  return template.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? "");
 }
-function refusalMessage(ev) {
-  const r = toolResultRecord(ev.result);
-  const raw = r && typeof r.error === "string" && r.error || r && typeof r.detail === "string" && r.detail || (r && r.autoRun && typeof r.autoRun === "object" && typeof r.autoRun.detail === "string" ? String(r.autoRun.detail) : "") || (typeof ev.result === "string" ? ev.result : "") || (r ? JSON.stringify(r) : "") || "no reason given";
-  const flat = String(raw).replace(/\s+/g, " ").trim();
-  return flat.length > MAX_REFUSAL_CHARS ? `${flat.slice(0, MAX_REFUSAL_CHARS)}\u2026` : flat || "no reason given";
+function chatActivityText(activity, labels) {
+  const base = { agent: activity.agentName, kind: activity.ticketKind, ref: activity.ticketRef };
+  if (activity.kind === "dispatch") return fill(labels.agentDispatched, base);
+  switch (activity.phase) {
+    case "started":
+      return fill(labels.milestoneStarted, base);
+    case "completed":
+      return activity.toStatus ? fill(labels.milestoneCompletedWithLane, { ...base, lane: activity.toStatus }) : fill(labels.milestoneCompleted, base);
+    case "failed":
+      return fill(labels.milestoneFailed, base);
+    case "paused":
+      return activity.question ? fill(labels.milestonePausedWithQuestion, { ...base, question: activity.question }) : fill(labels.milestonePaused, base);
+    case "resumed":
+      return fill(labels.milestoneResumed, base);
+    case "cancelled":
+      return fill(labels.milestoneCancelled, base);
+    default:
+      return "";
+  }
 }
-function asAgentOf(args) {
-  const a = args && typeof args === "object" ? args : null;
-  const v = a?.as_agent;
-  return typeof v === "string" ? v.trim() : "";
+
+// src/modelReply.ts
+function isModelReply(m) {
+  return m.role === "assistant" && !isStepMessage(m) && !isConsolidationMarker(m) && !isActivityMessage(m) && !isStoppedBeforeStart(m) && !isComposerCommandMessage(m);
 }
-function staffingSummaryInTrace(events) {
-  let ticketsCreated = 0;
-  let filedLocally = 0;
-  let dispatchAttempts = 0;
-  let dispatched = 0;
-  const dispatchRefusals = [];
-  const personaSubagents = [];
+
+// src/brainClaimDetectors.ts
+var FILE_WRITE_TOOL = /(attachments|files?|project_files)[._](write|save|update)/i;
+function isFileWriteTool(label) {
+  return isCodeChangeTool(label) || FILE_WRITE_TOOL.test(label);
+}
+var UNBACKED_WRITE_CLAIM_NOTICE = "\u26A0 UNBACKED WRITE CLAIM \u2014 an assistant turn claimed it saved/updated a file, but no file-write tool (write_file / edit_file / attachments.write / project_files.save) succeeded in this run. The file was NOT modified.";
+var UNBACKED_TICKET_CLAIM_NOTICE = "\u26A0 UNBACKED TICKET CLAIM \u2014 an assistant turn claimed it created/filed/linked a ticket or gap, but no create/link tool (tasks.create / chats.link_ticket / tickets.from_delta) succeeded in this run. Nothing was filed or linked to the chat.";
+var FILE_SAVE_CLAIM = /\b(saved|updated|wrote|written|edited|persisted|added)\b[^.!?\n]*\b(file|attachment|roadmap|document|upload|\.md|\.csv|\.txt|\.json)\b/i;
+var TICKET_CLAIM = /\b(created|filed|opened|logged|added|linked|tracked)\b[^.!?\n]*\b(ticket|task|gap|epic|issue|objective|bug|card|board)\b/i;
+function detectUnbackedWriteClaim(events, messages) {
+  const wroteOk = events.some(
+    (e) => e.category === "tool" && isFileWriteTool(e.label) && !e.isError && !isFailedToolResult(e.result)
+  );
+  if (wroteOk) return false;
+  return messages.some((m) => isModelReply(m) && typeof m.content === "string" && FILE_SAVE_CLAIM.test(m.content));
+}
+function detectUnbackedTicketClaim(events, messages) {
+  const filedOk = events.some(
+    (e) => e.category === "tool" && isTicketWriteTool(e.label) && !e.isError && !isFailedToolResult(e.result)
+  );
+  if (filedOk) return false;
+  return messages.some((m) => isModelReply(m) && typeof m.content === "string" && TICKET_CLAIM.test(m.content));
+}
+function detectAnnouncedButUnmadeToolCall(events, messages) {
+  if (events.some((e) => e.category === "tool")) return false;
+  return messages.some(
+    (m) => isModelReply(m) && typeof m.content === "string" && announcesUntakenAction(m.content)
+  );
+}
+
+// src/brainTraceReaders.ts
+var LOOP_STEP = {
+  recovery: "loop.recover_announced_tool_call",
+  failover: "loop.model_failover",
+  unrecovered: "loop.stall_unrecovered"
+};
+function stallRecoveriesInTrace(events) {
+  return events.filter((e) => e.label === LOOP_STEP.recovery).length;
+}
+function modelFailoversInTrace(events) {
+  return events.reduce((count2, event) => {
+    if (event.label === LOOP_STEP.failover) return count2 + 1;
+    if (event.label !== "llm.complete") return count2;
+    const value = event.args?.failovers;
+    return count2 + (typeof value === "string" ? value.split(FAILOVER_SEPARATOR).filter((part) => part.trim()).length : 0);
+  }, 0);
+}
+function stallUnrecoveredInTrace(events) {
+  return events.some((e) => e.label === LOOP_STEP.unrecovered);
+}
+function stallRecoveredInTrace(events) {
+  let lastRecovery = -1;
+  events.forEach((e, i) => {
+    if (e.label === LOOP_STEP.recovery) lastRecovery = i;
+  });
+  return lastRecovery >= 0 && events.slice(lastRecovery + 1).some((e) => e.category === "tool");
+}
+function streamRetriesInTrace(events) {
+  return events.filter((e) => e.label === "llm.stream_interrupted").map((e) => {
+    const model = e.args?.model;
+    return typeof model === "string" && model ? model : "unknown model";
+  });
+}
+function narratedUnadvertisedInTrace(events) {
+  const seen = [];
   for (const ev of events) {
-    if (ev.category !== "tool") continue;
-    if (isTicketWriteTool(ev.label) && !ev.isError && !isFailedToolResult(ev.result)) {
-      ticketsCreated += 1;
-      if (isLocalTicketCreateLabel(ev.label)) filedLocally += 1;
-    }
-    if (isDispatchTool(ev.label)) {
-      dispatchAttempts += 1;
-      if (didDispatch(ev)) dispatched += 1;
-      else dispatchRefusals.push({ label: ev.label, message: refusalMessage(ev) });
-    }
-    if (ev.label === "spawn_agent") {
-      const agent = asAgentOf(ev.args);
-      if (!agent) continue;
-      const args = ev.args;
-      const result = toolResultRecord(ev.result);
-      const label = typeof args?.label === "string" && args.label.trim() || typeof result?.label === "string" && result.label.trim() || (typeof args?.task === "string" ? args.task.trim().slice(0, 60) : "") || "delegated work";
-      personaSubagents.push({
-        agent,
-        label,
-        ok: !ev.isError && !isFailedToolResult(ev.result) && result?.ok !== false
-      });
+    const raw = ev.args?.narratedUnadvertised;
+    if (!Array.isArray(raw)) continue;
+    for (const n of raw) {
+      if (typeof n === "string" && n && !seen.includes(n)) seen.push(n);
     }
   }
-  const verdict = dispatched > 0 || personaSubagents.some((p) => p.ok) ? "staffed" : dispatchRefusals.length > 0 ? "staffing-refused" : ticketsCreated > 0 && filedLocally === ticketsCreated ? "filed-locally" : ticketsCreated > 0 ? sessionWorkInTrace(events) > 0 ? "self-served" : "filed-not-staffed" : "no-work-filed";
-  return { ticketsCreated, filedLocally, dispatchAttempts, dispatched, dispatchRefusals, personaSubagents, verdict };
+  return seen;
 }
-function formatDispatchRefusals(refusals) {
-  const counts = /* @__PURE__ */ new Map();
-  for (const r of refusals) counts.set(r.message, (counts.get(r.message) ?? 0) + 1);
-  return [...counts.entries()].map(([msg, n]) => n > 1 ? `${msg} \xD7${n}` : msg).join("; ");
+function answeredInProseInTrace(events) {
+  return events.some(
+    (ev) => ev.args?.answeredInProse === true
+  );
 }
-function workFiledNotStaffedVerdict(s) {
-  const refused = s.dispatchRefusals.length ? ` (${s.dispatchRefusals.length} refused: ${formatDispatchRefusals(s.dispatchRefusals)})` : "";
-  return `Likely WORK FILED BUT NOT STAFFED \u2014 ${s.ticketsCreated} ticket(s) created, ${s.dispatched} dispatched${refused}. Nobody is running the work.`;
+var SYMBOL_ANSWER_ACTION = "symbols.where-defined";
+function memoryAnswersInTrace(events) {
+  const out = [];
+  for (const ev of events) {
+    if (ev.category !== "recall") continue;
+    const r = ev.result;
+    const prefetched = r?.route === "answer";
+    if (!prefetched && ev.label !== "evermind.answer" && ev.label !== "memory.answer" && ev.label !== "symbols.answer") continue;
+    if (r?.skippedLlm !== true) continue;
+    const symbolIndex = r.source === "symbol-index" || r.source === SYMBOL_ANSWER_ACTION;
+    out.push({
+      source: r.source === "evermind" ? "evermind" : symbolIndex ? "symbol-index" : prefetched ? "deterministic" : "qa-cache",
+      ...prefetched && !symbolIndex && typeof r.source === "string" ? { actionId: r.source } : {},
+      ...typeof r.version === "number" ? { version: r.version } : {},
+      ...typeof r.evermindProjectId === "number" ? { projectId: r.evermindProjectId } : {}
+    });
+  }
+  return out;
 }
-function formatStaffingSummary(s, opts) {
-  if (s.verdict === "no-work-filed" && s.dispatchAttempts === 0 && s.personaSubagents.length === 0) return [];
-  const refused = s.dispatchRefusals.length ? ` (${s.dispatchRefusals.length} refused: ${formatDispatchRefusals(s.dispatchRefusals)})` : "";
-  const work = opts?.sessionWork ?? 0;
-  const sessionDidIt = work > 0 && (s.verdict === "filed-not-staffed" || s.verdict === "staffing-refused" || s.verdict === "self-served");
-  const tail = sessionDidIt ? ` \u2014 the session performed local work (${work} successful edit, commit, or push calls)` : s.verdict === "self-served" ? " \u2014 self-served: the session itself changed the code; a cloud dispatch was not required" : s.verdict === "filed-not-staffed" ? " \u2014 the work was filed but nobody is running it" : s.verdict === "filed-locally" ? " \u2014 filed on this device; the work runs here, by the session and its local sub-agents, and the tickets sync to the account when sync is on" : s.verdict === "staffing-refused" ? " \u2014 every attempt to staff the work was refused, so nobody is running it" : "";
-  const lines = [
-    `Staffing: ${s.ticketsCreated} ticket(s) filed \xB7 ${s.dispatched} dispatched${refused} \xB7 ${s.personaSubagents.length} persona sub-agent(s)${tail}`
-  ];
-  if (s.personaSubagents.length) {
-    lines.push(
-      `Persona sub-agents: ${s.personaSubagents.map((p) => `${p.agent} \u2014 ${p.label}${p.ok ? "" : " (no answer)"}`).join("; ")}`
-    );
+function isEvermindModel(model) {
+  return /(^|\/)evermind\b|^project_evermind:|^tenant_model:/i.test(model);
+}
+function modelsUsedInTrace(events) {
+  const seen = [];
+  for (const ev of events) {
+    if (ev.category !== "llm" && ev.category !== "error" && ev.label !== STOPPED_TURN_STEP) continue;
+    const m = ev.args?.model;
+    if (typeof m === "string" && m && m !== "default" && !seen.includes(m)) seen.push(m);
+  }
+  return seen;
+}
+function accountUsedInTrace(events) {
+  let account;
+  for (const ev of events) {
+    if (ev.category !== "llm") continue;
+    const a = ev.args?.account;
+    if (typeof a === "string" && a) account = a;
+  }
+  return account;
+}
+function byoUnresolvedInTrace(events) {
+  const seen = [];
+  for (const ev of events) {
+    if (ev.category !== "llm") continue;
+    const raw = ev.args?.byoUnresolved;
+    if (typeof raw !== "string" || !raw) continue;
+    for (const p of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
+      if (!seen.includes(p)) seen.push(p);
+    }
+  }
+  return seen;
+}
+function unresolvedAppFailuresInTrace(events) {
+  let last = 0;
+  for (const ev of events) {
+    if (ev.category !== "tool" || ev.isError) continue;
+    const r = ev.result;
+    if (!r || typeof r !== "object" || Array.isArray(r)) continue;
+    const o = r;
+    if (typeof o.failures !== "number") continue;
+    if (o.failures > 0 && typeof o.report !== "string") continue;
+    last = o.failures;
+  }
+  return last;
+}
+var MEMORY_READ_TOOLS = /* @__PURE__ */ new Set(["recall_facts", "builtin_recall_facts"]);
+function memoryUsageInTrace(events) {
+  const out = {
+    evermindRecalls: 0,
+    evermindItems: 0,
+    evermindPromptTokens: 0,
+    learnSteps: 0,
+    reconcileSteps: 0,
+    factsRead: 0,
+    factsWritten: 0
+  };
+  for (const ev of events) {
+    if (ev.category === "recall" && ev.label === "evermind.recall") {
+      out.evermindRecalls += 1;
+      const result = ev.result;
+      if (result && typeof result === "object") {
+        const count2 = result.count;
+        if (typeof count2 === "number") out.evermindItems += count2;
+        const tokens = result.blockTokens;
+        if (typeof tokens === "number") out.evermindPromptTokens += tokens;
+      }
+    } else if (ev.category === "learn") {
+      out.learnSteps += 1;
+    } else if (ev.category === "reconcile") {
+      out.reconcileSteps += 1;
+    } else if (ev.category === "tool" && !ev.isError && !isFailedToolResult(ev.result)) {
+      if (MEMORY_READ_TOOLS.has(ev.label)) out.factsRead += 1;
+      if (REMEMBER_FACT_TOOLS.has(ev.label)) out.factsWritten += 1;
+    }
+  }
+  return out;
+}
+function formatMemoryUsage(m) {
+  const used = m.evermindRecalls + m.learnSteps + m.reconcileSteps + m.factsRead + m.factsWritten;
+  if (used === 0) {
+    return "BuilderForce memory: none recorded in this run \u2014 no Evermind recall step, no learn/reconcile, no recall_facts/remember_fact. A recall the loop did not trace is indistinguishable from one that never ran.";
+  }
+  const tok = m.evermindPromptTokens > 0 ? `, ~${m.evermindPromptTokens.toLocaleString("en-US")} prompt tok` : "";
+  return `BuilderForce memory: Evermind recalls ${m.evermindRecalls} (${m.evermindItems} item(s)${tok}) \xB7 learn steps ${m.learnSteps} \xB7 reconcile ${m.reconcileSteps} \xB7 project-fact reads ${m.factsRead} \xB7 project-fact writes ${m.factsWritten}`;
+}
+
+// src/brainProvenance.ts
+function parseByoUnresolved(entries) {
+  return entries.map((e) => {
+    const i = e.indexOf(":");
+    return i === -1 ? { provider: e, reason: "" } : { provider: e.slice(0, i), reason: e.slice(i + 1) };
+  });
+}
+function byoReasonHint(reason) {
+  switch (reason) {
+    case "revoked":
+      return "its token was revoked or expired \u2014 reconnect it in the web app under Settings \u25B8 API Keys";
+    case "expired":
+      return "its token expired and the refresh failed (often transient) \u2014 retry, or reconnect it under Settings \u25B8 API Keys";
+    case "undecryptable":
+      return "its stored credential could not be read \u2014 re-enter it under Settings \u25B8 API Keys";
+    case "unsupported-auth":
+      return "it is stored as a subscription (OAuth) but this provider only supports an API key \u2014 re-connect it with an API key under Settings \u25B8 API Keys";
+    case "other-workspace":
+      return "you connected this account in a DIFFERENT workspace \u2014 switch to that workspace, or connect it in this one under Settings \u25B8 API Keys";
+    default:
+      return "it could not be used this run \u2014 reconnect it under Settings \u25B8 API Keys";
+  }
+}
+function byoUnresolvedSummary(entry) {
+  return `${entry.provider}${entry.reason ? ` (${entry.reason})` : ""}: ${byoReasonHint(entry.reason)}`;
+}
+function accountLabel(account) {
+  return account === "own" ? "the tenant's own connected account" : account === "shared_byo_unused" ? "the shared model pool (a connected account existed but was NOT used)" : account === "shared" ? "the shared model pool" : account;
+}
+function formatBrainProvenance(events, opts = {}) {
+  const lines = [];
+  if (opts.surface) lines.push(`Surface: ${opts.surface}`);
+  lines.push(`Configured model: ${opts.configuredModel || "(gateway auto-select)"}`);
+  const used = modelsUsedInTrace(events);
+  if (used.length) lines.push(`Models used: ${used.join(", ")}`);
+  const evermind = used.filter(isEvermindModel);
+  if (evermind.length) lines.push(`Evermind: yes \u2014 ${evermind.join(", ")}`);
+  const account = accountUsedInTrace(events);
+  if (account) lines.push(`Account: ${accountLabel(account)}`);
+  const byoUnresolved = parseByoUnresolved(byoUnresolvedInTrace(events));
+  if (byoUnresolved.length) {
+    lines.push("\u26A0 CONNECTED ACCOUNT NOT USED \u2014 a connected account existed but the run fell back to the shared pool instead of your own model:");
+    for (const e of byoUnresolved) lines.push(`  \u2022 ${byoUnresolvedSummary(e)}`);
   }
   return lines;
 }
@@ -22213,441 +22707,11 @@ function detectRunFindings(events, messages = [], identity = {}) {
   };
 }
 
-// src/toolResultBudget.ts
-var MAX_TOOL_RESULT_CHARS = DEFAULT_TOOL_OUTPUT_CHARS;
-var READ_FILE_RESULT_CHARS2 = READ_FILE_RESULT_CHARS;
-var READ_FILE_TOOL2 = READ_FILE_TOOL;
-function trimToolResult(tool, out, opts = {}) {
-  return shapeToolResult(tool, out, {
-    advisory: opts.advisory,
-    attachAdvisory: withAdvisory,
-    summarize: opts.summarize ?? isCostLeverOn(void 0, "c7_tool_output_policy", null),
-    ...opts.contextWindowTokens !== void 0 ? { contextWindowTokens: opts.contextWindowTokens } : {}
-  });
-}
-function requestedReadWindow2(out, start, end) {
-  return isReadFileResult(out) ? sliceReadFile(out, start, end) : out;
-}
-
-// src/providerFailureCause.ts
-var RETRY_LABELS = /* @__PURE__ */ new Set(["llm.stream_interrupted", "llm.transport_error", "loop.model_failover"]);
-var isFailedCompletion = (ev) => ev.label === "llm.complete" && (ev.isError === true || ev.category === "error");
-var argsOf3 = (ev) => ev.args && typeof ev.args === "object" ? ev.args : {};
-function providerFailureInTrace(events, messages = []) {
-  const slices = splitRuns(events, messages);
-  const run = slices[slices.length - 1]?.events ?? [];
-  const completions = run.map((ev, i) => ({ ev, i })).filter(({ ev }) => ev.label === "llm.complete");
-  const last = completions[completions.length - 1];
-  if (!last || !isFailedCompletion(last.ev)) return null;
-  const args = argsOf3(last.ev);
-  const failure = args.failure && typeof args.failure === "object" ? args.failure : void 0;
-  const previous = completions[completions.length - 2];
-  const since = run.slice(previous ? previous.i + 1 : 0, last.i);
-  const retried = since.some((ev) => RETRY_LABELS.has(ev.label));
-  const reprompted = since.some((ev) => ev.label.startsWith("loop.recover_"));
-  return {
-    model: typeof args.model === "string" && args.model ? args.model : "default",
-    message: typeof last.ev.result === "string" ? last.ev.result : String(last.ev.result ?? "unknown error"),
-    failoverTried: retried,
-    gateRepromptedNoTools: reprompted && failure?.toolCount === 0,
-    answerKept: run.slice(last.i + 1).some((ev) => ev.label === "loop.reprompt_failed_answer_kept")
-  };
-}
-function providerFailureVerdict(f) {
-  const failover = f.failoverTried ? "A failover to another model was tried and failed too." : "No failover to another model was tried.";
-  const gate = f.gateRepromptedNoTools ? " The request that failed came right after a delivery gate re-prompted the run: a delivery gate re-prompted a turn that offered no tools (the model was asked to act with nothing to act with)." : "";
-  const headline = f.answerKept ? `PROVIDER FAILURE on the re-prompt \u2014 the run kept the answer it had already given. The re-prompt's completion on ${f.model} failed (${f.message}) and was not recovered.` : `PROVIDER FAILURE \u2014 the run's last completion on ${f.model} failed (${f.message}) and was not recovered, and the run ended on the error.`;
-  return `${headline} ${failover}${gate} This is the provider's stream failing, not a tool the model was not offered: read the failed \`llm.complete\` step below.`;
-}
-
-// src/brainVerdict.ts
-import { HISTORY_TOKEN_BUDGET as HISTORY_TOKEN_BUDGET2 } from "@seanhogg/builderforce-memory/working";
-var CONTEXT_PROMPT_PEAK = Math.round(HISTORY_TOKEN_BUDGET2 * 1.5);
-var LARGE_LOSSY_RESULT_BYTES = 2e4;
-var VERDICT_RULES = [
-  ["run-in-progress", (s) => s.running],
-  ["workspace-parked", (s) => s.workspaceParked === true],
-  ["stopped", (s) => s.outcome === "stopped"],
-  ["memory-answered", (s) => s.memoryOnlyRun],
-  ["provider-failure", (s) => s.providerFailure],
-  ["spec-validation-incomplete", (s) => s.specValidationIncomplete === true],
-  ["spec-check-failed", (s) => s.specValidationFailed === true],
-  ["unanswered-question", (s) => s.outcome === "unanswered-question"],
-  ["no-tools-advertised", (s) => s.noToolsAdvertised],
-  ["tool-not-advertised", (s) => s.narratedUnadvertised],
-  ["tool-calls-not-emitted", (s) => s.announcedUnmadeToolCall],
-  ["answered-in-prose", (s) => s.answeredInProse],
-  ["no-progress", (s) => s.noProgress],
-  ["context-exhaustion", (s) => s.contextSignal && !s.degradationSignal],
-  ["model-degradation", (s) => s.degradationSignal && !s.contextSignal],
-  ["app-errors-unresolved", (s) => s.unresolvedAppFailures > 0],
-  ["work-filed-not-staffed", (s) => s.workFiledNotStaffed],
-  ["run-findings", (s) => (s.findingKinds?.length ?? 0) > 0],
-  ["healthy", (s) => s.healthy]
-];
-function decideLikelyCause(signals) {
-  return VERDICT_RULES.find(([, matches]) => matches(signals))?.[0] ?? "inconclusive";
-}
-var succeeded7 = (ev) => ev.category === "tool" && !ev.isError && !isFailedToolResult(ev.result);
-function recoveredFailuresInTrace(events) {
-  const lastOnTarget = /* @__PURE__ */ new Map();
-  for (const ev of events) if (ev.category === "tool") lastOnTarget.set(callTargetKey(ev), ev);
-  const recovered = /* @__PURE__ */ new Set();
-  for (const ev of events) {
-    if (!ev.isError || ev.category !== "tool") continue;
-    const last = lastOnTarget.get(callTargetKey(ev));
-    if (last && last !== ev && succeeded7(last)) recovered.add(ev);
-  }
-  return recovered;
-}
-function isHealthyRun(h) {
-  return h.errors === h.recoveredFailures && !h.loopExhausted && h.emptyOrLengthFinishes === 0 && !h.contextSignal && !h.announcedUnmadeToolCall && !h.answeredInProse && !h.noProgress && h.unresolvedAppFailures === 0 && h.didWork;
-}
-
-// src/brainDiagnosticsText.ts
-import { HISTORY_TOKEN_BUDGET as HISTORY_TOKEN_BUDGET3 } from "@seanhogg/builderforce-memory/working";
-var kb = formatBytes;
-function contextEvidence(d) {
-  const parts = [];
-  if (d.promptTokenPeak >= CONTEXT_PROMPT_PEAK) parts.push(`the prompt peaked at ${d.promptTokenPeak.toLocaleString("en-US")} tokens`);
-  if (d.truncatedToolResults > 0) parts.push(`${d.truncatedToolResults} tool result(s) were trimmed to the ${toolResultBudgetText()} tool-result budget (by design)`);
-  if (d.downgradeEvents > 0) parts.push(`${d.downgradeEvents} turn(s) were served by a smaller model than asked`);
-  if (parts.length === 0 && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${kb(d.largestToolResult.bytes)}`);
-  return parts.length ? parts.join("; ") : "context pressure without a single dominant signal";
-}
-function toolResultBudgetText() {
-  return `${Math.round(MAX_TOOL_RESULT_CHARS / 1e3)} KB`;
-}
-function contextPressureLine(d) {
-  if (!d.contextPressureOnly) return null;
-  const parts = [];
-  if (d.tokensMeasured && d.promptTokenPeak > 0) parts.push(`prompt peaked at ${d.promptTokenPeak.toLocaleString("en-US")} tokens`);
-  if (d.truncatedToolResults > 0) parts.push(`${d.truncatedToolResults} tool result(s) trimmed to the ${toolResultBudgetText()} budget by design`);
-  if (!parts.length && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${kb(d.largestToolResult.bytes)}`);
-  return `Context: pressure noted (${parts.join(", ")}) \u2014 no turn was cut short by it. The working transcript has a ${HISTORY_TOKEN_BUDGET3.toLocaleString("en-US")}-token budget.`;
-}
-function healthyVerdict(d) {
-  const recovered = d.recoveredFailures ?? 0;
-  const pressure = d.contextPressureOnly ? " Context pressure was observed without a turn being cut short." : "";
-  const failure = recovered > 0 ? `Completed \u2014 ${recovered} failed step(s) recovered. No unrecovered failure was recorded.` : "No failure signal was recorded.";
-  return failure + pressure;
-}
-function verdictText(d) {
-  const evermindAnswers = d.memoryAnswers?.filter((m) => m.source === "evermind") ?? [];
-  switch (d.likelyCause) {
-    case "run-in-progress":
-      return 'Run in progress \u2014 verdict pending. The capture was taken while the run was still executing, so no cause is named and no "nothing was changed" claim is made; copy the report again once the run settles.';
-    case "workspace-parked":
-      return 'WORKSPACE PARKED \u2014 the workspace this chat selected could not be acted in (re-scoping the token to it failed), so identity, the tool catalog and the policy gates were refused before they were sent and the run never reached a model. This is not a model, tool or connection fault: read the "Workspace tenant (selected)" line and the Signals entry in the Chat diagnostics block for the reason and the remedy. Switching models changes nothing.';
-    case "memory-answered":
-      return `ANSWERED FROM MEMORY \u2014 no model ran this turn. The reply was served by the memory-first short-circuit (${(d.memoryAnswers ?? []).map((m) => m.source === "evermind" ? `the project Evermind SSM${m.projectId != null ? ` of project #${m.projectId}` : ""}${m.version != null ? ` v${m.version}` : ""}` : m.source === "symbol-index" ? "the workspace symbol index" : m.source === "deterministic" ? `the deterministic workspace action ${m.actionId ?? ""}`.trim() : "the Q&A cache").join(", ")}), so zero turns, zero tokens and zero tool calls is EXPECTED, not a fault. ${evermindAnswers.length ? "The Evermind SSM cannot call tools and answers only from what it has learned, so it can neither fetch live data nor do work \u2014 if the reply was wrong, garbled or stale, that is the cause. Turn Memory off for this chat, or disable inference on that head." : (d.memoryAnswers ?? []).every((m) => m.source === "symbol-index") ? 'The request was only "where is X defined?" and the symbol index resolved every name, so the definitions were listed without a model; ask for anything more to reach the model.' : (d.memoryAnswers ?? []).every((m) => m.source === "symbol-index" || m.source === "deterministic") ? "A deterministic workspace action (the PreFetch gate) settled the request without a model; ask for anything more to reach the model." : "The reply is a replay of an earlier answer to the same question; ask a differently-worded question to reach the model."} Switching models changes nothing here.`;
-    case "provider-failure":
-      return d.providerFailure ? providerFailureVerdict(d.providerFailure) : "PROVIDER FAILURE \u2014 the run's last completion failed and was not recovered.";
-    case "spec-validation-incomplete":
-      return "PRD validation ended with unverified acceptance requirements.";
-    case "spec-check-failed":
-      return "One or more PRD acceptance checks exited with a failure.";
-    case "no-tools-advertised":
-      return 'NO TOOLS ADVERTISED \u2014 at least one turn was handed ZERO tool definitions, so it could not have emitted a call whatever it wanted to do. This is a catalog/config failure on our side, not a model fault: the gateway MCP catalog (`/llm/v1/mcp/tools`) failed to load, or no actions were registered for this surface. See the "Tools available to the model" line in the Chat diagnostics block for the fetch error. Switching models will not help.';
-    case "tool-not-advertised":
-      return `TOOL NOT ADVERTISED \u2014 a turn wrote out ${d.narratedUnadvertisedTools.map((n) => `\`${n}\``).join(", ")} as prose while that tool was NOT among the ones it was offered that turn. No model can emit a call for a function it was never given, so this is OUR per-turn tool selection dropping a tool the prompt asked for \u2014 not a model that "won't call tools". Fix the selection (pin the tool, or name it in the system prompt so it is force-included) rather than switching models.`;
-    case "tool-calls-not-emitted":
-      return 'TOOL CALLS NOT EMITTED \u2014 a turn NARRATED a tool call in prose ("I\'ll call the tool\u2026", a bare `builtin_\u2026` name) but the run recorded ZERO tool steps, so nothing executed and the answer never got its data. The tools WERE advertised and the agent loop only runs structured `tool_calls`, so this is a model/provider fault: the model is describing calls instead of emitting them. Try a different model.';
-    case "answered-in-prose":
-      return "ANSWERED IN PROSE \u2014 at least one turn was handed tool definitions but replied with text and ZERO tool calls, so nothing ran. The tools were advertised; the model described the work instead of doing it. This is a model/provider fault: try a different model, or pin one that emits structured calls.";
-    case "no-progress":
-      return (d.progress && runProgressVerdict(d.progress)) ?? "NO PROGRESS \u2014 the run repeated work without advancing.";
-    case "stopped":
-      return "The latest run stopped before normal settlement.";
-    case "unanswered-question":
-      return "The latest run ended without answering the question.";
-    case "run-findings":
-      return `The trace recorded these findings: ${d.findingKinds?.join(", ")}.`;
-    case "context-exhaustion":
-      return `Likely CONTEXT EXHAUSTION (case A) \u2014 ${contextEvidence(d)}.`;
-    case "model-degradation":
-      return "Likely MODEL DEGRADATION (case B) \u2014 an Evermind/SSM turn returned empty while tokens stayed low.";
-    case "app-errors-unresolved":
-      return `APP STILL BROKEN \u2014 every tool call succeeded, but the run's last diagnostics read still reported ${d.unresolvedAppFailures} build/runtime failure(s) in the app it was working on. The tools are fine; the app is not. Read that diagnostics result in the trace below for the error \u2014 if it points into a package CDN or the preview runtime rather than the project's own files, the fault is the platform's, and rewriting project files will not fix it.`;
-    case "work-filed-not-staffed":
-      return workFiledNotStaffedVerdict(d.staffing);
-    case "healthy":
-      return healthyVerdict(d);
-    case "inconclusive":
-      return "Inconclusive \u2014 not enough signal to separate context exhaustion from model degradation.";
-    default: {
-      const unhandled = d.likelyCause;
-      return `Unrecognised verdict: ${String(unhandled)}`;
-    }
-  }
-}
-function formatBrainDiagnostics(d) {
-  const lines = ["--- Diagnostics ---", `Likely cause: ${verdictText(d)}`];
-  if (d.specValidation) {
-    const { completed, failed: failed5, pending, unverified } = d.specValidation;
-    lines.push(completed === 0 ? `PRD validation is unverified. No check completed. Background jobs still pending at settlement: ${pending}.` : `PRD validation recorded ${completed} completed check(s), including ${failed5} with a failing exit. Background jobs still pending at settlement: ${pending}.`);
-    if (unverified > 0) lines.push(`Declared acceptance checks still unverified: ${unverified}.`);
-  }
-  const scope = d.turnCoveragePartial ? " (this session)" : "";
-  lines.push(`Turns${scope}: ${d.turns} \xB7 Tool calls: ${d.toolCalls} \xB7 Errors: ${d.errors}${d.recoveredFailures ? ` (${d.recoveredFailures} recovered)` : ""}${d.loopExhausted ? " \xB7 LOOP EXHAUSTED" : ""}`);
-  if (d.tokensMeasured) {
-    lines.push(
-      `Tokens${scope}: prompt peak ${d.promptTokenPeak.toLocaleString()} \xB7 last-turn prompt ${d.lastPromptTokens.toLocaleString()} \xB7 completion total ${d.completionTokenTotal.toLocaleString()}`
-    );
-  } else {
-    lines.push("Tokens: not reported by the gateway for this run.");
-  }
-  if (d.turnCoveragePartial) {
-    lines.push(
-      "Coverage: tool steps were recovered from this chat's durable history, but its earlier TURNS predate durable turn records \u2014 so the turn and token counts above describe only the current session, not the whole conversation. Send a new turn to capture a fully-measured run."
-    );
-  }
-  lines.push(
-    `Tool results: ${kb(d.toolResultBytes)} total${d.largestToolResult ? ` \xB7 largest ${d.largestToolResult.label} (${kb(d.largestToolResult.bytes)})` : ""}${d.truncatedToolResults ? ` \xB7 ${d.truncatedToolResults} trimmed to the ${toolResultBudgetText()} per-result budget (by design)` : ""}${d.pagedReadWindows ? ` \xB7 ${d.pagedReadWindows} read_file window(s) paged (continued by offset, not lost)` : ""}`
-  );
-  const pressure = contextPressureLine(d);
-  if (pressure) lines.push(pressure);
-  lines.push(...d.progress ? formatRunProgress(d.progress, { running: d.running }) : []);
-  if (d.memoryUsage) lines.push(formatMemoryUsage(d.memoryUsage));
-  lines.push(...d.staffing ? formatStaffingSummary(d.staffing, { sessionWork: d.sessionWork }) : []);
-  if (d.errorSteps?.length) {
-    for (const e of d.errorSteps) {
-      lines.push(
-        `Failed step: ${e.label}${e.model ? ` on ${e.model}` : ""}${e.recovered ? " (recovered by a later successful retry)" : ""} \u2014 ${e.message}` + (e.requiredRole || e.callerRole ? ` \u2014 requires ${e.requiredRole ?? "unknown"}, caller is ${e.callerRole ?? "unknown"}${e.remediation ? `; ${e.remediation}` : ""}` : "")
-      );
-      if (e.failure) lines.push(`  ${describeStreamFailure(e.failure)}`);
-    }
-    if (d.errors > d.errorSteps.length) lines.push(`(+${d.errors - d.errorSteps.length} earlier failure(s) not listed)`);
-  }
-  if (d.advertisedToolsLastTurn != null) {
-    const range = d.advertisedToolsMin != null && d.advertisedToolsMin !== d.advertisedToolsLastTurn ? `${d.advertisedToolsMin}\u2013${d.advertisedToolsLastTurn}` : `${d.advertisedToolsLastTurn}`;
-    lines.push(
-      `Tools advertised per turn: ${range}${d.catalogTools ? ` (of ${d.catalogTools} in the catalog)` : ""}${d.advertisedToolsMin === 0 ? " \xB7 \u26A0 a turn was offered NONE" : ""}`
-    );
-  } else {
-    lines.push("Tools advertised per turn: not recorded (this run predates per-turn tool accounting).");
-  }
-  if (d.narratedUnadvertisedTools.length) {
-    lines.push(`Narrated but never advertised: ${d.narratedUnadvertisedTools.join(", ")} \u2014 the model was told to call a tool it was not given.`);
-  }
-  if (d.stallRecoveries > 0 || d.modelFailovers > 0 || d.stallUnrecovered) {
-    lines.push(
-      `Stall handling: ${d.stallRecoveries} re-prompt(s) \xB7 ${d.modelFailovers} model failover(s)${d.stallUnrecovered ? " \xB7 GAVE UP (the stall survived every attempt)" : d.stallRecovered ? " \xB7 recovered" : " \xB7 NOT recovered (no tool ran after the last re-prompt \u2014 the run ended on a turn the stall detector accepted as an answer)"}`
-    );
-  }
-  if (d.streamRetries?.length) {
-    lines.push(`Stream retries: ${d.streamRetries.length} \u2014 ${d.streamRetries.join(", ")} broke mid-turn and the turn was retried on another model (one retry per turn).`);
-  }
-  lines.push(...formatModelScorecard(d.modelScores ?? []));
-  lines.push(...formatRoutingByRole(d.routing));
-  lines.push(...formatModelTurnLog(d.modelTurns ?? []));
-  if (d.downgradeEvents > 0) lines.push(`Model downgrades: ${d.downgradeEvents} turn(s) answered by a different model than requested (gateway failover).`);
-  if (d.emptyOrLengthFinishes > 0) lines.push(`Degenerate turns: ${d.emptyOrLengthFinishes} ended on \`length\` or returned empty text.`);
-  if (d.evermindUsed.length) lines.push(`Evermind/SSM answered: ${d.evermindUsed.join(", ")}`);
-  if (d.memoryAnswers?.length) {
-    lines.push(
-      `Answered from memory (LLM skipped): ${d.memoryAnswers.length} turn(s) \u2014 ` + d.memoryAnswers.map((m) => m.source === "evermind" ? `Evermind SSM${m.projectId != null ? ` (project #${m.projectId}` : ""}${m.version != null ? `${m.projectId != null ? ", " : " ("}v${m.version}` : ""}${m.projectId != null || m.version != null ? ")" : ""}` : m.source === "symbol-index" ? "symbol index" : m.source === "deterministic" ? `workspace action ${m.actionId ?? ""}`.trim() : "Q&A cache").join(", ")
-    );
-  }
-  if (d.workflow) lines.push(...formatWorkflowDiagnostics(d.workflow));
-  return lines;
-}
-
-// src/brainTriage.ts
-var FILE_WRITE_TOOL = /(attachments|files?|project_files)[._](write|save|update)/i;
-function isFileWriteTool(label) {
-  return isCodeChangeTool(label) || FILE_WRITE_TOOL.test(label);
-}
-var UNBACKED_WRITE_CLAIM_NOTICE = "\u26A0 UNBACKED WRITE CLAIM \u2014 an assistant turn claimed it saved/updated a file, but no file-write tool (write_file / edit_file / attachments.write / project_files.save) succeeded in this run. The file was NOT modified.";
-var UNBACKED_TICKET_CLAIM_NOTICE = "\u26A0 UNBACKED TICKET CLAIM \u2014 an assistant turn claimed it created/filed/linked a ticket or gap, but no create/link tool (tasks.create / chats.link_ticket / tickets.from_delta) succeeded in this run. Nothing was filed or linked to the chat.";
-var FILE_SAVE_CLAIM = /\b(saved|updated|wrote|written|edited|persisted|added)\b[^.!?\n]*\b(file|attachment|roadmap|document|upload|\.md|\.csv|\.txt|\.json)\b/i;
-var TICKET_CLAIM = /\b(created|filed|opened|logged|added|linked|tracked)\b[^.!?\n]*\b(ticket|task|gap|epic|issue|objective|bug|card|board)\b/i;
-function detectUnbackedWriteClaim(events, messages) {
-  const wroteOk = events.some(
-    (e) => e.category === "tool" && isFileWriteTool(e.label) && !e.isError && !isFailedToolResult(e.result)
-  );
-  if (wroteOk) return false;
-  return messages.some((m) => isModelReply(m) && typeof m.content === "string" && FILE_SAVE_CLAIM.test(m.content));
-}
-function detectUnbackedTicketClaim(events, messages) {
-  const filedOk = events.some(
-    (e) => e.category === "tool" && isTicketWriteTool(e.label) && !e.isError && !isFailedToolResult(e.result)
-  );
-  if (filedOk) return false;
-  return messages.some((m) => isModelReply(m) && typeof m.content === "string" && TICKET_CLAIM.test(m.content));
-}
-function detectAnnouncedButUnmadeToolCall(events, messages) {
-  if (events.some((e) => e.category === "tool")) return false;
-  return messages.some(
-    (m) => isModelReply(m) && typeof m.content === "string" && announcesUntakenAction(m.content)
-  );
-}
-var LOOP_STEP = {
-  recovery: "loop.recover_announced_tool_call",
-  failover: "loop.model_failover",
-  unrecovered: "loop.stall_unrecovered"
-};
-function stallRecoveriesInTrace(events) {
-  return events.filter((e) => e.label === LOOP_STEP.recovery).length;
-}
-function modelFailoversInTrace(events) {
-  return events.reduce((count2, event) => {
-    if (event.label === LOOP_STEP.failover) return count2 + 1;
-    if (event.label !== "llm.complete") return count2;
-    const value = event.args?.failovers;
-    return count2 + (typeof value === "string" ? value.split(FAILOVER_SEPARATOR).filter((part) => part.trim()).length : 0);
-  }, 0);
-}
-function stallUnrecoveredInTrace(events) {
-  return events.some((e) => e.label === LOOP_STEP.unrecovered);
-}
-function stallRecoveredInTrace(events) {
-  let lastRecovery = -1;
-  events.forEach((e, i) => {
-    if (e.label === LOOP_STEP.recovery) lastRecovery = i;
-  });
-  return lastRecovery >= 0 && events.slice(lastRecovery + 1).some((e) => e.category === "tool");
-}
-function streamRetriesInTrace(events) {
-  return events.filter((e) => e.label === "llm.stream_interrupted").map((e) => {
-    const model = e.args?.model;
-    return typeof model === "string" && model ? model : "unknown model";
-  });
-}
-function narratedUnadvertisedInTrace(events) {
-  const seen = [];
-  for (const ev of events) {
-    const raw = ev.args?.narratedUnadvertised;
-    if (!Array.isArray(raw)) continue;
-    for (const n of raw) {
-      if (typeof n === "string" && n && !seen.includes(n)) seen.push(n);
-    }
-  }
-  return seen;
-}
-function answeredInProseInTrace(events) {
-  return events.some(
-    (ev) => ev.args?.answeredInProse === true
-  );
-}
-var SYMBOL_ANSWER_ACTION = "symbols.where-defined";
-function memoryAnswersInTrace(events) {
-  const out = [];
-  for (const ev of events) {
-    if (ev.category !== "recall") continue;
-    const r = ev.result;
-    const prefetched = r?.route === "answer";
-    if (!prefetched && ev.label !== "evermind.answer" && ev.label !== "memory.answer" && ev.label !== "symbols.answer") continue;
-    if (r?.skippedLlm !== true) continue;
-    const symbolIndex = r.source === "symbol-index" || r.source === SYMBOL_ANSWER_ACTION;
-    out.push({
-      source: r.source === "evermind" ? "evermind" : symbolIndex ? "symbol-index" : prefetched ? "deterministic" : "qa-cache",
-      ...prefetched && !symbolIndex && typeof r.source === "string" ? { actionId: r.source } : {},
-      ...typeof r.version === "number" ? { version: r.version } : {},
-      ...typeof r.evermindProjectId === "number" ? { projectId: r.evermindProjectId } : {}
-    });
-  }
-  return out;
-}
-function cap(s, n = 2e3) {
-  const str5 = typeof s === "string" ? s : JSON.stringify(s ?? "");
-  return str5.length > n ? str5.slice(0, n) + `\u2026 (+${str5.length - n} chars)` : str5;
-}
-function isEvermindModel(model) {
-  return /(^|\/)evermind\b|^project_evermind:|^tenant_model:/i.test(model);
-}
-function modelsUsedInTrace(events) {
-  const seen = [];
-  for (const ev of events) {
-    if (ev.category !== "llm" && ev.category !== "error" && ev.label !== STOPPED_TURN_STEP) continue;
-    const m = ev.args?.model;
-    if (typeof m === "string" && m && m !== "default" && !seen.includes(m)) seen.push(m);
-  }
-  return seen;
-}
-function accountUsedInTrace(events) {
-  let account;
-  for (const ev of events) {
-    if (ev.category !== "llm") continue;
-    const a = ev.args?.account;
-    if (typeof a === "string" && a) account = a;
-  }
-  return account;
-}
-function byoUnresolvedInTrace(events) {
-  const seen = [];
-  for (const ev of events) {
-    if (ev.category !== "llm") continue;
-    const raw = ev.args?.byoUnresolved;
-    if (typeof raw !== "string" || !raw) continue;
-    for (const p of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
-      if (!seen.includes(p)) seen.push(p);
-    }
-  }
-  return seen;
-}
-function parseByoUnresolved(entries) {
-  return entries.map((e) => {
-    const i = e.indexOf(":");
-    return i === -1 ? { provider: e, reason: "" } : { provider: e.slice(0, i), reason: e.slice(i + 1) };
-  });
-}
-function byoReasonHint(reason) {
-  switch (reason) {
-    case "revoked":
-      return "its token was revoked or expired \u2014 reconnect it in the web app under Settings \u25B8 API Keys";
-    case "expired":
-      return "its token expired and the refresh failed (often transient) \u2014 retry, or reconnect it under Settings \u25B8 API Keys";
-    case "undecryptable":
-      return "its stored credential could not be read \u2014 re-enter it under Settings \u25B8 API Keys";
-    case "unsupported-auth":
-      return "it is stored as a subscription (OAuth) but this provider only supports an API key \u2014 re-connect it with an API key under Settings \u25B8 API Keys";
-    case "other-workspace":
-      return "you connected this account in a DIFFERENT workspace \u2014 switch to that workspace, or connect it in this one under Settings \u25B8 API Keys";
-    default:
-      return "it could not be used this run \u2014 reconnect it under Settings \u25B8 API Keys";
-  }
-}
-function byoUnresolvedSummary(entry) {
-  return `${entry.provider}${entry.reason ? ` (${entry.reason})` : ""}: ${byoReasonHint(entry.reason)}`;
-}
-function accountLabel(account) {
-  return account === "own" ? "the tenant's own connected account" : account === "shared_byo_unused" ? "the shared model pool (a connected account existed but was NOT used)" : account === "shared" ? "the shared model pool" : account;
-}
-function formatBrainProvenance(events, opts = {}) {
-  const lines = [];
-  if (opts.surface) lines.push(`Surface: ${opts.surface}`);
-  lines.push(`Configured model: ${opts.configuredModel || "(gateway auto-select)"}`);
-  const used = modelsUsedInTrace(events);
-  if (used.length) lines.push(`Models used: ${used.join(", ")}`);
-  const evermind = used.filter(isEvermindModel);
-  if (evermind.length) lines.push(`Evermind: yes \u2014 ${evermind.join(", ")}`);
-  const account = accountUsedInTrace(events);
-  if (account) lines.push(`Account: ${accountLabel(account)}`);
-  const byoUnresolved = parseByoUnresolved(byoUnresolvedInTrace(events));
-  if (byoUnresolved.length) {
-    lines.push("\u26A0 CONNECTED ACCOUNT NOT USED \u2014 a connected account existed but the run fell back to the shared pool instead of your own model:");
-    for (const e of byoUnresolved) lines.push(`  \u2022 ${byoUnresolvedSummary(e)}`);
-  }
-  return lines;
-}
+// src/brainDiagnosticsCompute.ts
 var ROLE_GATE_REMEDIATION = "Re-select the workspace or ask a manager to raise your role.";
 function parseRoleGateRefusal(message) {
   const m = typeof message === "string" ? message.match(/requires at least the '([^']+)' role \(caller has '([^']+)'\)/) : null;
   return { requiredRole: m?.[1] ?? null, callerRole: m?.[2] ?? null };
-}
-function unresolvedAppFailuresInTrace(events) {
-  let last = 0;
-  for (const ev of events) {
-    if (ev.category !== "tool" || ev.isError) continue;
-    const r = ev.result;
-    if (!r || typeof r !== "object" || Array.isArray(r)) continue;
-    const o = r;
-    if (typeof o.failures !== "number") continue;
-    if (o.failures > 0 && typeof o.report !== "string") continue;
-    last = o.failures;
-  }
-  return last;
 }
 var MAX_REPORTED_ERRORS = 5;
 var MAX_ERROR_CHARS = 240;
@@ -22665,46 +22729,6 @@ function errorMessageOf(e) {
 function byteLen(v) {
   const s = typeof v === "string" ? v : JSON.stringify(v ?? "");
   return s.length;
-}
-var MEMORY_READ_TOOLS = /* @__PURE__ */ new Set(["recall_facts", "builtin_recall_facts"]);
-function memoryUsageInTrace(events) {
-  const out = {
-    evermindRecalls: 0,
-    evermindItems: 0,
-    evermindPromptTokens: 0,
-    learnSteps: 0,
-    reconcileSteps: 0,
-    factsRead: 0,
-    factsWritten: 0
-  };
-  for (const ev of events) {
-    if (ev.category === "recall" && ev.label === "evermind.recall") {
-      out.evermindRecalls += 1;
-      const result = ev.result;
-      if (result && typeof result === "object") {
-        const count2 = result.count;
-        if (typeof count2 === "number") out.evermindItems += count2;
-        const tokens = result.blockTokens;
-        if (typeof tokens === "number") out.evermindPromptTokens += tokens;
-      }
-    } else if (ev.category === "learn") {
-      out.learnSteps += 1;
-    } else if (ev.category === "reconcile") {
-      out.reconcileSteps += 1;
-    } else if (ev.category === "tool" && !ev.isError && !isFailedToolResult(ev.result)) {
-      if (MEMORY_READ_TOOLS.has(ev.label)) out.factsRead += 1;
-      if (REMEMBER_FACT_TOOLS.has(ev.label)) out.factsWritten += 1;
-    }
-  }
-  return out;
-}
-function formatMemoryUsage(m) {
-  const used = m.evermindRecalls + m.learnSteps + m.reconcileSteps + m.factsRead + m.factsWritten;
-  if (used === 0) {
-    return "BuilderForce memory: none recorded in this run \u2014 no Evermind recall step, no learn/reconcile, no recall_facts/remember_fact. A recall the loop did not trace is indistinguishable from one that never ran.";
-  }
-  const tok = m.evermindPromptTokens > 0 ? `, ~${m.evermindPromptTokens.toLocaleString("en-US")} prompt tok` : "";
-  return `BuilderForce memory: Evermind recalls ${m.evermindRecalls} (${m.evermindItems} item(s)${tok}) \xB7 learn steps ${m.learnSteps} \xB7 reconcile ${m.reconcileSteps} \xB7 project-fact reads ${m.factsRead} \xB7 project-fact writes ${m.factsWritten}`;
 }
 function computeBrainDiagnostics(events, requestedModel, messages = [], ctx = {}) {
   const llm = events.filter((e) => e.category === "llm");
@@ -22893,6 +22917,12 @@ function computeBrainDiagnostics(events, requestedModel, messages = [], ctx = {}
     providerFailure,
     likelyCause
   };
+}
+
+// src/brainTriage.ts
+function cap(s, n = 2e3) {
+  const str5 = typeof s === "string" ? s : JSON.stringify(s ?? "");
+  return str5.length > n ? str5.slice(0, n) + `\u2026 (+${str5.length - n} chars)` : str5;
 }
 function buildBrainTriageReport(opts) {
   const { capturedAt, messages = [], chatId, chatTitle, agentLabel, configuredModel, surface, error, running, workspaceParked, activity } = opts;
@@ -23220,14 +23250,6 @@ export {
   dirtyPathsOf,
   onBaseBranch,
   shippedToBaseBranch,
-  parseChatActivity,
-  isActivityMessage,
-  activityMessageCount,
-  DEFAULT_CHAT_ACTIVITY_LABELS,
-  activityIcon,
-  activityTone,
-  chatActivityText,
-  isModelReply,
   stepSig,
   parseStepMessage,
   traceWithPersistedSteps,
@@ -23247,6 +23269,13 @@ export {
   canReviewInPreview,
   studioToolsIn,
   memoryToolsIn,
+  sessionWorkInTrace,
+  sessionShippedInTrace,
+  isDispatchTool,
+  staffingSummaryInTrace,
+  formatDispatchRefusals,
+  workFiledNotStaffedVerdict,
+  formatStaffingSummary,
   isWorkItemWrite,
   TICKETING_INTENTS,
   isMutationTool,
@@ -23266,26 +23295,19 @@ export {
   modeOf,
   splitLayoutLine,
   scopeClashCorrective,
-  sessionWorkInTrace,
-  sessionShippedInTrace,
-  isDispatchTool,
-  staffingSummaryInTrace,
-  formatDispatchRefusals,
-  workFiledNotStaffedVerdict,
-  formatStaffingSummary,
-  RUN_FINDING_POLICY,
-  utf8ByteLength2 as utf8ByteLength,
-  toolCallArgBytes,
-  createComposingActivity,
-  RUN_FINDING_REGISTRY,
-  buildRunView,
-  compareFindings,
-  detectRunFindings,
   MAX_TOOL_RESULT_CHARS,
   READ_FILE_RESULT_CHARS2 as READ_FILE_RESULT_CHARS,
   trimToolResult,
   requestedReadWindow2 as requestedReadWindow,
   formatBrainDiagnostics,
+  parseChatActivity,
+  isActivityMessage,
+  activityMessageCount,
+  DEFAULT_CHAT_ACTIVITY_LABELS,
+  activityIcon,
+  activityTone,
+  chatActivityText,
+  isModelReply,
   UNBACKED_WRITE_CLAIM_NOTICE,
   UNBACKED_TICKET_CLAIM_NOTICE,
   detectUnbackedWriteClaim,
@@ -23304,9 +23326,17 @@ export {
   byoReasonHint,
   byoUnresolvedSummary,
   formatBrainProvenance,
+  RUN_FINDING_POLICY,
+  utf8ByteLength2 as utf8ByteLength,
+  toolCallArgBytes,
+  createComposingActivity,
+  RUN_FINDING_REGISTRY,
+  buildRunView,
+  compareFindings,
+  detectRunFindings,
   ROLE_GATE_REMEDIATION,
   parseRoleGateRefusal,
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-PQ7KNGBL.mjs.map
+//# sourceMappingURL=chunk-MUHEBTQ6.mjs.map

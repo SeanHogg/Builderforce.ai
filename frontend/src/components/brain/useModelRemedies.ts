@@ -20,6 +20,8 @@ type Remedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onDownloadLocal
     | 'manageLocalModels'
     | 'modelUnresponsive'
     | 'chooseAnotherModel'
+    | 'failoverOff'
+    | 'failoverSettings'
     | 'providerSignIn'
     | 'platformRefusedMode'
     | 'platformRefusedSync'
@@ -66,6 +68,9 @@ export function useModelRemedies(onDismiss: () => void, composerId: string, retr
       // The selected model stopped answering (`model_unresponsive`): the message names it, the button opens the Model tab.
       modelUnresponsive: t('modelUnresponsive', { model: '{model}' }),
       chooseAnotherModel: t('chooseAnotherModel'),
+      // The chosen model failed and failover is off (`failover_off`): the sentence, and the button to the failover control.
+      failoverOff: t('failoverOff'),
+      failoverSettings: t('failoverSettings'),
       // A provider on the person's own account refused the credential (`provider_sign_in`). The web cannot call that
       // provider directly, so the sentence points at where it is reconnected; no button.
       providerSignIn: t('providerSignIn', { label: '{label}' }),

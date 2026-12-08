@@ -1,3 +1,45 @@
+## ✅ RESOLVED 2026-12-08: PRD 51, One Brain host (VSIX and Canvas/Studio call the same functions), and DEFER-G016
+
+Source: the VSIX "Couldn't reach BuilderForce / policy gates unavailable / workspace parked" chain (chat #177029) and the Canvas/Studio divergence (session `57b74926`). Operator rule: "both surfaces should call the same shared algorithm/code/functions". Decisions D1–D5 were taken 2026-12-08 and are recorded below.
+
+**The shared run path**
+- **One driver.** Canvas Send calls the shared `startRun(runKey, BrainRunRequest)` with `entryPoint: 'canvas'` and `RunKey = number | string` (`canvasRunKey` = `canvas:<sessionId>`). Canvas supplies only data and ports: `canvasBrainRequest`, `canvasDeliveryRungs`, `canvasToolCatalog`, `canvasTurnPersistence` and `afterSettle`.
+- **Copies deleted.** `canvasModelPort`, `canvasRunPorts`, `canvasDelivery`, `canvasAiTurnTail`, `canvasRunActivity`, `canvasAiTurnBudget`, `canvasPlatformTools`, `canvasAiToolExecution`, `canvasRunMessages`, `canvasRunOutcome`, `canvasOutcomeReporter`, `useCanvasRunShaping`, `useCanvasConversation` and the `showExecutionDetail` chain.
+- **Guard.** `scripts/check-one-execution.mjs` (`surface-driver` rule) enforces it.
+- **One view.** `BrainConversationView` (brain-ui) renders the VSIX webview, the web chat, the guest panel and the Canvas dock.
+- **D1, execution steps.** Steps sit in one collapsed group per turn. `useExecutionStepsPreference` defaults on and is one account preference (`showExecutionSteps`). The VSIX reads and writes it through the host, with sequenced PUTs and a two-way sync.
+- **D2, run shaping.** The default is Balanced with thinking off. The shared `useRunShaping` persists it on every surface.
+- **D3, failover by funding.** One resolver, `resolveFailoverPolicy` / `failoverPolicyFor`, decides it, with three outcomes:
+  - The free plan and platform-paid models fail over silently and show it in diagnostics only.
+  - BYO pools and picked models fail over only with **Auto-select another model on failover** on and an ordered `failoverModels` list of at most 10. That preference is stored on the existing settings row, with no migration.
+  - Otherwise the turn stops with the `failover_off` remedy banner.
+
+  The gateway honours the preference: `byoNoRotation` serves the first account only, and the all-cooled path probes once. The "Failover settings" button opens the composer's model pane focused on the failover switch.
+- **D4.** A Canvas group turn is sequential shared runs on one key.
+- **D5.** Canvas has the memory-first answer and PreFetch, the same as the VSIX.
+
+**Retries (DEFER-G016)**
+- The shared kernel now continues a text-only turn cut off at the output ceiling. It sends `TRUNCATED_CONTINUE_DIRECTIVE` (one copy, `agent-run/runRetry.ts`), up to `MAX_INTERRUPTED_RETRIES` = 2, and each recovery emits one `run.retry` step.
+- Before continuing it checks two things: a pending steer wins, and a cut on the last allowed step settles with its partial text. A channel rung still handles truncation first, so nothing retries twice.
+- When every retry is spent, today's settle and turn-tail notice are kept.
+
+**Sign-in**
+- A failed device-auth base refresh is now `rejected` or `unreachable`, classified once by `editorKeyFailure` (device-auth) for both the VSIX and Chrome. Offline parks the workspace as "can't reach BuilderForce" instead of "sign in again".
+- Chrome reports `base-exchange-failed` once per outcome change.
+
+**Smaller fixes**
+- Step metadata keeps an ISO `ts` and capped args/results on the server (`sanitizeStepMetadata`).
+- A failed rating save reverts the thumb and shows a localized notice (5 web catalogs, 5 VSIX bundles).
+- The guest panel gets the steps toggle and the real trace.
+- The failover read is cached per identity and never caches a failure.
+
+**Tests and review**
+- A cross-surface conformance test (`brain-embedded/src/crossSurfaceConformance.test.ts`, 12/12) runs one scripted sequence through the VSIX and Canvas ports. It checks phases, trace categories, one `run.retry`, the settle outcome and the diagnostics verdict.
+- Four Opus review rounds; every finding was fixed.
+- The targeted verify runs pass. Typecheck and test-load failures belonging to other sessions are logged as REL-G018.
+
+**Versions:** brain-embedded 2026.10.99, brain-ui 2026.10.36, VSIX 2026.11.255, Chrome 2026.10.37, frontend 2026.10.109, api 2026.10.107.
+
 ## ✅ RESOLVED 2026-12-08 — WC-G016/G017/G018: preview loads CDN files, shows its failures, and opens in a new tab (builderforce-webcontainers 2026.11.54)
 
 The canvas preview rendered AI-written sites unstyled. It had no way to see why. "Open in new tab" answered "This preview is not running in any open tab."

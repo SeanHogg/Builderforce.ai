@@ -133,6 +133,9 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
     offered,
     tally,
     watch: portInterruptWatch(ports.steering),
+    // Mirrors the loop's own bounds (`stepCap` and `maxSteps` below): the next step runs only inside both.
+    hasStepAfter: (at) => at.step + 1 < (policy.budgets.steps ?? Number.POSITIVE_INFINITY)
+      && at.stepInCall + 1 < (input.maxSteps ?? Number.POSITIVE_INFINITY),
     turnContent: "",
     stopped: false,
     facts: { refused: false },

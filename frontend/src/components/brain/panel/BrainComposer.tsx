@@ -122,6 +122,8 @@ export function BrainComposer() {
       onEffortChange={prefs.setEffort}
       thinking={prefs.thinking}
       onThinkingChange={prefs.setThinking}
+      executionSteps={prefs.showExecutionSteps}
+      onExecutionStepsChange={prefs.setShowExecutionSteps}
       accountSettingsHref="/settings"
       modelSelection={prefs.modelSelection}
       modelOptions={modelOptions}

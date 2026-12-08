@@ -155,6 +155,10 @@ export const BRAIN_HOST_MESSAGES = [
   /** PRD 51 D3: the person's failover preference — `failover.get` → `FailoverSettings`; `failover.set` `{ autoSelectOnFailover, failoverModels }` → the saved value. */
   'failover.get',
   'failover.set',
+  /** PRD 51 D1: the ONE per-user "Show execution steps" choice, on the account's Brain preferences - `executionSteps.get` → `{ showExecutionSteps?: boolean }`
+   *  (absent = never chosen); `executionSteps.set` `{ showExecutionSteps }` → the saved `{ showExecutionSteps }`. Only the changed key is saved. */
+  'executionSteps.get',
+  'executionSteps.set',
   /** The panel's attachments through the host (`attachmentIngress.ts`): store a text,
    *  upload a binary to the account, sign a large picture, inline a turn's texts. */
   'attachment.ingress',

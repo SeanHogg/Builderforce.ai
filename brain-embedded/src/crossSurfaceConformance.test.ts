@@ -106,6 +106,7 @@ function canvasRequest(p: ReturnType<typeof ports>): BrainRunRequest {
     // The surface rungs are DATA walked by the shared ladder; none applies to this turn.
     deliveryRungs: { rungs: () => [], sticky: [] },
     afterSettle: (settled) => { p.seen.settled.push(settled); },
+    // No `pickFallbackModel`: the web chat omits it for policy `none`, and this mirror is built under `none`.
     chatMode: 'chat',
   };
 }
@@ -139,6 +140,36 @@ async function both(): Promise<{ vsix: Seen; canvas: Seen }> {
 
 describe('the canvas-shaped request', () => {
   it('regression: the mirrored canvas request holds the shared invariant list (the same one the real builder is held to)', () => {
+    expect(canvasRequestViolations(canvasRequest(ports()))).toEqual([]);
+  });
+
+  it('regression: policy none with no pickFallbackModel is conformant (the web chat omits the selector too)', () => {
+    const none = { mode: 'none' as const, candidates: [], notify: false };
+    expect(canvasRequestViolations(canvasRequest(ports()), undefined, { policy: none })).toEqual([]);
+  });
+
+  it('regression: a strict internal pin with no pickFallbackModel is conformant; a non-strict internal one is a violation', () => {
+    const internal = { mode: 'internal' as const, candidates: [], notify: false };
+    expect(canvasRequestViolations(canvasRequest(ports()), undefined, { policy: internal, strict: true })).toEqual([]);
+    expect(canvasRequestViolations(canvasRequest(ports()), undefined, { policy: internal })).toEqual([expect.stringContaining('pickFallbackModel')]);
+  });
+
+  it('regression: auto-select with no pickFallbackModel is a violation (its hand-off rungs could never hand off)', () => {
+    const auto = { mode: 'auto-select' as const, candidates: ['a/x', 'b/y'], notify: true };
+    expect(canvasRequestViolations(canvasRequest(ports()), undefined, { policy: auto })).toEqual([expect.stringContaining('pickFallbackModel')]);
+    const withSelector = { ...canvasRequest(ports()), pickFallbackModel: () => 'b/y' };
+    expect(canvasRequestViolations(withSelector, undefined, { policy: auto })).toEqual([]);
+  });
+
+  it('regression: a selector under policy none or a strict pin is a violation (a silent failover)', () => {
+    const none = { mode: 'none' as const, candidates: [], notify: false };
+    const internal = { mode: 'internal' as const, candidates: [], notify: false };
+    const withSelector = { ...canvasRequest(ports()), pickFallbackModel: () => 'b/y' };
+    expect(canvasRequestViolations(withSelector, undefined, { policy: none })).toEqual([expect.stringContaining('silent failover')]);
+    expect(canvasRequestViolations(withSelector, undefined, { policy: internal, strict: true })).toEqual([expect.stringContaining('silent failover')]);
+  });
+
+  it('regression: without policy facts the selector is not asserted', () => {
     expect(canvasRequestViolations(canvasRequest(ports()))).toEqual([]);
   });
 
@@ -183,8 +214,8 @@ describe('one scripted task through the shared startRun: VSIX/web request vs can
     expect(vsix.rows).toHaveLength(1);
     expect(canvas.rows).toHaveLength(1);
     expect(canvas.rows[0]!.terminalStatus).toBe(vsix.rows[0]!.terminalStatus);
-    expect(vsix.rows[0]).toMatchObject({ entryPoint: 'vscode', terminalStatus: 'finished' });
-    expect(canvas.rows[0]).toMatchObject({ entryPoint: 'canvas', terminalStatus: 'finished' });
+    expect(vsix.rows[0]).toMatchObject({ entryPoint: 'vscode', terminalStatus: 'completed' });
+    expect(canvas.rows[0]).toMatchObject({ entryPoint: 'canvas', terminalStatus: 'completed' });
     expect(canvas.settled).toEqual([{ kind: 'finished', answer: ANSWER, aborted: false }]);
   });
 

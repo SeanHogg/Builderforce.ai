@@ -29,6 +29,8 @@ export interface ComposerOptions {
    *  (the canvas's 3,200), so a level's copy states the budget the request really carries. */
   effort?: { value: Effort; onChange: (effort: Effort) => void; minAnswerTokens?: number };
   thinking?: { value: boolean; onChange: (on: boolean) => void };
+  /** "Show execution steps" (`useExecutionStepsPreference`) — the one choice every Brain surface reads. */
+  executionSteps?: { value: boolean; onChange: (on: boolean) => void };
   model?: PromptOptionsModel;
   /** Where models run (Hybrid · Local only · Specific). `needsChoice` holds the next turn
    *  behind the first-run question. */
@@ -44,12 +46,12 @@ export interface ComposerOptions {
 type OptionGroups = Pick<
   PromptOptionsMenuProps,
   'mode' | 'memory' | 'autoMode' | 'session' | 'effort' | 'onEffortChange' | 'describeEffort'
-  | 'thinking' | 'onThinkingChange' | 'describeThinking' | 'model' | 'inferenceMode' | 'openOn' | 'commands'
+  | 'thinking' | 'onThinkingChange' | 'describeThinking' | 'executionSteps' | 'onExecutionStepsChange' | 'model' | 'inferenceMode' | 'openOn' | 'commands'
 >;
 
 /** Build the `/` menu's sections from the host's state. Pure. */
 export function composerOptionGroups(options: ComposerOptions, labels: ComposerLabels): OptionGroups {
-  const { mode, memory, effort, thinking, model, inferenceMode, openMenu, autoMode, session, commands } = options;
+  const { mode, memory, effort, thinking, executionSteps, model, inferenceMode, openMenu, autoMode, session, commands } = options;
   const thinkingOn = thinking?.value ?? false;
   const modeGroup: PromptOptionsMode | undefined = mode
     ? {
@@ -96,6 +98,7 @@ export function composerOptionGroups(options: ComposerOptions, labels: ComposerL
             : labels.thinkingOffDesc),
         }
       : {}),
+    ...(executionSteps ? { executionSteps: executionSteps.value, onExecutionStepsChange: executionSteps.onChange } : {}),
     model,
     inferenceMode,
     openOn: openMenu,

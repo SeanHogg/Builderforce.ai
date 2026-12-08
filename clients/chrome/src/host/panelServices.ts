@@ -14,7 +14,7 @@ import { createApiClient, createAuthenticatedFetch, type ApiClient, type Authent
 import { portRequest } from '../api/requestPorts';
 import { bindPendingWordsOwner } from './pendingWordsOwner';
 import { bindLastSeenOwner } from './lastSeenOwner';
-import { createSession, type Session } from '../auth/session';
+import { createSession, reportSessionEvent, type Session } from '../auth/session';
 import { scopedGatewayFetch } from '../auth/gatewayScope';
 import { createCredentialVault } from '../auth/credentialVault';
 import { t } from '../i18n/t';
@@ -121,7 +121,7 @@ export async function createPanelServices(): Promise<PanelServices> {
   void runNetworkDenialSelfCheck({ fetchImpl, policy: rovrPolicy, account: requestAccount })
     .catch((error: unknown) => console.error('Rovr network-denial self-check: failed to run', error));
   await rovrPolicy.ready();
-  const session = createSession({ storage: local, baseUrl, fetch: fetchImpl, now: Date.now, vault: createCredentialVault(self.indexedDB) });
+  const session = createSession({ storage: local, baseUrl, fetch: fetchImpl, now: Date.now, vault: createCredentialVault(self.indexedDB), report: reportSessionEvent });
   await session.ready();
   const settings = createSettings(local, session);
   const sites = createSitePermissions();

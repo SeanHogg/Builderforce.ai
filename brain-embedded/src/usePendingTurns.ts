@@ -16,6 +16,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { BrainMessage, ChatInputAttachment } from './types';
 import type { RunServedBy } from './runStore/runSnapshotTypes';
+import type { RunKey } from './runStore/runTypes';
 
 /** A sent turn that has not landed in the transcript yet. */
 export interface PendingTurn {
@@ -30,7 +31,7 @@ export interface PendingSlot extends PendingTurn {
   seen: ReadonlySet<number>;
 }
 
-const NO_SLOTS: ReadonlyMap<number | null, PendingSlot> = new Map();
+const NO_SLOTS: ReadonlyMap<RunKey | null, PendingSlot> = new Map();
 
 /**
  * The slot as the transcript should draw it: null once its row is in `messages` (a reload or a pushed change can
@@ -52,7 +53,7 @@ export interface PendingTurns {
    * or another chat is showing). `opts.chat` names the chat it was announced in when that is no longer the one
    * showing; absent, the chat showing WHEN THE CALL RUNS takes it (a send outlives a switch). `send` takes it over.
    */
-  announceTurn?(text: string | null, opts?: { chat?: number | null }): void;
+  announceTurn?(text: string | null, opts?: { chat?: RunKey | null }): void;
   /**
    * The model doing this run's work, as the stream named it - from the moment the turn's route is known, kept
    * through the tool steps. Undefined before that: the transcript never shows a guess. Surfaced HERE (not beside
@@ -60,11 +61,11 @@ export interface PendingTurns {
    */
   servedBy?: RunServedBy;
   /** Open `chat`'s slot for `text` (a no-op when it already holds exactly that). */
-  open(chat: number | null, text: string, attachments?: readonly ChatInputAttachment[]): void;
+  open(chat: RunKey | null, text: string, attachments?: readonly ChatInputAttachment[]): void;
   /** Close `chat`'s slot. */
-  close(chat: number | null): void;
+  close(chat: RunKey | null): void;
   /** The draft's slot became chat `to` (the first send created it). */
-  rekey(from: number | null, to: number): void;
+  rekey(from: RunKey | null, to: RunKey): void;
 }
 
 export interface UsePendingTurnsOptions {
@@ -72,13 +73,13 @@ export interface UsePendingTurnsOptions {
    * The chat showing NOW, read at CALL time by `announceTurn` (not render time): an announced turn belongs to
    * the conversation the user was in when they submitted, even when a switch lands mid-stage.
    */
-  currentChat?: () => number | null;
+  currentChat?: () => RunKey | null;
   /** The run snapshot's `servedBy` (`useRunSnapshot`), surfaced on the return next to `pendingTurn`. */
   servedBy?: RunServedBy;
 }
 
 export function usePendingTurns(
-  chatId: number | null,
+  chatId: RunKey | null,
   messages: readonly BrainMessage[],
   options?: UsePendingTurnsOptions,
 ): PendingTurns {
@@ -91,7 +92,7 @@ export function usePendingTurns(
   const currentChatRef = useRef(options?.currentChat);
   currentChatRef.current = options?.currentChat;
 
-  const open = useCallback((chat: number | null, text: string, attachments?: readonly ChatInputAttachment[]) => {
+  const open = useCallback((chat: RunKey | null, text: string, attachments?: readonly ChatInputAttachment[]) => {
     setSlots((cur) => {
       const have = cur.get(chat);
       if (have && have.text === text) return cur;
@@ -104,7 +105,7 @@ export function usePendingTurns(
       return next;
     });
   }, []);
-  const close = useCallback((chat: number | null) => {
+  const close = useCallback((chat: RunKey | null) => {
     setSlots((cur) => {
       if (!cur.has(chat)) return cur;
       const next = new Map(cur);
@@ -112,7 +113,7 @@ export function usePendingTurns(
       return next;
     });
   }, []);
-  const rekey = useCallback((from: number | null, to: number) => {
+  const rekey = useCallback((from: RunKey | null, to: RunKey) => {
     setSlots((cur) => {
       const slot = cur.get(from);
       if (!slot) return cur;
@@ -125,7 +126,7 @@ export function usePendingTurns(
 
   // The pre-send seam, colocated with the slots it opens: `useBrainConversation` used to own this callback; the
   // knowledge of WHICH chat a turn was announced into belongs with the slot map, not the conversation hook.
-  const announceTurn = useCallback((text: string | null, opts?: { chat?: number | null }) => {
+  const announceTurn = useCallback((text: string | null, opts?: { chat?: RunKey | null }) => {
     const chat = opts && 'chat' in opts ? (opts.chat ?? null) : (currentChatRef.current?.() ?? null);
     if (text == null) close(chat);
     else open(chat, text.trim());

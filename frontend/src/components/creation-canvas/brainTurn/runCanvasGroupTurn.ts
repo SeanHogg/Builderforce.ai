@@ -32,6 +32,8 @@ export interface CanvasGroupTurnContext extends Pick<UseCanvasBrainTurnDeps,
   runShaping: { effort: BrainEffort; thinking: boolean };
   /** Where the run's window fit learns a model's window - the web chat's `browserRunWindowSources`. */
   windowSources?: RunWindowSources;
+  /** The shared failover selector, as the web chat passes it. */
+  pickFallbackModel?: (tried: readonly string[]) => string | undefined;
   /** The user's request, trimmed. */
   request: string;
   /** The transcript id of the request - every reply this turn writes is keyed off it. */
@@ -72,7 +74,7 @@ export async function runCanvasGroupTurn(ctx: CanvasGroupTurnContext): Promise<s
 }
 
 async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortSignal): Promise<string> {
-  const { appendTimeline, autoApplyRef, brainId, canvasActions, canvasNotices, connectedAgentNodes, describeTurnError, evermindProjectId, journalRef, memoryEnabled, modelSelection, runShaping, nodes, persistence, request, requestMessageId, resolvedScopeMode, scopedNodeIds, sessionId, sessionMode, setActiveAgentIds, setNodes, stage, t, timeline, title, turnSnapshot, turnToolCallsRef, settleBrainRun, windowSources } = ctx;
+  const { appendTimeline, autoApplyRef, brainId, canvasActions, canvasNotices, connectedAgentNodes, describeTurnError, evermindProjectId, journalRef, memoryEnabled, modelSelection, runShaping, nodes, persistence, request, requestMessageId, resolvedScopeMode, scopedNodeIds, sessionId, sessionMode, setActiveAgentIds, setNodes, stage, t, timeline, title, turnSnapshot, turnToolCallsRef, settleBrainRun, windowSources, pickFallbackModel } = ctx;
   // The phase someone CHOSE for this canvas is the arc stage the gateway nudges its role/cost ordering by; undefined sends nothing.
   const arcStage = readChosenCanvasPhase(sessionId);
   const runKey = canvasRunKey(sessionId);
@@ -104,6 +106,7 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
     ...(memory.evermind ? { evermind: memory.evermind } : {}),
     ...(memory.prefetch ? { prefetch: memory.prefetch } : {}),
     ...(windowSources ? { windowSources } : {}),
+    ...(pickFallbackModel ? { pickFallbackModel } : {}),
     conversation: history,
     ...(extra.participant ? { participant: extra.participant } : {}),
     mode: sessionMode,
@@ -169,6 +172,10 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
     } catch (error) {
       // Brain synthesis still runs with the available replies - unless the user stopped the turn, which ends every remaining specialist too.
       if (isCanvasRunAborted(error) || stopSignal.aborted) throw error instanceof CanvasRunAbortedError ? error : new CanvasRunAbortedError();
+      // The failure is reported, never swallowed: a timeline row names the specialist and the reason, and the journal keeps the entry.
+      const reason = describeTurnError(error, 'noticeAgentGroupFailed');
+      appendTimeline('system', t('noticeSpecialistTurnFailed', { name, reason }), { ...scope, error: true }, `${requestMessageId}:agent:${agent.id}:error`);
+      journalRef.current.record({ kind: 'turn', label: 'brain.specialist', at: new Date().toISOString(), ok: false, detail: `${name}: ${reason}` });
     } finally {
       setActiveAgentIds((current) => {
         const next = new Set(current);

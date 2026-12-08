@@ -16,6 +16,7 @@ import { summarizeTranscript, type SummaryCompletion } from '@seanhogg/builderfo
 import { combineSpendSavings, type SpendSavingsSummary } from '@builderforce/spend-contract';
 import type { BrainPersistenceAdapter } from './config';
 import { slotKeyedRows } from './keyedRows';
+import { numericChatId } from './runStore/numericChatId';
 import type { BrainChat, BrainMessage } from './types';
 import { transcriptSeedOf } from './transcriptSeed';
 import { boundServerId } from './localChat/chatIdentity';
@@ -329,23 +330,31 @@ export function createLocalBrainPersistence(options: LocalBrainPersistenceOption
     },
     ...(options.bindChat ? { bindChat: options.bindChat } : {}),
     // A string run key (a canvas session) names no local chat: it has no rows here.
-    getMessages: (chatId, limit) => typeof chatId !== 'number' ? Promise.resolve([]) : options.store.read((tx) => chatMessagesInOrder(tx, options.deviceId, chatId, limit)),
+    getMessages: (key, limit) => {
+      const chatId = numericChatId(key);
+      return chatId === undefined ? Promise.resolve([]) : options.store.read((tx) => chatMessagesInOrder(tx, options.deviceId, chatId, limit));
+    },
     /** Several chats' messages in ONE store read (one journal refresh), each through the chat index. */
     getMessagesForChats: (chatIds) => options.store.read((tx) => chatsMessagesInOrder(tx, options.deviceId, chatIds)),
     // Only a commit that touched THIS chat's message rows (or whose change is unknown) is
     // worth a reload: a step row in another chat, a usage row, a sync receipt is not.
-    subscribeMessages: (chatId, onChanged) => typeof chatId !== 'number' ? () => {} : options.store.subscribe((change) => {
-      if (!change) {
-        onChanged();
-        return;
-      }
-      void touchesChatMessages(chatId, change)
-        .then((touched) => { if (touched) onChanged(); })
-        .catch(() => onChanged());
-    }),
-    async sendMessages(chatId, input) {
+    subscribeMessages: (key, onChanged) => {
+      const chatId = numericChatId(key);
+      if (chatId === undefined) return () => {};
+      return options.store.subscribe((change) => {
+        if (!change) {
+          onChanged();
+          return;
+        }
+        void touchesChatMessages(chatId, change)
+          .then((touched) => { if (touched) onChanged(); })
+          .catch(() => onChanged());
+      });
+    },
+    async sendMessages(key, input) {
       // Only a chat (a numeric key) is stored here; a string run key has no local chat to save into.
-      if (typeof chatId !== 'number') throw new Error(`No such local chat: ${chatId}`);
+      const chatId = numericChatId(key);
+      if (chatId === undefined) throw new Error(`No such local chat: ${key}`);
       return options.store.transact(async (tx) => {
         const chat = await chatFor(tx, chatId);
         const firstId = await nextId(tx);

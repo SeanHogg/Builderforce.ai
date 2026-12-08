@@ -14,6 +14,8 @@ export interface AccountBrainPreferences {
   autoSelectOnFailover?: boolean;
   /** PRD 51 D3 — the ordered failover list for a specifically picked model; absent = empty. */
   failoverModels?: string[];
+  /** PRD 51 D1 — absent = ON. The one "Show execution steps" choice (web chat, Canvas, VS Code). */
+  showExecutionSteps?: boolean;
 }
 
 const request = <T>(opts: Parameters<typeof apiRequest>[1] = {}): Promise<T> =>

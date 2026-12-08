@@ -58,6 +58,8 @@ export interface PromptOptionsLabels extends ModelChoiceLabels, LocalModelLabels
   effortBalanced: string;
   effortThorough: string;
   thinking: string;
+  /** The "Show execution steps" row: whether each turn's executions show in a collapsed group above its reply. */
+  executionSteps: string;
   on: string;
   off: string;
   /** Section heading for the model block. */
@@ -86,6 +88,8 @@ export interface PromptOptionsLabels extends ModelChoiceLabels, LocalModelLabels
   commandValues: string;
   /** Beside an open argument's values: any other value is accepted too. */
   commandOpenValue: string;
+  /** Beside an open argument whose `openHint` is `commandOpenPath`: a file or folder path is accepted too. */
+  commandOpenPath: string;
 }
 
 export const DEFAULT_PROMPT_OPTIONS_LABELS: PromptOptionsLabels = {
@@ -110,6 +114,7 @@ export const DEFAULT_PROMPT_OPTIONS_LABELS: PromptOptionsLabels = {
   effortBalanced: 'Balanced',
   effortThorough: 'Thorough',
   thinking: 'Thinking',
+  executionSteps: 'Show execution steps',
   on: 'On',
   off: 'Off',
   model: 'Model',
@@ -127,7 +132,8 @@ export const DEFAULT_PROMPT_OPTIONS_LABELS: PromptOptionsLabels = {
   commandUnavailable: 'Unavailable',
   noSuchCommand: 'No such command: /{name}',
   commandValues: '{name} values:',
-  commandOpenValue: 'or a path',
+  commandOpenValue: 'or another value',
+  commandOpenPath: 'or a file or folder path',
 };
 
 /** Merge a host's partial overrides over the English defaults. */

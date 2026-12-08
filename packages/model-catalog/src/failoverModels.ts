@@ -9,13 +9,18 @@ export const MAX_FAILOVER_MODELS = 10;
 /** The longest model id kept. */
 const MAX_MODEL_ID_LENGTH = 500;
 
-/** Model ids: trimmed, non-empty, deduplicated in order, `exclude`d, bounded. Anything that is not an array is the empty list. */
-export function cleanFailoverModelIds(value: unknown, exclude?: string | null): string[] {
+/**
+ * Model ids: trimmed, non-empty, deduplicated in order, `exclude`d, bounded. Anything that is not an
+ * array is the empty list. Linear in the input (a Set, never a rescan of the output) and it STOPS once
+ * `limit` ids are kept (default {@link MAX_FAILOVER_MODELS}), so an unbounded request body costs one pass.
+ */
+export function cleanFailoverModelIds(value: unknown, exclude?: string | null, limit: number = MAX_FAILOVER_MODELS): string[] {
   if (!Array.isArray(value)) return [];
-  const out: string[] = [];
+  const seen = new Set<string>();
   for (const id of value) {
+    if (seen.size >= limit) break;
     const model = typeof id === 'string' ? id.trim().slice(0, MAX_MODEL_ID_LENGTH) : '';
-    if (model && model !== exclude && !out.includes(model)) out.push(model);
+    if (model && model !== exclude) seen.add(model);
   }
-  return out;
+  return [...seen];
 }

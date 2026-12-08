@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brainRequestError } from '@seanhogg/builderforce-brain-embedded';
+import { brainRequestError, FAILOVER_DISABLED } from '@seanhogg/builderforce-brain-embedded';
 import { modelRefusalAction } from './modelRefusal';
 
 describe('modelRefusalAction', () => {
@@ -15,5 +15,18 @@ describe('modelRefusalAction', () => {
   it('regression: a refusal the shared run left on its snapshot (errorAction on the thrown error) is still the banner', () => {
     const error = Object.assign(new Error('no model'), { errorAction: { kind: 'model_lacks_tools' } });
     expect(modelRefusalAction(error)).toEqual({ kind: 'model_lacks_tools' });
+  });
+
+  it('regression: a Canvas turn that stopped because failover is off is the banner (its remedy opens the failover control), not a plain system row', () => {
+    const gateway = brainRequestError(429, { error: { message: 'busy', code: FAILOVER_DISABLED, reason: 'auto_select_off', type: 'rate_limit_error' } });
+    expect(modelRefusalAction(gateway)).toEqual({ kind: 'failover_off' });
+    // The pick-first transport's own stop under policy `none` carries the same marker.
+    const marked = Object.assign(new Error('down'), { failoverDisabled: true });
+    expect(modelRefusalAction(marked)).toEqual({ kind: 'failover_off' });
+  });
+
+  it('regression: an unresponsive model is the banner too', () => {
+    const error = Object.assign(new Error('stalled'), { errorAction: { kind: 'model_unresponsive', model: 'or/a' } });
+    expect(modelRefusalAction(error)).toEqual({ kind: 'model_unresponsive', model: 'or/a' });
   });
 });

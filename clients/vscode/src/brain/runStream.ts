@@ -12,14 +12,16 @@ import { platformHealth } from "../bfApi/platformHealth";
 import { localWindowModels, resolveModelRoute, routeRequiresSignIn, routeStream } from "../models/modelRouting";
 import type { EffectiveModelChoice } from "../models/modelState";
 import { failGatewayWhenUnreachable } from "../models/gatewayOffline";
+import type { HostFailoverPolicy } from "./brainRunHostContract";
 
 export async function routeStreamForRun(
   secrets: vscode.SecretStorage,
   onFallback?: (event: ModelFallbackEvent) => void,
   choice?: EffectiveModelChoice,
+  failoverPolicy?: HostFailoverPolicy,
 ): Promise<BrainStreamFn> {
   const route = await resolveModelRoute(secrets, { turn: true, ...(choice ? { choice } : {}) });
-  const stream = routeStream(route, await getApiKey(secrets), onFallback);
+  const stream = routeStream(route, await getApiKey(secrets), onFallback, failoverPolicy);
   // Nothing on this machine and no account of the editor's own could take the turn: only the gateway can.
   const gatewayOnly = routeRequiresSignIn(route) && !route.accounts;
   // A pinned local route and Local only never involve the gateway.

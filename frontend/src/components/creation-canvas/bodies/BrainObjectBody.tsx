@@ -95,13 +95,13 @@ export function BrainObjectBody({ id: nodeId, data }: CreationBodyProps) {
         header={<div className={styles.brainObjectChatBar}>
           <BrainSurfaceActions
             mode={surface.mode}
-            showExecutionDetail={surface.showExecutionDetail}
+            showExecutionSteps={surface.showExecutionSteps}
             onModeChange={surface.onModeChange}
-            onExecutionDetailChange={surface.onExecutionDetailChange}
+            onShowExecutionStepsChange={surface.onShowExecutionStepsChange}
             onClose={surface.onClose}
           />
         </div>}
-        showExecutionDetail={surface.showExecutionDetail}
+        showExecutionSteps={surface.showExecutionSteps}
         messages={surface.messages}
         trace={surface.trace}
         running={surface.running}

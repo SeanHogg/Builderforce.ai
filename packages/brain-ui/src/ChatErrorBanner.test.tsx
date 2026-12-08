@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ChatErrorBanner, DEFAULT_CHAT_ERROR_LABELS } from './ChatErrorBanner';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const labels = DEFAULT_CHAT_ERROR_LABELS;
 const onDismiss = () => undefined;
@@ -25,5 +29,38 @@ describe('ChatErrorBanner model_lacks_tools', () => {
 
   it('renders nothing without an error', () => {
     expect(renderToStaticMarkup(<ChatErrorBanner onDismiss={onDismiss} error="" action={{ kind: 'model_lacks_tools' }} />)).toBe('');
+  });
+});
+
+describe('ChatErrorBanner failover_off (PRD 51 D3)', () => {
+  it('regression: words the remedy and offers the model menu twice (failover control, choose model)', () => {
+    const html = renderToStaticMarkup(
+      <ChatErrorBanner onDismiss={onDismiss} error="Rate limit exceeded" action={{ kind: 'failover_off' }} onPickModel={() => undefined} />,
+    );
+    expect(html).toContain(asMarkup(labels.failoverOff));
+    expect(html).toContain(`>${labels.failoverSettings}</button>`);
+    expect(html).toContain(`>${labels.chooseAnotherModel}</button>`);
+    expect(html).not.toContain('Rate limit exceeded');
+  });
+
+  it('regression: "Failover settings" asks for the failover section; "Choose model" asks for the plain model menu', () => {
+    const onPickModel = vi.fn();
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    let root!: Root;
+    act(() => { root = createRoot(el); root.render(<ChatErrorBanner onDismiss={onDismiss} error="x" action={{ kind: 'failover_off' }} onPickModel={onPickModel} />); });
+    const buttons = [...el.querySelectorAll('button')];
+    act(() => { buttons.find((b) => b.textContent === labels.failoverSettings)!.click(); });
+    expect(onPickModel).toHaveBeenLastCalledWith('failover');
+    act(() => { buttons.find((b) => b.textContent === labels.chooseAnotherModel)!.click(); });
+    // A click event is never mistaken for a section.
+    expect(onPickModel).toHaveBeenLastCalledWith();
+    act(() => root.unmount());
+    el.remove();
+  });
+
+  it('offers no remedy button without a model-menu handler', () => {
+    const html = renderToStaticMarkup(<ChatErrorBanner onDismiss={onDismiss} error="x" action={{ kind: 'failover_off' }} />);
+    expect(html).not.toContain(`>${labels.failoverSettings}</button>`);
   });
 });

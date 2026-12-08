@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MAX_FAILOVER_MODELS } from '@seanhogg/builderforce-brain-embedded';
 import { FailoverControl } from './FailoverControl';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -44,5 +45,39 @@ describe('FailoverControl', () => {
     act(() => { (items[1]!.querySelector('button[aria-label="Remove"]') as HTMLButtonElement).click(); });
     expect(onChange).toHaveBeenLastCalledWith({ autoSelectOnFailover: true, failoverModels: ['or/b'] });
     expect(el.querySelector('select')).toBeNull();
+  });
+
+  it('regression: the list stops growing at MAX_FAILOVER_MODELS - the add control is disabled and a hint is shown', () => {
+    const onChange = vi.fn();
+    const full = Array.from({ length: MAX_FAILOVER_MODELS }, (_, i) => `or/m${i}`);
+    const el = mount(<FailoverControl pickedModel="or/a" failover={{ settings: { autoSelectOnFailover: true, failoverModels: full }, onChange }} candidates={[...candidates, { id: 'or/extra', label: 'Extra' }]} />);
+    const select = el.querySelector('select') as HTMLSelectElement;
+    expect(select.disabled).toBe(true);
+    expect(el.querySelector('[role=status]')?.textContent).toContain('full');
+    act(() => { select.value = 'or/extra'; select.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('below the limit the add control is enabled and there is no hint', () => {
+    const el = mount(<FailoverControl pickedModel="or/a" failover={{ settings: { autoSelectOnFailover: true, failoverModels: ['or/b'] }, onChange: vi.fn() }} candidates={candidates} />);
+    expect((el.querySelector('select') as HTMLSelectElement).disabled).toBe(false);
+    expect(el.querySelector('[role=status]')).toBeNull();
+  });
+
+  it('shows the host\'s save error as an alert', () => {
+    const el = mount(<FailoverControl failover={{ settings: { autoSelectOnFailover: false, failoverModels: [] }, onChange: vi.fn(), error: 'Could not save' }} candidates={candidates} />);
+    expect(el.querySelector('[role=alert]')?.textContent).toBe('Could not save');
+  });
+
+  it('regression: `focus` puts the keyboard focus on the switch once and reports it', () => {
+    const onFocused = vi.fn();
+    const el = mount(<FailoverControl focus onFocused={onFocused} failover={{ settings: { autoSelectOnFailover: false, failoverModels: [] }, onChange: vi.fn() }} candidates={candidates} />);
+    expect(document.activeElement).toBe(el.querySelector('input[type=checkbox]'));
+    expect(onFocused).toHaveBeenCalledTimes(1);
+  });
+
+  it('without `focus` the switch is left alone', () => {
+    mount(<FailoverControl failover={{ settings: { autoSelectOnFailover: false, failoverModels: [] }, onChange: vi.fn() }} candidates={candidates} />);
+    expect(document.activeElement).toBe(document.body);
   });
 });

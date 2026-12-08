@@ -208,6 +208,18 @@ describe('modelRemedies — THE no-model remedies every host renders', () => {
     act(() => { remedies.onPickModel!(); });
     expect(seen.at(-1)).toBe('model');
     expect(onDismiss).toHaveBeenCalledTimes(1);
+    // regression: the failover remedy names the failover section; the plain one names none.
+    function SectionProbe({ onRequest }: { onRequest: (section: string | undefined) => void }) {
+      onRequest(useComposerMenuRequest('c-remedy-2')?.section);
+      return null;
+    }
+    const sections: Array<string | undefined> = [];
+    const probe = mount(<SectionProbe onRequest={(section) => sections.push(section)} />);
+    act(() => { remedies.onPickModel!('failover'); });
+    expect(sections.at(-1)).toBe('failover');
+    act(() => { remedies.onPickModel!(); });
+    expect(sections.at(-1)).toBeUndefined();
+    probe.unmount();
     const download = vi.fn();
     modelRemedies({ mode: 'local-only', setMode: () => {}, composerId: 'x', onDismiss, downloadLocalModel: download }).onDownloadLocalModel!();
     expect(download).toHaveBeenCalledTimes(1);

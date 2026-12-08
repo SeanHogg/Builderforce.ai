@@ -15,6 +15,7 @@ export const FAILOVER_LABEL_KEYS: Readonly<Record<keyof FailoverLabels, string>>
   listHeading: 'failoverListHeading',
   listEmpty: 'failoverListEmpty',
   addModel: 'failoverAddModel',
+  listFull: 'failoverListFull',
   moveUp: 'failoverMoveUp',
   moveDown: 'failoverMoveDown',
   remove: 'failoverRemove',
@@ -27,6 +28,6 @@ export function buildWebFailover(
 ): PromptOptionsFailover {
   const labels = Object.fromEntries(
     (Object.entries(FAILOVER_LABEL_KEYS) as [keyof FailoverLabels, string][]).map(([field, key]) => [field, t(key)]),
-  ) as FailoverLabels;
+  ) as unknown as FailoverLabels;
   return { settings, onChange, labels };
 }

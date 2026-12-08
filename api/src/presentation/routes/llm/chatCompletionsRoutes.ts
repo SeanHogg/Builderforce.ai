@@ -30,6 +30,7 @@ import { isUndispatchedOutcome } from '../../../application/llm/deterministic/de
 import { pricesForCall } from '../../../application/llm/catalogView';
 import { GUEST_TOKEN_PREFIX } from '../../../application/guest/guestToken';
 import { proxyCanServe, proxyForCompletion, requestedRoutingMode } from '../../../application/llm/gatewayCompletionProxy';
+import { requestByoRotation } from './requestByoRotation';
 import { expandGatewayModelRefs, recordGatewayChatModelActivity } from '../../../application/llm/gatewayChatSupport';
 import { logCascadeFailovers, logUsage } from '../../../application/llm/gatewayUsageLog';
 import { readUsageRunTelemetry } from '../../../application/llm/usageRunTelemetry';
@@ -158,6 +159,10 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
       creditPolicy,
       ...(routingMode ? { routingMode } : {}),
     });
+    const byoRotation = await requestByoRotation(c, access, {
+      source: 'presentation/routes/llm/chatCompletionsRoutes.ts',
+      ...(routingMode ? { requested: routingMode } : {}),
+    });
     // What kind of call this is, for the usage row — validated so a client can never write
     // an arbitrary string into the ledger. The proxy reads the same field to order the seed.
     const bodyRole = isModelRole(bodyAny.role) ? bodyAny.role : null;
@@ -193,6 +198,8 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     try {
       result = await service.complete(body, undefined, traceId, undefined, {
         estimatedTokens,
+        // PRD 51 D3: a byo_pool turn rotates across the person's accounts only when they opted in.
+        ...byoRotation,
         ...(roleStats ? { roleStats } : {}),
         ...(prices ? { prices } : {}),
         // Permission to cache, scoped (`cacheScope.ts`) to the caller's principal + role

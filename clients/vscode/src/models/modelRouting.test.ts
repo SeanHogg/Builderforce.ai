@@ -188,7 +188,7 @@ describe("the platform stays on the gateway when the model does not", () => {
   it("keeps the run's transport free to be the local one", () => {
     // The whole point: the completion goes to the machine, the catalogue does not.
     // The panel's run host delegates its transport to routeStreamForRun…
-    expect(ports).toContain("routeStreamForRun(secrets, onFallback, choice)");
+    expect(ports).toContain("routeStreamForRun(secrets, onFallback, choice, failoverPolicy)");
     // …which resolves the turn's own route, the local one included.
     expect(runStream).toContain("resolveModelRoute(secrets, { turn: true, ...(choice ? { choice } : {}) })");
   });
@@ -214,8 +214,8 @@ describe("the platform stays on the gateway when the model does not", () => {
     // The seam hands the shared step the surface's handler…
     expect(routing).toContain("...(onFallback ? { onFallback } : {})");
     // …the panel's run host passes one that announces the notice to that chat's panel…
-    expect(ports).toContain("routeStreamForRun(secrets, onFallback, choice)");
-    expect(runStream).toContain("routeStream(route, await getApiKey(secrets), onFallback)");
+    expect(ports).toContain("routeStreamForRun(secrets, onFallback, choice, failoverPolicy)");
+    expect(runStream).toContain("routeStream(route, await getApiKey(secrets), onFallback, failoverPolicy)");
     expect(host).toContain('type: "run.modelFallback"');
     // …and the participant writes the line into its own response.
     expect(participantRun).toContain('message.type === "run.modelFallback") opts.onModelFallback(message.from, message.reason)');

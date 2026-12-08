@@ -37,8 +37,24 @@ interface RoutePlan {
   cooledSet: Set<string>;
   cooledVendors: Set<VendorId>;
   candidates: string[];
+  /** The chain BEFORE the first-account gate cut it (PRD 51 D3), so a failure can say it was cut. */
+  fullChainLength: number;
   /** Tenant-cooled BYO models observed at seed composition — response metadata. */
   cooled: CooledModelInfo[];
+}
+
+/**
+ * PRD 51 D3: a `byo_pool` turn whose person has not opted into rotation (`opts.byoNoRotation`) walks
+ * only the FIRST connected account of the chain; the rest of the chain is never tried. Any other turn
+ * keeps its whole chain.
+ */
+export function firstAccountOnly(chain: string[], body: ChatCompletionRequest, opts?: CompleteOptions): string[] {
+  return rotationGated(body, opts) ? chain.slice(0, 1) : chain;
+}
+
+/** True when the first-account gate (PRD 51 D3) applies to this turn. */
+export function rotationGated(body: ChatCompletionRequest, opts?: CompleteOptions): boolean {
+  return Boolean(opts?.byoNoRotation) && body.routingMode === 'byo_pool';
 }
 
 export async function planRoute(
@@ -54,11 +70,22 @@ export async function planRoute(
   // still applies. The seed's head (pin OR strongest connected flagship) is the cascade HEAD
   // so a deliberately-seeded connected account leads verbatim (see composeFreeCappedCascade).
   const pinnedHint = seedHead.length > 0 ? seedHead[0] : undefined;
-  const candidates = applyExcludedModels(
+  const chain = applyExcludedModels(
     buildCandidateChain(rt, seed, cooledSet, cooledVendors, pinnedHint, seedHead),
     body.excludeModels,
   );
-  return { seed, seedHead, pinnedHint, cooledSet, cooledVendors, candidates, cooled };
+  if (!rotationGated(body, opts)) {
+    return { seed, seedHead, pinnedHint, cooledSet, cooledVendors, candidates: chain, fullChainLength: chain.length, cooled };
+  }
+  // PRD 51 D3: the first account is the head of the chain BEFORE cooldown drops anything. If that
+  // account is cooled it is simply absent from `chain`; the second account must NOT take its place,
+  // so the cut is applied to the uncooled chain and then intersected with what is still available.
+  const uncooledChain = applyExcludedModels(
+    buildCandidateChain(rt, seed, new Set<string>(), new Set<VendorId>(), pinnedHint, seedHead),
+    body.excludeModels,
+  );
+  const candidates = firstAccountOnly(uncooledChain, body, opts).filter((m) => chain.includes(m));
+  return { seed, seedHead, pinnedHint, cooledSet, cooledVendors, candidates, fullChainLength: uncooledChain.length, cooled };
 }
 
 /** The models `body` would try, first to last, without dispatching anything. */

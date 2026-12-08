@@ -67,7 +67,7 @@ import { authedFetch } from '../bridge/authedFetch';
 import { getToken, post, refreshToken, type InitData } from '../bridge/vscodeBridge';
 import { setHostRunContext } from '../run/hostRunDriver';
 import { autoApprovePersistence } from '../run/autoApprove';
-import { makeT, promptMenuLabels, timelineLabels, toolConfirmLabels } from './chatLabels';
+import { makeT, promptMenuLabels, ratingFailureLabelOf, timelineLabels, toolConfirmLabels } from './chatLabels';
 import { EditorEmptyState } from './editorStarters';
 import { SubagentStrip } from './SubagentStrip';
 import { useChatAudience } from './useChatAudience';
@@ -178,6 +178,7 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
   // The roster the RUN is told about, mirrored into state (see `useChatAudience`).
   const [chatRoster, setChatRoster] = useState<ChatRosterAgent[]>([]);
 
+  const ratingFailureLabel = useMemo(() => ratingFailureLabelOf(init.labels), [init.labels]);
   const conv = useBrainConversation({
     entryPoint: 'vscode',
     chatId,
@@ -208,6 +209,8 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
     // question automatically instead of stalling the run for a human click. Named
     // apart from the composer send's `answerQuestion` (useChatSend) it shadows.
     answerQuestion: autoAnswerQuestion,
+    // A thumb that could not be saved is told in the editor's language (host bundle `app.ratingSaveFailed`).
+    ratingFailureLabel,
   });
 
   // The chat OFF this machine (PRD 36): every server-addressed call — the rail, who is
@@ -352,6 +355,7 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
           init={init}
           conv={conv}
           chatId={chatId}
+          showExecutionSteps={shaping.showExecutionSteps}
           labels={tlLabels}
           modelIdentity={composerModels?.identity}
           onAnswerQuestion={answerQuestion}

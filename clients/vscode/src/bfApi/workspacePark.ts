@@ -14,8 +14,9 @@ import type { WorkspaceTokenFailureCause } from "@builderforce/device-auth";
  *   unreachable          the server did not answer (network error, timeout, 5xx / 429 / 408): retried automatically.
  *   editor_key_required  the key cannot act in another workspace: only a fresh sign-in can.
  *   invalid_response     the server answered with something that is not a workspace token.
+ *   sign_in_required     the session was refused (401 / stale) and could not be refreshed: only a fresh sign-in can.
  */
-export type WorkspaceParkReason = "unreachable" | "editor_key_required" | "invalid_response";
+export type WorkspaceParkReason = "unreachable" | "editor_key_required" | "invalid_response" | "sign_in_required";
 
 export interface WorkspacePark {
   /** The workspace the person selected, which requests cannot act in. */
@@ -73,6 +74,8 @@ const RETRYABLE_STATUS = (status: number): boolean => status >= 500 || status ==
 /** Map how a re-scope came back `unavailable` to the park reason. */
 export function parkReasonOfUnavailable(failure: { cause: WorkspaceTokenFailureCause; status?: number }): WorkspaceParkReason {
   if (failure.cause === "network") return "unreachable";
+  // A refused session that a refresh could not renew is a SIGN-IN problem, never "retrying automatically".
+  if (failure.cause === "unauthorized") return "sign_in_required";
   if (failure.cause === "http" && failure.status !== undefined && RETRYABLE_STATUS(failure.status)) return "unreachable";
   return "invalid_response";
 }

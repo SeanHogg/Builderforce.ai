@@ -43,10 +43,9 @@ import { useBrainPanelModels } from '@/lib/brain/hooks/useBrainPanelModels';
 import { useBrainPanelParticipants } from '@/lib/brain/hooks/useBrainPanelParticipants';
 import { useBrainPanelTurns } from '@/lib/brain/hooks/useBrainPanelTurns';
 import { routingModeForSelection } from '@seanhogg/builderforce-brain-embedded';
-import { newBrainRunRef } from '@builderforce/agent-run';
+import { useBrainPanelRunPreparation } from '@/lib/brain/hooks/useBrainPanelRunPreparation';
+import { useRatingFailureLabel } from '@/lib/brain/hooks/useRatingFailureLabel';
 import { useWebTurnGate } from '@/lib/localFirst/useWebInferenceMode';
-import { useWebKnowledgePrefetch } from '@/lib/knowledge/useWebKnowledgePrefetch';
-import { reportWebRunOutcome } from '@/lib/brain/webRunOutcome';
 import { browserOnDeviceTasks } from '@/lib/brain/onDeviceTasks';
 import { registerDockComposer } from '@/lib/brain/dockModelMenu';
 
@@ -197,19 +196,14 @@ export function useBrainPanelController({
   const activeChatId = chats.activeChat?.id ?? null;
   const { ticketAdapter, participants, bumpParticipants } = useBrainPanelParticipants(activeChatId);
 
-  // `/review`, `/graph` and knowledge questions about the project in context (PRD 38 §3.1).
-  const knowledgePrefetch = useWebKnowledgePrefetch(ctxProjectId ?? null);
-
-  // The run-time parts the web host adds: the PreFetch, the entry point it declares and the report port for the run's outcome record.
-  const { prepareRun: prefetchRun } = knowledgePrefetch;
-  const prepareRun = useCallback(
-    async () => ({ ...(await prefetchRun()), runId: newBrainRunRef(), entryPoint: 'web' as const, reportRunRecord: reportWebRunOutcome, wireToolNames }),
-    [prefetchRun, wireToolNames],
-  );
+  // The run-time parts the web host adds (the PreFetch, the entry point, the outcome report port) + the PreFetch's transcript rows.
+  const { prepareRun, timelinePrefetch } = useBrainPanelRunPreparation(ctxProjectId ?? null, wireToolNames);
+  const ratingFailureLabel = useRatingFailureLabel();
   const conv = useBrainConversation({
     entryPoint: 'web',
     chatId: chats.activeChatId,
     prepareRun,
+    ratingFailureLabel,
     modality,
     extraSystem: ambientSystem,
     systemPrompt: persona.personaPrompt,
@@ -384,7 +378,10 @@ export function useBrainPanelController({
     // Transcript
     timeline,
     timelineTrace,
-    timelinePrefetch: knowledgePrefetch.timelinePrefetch,
+    timelinePrefetch,
+    // PRD 51 D1: the one "Show execution steps" choice, read by the shared conversation view.
+    showExecutionSteps: prefs.showExecutionSteps,
+    setShowExecutionSteps: prefs.setShowExecutionSteps,
     // Banners
     error,
     dismissError,

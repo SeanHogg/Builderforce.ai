@@ -65,6 +65,8 @@ const ENGINE_RUN_NAME = 'startEngineRun';
  */
 const ENGINE_ALLOWLIST = new Map([]);
 
+// ONE_EXECUTION_ROOT points the scan at a fixture tree (the rule's tests); the compiler always comes from the real repo.
+const scanRoot = process.env.ONE_EXECUTION_ROOT ? resolve(process.env.ONE_EXECUTION_ROOT) : repoRoot;
 const ts = loadTypeScript(repoRoot);
 
 /** Does `specifier`, imported by repo-relative `file`, name the kernel package (by package name, by alias path or by relative walk)? */
@@ -79,10 +81,13 @@ function reachesPolicy(specifier, file) {
   return /(^|\/)agent-run\/src\/policy(\/|$)/.test(resolveTarget(specifier, file));
 }
 
-/** Does it name the agent package's entry (by package name or by a relative walk into its `src` barrel / driver)? */
+/**
+ * Does it name an engine entry of the agent package (by package name, or by a relative walk into any module directly under its `src`:
+ * index, runAgent, openRun, startEngineRun, ...)? `src/policy/*` is not an entry; `reachesPolicy` owns it.
+ */
 function isAgentRunEntry(specifier, file) {
   if (specifier === '@builderforce/agent-run') return true;
-  return /(^|\/)packages\/agent-run\/src\/(index|runAgent)(\.[cm]?[jt]s)?$/.test(resolveTarget(specifier, file));
+  return /(^|\/)packages\/agent-run\/src\/(?!policy(\/|$))[^/]+$/.test(resolveTarget(specifier, file));
 }
 
 /** Does it name brain-embedded (by package name, alias or a relative walk into its source)? */
@@ -157,8 +162,8 @@ const findings = [];
 /** Frontend files that import `startEngineRun` (allowlisted or not), so a stale ENGINE_ALLOWLIST entry is found. */
 const engineImporters = new Set();
 for (const root of ROOTS) {
-  for (const absolute of collectSourceFiles(resolve(repoRoot, root))) {
-    const rel = toPosix(absolute).replace(toPosix(repoRoot) + '/', '');
+  for (const absolute of collectSourceFiles(resolve(scanRoot, root))) {
+    const rel = toPosix(absolute).replace(toPosix(scanRoot) + '/', '');
     if (TEST_FILE.test(rel)) continue;
     const text = readFileSync(absolute, 'utf8');
     // Cheap pre-filter: every route to the kernel or the policy names one of these in its specifier or its bindings.
@@ -192,7 +197,7 @@ const policyImporters = findings.filter((f) => f.kind === 'policy');
 const runAgentImporters = [...new Set(findings.filter((f) => f.kind === 'run-agent').map((f) => f.file))].sort();
 const surfaceDrivers = [...new Set(findings.filter((f) => f.kind === 'surface-driver').map((f) => f.file))].sort();
 const staleEngineEntries = [...ENGINE_ALLOWLIST.keys()].filter((file) => !engineImporters.has(file));
-const innerImporters =[...new Set(findings.filter((f) => f.kind === 'inner-loop').map((f) => f.file))].sort();
+const innerImporters = [...new Set(findings.filter((f) => f.kind === 'inner-loop').map((f) => f.file))].sort();
 const extra = loopImporters.filter((file) => !BASELINE.includes(file));
 const gone = BASELINE.filter((file) => !loopImporters.includes(file));
 

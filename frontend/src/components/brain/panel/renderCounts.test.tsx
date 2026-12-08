@@ -20,6 +20,12 @@ vi.mock('@seanhogg/builderforce-brain-ui', async (importOriginal) => {
   return {
     ...actual,
     BrainTimeline: (props: Record<string, unknown>) => { counts.timeline += 1; counts.timelineProps = props; return <div data-testid="timeline" />; },
+    // The panel draws THE conversation view: it counts like the transcript it wraps and exposes what it hands that transcript.
+    BrainConversationView: ({ conv, ...rest }: { conv: { messages: unknown; trace: unknown; pendingTurn?: { text: string }; servedBy?: { model: string; account: string } } } & Record<string, unknown>) => {
+      counts.timeline += 1;
+      counts.timelineProps = { ...rest, messages: conv.messages, trace: conv.trace, pendingUserText: conv.pendingTurn?.text, liveModel: conv.servedBy?.model, liveAccount: conv.servedBy?.account };
+      return <div data-testid="timeline" />;
+    },
     PersonaPicker: () => null,
     RecipientPicker: () => null,
   };

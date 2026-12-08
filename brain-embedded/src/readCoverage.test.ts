@@ -235,6 +235,18 @@ describe('ReadCoverage · the exact-repeat guard', () => {
       expect(cov.isRepeat('builtin_tasks_list', { projectId: 11 })).toBe(false);
     }
   });
+
+  it('regression: a read of the manifest before an agent-team tool is not served as an exact repeat after it', () => {
+    const MANIFEST = '.builderforce/builderforce.json';
+    for (const tool of ['workspace_add_agent_team', 'canvas_add_agent_team']) {
+      const cov = new ReadCoverage();
+      cov.record('read_file', { path: MANIFEST });
+      expect(cov.isRepeat('read_file', { path: MANIFEST }), tool).toBe(true);
+      // The tool names no file in its arguments, yet writes the manifest and the briefs.
+      cov.invalidate(tool, { team: 'agents' });
+      expect(cov.isRepeat('read_file', { path: MANIFEST }), tool).toBe(false);
+    }
+  });
 });
 
 describe('ReadCoverage · repository-state reads (review_ticket_branches)', () => {

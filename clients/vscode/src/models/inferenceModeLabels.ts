@@ -63,6 +63,9 @@ export function inferenceModeLabels(): Record<string, string> {
     // The selected model stopped answering (`model_unresponsive`): `{0}` is handed back as brain-ui's `{model}` token.
     "app.modelUnresponsive": t("{0} isn't responding. Choose another model to continue.", "{model}"),
     "app.chooseAnotherModel": t("Choose model"),
+    // The chosen model failed and failover is off (`failover_off`, PRD 51 D3): the sentence, and the button to the failover control.
+    "app.failoverOff": t("Your model failed and failover is off, so no other model answered. Turn on auto-select failover, or choose another model."),
+    "app.failoverSettings": t("Failover settings"),
     // A provider on the person's own account (Kimi Code) refused the credential (`provider_sign_in`): `{0}` is handed back as brain-ui's `{label}` token.
     "app.providerSignIn": t("{0} needs you to sign in again.", "{label}"),
     "app.signInToProvider": t("Sign in to {0}", "{label}"),
@@ -84,6 +87,9 @@ export function inferenceModeLabels(): Record<string, string> {
     "app.failoverListHeading": t("Failover models, in order"),
     "app.failoverListEmpty": t("No failover models yet - the turn stops if your pick fails."),
     "app.failoverAddModel": t("Add a failover model"),
+    "app.failoverListFull": t("The failover list is full - remove a model to add another."),
+    "app.failoverSaveFailed": t("Could not save your failover setting."),
+    "app.failoverLoadFailed": t("Could not read your failover setting."),
     "app.failoverMoveUp": t("Move up"),
     "app.failoverMoveDown": t("Move down"),
     "app.failoverRemove": t("Remove"),

@@ -15,10 +15,11 @@ describe('tool groups', () => {
   it('groups adjacent calls, including single calls, without crossing narration', () => {
     const a = tool('a');
     const b = tool('b');
-    const boundary = { kind: 'thinking' as const, key: 'thought', ts: 2, order: 2, step: 1 };
+    // An error is the conversation, not an execution: it ends the stretch (thinking now belongs INSIDE the group).
+    const boundary = { kind: 'error' as const, key: 'failed', ts: 2, order: 7, label: 'agent.run', message: 'boom' };
     expect(groupToolNodes([a, b, boundary, a])).toEqual([
-      { kind: 'toolGroup', key: 'tools:a', tools: [a, b] }, boundary,
-      { kind: 'toolGroup', key: 'tools:a', tools: [a] },
+      { kind: 'toolGroup', key: 'tools:a', items: [a, b], tools: [a, b] }, boundary,
+      { kind: 'toolGroup', key: 'tools:a', items: [a], tools: [a] },
     ]);
   });
 

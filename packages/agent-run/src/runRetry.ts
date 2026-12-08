@@ -9,6 +9,10 @@ import type { TurnInterruption } from "./surface.js";
 /** How many interrupted turns in a row a run recovers from before the turn tail reports it. */
 export const MAX_INTERRUPTED_RETRIES = 2;
 
+/** What the model reads after a text reply the output limit cut short: the ONE continuation directive (the kernel's recovery and the channel rung say the same words). */
+export const TRUNCATED_CONTINUE_DIRECTIVE =
+  "Your last reply was cut off by the output limit. Continue exactly where it stopped, without repeating what you already wrote. If it is long, finish the part you were on and keep the rest short.";
+
 /** One recovery from an interrupted turn, as the trace records it. */
 export interface RunRetry {
   reason: "truncated" | "malformed";
@@ -18,8 +22,16 @@ export interface RunRetry {
 
 /** What the retry counter reads and writes. */
 export interface RetryFacts {
-  /** Interrupted turns in a row so far (reset by a turn that finished). */
+  /**
+   * Interrupted turns in a row so far (reset by a turn that finished). It counts ALL consecutive interrupted turns - malformed or
+   * truncated, with or without tool calls - so a mix of them shares ONE `MAX_INTERRUPTED_RETRIES` budget.
+   */
   retries?: number;
+}
+
+/** Whether a truncated turn (already counted by `nextRetry`) is still owed a continuation: its attempt is within `MAX_INTERRUPTED_RETRIES`. */
+export function continuesTruncated(facts: RetryFacts, interruption: TurnInterruption | undefined): boolean {
+  return interruption === "truncated" && (facts.retries ?? 0) <= MAX_INTERRUPTED_RETRIES;
 }
 
 /**

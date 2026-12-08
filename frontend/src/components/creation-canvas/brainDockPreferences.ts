@@ -36,8 +36,9 @@ export interface BrainDockPreferences {
   size: BrainDockSize;
   /** Width the user dragged to, in px. Null keeps the size preset. */
   width: number | null;
-  /** When false the transcript hides tool/LLM steps and only narrates progress. */
-  showExecutionDetail: boolean;
+  // "Show execution steps" is NOT a dock preference: it is the person's ONE account-wide choice
+  // (`useExecutionStepsPreference`), read by every Brain surface. A key stored by
+  // the retired canvas-only toggle is dropped on read and gone with the next write.
   open: boolean;
 }
 
@@ -54,7 +55,6 @@ export const DEFAULT_BRAIN_DOCK_PREFERENCES: BrainDockPreferences = {
   side: 'left',
   size: 'slim',
   width: null,
-  showExecutionDetail: false,
   open: true,
 };
 
@@ -94,7 +94,6 @@ export function sanitizeBrainDockPreferences(value: unknown): BrainDockPreferenc
     side: record.side === 'right' ? 'right' : 'left',
     size: record.size === 'expanded' ? 'expanded' : 'slim',
     width: typeof record.width === 'number' && Number.isFinite(record.width) ? clampBrainDockWidth(record.width) : null,
-    showExecutionDetail: record.showExecutionDetail === true,
     open: record.open !== false,
   };
 }

@@ -13,6 +13,10 @@ describe("parkReasonOfUnavailable", () => {
   it.each([400, 401, 404])("HTTP %i is an unexpected answer", (status) => {
     expect(parkReasonOfUnavailable({ cause: "http", status })).toBe("invalid_response");
   });
+  it("regression: a session refused after a failed base refresh is a SIGN-IN reason, not a retry", () => {
+    expect(parkReasonOfUnavailable({ cause: "unauthorized", status: 401 })).toBe("sign_in_required");
+    expect(parkReasonOfUnavailable({ cause: "unauthorized", status: 403 })).toBe("sign_in_required");
+  });
   it("an unusable body is an unexpected answer", () => {
     expect(parkReasonOfUnavailable({ cause: "invalid_body", status: 200 })).toBe("invalid_response");
   });

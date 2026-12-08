@@ -27,6 +27,12 @@ describe('workspaceParkLine / workspaceParkSignal', () => {
     const signal = workspaceParkSignal({ ...PARK, reason: 'editor_key_required', status: 403 });
     expect(signal).toContain('REMEDY: sign in again to work in #1, or switch to workspace #14');
   });
+  it('regression: sign_in_required says it will not recover by itself and the remedy is to sign in again', () => {
+    const signal = workspaceParkSignal({ ...PARK, reason: 'sign_in_required', status: 401 });
+    expect(signal).toContain('REMEDY: sign in again');
+    expect(signal).toContain('will NOT recover by itself');
+    expect(signal).not.toContain('retries automatically');
+  });
   it('unreachable / invalid_response: the remedy is to switch to the key workspace', () => {
     expect(workspaceParkSignal(PARK)).toContain('REMEDY: switch to workspace #14');
     expect(workspaceParkSignal({ ...PARK, reason: 'invalid_response' })).toContain('not a workspace token');

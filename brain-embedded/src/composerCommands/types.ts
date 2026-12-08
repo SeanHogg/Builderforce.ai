@@ -28,6 +28,11 @@ export interface ComposerCommandArg {
    * returned canonical; any other value passes through as typed (a path beside environment names).
    */
   open?: boolean;
+  /**
+   * With `open`: the KEY of the label that says what else is accepted (`commandOpenPath`: "or a file or folder
+   * path"). Absent, or a key the host has no label for: the generic "or another value".
+   */
+  openHint?: string;
   /** Comma-separated and/or space-separated values collected into a list. */
   multiple?: boolean;
 }

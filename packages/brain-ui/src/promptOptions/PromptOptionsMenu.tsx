@@ -44,6 +44,9 @@ export interface PromptOptionsMenuProps {
   thinking?: boolean;
   onThinkingChange?: (on: boolean) => void;
   describeThinking?: (on: boolean) => string;
+  /** "Show execution steps" — the person's ONE choice, the same on every Brain surface. */
+  executionSteps?: boolean;
+  onExecutionStepsChange?: (on: boolean) => void;
   model?: PromptOptionsModel;
   /** Where models run (Hybrid · Local only · Specific) — the top of the Model tab. */
   inferenceMode?: PromptOptionsInferenceMode;
@@ -77,10 +80,15 @@ const EFFORT_LABEL: Record<Effort, 'effortQuick' | 'effortBalanced' | 'effortTho
 
 export type PromptOptionsTab = 'mode' | 'effort' | 'model' | 'actions' | 'status' | 'spend';
 
+/** A part of a tab a request can scroll to and focus: the Model tab's failover control (the `failover_off` remedy). */
+export type ComposerMenuSection = 'failover';
+
 /** Open the `/` menu on `tab`; bump `token` for each new request. */
 export interface PromptOptionsOpenRequest {
   tab: PromptOptionsTab;
   token: number;
+  /** Scroll to and focus this part of the tab once it is open. */
+  section?: ComposerMenuSection;
 }
 
 /**
@@ -111,6 +119,8 @@ export function PromptOptionsMenu({
   thinking,
   onThinkingChange,
   describeThinking,
+  executionSteps,
+  onExecutionStepsChange,
   model,
   inferenceMode,
   openOn,
@@ -127,12 +137,17 @@ export function PromptOptionsMenu({
   const openToken = openOn?.token;
   // The token this menu mounted with was answered before it existed — only NEWER ones open it.
   const handledToken = useRef(openToken);
+  const openSection = openOn?.section;
+  // The section the last request named, held until its control has taken focus (or the menu closes).
+  const [focusFailover, setFocusFailover] = useState(false);
   useEffect(() => {
     if (openToken === undefined || !openTab || openToken === handledToken.current) return;
     handledToken.current = openToken;
     setTab(openTab);
+    setFocusFailover(openSection === 'failover');
     show();
-  }, [openToken, openTab, show]);
+  }, [openToken, openTab, openSection, show]);
+  useEffect(() => { if (!open) setFocusFailover(false); }, [open]);
 
   const identity = model?.identity ?? DEFAULT_MODEL_IDENTITY;
   const items = useMemo(() => (model ? buildModelItems(model.options, labels, identity) : []), [model, labels, identity]);
@@ -142,7 +157,7 @@ export function PromptOptionsMenu({
   );
 
   const hasModeTab = !!(mode || memory || autoMode || session);
-  const hasEffortTab = !!(onEffortChange || onThinkingChange);
+  const hasEffortTab = !!(onEffortChange || onThinkingChange || onExecutionStepsChange);
   const hasModelTab = !!(model || inferenceMode);
   const hasStatusTab = !!(status || onAccountSettings);
   const hasSpendTab = !!spend;
@@ -258,6 +273,24 @@ export function PromptOptionsMenu({
                     </button>
                   </>
                 )}
+
+                {onExecutionStepsChange && (
+                  <>
+                    {(onEffortChange || onThinkingChange) && <div className="bf-pmenu__sep" />}
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={!!executionSteps}
+                      className={`bf-pmenu__item${executionSteps ? ' is-active' : ''}`}
+                      onClick={() => onExecutionStepsChange(!executionSteps)}
+                    >
+                      <span className="bf-pmenu__ico" aria-hidden="true">🪜</span>
+                      <span className="bf-pmenu__lbl">{labels.executionSteps}</span>
+                      <span className="bf-pmenu__hint">{executionSteps ? labels.on : labels.off}</span>
+                      <span className="bf-pmenu__check" aria-hidden="true">{executionSteps ? '✓' : ''}</span>
+                    </button>
+                  </>
+                )}
               </>
             )}
 
@@ -265,7 +298,7 @@ export function PromptOptionsMenu({
               <>
                 <InferenceModeControl inferenceMode={inferenceMode} labels={labels} onPicked={close} />
                 {inferenceMode && model && <div className="bf-pmenu__sep" />}
-                {model && <ModelPane model={model} labels={labels} identity={identity} inUse={inUse} {...(inferenceMode ? { inferenceMode } : {})} onPicked={close} />}
+                {model && <ModelPane model={model} labels={labels} identity={identity} inUse={inUse} {...(inferenceMode ? { inferenceMode } : {})} focusFailover={focusFailover} onFailoverFocused={() => setFocusFailover(false)} onPicked={close} />}
               </>
             )}
 

@@ -33,7 +33,7 @@ export function tagReadFailure<E extends Error>(error: E, kind: ReadFailureKind)
 /** A server that did not answer is an outage; a key that may not act in the workspace is a refusal. */
 function parkedKind(reason: unknown): ReadFailureKind {
   if (reason === "unreachable") return "unreachable";
-  if (reason === "editor_key_required") return "refused";
+  if (reason === "editor_key_required" || reason === "sign_in_required") return "refused";
   return "other";
 }
 

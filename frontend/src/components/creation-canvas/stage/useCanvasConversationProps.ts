@@ -3,18 +3,15 @@ import type { Edge } from '@xyflow/react';
 import type { BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
 import type { BrainSurfaceBodyProps } from '../BrainSurface';
 import type { CreationFlowNode } from '../CreationNode';
-import type { BrainDockPreferences } from '../brainDockPreferences';
 import type { useCanvasBrainSurface } from '../hooks/useCanvasBrainSurface';
 
 type BrainSurface = ReturnType<typeof useCanvasBrainSurface>;
 
 /** The live conversation as BOTH of its full-size placements take it. */
-export type CanvasConversationProps = BrainSurfaceBodyProps & { onExecutionDetailChange: (show: boolean) => void };
+export type CanvasConversationProps = BrainSurfaceBodyProps & { onShowExecutionStepsChange: (show: boolean) => void };
 
 export interface CanvasConversationInput {
   brain: Pick<BrainSurface, 'brainMessages' | 'brainReveal' | 'brainRunning' | 'brainRunShownStartedAt' | 'brainNode' | 'brainCollaborators' | 'replayBrainMessage' | 'answerBrainQuestion' | 'brainSurface' | 'guestSignupPrompt'>;
-  showExecutionDetail: boolean;
-  updateBrainDock: (patch: Partial<BrainDockPreferences>) => void;
   trace: BrainTraceEvent[];
   nodes: CreationFlowNode[];
   edges: Edge[];
@@ -29,11 +26,12 @@ export interface CanvasConversationInput {
  * the transcript learns something new. They are one memoized bundle now, spread into
  * both, so they cannot drift into two subtly different chats.
  */
-export function useCanvasConversationProps({ brain, showExecutionDetail, updateBrainDock, trace, nodes, edges, joinedCollaborator, refusal }: CanvasConversationInput): CanvasConversationProps {
+export function useCanvasConversationProps({ brain, trace, nodes, edges, joinedCollaborator, refusal }: CanvasConversationInput): CanvasConversationProps {
   const { brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, brainSurface, guestSignupPrompt } = brain;
   return useMemo(() => ({
-    showExecutionDetail,
-    onExecutionDetailChange: (show: boolean) => updateBrainDock({ showExecutionDetail: show }),
+    // The person's ONE "Show execution steps" choice, read off the surface the way every placement reads it.
+    showExecutionSteps: brainSurface.showExecutionSteps,
+    onShowExecutionStepsChange: brainSurface.onShowExecutionStepsChange,
     messages: brainMessages,
     revealMessage: brainReveal,
     trace,
@@ -56,5 +54,5 @@ export function useCanvasConversationProps({ brain, showExecutionDetail, updateB
     guestSignup: guestSignupPrompt,
     refusal,
     composerId: brainSurface.composerId,
-  }), [refusal, brainSurface.composerId, brainCollaborators, brainMessages, brainNode, brainReveal, brainRunShownStartedAt, brainRunning, brainSurface.onRateMessage, brainSurface.pendingRunTurn, brainSurface.ratings, brainSurface.runKey, brainSurface.runServedBy, edges, guestSignupPrompt, joinedCollaborator, nodes, replayBrainMessage, answerBrainQuestion, showExecutionDetail, trace, updateBrainDock]);
+  }), [refusal, brainSurface.composerId, brainSurface.showExecutionSteps, brainSurface.onShowExecutionStepsChange, brainCollaborators, brainMessages, brainNode, brainReveal, brainRunShownStartedAt, brainRunning, brainSurface.onRateMessage, brainSurface.pendingRunTurn, brainSurface.ratings, brainSurface.runKey, brainSurface.runServedBy, edges, guestSignupPrompt, joinedCollaborator, nodes, replayBrainMessage, answerBrainQuestion, trace]);
 }

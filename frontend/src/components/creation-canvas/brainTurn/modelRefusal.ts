@@ -18,7 +18,8 @@ export interface CanvasModelRefusal {
   action: ChatErrorAction;
 }
 
-const MODEL_VERDICTS: ReadonlySet<ChatErrorAction['kind']> = new Set(['no_local_model', 'no_specific_model', 'model_lacks_tools', 'local_engine_failed']);
+// `failover_off` / `model_unresponsive` (PRD 51 D3): the picked model failed and nothing else may answer; the banner's remedy opens the failover control / model menu.
+const MODEL_VERDICTS: ReadonlySet<ChatErrorAction['kind']> = new Set(['no_local_model', 'no_specific_model', 'model_lacks_tools', 'local_engine_failed', 'failover_off', 'model_unresponsive']);
 
 /** The verdict when `error` is a no-model refusal with a remedy, else null. */
 export function modelRefusalAction(error: unknown): ChatErrorAction | null {

@@ -23,7 +23,7 @@ import { useId } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { EMPTY_GATEWAY_MODEL_OPTIONS } from '@seanhogg/builderforce-brain-embedded';
-import { BrainTimeline, ChatErrorBanner, SurfaceEmptyState, SurfaceHeader, TranslationPickerScope, requestComposerMenu } from '@seanhogg/builderforce-brain-ui';
+import { BrainConversationView, ChatErrorBanner, SurfaceEmptyState, SurfaceHeader, TranslationPickerScope, requestComposerMenu } from '@seanhogg/builderforce-brain-ui';
 import { WebAiSurface } from '@/components/ai-surface/WebAiSurface';
 import { useBrainTimelineLabels } from '@/i18n/useBrainTimelineLabels';
 import { ChatMessageContent } from '@/components/ChatMessageContent';
@@ -36,6 +36,7 @@ import { GuestCapWall, GuestDisabledCTA } from './GuestBrainWalls';
 import { useGuestBrainSession } from './useGuestBrainSession';
 import { useModelRemedies } from './useModelRemedies';
 import { webAttachmentDownload } from '@/lib/brain/webAttachmentDownload';
+import { useGuestExecutionSteps } from '@/lib/brain/hooks/useGuestExecutionSteps';
 
 /** `GuestAiUnavailableError`'s message — the guest transport's "no token to be had". */
 const GUEST_AI_UNAVAILABLE = 'guest-ai-unavailable';
@@ -56,6 +57,8 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
   const tCommon = useTranslations('common');
   const tBrainCaps = useTranslations('brain.capabilities');
   const timelineLabels = useBrainTimelineLabels();
+  // The ONE "Show execution steps" preference (default ON), kept in this browser: a guest has no account to keep it in.
+  const { showExecutionSteps, setShowExecutionSteps } = useGuestExecutionSteps();
   const s = useGuestBrainSession({ initialPrompt, inviteCode });
   const { conv, room } = s;
   // A guest gets the same remedies as the Brain — "Download a local model" / "Pick a
@@ -134,16 +137,14 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
           // theirs, captioned.
           <div className="gb-messages">
             <TranslationPickerScope openModelPicker={() => requestComposerMenu(composerId, 'model')}>
-            <BrainTimeline
+            <BrainConversationView
+              // The conversation's own trace (the view gates it by the preference); somebody ELSE's turn streams through the same view.
+              conv={{ ...conv, streamingText: conv.streamingText || room.streamingPeer?.text || '' }}
+              running={conv.sending || !!room.streamingPeer}
+              showExecutionSteps={showExecutionSteps}
+              noticeDismissLabel={tCommon('dismiss')}
               onDownloadAttachment={webAttachmentDownload}
               conversationKey={s.activeChatId}
-              messages={conv.messages}
-              trace={[]}
-              streamingText={conv.streamingText || room.streamingPeer?.text || ''}
-              isRunning={conv.sending || !!room.streamingPeer}
-              pendingUserText={conv.pendingTurn?.text}
-              liveModel={conv.servedBy?.model}
-              liveAccount={conv.servedBy?.account}
               labels={timelineLabels}
               assistantName={t('brand')}
               renderMessage={(_msg, ctx) => <ChatMessageContent content={ctx.text} />}
@@ -187,6 +188,9 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
                 disabled={!s.ready}
                 running={conv.sending}
                 onStop={() => conv.stop()}
+                // The ONE "Show execution steps" preference, kept in this browser for a guest.
+                executionSteps={showExecutionSteps}
+                onExecutionStepsChange={setShowExecutionSteps}
                 // A guest has no workspace behind the box: no plan, meters or Evermind to show.
                 account={null}
                 // The Model tab: no gateway catalogue for a guest — the models downloaded

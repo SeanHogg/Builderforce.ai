@@ -49,6 +49,8 @@ export function chatErrorMessage(error: string, action: ChatErrorAction | null, 
       return labels.continuationTimedOut;
     case 'model_unresponsive':
       return labels.modelUnresponsive.replace('{model}', action.model ?? '');
+    case 'failover_off':
+      return labels.failoverOff;
     case 'provider_sign_in':
       return labels.providerSignIn.replace('{label}', action.label ?? action.provider ?? '');
     default:

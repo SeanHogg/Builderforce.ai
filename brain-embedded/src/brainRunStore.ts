@@ -38,6 +38,7 @@
 
 export {
   resetBrainRunStore,
+  dropRun,
   getRunStoreSize,
   subscribeRunStore,
   getGlobalRunState,

@@ -6,7 +6,11 @@ const mocks = vi.hoisted(() => ({
   mcpActionsFrom: vi.fn(),
   webInferenceModeNow: vi.fn(() => 'cloud'),
   loadGuestCareerActions: vi.fn(),
+  recorded: vi.fn(),
+  recordedFailure: vi.fn(),
 }));
+
+vi.mock('@/lib/reportError', () => ({ recordedFailure: (what: string, fallback: unknown) => { mocks.recordedFailure(what, fallback); return mocks.recorded; } }));
 
 vi.mock('@seanhogg/builderforce-brain-embedded', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@seanhogg/builderforce-brain-embedded')>()),
@@ -49,6 +53,14 @@ describe('loadCanvasToolCatalog', () => {
     const catalog = await loadCanvasToolCatalog('server', [canvasAction]);
     expect(names(catalog.actions)).toEqual(['canvas_add']);
     expect(catalog.wireToolNames).toEqual([]);
+  });
+
+  it('regression: a down MCP catalog is REPORTED with its reason, not swallowed', async () => {
+    const failure = new Error('mcp down');
+    mocks.fetchMcpToolEntries.mockRejectedValue(failure);
+    mocks.recorded.mockReset();
+    await loadCanvasToolCatalog('server', [canvasAction]);
+    expect(mocks.recorded).toHaveBeenCalledWith(failure);
   });
 
   it('a guest board has the research and career packs and never asks for the MCP catalog', async () => {

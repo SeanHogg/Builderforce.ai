@@ -40,6 +40,10 @@ export function brainChatLabels(): Record<string, string> {
     "tl.toolGroupUsed": t("Used {tools} ({count})"),
     "tl.toolGroupFailed": t("{count} failed"),
     "tl.toolGroupRetried": t("{count} retried"),
+    "tl.toolGroupMemory": t("Memory ({count})"),
+    // A `run.retry` step, as a muted line inside the turn's executions group.
+    "tl.retryTruncated": t("Response hit the output limit — retrying in smaller steps ({attempt} of {max})"),
+    "tl.retryMalformed": t("Unreadable tool call — asking again ({attempt} of {max})"),
     "tl.output": t("Output"),
     // A shell step renders as a terminal exchange — the command, then what it printed.
     // `{code}` is substituted by the renderer, not by l10n.
@@ -246,6 +250,7 @@ export function brainChatLabels(): Record<string, string> {
     "app.effortDesc.thorough": t("Deepest and slowest — exhaustive, verifies its work. Up to {answer} answer tokens."),
     "app.effortDescThinking": t("+ {thinking} thinking tokens."),
     "app.thinking": t("Thinking"),
+    "app.executionSteps": t("Show execution steps"),
     // Thinking toggle description — `{budget}` is the current effort's thinking budget.
     "app.thinkingOnDesc": t("The model reasons before answering, with a {budget}-token thinking budget at this effort. Slower, better on hard problems."),
     "app.thinkingOffDesc": t("Off — the model answers directly. Turn on for a reasoning pass before the answer."),
@@ -303,6 +308,8 @@ export function brainChatLabels(): Record<string, string> {
     "app.confirmAria": t("Approve this action"),
     "app.confirmEvidence": t("Checks: {evidence}"),
     "app.dismiss": t("Dismiss"),
+    // A thumb (rating) that could not be saved; `{reason}` is substituted by the webview.
+    "app.ratingSaveFailed": t("Could not save your rating: {reason}"),
     "app.commandRunning": t("Running…"),
     "app.commandInterrupted": t("Interrupted — no reply was recorded."),
     "app.reconnect": t("Reconnect"),

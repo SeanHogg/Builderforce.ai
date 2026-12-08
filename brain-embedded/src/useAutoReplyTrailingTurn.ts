@@ -11,23 +11,25 @@
 
 import { useEffect, type MutableRefObject } from 'react';
 import { isMidTurnMetadata } from '@builderforce/agent-loop';
-import { isLive } from './brainRunStore';
+import { isLive, type RunKey } from './brainRunStore';
 import { isDirectedToParticipant } from './directedMessage';
 import type { BrainMessage } from './types';
 import { startsRun } from './userTurnRuns';
 
-export function useAutoReplyTrailingTurn({ chatId, loadingMessages, localSending, messages, repliedRef, reply }: {
-  chatId: number | null;
+export function useAutoReplyTrailingTurn({ chatId, enabled = true, loadingMessages, localSending, messages, repliedRef, reply }: {
+  chatId: RunKey | null;
+  /** False for a conversation whose turns are started by its host's own door (the Canvas), never by the transcript's tail. */
+  enabled?: boolean;
   loadingMessages: boolean;
   localSending: boolean;
   messages: BrainMessage[];
   /** The chat last answered (or claimed by a user-driven send) — never answered twice. */
-  repliedRef: MutableRefObject<number | null>;
+  repliedRef: MutableRefObject<RunKey | null>;
   /** Start the run on the trailing turn `last`. */
-  reply: (chatId: number, last: BrainMessage) => void;
+  reply: (chatId: RunKey, last: BrainMessage) => void;
 }): void {
   useEffect(() => {
-    if (chatId == null || loadingMessages || localSending || messages.length === 0) return;
+    if (!enabled || chatId == null || loadingMessages || localSending || messages.length === 0) return;
     if (isLive(chatId)) return;
     const last = messages[messages.length - 1]!;
     if (last.role !== 'user') return;
@@ -43,5 +45,5 @@ export function useAutoReplyTrailingTurn({ chatId, loadingMessages, localSending
     if (repliedRef.current === chatId) return;
     repliedRef.current = chatId;
     reply(chatId, last);
-  }, [chatId, loadingMessages, localSending, messages, repliedRef, reply]);
+  }, [enabled, chatId, loadingMessages, localSending, messages, repliedRef, reply]);
 }

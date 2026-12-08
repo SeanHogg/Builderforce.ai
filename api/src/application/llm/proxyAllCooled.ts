@@ -11,6 +11,7 @@
 import { isPaidOverflowModel } from './modelPool';
 import { vendorForModel, type VendorId } from './vendors';
 import { byoUnavailableResult, exhaustedResponse } from './proxyEnvelopes';
+import { stampFailoverDisabled } from './proxyFailoverDisabled';
 import { storeInResponseCache } from './proxyResponseCache';
 import { buildCandidateChain } from './proxySeed';
 import { applyExcludedModels } from './requestFit';
@@ -41,11 +42,17 @@ interface EmptyChainContext {
   cooledSet: Set<string>;
   cooledVendors: Set<VendorId>;
   cacheKey: string | null;
+  /** PRD 51 D3: the first-account gate applies — the probe may try ONE account, never a cascade. */
+  byoNoRotation?: boolean;
+  /** The chain length before the gate cut it (cooldown ignored); >1 means there was something to rotate to. */
+  fullChainLength?: number;
 }
 
 export async function resolveEmptyChain(rt: ProxyRuntime, ctx: EmptyChainContext): Promise<ProxyResult> {
   const { cfg, funding, dispatcher, finalize } = rt;
   const { body, requestHeaders, signal, traceId: tid, startedAt, seed, seedHead, pinnedHint, cooledSet, cooledVendors, cacheKey } = ctx;
+  const noRotation = ctx.byoNoRotation === true;
+  const rotationAvailable = (ctx.fullChainLength ?? 0) > 1;
   if (funding.byoStrict) {
     const connectedByo = funding.connectedByoVendors;
     // Nothing composed — but "every connected model is COOLED" is not the same as
@@ -55,10 +62,15 @@ export async function resolveEmptyChain(rt: ProxyRuntime, ctx: EmptyChainContext
     // is what turned a transient bench into a permanently stalled ticket (autonomy's
     // failure breaker trips after 3). So probe the connected flagships once, ignoring
     // per-model cooldown, and surface the REAL upstream error if they still fail.
-    const probe = seedHead.filter((m) => connectedByo.has(vendorForModel(m)));
+    const connectedHead = seedHead.filter((m) => connectedByo.has(vendorForModel(m)));
+    // PRD 51 D3: with rotation off the probe is the FIRST account only, never a cascade.
+    const probe = noRotation ? connectedHead.slice(0, 1) : connectedHead;
     if (probe.length > 0) {
-      const probed = await dispatcher.dispatch(probe, body, requestHeaders, { signal });
+      let probed = await dispatcher.dispatch(probe, body, requestHeaders, { signal });
       probed.paidOverflow = false; // BYO-only chain — always the tenant's own account.
+      if (noRotation && probed.response.status >= 400 && (connectedHead.length > probe.length || rotationAvailable)) {
+        probed = await stampFailoverDisabled(probed);
+      }
       return finalize(probed, tid, startedAt, probe, probed.response.status < 400 ? 'success' : undefined);
     }
     // Genuinely nothing to try. Report WHAT was walked, not just that nothing was:
@@ -81,7 +93,7 @@ export async function resolveEmptyChain(rt: ProxyRuntime, ctx: EmptyChainContext
   // guaranteed paid backstop (credited key) is the next chance before we
   // surface a hard failure — unless the tenant has exhausted its paid-overflow
   // cap, in which case we don't fund another paid call.
-  const backstop = cfg.disablePaidOverflow ? null : await dispatcher.dispatchBackstop(body, requestHeaders);
+  const backstop = cfg.disablePaidOverflow || noRotation ? null : await dispatcher.dispatchBackstop(body, requestHeaders);
   if (backstop) {
     // Tenant-funded (a connected subscription OR a BYO api-key) is free to us →
     // never meter it as overflow.
@@ -113,9 +125,13 @@ export async function resolveEmptyChain(rt: ProxyRuntime, ctx: EmptyChainContext
   // that are NOT cooldown (plan tier, BYO filtering). Falling back to the raw seed
   // keeps the probe honest: a model with no key bound is skipped by the dispatcher
   // itself, which reports that fact rather than inventing one.
-  const probe = (uncooledChain.length > 0 ? uncooledChain : [...seed]).slice(0, ALL_COOLED_PROBE_LIMIT);
+  const probeSource = uncooledChain.length > 0 ? uncooledChain : [...seed];
+  const probe = probeSource.slice(0, noRotation ? 1 : ALL_COOLED_PROBE_LIMIT);
   if (probe.length > 0) {
-    const probed = await dispatcher.dispatch(probe, body, requestHeaders, { signal, ignoreCooldown: true });
+    let probed = await dispatcher.dispatch(probe, body, requestHeaders, { signal, ignoreCooldown: true });
+    if (noRotation && probed.response.status >= 400 && (probeSource.length > probe.length || rotationAvailable)) {
+      probed = await stampFailoverDisabled(probed);
+    }
     if (probed.response.status < 400) {
       probed.paidOverflow = isPaidOverflowModel(probed.resolvedModel) && !funding.isTenantFunded(probed);
       if (cacheKey) await storeInResponseCache(cfg.env, cacheKey, probed);

@@ -2,6 +2,7 @@ import { DEFAULT_CHAT_ACTIVITY_LABELS, type ChatActivityLabels } from '@seanhogg
 import { DEFAULT_ASK_USER_LABELS } from '../askUser';
 import type { ToolStepLabels } from '../ToolStep';
 import type { ToolGroupLabels } from './toolGroups';
+import { DEFAULT_RETRY_LABELS } from './retryStep';
 import { DEFAULT_LIVE_ACTIVITY_LABELS, type LiveActivityLabels } from '../LiveActivity';
 import { DEFAULT_MODEL_MOVE_LABELS, type ModelMoveLabels } from '../timelineModelMoves';
 import type { ChatErrorBannerLabels } from '../ChatErrorBanner';
@@ -148,6 +149,8 @@ export const DEFAULT_TIMELINE_LABELS: BrainTimelineLabels = {
   toolGroupUsed: 'Used {tools} ({count})',
   toolGroupFailed: '{count} failed',
   toolGroupRetried: '{count} retried',
+  toolGroupMemory: 'Memory ({count})',
+  ...DEFAULT_RETRY_LABELS,
   thinking: 'Thinking…',
   attachmentPreview: DEFAULT_ATTACHMENT_PREVIEW_LABELS,
   live: DEFAULT_LIVE_ACTIVITY_LABELS,

@@ -43,6 +43,11 @@ export interface FailoverPolicy {
   candidates: string[];
   /** Whether the person is told when a model moved (the one-line notice). */
   notify: boolean;
+  /**
+   * The policy is `none` only because the funding facts could not be read (not because the person
+   * turned failover off): a failure stops the turn, but it is NOT reported as "failover is off".
+   */
+  unverified?: true;
 }
 
 export interface FailoverPolicyInput {
@@ -72,7 +77,8 @@ export function parseFailoverSettings(input: unknown): FailoverSettings {
 
 export function resolveFailoverPolicy(input: FailoverPolicyInput): FailoverPolicy {
   const { settings } = input;
-  const pool = cleanIds(input.byoAccounts ?? []);
+  // The connected accounts are the person's own pool, not their saved list: no list cap applies.
+  const pool = cleanIds(input.byoAccounts ?? [], null, Number.POSITIVE_INFINITY);
   if (input.routingMode === 'byo_pool') {
     return pool.length > 1 && settings.autoSelectOnFailover ? { mode: 'auto-select', candidates: pool, notify: true } : NONE;
   }

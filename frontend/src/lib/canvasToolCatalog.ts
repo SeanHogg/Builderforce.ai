@@ -8,6 +8,7 @@ import { guestBrainConfig } from '@/lib/brain/guestRuntime';
 import { webInferenceModeNow } from '@/lib/localFirst/webInferenceMode';
 import { GUEST_RESEARCH_ACTIONS } from '@/lib/guestResearchActions';
 import { loadGuestCareerActions } from '@/lib/guestCareerActions';
+import { recordedFailure } from '@/lib/reportError';
 import { localRuntimeToolRouter, webPlatformWireToolName } from '@/lib/runTarget/runtimeTools/runtimeToolRoute';
 
 /**
@@ -28,8 +29,9 @@ export async function loadCanvasToolCatalog(persistence: 'local' | 'server', can
     try {
       // `runtime.*` tools answer where the app runs (a browser run in this tab or another), not always through the gateway relay.
       mcpActions = mcpActionsFrom(await fetchMcpToolEntries(transport), transport, undefined, localRuntimeToolRouter, webPlatformWireToolName);
-    } catch {
-      // Canvas-native AI remains useful if an MCP extension is temporarily down.
+    } catch (error) {
+      // Canvas-native AI remains useful if an MCP extension is temporarily down, but the missing catalog is REPORTED, not hidden.
+      recordedFailure('Reading the MCP tool catalog for the canvas', undefined)(error);
     }
   }
   // A logged-out board has no tenant and so no MCP catalog, which is where research lives. These carry the SAME names as the MCP ones

@@ -22,6 +22,7 @@ import { newBrainRunRef } from '@builderforce/agent-run';
 import { useInferenceModeGate } from '@seanhogg/builderforce-brain-ui';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { useLatestRef } from '@/components/creation-canvas/hooks/useLatestRef';
+import { useRatingFailureLabel } from '@/lib/brain/hooks/useRatingFailureLabel';
 import { useWebInferenceMode } from '@/lib/localFirst/useWebInferenceMode';
 import { webInferenceModeNow } from '@/lib/localFirst/webInferenceMode';
 import { useBrainChats, useBrainConversation, isStepMessage, getBrainCapability, GUEST_ROOM_CHAT_ID, type BrainCapabilityId } from '@/lib/brain';
@@ -91,8 +92,10 @@ export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPro
   // In a room the conversation IS the room — one fixed chat id, so every
   // participant's hook resolves to the same transcript.
   const activeChatId = inRoom ? GUEST_ROOM_CHAT_ID : chats.activeChatId;
+  const ratingFailureLabel = useRatingFailureLabel();
   const conv = useBrainConversation({
     entryPoint: 'web',
+    ratingFailureLabel,
     prepareRun: prepareGuestRun,
     chatId: activeChatId,
     modality: 'llm',

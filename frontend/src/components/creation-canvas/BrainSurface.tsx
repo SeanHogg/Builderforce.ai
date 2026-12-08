@@ -1,11 +1,11 @@
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Avatar, BrainTimeline, TranslationPickerScope, requestComposerMenu } from '@seanhogg/builderforce-brain-ui';
+import { Avatar, BrainConversationView, TranslationPickerScope, requestComposerMenu, type BrainConversationSource } from '@seanhogg/builderforce-brain-ui';
 import { useOwnMessage } from '@/lib/brain/hooks/useOwnMessage';
 import { WebAiSurface } from '@/components/ai-surface/WebAiSurface';
 import { useBrainTimelineLabels } from '@/i18n/useBrainTimelineLabels';
 import '@seanhogg/builderforce-brain-ui/styles.css';
-import type { BrainMessage, BrainTraceEvent, ChatErrorAction, PendingTurn, RunServedBy } from '@seanhogg/builderforce-brain-embedded';
+import { useRunSnapshot, type BrainMessage, type BrainTraceEvent, type ChatErrorAction, type PendingTurn, type RunServedBy } from '@seanhogg/builderforce-brain-embedded';
 import { ChatTicketsPanel } from '@/components/brain/ChatTicketsPanel';
 import { GuestSignupCta, type GuestSignupPrompt } from '@/components/GuestSignupCta';
 import { BrainErrorBanner } from '@/components/brain/BrainErrorBanner';
@@ -37,8 +37,8 @@ import { webAttachmentDownload } from '@/lib/brain/webAttachmentDownload';
 
 /** The live conversation, identical wherever the surface is placed. */
 export interface BrainSurfaceBodyProps {
-  /** When false the transcript narrates progress only and hides the step list. */
-  showExecutionDetail: boolean;
+  /** The person's ONE "Show execution steps" choice: on, each turn's executions sit in a collapsed group above its reply; off, no group. */
+  showExecutionSteps: boolean;
   messages: BrainMessage[];
   trace: BrainTraceEvent[];
   running: boolean;
@@ -116,7 +116,7 @@ export interface BrainSurfaceProps extends BrainSurfaceBodyProps {
 
 export function BrainSurface({
   header, composer, footnote, className, footerClassName, label, dataAttrs,
-  showExecutionDetail, messages, trace, running, pendingTurn = null, servedBy, runStartedAt = null, runKey,
+  showExecutionSteps, messages, trace, running, pendingTurn = null, servedBy, runStartedAt = null, runKey,
   node, nodes, edges, collaborators = [], joinedCollaborator = null, onReplayMessage, onAnswerQuestion,
   onRateMessage, ratings,
   guestSignup = null,
@@ -135,6 +135,13 @@ export function BrainSurface({
   // THE run's in-flight step (the run store's `activity`, by `runKey`) — the same reading
   // the panel and VS Code animate their transcript's live row off.
   const activity = useCanvasRunActivity(runKey, running, runStartedAt);
+  // The reply the run is streaming right now, read HERE (the component that draws it) so a token re-renders this surface
+  // alone - it is not in the context every Brain placement and the board's Brain Object read.
+  const streamingText = useRunSnapshot(runKey ?? null).streamingText;
+  // What the shared view reads off a conversation: this board's transcript and run (a collaborator's turn narrates through `running`/`activity`).
+  const conversation = useMemo<BrainConversationSource>(() => ({
+    messages, trace, streamingText, sending: running, activity, pendingTurn, servedBy, loadingMessages: false,
+  }), [messages, trace, streamingText, running, activity, pendingTurn, servedBy]);
   // Only the copy the BOARD words differently: who is speaking and what an empty board
   // says. Everything else — the live row's phase lines included — comes from the ONE
   // shared transcript bundle.
@@ -186,18 +193,14 @@ export function BrainSurface({
       thread={tab === 'chat'
         ? <div className={styles.brainDockTimeline} role="log" aria-label={t('brainChatHistory')} tabIndex={0}>
           <TranslationPickerScope openModelPicker={() => { if (composerId) requestComposerMenu(composerId, 'model'); }}>
-          <BrainTimeline
+          <BrainConversationView
+            conv={conversation}
+            showExecutionSteps={showExecutionSteps}
+            running={running}
+            activity={activity}
             onDownloadAttachment={webAttachmentDownload}
             isOwnMessage={isOwnMessage}
             conversationKey={runKey ?? null}
-            messages={messages}
-            trace={showExecutionDetail ? trace : []}
-            streamingText=""
-            isRunning={running}
-            activity={activity}
-            pendingUserText={pendingTurn?.text}
-            liveModel={servedBy?.model}
-            liveAccount={servedBy?.account}
             assistantName={t('brain')}
             labels={timelineLabels}
             modelIdentity={modelIdentity}

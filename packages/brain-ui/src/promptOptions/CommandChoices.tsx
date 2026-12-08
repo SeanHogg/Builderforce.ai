@@ -8,33 +8,45 @@ import type { PromptOptionsLabels } from './types';
 
 export interface CommandChoicesProps {
   entry: Pick<ComposerHelpEntry, 'id' | 'args' | 'flags'>;
-  labels: Pick<PromptOptionsLabels, 'commandValues' | 'commandOpenValue'>;
+  labels: Pick<PromptOptionsLabels, 'commandValues' | 'commandOpenValue' | 'commandOpenPath'>;
 }
 
 interface ChoiceGroup {
   key: string;
   heading: string;
   choices: ComposerCommandChoice[];
-  open: boolean;
+  /** What else the argument accepts, worded; undefined for a closed list. */
+  openNote?: string;
 }
 
-function groupsOf(entry: CommandChoicesProps['entry'], template: string): ChoiceGroup[] {
+/** The note beside an open argument: its own hint's label when the host has one, else the generic one. */
+function openNoteOf(openHint: string | undefined, labels: CommandChoicesProps['labels']): string {
+  const hints: Record<string, string> = { commandOpenPath: labels.commandOpenPath };
+  return (openHint !== undefined ? hints[openHint] : undefined) ?? labels.commandOpenValue;
+}
+
+function groupsOf(entry: CommandChoicesProps['entry'], labels: CommandChoicesProps['labels']): ChoiceGroup[] {
   const groups: ChoiceGroup[] = [];
   for (const arg of entry.args) {
     if (arg.choices?.length) {
-      groups.push({ key: `arg:${arg.name}`, heading: template.replace('{name}', arg.name), choices: arg.choices, open: arg.open === true });
+      groups.push({
+        key: `arg:${arg.name}`,
+        heading: labels.commandValues.replace('{name}', arg.name),
+        choices: arg.choices,
+        ...(arg.open === true ? { openNote: openNoteOf(arg.openHint, labels) } : {}),
+      });
     }
   }
   for (const flag of entry.flags) {
     if (flag.choices?.length) {
-      groups.push({ key: `flag:${flag.name}`, heading: template.replace('{name}', `--${flag.name}`), choices: flag.choices, open: false });
+      groups.push({ key: `flag:${flag.name}`, heading: labels.commandValues.replace('{name}', `--${flag.name}`), choices: flag.choices });
     }
   }
   return groups;
 }
 
 export function CommandChoices({ entry, labels }: CommandChoicesProps) {
-  const groups = groupsOf(entry, labels.commandValues);
+  const groups = groupsOf(entry, labels);
   if (groups.length === 0) return null;
   return (
     <div className="bf-pmenu__choices">
@@ -51,7 +63,7 @@ export function CommandChoices({ entry, labels }: CommandChoicesProps) {
               </li>
             ))}
           </ul>
-          {group.open && <span className="bf-pmenu__desc">{labels.commandOpenValue}</span>}
+          {group.openNote !== undefined && <span className="bf-pmenu__desc">{group.openNote}</span>}
         </div>
       ))}
     </div>

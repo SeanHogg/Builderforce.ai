@@ -16,7 +16,7 @@ import { registerPendingWordsReplay } from './pendingWords';
 import type { BrainChat, BrainChatPersona, BrainMessage, ChatInputAttachment } from './types';
 import type { ImagePrepOptions } from './imagePrep';
 import { streamChatCompletion, type BrainTransport } from './streamChatCompletion';
-import type { BrainStreamFn } from './brainRunStore';
+import type { BrainStreamFn, RunKey } from './brainRunStore';
 import type { LocalRatingVerdict } from './turnRating';
 
 /**
@@ -48,7 +48,7 @@ export interface BrainPersistenceAdapter {
    */
   archiveChat(id: number): Promise<unknown>;
   summarizeChat(id: number): Promise<{ summary: string } | { error: string }>;
-  getMessages(chatId: number, limit?: number): Promise<BrainMessage[]>;
+  getMessages(chatId: RunKey, limit?: number): Promise<BrainMessage[]>;
   /**
    * Several chats' messages in one read, by chat id (an unknown chat maps to `[]`), each
    * as `getMessages` would return it. The local store reads them all from ONE snapshot (no
@@ -64,14 +64,14 @@ export interface BrainPersistenceAdapter {
   bindChat?(chatId: number): Promise<number | undefined>;
   /** Subscribe to durable message invalidations for one chat. The callback carries
    * no data; the hook reconciles from persistence as the source of truth. */
-  subscribeMessages?(chatId: number, onChanged: () => void): () => void;
+  subscribeMessages?(chatId: RunKey, onChanged: () => void): () => void;
   /** Advance the caller's unread high-water mark for a chat to `seq` (a message's
    * seq; omit to mark everything read). Called when a chat is OPEN/mounted so an
    * unread badge clears — on either surface, since it's the same server chat.
    * Optional: a guest/offline backend that has no unread concept simply omits it. */
-  markChatRead?(chatId: number, seq?: number): Promise<unknown>;
+  markChatRead?(chatId: RunKey, seq?: number): Promise<unknown>;
   sendMessages(
-    chatId: number,
+    chatId: RunKey,
     messages: Array<{ role: string; content: string; metadata?: string; eventKey?: string }>,
   ): Promise<BrainMessage[]>;
   /**
@@ -89,7 +89,7 @@ export interface BrainPersistenceAdapter {
     context?: {
       toolName?: string | null;
       /** The chat the message is in, when the caller knows it: a local store finds the row through that chat's index. */
-      chatId?: number | null;
+      chatId?: RunKey | null;
       /** E5: set only when the press judges the chat's LATEST reply. A host whose model
        *  stream runs in another realm (the VS Code extension host) hands it to
        *  `submitLocalTurnVerdict` there; servers ignore it. */
@@ -206,6 +206,11 @@ export function BrainProvider({
     return () => registerPendingWordsReplay(null);
   }, [runtime.persistence]);
   return <BrainConfigContext.Provider value={runtime}>{children}</BrainConfigContext.Provider>;
+}
+
+/** The resolved brain runtime when a BrainProvider is mounted, else null - for a conversation whose host stores its own transcript. */
+export function useOptionalBrainConfig(): BrainRuntime | null {
+  return useContext(BrainConfigContext);
 }
 
 /** Consume the resolved brain runtime. Throws if no BrainProvider is mounted. */

@@ -116,11 +116,11 @@ export type BrainStreamFn = (
 /** Persistence subset the loop needs (matches BrainPersistenceAdapter). */
 export interface BrainRunPersistence {
   sendMessages(
-    chatId: number,
+    chatId: RunKey,
     messages: Array<{ role: string; content: string; metadata?: string; eventKey?: string }>,
   ): Promise<BrainMessage[]>;
   /** Optional read-back: lets a late write ask whether the chat has moved on (`continueChat.ts`'s stopped answer). */
-  getMessages?(chatId: number, limit?: number): Promise<BrainMessage[]>;
+  getMessages?(chatId: RunKey, limit?: number): Promise<BrainMessage[]>;
 }
 
 /** Everything a single run needs, captured at start time (survives navigation). */

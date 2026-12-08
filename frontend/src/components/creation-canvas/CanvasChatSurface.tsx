@@ -55,7 +55,7 @@ import { SurfaceHeader } from '@seanhogg/builderforce-brain-ui';
 export type CanvasChatSurfaceMember = CanvasRosterMember;
 
 export interface CanvasChatSurfaceProps extends BrainSurfaceBodyProps {
-  onExecutionDetailChange: (show: boolean) => void;
+  onShowExecutionStepsChange: (show: boolean) => void;
   /** Hand the board back. Also what the header's dismiss does — closing the
    *  conversation when it IS the page can only mean "show me the board". */
   onOpenBoard: () => void;
@@ -69,7 +69,7 @@ export interface CanvasChatSurfaceProps extends BrainSurfaceBodyProps {
 }
 
 export function CanvasChatSurface({
-  onExecutionDetailChange, onOpenBoard, objectCount, participants, composer, ...body
+  onShowExecutionStepsChange, onOpenBoard, objectCount, participants, composer, ...body
 }: CanvasChatSurfaceProps) {
   const t = useTranslations('creationCanvas');
 
@@ -102,8 +102,8 @@ export function CanvasChatSurface({
         // way out is the footer, and the surface switcher on the rail.
         actions={<BrainSurfaceActions
           mode="docked"
-          showExecutionDetail={body.showExecutionDetail}
-          onExecutionDetailChange={onExecutionDetailChange}
+          showExecutionSteps={body.showExecutionSteps}
+          onShowExecutionStepsChange={onShowExecutionStepsChange}
         />}
       />}
       composer={composer}

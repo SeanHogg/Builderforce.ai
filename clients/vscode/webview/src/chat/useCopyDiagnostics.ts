@@ -28,7 +28,8 @@ import type { AuthedFetch } from '../bridge/authedFetch';
 import type { ChatTicketsAdapter } from '@seanhogg/builderforce-brain-ui';
 import { fetchPlanSnapshot } from '../auth/planSnapshot';
 import { buildTranscript, hasTranscriptContent } from '../diagnostics/transcript';
-import { getToken, post, type InitData } from '../bridge/vscodeBridge';
+import { getToken, post, request, type InitData } from '../bridge/vscodeBridge';
+import { chatFailoverPolicy } from './chatFailoverPolicy';
 import { WEBVIEW_BUILD_ID, WEBVIEW_BUILT_AT } from '../diagnostics/webviewBuildInfo';
 import { subagentDiagnosticsOf } from './chatChildren';
 import type { useComposerModels } from './useComposerModels';
@@ -102,6 +103,13 @@ export function useCopyDiagnostics({
         trace: conv.trace,
         model: init.model ?? null,
         modelSurface,
+        // The "Model failover:" line: the policy the next turn runs under, from the SAME resolver
+        // the host's run uses (PRD 51 D3) over the saved preference.
+        failoverPolicy: await chatFailoverPolicy(
+          { model: init.model, modelStrict: init.modelStrict, routingMode: init.routingMode },
+          modelSurface,
+          () => request<unknown>('failover.get'),
+        ),
         uiVersion: init.extensionVersion ?? null,
         uiBuildId: init.buildId ?? null,
         uiBuiltAt: init.builtAt ?? null,
@@ -172,7 +180,7 @@ export function useCopyDiagnostics({
       );
       window.setTimeout(() => setCopyState('idle'), 3000);
     }
-  }, [conv, init.model, init.extensionVersion, init.buildId, init.builtAt, init.posixShell, init.baseUrl, init.chatHistoryPath, modelSurface, associatedProject, associatedProjectId, activeChat?.title, chatVisibility, chatMode, chatId, serverChatId, ticketAdapter, apiReq, init.workspacePark, init.project?.id, init.project?.name, t]);
+  }, [conv, init.model, init.modelStrict, init.routingMode, init.extensionVersion, init.buildId, init.builtAt, init.posixShell, init.baseUrl, init.chatHistoryPath, modelSurface, associatedProject, associatedProjectId, activeChat?.title, chatVisibility, chatMode, chatId, serverChatId, ticketAdapter, apiReq, init.workspacePark, init.project?.id, init.project?.name, t]);
 
   return { copyState, canCopy, copyTranscript };
 }

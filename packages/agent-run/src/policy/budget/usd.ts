@@ -103,7 +103,7 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBud
     },
     afterTurn(usage) {
       const priced = usage?.pricedMc;
-      meter.add(priced);
+      meter.add(priced, usage);
       if (priced !== undefined || unpricedSaid) return false;
       unpricedSaid = true;
       return true;

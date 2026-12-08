@@ -105,6 +105,23 @@ describe('runCanvasGroupTurn Stop', () => {
     await expect(runCanvasGroupTurn(context())).resolves.toBe('ok');
   });
 
+  it('regression: a specialist failure adds a timeline row and a journal entry, and the Brain turn still runs', async () => {
+    mocks.runCreationCanvasAi.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce('brain answer');
+    const appendTimeline = vi.fn(() => 'row');
+    const record = vi.fn();
+    const answer = await runCanvasGroupTurn(context({ appendTimeline, journalRef: { current: { record } } as never, connectedAgentNodes: [specialist('a')] }));
+    expect(answer).toBe('brain answer');
+    expect(appendTimeline).toHaveBeenCalledWith('system', 'noticeSpecialistTurnFailed', expect.objectContaining({ error: true }), 'm1:agent:a:error');
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ ok: false, label: 'brain.specialist' }));
+  });
+
+  it('regression: pickFallbackModel reaches every turn of the sequence (the hand-off rungs need it)', async () => {
+    mocks.runCreationCanvasAi.mockResolvedValue('ok');
+    const pickFallbackModel = () => 'gw/next';
+    await runCanvasGroupTurn(context({ pickFallbackModel }));
+    expect(mocks.runCreationCanvasAi.mock.calls[0]![0]).toMatchObject({ pickFallbackModel });
+  });
+
   it('regression: windowSources reach every turn of the sequence', async () => {
     mocks.runCreationCanvasAi.mockResolvedValue('ok');
     const windowSources = { cloud: () => 1 } as never;

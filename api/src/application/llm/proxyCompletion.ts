@@ -19,8 +19,9 @@ import type { PriceBook } from './catalogView';
 import { downgradeResponseFormat, newTraceId } from './proxyFailover';
 import { readResponseCacheHit, responseCacheKeyFor, storeInResponseCache } from './proxyResponseCache';
 import { dispatchStrict } from './proxyStrictPin';
-import { callerModelOf, planRoute } from './proxyRoutePlan';
+import { callerModelOf, planRoute, rotationGated } from './proxyRoutePlan';
 import { resolveEmptyChain } from './proxyAllCooled';
+import { rotationWasCut, stampFailoverDisabled } from './proxyFailoverDisabled';
 import { lookupSemanticChat, planSemanticChat, storeSemanticChat, type ResponseCacheGrant, type SemanticChatDeps } from './semanticChatCache';
 import { coalesceCompletion } from './proxySingleFlight';
 import { tryDeterministicCompletion } from './deterministic/deterministicCompletion';
@@ -42,6 +43,10 @@ export interface CompleteOptions {
    *  (explore / utility / verify — `poolOrderIsCostFirst`) reads them, so a caller
    *  loads them only then. Absent → the pool keeps its order and BYO orders by tier. */
   prices?: PriceBook;
+  /** PRD 51 D3: a `byo_pool` turn whose person has NOT opted into "Auto-select another model on
+   *  failover" tries its FIRST account only - no rotation across the connected accounts and no
+   *  paid backstop - so a failure surfaces as the gateway's own error (the client's remedy banner). */
+  byoNoRotation?: boolean;
 }
 
 export async function completeChat(
@@ -135,11 +140,12 @@ async function dispatchUncached(
   }
 
   // Seed composition, cooldown prefetch and the candidate chain — see `proxyRoutePlan`.
-  const { seed, seedHead, pinnedHint, cooledSet, cooledVendors, candidates, cooled } = await planRoute(rt, body, callerModel, opts);
+  const { seed, seedHead, pinnedHint, cooledSet, cooledVendors, candidates, fullChainLength, cooled } = await planRoute(rt, body, callerModel, opts);
   if (candidates.length === 0) {
     return resolveEmptyChain(rt, {
       body, requestHeaders, signal, traceId: tid, startedAt,
       seed, seedHead, pinnedHint, cooledSet, cooledVendors, cacheKey,
+      byoNoRotation: rotationGated(body, opts), fullChainLength,
     });
   }
 
@@ -207,7 +213,8 @@ async function dispatchUncached(
   // splice the primary cascade's diagnostics in front of the backstop's so the
   // trace still records everything that was tried. Uses `effectiveBody` so a
   // schema-downgraded request floors onto the backstop in json_object mode too.
-  const backstop = cfg.disablePaidOverflow ? null : await dispatcher.dispatchBackstop(effectiveBody, requestHeaders);
+  // No rotation (PRD 51 D3) also means no platform backstop: nothing answers on a model the person did not choose.
+  const backstop = cfg.disablePaidOverflow || opts?.byoNoRotation ? null : await dispatcher.dispatchBackstop(effectiveBody, requestHeaders);
   if (backstop) {
     backstop.failovers = [...primary.failovers, ...backstop.failovers];
     backstop.retries   = primary.retries + backstop.retries;
@@ -217,5 +224,10 @@ async function dispatchUncached(
     if (effectiveBody !== body) backstop.schemaDowngraded = true;
     return finalize(backstop, tid, startedAt, [...candidates, ...cfg.backstopModels], 'success');
   }
-  return finalize(primary, tid, startedAt, candidates);
+  // PRD 51 D3: the gate held this turn to its first account, so the failure is "failover is off",
+  // not a generic rate limit - stamped so the client shows the remedy banner.
+  const failed = rotationGated(body, opts) && rotationWasCut(fullChainLength, candidates.length)
+    ? await stampFailoverDisabled(primary)
+    : primary;
+  return finalize(failed, tid, startedAt, candidates);
 }

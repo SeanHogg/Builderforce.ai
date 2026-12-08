@@ -57,6 +57,7 @@ export async function runCreationCanvasAi(options: CanvasAiOptions): Promise<str
     ...(options.evermind ? { evermind: options.evermind } : {}),
     ...(options.prefetch ? { prefetch: options.prefetch } : {}),
     ...(options.windowSources ? { windowSources: options.windowSources } : {}),
+    ...(options.pickFallbackModel ? { pickFallbackModel: options.pickFallbackModel } : {}),
     ...(options.runId ? { runId: options.runId } : {}),
     runPersistence,
     ...(options.onToolDone ? { onToolDone: options.onToolDone } : {}),

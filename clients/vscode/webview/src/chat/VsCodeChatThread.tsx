@@ -6,19 +6,22 @@
  */
 import { useMemo, type ComponentProps } from 'react';
 import type { useBrainConversation } from '@seanhogg/builderforce-brain-embedded';
-import { BrainTimeline, ownMessageOf } from '@seanhogg/builderforce-brain-ui';
+import { BrainConversationView, ownMessageOf } from '@seanhogg/builderforce-brain-ui';
 import type { InitData } from '../bridge/vscodeBridge';
+import { makeT } from './chatLabels';
 import { useViewerId } from './useViewerId';
 import { useHostAttachmentDownload } from './attachmentDownload';
 import { VsCodeTranslationProvider } from './VsCodeTranslationProvider';
 import { RunDeltaFootersProvider, renderRunDeltaAfter, useRunDeltaCards } from './runDelta/useRunDeltaCards';
 
-type TimelineProps = ComponentProps<typeof BrainTimeline>;
+type TimelineProps = ComponentProps<typeof BrainConversationView>;
 
 export interface VsCodeChatThreadProps {
   init: InitData;
   conv: ReturnType<typeof useBrainConversation>;
   chatId: number | null;
+  /** The person's "Show execution steps" choice (`useRunShaping`, default ON). */
+  showExecutionSteps: boolean;
   labels: TimelineProps['labels'];
   modelIdentity: TimelineProps['modelIdentity'];
   onAnswerQuestion: TimelineProps['onAnswerQuestion'];
@@ -35,7 +38,7 @@ export interface VsCodeChatThreadProps {
   renderMessage: TimelineProps['renderMessage'];
 }
 
-export function VsCodeChatThread({ init, conv, chatId, labels, modelIdentity, onAnswerQuestion, onReplayMessage, revealMessage, prefetch, onResolveDelta, renderMessage }: VsCodeChatThreadProps) {
+export function VsCodeChatThread({ init, conv, chatId, showExecutionSteps, labels, modelIdentity, onAnswerQuestion, onReplayMessage, revealMessage, prefetch, onResolveDelta, renderMessage }: VsCodeChatThreadProps) {
   // The signed-in user (the token's subject) is the viewer: a teammate's message is offered for translation, the viewer's own never.
   const viewerId = useViewerId();
   const isOwnMessage = useMemo(() => ownMessageOf(viewerId), [viewerId]);
@@ -45,20 +48,14 @@ export function VsCodeChatThread({ init, conv, chatId, labels, modelIdentity, on
   return (
     <VsCodeTranslationProvider init={init}>
       <RunDeltaFootersProvider value={runDelta.footers}>
-      <BrainTimeline
-        messages={conv.messages}
-        trace={conv.trace}
-        streamingText={conv.sending ? conv.streamingText : ''}
-        isRunning={conv.sending}
-        activity={conv.activity}
-        // Sent, not saved yet: the turn shows now - and a draft chat shows the thread, not its empty state.
-        pendingUserText={conv.pendingTurn?.text}
-        // The model doing the work, once its route is known.
-        liveModel={conv.servedBy?.model}
-        liveAccount={conv.servedBy?.account}
-        loading={conv.loadingMessages}
+      {/* The ONE conversation view every Brain surface draws: the transcript, the live activity row, the streaming
+          text, and each turn's executions in one collapsed group above its reply (`showExecutionSteps`). */}
+      <BrainConversationView
+        conv={conv}
+        showExecutionSteps={showExecutionSteps}
         assistantName="BuilderForce"
         labels={labels}
+        noticeDismissLabel={makeT(init.labels)('app.dismiss', 'Dismiss')}
         isOwnMessage={isOwnMessage}
         modelIdentity={modelIdentity}
         onAnswerQuestion={onAnswerQuestion}

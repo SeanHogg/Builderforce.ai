@@ -21,7 +21,7 @@
  * Kept as a module constant so BrainProvider's memoized runtime stays stable.
  */
 
-import type { BrainConfig, BrainPersistenceAdapter, BrainChat, BrainMessage, BrainTransport } from '@seanhogg/builderforce-brain-embedded';
+import { numericChatId, type BrainConfig, type BrainPersistenceAdapter, type BrainChat, type BrainMessage, type BrainTransport } from '@seanhogg/builderforce-brain-embedded';
 import { lazyLocalFirstStream } from './runtime';
 import { AUTH_API_URL } from '../auth';
 import { parseLlmError } from '../builderforceApi';
@@ -118,10 +118,14 @@ const guestPersistence: BrainPersistenceAdapter = {
     const summary = (firstUser?.content ?? 'Chat').slice(0, 60);
     return { summary };
   },
-  async getMessages(chatId) {
-    return readJson<BrainMessage[]>(MSGS_KEY(chatId), []);
+  async getMessages(key) {
+    // A string run key (a canvas session) names no guest chat: it has no rows here.
+    const chatId = numericChatId(key);
+    return chatId === undefined ? [] : readJson<BrainMessage[]>(MSGS_KEY(chatId), []);
   },
-  async sendMessages(chatId, messages) {
+  async sendMessages(key, messages) {
+    const chatId = numericChatId(key);
+    if (chatId === undefined) throw new Error(`No such guest chat: ${key}`);
     const existing = readJson<BrainMessage[]>(MSGS_KEY(chatId), []);
     let seq = existing.length;
     const created: BrainMessage[] = messages.map((m) => ({

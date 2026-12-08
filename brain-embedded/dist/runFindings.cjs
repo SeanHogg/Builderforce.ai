@@ -11924,9 +11924,6 @@ function toolResultRecord(result) {
   return result && typeof result === "object" ? result : null;
 }
 
-// src/modelReply.ts
-var import_working9 = require("@seanhogg/builderforce-memory/working");
-
 // src/types.ts
 var STEP_MESSAGE_ROLE = "tool";
 function isStepMessage(m) {
@@ -12077,11 +12074,14 @@ function staffingSummaryInTrace(events) {
   return { ticketsCreated, filedLocally, dispatchAttempts, dispatched, dispatchRefusals, personaSubagents, verdict };
 }
 
-// src/brainVerdict.ts
-var import_working10 = require("@seanhogg/builderforce-memory/working");
-var CONTEXT_PROMPT_PEAK = Math.round(import_working10.HISTORY_TOKEN_BUDGET * 1.5);
-
 // src/brainDiagnosticsText.ts
+var import_working10 = require("@seanhogg/builderforce-memory/working");
+
+// src/brainVerdict.ts
+var import_working9 = require("@seanhogg/builderforce-memory/working");
+var CONTEXT_PROMPT_PEAK = Math.round(import_working9.HISTORY_TOKEN_BUDGET * 1.5);
+
+// src/modelReply.ts
 var import_working11 = require("@seanhogg/builderforce-memory/working");
 
 // src/runProgress.ts

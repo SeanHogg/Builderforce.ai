@@ -7,7 +7,7 @@
 export const USE_WORKSPACE_COMMAND = "builderforce.useWorkspace";
 
 export interface WorkspaceParkInit {
-  reason: "unreachable" | "editor_key_required" | "invalid_response";
+  reason: "unreachable" | "editor_key_required" | "invalid_response" | "sign_in_required";
   tenantId: number;
   keyTenantId: number;
   /** The HTTP status when the server answered. */

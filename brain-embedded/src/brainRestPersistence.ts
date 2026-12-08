@@ -34,6 +34,8 @@ import { subscribeToChatMessages } from './chatMessageSubscription';
 import { withClientResult, type ClientFirstHost } from './onDevice/clientFirst';
 import { onDeviceTranscriptSummary } from './onDevice/clientFirstSummary';
 import { transcriptSeedOf } from './transcriptSeed';
+import { numericChatId } from './runStore/numericChatId';
+import type { RunKey } from './runStore/runTypes';
 import { attachEvermindLearn } from './types';
 import type { BrainChat, BrainMessage, EvermindLearnOutcome } from './types';
 import { BRAIN_UPLOAD_PATH, BRAIN_UPLOAD_SIGN_PATH, brainUploadUrl, signedBrainFileUrl } from './uploadUrls';
@@ -93,10 +95,14 @@ function listQuery(params?: { projectId?: string; limit?: number; offset?: numbe
 export function createBrainRestPersistence(opts: BrainRestOptions) {
   const { baseUrl, request, getToken } = opts;
 
-  const getMessages = (chatId: number, limit?: number) =>
-    request<{ messages: BrainMessage[] }>(
+  // A string run key (a canvas session) is no server chat: it has no messages to fetch.
+  const getMessages = (key: RunKey, limit?: number): Promise<BrainMessage[]> => {
+    const chatId = numericChatId(key);
+    if (chatId === undefined) return Promise.resolve([]);
+    return request<{ messages: BrainMessage[] }>(
       `/api/brain/chats/${chatId}/messages${limit != null ? `?limit=${limit}` : ''}`,
     ).then((r) => r.messages);
+  };
 
   return {
     listChats: (params?: { projectId?: string; limit?: number; offset?: number }) =>
@@ -158,8 +164,10 @@ export function createBrainRestPersistence(opts: BrainRestOptions) {
 
     getMessages,
 
-    subscribeMessages: (chatId: number, onChanged: () => void) =>
-      subscribeToChatMessages(baseUrl, getToken, chatId, onChanged),
+    subscribeMessages: (key: RunKey, onChanged: () => void) => {
+      const chatId = numericChatId(key);
+      return chatId === undefined ? () => {} : subscribeToChatMessages(baseUrl, getToken, chatId, onChanged);
+    },
 
     /**
      * Advance this viewer's unread high-water mark (omit `seq` for "all read").
@@ -167,11 +175,14 @@ export function createBrainRestPersistence(opts: BrainRestOptions) {
      * Reading a chat in VS Code clears its badge on the web too — it is the same
      * server conversation. Best-effort: the run loop never blocks on it.
      */
-    markChatRead: (chatId: number, seq?: number) =>
-      request<{ lastReadSeq: number }>(`/api/brain/chats/${chatId}/read`, {
+    markChatRead: (key: RunKey, seq?: number) => {
+      const chatId = numericChatId(key);
+      if (chatId === undefined) return Promise.resolve({ lastReadSeq: seq ?? 0 });
+      return request<{ lastReadSeq: number }>(`/api/brain/chats/${chatId}/read`, {
         method: 'POST',
         body: JSON.stringify(seq != null ? { seq } : {}),
-      }),
+      });
+    },
 
     /**
      * Post turns, and attach the server's TRUTHFUL learn-gate outcome to the
@@ -182,11 +193,14 @@ export function createBrainRestPersistence(opts: BrainRestOptions) {
      * "Connected, yet nothing learned" became an unexplained mystery in the VSIX.
      * Folding it HERE is what stops one host from forgetting again.
      */
-    sendMessages: (chatId: number, messages: Array<{ role: string; content: string; metadata?: string; eventKey?: string }>) =>
-      request<{ messages: BrainMessage[]; evermindLearn?: EvermindLearnOutcome }>(
+    sendMessages: (key: RunKey, messages: Array<{ role: string; content: string; metadata?: string; eventKey?: string }>) => {
+      const chatId = numericChatId(key);
+      if (chatId === undefined) return Promise.reject(new Error(`No such server chat: ${key}`));
+      return request<{ messages: BrainMessage[]; evermindLearn?: EvermindLearnOutcome }>(
         `/api/brain/chats/${chatId}/messages`,
         { method: 'POST', body: JSON.stringify({ messages }) },
-      ).then((r) => attachEvermindLearn(r.messages, r.evermindLearn)),
+      ).then((r) => attachEvermindLearn(r.messages, r.evermindLearn));
+    },
 
     /**
      * Set thumbs up/down on a message (null clears).

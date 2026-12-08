@@ -24,6 +24,11 @@ describe("workspaceParkMessage", () => {
       "Your editor key can only act in its own workspace (#1). Sign in again to work in workspace #7.",
     );
   });
+  it("regression: sign_in_required asks for a sign-in and never says it is retrying automatically", () => {
+    const message = workspaceParkMessage(park({ reason: "sign_in_required", status: 401 }));
+    expect(message).toBe("Your BuilderForce session expired, so workspace #7 can't be reached — HTTP 401. Sign in again to continue.");
+    expect(message).not.toContain("Retrying automatically");
+  });
   it("invalid_response says the answer was unexpected", () => {
     expect(workspaceParkMessage(park({ reason: "invalid_response", status: 404 }))).toBe(
       "BuilderForce couldn't switch to workspace #7 (unexpected answer — HTTP 404). Retrying automatically.",

@@ -49,6 +49,8 @@ export type CanvasAiOptions = {
   prefetch?: PrefetchPort;
   /** Where the run's window fit learns a model's window (`browserRunWindowSources`) - the web chat's own port. */
   windowSources?: RunWindowSources;
+  /** The shared failover selector (`webPickFallbackModel`) - the web chat's own: without it a hand-off rung can never hand off. */
+  pickFallbackModel?: (tried: readonly string[]) => string | undefined;
   /** Session-owned transcript: seeded the first time the session's run cell is touched. */
   conversation?: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>;
   /** An invited Canvas agent: the turn is authored from this specialist's perspective instead of the coordinating Brain's. */

@@ -49,9 +49,9 @@ const toolEvent: BrainTraceEvent = { ts: '2026-08-05T00:00:00.000Z', category: '
 
 const dockProps = {
   mode: 'docked' as const, side: 'right' as const, size: 'slim' as const, width: 330,
-  showExecutionDetail: false,
+  showExecutionSteps: false,
   onModeChange: vi.fn(), onSideChange: vi.fn(), onSizeChange: vi.fn(), onWidthChange: vi.fn(),
-  onExecutionDetailChange: vi.fn(), onClose: vi.fn(),
+  onShowExecutionStepsChange: vi.fn(), onClose: vi.fn(),
   messages: [], node: null, nodes: [], edges: [],
 };
 

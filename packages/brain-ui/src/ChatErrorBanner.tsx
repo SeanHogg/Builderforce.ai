@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ChatErrorAction } from '@seanhogg/builderforce-brain-embedded';
 import { chatErrorMessage } from './chatErrorMessage';
+import type { ComposerMenuSection } from './promptOptions/PromptOptionsMenu';
 
 /**
  * The chat's error banner — the message AND the fix.
@@ -60,6 +61,10 @@ export interface ChatErrorBannerLabels {
   modelUnresponsive: string;
   /** Open the composer's model menu so the person picks another model. */
   chooseAnotherModel: string;
+  /** `failover_off` (PRD 51 D3): the chosen model failed and failover is off, so nothing else answered. */
+  failoverOff: string;
+  /** The button that opens the model menu, where the failover control lives. */
+  failoverSettings: string;
   /** `provider_sign_in`: a provider on the person's own account refused the credential. Must contain the literal `{label}` token. */
   providerSignIn: string;
   /** The button that starts that provider's sign-in. Must contain the literal `{label}` token. */
@@ -97,6 +102,8 @@ export const DEFAULT_CHAT_ERROR_LABELS: ChatErrorBannerLabels = {
   continuationTimedOut: 'That took too long. Your message is kept and will be read with your next message.',
   modelUnresponsive: "{model} isn't responding. Choose another model to continue.",
   chooseAnotherModel: 'Choose model',
+  failoverOff: 'Your model failed and failover is off, so no other model answered. Turn on auto-select failover, or choose another model.',
+  failoverSettings: 'Failover settings',
   providerSignIn: '{label} needs you to sign in again.',
   signInToProvider: 'Sign in to {label}',
   manageLocalModels: 'Manage on-device models',
@@ -135,7 +142,7 @@ export interface ChatErrorBannerProps {
   /** For the `no_specific_model` verdict: open the composer's Model tab (the one that
    *  raised it), where a model is picked or the mode changed. Also "try another model"
    *  for a model that keeps crashing. */
-  onPickModel?: () => void;
+  onPickModel?: (section?: ComposerMenuSection) => void;
   /** For the `provider_sign_in` verdict: start that provider's sign-in. Omit where the surface cannot (the web
    *  points at Settings in the message instead) - the button then isn't offered. */
   onProviderSignIn?: (provider: string, label: string) => void;
@@ -187,6 +194,8 @@ export function ChatErrorBanner({
   const providerSignIn = kind === 'provider_sign_in' && action?.provider && onProviderSignIn
     ? { provider: action.provider, label: action.label ?? action.provider, run: onProviderSignIn }
     : null;
+  // A click passes its event, so the handler is called with no arguments (the section is opt-in, never an event).
+  const pickModel = onPickModel ? () => onPickModel() : undefined;
   const primary =
     providerSignIn
       ? {
@@ -208,10 +217,13 @@ export function ChatErrorBanner({
               ? { label: labels.switchToHybrid, onClick: onSwitchToHybrid }
               : kind === 'no_local_model' && onDownloadLocalModel
                 ? { label: labels.downloadLocalModel, onClick: onDownloadLocalModel }
-                : kind === 'model_unresponsive' && onPickModel
-                  ? { label: labels.chooseAnotherModel, onClick: onPickModel }
-                  : (kind === 'no_specific_model' || kind === 'model_lacks_tools' || keepsCrashing) && onPickModel
-                  ? { label: labels.pickModel, onClick: onPickModel }
+                : kind === 'failover_off' && onPickModel
+                  // The failover control, not just the model list: the menu opens scrolled and focused to it.
+                  ? { label: labels.failoverSettings, onClick: () => onPickModel('failover') }
+                : kind === 'model_unresponsive' && pickModel
+                  ? { label: labels.chooseAnotherModel, onClick: pickModel }
+                  : (kind === 'no_specific_model' || kind === 'model_lacks_tools' || keepsCrashing) && pickModel
+                  ? { label: labels.pickModel, onClick: pickModel }
                   : keepsCrashing && onDownloadLocalModel
                     ? { label: labels.manageLocalModels, onClick: onDownloadLocalModel }
                     : null;
@@ -221,7 +233,10 @@ export function ChatErrorBanner({
     ? { label: labels.downloadLocalModel, onClick: onDownloadLocalModel }
     : keepsCrashing && onPickModel && onDownloadLocalModel
       ? { label: labels.manageLocalModels, onClick: onDownloadLocalModel }
-      : null;
+      // The failover verdict offers the failover control (primary) and the plain model list: two different targets.
+      : kind === 'failover_off' && pickModel
+        ? { label: labels.chooseAnotherModel, onClick: pickModel }
+        : null;
   // The verdict names the case; the raw sentinel is never what a person reads.
   const message = chatErrorMessage(error, action, labels);
   const actionStyle: React.CSSProperties = {

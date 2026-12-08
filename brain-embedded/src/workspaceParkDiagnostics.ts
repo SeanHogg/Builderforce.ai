@@ -9,7 +9,7 @@
  */
 
 /** Why the workspace is parked. Plain strings so a host (VS Code) types against it without importing us. */
-export type ChatDiagnosticsWorkspaceParkReason = 'unreachable' | 'editor_key_required' | 'invalid_response';
+export type ChatDiagnosticsWorkspaceParkReason = 'unreachable' | 'editor_key_required' | 'invalid_response' | 'sign_in_required';
 
 export interface ChatDiagnosticsWorkspacePark {
   /** The workspace the person selected, which requests cannot act in. */
@@ -49,6 +49,9 @@ export function workspaceParkSignal(park: ChatDiagnosticsWorkspacePark): string 
   const effect = `every platform request for workspace #${park.tenantId} (identity, tool catalog, policy gates, chat turns) is refused before it is sent, so the panel shows no tools and runs fail`;
   if (park.reason === 'editor_key_required') {
     return `⚠️ Workspace #${park.tenantId} is PARKED: the editor key only acts in its own workspace (#${park.keyTenantId})${httpSuffix(park)}, so ${effect}. REMEDY: sign in again to work in #${park.tenantId}, or switch to workspace #${park.keyTenantId}.`;
+  }
+  if (park.reason === 'sign_in_required') {
+    return `⚠️ Workspace #${park.tenantId} is PARKED: the session was refused and could not be refreshed${httpSuffix(park)}, so ${effect}. It will NOT recover by itself. REMEDY: sign in again.`;
   }
   const why = park.reason === 'unreachable' ? 'the server did not answer' : 'the server answered with something that is not a workspace token';
   return `⚠️ Workspace #${park.tenantId} is PARKED: re-scoping the token to it failed (${why}${httpSuffix(park)}), so ${effect}. The host retries automatically; the base connection itself is not what failed. REMEDY: switch to workspace #${park.keyTenantId} until it answers.`;

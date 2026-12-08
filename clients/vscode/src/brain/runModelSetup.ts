@@ -10,7 +10,6 @@
  * never shown. A sub-agent's stream stays silent: its parent run already told the person.
  */
 import {
-  DEFAULT_FAILOVER_SETTINGS,
   gatewayModelWindows,
   modelFailoverStep,
   noteRunStep,
@@ -20,7 +19,8 @@ import type { RunSpec } from "../child/childRunHost";
 import { fallbackDetail } from "../models/modelFallbackDetail";
 import type { BrainRunHostPorts } from "./brainRunHostContract";
 import type { RunHostMessage } from "./brainRunHostProtocol";
-import { runFailoverPolicy, runPickFallback } from "./runFailover";
+import { readFailoverBounded } from "./boundedFailoverRead";
+import { hostFailoverPolicy, runFailoverPolicy, runPickFallback } from "./runFailover";
 
 /** The stream's `onFallback`: shown to the panel, or (notify false) recorded on the run's trace. */
 export function hostFallbackReporter(key: number, broadcast: (message: RunHostMessage) => void): (event: ModelFallbackEvent) => void {
@@ -41,11 +41,19 @@ export async function setupRunModel(
 ) {
   // THE run's model choice, decided ONCE here (the panel posted its raw pick and the persona's model as data): the request and
   // the transport both take this one choice. A sub-agent keeps the pick its owner handed it (`modelForChildRun`).
+  // The failover read starts WITH the choice (not after it) and is bounded, so a slow read never holds a run.
+  const failoverRead = readFailoverBounded(
+    ports.failoverSettings ? () => ports.failoverSettings!() : undefined,
+    ports.lastFailoverSettings ? () => ports.lastFailoverSettings!() : undefined,
+  );
   const choice = !p.child ? await ports.modelChoice?.(p.personaModel) : undefined;
   const pick: { model?: string; modelStrict?: boolean; routingMode?: "auto" | "byo_pool" } = choice ?? p;
-  const transport = await ports.stream(p.child ? undefined : hostFallbackReporter(key, broadcast), choice);
   const surface = p.modelSurface ?? null;
-  const failoverPolicy = runFailoverPolicy(pick, surface, (await ports.failoverSettings?.()) ?? DEFAULT_FAILOVER_SETTINGS);
+  const failoverSettings = await failoverRead;
+  // The transport asks the SAME policy per call (`createHostModelStream({ failoverPolicy })`), so a pick that
+  // fails stops, falls to the person's list, or fails over silently exactly as the run's own fallback decides.
+  const transport = await ports.stream(p.child ? undefined : hostFallbackReporter(key, broadcast), choice, hostFailoverPolicy(surface, failoverSettings));
+  const failoverPolicy = runFailoverPolicy(pick, surface, failoverSettings);
   const usage = { chatId, runKey: key, ...(p.chatMode ? { mode: p.chatMode } : {}) };
   const stream = ports.recordUsage?.(transport, usage) ?? transport;
   const onDeviceTasks = ports.onDeviceTasksFor?.({ chatId, runKey: key }) ?? ports.onDeviceTasks;

@@ -1,12 +1,28 @@
 import { memo } from 'react';
-import { ToolRow } from './StepRows';
-import { groupItems, toolGroupSummary, type ToolGroup } from './toolGroups';
+import { ThinkingRow, ToolRow } from './StepRows';
+import { LearnRow, RecallRow, ReconcileRow } from './MemoryRows';
+import { executionGroupSummary, groupItems, type ToolGroup } from './toolGroups';
 import { RetryRow } from './RetryRow';
+import type { ExecutionNode } from './executionNodes';
 import type { BrainTimelineLabels } from './labels';
 
-/** Native disclosures keep keyboard support and the reader's expansion while calls append. */
+function ExecutionRow({ node, labels }: { node: ExecutionNode; labels: BrainTimelineLabels }) {
+  switch (node.kind) {
+    case 'retry': return <RetryRow node={node} labels={labels} />;
+    case 'tool': return <ToolRow node={node} labels={labels} />;
+    case 'thinking': return <ThinkingRow node={node} labels={labels} />;
+    case 'recall': return <RecallRow node={node} labels={labels} />;
+    case 'learn': return <LearnRow node={node} labels={labels} />;
+    case 'reconcile': return <ReconcileRow node={node} labels={labels} />;
+  }
+}
+
+/**
+ * A turn's executions - ONE collapsed, expandable section above its reply. Native disclosures keep keyboard support and
+ * the reader's expansion while calls append. Collapsed by default, on every surface.
+ */
 export const ToolGroupRow = memo(function ToolGroupRow({ group, labels }: { group: ToolGroup; labels: BrainTimelineLabels }) {
-  const summary = toolGroupSummary(group.tools, labels, group.retries?.length ?? 0);
+  const summary = executionGroupSummary(group, labels);
   const failures = group.tools.filter((tool) => tool.isError).length;
   return (
     <li className="bf-tl__item bf-tl__item--tool-group">
@@ -28,9 +44,7 @@ export const ToolGroupRow = memo(function ToolGroupRow({ group, labels }: { grou
             <span className="bf-tl__tool-group-caret" aria-hidden>▸</span>
           </summary>
           <ol className="bf-tl bf-tl__tool-group-list">
-            {groupItems(group).map((node) => (node.kind === 'retry'
-              ? <RetryRow key={node.key} node={node} labels={labels} />
-              : <ToolRow key={node.key} node={node} labels={labels} />))}
+            {groupItems(group).map((node) => <ExecutionRow key={node.key} node={node} labels={labels} />)}
           </ol>
         </details>
       </div>
