@@ -1,3 +1,23 @@
+## ✅ RESOLVED 2026-12-08 — WC-G015: `/launch` of Builderforce.ai renders `/` (Babel async lowering, host-vouched framing, router deadlines)
+
+`WC-G015` **`/launch` of Builderforce.ai: Next answers `/` with its 404 page on webcontainers 2026.11.50 (builderforce-webcontainers).** The `web` readiness request for `/` makes Next compile `/_not-found`, which only happens after a 404 (`base-server.js` `renderErrorToResponseImpl`), so readiness never passes and every restart fails the same way. The same app and config compiled `/` on 2026.11.48. A one-page Next 15 app passes on 11.50 (validation `07-frameworks` "next dev (Next 15) serves its first page"), and the `/starter-kit react-node` launch renders. Diagnosed (2026-12-06):
+  - **With `BFWC_ASYNC_CONTEXT_SWC` removed from `web.env`**, Next routes `/` correctly but renders a 500: "Invariant: Expected workUnitAsyncStorage to have a store". That is native `await` dropping the `AsyncLocalStorage` frame.
+  - **With the setting on** (commit `80828345b`), the SWC async lowering (`core/src/node/asyncLowering.ts`) restores the frame but breaks Next's routing, so `/` gets the 404.
+  - **Root cause, reproduced under plain Node with a minimal Next 15 app:** an SWC bug in `transform-async-to-generator`, present in the latest version 1.16.30. An async arrow that uses `super` loses its return value. Next's `next-dev-server.js` `handleRequest` wraps `super.handleRequest` in exactly such an arrow, so the result is `undefined` and Next falls through to its 404. Babel 8 lowers the same code correctly.
+
+  Fixed in builderforce-webcontainers 2026.11.51, proven by a local `/launch` (2026-12-07):
+  - all services running with 0 restarts;
+  - `/gateway/health` 200 and `/` 200, rendered in the launcher preview ("Any idea into real.") in 423 s.
+
+  Three fixes:
+  1. **Babel lowering.** `web.env` sets `BFWC_ASYNC_CONTEXT_LOWERING=@babel/standalone`. The upstream SWC fix is swc-project/swc#12883.
+  2. **Framing.** Next's `X-Frame-Options: SAMEORIGIN` / `frame-ancestors 'self'` blanked the preview. The service worker now replaces an app's framing controls with the host's `frame-ancestors`, vouched through `ancestors` on `sw.js` and checked by the API gate in `previewOriginHeaders.ts`.
+  3. **Router.** The service-worker router dropped the page's port after 30 s while Next compiled `/` (about 3.5 min). Requests are now acknowledged and get 290 s.
+
+  Local `/launch` already gets the fix, because 2026.11.51 is npm `latest`. The api, frontend and studio pins and their lockfiles moved to 2026.11.51 (2026-12-07). This is safe because `release.yml` runs Deploy frontend only after Deploy API, so the gate that accepts `ancestors` ships first.
+
+  Shipped everywhere (2026-12-08): api, frontend and studio, then the VS Code extension, moved to builderforce-webcontainers 2026.11.53. Release run 47941894235 deployed the API gate that accepts `ancestors`. VSIX 2026.11.253 ships the new launcher. Versions 2026.11.251 and 2026.11.252 had been built before the pin bumps, and Release skips a VSIX whose version the Marketplace already holds.
+
 ## ✅ RESOLVED 2026-12-07 — Zero-cost platform: audit gaps closed ([spec](docs/specs/zero-cost-platform.md#implementation-status-audit-and-gap-closure-2026-12-07))
 
 - **Audit.** A read-only audit against the spec found 21 gaps after the phase commits. All are closed, except items that are operator, deploy or not applicable; the spec's status section lists each one.

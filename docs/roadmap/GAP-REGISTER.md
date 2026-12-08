@@ -422,24 +422,6 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
 
   Open: the first green `opennextjs-cloudflare build` and offline smoke in CI (the first local build failed on the `[assets]` check, now fixed). Phase 2 (Next 16) must target `>=16.4.5`.
 
-- `WC-G015` **`/launch` of Builderforce.ai: Next answers `/` with its 404 page on webcontainers 2026.11.50 (builderforce-webcontainers).** The `web` readiness request for `/` makes Next compile `/_not-found`, which only happens after a 404 (`base-server.js` `renderErrorToResponseImpl`), so readiness never passes and every restart fails the same way. The same app and config compiled `/` on 2026.11.48. A one-page Next 15 app passes on 11.50 (validation `07-frameworks` "next dev (Next 15) serves its first page"), and the `/starter-kit react-node` launch renders. Diagnosed (2026-12-06):
-  - **With `BFWC_ASYNC_CONTEXT_SWC` removed from `web.env`**, Next routes `/` correctly but renders a 500: "Invariant: Expected workUnitAsyncStorage to have a store". That is native `await` dropping the `AsyncLocalStorage` frame.
-  - **With the setting on** (commit `80828345b`), the SWC async lowering (`core/src/node/asyncLowering.ts`) restores the frame but breaks Next's routing, so `/` gets the 404.
-  - **Root cause, reproduced under plain Node with a minimal Next 15 app:** an SWC bug in `transform-async-to-generator`, present in the latest version 1.16.30. An async arrow that uses `super` loses its return value. Next's `next-dev-server.js` `handleRequest` wraps `super.handleRequest` in exactly such an arrow, so the result is `undefined` and Next falls through to its 404. Babel 8 lowers the same code correctly.
-
-  Fixed in builderforce-webcontainers 2026.11.51, proven by a local `/launch` (2026-12-07):
-  - all services running with 0 restarts;
-  - `/gateway/health` 200 and `/` 200, rendered in the launcher preview ("Any idea into real.") in 423 s.
-
-  Three fixes:
-  1. **Babel lowering.** `web.env` sets `BFWC_ASYNC_CONTEXT_LOWERING=@babel/standalone`. The upstream SWC fix is swc-project/swc#12883.
-  2. **Framing.** Next's `X-Frame-Options: SAMEORIGIN` / `frame-ancestors 'self'` blanked the preview. The service worker now replaces an app's framing controls with the host's `frame-ancestors`, vouched through `ancestors` on `sw.js` and checked by the API gate in `previewOriginHeaders.ts`.
-  3. **Router.** The service-worker router dropped the page's port after 30 s while Next compiled `/` (about 3.5 min). Requests are now acknowledged and get 290 s.
-
-  Local `/launch` already gets the fix, because 2026.11.51 is npm `latest`. The api, frontend and studio pins and their lockfiles moved to 2026.11.51 (2026-12-07). This is safe because `release.yml` runs Deploy frontend only after Deploy API, so the gate that accepts `ancestors` ships first.
-  Remaining: clients/vscode stays on 2026.11.38. Its publish job does not wait for Deploy API, and a host on 2026.11.51 sends `ancestors`, which the old gate answers with 403.
-  Blocker: no Release run has deployed the API since 2026-12-06. Every run on main fails in work from other sessions: API type errors in ceremony, pricing, QA and triage, the API and frontend guard suites, the unit shards, and the frontend build's `sharp` resolve error. Once the API deploys, bump clients/vscode with its lockfile and a new VSIX version, then move this entry to DONE.md.
-
 ### LLM gateway and routing `[agents]`
 
 - `AI-G001` **BYO 429s are never cooled across turns (chat #168571, found 2026-11-21).** `proxyDispatcher` drops owner-served attempts from `recordFailures` and `proxySeed` filters them from cooldown reads, so the same 429'd BYO head (`direct/moonshot/kimi-k3`) was tried first for 13 turns; the earlier "fixed 2026-11-21" claim was wrong — no fix was ever committed. Fix underway (chat #289 W4): tenant-scoped `byoCooldown` store (shared cache helpers), demote-not-drop incl. the auto-ladder head, `cooled` response metadata. Same pass: `cooldownStore` raw kv violates the shared-cache rule, `Retry-After` is parsed nowhere, and the `proxyFunding` comment falsely calls vendorHealth tenant-scoped.

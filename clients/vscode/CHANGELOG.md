@@ -2,7 +2,16 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
-## [Unreleased] — Scan and fix from the composer
+## [2026.11.253] — The new `/launch` page, and scan and fix from the composer
+
+`/launch` runs on builderforce-webcontainers 2026.11.53. Versions 2026.11.251 and 2026.11.252 still carried 2026.11.38.
+
+- The launcher page shows each launch step, file progress, every service's state and the launch log, in all five languages.
+- Next.js apps launch: async code is lowered with Babel, the preview is no longer blanked by the app's own framing rules, and a slow first compile no longer times out.
+- Browser runs keep their state between launches by default. Set `capabilities.state.durability` to `ephemeral` to start clean each time.
+- When a launched manifest declares agents, they run as a workforce beside the app.
+
+### Scan and fix from the composer
 
 - Run `/scan` in a trusted workspace to review a folder using the Visualizer’s duplicate-code, architecture, maintainability and security checks alongside configured ESLint rules. The scan leaves source files untouched.
 - Review skipped or unfinished tests, cases with no recognized assertion, and coverage from existing reports. Missing coverage data is identified separately from measured zero coverage.
