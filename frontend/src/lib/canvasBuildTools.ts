@@ -82,7 +82,7 @@ export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] 
 
   const create: BrainAction = {
     name: 'canvas_create_build',
-    description: 'Create a Builder object and its project on this board. Account boards also support Evermind, fine-tuning and voice studios. Use this the moment the user asks for a website, a web app, or a mobile app — it provisions a seeded starter project (Vite + React for a website, React Native for mobile) that runs in the browser preview and can be published to a real URL. For an AI agent team / workforce app use kitId 'growth-workforce' (or add a team to an existing build with canvas_add_agent_team). After it returns, author the app with canvas_write_build_file / canvas_edit_build_file. Do NOT describe an app in a document object when the user asked for a working one.',
+    description: 'Create a Builder object and its project on this board. Account boards also support Evermind, fine-tuning and voice studios. Use this the moment the user asks for a website, a web app, or a mobile app — it provisions a seeded starter project (Vite + React for a website, React Native for mobile) that runs in the browser preview and can be published to a real URL. For an AI agent team / workforce app use kitId "growth-workforce" (or add a team to an existing build with canvas_add_agent_team). After it returns, author the app with canvas_write_build_file / canvas_edit_build_file. Do NOT describe an app in a document object when the user asked for a working one.',
     mutates: true,
     parameters: {
       type: 'object', required: ['title', 'modality'], additionalProperties: false,
