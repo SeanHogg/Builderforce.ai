@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useEffectEvent } from '@/hooks/useEffectEvent';
 import { ReactFlowProvider, type Edge, type NodeTypes, type ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useCanvasCleanLayout } from '@/components/canvas/CanvasCommands';
@@ -20,11 +19,9 @@ import { useToast } from '@/components/ToastProvider';
 import { CreationNode, type CreationFlowNode } from './CreationNode';
 import type { CreationNodeData } from './types';
 import { type ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
-import { CARD_ACTS } from '@/domains/canvas/application/cardActs';
 import { CardActProvider } from './cardActRunner';
 import { CanvasBoardBridgeProvider } from './canvasBoardBridge';
 import { CanvasSpacePresenceProvider } from './canvasSpacePresence';
-import { cardActFor } from '@/domains/canvas/application/CardAct';
 import { type CreationSessionDetail, type CreationSessionInvitation, type CreationSessionSummary, type CreationTemplate as ServerCreationTemplate } from '@/lib/builderforceApi';
 import { useSharedCanvasRoom } from '@/domains/canvas/presentation/useSharedCanvasRoom';
 
@@ -32,7 +29,6 @@ import { useCanvasLiveRoom } from '@/lib/live/useCanvasLiveRoom';
 import { useRunSnapshot } from '@seanhogg/builderforce-brain-embedded';
 import { canvasRunKey } from './brainTurn/canvasRunKey';
 import '@seanhogg/builderforce-brain-ui/styles.css';
-import { creationObjectDefinition } from './creationObjectRegistry';
 import { useLocale } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { type CanvasGesture } from './canvasPointerMode';
@@ -45,9 +41,7 @@ import { useSectionTour } from '@/components/onboarding/useSectionTour';
 import { useChatModelOptions } from '@/lib/useLlmModels';
 import type { ChatModelSelection } from '@/components/ChatInput';
 import { NEW_CHAT_MODE, type ChatMode } from '@/lib/brain';
-import { defaultExportAction } from '@/lib/canvasExports';
 import { useCanvasEvermindProject } from './hooks/useCanvasEvermindProject';
-import { CREATIVE_GENERATOR_KINDS } from '@/lib/creationObjectGroups';
 import '@/lib/canvasKindSettings.people';
 import '@/lib/canvasKindSettings.simple';
 import '@/lib/canvasKindSettings.dispatch';
@@ -88,6 +82,7 @@ import { useCanvasRenderedBoard } from './hooks/useCanvasRenderedBoard';
 import { useCanvasDiagnostics } from './hooks/useCanvasDiagnostics';
 import { useBrainRunStartedAt } from './hooks/useBrainRunStartedAt';
 import { useCanvasBrainConversation } from './hooks/useCanvasBrainConversation';
+import { useCanvasBrainActionQueue } from './hooks/useCanvasBrainActionQueue';
 import { useCanvasBrainSurface } from './hooks/useCanvasBrainSurface';
 import { useCanvasSurfaceState } from './hooks/useCanvasSurfaceState';
 import { useCanvasNodePanels } from './hooks/useCanvasNodePanels';
@@ -380,7 +375,6 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
    *  session below; `setSessionMode` is the writer that also persists it. */
   const [sessionMode, setSessionMode_] = useState<ChatMode>(NEW_CHAT_MODE);
   const [pendingBrainActions, setPendingBrainActions] = useState<Array<{ objectId: string; action: string }>>([]);
-  const [dispatchedBrainAction, setDispatchedBrainAction] = useState<{ objectId: string; action: string } | null>(null);
   const [sessionRole, setSessionRole] = useState<CreationSessionSummary['role']>('owner');
   // Locks are server records. A freshly added Canvas node exists in React state
   // before the debounced graph save creates its database row, so attempting to
@@ -580,73 +574,11 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
   const { revealObject, walkthroughRef, walkthroughStops, sessionFiles, downloadCanvasFile } = useCanvasFiles({ edges, exportArtifact, flowRef, nodes, revealObjectRef, setInspectorFocus, setNotice, setSelectedId, setSelectedIds, setSurface, t });
   const { runPollAction, evaluateReleaseGate, runCardActOnObject, cardActBoard } = useCanvasCardActs({ canvasText, edges, nodes, nodesRef, persistence, requireAccount, sessionId, setEdges, setNodes, setNotice, setSurface, t, tPoll, updateNodeData });
 
-  /**
-   * Brain's queued object actions, one at a time. An action is about ITS object, and
-   * several of them act on the selection, so the object is selected first; a queued
-   * action whose object has gone is dropped. Both are adjusted while rendering — on the
-   * render the queue changed in — and the action that is ready moves to
-   * `dispatchedBrainAction`, which the effect below performs exactly once.
-   */
-  const pendingBrainAction = pendingBrainActions[0];
-  if (pendingBrainAction) {
-    const dropHead = (current: typeof pendingBrainActions) => (current[0] === pendingBrainAction ? current.slice(1) : current);
-    const pendingTarget = nodes.find((node) => node.id === pendingBrainAction.objectId);
-    if (!pendingTarget) setPendingBrainActions(dropHead);
-    else if (selectedId !== pendingTarget.id) {
-      setSelectedId(pendingTarget.id);
-      setSelectedIds([pendingTarget.id]);
-    } else {
-      setDispatchedBrainAction(pendingBrainAction);
-      setPendingBrainActions(dropHead);
-    }
-  }
-  // An effect EVENT: the effect is keyed on the dispatched action alone, so it never performs twice.
-  const performBrainAction = useEffectEvent((pending: { objectId: string; action: string }) => {
-    const target = nodes.find((node) => node.id === pending.objectId);
-    if (!target) return;
-    if (target.data.kind === 'workflow' && pending.action === 'build') void compileWorkflow(target.id);
-    else if (target.data.kind === 'workflow' && pending.action === 'run') runWorkflow(target.id);
-    else if (target.data.kind === 'website' && pending.action === 'publish') publishWebsite(target.id);
-    else if (target.data.kind === 'build') (pending.action === 'publish' ? publishApp : openBuild)(target.id);
-    else if (target.data.kind === 'video' && pending.action === 'generate') generateVideo(target.id);
-    // BEFORE the creative-generator branch, which would otherwise swallow it:
-    // `image` and `cad` are both generator kinds, and routing a conversion into
-    // `runCreativeAction` is why this action was advertised as connected and
-    // answered "no delivery adapter" for every kind that offered it.
-    else if (pending.action === 'convert-to-diagram') {
-      void convertObjectToDiagram(target.id).then((result) => setNotice(result.ok ? t('diagramCreatedStatus') : result.error ?? t('drawioAppendFailed')));
-    }
-    else if (CREATIVE_GENERATOR_KINDS.has(target.data.kind)) runCreativeAction(target.id, pending.action);
-    else if (target.data.kind === 'dataset' && pending.action === 'visualize') visualizeDataset();
-    else if (target.data.kind === 'dataset' && pending.action === 'plot') plotDataset();
-    else if (target.data.kind === 'dataset' && pending.action === 'profile') profileDataset(target.id);
-    else if (target.data.kind === 'project' && pending.action === 'expand') expandProject();
-    else if (target.data.kind === 'project' && pending.action === 'compare') compareProjects();
-    else if (target.data.kind === 'mockupSet' && pending.action === 'expand') expandMockupSet();
-    else if ((target.data.kind === 'mockup' || target.data.kind === 'mockupSet') && pending.action === 'deliver') deliverMockup();
-    else if (target.data.kind === 'standup' && pending.action === 'start') startStandup();
-    else if (target.data.kind === 'poll') void runPollAction(target.id, pending.action);
-    else if (target.data.kind === 'evermind' && pending.action === 'train') openEvermindTraining();
-    else if (target.data.kind === 'evermind' && pending.action === 'evaluate') evaluateEvermind(target.id);
-    else if (target.data.kind === 'testPlan' && pending.action === 'gate') evaluateReleaseGate(target.id);
-    // TEN acts used to be ten branches here, each naming a kind and an action, and
-    // each one a place to forget the next kind that offers the same act. They are
-    // registry entries now (`domains/canvas/application/cardActs.ts`), so this is
-    // one lookup and the chain stops growing.
-    else if (cardActFor(CARD_ACTS, target.data.kind, pending.action)) runCardActOnObject(target.id, pending.action);
-    else if (pending.action === 'export') void exportArtifact(target.id, defaultExportAction(target.data.kind)).then(setNotice);
-    else if (target.data.kind === 'slides' && pending.action === 'present') setPresentMode(true);
-    else if (target.data.kind === 'evermind' && pending.action === 'publish') {
-      openEvermindTraining();
-      setNotice(t('noticeUseTrainedPackage'));
-    }
-    else {
-      setNotice(t('noticeNoDeliveryAdapter', { action: pending.action, kind: creationObjectDefinition(target.data.kind).label }));
-    }
+  // Brain's queued object actions, one at a time (select the object, perform the action, drop one whose object has gone).
+  useCanvasBrainActionQueue({
+    pendingBrainActions, setPendingBrainActions, nodes, selectedId, setSelectedId, setSelectedIds,
+    handlers: { compileWorkflow, runWorkflow, publishWebsite, publishApp, openBuild, generateVideo, convertObjectToDiagram, runCreativeAction, visualizeDataset, plotDataset, profileDataset, expandProject, compareProjects, expandMockupSet, deliverMockup, startStandup, runPollAction, openEvermindTraining, evaluateEvermind, evaluateReleaseGate, runCardActOnObject, exportArtifact, setPresentMode, setNotice, t },
   });
-  useEffect(() => {
-    if (dispatchedBrainAction) performBrainAction(dispatchedBrainAction);
-  }, [dispatchedBrainAction]);
   const { exportSession, openHistory, createCheckpoint, restoreRevision, restoreLocalCheckpoint } = useCanvasHistory({ canEdit, checkpointName, edges, flowRef, nodes, persistence, sessionId, setCheckpointName, setEdges, setHistory, setHistoryOpen, setLocalCheckpoints, setNodes, setNotice, t, timeline, title, viewportRef });
 
   const cleanLayout = useCanvasCleanLayout({ boardRef: flowWrapRef, instanceRef: flowRef, setNodes, edges, padding: .16, maxZoom: .9 });

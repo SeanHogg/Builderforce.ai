@@ -1,4 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+
+const { recorded, recordedFailure } = vi.hoisted(() => {
+  const recorded = vi.fn();
+  return { recorded, recordedFailure: vi.fn((what: string, fallback: unknown) => (caught: unknown) => { recorded(what, caught); return fallback; }) };
+});
+vi.mock('@/lib/reportError', () => ({ recordedFailure }));
 import { isStepMessage, parseStepMessage } from '@seanhogg/builderforce-brain-embedded';
 import { canvasRowMetadata, canvasTimelineAsBrainMessages } from './canvasConversationMessages';
 
@@ -27,13 +33,14 @@ describe('canvasTimelineAsBrainMessages', () => {
   });
 
   it('canvasRowMetadata reads nothing from a row without metadata, or from unreadable metadata (reported, not thrown)', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    recorded.mockClear();
     expect(canvasRowMetadata(undefined)).toBeNull();
     expect(canvasRowMetadata({ metadata: null })).toBeNull();
     expect(canvasRowMetadata({ metadata: JSON.stringify({ authoredBy: {} }) })).toBeNull();
     expect(canvasRowMetadata({ metadata: '{nope' })).toBeNull();
-    expect(warn).toHaveBeenCalledTimes(1);
-    warn.mockRestore();
+    // Reported through the durable seam, not only written to the console.
+    expect(recorded).toHaveBeenCalledTimes(1);
+    expect(recorded.mock.calls[0][0]).toMatch(/canvas transcript row/);
   });
 
   it('regression: a persisted execution step row becomes the shared step message (so the one timeline groups and hides it)', () => {

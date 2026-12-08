@@ -13,6 +13,7 @@
  * insert or a reorder and is filed against the row it was pressed on (`canvasRatingPersistence`).
  */
 import { STEP_MESSAGE_ROLE, stepRow, type BrainMessage } from '@seanhogg/builderforce-brain-embedded';
+import { recordedFailure } from '@/lib/reportError';
 import type { CanvasTimelineMessage } from './canvasBoardTypes';
 
 /** What a canvas reply's transcript metadata carries for filing and re-lighting a rating. */
@@ -30,8 +31,7 @@ export function canvasRowMetadata(message: Pick<BrainMessage, 'metadata'> | unde
     const parsed = JSON.parse(message.metadata) as Partial<CanvasRowMetadata>;
     return typeof parsed.clientMessageId === 'string' ? (parsed as CanvasRowMetadata) : null;
   } catch (error) {
-    console.warn(`BuilderForce canvas transcript: a row's metadata is unreadable (${error instanceof Error ? error.message : String(error)})`);
-    return null;
+    return recordedFailure("Reading a canvas transcript row's metadata", null)(error);
   }
 }
 

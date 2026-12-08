@@ -6,7 +6,8 @@
  * A thumb on a reply goes through that conversation's shared `rateMessage`, filed by the canvas rating adapter
  * (`canvasRatingPersistence`) against the row's stable `clientMessageId` - never its position.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffectEvent } from '@/hooks/useEffectEvent';
 import { useTranslations } from 'next-intl';
 import { useBrainConversation, type FailoverSettings } from '@seanhogg/builderforce-brain-embedded';
 import { buildWebFailover } from '@/lib/brain/failoverControl';
@@ -53,10 +54,9 @@ export function useCanvasBrainConversation({ sessionId, timeline, modelSelection
   }, []);
   const transcript = useMemo(() => canvasTimelineAsBrainMessages(timeline, feedback), [timeline, feedback]);
   // The transcript as it is when a thumb is pressed (the adapter looks the row up in it).
-  const transcriptRef = useRef(transcript);
-  transcriptRef.current = transcript;
+  const readTranscript = useEffectEvent(() => transcript);
   const hostRatingPersistence = useMemo(
-    () => canvasRatingPersistence({ sessionId, evermindProjectId, messages: () => transcriptRef.current, onFiled }),
+    () => canvasRatingPersistence({ sessionId, evermindProjectId, messages: readTranscript, onFiled }),
     [evermindProjectId, onFiled, sessionId],
   );
 

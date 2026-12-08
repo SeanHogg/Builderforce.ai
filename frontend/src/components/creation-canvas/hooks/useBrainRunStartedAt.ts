@@ -1,5 +1,10 @@
 /** The elapsed clock of the board's in-flight Brain turn. */
-import { useRef } from 'react';
+import { useState } from 'react';
+
+/** The wall clock the turn's start is stamped from (one seam, so a test can pin it). */
+export function turnClock(): number {
+  return Date.now();
+}
 
 /**
  * The turn's start, as the board's elapsed clock reads it.
@@ -14,7 +19,9 @@ export function nextRunStartedAt(previous: number | null, live: boolean, fallbac
 }
 
 export function useBrainRunStartedAt(live: boolean, fallback: number | null): number | null {
-  const startedAt = useRef<number | null>(null);
-  startedAt.current = nextRunStartedAt(startedAt.current, live, fallback, Date.now());
-  return startedAt.current;
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  // Adjusted while rendering (React's "derive state from props" pattern): React re-renders at once, before anything commits.
+  const next = nextRunStartedAt(startedAt, live, fallback, turnClock());
+  if (next !== startedAt) setStartedAt(next);
+  return next;
 }

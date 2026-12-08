@@ -149,7 +149,7 @@ export function useBrainCaptureExecution({
       });
       return `${diagBlock}\n\n${conv.buildTriageReport(personaLabel)}\n\n${jsonBlock}`;
     });
-  }, [capture, conv, personaLabel, model, llmModels, toolSpecs, timelineTrace, chatMode, chats.activeChatId, chats.activeChat, projects, pinnedProjectId, viewingProjectId, ticketAdapter]);
+  }, [capture, conv, personaLabel, model, llmModels, toolSpecs, timelineTrace, chatMode, chats.activeChatId, chats.activeChat, projects, pinnedProjectId, viewingProjectId, ticketAdapter, failoverPolicy]);
 
   return { captureExecution, captureState: capture.state };
 }
