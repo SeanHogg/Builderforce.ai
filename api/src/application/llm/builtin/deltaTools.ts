@@ -86,7 +86,7 @@ export const DELTA_TOOLS: BuiltinTool[] = [
       // a task with no open PR simply has none) and the execution that produced it.
       const reviewedHeadSha = ctx.env
         ? await resolveTaskPrTarget(ctx.env, ctx.db, ctx.tenantId, taskId)
-          .then((r) => (r.ok ? r.target.headSha : null)).catch(reportedFallback(null, { source: 'application/llm/builtinMcpService.ts', operation: 'resolveReviewedHeadSha', context: { taskId } }))
+          .then((r) => (r.ok ? r.target.headSha : null)).catch(reportedFallback(null, { source: 'application/llm/builtin/deltaTools.ts', operation: 'resolveReviewedHeadSha', context: { taskId } }))
         : null;
       const result = await new ValidationService(ctx.db).recordReview(ctx.tenantId, {
         taskId,

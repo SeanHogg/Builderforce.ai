@@ -31,7 +31,9 @@ export function isBlockedIpv4(host: string): boolean {
     (a === 172 && b >= 16 && b <= 31) ||  // 172.16.0.0/12 private
     (a === 192 && b === 168) ||           // 192.168.0.0/16 private
     (a === 100 && b >= 64 && b <= 127) || // 100.64.0.0/10 CGNAT
-    (a === 192 && b === 0) ||             // 192.0.0.0/16 IETF protocol assignments / TEST-NET-1 (wider than the /24 on purpose)
+    (a === 192 && b === 0 && (c === 0 || c === 2)) || // 192.0.0.0/24 IETF protocol assignments, 192.0.2.0/24 TEST-NET-1 (NOT the whole /16: 192.0.64.0/18 is public WordPress.com)
+    (a === 198 && b === 51 && c === 100) || // 198.51.100.0/24 TEST-NET-2
+    (a === 203 && b === 0 && c === 113) ||  // 203.0.113.0/24 TEST-NET-3
     (a === 198 && (b === 18 || b === 19)) || // 198.18.0.0/15 benchmarking
     a >= 224                              // 224.0.0.0/4 multicast + 240/4 reserved
   );
@@ -72,7 +74,11 @@ export function normalizeHost(host: string): string {
 
 /** THE host classifier: null when `rawHost` is not blocked, else the reason. Every
  *  server-side-fetch guard (assertSafeUrl, the cloud `web` egress policy, the web
- *  security scanner, the DNS-rebinding check) goes through this one function. */
+ *  security scanner, the DNS-rebinding check) goes through this one function.
+ *
+ *  CONTRACT: callers must pass a `URL.hostname` (or a DNS answer). A raw config
+ *  string must go through `new URL()` first, because non-canonical forms such as
+ *  `::ffff:127.1` are only normalised by the URL parser, not by this classifier. */
 export function classifyBlockedHost(rawHost: string): BlockedHostKind | null {
   const host = normalizeHost(rawHost);
   if (BLOCKED_NAMES.has(host)) return 'name';
@@ -85,34 +91,26 @@ export function classifyBlockedHost(rawHost: string): BlockedHostKind | null {
     if (/^f[cd][0-9a-f]{0,2}:/.test(host)) return 'ipv6-unique-local';
     if (/^fe[89ab][0-9a-f]?:/.test(host)) return 'ipv6-link-local';
   }
-  return isBlockedIpv6(host) ? classifyLegacyIpv6(host) : null;
-}
-
-/** The prefix rules {@link isBlockedIpv6} has always applied (kept verbatim so no
- *  host blocked before is ever unblocked). */
-function classifyLegacyIpv6(host: string): BlockedHostKind {
-  if (host.startsWith('fe80:')) return 'ipv6-link-local';
-  if (host.startsWith('fc') || host.startsWith('fd')) return 'ipv6-unique-local';
-  if (host.startsWith('::ffff:')) return 'ipv4-mapped';
-  return 'ipv6-loopback';
+  return null;
 }
 
 /** Reject an IPv6 literal in a loopback / link-local / unique-local / IPv4-mapped
  *  private range. Input should be lower-cased + de-bracketed. Returns false for a
- *  non-matching / non-IPv6 string. */
+ *  non-matching / non-IPv6 string — and for any host without a `:`, so a hostname
+ *  such as `fdic.gov` or `fcbarcelona.com` that merely starts with `fc`/`fd` is not
+ *  mistaken for a unique-local address.
+ *
+ *  CONTRACT: pass a `URL.hostname` (or a DNS answer); raw config strings must go
+ *  through `new URL()` first, since forms like `::ffff:127.1` are only normalised
+ *  by the URL parser. */
 export function isBlockedIpv6(host: string): boolean {
+  if (!host.includes(':')) return false;
   const wrapped = unwrapMappedIpv4(host);
   if (wrapped && isBlockedIpv4(wrapped)) return true;
   return (
-    host === '::1' || host === '::' ||
-    /^(::1?|0(:0){7}|0(:0){6}:1)$/.test(host) ||
-    /^fe[89ab][0-9a-f]?:/.test(host) ||   // fe80::/10 link-local (whole /10, not just fe80:)
-    /^f[cd][0-9a-f]{0,2}:/.test(host) ||
-    host.startsWith('fe80:') ||           // link-local
-    host.startsWith('fc') || host.startsWith('fd') || // fc00::/7 unique-local
-    host.startsWith('::ffff:127.') ||     // IPv4-mapped loopback
-    host.startsWith('::ffff:10.') || host.startsWith('::ffff:192.168.') ||
-    host.startsWith('::ffff:169.254.')    // IPv4-mapped link-local / metadata
+    /^(::1?|0(:0){7}|0(:0){6}:1)$/.test(host) || // loopback / unspecified
+    /^fe[89ab][0-9a-f]?:/.test(host) ||           // fe80::/10 link-local
+    /^f[cd][0-9a-f]{0,2}:/.test(host)             // fc00::/7 unique-local
   );
 }
 

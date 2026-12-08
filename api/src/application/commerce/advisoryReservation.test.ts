@@ -178,7 +178,8 @@ describe('a confirmed 1:1 plans the three records in the service tenant', () => 
 });
 
 describe('confirm is wired only from the founder booking path', () => {
-  const bookings = stripComments(read('bookings.ts'));
+  // bookings.ts is a barrel; the code was split into these modules.
+  const bookings = stripComments(['bookingReserve.ts', 'bookingCatalog.ts', 'bookingDiary.ts'].map(read).join('\n'));
   const advisory = stripComments(read('advisoryReservation.ts'));
   const provisioning = stripComments(read('advisoryProvisioning.ts'));
 

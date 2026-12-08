@@ -3,19 +3,19 @@ import { ITenantRepository } from '../../domain/tenant/ITenantRepository';
 import { Tenant } from '../../domain/tenant/Tenant';
 import {
   TenantRole,
-  TenantPlan,
-  TenantBillingCycle,
   TenantBillingStatus,
   asTenantId,
 } from '../../domain/shared/types';
 import { NotFoundError, ValidationError } from '../../domain/shared/errors';
-import { isActivePayingTenant, trialDaysRemaining } from '../../domain/tenant/effectivePlan';
+import { isActivePayingTenant } from '../../domain/tenant/effectivePlan';
 import type { PaymentProvider, WebhookEvent } from '../../infrastructure/payment/PaymentProvider';
 import { SEAT_KIND, type SeatKind } from '../../domain/tenant/SeatKind';
 import { membershipChanged, type MembershipChange } from './membershipChanged';
 import type { Env } from '../../env';
 import { invalidateTenantPlan } from './tenantPlanCache';
-import { tenantRoleForListing } from './tenantRoles';
+import { toSubscriptionView, toTenantListing, type TenantListing, type TenantSubscriptionView } from './tenantViews';
+import { resolveCheckoutPlan, type CheckoutSessionInput } from './checkoutPlanInput';
+import { tenantActivatedBy } from './webhookActivation';
 
 interface CreateTenantDto {
   name: string;
@@ -58,36 +58,9 @@ export class TenantService {
     await membershipChanged(this.env, tenantId, userIds, change);
   }
 
-  async listTenantsForUser(userId: string): Promise<Array<{
-    id: number;
-    name: string;
-    slug: string;
-    role: string;
-    status: string;
-    defaultAgentHostId: number | null;
-    plan: TenantPlan;
-    effectivePlan: TenantPlan;
-    billingStatus: TenantBillingStatus;
-    trialEndsAt: Date | null;
-    trialDaysRemaining: number | null;
-  }>> {
+  async listTenantsForUser(userId: string): Promise<TenantListing[]> {
     const userTenants = await this.tenants.findByUserId(userId);
-    return userTenants.map(t => {
-      const member = t.getMember(userId);
-      return {
-        id: t.id,
-        name: t.name,
-        slug: t.slug,
-        role: tenantRoleForListing(member?.role),
-        status: t.status,
-        defaultAgentHostId: t.defaultAgentHostId,
-        plan: t.plan,
-        effectivePlan: t.effectivePlan(),
-        billingStatus: t.billingStatus,
-        trialEndsAt: t.trialEndsAt,
-        trialDaysRemaining: trialDaysRemaining(t.billingStatus, t.trialEndsAt),
-      };
-    });
+    return userTenants.map(t => toTenantListing(t, userId));
   }
 
   async getTenant(id: number): Promise<Tenant> {
@@ -206,37 +179,8 @@ export class TenantService {
     await this.announceMembership(id, tenant.members.map((m) => m.userId), 'revoke');
   }
 
-  async getSubscription(tenantId: number): Promise<{
-    plan: TenantPlan;
-    effectivePlan: TenantPlan;
-    billingCycle: TenantBillingCycle | null;
-    billingStatus: TenantBillingStatus;
-    billingEmail: string | null;
-    billingPaymentBrand: string | null;
-    billingPaymentLast4: string | null;
-    billingUpdatedAt: Date | null;
-    externalCustomerId: string | null;
-    externalSubscriptionId: string | null;
-    seatCount: number | null;
-    trialEndsAt: Date | null;
-    trialDaysRemaining: number | null;
-  }> {
-    const tenant = await this.getTenant(tenantId);
-    return {
-      plan: tenant.plan,
-      effectivePlan: tenant.effectivePlan(),
-      billingCycle: tenant.billingCycle,
-      billingStatus: tenant.billingStatus,
-      billingEmail: tenant.billingEmail,
-      billingPaymentBrand: tenant.billingPaymentBrand,
-      billingPaymentLast4: tenant.billingPaymentLast4,
-      billingUpdatedAt: tenant.billingUpdatedAt,
-      externalCustomerId: tenant.externalCustomerId,
-      externalSubscriptionId: tenant.externalSubscriptionId,
-      seatCount: tenant.seatCount,
-      trialEndsAt: tenant.trialEndsAt,
-      trialDaysRemaining: trialDaysRemaining(tenant.billingStatus, tenant.trialEndsAt),
-    };
+  async getSubscription(tenantId: number): Promise<TenantSubscriptionView> {
+    return toSubscriptionView(await this.getTenant(tenantId));
   }
 
   /**
@@ -246,56 +190,17 @@ export class TenantService {
    */
   async createCheckoutSession(
     tenantId: number,
-    input: {
-      targetPlan?: TenantPlan.PRO | TenantPlan.TEAMS;
-      billingCycle: TenantBillingCycle;
-      billingEmail: string;
-      /** Required for Teams plan */
-      seats?: number;
-      /** The Teams seat minimum, read from the published pricing document by the caller. */
-      minimumSeats: number;
-      /** Published server-side pricing; never sourced from the browser cart. */
-      currency: string;
-      unitAmountCents: number;
-      productName: string;
-      successUrl: string;
-      cancelUrl: string;
-      discount?: {
-        id: string;
-        code: string;
-        percentOff: number;
-        durationYears: number;
-        redemptionId: string;
-      };
-      salesReferralId?: string;
-    },
+    input: CheckoutSessionInput,
   ): Promise<{ checkoutUrl: string; sessionId: string }> {
-    const targetPlan = input.targetPlan ?? TenantPlan.PRO;
-    const minimumSeats = input.minimumSeats;
-
-    if (!/^[A-Z]{3}$/.test(input.currency) || !Number.isInteger(input.unitAmountCents) || input.unitAmountCents <= 0) {
-      throw new ValidationError('Published subscription pricing is invalid');
-    }
-
-    if (targetPlan === TenantPlan.TEAMS) {
-      const requestedSeats = input.seats ?? minimumSeats;
-      if (requestedSeats < minimumSeats) {
-        throw new ValidationError(`Teams plan requires at least ${minimumSeats} seats`);
-      }
-    }
-
+    const { targetPlan, seats } = resolveCheckoutPlan(input);
     const tenant = await this.getTenant(tenantId);
-    // Teams enforces the volume-pricing minimum; Pro is single-seat.
-    const seats = targetPlan === TenantPlan.TEAMS
-      ? Math.max(input.seats ?? minimumSeats, minimumSeats)
-      : (input.seats ?? 1);
 
     const result = await this.payment.createCheckoutSession({
       tenantId,
       targetPlan,
       billingCycle: input.billingCycle,
       billingEmail: input.billingEmail,
-      seats: targetPlan === TenantPlan.TEAMS ? seats : 1,
+      seats,
       currency: input.currency,
       unitAmountCents: input.unitAmountCents,
       productName: input.productName,
@@ -367,30 +272,7 @@ export class TenantService {
       case 'subscription.activated':
       case 'subscription.renewed':
       case 'payment.succeeded': {
-        const billingCycle = event.billingCycle ?? (tenant.billingCycle ?? TenantBillingCycle.MONTHLY);
-        const billingEmail = event.billingEmail ?? tenant.billingEmail ?? '';
-        const paymentBrand = event.paymentBrand ?? tenant.billingPaymentBrand ?? 'card';
-        const paymentLast4 = event.paymentLast4 ?? tenant.billingPaymentLast4 ?? '';
-
-        const updated = event.targetPlan === TenantPlan.TEAMS
-          ? tenant.activateTeamsSubscription({
-              seats: event.seats ?? tenant.seatCount ?? 1,
-              billingCycle,
-              billingEmail,
-              billingPaymentBrand: paymentBrand,
-              billingPaymentLast4: paymentLast4,
-              externalCustomerId: event.externalCustomerId,
-              externalSubscriptionId: event.externalSubscriptionId,
-            })
-          : tenant.activateProSubscription({
-              billingCycle,
-              billingEmail,
-              billingPaymentBrand: paymentBrand,
-              billingPaymentLast4: paymentLast4,
-              externalCustomerId: event.externalCustomerId,
-              externalSubscriptionId: event.externalSubscriptionId,
-            });
-        await this.persist(updated);
+        await this.persist(tenantActivatedBy(tenant, event));
         break;
       }
 

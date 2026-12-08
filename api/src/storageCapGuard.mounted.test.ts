@@ -9,20 +9,23 @@ import { describe, expect, it } from 'vitest';
 
 const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url).href), 'utf8');
 const index = read('./index.ts');
+const middleware = read('./composition/appMiddleware.ts');
 
 describe('regression: the storage cap guard is mounted in the composition root', () => {
   it('calls mountStorageCapGuard(app, db) exactly once', () => {
-    expect(index.match(/mountStorageCapGuard\(app, db\)/g)).toHaveLength(1);
-    expect(index).toMatch(/import \{ mountStorageCapGuard \} from '\.\/presentation\/middleware\/storageCapGuard'/);
+    expect(middleware.match(/mountStorageCapGuard\(app, db\)/g)).toHaveLength(1);
+    expect(middleware).toMatch(/import \{ mountStorageCapGuard \} from '\.\.\/presentation\/middleware\/storageCapGuard'/);
   });
 
   it('mounts it after the emulation middleware (the emulated tenant is resolved) and before any router', () => {
-    const emulation = index.indexOf(`app.use('/api/*', emulationMiddleware`);
-    const guard = index.indexOf('mountStorageCapGuard(app, db)');
-    const firstRouter = index.search(/^\s+app\.route\(/m); // a statement, not the comments that mention it
+    const emulation = middleware.indexOf(`app.use('/api/*', emulationMiddleware`);
+    const guard = middleware.indexOf('mountStorageCapGuard(app, db)');
     expect(emulation).toBeGreaterThan(-1);
     expect(guard).toBeGreaterThan(emulation);
-    expect(guard).toBeLessThan(firstRouter);
+    // The middleware stack is applied before any route group (a statement, not the comments that mention it).
+    expect(middleware).not.toMatch(/^\s+app\.route\(/m);
+    expect(index.indexOf('mountAppMiddleware(app')).toBeGreaterThan(-1);
+    expect(index.indexOf('mountAppMiddleware(app')).toBeLessThan(index.indexOf('of ROUTE_MOUNT_GROUPS'));
   });
 
   it('is not repeated per route: no router imports the guard', () => {

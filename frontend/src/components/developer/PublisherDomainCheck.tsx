@@ -1,6 +1,6 @@
 /**
  * The publisher's claimed domain while it waits on its DNS TXT record: a "Check now" button and a
- * quiet re-read while the page is open (`usePolledResource` at the `DOMAIN_CHECK_POLL` cadence;the GET runs the lazy
+ * quiet re-read while the page is open (`usePolledResource` at the `DOMAIN_CHECK_POLL` cadence; the GET runs the lazy
  * `publisher-domains` check on the server). Renders nothing once the domain is verified or unclaimed.
  */
 import { useTranslations } from 'next-intl';

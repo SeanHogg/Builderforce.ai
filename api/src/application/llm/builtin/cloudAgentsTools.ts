@@ -77,7 +77,7 @@ export const CLOUD_AGENTS_TOOLS: BuiltinTool[] = [
         ...(roleKeys?.length ? { roleKeys } : {}),
         ...(typeof a.published === 'boolean' ? { published: a.published } : {}),
       }).returning();
-      if (ctx.env) await bumpAgentRosterVersion(ctx.env, ctx.tenantId).catch(reportedFallback(undefined, { source: 'application/llm/builtinMcpService.ts', operation: 'bumpAgentRosterVersion' }));
+      if (ctx.env) await bumpAgentRosterVersion(ctx.env, ctx.tenantId).catch(reportedFallback(undefined, { source: 'application/llm/builtin/cloudAgentsTools.ts', operation: 'bumpAgentRosterVersion' }));
       return row;
     },
   },
@@ -91,7 +91,7 @@ export const CLOUD_AGENTS_TOOLS: BuiltinTool[] = [
       if (roleKeys) patch.roleKeys = roleKeys;
       const [row] = await ctx.db.update(ideAgents).set(patch).where(and(eq(ideAgents.id, str(a.agentId)), eq(ideAgents.tenantId, ctx.tenantId))).returning();
       if (!row) throw new Error('agent not found');
-      if (ctx.env) await bumpAgentRosterVersion(ctx.env, ctx.tenantId).catch(reportedFallback(undefined, { source: 'application/llm/builtinMcpService.ts', operation: 'bumpAgentRosterVersion' }));
+      if (ctx.env) await bumpAgentRosterVersion(ctx.env, ctx.tenantId).catch(reportedFallback(undefined, { source: 'application/llm/builtin/cloudAgentsTools.ts', operation: 'bumpAgentRosterVersion' }));
       return row;
     },
   },

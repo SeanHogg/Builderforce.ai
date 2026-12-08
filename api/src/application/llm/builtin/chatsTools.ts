@@ -114,7 +114,7 @@ export const CHATS_TOOLS: BuiltinTool[] = [
       // authorized role decides that) and it is not harmless: the task assignment is
       // authoritative for the manifest's `owner` slot, so overwriting it discards the
       // evidence recorded against the previous owner. Dispatch, do not reassign.
-      const managed = await isLifecycleManagedTask(ctx.db, ctx.tenantId, taskId).catch(reportedFallback(false, { source: 'application/llm/builtinMcpService.ts', operation: 'isLifecycleManagedTask' }));
+      const managed = await isLifecycleManagedTask(ctx.db, ctx.tenantId, taskId).catch(reportedFallback(false, { source: 'application/llm/builtin/chatsTools.ts', operation: 'isLifecycleManagedTask' }));
       if (!managed) await replayRoute(ctx, 'PATCH', `/api/tasks/${taskId}`, { assignedAgentRef: str(a.agentRef) });
       const started = await replayRoute(ctx, 'POST', `/api/tasks/${taskId}/run-now`, { chatId: idArg(a.chatId, 'chatId') });
       // `agentRef` in the result is whoever ACTUALLY runs, which on a managed board is the

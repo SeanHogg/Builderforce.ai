@@ -1031,23 +1031,7 @@ Details, paths and order: `docs/specs/tasks/platform-duplication-audit.md` §8. 
   - `tenants.paid_overflow_daily_cap`, `premium_daily_cap` and `image_credits_daily_limit`.
 
   Apply it as the next free migration number, and remove the four `@deprecated` Drizzle declarations in `identity.ts` in the same commit. `limits_effective_from` stays nullable, because NULL means the current limits apply now. *Blocker: push 1's Worker live in production.* [zero-cost-platform](../specs/zero-cost-platform.md#phase-6-2026-12-08-the-contract-ships-as-two-pushes)
-- `HOST-G046` **Zero-cost §0.2 line goal not met (found 2026-12-08).** The five touched scopes are 93,876 production lines against the goal of 81,380 or fewer, +1.2% on the 92,759 baseline. The god-file goal is met (27 against 45 or fewer), as are 76 of 76 signals. Splitting god files adds headers and imports, and the rest is distinct logic, so the cut can only come from removing behaviour or re-baselining. The whole-repository goal (1,539,167 lines or fewer) is also missed: about 1,632k lines and 979 god files, mostly from other programs such as `apps/`. *Blocker: a user decision, to re-baseline §0.2 or to name behaviour to remove.* [zero-cost-platform §0.2](../specs/zero-cost-platform.md#02-goals)
-- `HOST-G047` **27 god files remain in the zero-cost scopes (found 2026-12-08).** That meets the spec's goal of 45 or fewer, but breaks the no-god-class rule. The largest:
-  - `infrastructure/email/emailMessages.ts` (1,553);
-  - `index.ts` (1,353);
-  - `runtime/dispatchCloudRun.ts` (966);
-  - `llm/tenantProviderKeyService.ts` (915);
-  - `llm/tenantApiKeyService.ts` (699);
-  - `llm/usageLedger.ts` (681);
-  - `runtime/staleExecutionReaper.ts` (675);
-  - `llm/byoCredentialHealth.ts` (662);
-  - `maintenance/sweptTables.ts` (643);
-  - `llm/providerAuthAlerts.ts` (628);
-  - the three relay DOs (`AgentHostRelayDO`, `GuestRoomDO`, `CloudRunnerDO`, 534–586);
-  - `commerce/bookings.ts` and `domain/tenant/Tenant.ts`.
-
-  Each should be split by responsibility, as `builtinMcpService` and `adminRoutes` were. Not blocked; it is its own refactor pass after the zero-cost review.
-- `HOST-G048` **The SSRF classifier blocks real hostnames that start with `fc` or `fd` (found 2026-12-08).** In `infrastructure/net/ssrfGuard.ts`, the IPv6 unique-local rule matches any host that starts with `fc` or `fd`, so it blocks `fdic.gov` and `fcbarcelona.com`. Requiring a colon would fix it. That rule predates the 2026-12-08 classifier merge, which kept it on purpose so no blocked host was loosened. *Blocker: the Opus security review of the merged classifier must agree to narrow it.*
+- `HOST-G046` **Zero-cost §0.2 line goal not met (found 2026-12-08).** The five touched scopes are 95,026 production lines against the goal of 81,380 or fewer, +2.4% on the 92,759 baseline. The god-file goal is met (0 against 45 or fewer), as are 76 of 76 signals. Splitting god files adds headers and imports, and the rest is distinct logic, so the cut can only come from removing behaviour or re-baselining. The whole-repository goal (1,539,167 lines or fewer) is also missed: about 1,632k lines and 979 god files, mostly from other programs such as `apps/`. *Blocker: a user decision, to re-baseline §0.2 or to name behaviour to remove.* [zero-cost-platform §0.2](../specs/zero-cost-platform.md#02-goals)
 - `HOST-G044` **Whether the managed AgentHost image fits the `basic` 1 GiB instance is unmeasured (found 2026-12-06).** `ManagedAgentHostContainerDO` runs on `basic`; `node:24-bookworm-slim` plus git should fit at idle, but `run_command` builds may not. If it does not fit, re-cost spec §1.4 for `standard-1` with idle sleep. *Blocker: building the image and measuring memory on a live container.*
 - `HOST-G041` **The import graph is `not_measured` on cloud runs (found 2026-12-06).** HOST-G040 replaced dependency-cruiser with the in-house `import-graph`, which has no npm form. Cloud `analyze_codebase` launches analyzers in the sandbox container through `npm exec`, so on cloud the dependency graph, `/cycles` and `/boundaries` report not measured, never a false clean graph. Fix: the sandbox image (`api/container/Dockerfile`) installs `clients/vscode/analyzers/package.json`'s pins plus the bundled `import-graph.mjs`, and the worker registers those in-container entries with `setBundledAnalyzers`. *Blocker: an image rebuild and deploy, then a live cloud run to prove the entries start.*
 - `HOST-G042` **No session delta or fix turn outside the VS Code extension (found 2026-12-06).** `computeSessionDelta` and the L3 analyzer host it uses (`clients/vscode/src/runDelta/{sessionDelta,prepareRepoDelta,sideTexts,gitSide,analyzers/*}`) live in the VS Code client. Because of that:

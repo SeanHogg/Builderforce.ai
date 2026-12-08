@@ -40,6 +40,22 @@ describe('plan names and "Upgrade" live once, in common', () => {
   });
 });
 
+describe('workStatus catalog shape', () => {
+  const shape = (node: unknown, prefix = ''): string[] =>
+    node && typeof node === 'object'
+      ? Object.entries(node as Record<string, unknown>).flatMap(([k, v]) => shape(v, `${prefix}${k}.`))
+      : [prefix.slice(0, -1)];
+
+  it('regression: all 5 locales share one workStatus key set, with usageEmpty and billing.incomplete as strings', () => {
+    const expected = shape(en.workStatus).sort();
+    for (const [locale, c] of Object.entries(CATALOGS)) {
+      expect(shape(c.workStatus).sort(), `${locale} workStatus keys`).toEqual(expected);
+      expect(typeof c.workStatus.usageEmpty, `${locale} usageEmpty`).toBe('string');
+      expect(typeof c.workStatus.billing.incomplete, `${locale} billing.incomplete`).toBe('string');
+    }
+  });
+});
+
 describe('prices are never typed into the English catalog', () => {
   it('regression: en.json holds no dollar amount (prices come from the API)', () => {
     expect(JSON.stringify(en)).not.toMatch(/\$[0-9]/);

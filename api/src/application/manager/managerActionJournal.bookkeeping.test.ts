@@ -52,6 +52,6 @@ describe('conduct marker retention', () => {
   });
 
   it('ages out with the table\'s registry retention (30d), far past the 30-minute trust window', () => {
-    expect(source('../maintenance/sweptTables.ts')).toMatch(/relation: 'manager_actions',[\s\S]*?retentionDays: 30/);
+    expect(source('../maintenance/sweptTablesPlatformFeeds.ts')).toMatch(/relation: 'manager_actions',[\s\S]*?retentionDays: 30/);
   });
 });

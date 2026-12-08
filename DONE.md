@@ -9,13 +9,13 @@ The canvas preview rendered AI-written sites unstyled. It had no way to see why.
 
 ## ✅ RESOLVED 2026-12-08: zero-cost platform, code-health pass and Phase 6 push 1
 
-[zero-cost-platform.md](docs/specs/zero-cost-platform.md). Nothing in this pass was compiled or tested; it waits for the user-triggered review.
+[zero-cost-platform.md](docs/specs/zero-cost-platform.md). Per the current strategy nothing was compiled or tested locally; an Opus review (security, migrations, auth, DOs, Worker entry) and a Sonnet review (runtime, billing, email) covered the diff, and their findings were fixed.
 
 - **Phase 6 push 1 (HOST-G043, narrowed).**
   - `1400_zero_cost_contract_prepare.sql` backfills `scopes_json` and sets `agent_hosts.connected` NOT NULL.
   - Code reads only the new columns: `isAgentHostOnline`, `agentHostOnline`, `storedScopes` and `scopesOfKeyRow`. `withLiveOnline` is deleted.
   - The drops are held for push 2.
-- **God files 54 → 27 (goal ≤ 45).**
+- **God files 54 → 27 (goal ≤ 45), first pass.**
   - Split: `builtinMcpService` (4,614 → 359, into 29 domain tool files plus `toolFactories`), `adminRoutes` (2,575 → 60, 14 sub-routers over 17 `application/admin` ports), `frontend/lib/adminApi` (1,544 → 144) and `ProjectEvermindCoordinatorDO` (1,378 → 306).
   - Also split: `projectEvermind`, `vendors/types`, `vendors/anthropic`, `vendors/registry`, `careerToolCatalog`, `StripeProvider`, `PaymentProvider`, `PayoutAccountService`, `AnalysisRunnerDO`, `UsagePanel`, `SecurityPanel`, and eight runtime and scheduled files.
 - **Signals: 76 of 76 at target.** Every G signal is at target. The P signals use `common.plan.*` / `common.upgrade`, the `format.ts` money primitives, `usePlanName` and `usePublicPricing`.
@@ -26,14 +26,22 @@ The canvas preview rendered AI-written sites unstyled. It had no way to see why.
   - B12 uses `priceForCycle`.
 - **Scope globs.** Every split-out file was added to its scope in `scripts/code-size.baseline.json`, so moving code does not hide lines.
 - **One SSRF classifier.** `infrastructure/net/ssrfGuard.ts` `classifyBlockedHost` now holds the union of the rules in `ssrfGuard`, `cloudWebEgress` and `WebSecurityScanner`, whose private copies are deleted.
-  - Ported in: mapped IPv6 in hex form, the full fe80::/10 range, 192.0.0.0/16 and 198.18.0.0/15, `metadata`, `.home.arpa` and `localhost.localdomain`.
+  - Ported in: mapped IPv6 in hex form, the full fe80::/10 range, 192.0.0.0/24, 192.0.2.0/24, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24, `metadata`, `.home.arpa` and `localhost.localdomain`. (The first merge blocked all of 192.0.0.0/16, which caught real public hosts; the Opus review narrowed it to the two reserved /24s.)
   - The regression tests cover every host each old copy blocked.
-- **Member security query.** It is one port, `listTenantMemberSecurity(db, tenantId, { includeMembership })`, used by both the admin route and the tenant `/security` route.
+  - The contract is now documented: callers pass a `URL.hostname` or a DNS answer, never a raw config string.
+- **HOST-G048: `fc`/`fd` hostnames no longer blocked.** The IPv6 unique-local and link-local rules now apply only to hosts containing `:`, so `fdic.gov`, `fcbarcelona.com` and `fd.io` resolve over DNS like any other name. The Opus review compared old and new on 174 hosts: every loopback, mapped, link-local and unique-local IPv6 form is still blocked.
+- **HOST-G047: god files 27 → 0 in all five scopes.** A second pass split the rest by responsibility, each original kept as a thin barrel or facade so importers and `vi.mock` paths are unchanged:
+  - `emailMessages` (1,553 → 68, one copy file per locale);
+  - `index.ts` (1,353 → 134, into `api/src/composition/`: services, middleware and ten route-mount groups; the 322 mount calls keep their order);
+  - `dispatchCloudRun` (966 → 338), `RuntimeService` (519 → 99), `staleExecutionReaper` (675 → 335), `sweptTables` (643 → 86) and the runtime cloud files;
+  - the eight `llm/` key, auth, ledger and alert services (for example `tenantProviderKeyService` 915 → 86), auth order unchanged;
+  - the relay DOs `AgentHostRelayDO` (586 → 395), `GuestRoomDO` (581 → 226) and `CloudRunnerDO` (534 → 369), with storage keys and constructor order unchanged;
+  - `bookings`, `Tenant`, `TenantService`, `agencyPractice` and `extensionBilling`.
+  - Both Worker graph guards now also forbid `composition/`, so the gateway and sites Workers cannot pull in the API's composition root.
+  - A guest room with an unreadable `createdAt` counts as expired again, as it did before the split (regression test added).
 - **Still open:**
-  - HOST-G043 push 2 (deploy);
-  - HOST-G046, the line goal (a user decision);
-  - HOST-G047, the remaining god files;
-  - HOST-G048, the `fc`/`fd` hostname false positive (security review).
+  - HOST-G043 push 2 (needs push 1 live in production);
+  - HOST-G046, the line goal (a user decision).
 
 ## Engineering program entries, December 8 2026
 

@@ -29,8 +29,10 @@ import {
 } from '../support/customerSurface';
 
 const read = (p: string) => readFileSync(p, 'utf8').split(String.fromCharCode(13)).join('');
-const booking = read(resolve(__dirname, 'bookings.ts'));
-const practice = read(resolve(__dirname, 'agencyPractice.ts'));
+// bookings.ts and agencyPractice.ts are barrels; the code was split into these modules.
+const readAll = (files: string[]) => files.map((f) => read(resolve(__dirname, f))).join('\n');
+const booking = readAll(['bookingReserve.ts', 'bookingCatalog.ts', 'bookingDiary.ts']);
+const practice = readAll(['practiceAgency.ts', 'practiceConsultations.ts', 'practiceKnowledge.ts']);
 const aiOps = read(resolve(__dirname, '..', 'agent', 'aiOperations.ts'));
 const people = read(resolve(__dirname, '..', 'people', 'peopleInsight.ts'));
 const portfolio = read(resolve(__dirname, '..', 'investor', 'portfolioIntel.ts'));

@@ -40030,14 +40030,14 @@
     "resets": "重置时间",
     "limitsLifted": "已解除限制",
     "limitsLiftedHint": "你是超级管理员运营者，因此你的所有限制均已解除 — 套餐本身的限制仍适用于其成员。",
+    "usageEmpty": "此套餐没有用量计量项。",
     "meterOf": "{used} / {limit} {unit}",
-    "upgrade": "升级",
     "managePlan": "管理套餐",
     "billing": {
       "past_due": "已逾期",
       "canceled": "已取消",
       "trialing": "试用中",
-      "enterprise": "企业版"
+      "incomplete": "未完成"
     },
     "units": {
       "tokens": "令牌",

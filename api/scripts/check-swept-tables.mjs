@@ -34,7 +34,11 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
-const registryFile = resolve(here, '../src/application/maintenance/sweptTables.ts');
+const maintenanceDir = resolve(here, '../src/application/maintenance');
+// The registry is declared across one module per concern; sweptTables.ts only concatenates them.
+const registryFiles = [
+  'sweptTablesLlm.ts', 'sweptTablesAudit.ts', 'sweptTablesPlatformFeeds.ts', 'sweptTablesInsights.ts', 'sweptTablesSync.ts',
+].map((f) => resolve(maintenanceDir, f));
 const boundedFile = resolve(here, '../src/application/maintenance/sweptTablesBounded.ts');
 const schemaDir = resolve(here, '../src/infrastructure/database/schema');
 const primaryTuning = resolve(here, '../migrations/1104_swept_table_autovacuum.sql');
@@ -43,18 +47,20 @@ const operationalTuning = resolve(here, '../transactional-migrations/0009_swept_
 const failures = [];
 
 // --- 1. Parse the registry --------------------------------------------------
-const registry = readFileSync(registryFile, 'utf8');
 const entries = [];
-for (const match of registry.matchAll(/relation:\s*'([a-z0-9_]+)',\s*\n\s*connections:\s*\[([^\]]*)\]/g)) {
-  const connections = [...match[2].matchAll(/'(primary|transactional)'/g)].map((m) => m[1]);
-  if (connections.length === 0) {
-    failures.push(`SWEPT_TABLES entry '${match[1]}' declares no connections — it would never be purged or vacuumed.`);
-    continue;
+for (const registryFile of registryFiles) {
+  const registry = readFileSync(registryFile, 'utf8');
+  for (const match of registry.matchAll(/relation:\s*'([a-z0-9_]+)',\s*\n\s*connections:\s*\[([^\]]*)\]/g)) {
+    const connections = [...match[2].matchAll(/'(primary|transactional)'/g)].map((m) => m[1]);
+    if (connections.length === 0) {
+      failures.push(`SWEPT_TABLES entry '${match[1]}' declares no connections — it would never be purged or vacuumed.`);
+      continue;
+    }
+    entries.push({ relation: match[1], connections });
   }
-  entries.push({ relation: match[1], connections });
 }
 if (entries.length === 0) {
-  failures.push(`Could not parse any SWEPT_TABLES entries out of ${registryFile} — has the shape changed?`);
+  failures.push(`Could not parse any SWEPT_TABLES entries out of ${registryFiles.join(', ')} — has the shape changed?`);
 }
 // sweptTablesBounded.ts spreads into SWEPT_TABLES but writes connections as the CORE / BOTH
 // constants (CORE = ['primary'], BOTH = ['transactional', 'primary']), so it needs its own parse.

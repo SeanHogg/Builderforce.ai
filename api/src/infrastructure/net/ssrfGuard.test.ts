@@ -89,3 +89,41 @@ describe('ssrfGuard: the one classifier', () => {
     expect(isBlockedIpv6('febf::1')).toBe(true);
   });
 });
+
+describe('ssrfGuard: IPv6 prefix rules apply to literals only (HOST-G048)', () => {
+  it('regression: hostnames starting with fc/fd are allowed', () => {
+    for (const h of ['fdic.gov', 'fcbarcelona.com', 'fd.example.com']) {
+      expect(isBlockedHost(h)).toBe(false);
+      expect(() => assertSafeUrl(`https://${h}/`)).not.toThrow();
+    }
+  });
+
+  it('regression: IPv6 literals stay blocked', () => {
+    for (const h of ['fd00::1', '[fd12:3456::1]', 'fc00::', 'fe80::1', '::ffff:fd00:1']) {
+      expect(isBlockedHost(h)).toBe(true);
+    }
+  });
+});
+
+describe('ssrfGuard: hostnames beginning fc/fd and the reserved IPv4 blocks', () => {
+  it('regression: classifyWebEgress and isBlockedHost allow fcc.gov, fdic.gov and fd.io', () => {
+    for (const h of ['fcc.gov', 'fdic.gov', 'fd.io']) {
+      expect(isBlockedHost(h)).toBe(false);
+      expect(isBlockedIpv6(h)).toBe(false);
+      expect(classifyWebEgress(`https://${h}/`)).toBeNull();
+    }
+  });
+
+  it('regression: classifyWebEgress still refuses the IPv6 literals', () => {
+    for (const h of ['[fd00::1]', '[fc00::]', '[fe80::1]', '[::ffff:fd00:1]']) {
+      expect(classifyWebEgress(`https://${h}/`)).not.toBeNull();
+    }
+  });
+
+  it('regression: 192.0.0.0/16 is no longer blocked wholesale (WordPress.com 192.0.64.0/18)', () => {
+    expect(isBlockedIpv4('192.0.78.9')).toBe(false);
+    for (const ip of ['192.0.0.8', '192.0.2.1', '198.51.100.1', '203.0.113.1', '198.18.0.1']) {
+      expect(isBlockedIpv4(ip)).toBe(true);
+    }
+  });
+});

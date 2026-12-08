@@ -40030,14 +40030,14 @@
     "resets": "Se reinicia",
     "limitsLifted": "límites levantados",
     "limitsLiftedHint": "Eres un operador superadministrador, así que todos los límites se levantan para ti; los límites propios del plan siguen aplicándose a sus miembros.",
+    "usageEmpty": "Este plan no tiene medidores de uso.",
     "meterOf": "{used} / {limit} {unit}",
-    "upgrade": "Mejorar plan",
     "managePlan": "Gestionar plan",
     "billing": {
       "past_due": "Vencido",
       "canceled": "Cancelado",
       "trialing": "Prueba",
-      "enterprise": "Empresa"
+      "incomplete": "Incompleto"
     },
     "units": {
       "tokens": "tokens",

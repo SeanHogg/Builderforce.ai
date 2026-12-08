@@ -66,6 +66,7 @@
         "api/src/application/admin/adminOutcomeMetrics*",
         "api/src/openapi/apiDocument.ts",
         "api/src/presentation/workerEntry.ts",
+        "api/src/composition/**",
         "api/src/application/operations/keysetPages*",
         "frontend/src/components/admin/**",
         "frontend/src/lib/adminApi*",

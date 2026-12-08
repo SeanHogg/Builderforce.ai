@@ -21,7 +21,7 @@ const KEYS = [
   ...ADD_ON_STATUSES.map((status) => `addOnStatus.${status}`),
 ].map((key) => `admin.managedAgentHosts.${key}`)
   .concat(ADMIN_GROUP_META.flatMap((group) => group.subs.map((sub) => `admin.sub.${sub.subKey}`)))
-  .concat(['free', 'pro', 'teams'].map((tier) => `planBadge.tier.${tier}`));
+  .concat(['free', 'pro', 'teams'].map((tier) => `common.plan.${tier}`));
 
 function lookup(catalog: Record<string, unknown>, path: string): unknown {
   return path.split('.').reduce<unknown>((node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined), catalog);

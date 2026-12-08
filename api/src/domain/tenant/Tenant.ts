@@ -10,42 +10,11 @@ import { ValidationError, ForbiddenError } from '../shared/errors';
 import { resolveEffectivePlan, TRIAL_DURATION_DAYS } from './effectivePlan';
 import { SEAT_KIND, type SeatKind } from './SeatKind';
 import { slugify } from '@builderforce/creation-canvas-contract';
+import type { TenantMemberProps, TenantProps } from './tenantProps';
+import { rosterWith } from './tenantRoster';
+import { validatedProPayment, validatedTeamsPayment } from './subscriptionActivation';
 
-export interface TenantMemberProps {
-  userId: string;
-  role: TenantRole;
-  isActive: boolean;
-  joinedAt: Date;
-  /** Whether this membership occupies a paid seat or is a canvas guest.
-   *  See `domain/tenant/SeatKind.ts` — the seat tally reads it. */
-  seatKind: SeatKind;
-}
-
-interface TenantProps {
-  id: TenantId;
-  name: string;
-  slug: string;
-  status: TenantStatus;
-  defaultAgentHostId: number | null;
-  plan: TenantPlan;
-  billingCycle: TenantBillingCycle | null;
-  billingStatus: TenantBillingStatus;
-  billingEmail: string | null;
-  billingPaymentBrand: string | null;
-  billingPaymentLast4: string | null;
-  billingUpdatedAt: Date | null;
-  /** Provider-assigned customer ID (e.g. Stripe cus_... or Helcim customerCode) */
-  externalCustomerId: string | null;
-  /** Provider-assigned subscription ID (e.g. Stripe sub_... or Helcim transactionId) */
-  externalSubscriptionId: string | null;
-  /** Number of paid seats for Teams plan; null for Free/Pro */
-  seatCount: number | null;
-  /** When the introductory Pro trial ends; null when not (and never) trialing. */
-  trialEndsAt: Date | null;
-  members: TenantMemberProps[];
-  createdAt: Date;
-  updatedAt: Date;
-}
+export type { TenantMemberProps } from './tenantProps';
 
 /**
  * Tenant aggregate root.
@@ -162,36 +131,10 @@ export class Tenant {
     }
     return new Tenant({
       ...this.props,
-      members: this.rosterWith({ userId: newUserId, role, isActive: true, joinedAt: new Date(), seatKind }),
+      // Reactivates a removed member's row rather than duplicating it — see tenantRoster.ts.
+      members: rosterWith(this.props.members, { userId: newUserId, role, isActive: true, joinedAt: new Date(), seatKind }),
       updatedAt: new Date(),
     });
-  }
-
-  /**
-   * Put a membership into the roster: REACTIVATE the row this person already has,
-   * or append one when they have none.
-   *
-   * `removeMember` deactivates in place — `is_active` is how this platform suspends
-   * a membership without losing its history or its per-seat spend bookkeeping — so
-   * a removed person still holds an entry here while {@link getMember}, which only
-   * sees active rows, correctly reports none. Appending unconditionally therefore
-   * produced a roster carrying TWO entries for one `(tenant_id, user_id)`, and the
-   * repository persists the roster with a single `INSERT … ON CONFLICT DO UPDATE`,
-   * which Postgres refuses outright when two values target the same conflicting row.
-   * The whole write failed, so nobody who had ever been removed could be added back —
-   * including a canvas guest returning to a board, where the failure was swallowed by
-   * the invitation-accept loop and surfaced to the invitee as an unseatable invite.
-   *
-   * `joinedAt` is deliberately preserved: the repository's upsert does not write it,
-   * so re-stamping it here would leave the aggregate disagreeing with the stored row.
-   */
-  private rosterWith(member: TenantMemberProps): TenantMemberProps[] {
-    if (!this.props.members.some(m => m.userId === member.userId)) {
-      return [...this.props.members, member];
-    }
-    return this.props.members.map(m => m.userId === member.userId
-      ? { ...m, role: member.role, isActive: true, seatKind: member.seatKind }
-      : m);
   }
 
   /**
@@ -221,7 +164,7 @@ export class Tenant {
     }
     return new Tenant({
       ...this.props,
-      members: this.rosterWith({
+      members: rosterWith(this.props.members, {
         userId: newUserId, role, isActive: true, joinedAt: new Date(), seatKind: SEAT_KIND.COLLABORATOR,
       }),
       updatedAt: new Date(),
@@ -302,7 +245,7 @@ export class Tenant {
 
     return new Tenant({
       ...this.props,
-      members: this.rosterWith({
+      members: rosterWith(this.props.members, {
         userId: targetUserId, role, isActive: true, joinedAt: target.joinedAt, seatKind,
       }),
       updatedAt: new Date(),
@@ -359,23 +302,14 @@ export class Tenant {
     externalCustomerId?: string | null;
     externalSubscriptionId?: string | null;
   }): Tenant {
-    if (!input.billingEmail.trim()) {
-      throw new ValidationError('billingEmail is required for Pro plan');
-    }
-    // For manual provider the last4 is entered by the user (must be 4 digits).
-    // For hosted providers it arrives from the webhook (may be empty string initially).
-    if (input.billingPaymentLast4 && !/^[0-9]{4}$/.test(input.billingPaymentLast4)) {
-      throw new ValidationError('billingPaymentLast4 must be 4 digits');
-    }
+    const payment = validatedProPayment(input);
 
     return new Tenant({
       ...this.props,
       plan: TenantPlan.PRO,
       billingCycle: input.billingCycle,
       billingStatus: TenantBillingStatus.ACTIVE,
-      billingEmail: input.billingEmail.trim().toLowerCase(),
-      billingPaymentBrand: input.billingPaymentBrand.trim() || 'card',
-      billingPaymentLast4: input.billingPaymentLast4,
+      ...payment,
       billingUpdatedAt: new Date(),
       externalCustomerId: input.externalCustomerId ?? this.props.externalCustomerId,
       externalSubscriptionId: input.externalSubscriptionId ?? this.props.externalSubscriptionId,
@@ -394,21 +328,14 @@ export class Tenant {
     externalCustomerId?: string | null;
     externalSubscriptionId?: string | null;
   }): Tenant {
-    if (!input.billingEmail.trim()) {
-      throw new ValidationError('billingEmail is required for Teams plan');
-    }
-    if (input.seats < 1) {
-      throw new ValidationError('Teams plan requires at least 1 seat');
-    }
+    const payment = validatedTeamsPayment(input);
 
     return new Tenant({
       ...this.props,
       plan: TenantPlan.TEAMS,
       billingCycle: input.billingCycle,
       billingStatus: TenantBillingStatus.ACTIVE,
-      billingEmail: input.billingEmail.trim().toLowerCase(),
-      billingPaymentBrand: input.billingPaymentBrand.trim() || 'card',
-      billingPaymentLast4: input.billingPaymentLast4,
+      ...payment,
       billingUpdatedAt: new Date(),
       seatCount: input.seats,
       externalCustomerId: input.externalCustomerId ?? this.props.externalCustomerId,

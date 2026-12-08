@@ -39288,14 +39288,14 @@
     "resets": "Resets",
     "limitsLifted": "limits lifted",
     "limitsLiftedHint": "You are a superadmin operator, so every limit is lifted for you — the plan’s own limits still apply to its members.",
+    "usageEmpty": "No usage meters for this plan.",
     "meterOf": "{used} / {limit} {unit}",
-    "upgrade": "Upgrade",
     "managePlan": "Manage plan",
     "billing": {
       "past_due": "Past due",
       "canceled": "Canceled",
       "trialing": "Trial",
-      "enterprise": "Enterprise"
+      "incomplete": "Incomplete"
     },
     "units": {
       "tokens": "tokens",

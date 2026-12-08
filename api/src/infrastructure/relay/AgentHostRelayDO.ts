@@ -23,20 +23,10 @@
  * Postgres (below) is the record, and a browser that connects after a wake reads history
  * from the API. No server heartbeat runs; the runtime answers a client `ping` itself.
  *
- * Chat persistence:
- *   - Complete chat.message events are buffered in-memory (last 100 per session)
- *   - Complete messages are persisted to Postgres via the main API endpoint,
- *     batched per session (hostPersistQueue; best-effort)
- *   - New browser clients receive the in-memory history replay immediately
- *
- * Remote task result streaming (P0-1):
- *   - When a target agentHost completes a remote.task it sends a remote.result frame
- *   - The DO forwards this to all connected clients AND to the originating agentHost
- *     via /api/agent-hosts/:sourceAgentHostId/relay-result (fire-and-forget)
- *
- * Observability frames (P2-2, P2-4):
- *   - usage.snapshot, tool.audit and file.change frames are forwarded to the API
- *     for persistence in batches — one request and one INSERT per kind per flush
+ * Where the pieces live: the replay cache (last 100 messages / 200 log lines) is
+ * hostChatBuffer.ts; complete chat messages and the observability frames (usage.snapshot,
+ * tool.audit, file.change, remote.result) are routed by persistUpstreamFrame.ts, batched
+ * per kind by hostPersistQueue.ts; the request/response egress is hostEgress.ts.
  */
 
 import { parseJsonFrame, readJsonBody } from '../../domain/shared/json';
@@ -44,52 +34,19 @@ import { buildExecutionMessageFrame, buildExecutionCancelFrame } from './executi
 import { validateDispatchFrame } from './dispatchFrame';
 import { lowerFrameGates } from '@builderforce/agent-tools';
 import type { PeerRelayOptions } from './peerRelay';
-import { createHostPersistQueue, type HostPersistQueue, type PersistedChatMessage } from './hostPersistQueue';
+import { createHostPersistQueue, type HostPersistQueue } from './hostPersistQueue';
 import { createHostApiClient, type HostApiClient } from './hostApiClient';
-import { classifyUpstreamFrame, type UpstreamFrame } from './upstreamFrames';
+import { classifyUpstreamFrame } from './upstreamFrames';
+import { HostEgressBroker } from './hostEgress';
+import { readUpstreamIdentity, type UpstreamAttachment } from './upstreamIdentity';
+import { HostChatBuffer, logFrame } from './hostChatBuffer';
+import { persistUpstreamFrame } from './persistUpstreamFrame';
 import { HibernatingRoom } from '../rooms/HibernatingRoom';
 import { invalidJsonResponse } from '../http/jsonResponse';
 import { patchAttachment } from '../rooms/socketAttachment';
 
-type BufferedMessage = PersistedChatMessage;
-
-interface BufferedLog {
-  ts: string;
-  level: string;
-  message: string;
-  /** The execution this line belongs to, when the host was running one. Lets the
-   *  portal scope a live log tail to a single run — without it the relay stream is
-   *  host-wide even though the tool-audit read is already execution-scoped. */
-  executionId?: number;
-}
-
-/**
- * An in-flight `POST /host-egress` waiting on its `host.egress.response` frame.
- *
- * The relay is otherwise fire-and-forget (`/dispatch` returns as soon as the frame is
- * on the wire), but egress is a REQUEST: the caller is a vendor module that must hand
- * back a real `Response`. So the DO — the only place that holds the socket — keeps the
- * HTTP request open and resolves it when the matching frame comes back.
- */
-interface PendingEgress {
-  resolve: (frame: Record<string, unknown>) => void;
-  timer: ReturnType<typeof setTimeout>;
-}
-
-/** Ceiling on how long a relayed call may hold a DO request open. Above the gateway's
- *  own per-vendor deadline, so the vendor timeout is what a caller normally sees; this
- *  only stops a wedged host leaking pending entries forever. */
-const EGRESS_TIMEOUT_MS = 120_000;
-
 /** Tag the upstream socket is accepted under, so a wake can find it again. */
 const UPSTREAM_TAG = 'upstream';
-
-/** What the upstream socket carries across a hibernation (`serializeAttachment`). */
-type UpstreamAttachment = {
-  agentHostId?: number;
-  apiKey?: string;
-  gates?: string | null;
-};
 
 /** One `POST` route that puts a frame on the upstream wire: how to build it, and what to do once it is sent. */
 type FrameBuild =
@@ -116,16 +73,10 @@ export class AgentHostRelayDO extends HibernatingRoom {
   private agentHostApiKey: string | null = null;
   /** The `gates` wire level the connected host declared on its upstream link; absent for an older host. */
   private hostGatesLevel: string | null = null;
-  private currentSessionKey = 'default';
-  private msgSeq = 0;
-  /** Circular buffer of last 100 messages for history replay on reconnect */
-  private msgBuffer: BufferedMessage[] = [];
-  private readonly MSG_BUFFER_MAX = 100;
-  /** Circular buffer of last 200 log lines for replay in Logs tab */
-  private logBuffer: BufferedLog[] = [];
-  private readonly LOG_BUFFER_MAX = 200;
-  /** In-flight relayed HTTP calls, keyed by request id. See {@link PendingEgress}. */
-  private pendingEgress = new Map<string, PendingEgress>();
+  /** Warm replay cache: recent chat messages and log lines (see hostChatBuffer.ts). */
+  private readonly chat = new HostChatBuffer();
+  /** In-flight relayed HTTP calls (see hostEgress.ts). */
+  private readonly egress = new HostEgressBroker();
 
   /** Frames bound for Postgres, batched per kind (see hostPersistQueue.ts). */
   private readonly persistQueue: HostPersistQueue;
@@ -260,7 +211,7 @@ export class AgentHostRelayDO extends HibernatingRoom {
     void this.api.call(PRESENCE_PATH, { connected: false }, 'presenceDetach');
     // Nothing will ever answer these now — release them instead of making every
     // caller wait out the full egress ceiling.
-    this.failPendingEgress();
+    this.egress.failAll();
     // The host is gone, so nothing more joins the pending batches: send them now
     // rather than on their wait timers.
     void this.persistQueue.flush();
@@ -272,22 +223,12 @@ export class AgentHostRelayDO extends HibernatingRoom {
   // Upstream (BuilderForce Agents instance)
   // ---------------------------------------------------------------------------
 
-  /**
-   * Extract agentHost ID and API key from the upstream connect request.
-   * Prefers the Authorization: Bearer header (secure); falls back to ?key=
-   * query param for backward compat with older BuilderForce Agents versions.
-   * The identity is also written onto the socket, so it survives a hibernation.
-   */
+  /** Adopt the identity the upstream connect request carried, and write it onto the socket so it survives a hibernation. */
   private extractAgentHostMeta(url: URL, request: Request | undefined, ws: WebSocket) {
-    // Every agent-host mount forwards here: the canonical kebab path plus the legacy
-    // aliases (legacyAlias.ts). Matching only `/api/agentHosts/` left agentHostId null
-    // for every real upstream, so the API client never persisted relayed chat.
-    const match = url.pathname.match(/\/api\/(?:agent-hosts|agentHosts|claws|agentNodes)\/(\d+)\//);
-    if (match) this.agentHostId = Number(match[1]);
-    const headerKey = request?.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
-    const key = headerKey ?? url.searchParams.get('key');
-    if (key) this.agentHostApiKey = key;
-    this.hostGatesLevel = url.searchParams.get('gates');
+    const identity = readUpstreamIdentity(url, request);
+    if (identity.agentHostId !== undefined) this.agentHostId = identity.agentHostId;
+    if (identity.apiKey) this.agentHostApiKey = identity.apiKey;
+    this.hostGatesLevel = identity.gates;
     patchAttachment(ws, {
       agentHostId: this.agentHostId ?? undefined,
       apiKey: this.agentHostApiKey ?? undefined,
@@ -319,7 +260,7 @@ export class AgentHostRelayDO extends HibernatingRoom {
     // Egress replies are answers to a specific in-flight request, not relay traffic:
     // they carry the provider's own response body and must never be broadcast to
     // browser clients. Claimed BEFORE the broadcast for exactly that reason.
-    if (this.resolveEgress(data)) return;
+    if (this.egress.resolve(data)) return;
     // Broadcast every upstream message to all connected clients
     this.relay.broadcast(data);
     // Persist complete messages (not deltas) to Postgres
@@ -337,10 +278,10 @@ export class AgentHostRelayDO extends HibernatingRoom {
     this.sendFrame(ws, { type: this.upstreamSocket === null ? 'agent_host_offline' : 'agent_host_online' });
 
     // Replay buffered history so the browser sees recent messages immediately
-    if (this.msgBuffer.length > 0) {
-      this.sendFrame(ws, { type: 'chat.history', messages: this.msgBuffer });
+    if (this.chat.history.length > 0) {
+      this.sendFrame(ws, { type: 'chat.history', messages: this.chat.history });
     }
-    for (const entry of this.logBuffer) this.sendFrame(ws, logFrame(entry));
+    for (const entry of this.chat.logLines) this.sendFrame(ws, logFrame(entry));
   }
 
   private onClientFrame(ws: WebSocket, data: string) {
@@ -364,15 +305,14 @@ export class AgentHostRelayDO extends HibernatingRoom {
     if (!msg) return;
     if (msg.type === 'session.new') {
       // New session — reset buffer and seq but keep tracking
-      this.msgBuffer = [];
-      this.msgSeq = 0;
+      this.chat.resetSession();
     }
     if (msg.session) {
-      this.currentSessionKey = msg.session;
+      this.chat.currentSessionKey = msg.session;
     }
 
     if (msg.type === 'chat' && typeof msg.message === 'string' && msg.message.trim().length > 0) {
-      const session = (msg.session && msg.session.trim().length > 0) ? msg.session.trim() : this.currentSessionKey;
+      const session = (msg.session && msg.session.trim().length > 0) ? msg.session.trim() : this.chat.currentSessionKey;
       // Mirror outgoing user message to all connected browser clients immediately
       this.relay.broadcast(
         JSON.stringify({
@@ -388,7 +328,7 @@ export class AgentHostRelayDO extends HibernatingRoom {
       this.emitLog('info', `[chat] user: ${msg.message}`);
 
       // Persist outgoing user message even if upstream doesn't echo it back
-      this.currentSessionKey = session;
+      this.chat.currentSessionKey = session;
       this.appendAndPersistMessage({ role: 'user', content: msg.message });
     }
   }
@@ -398,83 +338,27 @@ export class AgentHostRelayDO extends HibernatingRoom {
     const msg = classifyUpstreamFrame(parseJsonFrame(data));
     if (!msg) return;
     if (typeof msg.session === 'string' && msg.session.trim().length > 0) {
-      this.currentSessionKey = msg.session.trim();
+      this.chat.currentSessionKey = msg.session.trim();
     }
-    this.persistUpstreamFrame(msg);
-  }
-
-  private persistUpstreamFrame(msg: UpstreamFrame): void {
-    switch (msg.type) {
-      // --- P0-1: remote.result — forward result back to source agentHost ---
-      case 'remote.result':
-        void this.api.forwardRemoteResult(msg);
-        return;
-      // --- P2-2: usage.snapshot — persist token telemetry ---
-      case 'usage.snapshot':
-        this.persistQueue.event('/usage-snapshot', msg);
-        return;
-      // --- file.change — persist per-agent file-change traceability ---
-      case 'file.change': {
-        // A frame naming no task or path can address no row; don't queue it.
-        const change = msg as unknown as { taskId?: unknown; path?: unknown };
-        if (change.taskId != null && change.path) this.persistQueue.event('/file-change', msg);
-        return;
-      }
-      // --- channel.status — the host's verdict on a channel it brought up ---
-      case 'channel.status':
-        // Dropped when it names no channel: the registry matches on `(platform, name)`, so a
-        // frame missing either cannot address a row and posting it would update nothing.
-        if (msg.platform && msg.name && msg.status) void this.api.call('/channel-status', msg, 'persistChannelStatus');
-        return;
-      // --- P2-4: tool.audit — persist tool call record ---
-      case 'tool.audit':
-        this.persistQueue.event('/tool-audit', msg);
-        return;
-      // --- P3-3: approval.request — persist approval and notify clients ---
-      case 'approval.request':
-        void this.api.call('/approval-request', msg, 'persistApprovalRequest');
-        return;
-      case 'chat.message':
-        if (!msg.role || typeof msg.text !== 'string') return;
+    persistUpstreamFrame(msg, {
+      api: this.api,
+      persistQueue: this.persistQueue,
+      onChatMessage: (role, text) => {
         // Emit a lightweight log line so Logs tab reflects chat activity
-        this.emitLog('info', `[chat] ${msg.role}: ${msg.text}`);
-        this.appendAndPersistMessage({ role: msg.role, content: msg.text });
-        return;
-      default:
-        return;
-    }
+        this.emitLog('info', `[chat] ${role}: ${text}`);
+        this.appendAndPersistMessage({ role, content: text });
+      },
+    });
   }
 
   /** Add to in-memory history and persist asynchronously. */
   private appendAndPersistMessage(msg: { role: string; content: string }) {
-    this.msgSeq++;
-    const buffered: BufferedMessage = {
-      role: msg.role,
-      content: msg.content,
-      seq: this.msgSeq,
-    };
-
-    this.msgBuffer.push(buffered);
-    if (this.msgBuffer.length > this.MSG_BUFFER_MAX) {
-      this.msgBuffer.shift();
-    }
-
-    this.persistQueue.message(this.currentSessionKey, buffered);
+    const buffered = this.chat.append(msg);
+    this.persistQueue.message(this.chat.currentSessionKey, buffered);
   }
 
   private emitLog(level: string, message: string, executionId?: number) {
-    const entry: BufferedLog = {
-      ts: new Date().toISOString(),
-      level,
-      message,
-      ...(executionId != null ? { executionId } : {}),
-    };
-
-    this.logBuffer.push(entry);
-    if (this.logBuffer.length > this.LOG_BUFFER_MAX) {
-      this.logBuffer.shift();
-    }
-
+    const entry = this.chat.appendLog(level, message, executionId);
     this.relay.broadcast(JSON.stringify(logFrame(entry)));
   }
 
@@ -494,75 +378,11 @@ export class AgentHostRelayDO extends HibernatingRoom {
    * to sit on a request that can never be answered.
    */
   private async relayEgress(payload: Record<string, unknown>): Promise<Response> {
-    const requestId =
-      typeof payload.requestId === 'string' && payload.requestId.length > 0
-        ? payload.requestId
-        : crypto.randomUUID();
-
-    if (this.upstreamSocket?.readyState !== WebSocket.OPEN) {
-      return this.json({ ok: false, delivered: false, error: 'agent_host_offline' }, 409);
-    }
-
-    const frame = await new Promise<Record<string, unknown> | null>((resolve) => {
-      const timer = setTimeout(() => {
-        this.pendingEgress.delete(requestId);
-        resolve(null);
-      }, EGRESS_TIMEOUT_MS);
-      this.pendingEgress.set(requestId, {
-        resolve: (f) => { clearTimeout(timer); resolve(f); },
-        timer,
-      });
-      if (!this.sendUpstream({ ...payload, type: 'host.egress.request', requestId })) {
-        clearTimeout(timer);
-        this.pendingEgress.delete(requestId);
-        resolve(null);
-      }
+    const outcome = await this.egress.request(payload, {
+      isOpen: () => this.upstreamSocket?.readyState === WebSocket.OPEN,
+      send: (frame) => this.sendUpstream(frame),
     });
-
-    if (!frame) {
-      return this.json({ ok: false, delivered: false, error: 'agent_host_timeout' }, 504);
-    }
-    // A frame carrying an error — a blocked destination, a network failure, or the
-    // synthetic one `failPendingEgress` raises on disconnect — is NOT a success with an
-    // empty payload. Reporting `ok: true` here would hand the vendor layer a null
-    // response to interpret, which is exactly how "the relay broke" gets misread as
-    // "the provider answered strangely".
-    const error = typeof frame.error === 'string' ? frame.error : null;
-    if (error || !frame.response) {
-      const offline = error === 'agent_host_offline';
-      return this.json(
-        { ok: false, delivered: !offline, error: error ?? 'egress_failed' },
-        offline ? 409 : 502,
-      );
-    }
-    return this.json({ ok: true, delivered: true, response: frame.response }, 200);
-  }
-
-  /** Resolve a waiting {@link relayEgress} call. Returns true when the frame was an
-   *  egress reply, so the caller can stop before broadcasting it — a relayed response
-   *  carries the provider's payload and has no business reaching browser clients. */
-  private resolveEgress(data: string): boolean {
-    const msg = parseJsonFrame(data) as { type?: unknown; requestId?: unknown } | null;
-    if (msg?.type !== 'host.egress.response') return false;
-    const requestId = typeof msg.requestId === 'string' ? msg.requestId : '';
-    const pending = requestId ? this.pendingEgress.get(requestId) : undefined;
-    if (pending) {
-      this.pendingEgress.delete(requestId);
-      pending.resolve(msg as Record<string, unknown>);
-    }
-    // Consume the frame either way: a late reply whose waiter already timed out is
-    // still not something to broadcast.
-    return true;
-  }
-
-  /** Fail every waiter at once — a disconnected host will never answer, and leaving
-   *  them to time out individually would stall each caller for the full ceiling. */
-  private failPendingEgress(): void {
-    for (const [, pending] of this.pendingEgress) {
-      clearTimeout(pending.timer);
-      pending.resolve({ error: 'agent_host_offline' });
-    }
-    this.pendingEgress.clear();
+    return this.json(outcome.body, outcome.status);
   }
 
   /** Send a JSON-serializable frame to the connected agent host. Returns false
@@ -572,15 +392,4 @@ export class AgentHostRelayDO extends HibernatingRoom {
     this.upstreamSocket.send(JSON.stringify(frame));
     return true;
   }
-}
-
-/** The `log` frame a browser's Logs tab renders. */
-function logFrame(entry: BufferedLog): Record<string, unknown> {
-  return {
-    type: 'log',
-    level: entry.level,
-    message: entry.message,
-    ts: entry.ts,
-    ...(entry.executionId != null ? { executionId: entry.executionId } : {}),
-  };
 }

@@ -18,24 +18,18 @@ import { and, eq } from 'drizzle-orm';
 import { buildDatabase, type Db } from '../database/connection';
 import { runInDurableObjectScope } from '../../application/shared/requestScope';
 import { executions } from '../database/schema';
-import { scopedToTenant } from '../database/tenantScope';
-import { prepareCloudRun, resolveAgentEngine, markCloudExecutionRunning, initialCloudLimbicState, evolveCloudLimbicState, recordLimbicState, type CloudLoopState } from '../../application/runtime/cloudAgentEngine';
-import { loadPersonaSetpoints } from '../../application/artifact/capabilityContext';
+import { resolveAgentEngine, markCloudExecutionRunning, evolveCloudLimbicState, type CloudLoopState } from '../../application/runtime/cloudAgentEngine';
 import { heartbeatExecution } from '../../application/runtime/cloudAgent/runContext';
-import type { AgentExecParams } from '@builderforce/agent-tools';
-import type { ShipPolicy } from '@builderforce/run-guards';
-import type { LimbicState } from '@seanhogg/builderforce-memory-engine/limbic';
-import { parseModel, parseExecutor, withRunSandbox } from '../../application/runtime/cloudDispatch';
+import { parseModel } from '../../application/runtime/cloudDispatch';
 import { withFirstTick, withHandoffRecorded } from '../../application/runtime/handoffStartTimeout';
 import { parseCloudTickPayload } from '../../application/runtime/cloudTickPayload';
-import { ACTIONS_RUNNER_WAIT_MS, RunSandboxHost, type RunSandboxKind } from '../../application/runtime/sandbox/runSandboxHost';
-import type { SandboxOpenWait } from '../../application/runtime/sandbox/sandboxOpenWait';
+import { ACTIONS_RUNNER_WAIT_MS, RunSandboxHost } from '../../application/runtime/sandbox/runSandboxHost';
 import { dispatchGithubActionsRun } from '../../application/runtime/githubActionsDispatch';
 import { scoreRunOutcome } from '../../application/runtime/scoreRunOutcome';
 import { isInfrastructureEviction } from '../../application/runtime/orphanReasons';
 import { landedRunStatus } from '../../application/runtime/emptyDiffFinalize';
 import { settleLateSteersSafely } from '../../application/runtime/lateSteerFollowUp';
-import { childBrief, parseCloudChild, settleCloudChildLineage } from '../../application/runtime/cloudChildRuns';
+import { settleCloudChildLineage } from '../../application/runtime/cloudChildRuns';
 import type { CloudRunDelegation } from '../../application/runtime/cloudRunDelegation';
 import { buildRuntimeService } from '../../buildRuntimeService';
 import type { RuntimeService } from '../../application/runtime/RuntimeService';
@@ -43,67 +37,13 @@ import { ExecutionStatus, asExecutionId } from '../../domain/shared/types';
 import { readJsonBody } from '../../domain/shared/json';
 import { jsonResponse } from '../http/jsonResponse';
 import { buildExecutionRepository } from '../../buildExecutionRepository';
-import { TERMINAL_EXECUTION_STATUSES } from '../../domain/execution/Execution';
-import type { ResolvedArtifacts } from '../../domain/shared/types';
 import type { Env } from '../../env';
 import { reportedFallback } from '../../application/observability/caughtErrorReporter';
 import { createAlarmCursor } from './alarmCursor';
+import { RunConcludedCheck } from './cloudRunConcluded';
+import { sandboxRunOf, type Cursor, type StartBody } from './cloudRunnerCursor';
+import { runPrepTick } from './cloudRunnerPrep';
 import { reportFailureAs } from './reportedFailure';
-
-interface StartBody {
-  executionId: number;
-  tenantId: number;
-  projectId: number;
-  taskId: number;
-  taskTitle: string;
-  taskDescription: string | null;
-  cloudAgentRef?: string;
-  agentLabel: string;
-  /** JSON execution payload — parsed for `model`. */
-  payload?: string;
-  artifacts?: ResolvedArtifacts;
-}
-
-type Stage = 'prep' | 'loop';
-
-interface Cursor extends StartBody {
-  stage: Stage;
-  model?: string;
-  systemPrompt?: string;
-  userContent?: string;
-  loop?: CloudLoopState;
-  /** V3 (limbic) only — the evolving affective state injected per tick via the
-   *  loop's dynamicSystem seam, plus the personality setpoints it relaxes toward.
-   *  Plain JSON (Record<string,number>) so it survives DO cursor persistence. */
-  limbic?: boolean;
-  limbicState?: LimbicState;
-  limbicSetpoints?: LimbicState;
-  /** Execution levers compiled from the agent's/personas' personality (resolved on
-   *  the prep tick, reused every loop tick so personality applies across DO ticks). */
-  execParams?: AgentExecParams;
-  /** The run's sandbox (decided on the prep tick): the shell and working tree. */
-  sandbox?: RunSandboxKind;
-  /** When the loop started waiting for its Actions runner to poll. */
-  sandboxWaitSince?: number;
-  /** The prep tick found the container pool full: when that began and how often it has been retried. */
-  sandboxOpenWait?: SandboxOpenWait;
-  /** The run's ship policy (PRD 48), mapped from the project's settings on the prep tick and
-   *  enforced on every loop tick — plain JSON, so it survives cursor persistence. */
-  shipPolicy?: ShipPolicy;
-}
-
-/** Set once the run is known terminal (told via `/concluded`, or read from the row).
- *  Sticky until cleanup, so no later tick or cancel poll needs the DB to know it. */
-const CONCLUDED_KEY = 'concluded';
-/**
- * How long a "not concluded" answer from the row is trusted before re-reading it. The
- * alarm re-arms per LLM step and the engine's cancel watcher polls every 2s, so an
- * uncached check was several Neon round trips per tick for an answer that almost never
- * changes. A cancel through RuntimeService tells this DO directly (`/concluded`), so
- * this window only delays what nobody signals — a reaper fail, a cancel from an older
- * isolate — by at most 10s.
- */
-const CONCLUDED_RECHECK_MS = 10_000;
 
 export class CloudRunnerDO implements DurableObject {
   declare readonly '__DURABLE_OBJECT_BRAND': never;
@@ -112,16 +52,17 @@ export class CloudRunnerDO implements DurableObject {
   private readonly runtimeService: RuntimeService;
   /** Bound once here so no call site can forget the runtime override. */
   private readonly reportError: DurableErrorReporter;
-  /** When the row last said "not concluded" (in memory: an evicted DO just re-reads). */
   /** The cursor and its alarm: ONE state machine shared with the other alarm-driven DO (alarmCursor.ts). */
   private readonly cursors = createAlarmCursor<Cursor>(() => this.state.storage);
-  private notConcludedCheckedAt = 0;
+  /** Whether the run already concluded elsewhere (cached; see cloudRunConcluded.ts). */
+  private readonly concluded: RunConcludedCheck;
   /** The run's sandbox: which one, the tick's handle, and the Actions runner's mailbox. */
   private readonly sandboxHost: RunSandboxHost;
 
   constructor(private readonly state: DurableObjectState, private readonly env: Env) {
     this.reportError = createDurableErrorReporter('infrastructure/relay/CloudRunnerDO.ts', env, state);
     this.db = buildDatabase(env);
+    this.concluded = new RunConcludedCheck(this.db, state.storage, this.reportError);
     // Same canonical RuntimeService the Worker request handler uses, so a durable
     // run's status transitions move the ticket, record metrics, write audit events,
     // and trigger the next-lane agent identically — no raw open-coded db.update.
@@ -182,7 +123,7 @@ export class CloudRunnerDO implements DurableObject {
     // with no run (container/host executions, or already cleaned up) records nothing.
     if (request.method === 'POST' && url.pathname.endsWith('/concluded')) {
       if (await this.cursors.load()) {
-        await this.state.storage.put(CONCLUDED_KEY, true);
+        await this.concluded.mark();
         // A run parked on a question has no alarm: arm one, so the next tick sees the flag and
         // cleans up (releasing its sandbox and deleting the cursor). Cleanup also clears the
         // alarm, and a tick already running just finishes into the same cleanup.
@@ -204,9 +145,8 @@ export class CloudRunnerDO implements DurableObject {
     // Already concluded before we start (cancelled, or reaped) → don't transition or spend.
     // A self-heal requeue reuses this DO (`exec:<id>`), so a flag left by an earlier
     // life must not stop it: the start always reads the row itself.
-    await this.state.storage.delete(CONCLUDED_KEY);
-    this.notConcludedCheckedAt = 0;
-    if (await this.isAlreadyConcluded(body, { fresh: true })) return;
+    await this.concluded.clear();
+    if (await this.concluded.isConcluded(body, { fresh: true })) return;
 
     // MK-09-D2: the handoff is recorded when the cursor and alarm exist. A run that
     // never reaches its first tick fails closed at the start-timeout, not at 15 min.
@@ -248,7 +188,7 @@ export class CloudRunnerDO implements DurableObject {
     // Cross-tick conclusion: the /cancel endpoint flipped the row to CANCELLED, or
     // staleExecutionReaper failed it, from another isolate. Already terminal — just
     // stop and clean up.
-    if (await this.isAlreadyConcluded(cursor)) {
+    if (await this.concluded.isConcluded(cursor)) {
       await this.cleanup(cursor.executionId);
       return;
     }
@@ -261,63 +201,11 @@ export class CloudRunnerDO implements DurableObject {
 
     try {
       if (cursor.stage === 'prep') {
-        // The sandbox first: whether the run has a shell decides its tools and its prompt.
-        const prepared = await this.sandboxHost.prepare(sandboxRunOf(cursor), parseExecutor(cursor.payload) === 'github_actions' ? 'github_actions' : 'durable', cursor.sandboxOpenWait);
-        if ('wait' in prepared) {
-          // Every container is in use: stay on the prep stage and retry on a later tick (the wait rides the cursor).
-          cursor.sandboxOpenWait = prepared.wait;
-          await this.cursors.save(cursor);
-          await this.cursors.arm(prepared.delayMs);
-          return;
-        }
-        if ('refused' in prepared) {
-          const { code, error } = prepared.refused;
-          await this.runtimeService.update(cursor.executionId, {
-            status: ExecutionStatus.FAILED, errorMessage: `${code}: ${error}`,
-          });
-          await this.cleanup(cursor.executionId);
-          return;
-        }
-        cursor.sandboxOpenWait = undefined;
-        cursor.sandbox = prepared.kind;
-        // Stamped on the row too, so run history and diagnostics can say whether this run
-        // could build and test what it wrote.
-        cursor.payload = withRunSandbox(cursor.payload, cursor.sandbox ?? 'none');
-        await this.patchExecution(cursor, { payload: cursor.payload }, 'alarm', '[cloud-runner] sandbox stamp failed');
-        const { systemPrompt, userContent, execParams, agentPsychometric, shipPolicy } = await prepareCloudRun(
-          this.env, this.db, cursor.executionId,
-          { id: cursor.taskId, title: cursor.taskTitle, description: cursor.taskDescription },
-          cursor.tenantId, cursor.projectId, cursor.agentLabel, cursor.model, cursor.artifacts, cursor.cloudAgentRef, cursor.payload,
-          { shell: !!cursor.sandbox },
-        );
-        cursor.systemPrompt = systemPrompt;
-        cursor.userContent = userContent;
-        // The project's ship policy, read once here with the prompt that states it, enforced every tick.
-        cursor.shipPolicy = shipPolicy;
-        // A sub-agent runs the same prompt as its owner with the sub-agent brief in front,
-        // and its task as the first turn.
-        const child = parseCloudChild(cursor.payload);
-        if (child) Object.assign(cursor, childBrief(child, systemPrompt));
-        // Persona/agent personality exec levers — persisted so every loop tick applies
-        // the same temperature (personality must hold across DO ticks, not just tick 1).
-        cursor.execParams = execParams;
-        // The current engine (V3) ALWAYS runs the limbic layer: seed the affective
-        // state from the personality setpoints + the task. It's injected per-tick via
-        // the loop's dynamicSystem seam (NOT baked into systemPrompt) and EVOLVES
-        // across ticks below. The agent's OWN personality contributes a setpoint too.
-        cursor.limbic = true;
-        cursor.limbicSetpoints = await loadPersonaSetpoints(this.env, this.db, cursor.artifacts?.personas ?? [], agentPsychometric);
-        cursor.limbicState = initialCloudLimbicState(
-          { title: cursor.taskTitle, description: cursor.taskDescription },
-          cursor.limbicSetpoints,
-        );
-        await recordLimbicState(
-          this.db,
-          { tenantId: cursor.tenantId, cloudAgentRef: cursor.cloudAgentRef, executionId: cursor.executionId },
-          cursor.limbicState,
-        );
-        cursor.stage = 'loop';
-        await this.cursors.saveAndArm(cursor);
+        await runPrepTick(cursor, {
+          env: this.env, db: this.db, runtimeService: this.runtimeService, sandboxHost: this.sandboxHost, cursors: this.cursors,
+          patchExecution: (run, set, operation, logMessage) => this.patchExecution(run, set, operation, logMessage),
+          cleanup: (executionId) => this.cleanup(executionId),
+        });
         return;
       }
 
@@ -347,7 +235,7 @@ export class CloudRunnerDO implements DurableObject {
         env: this.env, db: this.db, executionId: cursor.executionId, tenantId: cursor.tenantId,
         taskRow: { id: cursor.taskId, title: cursor.taskTitle, description: cursor.taskDescription },
         projectId: cursor.projectId, agentLabel: cursor.agentLabel, cloudAgentRef: cursor.cloudAgentRef,
-        isCancelled: () => this.isAlreadyConcluded(cursor),
+        isCancelled: () => this.concluded.isConcluded(cursor),
         ...(routingBias ? { routingBias } : {}),
         ...(arcStage ? { arcStage } : {}),
         ...(originatingChatId != null ? { originatingChatId } : {}),
@@ -409,7 +297,7 @@ export class CloudRunnerDO implements DurableObject {
       // In Review, records metrics/audit, and fires the next-lane agent) and stop.
       // Skip when the run already concluded (retried alarm, reaper, cancellation)
       // — that transition can only be rejected, and would clobber a cancellation.
-      if (!(await this.isAlreadyConcluded(cursor, { fresh: true }))) {
+      if (!(await this.concluded.isConcluded(cursor, { fresh: true }))) {
         await this.runtimeService.update(
           cursor.executionId,
           result.ok
@@ -445,55 +333,13 @@ export class CloudRunnerDO implements DurableObject {
       }
 
       // Don't clobber a run that already concluded; otherwise fail it so it isn't stuck.
-      if (!(await this.isAlreadyConcluded(cursor, { fresh: true }))) {
+      if (!(await this.concluded.isConcluded(cursor, { fresh: true }))) {
         await this.runtimeService.update(cursor.executionId, {
           status: ExecutionStatus.FAILED,
           errorMessage: message,
         }).catch(reportFailureAs(this.reportError, 'alarm', '[cloud-runner] crash failure transition was rejected', { executionId: cursor.executionId, tenantId: cursor.tenantId }, 'warning'));
       }
       await this.cleanup(cursor.executionId);
-    }
-  }
-
-  /**
-   * True when the run already reached a terminal state, so this tick must not
-   * attempt another transition.
-   *
-   * An alarm can legitimately arrive after the run is over: Cloudflare retries a
-   * failed alarm, a deploy re-runs an evicted one, `staleExecutionReaper` may
-   * have already failed the row, or a human cancelled mid-tick. In each case
-   * `RuntimeService.update` could only throw `Cannot complete an execution in
-   * status '<terminal>'` — and forcing it through would clobber a cancellation.
-   * Skipping is the correct outcome, not an error worth reporting.
-   *
-   * Fails OPEN (returns false) so a transient read error still lets the run
-   * conclude — the domain guard remains the backstop.
-   *
-   * Cached: a terminal answer is sticky in storage ({@link CONCLUDED_KEY}); a
-   * "not concluded" one is trusted for {@link CONCLUDED_RECHECK_MS}. `fresh` always
-   * reads the row — the start and the terminal transitions, where a stale "no" could
-   * clobber a cancellation, use it.
-   */
-  private async isAlreadyConcluded(run: { executionId: number; tenantId: number }, opts?: { fresh?: boolean }): Promise<boolean> {
-    if (await this.state.storage.get<boolean>(CONCLUDED_KEY)) return true;
-    if (!opts?.fresh && Date.now() - this.notConcludedCheckedAt < CONCLUDED_RECHECK_MS) return false;
-    try {
-      const [row] = await this.db
-        .select({ status: executions.status })
-        .from(executions)
-        .where(and(eq(executions.id, run.executionId), eq(executions.tenantId, run.tenantId)))
-        .limit(1);
-      const concluded = TERMINAL_EXECUTION_STATUSES.includes(row?.status as ExecutionStatus);
-      if (concluded) await this.state.storage.put(CONCLUDED_KEY, true);
-      else this.notConcludedCheckedAt = Date.now();
-      return concluded;
-    } catch (error) {
-      this.reportError(error, {
-        operation: 'isAlreadyConcluded',
-        level: 'warning',
-        context: { executionId: run.executionId },
-      });
-      return false;
     }
   }
 
@@ -517,18 +363,7 @@ export class CloudRunnerDO implements DurableObject {
       await scoreRunOutcome(this.env, this.db, { executionId }).catch(reportFailureAs(this.reportError, 'cleanup', '[cloud-runner] outcome scoring failed', { executionId }));
     }
     await this.cursors.drop();
-    await this.state.storage.delete(CONCLUDED_KEY);
-    this.notConcludedCheckedAt = 0;
+    await this.concluded.clear();
     await this.cursors.disarm();
   }
-}
-
-/** What the run's sandbox host needs to know about the run. */
-function sandboxRunOf(cursor: Cursor) {
-  return {
-    executionId: cursor.executionId, tenantId: cursor.tenantId, projectId: cursor.projectId, taskId: cursor.taskId,
-    ...(cursor.cloudAgentRef ? { cloudAgentRef: cursor.cloudAgentRef } : {}),
-    // What the prep tick reads to decide whether this run needs a shell (and so a container).
-    taskTitle: cursor.taskTitle, taskDescription: cursor.taskDescription, payload: cursor.payload,
-  };
 }

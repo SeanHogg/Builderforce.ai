@@ -57,7 +57,7 @@ export const PROJECTS_TOOLS: BuiltinTool[] = [
           await ensureProjectCodingTarget(ctx.db, ctx.tenantId, p);
         }
       } catch (error) {
-        reportCaughtError(error, { source: 'application/llm/builtinMcpService.ts', operation: 'afterBrainProjectCreate' });
+        reportCaughtError(error, { source: 'application/llm/builtin/projectsTools.ts', operation: 'afterBrainProjectCreate' });
       }
       return p.toPlain();
     },

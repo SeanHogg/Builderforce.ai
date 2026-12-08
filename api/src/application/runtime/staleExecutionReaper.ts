@@ -22,74 +22,52 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  *
  * Idempotent and best-effort: it only touches rows past the deadline, so running
  * it every few minutes is safe.
+ *
+ * The deadlines live in `staleExecutionDeadlines.ts` (re-exported below), the candidate
+ * pulls in `reaperCandidates.ts`, the host-failover re-dispatch in
+ * `hostFailoverRedispatch.ts`, the cloud self-heal in `reaperCloudRequeue.ts` and the
+ * smaller passes in `reaperBatchSteps.ts`.
  */
 
-import { and, asc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
-import { executionPauseState, executions, pullRequests, tasks } from '../../infrastructure/database/schema';
+import { executionPauseState, executions } from '../../infrastructure/database/schema';
 import { insertToolAudit } from '../audit/toolAuditWrite';
-import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { asAgentHostId, asExecutionId, asTenantId } from '../../domain/shared/types';
+import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { buildRuntimeService } from '../../buildRuntimeService';
 import { runFailureEventRow } from './recordRunFailureEvent';
 import type { LandedRun } from './executionLandedEffects';
-import { cloudOrphanReason, cloudSilenceCeilingMs, PAUSED_DEADLINE_MS, PAUSED_ORPHAN_REASON } from './orphanReasons';
+import { cloudOrphanReason, cloudSilenceCeilingMs, PAUSED_ORPHAN_REASON } from './orphanReasons';
 import { buildExecutionRepository } from '../../buildExecutionRepository';
-import type { ExecutionRepository, ReapedExecutionRow } from '../../infrastructure/repositories/ExecutionRepository';
-import { markReaperRequeued, wasReaperRequeued, parseCloudAgentRef, parseExecutor } from './cloudDispatch';
-import { isSelfHealEligible, buildDurableStartBody, dispatchDurableStart } from './cloudSelfHeal';
+import { parseExecutor } from './cloudDispatch';
+import { isSelfHealEligible } from './cloudSelfHeal';
 import { resolveParkAgeTimeoutMs, runParkAgeTimeoutSweep, type ParkAgeTimeoutResult } from '../maintenance/parkAgeTimeout';
 import { anyStale, LIVE_RUN_MAX_AGE_MS, probeStaleWork, REAP_BATCH_LIMIT, stalePredicates } from './staleExecutionProbe';
 import { signalPendingWork } from '../operations/workIndicators';
 import { revokeRunPrincipalsForExecutions } from '../agentIdentity/agentRunIdentity';
-import { executionsWithPendingSteers, terminalExecutionsWithSteerRetries } from './lateSteerStore';
+import { executionsWithPendingSteers } from './lateSteerStore';
 import { settleLateSteersSafely } from './lateSteerFollowUp';
-import { agentHosts } from '../../infrastructure/database/schema';
-import { agentHostOnlineCondition } from '../../infrastructure/database/agentHostOnline';
-import { siblingDatabase } from '../../infrastructure/database/connection';
-import { dispatchToAgentHost, type DispatchMessage } from './hostDelivery';
-import { parseWriteAheadSupport } from './writeAheadAllowlist';
-import { assessWriteAheadRunState, loadWriteAheadRunState } from './writeAheadIntents';
-import { HOST_FAILOVER_REDISPATCH_REASON, hostFailoverUnsafeReason } from './orphanReasons';
-import { droppedHandoff, DROPPED_HANDOFF_REASON, HANDOFF_START_TIMEOUT_MS } from './handoffStartTimeout';
+import { HANDOFF_START_TIMEOUT_MS } from './handoffStartTimeout';
+import {
+  CLOUD_RUNNING_DEADLINE_MS,
+  PAUSED_DEADLINE_MS,
+  QUEUED_DEADLINE_MS,
+  RUNNING_DEADLINE_MS,
+} from './staleExecutionDeadlines';
+import { pullCloudCandidates, pullHostCandidates } from './reaperCandidates';
+import { failoverReason, redispatchHostRun } from './hostFailoverRedispatch';
+import { requeueCloudRun } from './reaperCloudRequeue';
+import { failStaleBatch, reapDroppedHandoffs, retryPendingSteers } from './reaperBatchSteps';
+import { reapedRunOf, tsToMs, type HostCandidateRow, type ReapedRow } from './reaperRows';
 
-/** A self-hosted host run executing longer than this is treated as hung. */
-export const RUNNING_DEADLINE_MS = 30 * 60_000; // 30 min
-/** Candidate-pull floor for stale CLOUD runs: a cheap SQL prefilter that surfaces every
- *  cloud run silent for more than 90s. It is deliberately SMALLER than any real ceiling
- *  — each candidate is then held against {@link cloudSilenceCeilingMs} in the loop
- *  below, so a live durable/container tick mid-LLM-step is pulled here but spared
- *  there. Only the true ceiling decides a run's fate; this value just bounds the scan. */
-export const CLOUD_RUNNING_DEADLINE_MS = 90_000; // 90s
-/** Text match for a payload stamped `"executor":"github_actions"` (see
- *  `cloudDispatch.withExecutor`). A regex on the text column rather than a jsonb cast,
- *  so one malformed payload cannot throw the whole sweep. */
-const GITHUB_ACTIONS_EXECUTOR = '"executor"[[:space:]]*:[[:space:]]*"github_actions"';
-
-/**
- * The per-surface silence ceiling, in SQL. The 90s floor alone let up to
- * {@link REAP_BATCH_LIMIT} live durable/container runs (inside their larger ceiling)
- * fill the LIMIT, and the JS ceiling check then dropped them — so a crowd of live runs
- * starved the genuinely dead ones out of every batch. With the ceiling in the WHERE,
- * LIMIT counts only reapable rows. Same rule as {@link cloudSilenceCeilingMs}: the
- * GitHub Actions ceiling for a run stamped on that executor, the long-lived ceiling
- * for every other (or unstamped) one.
- */
-export function cloudPastCeiling(nowMs: number): SQL {
-  const githubCutoff = new Date(nowMs - cloudSilenceCeilingMs('github_actions')).toISOString();
-  const longLivedCutoff = new Date(nowMs - cloudSilenceCeilingMs(undefined)).toISOString();
-  return sql`coalesce(${executions.updatedAt}, ${executions.createdAt}) < (case when coalesce(${executions.payload}, '') ~ ${GITHUB_ACTIONS_EXECUTOR} then ${githubCutoff} else ${longLivedCutoff} end)::timestamp`;
-}
-
-/** A run never picked up by any agent within this window is treated as dropped. */
-export const QUEUED_DEADLINE_MS = 15 * 60_000; // 15 min
-/** A run PAUSED on an `ask_human` question whose answer never came. Deliberately
- *  generous (72h — a question raised on Friday is still answerable Monday); the
- *  policy + message live with the other orphan reasons so the read-path repair
- *  ({@link ../runtime/RuntimeService}) applies the identical deadline. Re-exported
- *  here so all four reaper deadlines read together. */
-export { PAUSED_DEADLINE_MS } from './orphanReasons';
+export {
+  CLOUD_RUNNING_DEADLINE_MS,
+  PAUSED_DEADLINE_MS,
+  QUEUED_DEADLINE_MS,
+  RUNNING_DEADLINE_MS,
+  cloudPastCeiling,
+} from './staleExecutionDeadlines';
 
 interface ReapResult {
   failedRunning: number;
@@ -155,21 +133,7 @@ export async function reapStaleExecutions(
   // batch blindly (failStaleBatch), pull the rows so each one can first be offered a
   // §4b fleet-failover re-dispatch; only the leftovers fail (below).
   const hostCandidates: HostCandidateRow[] = probe.hostRunning
-    ? await db
-        .select({
-          id: executions.id,
-          tenant_id: executions.tenantId,
-          agent_host_id: executions.agentHostId,
-          cloud_agent_ref: executions.cloudAgentRef,
-          payload: executions.payload,
-          error_message: executions.errorMessage,
-          task_id: tasks.id,
-          task_title: tasks.title,
-        })
-        .from(executions)
-        .innerJoin(tasks, eq(tasks.id, executions.taskId))
-        .where(stale.hostRunning)
-        .limit(REAP_BATCH_LIMIT)
+    ? await pullHostCandidates(db, stale.hostRunning)
     : [];
 
   const hostFailed: HostCandidateRow[] = [];
@@ -191,34 +155,7 @@ export async function reapStaleExecutions(
   // decide per-row whether to re-dispatch or fail — see requeueCloudRun.
   // Keep these as typed Date values. `tsToMs` performs the explicit epoch conversion
   // used by the per-surface silence calculation, preserving millisecond precision.
-  // Oldest-silent first + bounded: the runs past their ceiling are the oldest, so a
-  // crowd of live durable runs inside the 90s floor can never crowd them out of the batch.
-  const cloudCandidates: CloudCandidateRow[] = !probe.cloudRunning ? [] : await db
-    .select({
-      id: executions.id,
-      tenant_id: executions.tenantId,
-      agent_host_id: executions.agentHostId,
-      payload: executions.payload,
-      error_message: executions.errorMessage,
-      started_at: executions.startedAt,
-      created_at: executions.createdAt,
-      updated_at: executions.updatedAt,
-      task_id: tasks.id,
-      task_title: tasks.title,
-      task_description: tasks.description,
-      project_id: tasks.projectId,
-      cloud_agent_ref: executions.cloudAgentRef,
-      // The outer-row reference interpolates the TABLE, not the column: Drizzle drops
-      // the table qualifier on an interpolated Column in a single-table select, which
-      // would let the correlated `pr.task_id = "id"` bind to pull_requests' own column.
-      open_pr_count: sql<number | string>`(select count(*) from ${pullRequests} pr
-              where pr.task_id = ${tasks}.id and pr.status <> 'merged' and pr.status <> 'closed')`,
-    })
-    .from(executions)
-    .innerJoin(tasks, eq(tasks.id, executions.taskId))
-    .where(and(stale.cloudRunning, cloudPastCeiling(nowMs)))
-    .orderBy(asc(sql`coalesce(${executions.updatedAt}, ${executions.createdAt})`))
-    .limit(REAP_BATCH_LIMIT);
+  const cloudCandidates = !probe.cloudRunning ? [] : await pullCloudCandidates(db, stale.cloudRunning, nowMs);
 
   const cloudRunning: ReapedRow[] = [];
   let requeuedCloud = 0;
@@ -395,281 +332,4 @@ export async function reapStaleExecutions(
     redispatchedHost,
     parkAge,
   };
-}
-
-/**
- * Fail at most {@link REAP_BATCH_LIMIT} rows matching `stalePredicate`. The predicate is
- * repeated on the outer WHERE so Postgres re-checks it against the row it locks — a run
- * that completed between the subquery's read and the update is left alone, exactly as
- * the old unbounded UPDATE behaved.
- */
-/**
- * MK-09-D2. A recorded CloudRunner handoff with no first tick, past the start-timeout,
- * fails closed. A later write (a tick) is not a drop — {@link droppedHandoff} is the rule.
- */
-async function reapDroppedHandoffs(db: Db, executionRepo: ExecutionRepository, droppedPredicate: SQL, nowMs: number): Promise<ReapedRow[]> {
-  // The probe's own `droppedHandoff` predicate, so the probe and this read test exactly the same condition.
-  const rows = await db
-    .select({
-      id: executions.id,
-      payload: executions.payload,
-      status: executions.status,
-      updated_at: executions.updatedAt,
-    })
-    .from(executions)
-    .where(acrossTenants(executions, 'scheduled_sweep', droppedPredicate))
-    .limit(REAP_BATCH_LIMIT)
-    .catch((error): { id: number; payload: string | null; status: string; updated_at: Date | null }[] => {
-      // The drop sweep is one pass of the reaper: a failed read is reported and the other passes still run.
-      reportCaughtError(error, { source: 'application/runtime/staleExecutionReaper.ts', operation: 'reapDroppedHandoffs' });
-      return [];
-    });
-  const ids: number[] = [];
-  for (const row of rows) {
-    const updatedAtMs = row.updated_at instanceof Date ? row.updated_at.getTime() : row.updated_at ? Date.parse(String(row.updated_at)) : null;
-    if (droppedHandoff({ payload: row.payload, status: row.status, nowMs, updatedAtMs }).fail) ids.push(row.id);
-  }
-  if (ids.length === 0) return [];
-  // Re-check the first-tick marker and heartbeat at the write. A runner can
-  // start after the candidate read while its status is still in flight.
-  return executionRepo.failWhere(
-    and(inArray(executions.id, ids), droppedPredicate)!,
-    DROPPED_HANDOFF_REASON,
-  );
-}
-
-async function retryPendingSteers(env: Env, db: Db, alreadyTried: readonly number[]): Promise<void> {
-  const pending = await terminalExecutionsWithSteerRetries(db, REAP_BATCH_LIMIT).catch((error) => {
-    reportCaughtError(error, { source: 'application/runtime/staleExecutionReaper.ts', operation: 'retryPendingSteers' });
-    return [];
-  });
-  const tried = new Set(alreadyTried);
-  for (const scope of pending) {
-    if (!tried.has(scope.executionId)) await settleLateSteersSafely({ env, db }, scope);
-  }
-  if (pending.length >= REAP_BATCH_LIMIT) await signalPendingWork(env);
-}
-
-function failStaleBatch(executionRepo: ExecutionRepository, stalePredicate: SQL, errorMessage: string): Promise<ReapedRow[]> {
-  return executionRepo.failWhere(stalePredicate, errorMessage, REAP_BATCH_LIMIT); // outcome rows recorded per batch by the repository
-}
-
-/** The snake_case row a reap UPDATE returns - the telemetry mirror, the lifecycle fan-out and the self-heal re-dispatch read these keys. */
-type ReapedRow = ReapedExecutionRow;
-
-/**
- * A reaped row as the shared fan-out reads it. A run with no ticket has no lane, metrics or chat to
- * notify, so it yields nothing. A cloud run's agent attribution lives in its payload, not a column.
- */
-function reapedRunOf(row: ReapedRow): Array<LandedRun & { errorMessage: string | null }> {
-  if (row.task_id == null) return [];
-  return [{
-    id: row.id, tenantId: row.tenant_id, taskId: Number(row.task_id), payload: row.payload,
-    cloudAgentRef: row.cloud_agent_ref ?? parseCloudAgentRef(row.payload ?? undefined) ?? null,
-    agentHostId: row.agent_host_id, errorMessage: row.error_message,
-  }];
-}
-
-/** A stale cloud run + the task context the durable executor needs to resume it. */
-interface CloudCandidateRow extends ReapedRow {
-  started_at: Date | null;
-  created_at: Date | null;
-  updated_at: Date | null;
-  task_id: number;
-  task_title: string;
-  task_description: string | null;
-  project_id: number;
-  cloud_agent_ref: string | null;
-  open_pr_count: number | string;
-}
-
-/** A stranded self-hosted run + the task context the failover re-dispatch relays. */
-interface HostCandidateRow extends ReapedRow {
-  task_title: string | null;
-}
-
-/**
- * PRD 39 §4b — attempt a fleet-failover re-dispatch of ONE stranded self-hosted run
- * onto another online host in its tenant. Returns true ONLY when a second host was
- * online, the write-ahead rule proved nothing unsafe ran (advertised support + no
- * held non-allowlisted intent + a gap-free sequence), and the run was actually
- * re-marked `submitted` and delivered. Anything else returns false so the caller
- * fails the run with the recorded reason. ONCE-only: re-dispatch reuses the same
- * `reaperRequeued` payload flag as the cloud self-heal, so a run is never
- * re-dispatched twice.
- */
-async function redispatchHostRun(env: Env, db: Db, executionRepo: ExecutionRepository, row: HostCandidateRow): Promise<boolean> {
-  const advertised = parseWriteAheadSupport(row.payload) != null;
-  // Only a write-ahead host is even a candidate; old hosts are failed exactly as today.
-  if (!advertised) return false;
-
-  // The write-ahead intent log lives on the OPERATIONAL endpoint (tool_audit_events
-  // does), so read it through the sibling handle, never the core one.
-  const opDb = siblingDatabase(env, db, 'operational');
-  const state = await loadWriteAheadRunState(opDb, row.id);
-  const decision = assessWriteAheadRunState(advertised, state);
-  if (!decision.safeToRedispatch) {
-    failoverRefusals.set(row.id, hostFailoverUnsafeReason(decision.reason));
-    return false;
-  }
-
-  // ONCE-only: a run already re-dispatched/re-queued once never is again — the same
-  // payload flag the cloud self-heal uses, so the two paths agree.
-  if (wasReaperRequeued(row.payload)) {
-    failoverRefusals.set(row.id, hostFailoverUnsafeReason('the run was already re-dispatched once'));
-    return false;
-  }
-
-  // Failover target: another ONLINE host in the SAME tenant, never the dead one —
-  // `dispatchCloudRun` finds online hosts through `agentHostOnlineCondition`; reusing it
-  // keeps "online" meaning the same thing everywhere.
-  const deadHostId = row.agent_host_id;
-  const target = await pickFailoverHost(db, row.tenant_id, deadHostId);
-  if (target == null) {
-    failoverRefusals.set(row.id, hostFailoverUnsafeReason(deadHostId == null ? 'the run has no host to fail over from' : 'no other host in the tenant is online'));
-    return false;
-  }
-
-  // Persist the once-only flag BEFORE re-dispatch so a mid-dispatch crash cannot loop.
-  const requeuedPayload = await persistRequeuedFlag(db, row);
-
-  const delivered = await dispatchToAgentHost(env, target, hostRedispatchMessage(row, requeuedPayload));
-  if (!delivered) return false;
-
-  // Flip the stranded row back to submitted so the failover host can claim and re-run it —
-  // through the repository's guarded transition, so a run that landed meanwhile stays landed.
-  await executionRepo.redispatchToHost(asExecutionId(row.id), asTenantId(row.tenant_id), asAgentHostId(target));
-
-  // Explain the resurrection on the Observability timeline so it is not silent.
-  try {
-    await insertToolAudit(db, {
-      tenantId: row.tenant_id,
-      agentHostId: target,
-      executionId: row.id,
-      sessionKey: 'exec:' + row.id,
-      toolName: 'runtime.host_redispatch',
-      category: 'planning',
-      result: HOST_FAILOVER_REDISPATCH_REASON,
-      ts: sql`now()`,
-    });
-  } catch (error) {
-    reportCaughtError(error, { source: 'application/runtime/staleExecutionReaper.ts', operation: 'redispatchHostRun', context: { logMessage: '[execution-reaper] host-failover telemetry append failed', details: {
-      tenantId: row.tenant_id,
-      executionId: row.id,
-      error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
-    } } });
-  }
-  return true;
-}
-
-/**
- * Stamp the ONCE-only `reaperRequeued` flag on a still-RUNNING run's payload and return the
- * stamped payload — shared by the host-failover re-dispatch and the cloud self-heal so both
- * paths persist the flag the same way. A payload-only write (no status), scoped to the row's
- * own tenant; the id binds first.
- */
-async function persistRequeuedFlag(db: Db, row: Pick<ReapedRow, 'id' | 'tenant_id' | 'payload'>): Promise<string> {
-  const requeuedPayload = markReaperRequeued(row.payload);
-  await db
-    .update(executions)
-    .set({ payload: requeuedPayload, updatedAt: sql`now()` })
-    .where(and(eq(executions.id, row.id), scopedToTenant(executions, row.tenant_id, eq(executions.status, 'running'))));
-  return requeuedPayload;
-}
-
-/** Per-run record of WHY a failover re-dispatch was refused, surfaced as the failure reason. */
-const failoverRefusals = new Map<number, string>();
-
-/** The §4b failure reason for a stranded host run that was not re-dispatched. */
-function failoverReason(row: HostCandidateRow): string {
-  return failoverRefusals.get(row.id) ?? 'Execution timed out — the agent did not report completion (host crash or dropped connection).';
-}
-
-/** Another ONLINE host in the tenant (never the dead one), via the shared predicate. */
-async function pickFailoverHost(db: Db, tenantId: number, deadHostId: number | null): Promise<number | null> {
-  const rows = await db
-    .select({ id: agentHosts.id })
-    .from(agentHosts)
-    .where(
-      and(
-        eq(agentHosts.tenantId, tenantId),
-        agentHostOnlineCondition(),
-        deadHostId == null ? undefined : ne(agentHosts.id, deadHostId),
-      ),
-    )
-    .limit(1);
-  return rows[0]?.id ?? null;
-}
-
-/** The relay frame that offers a stranded run to its failover host (task context joined). */
-function hostRedispatchMessage(row: HostCandidateRow, payload: string): DispatchMessage {
-  return {
-    type: 'task.assign',
-    executionId: row.id,
-    taskId: row.task_id ?? 0,
-    payload,
-    task: { title: row.task_title ?? '' },
-  };
-}
-
-/** Parse a timestamp column (ISO string or null) to epoch ms, or null when absent
- *  / unparseable — so the reason picker falls back to the serverless message. */
-function tsToMs(ts: Date | string | null | undefined): number | null {
-  if (!ts) return null;
-  const ms = ts instanceof Date ? ts.getTime() : Date.parse(ts);
-  return Number.isFinite(ms) ? ms : null;
-}
-
-/**
- * Re-queue an orphaned cloud run on the durable executor (CloudRunnerDO) exactly
- * once. We DON'T pass `artifacts`: the DO's prepareCloudRun re-reads the repo, so
- * the retry reconciles against whatever the dead run already wrote instead of
- * blindly re-creating it. The `reaperRequeued` flag is persisted to the payload
- * BEFORE kickoff so even a crash mid-dispatch can't cause a second retry. Returns
- * true only when the DO accepted the run (it flips the row back to `running`);
- * any failure returns false so the caller fails the run with CLOUD_ORPHAN_REASON.
- */
-async function requeueCloudRun(env: Env, db: Db, row: CloudCandidateRow): Promise<boolean> {
-  if (!env.CLOUD_RUNNER) return false;
-
-  // Persist the one-retry flag first — its absence is the only thing that makes a
-  // run eligible, so writing it up-front is what guarantees "at most one retry".
-  const requeuedPayload = await persistRequeuedFlag(db, row);
-
-  // Shared dispatch contract + kickoff (cloudSelfHeal) so the durable `/start` body
-  // matches every other self-heal path.
-  const ok = await dispatchDurableStart(env, row.id, buildDurableStartBody({
-    executionId: row.id,
-    tenantId: row.tenant_id,
-    projectId: row.project_id,
-    taskId: row.task_id,
-    taskTitle: row.task_title,
-    taskDescription: row.task_description,
-    cloudAgentRef: row.cloud_agent_ref,
-    payload: requeuedPayload,
-  }));
-  if (!ok) return false;
-
-  // Surface the self-heal on the Observability timeline so the gap (a run that
-  // looked dead) is explained rather than silently resurrected.
-  try {
-    await insertToolAudit(db, {
-      tenantId: row.tenant_id,
-      agentHostId: null,
-      cloudAgentRef: row.cloud_agent_ref,
-      executionId: row.id,
-      sessionKey: 'exec:' + row.id,
-      toolName: 'runtime.requeue',
-      category: 'planning',
-      result: 'Orphaned cloud run re-queued once on the durable executor (CloudRunnerDO) to run to completion.',
-      ts: sql`now()`,
-    });
-  } catch (error) {
-    reportCaughtError(error, { source: "application/runtime/staleExecutionReaper.ts", operation: "requeueCloudRun", context: { logMessage: '[execution-reaper] requeue telemetry append failed', details: {
-      tenantId: row.tenant_id,
-      executionId: row.id,
-      error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
-    } } });
-  }
-  return true;
 }

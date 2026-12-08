@@ -29,7 +29,7 @@ import { and, eq, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'driz
 import { alias, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
 import { acrossTenants, type TenantOwnedTable } from '../../infrastructure/database/tenantScope';
 import { boundedDelete } from './boundedPurge';
-import type { SweptConnection, SweptTable } from './sweptTables';
+import type { SweptConnection, SweptTable } from './sweptTableTypes';
 import {
   agentContextContributions,
   agentInferenceLogs,

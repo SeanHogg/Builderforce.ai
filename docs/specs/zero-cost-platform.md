@@ -44,8 +44,8 @@
 | 6 Contract push | Push 1 coded; push 2 held | **90%** | *Deploy:* HOST-G043 push 2, the column drops. It applies only once push 1's Worker is live (see "Phase 6" below). |
 | 7 Builderforce API | Done | **100%** | *Operator:* set `ANTHROPIC_ADMIN_KEY` and `OPENAI_ADMIN_KEY` to reconcile direct vendors. |
 | 8 Compare pages | Done | **100%** | *Operator:* confirm the new capability cells and the two free-allowance figures at the next price review. |
-| §0 Code-health goals | God files and all 76 signals met; line goal not met | **85%** | The −10% line goal (HOST-G046). It needs a decision, because splitting files adds lines (see "Code health 2026-12-08"). |
-| **December 8 estimate** | After the code-health pass and Phase 6 push 1 | **≈ 97%** | Phase 6 push 2, the deploy and console steps, and the line goal. |
+| §0 Code-health goals | Zero god files in scope; all 76 signals met; line goal not met | **90%** | The −10% line goal (HOST-G046). It needs a decision, because splitting files adds lines (see "Code health 2026-12-08"). |
+| **December 8 estimate** | After both code-health passes and Phase 6 push 1 | **≈ 98%** | Phase 6 push 2, the deploy and console steps, and the line goal. |
 
 ### Gaps closed 2026-12-07
 
@@ -163,14 +163,16 @@ Measured over the working tree with the §0.5 scope globs. Files split out of a 
 
 | Scope | Baseline lines | Now | Baseline god files | Now |
 |---|---|---|---|---|
-| billing | 11,684 | 11,654 | 8 | 5 |
-| scheduled | 37,143 | 37,544 | 23 | 11 |
-| gateway | 37,584 | 38,263 | 18 | 8 |
-| durableObjects | 4,348 | 4,471 | 5 | 3 |
+| billing | 11,684 | 11,630 | 8 | 0 |
+| scheduled | 37,143 | 38,157 | 23 | 0 |
+| gateway | 37,584 | 38,640 | 18 | 0 |
+| durableObjects | 4,348 | 4,655 | 5 | 0 |
 | pricingUi | 2,000 | 1,944 | 0 | 0 |
-| **Total** | **92,759** | **93,876** | **54** | **27** |
+| **Total** | **92,759** | **95,026** | **54** | **0** |
 
-- **God files: met.** There are 27 against the ≤ 45 goal. These files were split:
+The second pass (HOST-G047) also counts `api/src/composition/**`, which now holds the Worker entry's route mount groups.
+
+- **God files: met, at zero.** No file in the five scopes is over 400 lines. The first pass split:
   - `builtinMcpService` (4,614 → 359; it now composes 29 domain tool files plus `toolFactories`);
   - `adminRoutes` (2,575 → 60, composing 14 sub-routers over 17 application ports);
   - `frontend/lib/adminApi` (1,544 → 144);
@@ -181,6 +183,17 @@ Measured over the working tree with the §0.5 scope globs. Files split out of a 
   - `AnalysisRunnerDO` (860 → 264);
   - `anthropic`, `registry`, `careerToolCatalog`, `UsagePanel`, `SecurityPanel`, `PaymentProvider` and `PayoutAccountService`;
   - eight runtime and scheduled files.
+
+  The second pass (HOST-G047) split the remaining 27 files:
+  - `emailMessages` (1,553 → 68, one copy module per locale);
+  - `index.ts` (1,353 → 134; middleware, services and ten ordered route-mount groups in `api/src/composition/`);
+  - `dispatchCloudRun` (966 → 338);
+  - `tenantProviderKeyService` (915 → 86) and the seven other gateway key, auth, alert and ledger files;
+  - `staleExecutionReaper`, `sweptTables`, `RuntimeService` (now a facade over use cases), `mergeGrants`, `cloudDispatch`, `cloudFinalize`, `autonomousExecutionSweep` and `cloudAgent/prd`;
+  - the three relay Durable Objects;
+  - `bookings`, `Tenant`, `TenantService`, `agencyPractice` and `extensionBilling`.
+
+  Each original path re-exports its moved names, so no importer changed.
 - **Signals: 76 of 76 at target.** Fixed in this pass:
   - all of G1–G19;
   - P1–P9, now on the `common.plan.*` / `common.upgrade` keys, the `format.ts` money primitives (`numberFormatFor`, `formatMoney`, `formatCompact`), `usePlanName` and `usePublicPricing`;
@@ -188,8 +201,8 @@ Measured over the working tree with the §0.5 scope globs. Files split out of a 
   - B12 (`priceForCycle`).
 
   O6 now reads its sweeps through `operations/keysetPages.ts`. O7 is 0: `sequenceRunner`, `demoSeedService`, `validationDispatch` and `replayRollup` each batch with `inArray` or a `row_number` window. D9 is 1: there is one engine, `startPollLoop`, and the `useDomainCheckPoll` wrapper is deleted. P5 now excludes `i18n/format.ts`, the primitive's one home, as D3 does for `json.ts`.
-- **Lines: not met (HOST-G046).** The total is 93,876 against the ≤ 81,380 goal, which is **+1.2% on the baseline instead of −10%**.
-  - Splitting a god file adds per-file headers and imports. `builtinMcpService` alone added about 590 lines.
+- **Lines: not met (HOST-G046).** The total is 95,026 against the ≤ 81,380 goal, which is **+2.4% on the baseline instead of −10%**.
+  - Splitting a god file adds per-file headers and imports. `builtinMcpService` alone added about 590 lines, and the second pass added about 1,150.
   - Most of what remains is distinct SQL and business logic, not duplication.
   - The goal can only be met by removing behaviour or by re-baselining. That is the user's decision, not a refactor.
 - **Whole repository: not met.** The repository is about 1,632k lines against the ≤ 1,539,167 goal, and has 979 god files. Most of the growth comes from other programs (`apps/` alone is about 78.6k lines), which this program does not touch. It needs a re-baseline (HOST-G046).

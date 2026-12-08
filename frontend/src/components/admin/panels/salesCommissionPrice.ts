@@ -1,3 +1,4 @@
+import { priceForCycle } from '@builderforce/spend-contract';
 import type { SalesCommissionRule, SalesPricing } from '@/lib/salesApi';
 
 /** The catalog keys (under `admin.commissionsPanel.price`) a price basis resolves to. */
@@ -14,7 +15,17 @@ export function commissionPriceBasis(
   phrase: (key: CommissionPriceKey, amount: string) => string,
 ): string {
   if (!pricing) return '—';
-  const yearly = rule.billingCycle === 'yearly';
-  if (rule.plan === 'pro') return phrase(yearly ? 'proYearly' : 'proMonthly', money(yearly ? pricing.pro.yearly : pricing.pro.monthly, pricing.currency));
-  return phrase(yearly ? 'seatYearly' : 'seatMonthly', money(yearly ? pricing.teams.perSeatYearly : pricing.teams.perSeatMonthly, pricing.currency));
+  const cycle = rule.billingCycle;
+  if (rule.plan === 'pro') return phrase(PRICE_KEY.pro[cycleKey(cycle)], money(priceForCycle(cycle, pricing.pro.monthly, pricing.pro.yearly), pricing.currency));
+  return phrase(PRICE_KEY.seat[cycleKey(cycle)], money(priceForCycle(cycle, pricing.teams.perSeatMonthly, pricing.teams.perSeatYearly), pricing.currency));
+}
+
+const PRICE_KEY: Record<'pro' | 'seat', Record<'monthly' | 'yearly', CommissionPriceKey>> = {
+  pro: { monthly: 'proMonthly', yearly: 'proYearly' },
+  seat: { monthly: 'seatMonthly', yearly: 'seatYearly' },
+};
+
+/** Anything that is not `yearly` is billed monthly, the same rule `priceForCycle` applies. */
+function cycleKey(cycle: string): 'monthly' | 'yearly' {
+  return cycle === 'yearly' ? 'yearly' : 'monthly';
 }

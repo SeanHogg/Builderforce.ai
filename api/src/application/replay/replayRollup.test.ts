@@ -104,7 +104,7 @@ describe('rollupSite', () => {
     // The candidate read is the issue's fingerprint, inside the full scope.
     const candidateWhere = dialect.sqlToQuery(store.wheres[1]!);
     expect(candidateWhere.sql).toContain('"replay_recordings"."issue_fps" &&');
-    expect(candidateWhere.params).toEqual(expect.arrayContaining([7, SITE]));
+    expect(candidateWhere.params).toEqual(expect.arrayContaining([7, SITE, '{"fp1"}']));
   });
 
   it('regression: N issues cost ONE candidates select, each issue gets only its own fingerprint, capped at 200', async () => {

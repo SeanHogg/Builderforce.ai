@@ -11,93 +11,39 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * cloud_agent_ref / execution_id, added in migration 0096) fixes that: every row
  * now carries who produced it, so a single query can break tokens (and derived
  * cost) down by ON-PREM vs CLOUD vs WEB.
+ *
+ * The pure helpers live in their own modules and are re-exported here so every importer
+ * keeps one path: `usageTokenSanitize`, `usagePricingRules`, `usageRowTypes`,
+ * `usageRowPromotion`, `usageDatabase`.
  */
 
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { llmUsageLog } from '../../infrastructure/database/schema';
-import type { LlmUsage } from './LlmProxyService';
 import { pricingOfCall } from './callPricing';
-import { debitUsageRow, insertedRowId, type UsageCreditRoute } from '../credits/usageCreditDebit';
+import { debitUsageRow, insertedRowId } from '../credits/usageCreditDebit';
 import { billedCostMillicents, costSourceOf } from './usageCostSource';
-import type { ApiCallRecord } from '../apiWallet/apiCallPricing';
-import { buildTransactionalDatabase, hasSiblingDatabase, siblingDatabaseOf } from '../../infrastructure/database/connection';
 import { clearProviderAuthAlertAfterByoSuccess } from './providerAuthAlerts';
-import { providerForVendor } from './llmProviderCatalog';
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { addUsageToTenantTotals } from './tokenUsage';
 import { pickPersistedMetadata } from './usageMetadata';
 import { readPipelineAttribution } from './pipelineRouteAttribution';
 import { IDEMPOTENCY_KEY_MAX_LENGTH } from '../shared/idempotentReplay';
 import { loadTenantProviderRows } from './tenantProviderRows';
-import { computeCostMillicents, type UsageSurface } from '@builderforce/spend-contract';
+import type { UsageSurface } from '@builderforce/spend-contract';
 import { COST_LEVER_ARMS_KEY, costLeverArmsStamp } from '../costMetrics/leverArms';
 import { triggerOperation } from '../operations/triggerOperation';
+import { clampTokenCount, sanitizeUsage, clampOptionalCount } from './usageTokenSanitize';
+import { pricingForTier, computeRecordedCostMillicents, computeSavedCostMillicents } from './usagePricingRules';
+import { byoProviderStamp, readChatAttribution, readMemoryEffect } from './usageRowPromotion';
+import { resolveUsageDatabase } from './usageDatabase';
+import type { UsageAttribution, RecordUsageRow, ProxyUsageResult } from './usageRowTypes';
 
-/** The cache-tier multipliers and the per-call cost rule (millicents, cache tiers
- *  discounted, 0 for an unpriced model) are the shared cost rule in
- *  `@builderforce/spend-contract` — a device prices its own calls with the same one. */
-export { CACHE_CREATION_MULTIPLIER, CACHE_READ_MULTIPLIER, computeCostMillicents } from '@builderforce/spend-contract';
-
-/** Provider batch APIs (Anthropic Message Batches, OpenAI Batch) bill every token tier at
- *  half the synchronous rate. Applied to the catalog price, so the cache multipliers above
- *  still split the discounted input price. */
-export const BATCH_PRICE_MULTIPLIER = 0.5;
-
-/** How a call was billed by its provider: the ordinary synchronous rate, or the batch rate. */
-type UsagePricingTier = 'standard' | 'batch';
-
-/** The per-token prices a call is billed at for its pricing tier. Pure. */
-export function pricingForTier(
-  pricing: { prompt: number; completion: number } | undefined,
-  tier: UsagePricingTier | null | undefined,
-): { prompt: number; completion: number } | undefined {
-  if (!pricing || tier !== 'batch') return pricing;
-  return { prompt: pricing.prompt * BATCH_PRICE_MULTIPLIER, completion: pricing.completion * BATCH_PRICE_MULTIPLIER };
-}
-
-/** Coerce one token count to a non-negative finite integer. Upstream usage SHOULD
- *  be clean, but a vendor/stream edge (a failed turn, a malformed chunk, a synthetic
- *  retry) can surface NaN, Infinity, a negative, or a fractional value — and those
- *  must NEVER reach the billing ledger, where they poison the SUM()-based cost
- *  rollups (a single NaN makes a whole tenant/project total NaN). Floors anything
- *  non-finite or negative to 0; truncates fractions. Identity for a clean integer. */
-export function clampTokenCount(n: number | undefined | null): number {
-  return Number.isFinite(n) ? Math.max(0, Math.floor(n as number)) : 0;
-}
-
-/** Sanitize every token field on a usage record via {@link clampTokenCount}, so the
- *  single ledger writer ({@link recordUsageRow}) and any direct snapshot writer share
- *  ONE clamp. Preserves "cache field absent" (undefined) so an upstream with no cache
- *  breakdown is not misrecorded as an explicit 0. */
-export function sanitizeUsage(usage: LlmUsage): LlmUsage {
-  return {
-    promptTokens:     clampTokenCount(usage.promptTokens),
-    completionTokens: clampTokenCount(usage.completionTokens),
-    totalTokens:      clampTokenCount(usage.totalTokens),
-    ...(usage.cacheReadTokens     != null ? { cacheReadTokens:     clampTokenCount(usage.cacheReadTokens) }     : {}),
-    ...(usage.cacheCreationTokens != null ? { cacheCreationTokens: clampTokenCount(usage.cacheCreationTokens) } : {}),
-    ...(usage.reasoningTokens     != null ? { reasoningTokens:     clampTokenCount(usage.reasoningTokens) }     : {}),
-    // A vendor's billed USD is a money figure, not a count: kept as given when finite and non-negative.
-    ...(typeof usage.billedCostUsd === 'number' && Number.isFinite(usage.billedCostUsd) && usage.billedCostUsd >= 0
-      ? { billedCostUsd: usage.billedCostUsd } : {}),
-  };
-}
-
-/** A nullable per-turn measurement (turn index, tool-schema tokens): clamped like a
- *  token count when present, NULL — "not measured" — when absent. */
-function clampOptionalCount(n: number | null | undefined): number | null {
-  return n == null ? null : clampTokenCount(n);
-}
-
-/** Final ledger cost rule: a tenant-funded (BYO) call carries no token cost. */
-export function computeRecordedCostMillicents(
-  pricing: { prompt: number; completion: number } | undefined,
-  usage: LlmUsage,
-  byo: boolean,
-): number {
-  return byo ? 0 : computeCostMillicents(pricing, usage);
-}
+export { CACHE_CREATION_MULTIPLIER, CACHE_READ_MULTIPLIER, computeCostMillicents, BATCH_PRICE_MULTIPLIER, pricingForTier, computeRecordedCostMillicents } from './usagePricingRules';
+export { clampTokenCount, sanitizeUsage } from './usageTokenSanitize';
+export { normalizeByoProvider, byoProviderStamp } from './usageRowPromotion';
+export { resolveUsageDatabase, usageDatabaseOf, usageRequestCount, usageRequestCountSql } from './usageDatabase';
+export type { UsageSavings, RecordUsageRow } from './usageRowTypes';
 
 /**
  * Which agent modality produced a usage row — declared once in
@@ -105,289 +51,6 @@ export function computeRecordedCostMillicents(
  * Re-exported here so the ledger's callers keep one import.
  */
 export { USAGE_SURFACES, isUsageSurface, type UsageSurface } from '@builderforce/spend-contract';
-
-/** Map internal gateway vendor ids to the stable provider ids shown in the BYO
- * integrations UI. */
-export function normalizeByoProvider(vendor: string): string {
-  // DERIVED, not hand-listed. The old map was a second copy of `byoVendorIdFor`'s
-  // inverse and had already drifted from it: `xai-oauth` was missing entirely, so a
-  // SuperGrok-funded row was stamped `xai-oauth`, matched no `provider-keys` row, and
-  // silently dropped out of the tenant's own integration breakdown. Deriving it from
-  // the one catalog means a new provider — or a new OAuth vendor alias — is picked up
-  // without a second edit nobody remembers to make.
-  //
-  // This is provider-level BY DESIGN and it is not the lossy part it used to be:
-  // "subscription-funded vs key-funded" is now recoverable from
-  // `llm_usage_log.byo_credential_id` → the credential row's `auth_type` (0953),
-  // which also survives the case this string cannot express — the same account
-  // rotating its key. Overloading one denormalized column to carry both would lose
-  // the account identity the moment a key is rotated.
-  return providerForVendor(vendor) ?? vendor;
-}
-
-/**
- * THE `byoProvider` stamp of a usage row: the normalized provider that served a call the
- * tenant funded with its own key, `null` for a platform-funded call. Every writer of a row
- * derives the column from the proxy result through this, never by inlining the ternary.
- */
-export function byoProviderStamp(result: { byoFunded?: boolean; resolvedVendor?: string | null }): string | null {
-  return result.byoFunded && result.resolvedVendor ? normalizeByoProvider(result.resolvedVendor) : null;
-}
-
-/**
- * Who produced a usage row. Exactly one of the agent dimensions is set in
- * practice:
- *   • agentHostId      → a self-hosted (on-prem) agent host's gateway call.
- *   • cloudAgentRef    → a cloud agent run (ide_agents.id, or null for the
- *                        gateway-default bucket) — paired with executionId.
- *   • (all null)       → a web/SDK/browser call, i.e. not agent-attributed.
- */
-/** The chat mode a conversation can be in. Mirrors `brain_chats.mode` (0409);
- *  anything else is recorded as no mode rather than guessed at. */
-const CHAT_MODES = new Set(['chat', 'work']);
-
-/**
- * Chat attribution lifted out of the caller-supplied metadata blob.
- *
- * Producers put `{ chatId, mode }` in metadata (brain-embedded's `brainRunStore`
- * writes it); the ledger promotes it to real columns so a per-chat or per-mode
- * spend report is an indexed read. Deliberately forgiving: a metadata blob with
- * no chat, a non-numeric chatId, or an unrecognised mode yields nulls, which is
- * exactly what the old JSON scan produced — the difference is that a row WITH a
- * chat can no longer be missed because its metadata was shaped unexpectedly.
- */
-function readChatAttribution(metadata: Record<string, unknown> | null | undefined): {
-  chatId: number | null;
-  chatMode: 'chat' | 'work' | null;
-} {
-  if (!metadata || typeof metadata !== 'object') return { chatId: null, chatMode: null };
-  const rawId = (metadata as { chatId?: unknown }).chatId;
-  const parsedId =
-    typeof rawId === 'number' ? rawId
-    : typeof rawId === 'string' && /^[0-9]+$/.test(rawId) ? Number(rawId)
-    : null;
-  const rawMode = (metadata as { mode?: unknown }).mode;
-  const mode = typeof rawMode === 'string' && CHAT_MODES.has(rawMode) ? (rawMode as 'chat' | 'work') : null;
-  return {
-    chatId: parsedId !== null && Number.isSafeInteger(parsedId) && parsedId > 0 ? parsedId : null,
-    chatMode: mode,
-  };
-}
-
-/**
- * What memory did to one usage row (1227). Either reported by the run loop in the
- * `metadata.memory` it already sends with a call (`trimmedTokens`, `recallTokens` —
- * read by {@link readMemoryEffect}), or set by a producer that records an AVOIDED call
- * (`savingsLedger.recordAvoidedCall`). Absent ⇒ memory did nothing on this row.
- */
-export interface UsageSavings {
-  /** Set only on an avoided call (`calls` = 0): what stood in for the model.
-   *  `deterministic` (D7) is a COUNTER row only — zero saved tokens, so no saving is
-   *  claimed for it; it exists so "served without a model" can be counted.
-   *  `local_model` (PRD 36) is a REAL call (`calls` = 1) served by a model on the
-   *  person's machine: the saving is what the same tokens would have cost on the
-   *  chat's paid route, priced by the client and passed as `savedCostMillicents`. */
-  source?: 'memory_answer' | 'evermind_answer' | 'response_cache' | 'deterministic' | 'local_model' | null;
-  savedPromptTokens: number;
-  savedCompletionTokens?: number;
-  recallPromptTokens?: number;
-  estimated: boolean;
-}
-
-/**
- * The run loop's per-call memory figures, lifted out of the caller-supplied metadata —
- * the same forgiving promotion `readChatAttribution` does for the chat: anything absent,
- * non-numeric or negative reads as nothing.
- */
-function readMemoryEffect(metadata: Record<string, unknown> | null | undefined): UsageSavings | null {
-  const m = metadata && typeof metadata === 'object' ? (metadata as { memory?: unknown }).memory : null;
-  if (!m || typeof m !== 'object') return null;
-  const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
-  const trimmed = num((m as { trimmedTokens?: unknown }).trimmedTokens);
-  const recall = num((m as { recallTokens?: unknown }).recallTokens);
-  if (trimmed === 0 && recall === 0) return null;
-  // Both are character estimates — the loop never sees the provider's tokenizer.
-  return { savedPromptTokens: trimmed, recallPromptTokens: recall, estimated: true };
-}
-
-/** NET list-price value of a row's savings, in millicents: what the saved tokens would
- *  have cost minus what recall added. Zero when the model has no catalog price. */
-function computeSavedCostMillicents(
-  pricing: { prompt: number; completion: number } | undefined,
-  savings: UsageSavings | null,
-): number {
-  if (!pricing || !savings) return 0;
-  const saved = computeCostMillicents(pricing, {
-    promptTokens: savings.savedPromptTokens,
-    completionTokens: savings.savedCompletionTokens ?? 0,
-    totalTokens: savings.savedPromptTokens + (savings.savedCompletionTokens ?? 0),
-  });
-  const overhead = computeCostMillicents(pricing, {
-    promptTokens: savings.recallPromptTokens ?? 0,
-    completionTokens: 0,
-    totalTokens: savings.recallPromptTokens ?? 0,
-  });
-  return saved - overhead;
-}
-
-interface UsageAttribution {
-  agentHostId?: number | null;
-  cloudAgentRef?: string | null;
-  executionId?: number | null;
-  /** Ticket (task) the spend is attributed to (0104) — the finest grain; rolls
-   *  up ticket → project → account. */
-  taskId?: number | null;
-  /** Project the spend is attributed to (0103) — rolls up project → account. */
-  projectId?: number | null;
-  /** Call-purpose role this call resolved as, when the producer knew it (1167) —
-   *  e.g. a cloud run's `spawn_agent` delegation. Most callers omit it; absent is
-   *  recorded as null, not guessed. */
-  role?: string | null;
-}
-
-export interface RecordUsageRow {
-  tenantId: number;
-  userId: string | null;
-  llmProduct: string;
-  model: string;
-  retries?: number;
-  streamed?: boolean;
-  usage: LlmUsage;
-  metadata?: Record<string, unknown> | null;
-  idempotencyKey?: string | null;
-  useCase?: string | null;
-  tenantApiKeyId?: string | null;
-  attribution?: UsageAttribution | null;
-  /** Links this usage row to its `llm_traces.trace_id` for billing→trace pivot [1299]. */
-  traceId?: string | null;
-  /** True when the call resolved via the funded paid-overflow path (premium
-   *  fallback / backstop on Builderforce's key, not a plan-pool model). See isPaidOverflowModel. */
-  paidOverflow?: boolean | null;
-  /** Did this row run on a PREMIUM (any-paid-OpenRouter) model the tenant pinned?
-   *  A real column (0952). Distinct from `paidOverflow`, which flags spend WE fund;
-   *  this flags spend the tenant ran up on the metered long tail. */
-  premium?: boolean | null;
-  /** The AI-credit hold the gateway placed before this paid call; `debitUsageRow`
-   *  settles against it and releases the rest. Absent for a call that held nothing. */
-  creditHoldId?: string | null;
-  /** How the gateway routed/metered the call (Auto route, unmetered caller) — what
-   *  the row alone cannot say; read by the credit debit. */
-  creditRoute?: UsageCreditRoute | null;
-  /** Set on a `bfk_*` API-key call: the gate's facts (hold, volume tier, baseline, outcome). The row is
-   *  then charged to the `api_usd` wallet instead of the credits wallet (`apiWallet/apiUsageDebit.ts`). */
-  apiCall?: ApiCallRecord | null;
-  /** True when the tenant's OWN provider credential (BYO key / connected
-   *  subscription) served the call. Forces `cost_usd_millicents = 0` (the
-   *  platform paid nothing) and, combined with an on-prem/VSIX `surface`, exempts
-   *  the row from the plan token allowance. See tokenUsage.ts. */
-  byo?: boolean | null;
-  /** Stable connected-provider id when `byo` is true. This is deliberately
-   *  separate from `model`: one credential can serve many models. */
-  byoProvider?: string | null;
-  /** Which modality produced the row — drives the BYO metering exemption.
-   *  Defaults to 'web' when unset. */
-  surface?: UsageSurface | null;
-  /** How many LLM calls this row stands for. 1 for an ordinary call; 0 for an AVOIDED
-   *  call (`savings.source` set) — so request counts never include a call that did not
-   *  happen. The rollup is the only other writer of a value above 1. */
-  calls?: number;
-  /** What memory did on this row. Defaults to the run loop's `metadata.memory`. */
-  savings?: UsageSavings | null;
-  /** 1-based position of this call within its run's loop (migration 1253 / 0019) —
-   *  null for a call outside a turn loop. */
-  turnIndex?: number | null;
-  /** ESTIMATED tokens the advertised tool schemas cost on this call (chars/4 over the
-   *  serialized `tools`) — null when the producer did not measure it. */
-  toolSchemaTokens?: number | null;
-  /** Which entry point ran the call (PRD 35 §8.2): vscode | web | rovr | canvas | on-prem |
-   *  cloud. A telemetry label only — never branched on, never a billing input. */
-  entryPoint?: string | null;
-  /** How the provider billed the call. `batch` = a provider batch API (D6), priced at
-   *  {@link BATCH_PRICE_MULTIPLIER} and stamped `metadata.pricingTier`. Absent = standard. */
-  pricingTier?: UsagePricingTier | null;
-  /** The saving's NET value as its producer stamped it, written verbatim instead of
-   *  pricing `savings` against the catalog — for a row the catalog cannot price (a
-   *  local model's counterfactual, priced by the client at list; PRD 36). */
-  savedCostMillicents?: number | null;
-  /** When the call happened, for a row reported after the fact (a synced client
-   *  call, already clamped to now by the importer). Absent = now. */
-  createdAt?: Date | null;
-  /** The row's REAL vendor cost in millicents, for a producer that is not priced by tokens
-   *  (image, video, voice: see `application/credits/mediaCost.ts`). Used verbatim instead
-   *  of pricing `usage`; those rows log zero tokens and carry only this. */
-  costUsdMillicentsOverride?: number;
-}
-
-/** Minimal shape of a ProxyResult this helper needs — avoids importing the full type.
- *  Must carry the BYO provenance fields: narrowing them away silently prices a
- *  tenant's own-key call against the catalog and bills them for it. */
-interface ProxyUsageResult {
-  usage?: LlmUsage;
-  resolvedModel?: string;
-  /** Authoritative gateway trace id stamped by `complete()`. */
-  traceId?: string;
-  byoFunded?: boolean;
-  resolvedVendor?: string;
-}
-
-/**
- * Resolve the database that owns the usage ledger. Production isolates
- * `llm_usage_log` in the transactional database; local/test environments keep it
- * in the application database. Readers and writers must use this same boundary or
- * a scored cloud run is incorrectly attributed to the `unknown` model.
- */
-export function resolveUsageDatabase(
-  env: Env,
-  db: Db,
-  buildTransactional: (env: Env) => Db = buildTransactionalDatabase,
-): Db {
-  return hasSiblingDatabase(env, 'operational') ? buildTransactional(env) : db;
-}
-
-/**
- * The usage-ledger database for a reader that holds only the core handle.
- *
- * Lenses several calls deep (finance, metric registry, forecasts, reports) receive a
- * `Db` and no `env`; the handle remembers the env it was built from, so they resolve
- * the same boundary as `resolveUsageDatabase` without threading `env` through every
- * caller. A handle that was not built by `buildDatabase` (a test double, or a handle
- * that is already the usage database) resolves to itself, which is also what a
- * single-database environment gets.
- */
-export function usageDatabaseOf(db: Db): Db {
-  return siblingDatabaseOf(db, 'operational');
-}
-
-/**
- * HOW MANY LLM CALLS a set of `llm_usage_log` rows represents.
- *
- * THE ONE expression for that question, and it must be used everywhere the answer is
- * shown — a usage panel's "requests", a per-model breakdown, an interaction count, a
- * per-key summary. `COUNT(*)` was the obvious spelling and is now WRONG: past
- * `LLM_USAGE_ROLLUP_AFTER_DAYS` the grain rollup folds a day of calls into one row per
- * dimension set, so a row can stand for hundreds of calls and `calls` is where that
- * number went. Every summed quantity beside it (tokens, cache tiers, cost, retries) is
- * summed by the fold and therefore needs no equivalent; the row count is the only
- * casualty, so it is the only thing that needs a shared primitive.
- *
- * `COALESCE` rather than trusting the NOT NULL default, so the expression is still
- * correct against a database where migration 1180/0012 has not landed yet — a reader
- * deployed ahead of its migration reports real counts instead of zeroes.
- *
- * Pass the alias when the query names the table something else (`u`, `l`, a CTE).
- * `npm run check:usage-counts` fails any query that counts these rows another way.
- */
-export function usageRequestCount(alias?: string): SQL<number> {
-  const column = alias ? sql.raw(`${alias}.calls`) : sql`${llmUsageLog.calls}`;
-  return sql<number>`COALESCE(SUM(${column}), 0)::int`;
-}
-
-/** The same count as a raw SQL FRAGMENT, for the hand-written statements that never
- *  reference the Drizzle table. Identical semantics — one definition, two spellings of
- *  the call site, so a raw query cannot drift from the typed one. */
-export function usageRequestCountSql(alias?: string): string {
-  return `COALESCE(SUM(${alias ? `${alias}.calls` : 'calls'}), 0)::int`;
-}
 
 /**
  * Record usage for an internal `ideProxy(...).complete()` caller (brain, QA gen,

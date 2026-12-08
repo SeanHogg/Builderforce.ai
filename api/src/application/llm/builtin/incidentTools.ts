@@ -140,7 +140,7 @@ export const INCIDENT_TOOLS: BuiltinTool[] = [
       const allowed = ['sop', 'process', 'doc', 'known_error'];
       const docType = a.docType != null && allowed.includes(str(a.docType)) ? str(a.docType) : 'doc';
       if (a.projectId != null) await ctx.projects.getProject(idArg(a.projectId, 'projectId'), ctx.tenantId); // tenant-ownership guard
-      const segmentId = await resolveSegment(ctx.db, ctx.tenantId).catch(reportedFallback(null, { source: 'application/llm/builtinMcpService.ts', operation: 'resolveSegment' }));
+      const segmentId = await resolveSegment(ctx.db, ctx.tenantId).catch(reportedFallback(null, { source: 'application/llm/builtin/incidentTools.ts', operation: 'resolveSegment' }));
       const tags = Array.isArray(a.tags) ? (a.tags as unknown[]).map((t) => str(t)).filter(Boolean) : undefined;
       const { id } = await publishKnowledgeDoc(ctx.db, ctx.env, {
         tenantId: ctx.tenantId, segmentId, projectId: a.projectId != null ? idArg(a.projectId, 'projectId') : null,

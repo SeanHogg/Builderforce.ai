@@ -255,7 +255,7 @@ export async function userRowExists(db: BuiltinCtx['db'], id: string): Promise<b
     const [row] = await db.select({ id: users.id }).from(users).where(eq(users.id, id)).limit(1);
     return Boolean(row);
   } catch (error) {
-    reportCaughtError(error, { source: 'application/llm/builtinMcpService.ts', operation: 'userRowExists' });
+    reportCaughtError(error, { source: 'application/llm/builtin/shared.ts', operation: 'userRowExists' });
     return false;
   }
 }
@@ -269,7 +269,7 @@ export async function readManagerRefOrNull(
   try {
     return (await getEffectiveManagerPolicy(db, tenantId, projectId, env)).managerRef ?? null;
   } catch (error) {
-    reportCaughtError(error, { source: 'application/llm/builtinMcpService.ts', operation: 'readManagerRefOrNull' });
+    reportCaughtError(error, { source: 'application/llm/builtin/shared.ts', operation: 'readManagerRefOrNull' });
     return null;
   }
 }

@@ -28,6 +28,7 @@ const entry = resolve(srcDir, 'sitesWorker.ts');
 /** Regions the site Worker must never reach, as src-relative path prefixes. */
 const FORBIDDEN = [
   'index.ts',
+  'composition/',
   'presentation/',
   'application/llm/',
   'application/runtime/',

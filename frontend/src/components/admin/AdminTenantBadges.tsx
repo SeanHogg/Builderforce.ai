@@ -1,22 +1,23 @@
 import { useTranslations } from 'next-intl';
 import type { AdminPlanState, AdminTenant } from '@/lib/adminApi';
 import { useMoneyFormat } from '@/lib/useMoneyFormat';
+import { usePlanName } from '@/lib/usePlanName';
 import { useAdminFormat } from '@/components/admin/adminShared';
 import { useOpenTenantDetail } from '@/components/admin/tenantDetail/useOpenTenantDetail';
 
 /**
  * A workspace's plan as every admin directory shows it: the tier (labelled by the
- * shared `planBadge.tier.*` copy), then paid / trial / legacy-limits markers. Reads
+ * shared `common.plan.*` copy), then paid / trial / legacy-limits markers. Reads
  * only the API's canonical `effectivePlan` / `isPaid` / `isTrialing` / `legacyLimits`
  * — no panel re-derives "paid" from the stored plan.
  */
 export function PlanStateBadges({ state }: { state: Pick<AdminPlanState, 'effectivePlan' | 'isPaid'> & Partial<AdminPlanState> }) {
   const t = useTranslations('admin');
-  const tPlan = useTranslations('planBadge');
+  const planName = usePlanName();
   const { fmtDate } = useAdminFormat();
   return (
     <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
-      <span className={`badge ${state.isPaid ? 'badge-success' : 'badge-neutral'}`}>{tPlan(`tier.${state.effectivePlan}`)}</span>
+      <span className={`badge ${state.isPaid ? 'badge-success' : 'badge-neutral'}`}>{planName(state.effectivePlan)}</span>
       {state.isPaid && <span className="badge badge-success">{t('tenants.paid')}</span>}
       {state.isTrialing && (
         <span className="badge badge-warning">

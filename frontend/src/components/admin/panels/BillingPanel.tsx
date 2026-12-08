@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { usePlanName } from '@/lib/usePlanName';
 import { adminApi, type AdminTenant, type AdminDiscountCode, type AdminError as AdminErrorRow } from '@/lib/adminApi';
 import { AdminError, AdminLoading, composeMailto, errText, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
@@ -12,7 +13,7 @@ const INVOICE_STATUSES = ['active', 'past_due', 'pending'];
 export default function BillingPanel() {
   const { fmtDateTime } = useAdminFormat();
   const t = useTranslations('admin');
-  const tPlan = useTranslations('planBadge');
+  const planName = usePlanName();
   const router = useRouter();
 
   const [newCode, setNewCode] = useState('');
@@ -59,13 +60,13 @@ export default function BillingPanel() {
             <label style={{ fontSize: 12 }}>{t('billing.discountCode')}<input className="input" value={newCode} onChange={(e) => setNewCode(e.target.value.toUpperCase())} placeholder="ANNUAL50" style={{ display: 'block', marginTop: 4 }} /></label>
             <label style={{ fontSize: 12 }}>{t('billing.discountPercentOff')}<input className="input" type="number" min={1} max={100} value={percentOff} onChange={(e) => setPercentOff(Number(e.target.value))} style={{ display: 'block', marginTop: 4, width: 90 }} /></label>
             <label style={{ fontSize: 12 }}>{t('billing.discountYears')}<input className="input" type="number" min={1} max={20} value={durationYears} onChange={(e) => setDurationYears(Number(e.target.value))} style={{ display: 'block', marginTop: 4, width: 70 }} /></label>
-            <button className="btn-primary" type="submit" disabled={savingDiscount || !newCode.trim()}>{savingDiscount ? t('common.creating') : t('billing.discountCreate', { plan: tPlan('tier.pro') })}</button>
+            <button className="btn-primary" type="submit" disabled={savingDiscount || !newCode.trim()}>{savingDiscount ? t('common.creating') : t('billing.discountCreate', { plan: planName('pro') })}</button>
           </form>
           <div className="table-wrap">
             <table className="data-table"><thead><tr><th>{t('billing.discountCode')}</th><th>{t('billing.discountOfferCol')}</th><th>{t('billing.discountDurationCol')}</th><th>{t('billing.discountUsesCol')}</th><th>{t('tenants.colStatus')}</th><th></th></tr></thead>
               <tbody>{discounts.map((d) => <tr key={d.id}>
                 <td style={{ fontFamily: 'var(--font-mono)' }}>{d.code}</td>
-                <td>{t('billing.discountOffer', { percent: d.percentOff, cycle: d.billingCycle, plan: tPlan(`tier.${d.applicablePlan}`) })}</td>
+                <td>{t('billing.discountOffer', { percent: d.percentOff, cycle: d.billingCycle, plan: planName(d.applicablePlan) })}</td>
                 <td>{t('billing.discountDuration', { count: d.durationYears })}</td>
                 <td>{t('billing.discountUses', { redeemed: d.redeemedCount, applied: d.redemptionCount })}</td>
                 <td><span className={`badge ${d.isActive ? 'badge-success' : 'badge-neutral'}`}>{t(d.isActive ? 'billing.discountActive' : 'billing.discountInactive')}</span></td>

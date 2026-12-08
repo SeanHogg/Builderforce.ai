@@ -27,7 +27,7 @@ const srcDir = resolve(here, '../src');
 const entry = resolve(srcDir, 'gatewayWorker.ts');
 
 /** The one region the gateway must never reach: the API composition root. */
-const FORBIDDEN = ['index.ts'];
+const FORBIDDEN = ['index.ts', 'composition/'];
 
 const IMPORT = /(?:^|\n)\s*(import|export)\s+(type\s+)?(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]/g;
 const DYNAMIC = /import\(\s*['"]([^'"]+)['"]\s*\)/g;

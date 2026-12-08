@@ -100,7 +100,7 @@ export const MANAGER_TOOLS: BuiltinTool[] = [
       await assertProjectInTenant(ctx, projectId);
       const { getDailyDigest } = await import('../../manager/dailyDigest');
       const { getManagerConfigRow } = await import('../../manager/ManagerService');
-      const config = await getManagerConfigRow(ctx.db, ctx.tenantId, projectId).catch(reportedFallback(null, { source: 'application/llm/builtinMcpService.ts', operation: 'dailyDigestManagerConfig' }));
+      const config = await getManagerConfigRow(ctx.db, ctx.tenantId, projectId).catch(reportedFallback(null, { source: 'application/llm/builtin/managerTools.ts', operation: 'dailyDigestManagerConfig' }));
       return getDailyDigest(ctx.env, ctx.db, {
         tenantId: ctx.tenantId, projectId,
         tzOffsetMinutes: a.tzOffsetMinutes != null ? num(a.tzOffsetMinutes) : 0,
@@ -151,9 +151,9 @@ export const MANAGER_TOOLS: BuiltinTool[] = [
       const { shipPoliciesOf } = await import('../../manager/shipPolicyOf');
       const [{ policy, managed }, config, directives, tokens] = await Promise.all([
         getProjectManagerState(ctx.db, ctx.tenantId, projectId, ctx.env),
-        getManagerConfigRow(ctx.db, ctx.tenantId, projectId).catch(reportedFallback(null, { source: 'application/llm/builtinMcpService.ts', operation: 'managerStateConfig' })),
-        listManagerDirectives(ctx.db, ctx.tenantId, projectId, 50).catch(reportedFallback([], { source: 'application/llm/builtinMcpService.ts', operation: 'managerStateDirectives' })),
-        getTenantTokenAvailability(ctx.db, ctx.tenantId, undefined, ctx.env).catch(reportedFallback(null, { source: 'application/llm/builtinMcpService.ts', operation: 'managerStateTokenAvailability' })),
+        getManagerConfigRow(ctx.db, ctx.tenantId, projectId).catch(reportedFallback(null, { source: 'application/llm/builtin/managerTools.ts', operation: 'managerStateConfig' })),
+        listManagerDirectives(ctx.db, ctx.tenantId, projectId, 50).catch(reportedFallback([], { source: 'application/llm/builtin/managerTools.ts', operation: 'managerStateDirectives' })),
+        getTenantTokenAvailability(ctx.db, ctx.tenantId, undefined, ctx.env).catch(reportedFallback(null, { source: 'application/llm/builtin/managerTools.ts', operation: 'managerStateTokenAvailability' })),
       ]);
       return {
         policy,
