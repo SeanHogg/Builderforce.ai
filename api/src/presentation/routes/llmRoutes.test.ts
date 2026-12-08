@@ -88,6 +88,15 @@ vi.mock('./llm/creditGate', async (orig) => ({
   }),
 }));
 
+// The settled bfk_ answer prices its x-builderforce-* headers from the OpenRouter catalog
+// (apiAnswerHeaders -> pricingOfCall -> loadPriceBook -> getCatalogCached). Unmocked, that is a
+// live network fetch, which made the trace-id test time out in CI. An empty catalog is the
+// documented "catalog unreachable" answer (the call is simply unpriced). Route tests stay hermetic.
+vi.mock('../../application/llm/modelCatalog', async (orig) => ({
+  ...(await orig<typeof import('../../application/llm/modelCatalog')>()),
+  getCatalogCached: async () => [],
+}));
+
 // Imports must follow the vi.mock calls above so the mocks are in place.
 const { requireTenantAccess, resolveBearerTenantId } = await import('./llmRoutes');
 // `byoModelsFor` lives in the application layer (byoModelRouting) so the model picker,
