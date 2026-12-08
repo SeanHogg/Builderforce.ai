@@ -29,7 +29,7 @@ describe('authenticated preview resource routes', () => {
       await sql.exec(await readFile(new URL('../../../migrations/1372_preview_resource_leases.sql', import.meta.url), 'utf8'));
       await sql.exec(`
         CREATE TABLE projects(id bigint primary key, tenant_id integer, segment_id text);
-        CREATE TABLE users(id text primary key, is_superadmin boolean);
+        CREATE TABLE users(id text primary key, is_superadmin boolean, usage_limits_exempt boolean);
         CREATE TABLE tenant_members(user_id text, tenant_id integer, role text, is_active boolean);
         INSERT INTO projects VALUES (41,1,'alpha'),(42,2,'bravo'),(43,1,'other');
         INSERT INTO users VALUES ('u1',false),('u2',false);
