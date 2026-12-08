@@ -8,7 +8,7 @@
   },
   "frontend/src": {
     "empty-catch": 165,
-    "empty-promise-catch": 71,
+    "empty-promise-catch": 70,
     "literal-promise-catch": 257,
     "console-only": 16,
     "durable-object-direct-report": 0
