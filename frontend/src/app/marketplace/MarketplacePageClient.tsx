@@ -9,7 +9,6 @@ import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useFormat } from '@/i18n/useFormat';
 import { useConfirm } from '@/components/ConfirmProvider';
-
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { contrastText } from '@/lib/contrastText';
@@ -616,7 +615,6 @@ export default function MarketplacePageClient() {
           {creationKind ? tc('publishOnCanvas') : tf(activeFamily.publishKey)}
         </button>
       </div>
-
 
       {/* The families are the marketplace's PRIMARY control, so they sit with
           the title rather than inside the filter bar. What you are shopping for

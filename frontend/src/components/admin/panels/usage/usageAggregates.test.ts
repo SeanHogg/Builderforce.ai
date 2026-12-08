@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LlmUsageStats } from '@/lib/adminApi';
-import { aggregateByVendor, dailyBarHeights, rateLimitHits, sortByVendorThen } from './usageAggregates';
+import { aggregateByVendor, dailyBarHeights, rateLimitHits } from './usageAggregates';
 
 const model = (vendor: string, name: string, requests: number) => ({
   vendor, model: name, requests, retries: 1, streamed_requests: 2, prompt_tokens: 3, completion_tokens: 4, total_tokens: 10,
@@ -23,11 +23,6 @@ describe('usageAggregates', () => {
 
   it('aggregateByVendor returns [] without a payload', () => {
     expect(aggregateByVendor(null)).toEqual([]);
-  });
-
-  it('sortByVendorThen groups by vendor A-Z then metric desc', () => {
-    const sorted = sortByVendorThen(usage.byModel, (m) => m.requests);
-    expect(sorted.map((m) => m.model)).toEqual(['b', 'c', 'a']);
   });
 
   it('rateLimitHits sums only 429 counts', () => {

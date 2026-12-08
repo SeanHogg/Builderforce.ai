@@ -8293,13 +8293,11 @@ export interface CreationTimelineMessage {
      *  assistant turn so a thumb pressed on it can be filed against the model that
      *  earned it — see `llm_action_ratings`. */
     model?: string;
-    /** The MCP tools the turn executed, in call order. The last one is what the
-     *  reply is reporting on, and therefore what a rating judges. */
+    /** The MCP tools the turn executed, in call order; the last is what the reply reports on and a rating judges. */
     tools?: string[];
     error?: boolean;
     authoredBy?: { kind: 'agent' | 'brain' | 'human'; ref: string; name: string };
-    /** An execution STEP of a turn (a tool call, a recall, a retry), saved by the shared run beside the replies. Never a message: the model transcript and the thread skip it. */
-    step?: Record<string, unknown>;
+    step?: Record<string, unknown>; // An execution STEP of a turn (tool call, recall, retry), never a message: the model transcript and thread skip it.
   };
   createdBy: string | null;
   createdAt: string;

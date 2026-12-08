@@ -45,6 +45,14 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +3 files (2026-12-08, zero-cost code-health pass 1938bdb9d) — `lib/usePlanName.ts` (17 lines,
+ *     imports only next-intl), `lib/upgradeHref.ts` (10 lines, no imports) and `lib/usePlanSummary.ts`
+ *     (57 lines, imports only those two plus `useConsumption`, already in the closure). They REPLACE
+ *     copies that lived inline in always-mounted shell chrome: `CommandPalette` (rendered by `Sidebar`)
+ *     had its own `PLAN_LABEL` map, and `UsageMeter` (rendered by `RailBottom` on every app route)
+ *     read the plan separately. They are hooks, which cannot be `next/dynamic`-loaded, and their
+ *     consumers render on first paint — so the edge is load-bearing and the files are the
+ *     consolidated single copy, not new weight.
  *   +1 file (2026-12-04, Studio header project switcher) — `components/navigation/useRecentBoards.ts`,
  *     the session loader moved OUT of `SessionList` (already in the closure) so the switcher reads the
  *     same list. A move, not new weight: it imports only what `SessionList` already imported.

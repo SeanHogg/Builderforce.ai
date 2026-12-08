@@ -11,15 +11,8 @@ import { ProviderModelPicker } from '@/components/llm/ProviderModelPicker';
 import { buttonDanger, buttonPrimary, inputStyle, sectionTitle } from '@/components/llm/providerKeysStyles';
 import { ProbeResultLine, ProviderHealthHeader, useProbeRunner, type ProbeVerdict } from '@/components/llm/ProviderProbeVerdict';
 import {
-  openRouterConnectionsApi,
-  providerKeysApi,
-  type ByoPrecedenceEntry,
-  type ConnectionAuthAlert,
-  type OpenRouterCatalogModel,
-  type OpenRouterConnection,
-  type ProviderAuthAlert,
-  type ProviderAuthType,
-  type ProviderDiagnostic,
+  openRouterConnectionsApi, providerKeysApi, type ByoPrecedenceEntry, type ConnectionAuthAlert, type OpenRouterCatalogModel,
+  type OpenRouterConnection, type ProviderAuthAlert, type ProviderAuthType, type ProviderDiagnostic,
 } from '@/lib/builderforceApi';
 import { useFormat } from "@/i18n/useFormat";
 import { formatMoney } from '@/i18n/format';

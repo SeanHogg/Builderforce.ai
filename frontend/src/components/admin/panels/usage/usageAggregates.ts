@@ -42,20 +42,6 @@ export function aggregateByVendor(usage: LlmUsageStats | null): VendorAggregate[
   return [...map.values()].sort((a, b) => b.requests - a.requests);
 }
 
-/**
- * Sort rows by vendor (alphabetical) then by `metric` descending, so vendor
- * groups appear together visually without a separate <tbody> per vendor.
- */
-export function sortByVendorThen<T extends { vendor: string }>(
-  rows: readonly T[],
-  metric: (row: T) => number,
-): T[] {
-  return [...rows].sort((a, b) => {
-    if (a.vendor !== b.vendor) return a.vendor.localeCompare(b.vendor);
-    return metric(b) - metric(a);
-  });
-}
-
 /** HTTP status the failover table highlights as a rate-limit hit. */
 export const RATE_LIMIT_CODE = 429;
 

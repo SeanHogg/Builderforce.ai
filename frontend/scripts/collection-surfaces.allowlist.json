@@ -133,10 +133,6 @@
       "table": 1,
       "data-table-class": 1
     },
-    "components/admin/panels/SecurityPanel.tsx": {
-      "table": 3,
-      "data-table-class": 3
-    },
     "components/admin/panels/SuspectAccountsPanel.tsx": {
       "table": 1,
       "data-table-class": 1
@@ -149,10 +145,6 @@
       "table": 2,
       "data-table-class": 1,
       "view-toggle": 1
-    },
-    "components/admin/panels/UsagePanel.tsx": {
-      "table": 2,
-      "data-table-class": 2
     },
     "components/admin/panels/UsersPanel.tsx": {
       "table": 1,
@@ -172,7 +164,7 @@
       "data-table-styles": 1
     },
     "components/billing/BillingClient.tsx": {
-      "table": 2
+      "table": 1
     },
     "components/builder/database/RecordsTable.tsx": {
       "table": 1
