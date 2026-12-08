@@ -157,7 +157,7 @@
         "frontend/src/components/admin/panels/ManagedAgentHostsPanel*",
         "frontend/src/components/admin/panels/managedAgentHostActions*"
       ],
-      "productionLines": 2289,
+      "productionLines": 2294,
       "testLines": 519,
       "godFiles": 0
     }
