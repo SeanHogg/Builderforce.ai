@@ -97,7 +97,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: node --test .github/scripts/affected-builds.test.mjs
+      - run: node --test .github/scripts/affected-builds.test.mjs .github/scripts/release-workflow.test.mjs
       - name: Select comparison base and affected jobs
         id: plan
         env:
@@ -588,43 +588,21 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  offline-work-acceptance:
-    name: Packaged offline work and sync replay
+  offline-rovr-acceptance:
+    name: Packaged Rovr offline work and sync replay
     runs-on: ubuntu-latest
-    needs: [plan, package-extension, package-rovr, build-frontend]
-    # Require Rovr and every artifact selected by the release plan.
+    needs: [plan, package-rovr]
+    # Rovr gates the web deploy only (deploy-frontend), so it runs when the frontend is planned.
     if: >-
-      ${{ !cancelled() && needs.package-rovr.result == 'success'
-      && (needs.plan.outputs.extension == 'true' || needs.plan.outputs.frontend == 'true')
-      && (needs.plan.outputs.extension != 'true' || needs.package-extension.result == 'success')
-      && (needs.plan.outputs.frontend != 'true' || needs.build-frontend.result == 'success') }}
+      ${{ !cancelled() && needs.plan.outputs.frontend == 'true'
+      && needs.package-rovr.result == 'success' }}
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 10.23.0
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
+      - uses: ./.github/actions/offline-acceptance-setup
       - uses: actions/download-artifact@v4
         with:
           name: rovr-zip
           path: acceptance/rovr
-      - uses: actions/download-artifact@v4
-        if: ${{ needs.package-extension.result == 'success' }}
-        with:
-          name: builderforce-vsix
-          path: acceptance/vsix
-      - uses: actions/download-artifact@v4
-        if: ${{ needs.build-frontend.result == 'success' }}
-        with:
-          name: frontend-output
-          path: frontend/.open-next
-      - name: Install browser test runtime
-        working-directory: qa-e2e
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
       - name: Run packaged Rovr denial, restart, and sync replay
         working-directory: qa-e2e
         env:
@@ -632,14 +610,54 @@ jobs:
         run: |
           unzip ../acceptance/rovr/*.zip -d "$BF_OFFLINE_ROVR_DIR"
           pnpm exec playwright test --config playwright.offline.config.ts rovr-offline-work.spec.ts
+      - name: Upload offline acceptance traces and report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-rovr-acceptance-playwright
+          path: |
+            qa-e2e/test-results
+            qa-e2e/playwright-report
+          if-no-files-found: ignore
+
+  offline-vsix-acceptance:
+    name: Packaged VSIX offline work and sync replay
+    runs-on: ubuntu-latest
+    needs: [plan, package-extension]
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.extension == 'true'
+      && needs.package-extension.result == 'success' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/offline-acceptance-setup
+        with:
+          # The VSIX driver is clients/vscode's own runTests, not Playwright.
+          playwright: 'false'
+      - uses: actions/download-artifact@v4
+        with:
+          name: builderforce-vsix
+          path: acceptance/vsix
       - name: Run packaged VSIX denial, restart, and sync replay in a network namespace
-        if: ${{ needs.package-extension.result == 'success' }}
         run: |
           pnpm --dir clients/vscode install --frozen-lockfile
           (cd clients/vscode && node esbuild.mjs --integration)
           bash .github/scripts/run-isolated-offline-vsix.sh acceptance/vsix/builderforce.vsix
+
+  offline-web-acceptance:
+    name: Built Web offline work and sync replay
+    runs-on: ubuntu-latest
+    needs: [plan, build-frontend]
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.frontend == 'true'
+      && needs.build-frontend.result == 'success' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/offline-acceptance-setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-output
+          path: frontend/.open-next
       - name: Run offline work and sync on the built Web artifact
-        if: ${{ needs.build-frontend.result == 'success' }}
         env:
           BF_OFFLINE_WEB_URL: http://127.0.0.1:8788
         run: |
@@ -672,7 +690,7 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:
-          name: offline-acceptance-playwright
+          name: offline-web-acceptance-playwright
           path: |
             qa-e2e/test-results
             qa-e2e/playwright-report
@@ -681,8 +699,16 @@ jobs:
   publish-extension:
     name: Publish VS Code extension
     runs-on: ubuntu-latest
-    needs: [plan, verify-extension, package-extension, offline-work-acceptance]
-    if: ${{ needs.plan.outputs.extension == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    needs: [plan, verify-extension, package-extension, offline-vsix-acceptance]
+    # The VSIX release is independent of the frontend and Rovr builds. Without a status
+    # function the implicit success() would skip the publish whenever any upstream job is
+    # skipped, so every direct need is checked explicitly.
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.extension == 'true'
+      && needs.verify-extension.result == 'success'
+      && needs.package-extension.result == 'success'
+      && needs.offline-vsix-acceptance.result == 'success'
+      && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     permissions:
       contents: read
       id-token: write
@@ -1706,7 +1732,7 @@ jobs:
     runs-on: ubuntu-latest
     # deploy-api first: the frontend opens app hosts (`<key>-preview.builderforce.ai`) that only
     # the API it ships with serves, so a frontend ahead of its API fails every app start.
-    needs: [plan, build-frontend, verify-frontend, verify-kernel, verify-run-oracles, deploy-api, deploy-frontend-gate, offline-work-acceptance]
+    needs: [plan, build-frontend, verify-frontend, verify-kernel, verify-run-oracles, deploy-api, deploy-frontend-gate, offline-web-acceptance, offline-rovr-acceptance]
     # When the API deploy was skipped because this commit was superseded, the condition on deploy-api below is
     # false and so is the gate's, so the frontend is skipped with it rather than failed.
     if: >-
@@ -1715,7 +1741,8 @@ jobs:
       && (needs.verify-kernel.result == 'success' || needs.plan.outputs.kernel == 'false')
       && (needs.deploy-api.result == 'success' || (needs.plan.outputs.api == 'false' && needs.verify-run-oracles.result == 'success'))
       && needs.deploy-frontend-gate.outputs.go == 'true'
-      && needs.offline-work-acceptance.result == 'success' }}
+      && needs.offline-web-acceptance.result == 'success'
+      && needs.offline-rovr-acceptance.result == 'success' }}
     # Same production gate as deploy-api — see the note there. Gating only the API would
     # let a reviewed backend ship behind an unreviewed frontend.
     environment: production

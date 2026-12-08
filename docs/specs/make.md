@@ -1409,7 +1409,7 @@ firewall rule (Windows) denies all egress:
 This test is the gate for claiming offline in release notes.
 
 **Remaining (verified 2026-11-17):**
-- `release.yml` `offline-work-acceptance` runs the packaged VSIX in a network namespace (`run-isolated-offline-vsix.sh` → `test-integration/runTests.ts --offline`, plus `--inject`), covering local work, restart and sync replay. Still open: no CI stage runs an agent turn offline. The A6 Playwright agent-run stage (`qa-e2e/tests/vsix-offline-acceptance.spec.ts`) skips without `BF_A6_LOCAL_MODEL`.
+- `release.yml` `offline-vsix-acceptance` runs the packaged VSIX in a network namespace (`run-isolated-offline-vsix.sh` → `test-integration/runTests.ts --offline`, plus `--inject`), covering local work, restart and sync replay. Still open: no CI stage runs an agent turn offline. The A6 Playwright agent-run stage (`qa-e2e/tests/vsix-offline-acceptance.spec.ts`) skips without `BF_A6_LOCAL_MODEL`.
 - No recorded passing run.
 
 ### §A7 The visualizer draws from the local projection — acceptance only
@@ -1791,7 +1791,7 @@ sudo unshare --net --mount -- sh -c "ip link set lo up; sysctl -w net.ipv4.ip_un
 - The VS Code driver passed denial, restart, device sign-in, sync grant, and the injected-request check after installing a test VSIX with the rebuilt extension bundle in a Linux namespace with loopback only. One batch replayed the original chat, ticket, and link, and the task showed as synced. The GitHub release artifact still needs verification.
 - The Web production Worker passed denial, restart, one accepted sync batch, and the injected-request check in local Wrangler. The test supplies the edge's forwarded HTTPS protocol to the loopback origin.
 - The separate PRD 41 §A6 VSIX harness still covers the local-model run and run-delta output. Consolidation of the VSIX network acceptance tooling remains open.
-- `publish-extension` and `deploy-frontend` require `offline-work-acceptance`. The gate checks Rovr and each artifact selected by the release plan. A CI run with all three packaged drivers still needs verification.
+- `publish-extension` requires `offline-vsix-acceptance`; `deploy-frontend` requires `offline-web-acceptance` and `offline-rovr-acceptance`. Each release is gated only by its own artifact (Rovr gates the web deploy). A CI run with all three packaged drivers still needs verification.
 
 ---
 
