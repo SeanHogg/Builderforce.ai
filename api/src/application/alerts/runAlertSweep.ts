@@ -120,7 +120,7 @@ export async function runAlertSweep(env: Env, db: Db = buildDatabase(env)): Prom
 
   // Every enabled rule is evaluated, so the read is keyset-paged by id (bounded statements, full coverage).
   const rules = await readAllKeysetPages(
-    (after, limit) => db.select().from(alerts)
+    (after: string | undefined, limit: number) => db.select().from(alerts)
       .where(acrossTenants(alerts, 'scheduled_sweep', eq(alerts.enabled, true), after === undefined ? undefined : gt(alerts.id, after)))
       .orderBy(asc(alerts.id))
       .limit(limit),

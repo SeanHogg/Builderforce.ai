@@ -3,7 +3,7 @@ import { buildDatabase, type Db } from '../../infrastructure/database/connection
 import type { Env } from '../../env';
 import { tenantExtensionInstalls } from '../../infrastructure/database/schema';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 import { DAY_MS } from '../../domain/shared/time';
 import { closeLoadedPeriod, selectInstallsToClose } from './extensionPeriodClose';
 
@@ -78,21 +78,20 @@ export async function runExtensionBillingSweep(
   const result: BillingSweepResult = { considered: due.length, closed: 0, billedCents: 0, uninvoiced: 0 };
   // Closes stay sequential on purpose: each places a payment-processor call, and the
   // page is bounded by SWEEP_BATCH to cap the cron's subrequest cost.
-  for (const loaded of due) {
-    try {
+  await eachRow(
+    due,
+    {
+      source: 'application/developer/extensionBillingSweep.ts',
+      operation: 'runExtensionBillingSweep',
+      describe: (loaded) => ({ installId: loaded.install.id }),
+    },
+    async (loaded) => {
       const close = await closeLoadedPeriod(db, env, loaded);
-      if (!close) continue;
-      if (close.billed) {
-        result.closed += 1;
-        result.billedCents += close.chargeCents;
-        if (close.invoiceItemFailed) result.uninvoiced += 1;
-      }
-    } catch (error) {
-      reportCaughtError(error, {
-        source: 'application/developer/extensionBillingSweep.ts',
-        operation: `runExtensionBillingSweep:${loaded.install.id}`,
-      });
-    }
-  }
+      if (!close?.billed) return;
+      result.closed += 1;
+      result.billedCents += close.chargeCents;
+      if (close.invoiceItemFailed) result.uninvoiced += 1;
+    },
+  );
   return result;
 }

@@ -2,7 +2,7 @@
   "api/src": {
     "empty-catch": 0,
     "empty-promise-catch": 0,
-    "literal-promise-catch": 396,
+    "literal-promise-catch": 395,
     "console-only": 0,
     "durable-object-direct-report": 0
   },
@@ -28,7 +28,7 @@
     "durable-object-direct-report": 0
   },
   "brain-embedded/src": {
-    "empty-catch": 17,
+    "empty-catch": 16,
     "empty-promise-catch": 5,
     "literal-promise-catch": 20,
     "console-only": 0,

@@ -1,8 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url).href), 'utf8');
+
+/** adminRoutes.ts composes the per-area `adminRoutes<Area>.ts` modules; the admin
+ *  surface is all of them together (non-test sources only). */
+const readAdminRoutes = (): string =>
+  readdirSync(fileURLToPath(new URL('../../presentation/routes/', import.meta.url).href))
+    .filter((name) => /^adminRoutes[A-Za-z]*\.ts$/.test(name))
+    .map((name) => read(`../../presentation/routes/${name}`))
+    .join('\n');
 
 describe('regression: the compressed retention purge goes through runOperation', () => {
   const source = read('./storagePressure.ts');
@@ -19,7 +27,7 @@ describe('regression: the compressed retention purge goes through runOperation',
 
 describe('regression: the admin purge_expired action goes through runOperation', () => {
   it('adminRoutes runs `retention` via runOperation and has no cron routes left', () => {
-    const routes = read('../../presentation/routes/adminRoutes.ts');
+    const routes = readAdminRoutes();
     expect(routes).toMatch(/runOperation\('retention'/);
     expect(routes).not.toMatch(/runRetentionPurge\(/);
     expect(routes).not.toMatch(/router\.(get|post|patch)\('\/cron/);

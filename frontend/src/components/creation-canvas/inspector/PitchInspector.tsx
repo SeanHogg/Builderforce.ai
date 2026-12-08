@@ -1,8 +1,8 @@
 import type { CreationFlowNode } from '../CreationNode';
 import type { CreationNodeData } from '../types';
 import { useTranslations } from 'next-intl';
-import { useFormat } from '@/i18n/useFormat';
-import { formatPitchDuration, PITCH_COMPETITIONS, PITCH_FUNDING_CAP_USD, PITCH_MAX_SCORE, pitchApplicationAnswers, pitchApplicationReadiness, pitchBeats, pitchCompetitionFor, pitchCriteria, pitchEligibility, type PitchLabelled, pitchQaCoverage, pitchQaItems, pitchReadiness, pitchRuntimeSeconds, pitchSpokenSeconds, pitchTimingTone } from '@/lib/pitchCompetition';
+import { usePitchLabel } from '../bodies/pitchParts';
+import { formatPitchDuration, PITCH_COMPETITIONS, PITCH_MAX_SCORE, pitchApplicationAnswers, pitchApplicationReadiness, pitchBeats, pitchCompetitionFor, pitchCriteria, pitchEligibility, pitchQaCoverage, pitchQaItems, pitchReadiness, pitchRuntimeSeconds, pitchSpokenSeconds, pitchTimingTone } from '@/lib/pitchCompetition';
 import styles from '../styles/inspector.module.css';
 
 /**
@@ -28,13 +28,10 @@ export function PitchInspector({ node, editable, onChange }: {
   onChange: (patch: Partial<CreationNodeData>) => void;
 }) {
   const t = useTranslations('creationCanvas.pitch');
-  const fmt = useFormat();
   const data = node.data;
   const kind = data.kind;
   const competition = pitchCompetitionFor(data);
-  /** A preset row is product copy and translates; a renamed row is the author's
-   * own words and is shown exactly as they typed it. */
-  const label = (item: PitchLabelled) => (item.labelKey && t.has(item.labelKey) ? t(item.labelKey, { amount: fmt.currency(PITCH_FUNDING_CAP_USD, 'USD', { notation: 'compact' }) }) : item.label);
+  const label = usePitchLabel();
   /**
    * Write the whole list back with one row changed.
    *

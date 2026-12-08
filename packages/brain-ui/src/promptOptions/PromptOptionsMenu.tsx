@@ -147,7 +147,9 @@ export function PromptOptionsMenu({
     setFocusFailover(openSection === 'failover');
     show();
   }, [openToken, openTab, openSection, show]);
-  useEffect(() => { if (!open) setFocusFailover(false); }, [open]);
+  // Clear only a SET flag: an unconditional `setFocusFailover(false)` queues an update React may not bail out of
+  // eagerly, which re-rendered the menu on the composer's first keystroke (renderCounts.test.tsx).
+  useEffect(() => { if (!open && focusFailover) setFocusFailover(false); }, [open, focusFailover]);
 
   const identity = model?.identity ?? DEFAULT_MODEL_IDENTITY;
   const items = useMemo(() => (model ? buildModelItems(model.options, labels, identity) : []), [model, labels, identity]);

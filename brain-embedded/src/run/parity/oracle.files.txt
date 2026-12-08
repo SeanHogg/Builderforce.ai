@@ -3,6 +3,7 @@ brain-embedded/src/browserEngine.test.ts
 brain-embedded/src/chatDelivery.test.ts
 brain-embedded/src/config.test.tsx
 brain-embedded/src/crossAdapterConformance.test.ts
+brain-embedded/src/crossSurfaceConformance.test.ts
 brain-embedded/src/handOffClash.e2e.test.ts
 brain-embedded/src/handOffExecution.e2e.test.ts
 brain-embedded/src/handOffForcedClash.e2e.test.ts
@@ -34,8 +35,10 @@ brain-embedded/src/runStore/continueChat.test.ts
 brain-embedded/src/runStore/continueClaim.test.ts
 brain-embedded/src/runStore/continueStop.test.ts
 brain-embedded/src/runStore/createChatStamp.test.ts
+brain-embedded/src/runStore/dropRun.test.ts
 brain-embedded/src/runStore/earlyDelegation.child.test.ts
 brain-embedded/src/runStore/earlyDelegation.test.ts
+brain-embedded/src/runStore/engineRun.activity.test.ts
 brain-embedded/src/runStore/engineRun.reply.test.ts
 brain-embedded/src/runStore/engineRun.test.ts
 brain-embedded/src/runStore/forcedBriefTail.test.ts
@@ -47,7 +50,9 @@ brain-embedded/src/runStore/postEditStructure.test.ts
 brain-embedded/src/runStore/serverChat.test.ts
 brain-embedded/src/runStore/startRun.lateBackstop.test.ts
 brain-embedded/src/runStore/startRun.settle.test.ts
+brain-embedded/src/runStore/startRun.surfacePorts.test.ts
 brain-embedded/src/runStore/toolActivityEnd.test.ts
+brain-embedded/src/useBrainConversation.runKey.test.tsx
 brain-embedded/src/useBrainConversation.test.tsx
 brain-embedded/src/useChatTurns.draft.test.tsx
 brain-embedded/src/useChatTurns.draftStop.test.tsx

@@ -28,7 +28,9 @@ export async function requireSegmentRow<T extends SegmentScopedTable>(
   label: string,
 ): Promise<{ row: T['$inferSelect']; seg: string }> {
   const seg = await resolveSegment(ctx.db, ctx.tenantId);
-  const [row] = await ctx.db.select().from(table).where(inSegment(table, ctx, seg, id)).limit(1);
+  // Queried through the non-generic bound: drizzle's builder types cannot resolve an open `T`.
+  const scoped: SegmentScopedTable = table;
+  const [row] = await ctx.db.select().from(scoped).where(inSegment(scoped, ctx, seg, id)).limit(1);
   if (!row) throw new Error(`${label} not found`);
   return { row: row as T['$inferSelect'], seg };
 }
@@ -44,7 +46,8 @@ export async function updateSegmentRow<T extends SegmentScopedTable>(
 ): Promise<T['$inferSelect']> {
   // `patch` is built from validated tool args against this table's own columns; the generic
   // table type cannot express that, so the set-source is widened here and nowhere else.
-  const [row] = await ctx.db.update(table).set(patch as never).where(inSegment(table, ctx, seg, id)).returning();
+  const scoped: SegmentScopedTable = table;
+  const [row] = await ctx.db.update(scoped).set(patch as never).where(inSegment(scoped, ctx, seg, id)).returning();
   if (!row) throw new Error(`${label} not found`);
   return row as T['$inferSelect'];
 }

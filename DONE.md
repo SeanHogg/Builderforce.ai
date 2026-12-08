@@ -65,7 +65,7 @@ Source: the VSIX "Couldn't reach BuilderForce / policy gates unavailable / works
 **Tests and review**
 - A cross-surface conformance test (`brain-embedded/src/crossSurfaceConformance.test.ts`, 12/12) runs one scripted sequence through the VSIX and Canvas ports. It checks phases, trace categories, one `run.retry`, the settle outcome and the diagnostics verdict.
 - Four Opus review rounds; every finding was fixed.
-- The targeted verify runs pass. Typecheck and test-load failures belonging to other sessions are logged as REL-G018.
+- The targeted verify runs pass. Typecheck and test-load failures belonging to other sessions are logged as REL-G019.
 
 **Versions:** brain-embedded 2026.10.99, brain-ui 2026.10.36, VSIX 2026.11.255, Chrome 2026.10.37, frontend 2026.10.109, api 2026.10.107.
 

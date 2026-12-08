@@ -11,6 +11,13 @@ const BFI_STATUS: Readonly<Record<string, number>> = {
   invalid_request: 400,
 };
 
+/** A GPU weight allocation refusal during load. The CPU may still serve the model. */
+const GPU_LOAD_OOM = /^load_failed:.*(gpu allocation failed|out of memory)/i;
+
+export function isGpuLoadOutOfMemory(e: unknown): boolean {
+  return GPU_LOAD_OOM.test(errorMessage(e));
+}
+
 export function bfiError(e: unknown): unknown {
   if (e instanceof PageEngineError) return e;
   const message = errorMessage(e);

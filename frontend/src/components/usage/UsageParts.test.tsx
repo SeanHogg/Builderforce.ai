@@ -12,7 +12,10 @@ describe('UsageParts', () => {
 
   it('omits the aside when there is none', () => {
     const { container } = render(<UsageCard title="Only title"><span>x</span></UsageCard>);
-    expect(container.querySelectorAll('div > div > div')).toHaveLength(1);
+    // The header row holds the title and nothing else: no empty aside slot.
+    const header = screen.getByText('Only title').parentElement!;
+    expect(header.children).toHaveLength(1);
+    expect(container.textContent).toBe('Only titlex');
   });
 
   it('lays a row out as a label followed by its figures, all on theme tokens', () => {

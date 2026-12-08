@@ -9,6 +9,11 @@
  * the board's own `canvas_add_object` tool, the proposal stage, auto-apply and the
  * notices a user actually sees.
  *
+ * Since PRD 51 the reply row and the board's tail are NOT the caller's: `runCreationCanvasAi` hands them to the shared run,
+ * which saves the reply through the turn's `runPersistence` port and then calls its `afterSettle` (stage or apply what the
+ * turn proposed). An answered turn here does the same two steps, in that order, so the transcript and the board see exactly
+ * what a real finished run leaves.
+ *
  * Install it per file (vi.mock is hoisted, so the factory imports this lazily):
  *
  *   vi.mock('@/lib/creationCanvasAi', async (importOriginal) =>
@@ -18,6 +23,7 @@
 import { vi } from 'vitest';
 import type * as CreationCanvasAi from '@/lib/creationCanvasAi';
 import { writeStoredInferenceMode } from '@/lib/localFirst/webInferenceMode';
+import { newCanvasTurnState, type CanvasTurnState } from '@/lib/canvasTurnState';
 
 export type CanvasTurnOptions = Parameters<typeof CreationCanvasAi.runCreationCanvasAi>[0];
 
@@ -57,13 +63,37 @@ export async function stageCanvasObject(options: CanvasTurnOptions, args: Record
   if (result?.error) throw new Error(`canvas_add_object refused the fixture: ${result.error}`);
 }
 
+/** The turn's opening facts, as `runCreationCanvasAi` builds them for the shared run. */
+function turnState(options: CanvasTurnOptions): CanvasTurnState {
+  return newCanvasTurnState({
+    prompt: options.prompt,
+    notices: options.notices,
+    actions: options.canvasActions,
+    canvasSnapshot: options.canvasSnapshot,
+    ...(options.conversation ? { conversation: options.conversation } : {}),
+    ...(options.participant ? { participant: options.participant } : {}),
+  });
+}
+
+/** What the shared run does with a finished answer: save the reply through the turn's port, then run the turn's tail. */
+async function settleFinished(options: CanvasTurnOptions, state: CanvasTurnState, answer: string): Promise<string> {
+  await options.runPersistence?.sendMessages(options.runKey, [{ role: 'assistant', content: answer }]);
+  await options.afterSettle?.({ kind: 'finished', answer, aborted: false }, state);
+  return answer;
+}
+
 /** Answer every turn with `answer` — after `delayMs`, and having staged `object` if given. */
 export function answerCanvasTurns(answer: string, { object, delayMs = 0 }: { object?: Record<string, unknown>; delayMs?: number } = {}): void {
   canvasTurnRunner.mockReset();
   canvasTurnRunner.mockImplementation(async (options) => {
     if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
-    if (object) await stageCanvasObject(options, object);
-    return answer;
+    const state = turnState(options);
+    if (object) {
+      await stageCanvasObject(options, object);
+      // The tool accepted it (a refusal throws above), which is what marks a real turn's board as changed.
+      state.canvasChanged = true;
+    }
+    return settleFinished(options, state, answer);
   });
 }
 

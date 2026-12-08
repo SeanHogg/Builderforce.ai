@@ -63,8 +63,11 @@ const scoped = (tenantId: number | null, predicate: SQL | undefined) => tenantId
 /** Money that has actually left THIS workspace, newest first. `tenantId` null =
  *  every workspace, for a person's account only (see `payoutRowsOf`). */
 export async function listPayoutRecords(db: Db, tenantId: number | null, account: LedgerAccount, limit = 50): Promise<PayoutRecord[]> {
+  // Build the scope first: a cross-workspace read by a non-person account is
+  // refused before any statement is started.
+  const where = scoped(tenantId, payoutRowsOf(tenantId, account));
   const rows = await db.select().from(ledgerEntries)
-    .where(scoped(tenantId, payoutRowsOf(tenantId, account)))
+    .where(where)
     .orderBy(desc(ledgerEntries.occurredAt))
     .limit(Math.min(200, Math.max(1, limit)));
   return rows.map((row) => {

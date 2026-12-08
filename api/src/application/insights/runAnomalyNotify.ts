@@ -45,7 +45,7 @@ export async function runRunAnomalyNotifySweep(env: Env, db: Db, nowMs: number =
   // Every tenant with a freshly scored run is notified, so the distinct read is keyset-paged by tenant id
   // (bounded statements, full coverage).
   const tenants = await readAllKeysetPages(
-    (after, limit) => runTelemetryDatabase(db)
+    (after: number | undefined, limit: number) => runTelemetryDatabase(db)
       .selectDistinct({ tenantId: runModelOutcomes.tenantId })
       .from(runModelOutcomes)
       .where(acrossTenants(runModelOutcomes, 'scheduled_sweep', and(

@@ -1,5 +1,8 @@
 import type { Db } from '../database/connection';
 import type { executions } from '../database/schema';
+
+/** The only execution-row columns the runner stamps itself; `status` is never one (it lands through ExecutionRepository). */
+export type ExecutionStamp = Pick<Partial<typeof executions.$inferInsert>, 'payload' | 'updatedAt'>;
 import { prepareCloudRun, initialCloudLimbicState, recordLimbicState } from '../../application/runtime/cloudAgentEngine';
 import { loadPersonaSetpoints } from '../../application/artifact/capabilityContext';
 import { parseExecutor, withRunSandbox } from '../../application/runtime/cloudDispatch';
@@ -20,7 +23,7 @@ export interface PrepTickContext {
   cursors: AlarmCursor<Cursor>;
   patchExecution(
     run: { executionId: number; tenantId: number },
-    set: Partial<typeof executions.$inferInsert>,
+    set: ExecutionStamp,
     operation: string,
     logMessage: string,
   ): Promise<void>;

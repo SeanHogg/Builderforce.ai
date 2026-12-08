@@ -248,7 +248,7 @@ export interface CapabilityProof {
 export const PRODUCT_CAPABILITY_PROOF: Record<string, CapabilityProof> = {
   creationCanvas: { status: 'beta', dataBoundary: 'hybrid', prerequisites: [], evidence: ['frontend/src/components/creation-canvas/CreationCanvas.test.tsx'], lastVerified: '2026-08-04' },
   sessionLibrary: { status: 'beta', dataBoundary: 'workspace-cloud', prerequisites: ['account'], evidence: ['frontend/src/lib/builderforceApi.ts', 'frontend/src/components/creation-sessions/SessionActionBar.tsx'], lastVerified: '2026-08-22' },
-  workflowsEvaluation: { status: 'beta', dataBoundary: 'hybrid', prerequisites: ['account'], evidence: ['frontend/src/lib/creationCanvasAi.test.ts'], lastVerified: '2026-08-04' },
+  workflowsEvaluation: { status: 'beta', dataBoundary: 'hybrid', prerequisites: ['account'], evidence: ['frontend/src/components/creation-canvas/CreationCanvas.test.tsx', 'frontend/src/lib/canvasEvaluationGate.test.ts'], lastVerified: '2026-08-04' },
   websitesDataPrototypes: { status: 'beta', dataBoundary: 'hybrid', prerequisites: [], evidence: ['frontend/src/components/creation-canvas/creationObjectRegistry.ts'], lastVerified: '2026-08-04' },
   evermindLlmVoice: { status: 'beta', dataBoundary: 'hybrid', prerequisites: ['webgpuDevice'], evidence: ['frontend/src/lib/training/browserLoRATrainer.ts', 'frontend/src/lib/mamba-engine.ts', 'frontend/src/components/AITrainingPanel.tsx', 'frontend/src/lib/voiceEngine.ts'], lastVerified: '2026-08-04' },
   creationCanvasVsCode: { status: 'beta', dataBoundary: 'hybrid', prerequisites: ['vscodeExtension', 'sharedSessionsAccount'], evidence: ['packages/creation-canvas-contract/src/index.ts'], lastVerified: '2026-08-04' },
@@ -433,5 +433,5 @@ export interface WorkflowProofDemo {
 export const WORKFLOW_PROOF_DEMOS: readonly WorkflowProofDemo[] = [
   { id: 'idea-to-experience', status: 'beta', dataBoundary: 'hybrid', evidence: ['frontend/src/components/creation-canvas/CreationCanvas.test.tsx'] },
   { id: 'governed-agent-delivery', status: 'beta', dataBoundary: 'hybrid', evidence: ['api/src/application/runtime/RuntimeService.policyGates.test.ts'] },
-  { id: 'signal-to-decision', status: 'beta', dataBoundary: 'connected-service', evidence: ['frontend/src/lib/creationCanvasAi.test.ts'] },
+  { id: 'signal-to-decision', status: 'beta', dataBoundary: 'connected-service', evidence: ['frontend/src/components/creation-canvas/CreationCanvas.test.tsx', 'frontend/src/lib/canvasEvaluationGate.test.ts'] },
 ] as const;

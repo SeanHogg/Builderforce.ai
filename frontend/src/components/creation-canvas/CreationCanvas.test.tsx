@@ -56,15 +56,16 @@ vi.mock('@/lib/viewerSession', () => ({ useViewerSession: () => ({ ready: true, 
 const toasts = vi.hoisted(() => ({ show: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@/components/ToastProvider', () => ({ useToast: () => toasts }));
 
-/** Delegates to the real capture unless a test asks it to fail, so the success path
- *  keeps exercising the genuine builder. */
+/** Delegates to the real canvas section (the part of the ONE shared report that reads the
+ *  board) unless a test asks it to fail, so the success path keeps exercising the genuine builder. */
 const capture = vi.hoisted(() => ({ failWith: null as string | null }));
-vi.mock('@/lib/diagnosticsCapture', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/diagnosticsCapture')>();
+vi.mock('@/lib/canvasDiagnosticsSection', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/canvasDiagnosticsSection')>();
   return {
-    captureDiagnosticsContext: async () => {
+    ...actual,
+    canvasDiagnosticsSection: (...args: Parameters<typeof actual.canvasDiagnosticsSection>) => {
       if (capture.failWith) throw new Error(capture.failWith);
-      return actual.captureDiagnosticsContext();
+      return actual.canvasDiagnosticsSection(...args);
     },
   };
 });
@@ -1867,7 +1868,12 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
     expect(screen.getByLabelText('Canvas diagnostics')).toBeInTheDocument();
     await waitFor(() => expect(writeText).toHaveBeenCalled());
-    expect(String(writeText.mock.calls[0]![0])).toContain('Creation Canvas diagnostics');
+    // ONE report (PRD 51): the shared chat diagnostics, then the canvas surface section.
+    const report = String(writeText.mock.calls[0]![0]);
+    expect(report).toContain('## Chat diagnostics');
+    expect(report).toContain('- Surface: Canvas');
+    expect(report).toMatch(/=== Canvas surface — .* ===/);
+    expect(report).toContain('diagnostics-copy-test');
     expect(toasts.success).toHaveBeenCalledWith('Diagnostics copied to your clipboard');
   });
 
@@ -1876,7 +1882,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // no console — indistinguishable from a button that was never wired up.
     const writeText = vi.fn(async (_text: string) => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    capture.failWith = 'version probe exploded';
+    capture.failWith = 'board read exploded';
     render(<CreationCanvas sessionId="diagnostics-failure-test" persistence="local" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Open Canvas diagnostics' }));
@@ -1884,7 +1890,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // The panel still opens: the state on screen is itself half the diagnosis.
     expect(screen.getByLabelText('Canvas diagnostics')).toBeInTheDocument();
     await waitFor(() => expect(toasts.error).toHaveBeenCalled());
-    expect(String(toasts.error.mock.calls[0]![0])).toContain('version probe exploded');
+    expect(String(toasts.error.mock.calls[0]![0])).toContain('board read exploded');
     expect(writeText).not.toHaveBeenCalled();
   });
 

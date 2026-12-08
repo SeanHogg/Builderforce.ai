@@ -102,7 +102,8 @@ describe('ProviderKeysSettings — rejected-account prompt', () => {
       usage: { periodDays: 30, requests: 9_041, tokens: 311_034_403, lastUsedAt: '2026-08-03T08:05:48Z' },
     }]);
     render(<ProviderKeysSettings />);
-    expect(await screen.findByText('311.0M')).toBeInTheDocument();
+    // The meter's compact count (`formatCompact`, en): 311,034,403 tokens.
+    expect(await screen.findByText('311M')).toBeInTheDocument();
     expect(screen.getByText('providerKeys.diagnostic.builderforceTokens')).toBeInTheDocument();
   });
 

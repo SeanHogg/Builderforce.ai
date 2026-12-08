@@ -12,6 +12,7 @@
 import { useEffect, type MutableRefObject } from 'react';
 import { isMidTurnMetadata } from '@builderforce/agent-loop';
 import { isLive, type RunKey } from './brainRunStore';
+import { isComposerCommandMessage } from './composerCommandRows';
 import { isDirectedToParticipant } from './directedMessage';
 import type { BrainMessage } from './types';
 import { startsRun } from './userTurnRuns';
@@ -33,6 +34,8 @@ export function useAutoReplyTrailingTurn({ chatId, enabled = true, loadingMessag
     if (isLive(chatId)) return;
     const last = messages[messages.length - 1]!;
     if (last.role !== 'user') return;
+    // The host owns the reply to a composer command.
+    if (isComposerCommandMessage(last)) return;
     // A trailing message addressed to a participant is NOT a directive for the
     // BRAIN — leave it unanswered (the participant owns the reply).
     if (isDirectedToParticipant(last)) return;

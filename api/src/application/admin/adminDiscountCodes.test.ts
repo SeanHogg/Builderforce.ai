@@ -25,7 +25,8 @@ describe('discount field rules', () => {
 
 describe('listDiscountCodes', () => {
   it('returns the aggregated rows', async () => {
-    const db = fakeDb([[{ id: 'a', code: 'X', redemptionCount: 2 }]]);
+    // `db.execute` resolves a result object whose `rows` carry the SELECT output.
+    const db = fakeDb([Object.assign([], { rows: [{ id: 'a', code: 'X', redemptionCount: 2 }] })]);
     expect(await listDiscountCodes(db as never)).toEqual([{ id: 'a', code: 'X', redemptionCount: 2 }]);
   });
 });

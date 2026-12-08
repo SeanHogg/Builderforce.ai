@@ -10,7 +10,7 @@
  * never free.
  */
 import { readOpenAiToolCalls, toOpenAiToolCall } from "@builderforce/agent-loop";
-import { priceForUsage, snapshotPriceBook, type PriceBook } from "@builderforce/model-catalog";
+import { priceForUsage, snapshotPriceBook, tieredPriceOf, type ModelPrice, type PriceBook } from "@builderforce/model-catalog";
 import { computeCostMillicents } from "@builderforce/spend-contract";
 import type { ModelCompletion, ModelRequest, ModelTransport, ModelUsage, RunMessage } from "@builderforce/agent-run";
 
@@ -59,8 +59,14 @@ export function usageOf(answer: Record<string, unknown>, book: PriceBook): Model
   return { inputTokens, outputTokens, ...(cacheReadTokens > 0 ? { cacheReadTokens } : {}), ...(pricedMc !== undefined ? { pricedMc } : {}) };
 }
 
-/** The release's bundled price book: what `createRelayModelTransport` prices a turn with, for a caller that prices a ceiling from the same book. */
-export const bundledPriceBook = (): PriceBook => snapshotPriceBook();
+/**
+ * The release's bundled price book (what `createRelayModelTransport` prices a turn with) as THE tiered lookup, for a caller
+ * that prices a ceiling from the same book: direct-vendor ids and long-context tiers included, as `priceForUsage` reads them.
+ */
+export function bundledTieredPrices(): { tieredPriceOf(model: string): ModelPrice | undefined } {
+  const book = snapshotPriceBook();
+  return { tieredPriceOf: (model) => tieredPriceOf(book, model) };
+}
 
 export function createRelayModelTransport(deps: RelayModelTransportDeps): ModelTransport {
   const book = deps.book ?? snapshotPriceBook();

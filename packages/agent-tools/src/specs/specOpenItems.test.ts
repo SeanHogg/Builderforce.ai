@@ -200,17 +200,17 @@ describe('the real docs/specs/measure.md', () => {
   const items = parseSpecOpenItems(markdown);
   const byId = new Map(items.map((i) => [i.id, i]));
 
+  // The doc holds open work only: implemented rows (P25-01..13, OUT-01, OUT-02) live in DONE.md
+  // ("Measure implementation evidence"), so the status tables carry just the five open rows.
   it('finds the status table rows (PRD 25, PRD 33, outcome metrics) under unique ids', () => {
-    for (let n = 1; n <= 14; n++) expect(byId.has(`P25-${String(n).padStart(2, '0')}`)).toBe(true);
-    for (const id of ['P33-01', 'P33-02', 'P33-03', 'OUT-01', 'OUT-02', 'OUT-03']) expect(byId.has(id)).toBe(true);
+    for (const id of ['P25-14', 'P33-01', 'P33-02', 'P33-03', 'OUT-03']) expect(byId.has(id)).toBe(true);
     expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
   });
 
   it('reads every row with a known status, and the blocked rows as blocked', () => {
     const rows = items.filter((i) => /^(P25|P33|OUT)-\d\d$/.test(i.id));
-    expect(rows.length).toBe(20);
+    expect(rows.length).toBe(5);
     for (const row of rows) expect(row.status).not.toBe('unknown');
-    expect(byId.get('P25-01')!.status).toBe('complete');
     for (const id of ['P25-14', 'P33-01', 'P33-02', 'P33-03']) expect(byId.get(id)).toMatchObject({ status: 'blocked', blocker: 'operator' });
     expect(byId.get('OUT-03')!.status).toBe('blocked');
     expect(specItemsOwingTickets(rows).map((i) => i.id)).toEqual(

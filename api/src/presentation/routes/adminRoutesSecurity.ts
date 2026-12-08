@@ -62,13 +62,15 @@ export function createAdminSecurityRoutes(): Hono<HonoEnv> {
 
   // POST /api/admin/security/users/:userId/mfa/enable?tenantId=123
   router.post('/security/users/:userId/mfa/enable', async (c) => {
-    const body = await parseBody(c, MfaEnableBody);
+    const { code } = await parseBody(c, MfaEnableBody);
     const target = await resolveTenantMember(c, () =>
-      body.code ? null : c.json({ error: 'code is required' }, 400),
+      code ? null : c.json({ error: 'code is required' }, 400),
     );
     if (target instanceof Response) return target;
+    // The precheck above already answered 400 for a missing code; this narrows it for the compiler.
+    if (!code) return c.json({ error: 'code is required' }, 400);
 
-    const result = await confirmMfaEnable(target.db, c.env, target.userId, body.code);
+    const result = await confirmMfaEnable(target.db, c.env, target.userId, code);
     if (!result.ok) return c.json({ error: result.error }, result.status);
     return c.json({ enabled: true, recoveryCodes: result.recoveryCodes });
   });

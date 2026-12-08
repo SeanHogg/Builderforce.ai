@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BFI_ENGINE_BASE_URL, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
+import { BFI_ENGINE_BASE_URL, localModelFit, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
 import { localTransport } from '../localFirstTransport';
 import { streamChatCompletion } from '../streamChatCompletion';
+import type { BfiBackendAdvisor, BfiPlacement } from './bfiBackendAdvisor';
 import { createBfiEngine, type BfiContextShape, type BfiEngineInstance, type BfiModule } from './bfiEngine';
 import { pageEnginesFetch } from './fetchShim';
 import type { HfModelStore } from './hfModelStore';
@@ -27,7 +28,7 @@ function fakeStore(ready: string[]): Pick<HfModelStore, 'status' | 'open'> & { o
   };
 }
 
-function fakeBfi(chat: BfiEngineInstance['chat'], create?: () => Promise<BfiEngineInstance>) {
+function fakeBfi(chat: BfiEngineInstance['chat'], create?: BfiModule['BfiEngine']['create']) {
   const instance: BfiEngineInstance & { load: ReturnType<typeof vi.fn> } = {
     load: vi.fn(async () => ({ arch: 'qwen3', contextTokens: 8192, vocab: 151669, params: 1.7e9 })),
     chat: vi.fn(chat),
@@ -240,6 +241,44 @@ describe('bfi without WebGPU (the CPU backend)', () => {
     });
     expect((await host.probe())?.models.map((m) => m.model)).toEqual(['bonsai-8b-q1_0']);
     expect((await host.support()).backends?.cpu?.deviceMemoryBytes).toBe(16 * GIB);
+  });
+
+  const gpuOom = 'load_failed: GPU allocation failed: weight upload: Out of Memory';
+
+  it.each([
+    { failure: gpuOom, cpuFits: true, firstStatus: 200, secondStatus: 200 },
+    { failure: gpuOom, cpuFits: false, firstStatus: 503, secondStatus: 503 },
+    { failure: 'load_failed: bad header', cpuFits: true, firstStatus: 503, secondStatus: 200 },
+  ])('handles $failure with CPU fit $cpuFits', async ({ failure, cpuFits, firstStatus, secondStatus }) => {
+    const { instance: cpu } = fakeBfi(streaming);
+    const { instance: gpuEngine } = fakeBfi(streaming);
+    const { module } = fakeBfi(streaming, async (options) => options?.backend === 'cpu' ? cpu : gpuEngine);
+    const dispose = vi.fn();
+    Object.assign(gpuEngine, { dispose });
+    gpuEngine.load.mockRejectedValueOnce(new Error(failure));
+    module.BfiEngine.support = vi.fn(async () => cpuFits ? { ...gpu, backends: cpuOnly(16 * GIB).backends } : gpu);
+    const observe = vi.fn<BfiPlacement['observe']>((chunks) => chunks);
+    const advisor: BfiBackendAdvisor = { place: async (row, device) => ({ fit: localModelFit(row, device), observe }) };
+    const engine = createBfiEngine({ loadBfi: async () => module, store: fakeStore([`local/bfi/${BONSAI}`]), advisor });
+    const fetchFn = pageEnginesFetch([engine]);
+    const body = post({ model: BONSAI, messages: [], stream: true });
+
+    const first = await fetchFn(CHAT_URL, body);
+    expect(first.status).toBe(firstStatus);
+    expect(await first.text()).toContain(firstStatus === 200 ? '"content":"Hel"' : failure);
+    expect(observe).not.toHaveBeenCalled();
+
+    const second = await fetchFn(CHAT_URL, body);
+    expect(second.status).toBe(secondStatus);
+    expect(await second.text()).toContain(secondStatus === 200 ? '"content":"Hel"' : 'model_unfit');
+    const fellBack = firstStatus === 200;
+    expect(cpu.chat).toHaveBeenCalledTimes(fellBack ? 2 : 0);
+    expect(cpu.load).toHaveBeenCalledTimes(fellBack ? 1 : 0);
+    expect(gpuEngine.load).toHaveBeenCalledTimes(failure === gpuOom ? 1 : 2);
+    expect(dispose).toHaveBeenCalledTimes(failure === gpuOom ? 1 : 0);
+    expect(vi.mocked(module.BfiEngine.create).mock.calls).toEqual(
+      fellBack ? [[{ backend: 'webgpu' }], [{ backend: 'cpu' }]] : [[{ backend: 'webgpu' }]],
+    );
   });
 
   it('maps cpu_memory_exceeded to a 503 the failover routes around', async () => {

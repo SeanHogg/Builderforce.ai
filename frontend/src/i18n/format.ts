@@ -58,8 +58,8 @@ export interface Formatter {
   /** Minor-unit-aware currency — pass MAJOR units (dollars, not cents). */
   currency(value: number | null | undefined, currency?: string, options?: Intl.NumberFormatOptions): string;
   /**
-   * A money figure for a dashboard: no trailing `.00` on a whole amount, at most
-   * two decimals otherwise. The shape a dozen hand-rolled template-literal dollar
+   * A money figure for a dashboard: no trailing `.00` on a whole amount, the currency's
+   * own decimals otherwise (`$29`, `$19.50` — never `$19.5`). The shape a dozen hand-rolled template-literal dollar
    * helpers were each reaching for, stated once.
    */
   money(value: number | null | undefined, currency?: string): string;
@@ -227,7 +227,7 @@ export function formatterFor(locale: Locale = DEFAULT_LOCALE): Formatter {
       return options ? numberWith(locale, options).format(value) : s.number.format(value);
     },
     currency: (value, currency = 'USD', options) => formatMoney(value, currency, locale, options),
-    money: (value, currency = 'USD') => formatMoney(value, currency, locale, { minimumFractionDigits: 0, maximumFractionDigits: 2 }),
+    money: (value, currency = 'USD') => formatMoney(value, currency, locale, { trailingZeroDisplay: 'stripIfInteger' }),
     compact: (value) => formatCompact(value, locale),
     percent: (value, fractionDigits = 0) => {
       if (value === null || value === undefined || !Number.isFinite(value)) return EMPTY_VALUE;

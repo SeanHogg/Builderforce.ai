@@ -1,7 +1,7 @@
 ---
 title: Builderforce vs LinkedIn Recruiter: A 2026 Cost and Capability Breakdown
 date: 2026-05-25
-description: LinkedIn Recruiter Corporate starts at ~$1,080/month per seat. Builderforce Pro is a flat monthly plan; the pricing page carries current figures. Here's what each gets you in 2026 — and where each one wins.
+description: LinkedIn Recruiter Corporate is billed per seat. Builderforce Pro is a flat monthly plan; the pricing page carries current figures. Here's what each gets you in 2026 — and where each one wins.
 tags: [comparison, recruiting, hiring, for-recruiters, linkedin-recruiter-vs, builderforce-vs-linkedin]
 author: Sean Hogg
 ---

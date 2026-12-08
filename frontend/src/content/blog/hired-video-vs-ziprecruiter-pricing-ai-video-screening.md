@@ -1,7 +1,7 @@
 ---
 title: Builderforce vs ZipRecruiter: Pricing, AI Matching, and Video Screening Compared
 date: 2026-05-25
-description: ZipRecruiter Standard starts at ~$299/mo per job slot. Builderforce Pro is a flat monthly plan rather than a per-slot price; the pricing page carries current figures. Here's the workflow-level comparison.
+description: ZipRecruiter Standard is billed per job slot. Builderforce Pro is a flat monthly plan rather than a per-slot price; the pricing page carries current figures. Here's the workflow-level comparison.
 tags: [comparison, recruiting, hiring, for-recruiters, ai-matching, video-screening]
 author: Sean Hogg
 ---

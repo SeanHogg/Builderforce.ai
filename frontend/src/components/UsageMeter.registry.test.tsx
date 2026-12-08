@@ -34,9 +34,11 @@ describe('UsageMeter renders from the meter registry', () => {
     expect(bytes.container.textContent).toContain('2 GB');
     bytes.unmount();
 
-    // The same magnitude on a count meter must NOT read as bytes, whatever its wire unit.
+    // The same magnitude on a count meter must NOT read as bytes, whatever its wire unit: it is
+    // the locale's compact count (this file renders as `de`), never a hand-built "2000M".
     const count = render(<ConsumptionMeterCard usageOnly meter={meter('cloud_runs', 'runs', { used: 2_000_000_000 })} isFree />);
-    expect(count.container.textContent).toContain('2000M');
+    expect(count.container.textContent).toMatch(/2\sMrd\./);
+    expect(count.container.textContent).not.toContain('2000M');
     expect(count.container.textContent).not.toContain('GB');
   });
 });

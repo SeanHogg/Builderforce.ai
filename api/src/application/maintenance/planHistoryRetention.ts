@@ -65,7 +65,7 @@ export async function tenantsByHistoryWindow(
   // Every tenant must be covered (one missed here keeps its history forever), so the read is
   // keyset-paged by id: bounded statements, identical coverage.
   const rows = await readAllKeysetPages(
-    (after, limit) => db
+    (after: number | undefined, limit: number) => db
       .select({ id: tenants.id, plan: tenants.plan, billingStatus: tenants.billingStatus, trialEndsAt: tenants.trialEndsAt, limitsEffectiveFrom: tenants.limitsEffectiveFrom, planChangeNotifiedAt: tenants.planChangeNotifiedAt, createdAt: tenants.createdAt })
       .from(tenants)
       .where(after === undefined ? undefined : gt(tenants.id, after))

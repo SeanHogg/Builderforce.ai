@@ -56,7 +56,7 @@ describe('no second definition of "a public agent"', () => {
     'application/workforce/agentDirectory.ts',
     'presentation/routes/ideRoutes.ts',
     'application/marketplace/agentCommerce.ts',
-    'application/llm/builtinMcpService.ts',
+    'application/llm/builtin/cloudAgentsTools.ts',
   ];
 
   it.each(FILES)('%s reads published agents through publicAgentScope', (relative) => {

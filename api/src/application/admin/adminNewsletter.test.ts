@@ -48,7 +48,7 @@ describe('listNewsletterTemplates / listNewsletterEvents', () => {
   });
 
   it('maps event timestamps to ISO', async () => {
-    const db = fakeDb([[{ id: 3, eventType: 'opened', createdAt: T }, { id: 4, eventType: 'opened', createdAt: null }]]);
+    const db = fakeDb([[{ id: 3, eventType: 'email_opened', createdAt: T }, { id: 4, eventType: 'email_opened', createdAt: null }]]);
     const events = await listNewsletterEvents(db as never, 10);
     expect(events.map((e) => e.createdAt)).toEqual([ISO, null]);
   });
@@ -98,15 +98,15 @@ describe('patchNewsletterTemplate', () => {
 describe('recordNewsletterEvent', () => {
   it('is false and writes nothing for an unknown subscriber', async () => {
     const db = fakeDb([[]]);
-    expect(await recordNewsletterEvent(db as never, { email: 'x@y.z', eventType: 'opened' })).toBe(false);
+    expect(await recordNewsletterEvent(db as never, { email: 'x@y.z', eventType: 'email_opened' })).toBe(false);
     expect(db.calls).toHaveLength(1);
   });
 
   it('records the event without touching the subscriber for a non-send event', async () => {
     const db = fakeDb([[{ id: 8 }], []]);
-    expect(await recordNewsletterEvent(db as never, { email: 'x@y.z', eventType: 'opened', templateId: 3 })).toBe(true);
+    expect(await recordNewsletterEvent(db as never, { email: 'x@y.z', eventType: 'email_opened', templateId: 3 })).toBe(true);
     expect(db.calls.map((c) => c.kind)).toEqual(['select', 'insert']);
-    expect(db.calls[1]?.payload).toMatchObject({ subscriberId: 8, templateId: 3, eventType: 'opened', metadata: null });
+    expect(db.calls[1]?.payload).toMatchObject({ subscriberId: 8, templateId: 3, eventType: 'email_opened', metadata: null });
   });
 
   it('stamps the subscriber last-communication when a template was sent', async () => {

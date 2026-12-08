@@ -8,7 +8,6 @@ presentation/middleware/serviceTokenAuth.ts
 presentation/middleware/superAdminMiddleware.ts
 presentation/middleware/webAuthMiddleware.ts
 presentation/routes/activityRoutes.ts
-presentation/routes/adminRoutes.ts
 presentation/routes/agentHostRoutes.ts
 presentation/routes/agentRuntimeRoutes.ts
 presentation/routes/agileRoutes.ts

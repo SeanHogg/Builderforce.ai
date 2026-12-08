@@ -20,9 +20,12 @@ export interface TurnTokens {
   outputTokens?: number;
 }
 
-/** A price book as pricing reads it: USD per TOKEN (the model catalog's unit); structural, so this package imports no catalog. */
+/**
+ * A price book as pricing reads it: USD per TOKEN (the model catalog's unit), through the catalog's TIERED lookup
+ * (`tieredPriceOf`: direct-vendor ids and long-context tiers resolved); structural, so this package imports no catalog.
+ */
 export interface PriceLookup {
-  priceOf(model: string): { input: number; output: number; priceTiers?: readonly { input: number; output: number }[] | undefined } | undefined;
+  tieredPriceOf(model: string): { input: number; output: number; priceTiers?: readonly { input: number; output: number }[] | undefined } | undefined;
 }
 
 /** The most expensive allowed model's price, USD per token. */
@@ -40,7 +43,7 @@ export function ceilingRate(models: readonly string[] | undefined, book: PriceLo
   if (!models || models.length === 0 || !book) return undefined;
   let best: CeilingRate | undefined;
   for (const model of models) {
-    const price = book.priceOf(model);
+    const price = book.tieredPriceOf(model);
     if (!price || !(price.input >= 0) || !(price.output >= 0)) continue;
     // A long-context request bills the WHOLE call at a tier's rates, so the ceiling is the dearest of the flat rate and every tier.
     for (const rate of [price, ...(price.priceTiers ?? [])]) {

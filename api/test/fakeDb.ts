@@ -17,7 +17,7 @@
  */
 
 export interface FakeDbCall {
-  /** `select` | `insert` | `update` | `delete` */
+  /** `select` | `selectDistinct` | `insert` | `update` | `delete` */
   kind: string;
   /** Arguments the statement head was called with. */
   args: unknown[];
@@ -33,6 +33,7 @@ export interface FakeDbCall {
 
 export interface FakeDb {
   select: (...args: unknown[]) => unknown;
+  selectDistinct: (...args: unknown[]) => unknown;
   insert: (...args: unknown[]) => unknown;
   update: (...args: unknown[]) => unknown;
   delete: (...args: unknown[]) => unknown;
@@ -118,6 +119,7 @@ export function fakeDb(results: Array<unknown[] | Error> = []): FakeDb {
 
   const db: FakeDb = {
     select: head('select'),
+    selectDistinct: head('selectDistinct'),
     insert: head('insert'),
     update: head('update'),
     delete: head('delete'),

@@ -4,6 +4,7 @@ import React from 'react';
 import { DEFAULT_TOOL_FAILURE_STREAK } from '@builderforce/agent-loop';
 import { unansweredTurnIndex, useBrainConversation } from './useBrainConversation';
 import { resetBrainRunStore } from './brainRunStore';
+import { composerCommandMetadata } from './composerCommandRows';
 import { streamChatCompletion, type StreamChatResult } from './streamChatCompletion';
 import { BrainProvider, type BrainConfig, type BrainPersistenceAdapter } from './config';
 
@@ -656,6 +657,34 @@ describe('parallel chats on one hook instance (a panel that walks between chats)
     await new Promise((r) => setTimeout(r, 20));
     expect(mockStream).toHaveBeenCalledTimes(1);
     expect(persistence.markChatRead).not.toHaveBeenCalledWith(1, expect.anything());
+  });
+
+  it('skips auto-reply when /scan is the trailing row', async () => {
+    vi.mocked(persistence.getMessages).mockResolvedValue([
+      { id: 1, role: 'user', content: 'review the runtime', metadata: null, seq: 1, createdAt: '' },
+      { id: 2, role: 'user', content: '/scan', metadata: composerCommandMetadata({ kind: 'input', jobId: 'scan-1' }), seq: 2, createdAt: '' },
+    ]);
+    mockStream.mockResolvedValue(result({ text: 'unexpected reply' }));
+    const { result: hook } = renderHook(
+      () => useBrainConversation({ entryPoint: 'vscode', chatId: 6, toolSpecs: [], runTool: vi.fn() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(hook.current.messages.map((m) => m.content)).toEqual(['review the runtime', '/scan']));
+    expect(hook.current.sending).toBe(false);
+    expect(mockStream).not.toHaveBeenCalled();
+  });
+
+  it('answers a plain trailing user row when the chat loads', async () => {
+    vi.mocked(persistence.getMessages).mockResolvedValue([
+      { id: 1, role: 'user', content: 'review the runtime', metadata: null, seq: 1, createdAt: '' },
+    ]);
+    mockStream.mockResolvedValue(result({ text: 'runtime reviewed' }));
+    const { result: hook } = renderHook(
+      () => useBrainConversation({ entryPoint: 'vscode', chatId: 6, toolSpecs: [], runTool: vi.fn() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(hook.current.messages.map((m) => m.content)).toEqual(['review the runtime', 'runtime reviewed']));
+    expect(mockStream).toHaveBeenCalledTimes(1);
   });
 
   it('does not auto-reply to a trailing MID-TURN user row (a steer already delivered to a run)', async () => {

@@ -42,7 +42,7 @@ import { reportedFallback } from '../../application/observability/caughtErrorRep
 import { createAlarmCursor } from './alarmCursor';
 import { RunConcludedCheck } from './cloudRunConcluded';
 import { sandboxRunOf, type Cursor, type StartBody } from './cloudRunnerCursor';
-import { runPrepTick } from './cloudRunnerPrep';
+import { runPrepTick, type ExecutionStamp } from './cloudRunnerPrep';
 import { reportFailureAs } from './reportedFailure';
 
 export class CloudRunnerDO implements DurableObject {
@@ -162,11 +162,11 @@ export class CloudRunnerDO implements DurableObject {
   /** A best-effort write onto this run's execution row: a failure is reported, never thrown. */
   private async patchExecution(
     run: { executionId: number; tenantId: number },
-    set: Partial<typeof executions.$inferInsert>,
+    set: ExecutionStamp,
     operation: string,
     logMessage: string,
   ): Promise<void> {
-    await this.db.update(executions).set(set)
+    await this.db.update(executions).set({ payload: set.payload, updatedAt: set.updatedAt })
       .where(and(eq(executions.id, run.executionId), eq(executions.tenantId, run.tenantId)))
       .catch((error) => this.reportError(error, { operation, context: { logMessage, details: { executionId: run.executionId } } }));
   }

@@ -15,10 +15,11 @@
  * Three facts are read, from the two modules that declare them:
  *   • `llmProviderCatalog.ts` → `PROVIDER_VENDOR_MAP` + the OAuth aliases in
  *     `byoVendorIdFor` — the vendor→provider inverse, exactly `providerForVendor`.
- *   • `vendors/registry.ts`   → `VENDOR_PREFIXES` — which explicit `<vendor>/` routing
+ *   • `vendors/registry/lookups.ts` → `VENDOR_PREFIXES` — which explicit `<vendor>/` routing
  *     prefixes exist, so `googleai/…` / `openai-codex/…` / `xai-oauth/…` are matched
  *     without hand-listing them.
- *   • `vendors/*.ts`          → each single-vendor module's `CATALOG`, for the BARE
+ *   • `vendors/*.ts`          → each single-vendor module's `CATALOG` (or its
+ *     `vendors/<module>/catalog.ts`), for the BARE
  *     model ids that carry no prefix at all (`claude-…`, `gemini-…`).
  *
  * ── WHAT IS DELIBERATELY *NOT* MATCHED ─────────────────────────────────────────
@@ -28,7 +29,7 @@
  * `VENDOR_PREFIXES`). Attributing one to the tenant would zero spend we really funded,
  * which is the one error this whole path must not make.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blockAfter } from './tsSource.mjs';
@@ -71,7 +72,7 @@ function loadProviderByVendor() {
  * instead, since its members are not literals in that array.
  */
 function loadStandalonePrefixes(providerByVendor) {
-  const block = blockAfter(read(resolve(VENDORS_DIR, 'registry.ts')), /const VENDOR_PREFIXES[^=]*=\s*/, '[', ']', 'VENDOR_PREFIXES');
+  const block = blockAfter(read(resolve(VENDORS_DIR, 'registry', 'lookups.ts')), /const VENDOR_PREFIXES[^=]*=\s*/, '[', ']', 'VENDOR_PREFIXES');
   const prefixes = [];
   for (const [, prefix, vendorId] of block.matchAll(/\{\s*prefix:\s*'([^']+)'\s*,\s*vendor:\s*'([^']+)'\s*\}/g)) {
     const provider = providerByVendor.get(vendorId);
@@ -114,9 +115,12 @@ function loadModelFamilies(providerByVendor) {
     // fell into Ollama's `gpt-` family and platform spend was attributed to a tenant.
     const provider = vendors.size === 1 ? providerByVendor.get([...vendors][0]) : UNOWNED;
 
+    // A module may keep its catalog beside it (`anthropic.ts` imports `./anthropic/catalog`).
+    const besideCatalog = resolve(VENDORS_DIR, name.slice(0, -'.ts'.length), 'catalog.ts');
+    const catalogSource = existsSync(besideCatalog) ? read(besideCatalog) : source;
     let catalog;
     try {
-      catalog = blockAfter(source, /const CATALOG[^=]*=\s*/, '[', ']', name);
+      catalog = blockAfter(catalogSource, /const CATALOG[^=]*=\s*/, '[', ']', name);
     } catch { continue; } // a vendor module with no literal catalog contributes nothing
     for (const [, modelId] of catalog.matchAll(/\bid:\s*'([^']+)'/g)) {
       // `claude-sonnet-5` → `claude-`. Ids that are not a plain lowercase family stem

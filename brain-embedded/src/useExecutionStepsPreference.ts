@@ -50,7 +50,7 @@ export function readStoredExecutionSteps(storage: Pick<Storage, 'getItem'> | nul
     const raw = storage?.getItem(EXECUTION_STEPS_STORAGE_KEY);
     return raw === 'true' ? true : raw === 'false' ? false : undefined;
   } catch (error) {
-    console.warn(`BuilderForce execution-steps preference: the stored choice could not be read (${errorMessage(error)})`);
+    reportPreferenceFailure('the stored choice could not be read', error);
     return undefined;
   }
 }
@@ -60,6 +60,14 @@ export function writeStoredExecutionSteps(storage: Pick<Storage, 'setItem'> | nu
   try {
     storage?.setItem(EXECUTION_STEPS_STORAGE_KEY, String(show));
   } catch (error) {
-    console.warn(`BuilderForce execution-steps preference: the choice could not be saved (${errorMessage(error)})`);
+    reportPreferenceFailure('the choice could not be saved', error);
   }
+}
+
+/**
+ * Where the preference store's NON-fatal failures go: an unreadable or full store only costs the persistence, which is
+ * exactly why the reason must not vanish. One line per failure - the same shape as `pageEngines/engineFailure.ts`.
+ */
+function reportPreferenceFailure(what: string, error: unknown): void {
+  console.warn(`BuilderForce execution-steps preference: ${what} (${errorMessage(error)})`);
 }

@@ -7,7 +7,7 @@
  *  - governance: a gate that blocks a call is reported to the host (its Shield) as well as to the world.
  * Kept off the package root so a non-browser consumer never loads IndexedDB code.
  */
-import { bundledPriceBook, createRelayModelTransport, type EnvironmentToolPort } from "@builderforce/agent-env";
+import { bundledTieredPrices, createRelayModelTransport, type EnvironmentToolPort } from "@builderforce/agent-env";
 import { declaresAgents, readWorkforce, type WorkforceAgent, type WorkforceManifest, type WorkforceOrg } from "./org.js";
 import type { SourceFetch } from "./intel.js";
 import { sourceFetchOf, type SourceRead } from "./sourceHosts.js";
@@ -177,7 +177,7 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost): Promise
     org,
     model: createRelayModelTransport({ complete: relayCompletion(host.relay, ai) }),
     // An unpriced turn counts at the dearest model the manifest's `ai` resource allows (the relay's own price book).
-    priceBook: bundledPriceBook(),
+    priceBook: bundledTieredPrices(),
     allowedModels: () => ai.models,
     environment: (agent) => host.environmentPort(agent),
     instructions: (agent) => briefOf(host, agent),

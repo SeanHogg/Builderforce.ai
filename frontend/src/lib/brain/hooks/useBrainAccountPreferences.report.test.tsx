@@ -14,8 +14,9 @@ import { useBrainAccountPreferences } from './useBrainAccountPreferences';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-let api: ReturnType<typeof useBrainAccountPreferences>;
-function Probe() { api = useBrainAccountPreferences(); return null; }
+// The hook's latest value, kept in a holder: a render may not reassign a module binding (react-hooks/globals).
+const seen: { api: ReturnType<typeof useBrainAccountPreferences> | null } = { api: null };
+function Probe() { seen.api = useBrainAccountPreferences(); return null; }
 
 let root: Root;
 beforeEach(() => {
@@ -35,7 +36,7 @@ describe('regression: the account preference reads and writes report their failu
     get.mockReset().mockRejectedValue(failure);
     await act(async () => { root.render(<Probe />); await vi.advanceTimersByTimeAsync(400); });
     expect(recorded).toHaveBeenCalledWith(failure);
-    expect(api.effort).toBe('balanced');
+    expect(seen.api!.effort).toBe('balanced');
   });
 
   it('a failed save is reported', async () => {
@@ -43,7 +44,7 @@ describe('regression: the account preference reads and writes report their failu
     get.mockReset().mockResolvedValue({ preferences: { effort: 'balanced', thinking: false, webBrowsing: false, modelSelection: { mode: 'auto' }, responseInstructions: '' } });
     update.mockRejectedValue(failure);
     await act(async () => { root.render(<Probe />); await vi.advanceTimersByTimeAsync(400); });
-    await act(async () => { api.setEffort('thorough'); });
+    await act(async () => { seen.api!.setEffort('thorough'); });
     await act(async () => { await vi.advanceTimersByTimeAsync(400); });
     expect(recorded).toHaveBeenCalledWith(failure);
   });

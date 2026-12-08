@@ -7,7 +7,7 @@
 import type { Context } from 'hono';
 import type { HonoEnv } from '../../env';
 import { requestDb } from '../../application/shared/dbHandle';
-import { writeAdminAudit, type AdminAuditOpts } from '../../infrastructure/audit/adminAudit';
+import { recordAdminAudit, type AdminAuditOpts } from '../../application/admin/adminAuditTrail';
 import { getClientIp } from '../middleware/requestClaims';
 
 /** The authenticated superadmin's user id. */
@@ -21,7 +21,7 @@ export function auditAdmin(
   event: string,
   opts: AdminAuditOpts = {},
 ): Promise<void> {
-  return writeAdminAudit(requestDb(c), event, adminActorId(c), { ipAddress: getClientIp(c), ...opts });
+  return recordAdminAudit(requestDb(c), event, adminActorId(c), { ipAddress: getClientIp(c), ...opts });
 }
 
 /** Like {@link auditAdmin} but records NO caller IP — for the audit rows that never carried one. */
@@ -30,5 +30,5 @@ export function auditAdminNoIp(
   event: string,
   opts: AdminAuditOpts = {},
 ): Promise<void> {
-  return writeAdminAudit(requestDb(c), event, adminActorId(c), opts);
+  return recordAdminAudit(requestDb(c), event, adminActorId(c), opts);
 }

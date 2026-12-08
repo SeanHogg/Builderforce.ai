@@ -36,6 +36,7 @@ import {
   formatLocalModelRef,
   localCatalogFor,
   localCatalogModel,
+  localModelFit,
   type LocalBackend,
   type LocalCatalogModel,
   type LocalDeviceSupport,
@@ -44,7 +45,7 @@ import { createBfiBackendAdvisor, type BfiBackendAdvisor } from './bfiBackendAdv
 import { bfiChunks, type BfiCrashes } from './bfiChunks';
 import { kvCompatibilityOf, planBfiLoad, type BfiLoadOptions } from './bfiKvPlan';
 import { predictedContext } from './bfiContext';
-import { bfiError, crashError } from './bfiErrors';
+import { bfiError, crashError, isGpuLoadOutOfMemory } from './bfiErrors';
 import { cancellable, releasing } from './bfiStreams';
 import { BFI_UNSUPPORTED, anyBfiModelDownloaded, bfiSupportWithoutWasm, restrictBackends } from './bfiSupport';
 import { catalogProbe } from './catalogProbe';
@@ -176,6 +177,8 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
   const queue = createEngineQueue();
   // What each load actually allocated — the probe's answer once a model has been loaded.
   const served = new Map<string, number>();
+  // GPU weight allocation refusals last only as long as this engine instance.
+  const gpuRefused = new Set<string>();
 
   /** A trap: drop every cached piece (the module, the engines, the probe), end what is
    *  streaming, and tell the host — which replaces this worker. */
@@ -201,20 +204,29 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
     return true;
   };
 
-  /** The GPU went away under an engine (`webgpu_unavailable:` — a lost device): drop
-   *  that engine and re-probe, so the next turn fits against what the device record
-   *  says NOW (a native lost device reads unsupported, and the turn runs on the CPU). */
-  const gpuGone = (error: unknown): void => {
-    if (!errorMessage(error).startsWith('webgpu_unavailable')) return;
+  const dropGpuEngine = (): void => {
     const gpu = engines.get('webgpu');
     engines.delete('webgpu');
     if (resident?.backend === 'webgpu') resident = undefined;
     try {
-      gpu?.dispose?.();
+      if (gpu?.dispose) gpu.dispose();
+      else gpu?.unload();
     } catch (e) {
       reportPageEngineFailure('bfi', 'unload', e);
     }
     prober.invalidate();
+  };
+
+  const mapError = (e: unknown): unknown => {
+    if (trapped(e)) return crashError(e);
+    // Re-probe a lost device against the current device record.
+    if (errorMessage(e).startsWith('webgpu_unavailable')) dropGpuEngine();
+    return bfiError(e);
+  };
+
+  const toEngineError = (e: unknown): PageEngineError => {
+    const mapped = mapError(e);
+    return mapped instanceof PageEngineError ? mapped : new PageEngineError(503, 'bfi_engine_unavailable', errorMessage(e));
   };
 
   // The wasm reports the RAM it can read (`navigator.deviceMemory`) and otherwise plans
@@ -319,30 +331,37 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
     if (signal?.aborted) throw abortReason(signal);
     // The SAME fit the probe reported decides where the model fits; where it fits on both
     // backends the adaptive controller's plan picks (`bfiBackendAdvisor.ts`).
-    const device = await servable();
-    const { fit, observe } = await advisor.place(row, device, body, async (backend) =>
-      predictedContext((await bfi()).BfiEngine, row, device, backend),
-    );
-    if (!fit.fits) throw new PageEngineError(503, 'model_unfit', fit.reason);
+    const all = await servable();
     // Held from the load through the last chunk (`engineQueue.ts`): a turn arriving
     // while another loads or streams waits for it — never aborting the running answer.
     const release = await queue.acquire(signal);
-    let live: BfiEngineInstance;
     try {
-      live = await residentEngine(row, fit.backend, device);
+      // Read refusals after acquiring the queue so waiting turns see the preceding load's result.
+      const device = gpuRefused.has(row.ref) ? restrictBackends(all, ['cpu']) : all;
+      const { fit, observe } = await advisor.place(row, device, body, async (backend) =>
+        predictedContext((await bfi()).BfiEngine, row, device, backend),
+      );
+      if (!fit.fits) throw new PageEngineError(503, 'model_unfit', fit.reason);
+
+      let usedCpuFallback = false;
+      const live = await residentEngine(row, fit.backend, device).catch(async (e: unknown) => {
+        if (fit.backend !== 'webgpu' || !isGpuLoadOutOfMemory(e)) throw toEngineError(e);
+
+        gpuRefused.add(row.ref);
+        dropGpuEngine();
+        const cpu = restrictBackends(device, ['cpu']);
+        if (!localModelFit(row, cpu).fits) throw toEngineError(e);
+
+        reportPageEngineFailure('bfi', 'load', e);
+        usedCpuFallback = true;
+        return residentEngine(row, 'cpu', cpu).catch((retry: unknown) => { throw toEngineError(retry); });
+      });
+      const chunks = bfiChunks(live, JSON.stringify({ ...body, stream: true }), signal, mapError, crashes);
+      return releasing(usedCpuFallback ? chunks : observe(chunks), release);
     } catch (e) {
       release();
-      if (trapped(e)) throw crashError(e);
-      gpuGone(e);
-      const mapped = bfiError(e);
-      throw mapped instanceof PageEngineError ? mapped : new PageEngineError(503, 'bfi_engine_unavailable', errorMessage(e));
+      throw e;
     }
-    const mapError = (e: unknown): unknown => {
-      if (trapped(e)) return crashError(e);
-      gpuGone(e);
-      return bfiError(e);
-    };
-    return releasing(observe(bfiChunks(live, JSON.stringify({ ...body, stream: true }), signal, mapError, crashes)), release);
   }
 
   return { runtime: 'bfi', baseUrl: BFI_ENGINE_BASE_URL, ...prober, support, chatCompletions };

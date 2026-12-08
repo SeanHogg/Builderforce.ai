@@ -44,9 +44,14 @@ export async function stopBeforeStart(runKey: RunKey, chatId: RunKey, persistenc
     return row;
   } catch (error) {
     // Best-effort (the run did not start either way), but the reason is reported, not swallowed.
-    console.warn(`BuilderForce run store: the stopped-before-start row was not saved (${errorMessage(error)})`);
+    reportStoppedRowFailure(error);
     return undefined;
   }
+}
+
+/** Where the stopped-before-start row's failed save goes: one line, in the shape of `pageEngines/engineFailure.ts`. */
+function reportStoppedRowFailure(error: unknown): void {
+  console.warn(`BuilderForce run store: the stopped-before-start row was not saved (${errorMessage(error)})`);
 }
 
 /**

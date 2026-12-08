@@ -13,8 +13,9 @@ import { useBrainAccountPreferences } from './useBrainAccountPreferences';
 
 const stored = { effort: 'balanced', thinking: false, webBrowsing: false, modelSelection: { mode: 'auto' }, responseInstructions: '', cloudOrder: 'inferred' };
 
-let api: ReturnType<typeof useBrainAccountPreferences>;
-function Probe() { api = useBrainAccountPreferences(); return null; }
+// The hook's latest value, kept in a holder: a render may not reassign a module binding (react-hooks/globals).
+const seen: { api: ReturnType<typeof useBrainAccountPreferences> | null } = { api: null };
+function Probe() { seen.api = useBrainAccountPreferences(); return null; }
 
 let root: Root;
 beforeEach(() => {
@@ -30,24 +31,24 @@ afterEach(() => { act(() => root.unmount()); vi.useRealTimers(); });
 describe('regression: "Show execution steps" on the account Brain preferences (PRD 51 D1)', () => {
   it('defaults ON for an account that never chose, and sends nothing on load', async () => {
     await act(async () => { root.render(<Probe />); await vi.advanceTimersByTimeAsync(400); });
-    expect(api.showExecutionSteps).toBe(true);
+    expect(seen.api!.showExecutionSteps).toBe(true);
     expect(update).not.toHaveBeenCalled();
   });
 
   it('reads a stored OFF', async () => {
     get.mockResolvedValue({ preferences: { ...stored, showExecutionSteps: false } });
     await act(async () => { root.render(<Probe />); await vi.advanceTimersByTimeAsync(400); });
-    expect(api.showExecutionSteps).toBe(false);
+    expect(seen.api!.showExecutionSteps).toBe(false);
     expect(update).not.toHaveBeenCalled();
   });
 
   it('sends ONLY the steps key when it is changed (a partial save), and again when it is turned back on', async () => {
     await act(async () => { root.render(<Probe />); await vi.advanceTimersByTimeAsync(400); });
-    await act(async () => { api.setShowExecutionSteps(false); });
+    await act(async () => { seen.api!.setShowExecutionSteps(false); });
     await act(async () => { await vi.advanceTimersByTimeAsync(400); });
     expect(update).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenLastCalledWith({ showExecutionSteps: false });
-    await act(async () => { api.setShowExecutionSteps(true); });
+    await act(async () => { seen.api!.setShowExecutionSteps(true); });
     await act(async () => { await vi.advanceTimersByTimeAsync(400); });
     expect(update).toHaveBeenLastCalledWith({ showExecutionSteps: true });
   });

@@ -56,7 +56,8 @@ describe('regression: manager.policy reports a failed best-effort read and keeps
     const reported = errorSpy.mock.calls
       .filter((c) => c[0] === '[caught-error]')
       .map((c) => (c[1] as { source: string; operation: string }));
-    expect(reported.every((r) => r.source === 'application/llm/builtinMcpService.ts')).toBe(true);
+    // The tool body lives in builtin/managerTools.ts (split out of builtinMcpService.ts).
+    expect(reported.every((r) => r.source === 'application/llm/builtin/managerTools.ts')).toBe(true);
     expect(reported.map((r) => r.operation).sort()).toEqual([
       'managerStateConfig', 'managerStateDirectives', 'managerStateTokenAvailability',
     ]);

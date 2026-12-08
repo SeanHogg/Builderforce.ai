@@ -4,7 +4,7 @@ import {
   createComposerCommandRegistry,
   describeComposerProblem,
   parseComposerInput
-} from "./chunk-FCDCJ5WJ.mjs";
+} from "./chunk-QNSHRHXW.mjs";
 export {
   HELP_COMMAND_ID,
   composerCommandName,

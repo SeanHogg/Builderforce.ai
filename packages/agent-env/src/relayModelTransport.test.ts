@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { priceBookFromPrices } from "@builderforce/model-catalog";
-import { createRelayModelTransport, toWireBody, usageOf } from "./relayModelTransport.js";
+import { bundledTieredPrices, createRelayModelTransport, toWireBody, usageOf } from "./relayModelTransport.js";
 
 const book = priceBookFromPrices([["acme/model", { input: 0.000001, output: 0.000002 }]]);
 
@@ -67,5 +67,17 @@ describe("createRelayModelTransport", () => {
 
   it("names a model only when the policy pinned one", () => {
     expect(toWireBody({ messages: [], model: "acme/model", toolChoice: "required" })).toEqual({ messages: [], model: "acme/model", stream: false });
+  });
+});
+
+describe("bundledTieredPrices", () => {
+  it("regression: the bundled lookup carries a model's long-context tiers, which the book's flat price does not", () => {
+    const price = bundledTieredPrices().tieredPriceOf("anthropic/claude-sonnet-4.5");
+    expect(price?.input).toBeGreaterThan(0);
+    expect(price?.priceTiers?.[0]?.aboveInputTokens).toBe(200_000);
+  });
+
+  it("an unknown model is unpriced, never free", () => {
+    expect(bundledTieredPrices().tieredPriceOf("nobody/no-such-model")).toBeUndefined();
   });
 });

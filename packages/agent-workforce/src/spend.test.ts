@@ -11,7 +11,7 @@ import { createSpend, DAILY_BUDGET_REACHED, DAILY_BUDGET_REACHED_ESTIMATED } fro
 const agent = { id: "writer", role: "writer" } as WorkforceAgent;
 /** USD per TOKEN, as the model catalog quotes it. */
 const book: PriceLookup = {
-  priceOf: (model) => ({ cheap: { input: 1e-6, output: 2e-6 }, dear: { input: 1e-5, output: 3e-5 } })[model as "cheap" | "dear"],
+  tieredPriceOf: (model) => ({ cheap: { input: 1e-6, output: 2e-6 }, dear: { input: 1e-5, output: 3e-5 } })[model as "cheap" | "dear"],
 };
 
 function setup(options: { usdPerDay?: number; priceBook?: PriceLookup; models?: readonly string[] } = {}) {
@@ -30,11 +30,11 @@ describe("ceilingRate", () => {
 
   it("regression: a tiered long-context model's ceiling is its dearest tier, not its flat rate", () => {
     const tiered: PriceLookup = {
-      priceOf: (model) => (model === "long" ? { input: 1e-6, output: 2e-6, priceTiers: [{ aboveInputTokens: 200_000, input: 4e-6, output: 1.5e-5 }] } : undefined),
+      tieredPriceOf: (model) => (model === "long" ? { input: 1e-6, output: 2e-6, priceTiers: [{ aboveInputTokens: 200_000, input: 4e-6, output: 1.5e-5 }] } : undefined),
     };
     expect(ceilingRate(["long"], tiered)).toEqual({ input: 4e-6, output: 1.5e-5 });
     // A flat model dearer than the tiered model's flat rate but cheaper than its tier does not win.
-    const mixed: PriceLookup = { priceOf: (model) => (model === "flat" ? { input: 3e-6, output: 5e-6 } : tiered.priceOf(model)) };
+    const mixed: PriceLookup = { tieredPriceOf: (model) => (model === "flat" ? { input: 3e-6, output: 5e-6 } : tiered.tieredPriceOf(model)) };
     expect(ceilingRate(["flat", "long"], mixed)).toEqual({ input: 4e-6, output: 1.5e-5 });
   });
 

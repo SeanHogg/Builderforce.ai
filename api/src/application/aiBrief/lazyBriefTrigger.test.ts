@@ -99,6 +99,8 @@ describe('maybeAdvanceBrief', () => {
     const advance = vi.fn(() => new Promise<BriefAdvanceOutcome>((resolve) => { release = () => resolve(outcome()); }));
     const first = maybeAdvanceBrief({}, advance, AFTER);
     await maybeAdvanceBrief({}, advance, new Date(AFTER.getTime() + 1_000));
+    // The second read has returned; the first reaches its run after the (async) done-flag check.
+    await vi.waitFor(() => expect(advance).toHaveBeenCalled());
     expect(advance).toHaveBeenCalledTimes(1);
     release();
     await first;
@@ -135,13 +137,17 @@ describe('maybeAdvanceBrief', () => {
     expect(advance).toHaveBeenCalledTimes(1);
   });
 
-  it('reports a KV failure and runs nothing', async () => {
+  it('reports a KV failure of the done-flag read and falls through to the lease-guarded run, as with no KV bound', async () => {
+    // The done flag is only a cheap read gate (`hasWindowRan` says "not run" on a read error);
+    // the Postgres day lease inside `advance` is the guard against a duplicate run.
     const kv = fakeKv();
     kv.get.mockRejectedValueOnce(new Error('kv down'));
     const advance = vi.fn(async () => outcome());
     await expect(maybeAdvanceBrief({ AUTH_CACHE_KV: kv as never }, advance, AFTER)).resolves.toBeUndefined();
-    expect(advance).not.toHaveBeenCalled();
     expect(reported.reportCaughtError).toHaveBeenCalledTimes(1);
+    expect(reported.reportCaughtError.mock.calls[0]![1]).toMatchObject({ operation: 'hasWindowRan' });
+    expect(advance).toHaveBeenCalledTimes(1);
+    expect(kv.put).not.toHaveBeenCalled();
   });
 
   it('still advances when no KV is bound (the Postgres lease is the guard)', async () => {

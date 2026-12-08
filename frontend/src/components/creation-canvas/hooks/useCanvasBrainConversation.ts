@@ -7,7 +7,7 @@
  * (`canvasRatingPersistence`) against the row's stable `clientMessageId` - never its position.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useEffectEvent } from '@/hooks/useEffectEvent';
+import { useLatestRef } from './useLatestRef';
 import { useTranslations } from 'next-intl';
 import { useBrainConversation, type FailoverSettings } from '@seanhogg/builderforce-brain-embedded';
 import { buildWebFailover } from '@/lib/brain/failoverControl';
@@ -54,10 +54,10 @@ export function useCanvasBrainConversation({ sessionId, timeline, modelSelection
   }, []);
   const transcript = useMemo(() => canvasTimelineAsBrainMessages(timeline, feedback), [timeline, feedback]);
   // The transcript as it is when a thumb is pressed (the adapter looks the row up in it).
-  const readTranscript = useEffectEvent(() => transcript);
+  const latestTranscript = useLatestRef(transcript);
   const hostRatingPersistence = useMemo(
-    () => canvasRatingPersistence({ sessionId, evermindProjectId, messages: readTranscript, onFiled }),
-    [evermindProjectId, onFiled, sessionId],
+    () => canvasRatingPersistence({ sessionId, evermindProjectId, messages: () => latestTranscript.current, onFiled }),
+    [evermindProjectId, latestTranscript, onFiled, sessionId],
   );
 
   const conversation = useBrainConversation({

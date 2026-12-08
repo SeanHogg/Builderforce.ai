@@ -30,7 +30,7 @@ describe('createHostApiClient', () => {
   });
 
   it('falls back to the production API when no SELF_URL is bound', async () => {
-    const fetchMock = vi.fn(async () => new Response(null));
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null));
     vi.stubGlobal('fetch', fetchMock);
 
     await client({ env: {} }).api.call('/presence', { connected: true }, 'presenceAttach');
