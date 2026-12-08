@@ -14059,6 +14059,7 @@
       "toolGroupCommands": "Ran commands ({count})",
       "toolGroupUsed": "Used {tools} ({count})",
       "toolGroupFailed": "{count} failed",
+      "toolGroupRetried": "{count} retried",
       "noOutput": "No output",
       "exitCode": "Exit {code}",
       "error": "Error",

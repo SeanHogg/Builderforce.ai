@@ -1593,6 +1593,7 @@
   "Ran commands ({count})": "运行了命令（{count}）",
   "Used {tools} ({count})": "使用了 {tools}（{count}）",
   "{count} failed": "{count} 次失败",
+  "{count} retried": "{count} 次重试",
   "BuilderForce refused your editor key, so your workspace policy could not be read. Sign in again.": "BuilderForce 拒绝了你的编辑器密钥，因此无法读取你的工作区策略。请重新登录。",
   "\"{0}\" is not a domain of the proposed layout, so nothing was moved.": "“{0}”不是建议布局中的领域，因此未移动任何内容。",
   "None of the chosen domains has a file to move.": "所选领域中没有可移动的文件。",

@@ -1593,6 +1593,7 @@
   "Ran commands ({count})": "Befehle ausgeführt ({count})",
   "Used {tools} ({count})": "{tools} verwendet ({count})",
   "{count} failed": "{count} fehlgeschlagen",
+  "{count} retried": "{count} wiederholt",
   "BuilderForce refused your editor key, so your workspace policy could not be read. Sign in again.": "BuilderForce hat deinen Editor-Schlüssel abgelehnt, daher konnte die Richtlinie deines Arbeitsbereichs nicht gelesen werden. Melde dich erneut an.",
   "\"{0}\" is not a domain of the proposed layout, so nothing was moved.": "„{0}“ gehört nicht zum vorgeschlagenen Layout, daher wurde nichts verschoben.",
   "None of the chosen domains has a file to move.": "Keine der gewählten Domänen hat eine Datei zum Verschieben.",

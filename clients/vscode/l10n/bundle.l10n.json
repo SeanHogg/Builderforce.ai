@@ -1593,6 +1593,7 @@
   "Ran commands ({count})": "Ran commands ({count})",
   "Used {tools} ({count})": "Used {tools} ({count})",
   "{count} failed": "{count} failed",
+  "{count} retried": "{count} retried",
   "BuilderForce refused your editor key, so your workspace policy could not be read. Sign in again.": "BuilderForce refused your editor key, so your workspace policy could not be read. Sign in again.",
   "\"{0}\" is not a domain of the proposed layout, so nothing was moved.": "\"{0}\" is not a domain of the proposed layout, so nothing was moved.",
   "None of the chosen domains has a file to move.": "None of the chosen domains has a file to move.",

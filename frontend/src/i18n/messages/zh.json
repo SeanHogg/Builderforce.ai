@@ -14074,6 +14074,7 @@
       "toolGroupCommands": "运行了命令（{count}）",
       "toolGroupUsed": "使用了 {tools}（{count}）",
       "toolGroupFailed": "{count} 次失败",
+      "toolGroupRetried": "{count} 次重试",
       "noOutput": "无输出",
       "exitCode": "退出码 {code}",
       "error": "错误",

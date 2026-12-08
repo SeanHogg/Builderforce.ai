@@ -14088,6 +14088,7 @@
       "toolGroupCommands": "Befehle ausgeführt ({count})",
       "toolGroupUsed": "{tools} verwendet ({count})",
       "toolGroupFailed": "{count} fehlgeschlagen",
+      "toolGroupRetried": "{count} wiederholt",
       "noOutput": "Keine Ausgabe",
       "exitCode": "Exit-Code {code}",
       "error": "Fehler",

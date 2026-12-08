@@ -28,6 +28,10 @@ describe('tool groups', () => {
     ], DEFAULT_TIMELINE_LABELS)).toBe('Used memory_recall (2) · Ran commands (1)');
   });
 
+  it('regression: a summary with retries includes the retried count from the default labels', () => {
+    expect(toolGroupSummary([tool('a')], DEFAULT_TIMELINE_LABELS, 2)).toContain('2 retried');
+  });
+
 
 });
 

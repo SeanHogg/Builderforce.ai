@@ -39,6 +39,7 @@ export function brainChatLabels(): Record<string, string> {
     "tl.toolGroupCommands": t("Ran commands ({count})"),
     "tl.toolGroupUsed": t("Used {tools} ({count})"),
     "tl.toolGroupFailed": t("{count} failed"),
+    "tl.toolGroupRetried": t("{count} retried"),
     "tl.output": t("Output"),
     // A shell step renders as a terminal exchange — the command, then what it printed.
     // `{code}` is substituted by the renderer, not by l10n.

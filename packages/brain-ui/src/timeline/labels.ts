@@ -147,6 +147,7 @@ export const DEFAULT_TIMELINE_LABELS: BrainTimelineLabels = {
   toolGroupCommands: 'Ran commands ({count})',
   toolGroupUsed: 'Used {tools} ({count})',
   toolGroupFailed: '{count} failed',
+  toolGroupRetried: '{count} retried',
   thinking: 'Thinking…',
   attachmentPreview: DEFAULT_ATTACHMENT_PREVIEW_LABELS,
   live: DEFAULT_LIVE_ACTIVITY_LABELS,
