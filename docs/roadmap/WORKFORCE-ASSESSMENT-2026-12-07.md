@@ -152,6 +152,33 @@ Later phases map onto the existing programs:
 - **Type checks:** clean for the frontend, the three packages, and VS Code against the 2026.11.53 build.
 - **Release and pins verified:** WebContainers and Core `2026.11.53` are published. The frontend and VS Code manifests and lockfiles pin them. The launcher harness passed in Chromium using the frontend's installed package, with one test passing in 13.9 seconds and no `BFWC_LAUNCHER_MODULE` override.
 
+### 6.1 Brief coverage after Phase 1
+
+This table supersedes the status column of the §3 matrix for the rows it names. "Done" means built, wired and tested; it does not mean the roadmap entry's acceptance is met.
+
+| Brief area | Matrix row | Now | What exists / what is missing | Roadmap |
+|---|---|---|---|---|
+| Workforce and intelligence manifest vocabulary | 3 | Done | `capabilities.workforce`, `capabilities.intelligence`, `{ event }` triggers, in WebContainers 2026.11.53 | AVR-04 |
+| Agent executor wired to a product | 6 | Done | The workforce runs every agent through `createEnvAgentHost` → `openRun` | — |
+| Spend enforcement | 7 | Partial | A daily USD cap per workforce, and per-run caps from what remains. Tokens are still not a hard cap; no department budget | — |
+| Autonomy modes and approvals | 8 | Done | Advisory, supervised and autonomous mapped to approval gates; supervised by default; approvals are a person's | — |
+| `env.*` bound to a running app | 9 | Done | One port per agent, in the launcher and in the Studio browser run | — |
+| Lifecycle tools for cloud agents | 10 | Done (browser) | `runtime.workforce_launch`, `_status`, `_assign` and `_stop`, answered in the tab holding the run. The older `runtime.agents.*` port is still unwired | AVR-06 |
+| Nested runtimes, Agent Factory | 11, 12 | Not built | Child boot is unimplemented; the factory is blocked | AVR-10, AVR-11 |
+| Checkpoint and recovery | 13 | Done (same origin) | IndexedDB per state policy; no repeated side effects. Recovery on a replacement host is missing | AVR-09 |
+| Event-driven agents | 15 | Done (in page) | A workforce bus with a depth limit and duplicate suppression. No durable cross-host inbox | AVR-07 |
+| Agent World, inspector, 2D dashboard | 17–19 | Done (2D isometric) | One reusable view in VS Code `/launch`, Studio and Canvas, localized in 5 languages. Since 2026-12-08 each agent's station in the Canvas 3D room launches the workforce, accepts its grants, starts it and answers that agent's approvals. A 3D renderer of the Agent World itself and keyboard-equivalence acceptance are open | AVR-17 |
+| `/launch` agent detection | 20 | Done | The launcher page plugin; the world opens first when the manifest asks | — |
+| Security Shield in agent paths | 21 | Partial | Blocked calls are reported to the Shield; external actions are simulated and audited. No injection or DLP defence beyond the briefs | SEC-08 |
+| Memory namespace bound to a store | 23 | Not built | The workforce keeps its own knowledge records; `builderforce-memory` is not connected | AVR-08 |
+| Intelligence sources (Source SDK) | 24 | Partial | A connector interface, a labelled fixture connector and a Hacker News connector (off by default, blocked by the page CSP). No full SDK or other sources | — |
+| Processing pipeline | 25 | Partial | Deduplication only; correlation is the executive agent's own work. No automated stage | — |
+| Industry Intelligence Packs | 26 | Not built | Declared and validated in the manifest; nothing builds or reads a pack | AVR-13 |
+| Growth Workforce kit | 27 | Done | `growth-workforce`: five agents, fixture sources | AVR-16 |
+| Durable cloud execution | 28 | Not built | Agents run only in a browser tab | AVR-01, AVR-09 |
+| Local inference for agents | 5 | Not built | Unchanged | — |
+| Scale and latency targets | 29 | Untested | Nothing is claimed | — |
+
 **Open.**
 - The plugin bundle is 1.7 MB.
 - Plural forms in some world labels.

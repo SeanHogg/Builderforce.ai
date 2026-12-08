@@ -166,6 +166,7 @@ acceptance:
 evidence:
   - The shared agent-run suite passed 120 of 120 including the child supervision and handoff cases. IDE child journal and spawner cases passed in the 53-test VS Code run.
   - The two-agent cross-workspace rejection and restart of a recipient's durable inbox require a paired fixture.
+  - 2026-12-07 the in-page workforce bus (`packages/agent-workforce`) routes `{ event }` triggers between manifest agents: one `opportunity.detected` wakes content, sales and knowledge exactly once, with a depth limit and content-keyed duplicate suppression (unit tests and the Chromium launcher test). It is per page, not a durable cross-host inbox, so the acceptance above stays open.
 blocker: null
 ```
 
@@ -211,6 +212,7 @@ acceptance:
 evidence:
   - VS Code run recovery, chat rail and host lifecycle passed 44 of 44. API recovery tests covered receipt gaps, safe redispatch and a one-retry limit.
   - A replacement WebContainer recovering the full checkpoint and its policy fingerprint remains unverified.
+  - 2026-12-07 a manifest workforce checkpoints to IndexedDB when `capabilities.state.checkpoints` is `durable`; after a reload it recovers history, knowledge, audit and spend, re-dispatches unfinished work and repeats no model call or recorded action (Chromium launcher test). Same origin only, not a replacement host.
 blocker: null
 ```
 
@@ -298,6 +300,7 @@ acceptance:
   - Installing or removing a pack changes the selected agent's retrieval as expected without changing retrieval for sibling agents.
 evidence:
   - The VS Code knowledge pack suites passed 28 tests in 6 files, including the existing review and import paths. Deterministic generation and per-agent pack retrieval still need end-to-end evidence.
+  - 2026-12-07 `capabilities.intelligence.packs` (WebContainers 2026.11.53) declares Industry Intelligence Packs by id, validation only. No pack is built, installed or read by the workforce yet.
 blocker: null
 ```
 
@@ -391,6 +394,8 @@ acceptance:
 evidence:
   - 2026-12-07 the local Chromium launcher test renders the isometric Agent World, displays the workforce state and approvals, and recovers the view on reload.
   - December 8 assessment §7 records F5 and F9 implementation. The three-agent browser fixture, equivalent keyboard and reduced-motion navigation, and event-scope acceptance still need verification.
+  - 2026-12-07 the same Agent World (`packages/agent-world`) mounts in Studio and Canvas: the preview panel's Agents view over the workforce launched in the browser run, and cloud agents launch it with `runtime.workforce_launch` (frontend workforce-tool tests and the per-locale label test pass).
+  - 2026-12-08 (`4e380bbe5`) an agents-only app (the growth-workforce starter kit, no services) runs in the Studio browser preview, and each agent's station in the Canvas 3D room launches the workforce, reviews and accepts its grants, starts the team and answers that agent's approvals (`AgentWorkforceSection`, `roomWorkforce`; unit tests pass, not yet exercised in a browser).
 blocker: null
 ```
 
