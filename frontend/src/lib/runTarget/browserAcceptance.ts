@@ -90,9 +90,12 @@ export function acceptBlueprintInBrowser(blueprint: AppBlueprint | null, files?:
   return acceptSpecInBrowser(spec, files);
 }
 
-/** Judge canonical manifest specs and mapped blueprints against the same providers. */
-export function acceptSpecInBrowser(spec: ApplicationSpec, files?: VirtualFileSystem): BrowserAcceptance {
-  if (spec.services.length === 0) return { ok: false, code: 'noBlueprint' };
+/**
+ * Judge canonical manifest specs and mapped blueprints against the same providers.
+ * `agentsOnly`: the manifest declares agents, so an app with no services still runs: its agents are the app.
+ */
+export function acceptSpecInBrowser(spec: ApplicationSpec, files?: VirtualFileSystem, options: { agentsOnly?: boolean } = {}): BrowserAcceptance {
+  if (spec.services.length === 0 && !options.agentsOnly) return { ok: false, code: 'noBlueprint' };
   for (const service of spec.services) {
     const accepts = BROWSER_RUNTIMES[service.runtime];
     const code = service.type === 'database' ? 'databaseDeclined' : 'serviceDeclined';

@@ -10,6 +10,7 @@ import { runWorkforceAgentControl } from '@/lib/workforce/workforceAgentControl'
 import { useCanvasBoardBridge, type CanvasBoardBridge } from '../canvasBoardBridge';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
 import { AcademicFace } from './academic/AcademicFace';
+import { AgentWorkforceSection } from './AgentWorkforceSection';
 import type { RoomStationModel, RoomStationView } from './types';
 import styles from './roomStations.module.css';
 import agentStyles from './agentStation.module.css';
@@ -22,7 +23,9 @@ import agentStyles from './agentStation.module.css';
  * mapping (`agentStateFromSnapshot`), never off an animation: a stand that looks busy is
  * a run that is busy. Steer and cancel go through the canvas's existing MCP tool-call
  * client (`runAgentControl`); talking ABOUT the agent goes through the canvas's ONE turn
- * door (`askBrain`), so there is never a second composer in the room.
+ * door (`askBrain`), so there is never a second composer in the room. When the agent is one
+ * of the app's own (a workforce in this tab), its launch, grant review, start and approvals
+ * are here too (`AgentWorkforceSection`).
  */
 
 /** The panel's run controls, as data — one button each. */
@@ -103,6 +106,8 @@ function AgentPanel({ instance }: { instance: RoomStationInstance }) {
       <p className={styles.insight} data-attention={ATTENTION_STATES.has(state)} data-testid="agent-station-status">
         {t('status', { state: t(`state.${state}` as 'state.idle') })}
       </p>
+
+      <AgentWorkforceSection sessionId={board.sessionId} agentId={agent.id} />
 
       <h3 className={agentStyles.heading}>{t('declaration')}</h3>
       <dl className={agentStyles.declaration}>

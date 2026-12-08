@@ -23423,6 +23423,10 @@
     },
     "unreachable": "The agent could not be reached. Try again.",
     "workforceRefused": "The workforce did not accept that: it is stopped, over budget, or has nothing of this agent to cancel.",
+    "workforceHeading": "Workforce",
+    "workforceNoRun": "Run the app from its preview to launch its agents here.",
+    "workforceStarting": "Starting the workforce…",
+    "workforceStarted": "The team lead has the objectives: the team is starting.",
     "chat": "Ask Brain about this agent",
     "chatPrompt": "Tell me what the agent \"{name}\" ({role}) is doing and what it needs from me."
   },

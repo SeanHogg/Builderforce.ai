@@ -19,6 +19,8 @@ const publish = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/workforce/browserWorkforces', () => ({
   workforceFor: (key: string) => registry.held.get(key),
+  launchedWorkforces: () => [...registry.held.values()],
+  runDeclaresAgents: () => false,
   subscribeWorkforces: (listener: () => void) => {
     registry.listeners.add(listener);
     return () => registry.listeners.delete(listener);
@@ -63,5 +65,14 @@ describe('useWorkforceRoomRuns', () => {
   it('does nothing for a canvas with no project', () => {
     renderHook(() => useWorkforceRoomRuns('session-3', null));
     expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('regression: a canvas whose project card names none shows the tab’s only workforce', () => {
+    const stop = vi.fn();
+    publish.mockReturnValue(stop);
+    const launched = { org: {}, workforce: {} };
+    renderHook(() => useWorkforceRoomRuns('session-4', null));
+    registry.set('12', launched);
+    expect(publish).toHaveBeenCalledWith(launched, 'session-4');
   });
 });

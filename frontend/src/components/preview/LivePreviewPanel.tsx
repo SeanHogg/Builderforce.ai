@@ -119,6 +119,17 @@ export function LivePreviewPanel({
     </p>
   ));
 
+  // An agents-only app (the agent starter kit): nothing to frame, so its agents are the whole preview.
+  if (!active && hasAgents && preview.session && projectKey) {
+    return (
+      <div className={styles.root}>
+        <RunTargetNote run={preview.run} />
+        {failures}
+        <AgentsView projectId={projectKey} session={preview.session} />
+      </div>
+    );
+  }
+
   if (!active) {
     return (
       <div className={styles.root}>

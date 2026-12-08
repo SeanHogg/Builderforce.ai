@@ -130,7 +130,7 @@ async function acceptWorkspace(
     const services = result.spec.services.map((service) => service.runtime === 'python-training'
       ? { ...service, runtime: 'python', type: 'training' as const }
       : service);
-    const accepted = acceptSpecInBrowser({ ...result.spec, services }, projectFiles);
+    const accepted = acceptSpecInBrowser({ ...result.spec, services }, projectFiles, { agentsOnly: agents !== undefined });
     if (!accepted.ok) return accepted;
     const previewServices = new Set(result.spec.ingress?.routes.map((route) => route.serviceId));
     return withBudget({ ...accepted, previewServices, schedule });

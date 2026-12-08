@@ -36,6 +36,11 @@ export function workforceFor(projectId: string): LaunchedWorkforce | undefined {
   return launched.get(projectId);
 }
 
+/** Every workforce launched in this tab. */
+export function launchedWorkforces(): LaunchedWorkforce[] {
+  return [...launched.values()];
+}
+
 /** Hear every launch and stop. Returns the unsubscribe. */
 export function subscribeWorkforces(listener: () => void): () => void {
   listeners.add(listener);
@@ -47,7 +52,9 @@ export function runDeclaresAgents(session: RunSession | null | undefined): boole
   return typeof session?.workforceHost === 'function';
 }
 
+/** A run with no services (an agents-only app) is stopped only when its session says so. */
 const runStopped = (session: RunSession) => {
+  if (session.stopped?.()) return true;
   const services = session.services();
   return services.length > 0 && services.every((service) => service.state === 'stopped');
 };

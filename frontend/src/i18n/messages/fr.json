@@ -23448,6 +23448,10 @@
     },
     "unreachable": "Impossible de joindre l’agent. Réessayez.",
     "workforceRefused": "L’équipe d’agents ne l’a pas accepté : elle est arrêtée, a dépassé son budget ou rien de cet agent n’est à annuler.",
+    "workforceHeading": "Équipe d’agents",
+    "workforceNoRun": "Lancez l’app depuis son aperçu pour démarrer ses agents ici.",
+    "workforceStarting": "Démarrage de l’équipe…",
+    "workforceStarted": "Le responsable de l’équipe a les objectifs : l'équipe démarre.",
     "chat": "Demander à Brain à propos de cet agent",
     "chatPrompt": "Dis-moi ce que fait l’agent « {name} » ({role}) et ce dont il a besoin de ma part."
   },

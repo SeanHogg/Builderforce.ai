@@ -19,16 +19,31 @@ export interface ActiveRun {
 }
 
 const runs = new Map<string, ActiveRun>();
+const runListeners = new Set<() => void>();
 
 export function publishActiveRun(run: ActiveRun): void {
   runs.set(run.projectId, run);
+  runListeners.forEach((listener) => listener());
 }
 
 /** Withdraw `session` for its project — only if it is still the one published. */
 export function withdrawActiveRun(projectId: string, session: RunSession): void {
-  if (runs.get(projectId)?.session === session) runs.delete(projectId);
+  if (runs.get(projectId)?.session !== session) return;
+  runs.delete(projectId);
+  runListeners.forEach((listener) => listener());
 }
 
 export function activeRunFor(projectId: string): ActiveRun | undefined {
   return runs.get(projectId);
+}
+
+/** Every run this tab holds (a tab runs at most one browser application at a time). */
+export function activeRuns(): ActiveRun[] {
+  return [...runs.values()];
+}
+
+/** Hear every publish and withdrawal. Returns the unsubscribe. */
+export function subscribeActiveRuns(listener: () => void): () => void {
+  runListeners.add(listener);
+  return () => { runListeners.delete(listener); };
 }

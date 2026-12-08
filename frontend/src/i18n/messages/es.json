@@ -23448,6 +23448,10 @@
     },
     "unreachable": "No se pudo contactar con el agente. Inténtalo de nuevo.",
     "workforceRefused": "El equipo de agentes no lo aceptó: está detenido, superó el presupuesto o no hay nada de este agente que cancelar.",
+    "workforceHeading": "Equipo de agentes",
+    "workforceNoRun": "Ejecuta la app desde su vista previa para lanzar aquí sus agentes.",
+    "workforceStarting": "Iniciando el equipo…",
+    "workforceStarted": "El líder del equipo tiene los objetivos: el equipo está empezando.",
     "chat": "Preguntar a Brain por este agente",
     "chatPrompt": "Dime qué está haciendo el agente «{name}» ({role}) y qué necesita de mí."
   },

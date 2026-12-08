@@ -23448,6 +23448,10 @@
     },
     "unreachable": "无法联系到代理，请重试。",
     "workforceRefused": "工作团队未接受该操作：它已停止、已超出预算，或该代理没有可取消的任务。",
+    "workforceHeading": "工作团队",
+    "workforceNoRun": "请先在预览中运行应用，再在这里启动它的代理。",
+    "workforceStarting": "正在启动团队…",
+    "workforceStarted": "团队负责人已收到目标：团队正在开始工作。",
     "chat": "向 Brain 询问此代理",
     "chatPrompt": "告诉我代理“{name}”（{role}）正在做什么，以及它需要我做什么。"
   },

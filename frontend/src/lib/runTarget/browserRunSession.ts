@@ -98,6 +98,7 @@ export function browserRunSession(
     })),
     restart: (serviceId) => (disposal ? Promise.resolve() : app.restart(serviceId)),
     stop: () => dispose(true),
+    stopped: () => disposal !== undefined,
     onState(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

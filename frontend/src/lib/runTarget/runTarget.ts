@@ -131,6 +131,8 @@ export interface RunSession {
   workforceHost?(): Promise<WorkforceHostPorts>;
   /** Stop every service and release the session. */
   stop(): Promise<void>;
+  /** Whether the session was stopped or revoked: what tells a stopped run with no services from a running one. */
+  stopped?(): boolean;
   /** Called whenever any service's state or URL changes. Returns the unsubscribe. */
   onState(listener: () => void): () => void;
 }

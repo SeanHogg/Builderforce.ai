@@ -23448,6 +23448,10 @@
     },
     "unreachable": "Der Agent war nicht erreichbar. Versuch es erneut.",
     "workforceRefused": "Die Belegschaft hat das nicht angenommen: Sie ist gestoppt, über dem Budget oder von diesem Agenten läuft nichts, das sich abbrechen ließe.",
+    "workforceHeading": "Belegschaft",
+    "workforceNoRun": "Starte die App in ihrer Vorschau, um ihre Agenten hier zu starten.",
+    "workforceStarting": "Die Belegschaft wird gestartet…",
+    "workforceStarted": "Die Teamleitung hat die Ziele: das Team legt los.",
     "chat": "Brain nach diesem Agenten fragen",
     "chatPrompt": "Sag mir, was der Agent „{name}“ ({role}) gerade macht und was er von mir braucht."
   },
