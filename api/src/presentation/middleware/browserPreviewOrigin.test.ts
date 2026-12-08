@@ -44,11 +44,11 @@ const mint = (origins: string[] = ['https://api.example.com'], applicationId = A
 
 const documentCsp = (host: string) => [
   "default-src 'self' https://esm.sh",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://esm.sh",
-  "style-src 'self' 'unsafe-inline' blob: data: https://esm.sh",
-  "img-src 'self' data: blob: https://esm.sh",
-  "font-src 'self' data: https://esm.sh",
-  "media-src 'self' data: blob: https://esm.sh",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https: https://esm.sh",
+  "style-src 'self' 'unsafe-inline' blob: data: https: https://esm.sh",
+  "img-src 'self' data: blob: https: https://esm.sh",
+  "font-src 'self' data: https: https://esm.sh",
+  "media-src 'self' data: blob: https: https://esm.sh",
   `connect-src 'self' ws://${host} wss://${host} blob: data: https://esm.sh`,
   "frame-src 'self' blob:",
   "form-action 'self' https://esm.sh",
