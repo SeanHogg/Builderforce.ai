@@ -86,12 +86,12 @@ Builderforce.ai is a **human-in-the-loop, fully agentic cloud** where ideas beco
 - **Iterative improvement** — `training_sessions` table tracks dataset → training → evaluation → re-training loops for continuous agent quality improvement
 
 ### Local LLM Inference Pipeline
-- **Per-agent inference endpoint** — `POST /api/ide/agents/:id/chat` routes inference through OpenRouter with the agent's persona injected into the system prompt; `X-Inference-Mode: lora | hybrid | base | fallback-base` header signals which path ran
+- **Per-agent inference endpoint** — `POST /api/ide/agents/:id/chat` runs inference on the tenant's gateway model (connected BYO account, else the operator pool) with the agent's persona, recalled knowledge and Mamba memory in the system prompt; the `X-Inference-Mode` header reports the agent's stored mode label, but the LoRA adapter is not yet applied at inference (see [Custom LLM Support](#custom-llm-support))
 - **Mamba state injection** — v2.0 agents carry a `MambaStateSnapshot`; each inference call prepends `[Memory: step=N signal=X context="..."]` to the system prompt, giving the agent persistent conversational memory without re-training
 - **Mamba state sync** — `PUT /api/ide/agents/:id/mamba-state` accepts a `MambaStateSnapshot` from the `builderforce` CLI after each session; upgrades the agent package to v2.0 and recomputes `inference_mode`; `GET /api/ide/agents/:id/mamba-state` retrieves the stored snapshot
 - **Package versioning** — agent packages are v1.0 (LoRA only) or v2.0 (LoRA + Mamba state); `GET /api/ide/agents/:id/package` returns the correct format and increments `request_count`
 - **Workforce routing in chat** — `POST /api/ai/chat` with `model: "builderforce/workforce-<agentId>"` auto-routes to the agent inference endpoint (the legacy `coderclawllm/` prefix is still accepted); no client-side changes required
-- **Inference logging** — `agent_inference_logs` table captures model ref, latency, token counts, status, and inference mode per request for observability and billing
+- **Inference logging** — `agent_inference_logs` table captures model ref, latency, token counts, status, and inference mode per request for observability (not used for billing)
 
 ### BuilderForce Agents Orchestration Portal
 Builderforce.ai is the cloud-side control plane for [BuilderForce Agents](https://builderforce.ai/agents) self-hosted agents:
@@ -804,7 +804,7 @@ Builderforce exposes **three distinct LLM systems** — they are easy to conflat
 | # | Surface | What it is | Status | Entry point |
 |---|---------|------------|--------|-------------|
 | **A** | **LLM Gateway** | Multi-vendor hosted chat proxy (failover, cooldowns, per-tenant budgets). Powers IDE Brain chat and studio prompt-expansion. | ✅ Shipped | [api/src/application/llm/](api/src/application/llm/), [DONE.md](DONE.md) (gateway PRD shipped; long tail in [ROADMAP.md](ROADMAP.md)) |
-| **B** | **Custom LLM Support** | Serve a user's fine-tuned LoRA agent to the `builderforce` CLI (`POST /api/agents/:id/chat`). | 🟡 Specced — P0 gaps open (see below) | "## Custom LLM Support" section below |
+| **B** | **Custom LLM Support** | Serve a user's published agent to API and CLI clients (`POST /api/ide/agents/:id/chat`, or `POST /api/ai/chat` with `model: "builderforce/workforce-<id>"`). | 🟢 Live (base model + persona, recalled knowledge and Mamba memory); LoRA adapter serving open | [api/src/presentation/routes/ideRoutes.ts](api/src/presentation/routes/ideRoutes.ts), "## Custom LLM Support" below |
 | **C** | **In-IDE `llm` modality** | Build + train a custom model in the browser (dataset → WebGPU LoRA/Mamba → publish), then chat with it. | 🟢 Cloud path live; Local/Hybrid pending | [frontend/src/lib/modality.ts](frontend/src/lib/modality.ts), [LlmStudioPanel.tsx](frontend/src/components/LlmStudioPanel.tsx) |
 
 Cloud inference for the in-IDE modality (C) routes through the Gateway (A). On-device **Local** and **Hybrid** inference for (C) are gated until the Mamba WGSL kernel and R2 weights land — see the Consolidated Gap Register.
@@ -813,157 +813,39 @@ Cloud inference for the in-IDE modality (C) routes through the Gateway (A). On-d
 
 ## Custom LLM Support
 
-> **IDE spec reference:** `ide-architecture (1).md` in the repository root — the Builderforce.ai IDE
-> architecture document (v2.0, March 2026).
+Published agents are served through the platform's own endpoints. Inference currently runs on the tenant's gateway model, using the agent's persona, recalled knowledge and Mamba memory in the system prompt. Applying the trained LoRA adapter at inference time is the main remaining gap.
 
-This section details every change the Builderforce.ai platform (IDE frontend +
-Cloudflare Worker backend) must make to fully support custom LLMs built through the IDE —
-so that fine-tuned agents can be stored, served, versioned, and consumed by `builderforce` CLI
-clients in production.
+### Current State
 
-### Current State vs. Required State
+| Capability | Status | Where |
+|---|---|---|
+| In-browser LoRA training (WebGPU) | ✅ | `frontend/src/lib/training/` |
+| Adapter storage in R2 | ✅ | `ide_agents.r2_artifact_key` |
+| Agent chat endpoint (SSE by default, `stream:false` for JSON) | ✅ | `POST /api/ide/agents/:id/chat` |
+| Workforce model routing on `/api/ai/chat` and the `/v1` gateway | ✅ | [ideAiRoutes.ts](api/src/presentation/routes/ideAiRoutes.ts), [gatewayChatSupport.ts](api/src/application/llm/gatewayChatSupport.ts) |
+| Mamba state column and GET/PUT sync (writes limited to the owning tenant) | ✅ | `/api/ide/agents/:id/mamba-state` |
+| Agent package v2.0 when Mamba state exists | ✅ | `GET /api/ide/agents/:id/package` |
+| Per-request inference logs | ✅ telemetry; not billed | `agent_inference_logs` |
+| API-key auth for CLI clients | 🟡 `bfk_*` device-flow keys; no separate CLI key table | — |
+| Rate limiting per API key | 🟡 per tenant always; per key only when the key sets `rpm` | `rateLimitMiddleware.ts`, `application/llm/gatewayBearerPreAuth.ts` |
+| LoRA adapter loaded at inference | ❌ the endpoint ignores `r2_artifact_key` and `base_model` | — |
+| Adapter version history | ❌ one `r2_artifact_key` per agent | — |
 
-#### What exists today
+### Endpoints
 
-| Component                             | Status | Notes                                            |
-| ------------------------------------- | ------ | ------------------------------------------------ |
-| In-browser LoRA training (WebGPU)     | ✅     | `frontend/src/lib/training/`                     |
-| Adapter storage in R2                 | ✅     | `artifacts/{projectId}/{jobId}/adapter.bin`      |
-| Workforce Registry (publish / browse) | ✅     | `POST /api/agents`, `GET /api/agents`            |
-| Agent package download                | ✅     | `GET /api/agents/:id/package` → v1.0 JSON        |
-| AI chat inference                     | ✅     | `POST /api/ai/chat` → Cloudflare AI / OpenRouter |
-| Mamba State Engine (in-browser)       | ✅     | `frontend/src/lib/mamba-engine.ts`               |
-| Agent Runtime SDK (in-browser)        | ✅     | `frontend/src/lib/agent-runtime.ts`              |
+All routes are in [ideRoutes.ts](api/src/presentation/routes/ideRoutes.ts) (mounted under `/api/ide`) or [ideAiRoutes.ts](api/src/presentation/routes/ideAiRoutes.ts), and use the standard tenant auth.
 
-#### What is missing
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/ide/agents/:id/chat` | Chat with a published agent (SSE by default, JSON with `stream:false`); writes `agent_inference_logs` |
+| `GET` | `/api/ide/agents/:id/mamba-state` | Fetch the stored Mamba state snapshot |
+| `PUT` | `/api/ide/agents/:id/mamba-state` | Push an updated Mamba state (owning tenant only) |
+| `GET` | `/api/ide/agents/:id/package` | Download the agent package (v2.0 when Mamba state exists) |
+| `POST` | `/api/ai/chat` | `model: "builderforce/workforce-<id>"` (legacy `coderclawllm/` accepted) forwards to `/api/ide/agents/:id/chat` |
 
-| Gap                                             | Impact                                            | Priority |
-| ----------------------------------------------- | ------------------------------------------------- | -------- |
-| **No inference endpoint for custom agents**     | `builderforce` CLI cannot run a trained agent     | P0       |
-| **No LoRA adapter loading on inference server** | Training produces `.bin` but nothing serves it    | P0       |
-| **No `mamba_state` in DB / package**            | v2.0 agents cannot round-trip their memory        | P0       |
-| **No CLI auth token**                           | CLI has no way to call Builderforce inference API | P0       |
-| **`POST /api/ai/chat` ignores `model` field**   | Cannot route to `workforce-<id>`                  | P1       |
-| **No agent streaming inference**                | CLI needs SSE chunked responses                   | P1       |
-| **No rate limiting per API key**                | Inference endpoint open to abuse                  | P1       |
-| **No agent package v2.0**                       | Mamba state not shipped with download             | P1       |
-| **No usage tracking per agent**                 | Cannot bill or monitor custom model usage         | P2       |
-| **No model artifact versioning**                | Cannot distinguish adapter generations            | P2       |
+### Open design: LoRA adapter serving
 
-### Database Schema Changes
-
-#### `agents` table — new columns
-
-```sql
-ALTER TABLE agents
-  ADD COLUMN package_version  TEXT    NOT NULL DEFAULT '1.0',
-  ADD COLUMN mamba_state      JSONB,
-  ADD COLUMN inference_mode   TEXT    NOT NULL DEFAULT 'base',
-  --   'base'    → use base_model directly (no adapter)
-  --   'lora'    → load LoRA adapter from r2_artifact_key
-  --   'hybrid'  → LoRA + Mamba state injection
-  ADD COLUMN request_count    INTEGER NOT NULL DEFAULT 0,
-  ADD COLUMN last_used_at     TIMESTAMPTZ;
-```
-
-#### New `cli_api_keys` table
-
-```sql
-CREATE TABLE cli_api_keys (
-  id            TEXT PRIMARY KEY,
-  user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  key_hash      TEXT NOT NULL UNIQUE,
-  label         TEXT,
-  scopes        TEXT NOT NULL DEFAULT 'inference:read',
-  last_used_at  TIMESTAMPTZ,
-  request_count INTEGER NOT NULL DEFAULT 0,
-  rate_limit    INTEGER NOT NULL DEFAULT 1000,
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  revoked_at    TIMESTAMPTZ
-);
-
-CREATE INDEX cli_api_keys_user_idx ON cli_api_keys(user_id);
-CREATE INDEX cli_api_keys_hash_idx ON cli_api_keys(key_hash);
-```
-
-#### New `agent_inference_logs` table
-
-```sql
-CREATE TABLE agent_inference_logs (
-  id              TEXT PRIMARY KEY,
-  agent_id        TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
-  cli_key_id      TEXT REFERENCES cli_api_keys(id) ON DELETE SET NULL,
-  model_ref       TEXT NOT NULL,
-  prompt_tokens   INTEGER,
-  completion_tokens INTEGER,
-  latency_ms      INTEGER,
-  status          TEXT NOT NULL,
-  error_message   TEXT,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX agent_inference_logs_agent_idx ON agent_inference_logs(agent_id);
-CREATE INDEX agent_inference_logs_key_idx   ON agent_inference_logs(cli_key_id);
-```
-
-### New Worker Routes
-
-#### `POST /api/agents/:id/chat` — Agent Inference
-
-Accepts an OpenAI-compatible chat completion request, resolves the agent's LoRA adapter, runs inference, and streams tokens back.
-
-```typescript
-app.post("/api/agents/:id/chat", async (c) => {
-  const keyId = await authenticateCliKey(c);
-  if (!keyId) return c.json({ error: "Unauthorized" }, 401);
-
-  const agent = await db.query("SELECT * FROM agents WHERE id = $1", [c.req.param("id")]);
-  if (!agent) return c.json({ error: "Agent not found" }, 404);
-
-  const body = await c.req.json<ChatRequest>();
-  const result = await runAgentInference({ agent, messages: body.messages, stream: body.stream ?? false, env: c.env });
-
-  c.executionCtx.waitUntil(logInference({ agentId: agent.id, keyId, ...result.usage, env: c.env }));
-  return result.response;
-});
-```
-
-#### `GET/PUT /api/agents/:id/mamba-state` — Mamba State Sync
-
-- `GET` — returns the stored Mamba state snapshot (if any)
-- `PUT` — accepts an updated state from a CLI session; keeps server-side state in sync with `.builderforce/memory/mamba-state.json`
-
-#### `POST /api/auth/cli-key` — Issue CLI API Key
-
-Issues a new CLI key scoped to inference. Requires a valid web token. The `rawKey` is returned once and stored only as a SHA-256 hash. The user saves it as `BUILDERFORCE_AGENTS_LINK_API_KEY`.
-
-#### `DELETE /api/auth/cli-key/:keyId` — Revoke CLI Key
-
-### Updated Worker Routes
-
-#### `POST /api/ai/chat` — Workforce Routing
-
-Detects the `workforce-<agentId>` model prefix and delegates to the agent inference service:
-
-```typescript
-// `coderclawllm/` is the legacy prefix, still accepted for existing clients.
-const workforceMatch = body.model?.match(/^(?:(?:builderforce|coderclawllm)\/)?workforce-(.+)$/);
-if (workforceMatch) {
-  return forwardToAgentInference(c, workforceMatch[1], body);
-}
-return runStandardInference(c, body);
-```
-
-The `builderforce` CLI can use `model: "builderforce/workforce-<agentId>"` with no endpoint change required.
-
-#### `POST /api/agents` — Accept Mamba State on Publish
-
-Accepts `mamba_state` and `package_version` fields. Sets `inference_mode`:
-- `"base"` if no `r2_artifact_key`
-- `"lora"` if `r2_artifact_key` present but no `mamba_state`
-- `"hybrid"` if both are present
-
-### Inference Service Architecture
+This is the proposed design for the remaining ❌ rows; it is not built.
 
 The Hono Worker selects the inference backend using this priority:
 
@@ -988,7 +870,7 @@ When the LoRA inference service is unavailable, the system degrades gracefully. 
 ```
 builderforce CLI
     │
-    ▼  POST /api/agents/:id/chat  (Hono Worker)
+    ▼  POST /api/ide/agents/:id/chat  (Hono Worker)
 Cloudflare Worker (api.builderforce.ai)
     │  pre-sign R2 URL for adapter.bin (1hr TTL)
     ▼  POST https://inference.builderforce.ai/v1/lora-chat
@@ -1000,60 +882,19 @@ builderforce CLI
 
 **Recommended tech stack:** Rust/Axum or Python/FastAPI; `candle` or `transformers+PEFT`; SSE streaming; LRU cache for adapter bytes and loaded models.
 
-### BuilderForce Agents CLI Authentication
-
-```
-1. builderforce init  →  link wizard
-2. POST /api/auth/cli-key  { label: machineName }
-3. rawKey saved to ~/.builderforce/.env as BUILDERFORCE_AGENTS_LINK_API_KEY
-4. Future requests: Authorization: Bearer <rawKey>
-```
-
-### IDE Frontend Changes
-
-**Training Panel (`AITrainingPanel.tsx`):**
-- Add "Export Mamba state" button after successful hybrid training run
-- Show inference mode indicator on completed jobs: `LoRA (r=8) 🧠 +Mamba → Hybrid`
-
-**Publish Panel (`AgentPublishPanel.tsx`):**
-- Include Mamba state checkbox in publish payload (v2.0)
-- Show `v2.0 🧠` / `v1.0` package version badge
-- Show CLI install command: `builderforce agent install <agentId>`
-
-**Agent State Viewer (`AgentStateViewer.tsx` — new component):**
-- Right-panel **🔬 State** tab showing Mamba state summary, channel heatmap, interaction history
-- "Sync to server" button calling `PUT /api/agents/:id/mamba-state`
-
-### API Reference — New and Changed Endpoints
-
-| Method   | Path                          | Auth      | Description                                             |
-| -------- | ----------------------------- | --------- | ------------------------------------------------------- |
-| `POST`   | `/api/agents/:id/chat`        | CLI key   | Run inference on a custom agent (streaming SSE or JSON) |
-| `GET`    | `/api/agents/:id/mamba-state` | CLI key   | Fetch the stored Mamba SSM state snapshot               |
-| `PUT`    | `/api/agents/:id/mamba-state` | CLI key   | Push an updated Mamba state from CLI session            |
-| `POST`   | `/api/auth/cli-key`           | Web token | Issue a new CLI API key                                 |
-| `DELETE` | `/api/auth/cli-key/:keyId`    | Web token | Revoke a CLI API key                                    |
-| `GET`    | `/api/auth/cli-keys`          | Web token | List all CLI API keys for the current user              |
-
-| Method | Path                      | Change                                                                 |
-| ------ | ------------------------- | ---------------------------------------------------------------------- |
-| `POST` | `/api/agents`             | Accept `mamba_state`, `package_version` in body; set `inference_mode` |
-| `GET`  | `/api/agents/:id/package` | Return v2.0 format when `mamba_state` is present                      |
-| `POST` | `/api/ai/chat`            | Detect `workforce-<id>` model prefix → delegate to agent inference     |
-
 ### End-to-End Flow: CLI Inference via Custom LLM
 
 ```
 1. [CLI] Load project context → modelRef = "builderforce/workforce-<agentId>"
 2. [CLI] Advance Mamba state → memoryContext
 3. [CLI] POST https://api.builderforce.ai/api/ai/chat { model, messages, stream: true }
-4. [Worker] Detect workforce prefix → agentId
-5. [Worker] Authenticate CLI key → check rate limit
-6. [Worker] Load agent from Neon → generate pre-signed R2 URL
-7. [Worker] POST https://inference.builderforce.ai/v1/lora-chat
-8. [Inference] Load/cache adapter → apply LoRA → stream tokens
+4. [Worker] Detect workforce prefix → forward to /api/ide/agents/<agentId>/chat
+5. [Worker] Standard tenant auth → rate limit
+6. [Worker] Load agent → generate pre-signed R2 URL (planned, adapter serving)
+7. [Worker] POST https://inference.builderforce.ai/v1/lora-chat (planned, adapter serving)
+8. [Inference] Load/cache adapter → apply LoRA → stream tokens (planned, adapter serving)
 9. [CLI] Render tokens in TUI
-10. [CLI] Persist updated Mamba state → PUT /api/agents/<agentId>/mamba-state
+10. [CLI] Persist updated Mamba state → PUT /api/ide/agents/<agentId>/mamba-state
 ```
 
 ---
