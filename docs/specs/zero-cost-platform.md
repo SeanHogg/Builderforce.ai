@@ -47,6 +47,12 @@
 | §0 Code-health goals | Zero god files in scope; all 76 signals met; line goal not met | **90%** | The −10% line goal (HOST-G046). It needs a decision, because splitting files adds lines (see "Code health 2026-12-08"). |
 | **December 8 estimate** | After both code-health passes and Phase 6 push 1 | **≈ 98%** | Phase 6 push 2, the deploy and console steps, and the line goal. |
 
+### Per-user usage-limit exemption (2026-12-08)
+
+- **Setting.** `users.usage_limits_exempt` (migration 1401), set from Admin ▸ Users ▸ a user (`PUT /api/admin/users/:id/usage-limits`, `{ exempt: true | false | null }`, audited `USER_USAGE_LIMITS_CHANGED`). `null` = exempt iff superadmin, `true` = exempt, `false` = enforced even for a superadmin.
+- **One rule.** `domain/tenant/usageLimitsExempt` and its SQL twin `infrastructure/database/usageLimitsExemptSql`. Every plan usage-limit bypass reads it: the token burst guard, seat spend, the credit, API-wallet and media gates, the `max_tokens` clamp, container minutes, storage, the monthly meters and saved boards. Superadmin authority (admin surfaces, tools, mediation, model choice and feature entitlements) still reads `is_superadmin`.
+- **Hardening.** The token gate re-reads a named user's exemption even when the caller passed a cached `false`.
+
 ### Gaps closed 2026-12-07
 
 **P1: wrong charge, or a refusal the client could not show.**

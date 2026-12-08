@@ -41,7 +41,7 @@ export function toAdminUserEntry(row: Omit<UserDirectoryRow, 'totalCount'>, now:
   return {
     ...rest,
     usageLimitsExempt,
-    limitsExempt: isUsageLimitsExempt({ isSuperadmin: rest.isSuperadmin, usageLimitsExempt }),
+    limitsExempt: isUsageLimitsExempt({ isSuperadmin: rest.isSuperadmin === true, usageLimitsExempt }),
     ...highestWorkspacePlan(workspaces ?? [], now),
   };
 }

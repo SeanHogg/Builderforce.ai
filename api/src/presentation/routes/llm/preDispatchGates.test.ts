@@ -41,7 +41,7 @@ const ctx = (headers: Record<string, string> = {}) => ({
   json: (b: unknown, s?: number) => json(b, s),
 }) as unknown as Context<HonoEnv>;
 const access = (over: Partial<TenantAccess> = {}) => ({
-  tenantId: 1, effectivePlan: 'free', premiumOverride: false, isSuperadmin: false, tenantUsageOverride: null, ...over,
+  tenantId: 1, effectivePlan: 'free', premiumOverride: false, isSuperadmin: false, limitsExempt: false, tenantUsageOverride: null, ...over,
 }) as unknown as TenantAccess;
 const FREE_CEILING = getLimits(toTenantPlan('free')).maxTokensPerRequest;
 const run = (c: Context<HonoEnv>, a: TenantAccess, body: ChatCompletionRequest, idempotencyKey: string | null = null) =>
@@ -117,10 +117,14 @@ describe('clampMaxTokens', () => {
     expect(within.max_tokens).toBe(10);
   });
 
-  it('exempts superadmins and unlimited daily-limit overrides', () => {
+  it('exempts usage-limits-exempt callers and unlimited daily-limit overrides', () => {
     const a = { max_tokens: FREE_CEILING * 2 };
-    clampMaxTokens(access({ isSuperadmin: true }), a);
+    clampMaxTokens(access({ limitsExempt: true }), a);
     expect(a.max_tokens).toBe(FREE_CEILING * 2);
+    // A superadmin whose limits the admin ENFORCES is clamped like anyone.
+    const enforced = { max_tokens: FREE_CEILING * 2 };
+    clampMaxTokens(access({ isSuperadmin: true, limitsExempt: false }), enforced);
+    expect(enforced.max_tokens).toBe(FREE_CEILING);
     const b = { max_tokens: FREE_CEILING * 2 };
     clampMaxTokens(access({ tenantUsageOverride: -1 }), b);
     expect(b.max_tokens).toBe(FREE_CEILING * 2);

@@ -26,7 +26,7 @@ function mockDb(queue: unknown[][]): Db {
 }
 
 const FREE_TENANT = [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }];
-const SUPERADMIN_MEMBER = [{ isSuperadmin: true }];
+const SUPERADMIN_MEMBER = [{ userId: 'owner' }];
 const NO_SUPERADMIN_MEMBER: unknown[] = [];
 
 describe('resolveUsageLimitsExempt', () => {
@@ -38,7 +38,7 @@ describe('resolveUsageLimitsExempt', () => {
   it('resolves the ACTING USER — a superadmin operating a tenant they are not a member of', async () => {
     // The reported case: the operator IS the superadmin, but the meter only ever
     // asked "does this tenant have a superadmin member?".
-    const db = mockDb([[{ isSuperadmin: true }]]);
+    const db = mockDb([[{ exempt: true }]]);
     expect(await resolveUsageLimitsExempt(db, 1, { actingUserId: 'u1' })).toBe(true);
   });
 
@@ -47,14 +47,19 @@ describe('resolveUsageLimitsExempt', () => {
   });
 
   it('is false for an ordinary user in an ordinary tenant', async () => {
-    const db = mockDb([[{ isSuperadmin: false }], NO_SUPERADMIN_MEMBER]);
+    const db = mockDb([[{ exempt: false }], NO_SUPERADMIN_MEMBER]);
     expect(await resolveUsageLimitsExempt(db, 1, { actingUserId: 'u1' })).toBe(false);
   });
 
-  it('does not grant a bypass when the caller explicitly says not-superadmin', async () => {
-    // actingLimitsExempt === false must skip the user lookup but still allow the
-    // tenant-membership path (an owned account stays unlimited on cron sweeps).
+  it('does not grant a bypass when the caller explicitly says not-exempt and names no user', async () => {
+    // With no user id there is nothing to re-read: only the tenant-membership path
+    // remains (an owned account stays unlimited on cron sweeps).
     expect(await resolveUsageLimitsExempt(mockDb([NO_SUPERADMIN_MEMBER]), 1, { actingLimitsExempt: false })).toBe(false);
+  });
+
+  it('re-reads a named user even when the caller says not-exempt (a cached false may be stale)', async () => {
+    const db = mockDb([[{ exempt: true }]]);
+    expect(await resolveUsageLimitsExempt(db, 1, { actingUserId: 'u1', actingLimitsExempt: false })).toBe(true);
   });
 });
 

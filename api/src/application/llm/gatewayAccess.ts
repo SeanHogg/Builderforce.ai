@@ -159,16 +159,10 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
   // added still grant superadmin bypass — no re-login required. New JWTs that
   // already carry the claim still benefit (the join is one DB round trip the
   // membership check was already paying for).
-  let dbIsSuperadmin = false;
-  let dbLimitsExempt = false;
-  if (!isServiceToken) {
-    // The ONE membership read (see `resolveMembership`): active membership is required,
-    // and the superadmin flag is read live rather than trusted from the JWT.
-    const membership = await resolveMembership(c, payload.tid, payload.sub);
-    if (!membership) throw new Error('User is not an active member of this tenant');
-    dbIsSuperadmin = membership.isSuperadmin;
-    dbLimitsExempt = membership.limitsExempt;
-  }
+  // The ONE membership read (see `resolveMembership`): active membership is required,
+  // and the superadmin flag and usage-limit exemption are read live, not trusted from the JWT.
+  const membership = isServiceToken ? null : await resolveMembership(c, payload.tid, payload.sub);
+  if (!isServiceToken && !membership) throw new Error('User is not an active member of this tenant');
 
   return {
     userId: isServiceToken ? null : payload.sub,
@@ -181,9 +175,8 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
     // `users.isSuperadmin` (joined into the membership query above) is the
     // sole source of truth — fresh on every call, instant revocation.
     // Service tokens (agentHost / embed) are never superadmin.
-    isSuperadmin: !isServiceToken && dbIsSuperadmin,
-    // The plan usage-limit exemption, from the same membership read (service tokens: never).
-    limitsExempt: !isServiceToken && dbLimitsExempt,
+    isSuperadmin: membership?.isSuperadmin === true,
+    limitsExempt: membership?.limitsExempt === true,
     ...(await resolveTenantPlan(c.env, payload.tid)),
   };
 }

@@ -1,6 +1,6 @@
 /**
  * Per-user superadmin actions and read views — force-logout, forced password reset,
- * suspend/activate, a tenant's member list, a user's workspaces and the impersonation
+ * suspend/activate, the plan usage-limit exemption, a tenant's member list, a user's workspaces and the impersonation
  * sessions that targeted them. The admin users routes parse, authorise and audit;
  * every query and infrastructure call lives here.
  */
@@ -19,6 +19,11 @@ import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { randomHex } from '../../domain/shared/bytes';
 import { invalidateSessionVersion, revokeSessionTokens } from '../auth/sessionRevocation';
 import { sendTransactionalEmail } from '../email/sendEmail';
+import { invalidateCached } from '../../infrastructure/cache/readThroughCache';
+import { invalidateJwtMembershipCache } from '../../infrastructure/auth/keyResolutionCache';
+import { invalidateUsageLimitsExemptFlag } from '../../infrastructure/auth/usageLimitsExemptFlag';
+import { isUsageLimitsExempt, type UsageLimitsExemptSetting } from '../../domain/tenant/usageLimitsExempt';
+import { tenantLimitsExemptMemberCacheKey } from '../llm/tenantTokenAvailability';
 
 const PASSWORD_RESET_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -99,6 +104,50 @@ export async function setUserSuspended(db: Db, env: Env, userId: string, suspend
   // Suspended users are kicked immediately — including at the legacy worker,
   // whose cached verdict the use case drops.
   if (suspended) await revokeSessionTokens(db, env, { userId });
+}
+
+/** A user's plan usage-limit standing: the stored override and the effective verdict. */
+export interface UserUsageLimitsState {
+  usageLimitsExempt: UsageLimitsExemptSetting;
+  limitsExempt: boolean;
+}
+
+/**
+ * Set (true/false) or clear (null) a user's plan usage-limit exemption
+ * (`domain/tenant/usageLimitsExempt`), then drop every cache that holds the old verdict
+ * so it bites on the next request: the user's cached flag, their membership entry in each
+ * workspace (the gateway reads `limitsExempt` from it) and each workspace's
+ * "has an exempt member" verdict. The consumption snapshot needs nothing: its bucket is
+ * chosen per request from the fresh verdict. Null when the user does not exist.
+ */
+export async function setUserUsageLimitsExempt(
+  db: Db,
+  env: Env,
+  userId: string,
+  exempt: UsageLimitsExemptSetting,
+): Promise<UserUsageLimitsState | null> {
+  const [row] = await db
+    .update(users)
+    .set({ usageLimitsExempt: exempt, updatedAt: sql`now()` })
+    .where(eq(users.id, userId))
+    .returning({ isSuperadmin: users.isSuperadmin });
+  if (!row) return null;
+  const limitsExempt = isUsageLimitsExempt({ isSuperadmin: row.isSuperadmin, usageLimitsExempt: exempt });
+
+  const memberships = await db
+    .select({ tenantId: tenantMembers.tenantId })
+    .from(tenantMembers)
+    .where(eq(tenantMembers.userId, userId));
+  // Losing the exemption tightens access: invalidate strictly. Gaining it only loosens.
+  const change = limitsExempt ? 'grant' : 'revoke';
+  await Promise.all([
+    invalidateUsageLimitsExemptFlag(env, userId),
+    ...memberships.flatMap(({ tenantId }) => [
+      invalidateJwtMembershipCache(env, tenantId, userId, change),
+      invalidateCached(env, tenantLimitsExemptMemberCacheKey(tenantId)),
+    ]),
+  ]);
+  return { usageLimitsExempt: exempt, limitsExempt };
 }
 
 /** A user's active workspace memberships (tenantId, name, slug, role, joinedAt as ISO). */

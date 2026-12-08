@@ -11,7 +11,7 @@ import type { Env } from '../../env';
 const db = {} as Db;
 const env = {} as Env;
 const access = (over: Partial<Parameters<typeof mediaCreditPolicy>[2]> = {}) => ({
-  tenantId: 1, effectivePlan: 'pro' as const, isSuperadmin: false, tenantUsageOverride: null, ...over,
+  tenantId: 1, effectivePlan: 'pro' as const, limitsExempt: false, tenantUsageOverride: null, ...over,
 });
 
 beforeEach(() => { h.balance.mockReset(); h.reported.length = 0; });
@@ -32,8 +32,8 @@ describe('mediaCreditPolicy', () => {
     expect((await mediaCreditPolicy(db, env, access({ effectivePlan: 'free' }))).paidModelsAllowed).toBe(false);
   });
 
-  it('a superadmin or an unlimited-usage override is unmetered and never reads the wallet', async () => {
-    expect((await mediaCreditPolicy(db, env, access({ isSuperadmin: true, effectivePlan: 'free' }))).paidModelsAllowed).toBe(true);
+  it('a usage-limits-exempt caller or an unlimited-usage override is unmetered and never reads the wallet', async () => {
+    expect((await mediaCreditPolicy(db, env, access({ limitsExempt: true, effectivePlan: 'free' }))).paidModelsAllowed).toBe(true);
     expect((await mediaCreditPolicy(db, env, access({ tenantUsageOverride: -1 }))).unmetered).toBe(true);
     expect(h.balance).not.toHaveBeenCalled();
   });

@@ -12,13 +12,13 @@ const id = 'a1b2c3d4-1234-4321-8765-abcdef012345';
 beforeAll(async () => {
   await pg.exec(`
     CREATE TABLE users (id varchar(36) PRIMARY KEY, email text, username text,
-      display_name text, is_superadmin boolean, created_at timestamp, account_type text);
+      display_name text, is_superadmin boolean, usage_limits_exempt boolean, created_at timestamp, account_type text);
     CREATE TABLE tenant_members (user_id varchar(36), tenant_id integer, is_active boolean);
     CREATE TABLE tenants (id integer, plan text, billing_status text, trial_ends_at timestamp, is_demo boolean);
   `);
-  await pg.query(`INSERT INTO users (id, email, username, display_name) VALUES
-    ($1, 'owner@example.test', 'qauser', 'Directory Owner'),
-    ('00000000-0000-4000-8000-000000000000', 'other@example.test', 'other', 'Other User')`, [id]);
+  await pg.query(`INSERT INTO users (id, email, username, display_name, is_superadmin, usage_limits_exempt) VALUES
+    ($1, 'owner@example.test', 'qauser', 'Directory Owner', true, false),
+    ('00000000-0000-4000-8000-000000000000', 'other@example.test', 'other', 'Other User', false, NULL)`, [id]);
 }, 60_000);
 
 afterAll(() => pg.close());
@@ -34,4 +34,11 @@ it.each([id, id.toUpperCase(), '  8765-ABCD  ', 'OWNER@EXAMPLE', 'QAUSER', 'Dire
 
 it('treats wildcard characters in a GUID fragment literally', async () => {
   expect(await listAdminUsers(db, adminDirectoryPageFrom({ q: '8765%CD' }))).toEqual({ rows: [], total: 0 });
+});
+
+it('carries the stored usage-limit override and the effective verdict (an enforced superadmin is not exempt)', async () => {
+  const { rows } = await listAdminUsers(db, adminDirectoryPageFrom({}));
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  expect(byId.get(id)).toMatchObject({ isSuperadmin: true, usageLimitsExempt: false, limitsExempt: false });
+  expect(byId.get('00000000-0000-4000-8000-000000000000')).toMatchObject({ usageLimitsExempt: null, limitsExempt: false });
 });

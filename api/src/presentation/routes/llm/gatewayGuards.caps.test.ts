@@ -29,7 +29,7 @@ import { enforceTokenCaps } from './gatewayGuards';
 
 const c = { env: {}, executionCtx: { waitUntil: () => undefined } } as unknown as Context<HonoEnv>;
 const access = (over: Partial<TenantAccess> = {}) => ({
-  tenantId: 1, userId: 'u1', effectivePlan: 'pro', isSuperadmin: false, tenantUsageOverride: null,
+  tenantId: 1, userId: 'u1', effectivePlan: 'pro', isSuperadmin: false, limitsExempt: false, tenantUsageOverride: null,
   agentHostId: null, agentHostTokenDailyLimit: null, ...over,
 }) as unknown as TenantAccess;
 const ok = { hasTokens: true, reason: null, dailyLimit: 1_000, usageToday: 10, effectivePlan: 'pro' };
@@ -79,5 +79,25 @@ describe('enforceTokenCaps — refusals are 402 not 429', () => {
   it('regression: there is no monthly token branch — only the daily numbers come back to the headers', async () => {
     const res = await enforceTokenCaps(c, access());
     expect(res).toEqual({ usageToday: 10, planDailyLimit: 1_000 });
+  });
+});
+
+describe('enforceTokenCaps — the usage-limit bypass is the EXEMPTION, not superadmin authority', () => {
+  it('hands the resolver access.limitsExempt (and the user id, so a stale false is re-read)', async () => {
+    await enforceTokenCaps(c, access({ isSuperadmin: true, limitsExempt: false }));
+    expect(mocks.availability).toHaveBeenCalledWith(expect.anything(), 1, expect.objectContaining({ actingUserId: 'u1', actingLimitsExempt: false }), expect.anything());
+    expect(mocks.spend).toHaveBeenCalledWith(expect.anything(), expect.anything(), 1, 'u1', expect.objectContaining({ actingLimitsExempt: false }));
+  });
+
+  it('an exempt (non-superadmin) caller is passed through as exempt', async () => {
+    await enforceTokenCaps(c, access({ isSuperadmin: false, limitsExempt: true }));
+    expect(mocks.availability).toHaveBeenCalledWith(expect.anything(), 1, expect.objectContaining({ actingLimitsExempt: true }), expect.anything());
+  });
+
+  it('an ENFORCED superadmin still meets the 402 when the resolver says the day is spent', async () => {
+    mocks.availability.mockResolvedValue({ ...ok, hasTokens: false, reason: 'daily_exhausted', usageToday: 91_855, dailyLimit: 10_000, effectivePlan: 'free' });
+    const { status, body } = await blockedBody(await enforceTokenCaps(c, access({ isSuperadmin: true, limitsExempt: false, effectivePlan: 'free' } as never)));
+    expect(status).toBe(402);
+    expect(body).toMatchObject({ code: 'daily_token_limit_reached', used: 91_855, limit: 10_000 });
   });
 });

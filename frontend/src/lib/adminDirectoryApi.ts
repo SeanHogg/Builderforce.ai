@@ -35,6 +35,10 @@ export interface AdminUser {
   /** Highest effective plan across the user's active workspaces (absent on a roster-built row). */
   highestPlan?: PlanTier;
   hasPaidWorkspace?: boolean;
+  /** Stored plan-limits setting: null = default (exempt iff superadmin), true = exempt, false = enforced. */
+  usageLimitsExempt?: boolean | null;
+  /** The server's effective verdict — no plan usage limits and no upgrade walls when true. */
+  limitsExempt?: boolean;
 }
 
 export interface AdminTenant extends AdminPlanState {

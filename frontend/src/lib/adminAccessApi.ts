@@ -157,6 +157,10 @@ export const adminAccessApi = {
   async setUserStatus(userId: string, suspended: boolean): Promise<void> {
     await adminSend('PUT', userPath(userId, '/status'), { suspended });
   },
+  /** Plan usage limits & upgrade prompts: `null` = default (exempt iff superadmin), `true` = exempt, `false` = enforced. */
+  async setUserUsageLimits(userId: string, exempt: boolean | null): Promise<void> {
+    await adminSend('PUT', userPath(userId, '/usage-limits'), { exempt });
+  },
   async effectivePermissions(userId: string, tenantId: number): Promise<EffectivePermissions> {
     const res = await adminRequest<Partial<EffectivePermissions> & { effectivePermissions?: unknown }>(
       userPath(userId, `/effective-permissions${adminQuery({ tenantId })}`),

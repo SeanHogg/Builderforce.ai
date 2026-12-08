@@ -12,7 +12,7 @@ const c = {
 } as unknown as Context<HonoEnv>;
 
 const access = (over: Record<string, unknown> = {}): TenantAccess => ({
-  tenantId: 9, effectivePlan: 'free', isSuperadmin: false, tenantUsageOverride: null,
+  tenantId: 9, effectivePlan: 'free', isSuperadmin: false, limitsExempt: false, tenantUsageOverride: null,
   apiKey: { keyId: 'k1', defaultBaseline: null, monthlyBudgetCents: null, rpm: null },
   ...over,
 }) as unknown as TenantAccess;
@@ -35,11 +35,13 @@ const body = (over: Record<string, unknown> = {}): ChatCompletionRequest =>
 const refusalOf = async (res: Response) => ({ status: res.status, json: await res.json() as Record<string, unknown> });
 
 describe('isApiBilled', () => {
-  it('is true only for a metered API key; in-app credentials and superadmins stay on credits', () => {
+  it('is true only for a metered API key; in-app credentials and exempt callers stay on credits', () => {
     expect(isApiBilled(access())).toBe(true);
     expect(isApiBilled(access({ apiKey: null }))).toBe(false);
     expect(isApiBilled(access({ apiKey: undefined }))).toBe(false);
-    expect(isApiBilled(access({ isSuperadmin: true }))).toBe(false);
+    expect(isApiBilled(access({ limitsExempt: true }))).toBe(false);
+    // Superadmin AUTHORITY alone (limits enforced by the admin) is metered like anyone.
+    expect(isApiBilled(access({ isSuperadmin: true }))).toBe(true);
   });
 });
 

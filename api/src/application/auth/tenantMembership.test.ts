@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveTenantMembership } from './tenantMembership';
 import { membershipChanged } from '../tenant/membershipChanged';
-import { __clearL1CacheForTests } from '../../infrastructure/cache/readThroughCache';
+import { __clearL1CacheForTests, setCached } from '../../infrastructure/cache/readThroughCache';
+import { jwtMembershipHash, keyCacheKey } from '../../infrastructure/auth/keyResolutionCache';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 
@@ -21,9 +22,22 @@ const env = {} as Env;
 beforeEach(() => __clearL1CacheForTests());
 
 describe('resolveTenantMembership', () => {
-  it('returns the current role and superadmin flag of an active member', async () => {
-    const { db } = fakeDb(() => [{ userId: 'u', role: 'manager', isSuperadmin: false }]);
-    expect(await resolveTenantMembership(env, () => db, 1, 'u')).toEqual({ isSuperadmin: false, role: 'manager' });
+  it('returns the current role, superadmin flag and usage-limit exemption of an active member', async () => {
+    const { db } = fakeDb(() => [{ userId: 'u', role: 'manager', isSuperadmin: false, limitsExempt: false }]);
+    expect(await resolveTenantMembership(env, () => db, 1, 'u')).toEqual({ isSuperadmin: false, limitsExempt: false, role: 'manager' });
+  });
+
+  it('keeps authority and exemption apart: an ENFORCED superadmin is not limits-exempt', async () => {
+    const { db } = fakeDb(() => [{ userId: 'u', role: 'owner', isSuperadmin: true, limitsExempt: false }]);
+    expect(await resolveTenantMembership(env, () => db, 11, 'u')).toEqual({ isSuperadmin: true, limitsExempt: false, role: 'owner' });
+  });
+
+  it('an entry cached before `limitsExempt` existed reads as the default rule (exempt iff superadmin)', async () => {
+    await setCached(env, keyCacheKey('jwt', jwtMembershipHash(12, 'u')), { ok: true, payload: { isSuperadmin: true, role: 'owner' } }, { kvTtlSeconds: 60 });
+    const { db, select } = fakeDb(() => []);
+    const legacy = await resolveTenantMembership(env, () => db, 12, 'u');
+    expect(select).not.toHaveBeenCalled();
+    expect(legacy).toEqual({ isSuperadmin: true, limitsExempt: true, role: 'owner' });
   });
 
   it('returns null for a non-member', async () => {

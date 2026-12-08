@@ -7,15 +7,16 @@ import {
   listTenantMembersForAdmin,
   listUserWorkspaces,
   setUserSuspended,
+  setUserUsageLimitsExempt,
   startAdminPasswordReset,
 } from '../../application/admin/adminUserManagement';
 import { loadUserEffectivePermissions, saveUserPermissionOverrides } from '../../application/admin/adminUserPermissions';
 import { background } from '../middleware/background';
 import { parseBody } from './requestBody';
-import { UserPermissionOverridesBody, UserStatusBody } from './adminRoutes.schemas';
+import { UserPermissionOverridesBody, UserStatusBody, UserUsageLimitsBody } from './adminRoutes.schemas';
 import { adminActorId, auditAdmin } from './adminRouteAudit';
 
-/** Per-user superadmin actions (sessions, password, status, permissions) and read views of one user. */
+/** Per-user superadmin actions (sessions, password, status, usage limits, permissions) and read views of one user. */
 export function createAdminUsersRoutes(): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
 
@@ -61,6 +62,19 @@ export function createAdminUsersRoutes(): Hono<HonoEnv> {
       metadata: { suspended: body.suspended },
     });
     return c.json({ ok: true });
+  });
+
+  // PUT /api/admin/users/:id/usage-limits — exempt / enforce / default (null) plan usage limits
+  router.put('/users/:id/usage-limits', async (c) => {
+    const targetId = c.req.param('id');
+    const { exempt } = await parseBody(c, UserUsageLimitsBody);
+    const state = await setUserUsageLimitsExempt(requestDb(c), c.env, targetId, exempt);
+    if (!state) return c.json({ error: 'User not found' }, 404);
+    await auditAdmin(c, 'USER_USAGE_LIMITS_CHANGED', {
+      targetUserId: targetId,
+      metadata: { exempt, limitsExempt: state.limitsExempt },
+    });
+    return c.json({ ok: true, ...state });
   });
 
   // PUT /api/admin/users/:id/permissions — grant/revoke per-user permissions

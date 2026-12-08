@@ -196,6 +196,9 @@ export const ModuleAssignBody = z.object({ moduleId: text });
 
 export const UserStatusBody = z.object({ suspended: z.boolean() });
 
+/** `exempt`: true = exempt from plan usage limits, false = enforced (even a superadmin), null = default. */
+export const UserUsageLimitsBody = z.object({ exempt: z.boolean().nullable() });
+
 export const UserPermissionOverridesBody = z.object({
   tenantId: z.number().nullish(),
   overrides: z.array(z.looseObject({ permission: z.string(), granted: z.boolean(), expiresAt: text })).nullish(),

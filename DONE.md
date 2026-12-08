@@ -1,3 +1,10 @@
+## ✅ RESOLVED 2026-12-08: Per-user plan usage-limit exemption (superadmin Free-plan wall)
+
+Source: operator report 2026-12-08. The superadmin got the 402 "Daily burst limit reached" wall on a Free workspace's canvas.
+- **Setting:** `users.usage_limits_exempt` (migration 1401): default (follows superadmin), exempt, or enforced. Admins set it from the user's account in the admin console with `PUT /api/admin/users/:id/usage-limits`, and the change is audited.
+- **One rule:** `isUsageLimitsExempt` and `usageLimitsExemptSql`. All plan-limit bypasses read it, and superadmin authority is unchanged. See [zero-cost-platform](./docs/specs/zero-cost-platform.md#per-user-usage-limit-exemption-2026-12-08).
+- **Hardening:** the token gate no longer trusts a cached `false` for a named user. It re-reads the user fresh.
+
 ## ✅ RESOLVED 2026-12-08: Growth Workforce F1–F9 (agent kits, agent-team tools, workforce room)
 
 Source: operator report 2026-12-08. `/help starter-kit` did not list the `<kit>` values, and asking the AI to create an agent team did not create agents in the container. The full record is in [WORKFORCE-ASSESSMENT-2026-12-07 §7](./docs/roadmap/WORKFORCE-ASSESSMENT-2026-12-07.md#7-reported-issues-and-completion-status-2026-12-08). Status: 18 of 18 items coded, reviewed and verified.

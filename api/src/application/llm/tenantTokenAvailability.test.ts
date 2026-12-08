@@ -80,7 +80,7 @@ describe('getTenantTokenAvailability', () => {
     // superadmin short-circuit skips both the tenant-member lookup and the usage scan.
     const db = fakeDb([
       [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
-      [{ isSuperadmin: true }],
+      [{ exempt: true }],
     ]);
     const a = await getTenantTokenAvailability(db, 1, { actingUserId: 'user_admin' });
     expect(a.hasTokens).toBe(true);
@@ -115,11 +115,12 @@ describe('getTenantTokenAvailability', () => {
     expect(a.dailyLimit).toBe(-1);
   });
 
-  it('a caller-provided non-superadmin principal skips the user query but still checks tenant ownership', async () => {
-    // actingLimitsExempt=false → NO users.isSuperadmin query; the tenant-member lookup
-    // (empty here) is the only superadmin resolution, then the usage scan.
+  it('a caller-provided non-exempt principal is RE-READ fresh, then the tenant ownership is checked', async () => {
+    // actingLimitsExempt=false may come from a cached membership, so with a user id the
+    // exemption is read fresh (not exempt here), then the tenant-member lookup, then usage.
     const db = fakeDb([
       [{ ...activePro, tenantUsageOverride: 1000 }],
+      [{ exempt: false }],
       [],
       [{ day: 1000, month: 1000 }],
     ]);
@@ -132,13 +133,38 @@ describe('getTenantTokenAvailability', () => {
     // Selects: tenant row, acting-user superadmin (false), tenant-superadmin (none), usage.
     const db = fakeDb([
       [{ ...activePro, tenantUsageOverride: 1000 }],
-      [{ isSuperadmin: false }],
+      [{ exempt: false }],
       [],
       [{ day: 1000, month: 1000 }],
     ]);
     const a = await getTenantTokenAvailability(db, 1, { actingUserId: 'user_dev' });
     expect(a.hasTokens).toBe(false);
     expect(a.reason).toBe('daily_exhausted');
+  });
+});
+
+describe('the admin-set usage-limits exemption (users.usage_limits_exempt ?? is_superadmin)', () => {
+  const FREE = { plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null };
+
+  it('regression: a stale cached `false` does not wall an exempt user — the fresh read lifts the Free cap', async () => {
+    // The reported case: a superadmin on a Free workspace met the 402 burst wall because
+    // the gateway's explicit false skipped the user read. The fresh read now answers.
+    const db = fakeDb([[FREE], [{ exempt: true }], [{ day: 91_855, month: 91_855 }]]);
+    const a = await getTenantTokenAvailability(db, 1, { actingUserId: 'owner', actingLimitsExempt: false });
+    expect(a.hasTokens).toBe(true);
+    expect(a.dailyLimit).toBe(-1);
+  });
+
+  it('an EXEMPT ordinary user is unlimited on a capped tenant', async () => {
+    const db = fakeDb([[FREE], [{ exempt: true }]]);
+    const a = await getTenantTokenAvailability(db, 1, { actingUserId: 'friend' });
+    expect(a.hasTokens).toBe(true);
+  });
+
+  it('an ENFORCED superadmin is held to the Free cap (the resolver sees exempt=false)', async () => {
+    const db = fakeDb([[FREE], [{ exempt: false }], [], [{ day: 91_855, month: 91_855 }]]);
+    const block = await checkTenantTokenGate(db, 1, { actingUserId: 'owner', actingLimitsExempt: false });
+    expect(block).toMatchObject({ code: 'daily_token_limit_reached', plan: 'free', limit: 10_000, used: 91_855 });
   });
 });
 
@@ -189,7 +215,7 @@ describe('resolveTenantTokenLimits (the limit the dashboard + cost forecast DISP
   it('a superadmin acting user reads unlimited (-1), matching the gate', async () => {
     const db = fakeDb([
       [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
-      [{ isSuperadmin: true }],
+      [{ exempt: true }],
     ]);
     const l = await resolveTenantTokenLimits(db, 1, { actingUserId: 'u1' });
     expect(l.dailyLimit).toBe(-1);

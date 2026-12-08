@@ -19,7 +19,7 @@ import {
 
 const PAID_PIN = 'anthropic/claude-sonnet-5.5';
 const access = (over: Partial<TenantAccess> = {}) => ({
-  tenantId: 7, effectivePlan: 'pro', isSuperadmin: false, tenantUsageOverride: null, ...over,
+  tenantId: 7, effectivePlan: 'pro', isSuperadmin: false, limitsExempt: false, tenantUsageOverride: null, ...over,
 }) as unknown as TenantAccess;
 const request = (over: Partial<{ pinnedModel: string; premiumSelected: boolean; byoVendors: ReadonlySet<string> }> = {}) =>
   ({ pinnedModel: '', premiumSelected: false, byoVendors: new Set<string>(), ...over });
@@ -79,9 +79,9 @@ describe('gateCredits', () => {
     expect((pinned as { blocked: Response }).blocked.status).toBe(402);
   });
 
-  it('a superadmin / unlimited override is unmetered: never gated, no balance read', async () => {
+  it('a usage-limits-exempt caller / unlimited override is unmetered: never gated, no balance read', async () => {
     const d = deps({}, 0);
-    const res = await gateCredits(access({ isSuperadmin: true }), request({ pinnedModel: PAID_PIN }), d);
+    const res = await gateCredits(access({ limitsExempt: true }), request({ pinnedModel: PAID_PIN }), d);
     expect(res).toMatchObject({ policy: { unmetered: true, paidModelsAllowed: true, autoOnly: false } });
     expect(d.balance).not.toHaveBeenCalled();
     const override = await gateCredits(access({ tenantUsageOverride: -1 } as never), request({ pinnedModel: PAID_PIN }), deps({}, 0));

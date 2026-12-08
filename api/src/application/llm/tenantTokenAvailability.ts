@@ -296,11 +296,8 @@ export async function checkTenantTokenGate(
   // deliberately fail-open: a spend-scan failure must not block a human clicking Run.
   if (availability.hasTokens && env && opts?.actingUserId) {
     try {
-      const spend = await getMemberSpendAvailability(db, env, tenantId, opts.actingUserId, {
-        effectivePlan: availability.effectivePlan,
-        ...(opts.actingUserId ? { actingUserId: opts.actingUserId } : {}),
-        ...(opts.actingLimitsExempt !== undefined ? { actingLimitsExempt: opts.actingLimitsExempt } : {}),
-      });
+      const { actingUserId, actingLimitsExempt } = opts;
+      const spend = await getMemberSpendAvailability(db, env, tenantId, opts.actingUserId, { effectivePlan: availability.effectivePlan, actingUserId, actingLimitsExempt });
       if (spend.seatControlsEnabled && spend.capMillicents != null && !spend.hasBudget) {
         return seatSpendCapReached(availability.effectivePlan, {
           usedUsdCents: millicentsToCents(spend.spentMillicents),

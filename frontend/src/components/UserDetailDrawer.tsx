@@ -25,6 +25,7 @@ import {
   isTenantScopedTab,
   type UserDetailTab,
 } from '@/components/UserDetailSections';
+import { UsageLimitsControl } from '@/components/admin/userDetail/UsageLimitsControl';
 
 interface Props {
   user: AdminUser;
@@ -197,7 +198,12 @@ export default function UserDetailDrawer({ user, tenants, onClose, onStartImpers
     if (loading) return note(t('common.loading'));
     switch (tab) {
       case 'profile':
-        return <ProfileSection user={user} fmt={fmt} actions={profileActions} />;
+        return (
+          <>
+            <ProfileSection user={user} fmt={fmt} actions={profileActions} />
+            <UsageLimitsControl key={user.id} user={user} />
+          </>
+        );
       case 'permissions':
         return tenantScoped(
           t('users.drawer.noPermissionData'),
