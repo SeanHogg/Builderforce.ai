@@ -5,6 +5,7 @@
 
 import { integrationCredentialSecret } from '../../integrations/integrationCredentialSecret';
 import { and, eq, desc, inArray, sql } from 'drizzle-orm';
+import { scopedToTenant } from '../../../infrastructure/database/tenantScope';
 import { findNearDuplicateByTitle } from '@builderforce/agent-tools';
 import { TASK_BULK_TOOLS } from '../taskBulkToolCatalog';
 import { readTicketPendingChanges } from '../../task/ticketPendingChangesPort';
@@ -84,7 +85,7 @@ export const TASKS_TOOLS: BuiltinTool[] = [
     const childRows = await ctx.db
       .select({ status: tasks.status })
       .from(tasks)
-      .where(eq(tasks.parentTaskId, id));
+      .where(scopedToTenant(tasks, ctx.tenantId, eq(tasks.parentTaskId, id)));
     // WHERE THE TICKET'S CODE IS, as a property of the ticket. Without this a caller
     // asking "does this have pending changes?" had to enumerate branches in a shell and
     // correlate them back by name, which is what exhausted a VSIX run's context window.

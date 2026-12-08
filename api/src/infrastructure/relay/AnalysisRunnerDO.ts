@@ -195,7 +195,7 @@ export class AnalysisRunnerDO implements DurableObject {
       return;
     }
     const bundle = await loadEvidenceBundle(this.host, cursor);
-    const priors = await loadPriorArtifacts(this.host, cursor.runId);
+    const priors = await loadPriorArtifacts(this.host, cursor);
     const svc = new ArchitectAnalysisService(this.env);
 
     try {
@@ -250,14 +250,14 @@ export class AnalysisRunnerDO implements DurableObject {
     await this.db
       .update(repoAnalysisRuns)
       .set({ ...set, progress: this.progressFor(cursor), updatedAt: new Date() })
-      .where(eq(repoAnalysisRuns.id, cursor.runId));
+      .where(scopedToTenant(repoAnalysisRuns, cursor.tenantId, eq(repoAnalysisRuns.id, cursor.runId)));
   }
 
   private async failRun(cursor: Cursor, message: string): Promise<void> {
     await this.db
       .update(repoAnalysisRuns)
       .set({ status: 'failed', error: message.slice(0, 2000), finishedAt: new Date(), updatedAt: new Date() })
-      .where(eq(repoAnalysisRuns.id, cursor.runId));
+      .where(scopedToTenant(repoAnalysisRuns, cursor.tenantId, eq(repoAnalysisRuns.id, cursor.runId)));
     await closeTaskAndExecution(this.host, cursor, 'failed', 'todo');
     await this.cursors.clear();
   }

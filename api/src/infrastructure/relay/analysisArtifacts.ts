@@ -4,6 +4,7 @@
  * repair (`/retry`) overwrites instead of duplicating.
  */
 import { eq } from 'drizzle-orm';
+import { scopedToTenant } from '../database/tenantScope';
 import { usageDatabaseOf } from '../../application/llm/usageLedger';
 import type { ArtifactKind, GeneratedArtifact } from '../../application/repoanalysis/types';
 import { llmUsageLog, repoAnalysisArtifacts } from '../database/schema';
@@ -49,11 +50,11 @@ export function upsertFailedArtifact(host: AnalysisHost, cursor: Cursor, kind: A
 }
 
 /** The complete artifacts already stored for a run, keyed by kind (the later stages read these as priors). */
-export async function loadPriorArtifacts(host: AnalysisHost, runId: string): Promise<Partial<Record<ArtifactKind, GeneratedArtifact>>> {
+export async function loadPriorArtifacts(host: AnalysisHost, run: { runId: string; tenantId: number }): Promise<Partial<Record<ArtifactKind, GeneratedArtifact>>> {
   const rows = await host.db
     .select({ kind: repoAnalysisArtifacts.kind, dataJson: repoAnalysisArtifacts.dataJson, status: repoAnalysisArtifacts.status })
     .from(repoAnalysisArtifacts)
-    .where(eq(repoAnalysisArtifacts.runId, runId));
+    .where(scopedToTenant(repoAnalysisArtifacts, run.tenantId, eq(repoAnalysisArtifacts.runId, run.runId)));
   const out: Partial<Record<ArtifactKind, GeneratedArtifact>> = {};
   for (const r of rows) {
     if (r.status !== 'complete') continue;

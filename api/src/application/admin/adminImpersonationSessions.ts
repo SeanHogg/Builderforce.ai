@@ -4,6 +4,7 @@
  * impersonationStart.ts; the cached session verdict in emulationSessions.ts.
  */
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
+import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import {
@@ -51,7 +52,7 @@ export async function endImpersonationSession(
   const [session] = await db
     .select()
     .from(adminImpersonationSessions)
-    .where(and(eq(adminImpersonationSessions.id, sessionId), eq(adminImpersonationSessions.adminUserId, adminId)))
+    .where(acrossTenants(adminImpersonationSessions, 'platform_admin', eq(adminImpersonationSessions.id, sessionId), eq(adminImpersonationSessions.adminUserId, adminId)))
     .limit(1);
 
   if (!session) return { ok: false, status: 404, error: 'Session not found' };
@@ -61,7 +62,7 @@ export async function endImpersonationSession(
   await db
     .update(adminImpersonationSessions)
     .set({ endedAt: now, endReason: 'MANUAL' })
-    .where(eq(adminImpersonationSessions.id, sessionId));
+    .where(acrossTenants(adminImpersonationSessions, 'platform_admin', eq(adminImpersonationSessions.id, sessionId)));
   await retireSessionToken(env, db, sessionId, session.tokenJti);
 
   const durationMs = now.getTime() - (session.startedAt?.getTime() ?? now.getTime());
@@ -91,7 +92,9 @@ export async function switchImpersonationRole(
   const [session] = await db
     .select()
     .from(adminImpersonationSessions)
-    .where(and(
+    .where(acrossTenants(
+      adminImpersonationSessions,
+      'platform_admin',
       eq(adminImpersonationSessions.id, sessionId),
       eq(adminImpersonationSessions.adminUserId, adminId),
       isNull(adminImpersonationSessions.endedAt),
@@ -124,7 +127,7 @@ export async function switchImpersonationRole(
   await db
     .update(adminImpersonationSessions)
     .set({ roleOverride: role, ...(newJti ? { tokenJti: newJti } : {}) })
-    .where(eq(adminImpersonationSessions.id, sessionId));
+    .where(acrossTenants(adminImpersonationSessions, 'platform_admin', eq(adminImpersonationSessions.id, sessionId)));
   // Drops the cached JTI so the switch bites now, and revokes the old token.
   await retireSessionToken(env, db, sessionId, session.tokenJti);
 
@@ -142,7 +145,9 @@ export async function getActiveImpersonation(db: Db, adminId: string) {
   const [session] = await db
     .select()
     .from(adminImpersonationSessions)
-    .where(and(
+    .where(acrossTenants(
+      adminImpersonationSessions,
+      'platform_admin',
       eq(adminImpersonationSessions.adminUserId, adminId),
       isNull(adminImpersonationSessions.endedAt),
       gt(adminImpersonationSessions.expiresAt, new Date()),
@@ -205,7 +210,7 @@ export async function getImpersonationSession(db: Db, sessionId: string) {
   const [session] = await db
     .select()
     .from(adminImpersonationSessions)
-    .where(eq(adminImpersonationSessions.id, sessionId))
+    .where(acrossTenants(adminImpersonationSessions, 'platform_admin', eq(adminImpersonationSessions.id, sessionId)))
     .limit(1);
   if (!session) return null;
 

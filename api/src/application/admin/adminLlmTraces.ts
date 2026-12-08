@@ -3,6 +3,7 @@
  * single-trace read. Everything here is builder-side / superadmin-only.
  */
 import { eq, sql } from 'drizzle-orm';
+import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
 import { llmTraces } from '../../infrastructure/database/schema';
 
@@ -64,7 +65,7 @@ export async function searchLlmTraces(db: Db, f: LlmTraceSearch): Promise<unknow
 
 /** One full trace with its JSON blobs parsed, plus its tenant (for the view audit); null when absent. */
 export async function getLlmTrace(db: Db, traceId: string) {
-  const [row] = await db.select().from(llmTraces).where(eq(llmTraces.traceId, traceId)).limit(1);
+  const [row] = await db.select().from(llmTraces).where(acrossTenants(llmTraces, 'platform_admin', eq(llmTraces.traceId, traceId))).limit(1);
   if (!row) return null;
   return {
     tenantId: row.tenantId ?? null,

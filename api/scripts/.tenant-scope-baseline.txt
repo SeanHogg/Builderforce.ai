@@ -23,7 +23,6 @@ application/kanban/ticketParticipants.ts:2
 application/kernel/InvitationService.ts:2
 application/kernel/ObjectRegistry.ts:1
 application/knowledge/knowledgeMarket.ts:1
-application/llm/tenantApiKeyService.ts:1
 application/manager/assignOwner.ts:1
 application/manager/coordinateTicket.ts:3
 application/manager/ManagerService.ts:4
@@ -60,15 +59,12 @@ application/task/taskLifecycle.ts:2
 application/templates/outputKinds.ts:1
 application/tools/AuditRunner.ts:1
 application/tools/ToolService.ts:1
-application/validation/validationDispatch.ts:2
 application/workflow/cloudExecutor.ts:2
 application/workflow/inboundEmail.ts:1
 application/workflow/triggerSync.ts:2
 application/workforce/liveMemberNames.ts:2
-infrastructure/relay/AnalysisRunnerDO.ts:1
 infrastructure/repositories/AgentHostRepository.ts:3
 presentation/routes/activityRoutes.ts:9
-presentation/routes/adminRoutes.ts:8
 presentation/routes/boardWebhookRoutes.ts:1
 presentation/routes/ceremonyRoutes.ts:2
 presentation/routes/freelancerMessagingRoutes.ts:3

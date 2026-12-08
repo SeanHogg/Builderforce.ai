@@ -112,7 +112,7 @@ export async function loadEvidenceBundle(host: AnalysisHost, cursor: Cursor): Pr
     })
     .from(repoAnalysisEvidence)
     .innerJoin(projectRepositories, eq(projectRepositories.id, repoAnalysisEvidence.repoId))
-    .where(eq(repoAnalysisEvidence.runId, cursor.runId));
+    .where(scopedToTenant(repoAnalysisEvidence, cursor.tenantId, eq(repoAnalysisEvidence.runId, cursor.runId)));
 
   const repos: RepoEvidence[] = rows.map((r) => {
     const tree = safeJson<RepoEvidence['treeSummary']>(r.treeSummary) ?? emptyTreeSummary();

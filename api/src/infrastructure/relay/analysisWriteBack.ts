@@ -21,7 +21,7 @@ const VALID_MODALITY = new Set(['designer', 'architect', 'developer']);
 
 /** Write the run's results back into the project: details, Brain memory, skipped placeholders and the PRD. */
 export async function writeBackRun(host: AnalysisHost, cursor: Cursor): Promise<void> {
-  const priors = await loadPriorArtifacts(host, cursor.runId);
+  const priors = await loadPriorArtifacts(host, cursor);
   const diagnostic = priors.diagnostic ? safeJson<Record<string, unknown>>(priors.diagnostic.dataJson) : null;
   const recommendation = priors.recommendation ? safeJson<Record<string, unknown>>(priors.recommendation.dataJson) : null;
 
@@ -69,7 +69,7 @@ export async function writeBackRun(host: AnalysisHost, cursor: Cursor): Promise<
   const failedRows = await host.db
     .select({ kind: repoAnalysisArtifacts.kind })
     .from(repoAnalysisArtifacts)
-    .where(eq(repoAnalysisArtifacts.runId, cursor.runId));
+    .where(scopedToTenant(repoAnalysisArtifacts, cursor.tenantId, eq(repoAnalysisArtifacts.runId, cursor.runId)));
   for (const r of failedRows) generated.add(r.kind);
   for (const kind of ARTIFACT_KINDS) {
     if (generated.has(kind)) continue;
@@ -88,7 +88,7 @@ async function writeArchitecturePrd(host: AnalysisHost, cursor: Cursor): Promise
   const rows = await host.db
     .select({ kind: repoAnalysisArtifacts.kind, title: repoAnalysisArtifacts.title, bodyMd: repoAnalysisArtifacts.bodyMd })
     .from(repoAnalysisArtifacts)
-    .where(and(eq(repoAnalysisArtifacts.runId, cursor.runId), eq(repoAnalysisArtifacts.status, 'complete')));
+    .where(scopedToTenant(repoAnalysisArtifacts, cursor.tenantId, eq(repoAnalysisArtifacts.runId, cursor.runId), eq(repoAnalysisArtifacts.status, 'complete')));
   if (rows.length === 0) return; // nothing usable to publish
 
   rows.sort((a, b) => ARTIFACT_KINDS.indexOf(a.kind as ArtifactKind) - ARTIFACT_KINDS.indexOf(b.kind as ArtifactKind));
@@ -136,14 +136,14 @@ export async function finishRun(host: AnalysisHost, cursor: Cursor): Promise<voi
   const rows = await host.db
     .select({ kind: repoAnalysisArtifacts.kind, status: repoAnalysisArtifacts.status })
     .from(repoAnalysisArtifacts)
-    .where(eq(repoAnalysisArtifacts.runId, cursor.runId));
+    .where(scopedToTenant(repoAnalysisArtifacts, cursor.tenantId, eq(repoAnalysisArtifacts.runId, cursor.runId)));
   const diagnosticOk = rows.some((r) => r.kind === 'diagnostic' && r.status === 'complete');
   const anyFailed = rows.some((r) => r.status === 'failed') || cursor.anyArtifactFailed;
   const status = !diagnosticOk ? 'failed' : anyFailed ? 'partial' : 'completed';
   await host.db
     .update(repoAnalysisRuns)
     .set({ status, stage: 'done', progress: 100, finishedAt: new Date(), updatedAt: new Date() })
-    .where(eq(repoAnalysisRuns.id, cursor.runId));
+    .where(scopedToTenant(repoAnalysisRuns, cursor.tenantId, eq(repoAnalysisRuns.id, cursor.runId)));
 
   // Close out the board Task + its execution row so the lane/agent-chip reflect
   // the terminal state. A genuine failure (no diagnostic) drops the task back to
@@ -173,7 +173,9 @@ async function recordArchitectureDiagnostic(host: AnalysisHost, cursor: Cursor):
   const [row] = await host.db
     .select({ dataJson: repoAnalysisArtifacts.dataJson })
     .from(repoAnalysisArtifacts)
-    .where(and(
+    .where(scopedToTenant(
+      repoAnalysisArtifacts,
+      cursor.tenantId,
       eq(repoAnalysisArtifacts.runId, cursor.runId),
       eq(repoAnalysisArtifacts.kind, 'principles'),
       eq(repoAnalysisArtifacts.status, 'complete'),

@@ -3,6 +3,7 @@
  * the owner self-service flow and the superadmin mint-on-behalf flow.
  */
 import { and, desc, eq, isNull } from 'drizzle-orm';
+import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { tenantApiKeys } from '../../infrastructure/database/schema';
@@ -150,7 +151,8 @@ export async function revokeTenantApiKeyByRawKey(
   const [row] = await db
     .update(tenantApiKeys)
     .set({ revokedAt: new Date() })
-    .where(and(tenantApiKeyHashIs(keyHash), isNull(tenantApiKeys.revokedAt)))
+    // The presented key IS the credential that governs the write: whoever holds it may revoke it, whatever its tenant.
+    .where(acrossTenants(tenantApiKeys, 'session_credential', tenantApiKeyHashIs(keyHash), isNull(tenantApiKeys.revokedAt)))
     .returning({ id: tenantApiKeys.id, keyHash: tenantApiKeys.keyHash });
   if (!row) return false;
 

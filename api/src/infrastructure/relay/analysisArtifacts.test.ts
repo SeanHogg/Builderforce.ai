@@ -51,7 +51,7 @@ describe('loadPriorArtifacts', () => {
       { kind: 'principles', dataJson: null, status: 'complete' },
     ]);
 
-    const priors = await loadPriorArtifacts(host, 'run-1');
+    const priors = await loadPriorArtifacts(host, { runId: 'run-1', tenantId: 1 });
 
     expect(Object.keys(priors).sort()).toEqual(['diagnostic', 'principles']);
     expect(priors.diagnostic?.dataJson).toBe('{"summary":"x"}');
