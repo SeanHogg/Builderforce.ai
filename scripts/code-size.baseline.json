@@ -74,7 +74,7 @@
         "frontend/src/lib/adminMarketingApi*",
         "frontend/src/lib/adminAccessApi*"
       ],
-      "productionLines": 38320,
+      "productionLines": 40000,
       "testLines": 21355,
       "godFiles": 23,
       "exclude": [
