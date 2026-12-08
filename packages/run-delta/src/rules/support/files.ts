@@ -26,6 +26,7 @@ export interface TextView {
     readonly text: string;
     readonly code: string;
     readonly bare: string;
+    isLineCommentAt(offset: number): boolean;
     lineAt(offset: number): number;
     /** Offsets where each line starts (shared by `text`, `code` and `bare`: masking keeps the line layout). Computed once. */
     lineStarts(): readonly number[];
@@ -42,10 +43,11 @@ class View implements TextView {
     constructor(readonly path: string, readonly sidePath: string, readonly text: string) {}
 
     private get masked(): MaskedSource {
-        return (this.masks ??= maskSource(this.text, codeLanguageOf(this.path)));
+        return (this.masks ??= maskSource(this.text, codeLanguageOf(this.path), { lineComments: true }));
     }
     get code(): string { return this.masked.code; }
     get bare(): string { return this.masked.bare; }
+    isLineCommentAt(offset: number): boolean { return this.masked.lineComments?.has(offset) ?? false; }
 
     lineAt(offset: number): number {
         return lineOf(this.lineStarts(), offset);

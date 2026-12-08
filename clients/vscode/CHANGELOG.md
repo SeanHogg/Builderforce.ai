@@ -2,6 +2,11 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.259] — Engineering standards and code-health checks
+
+- Coding runs receive shared engineering guidance with support for a workspace's .builderforce/standards.md.
+- Post-edit advisories identify new swallowed catches, commented-out code and long parameter lists. The existing repair pass also checks for these findings.
+
 ## [2026.11.258] — Deterministic scan and local model recovery
 
 - `/scan` runs on the host without starting a model turn.

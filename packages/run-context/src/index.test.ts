@@ -7,6 +7,7 @@ import {
     renderPlatformContextSection,
     renderRunContext,
     summarizeBlocks,
+    standardsBlock,
     type CognitionClaim,
     type CognitionCommitPort,
     type CognitionCommitResult,
@@ -203,4 +204,20 @@ describe('summarizeBlocks', () => {
         ])).toBe('PRD · Governance ×2');
         expect(summarizeBlocks([])).toBe('no context blocks');
     });
+});
+
+it('renders engineering guidance in the system channel and marks repository overrides', () => {
+    const block = standardsBlock('x'.repeat(6001));
+    expect(block.trustTier).toBe('repository');
+    expect(block.body.split('\n').at(-1)).toHaveLength(6000);
+    expect(standardsBlock(' ').trustTier).toBe('operator');
+    const rendered = renderRunContext({
+        contractVersion: RUN_CONTEXT_CONTRACT_VERSION,
+        scope: 'project:1',
+        projectId: 1,
+        generatedAt: '2026-12-08T00:00:00.000Z',
+        blocks: [standardsBlock()],
+    });
+    expect(rendered.systemPrompt).toContain('## Engineering standards');
+    expect(rendered.userContent).not.toContain('## Engineering standards');
 });

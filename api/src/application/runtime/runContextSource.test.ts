@@ -27,7 +27,7 @@ const buildEvermindLessonsBlock = vi.fn();
 vi.mock('../llm/projectEvermind', () => ({ buildEvermindLessonsBlock: (...a: unknown[]) => buildEvermindLessonsBlock(...a) }));
 
 const { assembleRunContext, runContextScope, RUN_CONTEXT_ORDER } = await import('./runContextSource');
-const { renderRunContext } = await import('@builderforce/run-context');
+const { renderRunContext, standardsBlock } = await import('@builderforce/run-context');
 
 const env = {} as never;
 const db = {} as never;
@@ -64,7 +64,7 @@ describe('assembleRunContext', () => {
       task: { id: 3, title: 'Ship auth', description: 'do it' },
     });
 
-    expect(env0.blocks.map((b) => b.kind)).toEqual(['strategy', 'prd', 'governance', 'task', 'memory', 'lessons']);
+    expect(env0.blocks.map((b) => b.kind)).toEqual(['strategy', 'prd', 'governance', 'governance', 'task', 'memory', 'lessons']);
     expect(env0.scope).toBe('task:3');
   });
 
@@ -87,7 +87,7 @@ describe('assembleRunContext', () => {
 
   it('omits every block that has nothing to say', async () => {
     const assembled = await assembleRunContext(env, db, { tenantId: 1, projectId: 2 });
-    expect(assembled.blocks).toEqual([]);
+    expect(assembled.blocks).toEqual([standardsBlock()]);
     expect(assembled.scope).toBe('project:2');
   });
 
@@ -122,7 +122,7 @@ describe('assembleRunContext', () => {
     buildEvermindLessonsBlock.mockResolvedValue('LESSONS');
     const assembled = await assembleRunContext(env, db, { tenantId: 1, projectId: 2 });
     const channels = Object.fromEntries(assembled.blocks.map((b) => [b.kind, b.channel]));
-    expect(channels).toEqual({ strategy: 'user', memory: 'system', lessons: 'system' });
+    expect(channels).toEqual({ strategy: 'user', governance: 'system', memory: 'system', lessons: 'system' });
   });
 
   it('serves strategy and governance through the read-through cache, versioned', async () => {
@@ -140,7 +140,7 @@ describe('assembleRunContext', () => {
     buildProjectFactsBlock.mockRejectedValue(new Error('db down'));
     buildEvermindLessonsBlock.mockRejectedValue(new Error('db down'));
     const assembled = await assembleRunContext(env, db, { tenantId: 1, projectId: 2, taskId: 3 });
-    expect(assembled.blocks).toEqual([]);
+    expect(assembled.blocks).toEqual([standardsBlock()]);
   });
 });
 

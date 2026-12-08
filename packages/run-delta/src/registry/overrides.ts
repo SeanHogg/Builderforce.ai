@@ -34,7 +34,7 @@ export interface OverrideResult {
 const KNOWN_KEYS: ReadonlySet<string> = new Set([
     'guards', 'capabilities', 'weakCrypto', 'io', 'suppressions', 'matchers', 'blocking',
     'taintSources', 'taintSinks', 'taintSanitizers', 'insecureConfig', 'strideCoverage',
-    'cacheable',
+    'cacheable', 'maxParams',
 ]);
 /** Accepted, validated elsewhere (C6.2 benchmarks), not merged into the registries. */
 const RESERVED_KEYS: ReadonlySet<string> = new Set(['benchmarks', 'dynamic']);
@@ -80,7 +80,10 @@ export function withOverrides(base: DeltaRegistries, raw: unknown): OverrideResu
         if (RESERVED_KEYS.has(key)) continue;
         if (!KNOWN_KEYS.has(key)) { dropped.push(`unknown-key:${key}`); continue; }
 
-        if (key === 'guards') {
+        if (key === 'maxParams') {
+            if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) next.maxParams = value;
+            else dropped.push('invalid:maxParams');
+        } else if (key === 'guards') {
             if (!isRecord(value)) { dropped.push('invalid:guards'); continue; }
             const guards: Record<string, number> = { ...base.guards };
             for (const [name, rank] of Object.entries(value)) {

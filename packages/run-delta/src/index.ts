@@ -1,6 +1,6 @@
 /**
  * `@builderforce/run-delta` — THE run delta engine (PRD 41 Part C, WS7 core plus the first WS8/WS9
- * dimension rules). Pure and Worker-safe: no I/O, no clock, no randomness; hosts supply
+ * dimension rules). The engine is pure and Worker-safe; hosts supply
  * {@link DeltaPorts}. No user-facing strings: verdicts, reasons and the headline are codes and counts,
  * rendered by the localized UI.
  */
@@ -34,3 +34,5 @@ export { CLOUD_RUN_ID_PREFIX, cloudRunId } from './runIds.js';
 export { baselineStateOf, runDeltaToSarif, RUN_DELTA_TOOL } from './sarifExport.js';
 export { sessionReport, SESSION_FINDINGS_LIMIT, type SessionDeltaReport, type SessionFinding, type SessionReportOptions } from './session.js';
 export { fixTurnPrompt } from './fixPrompt.js';
+export { fileFindings, staticSessionDelta } from './staticSession.js';
+export * from './codeHealthStop.js';

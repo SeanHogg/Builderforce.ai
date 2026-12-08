@@ -35,6 +35,7 @@
       "@builderforce/agent-tools/workspace-conformance": ["../packages/agent-tools/src/workspaceConformance.test-util.ts"],
       "@builderforce/agent-tools/shell-conformance": ["../packages/agent-tools/src/shellConformance.test-util.ts"],
       "@builderforce/agent-loop": ["../packages/agent-loop/src/index.ts"],
+      "@builderforce/agent-run/source-quality": ["../packages/agent-run/src/policy/guards/sourcePolicy.ts"],
       "@builderforce/agent-run": ["../packages/agent-run/src/index.ts"],
       "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts", "./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.js"],
       "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts", "./node_modules/@seanhogg/builderforce-memory/dist/*/index.js"],

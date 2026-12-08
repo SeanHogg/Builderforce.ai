@@ -2,12 +2,13 @@
  * The post-edit NOTES a successful edit carries on the result the model reads (PRD 46 §3.6,
  * PRD 45 §4.5 row 1) — the one call `callRunner` makes for them.
  *
- * Two independent checks, each said in the D7 post-edit note format, concatenated:
+ * Independent checks use the D7 post-edit note format:
  *   - bracket balance (PRD 46 §3.2): an `edit_file` whose `new_string` changes the `{}` / `()`
  *     / `[]` balance of the `old_string` it replaced. Chat #70776's `labels.ts` edit closed the
  *     object early with `};` and orphaned the spreads that followed — `applyStringEdit` is
  *     atomic, so the call reported success over an unparseable file. Needs no verifier: the
  *     delta is computed from the call's own arguments, so it holds on every host.
+ *   - changed-writing anti-patterns, using the same rules as the cloud agent;
  *   - the host's language-server diagnostics (`postEditDiagnostics.ts`), when a verifier is bound.
  *
  * Both run whatever other advisory the call already carries (a placeholder warning, a
@@ -19,6 +20,7 @@
  * here blocks, refuses or rewrites an edit.
  */
 
+import { replacementAntiPatternNote } from '@builderforce/agent-run';
 import { bracketDelta, changesBalance, describeBracketDelta, editedFilesOf } from '@builderforce/code/edit';
 import { postEditDiagnostics } from './postEditDiagnostics';
 import type { VerifierPort } from './runTypes';
@@ -59,6 +61,9 @@ export async function postEditNotes(
   call: { name: string; args: unknown; result: unknown },
   verifier: VerifierPort | undefined,
 ): Promise<string | null> {
-  const notes = [bracketBalanceNote(call), await postEditDiagnostics(call, verifier)].filter((n): n is string => !!n);
+  const notes = [
+    bracketBalanceNote(call),
+    ...await Promise.all([postEditDiagnostics(call, verifier), replacementAntiPatternNote(call)]),
+  ].filter((note): note is string => !!note);
   return notes.length ? notes.join('\n\n') : null;
 }

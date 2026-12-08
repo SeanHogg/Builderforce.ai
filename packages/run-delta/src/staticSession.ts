@@ -1,0 +1,87 @@
+import { contentHash } from '@seanhogg/builderforce-memory/knowledge';
+import type { ChangedFileInput, DeltaRegistries, SideFacts, SideText } from './contract.js';
+import { computeRunDelta } from './engine/computeRunDelta.js';
+import { normalizeEol } from './engine/text.js';
+import { defaultDimensionRegistry } from './registry/dimensions.js';
+import { isJsPath, isTestPath } from './rules/support/files.js';
+import { sessionReport, type SessionDeltaReport, type SessionFinding } from './session.js';
+
+const EMPTY_FACTS: SideFacts = {
+    manifestGeneration: '', merkleRoot: '', findings: [], imports: new Map(), badges: new Map(), meta: {},
+};
+
+const encoder = new TextEncoder();
+
+interface FileSides {
+    path: string;
+    before: string | null;
+    after: string | null;
+}
+
+interface StaticOptions {
+    runId?: string;
+    registries?: DeltaRegistries;
+    ruleIds?: readonly string[];
+    signal?: AbortSignal;
+}
+
+function sideText(path: string, value: string | null): SideText | undefined {
+    if (value === null) return undefined;
+    const text = normalizeEol(value);
+    return { path, text, hash: contentHash(encoder.encode(text)) };
+}
+
+async function report(files: readonly FileSides[], options: StaticOptions): Promise<SessionDeltaReport> {
+    options.signal?.throwIfAborted();
+    const texts = { before: new Map<string, SideText>(), after: new Map<string, SideText>() };
+    const changed: ChangedFileInput[] = [];
+    for (const file of files) {
+        if (file.before === file.after) continue;
+        const before = sideText(file.path, file.before);
+        const after = sideText(file.path, file.after);
+        if (before?.hash === after?.hash) continue;
+        if (before) texts.before.set(file.path, before);
+        if (after) texts.after.set(file.path, after);
+        changed.push({
+            path: file.path, beforeHash: before?.hash, afterHash: after?.hash,
+            attribution: before ? 'run-modified-existing' : 'run-authored',
+            status: before ? (after ? 'modified' : 'deleted') : 'added',
+        });
+    }
+
+    const { analyzers: _analyzers, ...registry } = defaultDimensionRegistry(options.registries);
+    const selected = options.ruleIds && new Set(options.ruleIds);
+    const delta = await computeRunDelta(
+        { runId: options.runId ?? 'static-session', mode: 'interactive', files: changed },
+        selected ? { ...registry, rules: registry.rules.filter((rule) => selected.has(rule.id)), metrics: [] } : registry,
+        {
+            texts: async (side) => texts[side],
+            facts: async () => EMPTY_FACTS,
+            churn: async () => new Map(),
+            pastScores: async () => [],
+        },
+    );
+    options.signal?.throwIfAborted();
+    return sessionReport(delta);
+}
+
+interface StaticSides {
+    before(path: string): Promise<string | null>;
+    after(path: string): Promise<string | null>;
+}
+
+export async function staticSessionDelta(
+    paths: readonly string[], sides: StaticSides, signal?: AbortSignal, options: Omit<StaticOptions, 'signal' | 'ruleIds'> = {},
+): Promise<SessionDeltaReport> {
+    signal?.throwIfAborted();
+    const files = await Promise.all([...new Set(paths)].map(async (path) => {
+        const [before, after] = await Promise.all([sides.before(path), sides.after(path)]);
+        return { path, before, after };
+    }));
+    return report(files, { ...options, signal });
+}
+
+export async function fileFindings(file: FileSides, ruleIds: readonly string[]): Promise<readonly SessionFinding[]> {
+    if (!isJsPath(file.path) || isTestPath(file.path) || file.before === file.after) return [];
+    return (await report([file], { ruleIds })).findings;
+}

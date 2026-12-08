@@ -5,13 +5,14 @@
  * the BuilderForce chat turn (`builderforceTurn.ts`).
  */
 
+import { standardsBlock } from "@builderforce/run-context";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { createLocalShell } from "../tools/localShell";
 import { HOOKS_FILE, STARTER_HOOKS_FILE } from "./hookConfig";
 import { hookCommandsAllowed } from "./hookTrust";
 import { createRunHooks, NO_RUN_HOOKS, type RunDirectives } from "./runHooks";
-import { directivesPath, loadWorkspaceDirectives, type WorkspaceDirectives } from "./workspaceDirectives";
+import { directivesPath, loadWorkspaceDirectives, readWorkspaceStandards, type WorkspaceDirectives } from "./workspaceDirectives";
 
 /** Problem sets already reported — a broken file is flagged once, not on every run. */
 const reported = new Set<string>();
@@ -37,13 +38,13 @@ export async function editorRunDirectives(
   root: string,
   scope: "run" | "subagent",
 ): Promise<RunDirectives | undefined> {
-  const loaded = await loadWorkspaceDirectives(root);
+  const [loaded, override] = await Promise.all([loadWorkspaceDirectives(root), readWorkspaceStandards(root)]);
   reportProblems(root, loaded);
-  if (!loaded.rules && loaded.hooks.length === 0) return undefined;
-  if (loaded.hooks.length === 0) return { rules: loaded.rules, hooks: NO_RUN_HOOKS };
+  const rules = [standardsBlock(override).body, loaded.rules].filter(Boolean).join("\n\n");
+  if (loaded.hooks.length === 0) return { rules, hooks: NO_RUN_HOOKS };
   const shell = createLocalShell(root);
   return {
-    rules: loaded.rules,
+    rules,
     hooks: createRunHooks({
       hooks: loaded.hooks,
       scope,

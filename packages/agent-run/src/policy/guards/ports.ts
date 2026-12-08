@@ -21,6 +21,8 @@ export interface GuardLevers {
 
 /** The engine couplings the guards wrap, as optional ports a surface supplies. */
 export interface GuardPorts {
+  /** Static anti-pattern advisories apply even when the D7 verifier lever is off. */
+  antiPatternAdvisories?: boolean;
   /** The run is bound to a repository. Absent ⇒ bound. An unbound run has no post-edit check (D7). */
   bound?: boolean;
   /** Read a written file's committed content (D7 edit check on the committed result). */

@@ -55,6 +55,8 @@ import { regexRedos } from './performance/regexRedos.js';
 import { renderHot } from './performance/renderHot.js';
 import { unboundedQuery } from './performance/unboundedQuery.js';
 import { catchAllAdded } from './quality/catchAllAdded.js';
+import { commentedOutCode } from './quality/commentedOutCode.js';
+import { longParameterList } from './quality/longParameterList.js';
 import { outOfScopeChange } from './quality/outOfScopeChange.js';
 import { hotspotMetric } from './ilities/hotspotMetric.js';
 // PRD 41 WS8: the remaining C5 security rules.
@@ -86,7 +88,7 @@ export const BUILT_IN_RULES: readonly DeltaRule[] = [
     testDeleted, testSkipped, onlyAdded, assertionsReduced, matcherWeakened,
     suppressionAdded, timeoutRaised, snapshotUpdatedWithImpl, assertionEditedWithImpl, catchAllAdded,
     // quality: scope drift (C8.3)
-    outOfScopeChange,
+    outOfScopeChange, commentedOutCode, longParameterList,
     // ilities (C7)
     apiBreaking, apiAdded, ...factFindingRules, godFileGrowth, destructiveDdl, forcePush, rmRf,
     untestedChange, envVarAdded, envVarRemoved, enginesChanged, routeSchemaChanged, a11yViolation,

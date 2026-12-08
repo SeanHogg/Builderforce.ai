@@ -54,6 +54,8 @@ export interface MaskedSource {
     code: string;
     /** Comments and strings blanked. */
     bare: string;
+    /** Start offsets of line comments when requested. */
+    lineComments?: ReadonlySet<number>;
 }
 
 const IDENT_START = /[A-Za-z_]/;
@@ -124,7 +126,8 @@ function lineStringEnd(text: string, at: number): number {
     return -1;
 }
 
-export function maskSource(text: string, language?: string): MaskedSource {
+export function maskSource(text: string, language?: string, options?: { lineComments: boolean }): MaskedSource {
+    const lineComments = options?.lineComments ? new Set<number>() : undefined;
     const family = commentFamilyOf(language);
     const jsLike = language === 'js';
     const rust = language === 'rust';
@@ -161,6 +164,7 @@ export function maskSource(text: string, language?: string): MaskedSource {
         const ch = text[i]!;
         const next = text[i + 1];
         if (family === 'c' && ch === '/' && next === '/') {
+            lineComments?.add(i);
             const nl = text.indexOf('\n', i);
             const e = nl < 0 ? n : nl;
             blankBoth(i, e);
@@ -175,6 +179,7 @@ export function maskSource(text: string, language?: string): MaskedSource {
             continue;
         }
         if (family === 'hash' && ch === '#') {
+            lineComments?.add(i);
             const nl = text.indexOf('\n', i);
             const e = nl < 0 ? n : nl;
             blankBoth(i, e);
@@ -215,5 +220,5 @@ export function maskSource(text: string, language?: string): MaskedSource {
         keep(i, i + 1);
         i++;
     }
-    return { code: code.join(''), bare: bare.join('') };
+    return { code: code.join(''), bare: bare.join(''), ...(lineComments ? { lineComments } : {}) };
 }

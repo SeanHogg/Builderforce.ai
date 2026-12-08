@@ -74,6 +74,7 @@
       "@builderforce/code/walk": ["../packages/code/src/walk/index.ts"],
       // Exact entry (the ignore policy `packages/code` imports): the subpath name is not the file name, so the `/*` form cannot serve it.
       "@builderforce/agent-run": ["../packages/agent-run/src/index.ts"],
+      "@builderforce/run-delta": ["../packages/run-delta/src/index.ts"],
       "@builderforce/difficulty-router": ["../packages/difficulty-router/src/index.ts"],
       "@builderforce/agent-loop": ["../packages/agent-loop/src/index.ts"],
       "@builderforce/agent-skills": ["../packages/agent-skills/src/index.ts"],

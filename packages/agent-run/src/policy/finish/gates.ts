@@ -63,6 +63,7 @@ export interface FinishGateState {
   ciFailureBlocks: number;
   ciVerified: boolean;
   finishBlockedOnce: boolean;
+  codeHealthRounds?: number;
 }
 
 /** The persisted half of {@link FinishGateState} (fields of `CloudLoopState`). */

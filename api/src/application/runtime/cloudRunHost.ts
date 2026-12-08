@@ -89,6 +89,7 @@ export interface CloudRunHost {
   userContent: string;
   opts: CloudLoopOpts;
   repoCtx: TicketRepoContext | null;
+  codeHealthBaseRef: string | null;
   repoMiss: string;
   routing: CloudRouting;
   /** The live set of paths the run has written (the provider and the finish gates share it). */
@@ -145,7 +146,9 @@ export async function openCloudRunHost(
   }
   const writtenPaths = new Set<string>(resume?.run?.writtenPaths ?? resume?.writtenPaths ?? []);
   const writtenHashes = seedWrittenHashes(resume?.writtenHashes);
-  if (repoCtx && !resume) await stampExecutionSourceRef(db, tenantId, executionId, repoCtx);
+  const codeHealthBaseRef = repoCtx && !resume
+    ? await stampExecutionSourceRef(db, tenantId, executionId, repoCtx)
+    : resume?.codeHealthBaseRef ?? null;
 
   // Tenant "LLM" (migration 0211): a `tenant_model:<slug>` ref expands to its configured base model + system
   // directives so THIS run honours the tenant's model config on every surface. Its sampling params fill what
@@ -290,7 +293,7 @@ export async function openCloudRunHost(
     host: {
       env, db, refs, taskRow, meterExecutionId,
       systemPrompt, userContent: input.userContent, opts,
-      repoCtx, repoMiss, routing, writtenPaths, writtenHashes, provider,
+      repoCtx, codeHealthBaseRef, repoMiss, routing, writtenPaths, writtenHashes, provider,
       ...(composed.verify ? { verify: composed.verify } : {}),
       cost, declaredLimits, proxy,
       pick: { model: pick.model, strict: pick.strict === true },

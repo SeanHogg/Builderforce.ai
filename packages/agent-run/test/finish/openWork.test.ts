@@ -44,6 +44,20 @@ describe("createFinishHook — openWork on the finish tool", () => {
   });
 });
 
+describe("code-health repair", () => {
+  it("holds both finish paths while a repair is due", async () => {
+    const repair = "Fix the swallowed catch in src/a.ts.";
+    const codeHealth = vi.fn(async () => repair);
+    const hook = createFinishHook({ codeHealth });
+    const ctx = policyCtx();
+    ctx.state.writtenPaths = ["src/a.ts"];
+    ctx.content = "Implemented the change.";
+    expect(await hook.gate(ctx)).toBe(repair);
+    expect(lastFinishReason(ctx.state)).toBe("code_health");
+    expect(await hook.openWork?.(ctx)).toBe(repair);
+  });
+});
+
 describe("the kernel's finish-tool hold", () => {
   it("an open-work hold on `finish` does not spend the one-shot honesty gate (finishBlockedOnce)", async () => {
     const call = (id: string, name: string, args: Record<string, unknown>): ModelCompletion => ({ content: "", toolCalls: [{ id, name, arguments: JSON.stringify(args) }] });

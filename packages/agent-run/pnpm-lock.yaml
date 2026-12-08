@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@builderforce/run-delta':
+        specifier: link:../run-delta
+        version: link:../run-delta
       '@builderforce/run-guards':
         specifier: link:../run-guards
         version: link:../run-guards

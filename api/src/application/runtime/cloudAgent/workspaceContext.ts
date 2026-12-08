@@ -3,9 +3,10 @@
  * base-branch listing and the branch diff, resolved once and cached so a multi-step loop does not
  * re-read the same tree on every tick. Split out of `prd.ts`.
  */
-import { reportCaughtError } from '../../observability/caughtErrorReporter';
+import { STANDARDS_PATH } from '@builderforce/run-context';
+import { reportCaughtError, reportedFallback } from '../../observability/caughtErrorReporter';
 import { resolveTicketRepoContext } from '../../repos/commitFileAsPendingChange';
-import { listBranchDiff, listRepoFiles } from '../../repos/readRepoContents';
+import { listBranchDiff, listRepoFiles, readRepoFile } from '../../repos/readRepoContents';
 import { resolveIdeWorkspaceForRun, snapshotIdeWorkspace } from './ideWorkspaceCoding';
 import { getOrSetCached } from '../../../infrastructure/cache/readThroughCache';
 import type { Env } from '../../../env';
@@ -44,6 +45,7 @@ export interface WorkspaceContext {
   truncated: boolean;
   /** Files a prior pass already committed to this task's branch. */
   priorChanges: Array<{ path: string; status: string }>;
+  standardsOverride?: string;
 }
 
 /**
@@ -98,7 +100,7 @@ export async function loadWorkspaceContext(
     const { ctx } = resolved;
     const readCtx = { provider: ctx.provider, host: ctx.host, owner: ctx.owner, repo: ctx.repo, token: ctx.token, ref: ctx.base };
 
-    const [listing, diff] = await Promise.all([
+    const [listing, diff, standards] = await Promise.all([
       getOrSetCached(
         env,
         `repo-tree:${ctx.repoId}:${ctx.base}`,
@@ -106,6 +108,10 @@ export async function loadWorkspaceContext(
         { kvTtlSeconds: 120, l1TtlMs: 30_000 },
       ),
       listBranchDiff({ ...readCtx, ref: ctx.branch }, ctx.base, ctx.branch),
+      readRepoFile(readCtx, STANDARDS_PATH).catch(reportedFallback(undefined, {
+        source: 'application/runtime/cloudAgent/workspaceContext.ts',
+        operation: 'readEngineeringStandards',
+      })),
     ]);
 
     let topLevel: string[] = [];
@@ -122,6 +128,7 @@ export async function loadWorkspaceContext(
 
     return {
       repo: { owner: ctx.owner, repo: ctx.repo, provider: ctx.provider, base: ctx.base },
+      ...(standards?.ok ? { standardsOverride: standards.content } : {}),
       topLevel,
       fileCount,
       truncated,

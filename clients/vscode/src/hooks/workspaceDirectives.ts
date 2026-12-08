@@ -7,6 +7,7 @@
  * missing file is simply "none" — no hooks, no rules.
  */
 
+import { STANDARDS_PATH } from "@builderforce/run-context";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { DIRECTIVES_DIR, HOOKS_FILE, RULES_FILE, commandsDigest, parseHooksFile, type WorkspaceHook } from "./hookConfig";
@@ -128,4 +129,18 @@ export async function loadWorkspaceDirectives(openRoot: string): Promise<Workspa
 /** Forget every cached read — a test, or a workspace switch. */
 export function resetWorkspaceDirectivesCache(): void {
   cache.clear();
+}
+
+/** Repository guidance is optional and must resolve inside the workspace. */
+export async function readWorkspaceStandards(root: string): Promise<string | undefined> {
+  if (!root) return undefined;
+  try {
+    const [workspace, file] = await Promise.all([fs.realpath(root), fs.realpath(path.resolve(root, STANDARDS_PATH))]);
+    const relative = path.relative(workspace, file);
+    if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return undefined;
+    return readVersioned(file, undefined, (raw) => raw);
+  } catch {
+    // error-logging: an absent or unreadable override uses the default rubric.
+    return undefined;
+  }
 }

@@ -1,6 +1,6 @@
 import type * as vscode from "vscode";
 import { SIDE_EFFECT_GATES_WIRE_LEVEL, type PolicyGate } from "@builderforce/agent-tools";
-import { renderPlatformContextSection, type RunContextEnvelope } from "@builderforce/run-context";
+import { renderPlatformContextSection, STANDARDS_SUBJECT, type RunContextEnvelope } from "@builderforce/run-context";
 import { isShipMode, type ShipPolicy } from "@builderforce/run-guards";
 import { authed } from "./transport";
 import { hostLog } from "../host/hostLog";
@@ -90,7 +90,8 @@ export async function fetchRunContextSection(
       `/api/projects/${projectId}/run-context?${qs.toString()}`,
     );
     if (!r?.envelope) return "";
-    return renderPlatformContextSection(r.envelope, {
+    const envelope = { ...r.envelope, blocks: r.envelope.blocks.filter((block) => block.subject !== STANDARDS_SUBJECT) };
+    return renderPlatformContextSection(envelope, {
       // The IDE already shows the agent its own workspace, its own tools and its own
       // capabilities; the cloud executor's versions of those blocks would contradict them.
       omit: ["workspace", "prior_changes", "tooling", "capabilities"],

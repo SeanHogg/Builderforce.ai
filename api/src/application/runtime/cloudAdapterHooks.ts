@@ -21,6 +21,7 @@ import { isModelRole } from '@builderforce/agent-tools';
 import { buildGatewaySummarizer } from '../llm/gatewaySummarizer';
 import { readRepoFile } from '../repos/readRepoContents';
 import type { TicketRepoContext } from '../repos/commitFileAsPendingChange';
+import { cloudCodeHealth } from './cloudCodeHealth';
 import { cloudFinishPorts } from './cloudAgent/finishGates';
 import { earlyDraftPrFor } from './cloudAgent/earlyDraftPr';
 import type { WrittenFileHashes } from './cloudAgent/writtenFileHashes';
@@ -39,6 +40,7 @@ export interface CloudHookDeps {
   /** The role the parent loop is billed as (stamped on cascade training rows). */
   runRole: string;
   repoCtx: TicketRepoContext | null;
+  codeHealthBaseRef?: string | null;
   /** Every run is a node of a delegation tree (it may spawn; a sub-agent carries its spec). */
   delegated: boolean;
   assignedWork?: readonly AssignedWork[];
@@ -101,6 +103,7 @@ export function cloudSurfacePorts(d: CloudHookDeps): SurfacePorts {
   const guardPorts: GuardPorts = {
     ...(readCommitted ? { read: readCommitted } : {}),
     bound: repoCtx !== null,
+    antiPatternAdvisories: true,
     ...(repoCtx && assignedWork?.length ? { unverifiedChangeTools: ['edit_file', 'write_file', 'delete_file'] } : {}),
     ...(d.sandbox ? { checks: () => d.sandbox!.checks() } : {}),
     resolvedModel: d.resolvedModel,
@@ -110,6 +113,7 @@ export function cloudSurfacePorts(d: CloudHookDeps): SurfacePorts {
     onEvent: ({ tool, detail, result }) => recordCloudToolEvent(db, { ...evt(run), toolName: tool, category: 'llm', detail, result }),
   };
 
+  const codeHealth = repoCtx && d.codeHealthBaseRef ? cloudCodeHealth({ db, run, repoCtx, baseRef: d.codeHealthBaseRef }) : undefined;
   return {
     // The dropped middle is summarised on the free pool (or an admitted specialist — E2, which resolves per tenant).
     compaction: { summarize: (text) => buildGatewaySummarizer(env)(text, { tenantId: run.tenantId }) },
@@ -120,6 +124,7 @@ export function cloudSurfacePorts(d: CloudHookDeps): SurfacePorts {
     finish: {
       ...cloudFinishPorts({ db, evt: run, repoCtx, delegated: d.delegated, ...(noSandboxPr ? { noSandboxPr } : {}), ...(d.writtenHashes ? { writtenHashes: d.writtenHashes } : {}), ...(d.writtenPaths ? { writtenPaths: d.writtenPaths } : {}) }),
       ...(assignedWork ? workFinishPorts({ assigned: assignedWork, settleAfterRun: true }) : {}),
+      ...(codeHealth ? { codeHealth } : {}),
       ...(d.delegated ? {
         openWork: async (ctx) => {
           const evidence = await readChildWork(db, run.tenantId, run.executionId, run.taskId)

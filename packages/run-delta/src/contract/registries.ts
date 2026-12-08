@@ -7,6 +7,7 @@
 
 /** Data registries (C5–C8). Built-in defaults in `registry/`, extended per repo by `.builderforce/delta.json`. */
 export interface DeltaRegistries {
+    maxParams: number;
     /** Guard names, ranked (higher = stronger), e.g. `{ requireSuperadmin: 40, requireAuth: 10 }`. */
     guards: Readonly<Record<string, number>>;
     /** Module specifiers / call names by capability (`process-exec`, `fs-write`, `network`, `dynamic-code`, `native-addon`, `env-read`). */

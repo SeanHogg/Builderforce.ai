@@ -325,6 +325,7 @@ export async function prepareCloudRun(
     task: taskRow,
     prd,
     extraBlocks: surfaceBlocks,
+    standardsOverride: workspace.standardsOverride,
     elideUnchanged: false,
   });
   const { systemPrompt, userContent } = renderRunContext(runContext.envelope);

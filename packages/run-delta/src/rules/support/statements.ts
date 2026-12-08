@@ -83,17 +83,33 @@ export function statementStart(bare: string, at: number): number {
 }
 
 /** The top-level argument spans `[from, to)` of the call whose parens are at `open` / `close` (an empty trailing one dropped). */
-export function topLevelArgs(bare: string, open: number, close: number): Array<[number, number]> {
+export function topLevelArgs(bare: string, open: number, close: number, options?: { typeArguments: boolean }): Array<[number, number]> {
     const out: Array<[number, number]> = [];
     let depth = 0, start = open + 1;
     for (let i = open + 1; i < close; i++) {
         const ch = bare[i]!;
+        if (depth === 0 && options?.typeArguments && ch === '<') {
+            const end = typeArgumentsEnd(bare, i, close);
+            if (end !== undefined) { i = end; continue; }
+        }
         if (ch === '(' || ch === '[' || ch === '{') depth++;
         else if (ch === ')' || ch === ']' || ch === '}') depth--;
         else if (ch === ',' && depth === 0) { out.push([start, i]); start = i + 1; }
     }
     if (bare.slice(start, close).trim() !== '') out.push([start, close]);
     return out;
+}
+
+/** A balanced type argument list, followed by a type or expression boundary. */
+function typeArgumentsEnd(bare: string, open: number, close: number): number | undefined {
+    let depth = 1;
+    for (let i = open + 1; i < close; i++) {
+        if (bare[i] === '<') depth++;
+        if (bare[i] === '>' && bare[i - 1] !== '=' && --depth === 0) {
+            return /^\s*(?:[,=(){}\[\]|&?]|$)/.test(bare.slice(i + 1, close)) ? i : undefined;
+        }
+    }
+    return undefined;
 }
 
 const DECL = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=/g;

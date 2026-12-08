@@ -26,7 +26,7 @@ import type { TierLadder } from "@builderforce/run-policy";
 import type { LoopGuardState, RunState } from "../../contract.js";
 import type { GuardsHook, PolicyContext, PolicyToolCall } from "../hooks.js";
 import { CascadeSession } from "./cascade.js";
-import { verifyAfterEdit, withPostEditNote } from "./postEdit.js";
+import { isAntiPatternRule, verifyAfterEdit, withPostEditNote } from "./postEdit.js";
 import type { VerifyResult } from "./sourcePolicy.js";
 import { isReadOnlyCloudTool } from "./readOnly.js";
 import { LINKED_WORK_OPEN } from "../finish/index.js";
@@ -163,11 +163,18 @@ export class RunGuards {
    * note on that tool result. The verdict also feeds the D1 code unit's verifier.
    */
   async checkEdit(call: PolicyToolCall, data: unknown, ports: GuardPorts): Promise<unknown> {
-    if (!this.postEdit && !this.cascade.on) return data;
-    const verdict = await verifyAfterEdit(call, data, { read: ports.read, bound: ports.bound });
+    if (!this.postEdit && !this.cascade.on && !ports.antiPatternAdvisories) return data;
+    const verdict = await verifyAfterEdit(call, data, {
+      read: ports.read, bound: ports.bound, antiPatternsOnly: !this.postEdit && !this.cascade.on,
+    });
     if (!verdict) return data;
-    this.turnEdits.push(verdict);
-    return this.postEdit ? withPostEditNote(data, verdict) : data;
+    // Anti-pattern findings are advisories: they reach the model as a note, never the D1 verifier.
+    const advisories = verdict.errors.filter((error) => isAntiPatternRule(error.ruleId));
+    const verifierErrors = verdict.errors.filter((error) => !isAntiPatternRule(error.ruleId));
+    if (this.postEdit || this.cascade.on) this.turnEdits.push({ ...verdict, errors: verifierErrors, ok: verifierErrors.length === 0 });
+    if (this.postEdit) return withPostEditNote(data, verdict);
+    if (!ports.antiPatternAdvisories) return data;
+    return withPostEditNote(data, { ...verdict, errors: advisories, ok: advisories.length === 0 });
   }
 
   /**

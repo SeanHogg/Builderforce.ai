@@ -35,6 +35,7 @@
       "@builderforce/learned-routing": ["../learned-routing/src/index.ts"],
       "@builderforce/model-catalog": ["../model-catalog/src/index.ts"],
       "@builderforce/pipeline-route": ["../pipeline-route/src/index.ts"],
+      "@builderforce/run-delta": ["../run-delta/src/index.ts"],
       "@builderforce/run-guards": ["../run-guards/src/index.ts"],
       "@builderforce/run-policy": ["../run-policy/src/index.ts"],
       "@builderforce/spend-contract": ["../spend-contract/src/index.ts"],

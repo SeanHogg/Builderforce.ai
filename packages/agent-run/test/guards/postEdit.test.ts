@@ -37,3 +37,20 @@ describe("verifyAfterEdit (D7)", () => {
     expect(withPostEditNote({ ok: true }, good)).toEqual({ ok: true });
   });
 });
+
+it("advises about a new empty catch but leaves an existing one alone", async () => {
+  const original = "try { work(); } catch {}";
+  const added = "try { extra(); } catch {}";
+  const call = (old_string: string, new_string: string) => ({
+    name: "edit_file", args: { path: "src/example.ts", old_string, new_string },
+  });
+  const fresh = await verifyAfterEdit(call("runExtra();", added), { ok: true }, {
+    read: async () => original + "\n" + added,
+  });
+  expect(withPostEditNote({ ok: true }, fresh)).toMatchObject({ note: expect.stringContaining("[catch-swallowed]") });
+
+  const existing = await verifyAfterEdit(call("const count = 1;", "const count = 2;"), { ok: true }, {
+    read: async () => original + "\nconst count = 2;",
+  });
+  expect(existing?.errors).toEqual([]);
+});

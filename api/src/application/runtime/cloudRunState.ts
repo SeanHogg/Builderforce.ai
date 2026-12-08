@@ -48,6 +48,8 @@ export interface CloudLoopState extends CostLoopState, LegacyLoopState {
   /** The ticket's repo context, resolved on the first tick. Every tick — the finalize tick included —
    *  uses the SAME repo/branch/credential; `null` = no repo bound. */
   repoCtx?: TicketRepoContext | null;
+  /** The ticket branch at run start, before this run commits any writes. */
+  codeHealthBaseRef?: string | null;
   /** Why repo resolution missed on the first tick (empty when it resolved). */
   repoMiss?: string;
   /** The tenant's LLM routing, resolved on the first tick and reused by later ticks. */

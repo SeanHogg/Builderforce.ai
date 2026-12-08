@@ -75,6 +75,7 @@ export {
 
 // The ENGINE ports an adapter binds a module with (`composePolicyHooks({ finish: createFinishHook(ports) })`):
 // the module stays the policy's; the adapter only hands it the couplings its surface has.
+export { replacementAntiPatternNote } from "./policy/guards/postEdit.js";
 export { createFinishHook, workFinishPorts, type FinishPorts } from "./policy/finish/index.js";
 export { createGuardsHook, FINISH_RECORD_BRIEF, FINISH_RECORD_TURNS, PROGRESS_FORCED_LABEL, type GuardPorts, type ProgressBinding, type ProgressFacts, type ProgressTurnOptions } from "./policy/guards/index.js";
 export { createVerifyHook, verifyRunWork, type VerifyPorts } from "./policy/verify/index.js";

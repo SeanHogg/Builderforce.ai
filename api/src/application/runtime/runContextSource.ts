@@ -34,6 +34,7 @@ import {
   RUN_CONTEXT_CONTRACT_VERSION,
   type RunContextBlock,
   type RunContextEnvelope,
+  standardsBlock,
 } from '@builderforce/run-context';
 import { projects, specs } from '../../infrastructure/database/schema';
 import type { Db } from '../../infrastructure/database/connection';
@@ -171,6 +172,8 @@ export async function loadGovernanceContext(
 export { loadStrategyContext };
 
 export interface AssembleRunContextParams {
+  /** Bound repository guidance, loaded with the workspace snapshot. */
+  standardsOverride?: string;
   tenantId: number;
   projectId: number;
   taskId?: number;
@@ -260,6 +263,7 @@ export async function assembleRunContext(
     trustTier: 'tenant',
     ...(taskId ? { sourceRef: `ticket ${taskId}` } : {}),
   });
+  push(standardsBlock(params.standardsOverride));
   push({
     kind: 'governance',
     subject: `governance:${projectId}:${agentRef ?? '-'}`,

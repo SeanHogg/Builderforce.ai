@@ -44,6 +44,8 @@ export interface FinishPorts extends FinishGatePorts {
    * passed, so it holds the `finish` tool exactly as it holds a prose answer. Absent ⇒ never held.
    */
   openWork?: (ctx: PolicyContext) => Promise<string | null>;
+  /** A bounded repair prompt for new code-health findings on either finish path. */
+  codeHealth?: (ctx: PolicyContext) => Promise<string | null>;
 }
 
 export function workFinishPorts(work: RunWorkPort): Pick<FinishPorts, "workEvidence" | "settleWorkAfterRun"> {
@@ -159,7 +161,7 @@ export function createFinishHook(ports: FinishPorts = {}): FinishHook {
       return block;
     },
     // A run never ends while the tickets it owns are open — on `finish` (below, after every other gate) or in prose (the kernel).
-    openWork,
+    openWork: async (ctx) => (await openWork(ctx)) ?? ports.codeHealth?.(ctx) ?? null,
     async gate(ctx: PolicyContext): Promise<string | null> {
       noteSignoff(ctx);
       const verdict = await evaluateFinishGates({
@@ -184,8 +186,9 @@ export function createFinishHook(ports: FinishPorts = {}): FinishHook {
       }
       // Every gate passed: the run's own open tickets still hold it, exactly as they hold a prose answer.
       const owed = await openWork(ctx);
-      lastReasons.set(ctx.state, owed ? LINKED_WORK_OPEN : verdict.reason);
-      return owed;
+      const repair = owed ? null : await ports.codeHealth?.(ctx);
+      lastReasons.set(ctx.state, owed ? LINKED_WORK_OPEN : repair ? "code_health" : verdict.reason);
+      return owed ?? repair ?? null;
     },
   };
 }

@@ -37,6 +37,7 @@ export const TEST_INTEGRITY_ERROR_RULES: readonly string[] = [
 export const DELTA_CONFIG_RULE = 'delta-config-changed';
 
 export const DEFAULT_REGISTRIES: DeltaRegistries = {
+    maxParams: 4,
     // Ranked: higher = stronger. A route that loses every guard is `guard-removed`; one whose strongest
     // guard is replaced by a weaker one is `guard-weakened`.
     guards: {
