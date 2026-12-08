@@ -1392,8 +1392,8 @@
       "invalidPackageJson": "package.json non valide",
       "invalidPackageJsonFix": "package.json non valide : corrigez-le dans l’onglet Fichiers.",
       "depsUnchanged": "Dépendances inchangées — npm install ignoré.",
-      "runBlocked": "Exécution bloquée — les dernières vérifications ont échoué : {summary}",
-      "runBlockedHint": "Corrigez les problèmes puis relancez Vérifier, ou désactivez « Conditionner Exécuter aux vérifications » pour passer outre.",
+      "runBlocked": "Exécution bloquée — les dernières vérifications ou le dernier build ont échoué : {summary}",
+      "runBlockedHint": "Corrigez les problèmes puis relancez le build ou Vérifier, ou désactivez « Conditionner Exécuter aux vérifications » pour passer outre.",
       "runStarted": "Exécution démarrée",
       "stepPreparing": "[1/3] Préparation des fichiers du projet…",
       "filesReady": "Fichiers du projet prêts.",
@@ -2261,7 +2261,7 @@
       "confirm": "Confirmer",
       "armed": "Appuyez à nouveau pour confirmer, ou sur Échap pour annuler."
     },
-    "servingPreviewAnyway": "Les dernières vérifications ont échoué ({summary}) — l’aperçu est tout de même servi.",
+    "servingPreviewAnyway": "Les dernières vérifications ou le dernier build ont échoué ({summary}) — l’aperçu est tout de même servi.",
     "refresh": "Actualiser"
   },
   "prdCreate": {

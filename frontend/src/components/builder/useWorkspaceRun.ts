@@ -3,32 +3,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { createWorkspaceApplication } from './workspaceApplication';
+import { usePreviewGate } from './usePreviewGate';
+import { useWorkspaceMount } from './useWorkspaceMount';
 import { recordedFailure } from '@/lib/reportError';
 import { useTranslations } from 'next-intl';
-import { repairScaffold, type ScaffoldRestoreReason } from '@/lib/scaffoldRepair';
-import { hashString } from '@/lib/hashString';
 import { RUN_LOG_RULE, type RunLog } from '@/lib/runLog';
 import { useProjectRuntime } from '@/hooks/useProjectRuntime';
 import { useInstantPreview } from '@/hooks/useInstantPreview';
 import { useToast } from '@/components/ToastProvider';
 import { sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
 import { buildCheckPort, buildSite, hasTypeScript, typecheckFiles } from '@/lib/browserRuntime/siteTools';
-import { runProjectChecks, type CheckResult } from '@/lib/browserRuntime/projectChecks';
+import { runProjectChecks } from '@/lib/browserRuntime/projectChecks';
 import { markBuildSourceChanged, recordBuildFailure, teeOutput } from '@/lib/buildDiagnostics';
+import { forgetWorkspaceEvidence } from '@/lib/canvasBuildEvidence';
 import { setPreviewWorkspace } from '@/lib/browserRuntime/previewSignals';
-import { bootSharedPreviewRuntime } from '@/lib/browserRuntime/previewRuntime';
-import { installOrRestore, installSnapshotKey } from '@/lib/browserRuntime/installSnapshots';
 import { withVisualEditor } from '@/lib/visualEditor';
 import { withPreviewProbe } from '@/lib/previewProbe/probeScript';
 import type { FileEntry } from '@/lib/types';
 import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 import type { ProjectModality } from '@/lib/modality';
-
-const SCAFFOLD_RESTORE_LOG_KEY: Record<ScaffoldRestoreReason, string> = {
-  empty: 'scaffoldRestoredEmpty',
-  corrupt: 'scaffoldRestoredCorrupt',
-  retired: 'scaffoldRestoredRetired',
-};
 
 /**
  * Where the preview is in its life:
@@ -36,7 +29,7 @@ const SCAFFOLD_RESTORE_LOG_KEY: Record<ScaffoldRestoreReason, string> = {
  * - `starting` a run is in flight (see {@link RunStep})
  * - `live`     a preview URL is being served
  * - `failed`   the last run failed; the terminal and the Problems tab say why
- * - `blocked`  the run was refused because the last checks failed and the gate is on
+ * - `blocked`  the run was refused because the last checks or an agent build failed and the gate is on
  */
 export type RunPhase = 'idle' | 'starting' | 'live' | 'failed' | 'blocked';
 
@@ -85,17 +78,14 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
   useEffect(() => () => {
     void application.detach().catch(recordedFailure('Releasing the Studio application', undefined));
   }, [application]);
+  // The workspace is gone: nothing captured for it (build evidence, gate decisions) outlives it.
+  useEffect(() => () => forgetWorkspaceEvidence(store.id), [store.id]);
   const [isChecking, setIsChecking] = useState(false);
-  const [checkResults, setCheckResults] = useState<CheckResult[] | null>(null);
-  // When on, a run is hard-gated on the last check pass — "code must be good
-  // before it runs". When off, failed checks only warn (a toast) while serving.
-  const [gateRunOnChecks, setGateRunOnChecks] = useState(true);
+  const { checkResults, gateRunOnChecks, setGateRunOnChecks, evaluate: evaluateGate, beginCheck } = usePreviewGate(store.id);
+  const { assembleMountContents, ensureInstalled } = useWorkspaceMount({ store, modality, files, setFiles, fileContents, setFileContents, runCommandAndWait });
   // A ref, not the phase: the auto-runner and a manual restart can both ask at
   // once, and a stale closure must not start a second run.
   const runningRef = useRef(false);
-  // package.json hash of the last successful npm install in this runtime session,
-  // so Run/Check/Build can skip a redundant install when dependencies are unchanged.
-  const lastInstallHashRef = useRef<string | null>(null);
 
   /** An edit reaches whichever runtime is showing the preview. */
   const writePreviewFile = useCallback(
@@ -107,118 +97,15 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
     [writeInstantPreview, writeRuntimeFile, store.id],
   );
 
-  /**
-   * Assemble the path→content map to mount into the runtime: the project's
-   * current contents (fetching any not yet loaded into state) plus the starter
-   * scaffold for any missing/empty required file. Returns null if a present
-   * package.json is invalid JSON. Shared by Run, Check and the publish build so
-   * the gather/defaults/validate logic lives in exactly one place.
-   *
-   * A scaffold file that has to be substituted is also SAVED back to the project,
-   * so a workspace the server never seeded does not open blank in the editor and
-   * the substitution does not repeat on every run. Only a path with NO usable
-   * content is ever written, so real work is never overwritten.
-   */
-  const assembleMountContents = useCallback(async (onLog?: RunLog): Promise<Record<string, string> | null> => {
-    const allContents: Record<string, string> = { ...fileContents };
-    const unfetched = files.filter(f => f.type === 'file' && !(f.path in allContents));
-    if (unfetched.length > 0) {
-      const fetched: Record<string, string> = {};
-      await Promise.all(unfetched.map(async (f) => {
-        try {
-          const content = await store.read(f.path);
-          allContents[f.path] = content;
-          fetched[f.path] = content;
-        } catch (error) {
-          onLog?.error('fileFetchFailed', { path: f.path });
-          console.error(`Failed to fetch ${f.path}:`, error);
-        }
-      }));
-      // Persist only real project data (never the run-only defaults below).
-      if (Object.keys(fetched).length > 0) {
-        setFileContents(prev => ({ ...prev, ...fetched }));
-        setFiles(prev => {
-          const have = new Set(prev.map(f => f.path));
-          const add = Object.keys(fetched)
-            .filter(p => !have.has(p))
-            .map(path => ({ path, content: fetched[path], type: 'file' as const }));
-          return add.length > 0 ? [...prev, ...add] : prev;
-        });
-      }
-    }
-
-    // Repair the scaffold: fill empty files AND replace structurally cross-wired
-    // ones (another file's content written to this path). Shared pure helper so
-    // Run, Check and the publish build agree and the logic is unit-tested.
-    const { repaired: mount, restored } = repairScaffold(allContents, modality);
-    if (restored.length > 0) {
-      for (const { path, reason } of restored) {
-        onLog?.warn(SCAFFOLD_RESTORE_LOG_KEY[reason], { path });
-      }
-      const restoredMap = Object.fromEntries(restored.map(({ path }) => [path, mount[path]!]));
-      setFileContents(prev => ({ ...prev, ...restoredMap }));
-      setFiles(prev => {
-        const have = new Set(prev.map(f => f.path));
-        const add = Object.keys(restoredMap)
-          .filter(p => !have.has(p))
-          .map(path => ({ path, content: restoredMap[path]!, type: 'file' as const }));
-        return add.length > 0 ? [...prev, ...add] : prev;
-      });
-      // Best-effort: a save failure (offline, 503) must never block the run —
-      // the mount already has the content either way.
-      await Promise.all(
-        Object.entries(restoredMap).map(([path, content]) =>
-          store.write(path, content).catch((e) => console.error(`Failed to restore ${path}:`, e)),
-        ),
-      );
-    }
-    if (mount['package.json']) {
-      try {
-        JSON.parse(mount['package.json']);
-      } catch {
-        onLog?.error('invalidPackageJson');
-        return null;
-      }
-    }
-    return mount;
-  }, [fileContents, files, store, modality, setFiles, setFileContents]);
-
-  /**
-   * Run `npm install` only when package.json changed since the last install in
-   * this runtime session (the shared runtime keeps node_modules across runs), and
-   * not even then when this browser kept the install from an earlier visit
-   * (`installSnapshots.ts`). Returns the install exit code (0 when skipped).
-   */
-  const ensureInstalled = useCallback(async (
-    mount: Record<string, string>,
-    onOutput?: (data: string) => void,
-    onLog?: RunLog,
-  ): Promise<number> => {
-    if (!mount['package.json']) return 0;
-    const hash = hashString(mount['package.json']);
-    if (lastInstallHashRef.current === hash) {
-      onLog?.ok('depsUnchanged');
-      return 0;
-    }
-    const code = await installOrRestore({
-      runtime: bootSharedPreviewRuntime,
-      key: installSnapshotKey(store.id, mount),
-      install: () => runCommandAndWait('npm', ['install'], onOutput),
-      onRestored: () => onLog?.ok('depsRestored'),
-    });
-    if (code === 0) lastInstallHashRef.current = hash;
-    return code;
-  }, [runCommandAndWait, store.id]);
-
   /** Start (or restart) the preview. Resolves once the run has settled. */
   const run = useCallback(async (): Promise<void> => {
     if (runningRef.current) return;
-    // Gate on the last check result so a known-broken build isn't served as a
-    // preview. Hard-gate when enabled; otherwise warn and let it serve.
-    const failedChecks = checkResults?.filter((r) => r.status === 'fail') ?? [];
-    if (failedChecks.length > 0) {
-      const summary = failedChecks.map((r) => r.label).join(', ');
-      if (gateRunOnChecks) {
+    // The ONE verdict (checks AND an agent's unresolved failed builds), recorded as used.
+    // Hard-gate when enabled; otherwise warn and let it serve.
+    const gate = evaluateGate();
+    if (gate.failed) {
+      const summary = gate.summary;
+      if (gate.blocked) {
         log.error('runBlocked', { summary });
         log.hint('runBlockedHint');
         setPhase('blocked');
@@ -346,7 +233,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       setStep(null);
       setPhase(live ? 'live' : 'failed');
     }
-  }, [application, files, startDevServer, startInstantPreview, mountFiles, assembleMountContents, ensureInstalled, log, checkResults, gateRunOnChecks, toast, t, tc, store.id]);
+  }, [application, files, startDevServer, startInstantPreview, mountFiles, assembleMountContents, ensureInstalled, log, evaluateGate, toast, t, tc, store.id]);
 
   /**
    * Build the project for publishing, in the browser: its files in, a static
@@ -381,12 +268,12 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
   const check = useCallback(async () => {
     if (isChecking || runningRef.current) return;
     setIsChecking(true);
-    setCheckResults(null);
+    const publishResults = beginCheck();
     try {
       log.bannerInline('runningChecks');
       const mount = await assembleMountContents(log);
       if (!mount) {
-        setCheckResults([{ label: 'package.json', status: 'fail', detail: 'Invalid JSON' }]);
+        publishResults([{ label: 'package.json', status: 'fail', detail: 'Invalid JSON' }]);
         return;
       }
       let scripts: Record<string, string> = {};
@@ -412,7 +299,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
         onOutput: (text) => log.raw(text),
       });
       for (const failure of failures) recordBuildFailure(store.id, failure);
-      setCheckResults(results);
+      publishResults(results);
       const failed = results.filter(r => r.status === 'fail').length;
       if (failed === 0) {
         log.blank();
@@ -423,20 +310,20 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       log.error('checkError', { message: msg });
-      setCheckResults([{ label: 'checks', status: 'fail', detail: msg }]);
+      publishResults([{ label: 'checks', status: 'fail', detail: msg }]);
       recordBuildFailure(store.id, { source: 'build', message: msg.split('\n')[0] || 'Checks failed.', detail: msg });
     } finally {
       setIsChecking(false);
     }
-  }, [isChecking, assembleMountContents, ensureInstalled, mountFiles, runCommandAndWait, log, store.id]);
+  }, [isChecking, beginCheck, assembleMountContents, ensureInstalled, mountFiles, runCommandAndWait, log, store.id]);
 
-  // The agent's launch observes the same workspace check gate as the Run button.
+  // The agent's launch observes the same preview gate as the Run button (and records it).
   const applicationControls = useMemo(() => ({
     ...application,
-    start: async () => gateRunOnChecks && checkResults?.some(result => result.status === 'fail')
+    start: async () => evaluateGate().blocked
       ? { ok: false as const, code: 'checksFailed' as const }
       : application.start(),
-  }), [application, checkResults, gateRunOnChecks]);
+  }), [application, evaluateGate]);
   return {
     application: applicationControls,
     phase,

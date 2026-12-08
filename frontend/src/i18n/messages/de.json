@@ -1392,8 +1392,8 @@
       "invalidPackageJson": "Ungültige package.json",
       "invalidPackageJsonFix": "Ungültige package.json: Bitte korrigiere sie im Tab „Dateien“.",
       "depsUnchanged": "Abhängigkeiten unverändert — npm install wird übersprungen.",
-      "runBlocked": "Ausführung blockiert — die letzten Prüfungen sind fehlgeschlagen: {summary}",
-      "runBlockedHint": "Behebe die Probleme und führe Prüfen erneut aus, oder deaktiviere „Ausführen an Prüfungen koppeln“, um es zu übergehen.",
+      "runBlocked": "Ausführung blockiert — die letzten Prüfungen oder der letzte Build sind fehlgeschlagen: {summary}",
+      "runBlockedHint": "Behebe die Probleme und führe den Build oder Prüfen erneut aus, oder deaktiviere „Ausführen an Prüfungen koppeln“, um es zu übergehen.",
       "runStarted": "Ausführung gestartet",
       "stepPreparing": "[1/3] Projektdateien werden vorbereitet…",
       "filesReady": "Projektdateien bereit.",
@@ -2261,7 +2261,7 @@
       "confirm": "Bestätigen",
       "armed": "Zum Bestätigen erneut drücken, mit Esc abbrechen."
     },
-    "servingPreviewAnyway": "Die letzten Prüfungen sind fehlgeschlagen ({summary}) – die Vorschau wird trotzdem bereitgestellt.",
+    "servingPreviewAnyway": "Die letzten Prüfungen oder der letzte Build sind fehlgeschlagen ({summary}) – die Vorschau wird trotzdem bereitgestellt.",
     "refresh": "Aktualisieren"
   },
   "prdCreate": {

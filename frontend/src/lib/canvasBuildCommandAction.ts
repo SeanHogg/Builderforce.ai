@@ -15,6 +15,7 @@ import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { commandStatusTool, commandStopTool, runCommandTool, workspaceCommandNeedsConfirmation, type Capability, type ShellCapability } from '@builderforce/agent-tools';
 import { createWorkspaceShell } from '@/lib/browserRuntime/workspaceShell';
 import { recordBuildFailure } from '@/lib/buildDiagnostics';
+import { problemsForEvidence, recordCanvasBuildFailure, recordCanvasBuildSuccess } from '@/lib/canvasBuildEvidence';
 import type { BoundCanvasBuild, CanvasBuildToolsContext } from '@/lib/canvasBuildTools';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
@@ -36,18 +37,41 @@ const COMMAND_NOT_RUN = 'command is required';
  * it had just watched fail.
  */
 function recordFailedCommand(workspaceId: WorkspaceId, command: unknown, data: Record<string, unknown>): void {
+  // A finished run that exited 0 resolves earlier failures of the same command, so the preview
+  // gate stops blocking on a build the agent has since fixed. A background START is `ok: true`
+  // with no exit code, so it never counts as a success.
+  if (data.ok === true && data.exitCode === 0) {
+    recordCanvasBuildSuccess(workspaceId, typeof command === 'string' ? command.trim() || undefined : undefined);
+    return;
+  }
   if (data.ok !== false) return;
   const error = typeof data.error === 'string' ? data.error : '';
   if (error === COMMAND_NOT_RUN) return;
   const exitCode = typeof data.exitCode === 'number' ? data.exitCode : undefined;
   const stdout = typeof data.stdout === 'string' ? data.stdout : '';
   const commandText = typeof command === 'string' ? command.trim() : '';
+  const message = error || (exitCode != null ? `Command failed (exit ${exitCode}).` : 'The command failed.');
   recordBuildFailure(workspaceId, {
     source: 'build',
     ...(commandText ? { command: commandText } : {}),
     ...(exitCode != null ? { exitCode } : {}),
-    message: error || (exitCode != null ? `Command failed (exit ${exitCode}).` : 'The command failed.'),
+    message,
     ...(stdout.trim() ? { detail: stdout } : {}),
+  });
+  // The evidence for the copied diagnostics (DEFER-G015): the output tail, and the Problems
+  // rows as they stand now. Additive to the ledger write above, which is the reporting.
+  // The shell's `stdout` IS the combined stdout+stderr (`workspaceShell.runInRuntime` collects the
+  // runtime's `combinedOutput`, tail-bounded at the source to BROWSER_COMMAND_OUTPUT_CHARS = 16 KB,
+  // and `run_command` keeps a failing result verbatim), so the compiler output is on `stdout`.
+  const stderr = typeof data.stderr === 'string' ? data.stderr : '';
+  recordCanvasBuildFailure(workspaceId, {
+    ...(commandText ? { command: commandText } : {}),
+    ...(exitCode != null ? { exitCode } : {}),
+    output: [stdout, stderr, stdout.trim() || stderr.trim() ? '' : message].filter(Boolean).join('\n'),
+    problems: problemsForEvidence(workspaceId),
+    // A timeout is how a dev server is stopped here, and a Stop is the person's: both are
+    // evidence, neither is a broken build, so neither may block the preview.
+    blocksPreview: data.timedOut !== true && data.aborted !== true,
   });
 }
 

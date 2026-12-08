@@ -1392,8 +1392,8 @@
       "invalidPackageJson": "package.json no válido",
       "invalidPackageJsonFix": "package.json no válido: corrígelo en la pestaña Archivos.",
       "depsUnchanged": "Dependencias sin cambios: se omite npm install.",
-      "runBlocked": "Ejecución bloqueada: las últimas comprobaciones fallaron: {summary}",
-      "runBlockedHint": "Corrige los problemas y vuelve a ejecutar Comprobar, o desactiva «Condicionar Ejecutar a las comprobaciones» para forzarlo.",
+      "runBlocked": "Ejecución bloqueada: las últimas comprobaciones o la última compilación fallaron: {summary}",
+      "runBlockedHint": "Corrige los problemas y vuelve a ejecutar la compilación o Comprobar, o desactiva «Condicionar Ejecutar a las comprobaciones» para forzarlo.",
       "runStarted": "Ejecución iniciada",
       "stepPreparing": "[1/3] Preparando los archivos del proyecto…",
       "filesReady": "Archivos del proyecto listos.",
@@ -2261,7 +2261,7 @@
       "confirm": "Confirmar",
       "armed": "Pulsa de nuevo para confirmar o Esc para cancelar."
     },
-    "servingPreviewAnyway": "Las últimas comprobaciones fallaron ({summary}): se sirve la vista previa de todos modos.",
+    "servingPreviewAnyway": "Las últimas comprobaciones o la última compilación fallaron ({summary}): se sirve la vista previa de todos modos.",
     "refresh": "Actualizar"
   },
   "prdCreate": {

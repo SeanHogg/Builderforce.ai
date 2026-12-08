@@ -1,17 +1,27 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const { run, start, poll, kill } = vi.hoisted(() => ({ run: vi.fn(), start: vi.fn(), poll: vi.fn(), kill: vi.fn() }));
+const { run, start, poll, kill, shellDeps } = vi.hoisted(() => ({
+  run: vi.fn(), start: vi.fn(), poll: vi.fn(), kill: vi.fn(),
+  // The deps the action handed the shell, so a test can fire its background-complete callback.
+  shellDeps: { current: undefined as undefined | { onBackgroundComplete?: (command: string, result: Record<string, unknown>) => void } },
+}));
 
 vi.mock('@/lib/browserRuntime/workspaceShell', () => ({
-  createWorkspaceShell: () => ({ run, start, poll, kill }),
+  createWorkspaceShell: (_store: unknown, deps: typeof shellDeps.current) => {
+    shellDeps.current = deps;
+    return { run, start, poll, kill };
+  },
 }));
 
 import { canvasBuildCommandActions } from './canvasBuildCommandAction';
 import { clearBuildFailures, formatBuildFailures } from './buildDiagnostics';
+import { readCanvasBuildEvidence, readUnresolvedBuildFailures, resetCanvasBuildEvidence } from './canvasBuildEvidence';
+import { evaluatePreviewGate } from './previewGate';
 import type { BoundCanvasBuild } from './canvasBuildTools';
 import { serverFileStore } from './workspace/workspaceFileStore';
 
 const STORE_ID = 901;
+const WORKSPACE = serverFileStore(STORE_ID).id;
 
 function actions(confirmShellCommand?: (command: string) => Promise<boolean>) {
   const build: BoundCanvasBuild = {
@@ -31,6 +41,7 @@ afterEach(() => {
   poll.mockReset();
   kill.mockReset();
   clearBuildFailures(STORE_ID);
+  resetCanvasBuildEvidence();
 });
 
 it('runs, checks and stops a background command through the canvas actions', async () => {
@@ -120,6 +131,79 @@ describe('canvas_run_build_command diagnostics', () => {
     await action().run({ command: 'npm test' });
 
     expect(formatBuildFailures(STORE_ID).current.report).toContain('could not be loaded');
+  });
+
+  it('regression: a failed agent build blocks the preview when "Block preview on failed checks" is on', async () => {
+    run.mockResolvedValue({ ok: false, exitCode: 1, stdout: 'error: Unexpected token', error: 'Exited with code 1.' });
+    await action().run({ command: 'npm run build' });
+
+    const blocked = evaluatePreviewGate(WORKSPACE, [], true);
+    expect(blocked).toMatchObject({ blocked: true, summary: 'npm run build' });
+    expect(readCanvasBuildEvidence().gates.at(-1)).toMatchObject({ allowed: false, gateEnabled: true });
+    expect(readCanvasBuildEvidence().gates.at(-1)!.reason).toContain('npm run build');
+    // Gate off: it warns and serves, and says so.
+    expect(evaluatePreviewGate(WORKSPACE, [], false)).toMatchObject({ failed: true, blocked: false });
+    expect(readCanvasBuildEvidence().gates.at(-1)).toMatchObject({ allowed: true, gateEnabled: false });
+  });
+
+  it('regression: a successful build after a failure unblocks the preview', async () => {
+    run.mockResolvedValueOnce({ ok: false, exitCode: 1, stdout: 'boom', error: 'Exited with code 1.' });
+    await action().run({ command: 'npm run build' });
+    expect(evaluatePreviewGate(WORKSPACE, [], true).blocked).toBe(true);
+
+    run.mockResolvedValueOnce({ ok: true, exitCode: 0, stdout: 'built' });
+    await action().run({ command: 'npm run build' });
+    expect(evaluatePreviewGate(WORKSPACE, [], true).blocked).toBe(false);
+  });
+
+  it('a different command exiting 0 does not unblock a failed build', async () => {
+    run.mockResolvedValueOnce({ ok: false, exitCode: 1, stdout: 'boom', error: 'Exited with code 1.' });
+    await action().run({ command: 'npm run build' });
+    run.mockResolvedValueOnce({ ok: true, exitCode: 0, stdout: 'a b' });
+    await action().run({ command: 'ls' });
+    expect(evaluatePreviewGate(WORKSPACE, [], true).blocked).toBe(true);
+  });
+
+  it('regression: a timed-out dev server does not block the preview', async () => {
+    run.mockResolvedValue({ ok: false, exitCode: 130, stdout: 'VITE ready\n', error: 'Timed out after 300s and was stopped.', timedOut: true });
+    await action().run({ command: 'npm run dev' });
+
+    // Still evidence and still a Problems row…
+    expect(readCanvasBuildEvidence().failures).toHaveLength(1);
+    expect(formatBuildFailures(STORE_ID).current.count).toBe(1);
+    // …but not a reason to refuse the preview.
+    expect(evaluatePreviewGate(WORKSPACE, [], true)).toMatchObject({ failed: false, blocked: false });
+  });
+
+  it('a background build that finishes failing blocks, and finishing clean unblocks (onBackgroundComplete)', async () => {
+    // The shell (and so its deps) is created lazily on the first run.
+    run.mockResolvedValueOnce({ ok: true, exitCode: 0, stdout: '' });
+    await action().run({ command: 'echo hi' });
+    const done = shellDeps.current!.onBackgroundComplete!;
+
+    done('npm run build', { ok: false, exitCode: 1, stdout: 'error: bad', error: 'Exited with code 1.' });
+    expect(evaluatePreviewGate(WORKSPACE, [], true).blocked).toBe(true);
+    expect(readCanvasBuildEvidence().failures[0]!.output).toContain('error: bad');
+
+    done('npm run build', { ok: true, exitCode: 0, stdout: 'built' });
+    expect(evaluatePreviewGate(WORKSPACE, [], true).blocked).toBe(false);
+  });
+
+  it('a background start (ok, no exit code) does not clear a failed build', async () => {
+    run.mockResolvedValueOnce({ ok: false, exitCode: 1, stdout: 'boom', error: 'Exited with code 1.' });
+    await action().run({ command: 'npm run build' });
+    start.mockResolvedValue({ ok: true, id: 'job-1' });
+    await action().run({ command: 'npm run build', background: true });
+    expect(readUnresolvedBuildFailures(WORKSPACE)).toHaveLength(1);
+  });
+
+  it('regression: the failed build\'s compiler output reaches the evidence store', async () => {
+    run.mockResolvedValue({ ok: false, exitCode: 1, stdout: 'vite build\nerror: Unexpected token at src/App.jsx:12', error: 'Exited with code 1.' });
+    await action().run({ command: 'npm run build' });
+
+    const [failure] = readCanvasBuildEvidence().failures;
+    expect(failure).toMatchObject({ command: 'npm run build', exitCode: 1 });
+    expect(failure!.output).toContain('error: Unexpected token at src/App.jsx:12');
   });
 
   it('records when the shell throws before returning a result', async () => {

@@ -1,6 +1,7 @@
 /** Canvas diagnostics and outcome metrics. */
 import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
 import { canvasDiagnosticsSection } from '@/lib/canvasDiagnosticsSection';
+import { readCanvasBuildEvidence } from '@/lib/canvasBuildEvidence';
 import { captureDiagnosticsContext } from '@/lib/diagnosticsCapture';
 import { APP_VERSION, fetchApiVersion } from '@/lib/appVersions';
 import { getStoredTenant, getStoredUser } from '@/lib/auth';
@@ -117,6 +118,7 @@ export function useCanvasDiagnostics({ allMembers, canvasActions, conv, currentG
       actions: journalRef.current.entries(),
       // How much of the board the last turn could actually see.
       scopedObjectCount: scopedNodes.length,
+      buildEvidence: readCanvasBuildEvidence(),
     });
     return [
       formatChatDiagnostics(diagnostics).join('\n'),

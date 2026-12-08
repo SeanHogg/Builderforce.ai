@@ -1378,8 +1378,8 @@
       "invalidPackageJson": "package.json 无效",
       "invalidPackageJsonFix": "package.json 无效：请在“文件”标签页中修复。",
       "depsUnchanged": "依赖未变更 — 跳过 npm install。",
-      "runBlocked": "运行已阻止 — 上次检查未通过：{summary}",
-      "runBlockedHint": "请修复问题后重新运行检查，或关闭“检查通过才允许运行”以强制运行。",
+      "runBlocked": "运行已阻止 — 上次检查或构建未通过：{summary}",
+      "runBlockedHint": "请修复问题后重新运行构建或检查，或关闭“检查通过才允许运行”以强制运行。",
       "runStarted": "运行已开始",
       "stepPreparing": "[1/3] 正在准备项目文件…",
       "filesReady": "项目文件已就绪。",
@@ -2247,7 +2247,7 @@
       "confirm": "确认",
       "armed": "再次按下以确认，或按 Esc 取消。"
     },
-    "servingPreviewAnyway": "上次检查失败（{summary}）——仍在提供预览。",
+    "servingPreviewAnyway": "上次检查或构建失败（{summary}）——仍在提供预览。",
     "refresh": "刷新"
   },
   "prdCreate": {

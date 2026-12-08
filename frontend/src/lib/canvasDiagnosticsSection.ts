@@ -1,5 +1,7 @@
 import { capText, line, windowRows } from './diagnosticsReport';
 import { journalGaps, summarizeTimings, type CanvasAction } from './canvasActionJournal';
+import type { CanvasBuildEvidence } from './canvasBuildEvidence';
+import { canvasBuildEvidenceLines } from './canvasBuildEvidenceSection';
 import {
   canvasDeliverableLines,
   canvasObjectKindSummary,
@@ -43,6 +45,8 @@ export interface CanvasDiagnosticsSectionInput {
   actions?: CanvasAction[];
   /** How many objects the last Brain turn could actually see. */
   scopedObjectCount?: number;
+  /** Build failures (output tail + Problems) and preview-gate decisions (`canvasBuildEvidence`). */
+  buildEvidence?: CanvasBuildEvidence;
 }
 
 const ACTION_HEAD = 6;
@@ -106,6 +110,8 @@ export function canvasDiagnosticsSection(input: CanvasDiagnosticsSectionInput): 
     ...(actionRows.length
       ? windowRows(actionRows, { head: ACTION_HEAD, tail: ACTION_TAIL, note: (elided) => [`… ${elided} earlier actions elided …`] })
       : ['  (none recorded)']),
+    '',
+    ...canvasBuildEvidenceLines(input.buildEvidence),
     '',
     '-- Canvas Brain --',
     line('scope', input.brain.scope),

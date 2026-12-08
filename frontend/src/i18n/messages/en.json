@@ -1378,8 +1378,8 @@
       "invalidPackageJson": "Invalid package.json",
       "invalidPackageJsonFix": "Invalid package.json: please fix it in the Files tab.",
       "depsUnchanged": "Dependencies unchanged — skipping npm install.",
-      "runBlocked": "Run blocked — the last checks failed: {summary}",
-      "runBlockedHint": "Fix the issues and run Check again, or turn off \"Gate Run on checks\" to override.",
+      "runBlocked": "Run blocked — the last checks or build failed: {summary}",
+      "runBlockedHint": "Fix the issues and re-run the build or Check, or turn off \"Gate Run on checks\" to override.",
       "runStarted": "Run started",
       "stepPreparing": "[1/3] Preparing project files…",
       "filesReady": "Project files ready.",
@@ -2247,7 +2247,7 @@
       "confirm": "Confirm",
       "armed": "Press again to confirm, or Escape to cancel."
     },
-    "servingPreviewAnyway": "Last checks failed ({summary}) — serving the preview anyway.",
+    "servingPreviewAnyway": "Last checks or build failed ({summary}) — serving the preview anyway.",
     "refresh": "Refresh"
   },
   "prdCreate": {
