@@ -6,7 +6,8 @@
   "description": "The Agent World: a workforce's live state folded from its events, drawn as an isometric office with a dashboard, an inspector and approvals. Framework-free DOM, reusable by the launcher page and the Canvas. Source-only.",
   "exports": {
     ".": "./src/index.ts",
-    "./run-state": "./src/runState.ts"
+    "./run-state": "./src/runState.ts",
+    "./stream": "./src/stream.ts"
   },
   "types": "./src/index.ts",
   "scripts": {
@@ -14,10 +15,12 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@seanhogg/builderforce-memory": "^2026.10.99"
+    "@seanhogg/builderforce-memory": "^2026.10.99",
+    "@seanhogg/builderforce-webcontainers": "2026.11.55"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
+    "fake-indexeddb": "^6.2.6",
     "jsdom": "^28.1.0",
     "typescript": "^7.0.2",
     "vitest": "^4.1.12"

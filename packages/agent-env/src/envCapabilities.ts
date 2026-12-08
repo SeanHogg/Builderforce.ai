@@ -12,8 +12,9 @@
  */
 import { DEFAULT_TOOL_LIMIT, type CapabilityProvider, type PlatformToolResult, type PlatformTools } from "@builderforce/agent-run";
 import type { Capability, ToolSchema } from "@builderforce/agent-tools";
-import { normalizeInputSchema, requiresWriteApproval, toOpenAI, type McpToolEntry } from "@seanhogg/builderforce-mcp";
-import { createMcpServer, withInProcessMcp } from "@seanhogg/builderforce-mcp/server";
+// The SDK-free barrel only: this module is in the browser bundle (the launcher's agents plugin), which must not carry the
+// MCP SDK or zod. The tool-output policy an MCP result passes through is applied here directly (`protectToolOutput`).
+import { normalizeInputSchema, protectToolOutput, requiresWriteApproval, safeToolError, toOpenAI, type McpToolEntry } from "@seanhogg/builderforce-mcp";
 import { ENV_TOOL_KEYS, type EnvironmentToolPort } from "./envContract.js";
 import { ENV_TOOL_MUTATES, envToolKeyOf, envToolName, type IdempotencyKey } from "./idempotentTools.js";
 
@@ -54,7 +55,10 @@ const descriptors = new Map<string, McpToolEntry>(ENV_TOOL_KEYS.map((key) => {
     surfaces: ["webcontainer"],
   }];
 }));
-const ENV_MCP_TIMEOUT_MS = 120_000;
+const ENV_TOOL_TIMEOUT_MS = 120_000;
+
+/** A call that outlived {@link ENV_TOOL_TIMEOUT_MS}: thrown to the run (as the MCP client's timeout was), not turned into a tool result. */
+class ToolTimeout extends Error {}
 
 export interface EnvCapabilitiesDeps {
   /** The environment's tool port, bound to this agent. */
@@ -106,25 +110,23 @@ export function createEnvCapabilities(deps: EnvCapabilitiesDeps): EnvCapabilitie
       const descriptor = key ? descriptors.get(key) : undefined;
       if (!key || !descriptor) return { data: { ok: false, error: `\`${name}\` is not a tool of this environment.` }, isError: true };
       const idempotencyKey: IdempotencyKey | undefined = env.callId === undefined ? undefined : { runId: deps.runId, step: env.step, toolCallId: env.callId };
-      const server = createMcpServer({
-        list: () => advertised,
-        // The agent-bound port records typed Shield refusals even for a known but withheld tool.
-        resolve: (_entries, requested) => requested === descriptor.name ? descriptor : null,
-        async callPrepared(_tool, input) {
-          const result = toolResult(await deps.port.call(key, input, idempotencyKey));
-          return { content: [], structuredContent: { data: result.data }, ...(result.isError ? { isError: true } : {}) };
-        },
-      }, {
-        info: { name: "builderforce-webcontainer", version: "1.0.0" },
-        // openRun governs dispatch and the bound environment port enforces its own write policy.
-        gate: { approveWrite: () => true },
+      // No write gate: openRun governs dispatch and the bound environment port enforces its own write policy. The agent-bound
+      // port records typed Shield refusals even for a known but withheld tool.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new ToolTimeout(`Request timed out after ${ENV_TOOL_TIMEOUT_MS} ms.`)), ENV_TOOL_TIMEOUT_MS);
       });
-      const result = await withInProcessMcp(server, (client) =>
-        client.callTool({ name: descriptor.name, arguments: args }, undefined, { timeout: ENV_MCP_TIMEOUT_MS }),
-      );
-      const content = result.structuredContent;
-      const data = content && typeof content === "object" && "data" in content ? content.data : content ?? result.content;
-      return { data, ...(result.isError ? { isError: true } : {}) };
+      try {
+        const result = toolResult(await Promise.race([deps.port.call(key, args, idempotencyKey), timeout]));
+        // The policy sees the PAYLOAD, not an envelope: a result over the cap is shaped into a smaller payload the model can read,
+        // where wrapping it first lost the data entirely (a truncated envelope has no `data` to unwrap).
+        return { data: protectToolOutput(descriptor.name, result.data), ...(result.isError ? { isError: true } : {}) };
+      } catch (error) {
+        if (error instanceof ToolTimeout) throw error;
+        return { data: [{ type: "text", text: safeToolError(descriptor.name, error instanceof Error ? error.message : "Tool call failed") }], isError: true };
+      } finally {
+        clearTimeout(timer);
+      }
     },
   };
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addKitPart } from './addPart';
+import { addKitPart, mergePart } from './addPart';
+import { findKitPart } from './registry';
 import { composeKit } from './compose';
 
 const base = () => composeKit('react-node');
@@ -67,6 +68,36 @@ describe('addKitPart', () => {
   it('an unknown part, or one that is not an extra, is an issue', () => {
     expect(addKitPart(project({ version: 1, name: 'x' }), 'nope').issues[0]?.code).toBe('unknown-extra');
     expect(addKitPart(project({ version: 1, name: 'x' }), 'react-vite').issues[0]?.code).toBe('unknown-extra');
+  });
+
+  it('regression: the caller manifest is not mutated, on the success or the refusal path', () => {
+    const kit = base();
+    const input = JSON.parse(JSON.stringify(kit.manifest)) as Record<string, unknown>;
+    const snapshot = JSON.stringify(input);
+    expect(addKitPart(project(input), 'postgres').issues).toEqual([]);
+    expect(JSON.stringify(input)).toBe(snapshot);
+    const refused = { version: 1, name: 'x', services: {}, agents: { coordinator: { role: 'other', instructions: 'x.md', tools: [], budget: {} } } };
+    const refusedSnapshot = JSON.stringify(refused);
+    const result = addKitPart(project(refused), 'agents');
+    expect(result.issues.length).toBeGreaterThan(0);
+    expect(result.manifest).toBe(refused);
+    expect(JSON.stringify(refused)).toBe(refusedSnapshot);
+  });
+
+  it('regression: a part that declares services is refused, not silently dropped', () => {
+    const part = findKitPart('agents', 'extra')!;
+    const withService = { ...part, id: 'svc-team', manifest: { ...part.manifest, services: { worker: { type: 'node' } as never } } };
+    const result = mergePart(project({ version: 1, name: 'x', services: {} }), withService);
+    expect(result.issues).toContainEqual(expect.objectContaining({ code: 'service-conflict', key: 'worker' }));
+    expect(result.writes).toEqual({});
+  });
+
+  it('regression: an unmet requires (a backend) is an issue; a met one is not', () => {
+    const part = findKitPart('agents', 'extra')!;
+    const needsApi = { ...part, id: 'needs-api', requires: ['backend'] as const };
+    expect(mergePart(project({ version: 1, name: 'x', services: {} }), needsApi).issues)
+      .toContainEqual(expect.objectContaining({ code: 'missing-requirement', key: 'needs-api' }));
+    expect(mergePart(project({ version: 1, name: 'x', services: { api: { type: 'node' } } }), needsApi).issues).toEqual([]);
   });
 
   it('adds what the part attaches to an existing service, and refuses when the service is missing', () => {

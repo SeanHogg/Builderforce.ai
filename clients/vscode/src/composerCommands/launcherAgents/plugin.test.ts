@@ -55,6 +55,8 @@ describe("the agents launcher plugin", () => {
     expect(panels).toHaveLength(1);
     expect(panels[0]).toMatchObject({ id: "world", primary: true });
     const world = panels[0]!.element;
+    // AVR-16: the agents wait for the person to accept the grants; the start button opens once the workforce is active.
+    world.querySelector<HTMLButtonElement>(".bfw-grant-accept")!.click();
     await vi.waitFor(() => expect(world.querySelector(".bfw-start")?.hasAttribute("hidden")).toBe(false));
 
     world.querySelector<HTMLButtonElement>(".bfw-start")!.click();
@@ -64,6 +66,31 @@ describe("the agents launcher plugin", () => {
     expect(sent[0]).toMatchObject({ resourceId: "brain", models: ["acme/model"], body: { role: expect.any(String), stream: false } });
     expect(sent[0]!.body).not.toHaveProperty("model");
     expect(JSON.stringify(sent[0]!.body)).toContain("Lead the growth team.");
+  });
+
+  it("regression: the plugin starts the workforce behind the grant gate (awaitGrantAcceptance): nothing runs before Accept", async () => {
+    const { context, panels, sent } = page();
+    await activate(context);
+    const world = panels[0]!.element;
+    expect(world.querySelector(".bfw-grants")).not.toBeNull();
+    expect(world.querySelector<HTMLElement>(".bfw-start")!.hidden).toBe(true);
+    expect(world.querySelector(".bfw-feed")!.textContent).not.toContain(DEFAULT_WORLD_LABELS.feed.started.replace("{name}", "growth"));
+    expect(sent).toEqual([]);
+  });
+
+  it("regression: autostart waits for Accept, then kicks the workforce off once", async () => {
+    const { context, panels, sent } = page({ config: { ...CONFIG, autostart: true } });
+    await activate(context);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sent).toEqual([]);
+    panels[0]!.element.querySelector<HTMLButtonElement>(".bfw-grant-accept")!.click();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+  });
+
+  it("regression: the world is formatted in the editor's language when the config carries one", async () => {
+    const { context, panels } = page({ config: { ...CONFIG, locale: "de-DE" } });
+    await activate(context);
+    expect(panels[0]!.element.querySelector(".bfw-spend")!.textContent).toContain("0,00");
   });
 
   it("stays out of a launch with no agents, and says why it cannot run without a model relay", async () => {

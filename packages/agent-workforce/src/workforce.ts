@@ -14,14 +14,15 @@
  *   are idempotent on their content (`actions.ts`), so a re-dispatched run never repeats one.
  */
 import { createEnvAgentHost, type EnvAgentDeclaration, type EnvironmentToolPort } from "@builderforce/agent-env";
-import type { HumanAnswer, HumanChannel, ModelTransport, RunEvent, SpendMeter } from "@builderforce/agent-run";
+import type { HumanAnswer, HumanChannel, ModelTransport, RunEvent } from "@builderforce/agent-run";
 import { canonicalJson, createAuditTrail, type AuditRecord } from "./actions.js";
 import { autonomyGates } from "./autonomy.js";
-import { clip, createEventLog, type WorkforceEvent } from "./events.js";
+import { clip, createEventLog, type WorkforceEvent, type WorkforceEventScope } from "./events.js";
 import { BUILTIN_CONNECTORS, createSourceRegistry, type ConnectorContext, type SourceConnector, type SourceItem } from "./intel.js";
 import { createKnowledgeStore, type KnowledgeRecord } from "./knowledge.js";
 import { subscribersOf, type WorkforceAgent, type WorkforceOrg } from "./org.js";
-import { MC_PER_USD, unknownTurnMc } from "./pricing.js";
+import { MC_PER_USD, type PriceLookup } from "./pricing.js";
+import { createSpend, type SpendLedger } from "./spend.js";
 import { workforceExtension, workforceToolBrief } from "./tools.js";
 
 export type AssignmentStatus = "queued" | "running" | "finished" | "failed" | "cancelled";
@@ -57,7 +58,7 @@ export interface WorkforceSnapshot {
   knowledge: KnowledgeRecord[];
   sources: { items: SourceItem[]; cursors: Record<string, string> };
   audit: AuditRecord[];
-  ledger: { day: string; spentMc: number };
+  ledger: SpendLedger;
   assignments: Assignment[];
   published: string[];
 }
@@ -93,10 +94,17 @@ export interface WorkforceDeps {
   correlation: { environmentId: string; runtimeId: string };
   limits?: WorkforceLimits;
   now?: () => number;
+  /** Stamped on every event this workforce emits (and on a recovered checkpoint's history), so a view can tell whose events it holds. */
+  workforceId?: string;
+  /** The host session that launched it, when the host has one. */
+  sessionId?: string;
+  /** Prices for an unpriced turn's ceiling (the release's bundled price book); absent ⇒ the declared fallback rate. */
+  priceBook?: PriceLookup;
+  /** The models an agent's role or route may use (the manifest's `ai` allowlist): an unpriced turn counts at the dearest of them. */
+  allowedModels?(agent: WorkforceAgent): readonly string[] | undefined;
 }
 
 export { MC_PER_USD };
-const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 const DEFAULT_LIMITS: Required<WorkforceLimits> = { concurrentRuns: 2, assignments: 60, eventDepth: 4, approvalTimeoutMs: 30 * 60_000 };
 
@@ -125,7 +133,8 @@ export function createWorkforce(deps: WorkforceDeps) {
   const { org } = deps;
   const now = deps.now ?? Date.now;
   const limits = { ...DEFAULT_LIMITS, ...deps.limits };
-  const log = createEventLog({ now });
+  const scope: WorkforceEventScope = { ...(deps.workforceId !== undefined ? { workforceId: deps.workforceId } : {}), ...(deps.sessionId !== undefined ? { sessionId: deps.sessionId } : {}) };
+  const log = createEventLog({ now, scope });
   const knowledge = createKnowledgeStore({ now });
   const sources = createSourceRegistry({ sources: org.sources, connectors: [...BUILTIN_CONNECTORS, ...(deps.connectors ?? [])], context: deps.connectorContext, now });
   const audit = createAuditTrail({ now });
@@ -145,48 +154,20 @@ export function createWorkforce(deps: WorkforceDeps) {
   };
   let running = 0;
   let stopped = false;
-  let suspended = false;
 
-  // ── Spend: one ledger, reset each UTC day ──────────────────────────────────────
-  // The ledger is charged from each turn's priced usage (`model.completed`), the one record of what was spent. The kernel
-  // holds each run to its own meter, capped at what is left of the day's budget when it starts; a run that overshoots
-  // while others spend too is cancelled when the ledger reaches the cap (`suspend`).
-  const capMc = org.budget.usdPerDay !== undefined ? Math.round(org.budget.usdPerDay * MC_PER_USD) : undefined;
-  let ledger = { day: dayOf(now()), spentMc: 0 };
-  const rollDay = () => {
-    const today = dayOf(now());
-    if (ledger.day !== today) {
-      ledger = { day: today, spentMc: 0 };
-      suspended = false;
-    }
-  };
-  const spentMc = () => (rollDay(), ledger.spentMc);
-  function charge(pricedMc: number): void {
-    rollDay();
-    ledger.spentMc += pricedMc;
-    log.emit({ type: "budget.updated", spentMc: ledger.spentMc, ...(capMc !== undefined ? { capMc } : {}) });
-    if (capMc !== undefined && ledger.spentMc >= capMc && !suspended) suspend();
-  }
-  function runMeter(): SpendMeter {
-    let own = 0;
-    let unpriced = 0;
-    const left = capMc !== undefined ? Math.max(0, capMc - spentMc()) : undefined;
-    return {
-      spentMc: () => own,
-      unpricedCalls: () => unpriced,
-      ...(left !== undefined ? { capMc: () => left } : {}),
-      // An unpriced turn is counted (at the conservative rate, `pricing.ts`), never as free: the run's own cap sees it too.
-      add: (pricedMc) => void (pricedMc === undefined ? ((unpriced += 1), (own += unknownTurnMc())) : (own += pricedMc)),
-    };
-  }
-  const overBudget = () => capMc !== undefined && spentMc() >= capMc;
-
-  function suspend(): void {
-    suspended = true;
-    log.emit({ type: "budget.threshold.reached", spentMc: ledger.spentMc, capMc: capMc! });
-    for (const assignment of queue.splice(0)) settleAssignment(assignment, "cancelled", undefined, "The daily budget was reached.");
-    for (const assignment of assignments) if (assignment.status === "running" && assignment.runId) void cancelRun(assignment, "The daily budget was reached.");
-  }
+  // ── Spend: one ledger and the runs' meters (`spend.ts`); the cap reached cancels the queue and the running runs ──
+  const spend = createSpend({
+    log,
+    now,
+    usdPerDay: org.budget.usdPerDay,
+    priceBook: deps.priceBook,
+    allowedModels: deps.allowedModels,
+    onSuspend: (reason) => {
+      for (const assignment of queue.splice(0)) settleAssignment(assignment, "cancelled", undefined, reason);
+      for (const assignment of assignments) if (assignment.status === "running" && assignment.runId) void cancelRun(assignment, reason);
+    },
+  });
+  const { spentMc, capMc } = spend;
 
   // ── Approvals: the kernel parks a gated call here until a person answers ─────
   function humanFor(agent: EnvAgentDeclaration, runId: string): HumanChannel {
@@ -236,7 +217,7 @@ export function createWorkforce(deps: WorkforceDeps) {
     },
     events: { emit: (event) => onRunEvent(event) },
     gates: (declaration) => autonomyGates(org, agents.get(declaration.id)!),
-    spend: () => runMeter(),
+    spend: (declaration) => spend.runMeter(agents.get(declaration.id)!),
     extensions: (declaration, runId) => workforceExtension({ agent: agents.get(declaration.id)!, runId }, { log, knowledge, sources, audit, publish: (from, event, summary, payload, fromRunId) => publishFrom(from.id, event, summary, payload, fromRunId) }),
   });
 
@@ -253,10 +234,11 @@ export function createWorkforce(deps: WorkforceDeps) {
     const assignment = assignments.find((entry) => entry.id === stamped.correlationId);
     if (!assignment) return;
     const usage = "usage" in event ? event.usage : undefined;
-    // A turn whose model has no known price is charged at the conservative rate and flagged, never counted as $0.
-    const priceUnknown = event.kind === "model.completed" && usage?.pricedMc === undefined;
-    const chargedMc = event.kind === "model.completed" ? (usage?.pricedMc ?? unknownTurnMc(usage)) : undefined;
-    if (chargedMc !== undefined) charge(chargedMc);
+    // A turn whose model has no known price is charged at the role's ceiling (else the fallback rate) and flagged, never counted as $0.
+    const turn = event.kind === "model.completed" ? spend.priceTurn(agents.get(assignment.agentId)!, usage) : undefined;
+    if (turn) spend.charge(turn);
+    const chargedMc = turn?.mc;
+    const priceUnknown = turn?.estimated === true;
     log.emit({
       type: "run.event",
       agentId: assignment.agentId,
@@ -318,14 +300,14 @@ export function createWorkforce(deps: WorkforceDeps) {
   }
 
   function pump(): void {
-    while (!stopped && !suspended && running < limits.concurrentRuns && queue.length > 0) void startRun(queue.shift()!);
+    while (!stopped && !spend.suspended() && running < limits.concurrentRuns && queue.length > 0) void startRun(queue.shift()!);
   }
 
   function assign(agentId: string, task: string, by = "host", options: { eventId?: string; depth?: number } = {}): { ok: true; assignmentId: string } | { ok: false; error: string } {
     const agent = agents.get(agentId);
     if (!agent) return { ok: false, error: `No agent "${agentId}" in this workforce.` };
     if (stopped) return { ok: false, error: "The workforce is stopped." };
-    if (overBudget() || suspended) return { ok: false, error: "The daily budget is spent; work resumes tomorrow (UTC) or when the budget is raised." };
+    if (spend.overBudget() || spend.suspended()) return { ok: false, error: "The daily budget is spent; work resumes tomorrow (UTC) or when the budget is raised." };
     if (assignments.length >= limits.assignments) return { ok: false, error: `This session reached its limit of ${limits.assignments} assignments.` };
     const assignment: Assignment = { id: nextId("task"), agentId, task: task.trim(), by, depth: options.depth ?? 0, status: "queued", ...(options.eventId ? { eventId: options.eventId } : {}) };
     assignments.push(assignment);
@@ -359,7 +341,7 @@ export function createWorkforce(deps: WorkforceDeps) {
       knowledge: knowledge.snapshot(),
       sources: sources.snapshot(),
       audit: audit.snapshot(),
-      ledger: { ...ledger },
+      ledger: spend.ledger(),
       assignments: assignments.map((assignment) => ({ ...assignment })),
       published: [...published],
     };
@@ -379,7 +361,7 @@ export function createWorkforce(deps: WorkforceDeps) {
     knowledge.restore(saved.knowledge);
     sources.restore(saved.sources);
     audit.restore(saved.audit);
-    ledger = { ...saved.ledger };
+    spend.restore(saved.ledger);
     for (const key of saved.published) published.add(key);
     counter = Math.max(counter, ...saved.assignments.map((assignment) => Number(/-(\d+)$/.exec(assignment.id)?.[1] ?? 0)), ...saved.events.map((event) => ("approvalId" in event ? Number(/-(\d+)$/.exec(event.approvalId)?.[1] ?? 0) : 0)));
     const unfinished = saved.assignments.filter((assignment) => assignment.status === "queued" || assignment.status === "running");
@@ -396,6 +378,8 @@ export function createWorkforce(deps: WorkforceDeps) {
 
   return {
     org,
+    /** The ids stamped on this workforce's events: what a view scopes its store to. */
+    scope,
     events: log,
     knowledge,
     sources,
@@ -429,6 +413,21 @@ export function createWorkforce(deps: WorkforceDeps) {
       return true;
     },
     assignments: (): readonly Assignment[] => assignments,
+    /** Cancel one agent's queued and running work (a person pressing Cancel on its station); true when anything was cancelled. */
+    cancelAgent(agentId: string, reason = "Cancelled by a person."): boolean {
+      let cancelledAny = false;
+      for (const queued of queue.filter((entry) => entry.agentId === agentId)) {
+        queue.splice(queue.indexOf(queued), 1);
+        settleAssignment(queued, "cancelled", undefined, reason);
+        cancelledAny = true;
+      }
+      for (const assignment of assignments) {
+        if (assignment.agentId !== agentId || assignment.status !== "running" || !assignment.runId) continue;
+        void cancelRun(assignment, reason);
+        cancelledAny = true;
+      }
+      return cancelledAny;
+    },
     spentMc,
     capMc,
     checkpoint,

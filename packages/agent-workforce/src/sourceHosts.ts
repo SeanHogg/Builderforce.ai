@@ -4,37 +4,30 @@
  * `capabilities.intelligence` sources that are `enabled: true`, resolved through their connectors' declared `hosts` —
  * so a source that is off, or whose connector is unknown, widens nothing.
  */
+import { createSourceGuard } from "@seanhogg/builderforce-webcontainers/source-guard";
 import { BUILTIN_CONNECTORS, type SourceConnector, type SourceFetch } from "./intel.js";
 import { readWorkforce, type WorkforceManifest } from "./org.js";
 
-/**
- * A {@link SourceFetch} that only reaches `hosts` over https (no credentials in the URL, no port): for a host that may call
- * `fetch` itself (the web Studio, whose sources send CORS headers). Anything else is refused before a request is made.
- */
-export function restrictSourceFetch(fetchSource: SourceFetch, hosts: readonly string[]): SourceFetch {
-  const allowed = new Set(hosts.map((host) => host.toLowerCase()));
-  return (url, init) => {
-    let target: URL;
-    try {
-      target = new URL(url);
-    } catch {
-      return Promise.reject(new Error("The source URL is not valid."));
-    }
-    if (target.protocol !== "https:" || target.username || target.password || target.port) return Promise.reject(new Error("Only plain https sources are allowed."));
-    if (!allowed.has(target.hostname)) return Promise.reject(new Error(`The host ${target.hostname} is not a declared live source.`));
-    return fetchSource(target.href, init);
+/** What a host's source read answers: the wire shape of the webcontainers source guard and of `HostRelay.fetchSource`. */
+export type SourceRead = (request: { url: string; headers?: Record<string, string> }, signal?: AbortSignal) => Promise<{ status: number; body: string }>;
+
+/** A {@link SourceRead} as the connectors' `fetch`-like {@link SourceFetch} (`ok`, `status`, `json()`): the one adapter for every host's read. */
+export function sourceFetchOf(read: SourceRead): SourceFetch {
+  return async (url, init) => {
+    const answer = await read({ url }, init?.signal);
+    return { ok: answer.status >= 200 && answer.status < 300, status: answer.status, json: async () => JSON.parse(answer.body) as unknown };
   };
 }
 
 /**
  * The web Studio's source fetch: the page's own `fetch` (its CSP allows https and the sources' APIs send CORS headers),
- * limited to {@link liveSourceHosts} of the manifest and sent with no credentials. `undefined` when the manifest declares
- * no enabled live source, so a live source stays `unavailable` rather than reaching anywhere.
+ * through THE source guard the launcher's host handler uses (webcontainers `source-guard`: https only, no credentials, no port,
+ * an exact host from {@link liveSourceHosts} of the manifest, a size cap, a timeout, no redirects, no cookies). `undefined` when
+ * the manifest declares no enabled live source, so a live source stays `unavailable` rather than reaching anywhere.
  */
 export function pageFetchSource(manifest: WorkforceManifest, fetchImpl: typeof fetch = (input, init) => fetch(input, init)): SourceFetch | undefined {
-  const hosts = liveSourceHosts(manifest);
-  if (hosts.length === 0) return undefined;
-  return restrictSourceFetch((url, init) => fetchImpl(url, { ...init, method: "GET", credentials: "omit", redirect: "error" }), hosts);
+  if (liveSourceHosts(manifest).length === 0) return undefined;
+  return sourceFetchOf(createSourceGuard({ allowedHosts: () => liveSourceHosts(manifest), fetchImpl }));
 }
 
 export function liveSourceHosts(manifest: WorkforceManifest, connectors: readonly SourceConnector[] = BUILTIN_CONNECTORS): string[] {

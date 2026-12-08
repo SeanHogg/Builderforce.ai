@@ -22,6 +22,7 @@
       "@seanhogg/builderforce-mcp": ["../builderforce-mcp/src/index.ts"],
       "@seanhogg/builderforce-mcp/server": ["../builderforce-mcp/src/server.ts"],
       "@builderforce/agent-workforce": ["../agent-workforce/src/index.ts"],
+      "@builderforce/agent-workforce/browser": ["../agent-workforce/src/browser.ts"],
       "@builderforce/agent-env": ["../agent-env/src/index.ts"],
       "@builderforce/agent-run": ["../agent-run/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
@@ -42,6 +43,11 @@
       "@builderforce/spend-contract": ["../spend-contract/src/index.ts"],
       "@builderforce/tool-output-policy": ["../tool-output-policy/src/index.ts"],
       "@builderforce/workload": ["../workload/src/index.ts"],
+      "@seanhogg/builderforce-webcontainers/source-guard": [
+        "./node_modules/@seanhogg/builderforce-webcontainers/dist/sourceGuard.d.ts",
+        "../../../builderforce-webcontainers/packages/browser/dist/sourceGuard.d.ts",
+        "../../../../../../builderforce-webcontainers/packages/browser/dist/sourceGuard.d.ts"
+      ],
       "@seanhogg/builderforce-memory/*": [
         "./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts",
         "../../../builderforce-memory/packages/memory/dist/*/index.d.ts",

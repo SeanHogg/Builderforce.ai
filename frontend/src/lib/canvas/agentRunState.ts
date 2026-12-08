@@ -19,7 +19,7 @@ import { agentStateFromEvents, type AgentRunState } from '@builderforce/agent-wo
  *
  * Pure: no React, no I/O.
  */
-export { AGENT_RUN_STATES, ATTENTION_STATES, agentStateFromEvents, type AgentRunState } from '@builderforce/agent-world/run-state';
+export { AGENT_RUN_STATES, ATTENTION_STATES, agentStateFromEvents, isStateEvent, type AgentRunState } from '@builderforce/agent-world/run-state';
 
 /** The in-flight step's state, while one is open. */
 const ACTIVITY_STATE: Readonly<Record<BrainRunActivity['phase'], AgentRunState>> = {

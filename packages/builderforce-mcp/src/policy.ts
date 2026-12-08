@@ -2,6 +2,11 @@ import { redactDeep, redactJsonText } from "@builderforce/secret-redaction";
 import { fitToolText, shapeToolResult, toolOutputCap } from "@builderforce/tool-output-policy";
 import { requiresWriteApproval, type McpToolEntry } from "./tool.js";
 
+/** A tool's failure text as a model may read it: secrets redacted, fitted to the tool's output cap. */
+export function safeToolError(tool: string, message: string): string {
+  return fitToolText(redactJsonText(message), toolOutputCap(tool), { tool });
+}
+
 export interface ToolGate {
   allows?(tool: McpToolEntry): boolean | Promise<boolean>;
   approveWrite?(tool: McpToolEntry, args: Record<string, unknown>): boolean | Promise<boolean>;

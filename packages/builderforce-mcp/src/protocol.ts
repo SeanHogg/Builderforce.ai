@@ -1,7 +1,5 @@
-import { redactJsonText } from "@builderforce/secret-redaction";
-import { fitToolText, toolOutputCap } from "@builderforce/tool-output-policy";
 import { CallToolResultSchema, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { protectToolOutput } from "./policy.js";
+import { protectToolOutput, safeToolError } from "./policy.js";
 
 export { ErrorCode, McpError, SUPPORTED_PROTOCOL_VERSIONS } from "@modelcontextprotocol/sdk/types.js";
 export type { CallToolResult, Implementation, Tool } from "@modelcontextprotocol/sdk/types.js";
@@ -32,9 +30,7 @@ export function protectMcpToolResult(tool: string, result: CallToolResult): Call
   return fallback;
 }
 
-export function safeToolError(tool: string, message: string): string {
-  return fitToolText(redactJsonText(message), toolOutputCap(tool), { tool });
-}
+export { safeToolError };
 
 export function mcpToolError(tool: string, message: string): CallToolResult {
   return { isError: true, content: [{ type: "text", text: safeToolError(tool, message) }] };

@@ -17,6 +17,33 @@ export async function readKitFile(port: ComposerWorkspacePort, folder: Workspace
   return (await port.readText(file)) ?? UNREADABLE;
 }
 
+export interface KitFileClasses {
+  /** Paths to write: absent, or present with different content (those are also `conflicts`). */
+  todo: string[];
+  /** Paths already holding exactly the kit's bytes: neither a conflict nor rewritten. */
+  identical: string[];
+  /** Paths that exist with different (or unreadable) content. */
+  conflicts: string[];
+}
+
+/** Sort the kit's files by what the folder holds: an identical file is not a conflict, which makes a repeat a no-op and a retry finish the rest. */
+export async function classifyKitFiles(
+  port: ComposerWorkspacePort,
+  folder: WorkspaceFolderRef,
+  files: Readonly<Record<string, string>>,
+): Promise<KitFileClasses> {
+  const classes: KitFileClasses = { todo: [], identical: [], conflicts: [] };
+  for (const [file, content] of Object.entries(files)) {
+    const existing = await readKitFile(port, folder, file);
+    if (existing === content) classes.identical.push(file);
+    else {
+      classes.todo.push(file);
+      if (existing !== undefined) classes.conflicts.push(file);
+    }
+  }
+  return classes;
+}
+
 /** Every path BEFORE anything is written: the files the containment rules refuse (a link, a path leading outside the folder). */
 export function checkKitWrites(port: ComposerWorkspacePort, folder: WorkspaceFolderRef, relatives: readonly string[]): Promise<WriteRefusal[]> {
   return port.checkWrites(relatives.map((relative) => inFolder(folder, relative)));

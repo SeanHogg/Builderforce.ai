@@ -24,6 +24,7 @@ export {
 } from './notes';
 
 export { buildBlueprint, detectApp, detectBlueprint, type DetectAppOptions } from './detectApp';
+export { detectManifest } from './detectManifest';
 export { applyOverrides } from './blueprintOverrides';
 export { DETECTOR_BY_ID, DETECTORS, runDetectors } from './detectors';
 export { escapeRegExp, pathGlobRegExp, pathGlobSource, repoRelativePath } from './pathGlob';

@@ -12,7 +12,7 @@
  */
 import type { BrainRunSnapshot } from '@seanhogg/builderforce-brain-embedded';
 import type { WorkforceEvent, WorkforceStatus } from '@builderforce/agent-workforce';
-import { agentStateFromEvents, type AgentRunState } from '@/lib/canvas/agentRunState';
+import { agentStateFromEvents, isStateEvent, type AgentRunState } from '@/lib/canvas/agentRunState';
 
 /** An agent's state, with the facts a snapshot needs to say it (the tool in flight, the tool awaiting approval, why it failed). */
 export interface AgentRunReading {
@@ -25,10 +25,54 @@ export interface AgentRunReading {
 
 const IDLE: AgentRunReading = { state: 'idle' };
 
-/** The events of an agent's CURRENT run: everything since its last settled one. */
-function currentRunEvents(history: readonly WorkforceEvent[], agentId: string) {
-  const lastSettled = history.reduce((index, event, at) => (event.type === 'run.settled' && event.agentId === agentId ? at : index), -1);
-  return history.slice(lastSettled + 1).flatMap((event) => (event.type === 'run.event' && event.agentId === agentId ? [event] : []));
+type RunEventOf = Extract<WorkforceEvent, { type: 'run.event' }>;
+
+/** Each agent's CURRENT-run tail: its `run.event`s since its last `run.settled`. An agent with none has no entry. */
+export type AgentRunTails = ReadonlyMap<string, readonly RunEventOf[]>;
+
+/**
+ * The most run events kept per agent. A run that never settles must not grow its tail without bound; the state a tail
+ * reads is the fold of its latest events, so the newest `RUN_TAIL_LIMIT` carry it. The tail is trimmed back to this once it
+ * reaches twice the limit, so a trim is amortised over `RUN_TAIL_LIMIT` events rather than paid on every one.
+ */
+export const RUN_TAIL_LIMIT = 256;
+
+/** Fold ONE event into the tails: a settle clears its agent's tail, a run event extends it (bounded by {@link RUN_TAIL_LIMIT}). The unit the publisher's index runs per event. */
+export function foldRunTail(tails: Map<string, RunEventOf[]>, event: WorkforceEvent): void {
+  if (event.type === 'run.settled') tails.delete(event.agentId);
+  else if (event.type === 'run.event') {
+    const tail = tails.get(event.agentId);
+    if (!tail) {
+      tails.set(event.agentId, [event]);
+      return;
+    }
+    tail.push(event);
+    if (tail.length >= RUN_TAIL_LIMIT * 2) trimTail(tail);
+  }
+}
+
+/**
+ * Trim a tail to its newest {@link RUN_TAIL_LIMIT} events, but keep what a reading needs from the dropped part: the latest
+ * state-bearing event (else a long run of non-state events would hide `executing`/`recovering`) and the latest event that
+ * names a tool (the label an `executing` reading shows). Each is kept only when the newest window holds none of its kind.
+ */
+function trimTail(tail: RunEventOf[]): void {
+  const cut = tail.length - RUN_TAIL_LIMIT;
+  const anchors: RunEventOf[] = [];
+  for (const wanted of [isStateEvent, (event: RunEventOf) => Boolean(event.tool)]) {
+    if (tail.slice(cut).some(wanted)) continue;
+    const at = tail.slice(0, cut).findLastIndex(wanted);
+    if (at >= 0 && !anchors.includes(tail[at]!)) anchors.push(tail[at]!);
+  }
+  anchors.sort((a, b) => a.seq - b.seq);
+  tail.splice(0, cut, ...anchors);
+}
+
+/** The tails of a whole history, in one pass (the full scan the publisher's incremental index must equal). */
+export function runTailsOf(history: readonly WorkforceEvent[]): Map<string, RunEventOf[]> {
+  const tails = new Map<string, RunEventOf[]>();
+  for (const event of history) foldRunTail(tails, event);
+  return tails;
 }
 
 /**
@@ -36,14 +80,14 @@ function currentRunEvents(history: readonly WorkforceEvent[], agentId: string) {
  * say, thinking until the first); a failed latest assignment (failed); otherwise idle. A queued, finished or cancelled
  * assignment is idle: nothing of that agent is in flight.
  */
-export function workforceAgentReadings(status: Pick<WorkforceStatus, 'agents' | 'approvals' | 'assignments'>, history: readonly WorkforceEvent[]): Record<string, AgentRunReading> {
+export function workforceAgentReadingsFromTails(status: Pick<WorkforceStatus, 'agents' | 'approvals' | 'assignments'>, tails: AgentRunTails): Record<string, AgentRunReading> {
   const readings: Record<string, AgentRunReading> = {};
   for (const agent of status.agents) {
     const approval = status.approvals.find((pending) => pending.agentId === agent.id);
     if (approval) {
       readings[agent.id] = { state: 'waiting', tool: approval.tool };
     } else if (agent.status === 'running') {
-      const events = currentRunEvents(history, agent.id);
+      const events = tails.get(agent.id) ?? [];
       const state = agentStateFromEvents(events);
       // The table says `idle`/`failed` once a run has finished; until the workforce settles it the agent is still working.
       const last = [...events].reverse().find((event) => event.tool);

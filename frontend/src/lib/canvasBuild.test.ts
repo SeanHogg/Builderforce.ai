@@ -117,4 +117,28 @@ describe('createCanvasBuild', () => {
     expect(createIdeProject).toHaveBeenCalledWith({ name: 'New build', modality: 'designer', containerProjectId: null });
     vi.doUnmock('@/lib/api');
   });
+
+  it.each([
+    [{ kitId: 'react-node' }, 'kit:react-node'],
+    [{ kitId: 'react-node', extras: [] }, 'kit:react-node'],
+    [{ kitId: 'react-node', extras: ['growth-workforce'] }, 'kit:react-node+growth-workforce'],
+    [{ kitId: 'react-node', extras: ['postgres', 'growth-workforce'] }, 'kit:react-node+postgres+growth-workforce'],
+    [{ kitId: 'growth-workforce' }, 'kit:growth-workforce'],
+  ])('regression: %j builds the template string the API composes (%s)', async (kit, template) => {
+    vi.resetModules();
+    const createIdeProject = vi.fn().mockResolvedValue(ideProject);
+    vi.doMock('@/lib/ideProjectsApi', () => ({ createIdeProject }));
+    const { createCanvasBuild } = await import('./canvasBuild');
+    await createCanvasBuild({ title: 'App', modality: 'designer', ...kit });
+    expect(createIdeProject).toHaveBeenCalledWith({ name: 'App', modality: 'designer', containerProjectId: null, template });
+  });
+
+  it('sends no template without a kit, even when extras are given', async () => {
+    vi.resetModules();
+    const createIdeProject = vi.fn().mockResolvedValue(ideProject);
+    vi.doMock('@/lib/ideProjectsApi', () => ({ createIdeProject }));
+    const { createCanvasBuild } = await import('./canvasBuild');
+    await createCanvasBuild({ title: 'App', modality: 'designer', extras: ['postgres'] });
+    expect(createIdeProject).toHaveBeenCalledWith({ name: 'App', modality: 'designer', containerProjectId: null });
+  });
 });

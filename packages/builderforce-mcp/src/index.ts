@@ -7,6 +7,8 @@ export {
   toOpenAI,
 } from "./tool.js";
 export type { McpToolEntry, RelayToolEntry, ToolEffect, ToolInputSchema } from "./tool.js";
+// SDK-free tool-output policy: a browser bundle protects a tool's result without the MCP SDK (`./server`).
+export { protectToolOutput, safeToolError } from "./policy.js";
 export { advertiseName, legacyExtensionToolName, resolveName, toolWireNameCodec } from "./naming.js";
 export {
   createMcpCatalogCache,

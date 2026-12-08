@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { createEventLog, workforceStatus, type Assignment, type PendingApproval, type Workforce, type WorkforceOrg } from '@builderforce/agent-workforce';
 import { AGENT_RUN_STATES, agentRunKey, agentStateFromSnapshot, type AgentRunState } from '@/lib/canvas/agentRunState';
 import { publishWorkforceRuns, type RunCellWriter } from './publishWorkforceRuns';
-import { runSnapshotFor, workforceAgentReadings } from './workforceRunSnapshots';
+import { runSnapshotFor } from './workforceRunSnapshots';
+import { workforceAgentReadings } from './workforceRunTestHelpers';
 
 const SESSION = 'session-7';
 

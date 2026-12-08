@@ -8,7 +8,7 @@
  * asks to do. The workforce itself — gates, spend cap, checkpoints, the relay transport — is
  * `@builderforce/agent-workforce/browser`, shared with the VS Code launcher; nothing here restates it.
  */
-import type { Workforce, WorkforceOrg } from '@builderforce/agent-workforce';
+import type { GrantGate, Workforce, WorkforceOrg } from '@builderforce/agent-workforce';
 import { recordedFailure } from '@/lib/reportError';
 import type { RunSession } from '@/lib/runTarget/runTarget';
 
@@ -17,6 +17,8 @@ export interface LaunchedWorkforce {
   session: RunSession;
   org: WorkforceOrg;
   workforce: Workforce;
+  /** The grant review's gate (AVR-16): present while the workforce was launched to wait for a person's Accept. */
+  grants?: GrantGate;
 }
 
 export type WorkforceLaunch =
@@ -63,16 +65,19 @@ export async function stopWorkforce(projectId: string, reason: string): Promise<
 async function launch(projectId: string, session: RunSession): Promise<WorkforceLaunch> {
   if (!session.workforceHost) return { ok: false, code: 'not-declared' };
   const ports = await session.workforceHost();
-  const { startBrowserWorkforce } = await import('@builderforce/agent-workforce/browser');
+  const { startBrowserWorkforce, pageFetchSource } = await import('@builderforce/agent-workforce/browser');
   const started = await startBrowserWorkforce({
     ...ports,
+    // Live sources (Hacker News): the page's CSP allows https, so the Studio reads the manifest's declared hosts itself.
+    fetchSource: ports.fetchSource ?? pageFetchSource(ports.manifest),
     report: (kind, subject, text) => {
-      // A failed run is in the world's feed already; what is reported here is the host's own trouble (a store).
-      if (kind === 'diagnostics') recordedFailure(`Workforce ${subject}`, undefined)(new Error(text));
+      // A failed run (subject `agent:<id>`) is in the world's feed already; what is recorded here is the host's own trouble:
+      // a store that cannot open, and a workforce that failed to start after the person accepted it.
+      if (kind === 'diagnostics' || !subject.startsWith('agent:')) recordedFailure(`Workforce ${subject}`, undefined)(new Error(text));
     },
   });
   if (!started.ok) return { ok: false, code: started.code === 'no-model' ? 'no-model' : 'not-declared' };
-  const entry: LaunchedWorkforce = { projectId, session, org: started.org, workforce: started.workforce };
+  const entry: LaunchedWorkforce = { projectId, session, org: started.org, workforce: started.workforce, ...(started.grants ? { grants: started.grants } : {}) };
   launched.set(projectId, entry);
   // The workforce lives in its run: when the run stops (a new start, the editor taking the runtime), it stops too.
   const off = session.onState(() => {

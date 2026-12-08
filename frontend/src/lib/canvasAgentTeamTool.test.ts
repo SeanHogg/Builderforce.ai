@@ -64,10 +64,33 @@ describe('canvas_add_agent_team', () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it('a build with no manifest is told to create the build from the team kit instead', async () => {
-    const { run } = await appWith('agent-team-no-manifest', { 'index.html': '<p>hi</p>' });
+  it('regression: a build with no manifest gets the team on a detected or minimal base, and no kit README', async () => {
+    const { run, store } = await appWith('agent-team-no-manifest', { 'index.html': '<p>hi</p>' });
     const result = await run({ team: 'growth-workforce' });
-    expect(String(result.error)).toContain("kitId 'growth-workforce'");
+    expect(result).toMatchObject({ ok: true, applied: true, team: 'growth-workforce', unchanged: false });
+    expect(result.written).toContain(MANIFEST_PATH);
+    expect(result.written).not.toContain('README.md');
+    const manifest = JSON.parse(await store.read(MANIFEST_PATH)) as { agents?: Record<string, unknown> };
+    expect(Object.keys(manifest.agents ?? {})).toEqual(result.agents);
+    expect(await store.read('index.html')).toBe('<p>hi</p>');
+  });
+
+  it('regression: the result carries the build project id its next step names, and agents are the TEAM\'s', async () => {
+    const { run, store } = await appWith('agent-team-project-id', kitFiles());
+    const result = await run({ team: 'agents' });
+    expect(result.projectId).toBe(store.id);
+    expect(String(result.next)).toContain('projectId');
+    expect(result.agents).toEqual(['coordinator', 'developer', 'tester']);
+  });
+
+  it('regression: briefs that were only missing do not rewrite the manifest', async () => {
+    const { run, store } = await appWith('agent-team-brief-missing', kitFiles());
+    await run({ team: 'agents' });
+    await store.remove('agents/tester.md');
+    const manifestBefore = await store.read(MANIFEST_PATH);
+    const again = await run({ team: 'agents' });
+    expect(again.written).toEqual(['agents/tester.md']);
+    expect(await store.read(MANIFEST_PATH)).toBe(manifestBefore);
   });
 
   it('refuses a team that is not offered', async () => {

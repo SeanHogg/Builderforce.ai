@@ -1,7 +1,7 @@
 /**
  * The board's writes, routed to the board that is ON SCREEN.
  *
- * A canvas turn runs in the shared run store (`startEngineRun` under `canvasRunKey`), so
+ * A canvas turn runs in the shared run store (the shared `startRun` under `canvasRunKey`), so
  * it outlives the component that started it — closing and reopening the board, or a
  * route change, does not end it. But the turn's body was built by that component: every
  * object it stages, every transcript row, every proposal is written through the

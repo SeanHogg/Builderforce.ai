@@ -59,6 +59,9 @@ export function usageOf(answer: Record<string, unknown>, book: PriceBook): Model
   return { inputTokens, outputTokens, ...(cacheReadTokens > 0 ? { cacheReadTokens } : {}), ...(pricedMc !== undefined ? { pricedMc } : {}) };
 }
 
+/** The release's bundled price book: what `createRelayModelTransport` prices a turn with, for a caller that prices a ceiling from the same book. */
+export const bundledPriceBook = (): PriceBook => snapshotPriceBook();
+
 export function createRelayModelTransport(deps: RelayModelTransportDeps): ModelTransport {
   const book = deps.book ?? snapshotPriceBook();
   return {

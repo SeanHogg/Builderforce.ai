@@ -6,6 +6,7 @@ import { appModalityFor, type BoundCanvasBuild } from '@/lib/canvasBuildTools';
 import {
   APP_STARTER_FIELD,
   APP_KIT_FIELD,
+  APP_KIT_EXTRAS_FIELD,
   LOCAL_APP_KEY_FIELD,
   boundCanvasBuilds,
   canvasAppLocalKey,
@@ -116,7 +117,7 @@ export function useCanvasSessionApp({ nodes, nodesRef, setNodes, stage, placeApp
     const key = newLocalAppKey();
     const modality = appModalityFor(input.modality, false);
     await seedLocalWorkspace(key, kit?.files ?? scaffoldForModality(modality) ?? scaffoldForModality(DEFAULT_MODALITY) ?? {});
-    return { title: input.title, modality, [LOCAL_APP_KEY_FIELD]: key, [APP_KIT_FIELD]: input.kitId, status: 'Workspace ready' };
+    return { title: input.title, modality, [LOCAL_APP_KEY_FIELD]: key, [APP_KIT_FIELD]: input.kitId, ...(input.extras?.length ? { [APP_KIT_EXTRAS_FIELD]: input.extras } : {}), status: 'Workspace ready' };
   }, [persistence]);
 
   const createApp = useCallback(async (input: CreateAppInput): Promise<BoundCanvasBuild> => {
@@ -201,8 +202,15 @@ export function useCanvasSessionApp({ nodes, nodesRef, setNodes, stage, placeApp
       promotingRef.current.add(nodeId);
       void (async () => {
         const files = await readLocalWorkspace(localKey);
-        const kit = nodesRef.current?.find((node) => node.id === nodeId)?.data[APP_KIT_FIELD];
-        const ide = await createCanvasBuild({ title, modality, kitId: typeof kit === 'string' ? kit : undefined });
+        const data = nodesRef.current?.find((node) => node.id === nodeId)?.data;
+        const kit = data?.[APP_KIT_FIELD];
+        const extras = data?.[APP_KIT_EXTRAS_FIELD];
+        const ide = await createCanvasBuild({
+          title,
+          modality,
+          kitId: typeof kit === 'string' ? kit : undefined,
+          ...(Array.isArray(extras) ? { extras: extras.filter((extra): extra is string => typeof extra === 'string') } : {}),
+        });
         const durable = serverFileStore(ide.storageProjectId);
         await Promise.all(Object.entries(files).map(([path, content]) => durable.write(path, content)));
         setNodes((current) => current.map((node) => (node.id === nodeId

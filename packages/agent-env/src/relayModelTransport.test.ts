@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { priceBookFromPrices } from "@builderforce/model-catalog";
-import { createRelayModelTransport, toWireBody } from "./relayModelTransport.js";
+import { createRelayModelTransport, toWireBody, usageOf } from "./relayModelTransport.js";
 
 const book = priceBookFromPrices([["acme/model", { input: 0.000001, output: 0.000002 }]]);
 
@@ -56,6 +56,13 @@ describe("createRelayModelTransport", () => {
     expect(await unknown.complete({ messages: [] })).toEqual({ content: "partial", model: "other/model", interrupted: "truncated", usage: { inputTokens: 10, outputTokens: 5 } });
     const empty = createRelayModelTransport({ book, complete: async () => ({ choices: [] }) });
     await expect(empty.complete({ messages: [] })).rejects.toThrow(/without a choice/);
+  });
+
+  it("regression: an answer claiming `local` is not free: it stays unpriced (the relay is the cloud gateway, no local marker exists)", () => {
+    const usage = usageOf({ model: "other/model", local: true, usage: { prompt_tokens: 10, completion_tokens: 5, local: true } }, book);
+    expect(usage).toEqual({ inputTokens: 10, outputTokens: 5 });
+    expect(usage).not.toHaveProperty("local");
+    expect(usage).not.toHaveProperty("pricedMc");
   });
 
   it("names a model only when the policy pinned one", () => {

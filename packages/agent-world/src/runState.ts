@@ -64,6 +64,11 @@ const EVENT_STATE: Readonly<Partial<Record<RunEvent["kind"], AgentRunState | ((e
   "run.finished": (event) => OUTCOME_STATE[event.outcome as RunOutcomeKind] ?? "idle",
 };
 
+/** Whether the table names this event: a state-bearing event decides the state, any other leaves it where it was. */
+export function isStateEvent(event: StateEvent): boolean {
+  return EVENT_STATE[event.kind as RunEvent["kind"]] !== undefined;
+}
+
 /** The agent's state after one more event. */
 export function agentStateAfter(state: AgentRunState, event: StateEvent): AgentRunState {
   const mapped = EVENT_STATE[event.kind as RunEvent["kind"]];

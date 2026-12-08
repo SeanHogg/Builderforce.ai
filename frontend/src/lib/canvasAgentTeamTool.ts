@@ -15,7 +15,7 @@
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { validateFileContentForPath } from '@builderforce/ide-file-contract';
 import { MANIFEST_PATH, MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
-import { addKitPart, listAgentTeamParts } from '@builderforce/ide-templates/kits';
+import { applyAgentTeam, listAgentTeamParts } from '@builderforce/ide-templates/kits';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
 import { resolveCanvasBuild } from '@/lib/canvasBuildContext';
 import type { BuildWorkspaceHelpers, CanvasBuildToolsContext } from '@/lib/canvasBuildContext';
@@ -23,10 +23,13 @@ import { canvasProvider } from '@/lib/canvasBuildFileActions';
 
 const teamIds = listAgentTeamParts().map((part) => part.id);
 
-const WORKFORCE_NEXT = 'Call runtime.workforce_launch with this projectId to start the team in the Agent World.';
+const WORKFORCE_NEXT = "Call runtime.workforce_launch with this result's projectId to start the team in the Agent World.";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
+/** What the app's files detect as (`/launch`'s own detection, so its services are kept); undefined when nothing is recognised. */
+async function detectedManifest(files: Record<string, string>): Promise<Record<string, unknown> | undefined> {
+  const { detectManifest } = await import('@builderforce/app-detect');
+  const detected = detectManifest(new Map(Object.entries(files)));
+  return detected.recognised ? detected.manifest as unknown as Record<string, unknown> : undefined;
 }
 
 export function canvasAgentTeamAction(ctx: CanvasBuildToolsContext, helpers: BuildWorkspaceHelpers): BrainAction {
@@ -52,36 +55,39 @@ export function canvasAgentTeamAction(ctx: CanvasBuildToolsContext, helpers: Bui
         const { files } = await helpers.workspaceFiles(build.store);
         const existingFiles: Record<string, string> = Object.fromEntries(files.map((file) => [file.path, file.content]));
         const manifestPath = MANIFEST_READ_PATHS.find((path) => existingFiles[path] !== undefined);
-        if (!manifestPath) {
-          return { error: `This build has no app manifest (${MANIFEST_PATH}), so a team cannot be merged into it. Create the build with canvas_create_build and kitId '${team}' instead.` };
-        }
-        let parsed: unknown;
-        try { parsed = JSON.parse(existingFiles[manifestPath]); } catch { parsed = null; }
-        if (!isRecord(parsed)) return { error: `${manifestPath} is not a valid JSON object. Fix it with canvas_edit_build_file first.` };
+        // No manifest: the base is what the app's files detect as (its services kept), else a minimal v1 manifest.
+        const baseManifest = manifestPath ? undefined : await detectedManifest(existingFiles) ?? { version: 1, name: build.title, services: {} };
 
-        const result = addKitPart({ manifest: parsed, existingFiles }, team);
+        const result = applyAgentTeam({
+          manifestText: manifestPath ? existingFiles[manifestPath] : undefined,
+          ...(baseManifest ? { baseManifest } : {}),
+          existingFiles,
+          team,
+        });
+        const path = manifestPath ?? MANIFEST_PATH;
+        if (result.invalidManifest) return { error: `${path} is not a valid JSON object. Fix it with canvas_edit_build_file first.` };
         if (result.issues.length) return { error: `The ${team} team conflicts with this app.`, issues: result.issues };
 
-        const agents = isRecord(result.manifest.agents) ? Object.keys(result.manifest.agents) : [];
-        if (result.unchanged) {
-          return { ok: true, applied: false, team, agents, written: [], unchanged: true, next: WORKFORCE_NEXT };
+        const { agents, unchanged } = result;
+        const projectId = build.store.id;
+        if (unchanged) {
+          return { ok: true, applied: false, team, agents, written: [], unchanged: true, projectId, next: WORKFORCE_NEXT };
         }
 
-        const manifestText = `${JSON.stringify(result.manifest, null, 2)}\n`;
-        const toWrite: Array<[string, string]> = [...Object.entries(result.writes), [manifestPath, manifestText]];
-        for (const [path, content] of toWrite) {
-          const valid = validateFileContentForPath(path, content);
-          if (!valid.ok) return { error: `"${path}" was refused: ${valid.reason}`, issues: [] };
+        const toWrite: Array<[string, string]> = [...Object.entries(result.writes), ...(result.manifestText !== undefined ? [[path, result.manifestText] as [string, string]] : [])];
+        for (const [filePath, content] of toWrite) {
+          const valid = validateFileContentForPath(filePath, content);
+          if (!valid.ok) return { error: `"${filePath}" was refused: ${valid.reason}`, issues: [] };
         }
         const provider = canvasProvider(build.store);
         const written: string[] = [];
-        for (const [path, content] of toWrite) {
-          const write = await provider.caps.repoWrite.writeFile(path, content);
-          if (!write.ok) return { error: write.error || `"${path}" could not be written.`, written };
-          written.push(path);
-          await helpers.committed(build, path, content);
+        for (const [filePath, content] of toWrite) {
+          const write = await provider.caps.repoWrite.writeFile(filePath, content);
+          if (!write.ok) return { error: write.error || `"${filePath}" could not be written.`, written };
+          written.push(filePath);
+          await helpers.committed(build, filePath, content);
         }
-        return { ok: true, applied: true, team, agents, written, unchanged: false, next: WORKFORCE_NEXT };
+        return { ok: true, applied: true, team, agents, written, unchanged: false, projectId, next: WORKFORCE_NEXT };
       } catch (error) {
         return { error: toolErrorMessage(error, 'The agent team could not be added.') };
       }

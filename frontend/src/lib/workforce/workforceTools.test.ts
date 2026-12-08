@@ -11,6 +11,7 @@ import {
   type RuntimeToolId,
 } from '@builderforce/creation-canvas-contract';
 import type { EnvironmentToolPort } from '@builderforce/agent-env';
+import { GRANTS_DECLINED_MESSAGE, GRANTS_PENDING_MESSAGE } from '@builderforce/agent-workforce';
 import type { ActiveRun } from '@/lib/runTarget/activeRun';
 import type { RunService, RunSession, WorkforceHostPorts } from '@/lib/runTarget/runTarget';
 import { runBrowserRuntimeTool, type BrowserToolDeps } from '@/lib/runTarget/runtimeTools/browserRuntimeTools';
@@ -131,5 +132,36 @@ describe('the workforce tools in the browser run', () => {
 
     const taken = await runBrowserRuntimeTool(later.run, 'runtime.workforce_assign', { projectId: 6, agentId: 'writer', task: 'x' }, { ...deps, ownsRuntime: () => false });
     expect(taken).toMatchObject({ ok: false, stopped: true });
+  });
+});
+
+describe('workforce_launch with start: true behind the grant gate', () => {
+  afterEach(async () => {
+    for (const id of ['7', '8']) await stopWorkforce(id, 'test over');
+  });
+
+  it('regression: answers "waiting" and kicks nothing off while the grants are unanswered, then kicks off after Accept', async () => {
+    const { run, asked } = browserRun('7', { awaitGrantAcceptance: true });
+    const launched = await call(run, 'runtime.workforce_launch', { start: true });
+    expect(launched).toMatchObject({ ok: true, kickoff: { waiting: GRANTS_PENDING_MESSAGE } });
+    const held = workforceFor('7')!;
+    expect(held.workforce.assignments()).toHaveLength(0);
+    expect(asked).toEqual([]);
+
+    const gate = held.grants!;
+    gate.accept();
+    await gate.activated();
+    await held.workforce.idle();
+    expect(held.workforce.assignments()).toHaveLength(1);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('regression: answers an error, and never kicks off, after Decline', async () => {
+    const { run, asked } = browserRun('8', { awaitGrantAcceptance: true });
+    await call(run, 'runtime.workforce_launch');
+    workforceFor('8')!.grants!.decline();
+    expect(await call(run, 'runtime.workforce_launch', { start: true })).toMatchObject({ ok: true, launched: false, kickoff: { error: GRANTS_DECLINED_MESSAGE } });
+    expect(workforceFor('8')!.workforce.assignments()).toHaveLength(0);
+    expect(asked).toEqual([]);
   });
 });

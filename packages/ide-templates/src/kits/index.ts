@@ -10,6 +10,8 @@
 export { composeKit, composeParts, partFiles, resolveKit, KIT_README_FILE } from './compose';
 export { addKitPart } from './addPart';
 export type { AddKitPartProject, AddKitPartResult } from './addPart';
+export { applyAgentTeam, agentTeamFiles } from './applyAgentTeam';
+export type { ApplyAgentTeamInput, ApplyAgentTeamResult } from './applyAgentTeam';
 export { KIT_PARTS, NAMED_KITS, findKitPart, listKitOptions, listStarterKits, listAgentTeamParts } from './registry';
 export type { KitOptions, KitPartOption, StarterKitEntry } from './registry';
 export { installStepId, KIT_API_PORT, KIT_WEB_PORT } from './parts/fragments';

@@ -9,6 +9,7 @@
 import type { WorkforceEvent, WorkforceOrg } from "@builderforce/agent-workforce";
 import { usdToMillicents } from "@builderforce/spend-contract";
 import { agentStateAfter, type AgentRunState } from "./runState.js";
+import { createStreamTracker, streamOf } from "./stream.js";
 
 export interface WorldAgent {
   id: string;
@@ -80,20 +81,23 @@ export interface WorldState {
   spentMc: number;
   capMc?: number;
   budgetReached: boolean;
+  /** The budget stop counted an unpriced turn at an estimate (`budget.threshold.reached.estimated`). */
+  budgetEstimated: boolean;
   /** Whether any data the workforce read is a fixture: the view says so wherever it shows it. */
   fixture: boolean;
   /** The events a feed lists, newest last. */
   feed: WorkforceEvent[];
   /** The last event folded in. */
   seq: number;
-  /** When the last event applied for each agent happened: an older event for the same agent is stale. */
-  agentTs: Record<string, number>;
+  /** The last `seq` folded in per stream (`workforceId`, "" when unstamped): events are ordered by `(stream, seq)`, never by wall-clock `ts`. */
+  streams: Record<string, number>;
 }
 
 /**
- * Which stream a store belongs to. An event that names another workforce or session is somebody else's (another tenant's
- * run, an earlier session) and changes nothing. The in-page workforce's own events carry no ids and are trusted;
- * `strict` (a remote stream) additionally drops an event that names none.
+ * Which stream a store belongs to. Every workforce stamps `workforceId` (and `sessionId`, when its host has one) on each
+ * event it emits (agent-workforce's event log), so an event that names another workforce or session is somebody else's
+ * (another tenant's run, an earlier session) and changes nothing. An event that names none (an older checkpoint, a relay
+ * that does not stamp) is trusted; `strict` (a remote stream) additionally drops it.
  */
 export interface WorldScope {
   workforceId?: string;
@@ -101,13 +105,10 @@ export interface WorldScope {
   strict?: boolean;
 }
 
-/** The optional ids a remote relay stamps on an event. */
-type ScopedEvent = WorkforceEvent & { workforceId?: string; sessionId?: string };
-
 /** Whether the event belongs to the scope's workforce and session. */
 export function inScope(event: WorkforceEvent, scope: WorldScope | undefined): boolean {
   if (!scope) return true;
-  const { workforceId, sessionId } = event as ScopedEvent;
+  const { workforceId, sessionId } = event;
   for (const [wanted, got] of [[scope.workforceId, workforceId], [scope.sessionId, sessionId]] as const) {
     if (wanted === undefined) continue;
     if (got === undefined ? scope.strict === true : got !== wanted) return false;
@@ -157,10 +158,11 @@ export function initialWorld(org?: Pick<WorkforceOrg, "name" | "autonomy" | "age
     spentMc: 0,
     ...(org?.budget.usdPerDay !== undefined ? { capMc: usdToMillicents(org.budget.usdPerDay) } : {}),
     budgetReached: false,
+    budgetEstimated: false,
     fixture: false,
     feed: [],
     seq: 0,
-    agentTs: {},
+    streams: {},
   };
 }
 
@@ -176,18 +178,18 @@ function withSource(state: WorldState, id: string, change: (source: WorldSource)
 }
 
 /**
- * Fold one event in. Change nothing for: an event at or before `state.seq` (a replay overlapping a live stream), an event
- * outside the `scope` (another workforce or session), and an event older than the last one applied for the same agent.
+ * Fold one event in. Change nothing for: an event at or before the last `seq` folded for its stream (a replay overlapping a
+ * live stream) and an event outside the `scope` (another workforce or session). Order is `(stream, seq)` only: `seq` is
+ * monotonic per log, and a wall clock that steps back (a sleeping laptop, NTP) must never make an agent's newer event stale.
  */
 export function reduceWorld(previous: WorldState, event: WorkforceEvent, scope?: WorldScope): WorldState {
-  if (event.seq <= previous.seq) return previous;
+  const stream = streamOf(event);
+  if (event.seq <= (previous.streams[stream] ?? 0)) return previous;
   if (!inScope(event, scope)) return previous;
-  const agentId = "agentId" in event && typeof event.agentId === "string" ? event.agentId : undefined;
-  if (agentId !== undefined && event.ts < (previous.agentTs[agentId] ?? Number.NEGATIVE_INFINITY)) return previous;
   let state: WorldState = {
     ...previous,
     seq: event.seq,
-    ...(agentId !== undefined ? { agentTs: { ...previous.agentTs, [agentId]: event.ts } } : {}),
+    streams: { ...previous.streams, [stream]: event.seq },
     ...(FEED_TYPES.has(event.type) ? { feed: tail([...previous.feed, event], WORLD_LIMITS.feed) } : {}),
   };
   switch (event.type) {
@@ -242,7 +244,7 @@ export function reduceWorld(previous: WorldState, event: WorkforceEvent, scope?:
     case "budget.updated":
       return { ...state, spentMc: event.spentMc, ...(event.capMc !== undefined ? { capMc: event.capMc } : {}) };
     case "budget.threshold.reached":
-      return { ...state, spentMc: event.spentMc, capMc: event.capMc, budgetReached: true };
+      return { ...state, spentMc: event.spentMc, capMc: event.capMc, budgetReached: true, budgetEstimated: event.estimated === true };
     default:
       return state;
   }
@@ -262,17 +264,34 @@ export function worldCounts(state: Pick<WorldState, "agents">): Record<AgentRunS
 export interface WorldEventSource {
   history(): readonly WorkforceEvent[];
   subscribe(listener: (event: WorkforceEvent) => void): () => void;
+  /** Told when the source's history was replaced without a notice per event (a checkpoint restored): the store folds it again. */
+  onRestore?(listener: () => void): () => void;
 }
 
 /** The state, kept current with a source: its history first, then every new event. */
 export function createWorldStore(source: WorldEventSource, org?: Parameters<typeof initialWorld>[0], scope?: WorldScope) {
-  let state = source.history().reduce((world, event) => reduceWorld(world, event, scope), initialWorld(org));
+  const fold = (events: readonly WorkforceEvent[]): WorldState => events.reduce((world, event) => reduceWorld(world, event, scope), initialWorld(org));
+  const tracker = createStreamTracker();
+  tracker.seed(source.history());
+  let state = fold(source.history());
   const listeners = new Set<(state: WorldState) => void>();
-  const off = source.subscribe((event) => {
-    const next = reduceWorld(state, event, scope);
+  const publish = (next: WorldState) => {
     if (next === state) return;
     state = next;
     for (const listener of [...listeners]) listener(state);
+  };
+  const off = source.subscribe((event) => {
+    // Not redundant with `reduceWorld`'s own check: a foreign event must not reach the tracker, whose per-stream seqs it would corrupt.
+    if (!inScope(event, scope)) return;
+    // The tracker says whether the stream skipped numbers (or still has a hole the history may have filled): fold the history
+    // again rather than draw a world that skipped them. It includes the live event when the history lags its own stream.
+    const plan = tracker.observe(event, () => source.history());
+    publish(plan.rebuild ? fold(plan.events) : reduceWorld(state, event, scope));
+  });
+  const offRestore = source.onRestore?.(() => {
+    const history = source.history();
+    tracker.seed(history);
+    publish(fold(history));
   });
   return {
     get: (): WorldState => state,
@@ -282,6 +301,7 @@ export function createWorldStore(source: WorldEventSource, org?: Parameters<type
     },
     close: () => {
       off();
+      offRestore?.();
       listeners.clear();
     },
   };

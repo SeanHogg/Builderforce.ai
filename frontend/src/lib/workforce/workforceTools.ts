@@ -15,7 +15,7 @@ import {
   type RuntimeToolId,
 } from '@builderforce/creation-canvas-contract';
 import { advertisedToolName } from '@builderforce/agent-tools';
-import { GRANTS_DECLINED_MESSAGE, GRANTS_PENDING_MESSAGE, grantGateOf, workforceStatus } from '@builderforce/agent-workforce';
+import { GRANTS_DECLINED_MESSAGE, GRANTS_FAILED_MESSAGE, GRANTS_PENDING_MESSAGE, workforceStatus } from '@builderforce/agent-workforce';
 import type { ActiveRun } from '@/lib/runTarget/activeRun';
 import { launchWorkforce, stopWorkforce, workforceFor, type LaunchedWorkforce } from './browserWorkforces';
 
@@ -58,11 +58,11 @@ export async function runWorkforceTool(run: ActiveRun, tool: WorkforceToolId, ar
       if (!launched.ok) return launched.code === 'no-model' ? NO_MODEL : NOT_DECLARED;
       const { launched: held, already } = launched;
       let kickedOff: Json | undefined;
-      const gate = grantGateOf(held.workforce);
+      const gate = held.grants;
       if (args.start === true && gate && !gate.active()) {
         // AVR-16: the world is launched, the agents wait for a person to accept the grants; the start follows the Accept.
-        if (gate.state() === 'declined') {
-          kickedOff = { error: GRANTS_DECLINED_MESSAGE };
+        if (gate.state() === 'declined' || gate.state() === 'failed') {
+          kickedOff = { error: gate.state() === 'failed' ? GRANTS_FAILED_MESSAGE : GRANTS_DECLINED_MESSAGE };
         } else {
           void gate.activated().then((accepted) => {
             if (accepted && held.workforce.assignments().length === 0) held.workforce.kickoff();

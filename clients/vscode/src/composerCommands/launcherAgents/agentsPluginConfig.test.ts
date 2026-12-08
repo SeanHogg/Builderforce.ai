@@ -4,6 +4,7 @@ import { DEFAULT_WORLD_LABELS } from "@builderforce/agent-world";
 
 // `vscode.l10n.t`'s own formatting: `{name}` from a named-argument object, `{0}` from positional ones.
 vi.mock("vscode", () => ({
+  env: { language: "fr" },
   l10n: {
     t: (message: string, ...args: unknown[]) => {
       const named = args.length === 1 && typeof args[0] === "object" && args[0] !== null ? (args[0] as Record<string, unknown>) : undefined;
@@ -28,6 +29,10 @@ describe("the Agent World's labels in the launcher plugin", () => {
   it("covers every label agent-world has, worded as its English defaults, placeholders intact", () => {
     const labels = new Map(leaves(agentWorldLabels()));
     for (const [key, english] of leaves(DEFAULT_WORLD_LABELS)) expect(labels.get(key), key).toBe(english);
+  });
+
+  it("regression: carries the editor's display language, which the page formats numbers, money and times in", () => {
+    expect(agentsPluginConfig().locale).toBe("fr");
   });
 
   it.each(["", ".de", ".es", ".fr", ".zh-cn"])("is translated in bundle.l10n%s.json, with the same placeholders", (locale) => {

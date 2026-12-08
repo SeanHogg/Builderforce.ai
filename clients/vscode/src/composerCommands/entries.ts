@@ -105,6 +105,7 @@ export function buildComposerCommands(context: ComposerCommandContext): Composer
         required: false,
         // The choices are suggestions: a path (quoted when it has spaces) is also accepted (`launchTarget.ts`).
         open: true,
+        openHint: "commandOpenPath",
         // With no readable manifest any environment name is passed through to the launcher, which names a bad one.
         ...(environments.length > 0
           ? {

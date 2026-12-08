@@ -53,6 +53,8 @@ export interface ComposerCommandText extends ComposerCommandLabels, LocLabels {
   kitRetry: string;
   /** The folder holds a legacy root manifest `file`: the kit's `canonical` supersedes it (delete it, or cancel and move it). */
   kitSupersedesLegacy(file: string, canonical: string): string;
+  /** The kit declares no services but would overwrite the app's manifest: its services go, and asking the agent to "add an agent team" keeps them. */
+  kitReplacesServices: string;
   services(names: readonly string[]): string;
   resources(names: readonly string[]): string;
   launchHint: string;
@@ -209,6 +211,7 @@ export function composerCommandText(): ComposerCommandText {
     kitRetry: t("Run again to finish"),
     kitSupersedesLegacy: (file, canonical) =>
       t("{0} at the folder root will no longer be read: the starter kit's {1} supersedes it. Delete it once the kit is written, or cancel and run /manifest move to keep it as the manifest.", file, canonical),
+    kitReplacesServices: t("This kit declares no services, so it replaces the app's services in the manifest. To keep them, ask the agent to \"add an agent team\" instead."),
     services: (names) => t("Services: {0}", names.length > 0 ? names.join(", ") : t("none")),
     resources: (names) => t("Resources: {0}", names.length > 0 ? names.join(", ") : t("none")),
     launchHint: t("Type /launch to run it in your browser."),
@@ -316,6 +319,7 @@ export function composerCommandWebviewLabels(): Record<string, string> {
     "app.commandUnavailable": t("Unavailable"),
     "app.noSuchCommand": t("No such command: /{name}"),
     "app.commandValues": t("{name} values:"),
-    "app.commandOpenValue": t("or a path"),
+    "app.commandOpenValue": t("or another value"),
+    "app.commandOpenPath": t("or a file or folder path"),
   };
 }

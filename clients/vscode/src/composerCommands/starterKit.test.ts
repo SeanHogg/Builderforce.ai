@@ -110,6 +110,28 @@ describe("/starter-kit", () => {
     expect(port.files.get(at(MANIFEST))).toBe("{\"mine\":true}");
   });
 
+  it("regression: a services-less kit that replaces the app's manifest says so in the approval, and how to keep the services", async () => {
+    const port = fakeWorkspacePort([app], { [at(MANIFEST)]: "{\"services\":{\"web\":{}}}" });
+    port.approve = false;
+    await run(port, { kit: "agents" });
+    const text = composerCommandText();
+    expect(port.asked).toHaveLength(1);
+    expect(port.asked[0]!.message).toContain(text.kitReplacesServices);
+    expect(text.kitReplacesServices).toContain("add an agent team");
+    expect(port.files.get(at(MANIFEST))).toBe("{\"services\":{\"web\":{}}}");
+  });
+
+  it("does not add the services line for a kit that declares services, or when the manifest is not replaced", async () => {
+    const withServices = fakeWorkspacePort([app], { [at(MANIFEST)]: "{\"mine\":true}" });
+    withServices.approve = false;
+    await run(withServices);
+    expect(withServices.asked[0]!.message).not.toContain(composerCommandText().kitReplacesServices);
+    const noManifest = fakeWorkspacePort([app], { [at("notes.txt")]: "mine" });
+    noManifest.approve = false;
+    await run(noManifest, { kit: "agents" });
+    expect(noManifest.asked[0]!.message).not.toContain(composerCommandText().kitReplacesServices);
+  });
+
   it("writes NOTHING, and names the path, when one kit path is refused (a symbolic link)", async () => {
     const port = fakeWorkspacePort([app]);
     port.refused.add(at(MANIFEST));

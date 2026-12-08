@@ -32,27 +32,49 @@ export interface WorkforceStatus {
   spend: { usd: number; capUsd: number | null };
   /** At least one turn's model had no known price and was counted at the conservative fallback: the spend is an estimate. */
   priceUnknown: boolean;
+  /** The daily budget stopped the workforce (the latest stop was the budget's); `estimated` when an unpriced turn counted toward it. Null while it has not. */
+  budgetReached: { estimated: boolean } | null;
 }
 
 const LIFECYCLE: ReadonlySet<string> = new Set(["workforce.started", "workforce.stopped", "runtime.recovered"]);
 
-export function workforceStatus(org: WorkforceOrg, workforce: WorkforceStatusSource): WorkforceStatus {
-  const history = workforce.events.history();
+/** The latest budget stop, when no later `budget.updated` shows spend below its cap again (a new day resets the ledger). */
+function budgetStop(history: readonly WorkforceEvent[]): { estimated: boolean } | null {
+  for (let index = history.length - 1; index >= 0; index -= 1) {
+    const event = history[index]!;
+    if (event.type === "budget.threshold.reached") return { estimated: event.estimated === true };
+    if (event.type === "budget.updated" && event.capMc !== undefined && event.spentMc < event.capMc) return null;
+  }
+  return null;
+}
+
+/** The part of a status that reads the workforce's LIVE state (its assignments and approvals), never the event history: O(agents + recent assignments). */
+export type WorkforceLiveStatus = Pick<WorkforceStatus, "agents" | "approvals" | "assignments">;
+
+/** What every agent is doing now, from the live assignments and approvals. A caller that sees every event and keeps its own indexes reads this per event instead of {@link workforceStatus}. */
+export function workforceLiveStatus(org: WorkforceOrg, workforce: Pick<WorkforceStatusSource, "assignments" | "approvals">): WorkforceLiveStatus {
   const assignments = workforce.assignments();
   const latest = new Map<string, Assignment>();
   for (const assignment of assignments) latest.set(assignment.agentId, assignment);
-  const cap = workforce.capMc;
   return {
-    name: org.name,
-    autonomy: org.autonomy,
-    // A recovered checkpoint carries the last session's stop: only the latest lifecycle event counts.
-    stopped: [...history].reverse().find((event) => LIFECYCLE.has(event.type))?.type === "workforce.stopped",
     agents: org.agents.map((agent) => {
       const current = latest.get(agent.id);
       return { id: agent.id, role: agent.role, department: agent.department ?? null, status: current?.status ?? "idle", task: current ? clip(current.task) : null };
     }),
     approvals: workforce.approvals().map((pending) => ({ id: pending.id, agentId: pending.agentId, tool: pending.tool, reason: clip(pending.reason) })),
     assignments: assignments.slice(-STATUS_RECENT).map((entry) => ({ id: entry.id, agentId: entry.agentId, status: entry.status, by: entry.by, task: clip(entry.task), ...(entry.error ? { error: clip(entry.error) } : {}) })),
+  };
+}
+
+export function workforceStatus(org: WorkforceOrg, workforce: WorkforceStatusSource): WorkforceStatus {
+  const history = workforce.events.history();
+  const cap = workforce.capMc;
+  return {
+    name: org.name,
+    autonomy: org.autonomy,
+    // A recovered checkpoint carries the last session's stop: only the latest lifecycle event counts.
+    stopped: [...history].reverse().find((event) => LIFECYCLE.has(event.type))?.type === "workforce.stopped",
+    ...workforceLiveStatus(org, workforce),
     messages: history
       .filter((event): event is Extract<WorkforceEvent, { type: "message.sent" }> => event.type === "message.sent")
       .slice(-STATUS_RECENT)
@@ -61,5 +83,6 @@ export function workforceStatus(org: WorkforceOrg, workforce: WorkforceStatusSou
     simulatedActions: history.filter((event) => event.type === "action.recorded" && !event.duplicate).length,
     spend: { usd: workforce.spentMc() / MC_PER_USD, capUsd: cap === undefined ? null : cap / MC_PER_USD },
     priceUnknown: history.some((event) => event.type === "run.event" && event.priceUnknown === true),
+    budgetReached: budgetStop(history),
   };
 }

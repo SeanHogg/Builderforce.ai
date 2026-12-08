@@ -8,5 +8,6 @@ export * from "./tools.js";
 export * from "./autonomy.js";
 export * from "./workforce.js";
 export * from "./status.js";
-export { UNKNOWN_PRICE_USD_PER_MTOK, UNKNOWN_TURN_TOKENS, unknownTurnMc, type TurnTokens } from "./pricing.js";
+export { UNKNOWN_PRICE_USD_PER_MTOK, UNKNOWN_TURN_TOKENS, unknownTurnMc, ceilingRate, turnCharge, type TurnTokens, type PriceLookup, type CeilingRate, type TurnCharge } from "./pricing.js";
+export { createSpend, DAILY_BUDGET_REACHED, DAILY_BUDGET_REACHED_ESTIMATED, type Spend, type SpendLedger } from "./spend.js";
 export * from "./grants.js";

@@ -30,6 +30,8 @@ export interface GrantLabels {
   pending: string;
   declined: string;
   accepted: string;
+  /** Accepted, but the host's activation failed: nothing is running. */
+  failed: string;
   accept: string;
   decline: string;
   /** `{count}` agents asking */
@@ -42,6 +44,7 @@ export interface GrantLabels {
   budgetTokens: Label;
   /** `{count}` */
   budgetSteps: Label;
+  /** The heading INCLUDING its colon ("Autonomy:"): each language punctuates its own. */
   autonomyHeading: string;
   externalHeading: string;
   externalSimulated: string;
@@ -53,6 +56,10 @@ export interface GrantLabels {
   alwaysApprove: string;
   sourcesHeading: string;
   sourcesNone: string;
+  /** A source the manifest turned off. */
+  sourceOff: string;
+  /** Marks an enabled source that reads a live network host. */
+  sourceLive: string;
   ceilingHeading: string;
   /** `{amount}` */
   ceilingDay: string;
@@ -60,6 +67,8 @@ export interface GrantLabels {
   ceilingMonth: string;
   /** `{amount}` */
   ceilingAgents: string;
+  /** `{count}`: the sum of the agents' own token limits. */
+  ceilingTokens: Label;
   ceilingNone: string;
 }
 
@@ -75,6 +84,8 @@ export interface WorldLabels {
   /** `{spent} {cap}` */
   spentOfCap: string;
   budgetReached: string;
+  /** The stop came from an estimate: a model had no known price, so the turn was counted at the role's ceiling. */
+  budgetReachedEstimated: string;
   fixtureNotice: string;
   stopped: string;
   /** The button that hands the executive its opening task. */
@@ -170,6 +181,7 @@ export const DEFAULT_WORLD_LABELS: WorldLabels = {
   spent: "Spent {spent}",
   spentOfCap: "Spent {spent} of {cap} today",
   budgetReached: "The daily budget is spent: no new work starts today.",
+  budgetReachedEstimated: "The daily budget is spent (estimated: a model had no known price): no new work starts today.",
   fixtureNotice: "Fixture data: the sources in this launch are test fixtures, not live feeds.",
   stopped: "Stopped",
   start: "Start the workforce",
@@ -201,6 +213,7 @@ export const DEFAULT_WORLD_LABELS: WorldLabels = {
     pending: "Waiting for you to accept: no agent works until then.",
     declined: "Declined: nothing was started.",
     accepted: "Accepted: the workforce is active.",
+    failed: "Accepted, but the workforce could not start: nothing is running.",
     accept: "Accept and activate",
     decline: "Decline",
     agentsHeading: { one: "{count} agent", other: "{count} agents" },
@@ -210,7 +223,7 @@ export const DEFAULT_WORLD_LABELS: WorldLabels = {
     noBudget: "no limit",
     budgetTokens: { one: "{count} token", other: "{count} tokens" },
     budgetSteps: { one: "{count} step", other: "{count} steps" },
-    autonomyHeading: "Autonomy",
+    autonomyHeading: "Autonomy:",
     externalHeading: "External actions (simulated)",
     externalSimulated: "simulated",
     externalNone: "No external actions.",
@@ -220,10 +233,13 @@ export const DEFAULT_WORLD_LABELS: WorldLabels = {
     alwaysApprove: "Always asks you first: {tools}",
     sourcesHeading: "Sources",
     sourcesNone: "No sources.",
+    sourceOff: "off",
+    sourceLive: "live network read",
     ceilingHeading: "Total budget ceiling",
     ceilingDay: "{amount} per day",
     ceilingMonth: "{amount} per month",
     ceilingAgents: "The agents' own limits add up to {amount}",
+    ceilingTokens: { one: "The agents' own limits add up to {count} token", other: "The agents' own limits add up to {count} tokens" },
     ceilingNone: "No ceiling is set.",
   },
   columns: { agent: "Agent", role: "Role", department: "Department", state: "State", task: "Task", runs: "Runs", tokens: "Tokens" },
@@ -296,6 +312,11 @@ export function formatLabel(label: Label, values: Readonly<Record<string, string
     const value = values[key]!;
     return typeof value === "number" && numbers ? numbers.format(value) : String(value);
   });
+}
+
+/** An autonomy mode in the person's words; a mode this version does not know is shown as written. */
+export function autonomyLabel(labels: Pick<WorldLabels, "autonomy">, mode: string): string {
+  return labels.autonomy[mode as keyof WorldLabels["autonomy"]] ?? mode;
 }
 
 /** The defaults with a host's labels laid over them, one level deep in each group. */

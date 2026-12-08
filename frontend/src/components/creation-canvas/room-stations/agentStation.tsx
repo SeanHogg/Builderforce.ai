@@ -5,7 +5,9 @@ import { manifestAgentDeclarationRows, manifestAgents, type ManifestAgent } from
 import { ATTENTION_STATES, agentRunKey, agentStateFromSnapshot, type AgentRunState } from '@/lib/canvas/agentRunState';
 import { runAgentControl, type AgentRunControl } from '@/lib/canvas/agentRunControl';
 import type { RoomStationInstance } from '@/lib/canvas/roomStations';
-import { useCanvasBoardBridge } from '../canvasBoardBridge';
+import { publishedWorkforceFor } from '@/lib/workforce/publishWorkforceRuns';
+import { runWorkforceAgentControl } from '@/lib/workforce/workforceAgentControl';
+import { useCanvasBoardBridge, type CanvasBoardBridge } from '../canvasBoardBridge';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
 import { AcademicFace } from './academic/AcademicFace';
 import type { RoomStationModel, RoomStationView } from './types';
@@ -36,6 +38,7 @@ const SETTLED_STATES: ReadonlySet<AgentRunState> = new Set<AgentRunState>(['idle
 const HISTORY_ROWS = 6;
 
 interface AgentReading {
+  board: CanvasBoardBridge;
   agent: ManifestAgent;
   snapshot: BrainRunSnapshot;
   state: AgentRunState;
@@ -48,7 +51,7 @@ function useAgent(instance: RoomStationInstance): AgentReading | null {
   const agent = useMemo(() => (objects ? manifestAgents(objects).find((candidate) => candidate.id === agentId) ?? null : null), [objects, agentId]);
   const snapshot = useRunSnapshot(board && agent ? agentRunKey(board.sessionId, agent.id) : null);
   const state = useMemo(() => agentStateFromSnapshot(snapshot), [snapshot]);
-  return board && agent ? { agent, snapshot, state } : null;
+  return board && agent ? { board, agent, snapshot, state } : null;
 }
 
 function useAgentModel(instance: RoomStationInstance): RoomStationModel | null {
@@ -72,11 +75,19 @@ function AgentPanel({ instance }: { instance: RoomStationInstance }) {
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState<{ tone: 'done' | 'refused'; text: string } | null>(null);
   if (!reading) return null;
-  const { agent, snapshot, state } = reading;
+  const { board, agent, snapshot, state } = reading;
   const role = agent.role ?? agent.workload ?? t('noRole');
   const history = snapshot.trace.slice(-HISTORY_ROWS).reverse();
 
   const run = async (control: AgentRunControl) => {
+    // A workforce agent runs in this tab, not in the server's run store: its controls go to the workforce itself.
+    const published = publishedWorkforceFor(board.sessionId);
+    if (published?.org.agents.some((candidate) => candidate.id === agent.id)) {
+      const result = runWorkforceAgentControl(control, { agentId: agent.id, message }, published.workforce);
+      setStatus(result.ok ? { tone: 'done', text: t(`done.${control}` as 'done.steer') } : { tone: 'refused', text: t('workforceRefused') });
+      if (result.ok && control === 'steer') setMessage('');
+      return;
+    }
     try {
       await runAgentControl(control, { agentId: agent.id, runId: snapshot.turn?.id ?? null, message });
       setStatus({ tone: 'done', text: t(`done.${control}` as 'done.steer') });

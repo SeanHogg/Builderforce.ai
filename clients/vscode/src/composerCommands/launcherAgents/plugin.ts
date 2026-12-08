@@ -30,6 +30,8 @@ export interface AgentsPluginConfig {
   noModel: string;
   /** Start the workforce on its objectives once the person accepts its grants. Default: a person presses start. */
   autostart?: boolean;
+  /** The editor's display language (`vscode.env.language`): the world formats numbers, money and times in it. Absent: the page's. */
+  locale?: string;
   labels: DeepPartial<WorldLabels>;
 }
 
@@ -69,10 +71,13 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
   }
 
   const { org, workforce, grants } = started;
-  const store = createWorldStore(workforce.events, org);
+  // Scoped to THIS workforce and launch: an event stamped with another workforce or session changes nothing.
+  const store = createWorldStore(workforce.events, org, workforce.scope);
   const world = mountAgentWorld(element, {
     store,
     labels: config.labels,
+    // The editor's language: numbers, money and times are written the way the person reads them.
+    ...(config.locale ? { locale: config.locale } : {}),
     ...(grants ? { grantReview: grants } : {}),
     actions: {
       approve: (id, approved) => void workforce.resolveApproval(id, approved),

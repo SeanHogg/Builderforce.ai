@@ -9,8 +9,11 @@ const app = folderRef("app");
 const at = (relative: string) => path.join(app.path, ...relative.split("/"));
 const MANIFEST = ".builderforce/builderforce.json";
 
-function run(port: ReturnType<typeof fakeWorkspacePort>, args: Record<string, unknown> = { team: "growth-workforce" }) {
-  const tool = addAgentTeamToolDef({ port: () => port });
+/** What `/launch`'s detection answers for a folder; none by default (the editor's detector reads the real disk). */
+type Detect = (folderPath: string) => Promise<Record<string, unknown> | undefined>;
+
+function run(port: ReturnType<typeof fakeWorkspacePort>, args: Record<string, unknown> = { team: "growth-workforce" }, detect: Detect = async () => undefined) {
+  const tool = addAgentTeamToolDef({ port: () => port, detect });
   return tool.execute(args, app.path).then((text) => JSON.parse(text) as Record<string, any>);
 }
 
@@ -26,14 +29,41 @@ describe("workspace_add_agent_team", () => {
     expect(ideSystemPromptBase(true)).toContain(ADD_AGENT_TEAM_TOOL);
   });
 
-  it("regression: asking for an agent team with no manifest composes the standalone kit, like /starter-kit <team>", async () => {
+  it("regression: with no manifest it writes the team's briefs and a minimal manifest named after the folder, never the kit README", async () => {
     const port = fakeWorkspacePort([app]);
     const reply = await run(port);
     const kit = composeKit("growth-workforce");
     expect(reply).toMatchObject({ ok: true, team: "growth-workforce", unchanged: false, next: "Run /launch to start the team in the Agent World." });
     expect(reply.agents).toEqual(Object.keys(KIT_PARTS["growth-workforce"]!.manifest.agents!));
-    expect([...reply.written].sort()).toEqual(Object.keys(kit.files).sort());
-    expect(port.files.get(at(MANIFEST))).toBe(kit.manifestText);
+    const briefs = Object.keys(kit.files).filter((file) => file.startsWith("agents/"));
+    expect([...reply.written].sort()).toEqual([...briefs, MANIFEST].sort());
+    expect(port.files.has(at("README.md"))).toBe(false);
+    const written = JSON.parse(port.files.get(at(MANIFEST))!);
+    expect(written).toMatchObject({ version: 1, name: "app", services: {} });
+    expect(Object.keys(written.agents)).toEqual(reply.agents);
+  });
+
+  it("regression: a folder with README.md + package.json and no manifest gets the team and keeps its detected services", async () => {
+    const port = fakeWorkspacePort([app], { [at("README.md")]: "# my app", [at("package.json")]: "{\"name\":\"my-app\"}" });
+    const detected = { version: 1, name: "my-app", services: { web: { type: "node", command: "npm start" } } };
+    const reply = await run(port, { team: "agents" }, async () => detected);
+    expect(reply).toMatchObject({ ok: true, team: "agents", unchanged: false, agents: ["coordinator", "developer", "tester"] });
+    expect(port.files.get(at("README.md"))).toBe("# my app");
+    const written = JSON.parse(port.files.get(at(MANIFEST))!);
+    expect(written.services).toEqual(detected.services);
+    expect(Object.keys(written.agents)).toEqual(["coordinator", "developer", "tester"]);
+    expect(port.files.has(at("agents/tester.md"))).toBe(true);
+  });
+
+  it("regression: only briefs missing leaves the manifest unwritten", async () => {
+    const port = fakeWorkspacePort([app], { [at(MANIFEST)]: composeKit("react-node").manifestText });
+    await run(port, { team: "agents" });
+    port.files.delete(at("agents/tester.md"));
+    const manifestBefore = port.files.get(at(MANIFEST));
+    const again = await run(port, { team: "agents" });
+    expect(again.written).toEqual(["agents/tester.md"]);
+    expect(again.agents).toEqual(["coordinator", "developer", "tester"]);
+    expect(port.files.get(at(MANIFEST))).toBe(manifestBefore);
   });
 
   it("regression: with a manifest it merges the team, keeping the services, and writes the briefs", async () => {

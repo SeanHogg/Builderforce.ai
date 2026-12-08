@@ -89,6 +89,7 @@
       // The canvas runs on the one agent: `@builderforce/agent-run` and everything it imports.
       "@builderforce/agent-run": ["../../../packages/agent-run/src/index.ts"],
       "@builderforce/agent-world/run-state": ["../../../packages/agent-world/src/runState.ts"],
+      "@builderforce/agent-world/stream": ["../../../packages/agent-world/src/stream.ts"],
       "@builderforce/agent-env": ["../../../packages/agent-env/src/index.ts"],
       "@builderforce/agent-workforce": ["../../../packages/agent-workforce/src/index.ts"],
       "@builderforce/agent-workforce/browser": ["../../../packages/agent-workforce/src/browser.ts"],
@@ -147,6 +148,7 @@
       "three": ["../../../frontend/node_modules/@types/three"],
       "@react-three/fiber": ["../../../frontend/node_modules/@react-three/fiber"],
       "@react-three/drei": ["../../../frontend/node_modules/@react-three/drei"],
+      "@seanhogg/builderforce-webcontainers/source-guard": ["../node_modules/@seanhogg/builderforce-webcontainers/dist/sourceGuard.d.ts"],
       "@seanhogg/builderforce-memory/idb": ["../node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["../node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"],

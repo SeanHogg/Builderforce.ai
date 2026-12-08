@@ -3,8 +3,9 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import type { EnvironmentToolPort } from "@builderforce/agent-env";
-import { startBrowserWorkforce, type BrowserWorkforceHost } from "./browser.js";
-import { createGrantGate, grantGateOf, GRANTS_DECLINED_MESSAGE, GRANTS_PENDING_MESSAGE, requestedGrants } from "./grants.js";
+import { IDBFactory as FakeIDBFactory } from "fake-indexeddb";
+import { checkpointKey, checkpointStore, startBrowserWorkforce, type BrowserWorkforceHost } from "./browser.js";
+import { createGrantGate, GRANTS_DECLINED_MESSAGE, GRANTS_FAILED_MESSAGE, GRANTS_PENDING_MESSAGE, requestedGrants } from "./grants.js";
 import { readWorkforce } from "./org.js";
 
 const MANIFEST = {
@@ -92,7 +93,7 @@ describe("createGrantGate", () => {
     expect(heard).toEqual(["accepted"]);
   });
 
-  it("never activates after a Decline", async () => {
+  it("regression: never activates after a Decline", async () => {
     const activate = vi.fn();
     const gate = createGrantGate(requestedGrants(MANIFEST), activate);
     gate.decline();
@@ -113,11 +114,10 @@ describe("the start gate in startBrowserWorkforce", () => {
     await started.workforce.idle();
   });
 
-  it("waits for Accept: nothing is provisioned, and assign, kickoff and publish refuse", async () => {
+  it("regression: waits for Accept: nothing is provisioned, and assign, kickoff and publish refuse", async () => {
     const started = await startBrowserWorkforce(host({ awaitGrantAcceptance: true }));
     if (!started.ok || !started.grants) throw new Error("no gate");
     const { workforce, grants } = started;
-    expect(grantGateOf(workforce)).toBe(grants);
     expect(grants.grants.agents).toHaveLength(3);
     expect(workforce.events.history()).toEqual([]);
     expect(workforce.assign("executive", "Go.", "agent")).toEqual({ ok: false, error: GRANTS_PENDING_MESSAGE });
@@ -126,7 +126,7 @@ describe("the start gate in startBrowserWorkforce", () => {
     expect(workforce.assignments()).toEqual([]);
   });
 
-  it("starts, and accepts work, only after a person accepts", async () => {
+  it("regression: starts, and accepts work, only after a person accepts", async () => {
     const started = await startBrowserWorkforce(host({ awaitGrantAcceptance: true }));
     if (!started.ok || !started.grants) throw new Error("no gate");
     const { workforce, grants } = started;
@@ -162,13 +162,87 @@ describe("the start gate in startBrowserWorkforce", () => {
     await workforce.idle();
   });
 
-  it("reports a start that fails after Accept and does not mark the workforce active", async () => {
+  it("reports a start that fails after Accept, marks the gate failed, and refuses all work", async () => {
     const report = vi.fn();
-    const started = await startBrowserWorkforce(host({ awaitGrantAcceptance: true, report, readText: () => { throw new Error("disk gone"); } }));
+    // A checkpoint store whose database cannot even be opened: the real start rejects after the person accepted.
+    const broken = { open: () => { throw new Error("idb exploded"); } } as unknown as IDBFactory;
+    const started = await startBrowserWorkforce(host({ awaitGrantAcceptance: true, report, durable: true, indexedDB: broken }));
     if (!started.ok || !started.grants) throw new Error("no gate");
+    const heard: string[] = [];
+    started.grants.subscribe((state) => heard.push(state));
     started.grants.accept();
-    expect(await started.grants.activated()).toBe(true);
-    // The brief reader is guarded by `briefOf`, so a throwing file still starts: the gate reports success.
-    expect(report).not.toHaveBeenCalledWith("error", "agents", expect.anything());
+    expect(await started.grants.activated()).toBe(false);
+    expect(started.grants.state()).toBe("failed");
+    expect(started.grants.active()).toBe(false);
+    expect(heard).toEqual(["accepted", "failed"]);
+    expect(report).toHaveBeenCalledWith("error", "agents", "idb exploded");
+    expect(started.workforce.assign("executive", "Go.", "agent")).toEqual({ ok: false, error: GRANTS_FAILED_MESSAGE });
+    expect(started.workforce.kickoff()).toEqual({ ok: false, error: GRANTS_FAILED_MESSAGE });
+  });
+});
+
+describe("the durable checkpoint behind the gate", () => {
+  /** One launch that did work and stopped: its checkpoint is saved in `factory`. */
+  async function savedCheckpoint(factory: IDBFactory) {
+    const first = await startBrowserWorkforce(host({ durable: true, indexedDB: factory }));
+    if (!first.ok) throw new Error("did not start");
+    first.workforce.assign("executive", "Before the reload.", "agent");
+    await first.workforce.idle();
+    await first.workforce.stop("closed");
+    const store = checkpointStore({ durable: true, key: checkpointKey("growth", "preview"), factory });
+    const saved = await store!.load();
+    if (!saved || saved.events.length === 0) throw new Error("no checkpoint was saved");
+    return { store: store!, saved };
+  }
+
+  it("regression: stopping before Accept leaves the durable checkpoint untouched", async () => {
+    const factory = new FakeIDBFactory() as unknown as IDBFactory;
+    const { store, saved } = await savedCheckpoint(factory);
+    const second = await startBrowserWorkforce(host({ awaitGrantAcceptance: true, durable: true, indexedDB: factory }));
+    if (!second.ok || !second.grants) throw new Error("no gate");
+    await second.workforce.stop("The launch page closed.");
+    await second.workforce.checkpoint();
+    expect(await store.load()).toEqual(saved);
+    // A stopped workforce never starts, even if the gate is answered afterwards, and nothing it does can save over the record.
+    second.grants.accept();
+    await second.grants.activated();
+    expect(second.workforce.events.history()).toEqual([]);
+    expect(await store.load()).toEqual(saved);
+  });
+
+  it("regression: the gate owns the one real start: start() before Accept is refused, and checkpoint() saves nothing", async () => {
+    const factory = new FakeIDBFactory() as unknown as IDBFactory;
+    const { store, saved } = await savedCheckpoint(factory);
+    const second = await startBrowserWorkforce(host({ awaitGrantAcceptance: true, durable: true, indexedDB: factory }));
+    if (!second.ok || !second.grants) throw new Error("no gate");
+    await expect(second.workforce.start()).rejects.toThrow(GRANTS_PENDING_MESSAGE);
+    await second.workforce.checkpoint();
+    expect(second.workforce.events.history()).toEqual([]);
+    expect(await store.load()).toEqual(saved);
+  });
+
+  it("after Accept the checkpoint is recovered, and a stop then delegates and saves", async () => {
+    const factory = new FakeIDBFactory() as unknown as IDBFactory;
+    const { store, saved } = await savedCheckpoint(factory);
+    const second = await startBrowserWorkforce(host({ awaitGrantAcceptance: true, durable: true, indexedDB: factory }));
+    if (!second.ok || !second.grants) throw new Error("no gate");
+    second.grants.accept();
+    expect(await second.grants.activated()).toBe(true);
+    expect(second.workforce.events.history().map((event) => event.type)).toContain("runtime.recovered");
+    await second.workforce.stop("closed again");
+    const after = await store.load();
+    expect(after!.events.length).toBeGreaterThan(saved.events.length);
+    expect(after!.events.at(-1)).toMatchObject({ type: "workforce.stopped", reason: "closed again" });
+  });
+
+  it("regression: the workforce stamps its id and session on every event, and a recovered history carries the stamp", async () => {
+    const factory = new FakeIDBFactory() as unknown as IDBFactory;
+    await savedCheckpoint(factory);
+    const second = await startBrowserWorkforce(host({ awaitGrantAcceptance: true, durable: true, indexedDB: factory, sessionId: "session-2" }));
+    if (!second.ok || !second.grants) throw new Error("no gate");
+    expect(second.workforce.scope).toEqual({ workforceId: "app-1/preview/growth", sessionId: "session-2" });
+    second.grants.accept();
+    await second.grants.activated();
+    for (const event of second.workforce.events.history()) expect(event).toMatchObject(second.workforce.scope);
   });
 });

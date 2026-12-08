@@ -217,11 +217,28 @@ The scope this document owns is its Phase 1 plan (§5), the open items in §6, t
 | AVR-17 Keyboard and reduced motion (F9) | Open | |
 | AVR-17 Event scoping (F9) | Open | |
 
-**6 of 18 items done: 33%.** Status as of 2026-12-08, before F1–F9. Section 7.4 records their implementation.
+**Before F1–F9: 6 of 18 items done (33%). After F1–F9: 18 of 18 coded and reviewed (100%).** Section 7.4 records what remains before release.
 
 ### 7.4 Implementation (2026-12-08)
 
-The implementation update reports F1–F9 coded. Section 7.2 lists the affected components. The 6/18 figure above is the pre-fix acceptance count. Per the working agreement, they are not compiled or run until the review is triggered.
+All 12 open items are coded, with tests. Two Opus reviews found 2 blockers, 9 major and 19 minor issues, and three fix rounds have addressed all of them; a re-review of the fixes is running. The Builderforce.ai work is not compiled or run yet. builderforce-webcontainers 2026.11.55 was verified before its release: core build, browser type-check and build, and 620 launcher and source-guard tests pass.
+
+| Item | Where it landed |
+|---|---|
+| F1 | brain-ui `CommandChoices` under a focused `/help <command>`; per-argument `openHint` |
+| F2 | ide-templates standalone extras (`/starter-kit growth-workforce`, `/starter-kit agents`), listed first with `category: 'agents'` |
+| F3 | `canvas_create_build.extras`; the picker's agent-kit group; `kit:<id>+<extra>` templates on the API |
+| F4 | one `applyAgentTeam` (ide-templates) over `addKitPart`. With no manifest it starts from app-detect's `detectManifest`, so the app keeps its detected services. Used by VS Code `workspace_add_agent_team` and web `canvas_add_agent_team`; both tools clear the read cache after they run; the system prompts route "agent team" requests to them |
+| F5 | `frontend/src/lib/workforce/workforceRunSnapshots.ts` + `publishWorkforceRuns.ts`, updated incrementally per agent; the room's steer and cancel controls reach the workforce (`cancelAgent`) |
+| F6 | `/starter-kit` skips identical files (`classifyKitFiles`), reports "already installed", and offers a retry after a partial write |
+| F7 | `agent-workforce/grants.ts` gate (pending, accepted, declined, failed); `grantReview.ts` panel. In both hosts, start, stop and checkpoint before Accept never touch the durable store. `workforce_launch start:true` waits for Accept |
+| F8 price | `spend.ts` prices a turn once for both the ledger and the run meter. An unknown price is charged at the dearest model the `ai` resource allows (the relay is the cloud gateway, which cannot reach a local model, so no turn is free without a price); a budget stop on an estimate is flagged |
+| F8 Hacker News | builderforce-webcontainers 2026.11.55 `HostRelay.fetchSource` and `POST /__bf/source`, with one browser-safe `./source-guard`: https only, exact hosts from `liveSourceHosts`, `Accept` as the only header, a 2 MB cap, a 10 s timeout, no redirects. The Studio uses the same guard |
+| F8 bundle | the MCP SDK and zod are removed from `agent-env/envCapabilities`, which now applies output policy to the payload. `browserBundleGraph.test.ts` guards the import graph. The plugin is always minified, against a 600 KB budget |
+| F8 plurals | `Intl.PluralRules` labels across agent-world, the five VS Code bundles and the five frontend catalogs; the editor's locale is passed into the world |
+| F9 | keyboard navigation and reduced motion. Events carry `workforceId` and `sessionId`, and each host passes its scope. The wall-clock staleness check is gone, and a sequence gap re-folds the restored history |
+
+**Coding: 18 of 18 items, 100%.** Still to do: the re-review of the fixes, the release of builderforce-webcontainers 2026.11.55 with the client re-pins, one verification pass over the Builderforce.ai packages, and the VS Code release.
 
 ## 8. Limitations of this assessment
 

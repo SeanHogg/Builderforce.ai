@@ -33,6 +33,32 @@ describe('templateForProject', () => {
     expect(scaffoldForProject(project)).toEqual(files);
   });
 
+  it('regression: an app kit with an agent team seeds the app and the team together', () => {
+    const project = { ...base, template: 'kit:react-node+growth-workforce' };
+    const composed = composeKit('react-node', ['growth-workforce']);
+    expect(composed.issues).toEqual([]);
+    const files = templateForProject(project)!;
+    expect(files).toEqual(composed.files);
+    expect(scaffoldForProject(project)).toEqual(composed.files);
+    expect(Object.keys(files)).toEqual(expect.arrayContaining(['agents/executive.md', '.builderforce/builderforce.json']));
+    expect(Object.keys(JSON.parse(files['.builderforce/builderforce.json']!).agents)).toContain('executive');
+    expect(JSON.parse(files['.builderforce/builderforce.json']!).services).toEqual(composeKit('react-node').manifest.services);
+  });
+
+  it('regression: a standalone agent team kit seeds the team with no app services', () => {
+    const files = templateForProject({ ...base, template: 'kit:growth-workforce', modality: 'designer' })!;
+    expect(files).toEqual(composeKit('growth-workforce').files);
+    expect(files['agents/executive.md']).toBeDefined();
+    expect(JSON.parse(files['.builderforce/builderforce.json']!).services).toEqual({});
+  });
+
+  it('regression: a kit template with an empty extra (`kit:react-node+`) is an issue and falls back to the modality scaffold', () => {
+    expect(composeKit('react-node', ['']).issues.length).toBeGreaterThan(0);
+    expect(templateForProject({ ...base, template: 'kit:react-node+' })).toBe(VANILLA_TEMPLATE);
+    expect(templateForProject({ ...base, template: 'kit:react-node+', modality: 'mobile' })).toBe(MOBILE_TEMPLATE);
+    expect(templateForProject({ ...base, template: 'kit:react-node+', modality: 'video' })).toBeNull();
+  });
+
   // A stale/unknown template id used to mean "seed nothing", which left the
   // workspace permanently empty — and since this same function gates the lazy
   // self-heal on file-list, no later open could repair it either. It must fall

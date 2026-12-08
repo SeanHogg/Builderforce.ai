@@ -30,6 +30,7 @@ vi.mock('@seanhogg/builderforce-webcontainers', async (importOriginal) => {
       registerIngress: () => () => undefined,
       portPolicy: { register: () => () => undefined },
       killApplication: () => undefined,
+      security: () => ({ report: () => undefined }),
     }),
   };
 });
@@ -94,6 +95,29 @@ describe('startInBrowser', () => {
       if (result.ok) await result.session.stop();
     } finally {
       start.mockRestore();
+    }
+  });
+
+  it('regression: a launch with agents hands the workforce host awaitGrantAcceptance: true', async () => {
+    const files = {
+      ...FILES.files,
+      'builderforce.json': JSON.stringify({
+        version: 1,
+        resources: { brain: { type: 'ai', models: ['acme/model'] } },
+        agents: { executive: { role: 'supervisor', tools: [] } },
+        capabilities: { agents: {}, workforce: { executive: 'executive' } },
+        services: { local: { runtime: 'node', command: 'node server.js', port: 4300 } },
+      }),
+      'server.js': '',
+    };
+    const started = await startInBrowser(CANVAS_APP, context(async () => ({ files, unreadable: [] })));
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    try {
+      expect(started.session.workforceHost).toBeTypeOf('function');
+      await expect(started.session.workforceHost!()).resolves.toMatchObject({ awaitGrantAcceptance: true });
+    } finally {
+      await started.session.stop();
     }
   });
 

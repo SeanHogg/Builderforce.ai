@@ -30,11 +30,22 @@ export type WorkforceEventBody =
   | { type: "source.failed"; sourceId: string; reason: string; /** The host has no fetch path to this live source (as opposed to the source failing). */ unavailable?: true; agentId?: string }
   | { type: "knowledge.updated"; recordId: string; agentId: string; kind: string; title: string; sources: number }
   | { type: "budget.updated"; spentMc: number; capMc?: number }
-  | { type: "budget.threshold.reached"; spentMc: number; capMc: number }
+  /** `estimated`: a turn counted toward the stop had no known price, so the stop came from an estimate. */
+  | { type: "budget.threshold.reached"; spentMc: number; capMc: number; estimated?: true }
   | { type: "runtime.checkpointed"; runs: number; events: number }
   | { type: "runtime.recovered"; runs: number; redispatched: string[] };
 
-export type WorkforceEvent = WorkforceEventBody & { seq: number; ts: number };
+/**
+ * Which workforce (and which host session) emitted an event: stamped on EVERY event at emit by the log, so a view that is
+ * handed a merged or remote stream can tell whose it is. `seq` is monotonic per log; order across streams by
+ * `(workforceId, seq)`, never by wall-clock time.
+ */
+export interface WorkforceEventScope {
+  workforceId?: string;
+  sessionId?: string;
+}
+
+export type WorkforceEvent = WorkforceEventBody & WorkforceEventScope & { seq: number; ts: number };
 
 export type WorkforceEventType = WorkforceEvent["type"];
 
@@ -49,35 +60,52 @@ export function clip(value: string, limit = EVENT_TEXT_LIMIT): string {
 }
 
 /** The stream: append-only, numbered, with live listeners. The history is what a checkpoint keeps and a late view replays. */
-export function createEventLog(options: { now?: () => number; limit?: number; seq?: number } = {}) {
+export function createEventLog(options: { now?: () => number; limit?: number; seq?: number; scope?: WorkforceEventScope; onError?: (error: unknown) => void } = {}) {
   const now = options.now ?? Date.now;
+  const report = options.onError ?? ((error: unknown) => console.error("[workforce events] a listener threw", error));
+  /** Run every listener; a view that throws never stops the workforce, and its error is reported (never swallowed). */
+  const notify = <A extends unknown[]>(targets: ReadonlySet<(...args: A) => void>, ...args: A): void => {
+    for (const target of [...targets]) {
+      try {
+        target(...args);
+      } catch (error) {
+        report(error);
+      }
+    }
+  };
   const limit = options.limit ?? 2_000;
   let seq = options.seq ?? 0;
   let history: WorkforceEvent[] = [];
   const listeners = new Set<WorkforceListener>();
+  const restoreListeners = new Set<() => void>();
+  const stamp: WorkforceEventScope = {
+    ...(options.scope?.workforceId !== undefined ? { workforceId: options.scope.workforceId } : {}),
+    ...(options.scope?.sessionId !== undefined ? { sessionId: options.scope.sessionId } : {}),
+  };
   return {
     emit(body: WorkforceEventBody): WorkforceEvent {
-      const event = { ...body, seq: ++seq, ts: now() } as WorkforceEvent;
+      const event = { ...body, ...stamp, seq: ++seq, ts: now() } as WorkforceEvent;
       history.push(event);
       if (history.length > limit) history = history.slice(history.length - limit);
-      for (const listener of [...listeners]) {
-        try {
-          listener(event);
-        } catch {
-          // A view that throws never stops the workforce.
-        }
-      }
+      notify(listeners, event);
       return event;
     },
     subscribe(listener: WorkforceListener): () => void {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    /** Told after `restore` put a history back: it emits no event, and a restore need not jump `seq`, so a view re-reads `history()`. */
+    onRestore(listener: () => void): () => void {
+      restoreListeners.add(listener);
+      return () => restoreListeners.delete(listener);
+    },
     history: (): readonly WorkforceEvent[] => history,
     /** Put a checkpoint's history back, numbering on from its last event. */
     restore(events: readonly WorkforceEvent[]): void {
-      history = [...events].slice(-limit);
+      // A checkpoint is this workforce's own history: it takes on this log's stamp, so a view scoped to the workforce sees it.
+      history = [...events].slice(-limit).map((event) => ({ ...event, ...stamp }) as WorkforceEvent);
       seq = Math.max(seq, ...history.map((event) => event.seq));
+      notify(restoreListeners);
     },
   };
 }

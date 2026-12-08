@@ -12,7 +12,7 @@ import { makeDom, type Children } from "./dom.js";
 import { arcPath, layoutOffice, pointsAttr, type Point } from "./geometry.js";
 import { createGrantReview, type GrantReviewPort } from "./grantReview.js";
 import { installKeyboard } from "./keyboard.js";
-import { formatLabel, resolveWorldLabels, type DeepPartial, type WorldLabels } from "./labels.js";
+import { autonomyLabel as autonomyOf, formatLabel, resolveWorldLabels, type DeepPartial, type WorldLabels } from "./labels.js";
 import { ATTENTION_STATES } from "./runState.js";
 import { worldCounts, type WorldAgent, type WorldState, type WorldStore } from "./state.js";
 import type { WorkforceEvent } from "@builderforce/agent-workforce";
@@ -61,14 +61,15 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
 
   // ── Element helpers: text only through text nodes ─────────────────────────────
   const dom = makeDom(doc);
-  const { el, svg } = dom;
+  const { el, svg, th } = dom;
   /** A label filled in for this locale: plural forms by count, numbers written the locale's way. */
   const say = (label: Parameters<typeof formatLabel>[0], values: Record<string, string | number>) => formatLabel(label, values, locale);
 
   // ── The skeleton, built once ───────────────────────────────────────────────────
   const title = el("h2", "bfw-title");
   const autonomy = el("span", "bfw-badge");
-  const status = el("span", "bfw-status", [], { role: "status", "aria-live": "polite" });
+  // tabindex -1: focus lands here (not on a hidden Start button) once the review is accepted and the workforce is active.
+  const status = el("span", "bfw-status", [], { role: "status", "aria-live": "polite", tabindex: "-1" });
   // Spoken changes for the list/dashboard: an agent's new state and the approvals waiting (visually hidden).
   const announcer = el("p", "bfw-sr-only bfw-announce", [], { role: "status", "aria-live": "polite", "aria-atomic": "true" });
   const keyboardHint = el("p", "bfw-hint", [labels.keyboardHint], { id: `bfw-hint-${Math.random().toString(36).slice(2, 8)}` });
@@ -90,13 +91,12 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
   const inspector = el("aside", "bfw-inspector", [el("div", "bfw-inspector-head", [inspectorTitle, closeButton]), inspectorBody, options.actions?.assign ? assignForm : undefined], { hidden: "" });
 
   const heading = (text: string) => el("h3", "bfw-heading", [text]);
-  const th = (text: string) => el("th", undefined, [text], { scope: "col" });
   const c = labels.columns;
   const review = options.grantReview
-    ? createGrantReview({ dom, labels, locale, autonomyLabel: (mode) => labels.autonomy[mode as keyof WorldLabels["autonomy"]] ?? mode, usd: (value) => money.format(value), port: options.grantReview })
+    ? createGrantReview({ dom, labels, locale, usd: (value) => money.format(value), port: options.grantReview })
     : undefined;
-  /** Work starts only once the person accepted the grants, when there is a review at all. */
-  const activated = () => !options.grantReview || options.grantReview.state() === "accepted";
+  /** Work starts only once the person accepted the grants AND the host finished activating, when there is a review at all. */
+  const activated = () => !options.grantReview || (options.grantReview.state() === "accepted" && (options.grantReview.active?.() ?? true));
   const root = el("section", "bfw", [
     el("header", "bfw-head", [title, autonomy, status, spend, options.actions?.kickoff ? startButton : undefined]),
     announcer,
@@ -124,7 +124,7 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
 
   const departmentLabel = (state: WorldState, id: string | undefined) => (id ? state.departments.find((department) => department.id === id)?.label ?? id : labels.headquarters);
   const stateLabel = (agent: WorldAgent) => labels.states[agent.state];
-  const autonomyLabel = (mode: string) => labels.autonomy[mode as keyof WorldLabels["autonomy"]] ?? mode;
+  const autonomyLabel = (mode: string) => autonomyOf(labels, mode);
 
   function replace(node: Element, children: Children): void {
     node.replaceChildren(...children.filter((child): child is Node | string => child !== false && child !== undefined));
@@ -222,6 +222,17 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     if (lines.length > 0) announcer.textContent = lines.slice(-3).join(". ");
   }
 
+  // ── Focus after Accept: the review (and the Accept button focus was on) disappears, so focus moves on ─────────
+  let wasActivated = activated();
+  function moveFocusAfterAccept(): void {
+    const now = activated();
+    const became = now && !wasActivated;
+    wasActivated = now;
+    if (!became) return;
+    const lost = !doc.activeElement || doc.activeElement === doc.body || (review ? review.element.contains(doc.activeElement) : false);
+    if (lost) (startButton.hidden ? status : startButton).focus();
+  }
+
   // ── One render ─────────────────────────────────────────────────────────────────
   function render(): void {
     pending = false;
@@ -240,11 +251,12 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     startButton.hidden = !activated() || !state.running || state.agents.some((entry) => entry.runs > 0);
     assignForm.hidden = !activated();
     review?.update();
+    moveFocusAfterAccept();
     announce(state);
 
     replace(notices, [
       state.fixture && el("p", "bfw-notice bfw-notice-fixture", [labels.fixtureNotice]),
-      state.budgetReached && el("p", "bfw-notice bfw-notice-warn", [labels.budgetReached], { role: "alert" }),
+      state.budgetReached && el("p", "bfw-notice bfw-notice-warn", [state.budgetEstimated ? labels.budgetReachedEstimated : labels.budgetReached], { role: "alert" }),
     ]);
 
     replace(office, [drawOffice(state)]);
@@ -356,6 +368,8 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
   const offStore = options.store.subscribe(request);
   // An answer to the review redraws at once (the start button and the task box open or stay shut).
   const offReview = options.grantReview?.subscribe(request);
+  // The host finishes activating a moment after the answer: draw again then (the start button opens, focus moves on).
+  void options.grantReview?.activated?.().then(request, request);
   const off = () => {
     offStore();
     offReview?.();

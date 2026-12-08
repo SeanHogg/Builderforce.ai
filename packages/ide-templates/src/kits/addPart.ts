@@ -58,6 +58,11 @@ export function addKitPart(project: AddKitPartProject, partId: string): AddKitPa
     };
   }
 
+  return mergePart(project, part);
+}
+
+/** {@link addKitPart} for a part already in hand (exported for tests of parts that are not in the registry). */
+export function mergePart(project: AddKitPartProject, part: KitPart): AddKitPartResult {
   const issues: KitIssue[] = [];
   const manifest: Record<string, unknown> = { ...project.manifest };
   let changed = false;
@@ -78,7 +83,10 @@ export function addKitPart(project: AddKitPartProject, partId: string): AddKitPa
   }
 
   // What the part adds to services the project already declares (the postgres extra's `uses`).
-  const services = isRecord(manifest.services) ? (manifest.services as Record<string, unknown>) : {};
+  // Works on a COPY of `services` and assigns it once: the caller's manifest is never mutated.
+  const current = isRecord(manifest.services) ? (manifest.services as Record<string, unknown>) : {};
+  const services: Record<string, unknown> = { ...current };
+  let servicesChanged = false;
   for (const [id, attachment] of Object.entries(part.attach ?? {})) {
     const service = services[id];
     if (!isRecord(service)) {
@@ -88,9 +96,23 @@ export function addKitPart(project: AddKitPartProject, partId: string): AddKitPa
     const uses = Array.isArray(service.uses) ? (service.uses as string[]) : [];
     const added = (attachment.uses ?? []).filter((use) => !uses.includes(use));
     if (added.length === 0) continue;
-    manifest.services = { ...services, [id]: { ...service, uses: [...uses, ...added] } };
-    services[id] = (manifest.services as Record<string, unknown>)[id];
+    services[id] = { ...service, uses: [...uses, ...added] };
+    servicesChanged = true;
     changed = true;
+  }
+  if (servicesChanged) manifest.services = services;
+
+  // A part that declares its own services cannot be merged into an existing app: refused, never dropped silently.
+  for (const [id, service] of Object.entries(part.manifest.services ?? {})) {
+    if (canonical(current[id]) === canonical(service)) continue;
+    issues.push(kitIssue('service-conflict', id, { key: id, kept: 'project', dropped: part.id }));
+  }
+  // A part that needs another kind (a backend) needs the service of that kind in the project.
+  const requirementService: Record<string, string> = { frontend: 'web', backend: 'api' };
+  const unmet = (part.requires ?? []).filter((kind) => !!requirementService[kind] && !isRecord(current[requirementService[kind]!]));
+  // An `attach` onto the missing service already said so (`unknown-service`): not said twice.
+  if (!issues.some((issue) => issue.code === 'unknown-service')) {
+    for (const kind of unmet) issues.push(kitIssue('missing-requirement', part.id, { part: part.id, kind }));
   }
 
   const writes: Record<string, string> = {};

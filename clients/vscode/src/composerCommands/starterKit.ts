@@ -26,7 +26,7 @@ import type { ComposerCommandText } from "./labels";
 import { messageOf } from "../shared/messageOf";
 import { chooseFolder, launchFollowUp, type ComposerWorkspacePort } from "./workspacePort";
 import { writeRefusedReply } from "./writeContainment";
-import { checkKitWrites, readKitFile, writeKitFiles } from "./kitFiles";
+import { checkKitWrites, classifyKitFiles, writeKitFiles } from "./kitFiles";
 import { STARTER_KIT_COMMAND_ID } from "./entries";
 import { findFolderManifest, LEGACY_MANIFEST_FILES, MANIFEST_PATH, WORKSPACE_DIR } from "./manifestLocation";
 
@@ -64,15 +64,8 @@ export function starterKitExecutor({ port, text }: StarterKitDeps): ComposerComm
     if (refused.length > 0) return writeRefusedReply(text, refused);
     // A file already holding the kit's exact bytes is neither a conflict nor rewritten: that is what makes a repeat install
     // a no-op and a retry after a partial write finish the rest.
-    const identical = new Set<string>();
-    const conflicts: string[] = [];
-    for (const file of paths) {
-      const existing = await readKitFile(port, folder, file);
-      if (existing === undefined) continue;
-      if (existing === kit.files[file]) identical.add(file);
-      else conflicts.push(file);
-    }
-    const todo = paths.filter((file) => !identical.has(file));
+    const { todo, identical: identicalFiles, conflicts } = await classifyKitFiles(port, folder, kit.files);
+    const identical = new Set(identicalFiles);
     if (todo.length === 0) return { kind: "text", tone: "info", lines: [text.kitAlreadyInstalled(kitId, folder.name)] };
     // The top-level entries the kit's own identical files made (an earlier, partly written run) are not someone else's content.
     const ours = new Set([...identical].map((file) => file.split("/")[0]!));
@@ -81,6 +74,8 @@ export function starterKitExecutor({ port, text }: StarterKitDeps): ComposerComm
     // A legacy root manifest stops being read once the kit's `.builderforce/builderforce.json` exists: said before and after.
     const legacy = await findFolderManifest(port, folder, LEGACY_MANIFEST_FILES);
     const superseded = legacy ? [text.kitSupersedesLegacy(legacy.relative, MANIFEST_PATH)] : [];
+    // A services-less kit (an agent team) overwriting the app's manifest drops its services: said in the approval, with the way to keep them.
+    const dropsServices = Object.keys(kit.manifest.services).length === 0 && conflicts.includes(MANIFEST_PATH) ? [text.kitReplacesServices] : [];
     if (occupied || conflicts.length > 0) {
       const listed = conflicts.length > MAX_LISTED_CONFLICTS
         ? [...conflicts.slice(0, MAX_LISTED_CONFLICTS), "…"]
@@ -88,7 +83,7 @@ export function starterKitExecutor({ port, text }: StarterKitDeps): ComposerComm
       const [question, approve] = conflicts.length > 0
         ? [text.kitConflicts(folder.name, todo.length, listed), text.kitOverwrite]
         : [text.kitNonEmpty(folder.name, todo.length), text.kitWrite];
-      const approved = await port.confirm([question, ...superseded].join(" "), approve);
+      const approved = await port.confirm([question, ...dropsServices, ...superseded].join(" "), approve);
       if (!approved) return { kind: "text", tone: "info", lines: [text.kitDeclined(folder.name)] };
     }
 

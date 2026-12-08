@@ -35,6 +35,8 @@ import { serverFileStore, type WorkspaceFileStore } from './workspace/workspaceF
 export const APP_PRIMARY_FIELD = 'appPrimary';
 export const LOCAL_APP_KEY_FIELD = 'localAppKey';
 export const APP_KIT_FIELD = 'appKit';
+/** The extra kit parts (an agent team, postgres) composed with {@link APP_KIT_FIELD}: kept so promoting the app to an account does not lose them. */
+export const APP_KIT_EXTRAS_FIELD = 'appKitExtras';
 export const APP_IMPORT_HASH_FIELD = 'appImportHash';
 /** The app a LENS made before the first turn (`useCanvasEntryApp`) — a guess at the
  *  platform, made before anyone said which. See {@link newAppTakesPrimary}. */

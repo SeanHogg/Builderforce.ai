@@ -7,12 +7,13 @@
  *  - governance: a gate that blocks a call is reported to the host (its Shield) as well as to the world.
  * Kept off the package root so a non-browser consumer never loads IndexedDB code.
  */
-import { createRelayModelTransport, type EnvironmentToolPort } from "@builderforce/agent-env";
+import { bundledPriceBook, createRelayModelTransport, type EnvironmentToolPort } from "@builderforce/agent-env";
 import { declaresAgents, readWorkforce, type WorkforceAgent, type WorkforceManifest, type WorkforceOrg } from "./org.js";
 import type { SourceFetch } from "./intel.js";
+import { sourceFetchOf, type SourceRead } from "./sourceHosts.js";
 export { pageFetchSource } from "./sourceHosts.js";
 import { createWorkforce, type Workforce, type WorkforceSnapshot, type WorkforceStore } from "./workforce.js";
-import { createGrantGate, GRANTS_DECLINED_MESSAGE, GRANTS_PENDING_MESSAGE, registerGrantGate, requestedGrants, type GrantGate } from "./grants.js";
+import { createGrantGate, GRANTS_DECLINED_MESSAGE, GRANTS_FAILED_MESSAGE, GRANTS_PENDING_MESSAGE, requestedGrants, type GrantGate } from "./grants.js";
 
 /** The host's model relay: structurally the webcontainers `HostRelay.forwardAi`. */
 export interface AiForwarder {
@@ -32,12 +33,8 @@ export interface AiResourceRef {
 export function relayFetchSource(relay: unknown): SourceFetch | undefined {
   const candidate = (relay as { fetchSource?: unknown } | null | undefined)?.fetchSource;
   if (typeof candidate !== "function") return undefined;
-  const fetchSource = candidate as (request: { url: string }) => Promise<{ status: number; body: string }>;
-  // The relay's wire shape is `{ status, body }`; the connectors read a `fetch`-like response.
-  return async (url) => {
-    const answer = await fetchSource.call(relay, { url });
-    return { ok: answer.status >= 200 && answer.status < 300, status: answer.status, json: async () => JSON.parse(answer.body) as unknown };
-  };
+  // The relay's wire shape is `{ status, body }`; the connectors read a `fetch`-like response (one adapter, `sourceFetchOf`).
+  return sourceFetchOf((request) => (candidate as SourceRead).call(relay, request));
 }
 
 /** The manifest's first `ai` resource: the model relay's target. */
@@ -118,6 +115,8 @@ export interface BrowserWorkforceHost {
   /** The environment the application runs in (`local`, `preview`, …): half of the checkpoint key. */
   environment: string;
   applicationId: string;
+  /** This launch's session id, when the host has one; absent: a fresh one. Stamped on every event next to the workforce's own id (`workforce.scope`). */
+  sessionId?: string;
   /** The page's `env.*` tool port for one agent (allowlist, idempotency, Shield). */
   environmentPort(agent: WorkforceAgent): EnvironmentToolPort;
   /** A project file as text; absent or unreadable is `undefined`. */
@@ -148,6 +147,12 @@ export type BrowserWorkforceStart =
   /** `no-agents`: the manifest declares none. `no-model`: it has agents but no `ai` resource, or the host no relay. */
   | { ok: false; code: "no-agents" | "no-model"; org?: WorkforceOrg };
 
+/** One id per start of the host glue: what tells this launch's events from an earlier launch's. */
+function newSessionId(): string {
+  const random = globalThis.crypto?.randomUUID;
+  return typeof random === "function" ? random.call(globalThis.crypto) : `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 /** An agent's brief from the project, when it names one; unreadable is absent, never a failed launch. */
 function briefOf(host: BrowserWorkforceHost, agent: WorkforceAgent): string | undefined {
   if (!agent.instructions) return undefined;
@@ -171,6 +176,9 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost): Promise
   const workforce = createWorkforce({
     org,
     model: createRelayModelTransport({ complete: relayCompletion(host.relay, ai) }),
+    // An unpriced turn counts at the dearest model the manifest's `ai` resource allows (the relay's own price book).
+    priceBook: bundledPriceBook(),
+    allowedModels: () => ai.models,
     environment: (agent) => host.environmentPort(agent),
     instructions: (agent) => briefOf(host, agent),
     store: checkpointStore({
@@ -180,6 +188,9 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost): Promise
       onError: (message) => host.report("diagnostics", "agents", message),
     }),
     correlation: { environmentId: host.environment, runtimeId: host.applicationId },
+    // One id per workforce (stable across launches of the project, so a recovered checkpoint is its own), on every event.
+    workforceId: `${host.applicationId}/${host.environment}/${org.name}`,
+    sessionId: host.sessionId ?? newSessionId(),
     ...(host.fetchSource ? { connectorContext: { fetch: host.fetchSource } } : {}),
   });
   workforce.events.subscribe((event) => {
@@ -194,23 +205,45 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost): Promise
   return { ok: true, org, ...gatedByGrants(host, org, workforce) };
 }
 
-/** The workforce behind the grant gate: its real start runs on acceptance, and nothing is assigned before it. */
+/**
+ * The workforce behind the grant gate: its real start runs on acceptance, and nothing is assigned before it. Until then the
+ * gate also keeps the durable checkpoint safe: `stop` and `checkpoint` touch no store (a stop would save an EMPTY snapshot
+ * over the saved one), and `start` is refused (the gate owns the one real start).
+ */
 function gatedByGrants(host: BrowserWorkforceHost, org: WorkforceOrg, workforce: Workforce): { workforce: Workforce; grants: GrantGate } {
+  let stopped = false;
+  let stopReason: string | undefined;
   const grants = createGrantGate(requestedGrants(org), async () => {
+    // A workforce stopped before (or while) it was accepted never starts, so the saved checkpoint stays as it was.
+    if (stopped) return;
     try {
       await workforce.start();
     } catch (error) {
       host.report("error", "agents", error instanceof Error ? error.message : String(error));
       throw error;
     }
+    // Stopped while the start was in flight: it did start, so it stops properly (and saves what it recovered).
+    if (stopped) await workforce.stop(stopReason);
   });
-  const refusal = () => ({ ok: false as const, error: grants.state() === "declined" ? GRANTS_DECLINED_MESSAGE : GRANTS_PENDING_MESSAGE });
+  const refusal = () => ({
+    ok: false as const,
+    error: grants.state() === "declined" ? GRANTS_DECLINED_MESSAGE : grants.state() === "failed" ? GRANTS_FAILED_MESSAGE : GRANTS_PENDING_MESSAGE,
+  });
   const gated: Workforce = {
     ...workforce,
     assign: (...args: Parameters<Workforce["assign"]>) => (grants.active() ? workforce.assign(...args) : refusal()),
     kickoff: () => (grants.active() ? workforce.kickoff() : refusal()),
     publish: (...args: Parameters<Workforce["publish"]>) => (grants.active() ? workforce.publish(...args) : refusal()),
+    start: () => (grants.active() ? Promise.resolve() : Promise.reject(new Error(refusal().error))),
+    checkpoint: () => (grants.active() ? workforce.checkpoint() : Promise.resolve()),
+    async stop(reason?: string) {
+      stopped = true;
+      stopReason = reason;
+      if (grants.active()) return workforce.stop(reason);
+      // Not active: the real workforce never started, so there is nothing of its own to save. A pending gate is closed,
+      // so a later Accept cannot start what was stopped.
+      if (grants.state() === "pending") grants.decline();
+    },
   };
-  registerGrantGate(gated, grants);
   return { workforce: gated, grants };
 }

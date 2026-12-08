@@ -50,6 +50,8 @@ export interface RequestedGrants {
   /** Tools that always wait for a person, whatever the mode. */
   alwaysApprove: string[];
   sources: SourceGrant[];
+  /** The ids of the ENABLED sources that read a live network host (the host's fetch path, not fixtures): the review marks them. Absent: none. */
+  networkSources?: string[];
   /** The most the workforce can spend: its own daily/monthly caps, and what the agents' own limits add up to. */
   ceiling: { usdPerDay?: number; usdPerMonth?: number; agentsUsd?: number; agentsTokens?: number };
 }
@@ -57,6 +59,7 @@ export interface RequestedGrants {
 const isOrg = (value: WorkforceManifest | WorkforceOrg): value is WorkforceOrg => Array.isArray((value as WorkforceOrg).agents);
 
 const FIXTURE_CONNECTORS: ReadonlySet<string> = new Set(BUILTIN_CONNECTORS.filter((connector) => connector.fixture === true).map((connector) => connector.id));
+const NETWORK_CONNECTORS: ReadonlySet<string> = new Set(BUILTIN_CONNECTORS.filter((connector) => connector.network === true).map((connector) => connector.id));
 
 /** What the workforce asks for, from a manifest or its organisation. Pure. */
 export function requestedGrants(source: WorkforceManifest | WorkforceOrg): RequestedGrants {
@@ -92,6 +95,7 @@ export function requestedGrants(source: WorkforceManifest | WorkforceOrg): Reque
     externalActions,
     alwaysApprove: [...org.approvals],
     sources: org.sources.map((entry) => ({ id: entry.id, connector: entry.connector, enabled: entry.enabled, fixture: FIXTURE_CONNECTORS.has(entry.connector) })),
+    networkSources: org.sources.filter((entry) => entry.enabled && NETWORK_CONNECTORS.has(entry.connector)).map((entry) => entry.id),
     ceiling: {
       ...(org.budget.usdPerDay !== undefined ? { usdPerDay: org.budget.usdPerDay } : {}),
       ...(org.budget.usdPerMonth !== undefined ? { usdPerMonth: org.budget.usdPerMonth } : {}),
@@ -101,11 +105,13 @@ export function requestedGrants(source: WorkforceManifest | WorkforceOrg): Reque
   };
 }
 
-export type GrantDecision = "pending" | "accepted" | "declined";
+/** `failed`: accepted, but the host's activation threw — nothing runs, and the person is told so. */
+export type GrantDecision = "pending" | "accepted" | "declined" | "failed";
 
 /** What an agent's `assign`/`kickoff` answers while the workforce is not active. */
 export const GRANTS_PENDING_MESSAGE = "waiting for a person to accept the grants";
 export const GRANTS_DECLINED_MESSAGE = "The grants were declined: nothing runs in this workforce.";
+export const GRANTS_FAILED_MESSAGE = "The workforce could not start after the grants were accepted: nothing runs.";
 
 export interface GrantGate {
   readonly grants: RequestedGrants;
@@ -117,11 +123,11 @@ export interface GrantGate {
   /** A person declines. First answer wins; a later call changes nothing. */
   decline(): void;
   subscribe(listener: (state: GrantDecision) => void): () => void;
-  /** Resolves `true` once active, `false` if declined. */
+  /** Resolves `true` once active, `false` if declined or if activation failed. */
   activated(): Promise<boolean>;
 }
 
-/** `activate` runs once, on acceptance: the host's real start. Its failure is the host's to report. */
+/** `activate` runs once, on acceptance: the host's real start. Its failure is the host's to report; the gate moves to `failed`. */
 export function createGrantGate(grants: RequestedGrants, activate: () => Promise<void> | void = () => undefined): GrantGate {
   let state: GrantDecision = "pending";
   let active = false;
@@ -146,7 +152,11 @@ export function createGrantGate(grants: RequestedGrants, activate: () => Promise
             active = true;
             settle(true);
           },
-          () => settle(false),
+          () => {
+            state = "failed";
+            notify();
+            settle(false);
+          },
         );
     },
     decline() {
@@ -161,16 +171,4 @@ export function createGrantGate(grants: RequestedGrants, activate: () => Promise
     },
     activated: () => done,
   };
-}
-
-const gates = new WeakMap<object, GrantGate>();
-
-/** Remember which gate belongs to a workforce, so a host that only holds the workforce (the Studio) can find it. */
-export function registerGrantGate(workforce: object, gate: GrantGate): void {
-  gates.set(workforce, gate);
-}
-
-/** The gate of a workforce started with `awaitGrantAcceptance`; absent for one that started at once. */
-export function grantGateOf(workforce: object): GrantGate | undefined {
-  return gates.get(workforce);
 }

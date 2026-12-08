@@ -242,15 +242,16 @@ describe("event scoping", () => {
     expect(strict.get().running).toBe(true);
   });
 
-  it("regression: ignores an event older than the last one applied for the same agent", () => {
+  it("regression: a clock that steps backwards does not make an agent's newer event stale (order is (stream, seq), never ts)", () => {
     const source = stream();
     const store = createWorldStore(source, ORG);
     source.emit({ type: "task.assigned", agentId: "sales", runId: "r1", task: "Newer", by: "host" }, { ts: 1_765_000_100_000 });
+    // The wall clock went backwards (NTP, a sleeping laptop): the next event by seq is still the newer one.
     source.emit({ type: "run.settled", agentId: "sales", runId: "r1", outcome: "failed", error: "late" }, { ts: 1_765_000_050_000 });
-    expect(store.get().agents[2]).toMatchObject({ state: "thinking", task: "Newer" });
-    // Another agent's older clock is its own: only the same agent's order is held.
-    source.emit({ type: "task.assigned", agentId: "content", runId: "r2", task: "Fine", by: "host" }, { ts: 1_765_000_060_000 });
-    expect(store.get().agents[1]).toMatchObject({ state: "thinking" });
+    expect(store.get().agents[2]).toMatchObject({ state: "failed" });
+    // A replay of an event the stream already folded (same seq) still changes nothing.
+    const replay = store.get();
+    expect(reduceWorld(replay, source.history()[0]!)).toBe(replay);
   });
 
   it("keeps the reducer pure: a stale or foreign event returns the same state object", () => {

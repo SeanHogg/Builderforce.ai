@@ -9,7 +9,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { adoptWorldStyles, createWorldStore, mountAgentWorld, type WorldLabels } from '@builderforce/agent-world';
-import { grantGateOf } from '@builderforce/agent-workforce';
 import type { LaunchedWorkforce } from '@/lib/workforce/browserWorkforces';
 import styles from './AgentWorldView.module.css';
 
@@ -26,14 +25,15 @@ export function AgentWorldView({ launched }: { launched: LaunchedWorkforce }) {
     const parent = host.current;
     if (!parent) return;
     if (!styled.has(parent.ownerDocument) && adoptWorldStyles(parent.ownerDocument)) styled.add(parent.ownerDocument);
-    const { workforce, org } = launched;
-    const store = createWorldStore(workforce.events, org);
+    const { workforce, org, grants } = launched;
+    // Scoped to this workforce and launch: an event stamped with another workforce or session changes nothing.
+    const store = createWorldStore(workforce.events, org, workforce.scope);
     const world = mountAgentWorld(parent, {
       store,
       labels,
       locale,
       // AVR-16: the review panel lists what the workforce asks for; the agents start only after Accept.
-      ...(grantGateOf(workforce) ? { grantReview: grantGateOf(workforce)! } : {}),
+      ...(grants ? { grantReview: grants } : {}),
       actions: {
         approve: (id, approved) => void workforce.resolveApproval(id, approved),
         assign: (agentId, task) => void workforce.assign(agentId, task, 'person'),
