@@ -1873,7 +1873,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(report).toContain('## Chat diagnostics');
     expect(report).toContain('- Surface: Canvas');
     expect(report).toMatch(/=== Canvas surface — .* ===/);
-    expect(report).toContain('diagnostics-copy-test');
+    expect(report).toMatch(/^sessionId: \S+/m);
+    expect(report).toMatch(/^persistence: local$/m);
     expect(toasts.success).toHaveBeenCalledWith('Diagnostics copied to your clipboard');
   });
 
