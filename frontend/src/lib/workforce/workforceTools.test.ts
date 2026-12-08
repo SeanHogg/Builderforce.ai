@@ -15,7 +15,10 @@ import { GRANTS_DECLINED_MESSAGE, GRANTS_PENDING_MESSAGE } from '@builderforce/a
 import type { ActiveRun } from '@/lib/runTarget/activeRun';
 import type { RunService, RunSession, WorkforceHostPorts } from '@/lib/runTarget/runTarget';
 import { runBrowserRuntimeTool, type BrowserToolDeps } from '@/lib/runTarget/runtimeTools/browserRuntimeTools';
+import { MANIFEST_PATH } from '@builderforce/app-detect/manifest';
+import { registerRunRestart } from '@/lib/runTarget/runRestarts';
 import { stopWorkforce, workforceFor } from './browserWorkforces';
+import { GRANTS_REVIEW_NOTE } from './workforceFlow';
 
 const MANIFEST = {
   name: 'growth',
@@ -74,7 +77,7 @@ const deps: BrowserToolDeps = { capture: async () => { throw new Error('no captu
 const call = (run: ActiveRun, tool: RuntimeToolId, args: Record<string, unknown> = {}) => runBrowserRuntimeTool(run, tool, { projectId: Number(run.projectId), ...args }, deps);
 
 afterEach(async () => {
-  for (const id of ['1', '2', '3', '4', '5', '6']) await stopWorkforce(id, 'test over');
+  for (const id of ['1', '2', '3', '4', '5', '6', '9']) await stopWorkforce(id, 'test over');
 });
 
 describe('the workforce tools in the browser run', () => {
@@ -110,6 +113,21 @@ describe('the workforce tools in the browser run', () => {
     expect(workforceFor('3')).toBeUndefined();
   });
 
+  it('regression: a run started before the manifest declared agents says to restart the run, not to declare them', async () => {
+    const withdraw = registerRunRestart('9', {
+      restart: async () => true,
+      manifestFiles: async () => ({ [MANIFEST_PATH]: JSON.stringify(MANIFEST) }),
+    });
+    try {
+      const refused = await call(browserRun('9', null).run, 'runtime.workforce_launch');
+      expect(refused).toMatchObject({ ok: false, code: WORKFORCE_NOT_DECLARED });
+      expect(String((refused as { reason: string }).reason)).toContain('started before the agents were declared');
+      expect(String((refused as { reason: string }).reason)).not.toContain('app_manifest.add_agent');
+    } finally {
+      withdraw();
+    }
+  });
+
   it('stops with its run, and when an agent stops it', async () => {
     const one = browserRun('4');
     await call(one.run, 'runtime.workforce_launch');
@@ -143,7 +161,9 @@ describe('workforce_launch with start: true behind the grant gate', () => {
   it('regression: answers "waiting" and kicks nothing off while the grants are unanswered, then kicks off after Accept', async () => {
     const { run, asked } = browserRun('7', { awaitGrantAcceptance: true });
     const launched = await call(run, 'runtime.workforce_launch', { start: true });
-    expect(launched).toMatchObject({ ok: true, kickoff: { waiting: GRANTS_PENDING_MESSAGE } });
+    expect(launched).toMatchObject({ ok: true, kickoff: { waiting: GRANTS_PENDING_MESSAGE }, grants: 'pending', grantsNote: GRANTS_REVIEW_NOTE });
+    expect(await call(run, 'runtime.workforce_status')).toMatchObject({ ok: true, grants: 'pending', grantsNote: GRANTS_REVIEW_NOTE });
+    expect(await call(run, 'runtime.workforce_assign', { agentId: 'writer', task: 'Draft.' })).toMatchObject({ ok: false, code: 'refused', grants: 'pending' });
     const held = workforceFor('7')!;
     expect(held.workforce.assignments()).toHaveLength(0);
     expect(asked).toEqual([]);
@@ -154,13 +174,16 @@ describe('workforce_launch with start: true behind the grant gate', () => {
     await held.workforce.idle();
     expect(held.workforce.assignments()).toHaveLength(1);
     expect(asked).toHaveLength(1);
+    const accepted = await call(run, 'runtime.workforce_status');
+    expect(accepted).toMatchObject({ grants: 'accepted' });
+    expect(accepted).not.toHaveProperty('grantsNote');
   });
 
   it('regression: answers an error, and never kicks off, after Decline', async () => {
     const { run, asked } = browserRun('8', { awaitGrantAcceptance: true });
     await call(run, 'runtime.workforce_launch');
     workforceFor('8')!.grants!.decline();
-    expect(await call(run, 'runtime.workforce_launch', { start: true })).toMatchObject({ ok: true, launched: false, kickoff: { error: GRANTS_DECLINED_MESSAGE } });
+    expect(await call(run, 'runtime.workforce_launch', { start: true })).toMatchObject({ ok: true, launched: false, kickoff: { error: GRANTS_DECLINED_MESSAGE }, grants: 'declined' });
     expect(workforceFor('8')!.workforce.assignments()).toHaveLength(0);
     expect(asked).toEqual([]);
   });

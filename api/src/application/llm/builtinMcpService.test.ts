@@ -46,7 +46,7 @@ vi.mock('../project/ensureProjectCodingTarget', () => ({
 import {
   listBuiltinTools, callBuiltinTool, BUILTIN_EXTENSION_ID,
   CLOUD_AGENT_PLATFORM_TOOLS, cloudAgentPlatformToolSchemas, resolveCloudAgentPlatformTool,
-  CHAT_SCOPED_AGENT_TOOLS, resolveReplayAuth,
+  CHAT_SCOPED_AGENT_TOOLS, resolveReplayAuth, builtinToolMutates,
 } from './builtinMcpService';
 import { TenantRole } from '../../domain/shared/types';
 import { agentRegistrations, ideAgents } from '../../infrastructure/database/schema';
@@ -110,6 +110,16 @@ describe('cloud-agent curated platform tool subset', () => {
         'app_manifest.schema', 'app_manifest.validate', 'runtime.preview_status',
         'runtime.preview_url', 'runtime.preview_logs', 'runtime.preview_restart', 'runtime.run_verify',
       ]));
+    }
+  });
+
+  it('lets a run declare the agents (one, or a whole team) that the workforce it launches runs', () => {
+    expect(CLOUD_AGENT_PLATFORM_TOOLS).toEqual(expect.arrayContaining([
+      'app_manifest.add_agent', 'app_manifest.add_agent_team', 'runtime.workforce_launch',
+    ]));
+    for (const tool of ['app_manifest.add_agent', 'app_manifest.add_agent_team']) {
+      expect(allToolIds.has(tool)).toBe(true);
+      expect(builtinToolMutates(tool)).toBe(true);
     }
   });
 

@@ -73,6 +73,8 @@ export const AGENTS: KitPart = {
   root: '/agents',
   files: Object.fromEntries(Object.entries(BRIEFS).map(([role, brief]) => [`${role}.md`, brief])),
   manifest: {
+    // The agents' model: the host's gateway, with no key in the project (as `growth-workforce`).
+    resources: { ai: { type: 'ai' } },
     capabilities: { agents: AGENT_CEILING },
     agents: {
       coordinator: agent('coordinator', [READ, LIST, STATUS], { tokens: 100_000, usd: 2, steps: 50 }),

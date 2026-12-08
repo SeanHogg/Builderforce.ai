@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { composeKit, KIT_PARTS } from "@builderforce/ide-templates/kits";
 import { ideSystemPromptBase } from "@seanhogg/builderforce-brain-embedded";
 import { fakeWorkspacePort, folderRef } from "../composerCommands/testWorkspacePort";
-import { ADD_AGENT_TEAM_TOOL, addAgentTeamToolDef } from "./addAgentTeamTool";
+import { ADD_AGENT_TEAM_NEXT_STEP, ADD_AGENT_TEAM_TOOL, addAgentTeamToolDef } from "./addAgentTeamTool";
+import { LAUNCH_APP_TOOL } from "./launchAppTool";
 
 const app = folderRef("app");
 const at = (relative: string) => path.join(app.path, ...relative.split("/"));
@@ -18,6 +19,13 @@ function run(port: ReturnType<typeof fakeWorkspacePort>, args: Record<string, un
 }
 
 describe("workspace_add_agent_team", () => {
+  it("regression: the next step names the launch tool, still mentions /launch for the person, and the grant review", () => {
+    expect(ADD_AGENT_TEAM_NEXT_STEP).toContain(LAUNCH_APP_TOOL);
+    expect(ADD_AGENT_TEAM_NEXT_STEP).toContain("/launch");
+    expect(ADD_AGENT_TEAM_NEXT_STEP).toContain("Accept and activate");
+    expect(addAgentTeamToolDef({ port: () => fakeWorkspacePort([app]) }).description).toContain(LAUNCH_APP_TOOL);
+  });
+
   it("is advertised: named in the IDE prompt, with the team enum, and marked mutating so it asks for approval", () => {
     const tool = addAgentTeamToolDef({ port: () => fakeWorkspacePort([app]) });
     expect(tool.name).toBe(ADD_AGENT_TEAM_TOOL);
@@ -33,7 +41,7 @@ describe("workspace_add_agent_team", () => {
     const port = fakeWorkspacePort([app]);
     const reply = await run(port);
     const kit = composeKit("growth-workforce");
-    expect(reply).toMatchObject({ ok: true, team: "growth-workforce", unchanged: false, next: "Run /launch to start the team in the Agent World." });
+    expect(reply).toMatchObject({ ok: true, team: "growth-workforce", unchanged: false, next: ADD_AGENT_TEAM_NEXT_STEP });
     expect(reply.agents).toEqual(Object.keys(KIT_PARTS["growth-workforce"]!.manifest.agents!));
     const briefs = Object.keys(kit.files).filter((file) => file.startsWith("agents/"));
     expect([...reply.written].sort()).toEqual([...briefs, MANIFEST].sort());

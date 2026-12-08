@@ -1,6 +1,6 @@
 /**
  * The APP MANIFEST tool catalog — `app_manifest.schema`, `app_manifest.validate` and
- * `app_manifest.add_agent`, spread into `builtinMcpService`'s `CATALOG` (docs/specs/make.md
+ * the two writes `app_manifest.add_agent` and `app_manifest.add_agent_team`, spread into `builtinMcpService`'s `CATALOG` (docs/specs/make.md
  * "W11 contract — the app manifest ai resource" §8; W12 "define agents without code").
  *
  * There is exactly one schema and one validator: the runtime's own, from
@@ -11,6 +11,11 @@
  * the tool reads `builderforce.json`, merges the declaration, runs the runtime's validator
  * over the RESULT and writes it back only when that reports no error. A refusal carries the
  * validator's own typed issues (`agent-model-id`, `policy-widening`, …) and writes nothing.
+ *
+ * `add_agent_team` adds a whole starter-kit agent team (its agents, the `ai` resource they run
+ * on, its capabilities and its brief files) through the shared use case `applyAgentTeam`
+ * (`@builderforce/ide-templates/kits`) — the same one VS Code and the Creation Canvas call. This
+ * file keeps only the I/O: read the manifest and the team's files, write what the use case returns.
  */
 import {
   APP_MANIFEST_SCHEMA_V1,
@@ -28,6 +33,7 @@ import {
 } from '@seanhogg/builderforce-webcontainers-core/manifest';
 import { MANIFEST_PATH, MANIFEST_READ_PATHS, previewManifestSchema, readChildRoots, readResourceBudget, previewNetworkIssue } from '@builderforce/app-detect/manifest';
 import { PREVIEW_DEFAULT_EGRESS } from '@seanhogg/builderforce-webcontainers/preview-headers';
+import { agentTeamFiles, applyAgentTeam, listAgentTeamParts } from '@builderforce/ide-templates/kits';
 import { ownedProjectId } from './ownedProjectId';
 import { ReplayRouteError, replayRoute, type BuiltinCtx, type BuiltinTool } from './builtinToolContext';
 
@@ -100,28 +106,52 @@ export interface ManifestFileStore {
 const projectFileRoute = (projectId: number, path: string) =>
   `/api/projects/${projectId}/files/${path.split('/').map(encodeURIComponent).join('/')}`;
 
+/**
+ * Any text file of the project, by project-relative path — the port the team tool reads and
+ * writes its agent briefs through. The default replays the same project file routes as the
+ * manifest store (their write gate and version archive included).
+ */
+export interface ProjectTextFileStore {
+  /** The file's text; undefined when the project has no such file. */
+  read(ctx: BuiltinCtx, projectId: number, path: string): Promise<string | undefined>;
+  write(ctx: BuiltinCtx, projectId: number, path: string, text: string): Promise<void>;
+}
+
+export const PROJECT_TEXT_FILES: ProjectTextFileStore = {
+  async read(ctx, projectId, path) {
+    try {
+      const body = await replayRoute(ctx, 'GET', projectFileRoute(projectId, path));
+      // The route answers text; `replayRoute` hands JSON text back already parsed.
+      return typeof body === 'string' ? body : JSON.stringify(body);
+    } catch (error) {
+      if (error instanceof ReplayRouteError && error.status === 404) return undefined;
+      throw error;
+    }
+  },
+  async write(ctx, projectId, path, text) {
+    await replayRoute(ctx, 'PUT', projectFileRoute(projectId, path), undefined, { rawText: text });
+  },
+};
+
+/** The manifest store over {@link PROJECT_TEXT_FILES}: canonical path first, then the legacy ones. */
 export const PROJECT_MANIFEST_FILES: ManifestFileStore = {
   async read(ctx, projectId) {
     for (const path of MANIFEST_READ_PATHS) {
-      try {
-        const body = await replayRoute(ctx, 'GET', projectFileRoute(projectId, path));
-        // The route answers text; `replayRoute` hands JSON text back already parsed.
-        return { path, text: typeof body === 'string' ? body : JSON.stringify(body) };
-      } catch (error) {
-        // Missing at this path is the next path's turn; anything else is a real failure.
-        if (error instanceof ReplayRouteError && error.status === 404) continue;
-        throw error;
-      }
+      const text = await PROJECT_TEXT_FILES.read(ctx, projectId, path);
+      // Missing at this path is the next path's turn.
+      if (text !== undefined) return { path, text };
     }
     return null;
   },
   async write(ctx, projectId, text) {
-    await replayRoute(ctx, 'PUT', projectFileRoute(projectId, MANIFEST_PATH), undefined, { rawText: text });
+    await PROJECT_TEXT_FILES.write(ctx, projectId, MANIFEST_PATH, text);
   },
 };
 
 interface AppManifestToolDeps {
   files: ManifestFileStore;
+  /** The project's other files (the team's agent briefs). */
+  projectFiles: ProjectTextFileStore;
 }
 
 /**
@@ -172,6 +202,60 @@ async function addAgent(deps: AppManifestToolDeps, ctx: BuiltinCtx, a: Json): Pr
     agent: a.agent,
     warnings: issueReport(issues).warnings,
     instruction: `The agent is declared. Start a run with runtime.agents.start { projectId: ${projectId}, agentId: "${id}" }.`,
+  };
+}
+
+/** The agent teams `add_agent_team` offers: the ide-templates registry's own list, never restated here. */
+const AGENT_TEAMS: readonly string[] = listAgentTeamParts().map((part) => part.id);
+
+/** What the model is told to do once a team is declared (or already was). */
+const TEAM_NEXT_STEP =
+  "Restart the app's browser run (it must start after the agents are declared), then call runtime.workforce_launch " +
+  'with start:true; a person must accept the grant review in the Agent World before anything runs.';
+
+async function addAgentTeam(deps: AppManifestToolDeps, ctx: BuiltinCtx, a: Json): Promise<Json> {
+  const projectId = await ownedProjectId(ctx, a.projectId);
+  if (typeof projectId !== 'number') return projectId;
+  const team = typeof a.team === 'string' ? a.team.trim() : '';
+  if (!team) return manifestToolError(`Pass the \`team\`: one of ${AGENT_TEAMS.join(', ')}.`, { projectId });
+
+  const stored = await deps.files.read(ctx, projectId);
+  const paths = agentTeamFiles(team);
+  const existing = await Promise.all(paths.map((path) => deps.projectFiles.read(ctx, projectId, path)));
+  const existingFiles = Object.fromEntries(paths.map((path, i) => [path, existing[i]]));
+
+  const result = applyAgentTeam({ manifestText: stored?.text, existingFiles, team });
+  if (result.invalidManifest) {
+    return manifestToolError(
+      result.invalidManifest === 'json'
+        ? 'The project manifest is not valid JSON; nothing was written.'
+        : 'The project manifest is not a JSON object; nothing was written.',
+      { projectId, path: stored?.path ?? MANIFEST_PATH },
+    );
+  }
+  if (result.issues.length > 0) {
+    // The use case refuses rather than clobbers: a different agent, capability, resource or file is in the way.
+    return manifestToolError(
+      `The ${team} team was refused; nothing was written. Resolve each issue (or pick another team) and try again.`,
+      { projectId, team, issues: result.issues.map(({ code, key, message }) => ({ code, ...(key ? { key } : {}), message })) },
+    );
+  }
+
+  // The briefs first, then the manifest that names them (the use case's write order).
+  const written = Object.keys(result.writes);
+  for (const path of written) await deps.projectFiles.write(ctx, projectId, path, result.writes[path]!);
+  if (result.manifestText !== undefined) await deps.files.write(ctx, projectId, result.manifestText);
+
+  return {
+    ok: true,
+    projectId,
+    team,
+    agents: result.agents,
+    unchanged: result.unchanged,
+    path: MANIFEST_PATH,
+    manifestWritten: result.manifestText !== undefined,
+    filesWritten: written,
+    instruction: (result.unchanged ? `The ${team} team is already declared; nothing was written. ` : `The ${team} team is declared. `) + TEAM_NEXT_STEP,
   };
 }
 
@@ -263,7 +347,24 @@ export function createAppManifestTools(deps: AppManifestToolDeps): BuiltinTool[]
       }, ['projectId', 'id', 'agent']),
       run: (ctx, a) => addAgent(deps, ctx, a),
     },
+    {
+      tool: 'app_manifest.add_agent_team',
+      mutates: true,
+      description:
+        "Add a whole agent team to the project's app manifest (builderforce.json) in one step — prefer this to declaring " +
+        'agents one at a time with app_manifest.add_agent. The team brings its agents, the `ai` resource they run on, ' +
+        'its capabilities and its agent brief files, so the launched workforce has a model. ' +
+        `Pass \`projectId\` and \`team\`: ${AGENT_TEAMS.join(' | ')}. Works with or without an existing manifest ` +
+        '(one is created when there is none). Refuses, writing nothing, when an agent, resource, capability or file the ' +
+        'team needs already exists with different content; repeating it changes nothing. Afterwards the app\'s browser ' +
+        'run must be restarted before runtime.workforce_launch.',
+      parameters: obj({
+        projectId: N,
+        team: { ...S, enum: [...AGENT_TEAMS], description: 'The agent team to add.' },
+      }, ['projectId', 'team']),
+      run: (ctx, a) => addAgentTeam(deps, ctx, a),
+    },
   ];
 }
 
-export const APP_MANIFEST_TOOLS: BuiltinTool[] = createAppManifestTools({ files: PROJECT_MANIFEST_FILES });
+export const APP_MANIFEST_TOOLS: BuiltinTool[] = createAppManifestTools({ files: PROJECT_MANIFEST_FILES, projectFiles: PROJECT_TEXT_FILES });

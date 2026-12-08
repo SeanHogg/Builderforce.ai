@@ -1,18 +1,26 @@
 import { MANIFEST_PATH, MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import type { RunSession } from '@/lib/runTarget/runTarget';
 import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
+import { registerRunRestart } from '@/lib/runTarget/runRestarts';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
 import { notifyWorkspaceFilesChanged } from '@/lib/workspaceFileEvents';
 import { isGeneratedPath } from '@/lib/workspace/generatedPaths';
 import { readStoreFiles } from '@/lib/workspace/readStoreFiles';
 import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 
+/**
+ * The ONE owner of a Studio / Canvas App run's lifetime: while it holds a run, that run is published to this tab's
+ * agent tools (`activeRun`), served to other tabs' agents (`serveRuntimeToolsFromThisTab`, counted, so a preview
+ * serving too is not served twice) and offered for restart (`runRestarts`); a release withdraws all three.
+ */
 export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (session: RunSession | undefined) => void) {
   const projectId = String(store.id);
   let session: RunSession | undefined;
   let unsubscribe: (() => void) | undefined;
   let tail: Promise<unknown> = Promise.resolve();
   let generation = 0;
+  /** Withdraws what the held run offers beyond this surface (tool serving, restart). */
+  let hosting: (() => void) | undefined;
 
   function status() {
     return { ok: true as const, running: Boolean(session), services: session?.services() ?? [], diagnostics: session?.diagnostics?.(), persistence: session?.persistence?.() };
@@ -34,7 +42,48 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
     unsubscribe = undefined;
     session = undefined;
     if (held) withdrawActiveRun(projectId, held);
+    hosting?.();
+    hosting = undefined;
     if (notify && releasing === generation) changed(undefined);
+  }
+
+  const loadManifestFiles = () => readStoreFiles(store, path => MANIFEST_READ_PATHS.includes(path));
+  const readManifestFiles = async () => (await loadManifestFiles()).files;
+
+  /** Start a run (inside `serialize`). */
+  async function launch(requested: number) {
+    const [{ startRun, RUN_TARGETS }, { serveRuntimeToolsFromThisTab }] = await Promise.all([
+      import('@/lib/runTarget/runTargetRegistry'),
+      import('@/lib/runTarget/runtimeTools/runtimeToolRouter'),
+    ]);
+    const result = await startRun(null, {
+      projectId,
+      loadManifestFiles,
+      loadFiles: () => readStoreFiles(store, path => !isGeneratedPath(path)),
+    }, { requested: true, targets: [RUN_TARGETS.browser] });
+    if (!result.ok) return { ok: false as const, code: result.declined[0]?.code ?? 'runtimeUnavailable', declined: result.declined };
+    if (requested !== generation) {
+      await result.session.stop();
+      return { ok: false as const, code: 'superseded' as const };
+    }
+    session = result.session;
+    publishActiveRun({ projectId, session, declined: result.declined, blueprint: null });
+    const unserve = serveRuntimeToolsFromThisTab();
+    const unregister = registerRunRestart(projectId, { restart: restartForAgents, manifestFiles: readManifestFiles });
+    hosting = () => { unserve(); unregister(); };
+    unsubscribe = session.onState(() => changed(session));
+    changed(session);
+    return status();
+  }
+
+  /** Stop the held run and start it again, so it reads the manifest as it is now (an agent team added). */
+  function restartForAgents(): Promise<boolean> {
+    const requested = generation;
+    return serialize(async () => {
+      if (requested !== generation || !session) return false;
+      await release(true);
+      return (await launch(requested)).ok;
+    });
   }
 
   return {
@@ -58,24 +107,10 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
       const requested = generation;
       return serialize(async () => {
         if (requested !== generation) return { ok: false as const, code: 'superseded' as const };
-        if (session && session.services().some(service => service.state !== 'stopped')) return status();
+        // A run with no services (an agents-only app) is live while held: starting it again would drop its workforce.
+        if (session && (session.services().length === 0 || session.services().some(service => service.state !== 'stopped'))) return status();
         if (session) await release(false);
-        const { startRun, RUN_TARGETS } = await import('@/lib/runTarget/runTargetRegistry');
-        const result = await startRun(null, {
-          projectId,
-          loadManifestFiles: () => readStoreFiles(store, path => MANIFEST_READ_PATHS.includes(path)),
-          loadFiles: () => readStoreFiles(store, path => !isGeneratedPath(path)),
-        }, { requested: true, targets: [RUN_TARGETS.browser] });
-        if (!result.ok) return { ok: false as const, code: result.declined[0]?.code ?? 'runtimeUnavailable', declined: result.declined };
-        if (requested !== generation) {
-          await result.session.stop();
-          return { ok: false as const, code: 'superseded' as const };
-        }
-        session = result.session;
-        publishActiveRun({ projectId, session, declined: result.declined, blueprint: null });
-        unsubscribe = session.onState(() => changed(session));
-        changed(session);
-        return status();
+        return launch(requested);
       });
     },
     restart(serviceId: string) {

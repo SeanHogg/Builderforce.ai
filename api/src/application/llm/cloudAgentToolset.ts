@@ -52,6 +52,10 @@ export const CLOUD_AGENT_PLATFORM_TOOLS: readonly string[] = [
   // manifest's daily budget, and under its autonomy (supervised by default) every external action
   // waits for a PERSON in the Agent World — no tool approves one.
   'runtime.workforce_launch', 'runtime.workforce_status', 'runtime.workforce_assign', 'runtime.workforce_stop',
+  // …and declare the agents that workforce launches: one agent, or a whole team (its agents, the `ai`
+  // resource they run on, their briefs). They write only the project's manifest and agent files, take
+  // no external action, and refuse rather than overwrite anything that differs.
+  'app_manifest.add_agent', 'app_manifest.add_agent_team',
   // Projects — read + write (no delete)
   'projects.list', 'projects.get', 'projects.create', 'projects.update', 'projects.check_key',
   // Tasks — read + write + move + assignees (no delete). "create other tasks for gaps".

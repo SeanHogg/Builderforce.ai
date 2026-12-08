@@ -12,7 +12,7 @@ import { BoardPanel } from "./panels/boardPanel";
 import { BuilderForcePanel } from "./panels/builderforcePanel";
 import { openWorkspace } from "./workspace/openWorkspace";
 import { configureWorkspaceSurfaces, notifyChatDeleted, notifyComposerCommands, refreshWorkspaceSurfaces } from "./workspace/workspaceSurface";
-import { closeComposerLaunchers, composerCommandHost } from "./composerCommands/host";
+import { closeComposerLaunchers, composerCommandHost, RUN_COMPOSER_COMMAND } from "./composerCommands/host";
 import { registerChatView } from "./panels/chatView";
 import { Project360Panel } from "./panels/project360Panel";
 import { ProjectPagePanel, projectPageChoices } from "./panels/projectPagePanel";
@@ -418,7 +418,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   context.subscriptions.push(
     composer.onDidChangeHelp(notifyComposerCommands),
     // IDE callers use the same folder, trust and confirmation rules as the chat composer.
-    vscode.commands.registerCommand("builderforce.workspace.runComposerCommand", (line: unknown) => {
+    vscode.commands.registerCommand(RUN_COMPOSER_COMMAND, (line: unknown) => {
       if (typeof line !== "string") throw new TypeError("A composer command line is required.");
       return composer.handle(line);
     }),

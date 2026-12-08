@@ -1,0 +1,19 @@
+/**
+ * The ONE wording of the agent-team flow the model is told — create or add the team, (re)start the app's run, launch
+ * the workforce, then a PERSON accepts the grants. Read by the tools' results (`canvas_add_agent_team`,
+ * `canvas_create_build`, `runtime.workforce_*`) and by the Canvas and Studio prompts, so they cannot drift apart.
+ * Model-facing: English, not localized.
+ */
+
+/** What a model must tell the person while the grant review waits. */
+export const GRANTS_REVIEW_NOTE =
+  "A person must review and press Accept and activate in the Agent World (or an agent's desk in the 3D room); nothing runs until then. Tell the user.";
+
+/** The launch step, for a result that carries the build's `projectId`. */
+export const LAUNCH_TEAM_NEXT = `Call runtime.workforce_launch with this result's projectId and start: true. ${GRANTS_REVIEW_NOTE}`;
+
+/** The flow, for a system prompt. */
+export const AGENT_TEAM_FLOW =
+  "Then run it: canvas_add_agent_team restarts the app's running run itself so the run declares the team (with no run, the run starts when the App surface is open and the preview runs); "
+  + 'then call runtime.workforce_launch with start: true; then tell the person to accept the grants in the Agent World or on an agent\'s desk in the 3D room. '
+  + 'Never say the team is working before a person accepted the grants.';

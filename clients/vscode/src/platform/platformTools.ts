@@ -1,4 +1,4 @@
-import { createMcpRelay, createMcpCatalogCache, relayDispatchCatalog, requiresWriteApproval, type RelayToolEntry as McpToolEntry } from "@seanhogg/builderforce-mcp";
+import { createMcpRelay, createMcpCatalogCache, PLATFORM_EXTENSION_ID, relayDispatchCatalog, requiresWriteApproval, type RelayToolEntry as McpToolEntry } from "@seanhogg/builderforce-mcp";
 import type * as vscode from "vscode";
 import { getApiKey, getBaseUrl } from "../gateway/gateway";
 import { GATEWAY_WORKSPACE_HEADER, gatewayAuthHeaders, gatewayWorkspaceHeaders, observeGatewayResponse } from "../auth/gatewayAuth";
@@ -119,6 +119,19 @@ async function chatIdForServer(
   return { args: argChatId === serverChatId ? args : { ...args, chatId: serverChatId } };
 }
 
+/**
+ * Platform tools the gateway advertises that this editor never serves, by tool id prefix (built-in tools only).
+ * `runtime.workforce_*` (launch, status, assign, stop) are answered only by a web browser tab running the app;
+ * from VS Code the server can only answer "press Run in your browser", so they are left out and the model
+ * launches the workforce with the local `workspace_launch_app` tool instead.
+ */
+export const VSIX_UNSERVED_PLATFORM_TOOL_PREFIXES: readonly string[] = ["runtime.workforce_"];
+
+/** Whether the editor's chat advertises this catalog entry (see {@link VSIX_UNSERVED_PLATFORM_TOOL_PREFIXES}). */
+export function vsixServesPlatformTool(entry: Pick<McpToolEntry, "extensionId" | "tool">): boolean {
+  return entry.extensionId !== PLATFORM_EXTENSION_ID || !VSIX_UNSERVED_PLATFORM_TOOL_PREFIXES.some((prefix) => entry.tool.startsWith(prefix));
+}
+
 /** Drop the cached catalog (call on sign-out / workspace change). */
 export function clearPlatformToolsCache(): void {
   catalogCache.clear();
@@ -154,7 +167,7 @@ export async function listPlatformTools(
     return [];
   }
 
-  return relayDispatchCatalog(entries).map((entry): ToolDef => {
+  return relayDispatchCatalog(entries.filter(vsixServesPlatformTool)).map((entry): ToolDef => {
     const { wireName } = entry;
     return {
       name: entry.name,

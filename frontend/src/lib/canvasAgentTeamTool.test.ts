@@ -4,6 +4,7 @@ import { MANIFEST_PATH } from '@builderforce/app-detect/manifest';
 import { CANVAS_BUILD_TOOL_NAMES, CANVAS_BUILD_WORKSPACE_WRITE_TOOLS, canvasBuildActions } from './canvasBuildTools';
 import { GUEST_SAFE_CANVAS_TOOLS } from '@builderforce/creation-canvas-contract';
 import { localFileStore, seedLocalWorkspace } from './workspace/localFileStore';
+import { registerRunRestart } from './runTarget/runRestarts';
 
 const TOOL = 'canvas_add_agent_team';
 
@@ -91,6 +92,28 @@ describe('canvas_add_agent_team', () => {
     const again = await run({ team: 'agents' });
     expect(again.written).toEqual(['agents/tester.md']);
     expect(await store.read(MANIFEST_PATH)).toBe(manifestBefore);
+  });
+
+  it('regression: restarts the app\'s running run when the team changed its manifest, and says to launch with start: true', async () => {
+    const { run, store } = await appWith('agent-team-restart', kitFiles());
+    const restart = vi.fn(async () => true);
+    const withdraw = registerRunRestart(String(store.id), { restart, manifestFiles: async () => ({}) });
+    try {
+      const result = await run({ team: 'agents' });
+      expect(restart).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({ ok: true, run: 'restarted' });
+      expect(String(result.next)).toMatch(/restarted[\s\S]*runtime\.workforce_launch[\s\S]*start: true[\s\S]*Accept and activate/);
+    } finally {
+      withdraw();
+    }
+  });
+
+  it('regression: with no run, says the run starts with the App surface, then to launch', async () => {
+    const { run } = await appWith('agent-team-no-run', kitFiles());
+    const result = await run({ team: 'agents' });
+    expect(result).toMatchObject({ ok: true, run: 'not-running' });
+    expect(String(result.next)).toContain('App surface');
+    expect(String(result.next)).toContain('runtime.workforce_launch');
   });
 
   it('refuses a team that is not offered', async () => {

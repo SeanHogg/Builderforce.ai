@@ -1,0 +1,96 @@
+/**
+ * The workspace application owns a Studio / Canvas App run's lifetime: while it holds a run, the run is served to
+ * other tabs' agents and can be restarted for a newly declared agent team; a release withdraws both.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RunSession } from '@/lib/runTarget/runTarget';
+import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
+import { activeRunFor } from '@/lib/runTarget/activeRun';
+import { restartRunForAgents } from '@/lib/runTarget/runRestarts';
+import { createWorkspaceApplication } from './workspaceApplication';
+
+const served = vi.hoisted(() => ({ count: 0, releases: 0 }));
+const started = vi.hoisted(() => ({ sessions: [] as RunSession[] }));
+
+vi.mock('@/lib/runTarget/runtimeTools/runtimeToolRouter', () => ({
+  serveRuntimeToolsFromThisTab: () => {
+    served.count++;
+    return () => { served.releases++; };
+  },
+}));
+
+vi.mock('@/lib/runTarget/runTargetRegistry', () => ({
+  RUN_TARGETS: { browser: {} },
+  startRun: async () => {
+    let stopped = false;
+    const agentsOnly = noServices.next;
+    const session = {
+      targetId: 'browser',
+      services: () => (agentsOnly ? [] : [{ id: 'web', label: 'web', state: stopped ? 'stopped' : 'live', previewable: true }]),
+      stop: async () => { stopped = true; },
+      onState: () => () => undefined,
+    } as unknown as RunSession;
+    started.sessions.push(session);
+    return { ok: true, session, declined: [] };
+  },
+}));
+
+const store = (id: number) => ({ id }) as unknown as WorkspaceFileStore;
+
+/** The next run started has no services: an agents-only app. */
+const noServices = vi.hoisted(() => ({ next: false }));
+
+beforeEach(() => {
+  served.count = 0;
+  served.releases = 0;
+  started.sessions = [];
+  noServices.next = false;
+});
+
+describe('createWorkspaceApplication', () => {
+  it('regression: serves its run to other tabs while it holds one, and stops serving on stop and detach', async () => {
+    const application = createWorkspaceApplication(store(41), () => undefined);
+    expect(await application.start()).toMatchObject({ ok: true, running: true });
+    expect(served).toEqual({ count: 1, releases: 0 });
+    // A second start of a live run starts (and serves) nothing new.
+    await application.start();
+    expect(served.count).toBe(1);
+
+    await application.stop();
+    expect(served).toEqual({ count: 1, releases: 1 });
+    expect(activeRunFor('41')).toBeUndefined();
+
+    await application.start();
+    await application.detach();
+    expect(served).toEqual({ count: 2, releases: 2 });
+  });
+
+  it('regression: restarts its run for an added agent team, publishing the new session', async () => {
+    const application = createWorkspaceApplication(store(42), () => undefined);
+    expect(await restartRunForAgents('42')).toBe('not-running');
+
+    await application.start();
+    const first = started.sessions[0];
+    expect(activeRunFor('42')?.session).toBe(first);
+
+    expect(await restartRunForAgents('42')).toBe('restarted');
+    expect(started.sessions).toHaveLength(2);
+    expect(activeRunFor('42')?.session).toBe(started.sessions[1]);
+    expect(first.services()[0].state).toBe('stopped');
+    // Served once at a time across the restart.
+    expect(served.count - served.releases).toBe(1);
+
+    await application.stop();
+    expect(await restartRunForAgents('42')).toBe('not-running');
+  });
+
+  it('regression: a second start leaves an agents-only run (no services) and its workforce alone', async () => {
+    noServices.next = true;
+    const application = createWorkspaceApplication(store(43), () => undefined);
+    await application.start();
+    await application.start();
+    expect(started.sessions).toHaveLength(1);
+    expect(activeRunFor('43')?.session).toBe(started.sessions[0]);
+    await application.stop();
+  });
+});

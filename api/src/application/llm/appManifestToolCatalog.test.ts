@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { APP_MANIFEST_SCHEMA_V1, parseManifest, validateManifest } from '@seanhogg/builderforce-webcontainers-core/manifest';
 import { toAgentDeclaration } from '@builderforce/creation-canvas-contract';
-import { APP_MANIFEST_TOOLS, createAppManifestTools, type ManifestFileStore } from './appManifestToolCatalog';
+import { agentTeamFiles, listAgentTeamParts } from '@builderforce/ide-templates/kits';
+import { APP_MANIFEST_TOOLS, createAppManifestTools, type ManifestFileStore, type ProjectTextFileStore } from './appManifestToolCatalog';
 import { type BuiltinCtx, type BuiltinTool } from './builtinToolContext';
 
 const ctx = {} as BuiltinCtx;
@@ -9,10 +10,18 @@ const tool = (name: string) => APP_MANIFEST_TOOLS.find((t) => t.tool === name)!;
 
 const VALID = { version: 1, services: { web: { runtime: 'node', command: 'node server.js', port: 3000 } } };
 
+/** A project-file store `add_agent` never touches. */
+const NO_PROJECT_FILES: ProjectTextFileStore = {
+  read: async () => { throw new Error('add_agent reads only the manifest'); },
+  write: async () => { throw new Error('add_agent writes only the manifest'); },
+};
+
 describe('app manifest tools', () => {
-  it('declares the two read-only tools the hint names, and add_agent as the one write', () => {
-    expect(APP_MANIFEST_TOOLS.map((t) => t.tool)).toEqual(['app_manifest.schema', 'app_manifest.validate', 'app_manifest.add_agent']);
-    expect(APP_MANIFEST_TOOLS.filter((t) => t.mutates).map((t) => t.tool)).toEqual(['app_manifest.add_agent']);
+  it('declares the two read-only tools the hint names, and add_agent and add_agent_team as the writes', () => {
+    expect(APP_MANIFEST_TOOLS.map((t) => t.tool)).toEqual([
+      'app_manifest.schema', 'app_manifest.validate', 'app_manifest.add_agent', 'app_manifest.add_agent_team',
+    ]);
+    expect(APP_MANIFEST_TOOLS.filter((t) => t.mutates).map((t) => t.tool)).toEqual(['app_manifest.add_agent', 'app_manifest.add_agent_team']);
   });
 
   it('schema returns the shared v1 schema and a capability matrix for the target', async () => {
@@ -85,7 +94,7 @@ describe('app_manifest.add_agent', () => {
     },
   } as unknown as BuiltinCtx;
   const addAgent = (files: ManifestFileStore) =>
-    createAppManifestTools({ files }).find((t) => t.tool === 'app_manifest.add_agent')!;
+    createAppManifestTools({ files, projectFiles: NO_PROJECT_FILES }).find((t) => t.tool === 'app_manifest.add_agent')!;
   type Refusal = { ok: false; errors: Array<{ code: string; path: string }> };
 
   it('refuses a project outside the caller\'s workspace before reading anything', async () => {
@@ -158,5 +167,102 @@ describe('app_manifest.add_agent', () => {
     expect(r.ok).toBe(true);
     const written = parseManifest(store.writes[0]!).manifest!;
     expect(written.capabilities).toEqual({ agents: {} });
+  });
+});
+
+describe('app_manifest.add_agent_team', () => {
+  const PROJECT_ID = 7;
+  const ownerCtx = {
+    tenantId: 1,
+    projects: {
+      getProject: vi.fn(async (id: number) => {
+        if (id !== PROJECT_ID) throw new Error('not found');
+        return { id };
+      }),
+    },
+  } as unknown as BuiltinCtx;
+
+  /** One in-memory project: its files by path (the manifest included) and every write, in order. */
+  function memoryProject(initial: Record<string, string> = {}) {
+    const fileMap = new Map(Object.entries(initial));
+    const writes: string[] = [];
+    const MANIFEST = '.builderforce/builderforce.json';
+    const files: ManifestFileStore = {
+      read: async () => (fileMap.has(MANIFEST) ? { path: MANIFEST, text: fileMap.get(MANIFEST)! } : null),
+      write: async (_ctx, _projectId, text) => { fileMap.set(MANIFEST, text); writes.push(MANIFEST); },
+    };
+    const projectFiles: ProjectTextFileStore = {
+      read: async (_ctx, _projectId, path) => fileMap.get(path),
+      write: async (_ctx, _projectId, path, text) => { fileMap.set(path, text); writes.push(path); },
+    };
+    const tool = createAppManifestTools({ files, projectFiles }).find((t) => t.tool === 'app_manifest.add_agent_team')!;
+    const manifest = () => JSON.parse(fileMap.get(MANIFEST)!) as Record<string, Record<string, unknown>>;
+    return { fileMap, writes, tool, manifest, MANIFEST };
+  }
+  type TeamResult = { ok: boolean; agents: string[]; unchanged: boolean; filesWritten: string[]; manifestWritten: boolean; instruction: string };
+  const NEXT_STEP =
+    "Restart the app's browser run (it must start after the agents are declared), then call runtime.workforce_launch " +
+    'with start:true; a person must accept the grant review in the Agent World before anything runs.';
+
+  it('offers exactly the registry\'s agent teams, as a required enum', () => {
+    const team = APP_MANIFEST_TOOLS.find((t) => t.tool === 'app_manifest.add_agent_team')!;
+    const parameters = team.parameters as { required: string[]; properties: { team: { enum: string[] } } };
+    expect(parameters.properties.team.enum).toEqual(listAgentTeamParts().map((p) => p.id));
+    expect(parameters.properties.team.enum).toEqual(expect.arrayContaining(['growth-workforce', 'agents']));
+    expect(parameters.required).toEqual(['projectId', 'team']);
+  });
+
+  it('creates a manifest with the team, its ai resource and its briefs when the project has none', async () => {
+    const p = memoryProject();
+    const r = (await p.tool.run(ownerCtx, { projectId: PROJECT_ID, team: 'growth-workforce' })) as TeamResult;
+    expect(r).toMatchObject({ ok: true, unchanged: false, manifestWritten: true });
+    expect(r.instruction).toContain(NEXT_STEP);
+    const manifest = p.manifest();
+    expect(Object.keys(manifest.agents!).sort()).toEqual([...r.agents].sort());
+    expect(Object.values(manifest.resources ?? {}).some((res) => (res as { type?: string }).type === 'ai')).toBe(true);
+    expect(r.filesWritten.sort()).toEqual(agentTeamFiles('growth-workforce').sort());
+    for (const path of agentTeamFiles('growth-workforce')) expect(p.fileMap.get(path)).toBeTruthy();
+    // The briefs are written before the manifest that names them.
+    expect(p.writes.at(-1)).toBe(p.MANIFEST);
+  });
+
+  it('merges the team into an existing manifest, keeping its services', async () => {
+    const p = memoryProject({ '.builderforce/builderforce.json': JSON.stringify(VALID) });
+    const r = (await p.tool.run(ownerCtx, { projectId: PROJECT_ID, team: 'agents' })) as TeamResult;
+    expect(r).toMatchObject({ ok: true, unchanged: false, manifestWritten: true });
+    const manifest = p.manifest();
+    expect(manifest.services).toEqual(VALID.services);
+    expect(Object.keys(manifest.agents!).sort()).toEqual([...r.agents].sort());
+    expect(r.agents.length).toBeGreaterThan(0);
+  });
+
+  it('is idempotent: a repeat writes nothing and says the team is already declared', async () => {
+    const p = memoryProject({ '.builderforce/builderforce.json': JSON.stringify(VALID) });
+    await p.tool.run(ownerCtx, { projectId: PROJECT_ID, team: 'growth-workforce' });
+    const before = p.writes.length;
+    const r = (await p.tool.run(ownerCtx, { projectId: PROJECT_ID, team: 'growth-workforce' })) as TeamResult;
+    expect(r).toMatchObject({ ok: true, unchanged: true, manifestWritten: false, filesWritten: [] });
+    expect(r.instruction).toContain('already declared');
+    expect(r.instruction).toContain(NEXT_STEP);
+    expect(p.writes.length).toBe(before);
+  });
+
+  it('refuses a conflicting agent file rather than overwrite it, and writes nothing', async () => {
+    const path = agentTeamFiles('agents')[0]!;
+    const p = memoryProject({ '.builderforce/builderforce.json': JSON.stringify(VALID), [path]: 'my own brief' });
+    const r = (await p.tool.run(ownerCtx, { projectId: PROJECT_ID, team: 'agents' })) as { ok: boolean; issues: Array<{ code: string; key?: string }> };
+    expect(r.ok).toBe(false);
+    expect(r.issues).toContainEqual(expect.objectContaining({ code: 'path-conflict', key: path }));
+    expect(p.writes).toEqual([]);
+    expect(p.fileMap.get(path)).toBe('my own brief');
+  });
+
+  it('refuses an unknown team, an unreadable manifest, and a project outside the workspace, writing nothing', async () => {
+    const p = memoryProject({ '.builderforce/builderforce.json': '{nope' });
+    expect(await p.tool.run(ownerCtx, { projectId: PROJECT_ID, team: 'agents' })).toMatchObject({ ok: false });
+    const q = memoryProject();
+    expect(await q.tool.run(ownerCtx, { projectId: PROJECT_ID, team: 'nobody' })).toMatchObject({ ok: false, issues: [expect.objectContaining({ code: 'unknown-extra' })] });
+    expect(await q.tool.run(ownerCtx, { projectId: 99, team: 'agents' })).toMatchObject({ ok: false });
+    expect([...p.writes, ...q.writes]).toEqual([]);
   });
 });

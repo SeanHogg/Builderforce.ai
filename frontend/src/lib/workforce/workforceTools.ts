@@ -15,9 +15,14 @@ import {
   type RuntimeToolId,
 } from '@builderforce/creation-canvas-contract';
 import { advertisedToolName } from '@builderforce/agent-tools';
-import { GRANTS_DECLINED_MESSAGE, GRANTS_FAILED_MESSAGE, GRANTS_PENDING_MESSAGE, workforceStatus } from '@builderforce/agent-workforce';
+import {
+  GRANTS_DECLINED_MESSAGE, GRANTS_FAILED_MESSAGE, GRANTS_PENDING_MESSAGE, declaresAgents, workforceStatus, type WorkforceManifest,
+} from '@builderforce/agent-workforce';
+import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import type { ActiveRun } from '@/lib/runTarget/activeRun';
+import { restartableRunFor } from '@/lib/runTarget/runRestarts';
 import { launchWorkforce, stopWorkforce, workforceFor, type LaunchedWorkforce } from './browserWorkforces';
+import { GRANTS_REVIEW_NOTE } from './workforceFlow';
 
 type Json = Record<string, unknown>;
 
@@ -26,6 +31,11 @@ const base = { target: 'browser' as const };
 const NOT_DECLARED = {
   ok: false, ...base, code: WORKFORCE_NOT_DECLARED,
   reason: `The running app's manifest declares no agents. Declare them (${advertisedToolName('app_manifest.add_agent')}) and run the app again.`,
+};
+/** The manifest declares agents NOW, but the run was started before it did (so it has no workforce host). */
+const RUN_PREDATES_AGENTS = {
+  ok: false, ...base, code: WORKFORCE_NOT_DECLARED,
+  reason: "The run started before the agents were declared. Restart the app's run (canvas_add_agent_team restarts it; in the IDE use workspace_application_stop then workspace_application_start), then call runtime.workforce_launch again.",
 };
 const NO_MODEL = {
   ok: false, ...base, code: WORKFORCE_NO_MODEL,
@@ -47,7 +57,28 @@ function current(run: ActiveRun): LaunchedWorkforce | undefined {
   return held?.session === run.session ? held : undefined;
 }
 
-const statusOf = (held: LaunchedWorkforce): Json => ({ ok: true, ...base, ...workforceStatus(held.org, held.workforce) });
+/** Whether the project's manifest, as it is now, declares agents (read through the run's owner in this tab). */
+async function manifestNowDeclaresAgents(projectId: string): Promise<boolean> {
+  const owner = restartableRunFor(projectId);
+  if (!owner) return false;
+  try {
+    const files = await owner.manifestFiles();
+    const source = MANIFEST_READ_PATHS.map((path) => files[path]).find((text) => text !== undefined);
+    const manifest: unknown = source === undefined ? undefined : JSON.parse(source);
+    return typeof manifest === 'object' && manifest !== null && declaresAgents(manifest as WorkforceManifest);
+  } catch {
+    return false;
+  }
+}
+
+/** The grant review's decision (AVR-16), and while it waits, what the model must tell the person. */
+function grantsOf(held: LaunchedWorkforce): Json {
+  const state = held.grants?.state();
+  if (!state) return {};
+  return { grants: state, ...(state === 'pending' ? { grantsNote: GRANTS_REVIEW_NOTE } : {}) };
+}
+
+const statusOf = (held: LaunchedWorkforce): Json => ({ ok: true, ...base, ...workforceStatus(held.org, held.workforce), ...grantsOf(held) });
 
 export type WorkforceToolId = Extract<RuntimeToolId, `runtime.workforce_${string}`>;
 
@@ -55,7 +86,10 @@ export async function runWorkforceTool(run: ActiveRun, tool: WorkforceToolId, ar
   switch (tool) {
     case 'runtime.workforce_launch': {
       const launched = await launchWorkforce(run.projectId, run.session);
-      if (!launched.ok) return launched.code === 'no-model' ? NO_MODEL : NOT_DECLARED;
+      if (!launched.ok) {
+        if (launched.code === 'no-model') return NO_MODEL;
+        return await manifestNowDeclaresAgents(run.projectId) ? RUN_PREDATES_AGENTS : NOT_DECLARED;
+      }
       const { launched: held, already } = launched;
       let kickedOff: Json | undefined;
       const gate = held.grants;
@@ -90,7 +124,7 @@ export async function runWorkforceTool(run: ActiveRun, tool: WorkforceToolId, ar
       const assigned = held.workforce.assign(agentId, task, 'agent');
       return assigned.ok
         ? { ok: true, ...base, agentId, assignmentId: assigned.assignmentId }
-        : { ok: false, ...base, code: 'refused', agentId, reason: assigned.error };
+        : { ok: false, ...base, code: 'refused', agentId, reason: assigned.error, ...grantsOf(held) };
     }
     case 'runtime.workforce_stop': {
       if (!current(run)) return NOT_LAUNCHED;

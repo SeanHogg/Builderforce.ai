@@ -161,7 +161,7 @@ export const SHELL_USE_DIRECTIVE =
  * agent files by hand (or an unrelated agent definition) and the app's Agent World never sees them.
  */
 export const AGENT_TEAM_DIRECTIVE =
-  "To create an agent team, an AI workforce or agents inside the user's app (its container), call `workspace_add_agent_team` — never hand-write agent files or a manifest `agents` block. It adds the team to the folder's builderforce.json (or composes the kit when there is none) and refuses rather than overwriting. Then tell the user to run /launch to start the team in the Agent World.";
+  "To create an agent team, an AI workforce or agents inside the user's app (its container), call `workspace_add_agent_team` — never hand-write agent files or a manifest `agents` block. It adds the team to the folder's builderforce.json (or composes the kit when there is none) and refuses rather than overwriting. Then call `workspace_launch_app` (it asks the user's approval and runs /launch) to open the team in the Agent World. Nothing runs until a person reviews what the team asks for and presses \"Accept and activate\", then \"Start the workforce\": tell the user so, and never say the team is working before that.";
 
 /**
  * The base persona line. `hasWorkspace=false` → conversational (the local file

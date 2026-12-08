@@ -115,6 +115,9 @@ function watchHelp(ctx: vscode.ExtensionContext, init: () => Promise<ComposerCom
 const readFolderFiles: ReadFolderFiles = (root) =>
   readWorkspaceFiles(root, (error, relative) => logLine(`[composer] app detection skipped ${relative} in ${root}: ${messageOf(error)}`));
 
+/** The IDE command that runs one composer line through the host (`handle`) — registered in `extension.ts`. */
+export const RUN_COMPOSER_COMMAND = "builderforce.workspace.runComposerCommand";
+
 /** Every host's launchers, so `deactivate` can await their close (`closeComposerLaunchers`). */
 const allLaunchers = new Set<FolderLaunchers>();
 
@@ -122,6 +125,15 @@ const allLaunchers = new Set<FolderLaunchers>();
 export async function closeComposerLaunchers(): Promise<void> {
   await Promise.all([...allLaunchers].map((launchers) =>
     launchers.closeAll((error) => logLine(`[composer] a launcher failed to close: ${messageOf(error)}`))));
+}
+
+/**
+ * Whether a launcher this extension started is running (or starting) for the folder or page at `target` — what a
+ * second `/launch` would reopen rather than start. Asked by the `workspace_launch_app` tool, so it never launches twice.
+ */
+export async function composerLaunchHeld(target: string): Promise<boolean> {
+  for (const launchers of allLaunchers) if (await launchers.held([target])) return true;
+  return false;
 }
 
 const hosts = new WeakMap<vscode.ExtensionContext, ComposerCommandHost>();

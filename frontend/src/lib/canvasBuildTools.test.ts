@@ -110,6 +110,18 @@ describe('canvas_create_build extras and agent kits', () => {
     await expect(actionFor(createBuild).run({ title: 'Team', modality: 'designer', kitId: 'growth-workforce' } as never)).resolves.toMatchObject({ ok: true });
     expect(createBuild).toHaveBeenCalledWith({ title: 'Team', modality: 'designer', kitId: 'growth-workforce' });
   });
+
+  it('regression: a build with an agent team says to let the app run, then launch with start: true; a plain kit does not', async () => {
+    const team = vi.fn(async () => ({ ...build('a', 'Team'), store: localFileStore('canvas-agent-next') }));
+    const teamResult = await actionFor(team).run({ title: 'Team', modality: 'designer', kitId: 'agents' } as never) as { next: string };
+    expect(teamResult.next).toMatch(/run[\s\S]*runtime\.workforce_launch[\s\S]*start: true/);
+    const extra = vi.fn(async () => ({ ...build('b', 'Store'), store: localFileStore('canvas-agent-extra-next') }));
+    const extraResult = await actionFor(extra).run({ title: 'Store', modality: 'designer', kitId: 'react-node', extras: ['growth-workforce'] } as never) as { next: string };
+    expect(extraResult.next).toContain('runtime.workforce_launch');
+    const plain = vi.fn(async () => ({ ...build('c', 'Site'), store: localFileStore('canvas-plain-next') }));
+    const plainResult = await actionFor(plain).run({ title: 'Site', modality: 'designer', kitId: 'react-node' } as never) as { next: string };
+    expect(plainResult.next).not.toContain('runtime.workforce_launch');
+  });
 });
 
 describe('canvas_edit_build_file', () => {

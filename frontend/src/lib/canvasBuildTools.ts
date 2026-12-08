@@ -42,7 +42,8 @@
  */
 
 import { MODALITIES } from '@/lib/modality';
-import { listKitOptions, listStarterKits } from '@builderforce/ide-templates/kits';
+import { listAgentTeamParts, listKitOptions, listStarterKits } from '@builderforce/ide-templates/kits';
+import { LAUNCH_TEAM_NEXT } from '@/lib/workforce/workforceFlow';
 import { canvasAgentTeamAction } from '@/lib/canvasAgentTeamTool';
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { canvasBuildCommandActions } from '@/lib/canvasBuildCommandAction';
@@ -67,6 +68,10 @@ export {
 
 const starterKitIds = listStarterKits().map(kit => kit.value);
 const extraIds = listKitOptions().extras.map(extra => extra.id);
+const agentTeamIds = new Set(listAgentTeamParts().map(part => part.id));
+
+/** A build with an agent team: once its run is up, the model launches the team. */
+const AGENT_BUILD_NEXT = `The app declares an agent team. Its run starts when the App surface is open and the preview runs; then: ${LAUNCH_TEAM_NEXT}`;
 
 /**
  * The canvas's build actions.
@@ -129,7 +134,9 @@ export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] 
           object: { id: build.objectId, kind: 'build', title: build.title },
           modality,
           files: paths,
-          next: code ? 'The workspace is seeded and runnable. Edit the starter files with canvas_edit_build_file (or canvas_write_build_file for a new file) to build what the user asked for.' : 'Open the Builder object to use its studio.',
+          next: !code ? 'Open the Builder object to use its studio.'
+            : [kitId as string | undefined, ...extraList].some(id => id !== undefined && agentTeamIds.has(id)) ? AGENT_BUILD_NEXT
+              : 'The workspace is seeded and runnable. Edit the starter files with canvas_edit_build_file (or canvas_write_build_file for a new file) to build what the user asked for.',
         };
       } catch (error) {
         return { error: toolErrorMessage(error, 'The workspace could not be created.') };

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BROWSER_RUN_NOT_ATTACHED, RUNTIME_TOOL_IDS, WORKFORCE_TOOL_IDS } from '@builderforce/creation-canvas-contract';
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
-import { runContainerRuntimeTool, type ContainerRuntimeDeps, type RuntimeToolCaller } from './runtimePreviewTools';
+import { OPEN_BROWSER_RUN, runContainerRuntimeTool, type ContainerRuntimeDeps, type RuntimeToolCaller } from './runtimePreviewTools';
 import { runWithinBudget } from './containerPreviewControl';
 import { ScreenshotUnavailableError } from '../web/webScreenshot';
 import { RUNTIME_PREVIEW_TOOLS } from '../llm/runtimeToolCatalog';
@@ -94,7 +94,8 @@ describe('runContainerRuntimeTool — gates', () => {
     const d = deps({ loadProjectPreviewSession: vi.fn(async () => null) });
     const out = await runContainerRuntimeTool(developer, 'runtime.preview_screenshot', { projectId: 9 }, d);
     expect(out).toMatchObject({ ok: false, code: BROWSER_RUN_NOT_ATTACHED, target: null });
-    expect(String(out.reason)).toMatch(/open the project and press "Run in your browser"/);
+    expect(String(out.reason)).toContain(OPEN_BROWSER_RUN);
+    expect(String(out.reason)).not.toMatch(/Run in your browser/);
     expect(await runContainerRuntimeTool(developer, 'runtime.preview_status', { projectId: 9 }, d))
       .toMatchObject({ ok: true, live: false, code: BROWSER_RUN_NOT_ATTACHED, declined: [{ targetId: 'container', code: 'noContainerPreview' }] });
   });
@@ -104,7 +105,11 @@ describe('runContainerRuntimeTool — gates', () => {
     for (const tool of WORKFORCE_TOOL_IDS) {
       const out = await runContainerRuntimeTool(developer, tool, { projectId: 9, agentId: 'executive', task: 'Go.' }, d);
       expect(out).toMatchObject({ ok: false, code: BROWSER_RUN_NOT_ATTACHED, target: null });
-      expect(String(out.reason)).toMatch(/Run in your browser/);
+      expect(out.reason).toBe(
+        "No browser run is attached for this project. Ask the user to open the project's preview in Builderforce (Studio or the Creation Canvas App view) "
+        + "so the app runs in their browser, or in VS Code to run /launch (the BuilderForce chat's workspace_launch_app tool). "
+        + 'A run that started before the agents were declared must be restarted.',
+      );
     }
     expect(d.mintPreviewForExecution).not.toHaveBeenCalled();
     expect(d.loadProjectPreviewSession).not.toHaveBeenCalled();

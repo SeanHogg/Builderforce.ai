@@ -4,6 +4,10 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { useBrainContext } from '@/lib/brain';
 import type { ProjectModality } from '@/lib/modality';
 import { previewPicksContext, usePreviewPicks } from '@/lib/workspace/previewPick';
+import { AGENT_TEAM_FLOW } from '@/lib/workforce/workforceFlow';
+
+/** How this workspace's Brain makes and runs an agent team (the Canvas prompt says the same, `workforceFlow`). */
+const AGENT_TEAM_RULE = `AN AGENT TEAM, AI WORKFORCE OR AGENTS FOR THIS APP: call canvas_add_agent_team. ${AGENT_TEAM_FLOW} If its run could not be restarted, use workspace_application_stop then workspace_application_start.`;
 
 /**
  * What the Brain is told about this workspace: the project, its type, the file
@@ -34,8 +38,9 @@ export function useWorkspaceBrainContext({ projectId, modality, activeFile, acti
         ? `The user currently has the file \`${activeFile}\` open.${activeFileContent ? `\n\nCurrent content of that file:\n\`\`\`\n${activeFileContent.slice(0, 4000)}\n\`\`\`` : ''}`
         : null,
       previewPicksContext(picks) || null,
+      AGENT_TEAM_RULE,
     ].filter(Boolean);
-    return parts.length ? parts.join('\n\n') : undefined;
+    return parts.join('\n\n');
   }, [activeFile, activeFileContent, picks]);
 
   useEffect(() => {

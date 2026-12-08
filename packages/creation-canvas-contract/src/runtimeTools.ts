@@ -123,7 +123,10 @@ export const RUNTIME_TOOLS: readonly RuntimeToolSpec[] = [
       + "workforce in the user's browser run, and open the Agent World there. Idempotent: a launched workforce is "
       + 'reported, not launched twice. `start: true` also hands the executive the objectives. Autonomy is the '
       + "manifest's (supervised by default): every external action waits for a person in the Agent World. "
-      + 'When the app declares no agents, add a team first with canvas_add_agent_team.',
+      + "A person must first review and accept the grants (Accept and activate in the Agent World, or on an agent's desk "
+      + 'in the 3D room): nothing runs until then, so tell the user. When the app declares no agents, add the team with '
+      + "this surface's agent-team tool (canvas_add_agent_team on the web, workspace_add_agent_team in VS Code), restart "
+      + "the app's run, then launch.",
     parameters: obj({ ...projectOnly, start: { type: 'boolean', description: "Kick the workforce off on its objectives. Default false: it waits for work." } }, ['projectId']),
   },
   {
@@ -131,7 +134,8 @@ export const RUNTIME_TOOLS: readonly RuntimeToolSpec[] = [
     mutates: false,
     description:
       "The launched workforce's state: each agent's status and task, the approvals waiting for a person, recent "
-      + 'assignments and messages between agents, knowledge and simulated-action counts, and the spend against its daily cap.',
+      + 'assignments and messages between agents, knowledge and simulated-action counts, and the spend against its daily cap. '
+      + "`grants` is the grant review's decision: while it is pending a person must accept the grants before anything runs.",
     parameters: obj(projectOnly, ['projectId']),
   },
   {

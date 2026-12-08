@@ -88,6 +88,14 @@ const num = (value: unknown): number | null => {
 
 const tail = (text: string, chars: number): string => (text.length > chars ? `…${text.slice(-chars)}` : text);
 
+/**
+ * How the user attaches a browser run, in every host that has one — the ONE sentence every
+ * not-attached answer gives, so no answer names a button only one host shows.
+ */
+export const OPEN_BROWSER_RUN =
+  "Ask the user to open the project's preview in Builderforce (Studio or the Creation Canvas App view) so the app runs "
+  + "in their browser, or in VS Code to run /launch (the BuilderForce chat's workspace_launch_app tool).";
+
 /** The answer when no container holds a preview: the app, if it runs, runs in a tab. */
 export function browserRunNotAttached(detail?: string): Json {
   return {
@@ -97,9 +105,8 @@ export function browserRunNotAttached(detail?: string): Json {
     reason:
       'No cloud container is holding a preview of this app'
       + (detail ? ` (${detail})` : '')
-      + ". If it runs in the browser tier, it runs in the user's own tab, which this run cannot reach. "
-      + 'Ask the user to open the project and press "Run in your browser" in its preview; while that tab is open, '
-      + 'the browser agent answers these tools there.',
+      + ", and no browser run is attached for this project. If it runs in the browser tier, it runs in the user's own tab, which this run cannot reach. "
+      + `${OPEN_BROWSER_RUN} While that run is open, the browser agent answers these tools there.`,
   };
 }
 
@@ -112,9 +119,8 @@ export function workforceNotAttached(): Json {
     code: BROWSER_RUN_NOT_ATTACHED,
     target: null,
     reason:
-      "A manifest's agents run as a workforce inside the browser run, in the user's own tab, which this run cannot reach. "
-      + 'Ask the user to open the project and press "Run in your browser" in its preview; while that tab is open, '
-      + 'the workforce tools are answered there and the Agent World shows the agents.',
+      `No browser run is attached for this project. ${OPEN_BROWSER_RUN} `
+      + 'A run that started before the agents were declared must be restarted.',
   };
 }
 
@@ -213,7 +219,7 @@ export async function runContainerRuntimeTool(
   if (!(await deps.hasLivePreview(caller))) {
     return {
       ok: false, code: 'plan_limit', target: null,
-      reason: "Live preview in a cloud container is not included in this workspace's plan. The free browser tier runs in the user's tab: ask them to open the project and press \"Run in your browser\".",
+      reason: `Live preview in a cloud container is not included in this workspace's plan. The free browser tier runs in the user's tab. ${OPEN_BROWSER_RUN}`,
     };
   }
   const executionId = num(args.executionId);
