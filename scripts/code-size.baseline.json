@@ -74,7 +74,7 @@
         "frontend/src/lib/adminMarketingApi*",
         "frontend/src/lib/adminAccessApi*"
       ],
-      "productionLines": 37143,
+      "productionLines": 38320,
       "testLines": 21355,
       "godFiles": 23,
       "exclude": [
@@ -95,7 +95,7 @@
         "api/src/presentation/middleware/gatewayRateLimit*",
         "api/src/infrastructure/cache/isolateMemo*"
       ],
-      "productionLines": 37584,
+      "productionLines": 38815,
       "testLines": 28537,
       "godFiles": 18
     },
@@ -106,7 +106,7 @@
         "api/src/infrastructure/ratelimit/**",
         "frontend/src/lib/agentHostGateway.ts"
       ],
-      "productionLines": 4348,
+      "productionLines": 4659,
       "testLines": 3815,
       "godFiles": 5
     },
