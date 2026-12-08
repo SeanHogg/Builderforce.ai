@@ -351,7 +351,7 @@ describe('the workspace write set', () => {
       expect(CANVAS_BUILD_TOOL_NAMES).toContain(name);
     }
     expect([...CANVAS_BUILD_WORKSPACE_WRITE_TOOLS].sort()).toEqual([
-      'canvas_create_build', 'canvas_edit_build_file', 'canvas_restore_build_file', 'canvas_write_build_file',
+      'canvas_add_agent_team', 'canvas_create_build', 'canvas_edit_build_file', 'canvas_restore_build_file', 'canvas_write_build_file',
     ]);
   });
 });

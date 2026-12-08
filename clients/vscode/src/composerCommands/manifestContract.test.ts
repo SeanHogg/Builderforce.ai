@@ -44,6 +44,13 @@ function runtimeIssues(text: string) {
   return { manifest: parsed.manifest, issues: [...parsed.issues, ...(parsed.manifest ? validateManifest(parsed.manifest) : [])] };
 }
 
+/**
+ * The one issue a kit with agents may carry: the runtime does not yet give agents a model on a cloud target (its `ai`
+ * resource there needs an app token), so it warns about the kit's cloud environment. The browser (local) target runs them.
+ */
+const isCloudAgentsWarning = (issue: { code: string; severity?: string; value?: unknown; detail?: string }) =>
+  issue.code === "capability-unsupported-target" && issue.severity === "warning" && issue.value === "agents" && /"ai"/.test(issue.detail ?? "");
+
 const pkg = (body: Record<string, unknown>) => JSON.stringify(body);
 
 /** A root Vite app (package.json + vite.config.js proxying /api to a local backend) and its backend in api/. */
@@ -100,7 +107,7 @@ describe("manifests the extension writes parse cleanly in the runtime", () => {
     expect(text).toBeDefined();
     const { manifest, issues } = runtimeIssues(text!);
     expect(manifest).not.toBeNull();
-    expect(issues).toEqual([]);
+    expect(issues.filter((issue) => !isCloudAgentsWarning(issue))).toEqual([]);
   });
 
   it.each(Object.keys(INGRESS_FIXTURES))("detected app %s: emits the /api ingress, and the runtime reads it with zero issues", (name) => {

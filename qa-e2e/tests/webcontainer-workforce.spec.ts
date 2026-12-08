@@ -142,8 +142,9 @@ test('launches the Growth Workforce into the Agent World, gates its actions, and
     await expect(world.locator('g.bfw-agent')).toHaveCount(5);
     await expect(world.locator('.bfw-room-label')).toHaveText(['Headquarters', 'Research', 'Growth', 'Knowledge']);
 
-    // Nothing runs, and nothing is spent, until a person starts the workforce.
+    // Nothing runs, and nothing is spent, until a person accepts what the workforce asks for (AVR-16) and starts it.
     expect(asked).toEqual([]);
+    await world.getByRole('button', { name: 'Accept and activate' }).click();
     await world.getByRole('button', { name: 'Start the workforce' }).click();
 
     // Supervised: both external actions wait for a person.
@@ -168,6 +169,8 @@ test('launches the Growth Workforce into the Agent World, gates its actions, and
     // A reload recovers the workforce from its checkpoint: the same records, and nothing re-run or re-recorded.
     const before = asked.length;
     await page.reload();
+    // The review is asked for again on every launch; the checkpoint is recovered once it is accepted.
+    await page.locator('.bfw').getByRole('button', { name: 'Accept and activate' }).click({ timeout: 120_000 });
     await expect(page.locator('.bfw-feed')).toContainText('Recovered from a checkpoint; 0 tasks resumed', { timeout: 120_000 });
     await expect(page.locator('.bfw-tallies')).toHaveText('2 knowledge records · 2 simulated actions');
     expect(asked.length).toBe(before);
