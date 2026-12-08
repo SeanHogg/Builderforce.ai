@@ -6,13 +6,13 @@
 
 import type { StreamChatResult } from '../streamChatCompletion';
 import type { AttachmentPorts, ContinueBinding } from '../runStore/continueChat';
-import type { BrainRunRequest } from '../runStore/runTypes';
+import type { BrainRunRequest, RunKey } from '../runStore/runTypes';
 
 const answer = (text: string): StreamChatResult => ({ text, toolCalls: [], finishReason: 'stop', resolvedModel: 'fake-model' });
 export const ports: AttachmentPorts = { uploadUrl: (key) => `/uploads/${key}` };
 export const binding: ContinueBinding = { ports: () => ports };
 
-export type Saved = { chatId: number; role: string; content: string };
+export type Saved = { chatId: RunKey; role: string; content: string };
 
 /** A chat whose persistence records every row, and whose model replays `texts`. */
 export function chat(texts: string[], onAssistantRow?: () => void) {

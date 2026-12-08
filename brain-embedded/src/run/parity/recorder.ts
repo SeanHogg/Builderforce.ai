@@ -11,7 +11,8 @@ import { EVERMIND_MIN_TEACH_CHARS } from '@seanhogg/builderforce-memory/evermind
 import { isStoppedTurn } from '../../stoppedTurn';
 import { getCell } from '../../runStore/runCells';
 import { getRunSnapshot, getRunTrace, subscribeRun } from '../../runStore/runControl';
-import type { BrainRunPersistence } from '../../runStore/runTypes';
+import type { BrainRunPersistence, RunKey } from '../../runStore/runTypes';
+import { savedChatOf } from '../../runLineage';
 import type { HostFrame, RunRecord, WireCall } from './types';
 
 const parse = (raw: string | undefined): unknown => {
@@ -51,14 +52,14 @@ export class Recorder {
         // The server teaches Evermind from an assistant turn unless it is mid-turn text, a stopped reply or too short
         // (`api` learn gate); the same rule here makes "this turn was learned" a recorded fact on each persisted row.
         const learned = m.role === 'assistant' && !isMidTurnMetadata(m.metadata) && !isStoppedTurn({ metadata: m.metadata ?? null }) && m.content.length >= EVERMIND_MIN_TEACH_CHARS;
-        this.persisted.push({ chatId, role: m.role, content: m.content, metadata: parse(m.metadata), learned, ...(m.eventKey ? { eventKey: m.eventKey } : {}) });
+        this.persisted.push({ chatId: savedChatOf(chatId), role: m.role, content: m.content, metadata: parse(m.metadata), learned, ...(m.eventKey ? { eventKey: m.eventKey } : {}) });
         const row: BrainMessage = { id, role: m.role, content: m.content, metadata: m.metadata ?? null, seq: id, createdAt: new Date().toISOString(), ...(m.role === 'assistant' ? { evermindLearn: { learned, version: 3 } } : {}) };
         this.stored.push({ ...row, chatId } as BrainMessage);
         out.push(row);
       }
       return out;
     },
-    getMessages: async (chatId) => this.stored.filter((m) => (m as BrainMessage & { chatId?: number }).chatId === chatId),
+    getMessages: async (chatId) => this.stored.filter((m) => (m as BrainMessage & { chatId?: RunKey }).chatId === chatId),
   };
 
   /** A row that exists before the run (saved history, the person's own message). */

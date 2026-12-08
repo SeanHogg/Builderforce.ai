@@ -106,3 +106,24 @@ describe('local Brain persistence - a row sent again under its key is the same r
     expect(await persistence.getMessages(chat.id)).toHaveLength(1);
   });
 });
+
+describe('local Brain persistence: string run keys', () => {
+  // regression: BrainRunPersistence/BrainPersistenceAdapter widened chat ids to RunKey (number | string). A string key
+  // (a canvas session) names no local chat: reads are empty, subscribe is inert, and a write fails loudly instead of
+  // saving under a coerced id.
+  it('regression: a string RunKey reads empty, subscribes inertly and refuses to save', async () => {
+    const store = createMemoryLocalFirstStore();
+    const persistence = createLocalBrainPersistence({ store, deviceId: 'device-a', summarizeUnavailable: 'local only' });
+    const chat = await persistence.createChat({ title: 'Real chat' });
+    await persistence.sendMessages(chat.id, [{ role: 'user', content: 'kept' }]);
+
+    expect(await persistence.getMessages('canvas:abc')).toEqual([]);
+    let notified = 0;
+    const off = persistence.subscribeMessages!('canvas:abc', () => { notified += 1; });
+    await persistence.sendMessages(chat.id, [{ role: 'user', content: 'again' }]);
+    off();
+    expect(notified).toBe(0);
+    await expect(persistence.sendMessages('canvas:abc', [{ role: 'user', content: 'x' }])).rejects.toThrow('No such local chat: canvas:abc');
+    expect(await persistence.getMessages(chat.id)).toHaveLength(2);
+  });
+});

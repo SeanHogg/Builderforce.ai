@@ -328,12 +328,13 @@ export function createLocalBrainPersistence(options: LocalBrainPersistenceOption
       return summary ? { summary } : { error: options.summarizeFailed ?? options.summarizeUnavailable };
     },
     ...(options.bindChat ? { bindChat: options.bindChat } : {}),
-    getMessages: (chatId, limit) => options.store.read((tx) => chatMessagesInOrder(tx, options.deviceId, chatId, limit)),
+    // A string run key (a canvas session) names no local chat: it has no rows here.
+    getMessages: (chatId, limit) => typeof chatId !== 'number' ? Promise.resolve([]) : options.store.read((tx) => chatMessagesInOrder(tx, options.deviceId, chatId, limit)),
     /** Several chats' messages in ONE store read (one journal refresh), each through the chat index. */
     getMessagesForChats: (chatIds) => options.store.read((tx) => chatsMessagesInOrder(tx, options.deviceId, chatIds)),
     // Only a commit that touched THIS chat's message rows (or whose change is unknown) is
     // worth a reload: a step row in another chat, a usage row, a sync receipt is not.
-    subscribeMessages: (chatId, onChanged) => options.store.subscribe((change) => {
+    subscribeMessages: (chatId, onChanged) => typeof chatId !== 'number' ? () => {} : options.store.subscribe((change) => {
       if (!change) {
         onChanged();
         return;
@@ -343,6 +344,8 @@ export function createLocalBrainPersistence(options: LocalBrainPersistenceOption
         .catch(() => onChanged());
     }),
     async sendMessages(chatId, input) {
+      // Only a chat (a numeric key) is stored here; a string run key has no local chat to save into.
+      if (typeof chatId !== 'number') throw new Error(`No such local chat: ${chatId}`);
       return options.store.transact(async (tx) => {
         const chat = await chatFor(tx, chatId);
         const firstId = await nextId(tx);
@@ -406,7 +409,7 @@ export function createLocalBrainPersistence(options: LocalBrainPersistenceOption
     },
     async setMessageFeedback(messageId, feedback, context) {
       return options.store.transact(async (tx) => {
-        const row = await messageRecordById(tx, options.deviceId, messageId, context?.chatId ?? undefined);
+        const row = await messageRecordById(tx, options.deviceId, messageId, typeof context?.chatId === 'number' ? context.chatId : undefined);
         if (!row) return {};
         const metadata = JSON.parse(row.payload.message.metadata ?? '{}') as Record<string, unknown>;
         metadata.feedback = feedback;
