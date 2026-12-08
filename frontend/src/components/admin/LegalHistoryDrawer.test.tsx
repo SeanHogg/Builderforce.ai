@@ -36,7 +36,8 @@ describe('LegalHistoryDrawer', () => {
     expect(screen.getByText('v1')).toBeInTheDocument();
 
     const rows = screen.getAllByRole('button');
-    expect(rows[0]).toHaveAttribute('aria-expanded', 'true');
+    // The newest row opens in the effect that runs after the rows first render.
+    await waitFor(() => expect(rows[0]).toHaveAttribute('aria-expanded', 'true'));
     expect(rows[1]).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByTestId('preview')).toHaveTextContent('newest-body');
     expect(screen.queryByText('oldest-body')).toBeNull();
