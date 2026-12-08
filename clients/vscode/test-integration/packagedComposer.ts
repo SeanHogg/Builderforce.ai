@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert';
+import { get as httpsGet } from 'node:https';
 import { connect } from 'node:net';
 import * as vscode from 'vscode';
 import type { ComposerOutcome, ComposerReply } from '../src/composerCommands/reply';
@@ -10,6 +11,44 @@ function connectToLauncher(port: number): Promise<void> {
     socket.once('connect', () => { socket.destroy(); resolve(); });
     socket.once('error', reject);
   });
+}
+
+/**
+ * A label key that only the launcher page shipped from builderforce-webcontainers 2026.11.51 onward
+ * carries (the launch-log UI). Finding it in the served `page.js` proves the installed VSIX bundles the
+ * launcher assets of the runtime it pins, not stale ones (2026.11.38 lacked it). No version is hard-coded.
+ */
+const LAUNCH_LOG_MARKER = 'launchLogPlan';
+
+function fetchLauncherText(url: string): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    // The launcher serves HTTPS from its own local CA (host.ts `tls: { storeDir: caDir }`), which this
+    // test process does not trust (the install flow skips OS trust). Verification is disabled for this
+    // single request only, and only ever against localhost.
+    // `timeout` (10s) only emits an event, so the 'timeout' handler below destroys the request.
+    // `agent: false` uses a fresh non-keep-alive socket so none stays open into `/launch stop`.
+    const request = httpsGet(url, { rejectUnauthorized: false, timeout: 10_000, agent: false }, (response) => {
+      const chunks: Buffer[] = [];
+      response.on('data', (chunk: Buffer) => chunks.push(chunk));
+      response.on('end', () => resolve({ status: response.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') }));
+      response.on('error', reject);
+    });
+    request.once('timeout', () => request.destroy(new Error(`timeout GET ${url}`)));
+    request.once('error', reject);
+  });
+}
+
+async function verifyLauncherServesPinnedRuntimePage(link: string): Promise<void> {
+  const label = 'regression: the installed VSIX serves the launcher page of its pinned runtime';
+  const page = await fetchLauncherText(link);
+  assert.equal(page.status, 200, `${label}: GET ${link} returned ${page.status}`);
+  assert.ok(page.body.includes('<div id="app">'), `${label}: GET ${link} did not serve the launcher HTML (no <div id="app">)`);
+  const src = /<script\b[^>]*\bsrc=["']([^"']*page\.js[^"']*)["']/i.exec(page.body)?.[1];
+  assert.ok(src, `${label}: ${link} has no page.js script tag`);
+  const scriptUrl = new URL(src, link).toString();
+  const script = await fetchLauncherText(scriptUrl);
+  assert.equal(script.status, 200, `${label}: GET ${scriptUrl} returned ${script.status}`);
+  assert.ok(script.body.includes(LAUNCH_LOG_MARKER), `${label}: GET ${scriptUrl} lacks "${LAUNCH_LOG_MARKER}"; the VSIX bundles a stale launcher page`);
 }
 
 function textReply(outcome: ComposerOutcome, tone?: 'info' | 'error'): Extract<ComposerReply, { kind: 'text' }> {
@@ -52,6 +91,7 @@ export async function verifyPackagedComposer(): Promise<void> {
     assert.equal(address.hostname, 'localhost');
     assert.equal(address.protocol, 'https:');
     await connectToLauncher(Number(address.port));
+    await verifyLauncherServesPinnedRuntimePage(launched.link);
     const stopped = await line('/launch stop');
     assert.match(textReply(stopped, 'info').lines.join('\n'), /Stopped the launcher/);
     await assert.rejects(connectToLauncher(Number(address.port)), { code: 'ECONNREFUSED' });
