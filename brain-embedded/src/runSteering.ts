@@ -46,7 +46,7 @@ export interface RunSteerMessage extends Omit<QueuedSteerMessage, 'attachments'>
  * it already exists (so nothing saves it again).
  */
 export function queueRunSteering(
-  runKey: number,
+  runKey: number | string,
   text: string,
   opts?: { interrupt?: boolean; attachments?: ChatInputAttachment[]; fromPerson?: boolean; persist?: boolean; saved?: boolean; eventKey?: string; childReport?: RunSteerMessage['childReport'] },
 ): void {

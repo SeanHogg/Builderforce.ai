@@ -25,3 +25,19 @@ describe('brainSteeringSource — a child report delivered to the inbox', () => 
     expect(run.childReports).toEqual([report]);
   });
 });
+
+describe('brainSteeringSource — a string run key (a canvas session turn)', () => {
+  it('regression: RunKey = number | string — a steer queued and drained under a `canvas:<id>` key reaches the run', async () => {
+    const key = 'canvas:sess-1';
+    const run = {
+      c: makeCell(),
+      chatId: 0,
+      runKey: key,
+      req: { persistence: { sendMessages: async () => [] } },
+      childReports: [],
+    } as unknown as BrainRunContext;
+    queueRunSteering(key, 'steer the canvas turn');
+    const out = await brainSteeringSource(run, personSteers()).drain({ step: 1 });
+    expect(out.map((s) => s.text)).toEqual(['steer the canvas turn']);
+  });
+});

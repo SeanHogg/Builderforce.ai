@@ -28,7 +28,7 @@ import type { BrainRunPersistence } from './runTypes';
  * Resolves once it is saved (or the save failed, which is said on the trace); never rejects. The journal is keyed by the
  * RUN the words were queued for (`runKey`), which is the chat's own key unless the run is a sub-agent's.
  */
-export async function persistSteer(c: RunCell, chatId: number, persistence: Pick<BrainRunPersistence, 'sendMessages'>, steer: RunSteerMessage, runKey: number = chatId): Promise<void> {
+export async function persistSteer(c: RunCell, chatId: number, persistence: Pick<BrainRunPersistence, 'sendMessages'>, steer: RunSteerMessage, runKey: number | string = chatId): Promise<void> {
   if (!steer.persist) return;
   try {
     const [msg] = await persistence.sendMessages(chatId, [{ role: 'user', content: steer.text, metadata: steerMetadata(steer), ...(steer.eventKey ? { eventKey: steer.eventKey } : {}) }]);
