@@ -1,3 +1,32 @@
+## ✅ RESOLVED 2026-12-08: Growth Workforce F1–F9 (agent kits, agent-team tools, workforce room)
+
+Source: operator report 2026-12-08. `/help starter-kit` did not list the `<kit>` values, and asking the AI to create an agent team did not create agents in the container. The full record is in [WORKFORCE-ASSESSMENT-2026-12-07 §7](./docs/roadmap/WORKFORCE-ASSESSMENT-2026-12-07.md#7-reported-issues-and-completion-status-2026-12-08). Status: 18 of 18 items coded, reviewed and verified.
+
+**Kits and agent-team tools**
+- **F1:** a focused `/help <command>` lists every argument's and flag's values (brain-ui `CommandChoices`).
+- **F2:** agent teams are standalone kits (`/starter-kit growth-workforce`, `/starter-kit agents`), listed first.
+- **F3:** the web picker has an agent group. `canvas_create_build` takes `extras`, and the API accepts `kit:<id>+<extra>`.
+- **F4:** one `applyAgentTeam` in ide-templates. With no manifest it starts from app-detect's `detectManifest`. It backs `workspace_add_agent_team` (VSIX) and `canvas_add_agent_team` (web), and the system prompts route "agent team" requests to them.
+- **F6:** a repeat install is idempotent and reports "already installed", and a partial write can be retried.
+
+**Workforce runtime**
+- **F5:** workforce runs drive the 3D room stations in the web Studio, and the room's steer and cancel controls reach the workforce.
+- **F7:** grants are reviewed before activation. A stop, checkpoint or start before Accept never touches the durable store, and a failed activation is shown.
+
+**F8: pricing, Hacker News, bundle and plurals**
+- **Pricing:** a turn is priced once for the ledger and the meter. An unknown price is charged at the dearest allowed model, using its top price tier, and the budget stop is flagged as an estimate. The never-produced "local turn is free" marker is removed.
+- **Live Hacker News** goes through WebContainers 2026.11.55 `HostRelay.fetchSource` and `POST /__bf/source`, with one shared `./source-guard`: https only, exact hosts, `Accept` as the only header, 2 MB, 10 s, no redirects, and a pre-aborted signal is honoured.
+- **Bundle:** the browser bundle no longer includes the MCP SDK or zod.
+- **Plurals:** labels use `Intl.PluralRules`, and the editor's locale is passed into Agent World.
+
+**F9: keyboard, scope and history recovery**
+- Keyboard navigation and reduced motion are supported.
+- Events are stamped with `workforceId` and `sessionId`.
+- One DOM-free stream tracker (`@builderforce/agent-world/stream`) re-folds history on a seq gap or on `onRestore`. It recovers skipped events once the history catches up and drops holes the history can no longer fill.
+- The run tails are capped at 256 and keep the latest state-bearing and tool-naming events.
+
+**Process:** two Opus reviews and four Sonnet re-reviews, each followed by a fix round. Verification fixed a grant-panel focus bug, where `render()` restored the focus taken before Accept.
+
 ## ✅ RESOLVED 2026-12-08: PRD 51, One Brain host (VSIX and Canvas/Studio call the same functions), and DEFER-G016
 
 Source: the VSIX "Couldn't reach BuilderForce / policy gates unavailable / workspace parked" chain (chat #177029) and the Canvas/Studio divergence (session `57b74926`). Operator rule: "both surfaces should call the same shared algorithm/code/functions". Decisions D1–D5 were taken 2026-12-08 and are recorded below.

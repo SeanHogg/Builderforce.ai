@@ -9,7 +9,7 @@ const fmt = (n: number) => `#${n}`;
 const descriptor = usageModelDescriptor(t, fmt);
 const text = (node: React.ReactNode) => renderToStaticMarkup(<>{node}</>).replace(/<[^>]*>/g, '');
 const row = (over: Partial<ModelRow> = {}): ModelRow => ({
-  vendor: 'openai', model: 'm', requests: 10, retries: 1, streamed_requests: 2, prompt_tokens: 3, completion_tokens: 4, total_tokens: 7, ...over,
+  vendor: 'openrouter', model: 'm', requests: 10, retries: 1, streamed_requests: 2, prompt_tokens: 3, completion_tokens: 4, total_tokens: 7, ...over,
 } as ModelRow);
 
 describe('usageModelDescriptor', () => {
@@ -35,11 +35,11 @@ describe('usageModelDescriptor', () => {
 
   it('regression: cells render the same values the old <td>s did', () => {
     const r = row();
-    expect(descriptor.columns.map((c) => text(c.cell(r)))).toEqual(['openai', 'm', '#10', '#1', '#2', '#3', '#4', '#7']);
+    expect(descriptor.columns.map((c) => text(c.cell(r)))).toEqual(['openrouter', 'm', '#10', '#1', '#2', '#3', '#4', '#7']);
   });
 
   it('search matches model and vendor', () => {
-    expect(modelSearchText(row({ model: 'gpt-x', vendor: 'openai' }))).toBe('gpt-x openai');
+    expect(modelSearchText(row({ model: 'gpt-x', vendor: 'openrouter' }))).toBe('gpt-x openrouter');
   });
 
   it('orders vendor A-Z, then requests descending', () => {

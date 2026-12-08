@@ -72,7 +72,8 @@ describe("a recovered checkpoint reaches the world", () => {
     prior.emit({ type: "workforce.stopped", reason: "stopped" });
 
     const log = createEventLog({ scope: { workforceId: "wf-1" } });
-    const store = createWorldStore(log, ORG, { workforceId: "wf-1" });
+    // A source with no `onRestore` (a remote relay's): the restore tells no one, so the gap in the numbering is the only cue.
+    const store = createWorldStore({ history: () => log.history(), subscribe: (listener) => log.subscribe(listener) }, ORG, { workforceId: "wf-1" });
     log.restore(prior.history() as readonly WorkforceEvent[]);
     expect(store.get().seq).toBe(0);
     log.emit({ type: "runtime.recovered", runs: 1, redispatched: [] });
@@ -80,6 +81,17 @@ describe("a recovered checkpoint reaches the world", () => {
     expect(store.get().feed.map((event) => event.type)).toEqual(["workforce.started", "task.assigned", "run.settled", "workforce.stopped", "runtime.recovered"]);
     expect(store.get().agents[0]).toMatchObject({ runs: 1, output: "done" });
     expect(initialWorld(ORG).seq).toBe(0);
+  });
+
+  it("regression: a source that announces its restore is folded in at once, with no later event needed", () => {
+    const prior = createEventLog({ scope: { workforceId: "wf-1" } });
+    prior.emit({ type: "workforce.started", name: "growth", autonomy: "supervised", agents: ["executive"] });
+    prior.emit({ type: "workforce.stopped", reason: "stopped" });
+    const log = createEventLog({ scope: { workforceId: "wf-1" } });
+    const store = createWorldStore(log, ORG, { workforceId: "wf-1" });
+    log.restore(prior.history() as readonly WorkforceEvent[]);
+    expect(store.get().seq).toBe(2);
+    expect(store.get().feed.map((event) => event.type)).toEqual(["workforce.started", "workforce.stopped"]);
   });
 
   const MANIFEST = {

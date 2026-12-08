@@ -526,74 +526,10 @@ async function storeTokenizerFiles(repo, signal) {
   return bytes;
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/shared/hardwareProbe.js
-var SIMD_PROBE = new Uint8Array([
-  0,
-  97,
-  115,
-  109,
-  1,
-  0,
-  0,
-  0,
-  1,
-  4,
-  1,
-  96,
-  0,
-  0,
-  3,
-  2,
-  1,
-  0,
-  10,
-  9,
-  1,
-  7,
-  0,
-  65,
-  0,
-  253,
-  15,
-  26,
-  11
-]);
-var GIB2 = 1024 * 1024 * 1024;
-function probeDeviceMemoryBytes() {
-  const deviceMemory = globalThis.navigator?.deviceMemory;
-  return typeof deviceMemory === "number" && deviceMemory > 0 ? deviceMemory * GIB2 : void 0;
-}
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/manager.js
+import { probeRamBytes } from "@seanhogg/builderforce-memory-engine/device";
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/estimates.js
-var DEFAULT_THROUGHPUT = {
-  // A RAM hit is not a reload; callers should not ask. Kept non-zero for safety.
-  ram: 1e6,
-  // VRAM copy over the optional GPU path. Hint only.
-  vram: 2e5,
-  // IndexedDB read on a typical laptop-class disk.
-  storage: 5e4,
-  // Re-download. Slow, and the reason cost-aware keeps hot weights.
-  network: 2e3
-};
-function estimateReloadCostMs(input) {
-  const bytes = Number.isFinite(input.bytes) && input.bytes > 0 ? input.bytes : 0;
-  const throughput = input.bytesPerMs && input.bytesPerMs > 0 ? input.bytesPerMs : DEFAULT_THROUGHPUT[input.from];
-  return bytes / throughput;
-}
-
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/shared/clock.js
-function now() {
-  const g = globalThis;
-  return g.performance?.now?.() ?? Date.now();
-}
-
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/envProbe.js
-var DEFAULT_RAM_BYTES = 4 * 1024 * 1024 * 1024;
-function probeRamBytes() {
-  return probeDeviceMemoryBytes() ?? DEFAULT_RAM_BYTES;
-}
-
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/eviction.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/eviction.js
 function byNumber(pick, direction2) {
   const sign = direction2 === "asc" ? 1 : -1;
   return (a, b) => {
@@ -622,7 +558,7 @@ function clamp01(value) {
   return Math.min(1, Math.max(0, value));
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/pressure.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/pressure.js
 function detectPressure(input) {
   const budget = input.byteBudget > 0 ? input.byteBudget : 1;
   const used = Math.max(0, input.usedBytes);
@@ -678,7 +614,7 @@ function clamp012(value) {
   return Math.min(1, Math.max(0, value));
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/spillTier.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/spillTier.js
 function resolveStorageBudget(configured2, storageQuotaBytes, byteBudget) {
   if (configured2 === 0)
     return 0;
@@ -785,7 +721,7 @@ function createSpillTier(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/victims.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/victims.js
 function quotaApplies(quota, entry) {
   if (quota.group !== entry.group)
     return false;
@@ -842,7 +778,7 @@ function selectVictims(query) {
   return void 0;
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/workspace.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/workspace.js
 function createWorkspaceController(options) {
   const { bounds, byteBudget } = options;
   const active = bounds.maxBytes > 0 || bounds.minBytes > 0;
@@ -886,7 +822,7 @@ function createWorkspaceController(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/manager.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/manager.js
 var DEFAULT_PRESSURE = 0.85;
 var DEFAULT_WATERMARK = 0.7;
 var DEFAULT_EVENT_LIMIT = 256;
@@ -1191,7 +1127,289 @@ function snapshot(entry) {
   return { ...entry };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/admission.js
+// node_modules/.pnpm/@seanhogg+builderforce-loca_816d09148830ef677f2a2fbd8ba5221c/node_modules/@seanhogg/builderforce-local-inference/dist/chunk-UQPZVNX6.mjs
+var BROWSER_ENGINE_BASE_URL2 = "http://browser.local";
+var BFI_ENGINE_BASE_URL2 = "http://bfi.local";
+var WEBLLM_ENGINE_BASE_URL2 = "http://webllm.local";
+var KIMI_CODE_CATALOG_ALIASES2 = {
+  "k2": "moonshotai/kimi-k2",
+  "kimi-k2": "moonshotai/kimi-k2",
+  "kimi-k2-0905": "moonshotai/kimi-k2-0905",
+  "kimi-k2-thinking": "moonshotai/kimi-k2-thinking",
+  "k2.5": "moonshotai/kimi-k2.5",
+  "kimi-k2.5": "moonshotai/kimi-k2.5",
+  "k2.6": "moonshotai/kimi-k2.6",
+  "kimi-k2.6": "moonshotai/kimi-k2.6",
+  "kimi-k2.7-code": "moonshotai/kimi-k2.7-code",
+  "k3": "moonshotai/kimi-k3",
+  "kimi-k3": "moonshotai/kimi-k3",
+  "kimi-k3.1-pro": "moonshotai/kimi-k3.1-pro",
+  // The book prices Kimi's moving alias under its own `~` id; there is no plain `moonshotai/kimi-latest`.
+  "kimi-latest": "~moonshotai/kimi-latest"
+};
+var RUNTIME_DATA2 = [
+  { id: "bfi-serve", automaticRank: 30, label: "Synapse", onDevice: true, catalog: "probe", tools: "all", reach: "http", ownedBy: "bfi", serverStamped: true },
+  {
+    id: "ollama",
+    automaticRank: 50,
+    label: "Ollama",
+    onDevice: true,
+    defaultBaseUrl: "http://127.0.0.1:11434",
+    catalog: "probe",
+    tools: "probe",
+    reach: "http"
+  },
+  {
+    id: "freetoken",
+    automaticRank: 60,
+    label: "FreeToken",
+    onDevice: true,
+    defaultBaseUrl: "http://127.0.0.1:1919",
+    catalog: "probe",
+    tools: "unknown",
+    reach: "http"
+  },
+  {
+    id: "bfi",
+    automaticRank: 20,
+    label: "Builderforce engine",
+    onDevice: true,
+    defaultBaseUrl: BFI_ENGINE_BASE_URL2,
+    catalog: "declared",
+    tools: "all",
+    reach: "page",
+    fallbackReach: "host",
+    serverStamped: true
+  },
+  {
+    id: "webllm",
+    automaticRank: 10,
+    label: "WebLLM",
+    onDevice: true,
+    defaultBaseUrl: WEBLLM_ENGINE_BASE_URL2,
+    catalog: "declared",
+    tools: "unknown",
+    reach: "page",
+    serverStamped: true
+  },
+  {
+    id: "browser",
+    automaticRank: 40,
+    // PRD 42 · A1 — generic; the probe row carries the vendor's label ("Gemini Nano",
+    // "Phi-4-mini"), so the picker shows "Gemini Nano (Chrome)" / "Phi-4-mini (Edge)".
+    label: "Built-in model",
+    labelFromProbe: true,
+    onDevice: true,
+    defaultBaseUrl: BROWSER_ENGINE_BASE_URL2,
+    catalog: "declared",
+    tools: "unknown",
+    reach: "page",
+    serverStamped: true
+  },
+  { id: "kimi-code", automaticRank: Number.POSITIVE_INFINITY, label: "Kimi Code", onDevice: false, catalog: "declared", tools: "all", reach: "http", gatewayVendor: "kimi-code", catalogAliases: KIMI_CODE_CATALOG_ALIASES2, providerSampling: true, accountProvider: "kimi" }
+];
+var LOCAL_RUNTIMES2 = RUNTIME_DATA2;
+var HTTP_LOCAL_RUNTIMES2 = LOCAL_RUNTIMES2.filter((r) => r.reach === "http");
+var LOCAL_RUNTIME_IDS2 = LOCAL_RUNTIMES2.map((r) => r.id);
+var ON_DEVICE_RUNTIME_IDS2 = LOCAL_RUNTIMES2.filter((r) => r.onDevice).map(
+  (r) => r.id
+);
+var SERVER_STAMPED_RUNTIME_IDS2 = LOCAL_RUNTIMES2.filter((r) => r.serverStamped).map(
+  (r) => r.id
+);
+var HOST_FALLBACK_RUNTIMES2 = LOCAL_RUNTIMES2.filter((r) => r.fallbackReach === "host");
+var LOCAL_MODEL_PREFIX2 = "local/";
+function formatLocalModelRef2(runtime, model) {
+  return `${LOCAL_MODEL_PREFIX2}${runtime}/${model}`;
+}
+var WEBLLM_CATALOG2 = [
+  { modelId: "snowflake-arctic-embed-s-q0f32-MLC-b4", label: "Snowflake Arctic Embed S \xB7 B4", family: "snowflake-arctic-embed", params: 33e6, bytes: 132e6, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 250305577, f16: false, uses: ["embedding"], recommended: true },
+  { modelId: "SmolLM2-135M-Instruct-q0f16-MLC", label: "SmolLM2 135M Instruct", family: "smollm2", params: 135e6, bytes: 27e7, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 377162301, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "SmolLM2-360M-Instruct-q4f16_1-MLC", label: "SmolLM2 360M Instruct", family: "smollm2", params: 36e7, bytes: 2025e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 394327491, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "snowflake-arctic-embed-m-q0f32-MLC-b4", label: "Snowflake Arctic Embed M \xB7 B4", family: "snowflake-arctic-embed", params: 109e6, bytes: 436e6, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 565601894, f16: false, uses: ["embedding"], recommended: true },
+  { modelId: "TinyLlama-1.1B-Chat-v0.4-q4f16_1-MLC-1k", label: "TinyLlama 1.1B Chat v0.4 \xB7 1K", family: "tinyllama", params: 11e8, bytes: 61875e4, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 708040458, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "TinyLlama-1.1B-Chat-v1.0-q4f16_1-MLC-1k", label: "TinyLlama 1.1B Chat v1.0 \xB7 1K", family: "tinyllama", params: 11e8, bytes: 61875e4, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 708040458, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "TinyLlama-1.1B-Chat-v0.4-q4f16_1-MLC", label: "TinyLlama 1.1B Chat v0.4", family: "tinyllama", params: 11e8, bytes: 61875e4, contextTokens: 2048, tools: false, lowResource: true, vramBytes: 731109130, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "TinyLlama-1.1B-Chat-v1.0-q4f16_1-MLC", label: "TinyLlama 1.1B Chat v1.0", family: "tinyllama", params: 11e8, bytes: 61875e4, contextTokens: 2048, tools: false, lowResource: true, vramBytes: 731109130, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "gemma3-1b-it-q4f16_1-MLC", label: "Gemma3 1B IT", family: "gemma3", params: 1e9, bytes: 5625e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 745610936, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-3.2-1B-Instruct-q4f16_1-MLC", label: "Llama 3.2 1B Instruct", family: "llama-3.2", params: 1e9, bytes: 5625e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 921740247, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "Qwen2-0.5B-Instruct-q4f16_1-MLC", label: "Qwen2 0.5B Instruct", family: "qwen2", params: 5e8, bytes: 28125e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 990505861, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC", label: "Qwen2.5 0.5B Instruct", family: "qwen2.5", params: 5e8, bytes: 28125e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 990505861, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC", label: "Qwen2.5 Coder 0.5B Instruct", family: "qwen2.5-coder", params: 5e8, bytes: 28125e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 990505861, f16: true, uses: ["coding"], recommended: false },
+  { modelId: "snowflake-arctic-embed-s-q0f32-MLC-b32", label: "Snowflake Arctic Embed S \xB7 B32", family: "snowflake-arctic-embed", params: 33e6, bytes: 132e6, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1072504504, f16: false, uses: ["embedding"], recommended: false },
+  { modelId: "phi-1_5-q4f16_1-MLC", label: "Phi 1.5", family: "phi-1_5", params: 142e7, bytes: 79875e4, contextTokens: 2048, tools: false, lowResource: true, vramBytes: 1268871332, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "phi-1_5-q4f16_1-MLC-1k", label: "Phi 1.5 \xB7 1K", family: "phi-1_5", params: 142e7, bytes: 79875e4, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 1268871332, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen3-0.6B-q4f16_1-MLC", label: "Qwen3 0.6B", family: "qwen3", params: 6e8, bytes: 3375e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1471508644, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "snowflake-arctic-embed-m-q0f32-MLC-b32", label: "Snowflake Arctic Embed M \xB7 B32", family: "snowflake-arctic-embed", params: 109e6, bytes: 436e6, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1475881206, f16: false, uses: ["embedding"], recommended: false },
+  { modelId: "gemma-2b-it-q4f16_1-MLC", label: "Gemma 2B IT", family: "gemma", params: 2e9, bytes: 1125e6, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 1548243436, f16: true, bufferBytes: 262144e3, uses: ["chat"], recommended: false },
+  { modelId: "gemma-2b-it-q4f16_1-MLC-1k", label: "Gemma 2B IT \xB7 1K", family: "gemma", params: 2e9, bytes: 1125e6, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 1548243436, f16: true, bufferBytes: 262144e3, uses: ["chat"], recommended: false },
+  { modelId: "stablelm-2-zephyr-1_6b-q4f16_1-MLC-1k", label: "StableLM 2 Zephyr 1.6B \xB7 1K", family: "stablelm-2-zephyr", params: 16e8, bytes: 9e8, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 1585090396, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "gemma-2-2b-it-q4f16_1-MLC-1k", label: "Gemma 2 2B IT \xB7 1K", family: "gemma-2", params: 2e9, bytes: 1125e6, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 1660210381, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen3.5-0.8B-q4f16_1-MLC", label: "Qwen3.5 0.8B", family: "qwen3.5", params: 8e8, bytes: 45e7, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1708644106, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2-1.5B-Instruct-q4f16_1-MLC", label: "Qwen2 1.5B Instruct", family: "qwen2", params: 15e8, bytes: 84375e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1708916736, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2-Math-1.5B-Instruct-q4f16_1-MLC", label: "Qwen2 Math 1.5B Instruct", family: "qwen2-math", params: 15e8, bytes: 84375e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1708916736, f16: true, uses: ["math"], recommended: false },
+  { modelId: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", label: "Qwen2.5 1.5B Instruct", family: "qwen2.5", params: 15e8, bytes: 84375e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1708916736, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC", label: "Qwen2.5 Coder 1.5B Instruct", family: "qwen2.5-coder", params: 15e8, bytes: 84375e4, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 1708916736, f16: true, uses: ["coding"], recommended: true },
+  { modelId: "Qwen2.5-Math-1.5B-Instruct-q4f16_1-MLC", label: "Qwen2.5 Math 1.5B Instruct", family: "qwen2.5-math", params: 15e8, bytes: 84375e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1708916736, f16: true, uses: ["math"], recommended: true },
+  { modelId: "SmolLM2-1.7B-Instruct-q4f16_1-MLC", label: "SmolLM2 1.7B Instruct", family: "smollm2", params: 17e8, bytes: 95625e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1860373053, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "OLMo-2-0425-1B-Instruct-q4f16_1-MLC", label: "OLMo 2 0425 1B Instruct", family: "olmo-2-0425", params: 1e9, bytes: 5625e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1863057408, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "gemma-2-2b-it-q4f16_1-MLC", label: "Gemma 2 2B IT", family: "gemma-2", params: 2e9, bytes: 1125e6, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 1987366093, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "gemma-2-2b-jpn-it-q4f16_1-MLC", label: "Gemma 2 2B JPN IT", family: "gemma-2", params: 2e9, bytes: 1125e6, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1987366093, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen3-1.7B-q4f16_1-MLC", label: "Qwen3 1.7B", family: "qwen3", params: 17e8, bytes: 984156278, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 2135592796, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "RedPajama-INCITE-Chat-3B-v1-q4f16_1-MLC-1k", label: "RedPajama INCITE Chat 3B v1 \xB7 1K", family: "redpajama-incite-chat", params: 3e9, bytes: 16875e5, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 2140237988, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "stablelm-2-zephyr-1_6b-q4f16_1-MLC", label: "StableLM 2 Zephyr 1.6B", family: "stablelm-2-zephyr", params: 16e8, bytes: 9e8, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 2189070172, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "phi-2-q4f16_1-MLC-1k", label: "Phi 2 \xB7 1K", family: "phi-2", params: 278e7, bytes: 156375e4, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 2235532575, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen3.5-2B-q4f16_1-MLC", label: "Qwen3.5 2B", family: "qwen3.5", params: 2e9, bytes: 1125e6, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 2354514493, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Hermes-3-Llama-3.2-3B-q4f16_1-MLC", label: "Hermes 3 Llama 3.2 3B", family: "hermes-3-llama-3.2", params: 3e9, bytes: 16875e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 2373651005, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-3.2-3B-Instruct-q4f16_1-MLC", label: "Llama 3.2 3B Instruct", family: "llama-3.2", params: 321e7, bytes: 1816811105, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 2373651005, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "Qwen2.5-3B-Instruct-q4f16_1-MLC", label: "Qwen2.5 3B Instruct", family: "qwen2.5", params: 3e9, bytes: 16875e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 2626431222, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC", label: "Qwen2.5 Coder 3B Instruct", family: "qwen2.5-coder", params: 3e9, bytes: 16875e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 2626431222, f16: true, uses: ["coding"], recommended: true },
+  { modelId: "Phi-3-mini-4k-instruct-q4f16_1-MLC-1k", label: "Phi 3 Mini 4k Instruct \xB7 1K", family: "phi-3-mini-4k", params: 382e7, bytes: 214875e4, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 2642484920, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Phi-3.5-mini-instruct-q4f16_1-MLC-1k", label: "Phi 3.5 Mini Instruct \xB7 1K", family: "phi-3.5-mini", params: 382e7, bytes: 214875e4, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 2642484920, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Ministral-3-3B-Base-2512-q4f16_1-MLC", label: "Ministral 3 3B Base 2512", family: "ministral-3", params: 3e9, bytes: 16875e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 3002796605, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Ministral-3-3B-Instruct-2512-BF16-q4f16_1-MLC", label: "Ministral 3 3B Instruct 2512 BF16", family: "ministral-3", params: 3e9, bytes: 16875e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 3002796605, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Ministral-3-3B-Reasoning-2512-q4f16_1-MLC", label: "Ministral 3 3B Reasoning 2512", family: "ministral-3", params: 3e9, bytes: 16875e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 3002796605, f16: true, uses: ["reasoning"], recommended: true },
+  { modelId: "RedPajama-INCITE-Chat-3B-v1-q4f16_1-MLC", label: "RedPajama INCITE Chat 3B v1", family: "redpajama-incite-chat", params: 3e9, bytes: 16875e5, contextTokens: 2048, tools: false, lowResource: false, vramBytes: 3116462244, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "phi-2-q4f16_1-MLC", label: "Phi 2", family: "phi-2", params: 278e7, bytes: 156375e4, contextTokens: 2048, tools: false, lowResource: false, vramBytes: 3202319647, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen3-4B-q4f16_1-MLC", label: "Qwen3 4B", family: "qwen3", params: 4e9, bytes: 2279167154, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 3598282916, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "Phi-4-mini-instruct-q4f16_1-MLC", label: "Phi 4 Mini Instruct", family: "phi-4-mini", params: 384e7, bytes: 216e7, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 3604563886, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Phi-3-mini-4k-instruct-q4f16_1-MLC", label: "Phi 3 Mini 4k Instruct", family: "phi-3-mini-4k", params: 382e7, bytes: 214875e4, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 3850444472, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Phi-3.5-mini-instruct-q4f16_1-MLC", label: "Phi 3.5 Mini Instruct", family: "phi-3.5-mini", params: 382e7, bytes: 214875e4, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 3850444472, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "Qwen3.5-4B-q4f16_1-MLC", label: "Qwen3.5 4B", family: "qwen3.5", params: 4e9, bytes: 225e7, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 4055703224, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Phi-3.5-vision-instruct-q4f16_1-MLC", label: "Phi 3.5 Vision Instruct", family: "phi-3.5-vision", params: 415e7, bytes: 2334375e3, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 4144161096, f16: true, uses: ["vision"], recommended: false },
+  { modelId: "Hermes-2-Pro-Mistral-7B-q4f16_1-MLC", label: "Hermes 2 Pro Mistral 7B", family: "hermes-2-pro-mistral", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: true, lowResource: false, vramBytes: 4229200609, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "Mistral-7B-Instruct-v0.2-q4f16_1-MLC", label: "Mistral 7B Instruct v0.2", family: "mistral", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 4795546993, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Mistral-7B-Instruct-v0.3-q4f16_1-MLC", label: "Mistral 7B Instruct v0.3", family: "mistral", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 4795546993, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "NeuralHermes-2.5-Mistral-7B-q4f16_1-MLC", label: "NeuralHermes 2.5 Mistral 7B", family: "neuralhermes-2.5-mistral", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 4795546993, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "OpenHermes-2.5-Mistral-7B-q4f16_1-MLC", label: "OpenHermes 2.5 Mistral 7B", family: "openhermes-2.5-mistral", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 4795546993, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "WizardMath-7B-V1.1-q4f16_1-MLC", label: "WizardMath 7B V1.1", family: "wizardmath", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 4795546993, f16: true, uses: ["math"], recommended: false },
+  { modelId: "Llama-3-8B-Instruct-q4f16_1-MLC-1k", label: "Llama 3 8B Instruct \xB7 1K", family: "llama-3", params: 8e9, bytes: 45e8, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 4821708964, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-3.1-8B-Instruct-q4f16_1-MLC-1k", label: "Llama 3.1 8B Instruct \xB7 1K", family: "llama-3.1", params: 8e9, bytes: 45e8, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 4821708964, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-2-7b-chat-hf-q4f16_1-MLC-1k", label: "Llama 2 7B Chat HF \xB7 1K", family: "llama-2", params: 7e9, bytes: 39375e5, contextTokens: 1024, tools: false, lowResource: false, vramBytes: 4842869228, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Hermes-3-Llama-3.1-8B-q4f16_1-MLC", label: "Hermes 3 Llama 3.1 8B", family: "hermes-3-llama-3.1", params: 803e7, bytes: 4526847881, contextTokens: 4096, tools: true, lowResource: false, vramBytes: 5112992891, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "Hermes-2-Pro-Llama-3-8B-q4f16_1-MLC", label: "Hermes 2 Pro Llama 3 8B", family: "hermes-2-pro-llama-3", params: 8e9, bytes: 45e8, contextTokens: 4096, tools: true, lowResource: false, vramBytes: 5217850491, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Hermes-2-Theta-Llama-3-8B-q4f16_1-MLC", label: "Hermes 2 Theta Llama 3 8B", family: "hermes-2-theta-llama-3", params: 8e9, bytes: 45e8, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5217850491, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "DeepSeek-R1-Distill-Llama-8B-q4f16_1-MLC", label: "DeepSeek R1 Distill Llama 8B", family: "deepseek-r1-distill-llama", params: 8e9, bytes: 45e8, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5243928576, f16: true, uses: ["reasoning"], recommended: false },
+  { modelId: "Llama-3-8B-Instruct-q4f16_1-MLC", label: "Llama 3 8B Instruct", family: "llama-3", params: 8e9, bytes: 45e8, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5243928576, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-3.1-8B-Instruct-q4f16_1-MLC", label: "Llama 3.1 8B Instruct", family: "llama-3.1", params: 8e9, bytes: 45e8, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5243928576, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC", label: "DeepSeek R1 Distill Qwen 7B", family: "deepseek-r1-distill-qwen", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5354731602, f16: true, uses: ["reasoning"], recommended: true },
+  { modelId: "Qwen2-7B-Instruct-q4f16_1-MLC", label: "Qwen2 7B Instruct", family: "qwen2", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5354731602, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2-Math-7B-Instruct-q4f16_1-MLC", label: "Qwen2 Math 7B Instruct", family: "qwen2-math", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5354731602, f16: true, uses: ["math"], recommended: false },
+  { modelId: "Qwen2.5-7B-Instruct-q4f16_1-MLC", label: "Qwen2.5 7B Instruct", family: "qwen2.5", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5354731602, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC", label: "Qwen2.5 Coder 7B Instruct", family: "qwen2.5-coder", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5354731602, f16: true, uses: ["coding"], recommended: true },
+  { modelId: "Qwen3-8B-q4f16_1-MLC", label: "Qwen3 8B", family: "qwen3", params: 8e9, bytes: 45e8, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5972458209, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "gemma-2-9b-it-q4f16_1-MLC", label: "Gemma 2 9B IT", family: "gemma-2", params: 9e9, bytes: 50625e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 6733965558, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen3.5-9B-q4f16_1-MLC", label: "Qwen3.5 9B", family: "qwen3.5", params: 9e9, bytes: 50625e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 6745499894, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "OLMo-2-1124-7B-Instruct-q4f16_1-MLC", label: "OLMo 2 1124 7B Instruct", family: "olmo-2-1124", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 6793734390, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-2-7b-chat-hf-q4f16_1-MLC", label: "Llama 2 7B Chat HF", family: "llama-2", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 7076860396, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-2-13b-chat-hf-q4f16_1-MLC", label: "Llama 2 13B Chat HF", family: "llama-2", params: 13e9, bytes: 73125e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 12387971236, f16: true, uses: ["chat"], recommended: false }
+];
+var MIB2 = 1024 * 1024;
+var WEBGPU_DEFAULT_BINDING_BYTES2 = 128 * MIB2;
+var WEBLLM_FULL_BINDING_BYTES2 = 1024 * MIB2;
+var GIB2 = 1024 * MIB2;
+function bonsai2(size, params, bytes, contextTokens, layers, cpuMinMemory) {
+  const model = `bonsai-${size.toLowerCase()}-q1_0`;
+  return {
+    ref: formatLocalModelRef2("bfi", model),
+    format: "gguf",
+    runtime: "bfi",
+    model,
+    label: `Bonsai ${size} (1-bit)`,
+    family: "bonsai",
+    params,
+    bytes,
+    contextTokens,
+    kv: { layers, kvHeads: 8, headDim: 128 },
+    tools: true,
+    uses: ["chat"],
+    recommended: true,
+    source: { kind: "hf-file", repo: `prism-ml/Bonsai-${size}-gguf`, file: `Bonsai-${size}-Q1_0.gguf` },
+    requires: { minBufferBytes: WEBGPU_DEFAULT_BINDING_BYTES2, cpu: { minDeviceMemoryBytes: cpuMinMemory } }
+  };
+}
+var ONNX_BONSAI2 = [
+  { size: "1.7B", params: 17e8, bytes: 9e8, file: "Bonsai-1.7B-q4-ONNX" },
+  { size: "4B", params: 4e9, bytes: 22e8, file: "Bonsai-4B-q4f16-ONNX" },
+  { size: "8B", params: 819e7, bytes: 44e8, file: "Bonsai-8B-q4f16-ONNX" }
+];
+function onnxBonsai2(row) {
+  const model = row.file;
+  return {
+    ref: formatLocalModelRef2("webllm", model),
+    format: "onnx",
+    runtime: "webllm",
+    model,
+    label: `Bonsai ${row.size} (ONNX q4)`,
+    family: "bonsai",
+    params: row.params,
+    bytes: row.bytes,
+    contextTokens: 32768,
+    tools: false,
+    uses: ["chat"],
+    recommended: false,
+    source: { kind: "hf-file", repo: "prism-ml/Bonsai-ONNX", file: row.file },
+    requires: { minBufferBytes: WEBGPU_DEFAULT_BINDING_BYTES2 }
+  };
+}
+var ONNX_BONSAI_CATALOG2 = ONNX_BONSAI2.map(onnxBonsai2);
+function webllm2(entry) {
+  const binding = entry.lowResource ? WEBGPU_DEFAULT_BINDING_BYTES2 : WEBLLM_FULL_BINDING_BYTES2;
+  return {
+    ref: formatLocalModelRef2("webllm", entry.modelId),
+    runtime: "webllm",
+    model: entry.modelId,
+    label: entry.label,
+    family: entry.family,
+    params: entry.params,
+    bytes: entry.bytes,
+    contextTokens: entry.contextTokens,
+    tools: entry.tools,
+    uses: entry.uses,
+    recommended: entry.recommended,
+    source: { kind: "webllm", modelId: entry.modelId },
+    requires: {
+      ...entry.f16 ? { f16: true } : {},
+      minBufferBytes: Math.max(binding, entry.bufferBytes ?? 0),
+      vramBytes: entry.vramBytes
+    }
+  };
+}
+var LOCAL_MODEL_CATALOG2 = [
+  // CPU floors: the device RAM a row needs to run without a GPU. An unreported RAM reads
+  // as 2 GiB on a phone or tablet (Rust `kv_plan`), so there only 1.7B is offered, and as
+  // 8 GiB on a desktop (`assumedDeviceMemoryBytes`); 4B needs 4 GiB, 8B 8 GiB — and every
+  // row must also fit `cpuMemoryCeiling` (half the RAM, wasm32's cap).
+  bonsai2("1.7B", 17e8, 248302272, 32768, 28, 2 * GIB2),
+  bonsai2("4B", 4e9, 572270624, 32768, 36, 4 * GIB2),
+  bonsai2("8B", 819e7, 1158654496, 65536, 36, 8 * GIB2),
+  ...WEBLLM_CATALOG2.map(webllm2)
+];
+
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/residency/estimates.js
+var DEFAULT_THROUGHPUT = {
+  // A RAM hit is not a reload; callers should not ask. Kept non-zero for safety.
+  ram: 1e6,
+  // VRAM copy over the optional GPU path. Hint only.
+  vram: 2e5,
+  // IndexedDB read on a typical laptop-class disk.
+  storage: 5e4,
+  // Re-download. Slow, and the reason cost-aware keeps hot weights.
+  network: 2e3
+};
+function estimateReloadCostMs(input) {
+  const bytes = Number.isFinite(input.bytes) && input.bytes > 0 ? input.bytes : 0;
+  const throughput = input.bytesPerMs && input.bytesPerMs > 0 ? input.bytesPerMs : DEFAULT_THROUGHPUT[input.from];
+  return bytes / throughput;
+}
+
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/shared/clock.js
+function now() {
+  const g = globalThis;
+  return g.performance?.now?.() ?? Date.now();
+}
+
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/admission.js
 function createAdmissionGate(options) {
   const { ledger } = options;
   const counters = ledger.counters;
@@ -1224,7 +1442,7 @@ function createAdmissionGate(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/loadRegistry.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/loadRegistry.js
 function abortErrorOf(signal) {
   const reason = signal.reason;
   if (reason instanceof Error)
@@ -1321,7 +1539,7 @@ function createLoadRegistry(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/predictor.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/predictor.js
 function targetFor(index, id) {
   const known = index.get(id);
   if (known)
@@ -1460,7 +1678,7 @@ function clamp013(value) {
   return Math.min(1, Math.max(0, value));
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/residentStore.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/residentStore.js
 function isUnclaimedPrefetch(entry) {
   return entry.source === "prefetch" && !entry.claimed;
 }
@@ -1535,7 +1753,7 @@ function createResidentStore(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/selfTuner.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/selfTuner.js
 function createSelfTuner(options) {
   const maxTracked = Math.max(1, options.maxTrackedLoads);
   let outstanding = [];
@@ -1599,7 +1817,7 @@ function createSelfTuner(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/stats.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/stats.js
 function createPrefetchLedger(options) {
   const counters = {
     hits: 0,
@@ -1666,7 +1884,7 @@ function createPrefetchLedger(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/targetIndex.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/targetIndex.js
 function createTargetIndex(declared, maxLearned) {
   const index = /* @__PURE__ */ new Map();
   for (const target of declared)
@@ -1691,7 +1909,7 @@ function createTargetIndex(declared, maxLearned) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/prefetcher.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_346b7ef2e7c8fb065ef16bd9adc6cd00/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/prefetcher.js
 var DEFAULT_MAX_CONCURRENT = 2;
 var DEFAULT_MAX_TARGETS_PER_REQUEST = 8;
 var DEFAULT_HISTORY_WINDOW = 32;
@@ -1968,10 +2186,10 @@ function createPrefetcher(config) {
 // src/engine/residency/session-residency.ts
 import { probeRamBytes as probeRamBytes2 } from "@seanhogg/builderforce-memory-engine/device";
 var SESSION_COMPONENTS = ["text_encoder", "unet", "vae_decoder"];
-var MIB2 = 1024 * 1024;
+var MIB3 = 1024 * 1024;
 var RESIDENT_BUDGET_FRACTION = 0.8;
 function residencyBudgetBytes(probed) {
-  const total = probed.approxMemoryMb !== null ? probed.approxMemoryMb * MIB2 : probeRamBytes2();
+  const total = probed.approxMemoryMb !== null ? probed.approxMemoryMb * MIB3 : probeRamBytes2();
   return Math.max(1, Math.floor(total * RESIDENT_BUDGET_FRACTION));
 }
 function sessionResidentId(modelId, component) {
@@ -6261,4 +6479,4 @@ export {
   encodeWav,
   encodeWavBlob
 };
-//# sourceMappingURL=chunk-WZZYIYFG.mjs.map
+//# sourceMappingURL=chunk-4E67VRZF.mjs.map

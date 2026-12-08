@@ -362,8 +362,13 @@ acceptance:
 evidence:
   - 2026-12-07 the versioned growth-workforce kit composes a manifest with five agents. The local Chromium launcher test starts the workforce, exercises approval gates for simulated actions, and recovers on reload with published WebContainers 2026.11.53.
   - Empty-workspace install retry, installer idempotency and the pre-activation grant review still need acceptance evidence.
-  - Reported before F1–F9 on 2026-12-08: the agent kits could not be found. `/help starter-kit` (brain-ui `ActionsPane`, used by both the `/` menu and the `/help` reply) shows only syntax and one example, never `args[].choices` or `flags[].choices`. The agent parts (`agents`, `growth-workforce`) are `--with` extras, not kits, and the web paths (`StarterKitPicker`, `canvas_create_build.kitId`) take no extras at all.
-  - Reported before F1–F9 on 2026-12-08: no model tool could create an agent team. The VSIX agent has no starter-kit or manifest-agents tool, and `runtime.workforce_*` only launch agents a manifest already declares. They are answered only in a web tab that holds the browser run, so the VSIX launcher page never answers them.
+  - 2026-12-08 F1–F9 (moved to DONE.md):
+    - Agent kits can be found: a focused `/help starter-kit` lists every value, agent kits first, and `/starter-kit growth-workforce` works alone.
+    - A model can create an agent team in both hosts, through `workspace_add_agent_team` (VSIX) and `canvas_add_agent_team` (web). Both run one shared `applyAgentTeam`.
+    - Repeat installs are idempotent and report "already installed", and a partial write can be retried.
+    - Grants are reviewed before activation.
+    - Shipped with WebContainers 2026.11.55 and VSIX 2026.11.256.
+    - Still open: acceptance evidence from an empty-workspace install run.
 blocker: null
 ```
 

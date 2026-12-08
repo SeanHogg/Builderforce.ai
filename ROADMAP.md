@@ -42,7 +42,7 @@ WebContainers has implementation evidence for all 20 entries. Three still need d
 
 **Studio local-first assessment (2026-12-01).** Implementation is in place. All 344 focused tests and the local Chromium service-worker check passed. Release acceptance remains open for the authenticated QA suite, prepared-model generation on WebGPU, and a live database outage in an isolated environment (`WC-G007`). [Studio local-first status and acceptance](./docs/specs/make.md#design--studio-local-first)
 
-**Growth Workforce — 0 of 2 related program entries accepted.** `AVR-16` and `AVR-17` are in progress. The launcher proof passed locally on published WebContainers `2026.11.53`. The December 8 assessment records F1–F9 implementation. Installation recovery, grant review and equivalent 3D and keyboard behavior still need acceptance results. [December 7 assessment](./docs/roadmap/WORKFORCE-ASSESSMENT-2026-12-07.md#7-reported-issues-and-completion-status-2026-12-08)
+**Growth Workforce — 0 of 2 related program entries accepted.** `AVR-16` and `AVR-17` are in progress. The launcher proof passed locally on published WebContainers `2026.11.53`. F1–F9 shipped on 2026-12-08 with WebContainers `2026.11.55` and VSIX `2026.11.256`, and are recorded in DONE.md: kit discovery, agent-team tools in both hosts, idempotent install, grant review, the 3D room in the web Studio, pricing, live Hacker News through the host relay, and keyboard and scope. Acceptance runs for installation recovery, grant review, and 3D and keyboard parity are still open. [December 7 assessment](./docs/roadmap/WORKFORCE-ASSESSMENT-2026-12-07.md#7-reported-issues-and-completion-status-2026-12-08)
 
 ## Immediate execution order
 

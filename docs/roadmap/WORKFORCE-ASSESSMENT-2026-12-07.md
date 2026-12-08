@@ -238,7 +238,11 @@ All 12 open items are coded, with tests. Two Opus reviews found 2 blockers, 9 ma
 | F8 plurals | `Intl.PluralRules` labels across agent-world, the five VS Code bundles and the five frontend catalogs; the editor's locale is passed into the world |
 | F9 | keyboard navigation and reduced motion. Events carry `workforceId` and `sessionId`, and each host passes its scope. The wall-clock staleness check is gone, and a sequence gap re-folds the restored history |
 
-**Coding: 18 of 18 items, 100%.** Still to do: the re-review of the fixes, the release of builderforce-webcontainers 2026.11.55 with the client re-pins, one verification pass over the Builderforce.ai packages, and the VS Code release.
+**18 of 18 items done (100%) as of 2026-12-08.**
+- Review: two Opus reviews and four Sonnet re-reviews, each followed by a fix round.
+- Release: builderforce-webcontainers 2026.11.55 is published. The api, VS Code, frontend and studio pins are updated, and the lockfiles refreshed.
+- Verification: one targeted pass over the Builderforce.ai packages, which also fixed a focus bug in the grant panel.
+- Shipped in VSIX 2026.11.256. Recorded in DONE.md.
 
 ## 8. Limitations of this assessment
 

@@ -2,7 +2,7 @@ import * as path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { WORLD_CSS } from "@builderforce/agent-world";
 
-vi.mock("vscode", () => ({ l10n: { t: (message: string) => message } }));
+vi.mock("vscode", () => ({ l10n: { t: (message: string) => message }, env: { language: "en" } }));
 
 import { AGENTS_PLUGIN_FILE, launcherPlugins } from "./launcherPlugins";
 

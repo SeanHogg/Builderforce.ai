@@ -17,7 +17,13 @@ const repoRoot = path.resolve(here, "../..");
 
 export default {
   root: here,
-  resolve: { alias: sourcePackageAliases(repoRoot, { installDir: path.join(repoRoot, "frontend") }) },
+  resolve: {
+    alias: [
+      ...sourcePackageAliases(repoRoot, { installDir: path.join(repoRoot, "frontend") }),
+      // The package installs nothing: the IndexedDB fake, like vitest and jsdom, is the frontend install's copy.
+      { find: /^fake-indexeddb$/, replacement: path.join(repoRoot, "frontend/node_modules/fake-indexeddb/build/esm/index.js") },
+    ],
+  },
   test: {
     include: ["src/**/*.test.ts"],
     testTimeout: 10_000,

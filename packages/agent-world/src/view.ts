@@ -224,13 +224,16 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
 
   // ── Focus after Accept: the review (and the Accept button focus was on) disappears, so focus moves on ─────────
   let wasActivated = activated();
-  function moveFocusAfterAccept(): void {
+  /** True when focus was moved on, so the redraw must not pull it back onto the control it was on before. */
+  function moveFocusAfterAccept(): boolean {
     const now = activated();
     const became = now && !wasActivated;
     wasActivated = now;
-    if (!became) return;
+    if (!became) return false;
     const lost = !doc.activeElement || doc.activeElement === doc.body || (review ? review.element.contains(doc.activeElement) : false);
-    if (lost) (startButton.hidden ? status : startButton).focus();
+    if (!lost) return false;
+    (startButton.hidden ? status : startButton).focus();
+    return true;
   }
 
   // ── One render ─────────────────────────────────────────────────────────────────
@@ -238,7 +241,7 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     pending = false;
     if (destroyed) return;
     const state = options.store.get();
-    const keep = focusKey();
+    let keep = focusKey();
     const counts = worldCounts(state);
 
     title.textContent = state.name ? `${labels.title} · ${state.name}` : labels.title;
@@ -251,7 +254,7 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     startButton.hidden = !activated() || !state.running || state.agents.some((entry) => entry.runs > 0);
     assignForm.hidden = !activated();
     review?.update();
-    moveFocusAfterAccept();
+    if (moveFocusAfterAccept()) keep = null;
     announce(state);
 
     replace(notices, [
