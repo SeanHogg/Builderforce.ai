@@ -19,7 +19,7 @@ vi.mock('../tenant/tenantPlanSnapshot', () => ({
   loadTenantPlanRow: (...a: unknown[]) => h.planRow(...a),
   effectivePlanOf: (row: { plan?: string } | null) => row?.plan ?? 'free',
 }));
-vi.mock('../llm/tenantTokenAvailability', () => ({ tenantHasSuperadminMember: (...a: unknown[]) => h.superadmin(...a) }));
+vi.mock('../llm/tenantTokenAvailability', () => ({ tenantHasLimitsExemptMember: (...a: unknown[]) => h.superadmin(...a) }));
 vi.mock('../llm/callPricing', () => ({ pricingOfCall: (...a: unknown[]) => h.pricing(...a) }));
 vi.mock('../observability/caughtErrorReporter', () => ({
   reportCaughtError: (error: unknown, ctx: { operation: string }) => { h.reported.push({ error, ctx }); },

@@ -73,7 +73,7 @@ export function apiGateDeps(c: Context<HonoEnv>): ApiGateDeps {
 /** Is this call funded by the API wallet? A hand-made `bfk_*` key whose caller is metered. */
 export function isApiBilled(access: TenantAccess): boolean {
   if (!access.apiKey) return false;
-  return !(access.isSuperadmin || hasUnlimitedUsageOverride(access));
+  return !(access.limitsExempt || hasUnlimitedUsageOverride(access));
 }
 
 /** What the API gate settled for a request. */

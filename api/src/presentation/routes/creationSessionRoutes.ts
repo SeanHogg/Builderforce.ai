@@ -128,7 +128,7 @@ import {
   registerObject,
   revokeShareLink,
 } from '../../application/kernel/ObjectRegistry';
-import { resolveIsSuperadmin } from '../../infrastructure/auth/superadminFlag';
+import { resolveUsageLimitsExemptFlag } from '../../infrastructure/auth/usageLimitsExemptFlag';
 import { creationSessionQuotaError, resolveCreationSessionQuota } from '../../domain/tenant/creationSessionQuota';
 import {
   acceptInvitation,
@@ -562,7 +562,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       used,
       planLimit: limits.maxCreationSessions,
       currentPlan,
-      isSuperadmin: await resolveIsSuperadmin(c.env, c.get('userId') as string),
+      limitsExempt: await resolveUsageLimitsExemptFlag(c.env, c.get('userId') as string),
     });
   }
 
@@ -684,11 +684,11 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       countRows('creation_sessions', sql`tenant_id = ${tenantId} AND status <> 'deleted'`),
       countCanvasTemplates(db, { tenantId, segmentId }),
     ]);
-    const isSuperadmin = await resolveIsSuperadmin(c.env, c.get('userId') as string);
+    const limitsExempt = await resolveUsageLimitsExemptFlag(c.env, c.get('userId') as string);
     return c.json({
       usage: { sessions, templates },
       limits: {
-        sessions: isSuperadmin ? -1 : limits.maxCreationSessions,
+        sessions: limitsExempt ? -1 : limits.maxCreationSessions,
         collaboratorsPerSession: limits.maxCreationSessionCollaborators,
         templates: limits.maxCreationSessionTemplates,
         historyPerSession: limits.maxCreationSessionHistory,

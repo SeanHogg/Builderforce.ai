@@ -12,14 +12,9 @@
  * `appServices.ts`, the middleware stack in `appMiddleware.ts`, and the ordered route groups in
  * `routeMountGroups.ts`.
  */
-import { Hono } from 'hono';
+import type { Hono } from 'hono';
 import type { Env, HonoEnv } from './env';
 
-import { buildAppServices } from './composition/appServices';
-import { mountAppMiddleware } from './composition/appMiddleware';
-import { ROUTE_MOUNT_GROUPS } from './composition/routeMountGroups';
-import { addCorsToResponse } from './presentation/middleware/cors';
-import { errorHandler }   from './presentation/middleware/errorHandler';
 import { fatalFetchResponse, handleEmailMessage, preflightResponse } from './presentation/workerEntry';
 import { cachedApp } from './presentation/appCache';
 import { bindAutoWindow } from './application/credits/autoWindowPort';
@@ -52,19 +47,23 @@ bindAutoWindow(tenantWindowAutoPort);
 
 // Durable Objects (must be re-exported so the Workers runtime can instantiate them)
 export { AgentHostRelayDO } from './infrastructure/relay/AgentHostRelayDO';
+// The alarm-driven runners are exported through startup-light shells that load the real class on
+// first use (see lazyDurableObjects.ts) — their static graphs are most of the bundle.
+export {
+  AnalysisRunnerDO,
+  CloudRunnerDO,
+  MediaJobDO,
+  ProjectEvermindCoordinatorDO,
+} from './infrastructure/relay/lazyDurableObjects';
 export { SessionRoomDO } from './infrastructure/relay/SessionRoomDO';
 export { CeremonyRoomDO } from './infrastructure/relay/CeremonyRoomDO';
 export { GuestRoomDO } from './infrastructure/relay/GuestRoomDO';
-export { AnalysisRunnerDO } from './infrastructure/relay/AnalysisRunnerDO';
-export { CloudRunnerDO } from './infrastructure/relay/CloudRunnerDO';
-export { ProjectEvermindCoordinatorDO } from './infrastructure/relay/ProjectEvermindCoordinatorDO';
 export { AgentContainerDO } from './infrastructure/relay/AgentContainerDO';
 // Required by @cloudflare/containers for outbound interception (the sandbox egress allowlist).
 export { ContainerProxy } from '@cloudflare/containers';
 export { ManagedAgentHostContainerDO } from './infrastructure/relay/ManagedAgentHostContainerDO';
 export { QaRunnerContainerDO } from './infrastructure/relay/QaRunnerContainerDO';
 export { StageSandboxContainerDO } from './infrastructure/relay/StageSandboxContainerDO';
-export { MediaJobDO } from './infrastructure/relay/MediaJobDO';
 export { MediaRenderContainerDO } from './infrastructure/relay/MediaRenderContainerDO';
 export { CollaborationRoomDO } from './infrastructure/relay/CollaborationRoomDO';
 export { TenantRateLimiterDO } from './infrastructure/ratelimit/TenantRateLimiterDO';
@@ -84,21 +83,12 @@ export { TenantRateLimiterDO } from './infrastructure/ratelimit/TenantRateLimite
  * goes through here, so the composition root is paid for once per isolate instead
  * of once per request AND once per LLM tool call.
  */
-export function resolveApp(env: Env): Hono<HonoEnv> {
+export async function resolveApp(env: Env): Promise<Hono<HonoEnv>> {
+  // Dynamic on purpose: the composition root (composition/buildApp.ts) is evaluated on the first
+  // request, not at Worker startup — Cloudflare caps startup CPU (deploy error 10021) and the
+  // composition root is most of the bundle. The module is evaluated once per isolate.
+  const { buildApp } = await import('./composition/buildApp');
   return cachedApp(env, buildApp);
-}
-
-export function buildApp(env: Env): Hono<HonoEnv> {
-  const services = buildAppServices(env);
-  const app = new Hono<HonoEnv>();
-
-  mountAppMiddleware(app, services.db);
-  for (const mountRoutes of ROUTE_MOUNT_GROUPS) mountRoutes({ ...services, app });
-
-  app.onError(errorHandler);
-  app.notFound((c) => addCorsToResponse(c, c.json({ error: 'Not found' }, 404)));
-
-  return app;
 }
 
 // ---------------------------------------------------------------------------
@@ -126,7 +116,7 @@ export default {
     if (request.method === 'OPTIONS') return preflightResponse(request, env, ctx);
     // A throw that escapes the composition root or Hono is answered as a CORS'd JSON 500, never a bare 1101.
     try {
-      return await resolveApp(env).fetch(request, env, ctx);
+      return await (await resolveApp(env)).fetch(request, env, ctx);
     } catch (err) {
       return fatalFetchResponse(err, request, env, ctx);
     }

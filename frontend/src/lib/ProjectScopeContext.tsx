@@ -21,7 +21,7 @@ import { readLocationProject, resolveProjectId, toProjectId } from '@/lib/projec
  * tenant-wide / portfolio rollup) — not "nothing selected". Surfaces that are
  * genuinely tenant-wide surfaces may ignore this; project-scoped surfaces
  * (Planning, Tasks, Ceremonies, Insights) read it so there is ONE project picker
- * (the TopBar TenantProjectSwitcher) instead of a bespoke dropdown per surface.
+ * (TenantProjectSwitcher) instead of a bespoke dropdown per surface.
  *
  * Source of truth: this context, persisted per-tenant in localStorage so the
  * choice survives navigation between tabs/sections (the way the tenant does).

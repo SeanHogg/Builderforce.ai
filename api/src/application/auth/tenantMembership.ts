@@ -1,6 +1,7 @@
 /**
  * THE cached tenant-membership read — "is this user an ACTIVE member of this tenant,
- * what is their CURRENT role, and are they a platform superadmin?"
+ * what is their CURRENT role, are they a platform superadmin, and are they exempt from plan
+ * usage limits?"
  *
  * One read, two consumers, so they can never disagree about who a member is:
  *   - the LLM gateway (`application/llm/gatewayAccess`) — JWT callers, and the
@@ -23,10 +24,15 @@ import type { Db } from '../../infrastructure/database/connection';
 import { tenantMembers, users } from '../../infrastructure/database/schema';
 import { TenantRole, ROLE_ORDER } from '../../domain/shared/types';
 import { jwtMembershipHash, resolveKeyCached } from '../../infrastructure/auth/keyResolutionCache';
+import { usageLimitsExemptSql } from '../../infrastructure/database/usageLimitsExemptSql';
 
 /** A member's standing in a tenant, as the membership resolver answers it. */
 export interface ResolvedMembership {
+  /** Platform AUTHORITY (admin surfaces, mediation, …). */
   isSuperadmin: boolean;
+  /** Exempt from plan USAGE LIMITS and their upgrade walls (`domain/tenant/usageLimitsExempt`:
+   *  the admin-set override, defaulting to `isSuperadmin`). Never an authority signal. */
+  limitsExempt: boolean;
   /** The member's CURRENT role in this tenant — a value the vocabulary knows, or null. */
   role: TenantRole | null;
 }
@@ -50,6 +56,7 @@ export async function resolveTenantMembership(
         userId: tenantMembers.userId,
         role: tenantMembers.role,
         isSuperadmin: users.isSuperadmin,
+        limitsExempt: usageLimitsExemptSql(),
       })
       .from(tenantMembers)
       .innerJoin(users, eq(users.id, tenantMembers.userId))
@@ -62,12 +69,21 @@ export async function resolveTenantMembership(
     if (!membership) return { ok: false, reason: 'User is not an active member of this tenant' };
     return {
       ok: true,
-      payload: { isSuperadmin: membership.isSuperadmin === true, role: knownRole(membership.role) },
+      payload: {
+        isSuperadmin: membership.isSuperadmin === true,
+        limitsExempt: membership.limitsExempt === true,
+        role: knownRole(membership.role),
+      },
     };
   });
   if (!resolved.ok) return null;
-  const payload = resolved.payload as { isSuperadmin?: unknown; role?: unknown };
-  return { isSuperadmin: payload.isSuperadmin === true, role: knownRole(payload.role) };
+  const payload = resolved.payload as { isSuperadmin?: unknown; limitsExempt?: unknown; role?: unknown };
+  const isSuperadmin = payload.isSuperadmin === true;
+  // An entry cached before `limitsExempt` existed carries no such field: it reads as the
+  // default rule (exempt iff superadmin) — the same answer the gates gave when it was cached.
+  // The token gate re-reads the acting user fresh anyway, so a stale `false` never walls anyone.
+  const limitsExempt = typeof payload.limitsExempt === 'boolean' ? payload.limitsExempt : isSuperadmin;
+  return { isSuperadmin, limitsExempt, role: knownRole(payload.role) };
 }
 
 /**

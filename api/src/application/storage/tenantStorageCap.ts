@@ -26,7 +26,7 @@ import { resolveTenantLimits, type TenantLimitsInput } from '../../domain/tenant
 import { storageCapReachedError } from '../../domain/tenant/planLimitError';
 import type { TenantPlan } from '../../domain/shared/types';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
-import { tenantHasSuperadminMember } from '../llm/tenantTokenAvailability';
+import { tenantHasLimitsExemptMember } from '../llm/tenantTokenAvailability';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { currentRequestScope } from '../shared/requestScope';
 import { getTenantStorageUsage } from './tenantStorageUsageRepository';
@@ -74,19 +74,20 @@ export async function seatsFor(env: Env | undefined, db: Db, tenantId: number, t
 /**
  * A tenant's storage allowance in bytes (-1 = unlimited): the plan's per-seat bytes x seats.
  * ONE resolution for the guard AND the consumption meter, so the cap shown is the cap enforced.
- * `isSuperadmin` is passed by a caller that already resolved it (the meter), else looked up.
+ * `limitsExempt` (the plan usage-limit exemption) is passed by a caller that already resolved
+ * it (the meter), else the tenant's exempt membership is looked up.
  */
 export async function tenantStorageCapBytes(
   db: Db,
   tenantId: number,
   env: Env | undefined,
-  input: { effectivePlan: TenantPlan; limitsEffectiveFrom?: string | null; tenantUsageOverride: number | null; isSuperadmin?: boolean },
+  input: { effectivePlan: TenantPlan; limitsEffectiveFrom?: string | null; tenantUsageOverride: number | null; limitsExempt?: boolean },
 ): Promise<number> {
-  const [seats, isSuperadmin] = await Promise.all([
+  const [seats, limitsExempt] = await Promise.all([
     seatsFor(env, db, tenantId, input),
-    input.isSuperadmin ?? tenantHasSuperadminMember(db, tenantId, env),
+    input.limitsExempt ?? tenantHasLimitsExemptMember(db, tenantId, env),
   ]);
-  return resolveDataStorageBytes({ effectivePlan: input.effectivePlan, limitsEffectiveFrom: input.limitsEffectiveFrom, tenantUsageOverride: input.tenantUsageOverride, isSuperadmin, seats });
+  return resolveDataStorageBytes({ effectivePlan: input.effectivePlan, limitsEffectiveFrom: input.limitsEffectiveFrom, tenantUsageOverride: input.tenantUsageOverride, isSuperadmin: limitsExempt, seats });
 }
 
 /**
@@ -138,7 +139,7 @@ export async function dataStorageMeterInput(
   db: Db,
   tenantId: number,
   env: Env | undefined,
-  input: { effectivePlan: TenantPlan; limitsEffectiveFrom?: string | null; tenantUsageOverride: number | null; isSuperadmin: boolean },
+  input: { effectivePlan: TenantPlan; limitsEffectiveFrom?: string | null; tenantUsageOverride: number | null; limitsExempt: boolean },
 ): Promise<{ used: number; limit: number } | null> {
   try {
     const [usage, limit] = await Promise.all([

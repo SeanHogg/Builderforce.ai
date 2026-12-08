@@ -59,11 +59,11 @@ export type CloudRunCapResult = MonthlyTenantCapResult;
 /**
  * Gate a NEW cloud-agent run against the tenant's monthly allowance. Self-contained
  * (resolves plan + limit + month-to-date count from the tenantId). Unlimited plans
- * always pass; so does a tenant OWNED/operated by a superadmin — that "superadmin ⇒
+ * always pass; so does a tenant OWNED/operated by a usage-limits-exempt member — that "exempt ⇒
  * unlimited" rule is NOT re-implemented here: it reuses the SAME primitive the token
- * gate uses ({@link tenantHasSuperadminMember}), so the operator's bypass is defined
+ * gate uses ({@link tenantHasLimitsExemptMember}), so the operator's bypass is defined
  * in exactly one place and covers both the token cap and this cloud-run cap. The
- * superadmin lookup runs ONLY for an already-capped tenant, so unlimited tenants pay
+ * exemption lookup runs ONLY for an already-capped tenant, so unlimited tenants pay
  * nothing; pass `env` to serve it through the read-through cache. Fails OPEN on a
  * query error — a metering hiccup must not block a legitimate run.
  */

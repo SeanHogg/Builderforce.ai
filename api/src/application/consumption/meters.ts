@@ -23,7 +23,7 @@ import { heldCapabilityFeatures } from '../tenant/heldCapabilities';
 import { resolveAiCreditsMonthly, resolveContainerMinutesMonthly, resolveIngestionMonthlyBytes, resolveErrorEventsMonthly, resolveOutboundFetchesMonthly, resolveCloudRunsMonthly, resolveFeedbackSubmissionsMonthly } from '../../domain/tenant/PlanLimits';
 import { TenantPlan, TenantBillingStatus } from '../../domain/shared/types';
 import { utcDayStart } from '../llm/tokenUsage';
-import { resolveSuperadminUnlimited } from '../llm/tenantTokenAvailability';
+import { resolveUsageLimitsExempt } from '../llm/tenantTokenAvailability';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { utcMonthStart, utcNextMonthStart } from '../llm/tokenUsage';
 import { DAY_MS } from '../../domain/shared/time';
@@ -73,8 +73,9 @@ export interface ConsumptionSnapshot {
    */
   replayExcluded: boolean;
   /**
-   * True when every limit above is lifted because the CALLER is a superadmin operator —
-   * not because the plan grants it. Without it a superadmin on a Free workspace saw
+   * True when every limit above is lifted because the CALLER is exempt from plan usage
+   * limits (`domain/tenant/usageLimitsExempt` — by default a superadmin operator; the
+   * wire name predates the admin-set exemption) — not because the plan grants it. Without it a superadmin on a Free workspace saw
    * "Free" beside a column of "Unlimited" with nothing saying why.
    */
   limitsLiftedBySuperadmin: boolean;
@@ -148,18 +149,18 @@ export function resolveMeterLimits(input: {
  * 60s read-through: an aggregate scan over append-heavy ledgers that does not need
  * to be to-the-second. Keyed by tenant + calendar month so it rolls over (and
  * resets to 0) automatically at the month boundary — AND by whether the caller is
- * an unlimited superadmin operator, since that changes every limit in the payload.
+ * usage-limits exempt (by default, a superadmin operator), since that changes every limit in the payload.
  * Two entries per tenant at most, so members still share one scan; keying by user
  * instead would multiply the cache for no benefit.
  *
- * The superadmin check is resolved BEFORE the cache, not inside it, for two
+ * The exemption check is resolved BEFORE the cache, not inside it, for two
  * reasons: it selects the bucket, and it must never be inherited from another
- * caller's entry — a superadmin's unlimited snapshot must not be served to a
+ * caller's entry — an exempt caller's unlimited snapshot must not be served to a
  * capped member.
  */
 /** The snapshot's cache key for one tenant, month (`YYYY-MM`) and bucket. */
-function consumptionSnapshotCacheKey(tenantId: number, monthKey: string, superadmin: boolean): string {
-  return `consumption-meter:v7:${tenantId}:${monthKey}:${superadmin ? 'sa' : 'plan'}`;
+function consumptionSnapshotCacheKey(tenantId: number, monthKey: string, limitsExempt: boolean): string {
+  return `consumption-meter:v8:${tenantId}:${monthKey}:${limitsExempt ? 'exempt' : 'plan'}`;
 }
 
 /**
@@ -183,19 +184,19 @@ export async function getConsumptionSnapshot(
   const monthStart = utcMonthStart();
   const monthEnd = utcNextMonthStart();
   const monthKey = monthStart.toISOString().slice(0, 7); // YYYY-MM
-  const isSuperadmin = await resolveSuperadminUnlimited(db, tenantId, { actingUserId }, env);
+  const limitsExempt = await resolveUsageLimitsExempt(db, tenantId, { actingUserId }, env);
   // Two cached reads side by side: the meters (60s) and the 30-day spend & savings
   // (hourly) — different freshness, one response.
   const [snapshot, spendSavings] = await Promise.all([
     getOrSetCached(
       env,
-      consumptionSnapshotCacheKey(tenantId, monthKey, isSuperadmin),
-      () => buildConsumptionSnapshot(db, tenantId, monthStart, monthEnd, env, { actingIsSuperadmin: isSuperadmin }),
+      consumptionSnapshotCacheKey(tenantId, monthKey, limitsExempt),
+      () => buildConsumptionSnapshot(db, tenantId, monthStart, monthEnd, env, { actingLimitsExempt: limitsExempt }),
       { kvTtlSeconds: 60, l1TtlMs: 30_000 },
     ),
     periodSpendSavings(env, db, tenantId).catch(() => null),
   ]);
-  return { ...snapshot, limitsLiftedBySuperadmin: isSuperadmin, spendSavings };
+  return { ...snapshot, limitsLiftedBySuperadmin: limitsExempt, spendSavings };
 }
 
 /**
@@ -208,9 +209,9 @@ export async function buildConsumptionSnapshot(
   monthStart: Date,
   monthEnd: Date,
   env?: Env,
-  /** The signed-in principal, so a SUPERADMIN operating a tenant they are not a
-   *  member of sees the unlimited allowance the gate actually grants them. */
-  acting?: { actingUserId?: string | null; actingIsSuperadmin?: boolean },
+  /** The signed-in principal, so an EXEMPT operator (by default, a superadmin) in a tenant
+   *  they are not a member of sees the unlimited allowance the gate actually grants them. */
+  acting?: { actingUserId?: string | null; actingLimitsExempt?: boolean },
 ): Promise<MeterSnapshotSet> {
   const readCtx: MeterReadContext = { db, ingestionDb: siblingDatabase(env, db, 'operational'), tenantId, monthStart };
   // Every flow meter's per-day scan (and breakdown), fanned out beside the one tenant read.
@@ -245,18 +246,18 @@ export async function buildConsumptionSnapshot(
   const limitsFrom = effectiveLimitsFrom(tenantRow);
   const limitsFromIso = limitsFrom == null ? null : new Date(limitsFrom).toISOString();
 
-  // A SUPERADMIN operator is never capped. Resolving limits here without that
+  // A usage-limits-EXEMPT operator (by default, a superadmin) is never capped. Resolving limits here without that
   // authority made this snapshot disagree with what is actually enforced: the
   // operator was shown plain free-plan caps against real usage — "559,139,119 /
   // 50,000 · 0 left" — while every turn sailed through the gate. The meter is the
   // number members (and chat diagnostics) READ, so it resolves through the SAME
   // rule the gate uses, acting principal included.
-  const isSuperadmin = await resolveSuperadminUnlimited(db, tenantId, acting, env);
+  const limitsExempt = await resolveUsageLimitsExempt(db, tenantId, acting, env);
 
   // The credit and container-minute allowances scale with the seats the workspace pays for.
   const seats = Math.max(1, tenantRow?.seatCount ?? 1);
 
-  const limits = resolveMeterLimits({ effectivePlan, limitsEffectiveFrom: limitsFrom, tenantUsageOverride: override, isSuperadmin, seats });
+  const limits = resolveMeterLimits({ effectivePlan, limitsEffectiveFrom: limitsFrom, tenantUsageOverride: override, isSuperadmin: limitsExempt, seats });
 
   // Every flow meter comes back per-day; the month-to-date total is the day sum (one
   // grouped scan per meter does the work of the old single-total query) and the
@@ -272,7 +273,7 @@ export async function buildConsumptionSnapshot(
   // Snapshot meters measure against the resolved plan; a null measurement hides the meter.
   const snapshotMeters = (await Promise.all(meterSourcesOf('snapshot').map(async ([key, source]) => {
     const measured = await source.measure({
-      db, env, tenantId, effectivePlan, limitsEffectiveFrom: limitsFromIso, tenantUsageOverride: override, isSuperadmin, heldFeatures,
+      db, env, tenantId, effectivePlan, limitsEffectiveFrom: limitsFromIso, tenantUsageOverride: override, limitsExempt, heldFeatures,
     });
     return measured ? makeMeter(key, measured.used, measured.limit) : null;
   }))).filter((meter): meter is MeterSnapshot => meter !== null);
@@ -286,7 +287,7 @@ export async function buildConsumptionSnapshot(
       effectivePlan,
       limitsEffectiveFrom: limitsFromIso,
       premiumOverride: tenantRow?.premiumOverride ?? false,
-      isSuperadmin,
+      isSuperadmin: limitsExempt,
       // Capability licences (Insights) are part of what the gate grants, so the
       // client's feature map carries them too — displayed == enforced.
       heldFeatures,

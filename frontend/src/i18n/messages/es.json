@@ -17471,6 +17471,18 @@
       "noWorkspace": "sin espacio de trabajo",
       "noWorkspaceHint": "Una cuenta de creador recibe un espacio de trabajo al registrarse. Cero significa que el aprovisionamiento no se ejecutó; se repara solo en su próximo inicio de sesión.",
       "drawer": {
+        "usageLimits": {
+          "title": "Límites del plan y avisos de mejora",
+          "help": "Predeterminado sigue a la cuenta: los superadministradores de la plataforma están exentos; los demás reciben los límites de su plan.",
+          "options": {
+            "default": "Predeterminado",
+            "exempt": "Exento",
+            "enforced": "Aplicado"
+          },
+          "currentExempt": "Actualmente: exento — sin límites del plan ni avisos de mejora",
+          "currentEnforced": "Actualmente: se aplican límites",
+          "saved": "Ajuste de límites del plan guardado."
+        },
         "confirmForceLogout": "¿Forzar el cierre de sesión de todas las sesiones de {email}?",
         "forceLogoutDone": "Todas las sesiones han sido invalidadas.",
         "confirmResetPassword": "¿Enviar email de restablecimiento de contraseña a {email}?",

@@ -17471,6 +17471,18 @@
       "noWorkspace": "aucun espace de travail",
       "noWorkspaceHint": "Un compte créateur reçoit un espace de travail dès l'inscription. Zéro signifie que le provisionnement n'a pas eu lieu ; il se répare automatiquement à la prochaine connexion.",
       "drawer": {
+        "usageLimits": {
+          "title": "Limites du forfait et invitations à passer à l’offre supérieure",
+          "help": "Par défaut suit le compte : les superadministrateurs de la plateforme sont exemptés, tous les autres ont les limites de leur forfait.",
+          "options": {
+            "default": "Par défaut",
+            "exempt": "Exempté",
+            "enforced": "Appliqué"
+          },
+          "currentExempt": "Actuellement : exempté — aucune limite de forfait ni invitation à passer à l’offre supérieure",
+          "currentEnforced": "Actuellement : limites appliquées",
+          "saved": "Paramètre des limites du forfait enregistré."
+        },
         "confirmForceLogout": "Forcer la déconnexion de toutes les sessions pour {email} ?",
         "forceLogoutDone": "Toutes les sessions ont été invalidées.",
         "confirmResetPassword": "Envoyer un e-mail de réinitialisation du mot de passe à {email} ?",

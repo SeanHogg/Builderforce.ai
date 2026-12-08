@@ -39,10 +39,10 @@ export function readIdempotencyKey(c: Context<HonoEnv>): { blocked: Response } |
   return { idempotencyKey: parsed };
 }
 
-/** Clamp `max_tokens` down to the plan ceiling (never reject). Superadmins and unlimited daily-limit overrides bypass. */
+/** Clamp `max_tokens` down to the plan ceiling (never reject). Usage-limits-exempt callers and unlimited daily-limit overrides bypass. */
 export function clampMaxTokens(access: TenantAccess, body: { max_tokens?: unknown }): void {
   const ceiling = resolveTenantLimits(access).maxTokensPerRequest;
-  const exempt = access.isSuperadmin || hasUnlimitedUsageOverride(access);
+  const exempt = access.limitsExempt || hasUnlimitedUsageOverride(access);
   if (!exempt && ceiling > 0 && typeof body.max_tokens === 'number' && body.max_tokens > ceiling) body.max_tokens = ceiling;
 }
 

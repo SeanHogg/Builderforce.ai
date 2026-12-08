@@ -28,7 +28,8 @@
  *                         gate STARTS a billable autonomous run); DEVELOPER+ to
  *                         answer a question/feedback request, which decides nothing.
  * Superadmin note: superadmin is a GLOBAL user flag (`sa` claim / users.is_superadmin)
- * used for cap-bypass (resolveSuperadminUnlimited); it is orthogonal to tenant role
+ * that (unless the admin-set users.usage_limits_exempt overrides it) grants cap-bypass
+ * (resolveUsageLimitsExempt); it is orthogonal to tenant role
  * and no requireRole gate in this codebase bypasses on it. A superadmin in their own
  * tenant holds OWNER, which clears every gate here.
  */

@@ -1,5 +1,5 @@
-import { act, cleanup, render } from '@testing-library/react';
-import { useEffect } from 'react';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { useEffect, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActiveCanvasProvider, useOptionalActiveCanvas, type ActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { setPanelAnchored } from '@/lib/canvas/panelDockLink';
@@ -10,12 +10,22 @@ import { CanvasStage } from './CanvasStage';
  * sits BESIDE a live Brain, where the Brain is the thing the person came to keep using.
  */
 
+const state = vi.hoisted(() => ({ pathname: '/incidents', isAuthenticated: true }));
+
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/incidents',
+  usePathname: () => state.pathname,
   useRouter: () => ({ push: vi.fn() }),
 }));
+vi.mock('@/lib/AuthContext', () => ({
+  useAuth: () => ({ isAuthenticated: state.isAuthenticated, tenant: { id: 'workspace' } }),
+}));
+vi.mock('@/components/TenantProjectSwitcher', () => ({
+  TenantProjectSwitcher: () => <button type="button">Workspace picker</button>,
+}));
 vi.mock('@/components/creation-canvas/CreationCanvas', () => ({
-  CreationCanvas: () => <aside data-testid="brain-dock">dock</aside>,
+  CreationCanvas: ({ workspaceSwitcher }: { workspaceSwitcher?: ReactNode }) => (
+    <aside data-testid="brain-dock">{workspaceSwitcher}</aside>
+  ),
 }));
 
 const BOARD: ActiveCanvas = {
@@ -41,6 +51,8 @@ const stage = (container: HTMLElement) => container.querySelector('.stage-split_
 afterEach(() => {
   cleanup();
   setPanelAnchored(false);
+  state.pathname = '/incidents';
+  state.isAuthenticated = true;
 });
 
 function mount() {
@@ -73,5 +85,14 @@ describe('CanvasStage under a panel', () => {
     act(() => setPanelAnchored(true));
     act(() => setPanelAnchored(false));
     expect(stage(container).hasAttribute('inert')).toBe(true);
+  });
+});
+
+describe('CanvasStage workspace picker', () => {
+  it.each([true, false])('offers workspace selection on board routes with authentication set to %s', (isAuthenticated) => {
+    state.pathname = '/create/local-abc';
+    state.isAuthenticated = isAuthenticated;
+    mount();
+    expect(screen.queryAllByRole('button', { name: 'Workspace picker' })).toHaveLength(isAuthenticated ? 1 : 0);
   });
 });

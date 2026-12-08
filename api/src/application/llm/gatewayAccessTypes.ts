@@ -35,8 +35,12 @@ export type TenantAccess = TenantPlanSnapshot & {
    *  `clk_*`/`bfa_*` agent-host keys are anonymous DEVELOPERs. */
   role: TenantRole;
   /** True when `users.isSuperadmin` holds for the caller — the JWT's subject, or the
-   *  creator of a `bfk_*` key. Bypasses plan-cap and strict-pin gates so platform
-   *  admins can use the gateway without hitting tenant caps. Always false for the
-   *  `clk_*`/`bfa_*` agent-host path. */
+   *  creator of a `bfk_*` key. AUTHORITY and model-choice entitlements (strict pin,
+   *  premium selection) read this. Always false for the `clk_*`/`bfa_*` agent-host path. */
   isSuperadmin: boolean;
+  /** True when the caller is exempt from plan USAGE LIMITS and their upgrade walls
+   *  (`domain/tenant/usageLimitsExempt`: `users.usage_limits_exempt ?? users.isSuperadmin`,
+   *  admin-set per user). Every token cap / credit / max_tokens bypass reads THIS, never
+   *  `isSuperadmin`. Always false for agent-host keys and service tokens. */
+  limitsExempt: boolean;
 };

@@ -22,6 +22,7 @@ import { and, eq } from 'drizzle-orm';
 import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import { evaluatePremiumModelAccess } from '../../../domain/tenant/planFeatures';
 import { resolveIsSuperadmin } from '../../../infrastructure/auth/superadminFlag';
+import { resolveUsageLimitsExemptFlag } from '../../../infrastructure/auth/usageLimitsExemptFlag';
 import { executions, tasks } from '../../../infrastructure/database/schema';
 import {
   RECOGNIZED_CODER_MODELS, codingModelsForPlan, pickCloudModel,
@@ -334,9 +335,11 @@ export async function resolveCloudRouting(
   try {
     // `resolveIsSuperadmin` no-ops (and issues no query) for a null/machine subject,
     // so a `system:*` dispatch costs nothing here.
-    const [r, isSuperadmin] = await Promise.all([
+    const submitter = submittingUserId(submittedBy);
+    const [r, isSuperadmin, limitsExempt] = await Promise.all([
       resolveTenantPlan(env, tenantId),
-      resolveIsSuperadmin(env, submittingUserId(submittedBy)),
+      resolveIsSuperadmin(env, submitter),
+      resolveUsageLimitsExemptFlag(env, submitter),
     ]);
     // Premium entitlement is a tenant-FUNDING question, so a comped tenant still gets
     // it via the premium override. A superadmin is folded in as well now that the run
@@ -354,8 +357,9 @@ export async function resolveCloudRouting(
     // route's gate, so the credit balance is checked here or nowhere. No credits → the
     // pin is simply not honoured and the run falls back to the plan's coding default,
     // matching how an un-entitled pin already degrades: a background run should lose
-    // its preferred model, not die.
-    const unmetered = isSuperadmin || hasUnlimitedUsageOverride(r);
+    // its preferred model, not die. The budget bypass is the submitter's plan usage-limit
+    // EXEMPTION (`domain/tenant/usageLimitsExempt`), not their superadmin authority.
+    const unmetered = limitsExempt || hasUnlimitedUsageOverride(r);
     const funded = unmetered || creditPolicy({
       plan: r.effectivePlan,
       balance: await creditBalance(buildDatabase(env), env, tenantId),

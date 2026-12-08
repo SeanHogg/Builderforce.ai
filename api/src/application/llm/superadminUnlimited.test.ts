@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveSuperadminUnlimited } from './tenantTokenAvailability';
+import { resolveUsageLimitsExempt } from './tenantTokenAvailability';
 import { enforceIngestionCap } from '../ingestion/ingestionLedger';
 import { enforceOutboundFetchCap } from '../web/outboundFetchLedger';
 import { enforceErrorEventsCap } from '../quality/errorEventsLedger';
@@ -29,32 +29,32 @@ const FREE_TENANT = [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, t
 const SUPERADMIN_MEMBER = [{ isSuperadmin: true }];
 const NO_SUPERADMIN_MEMBER: unknown[] = [];
 
-describe('resolveSuperadminUnlimited', () => {
+describe('resolveUsageLimitsExempt', () => {
   it('trusts a caller-resolved flag without any query', async () => {
     const db = mockDb([]);
-    expect(await resolveSuperadminUnlimited(db, 1, { actingIsSuperadmin: true })).toBe(true);
+    expect(await resolveUsageLimitsExempt(db, 1, { actingLimitsExempt: true })).toBe(true);
   });
 
   it('resolves the ACTING USER — a superadmin operating a tenant they are not a member of', async () => {
     // The reported case: the operator IS the superadmin, but the meter only ever
     // asked "does this tenant have a superadmin member?".
     const db = mockDb([[{ isSuperadmin: true }]]);
-    expect(await resolveSuperadminUnlimited(db, 1, { actingUserId: 'u1' })).toBe(true);
+    expect(await resolveUsageLimitsExempt(db, 1, { actingUserId: 'u1' })).toBe(true);
   });
 
   it('falls back to the tenant\'s own active superadmin membership (cron paths, no acting user)', async () => {
-    expect(await resolveSuperadminUnlimited(mockDb([SUPERADMIN_MEMBER]), 1)).toBe(true);
+    expect(await resolveUsageLimitsExempt(mockDb([SUPERADMIN_MEMBER]), 1)).toBe(true);
   });
 
   it('is false for an ordinary user in an ordinary tenant', async () => {
     const db = mockDb([[{ isSuperadmin: false }], NO_SUPERADMIN_MEMBER]);
-    expect(await resolveSuperadminUnlimited(db, 1, { actingUserId: 'u1' })).toBe(false);
+    expect(await resolveUsageLimitsExempt(db, 1, { actingUserId: 'u1' })).toBe(false);
   });
 
   it('does not grant a bypass when the caller explicitly says not-superadmin', async () => {
-    // actingIsSuperadmin === false must skip the user lookup but still allow the
+    // actingLimitsExempt === false must skip the user lookup but still allow the
     // tenant-membership path (an owned account stays unlimited on cron sweeps).
-    expect(await resolveSuperadminUnlimited(mockDb([NO_SUPERADMIN_MEMBER]), 1, { actingIsSuperadmin: false })).toBe(false);
+    expect(await resolveUsageLimitsExempt(mockDb([NO_SUPERADMIN_MEMBER]), 1, { actingLimitsExempt: false })).toBe(false);
   });
 });
 

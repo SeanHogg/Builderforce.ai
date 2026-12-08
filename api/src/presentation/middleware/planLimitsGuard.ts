@@ -16,7 +16,7 @@ import type { Env } from '../../env';
 import { countTenantAgentHosts, countTenantProjects } from '../../application/tenant/tenantResourceCounts';
 import { canAddAgentHost, canAddProject, canAddSeat } from '../../domain/tenant/PlanLimits';
 import { resolveSubjectLimits } from '../../domain/tenant/tenantLimits';
-import { tenantHasSuperadminMember } from '../../application/llm/tenantTokenAvailability';
+import { tenantHasLimitsExemptMember } from '../../application/llm/tenantTokenAvailability';
 import { resolveTenantEffectivePlan } from '../../application/tenant/tenantPlanSnapshot';
 import { seatCapacityForTenant } from '../../application/tenant/seatCapacity';
 import { planFeatureUnavailable } from '../../application/credits/creditRefusals';
@@ -30,13 +30,13 @@ function limitReached(plan: string, used: number, limit: number): LimitRefusal {
 }
 
 export function buildPlanLimitsGuard(db: Db, env: Env) {
-  // A tenant with an active superadmin member is unlimited — the SAME operator
-  // bypass the token-cap and cloud-run-count gates use ({@link tenantHasSuperadminMember}),
+  // A tenant with an active usage-limits-exempt member (by default, a superadmin) is unlimited — the SAME operator
+  // bypass the token-cap and cloud-run-count gates use ({@link tenantHasLimitsExemptMember}),
   // now extended to the plan resource caps (seats, projects, agent hosts) so an
   // operator/white-label account is never blocked by a plan limit. Best-effort:
   // any lookup failure falls through to the normal plan gate.
   const bypass = (tenantId: number): Promise<boolean> =>
-    tenantHasSuperadminMember(db, tenantId, env);
+    tenantHasLimitsExemptMember(db, tenantId, env);
   return {
     /** Returns the refusal if the tenant has reached their agentHost limit, otherwise null. */
     async checkAgentHostLimit(tenantId: number): Promise<LimitRefusal | null> {

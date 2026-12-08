@@ -2,7 +2,7 @@ import type { Env } from '../../env';
 import { TenantPlan } from '../../domain/shared/types';
 import type { Db } from '../../infrastructure/database/connection';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
-import { resolveSuperadminUnlimited } from '../llm/tenantTokenAvailability';
+import { resolveUsageLimitsExempt } from '../llm/tenantTokenAvailability';
 import { utcMonthStart } from '../llm/tokenUsage';
 
 export type MonthlyTenantCapResult =
@@ -19,19 +19,19 @@ export interface ResolveTenantCapLimitOptions {
   db: Db;
   tenantId: number;
   env?: Env;
-  /** The person acting, so the superadmin bypass is evaluated for them as well as for the tenant's members. */
+  /** The person acting, so the usage-limits exemption is evaluated for them as well as for the tenant's members. */
   actingUserId?: string | null;
   resolveLimit: ResolveMonthlyLimit;
 }
 
-/** A tenant's cap, or `unlimited` (a negative plan limit, or a superadmin). */
+/** A tenant's cap, or `unlimited` (a negative plan limit, or a usage-limits-exempt operator). */
 export type TenantCapLimit =
   | { unlimited: true }
   | { unlimited: false; effectivePlan: TenantPlan; limit: number };
 
 /**
  * THE cap-limit resolution every tenant cap shares: the plan lookup, the plan's limit,
- * and the superadmin-unlimited bypass. A throw propagates; callers decide the posture
+ * and the usage-limits-exempt bypass (`resolveUsageLimitsExempt`). A throw propagates; callers decide the posture
  * (every enforcer here fails open).
  */
 export async function resolveTenantCapLimit({
@@ -45,7 +45,7 @@ export async function resolveTenantCapLimit({
     tenantUsageOverride: tenantRow?.tenantUsageOverride ?? null,
   });
   if (limit < 0) return { unlimited: true };
-  if (await resolveSuperadminUnlimited(db, tenantId, { actingUserId }, env)) {
+  if (await resolveUsageLimitsExempt(db, tenantId, { actingUserId }, env)) {
     return { unlimited: true };
   }
   return { unlimited: false, effectivePlan, limit };
@@ -67,7 +67,7 @@ export interface EnforceTenantCapOptions {
  * Shared tenant-cap policy for non-token consumption meters (monthly volume meters and
  * the concurrent-run cap alike - the unit differs, the policy does not).
  *
- * Limit resolution, the superadmin bypass, month boundaries, and fail-open
+ * Limit resolution, the usage-limits exemption, month boundaries, and fail-open
  * behavior belong here so every meter enforces the same policy. Each meter still
  * owns its unit-specific allowance and aggregation query through the callbacks.
  */

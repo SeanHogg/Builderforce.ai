@@ -4,7 +4,7 @@
  * `POST /claim`, `POST /` and the sync importer for a new board
  * (`creation/sync/importSyncedCanvasBoard.ts`) all ask this exact question, and a plan
  * limit that is decided in three places is a limit that three paths disagree about. The
- * policy itself (`resolveCreationSessionQuota`, platform superadmins unlimited) lives in
+ * policy itself (`resolveCreationSessionQuota`, usage-limits-exempt users unlimited) lives in
  * the domain; this is the read that feeds it.
  */
 
@@ -13,7 +13,7 @@ import { parsePlan } from '../../domain/tenant/effectivePlan';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { creationSessions } from '../../infrastructure/database/schema';
-import { resolveIsSuperadmin } from '../../infrastructure/auth/superadminFlag';
+import { resolveUsageLimitsExemptFlag } from '../../infrastructure/auth/usageLimitsExemptFlag';
 import { resolveTenantLimits } from '../../domain/tenant/tenantLimits';
 import { resolveCreationSessionQuota, type CreationSessionQuota } from '../../domain/tenant/creationSessionQuota';
 import { resolveTenantLimitsInput } from '../tenant/tenantPlanSnapshot';
@@ -33,6 +33,6 @@ export async function creationSessionQuota(
     used: Number(row?.count ?? 0),
     planLimit: resolveTenantLimits(limitsInput).maxCreationSessions,
     currentPlan,
-    isSuperadmin: await resolveIsSuperadmin(env, input.userId),
+    limitsExempt: await resolveUsageLimitsExemptFlag(env, input.userId),
   });
 }

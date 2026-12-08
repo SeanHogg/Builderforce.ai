@@ -3,8 +3,6 @@ import type { CaughtErrorRecord } from '../../application/observability/caughtEr
 import type { RequestScope } from '../../application/shared/requestScope';
 import type { Env } from '../../env';
 import { API_VERSION } from '../../version';
-import { buildTransactionalDatabase } from '../database/connection';
-import { apiErrorLog } from '../database/schema';
 import { firstInWindow } from '../cache/firstInWindow';
 
 /**
@@ -51,6 +49,12 @@ async function persistToDatabase(
   // actually used, including the primary-database fallback in
   // buildTransactionalDatabase, so an operational-only binding still persists.
   if (!env.NEON_TRANSACTIONAL_DATABASE_URL?.trim() && !env.NEON_DATABASE_URL) return;
+  // Loaded on the first persisted error, not at Worker startup: this module is bound at the entry, and the schema
+  // behind the database client is the largest single piece of startup evaluation (Cloudflare's 10021 CPU limit).
+  const [{ buildTransactionalDatabase }, { apiErrorLog }] = await Promise.all([
+    import('../database/connection'),
+    import('../database/schema'),
+  ]);
   const db = buildTransactionalDatabase(env);
   await db.insert(apiErrorLog).values({
     scopeTenantId: runtime.tenantId,

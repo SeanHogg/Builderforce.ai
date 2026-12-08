@@ -8,9 +8,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * Marketplace link is a REACH row in the menu.
  */
 
-const state = vi.hoisted(() => ({ authed: true, phone: false }));
+const state = vi.hoisted(() => ({ authed: true, phone: false, pathname: '/dashboard' }));
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/dashboard', useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => state.pathname, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u1', isSuperadmin: false }, isAuthenticated: state.authed, hasTenant: true }),
 }));
@@ -33,6 +33,7 @@ const { default: TopBar } = await import('./TopBar');
 
 beforeEach(() => {
   state.authed = true;
+  state.pathname = '/dashboard';
   vi.stubGlobal('matchMedia', () => ({ matches: state.phone, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
 });
 
@@ -50,6 +51,15 @@ describe('the top bar', () => {
     expect(screen.getAllByTestId('crumb')).toHaveLength(1);
     expect(screen.getAllByTestId('arc')).toHaveLength(1);
     expect(screen.getByTestId('canvas-actions')).toBeInTheDocument();
+    expect(screen.getByTestId('manager')).toBeInTheDocument();
+  });
+
+  it.each(['/create/board', '/studio/board', '/media/board'])('leaves the workspace and phase controls to the board header on %s', (pathname) => {
+    state.pathname = pathname;
+    render(<TopBar />);
+    expect(screen.queryByTestId('crumb')).toBeNull();
+    expect(screen.queryByTestId('arc')).toBeNull();
+    expect(screen.queryByTestId('canvas-actions')).toBeNull();
     expect(screen.getByTestId('manager')).toBeInTheDocument();
   });
 

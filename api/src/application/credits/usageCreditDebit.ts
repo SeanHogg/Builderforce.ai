@@ -27,7 +27,7 @@ import { debitApiUsageRow } from '../apiWallet/apiUsageDebit';
 export interface UsageCreditRoute {
   /** Served by Auto (free vendor tiers only): charged nothing whatever the recorded cost. */
   freeRoute: boolean;
-  /** A superadmin / unlimited-usage caller: outside the wallet. */
+  /** A usage-limits-exempt / unlimited-usage caller: outside the wallet. */
   unmetered: boolean;
 }
 
@@ -56,12 +56,12 @@ export function insertedRowId(result: unknown): string | number | null {
 export const isOwnMachineSurface = (surface: UsageSurface | null | undefined): boolean =>
   surface === 'on_prem' || surface === 'vsix';
 
-/** A tenant outside the wallet: an unlimited-usage override, or one with a superadmin member. */
+/** A tenant outside the wallet: an unlimited-usage override, or one with a usage-limits-exempt member (by default, a superadmin). */
 export async function tenantIsUnmetered(db: Db, env: Env, tenantId: number, override: number | null): Promise<boolean> {
   if (hasUnlimitedUsageOverride({ tenantUsageOverride: override })) return true;
   // Loaded on demand: the token gate imports the usage ledger, which calls this module.
-  const { tenantHasSuperadminMember } = await import('../llm/tenantTokenAvailability');
-  return tenantHasSuperadminMember(db, tenantId, env);
+  const { tenantHasLimitsExemptMember } = await import('../llm/tenantTokenAvailability');
+  return tenantHasLimitsExemptMember(db, tenantId, env);
 }
 
 /**

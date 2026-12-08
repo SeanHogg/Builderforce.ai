@@ -17456,6 +17456,18 @@
       "noWorkspace": "no workspace",
       "noWorkspaceHint": "A builder account is provisioned a workspace at sign-up. Zero means provisioning did not run — it self-heals on their next sign-in.",
       "drawer": {
+        "usageLimits": {
+          "title": "Plan limits & upgrade prompts",
+          "help": "Default follows the account: platform superadmins are exempt, everyone else gets their plan's limits.",
+          "options": {
+            "default": "Default",
+            "exempt": "Exempt",
+            "enforced": "Enforced"
+          },
+          "currentExempt": "Currently: exempt — no plan limits or upgrade prompts",
+          "currentEnforced": "Currently: limits apply",
+          "saved": "Plan limits setting saved."
+        },
         "confirmForceLogout": "Force-logout all sessions for {email}?",
         "forceLogoutDone": "All sessions have been invalidated.",
         "confirmResetPassword": "Send password reset email to {email}?",

@@ -7,7 +7,7 @@ vi.mock('../tenant/tenantPlanSnapshot', () => ({
   loadTenantPlanRow: vi.fn().mockResolvedValue({ plan: 'pro', tenantUsageOverride: null }),
   effectivePlanOf: () => 'pro',
 }));
-vi.mock('../llm/tenantTokenAvailability', () => ({ tenantHasSuperadminMember: vi.fn().mockResolvedValue(false) }));
+vi.mock('../llm/tenantTokenAvailability', () => ({ tenantHasLimitsExemptMember: vi.fn().mockResolvedValue(false) }));
 vi.mock('../llm/callPricing', () => ({ pricingOfCall: vi.fn() }));
 vi.mock('../credits/creditLedger', () => ({ debitForUsage: vi.fn(), releaseCreditHold: vi.fn() }));
 

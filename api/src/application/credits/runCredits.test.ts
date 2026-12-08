@@ -11,7 +11,7 @@ vi.mock('../tenant/tenantPlanSnapshot', () => ({
   loadTenantPlanRow: (...a: unknown[]) => h.planRow(...a),
   effectivePlanOf: (row: { plan?: string } | null) => row?.plan ?? 'free',
 }));
-vi.mock('../llm/tenantTokenAvailability', () => ({ tenantHasSuperadminMember: (...a: unknown[]) => h.superadmin(...a) }));
+vi.mock('../llm/tenantTokenAvailability', () => ({ tenantHasLimitsExemptMember: (...a: unknown[]) => h.superadmin(...a) }));
 vi.mock('../llm/callPricing', () => ({ pricingOfCall: vi.fn() }));
 vi.mock('./creditLedger', () => ({ debitForUsage: vi.fn(), releaseCreditHold: vi.fn() }));
 

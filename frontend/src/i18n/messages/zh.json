@@ -17471,6 +17471,18 @@
       "noWorkspace": "无工作区",
       "noWorkspaceHint": "构建者账户在注册时会自动配置工作区。数量为零表示配置未执行——用户下次登录时会自动修复。",
       "drawer": {
+        "usageLimits": {
+          "title": "套餐限制与升级提示",
+          "help": "默认跟随账户：平台超级管理员免受限制，其他人适用其套餐的限制。",
+          "options": {
+            "default": "默认",
+            "exempt": "豁免",
+            "enforced": "强制"
+          },
+          "currentExempt": "当前：已豁免 — 无套餐限制或升级提示",
+          "currentEnforced": "当前：限制生效",
+          "saved": "套餐限制设置已保存。"
+        },
         "confirmForceLogout": "强制注销 {email} 的所有会话？",
         "forceLogoutDone": "所有会话已失效。",
         "confirmResetPassword": "向 {email} 发送密码重置邮件？",

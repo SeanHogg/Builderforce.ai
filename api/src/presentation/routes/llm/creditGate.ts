@@ -85,7 +85,7 @@ export async function gateCredits(
   deps: CreditGateDeps,
 ): Promise<{ blocked: Response } | CreditGatePassed> {
   const plan = access.effectivePlan as PlanTier;
-  const unmetered = access.isSuperadmin || hasUnlimitedUsageOverride(access);
+  const unmetered = access.limitsExempt || hasUnlimitedUsageOverride(access);
   const pinnedByoModel = request.pinnedModel !== '' && request.byoVendors.has(vendorForModel(request.pinnedModel));
   const pinnedPaidModel = pinsPaidModel(request.pinnedModel, { premiumSelected: request.premiumSelected, pinnedByoModel });
 

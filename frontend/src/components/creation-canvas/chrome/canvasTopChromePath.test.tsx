@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { CanvasSurfaceProvider } from '../canvasSurfaceContext';
 import { renderWithPhase } from '../phase/testPhaseProvider';
@@ -13,7 +14,7 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
  * the Room, whose scene says the same thing as a sign station — a second copy floated
  * over the scene and covered its toolbar and its list.
  */
-function chrome(surface: CanvasSurfaceId, phoneViewport = false) {
+function chrome(surface: CanvasSurfaceId, phoneViewport = false, workspaceSwitcher?: ReactNode) {
   return (
     <CanvasSurfaceProvider value={surface}>
       <CanvasTopChrome
@@ -28,12 +29,20 @@ function chrome(surface: CanvasSurfaceId, phoneViewport = false) {
         inviteMenu={null}
         boardMenu={null}
         notice=""
+        workspaceSwitcher={workspaceSwitcher}
       />
     </CanvasSurfaceProvider>
   );
 }
 
 const paths = () => screen.queryAllByTestId('canvas-phase-path');
+
+it('puts the workspace picker and the stage stepper in the same desktop header', () => {
+  renderWithPhase(chrome('graph', false, <button type="button">Workspace picker</button>), { phase: 'idea', signals: {} });
+  const header = within(screen.getByTestId('studio-header'));
+  expect(header.getByRole('button', { name: 'Workspace picker' })).toBeInTheDocument();
+  expect(header.getByRole('tab', { name: /^Idea,/ })).toHaveAttribute('aria-selected', 'true');
+});
 
 describe('CanvasTopChrome — the path card', () => {
   it('opens from the header badge on the board in an unready phase', () => {

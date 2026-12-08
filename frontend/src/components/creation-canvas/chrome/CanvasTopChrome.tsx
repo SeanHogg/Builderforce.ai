@@ -39,6 +39,7 @@ export interface CanvasTopChromeProps {
   health?: ReactNode;
   /** The desktop header's right cluster (`StudioHeaderActions`). */
   actions?: ReactNode;
+  workspaceSwitcher?: ReactNode;
   commands?: ReactNode;
   secondaryActions?: ReactNode;
   showProjectActions?: boolean;
@@ -50,7 +51,7 @@ export interface CanvasTopChromeProps {
 }
 
 /** Desktop and phone each mount their own controls and measure the space they occupy. */
-export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, setSurface, collapsed, roster, share, inviteMenu, boardMenu, onExitToLibrary, notice, health, actions, commands, secondaryActions, showProjectActions, prove, sessionId, promptControl }: CanvasTopChromeProps) {
+export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, setSurface, collapsed, roster, share, inviteMenu, boardMenu, onExitToLibrary, notice, health, actions, workspaceSwitcher, commands, secondaryActions, showProjectActions, prove, sessionId, promptControl }: CanvasTopChromeProps) {
   const phaseValue = useCanvasPhase();
   // The Room says it in its scene (its sign station); everywhere else the chrome does.
   const pathInChrome = !useCanvasSurfaceDefinition().phasePathInScene;
@@ -95,7 +96,10 @@ export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, s
       {!phoneViewport && <div ref={topChromeRef} className={headerStyles.region}>
         <StudioHeader persistence={sessionId ? <StudioPersistence /> : undefined}
           breadcrumb={<StudioBreadcrumb title={title} {...(onExitToLibrary ? { onExit: onExitToLibrary } : {})} {...(sessionId ? { switcher: <ProjectSwitcher title={title} currentId={sessionId} showProjectActions={showProjectActions ?? false} /> } : {})} />}
-          actions={actions}
+          actions={<>
+            {workspaceSwitcher && <div className={headerStyles.workspaceSwitcher}>{workspaceSwitcher}</div>}
+            {actions}
+          </>}
           tools={<>
             <StageToolbar phase={phase} surface={surface} setSurface={setSurface} collapsed={collapsed} promptControl={promptControl} prove={prove} />
             {secondaryActions}

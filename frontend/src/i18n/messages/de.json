@@ -17471,6 +17471,18 @@
       "noWorkspace": "kein Arbeitsbereich",
       "noWorkspaceHint": "Ein Builder-Konto erhält bei der Registrierung einen Arbeitsbereich. Null bedeutet, dass die Bereitstellung nicht lief — sie repariert sich bei der nächsten Anmeldung selbst.",
       "drawer": {
+        "usageLimits": {
+          "title": "Tariflimits & Upgrade-Hinweise",
+          "help": "Standard richtet sich nach dem Konto: Plattform-Superadmins sind ausgenommen, alle anderen erhalten die Limits ihres Tarifs.",
+          "options": {
+            "default": "Standard",
+            "exempt": "Ausgenommen",
+            "enforced": "Erzwungen"
+          },
+          "currentExempt": "Aktuell: ausgenommen — keine Tariflimits oder Upgrade-Hinweise",
+          "currentEnforced": "Aktuell: Limits gelten",
+          "saved": "Einstellung für Tariflimits gespeichert."
+        },
         "confirmForceLogout": "Alle Sitzungen für {email} zwangsweise abmelden?",
         "forceLogoutDone": "Alle Sitzungen wurden ungültig gemacht.",
         "confirmResetPassword": "Passwort-Zurücksetzungs-E-Mail an {email} senden?",

@@ -20,7 +20,7 @@ function Chevron() {
 }
 
 /**
- * The single tenant → project selector in the TopBar. Tenant is the workspace;
+ * The shared workspace and project selector. Tenant is the workspace;
  * project is the optional drill-down inside it ("All projects" = the tenant-wide
  * portfolio view). This is the ONE project picker for the whole app — every
  * project-scoped surface reads {@link useProjectScope}, so we never re-inline a

@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   seats: vi.fn(),
 }));
 
-vi.mock('../../application/llm/tenantTokenAvailability', () => ({ tenantHasSuperadminMember: (...a: unknown[]) => mocks.superadmin(...a) }));
+vi.mock('../../application/llm/tenantTokenAvailability', () => ({ tenantHasLimitsExemptMember: (...a: unknown[]) => mocks.superadmin(...a) }));
 vi.mock('../../application/tenant/tenantPlanSnapshot', () => ({ resolveTenantEffectivePlan: (...a: unknown[]) => mocks.plan(...a) }));
 vi.mock('../../application/tenant/tenantResourceCounts', () => ({
   countTenantAgentHosts: (...a: unknown[]) => mocks.hosts(...a),

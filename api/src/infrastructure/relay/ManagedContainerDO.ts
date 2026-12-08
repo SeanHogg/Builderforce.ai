@@ -16,9 +16,7 @@
  */
 import { Container } from '@cloudflare/containers';
 import { createDurableErrorReporter } from '../../application/observability/durableErrorReporter';
-import { recordContainerMinutes } from '../../application/runtime/containerMinutes';
 import type { Env } from '../../env';
-import { buildDatabase } from '../database/connection';
 import { createContainerTimeRecorder, type ContainerTimeRecorder } from './containerTimeRecorder';
 import { nameOf } from './sandboxEgressLifecycle';
 
@@ -39,7 +37,7 @@ export abstract class ManagedContainerDO extends Container<Env> {
   private timeRecorder(): ContainerTimeRecorder {
     return createContainerTimeRecorder({
       storage: this.ctx.storage,
-      sink: { record: (span) => recordContainerMinutes(buildDatabase(this.env), this.env, span) },
+      sink: { record: (span) => recordSpan(this.env, span) },
       kind: this.containerKind,
       instance: () => nameOf(this.ctx) ?? null,
       reportError: createDurableErrorReporter('infrastructure/relay/ManagedContainerDO.ts', this.env, this.ctx),
@@ -66,4 +64,17 @@ export abstract class ManagedContainerDO extends Container<Env> {
     console.error(`[${this.containerKind} container] error`, error);
     return error;
   }
+}
+
+/**
+ * The ledger write for one container span. The database client and ledger are loaded on the first span rather than
+ * at Worker startup: every container class is exported from the entry, so a static import here put the whole schema
+ * into startup evaluation (Cloudflare's 10021 startup CPU limit).
+ */
+async function recordSpan(env: Env, span: ContainerSpan): Promise<unknown> {
+  const [{ buildDatabase }, { recordContainerMinutes }] = await Promise.all([
+    import('../database/connection'),
+    import('../../application/runtime/containerMinutes'),
+  ]);
+  return recordContainerMinutes(buildDatabase(env), env, span);
 }

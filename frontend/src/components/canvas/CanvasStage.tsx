@@ -2,12 +2,15 @@ import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { CreationCanvas } from '@/components/creation-canvas/CreationCanvas';
+import { TenantProjectSwitcher } from '@/components/TenantProjectSwitcher';
+import { useAuth } from '@/lib/AuthContext';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { BoardOnScreenProvider } from '@/lib/canvas/BoardOnScreenContext';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { useOptionalLiveSession } from '@/lib/live/LiveSessionContext';
 import { usePanelAnchored } from '@/lib/canvas/panelDockLink';
 import { isStageRoute, panelOpen } from '@/lib/workbenchPolicy';
+import { lensChromeForRoute } from '@/lib/canvasLens';
 import styles from './CanvasStage.module.css';
 
 /**
@@ -29,12 +32,14 @@ export function CanvasStage() {
   const t = useTranslations('canvasStage');
   const pathname = usePathname() || '';
   const router = useRouter();
+  const { isAuthenticated, tenant } = useAuth();
   const canvas = useOptionalActiveCanvas();
   const scope = useOptionalProjectScope();
   const live = useOptionalLiveSession();
 
   const active = canvas?.active ?? null;
   const onStage = isStageRoute(pathname);
+  const showWorkspaceSwitcher = isAuthenticated && !!tenant && lensChromeForRoute(pathname)?.topChrome;
   // A panel anchored BESIDE the Brain leaves the Brain usable: the stage stays in the
   // tab order and the accessibility tree, and the panel's own scrim (which covers only
   // the area right of the dock) is what keeps the board under it from being pointed at.
@@ -110,6 +115,7 @@ export function CanvasStage() {
                 // teammate joined from the footer must land on the board being
                 // looked at, not on every cached instance behind it.
                 stageActive={selected}
+                workspaceSwitcher={selected && showWorkspaceSwitcher ? <TenantProjectSwitcher /> : undefined}
                 // THE WAY OUT, on a phone. `/create/<id>` draws its own app bar at that
                 // width (the shell's header stands down on a stage route), and its back
                 // button goes to the canvas LIBRARY. It is a prop rather than a push

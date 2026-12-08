@@ -24,13 +24,14 @@ import { creditPolicy, type CreditPolicy } from './creditPolicy';
 export interface MediaCreditAccess {
   tenantId: number;
   effectivePlan: PlanTier;
-  isSuperadmin: boolean;
+  /** The caller's plan usage-limit exemption (`TenantAccess.limitsExempt`). */
+  limitsExempt: boolean;
   tenantUsageOverride: number | null;
 }
 
 /** The policy for this caller. A failed balance read serves the free tier: never spend platform money on a guess. */
 export async function mediaCreditPolicy(db: Db, env: Env, access: MediaCreditAccess): Promise<CreditPolicy> {
-  const unmetered = access.isSuperadmin || access.tenantUsageOverride === UNLIMITED;
+  const unmetered = access.limitsExempt || access.tenantUsageOverride === UNLIMITED;
   let balance = 0;
   if (!unmetered) {
     try {

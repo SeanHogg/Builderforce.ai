@@ -8,7 +8,7 @@ describe('Creation Session quota policy', () => {
       used: 10,
       planLimit: 10,
       currentPlan: TenantPlan.FREE,
-      isSuperadmin: false,
+      limitsExempt: false,
     });
 
     expect(quota.allowed).toBe(false);
@@ -26,7 +26,7 @@ describe('Creation Session quota policy', () => {
       used: 10,
       planLimit: 10,
       currentPlan: TenantPlan.FREE,
-      isSuperadmin: true,
+      limitsExempt: true,
     })).toEqual({
       used: 10,
       limit: -1,

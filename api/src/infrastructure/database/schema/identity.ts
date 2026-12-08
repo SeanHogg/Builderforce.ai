@@ -75,6 +75,11 @@ export const users = pgTable('users', {
   mfaRecoveryGeneratedAt: timestamp('mfa_recovery_generated_at'),
   mfaLastVerifiedAt: timestamp('mfa_last_verified_at'),
   isSuperadmin:           boolean('is_superadmin').notNull().default(false),
+  /** Per-user override of the plan USAGE-LIMIT exemption (1401). NULL = default (exempt iff
+   *  superadmin); true = exempt from plan usage limits and their upgrade walls; false = enforced,
+   *  even for a superadmin. Authority stays on `isSuperadmin` — this only moves limit bypasses.
+   *  Read through `domain/tenant/usageLimitsExempt` / `infrastructure/database/usageLimitsExemptSql`. */
+  usageLimitsExempt:      boolean('usage_limits_exempt'),
   isSuspended:            boolean('is_suspended').notNull().default(false),
   /** Account-type discriminator. GLOBAL (a freelancer works across many tenants).
    *  'standard' = normal builder; 'freelancer' = restricted gig account (minimal

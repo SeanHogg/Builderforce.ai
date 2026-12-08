@@ -15,7 +15,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * (llmRoutes.enforceTokenCaps), the owner overview endpoint (tenantRoutes), and the
  * notifications all consume them — "shown == enforced", exactly like the token
  * meter (tokenUsage.ts). Teams-only: gated on PlanLimits.seatCostControls, which is
- * true for Teams and false for Free/Pro. Superadmin operators are never capped.
+ * true for Teams and false for Free/Pro. Usage-limits-exempt operators (by default, superadmins) are never capped.
  */
 
 import { and, eq, gte, sql as dsql } from 'drizzle-orm';
@@ -24,7 +24,7 @@ import type { Env } from '../../env';
 import { listTenantRecipients } from '../tenant/tenantRecipients';
 import { llmUsageLog, tenantMembers, tenants, users } from '../../infrastructure/database/schema';
 import { getOrSetCached, invalidateCached, getCacheVersion, bumpCacheVersion, peekCached, setCached } from '../../infrastructure/cache/readThroughCache';
-import { resolveSuperadminUnlimited } from '../llm/tenantTokenAvailability';
+import { resolveUsageLimitsExempt } from '../llm/tenantTokenAvailability';
 import { resolveSubjectLimits, resolveTenantLimits, type TenantLimitsSubject } from '../../domain/tenant/tenantLimits';
 import type { PlanTier } from '@builderforce/spend-contract';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
@@ -146,7 +146,7 @@ const UNGATED: MemberSpendAvailability = { seatControlsEnabled: false, hasBudget
 /**
  * THE per-seat spend gate. Answers "may this seat spend on a paid model right now?".
  * Short-circuits to unlimited when the plan has no seat controls, when the seat has
- * no cap, or when a superadmin operates the tenant — so uncapped seats pay for at
+ * no cap, or when a usage-limits-exempt operator (by default, a superadmin) operates the tenant — so uncapped seats pay for at
  * most one cheap cached config read. Best-effort by contract: the caller treats a
  * throw as "allow" (fail-open), so a transient scan failure never blocks a run.
  */
@@ -155,14 +155,14 @@ export async function getMemberSpendAvailability(
   env: Env | undefined,
   tenantId: number,
   userId: string,
-  opts: { effectivePlan: PlanTier; actingUserId?: string | null; actingIsSuperadmin?: boolean },
+  opts: { effectivePlan: PlanTier; actingUserId?: string | null; actingLimitsExempt?: boolean },
 ): Promise<MemberSpendAvailability> {
   if (!seatCostControlsEnabled(opts.effectivePlan)) return UNGATED;
   const cfg = await loadMemberSpendConfig(db, env, tenantId, userId);
   const cap = resolveMemberSpendCapMillicents(cfg.memberCap, cfg.tenantDefault);
   if (cap == null) return { ...UNGATED, seatControlsEnabled: true };
-  // A superadmin operator is never capped (same rule the token gate uses).
-  if (await resolveSuperadminUnlimited(db, tenantId, opts, env)) {
+  // A usage-limits-exempt operator is never capped (same rule the token gate uses).
+  if (await resolveUsageLimitsExempt(db, tenantId, opts, env)) {
     return { seatControlsEnabled: true, hasBudget: true, capMillicents: cap, spentMillicents: 0, percentUsed: 0 };
   }
   const spent = await sumMemberSpendMillicents(db, env, tenantId, userId, utcMonthStart());

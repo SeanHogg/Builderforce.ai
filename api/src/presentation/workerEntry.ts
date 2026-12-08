@@ -4,7 +4,6 @@
  * inbound-email handler, and the CORS'd JSON answer for a throw that escaped the app.
  */
 import type { Env } from '../env';
-import { handleInboundEmail } from '../application/workflow/inboundEmail';
 import { isDatabaseUnavailable } from '../application/shared/databaseAvailability';
 import { runInRequestScope } from '../application/shared/requestScope';
 import { reportCaughtError, reportUnhandledError } from '../application/observability/caughtErrorReporter';
@@ -77,6 +76,9 @@ export async function handleEmailMessage(message: ForwardableEmailLike, env: Env
       } catch (error) { /* best-effort body read */
         reportCaughtError(error, { source: 'presentation/workerEntry.ts', operation: 'email' });
       }
+      // Loaded on first mail, not at Worker startup: the workflow dispatch graph behind it is large
+      // and the entry's module evaluation counts against Cloudflare's startup CPU limit (deploy 10021).
+      const { handleInboundEmail } = await import('../application/workflow/inboundEmail');
       const result = await handleInboundEmail(env, {
         to: message.to,
         from: message.from,

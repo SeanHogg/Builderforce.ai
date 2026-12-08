@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { ServiceUnavailableError } from '../../domain/shared/errors';
 import { DATABASE_UNAVAILABLE_CODE } from '../../infrastructure/database/neonAvailability';
-import { getTenantTokenAvailability, checkTenantTokenGate, resolveTenantTokenLimits, tenantHasSuperadminMember } from './tenantTokenAvailability';
+import { getTenantTokenAvailability, checkTenantTokenGate, resolveTenantTokenLimits, tenantHasLimitsExemptMember } from './tenantTokenAvailability';
 import type { Db } from '../../infrastructure/database/connection';
 
 /**
@@ -104,26 +104,26 @@ describe('getTenantTokenAvailability', () => {
   });
 
   it('a caller-provided superadmin principal (the gateway) is unlimited with NO user query', async () => {
-    // The gateway passes actingIsSuperadmin (already resolved from `access`), which also
+    // The gateway passes actingLimitsExempt (already resolved from `access`), which also
     // covers bfk_* key-creators that have no user row. Only the tenant row is read —
     // no users.isSuperadmin query, no tenant-member lookup, no usage scan.
     const db = fakeDb([
       [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
     ]);
-    const a = await getTenantTokenAvailability(db, 1, { actingIsSuperadmin: true });
+    const a = await getTenantTokenAvailability(db, 1, { actingLimitsExempt: true });
     expect(a.hasTokens).toBe(true);
     expect(a.dailyLimit).toBe(-1);
   });
 
   it('a caller-provided non-superadmin principal skips the user query but still checks tenant ownership', async () => {
-    // actingIsSuperadmin=false → NO users.isSuperadmin query; the tenant-member lookup
+    // actingLimitsExempt=false → NO users.isSuperadmin query; the tenant-member lookup
     // (empty here) is the only superadmin resolution, then the usage scan.
     const db = fakeDb([
       [{ ...activePro, tenantUsageOverride: 1000 }],
       [],
       [{ day: 1000, month: 1000 }],
     ]);
-    const a = await getTenantTokenAvailability(db, 1, { actingUserId: 'u', actingIsSuperadmin: false });
+    const a = await getTenantTokenAvailability(db, 1, { actingUserId: 'u', actingLimitsExempt: false });
     expect(a.hasTokens).toBe(false);
     expect(a.reason).toBe('daily_exhausted');
   });
@@ -204,7 +204,7 @@ describe('resolveTenantTokenLimits (the limit the dashboard + cost forecast DISP
   });
 });
 
-describe('tenantHasSuperadminMember', () => {
+describe('tenantHasLimitsExemptMember', () => {
   const failingDb = (error: unknown): Db => {
     const chain: Record<string, unknown> = {};
     for (const m of ['from', 'where', 'limit', 'innerJoin']) chain[m] = () => chain;
@@ -216,7 +216,7 @@ describe('tenantHasSuperadminMember', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       const outage = new DrizzleQueryError('select', [], new ServiceUnavailableError('down', { code: DATABASE_UNAVAILABLE_CODE }));
-      await expect(tenantHasSuperadminMember(failingDb(outage), 1)).resolves.toBe(false);
+      await expect(tenantHasLimitsExemptMember(failingDb(outage), 1)).resolves.toBe(false);
       expect(spy.mock.calls.some(([tag]) => tag === '[caught-error]')).toBe(false);
     } finally {
       spy.mockRestore();
@@ -226,7 +226,7 @@ describe('tenantHasSuperadminMember', () => {
   it('any other failure is still reported', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
-      await expect(tenantHasSuperadminMember(failingDb(new Error('relation "x" does not exist')), 1)).resolves.toBe(false);
+      await expect(tenantHasLimitsExemptMember(failingDb(new Error('relation "x" does not exist')), 1)).resolves.toBe(false);
       expect(spy.mock.calls.some(([tag]) => tag === '[caught-error]')).toBe(true);
     } finally {
       spy.mockRestore();

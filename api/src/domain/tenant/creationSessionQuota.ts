@@ -8,14 +8,15 @@ export interface CreationSessionQuota {
   currentPlan: TenantPlan;
 }
 
-/** Canonical saved-Session quota policy. Platform superadmins are unlimited. */
+/** Canonical saved-Session quota policy. Usage-limits-exempt users (`usageLimitsExempt` —
+ *  by default, platform superadmins) are unlimited. */
 export function resolveCreationSessionQuota(input: {
   used: number;
   planLimit: number;
   currentPlan: TenantPlan;
-  isSuperadmin: boolean;
+  limitsExempt: boolean;
 }): CreationSessionQuota {
-  const limit = input.isSuperadmin ? -1 : input.planLimit;
+  const limit = input.limitsExempt ? -1 : input.planLimit;
   return {
     used: input.used,
     limit,

@@ -127,17 +127,18 @@ export async function enforceTokenCaps(
   // Plan-level caps + the superadmin(-owned-account) bypass come from the ONE shared
   // entry — the SAME `getTenantTokenAvailability` the cron manager sweep, autonomous
   // executor, and Run-now gate use — so there is a single definition of "out of
-  // tokens" and the superadmin rule can never diverge between paths. We hand it the
-  // already-resolved principal superadmin flag (`access.isSuperadmin` — covers the
-  // `bfk_*` key-creator that has no user row, so no user query is issued) and the
-  // acting user id; the resolver additionally treats a tenant OWNED by a superadmin as
-  // unlimited (cached), and only scans usage for a genuinely capped tenant.
+  // tokens" and the exemption rule can never diverge between paths. We hand it the
+  // already-resolved principal usage-limit exemption (`access.limitsExempt` — a `true`
+  // skips the user query) and the acting user id (a `false`, possibly from a cached
+  // membership, is re-checked fresh against that user); the resolver additionally treats a
+  // tenant OWNED by an exempt member as unlimited (cached), and only scans usage for a
+  // genuinely capped tenant.
   const availability = await getTenantTokenAvailability(
     db,
     access.tenantId,
     {
       actingUserId: access.userId,
-      actingIsSuperadmin: access.isSuperadmin,
+      actingLimitsExempt: access.limitsExempt,
       // The gateway already resolved the plan snapshot on `access` — reuse it so the
       // shared resolver skips a redundant tenant-row read on this hot path.
       planSnapshot: { effectivePlan: access.effectivePlan, limitsEffectiveFrom: access.limitsEffectiveFrom, tenantUsageOverride: access.tenantUsageOverride },
@@ -186,7 +187,7 @@ export async function enforceTokenCaps(
   // BYO a key runs paid models on our OpenRouter account, metered at the OpenRouter
   // rate into `llm_usage_log.cost_usd_millicents` (BYO rows are 0). Once a seat's
   // month-to-date spend reaches its cap, pause NEW paid spend for that seat. Skipped
-  // for non-Teams plans, seats with no cap, superadmin operators, and machine
+  // for non-Teams plans, seats with no cap, usage-limits-exempt operators, and machine
   // credentials with no user (all handled inside getMemberSpendAvailability — the ONE
   // definition of the rule, shared with the owner overview + notifications). Fail-open
   // on any error so a scan blip never blocks a run.
@@ -196,7 +197,7 @@ export async function enforceTokenCaps(
       spend = await getMemberSpendAvailability(db, c.env, access.tenantId, access.userId, {
         effectivePlan: access.effectivePlan,
         actingUserId: access.userId,
-        actingIsSuperadmin: access.isSuperadmin,
+        actingLimitsExempt: access.limitsExempt,
       });
     } catch (error) {
       reportCaughtError(error, { source: 'presentation/routes/llm/gatewayGuards.ts', operation: 'enforceTokenCaps.memberSpend', context: { tenantId: access.tenantId } });

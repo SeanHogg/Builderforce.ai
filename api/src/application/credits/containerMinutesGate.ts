@@ -20,7 +20,7 @@ import { ledgerEntries, tenants } from '../../infrastructure/database/schema';
 import { resolveContainerMinutesMonthly } from '../../domain/tenant/PlanLimits';
 import { UNLIMITED } from '../../domain/tenant/limitResolver';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
-import { tenantHasSuperadminMember } from '../llm/tenantTokenAvailability';
+import { tenantHasLimitsExemptMember } from '../llm/tenantTokenAvailability';
 import { utcMonthStart } from '../llm/tokenUsage';
 import { CONTAINER_MINUTES } from '../kernel/denominations';
 import { workspaceAccount } from '../kernel/ledgerAccount';
@@ -74,7 +74,7 @@ async function seatsOf(db: Db, tenantId: number): Promise<number> {
 
 /** The port a shell-run dispatcher and the span recorder depend on. */
 export interface ContainerMinutesGate {
-  /** A refusal when no shell run may start, or null. Superadmin-operated workspaces are never gated. */
+  /** A refusal when no shell run may start, or null. Workspaces operated by a usage-limits-exempt member (by default, a superadmin) are never gated. */
   check(db: Db, env: Env, tenantId: number): Promise<PlanLimitRefusalInput | null>;
   /**
    * Charge the credits for the part of a recorded span that fell past the allowance.
@@ -97,7 +97,7 @@ async function readFacts(db: Db, env: Env, tenantId: number) {
 
 export const containerMinutesGate: ContainerMinutesGate = {
   async check(db, env, tenantId) {
-    if (await tenantHasSuperadminMember(db, tenantId, env)) return null;
+    if (await tenantHasLimitsExemptMember(db, tenantId, env)) return null;
     const { plan, allowance } = await readFacts(db, env, tenantId);
     if (allowance === UNLIMITED) return null;
     const used = await usedContainerMinutes(db, tenantId, utcMonthStart());

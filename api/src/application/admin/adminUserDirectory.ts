@@ -9,6 +9,7 @@ import type { PlanTier } from '@builderforce/spend-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import { searchClause, withTotal, type AdminDirectoryPage, type AdminDirectoryResult } from './adminDirectoryPage';
 import { highestWorkspacePlan, type TenantBillingRow } from './adminTenantBilling';
+import { isUsageLimitsExempt } from '../../domain/tenant/usageLimitsExempt';
 
 interface UserDirectoryRow {
   id: string;
@@ -16,6 +17,8 @@ interface UserDirectoryRow {
   username: string | null;
   displayName: string | null;
   isSuperadmin: boolean;
+  /** The admin-set plan usage-limit override (`users.usage_limits_exempt`): null = default. */
+  usageLimitsExempt: boolean | null;
   createdAt: string;
   accountType: string;
   tenantCount: number;
@@ -28,11 +31,19 @@ export type AdminUserEntry = Omit<UserDirectoryRow, 'workspaces' | 'totalCount'>
   highestPlan: PlanTier;
   /** True when at least one of those workspaces is a real, active paid subscription. */
   hasPaidWorkspace: boolean;
+  /** The EFFECTIVE usage-limit exemption (`domain/tenant/usageLimitsExempt`). */
+  limitsExempt: boolean;
 };
 
 export function toAdminUserEntry(row: Omit<UserDirectoryRow, 'totalCount'>, now: Date = new Date()): AdminUserEntry {
   const { workspaces, ...rest } = row;
-  return { ...rest, ...highestWorkspacePlan(workspaces ?? [], now) };
+  const usageLimitsExempt = rest.usageLimitsExempt ?? null;
+  return {
+    ...rest,
+    usageLimitsExempt,
+    limitsExempt: isUsageLimitsExempt({ isSuperadmin: rest.isSuperadmin, usageLimitsExempt }),
+    ...highestWorkspacePlan(workspaces ?? [], now),
+  };
 }
 
 export async function listAdminUsers(
@@ -50,6 +61,7 @@ export async function listAdminUsers(
       u.username,
       u.display_name  AS "displayName",
       u.is_superadmin AS "isSuperadmin",
+      u.usage_limits_exempt AS "usageLimitsExempt",
       u.created_at    AS "createdAt",
       -- Which shell the account is: only a builder ('standard') is provisioned a
       -- workspace, so without this a hired/sales account's legitimate zero reads
@@ -64,7 +76,7 @@ export async function listAdminUsers(
     LEFT JOIN tenant_members tm ON tm.user_id = u.id AND tm.is_active = true
     LEFT JOIN tenants t ON t.id = tm.tenant_id
     WHERE ${search}
-    GROUP BY u.id, u.email, u.username, u.display_name, u.is_superadmin, u.created_at, u.account_type
+    GROUP BY u.id, u.email, u.username, u.display_name, u.is_superadmin, u.usage_limits_exempt, u.created_at, u.account_type
     ORDER BY u.created_at DESC
     LIMIT ${page.limit} OFFSET ${page.offset}
   `);

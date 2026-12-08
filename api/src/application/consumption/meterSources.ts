@@ -43,7 +43,8 @@ export interface MeterTenantContext {
   effectivePlan: TenantPlan;
   limitsEffectiveFrom: string | null;
   tenantUsageOverride: number | null;
-  isSuperadmin: boolean;
+  /** The caller's plan usage-limit exemption (`domain/tenant/usageLimitsExempt`). */
+  limitsExempt: boolean;
   /** Capability licences the workspace holds (Insights → `sessionReplay`). */
   heldFeatures: readonly string[];
 }
@@ -81,7 +82,7 @@ export const METER_SOURCES: Readonly<Record<MeterKey, MeterSource>> = {
       effectivePlan: c.effectivePlan,
       limitsEffectiveFrom: c.limitsEffectiveFrom,
       tenantUsageOverride: c.tenantUsageOverride,
-      isSuperadmin: c.isSuperadmin,
+      limitsExempt: c.limitsExempt,
     }),
   },
   error_events: { kind: 'flow', limit: 'errorEvents', daily: (c) => dailyTenantErrorEvents(c.db, c.tenantId, c.monthStart) },

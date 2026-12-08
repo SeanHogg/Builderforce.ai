@@ -17,6 +17,7 @@ import { NotificationsPanel } from './account/NotificationsPanel';
 import { ManagerStatusIndicator } from './ManagerStatusIndicator';
 import { TenantProjectSwitcher } from './TenantProjectSwitcher';
 import { isStageRoute } from '@/lib/workbenchPolicy';
+import { lensChromeForRoute } from '@/lib/canvasLens';
 import dynamic from 'next/dynamic';
 import { TopBarArc } from './navigation/TopBarArc';
 import { OnboardingProgressPill } from './OnboardingProgressPill';
@@ -42,10 +43,12 @@ const PHONE_QUERY = '(max-width: 767px)';
  * The top bar is ONE row: brand | crumb | arc | right actions.
  *
  *  - brand: the lockup. On a phone it opens the nav drawer instead of navigating.
- *  - crumb: workspace / project (`TenantProjectSwitcher`, the one switcher).
- *  - arc: Idea → Make → Run → Measure → Reach, drawn once, here (`TopBarArc`).
+ *  - crumb: workspace / project (`TenantProjectSwitcher`).
+ *  - arc: Idea → Make → Run → Measure → Reach (`TopBarArc`).
  *  - right: the board's Saved / Share / Publish (`CanvasTopBarActions`, which gates
  *    itself on an active board), then attention and preview chrome.
+ *
+ * On board routes, the canvas header owns the workspace picker and phase stepper.
  *
  * What it no longer carries: the Marketplace link (a REACH row in the menu), the
  * search trigger (the rail's Search row; Ctrl/Cmd+K is the palette's own) and the
@@ -55,6 +58,7 @@ export default function TopBar({ onMenuClick }: { onMenuClick?: () => void }) {
   const t = useTranslations('topbar');
   const tc = useTranslations('common');
   const pathname = usePathname() || '';
+  const boardHasHeader = lensChromeForRoute(pathname)?.topChrome;
   const { user, isAuthenticated, hasTenant } = useAuth();
   const { previewRole, startPreview, exitPreview } = useRolePreview();
   const { emulation } = useEmulation();
@@ -82,13 +86,16 @@ export default function TopBar({ onMenuClick }: { onMenuClick?: () => void }) {
         </BrandLockup>
       </div>
 
-      <div className="topbar-crumb">
-        <TenantProjectSwitcher />
-      </div>
-
-      <div className="topbar-arc">
-        <TopBarArc />
-      </div>
+      {!boardHasHeader && (
+        <>
+          <div className="topbar-crumb">
+            <TenantProjectSwitcher />
+          </div>
+          <div className="topbar-arc">
+            <TopBarArc />
+          </div>
+        </>
+      )}
 
       <div className="topbar-right">
         {previewRole && (

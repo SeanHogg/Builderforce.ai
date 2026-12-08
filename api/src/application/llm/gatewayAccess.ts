@@ -68,6 +68,7 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
       tenantApiKeyScopes: null,
       role: TenantRole.DEVELOPER,
       isSuperadmin: false,
+      limitsExempt: false,
       ...(await resolveTenantPlan(c.env, agentHost.tenantId)),
     };
   }
@@ -135,6 +136,9 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
       // The creator's LIVE flag wins when their membership is known; the key's cached flag
       // (stale for up to a year) only backs the no-creator floor, in the key's OWN tenant.
       isSuperadmin: creator ? creator.isSuperadmin === true : keyIsSuperadmin === true,
+      // Same split for the usage-limit exemption: the creator's live verdict, else the default
+      // rule over the key's cached flag (the key row does not carry the admin override).
+      limitsExempt: creator ? creator.limitsExempt === true : keyIsSuperadmin === true,
       ...(await resolveTenantPlan(c.env, actingTenantId)),
     };
   }
@@ -156,12 +160,14 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
   // already carry the claim still benefit (the join is one DB round trip the
   // membership check was already paying for).
   let dbIsSuperadmin = false;
+  let dbLimitsExempt = false;
   if (!isServiceToken) {
     // The ONE membership read (see `resolveMembership`): active membership is required,
     // and the superadmin flag is read live rather than trusted from the JWT.
     const membership = await resolveMembership(c, payload.tid, payload.sub);
     if (!membership) throw new Error('User is not an active member of this tenant');
     dbIsSuperadmin = membership.isSuperadmin;
+    dbLimitsExempt = membership.limitsExempt;
   }
 
   return {
@@ -176,6 +182,8 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
     // sole source of truth — fresh on every call, instant revocation.
     // Service tokens (agentHost / embed) are never superadmin.
     isSuperadmin: !isServiceToken && dbIsSuperadmin,
+    // The plan usage-limit exemption, from the same membership read (service tokens: never).
+    limitsExempt: !isServiceToken && dbLimitsExempt,
     ...(await resolveTenantPlan(c.env, payload.tid)),
   };
 }
