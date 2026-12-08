@@ -35,7 +35,8 @@ import type { PreviewScript } from '@seanhogg/builderforce-webcontainers/preview
 import { DEFAULT_APP_ORIGIN } from '../../application/shared/appOrigins';
 import { PREVIEW_HOST, previewOriginKeyOf } from '../../domain/shared/previewHosts';
 import {
-  INGRESS_HEADERS, PREVIEW_HEADERS, cspReportUrls, previewFrameAncestors, serviceWorkerAllowed, serviceWorkerQueryOf, type HeaderSet,
+  INGRESS_HEADERS, PREVIEW_HEADERS, cspReportUrls, previewFrameAncestors, serviceWorkerAllowed, serviceWorkerQueryOf,
+  serviceWorkerScriptFor, type HeaderSet,
 } from '../../application/runtime/previewOriginHeaders';
 import { PREVIEW_SCRIPT_PREFIX } from '../../application/runtime/workerCsp';
 import { resolveWorkerEgressPolicy } from '../../application/runtime/workerEgressPolicy';
@@ -133,7 +134,8 @@ async function serveScript(request: Request, url: URL, name: PreviewScript | 're
     if (!serviceWorkerAllowed(query, resolved, cspReportUrls(options.cspReportHosts), frameAncestors)) return refused();
     // The worker's module cache fetch()es the package CDN itself, so its own CSP must name the `cdn` origins
     // (the gate above has held them to the granted egress); without them every CDN import is refused.
-    return respond(200, body(SCRIPT_SOURCES['sw.js']), PREVIEW_HEADERS.serviceWorker(query.cdn));
+    const headers = PREVIEW_HEADERS.serviceWorker(query.cdn);
+    return respond(200, body(serviceWorkerScriptFor(SCRIPT_SOURCES['sw.js'], headers['Content-Security-Policy'])), headers);
   }
   // The policy's declared origins, then the path-scoped own sources (only the .NET Worker has any).
   const ownPaths = name === 'dotnet-worker.js' ? dotnetBundleSources(url.host) : [];

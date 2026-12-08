@@ -111,6 +111,20 @@ describe.each([['the shared host', 'preview.builderforce.ai'], ['an app host', A
     expect(csp).toBe("default-src 'none'; connect-src 'self' https://esm.sh");
   });
 
+  it('regression: changes the sw.js body when the CSP changes so installed workers are replaced', async () => {
+    const cdnQuery = new URLSearchParams({ ...RELAY_SW, egress: 'https://esm.sh', cdn: 'https://esm.sh' });
+    const cdnUrl = `https://${host}/__bfwc/sw.js?${cdnQuery}`;
+    const [withCdn, withoutCdn, head] = await Promise.all([
+      get(cdnUrl),
+      get(`https://${host}/__bfwc/sw.js?${new URLSearchParams(RELAY_SW)}`),
+      get(cdnUrl, {}, 'HEAD'),
+    ]);
+    const script = await withCdn.text();
+    expect(script).not.toBe(await withoutCdn.text());
+    expect(script.endsWith("// csp: default-src 'none'; connect-src 'self' https://esm.sh\n")).toBe(true);
+    expect(head.body).toBeNull();
+  });
+
   it.each([
     ['a cdn outside the egress', { egress: 'https://esm.sh', cdn: 'https://evil.example' }],
     ['a cdn with no egress', { cdn: 'https://esm.sh' }],

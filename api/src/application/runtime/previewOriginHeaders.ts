@@ -31,7 +31,7 @@ export const EMBEDDABLE: Readonly<HeaderSet> = Object.freeze({
 
 /**
  * The header sets the API serves on its preview origins: `relay(frameAncestors)`,
- * `serviceWorker()`, `workerScript([...policy.connectSources, ...ownPaths])` and
+ * `serviceWorker(cdn)`, `workerScript([...policy.connectSources, ...ownPaths])` and
  * `document(host, frameAncestors)`. A process Worker script is cached per URL, and the URL
  * carries `?policy=`, so two policies never share a cache entry (versioned by the package,
  * so a short cache is enough); its `ownPaths` are path-scoped sources on the platform's
@@ -43,6 +43,12 @@ export const PREVIEW_HEADERS = previewHeaders({
   scriptType: 'text/javascript',
   workerScriptCache: 'public, max-age=300',
 });
+
+/** Include the CSP in the script bytes so an update check replaces a worker installed under an older policy. */
+export function serviceWorkerScriptFor(source: string, csp: string | undefined): string {
+  if (!csp) throw new Error('Missing preview service worker CSP.');
+  return `${source}\n// csp: ${csp}\n`;
+}
 
 /**
  * The pages allowed to frame a preview origin: the app's own origins, and local dev ones only
