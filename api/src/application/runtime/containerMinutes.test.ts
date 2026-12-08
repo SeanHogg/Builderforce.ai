@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { recordContainerMinutes, tenantOfContainerInstance, type ContainerSpan } from './containerMinutes';
+import { recordContainerMinutes, tenantOfContainerInstance } from './containerMinutes';
+import type { ContainerSpan } from './containerSpan';
 
 /** A drizzle double: every select resolves to `rows`; every insert is recorded and returns an id. */
 function fakeDb(rows: Array<{ tenantId: number }>, insertReturns: Array<{ id: number }> = [{ id: 1 }]) {

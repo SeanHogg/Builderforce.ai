@@ -29,7 +29,6 @@ vi.mock('@cloudflare/containers', () => ({
   },
 }));
 vi.mock('../../application/observability/durableErrorReporter', () => ({ createDurableErrorReporter: () => vi.fn() }));
-vi.mock('../../application/runtime/previewSessions', () => ({ PREVIEW_CONTROL_STOP_PATH: '/__preview_control__/stop' }));
 
 import { AgentContainerDO, JOB_PROBE_TIMEOUT_MS } from './AgentContainerDO';
 import { JOB_KEEPALIVE_MAX_MS } from '../../application/runtime/sandbox/jobKeepAlive';

@@ -37,7 +37,10 @@ export abstract class ManagedContainerDO extends Container<Env> {
   private timeRecorder(): ContainerTimeRecorder {
     return createContainerTimeRecorder({
       storage: this.ctx.storage,
-      sink: { record: (span) => recordSpan(this.env, span) },
+      // The ledger and database client load on the first span, not at Worker startup: every container class is
+      // exported from the entry, and their static graph is the whole schema (Cloudflare's 10021 startup CPU limit).
+      sink: { record: (span) => Promise.all([import('../database/connection'), import('../../application/runtime/containerMinutes')])
+        .then(([db, minutes]) => minutes.recordContainerMinutes(db.buildDatabase(this.env), this.env, span)) },
       kind: this.containerKind,
       instance: () => nameOf(this.ctx) ?? null,
       reportError: createDurableErrorReporter('infrastructure/relay/ManagedContainerDO.ts', this.env, this.ctx),
@@ -64,17 +67,4 @@ export abstract class ManagedContainerDO extends Container<Env> {
     console.error(`[${this.containerKind} container] error`, error);
     return error;
   }
-}
-
-/**
- * The ledger write for one container span. The database client and ledger are loaded on the first span rather than
- * at Worker startup: every container class is exported from the entry, so a static import here put the whole schema
- * into startup evaluation (Cloudflare's 10021 startup CPU limit).
- */
-async function recordSpan(env: Env, span: ContainerSpan): Promise<unknown> {
-  const [{ buildDatabase }, { recordContainerMinutes }] = await Promise.all([
-    import('../database/connection'),
-    import('../../application/runtime/containerMinutes'),
-  ]);
-  return recordContainerMinutes(buildDatabase(env), env, span);
 }

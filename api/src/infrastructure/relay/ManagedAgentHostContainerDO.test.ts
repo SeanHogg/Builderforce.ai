@@ -14,7 +14,7 @@ vi.mock('@cloudflare/containers', () => ({
 vi.mock('../../application/observability/durableErrorReporter', () => ({ createDurableErrorReporter: () => vi.fn() }));
 vi.mock('../database/connection', () => ({ buildDatabase: () => ({}) }));
 
-import { PREVIEW_CONTROL_STOP_PATH } from '../../application/runtime/previewSessions';
+import { PREVIEW_CONTROL_STOP_PATH } from '../../application/runtime/previewControl';
 import { CONTAINER_PORT } from './ManagedContainerDO';
 import { MANAGED_HOST_SLEEP_AFTER, ManagedAgentHostContainerDO } from './ManagedAgentHostContainerDO';
 

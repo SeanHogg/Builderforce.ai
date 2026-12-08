@@ -48,13 +48,13 @@ bindAutoWindow(tenantWindowAutoPort);
 // Durable Objects (must be re-exported so the Workers runtime can instantiate them)
 export { AgentHostRelayDO } from './infrastructure/relay/AgentHostRelayDO';
 // The alarm-driven runners are exported through startup-light shells that load the real class on
-// first use (see lazyDurableObjects.ts) — their static graphs are most of the bundle.
+// first use (see composition/lazyDurableObjects.ts) — their static graphs are most of the bundle.
 export {
   AnalysisRunnerDO,
   CloudRunnerDO,
   MediaJobDO,
   ProjectEvermindCoordinatorDO,
-} from './infrastructure/relay/lazyDurableObjects';
+} from './composition/lazyDurableObjects';
 export { SessionRoomDO } from './infrastructure/relay/SessionRoomDO';
 export { CeremonyRoomDO } from './infrastructure/relay/CeremonyRoomDO';
 export { GuestRoomDO } from './infrastructure/relay/GuestRoomDO';

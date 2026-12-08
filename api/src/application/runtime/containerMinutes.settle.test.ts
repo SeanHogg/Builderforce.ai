@@ -13,7 +13,8 @@ vi.mock('../../infrastructure/cache/readThroughCache', () => ({
   invalidateCached: async () => {},
 }));
 
-import { recordContainerMinutes, type ContainerSpan } from './containerMinutes';
+import { recordContainerMinutes } from './containerMinutes';
+import type { ContainerSpan } from './containerSpan';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 

@@ -32,7 +32,7 @@
 import { parseJsonFrame, readJsonBody } from '../../domain/shared/json';
 import { buildExecutionMessageFrame, buildExecutionCancelFrame } from './executionMessage';
 import { validateDispatchFrame } from './dispatchFrame';
-import { lowerFrameGates } from '@builderforce/agent-tools';
+import { lowerFrameGates } from '@builderforce/agent-tools/gate-lowering';
 import type { PeerRelayOptions } from './peerRelay';
 import { createHostPersistQueue, type HostPersistQueue } from './hostPersistQueue';
 import { createHostApiClient, type HostApiClient } from './hostApiClient';

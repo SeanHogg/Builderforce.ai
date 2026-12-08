@@ -9,6 +9,9 @@ vi.mock('../database/connection', () => ({
   }),
 }));
 
+// The sink loads the schema lazily (on the first write); a stand-in table keeps that load out of the test.
+vi.mock('../database/schema', () => ({ apiErrorLog: {} }));
+
 vi.mock('@seanhogg/builderforce-insights/server', () => ({
   createServerCapture: () => ({ captureException }),
 }));

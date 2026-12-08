@@ -1,4 +1,4 @@
-import { billableMinutes, type ContainerSpan } from '../../application/runtime/containerMinutes';
+import { billableMinutes, type ContainerSpan } from '../../application/runtime/containerSpan';
 import type { DurableErrorReporter } from '../../application/observability/durableErrorReporter';
 
 /**

@@ -11,8 +11,7 @@ vi.mock('@cloudflare/containers', () => ({
 }));
 vi.mock('../../application/observability/durableErrorReporter', () => ({ createDurableErrorReporter: () => vi.fn() }));
 vi.mock('../database/connection', () => ({ buildDatabase: () => ({}) }));
-vi.mock('../../application/runtime/containerMinutes', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../application/runtime/containerMinutes')>()),
+vi.mock('../../application/runtime/containerMinutes', () => ({
   recordContainerMinutes: async (_db: unknown, _env: unknown, span: unknown) => { h.spans.push(span); return true; },
 }));
 

@@ -7,6 +7,7 @@ import { CONTAINER_MINUTES } from '../kernel/denominations';
 import { workspaceAccount } from '../kernel/ledgerAccount';
 import { containerMinutesGate } from '../credits/containerMinutesGate';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import type { ContainerSpan } from './containerSpan';
 
 /**
  * Container time, as a ledger spend.
@@ -23,23 +24,6 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * whose instance names no run (a web scan, a managed host, a media render) belongs to no
  * workspace's allowance and is not recorded.
  */
-
-/** One start-to-stop stretch of one container instance. */
-export interface ContainerSpan {
-  /** The container class's own label (`agent`, `qa-runner`, …). */
-  kind: string;
-  /** The Durable Object name (`exec:<id>`), when it has one. */
-  instance: string | null;
-  startedAtMs: number;
-  stoppedAtMs: number;
-  /** Billable minutes: whole minutes, rounded up, at least one. */
-  minutes: number;
-}
-
-/** Whole billable minutes between two instants; a started container costs at least one. */
-export function billableMinutes(startedAtMs: number, stoppedAtMs: number): number {
-  return Math.max(1, Math.ceil((stoppedAtMs - startedAtMs) / 60_000));
-}
 
 /** How a run's tenant is found from the part of the instance name after its prefix. */
 type TenantLookup = (db: Db, ref: string) => Promise<number | null>;

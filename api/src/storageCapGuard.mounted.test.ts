@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url).href), 'utf8');
 const index = read('./index.ts');
+const buildApp = read('./composition/buildApp.ts');
 const middleware = read('./composition/appMiddleware.ts');
 
 describe('regression: the storage cap guard is mounted in the composition root', () => {
@@ -24,8 +25,8 @@ describe('regression: the storage cap guard is mounted in the composition root',
     expect(guard).toBeGreaterThan(emulation);
     // The middleware stack is applied before any route group (a statement, not the comments that mention it).
     expect(middleware).not.toMatch(/^\s+app\.route\(/m);
-    expect(index.indexOf('mountAppMiddleware(app')).toBeGreaterThan(-1);
-    expect(index.indexOf('mountAppMiddleware(app')).toBeLessThan(index.indexOf('of ROUTE_MOUNT_GROUPS'));
+    expect(buildApp.indexOf('mountAppMiddleware(app')).toBeGreaterThan(-1);
+    expect(buildApp.indexOf('mountAppMiddleware(app')).toBeLessThan(buildApp.indexOf('of ROUTE_MOUNT_GROUPS'));
   });
 
   it('is not repeated per route: no router imports the guard', () => {
@@ -40,7 +41,14 @@ describe('regression: Auto\'s rolling window is bound at worker start', () => {
     expect(index.match(/bindAutoWindow\(tenantWindowAutoPort\)/g)).toHaveLength(1);
     const bound = index.indexOf('bindAutoWindow(tenantWindowAutoPort)');
     expect(bound).toBeGreaterThan(index.indexOf('configureRouteReplay(inProcessRouteReplay)'));
-    expect(bound).toBeLessThan(index.indexOf('export function buildApp'));
+    expect(bound).toBeLessThan(index.indexOf('export async function resolveApp'));
+  });
+});
+
+describe('regression: the composition root is not evaluated at Worker startup (deploy error 10021)', () => {
+  it('the entry loads it with a dynamic import, never a static one', () => {
+    expect(index).not.toMatch(/^import [^;]*from '\.\/composition\//m);
+    expect(index).toMatch(/await import\('\.\/composition\/buildApp'\)/);
   });
 });
 

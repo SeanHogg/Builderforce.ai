@@ -16,7 +16,7 @@
  * deprovisioning sends ({@link PREVIEW_CONTROL_STOP_PATH}): it is answered by this DO and
  * never forwarded, because a request forwarded into the container would keep it alive.
  */
-import { PREVIEW_CONTROL_STOP_PATH } from '../../application/runtime/previewSessions';
+import { PREVIEW_CONTROL_STOP_PATH } from '../../application/runtime/previewControl';
 import { ManagedContainerDO } from './ManagedContainerDO';
 
 /** Idle window before a managed host's container sleeps (the next request wakes it). */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { billableMinutes, type ContainerSpan } from '../../application/runtime/containerMinutes';
+import { billableMinutes, type ContainerSpan } from '../../application/runtime/containerSpan';
 import { CONTAINER_STARTED_AT_KEY, createContainerTimeRecorder } from './containerTimeRecorder';
 
 function makeRecorder(opts: { sinkFails?: boolean; instance?: string | null } = {}) {

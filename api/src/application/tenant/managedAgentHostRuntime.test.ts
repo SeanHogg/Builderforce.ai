@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PREVIEW_CONTROL_STOP_PATH } from '../runtime/previewSessions';
+import { PREVIEW_CONTROL_STOP_PATH } from '../runtime/previewControl';
 import {
   managedAgentHostContainerRuntime,
   managedHostInstanceName,

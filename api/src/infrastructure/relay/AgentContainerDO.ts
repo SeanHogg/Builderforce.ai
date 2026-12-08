@@ -14,7 +14,7 @@ import { createDurableErrorReporter, type DurableErrorReporter } from '../../app
  * hosts use their own names.
  */
 import { Container } from '@cloudflare/containers';
-import { PREVIEW_CONTROL_STOP_PATH } from '../../application/runtime/previewSessions';
+import { PREVIEW_CONTROL_STOP_PATH } from '../../application/runtime/previewControl';
 import { decideJobKeepAlive } from '../../application/runtime/sandbox/jobKeepAlive';
 import { egressAllowlistHandler, execIdFromName, type EgressHandlerParams } from '../../application/runtime/sandbox/egressAllowlist';
 import {

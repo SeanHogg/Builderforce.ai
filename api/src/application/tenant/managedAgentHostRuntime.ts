@@ -14,7 +14,7 @@ import { namedContainer } from '../runtime/sandbox/executionContainer';
  * deployment without the new binding keeps provisioning on `AGENT_CONTAINER`.
  */
 import { probeContainerHealth } from '../runtime/cloudDispatch';
-import { PREVIEW_CONTROL_STOP_PATH } from '../runtime/previewSessions';
+import { PREVIEW_CONTROL_STOP_PATH } from '../runtime/previewControl';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { Env } from '../../env';
 

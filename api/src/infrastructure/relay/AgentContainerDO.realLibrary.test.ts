@@ -19,7 +19,6 @@ vi.mock('cloudflare:workers', () => ({
   },
 }));
 vi.mock('../../application/observability/durableErrorReporter', () => ({ createDurableErrorReporter: () => vi.fn() }));
-vi.mock('../../application/runtime/previewSessions', () => ({ PREVIEW_CONTROL_STOP_PATH: '/__preview_control__/stop' }));
 
 function fakeCtx(name: string | undefined, opts: { running?: boolean; persisted?: Record<string, unknown> } = {}) {
   // One keyspace for the sync `kv` API and the async storage API, as in a real DO.

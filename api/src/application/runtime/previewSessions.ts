@@ -29,6 +29,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { indicatorsBound, signalPendingWork } from '../operations/workIndicators';
 import { triggerOperation, triggerOperationFromScope } from '../operations/triggerOperation';
 import { buildDatabase } from '../../infrastructure/database/connection';
+import { PREVIEW_CONTROL_STOP_PATH } from './previewControl';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 
@@ -280,10 +281,6 @@ export async function touchPreviewSession(env: Env, executionId: number): Promis
     }, { env });
   }
 }
-
-/** The DO control path that stops a container holding only a preview. Handled by
- *  `AgentContainerDO.fetch` BEFORE the container proxy, so it never reaches the image. */
-export const PREVIEW_CONTROL_STOP_PATH = '/__preview_control__/stop';
 
 /** Ask the run's container DO to stop — the instance is the thing we are reclaiming. */
 async function stopPreviewContainer(env: Env, executionId: number): Promise<void> {
