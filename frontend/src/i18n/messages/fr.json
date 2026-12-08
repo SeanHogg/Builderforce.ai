@@ -2056,6 +2056,29 @@
     "updated": "Mis à jour {when} · portée {scope}"
   },
   "common": {
+    "agentHostUsage": {
+      "loading": "Chargement de l’utilisation…",
+      "error": "Erreur : {error}",
+      "inputTokens": "Jetons d’entrée",
+      "outputTokens": "Jetons de sortie",
+      "contextTokens": "Jetons de contexte",
+      "compactions": "Compactages",
+      "snapshots": "Instantanés ({count})",
+      "none": "Aucun instantané d’utilisation pour le moment.",
+      "input": "Entrée",
+      "output": "Sortie",
+      "context": "Contexte",
+      "contextWindow": "Fenêtre de contexte",
+      "contextOf": "{percent} % sur {max}",
+      "compactionsCount": "Compactages : {count}"
+    },
+    "plan": {
+      "free": "Gratuit",
+      "pro": "Pro",
+      "teams": "Équipes",
+      "enterprise": "Entreprise"
+    },
+    "upgrade": "Mettre à niveau",
     "schedule": {
       "manualProcessing": "S’exécute lorsqu’un opérateur traite le travail échu. Rien ne se déclenche sur une horloge."
     },
@@ -2318,7 +2341,6 @@
     "packsFailed": "Impossible de lancer le paiement. Réessayez.",
     "packLine": "{credits} crédits pour {price}",
     "actions": {
-      "upgrade": "Mettre à niveau",
       "buyCredits": "Acheter des crédits",
       "topUpApi": "Recharger l’API",
       "manageStorage": "Gérer le stockage"
@@ -2563,6 +2585,34 @@
     "metaDescription": "Consultez la version publiée actuelle du document {document} de Builderforce.ai."
   },
   "llmUsage": {
+    "providerStatus": "État du fournisseur LLM",
+    "loading": "Chargement…",
+    "loadingUsage": "Chargement de l’utilisation…",
+    "usageUnavailable": "Utilisation indisponible : {error}",
+    "usageSummary": "Résumé de l’utilisation",
+    "totalRequests": "Requêtes totales",
+    "promptTokens": "Jetons d’entrée",
+    "completionTokens": "Jetons de sortie",
+    "bySource": "Par source · 7 derniers jours",
+    "byProject": "Par projet · 7 derniers jours",
+    "byCredential": "Par intégration / clé d’API",
+    "byModel": "Par modèle",
+    "estTotal": "est. {total} au total",
+    "est": "est. {cost}",
+    "reqCount": "{count} req.",
+    "tokCount": "{count} jetons",
+    "modelsCount": "{count} modèles",
+    "byoIntegration": "Intégration personnelle",
+    "apiKey": "Clé d’API",
+    "kindCloud": "Cloud",
+    "kindOnPrem": "Sur site",
+    "kindWeb": "Web / SDK",
+    "preferred": "préféré",
+    "cooldownUntil": "en pause jusqu’à {time}",
+    "available": "disponible",
+    "cooldown": "en pause",
+    "asOf": "Au {when}",
+    "modelsAvailable": "{count} modèles disponibles",
     "byUser": "Par utilisateur · 7 derniers jours",
     "byTeam": "Par équipe · 7 derniers jours",
     "byRepo": "Par dépôt · 7 derniers jours",
@@ -2576,7 +2626,7 @@
     "costSourceBilled": "Les coûts sont les montants facturés par nos fournisseurs de modèles pour ces requêtes.",
     "costSourceEstimated": "Les coûts sont estimés à partir des prix par token du catalogue, et non d’un montant facturé par le fournisseur.",
     "costSourceMixed": "{billed} requêtes tarifées sur {total} affichent le montant facturé par le fournisseur ; les autres sont estimées à partir des prix par token du catalogue.",
-    "costSourceUnpriced": "{count, plural, one {# requête n’avait} other {# requêtes n’avaient}} aucun prix disponible et {count, plural, one {compte} other {comptent}} ici pour 0 $, ce qui signifie inconnu, et non gratuit."
+    "costSourceUnpriced": "{count, plural, one {# requête n’avait} other {# requêtes n’avaient}} aucun prix disponible et {count, plural, one {compte} other {comptent}} ici pour zéro, ce qui signifie inconnu, et non gratuit."
   },
   "usageMeter": {
     "title": "Utilisation",
@@ -2975,11 +3025,6 @@
         "used": "Utilisés",
         "remaining": "Restants",
         "plan": "Forfait",
-        "planName": {
-          "free": "Gratuit",
-          "pro": "Pro",
-          "teams": "Équipes"
-        },
         "trendAria": "Consommation quotidienne de crédits d'IA ce mois-ci",
         "noTrend": "Aucune utilisation de crédits ce mois-ci"
       }
@@ -11677,7 +11722,6 @@
     "continueToPayment": "Continuer vers le paiement",
     "planComparison": "Comparaison des forfaits",
     "colFeature": "Fonctionnalité",
-    "priceFree": "0 $",
     "priceProMonthly": "{price} $/mois",
     "priceTeamsMonthly": "{price} $/poste/mois",
     "teamsVolumeNote": "Min. {min} postes",
@@ -12646,7 +12690,7 @@
       "promptCompletion": "['{'\"prompt\":\"…\",\"completion\":\"…\"'}']",
       "promptFunctionAddCases": "['{'\"prompt\":\"function add\",\"cases\":[…]'}']",
       "recipientExampleComSupportsInput": "recipient@example.com — accepte '{{'input'}}'",
-      "replacementSupports1": "Remplacement (accepte $1)",
+      "replacementSupports1": "Remplacement (accepte les rétroréférences numérotées)",
       "retrievalQueryQueryOp": "Requête de récupération (opération query)",
       "sharedSecretOrYourTwilioAuthToken": "Secret partagé, ou votre jeton d'authentification Twilio",
       "supportsInput": "Accepte '{{'input'}}'",
@@ -13478,11 +13522,11 @@
       },
       "hired-video-vs-linkedin-recruiter-2026-comparison": {
         "title": "Builderforce contre LinkedIn Recruiter : coûts et capacités en 2026",
-        "description": "LinkedIn Recruiter Corporate démarre à environ 1 080 $/mois par poste. Builderforce Pro est un forfait mensuel fixe ; la page des tarifs donne les chiffres actuels. Voici ce que chacun vous apporte en 2026 — et où chacun l’emporte."
+        "description": "LinkedIn Recruiter Corporate est facturé par poste. Builderforce Pro est un forfait mensuel fixe ; la page des tarifs donne les chiffres actuels. Voici ce que chacun vous apporte en 2026 — et où chacun l’emporte."
       },
       "hired-video-vs-ziprecruiter-pricing-ai-video-screening": {
         "title": "Builderforce contre ZipRecruiter : comparaison des tarifs, de l'appariement IA et de la présélection vidéo",
-        "description": "ZipRecruiter Standard démarre à environ 299 $/mois par emplacement d’offre. Builderforce Pro est un forfait mensuel fixe plutôt qu’un prix par emplacement ; la page des tarifs donne les chiffres actuels. Voici la comparaison au niveau du workflow."
+        "description": "ZipRecruiter Standard est facturé par emplacement d’offre. Builderforce Pro est un forfait mensuel fixe plutôt qu’un prix par emplacement ; la page des tarifs donne les chiffres actuels. Voici la comparaison au niveau du workflow."
       },
       "research-employers-with-reviews-and-salary-data": {
         "title": "Comment utiliser l'outil de recherche d'employeurs : avis et données salariales en 10 minutes",
@@ -14345,7 +14389,6 @@
     "openInBuilder": "Ouvrir dans l'Builder →",
     "brainModality": "Brain — {modality}",
     "brainAs": "Brain en tant que {name}",
-    "upgrade": "Mettre à niveau",
     "upgradeToPlan": "Passer à {plan}",
     "addCard": "Ajouter une carte",
     "signIn": "Se connecter",
@@ -14354,7 +14397,6 @@
     "allowance": {
       "exhausted": "Vos crédits IA pour cette période sont épuisés ({used} sur {limit}). Les modèles payants sont en pause jusqu'au renouvellement le {resets} ; Auto continue de fonctionner. Achetez des crédits ou passez à un forfait supérieur pour continuer.",
       "nearLimit": "Crédits IA utilisés à {percent}% — il reste {remaining} jusqu'au {resets}. Auto continue de fonctionner une fois les crédits épuisés.",
-      "upgrade": "Passer à l'offre supérieure",
       "connectAccount": "Connectez votre propre compte",
       "dismiss": "Ignorer"
     },
@@ -14617,8 +14659,7 @@
     "allowance": {
       "title": "Cet espace de travail a épuisé son quota de minutes de conteneur.",
       "detail": "{used} minutes de conteneur sur {limit} utilisées ce mois-ci avec l’offre {plan}. Les minutes supplémentaires consomment des crédits IA et les exécutions cloud s’arrêtent lorsque les crédits tombent à zéro. Achetez des crédits ou passez à une offre supérieure pour que les agents continuent.",
-      "onPremNote": "Les exécutions locales et VS Code ne sont pas concernées.",
-      "upgrade": "Passer à l’offre supérieure"
+      "onPremNote": "Les exécutions locales et VS Code ne sont pas concernées."
     }
   },
   "projectsContent": {
@@ -18701,7 +18742,7 @@
       "name": "Nom de la connexion",
       "apiKey": "Clé API OpenRouter (facultative)",
       "clearKey": "Supprimer la clé et utiliser la facturation Builderforce",
-      "billing": "Chaque requête passe par Builderforce et ajoute 0,01 $ de frais de plateforme. Avec votre clé, OpenRouter facture les jetons ; sans clé, Builderforce facture aussi le coût des jetons OpenRouter.",
+      "billing": "Chaque requête passe par Builderforce et ajoute des frais de plateforme fixes par requête. Avec votre clé, OpenRouter facture les jetons ; sans clé, Builderforce facture aussi le coût des jetons OpenRouter.",
       "orderTitle": "Ordre des modèles",
       "orderHint": "Les agents utilisent le modèle du haut et basculent vers les suivants en cas d'échec. « Tester la connexion » teste le premier.",
       "removeModel": "Retirer {model} de cette connexion",
@@ -20793,7 +20834,7 @@
       },
       "replace": {
         "label": "Remplacer",
-        "blurb": "Rechercher et remplacer — sous-chaîne littérale ou expression régulière (prend en charge les rétroréférences $1)."
+        "blurb": "Rechercher et remplacer — sous-chaîne littérale ou expression régulière (prend en charge les rétroréférences numérotées)."
       },
       "chunkText": {
         "label": "Découper le texte",
@@ -21782,16 +21823,10 @@
     "discardConfirm": "Abandonner « {title} » ? Ses réponses et son registre des risques partent avec elle."
   },
   "planBadge": {
-    "tier": {
-      "free": "Free",
-      "pro": "Pro",
-      "teams": "Teams"
-    },
     "freeHint": "Vous êtes sur le forfait Free — les conversations utilisent les modèles BuilderForce inclus. Cliquez pour voir les forfaits et passer à la version supérieure.",
     "paidHint": "Votre espace de travail utilise le forfait {plan}. Cliquez pour gérer votre forfait.",
     "tokensLeft": "{count} crédits restants",
-    "noTokens": "plus de crédits",
-    "upgrade": "Mettre à niveau"
+    "noTokens": "plus de crédits"
   },
   "billing": {
     "cardOnFileTitle": "Carte enregistrée",
@@ -21886,11 +21921,6 @@
     "colAmount": "Montant",
     "colProvider": "Envoyé via",
     "colStatus": "Statut",
-    "planName": {
-      "free": "Gratuit",
-      "pro": "Pro",
-      "teams": "Équipes"
-    },
     "cycleLabel": "Cycle de facturation",
     "getPaidTab": "Encaisser",
     "merchantTitle": "Accepter les paiements par carte",
@@ -23713,7 +23743,7 @@
     "environmentPreview": "Aperçu",
     "environmentDevelopment": "Développement",
     "costToBuild": "Coût de construction",
-    "costUnderOneCent": "<0,01 $",
+    "costUnderOneCent": "<{amount}",
     "costRunsAndTokens": "{requests} exécutions · {tokens} jetons",
     "storyPoints": "Points d'histoire",
     "investorMilestone": "Jalon investisseurs",
@@ -27204,7 +27234,7 @@
           "launchWindow": "Produit ou service lancé après le 1er janvier 2024",
           "oneProduct": "Un seul produit ou service par entreprise",
           "founderOwnership": "Les fondateurs détiennent encore une participation",
-          "fundingCap": "Moins de 10 M$ levés au total",
+          "fundingCap": "Moins de {amount} levés au total",
           "registered": "Légalement enregistrée et conforme dans sa juridiction",
           "categoryFit": "Correspond à l’une des catégories officielles",
           "cohort": "Actuellement dans la cohorte ou le programme présenté",
@@ -29347,6 +29377,8 @@
       "stepsExhaustedFiles": "Modifié jusqu’ici : {files}.",
       "stepsExhaustedUnchanged": "J’ai utilisé toutes les étapes de ce tour à lire l’app et je me suis arrêté avant de la modifier : rien n’a encore changé. Dites « continuer » et j’apporterai les modifications.",
       "buildNotAuthored": "J’ai préparé l’espace de travail de départ de l’application, mais je n’ai pas encore écrit l’application elle-même : l’aperçu affiche donc toujours la page modèle. Dites « continuer » et je construirai ce que vous avez demandé.",
+      "responseTruncatedRetry": "La réponse a atteint la limite de sortie : nouvelle tentative par étapes plus petites (essai {attempt} sur {max})",
+      "toolCallUnreadableRetry": "Le modèle a envoyé un appel d’outil illisible : nouvelle demande en cours (essai {attempt} sur {max})",
       "answeredWithoutChange": "J’ai répondu ici, mais je n’ai rien placé sur le canevas. Demandez-moi de l’ajouter au canevas et je créerai l’objet correspondant.",
       "unverifiedCreationPlain": "J’ai décrit une modification du canevas sans la faire réellement : rien n’a donc été créé. Dites-moi quel objet créer et je le construirai sur le canevas.",
       "unverifiedCreationTabular": "J’ai décrit une modification du canevas sans la faire réellement : rien n’a donc été créé. Redemandez-le-moi et j’interrogerai le jeu de données de ce canevas pour construire l’artefact à partir de ses vraies valeurs.",
@@ -29486,6 +29518,7 @@
           "failed": "L’app n’a pas pu être créée. Réessayez.",
           "kitTagline": "Front-end et back-end, prêts à s’exécuter dans votre navigateur.",
           "mobileKitTagline": "Application mobile et API, prévisualisées dans un cadre de téléphone dans votre navigateur.",
+          "agentsKitTagline": "Une équipe d’agents IA sans front-end, prête à être lancée dans votre navigateur.",
           "askBrain": "Ou demandez simplement à Brain, par exemple « Crée un site marketing pour ma boulangerie »."
         }
       },
@@ -30899,6 +30932,7 @@
     "blankCanvasTagline": "Un tableau vide. Dites ce que vous voulez et il prend forme.",
     "startersLabel": "Façons de démarrer",
     "starterKitLabel": "Kit de démarrage d’application",
+    "starterKitAgentsLabel": "Équipes d’agents IA",
     "runtimeObject": {
       "projectHealth": "Santé de {title}",
       "projectRoadmap": "Feuille de route de {title}",
@@ -38582,7 +38616,7 @@
       "titleAccent": "Spawn-le.",
       "lede": "Écris le jeu que tu veux. Spawn le construit dans Roblox Studio.",
       "start": "Commence ta semaine gratuite",
-      "fine": "7 jours gratuits · puis 1,99 $/mois · sans carte pour commencer"
+      "fine": "7 jours gratuits · puis au mois · sans carte pour commencer"
     },
     "play": {
       "pick": "Essaie : touche un jeu 👇",
@@ -38665,7 +38699,7 @@
         }
       ],
       "parentsTitle": "Pour les parents",
-      "parents": "Parents : l'abonnement et les packs de crédits s'achètent sur ce site via le paiement sécurisé de Stripe, et vous choisissez chaque recharge. Rien n'est facturé depuis l'app, et aucun renouvellement surprise en dehors de l'abonnement mensuel de 1,99 $, résiliable à tout moment."
+      "parents": "Parents : l'abonnement et les packs de crédits s'achètent sur ce site via le paiement sécurisé de Stripe, et vous choisissez chaque recharge. Rien n'est facturé depuis l'app, et aucun renouvellement surprise en dehors de l'abonnement mensuel, résiliable à tout moment."
     },
     "pricing": {
       "title": "Choisis ton pack",
@@ -39980,19 +40014,12 @@
     "limitsLiftedHint": "Vous êtes opérateur superadministrateur : toutes les limites sont levées pour vous — les limites propres au forfait s’appliquent toujours à ses membres.",
     "usageEmpty": "Aucun compteur d’utilisation pour ce forfait.",
     "meterOf": "{used} / {limit} {unit}",
-    "upgrade": "Passer à un forfait supérieur",
     "managePlan": "Gérer le forfait",
     "billing": {
       "past_due": "En retard",
       "canceled": "Annulé",
       "trialing": "Essai",
       "incomplete": "Incomplet"
-    },
-    "plans": {
-      "free": "Gratuit",
-      "pro": "Pro",
-      "teams": "Équipes",
-      "enterprise": "Entreprise"
     },
     "units": {
       "tokens": "jetons",

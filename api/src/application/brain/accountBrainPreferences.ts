@@ -19,7 +19,14 @@ export interface AccountBrainPreferences {
   /** Which cloud funds an unpinned turn — see `fundingOrder.ts`. `inferred` = from
    *  whether a BYO provider is connected. */
   cloudOrder: CloudOrder;
+  /** PRD 51 D3: "Auto-select another model on failover" — off until the person opts in. */
+  autoSelectOnFailover?: boolean;
+  /** PRD 51 D3: the person's ordered failover list for a specifically picked model. */
+  failoverModels?: string[];
 }
+
+/** Mirrors brain-embedded's `MAX_FAILOVER_MODELS` (the api does not depend on the client package). */
+const MAX_FAILOVER_MODELS = 10;
 
 export const DEFAULT_ACCOUNT_BRAIN_PREFERENCES: AccountBrainPreferences = {
   effort: 'balanced',
@@ -29,6 +36,17 @@ export const DEFAULT_ACCOUNT_BRAIN_PREFERENCES: AccountBrainPreferences = {
   responseInstructions: '',
   cloudOrder: 'inferred',
 };
+
+/** A list of model ids: trimmed, deduplicated, bounded; anything else is the empty list. */
+function parseFailoverModels(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const id of value) {
+    const model = typeof id === 'string' ? id.trim().slice(0, 500) : '';
+    if (model && !out.includes(model)) out.push(model);
+  }
+  return out.slice(0, MAX_FAILOVER_MODELS);
+}
 
 const BRAIN_SETTINGS_FEATURE = 'brain';
 
@@ -70,6 +88,7 @@ export function parseAccountBrainPreferences(input: unknown): AccountBrainPrefer
     ? selection.mode as AccountBrainModelMode
     : 'auto';
   const model = typeof selection.model === 'string' ? selection.model.trim().slice(0, 500) : '';
+  const failoverModels = parseFailoverModels(body.failoverModels);
   return {
     effort,
     thinking: body.thinking === true,
@@ -77,6 +96,9 @@ export function parseAccountBrainPreferences(input: unknown): AccountBrainPrefer
     modelSelection: mode === 'model' && model ? { mode: 'model', model } : mode === 'byo_pool' ? { mode: 'byo_pool' } : { mode: 'auto' },
     responseInstructions: typeof body.responseInstructions === 'string' ? body.responseInstructions.trim().slice(0, 2_000) : '',
     cloudOrder: isCloudOrder(body.cloudOrder) ? body.cloudOrder : DEFAULT_ACCOUNT_BRAIN_PREFERENCES.cloudOrder,
+    // Absent = the default (off, empty): the stored row only carries what the person set.
+    ...(body.autoSelectOnFailover === true ? { autoSelectOnFailover: true } : {}),
+    ...(failoverModels.length > 0 ? { failoverModels } : {}),
   };
 }
 

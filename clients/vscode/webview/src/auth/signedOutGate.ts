@@ -8,19 +8,24 @@
  *
  *   - `connecting` / `connect-failed`: the host says we are signed in but the tenant JWT has
  *     not landed (or could not be minted). Transient — never a sign-in prompt.
+ *   - `workspace-parked`: signed in, but the workspace the person selected could not be
+ *     re-scoped (the host says why in `init.workspacePark`): say THAT, not "check your connection".
  *   - `ready`: render the surface. Signed out with NO local route renders it too; the chat
  *     shows an inline, non-blocking banner (`needsRouteBanner`) instead of a wall.
  */
-export type RootGate = 'ready' | 'connecting' | 'connect-failed';
+export type RootGate = 'ready' | 'connecting' | 'connect-failed' | 'workspace-parked';
 
 export function rootGate(input: {
   signedIn: boolean;
   hasToken: boolean;
   localRoute: boolean;
   tokenFailed: boolean;
+  /** The host says the selected workspace could not be re-scoped: not a connectivity problem, and not worth a spinner. */
+  workspaceParked?: boolean;
 }): RootGate {
   if (!input.signedIn || input.localRoute) return 'ready';
   if (input.hasToken) return 'ready';
+  if (input.workspaceParked) return 'workspace-parked';
   return input.tokenFailed ? 'connect-failed' : 'connecting';
 }
 

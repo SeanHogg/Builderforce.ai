@@ -207,6 +207,8 @@ export const GUEST_SAFE_CANVAS_TOOLS = [
   // nothing reaches a tenant. "Keep your work" uploads those files into a real
   // project. Only the history pair below stays account-required.
   'canvas_create_build',
+  // Declares an agent team in the build's own manifest and files — browser-held for a guest.
+  'canvas_add_agent_team',
   'canvas_list_build_files',
   'canvas_read_build_file',
   'canvas_search_build_files',

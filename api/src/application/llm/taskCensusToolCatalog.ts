@@ -28,10 +28,7 @@ import type { BuiltinCtx, BuiltinTool } from './builtinToolContext';
 import { maskSecurityTasks } from './builtinTaskVisibility';
 import { idArg } from './builtinToolIds';
 
-type Json = Record<string, unknown>;
-
-const N = { type: 'number' } as const;
-const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required });
+import { N, obj, type Json } from './builtinToolSchema';
 
 export const TASK_CENSUS_GROUP_BY = ['status', 'type', 'parent', 'assignee'] as const;
 type TaskCensusGroupBy = (typeof TASK_CENSUS_GROUP_BY)[number];

@@ -1,10 +1,10 @@
 /**
  * Superadmin LLM diagnostics client — traces, usage, ratings, vendor health.
- * Copied `adminRequest` (not exported from adminApi) so this module does not
- * import adminApi.ts — that would be a cycle.
+ * Builds on `adminHttp` (never `adminApi`, which spreads this module — a cycle).
  */
 
 import { adminRequest } from './apiClient';
+import { adminQuery, adminSend } from './adminHttp';
 import type { VendorId } from './builderforceApi';
 
 /** One row in the superadmin LLM trace list (summary columns only). */
@@ -161,17 +161,9 @@ export const adminLlmApi = {
     q?: string; tenantId?: number; model?: string; success?: boolean;
     outcome?: string; days?: number; limit?: number; page?: number;
   } = {}): Promise<{ traces: AdminLlmTraceSummary[]; page: number; limit: number; days: number }> {
-    const qs = new URLSearchParams();
-    if (params.q) qs.set('q', params.q);
-    if (params.tenantId != null) qs.set('tenantId', String(params.tenantId));
-    if (params.model) qs.set('model', params.model);
-    if (params.success != null) qs.set('success', String(params.success));
-    if (params.outcome) qs.set('outcome', params.outcome);
-    if (params.days != null) qs.set('days', String(params.days));
-    if (params.limit != null) qs.set('limit', String(params.limit));
-    if (params.page != null) qs.set('page', String(params.page));
-    const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return adminRequest(`/api/admin/llm/traces${suffix}`);
+    // `success: false` (failed calls only) and 0-valued paging are meaningful, so they are kept.
+    const qs = adminQuery(params, ['tenantId', 'success', 'days', 'limit', 'page']);
+    return adminRequest(`/api/admin/llm/traces${qs}`);
   },
 
   async getLlmTrace(traceId: string): Promise<{ trace: AdminLlmTraceDetail }> {
@@ -179,13 +171,13 @@ export const adminLlmApi = {
   },
 
   async llmUsage(days = 30): Promise<LlmUsageStats> {
-    return adminRequest<LlmUsageStats>(`/api/admin/llm-usage?days=${days}`);
+    return adminRequest<LlmUsageStats>(`/api/admin/llm-usage${adminQuery({ days })}`);
   },
 
   /** Platform-wide human ratings of model output, rolled up by (model × action ×
    *  MCP tool). The quality counterpart to {@link llmUsage}'s cost view. */
   async llmRatings(days = 30): Promise<LlmRatingSummary> {
-    return adminRequest<LlmRatingSummary>(`/api/admin/llm-ratings?days=${days}`);
+    return adminRequest<LlmRatingSummary>(`/api/admin/llm-ratings${adminQuery({ days })}`);
   },
 
   async llmHealthLatest(): Promise<VendorHealthRow[]> {
@@ -194,8 +186,6 @@ export const adminLlmApi = {
   },
 
   async probeVendorHealth(vendor: VendorId): Promise<VendorHealthSnapshot> {
-    return adminRequest<VendorHealthSnapshot>(`/api/admin/llm-health/${vendor}`, {
-      method: 'POST',
-    });
+    return adminSend<VendorHealthSnapshot>('POST', `/api/admin/llm-health/${vendor}`);
   },
 };

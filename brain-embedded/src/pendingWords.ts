@@ -87,7 +87,7 @@ export function registerPendingWordsReplay(persistence: Pick<BrainRunPersistence
   if (persistence && owner) void replayAllPendingWords(persistence);
 }
 
-const keyOf = (chatId: number): string | null => (owner ? `${PREFIX}${owner}:${chatId}` : null);
+const keyOf = (chatId: number | string): string | null => (owner ? `${PREFIX}${owner}:${chatId}` : null);
 
 /** Run `use` against the device's storage; `fallback` when there is none or it refuses (a blocked profile, a full disk). */
 function onStorage<T>(use: (store: Storage) => T, fallback: T): T {
@@ -207,7 +207,7 @@ async function sessionAlive(session: string): Promise<boolean> {
 // --- Writing ------------------------------------------------------------------------------------------------
 
 /** Journal the words. Returns whether they are on the device: false means a reload before the save lands loses them. */
-export function rememberPendingWords(chatId: number, eventKey: string, text: string, savedTo: number = chatId): boolean {
+export function rememberPendingWords(chatId: number | string, eventKey: string, text: string, savedTo: number = typeof chatId === 'number' ? chatId : 0): boolean {
   const key = keyOf(chatId);
   const body = text.trim();
   if (!key || !body) return false;
@@ -220,7 +220,7 @@ export function rememberPendingWords(chatId: number, eventKey: string, text: str
 }
 
 /** The words with these keys were saved, or ended (a Stop): they are no longer the device's to keep. */
-export function forgetPendingWords(chatId: number, eventKeys: ReadonlyArray<string | undefined>): void {
+export function forgetPendingWords(chatId: number | string, eventKeys: ReadonlyArray<string | undefined>): void {
   const key = keyOf(chatId);
   const gone = new Set(eventKeys.filter((k): k is string => !!k));
   if (!key || gone.size === 0) return;
@@ -231,7 +231,7 @@ export function forgetPendingWords(chatId: number, eventKeys: ReadonlyArray<stri
 }
 
 /** The model drained these (it has read them): if the page is lost now, they replay as what they became. */
-export function markPendingWordsRead(chatId: number, eventKeys: ReadonlyArray<string | undefined>): void {
+export function markPendingWordsRead(chatId: number | string, eventKeys: ReadonlyArray<string | undefined>): void {
   const key = keyOf(chatId);
   const drained = new Set(eventKeys.filter((k): k is string => !!k));
   if (!key || drained.size === 0) return;

@@ -1813,6 +1813,13 @@
 .bf-pmenu__desc { font-size: 10.5px; line-height: 1.35; color: var(--bf-text-muted, #8a8a8a); }
 .bf-pmenu__item:hover .bf-pmenu__desc { color: inherit; opacity: 0.8; }
 
+/* Accepted values of a focused `/help <command>` — wraps; ~40 kits must not overflow. */
+.bf-pmenu__choices { display: flex; flex-direction: column; gap: 6px; padding: 2px 9px 6px 30px; min-width: 0; }
+.bf-pmenu__choice-group { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bf-pmenu__choice-head { font-size: 11px; font-weight: 600; color: var(--bf-text, inherit); }
+.bf-pmenu__choice-list { display: flex; flex-wrap: wrap; gap: 3px 10px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.bf-pmenu__choice { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font-size: 11px; max-width: 100%; word-break: break-word; }
+
 .bf-pmenu__hint {
   flex: 0 0 auto;
   font-size: 10px;

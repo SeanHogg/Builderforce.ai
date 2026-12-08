@@ -33,7 +33,7 @@ import { answerDeterministically } from './prefetchGate';
 import { gatherHostRunContext, recordServedReads } from './hostRunContext';
 import type { BrainRunContext } from './brainRunContext';
 import type { OutcomeReport } from '../run/eventSink';
-import type { BrainRunRequest } from './runTypes';
+import type { BrainRunRequest, RunKey } from './runTypes';
 import { attachTurnContext, restoreTurnContext, turnContextBlock, turnContextCarrier } from './turnContext';
 import { resolveServerChatId } from './serverChat';
 import { decideRoute, routeMetadata } from './runRoute';
@@ -56,7 +56,7 @@ function recorderFor(userRequest: string, lent?: RunKnowledgeLog): RunKnowledgeL
   return r;
 }
 
-export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunRequest, runKey: number, reportRunRow?: OutcomeReport): Promise<BrainRunContext | null> {
+export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunRequest, runKey: RunKey, reportRunRow?: OutcomeReport): Promise<BrainRunContext | null> {
   const { resolvedSystemPrompt, stream, evermind } = req;
   const convo = c.transcript;
   // The previous run's per-turn block goes back off its user message BEFORE anything

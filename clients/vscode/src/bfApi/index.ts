@@ -12,12 +12,17 @@ export {
   getTenantJwt,
   onEditorKeyRejected,
   onWorkspaceDropped,
+  onWorkspaceParkChange,
   probeEditorKey,
   refreshTenantJwt,
   setSelectedWorkspace,
   signedInTenantId,
   workspaceTenantId,
+  workspacePark,
 } from "./session";
+export type { WorkspacePark, WorkspaceParkReason } from "./session";
+export { initFramePark, workspaceParkInit, workspaceParkMessage } from "./workspaceParkMessage";
+export type { WorkspaceParkInit } from "./workspaceParkInit";
 
 // Transport: the authenticated fetch every domain rides.
 export { authed, authedRaw, fetchAuthed, isWorkspaceParked, WorkspaceParkedError } from "./transport";

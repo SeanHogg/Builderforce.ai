@@ -4,11 +4,20 @@
  * nothing when the board is ready or there is no board at all.
  */
 import { makeT } from '../chat/chatLabels';
-import { post } from '../bridge/vscodeBridge';
+import { post, type InitData } from '../bridge/vscodeBridge';
+import { ParkedWorkspaceNotice } from '../auth/ParkedWorkspaceNotice';
 import type { BoardAuth } from './useBoardAuth';
 
-export function BoardAuthNotice({ auth, labels }: { auth: BoardAuth; labels: Record<string, string> }) {
+export function BoardAuthNotice({ auth, labels, park }: { auth: BoardAuth; labels: Record<string, string>; park?: InitData['workspacePark'] }) {
   if (auth.state === 'ready' || auth.state === 'none') return null;
+  // A parked workspace is the reason there is no token: say that, with its remedies, not "check your connection".
+  if (park && auth.state !== 'signedOut') {
+    return (
+      <div className="bf-canvas-degraded" role="status">
+        <ParkedWorkspaceNotice park={park} labels={labels} onRetry={() => void auth.retry()} buttonClassName="bf-canvas-degraded__retry" />
+      </div>
+    );
+  }
   const t = makeT(labels);
   if (auth.state === 'connecting') {
     return <div className="bf-canvas-degraded" role="status">{t('app.connecting', 'Connecting…')}</div>;

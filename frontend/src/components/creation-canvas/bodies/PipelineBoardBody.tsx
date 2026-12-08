@@ -39,7 +39,7 @@ export function PipelineBoardBody({ data }: CreationBodyProps) {
   const model = useMemo(() => readPipelineModel(data as unknown as Record<string, unknown>), [data]);
   const stageLabel = (stage: string) => (t.has(`pipelineStage.${stage}`) ? t(`pipelineStage.${stage}`) : stage);
   // ONE cents formatter, shared with every other money surface in the product. The private
-  // `$${cents / 100}` this used to carry rendered US dollars with no decimals whatever the
+  // hand-built dollar string this used to carry rendered US dollars with no decimals whatever the
   // board's currency was, and was the twenty-first copy of the same three lines — see
   // `formatCents`.
   const money = (cents: number) => formatCents(cents, { maximumFractionDigits: 0 });

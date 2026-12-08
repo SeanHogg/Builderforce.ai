@@ -34,7 +34,7 @@ import {
 import { prepareBuiltinToolArgs } from './builtinToolArgs';
 import { type BuiltinCtx, type BuiltinTool } from './builtinToolContext';
 
-type Json = Record<string, unknown>;
+import { N, obj, S, type Json } from './builtinToolSchema';
 
 /** Bounds on free text a model sends, so one call cannot push an unbounded prompt into a run. */
 export const RUNTIME_AGENT_TASK_MAX_LENGTH = 8_000;
@@ -94,10 +94,6 @@ interface RuntimeAgentsToolDeps {
   /** Where the manifest lives; default is the project's own files. */
   files?: ManifestFileStore;
 }
-
-const S = { type: 'string' } as const;
-const N = { type: 'number' } as const;
-const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required });
 
 const PROJECT_ID = { ...N, description: "The project whose manifest declares the agents (must be the caller's own)." };
 const AGENT_ID = {

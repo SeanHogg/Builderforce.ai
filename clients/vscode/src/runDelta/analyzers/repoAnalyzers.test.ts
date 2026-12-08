@@ -287,4 +287,21 @@ describe("materializeBeforeTree", () => {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("regression: sweepOrphanedTrees removes an orphan under a nested repository", async () => {
+    const parent = fs.mkdtempSync(path.join(os.tmpdir(), "bf-tree-"));
+    try {
+      const orphan = path.join(parent, "child/.builderforce/cache/delta-before-old");
+      fs.mkdirSync(orphan, { recursive: true });
+      fs.mkdirSync(path.join(parent, "child/.git"));
+      // A child that is not a repository is left alone.
+      const other = path.join(parent, "plain/.builderforce/cache/delta-before-old");
+      fs.mkdirSync(other, { recursive: true });
+      await sweepOrphanedTrees([parent], Date.now() + 2 * 60 * 60_000);
+      expect(fs.existsSync(orphan)).toBe(false);
+      expect(fs.existsSync(other)).toBe(true);
+    } finally {
+      fs.rmSync(parent, { recursive: true, force: true });
+    }
+  });
 });

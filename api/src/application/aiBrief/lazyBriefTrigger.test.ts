@@ -150,7 +150,7 @@ describe('maybeAdvanceBrief', () => {
     expect(advance).toHaveBeenCalledTimes(1);
   });
 
-  it('regression: the brief advances from a read alone - no cron, no scheduled() handler is involved', async () => {
+  it('regression: the brief advances from a read alone - no cron, no scheduled handler is involved', async () => {
     const advance = vi.fn(async () => outcome({ summary: 'collect' }));
     await maybeAdvanceBrief({ AUTH_CACHE_KV: fakeKv() as never }, advance, AFTER);
     expect(advance).toHaveBeenCalledTimes(1);

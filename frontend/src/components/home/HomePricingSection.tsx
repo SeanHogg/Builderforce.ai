@@ -10,10 +10,9 @@
  * `useEffect` is what made the whole homepage — every marketing section, the
  * structured data, the FAQ copy — a client component.
  */
-import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useMoneyFormat } from '@/lib/useMoneyFormat';
-import { fetchPublicPricing, type PublicPricingPlan } from '@/lib/publicPricing';
+import { usePublicPricing } from '@/lib/usePublicPricing';
 import { usePricingContract } from '@/lib/usePricingContract';
 import { planOf } from '@/lib/pricingContract';
 import { PlanLimitHighlights } from '@/components/pricing/PlanComparisonTable';
@@ -29,17 +28,11 @@ import {
 export function HomePricingSection() {
   const t = useTranslations();
   const { formatCents } = useMoneyFormat();
-  const [plans, setPlans] = useState<PublicPricingPlan[]>([]);
-  const [currency, setCurrency] = useState('USD');
+  const { pricing } = usePublicPricing(); // a load failure leaves the band empty: never invent a fallback price
+  const plans = pricing?.plans ?? [];
+  const currency = pricing?.currency ?? 'USD';
   const { contract: limits } = usePricingContract();
 
-  useEffect(() => {
-    let active = true;
-    fetchPublicPricing()
-      .then((contract) => { if (active) { setPlans(contract.plans); setCurrency(contract.currency); } })
-      .catch(() => { /* Pricing CTA remains available; never invent a fallback price. */ });
-    return () => { active = false; };
-  }, []);
 
   return (
     <HomeSection id="pricing">

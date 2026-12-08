@@ -37,6 +37,7 @@ import { reportCaughtError } from '../../observability/caughtErrorReporter';
  */
 
 import { getOrSetCached, invalidateCached } from '../../../infrastructure/cache/readThroughCache';
+import { createIsolateMemo } from '../../../infrastructure/cache/isolateMemo';
 import type { Env } from '../../../env';
 
 /** Narrow env slice — mirrors `CooldownEnv`, so `ProxyEnv` is callable directly. */
@@ -89,7 +90,7 @@ function healthKey(vendorId: string): string {
 }
 
 /** Per-isolate fallback when `AUTH_CACHE_KV` is unbound (tests, local dev). */
-const memoryHealth = new Map<string, { record: HealthRecord; until: number }>();
+const memoryHealth = createIsolateMemo<HealthRecord>();
 
 /** Test seam — drop in-memory health between cases. */
 export function _resetMemoryVendorHealth(): void {
@@ -106,15 +107,12 @@ async function readRecord(env: VendorHealthEnv, vendorId: string): Promise<Healt
       reportCaughtError(error, { source: "application/llm/vendors/vendorHealth.ts", operation: "readRecord" });
     }
   }
-  const local = memoryHealth.get(key);
-  if (!local) return null;
-  if (Date.now() >= local.until) { memoryHealth.delete(key); return null; }
-  return local.record;
+  return memoryHealth.get(key) ?? null;
 }
 
 async function writeRecord(env: VendorHealthEnv, vendorId: string, record: HealthRecord): Promise<void> {
   const key = healthKey(vendorId);
-  memoryHealth.set(key, { record, until: record.at + HEALTH_TTL_SECONDS * 1000 });
+  memoryHealth.set(key, record, record.at + HEALTH_TTL_SECONDS * 1000);
   await invalidateCached(env as unknown as Env, key).catch((error) => { /* advisory */ 
     reportCaughtError(error, { source: "application/llm/vendors/vendorHealth.ts", operation: "writeRecord" });
   });

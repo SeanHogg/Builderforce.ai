@@ -515,8 +515,8 @@ export const agentHosts = pgTable('agent_hosts', {
   networkMetadata: text('network_metadata'),
   lastSeenAt:   timestamp('last_seen_at'),
   connectedAt:  timestamp('connected_at'),   // set when agentHost's upstream WS connects; null = offline
-  /** Presence, written by the relay DO once on attach and once on detach (never by the heartbeat). Nullable until the contract push. */
-  connected:    boolean('connected').default(false),
+  /** Presence, written by the relay DO once on attach and once on detach (never by the heartbeat). NOT NULL since migration 1400. */
+  connected:    boolean('connected').notNull().default(false),
   capabilities:         text('capabilities'),         // JSON array reported via heartbeat, e.g. '["chat","tasks","relay"]'
   declaredCapabilities: text('declared_capabilities'), // JSON array configured by user in the portal
   localPersonas:        text('local_personas'),         // JSON array of custom role definitions reported by the agentHost
@@ -2320,7 +2320,7 @@ export const llmFailoverLog = pgTable('llm_failover_log', {
  * array of `{ model, ok, status, latencyMs, error? }`. Declared `jsonb` to match
  * the live column created by migration 0050 (was previously mis-declared `text`,
  * a schema-drift item [1449]); the pg driver auto-decodes JSONB to a JS array.
- * Used by the admin UI vendor cards and the scheduled() cron handler.
+ * Used by the admin UI vendor cards and the vendor-health operation.
  */
 export const llmHealthProbes = pgTable('llm_health_probes', {
   id:           serial('id').primaryKey(),

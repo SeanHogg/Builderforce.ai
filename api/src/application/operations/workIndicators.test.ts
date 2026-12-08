@@ -8,8 +8,10 @@ import {
   clearPendingWork,
   DEFAULT_SIGNAL_HORIZON_MS,
   hasBatchWork,
+  hasWindowRan,
   indicatorsBound,
   markBatchWork,
+  markWindowRan,
   publishNextDue,
   readDueIndicator,
   readScheduleStall,
@@ -106,6 +108,23 @@ describe('publishNextDue / readDueIndicator / readScheduleStall', () => {
     expect(await readDueIndicator(env)).toEqual({ dueCount: 0, dueSince: null, nextDueAt: null });
     due.collectDue.mockRejectedValue(new Error('db down'));
     expect(await publishNextDue(env, {} as never, now)).toEqual({ dueCount: 0, dueSince: null, nextDueAt: null });
+  });
+});
+
+describe('window-ran marker', () => {
+  it('is absent until markWindowRan stamps it, and an unbound KV reads as "not ran"', async () => {
+    const { env, store } = kvEnv();
+    expect(await hasWindowRan(env, 'gate:1')).toBe(false);
+    await markWindowRan(env, 'gate:1', 60);
+    expect(store.has('gate:1')).toBe(true);
+    expect(await hasWindowRan(env, 'gate:1')).toBe(true);
+    expect(await hasWindowRan({} as never, 'gate:1')).toBe(false);
+    await expect(markWindowRan({} as never, 'gate:1', 60)).resolves.toBeUndefined();
+  });
+
+  it('regression: a failing KV read reports and reads as "not ran" instead of aborting the caller', async () => {
+    const env = { AUTH_CACHE_KV: { get: async () => { throw new Error('kv down'); } } } as never;
+    expect(await hasWindowRan(env, 'gate:2')).toBe(false);
   });
 });
 

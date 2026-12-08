@@ -28,12 +28,7 @@
  */
 import { replayRoute, type BuiltinCtx, type BuiltinTool } from './builtinToolContext';
 
-type Json = Record<string, unknown>;
-
-// --- tiny JSON-schema helpers (same shapes the main catalog uses) ------------
-const N = { type: 'number' } as const;
-const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required });
-const num = (v: unknown): number => Number(v);
+import { N, num, obj, type Json } from './builtinToolSchema';
 
 /** Captures one call may pull back. The store keeps 25 per chat; a model asking "what
  *  went wrong" wants the last verdict, occasionally the last few to see a pattern. */

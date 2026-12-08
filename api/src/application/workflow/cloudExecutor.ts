@@ -2,7 +2,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
  * Cloud workflow executor — runs `runtime='cloud'` workflows on the
  * builderforce-hosted runtime, instead of a self-hosted agentHost polling and
- * executing the tasks itself. Invoked from the Worker `scheduled()` handler: it
+ * executing the tasks itself. Invoked as a registered operation: it
  * drains ready tasks (dependencies satisfied) for pending/running cloud
  * workflows, executes each by node kind, and advances the workflow's status when
  * its tasks reach a terminal state.

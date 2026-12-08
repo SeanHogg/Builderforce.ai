@@ -15,6 +15,7 @@ vi.mock('@seanhogg/builderforce-webcontainers', () => ({
     profile: () => ({ supported: true }),
     onError: () => () => undefined,
     onPreviewConsole: () => () => undefined,
+    onCspViolation: () => () => undefined,
     listProcesses: () => [],
   }),
 }));

@@ -10,6 +10,7 @@
  */
 
 import { finiteNumber } from '@seanhogg/builderforce-memory/wire';
+import { catalogById } from '../catalogIndex';
 import {
   executeChatCompletion,
   forwardCallOpts,
@@ -35,7 +36,7 @@ const CATALOG: ReadonlyArray<VendorModelEntry> = [
   { id: 'ministral-3',             tier: 'FREE', label: 'Ministral 3 (Ollama · small/fast)',   brand: 'Ollama' },
 ];
 
-const CATALOG_BY_ID = new Map(CATALOG.map((m) => [m.id, m]));
+const CATALOG_BY_ID = catalogById(CATALOG);
 
 function tierForOllamaModel(modelId: string): AiModelTier {
   return CATALOG_BY_ID.get(modelId)?.tier ?? 'FREE';

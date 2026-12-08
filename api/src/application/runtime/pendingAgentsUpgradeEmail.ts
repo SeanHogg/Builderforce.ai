@@ -1,5 +1,5 @@
 import { isPaidPlan, type PlanTier } from '@builderforce/spend-contract';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { hasWindowRan, markWindowRan } from '../operations/workIndicators';
 import { escapeHtml } from '@builderforce/creation-canvas-contract';
 /**
  * pendingAgentsUpgradeEmail — the "you have agents waiting but you're out of
@@ -65,12 +65,8 @@ export async function sendPendingAgentsUpgradeEmail(env: Env, db: Db, args: Pend
 
   // Per-day dedupe. When KV is unbound (local/dev) we fall through and always send;
   // production always has AUTH_CACHE_KV bound.
-  const kv = env.AUTH_CACHE_KV;
   const key = upgradeEmailDedupeKey(args.tenantId);
-  if (kv) {
-    const already = await kv.get(key).catch(() => null);
-    if (already) return false;
-  }
+  if (await hasWindowRan(env, key)) return false;
 
   const emails = await getManagerEmails(db, args.tenantId);
   if (emails.length === 0) return false;
@@ -92,10 +88,7 @@ export async function sendPendingAgentsUpgradeEmail(env: Env, db: Db, args: Pend
 
   await sendEmailNotification(env, emails, subject, html);
 
-  if (kv) {
-    // Expire the flag shortly after UTC midnight so tomorrow's block re-nudges.
-    await kv.put(key, '1', { expirationTtl: 60 * 60 * 26 })
-      .catch((error) => reportCaughtError(error, { source: "application/runtime/pendingAgentsUpgradeEmail.ts", operation: "sendPendingAgentsUpgradeEmail", context: { logMessage: '[pending-agents-email] dedupe marker write failed', details: { tenantId: args.tenantId, key, error } } }));
-  }
+  // Expire the flag shortly after UTC midnight so tomorrow's block re-nudges.
+  await markWindowRan(env, key, 60 * 60 * 26);
   return true;
 }

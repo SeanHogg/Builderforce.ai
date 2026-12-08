@@ -43,7 +43,10 @@ export interface RunLineage {
 }
 
 /** The server chat a run's rows are saved to: its owner's for a sub-agent, its own otherwise. THE one place that says so. */
-export const savedChatOf = (runKey: number, lineage?: RunLineage | null): number => lineage?.rootChatId ?? runKey;
+export const savedChatOf = (runKey: number | string, lineage?: RunLineage | null): number => lineage?.rootChatId ?? (typeof runKey === 'number' ? runKey : STRING_KEY_CHAT_ID);
+
+/** A run keyed by a STRING (a canvas session) has no server chat id of its own: its host persists through its own port, which ignores this. */
+export const STRING_KEY_CHAT_ID = 0;
 
 /** Metadata key under which a child's message names its owner. */
 export const SUBAGENT_OF_META_KEY = 'subagentOf';

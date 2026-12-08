@@ -1,3 +1,713 @@
+## Engineering program entries, December 8 2026
+
+These 29 completed entries retain their IDs for dependency checks and roadmap totals. Evidence dates belong to the individual entries.
+
+### WC-01 — Current performance and regression baseline
+
+```yaml roadmap
+id: WC-01
+program: webcontainers
+priority: P0
+status: done
+arc: make
+source: PRD-31
+dependencies: []
+objective: Current performance and regression baseline.
+acceptance:
+  - `docs/roadmap/BASELINE-<date>.md` records pass/fail and duration for every workspace test suite.
+  - Record browser boot wall time from immediately before `startPreviewRuntime` until relay attachment succeeds. Use a fixed local fixture and a fresh browser context per sample, include the runtime and browser versions, report the sample count and median, and verify a page can load through the completed boot.
+evidence:
+  - `docs/roadmap/BASELINE-2026-11-30.md` records regression runs. The MCP workspace rerun built and passed all five package tests. The API guard and focused suite results are recorded in the baseline reruns.
+  - Local relay boot on 2026-11-30 measured a median of 1514.9 ms across 7 fresh Chromium 156.0.8078.4 contexts. The published runtime was 2026.11.30 on Windows with Node v26.13.1 and an Intel Core Ultra 7 165H.
+  - The local HTTPS harness bundled the runtime, served its own relay and worker assets with `previewHeaders`, timed `startPreviewRuntime` after loading the bundle, and verified an HTML fixture in the preview iframe for all 7 samples. Individual times in ms were 4404.5, 2929, 1514.9, 2800.9, 1458.3, 1367.3 and 1136.9.
+blocker: null
+```
+
+### WC-03 — Shared application detection
+
+```yaml roadmap
+id: WC-03
+program: webcontainers
+priority: P0
+status: done
+arc: make
+source: PRD-31
+dependencies:
+  - WC-02
+objective: Shared application detection.
+acceptance:
+  - Each registered detector has a fixture that asserts its own output. The newly covered config detectors also refuse lookalike paths.
+  - The browser and IDE both call `detectApp` in packages/app-detect. The browser applies v1 overrides from the loaded workspace when present and keeps the stored blueprint for workspaces that do not declare a v1 manifest.
+evidence:
+  - 2026-11-30 `npm test` in packages/app-detect passed 153 tests in 13 files. Coverage includes 20 positive and lookalike-path cases for the 10 previously uncovered or incidental-only detectors and 3 Wrangler TOML cases covering repeated binding tables, legacy inline bindings and root-scope detection.
+  - The frontend run-target and preview suites passed 182 tests in 11 files, including the browser start path consuming the canonical workspace manifest through `detectApp`. The VS Code manifest suites passed 65 tests in 4 files, including its manifest initialization path.
+  - The API blueprint suites and override-hint regression passed 31 tests in 3 files.
+  - HOST-G005 still needs the hired.video reference blueprint run. Its source configuration was unavailable in this checkout.
+blocker: null
+```
+
+### WC-04 — Multi-service orchestration
+
+```yaml roadmap
+id: WC-04
+program: webcontainers
+priority: P0
+status: done
+arc: make
+source: PRD-31
+dependencies:
+  - WC-02
+  - WC-03
+objective: Multi-service orchestration.
+acceptance:
+  - A reference application with frontend, API and database services starts from one manifest, and its services communicate only through the service graph.
+  - The same multi-service reference application runs in both the browser and the IDE.
+evidence:
+  - The project preview fixture passes an effective frontend, API and PGlite graph to the runtime. The override replaces the API command, and its database dependency remains in the graph.
+  - WebContainers offline full-stack test passed. React on Vite reached a PHP API backed by PGlite in dependency order.
+  - 2026-12-01 the react-node starter with the postgres extra served /api/health from its React preview with storage=postgres. The browser probe called the frontend startInBrowser entry with the kit files. The launcher probe used the same generated manifest and the createLocalLauncher entry used by the VS Code extension. Both ran in Chromium on local HTTPS origins.
+blocker: null
+```
+
+### WC-07 — Python and PHP runtime completion
+
+```yaml roadmap
+id: WC-07
+program: webcontainers
+priority: P0
+status: done
+arc: make
+source: PRD-31
+dependencies:
+  - WC-02
+objective: Python and PHP runtime completion.
+acceptance:
+  - Python and PHP reference applications run from the manifest in both the browser and the IDE, with a test per runtime.
+  - A Python or PHP capability a host cannot provide (for example native extensions in the browser) fails explicitly with a named capability error.
+evidence:
+  - 2026-12-01 the react-fastapi and react-laravel manifests each returned their language from /api/health through a rendered Chromium preview on both the browser Run and VS Code launcher paths. The launcher regression cases are in qa-e2e/tests/webcontainer-manifest.spec.ts. Browser provider tests reject an unavailable Python package or PHP extension by name.
+blocker: null
+```
+
+### WC-08 — .NET and Rust runtimes
+
+```yaml roadmap
+id: WC-08
+program: webcontainers
+priority: P1
+status: done
+arc: make
+source: PRD-31
+dependencies: []
+objective: .NET and Rust runtimes.
+acceptance:
+  - .NET and Rust reference applications run from the manifest on every host that supports them, with a test per runtime.
+  - A host that cannot run .NET or Rust reports the capability as unsupported and fails explicitly rather than silently.
+evidence:
+  - Chromium reached the ASP.NET and Rust/WASI manifest applications through Browser Run and the IDE launcher. The ASP.NET browser probe loaded 319 distinct paths from the immutable 2026.11.30-bf7d037 preview bundle and observed dotnet at /api/health. The IDE probe used the packaged VSIX launcher and its offline bundle. The build verifies every file against the runtime manifest.
+blocker: null
+```
+
+### WC-09 — Database and storage providers
+
+```yaml roadmap
+id: WC-09
+program: webcontainers
+priority: P0
+status: done
+arc: make
+source: PRD-31
+dependencies:
+  - WC-04
+objective: Database and storage providers.
+acceptance:
+  - Manifest-declared databases and storage are provisioned by a provider and reached by the API through the service graph.
+  - Database and storage state survives a forced-termination recovery test using database-native persistence.
+evidence:
+  - PostgreSQL returned an acknowledged row after forced renderer termination. On both Browser Run and the installed IDE launcher the manifest API wrote a private S3 object, denied access to an undeclared bucket and recovered the original bytes after forced renderer termination. The pinned provider uses IndexedDB transactions for acknowledged writes.
+blocker: null
+```
+
+### WC-10 — Redis and queue providers
+
+```yaml roadmap
+id: WC-10
+program: webcontainers
+priority: P1
+status: done
+arc: make
+source: PRD-31
+dependencies: []
+objective: Redis and queue providers.
+acceptance:
+  - Manifest-declared Redis and queue resources are provisioned by a provider and reachable through the service graph.
+  - Queued messages survive a forced-termination recovery test (durable message storage), and an unsupported provider fails explicitly.
+evidence:
+  - The pinned Valkey provider exposes authenticated Redis and Redis-backed queues through the service graph. Browser Run and IDE launcher Chromium tests waited for an acknowledged RPUSH, terminated the renderer and recovered the job with LPOP. Native queues and volatile Redis are rejected explicitly. Upstream compatibility tests exercised ioredis, redis-py and an RQ worker.
+blocker: null
+```
+
+### WC-11 — Scheduled jobs and background workers
+
+```yaml roadmap
+id: WC-11
+program: webcontainers
+priority: P0
+status: done
+arc: make
+source: PRD-31
+dependencies:
+  - WC-04
+objective: Scheduled jobs and background workers.
+acceptance:
+  - Meets the program definition of done in this file.
+evidence:
+  - Browser Run starts session-bound Node jobs on the runtime cron scheduler under a project/environment Web Lock. Each job uses the service identity, root and environment, and records its scheduled instant before dispatch. A Chromium case observed both a command job and an HTTP job reaching the declared service. Always-on scheduling requires another host. The IDE launcher explicitly declines job manifests.
+blocker: null
+```
+
+### WC-12 — Environment lifecycle management
+
+```yaml roadmap
+id: WC-12
+program: webcontainers
+priority: P0
+status: done
+arc: make
+source: PRD-31
+dependencies:
+  - WC-02
+objective: Environment lifecycle management.
+acceptance:
+  - Meets the program definition of done in this file.
+evidence:
+  - Browser start, replacement, revocation and expiry release runtime claims and reservations. Real Chromium IDE Stop and extension shutdown unloaded the guest. Reopening the project preserved the origin and recovered its acknowledged PostgreSQL row. Concurrent and stale handles are covered by lifecycle tests.
+blocker: null
+```
+
+### WC-13 — State persistence and recovery
+
+```yaml roadmap
+id: WC-13
+program: webcontainers
+priority: P0
+status: done
+arc: make
+source: PRD-31
+dependencies:
+  - WC-12
+objective: State persistence and recovery.
+acceptance:
+  - Meets the program definition of done in this file.
+evidence:
+  - Forced Chromium termination tests recovered journaled and snapshotted source, the ordered Studio transcript, agent checkpoint and event journal, recall memory, and content-addressed weights with the network disabled. Durable scratch recovered and ephemeral scratch and session credential writes were excluded. Acknowledged PostgreSQL, S3 and Redis writes survived. The scheduler retained both command and HTTP cursors after a crash, skipped their previously executed minute and ran both on the next tick. Reopened services re-established their connections and stale owners lost their leases.
+blocker: null
+```
+
+### WC-14 — Nested execution environments
+
+```yaml roadmap
+id: WC-14
+program: webcontainers
+priority: P1
+status: done
+arc: make
+source: PRD-31
+dependencies: []
+objective: Nested execution environments.
+acceptance:
+  - A child environment starts from an authorized child manifest and uses independent files, workers, routing and resource accounting.
+  - Parent budget, nesting depth and capability ceilings are enforced. Child cleanup also runs when the parent terminates.
+evidence:
+  - The browser validates child manifests, permitted roots, aggregate reservations and depth before starting a fresh runtime per child. Chromium verified separate preview origins, file visibility and parent-driven cleanup. The IDE refuses children and managed reservations before launch.
+blocker: null
+```
+
+**Design.** Drive the existing child runtime registry through a parent-owned lease and policy intersection. Use the normal environment teardown path and attach source mounts with scoped handles.
+
+### WC-15 — Runtime observability
+
+```yaml roadmap
+id: WC-15
+program: webcontainers
+priority: P0
+status: done
+arc: make
+source: PRD-31
+dependencies:
+  - WC-04
+objective: Runtime observability.
+acceptance:
+  - Meets the program definition of done in this file.
+evidence:
+  - Browser sessions and project runtime tools expose active service, database and training counts and application-scoped security events. Focused session and tool tests passed. The packaged VS Code launcher reports active processes, ports and Shield events. Its Chromium Copy diagnostics case passed.
+blocker: null
+```
+
+### WC-16 — Cross-host execution portability
+
+```yaml roadmap
+id: WC-16
+program: webcontainers
+priority: P1
+status: done
+arc: make
+source: PRD-31
+dependencies: []
+objective: Cross-host execution portability.
+acceptance:
+  - Meets the program definition of done in this file.
+evidence:
+  - The same registry manifest runs through Browser Run and the IDE launcher in Chromium for React/Node/Postgres. Both entry points also served manifests for FastAPI, Laravel, prebuilt WASI Rust and .NET. The .NET cases used the repaired bundle. The combined host suite ran on GitHub Actions.
+blocker: null
+```
+
+### WC-17 — Starter kit registry
+
+```yaml roadmap
+id: WC-17
+program: webcontainers
+priority: P1
+status: done
+arc: make
+source: PRD-31
+dependencies: []
+objective: Starter kit registry.
+acceptance:
+  - Meets the program definition of done in this file.
+evidence:
+  - 2026-12-01 Chromium ran the registry's React/Node/Postgres, React/FastAPI and React/Laravel kits through manifest-declared ingress. The .NET kit returned a live API health response with a rebuilt runtime bundle. Chromium also served Angular/Node and Vue/Node through manifest ingress, completing the six named registry kits. All picker entries now pass the shared parser and the extension detection contract (58 tests).
+blocker: null
+```
+
+### WC-18 — Resource scheduling and quotas
+
+```yaml roadmap
+id: WC-18
+program: webcontainers
+priority: P0
+status: done
+arc: make
+source: PRD-31
+dependencies:
+  - WC-12
+objective: Resource scheduling and quotas.
+design: Reserve declared CPU, memory, time and persistent storage at admission and reconcile leases after termination.
+acceptance:
+  - Show a request at quota is admitted, a concurrent excess request is denied, and a recovered lease releases or restores the same reservation exactly once.
+evidence:
+  - The tenant-scoped reservation API and database migration reserve declared CPU, memory, storage and time. The PGlite suite reopened the database after termination and exercised admission at quota, concurrent over-capacity denial and fenced recovery. Browser client tests exercised heartbeat, expiry and release.
+blocker: null
+```
+
+### WC-19 — Multi-tenant runtime virtualization
+
+```yaml roadmap
+id: WC-19
+program: webcontainers
+priority: P1
+status: done
+arc: make
+source: PRD-31
+dependencies: []
+objective: Multi-tenant runtime virtualization.
+design: Place tenant environments behind distinct runtime identities and scoped state and network bindings while sharing scheduler capacity.
+acceptance:
+  - Co-locate synthetic tenants on one scheduler. Verify denied access across identities, noisy-neighbor quotas and zero lost acknowledged writes after one tenant restarts.
+evidence:
+  - 2026-12-01 switching project mounts clears installed dependencies along with source files. Shell and instant-preview tests verify same-project reuse and shell coverage verifies cross-project cleanup. Tenant-scoped database leases now fence stale owners. Changing projects disposes the browser runtime and rebinds the relay. A Chromium test ran two project runtimes in one browser context, crashed one renderer and confirmed acknowledged rows persisted while the other project kept writing. A combined Chromium case admitted both synthetic tenants against the same PostgreSQL scheduler, refused an excess reservation and a cross-tenant lease transfer, then fenced the original owner when the crashed project resumed. The neighboring project acknowledged another write during recovery.
+blocker: null
+```
+
+### WC-20 — AI training and inference services
+
+```yaml roadmap
+id: WC-20
+program: webcontainers
+priority: P1
+status: done
+arc: make
+source: PRD-31
+dependencies: []
+objective: AI training and inference services.
+acceptance:
+  - A browser manifest admits a local inference service and a bounded training service, exposing only the declared host model and storage resources.
+  - A reference training job saves a checkpoint and reloads its adapter for inference. Stop or quota exhaustion releases the slot and leaves a recoverable checkpoint.
+evidence:
+  - The browser LoRA trainer passed 12 tests. The run-target and live preview suites passed 182 tests in 11 files, including registering the Python training provider. Chromium trained a PEFT adapter in a manifest-declared Python service, read it from IndexedDB and generated a token with the restored weights. Stop and checkpoint quota exhaustion each preserved the last good adapter. A further Chromium case served local inference via the manifest-declared backend, rejected an unlisted model and verified that a sibling without the grant received no model address.
+blocker: null
+```
+
+**Design.** Use the current app runtime providers, training channel and host model relay with manifest admission and scoped capabilities. Bind checkpoints to environment and model revision.
+
+### AE-09 — Independent agent review
+
+```yaml roadmap
+id: AE-09
+program: autonomous-execution
+priority: P0
+status: done
+arc: make
+source: PRD-37
+dependencies:
+  - AE-03
+objective: Independent agent review.
+acceptance:
+  - The reviewer identity must differ from every author identity; a self-review holds the ship.
+  - Identities compare trimmed and case-insensitive, so a case or space variant of an author is still the author. An empty or whitespace-only reviewer is refused.
+  - The review is bound to the hash of the exact diff it read.
+  - A review of an earlier revision is stale and refused; a fresh review of the current diff clears it.
+evidence:
+  - 2026-12-01 the ship review gate (`reviewGate`, packages/run-guards/src/evidence/gates.ts) enforces all four. It reads identities through one `reviewerIdentity` helper. The new `independentReview.test.ts` hashes real diff text with the shared `contentHash` and passed 9 tests in 1 file. With the existing `gates.test.ts` and `ledger.test.ts`, 58 tests passed in 3 files.
+blocker: null
+```
+
+### AE-19 — Human approval and steering
+
+```yaml roadmap
+id: AE-19
+program: autonomous-execution
+priority: P0
+status: done
+arc: make
+source: PRD-37
+dependencies:
+  - AE-08
+objective: Human approval and steering.
+acceptance:
+  - A run the approval gate refuses is held rather than dispatched, and the hold appears on the ticket ledger as `autorun_awaiting_approval`.
+  - Approving through the existing `PATCH /api/approvals/:id` resumes the held run only for a MANAGER+ session holding `approval:approve`. The decider's user and role come from the authenticated session, so a body claiming `role`, `userId` or `isManager` changes nothing. Answering a run question steers the paused run exactly once.
+  - Every approve or reject of a ticket's run gate is recorded on that ticket's ledger as `autorun_approval_decided`, naming the human decider, their role and the run the approval resumed.
+evidence:
+  - 2026-12-01 the new `approvalGateResume.test.ts` (route level, forged-body developer refused, manager resume, rejection) and `executionEvidence.ledger.test.ts` (hold and human release on the ledger) passed 7 tests in 2 files.
+  - The surrounding wave passed 95 tests in 9 files, including `assignDispatchRun.integration.test.ts` (the gate holds instead of dispatching), `runDispatchAuthz.test.ts` (MANAGER gate), `decideApproval.test.ts` (an answered question resumes once; a losing concurrent decide does nothing) and `ticketLifecycleLedger.test.ts`. The frontend `TicketLifecyclePanel.test.tsx` passed 11 tests in 1 file.
+  - The decision writer is `recordApprovalDecisionEvidence` (api/src/application/activity/executionEvidence.ts), called from `decideApproval`. It writes through the single tool-audit writer.
+blocker: null
+```
+
+### REL-01 — Capture current benchmarks and test results
+
+```yaml roadmap
+id: REL-01
+program: reliability-release
+priority: P0
+status: done
+arc: other
+source: PRD-45
+dependencies: []
+objective: Capture current benchmarks and test results.
+acceptance:
+  - `docs/roadmap/BASELINE-<date>.md` records pass/fail and duration for every workspace test suite.
+evidence:
+  - `docs/roadmap/BASELINE-2026-11-30.md` (api, frontend, brain-embedded and every package with a `test` script)
+  - Benchmark capture is deprioritized by the operator; only test results are in scope
+blocker: null
+```
+
+### REL-02 — Fix failing frontend unit tests
+
+```yaml roadmap
+id: REL-02
+program: reliability-release
+priority: P0
+status: done
+arc: other
+source: PRD-45
+dependencies:
+  - REL-01
+objective: Fix failing frontend unit tests.
+acceptance:
+  - A lockfile install resolves every declared frontend dependency and required source-package subpath in both the frontend test runner and the CI frontend test job.
+  - `npm test` in `frontend` exits 0 locally. In CI the frontend guards and all shards of the same Vitest suite exit 0. Record the file and test counts and the CI run link.
+evidence:
+  - Historical 2026-11-30 baseline: 227 of 848 files and 24 tests failed (`BASELINE-2026-11-30.md`). Current frontend dependencies include the locked memory and engine exports for `./tokens`, `./idb` and `./device`, and the shared MCP SDK is installed.
+  - Focused Vitest verified the embedded canvas auth boundary, Shield reason copy, catalog validation and the retired workflow redirect exclusion (4 files, 149 passed). The generated Open Graph cards passed both assertions.
+  - Eight corrected fixtures passed 49 assertions. The ratchet fixture passed all 6 assertions on Node 24 after the pure baseline functions moved out of the CLI entry point.
+  - Frontend `npm test` on Node 26 passed all 30 guards, then passed 843/853 test files and 7,505/7,527 tests with one teardown error. This run began before the fixture repairs. The repaired modality fixture passed all 10 tests, the knowledge surface passed all 9, and the selected canvas and auth regressions passed all 3. The quota and setup suites passed 13 tests each on Node 24 and Node 26.
+  - The first full Node 24 run passed 852/854 files and 7,540/7,542 tests with zero teardown errors. Its two remaining fixtures, token renewal and visitor journey, subsequently passed all 24 focused assertions on Node 24.
+  - Final local `npm test` on Node 24.22.3 exited 0 with 30/30 guards, 854/854 files and 7,542/7,542 tests passing. Vitest logged a worker shutdown warning for `evermindEngineGraph.test.ts` and reported no test or process errors.
+  - Four release workflow matrix legs now run the full Vitest suite in shards. The four frontend specs implicated in release 46563049943 subsequently passed 37 tests locally in UTC after the calendar and fixture fixes. At 40e78ae2d all four frontend Vitest shards exited successfully, covering 854 files with 7,550 tests passed and 2 skipped. All 30 frontend guards passed. The combined job failed in its separate package tests. See [release run 46569867671](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46569867671).
+blocker: null
+```
+
+### REL-04 — Eliminate swallowed CI failures
+
+```yaml roadmap
+id: REL-04
+program: reliability-release
+priority: P0
+status: done
+arc: other
+source: PRD-45
+dependencies:
+  - REL-01
+objective: Eliminate swallowed CI failures.
+acceptance:
+  - No step in `release.yml` or `builderforce-agent.yml` turns a failure into success without a stated reason.
+  - `qa-e2e`'s `ci` script exits with Playwright's status after reporting.
+evidence:
+  - `qa-e2e/package.json` `ci` script
+  - Audit comments (`fail-open by design`) at each remaining `|| true` / `continue-on-error`
+  - `publish-extension` Open VSX step fails only on a missing secret, a failed publish or an unreachable registry; an existing version, including one accepted but inactive or pending review, is a no-op with a warning (REL-G003)
+  - `publish-extension` VS Marketplace step treats only `vX already exists` as a no-op; any other publish failure fails the job
+blocker: null
+```
+
+### REL-05 — Fix Worker bundle size
+
+```yaml roadmap
+id: REL-05
+program: reliability-release
+priority: P0
+status: done
+arc: other
+source: PRD-45
+dependencies:
+  - REL-01
+objective: Fix Worker bundle size.
+acceptance:
+  - Linux CI completes frontend cf-build and check-worker-size records a compressed bundle at or below 90% of the Worker limit.
+evidence:
+  - [Release 46420401350, Build frontend](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46420401350/job/141854215104) completed cf-build. One Worker size check passed at 8.90 MiB compressed across 393 modules, 89.0% of the 10.00 MiB limit.
+blocker: null
+```
+
+### REL-06 — Enforce release dependency ordering
+
+```yaml roadmap
+id: REL-06
+program: reliability-release
+priority: P0
+status: done
+arc: other
+source: PRD-45
+dependencies:
+  - REL-04
+objective: Enforce release dependency ordering.
+acceptance:
+  - In a main release that exercises all paths, db:migrate exits successfully before deploy:worker starts, Deploy API completes before Deploy frontend starts, and Package VS Code extension completes before Publish VS Code extension starts. Record job outcomes and timing.
+evidence:
+  - [Release 45832497238](https://github.com/SeanHogg/Builderforce.ai/actions/runs/45832497238) passed all four package, publish and deploy jobs, verifying three order checks. The API log starts db:migrate at 13:53:59Z and deploy:worker at 13:54:01Z on 2026-11-26. Deploy API completed at 14:01:42Z before Deploy frontend started at 14:02:05Z. Package VS Code extension completed at 13:52:13Z before Publish VS Code extension started at 13:52:15Z.
+  - The later 2026-11-30 version-bump release 46420401350 skipped the deployments and VS Code publish after failing verification. Rerun the evidence check when the current versions ship.
+blocker: null
+```
+
+### REL-07 — Verify VSIX packaging and publishing
+
+```yaml roadmap
+id: REL-07
+program: reliability-release
+priority: P0
+status: done
+arc: other
+source: PRD-45
+dependencies: []
+objective: Verify VSIX packaging and publishing.
+acceptance:
+  - Meets the program definition of done in this file.
+  - Open VSX and Marketplace publishes fail the job on any error except an already-published version.
+evidence:
+  - The release workflow packages the verified VSIX. Both registry steps propagate publish failures and recognize an existing version. REL-06 records a successful package and publish run, and the December 8 WC-G015 record identifies the shipped VSIX.
+blocker: null
+```
+
+### AI-01 — Real browser WebGPU inference acceptance
+
+```yaml roadmap
+id: AI-01
+program: local-ai-runtime
+priority: P0
+status: done
+arc: make
+source: PRD-05
+dependencies: []
+objective: Real browser WebGPU inference acceptance.
+acceptance:
+  - A supported Chromium profile acquires a real WebGPU adapter and streams an answer from pinned local model weights with inference networking disabled after download.
+  - Capture adapter, model digest, time to first token, throughput and peak resident memory in the run artifact. A browser without WebGPU receives the documented CPU option or a capability error.
+evidence:
+  - Chromium 156 on AMD RDNA-2 streamed eight chunks offline from digest-verified Bonsai weights. The no-GPU control returned webgpu_unavailable and offered CPU. Timing, memory, protocol and model revision are in docs/roadmap/evidence/ai-01-webgpu-2026-11-30.json.
+blocker: null
+```
+
+**Design.** Drive the production browser engine via a browser harness with existing local model setup. Assert device selection and instrument lifecycle stages separately from download.
+
+### AI-08 — Prefix and semantic caching
+
+```yaml roadmap
+id: AI-08
+program: local-ai-runtime
+priority: P1
+status: done
+arc: make
+source: PRD-05
+dependencies: []
+objective: Prefix and semantic caching.
+acceptance:
+  - The gateway marks the stable prompt prefix on supported providers and respects caller-managed cache markers. It keeps per-turn context out of that prefix.
+  - An eligible paraphrase is served before model dispatch and reported as a response-cache hit. Requests with a different tenant, principal, project, authorization role, model tier, embedding revision, stable instruction prefix or knowledge revision cannot reuse the hit.
+  - Misses and stale entries continue through normal inference and accounting. Both semantic and exact cache records carry expiry.
+evidence:
+  - The gateway semantic cache, semantic chat cache, prompt caching, and proxy completion cache suites passed 44 tests in 4 files. Coverage includes stable prefix placement, scoped and fresh semantic hits before dispatch, expiration and fallback.
+blocker: null
+```
+
+**Design.** Keep a provider-owned exact prefix key and a scoped semantic lookup in the existing cache layer. Tie semantic hits to model, policy and context revision and track hit quality.
+
+### AI-09 — Context compression
+
+```yaml roadmap
+id: AI-09
+program: local-ai-runtime
+priority: P1
+status: done
+arc: make
+source: PRD-05
+dependencies: []
+objective: Context compression.
+acceptance:
+  - A long task fits its context budget after compression while preserving quoted requirements, evidence pointers and unresolved blockers on a held-out fixture.
+  - A compression failure preserves the original transcript and returns a typed budget outcome where the request still exceeds limits.
+evidence:
+  - All 86 shared compaction tests in 10 files passed. A held-out 20-round investigation fit a 2,000-token budget with the quoted brief, evidence reference and pending approval intact. An oversized protected request returned the original rows and a typed budget outcome through the shared hook.
+blocker: null
+```
+
+**Design.** Reuse the existing context compaction pipeline with durable source references, token counts and explicit protected facts. Validate the compressed transcript before replacement.
+
+### COM-10 — Evidence-backed marketing claims
+
+```yaml roadmap
+id: COM-10
+program: commercialization
+priority: P0
+status: done
+arc: reach
+source: PRD-18
+dependencies: []
+objective: Evidence-backed marketing claims.
+design: Check comparison catalogs against dated primary-source records keyed by localization path. Enforce source URL, unique ownership and a maximum review window in the release guard.
+acceptance:
+  - Run the release guard across every supported locale. A fixture with a canonical HTTPS source and current review date passes, and missing, malformed, expired and duplicate records each fail.
+evidence:
+  - Five CLI fixture tests passed for current, missing, malformed, expired and duplicate facts. The release guard passed against 3,120 vendor strings across five live catalogs. The guard enforces source record structure, and source review remains a reviewer responsibility.
+blocker: null
+```
+
+## Release publishing and completed operator actions
+
+- `REL-G003` **Resolved (2026-11-25): VS Code release job goes green without publishing.** The Open VSX step now fails on a missing `OVSX_PAT` and on any publish error; only a version Open VSX already lists is a no-op. The Marketplace publish uses OIDC and needs no `VSCE_PAT`.
+
+| Action | Related entries | Recorded completion |
+|---|---|---|
+| Add `BF_QA_EMAIL` and `BF_QA_PASSWORD` as **repository** secrets (Settings → Secrets and variables → Actions; `qa-e2e` has no `environment:`, so environment secrets are not visible to it), using a dedicated least-privilege QA account. Host confirmed: `https://builderforce.ai` (operator, 2026-11-25) | `REL-03` (without them the `qa-e2e` job goes red; it is advisory and does not fail the release) | Done (2026-11-25) |
+| Provide `OVSX_PAT` (the Marketplace uses OIDC; `VSCE_PAT` is not needed) | `REL-G003`, `REL-07` | Done (2026-11-25) |
+
+## Agent pipeline map findings
+
+| Former finding | Current evidence |
+| --- | --- |
+| Participant owns its run and is labeled web | `clients/vscode/src/participantRun.ts` calls host.start; host supplies vscode. nativeBrainRun.ts and its prompt builder are gone. |
+| VSIX children skip the gate | brainRunHostPorts.ts binds startThrough; brainRunHost.ts uses it for children. |
+| Adapters call runAgent and replace module sets | They now call `packages/agent-run/src/openRun.ts`, which owns factory composition. Brain now supplies history ports and preflight facts; no hook replacement remains. |
+| Full/quick algorithm exists only in Brain | It now lives in `packages/agent-run/src/route/routeRun.ts`; Brain runRoute.ts supplies facts and retains one decision. Configuration parity remains open. |
+| startRun directly duplicates deterministic finish | deterministicFinish.ts exposes closeOutPort; openRun invokes it before the finish gate or for unfinished-settlement upkeep. startRun records the outcome. A refused finish may cause another legitimate attempt. |
+| Four editor prompt assembly layers | `brain-embedded/src/runStore/openingSections.ts` renders opening data, followed by Brain directives. Former useChatSystemPrompt, host runPreamble, and participant prompt files are gone. |
+| Legacy child standing instructions are independently implemented | `agent-runtime/src/agents/subagent-prompt.ts` calls shared subagentSystemPrompt and adds session context. The gateway validates the caller's session before invoking shared admission. |
+| Kernel header names the wrong caller | `packages/agent-loop/src/loop.ts` now names openRun → runAgent correctly. |
+
+## WebContainer implementation awaiting deployed verification
+
+WC-02, WC-05 and WC-06 have passing local browser and IDE checks for shared manifest parsing, service routing and live preview. All 20 WC entries therefore have recorded implementation evidence, and 17 of 20 meet their full acceptance criteria. The three deployed scope and ingress checks remain with the [open WC entries](docs/roadmap/01-WEBCONTAINERS.md#entries) until SEC-03 is verified.
+
+## Documents service implementation
+
+`documents/src/index.ts` registers render, watermark, extract and health. The shared contract and writers live in `packages/document-contract` and `packages/documents`. API callers use `DocumentsPort` and the service-binding client. The binding is declared in `api/wrangler.toml`, the launch manifest orders the sibling services, and the release workflow deploys Documents before the API. The focused Worker suite passed 21 tests on December 8. All six API import-boundary checks passed after the suite began sharing one import-graph snapshot. Coverage includes direct imports, transitive imports and the positive control through the document extractor. The [service spec](docs/specs/documents-service.md) tracks remaining verification.
+
+### Original design rationale
+
+The api Worker bundles every document library on every request path:
+
+| Library | Source bytes | Used by |
+|---|---|---|
+| unpdf (pdf.js) | 1.7 MB | PDF text extraction (`@builderforce/agent-tools/documents` → `resumeExtract.ts`, knowledge uploads) |
+| pdf-lib (+ fonts, upng) | ~1.0 MB | `security/documentWatermark.ts` (data-room watermarking) |
+| pptxgenjs (+ jszip) | ~0.7 MB | `office/pptxPresentation.ts` → deck render, slides export, RFP branding |
+| in-house writers | ~90 KB | `office/{docx,pdf,xlsx}Writer.ts`, `slidesRenderer.ts`, `docxSourceWriter.ts`, `markdownBlocks.ts`, `pdfFonts.ts` |
+
+About 3.5 MB of the api bundle is serving a few low-frequency routes. It also caused a blocker: pdf.js contains a 4,328-term comma expression that overflows esbuild-wasm's stack in the in-browser launch.
+
+### Service contract
+
+```
+api (Worker)                              documents (Worker, new)
+  application/documents/DocumentsPort.ts    src/index.ts         (Hono, 4 routes)
+  infrastructure/documents/                 depends on packages/documents
+    serviceBindingDocumentsClient.ts
+  env.DOCUMENTS (service binding) ───────►  POST /render     {format, markdown|slides|rows, theme} → bytes
+                                            POST /watermark  {bytes, mime, label} → bytes
+                                            POST /extract    {bytes, mime} → {text, pages, ...}
+                                            GET  /health
+
+packages/documents (new, source-only)       ONE owner of document code:
+  render/  ← moved from api/src/application/office/*
+  watermark/ ← moved from api/src/application/security/documentWatermark.ts
+  extract/ ← re-exports @builderforce/agent-tools/documents (no copy)
+packages/document-contract (new)            request/response types + zod schemas, shared by api and documents
+```
+
+### Rules
+- **One owner.** The writer code moves out of `api/src/application/office`. It is not copied, and the api is left with no copy (consolidate = extract + delete). The extraction code stays in `agent-tools`, its existing owner. The documents Worker hosts that code; it does not fork it.
+- **One port.** Every api caller goes through `DocumentsPort`:
+  - `exportRoutes.ts`
+  - `invoicePdf.ts`
+  - `rfpBranding.ts`
+  - `deck/render/GenerativeRenderer.ts`
+  - `slidesRenderer` users
+  - `dataRoomSharing.ts`
+  - `exportSource.ts`
+  - `capitalizationReport.ts`
+  - `resumeExtract.ts`
+  - `knowledge/documentText.ts`
+
+  The api ends up importing none of unpdf, pdf-lib, pptxgenjs or jszip.
+- **Transport.** A Cloudflare service binding (`[[services]] binding = "DOCUMENTS"`): no public endpoint, no auth hop, and requests are free within the account. Payloads are binary bodies plus a JSON header (`x-document-request`), not base64.
+- **Errors.** The domain errors keep their meaning across the wire, for example `WatermarkError` and `DocxSourceUnusableError`. They travel as `{code, message}` with a 4xx status, and the port rethrows the same error class.
+- **Limits.** The existing caps (`MAX_XLSX_ROWS`/`MAX_XLSX_COLUMNS`, upload size) are enforced in the documents Worker and declared in the contract.
+
+### WebContainer (`/launch`)
+- `.builderforce/builderforce.json` gains a `documents` service (`runtime: workers`, `root: /documents`, readiness `/health`). `api` gets `dependsOn: ["documents"]`.
+- **Runtime feature (builderforce-webcontainers):** the workers runtime reads `[[services]]` from the wrangler config and binds `env.<BINDING>` to a `Fetcher` that routes to the manifest service with that Worker name. Today service bindings are unset (`wranglerConfig.ts:4`). Real projects use them, so this is a general runtime capability rather than a one-off fix for this app.
+
+### Deploy
+`documents/wrangler.toml` defines a new Worker, `builderforce-documents`. The api's `wrangler.toml` binds to it. CI deploys documents before the api, so the binding target exists when the api goes live.
+
+### Specified tests
+- `packages/documents`: the existing `officeExport.test.ts`, `pdfWriter.test.ts` and `documentWatermark.test.ts` move with their code and run unchanged.
+- `document-contract`: schema round-trip unit tests.
+- api: port-contract tests with a fake binding, one per error code. Add a `regression:` test that the api bundle no longer imports unpdf, pdf-lib or pptxgenjs, via a static import scan.
+- Runtime: a unit test for service-binding routing, plus a `regression:` test that `env.DOCUMENTS.fetch()` reaches the sibling service.
+
+## Measure implementation evidence
+
+| ID | Feature / task | Spec § | Status | Evidence (file paths) |
+|---|---|---|---|---|
+| P25-01 | Vertical presets carry their §5.3 KPI tiles (saas, ai_ml, fintech, medtech, biotech and the rest) | §5.3 | Complete | `api/src/application/dashboards/dashboardPresets.ts`, `dashboardPresets.test.ts` |
+| P25-02 | LTV tranches: `computeLtvTranches`, `customerEconomics` port, `GET /api/dashboards/ltv-tranches`, `growth.ltv-tranches` widget | §5.4, §25a.3 B3 | Complete | `api/src/application/dashboards/ltvTranches.ts` (+test), `api/src/application/finance/customerEconomics.ts` (+test), `api/src/presentation/routes/dashboardsRoutes.ts` |
+| P25-03 | `marketSize` canvas kind with TAM/SAM/SOM derive, deck `dataSources.ts` binding | §5.5, §6.3, §25a.4 C2 | Complete | `packages/creation-canvas-contract/src/marketSize.ts` (+test), `objectKinds.ts`, `api/src/application/deck/dataSources.ts` |
+| P25-04 | Metric keys `growth.*`, `ai.*` and vertical families (`clinical`, `payments`, `climate`, `hardware`, `security`, `market`) in the registry; `growth.*` is declared-only via `custom_kpis` (`latestDeclaredValue`) with derived cacPayback / ltv / ltvCac | §6.2, §25a.3 B2 | Complete | `api/src/application/dashboards/{growthMetrics,aiMetrics,declaredKpi,declaredStageKpi,clinicalMetrics,paymentsMetrics,climateMetrics,hardwareMetrics,securityMetrics,marketMetrics}.ts`, `verticalMetrics.test.ts`, `metricRegistry.ts` |
+| P25-05 | Vertical widget modules and `StageBar`, ids in `COMPOSABLE_WIDGET_IDS` | §6.2, §25a.3 B5, §25a.5 | Complete | `frontend/src/components/insights/widgets/{saasWidgets,aiWidgets,verticalWidgets,verticalTiles,StageBar}.tsx`, `api/src/application/dashboards/widgetIds.ts` |
+| P25-06 | Exit waterfall (`computeWaterfall`), `exitScenario` kind, `equity.exitPayoutAt`, waterfall routes | §6.3, §25a.4 C1 | Complete | `api/src/application/finance/exitWaterfall.ts` (+test), `exitWaterfallService.ts`, `api/src/application/dashboards/exitMetrics.ts` (+test), `objectKinds.ts` |
+| P25-07 | B1 MRR-economics producer rollup (MRR, new/expansion/contraction/churned MRR, customers, COGS, S&M, inference spend) with fact names that do not collide with marketing `growth.leads/conversions/spend` | §6.2, §7 B, §25a.3 B1 | Complete | Evidence: `kernel/rollups/revenueEconomics.ts` (spread into `REVENUE_ROLLUP`) emits `revenue.mrr/newMrr/expansionMrr/contractionMrr/churnedMrr/customers/customersLost`; `growthMetrics.ts` derives NRR/GRR/logo churn when undeclared (COGS/S&M/inference spend remain declared) |
+| P25-08 | B4 benchmark seeds for `saas` and `ai_ml` (sourced rows; `ON CONFLICT DO NOTHING`) plus `BENCHMARK_METRICS` growth keys and `benchmarkLiveValues.ts` extraction | §6.5, §25a.3 B4 | Complete | Evidence: `migrations/1359_measure_growth_benchmark_seeds.sql`, `insights/benchmarkLiveValues.ts`, growth keys in `BENCHMARK_METRICS` (source names are seed figures to verify before ship) |
+| P25-09 | Slice D benchmark seeds for the other eight verticals (sourced rows only; no band, no rows) | §6.5, §25a.5 | Complete | Evidence: `api/migrations/1363_measure_cybersecurity_benchmark_seeds.sql` seeds cybersecurity `nrr_pct` and `burn_multiple` (the only §5.3 metrics with two sourced anchors; a lone anchor cannot rank). fintech, healthtech, medtech, biotech, climate_energy, hardware_robotics and marketplace get no rows ("no band, no rows") and stay `cohortSeeded: false` |
+| P25-10 | FinanceLens reads the installed preset dashboard | §6.6 | Complete | Evidence: `FinanceLens.tsx` renders `FinanceDashboardView` (installed preset, pin control, Marketplace empty state) under `fin.verticalDashboard` in all five catalogs |
+| P25-11 | `toPublicProfile` carries the benchmark rating (elite/high/medium/low, never numbers) | §6.6 | Complete | `api/src/application/investor/startupDirectory.ts`, `frontend/src/lib/startupDirectory.ts` |
+| P25-12 | `companies.sector` validated through `isStartupSector` | §8 | Complete | `api/src/application/investor/companyWorkspace.ts` (`createCompany` uses `sectorFromInput`) |
+| P25-13 | Release notes (category `new`) for slices B, C and D | §7 ship rule, §25a.0 | Complete | Evidence: `migrations/1360_release_note_measure_saas_ai_dashboards.sql`, `1361_release_note_exit_waterfall_market_size.sql`, `1362_release_note_vertical_milestone_dashboards.sql` |
+| OUT-01 | `costPerDelivery` producer: attach the authoritative run cost (`llm_usage_log.cost_usd_millicents`) to delivery outcomes | Metric definitions — Cost per delivered outcome | Complete | Evidence: `POST /:id/outcomes` in `creationSessionRoutes.ts` attaches `readDeliveryCostMillicents` on succeeded delivery actions; `proof.build` already did; `prescription.verify` has no run to attribute |
+| OUT-02 | Presentation export of the sales brief (slides / PDF) | Instrumentation rollout | Complete | Evidence: `frontend/src/lib/outcomeSalesBriefExport.ts` renders a self-contained 16:9 HTML deck with `@page` rules; `OutcomeMetricsPanel.tsx` offers Markdown, HTML and Print (browser Save as PDF) exports, each content-free with definition version, denominator, window, freshness and suppressed-segment stamps |
+
 ## ✅ RESOLVED 2026-12-08 — WC-G015: `/launch` of Builderforce.ai renders `/` (Babel async lowering, host-vouched framing, router deadlines)
 
 `WC-G015` **`/launch` of Builderforce.ai: Next answers `/` with its 404 page on webcontainers 2026.11.50 (builderforce-webcontainers).** The `web` readiness request for `/` makes Next compile `/_not-found`, which only happens after a 404 (`base-server.js` `renderErrorToResponseImpl`), so readiness never passes and every restart fails the same way. The same app and config compiled `/` on 2026.11.48. A one-page Next 15 app passes on 11.50 (validation `07-frameworks` "next dev (Next 15) serves its first page"), and the `/starter-kit react-node` launch renders. Diagnosed (2026-12-06):

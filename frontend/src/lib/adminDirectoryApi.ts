@@ -7,6 +7,7 @@
 
 import type { PlanTier } from '@builderforce/spend-contract';
 import { adminRequest } from './apiClient';
+import { adminQuery, adminSend } from './adminHttp';
 import type { ManagedAgentHostRequest, ManagedAgentHostStatus } from './billingApi';
 
 /** The canonical plan picture the API derives (never re-derive "paid" from `plan` here). */
@@ -100,12 +101,7 @@ export interface AdminManagedAgentHostRequest extends ManagedAgentHostRequest {
 export type ManagedAgentHostRequestStatus = ManagedAgentHostRequest['status'];
 
 function directoryPath(base: string, query: AdminDirectoryQuery): string {
-  const params = new URLSearchParams();
-  if (query.q?.trim()) params.set('q', query.q.trim());
-  if (query.limit != null) params.set('limit', String(query.limit));
-  if (query.offset) params.set('offset', String(query.offset));
-  const qs = params.toString();
-  return qs ? `${base}?${qs}` : base;
+  return `${base}${adminQuery({ q: query.q?.trim(), limit: query.limit, offset: query.offset }, ['limit'])}`;
 }
 
 async function tenantsPage(query: AdminDirectoryQuery = {}): Promise<AdminDirectoryPage<AdminTenant>> {
@@ -131,16 +127,12 @@ export const adminDirectoryApi = {
     return (await usersPage(query)).rows;
   },
   async managedAgentHosts(status?: ManagedAgentHostRequestStatus): Promise<AdminManagedAgentHostRequest[]> {
-    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
-    const res = await adminRequest<{ requests?: AdminManagedAgentHostRequest[] }>(`/api/admin/managed-agent-hosts${qs}`);
+    const res = await adminRequest<{ requests?: AdminManagedAgentHostRequest[] }>(`/api/admin/managed-agent-hosts${adminQuery({ status })}`);
     return res.requests ?? [];
   },
   /** Move a request along the provisioning path; `active` needs the provisioned AgentHost id. */
   async updateManagedAgentHost(id: number, body: { status: ManagedAgentHostRequestStatus; agentHostId?: number | null }): Promise<ManagedAgentHostRequest> {
-    const res = await adminRequest<{ request: ManagedAgentHostRequest }>(`/api/admin/managed-agent-hosts/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
+    const res = await adminRequest<{ request: ManagedAgentHostRequest }>(`/api/admin/managed-agent-hosts/${id}`, body);
     return res.request;
   },
 };

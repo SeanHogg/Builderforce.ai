@@ -6,7 +6,7 @@ Repositories read: `Builderforce.ai` at `HEAD` of 2026-12-07 (152 uncommitted fi
 
 ## 1. Headline
 
-This section records the Phase 0 baseline. The implementation and verification update is in [Phase 1 status](#6-phase-1-status-2026-12-07).
+This section records the Phase 0 baseline. The implementation and verification update is in [Phase 1 status](#6-phase-1-status-2026-12-07). Reported issues, fixes and the completion percentage are in [§7](#7-reported-issues-and-completion-status-2026-12-08).
 
 The runtime pieces for declared agents exist and are tested **as libraries**. Nothing connects them:
 
@@ -159,7 +159,71 @@ Later phases map onto the existing programs:
 - The live Hacker News source is blocked by the page CSP.
 - Cloud-agent tool calls reach only a tab of the same user that holds the run. A durable cloud host is AVR-01 and AVR-09.
 
-## 7. Limitations of this assessment
+## 7. Reported issues and completion status (2026-12-08)
+
+### 7.1 Reported issues
+
+Both were reported from use, and both were traced in code.
+
+**R1. `/help starter-kit` does not list the values for `<kit>`.**
+- *Cause:* brain-ui `promptOptions/ActionsPane.tsx` draws each entry's syntax, description and one example, but never `args[].choices` or `flags[].choices`. The registry already carries them (VS Code `composerCommands/entries.ts` passes `listStarterKits()` and the extras). The same pane draws the `/` menu's Actions tab and the typed `/help` reply (`webview/src/chat/ComposerCommandReply.tsx`), so the values are missing from both.
+- *Compounding:* the agent kits are not kits. `agents` and `growth-workforce` are `kind: 'extra'` parts (`ide-templates/src/kits/registry.ts`), reachable only as `/starter-kit <frontend-backend> --with growth-workforce`. Every kit needs a frontend (`compose.ts` `resolveKit`), so an agents-only workforce cannot be created.
+- *Web:* the web app has no `/help`. Its kit picker (`creation-sessions/StarterKitPicker.tsx`) and the model's `canvas_create_build.kitId` (`lib/canvasBuildTools.ts`) take a kit id only, with no extras. On the web, neither a person nor the model can create an agent kit.
+
+**R2. Asking the AI to create an Agent Team does not create agents in the container.**
+- No model tool exists for it on any surface. The VS Code agent has no starter-kit or manifest-agents tool; `/starter-kit` is a typed composer command only.
+- `runtime.workforce_launch|status|assign|stop` (`creation-canvas-contract/src/runtimeTools.ts`) only run agents a manifest already declares.
+- They are answered only in a web tab that holds the browser run. The launcher page that VS Code `/launch` opens is not one, so the server answers `browser_run_not_attached`.
+- Separately, the Studio's 3D room stations stay idle: nothing publishes a workforce agent's state under `agentRunKey` (§1.4 still holds for `frontend/src/lib/canvas/agentRunState.ts`). The world's state reaches only the isometric Agent World.
+
+### 7.2 Fixes
+
+| # | Fix | Owner seam | Closes |
+|---|---|---|---|
+| F1 | `/help` and the `/` menu list each argument's and flag's values (value + label) under the entry, from the registry's `choices`. Open arguments say "or a path". | brain-ui `ActionsPane` + one presentational `CommandChoices`; labels injected per host | R1 |
+| F2 | Agent kits are kits. An extra marked `standalone` composes alone (`/starter-kit growth-workforce`, `/starter-kit agents`) with no frontend. They are listed first in `listStarterKits()` with a `category: 'agents'`, so the VS Code completion, `/help`, the web picker and `canvas_create_build` offer them with no further edit. | ide-templates `registry.ts` / `compose.ts` | R1 |
+| F3 | The web takes extras: `canvas_create_build` gets `extras` (enum from `listKitOptions().extras`), and the web picker shows the agent kits as their own group. | frontend `canvasBuildTools.ts`, `StarterKitPicker.tsx` | R1 |
+| F4 | One shared "add an agent team" use case: `addKitPart(project, partId)` in ide-templates merges an agent part into an EXISTING manifest and file tree. It refuses rather than clobbers, and the same part applied twice is a no-op. Exposed as a model tool on both hosts: VS Code `workspace_add_agent_team` (approval, write containment), web `canvas_add_agent_team` (the build's files). Each answers with the next step: `/launch` in VS Code, `runtime.workforce_launch` on the web. The tool descriptions and the IDE system prompt route "agent team / workforce / agents" to it. | ide-templates `kits/addPart.ts`; VS Code tool; frontend canvas tool | R2 |
+| F5 | The Studio room's stations show the launched workforce: `lib/workforce` publishes each agent's state under `agentRunKey(sessionId, agentId)`, so the 3D room and the 2D list read the same state. | frontend `lib/workforce` → run snapshot store | R2, AVR-17 |
+| F6 | `/starter-kit` is idempotent and retryable: files already identical to the kit's are not conflicts, a repeat install writes nothing and says so, and a partial write's reply offers the same command again to finish. | VS Code `starterKit.ts` | AVR-16 |
+| F7 | Grant review before activation: the Agent World shows what the workforce asks for (agents, tools, budgets, autonomy, simulated external actions, sources) and starts only after a person accepts. `autostart` still waits for that acceptance. | agent-world view + the plugin and Studio start paths | AVR-16 |
+| F8 | §6 open items: the plugin bundle is minified and its size is budgeted by a test; world labels use plural forms; a turn with an unknown price is counted at the role's ceiling price and flagged, not $0; the Hacker News source fetches through the host's relay instead of the page, so the CSP no longer blocks it. | VS Code plugin build, agent-world labels, agent-workforce budget and `intel.ts` | §6 |
+| F9 | Accessible world: every agent and approval is reachable and actionable by keyboard, with `prefers-reduced-motion` honoured, and each run's events are filtered to its own workforce and session. | agent-world view/state | AVR-17 |
+
+Every fix ships with tests: unit tests for new helpers, and a `regression:` test per changed behaviour (including "`/help starter-kit` lists every kit and extra" and "asking for an agent team calls the tool").
+
+### 7.3 Completion status
+
+The scope this document owns is its Phase 1 plan (§5), the open items in §6, the AVR-16/AVR-17 acceptance it reports, and R1/R2. Later phases (§5 "Later phases") belong to their programs and are not counted here. The durable cloud host is AVR-01 and AVR-09.
+
+| Item | Status | Done |
+|---|---|---|
+| §5.1 Core `workforce` + `intelligence` capabilities, `{ event }` trigger, release | Done (2026.11.53) | ✔ |
+| §5.2 Workforce application service over `createEnvAgentHost` | Done (`agent-workforce`, `lib/workforce`) | ✔ |
+| §5.3 World view for agent manifests | Done (launcher plugin + Studio Agents view) | ✔ |
+| §5.4 Inspector and 2D list on the same state | Done (`agent-world`) | ✔ |
+| §5.5 `growth-workforce` kit part | Done | ✔ |
+| §5.6 `/launch` opens the Agent World | Done (agents plugin) | ✔ |
+| R1 `/help` lists values (F1) | Open | |
+| R1 Agent kits discoverable, standalone, on the web (F2, F3) | Open | |
+| R2 Model tool creates an agent team, both hosts (F4) | Open | |
+| R2 / AVR-17 3D room stations show workforce state (F5) | Open | |
+| AVR-16 Idempotent, retryable install (F6) | Open | |
+| AVR-16 Grant review before activation (F7) | Open | |
+| §6 Plugin bundle size (F8) | Open | |
+| §6 Plural forms (F8) | Open | |
+| §6 Unknown price counted as $0 (F8) | Open | |
+| §6 Hacker News source blocked by CSP (F8) | Open | |
+| AVR-17 Keyboard and reduced motion (F9) | Open | |
+| AVR-17 Event scoping (F9) | Open | |
+
+**6 of 18 items done: 33%.** Status as of 2026-12-08, before F1–F9. Section 7.4 records their implementation.
+
+### 7.4 Implementation (2026-12-08)
+
+The implementation update reports F1–F9 coded. Section 7.2 lists the affected components. The 6/18 figure above is the pre-fix acceptance count. Per the working agreement, they are not compiled or run until the review is triggered.
+
+## 8. Limitations of this assessment
 
 - Peak memory, CPU and model-inference latency were not measured. Existing evidence is referenced, not repeated.
 - Workers AI support and memory retention fields were not confirmed either way.

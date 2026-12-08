@@ -22,8 +22,16 @@ export {
  * pair (code signal G13), so a handler is `const access = await accessOrRefusal(c); if (access instanceof Response) return access;`.
  */
 export async function accessOrRefusal(c: Context<HonoEnv>): Promise<TenantAccess | Response> {
+  return orRefusal(c, () => requireTenantAccess(c));
+}
+
+/**
+ * Run any credential check (tenant access, service token, ...) and answer its rejection through
+ * `respondToAccessError`: the check's result, or the Response to return.
+ */
+export async function orRefusal<T>(c: Context<HonoEnv>, authenticate: () => Promise<T>): Promise<T | Response> {
   try {
-    return await requireTenantAccess(c);
+    return await authenticate();
   } catch (thrown) {
     return respondToAccessError(c, thrown);
   }

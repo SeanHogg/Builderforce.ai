@@ -67,12 +67,16 @@ const snapshot: Snapshot = JSON.parse(
  * catalog entry that only OpenRouter serves, which is exactly the 404 this guard
  * exists to catch. The question is always "does THIS vendor serve this id".
  */
-const LIVE_BY_VENDOR = new Map<VendorId, Map<string, { tools: boolean | null }>>();
-for (const source of Object.values(snapshot.sources)) {
-  const existing = LIVE_BY_VENDOR.get(source.vendor) ?? new Map();
-  for (const [id, rec] of Object.entries(source.models)) existing.set(id, rec);
-  LIVE_BY_VENDOR.set(source.vendor, existing);
+function liveModelsByVendor(): ReadonlyMap<VendorId, ReadonlyMap<string, { tools: boolean | null }>> {
+  const byVendor = new Map<VendorId, Map<string, { tools: boolean | null }>>();
+  for (const source of Object.values(snapshot.sources)) {
+    const existing = byVendor.get(source.vendor) ?? new Map();
+    for (const [id, rec] of Object.entries(source.models)) existing.set(id, rec);
+    byVendor.set(source.vendor, existing);
+  }
+  return byVendor;
 }
+const LIVE_BY_VENDOR = liveModelsByVendor();
 
 /** Vendors the snapshot can speak for. Everything else is out of scope. */
 const COVERED: ReadonlySet<VendorId> = new Set(LIVE_BY_VENDOR.keys());

@@ -66,7 +66,7 @@ export function RdReconciliationLens() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
         <StatCard label={t('recon.derivedBase')} value={usd(fmt, data.derived.baseUsd)} sub={t('recon.derivedSub')} />
         <StatCard label={t('recon.reportedActual')} value={usd(fmt, data.reported.actualUsd)} sub={t('recon.reportedSub')} />
-        <StatCard label={t('recon.derivedLabor')} value={usd(fmt, data.derived.laborUsd)} sub={`${fmt.number(Math.round(data.derived.qualifiedHours))}h · $${data.derived.blendedRate}/h`} />
+        <StatCard label={t('recon.derivedLabor')} value={usd(fmt, data.derived.laborUsd)} sub={`${fmt.number(Math.round(data.derived.qualifiedHours))}h · ${fmt.money(data.derived.blendedRate)}/h`} />
         <StatCard label={t('recon.derivedAiSpend')} value={usd(fmt, data.derived.aiSpendUsd)} />
         <StatCard label={t('recon.reportedPlan')} value={usd(fmt, data.reported.planUsd)} />
         <StatCard label={t('recon.rdToRevenue')} value={data.reported.rdToRevenuePct == null ? '—' : `${data.reported.rdToRevenuePct.toFixed(0)}%`} />

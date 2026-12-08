@@ -29,6 +29,7 @@ import {
   type ImageVendorModelEntry,
   type ImageVendorModule,
 } from './types';
+import { catalogById } from '../catalogIndex';
 
 /** How a model takes its output size. `none` = fixed-size model (Flux Schnell). */
 type SizeInput = 'dims' | 'none';
@@ -51,7 +52,7 @@ const CATALOG: ReadonlyArray<CloudflareImageModel> = [
   { id: '@cf/leonardo/phoenix-1.0',                    tier: 'STANDARD', label: 'Phoenix 1.0 (Cloudflare)',         brand: 'Leonardo',          sizeInput: 'dims' },
 ];
 
-const CATALOG_BY_ID = new Map(CATALOG.map((m) => [m.id, m]));
+const CATALOG_BY_ID = catalogById(CATALOG);
 
 function tierForCloudflareImageModel(modelId: string): ImageModelTier {
   return CATALOG_BY_ID.get(modelId)?.tier ?? 'FREE';

@@ -40,6 +40,7 @@ import {
 import { resolveBearerKeyLimit } from '../../application/llm/gatewayAccess';
 import { BUILTIN_EXTENSION_ID, advertisedName } from '../../application/llm/toolNaming';
 import { resolveBearerTenantId } from '../routes/llmRoutes';
+import { RequestValidationError } from '../../domain/shared/errors';
 import { parseBody, z } from '../routes/requestBody';
 
 /** Requests the limiter never counts or blocks AT THE DOOR. Persisting a chat turn is
@@ -177,8 +178,12 @@ async function isBoardMutationRelayCall(c: Parameters<MiddlewareHandler>[0]): Pr
     // Classification only: z.unknown() admits any JSON, the classifiers below do the shape checks.
     const body = await parseBody(c, z.unknown());
     return relay ? isBoardMutationMcpCall(body) : isBoardMutationJsonRpc(body);
-  } catch {
-    return false; // not JSON — the route answers its own 400
+  } catch (error) {
+    // Not JSON is the caller's mistake (the route answers its own 400); anything else is reported.
+    if (!(error instanceof RequestValidationError)) {
+      reportCaughtError(error, { source: 'presentation/middleware/rateLimitMiddleware.ts', operation: 'isBoardMutationRelayCall', level: 'warning' });
+    }
+    return false;
   }
 }
 

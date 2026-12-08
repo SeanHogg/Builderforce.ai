@@ -1,4 +1,4 @@
-import type { BrainAction, BrainTraceEvent, ChatMode, ChatCompletionMessage, resolveBrainStream } from '@seanhogg/builderforce-brain-embedded';
+import type { BrainAction, BrainRunActivity, BrainTraceEvent, ChatMode, ChatCompletionMessage, resolveBrainStream } from '@seanhogg/builderforce-brain-embedded';
 import type { RunOutcomeRow, RunRef } from '@builderforce/agent-run';
 import type { CanvasNotices } from '@/lib/canvasNotices';
 import type { CanvasRunShaping } from '@/lib/canvasAiTurnBudget';
@@ -59,6 +59,12 @@ export type CanvasAiOptions = {
    * names the live model off the snapshot instead of a guess.
    */
   onModel?: (served: { model: string; account?: string }) => void;
+  /**
+   * Fired as the turn enters each phase (a completion opens, a tool runs, a tool returns) — the
+   * run cell's live activity (`RunEngineControl.activity`). Without it the engine run store's
+   * `starting` activity never advances and the dock reads "Starting…" for the whole turn.
+   */
+  onActivity?: (next: BrainRunActivity | null) => void;
   /** Models that already proved unable to execute a Canvas command in this
    * session. An explicitly selected rejected model must not be invoked again. */
   disabledModels?: readonly string[];

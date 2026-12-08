@@ -23,6 +23,7 @@ import {
 import { BRAND } from './content/brand';
 import { apiRequest } from './apiClient';
 import { upgradeHref } from './upgradeHref';
+import { formatCompact, formatMoney } from '@/i18n/format';
 import { getOrSetClientCached } from '@/infrastructure/http/readThrough';
 
 /** Which Builderforce PLAN one of our own product records is — a plan badge, not a
@@ -206,13 +207,15 @@ export async function getPremiumModelCatalog(viewerPlanModels: readonly string[]
 // Display formatters (shared by cards, detail panel, and compare table)
 // ---------------------------------------------------------------------------
 
+const perMillionUsd = (usd: number, digits: number) => formatMoney(usd, 'USD', undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
 /** Format a per-token USD price as a per-1M-tokens string. */
 export function formatPricePerMillion(perToken: number): string {
   if (perToken <= 0) return 'Free';
   const perMillion = perTokenToPerMillion(perToken);
-  if (perMillion < 0.01) return `$${perMillion.toFixed(4)}`;
-  if (perMillion < 1) return `$${perMillion.toFixed(3)}`;
-  return `$${perMillion.toFixed(2)}`;
+  if (perMillion < 0.01) return perMillionUsd(perMillion, 4);
+  if (perMillion < 1) return perMillionUsd(perMillion, 3);
+  return perMillionUsd(perMillion, 2);
 }
 
 /**
@@ -239,8 +242,8 @@ export function formatContext(record: ModelRecord): string {
   if (record.contextLabel) return record.contextLabel;
   const n = record.contextLength;
   if (!n) return '—';
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n % 1_000_000 ? 1 : 0)}M`;
-  if (n >= 1_000) return `${Math.round(n / 1_000)}K`;
+  if (n >= 1_000_000) return formatCompact(n);
+  if (n >= 1_000) return formatCompact(n, undefined, 0);
   return String(n);
 }
 

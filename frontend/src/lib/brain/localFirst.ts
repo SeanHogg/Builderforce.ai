@@ -34,6 +34,7 @@ import { apiRequest } from '../apiClient';
 import { TRANSPORT_FAILURE_STATUS } from '../errors/transportFailure';
 import { bootWebPlatformPolicy, webInferencePolicyFor, webSignedIn } from '../localFirst/platformPolicy';
 import { webModelFallback } from './modelFallback';
+import { webFailoverPolicy } from './failoverContext';
 
 let pageEngines: PageEngineSet | undefined;
 /** Where this browser keeps Hybrid's local-success predictor — one store, one history.
@@ -126,6 +127,9 @@ export function createBrowserLocalFirstStream(transport: BrainTransport): BrainS
     // Hybrid's pick failed and Auto answered: `WebAiSurface` says so ("Your pick X failed;
     // answered with Auto").
     onFallback: webModelFallback.report,
+    // Who may answer when a pick fails (PRD 51 D3): the gateway pool silently, the person's own
+    // accounts / failover list when they opted in, else the turn stops with the remedy banner.
+    failoverPolicy: webFailoverPolicy,
     // Hybrid's local-success predictor, trained on this browser's routed turns and kept
     // in its Web Storage (no request; a guest on Local only never reaches it).
     localSuccess: webLocalSuccess,

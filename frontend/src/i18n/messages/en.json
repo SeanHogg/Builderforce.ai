@@ -2042,6 +2042,29 @@
     "updated": "Updated {when} · scope {scope}"
   },
   "common": {
+    "agentHostUsage": {
+      "loading": "Loading usage…",
+      "error": "Error: {error}",
+      "inputTokens": "Input tokens",
+      "outputTokens": "Output tokens",
+      "contextTokens": "Context tokens",
+      "compactions": "Compactions",
+      "snapshots": "Snapshots ({count})",
+      "none": "No usage snapshots yet.",
+      "input": "Input",
+      "output": "Output",
+      "context": "Context",
+      "contextWindow": "Context window",
+      "contextOf": "{percent}% of {max}",
+      "compactionsCount": "Compactions: {count}"
+    },
+    "plan": {
+      "free": "Free",
+      "pro": "Pro",
+      "teams": "Teams",
+      "enterprise": "Enterprise"
+    },
+    "upgrade": "Upgrade",
     "schedule": {
       "manualProcessing": "Runs when an operator processes due work. It does not fire on a clock."
     },
@@ -2304,7 +2327,6 @@
     "packsFailed": "Could not start checkout. Try again.",
     "packLine": "{credits} credits for {price}",
     "actions": {
-      "upgrade": "Upgrade",
       "buyCredits": "Buy credits",
       "topUpApi": "Top up API",
       "manageStorage": "Manage storage"
@@ -2549,6 +2571,34 @@
     "metaDescription": "Read the current published version of the Builderforce.ai {document}."
   },
   "llmUsage": {
+    "providerStatus": "LLM provider status",
+    "loading": "Loading…",
+    "loadingUsage": "Loading usage…",
+    "usageUnavailable": "Usage unavailable: {error}",
+    "usageSummary": "Usage summary",
+    "totalRequests": "Total requests",
+    "promptTokens": "Prompt tokens",
+    "completionTokens": "Completion tokens",
+    "bySource": "By source · last 7 days",
+    "byProject": "By project · last 7 days",
+    "byCredential": "By integration / API key",
+    "byModel": "By model",
+    "estTotal": "est. {total} total",
+    "est": "est. {cost}",
+    "reqCount": "{count} req",
+    "tokCount": "{count} tok",
+    "modelsCount": "{count} models",
+    "byoIntegration": "BYO integration",
+    "apiKey": "API key",
+    "kindCloud": "Cloud",
+    "kindOnPrem": "On-prem",
+    "kindWeb": "Web / SDK",
+    "preferred": "preferred",
+    "cooldownUntil": "cooldown until {time}",
+    "available": "available",
+    "cooldown": "cooldown",
+    "asOf": "As of {when}",
+    "modelsAvailable": "{count} models available",
     "byUser": "By user · last 7 days",
     "byTeam": "By team · last 7 days",
     "byRepo": "By repo · last 7 days",
@@ -2562,7 +2612,7 @@
     "costSourceBilled": "Costs are the amounts our model vendors billed for these requests.",
     "costSourceEstimated": "Costs are estimated from catalog per-token prices, not a vendor-billed amount.",
     "costSourceMixed": "{billed} of {total} priced requests show the vendor-billed amount; the rest are estimated from catalog per-token prices.",
-    "costSourceUnpriced": "{count, plural, one {# request} other {# requests}} had no price available and {count, plural, one {counts} other {count}} as $0 here, which means unknown, not free."
+    "costSourceUnpriced": "{count, plural, one {# request} other {# requests}} had no price available and {count, plural, one {counts} other {count}} as zero here, which means unknown, not free."
   },
   "usageMeter": {
     "title": "Usage",
@@ -2961,11 +3011,6 @@
         "used": "Used",
         "remaining": "Remaining",
         "plan": "Plan",
-        "planName": {
-          "free": "Free",
-          "pro": "Pro",
-          "teams": "Teams"
-        },
         "trendAria": "Daily AI credit consumption this month",
         "noTrend": "No credit usage yet this month"
       }
@@ -11648,7 +11693,6 @@
     "continueToPayment": "Continue to Payment",
     "planComparison": "Plan Comparison",
     "colFeature": "Feature",
-    "priceFree": "$0",
     "priceProMonthly": "${price}/mo",
     "priceTeamsMonthly": "${price}/seat/mo",
     "teamsVolumeNote": "{min}-seat minimum",
@@ -12617,7 +12661,7 @@
       "promptCompletion": "['{'\"prompt\":\"…\",\"completion\":\"…\"'}']",
       "promptFunctionAddCases": "['{'\"prompt\":\"function add\",\"cases\":[…]'}']",
       "recipientExampleComSupportsInput": "recipient@example.com — supports '{{'input'}}'",
-      "replacementSupports1": "Replacement (supports $1)",
+      "replacementSupports1": "Replacement (supports numbered backreferences)",
       "retrievalQueryQueryOp": "Retrieval query (query op)",
       "sharedSecretOrYourTwilioAuthToken": "Shared secret, or your Twilio auth token",
       "supportsInput": "Supports '{{'input'}}'",
@@ -13449,11 +13493,11 @@
       },
       "hired-video-vs-linkedin-recruiter-2026-comparison": {
         "title": "Builderforce vs LinkedIn Recruiter: A 2026 Cost and Capability Breakdown",
-        "description": "LinkedIn Recruiter Corporate starts at ~$1,080/month per seat. Builderforce Pro is a flat monthly plan; the pricing page carries current figures. Here's what each gets you in 2026 — and where each one wins."
+        "description": "LinkedIn Recruiter Corporate is billed per seat. Builderforce Pro is a flat monthly plan; the pricing page carries current figures. Here's what each gets you in 2026 — and where each one wins."
       },
       "hired-video-vs-ziprecruiter-pricing-ai-video-screening": {
         "title": "Builderforce vs ZipRecruiter: Pricing, AI Matching, and Video Screening Compared",
-        "description": "ZipRecruiter Standard starts at ~$299/mo per job slot. Builderforce Pro is a flat monthly plan rather than a per-slot price; the pricing page carries current figures. Here's the workflow-level comparison."
+        "description": "ZipRecruiter Standard is billed per job slot. Builderforce Pro is a flat monthly plan rather than a per-slot price; the pricing page carries current figures. Here's the workflow-level comparison."
       },
       "research-employers-with-reviews-and-salary-data": {
         "title": "How to Use the Employer Research Tool: Reviews and Salary Data in 10 Minutes",
@@ -14316,7 +14360,6 @@
     "openInBuilder": "Open in Builder →",
     "brainModality": "Brain — {modality}",
     "brainAs": "Brain as {name}",
-    "upgrade": "Upgrade",
     "upgradeToPlan": "Upgrade to {plan}",
     "addCard": "Add a card",
     "signIn": "Sign in",
@@ -14325,7 +14368,6 @@
     "allowance": {
       "exhausted": "Your AI credits for this period are spent ({used} of {limit}). Paid models are paused until they renew on {resets}; Auto keeps working. Buy credits or upgrade to keep going.",
       "nearLimit": "AI credits are {percent}% used — {remaining} left until {resets}. Auto keeps working when they run out.",
-      "upgrade": "Upgrade",
       "connectAccount": "Connect your own account",
       "dismiss": "Dismiss"
     },
@@ -14588,8 +14630,7 @@
     "allowance": {
       "title": "This workspace has used its container-minute allowance.",
       "detail": "{used} of {limit} container minutes used this month on the {plan} plan. Further minutes use AI credits, and cloud runs stop when credits reach zero. Buy credits or upgrade to keep agents running.",
-      "onPremNote": "On-prem and VS Code runs are unaffected.",
-      "upgrade": "Upgrade"
+      "onPremNote": "On-prem and VS Code runs are unaffected."
     }
   },
   "projectsContent": {
@@ -18686,7 +18727,7 @@
       "name": "Connection name",
       "apiKey": "OpenRouter API key (optional)",
       "clearKey": "Remove the saved OpenRouter key and use Builderforce managed billing",
-      "billing": "Every request goes through Builderforce routing and adds a $0.01 platform charge. With your own key, OpenRouter charges your account for tokens; without one, Builderforce also bills the OpenRouter token cost.",
+      "billing": "Every request goes through Builderforce routing and adds a flat per-request platform charge. With your own key, OpenRouter charges your account for tokens; without one, Builderforce also bills the OpenRouter token cost.",
       "orderTitle": "Model order",
       "orderHint": "Agents run the model at the top and fail over down the list. Test connection probes the top one.",
       "removeModel": "Remove {model} from this connection",
@@ -20768,7 +20809,7 @@
       },
       "replace": {
         "label": "Replace",
-        "blurb": "Find and replace — literal substring or regular expression (supports $1 backreferences)."
+        "blurb": "Find and replace — literal substring or regular expression (supports numbered backreferences)."
       },
       "chunkText": {
         "label": "Chunk Text",
@@ -21757,20 +21798,14 @@
     "discardConfirm": "Discard “{title}”? Its responses and risk register go with it."
   },
   "planBadge": {
-    "tier": {
-      "free": "Free",
-      "pro": "Pro",
-      "teams": "Teams"
-    },
     "freeHint": "You are on the Free plan — chats run on the included BuilderForce models. Click to see plans and upgrade.",
     "paidHint": "Your workspace is on the {plan} plan. Click to manage your plan.",
     "tokensLeft": "{count} credits left",
-    "noTokens": "no credits left",
-    "upgrade": "Upgrade"
+    "noTokens": "no credits left"
   },
   "billing": {
     "cardOnFileTitle": "Card on file",
-    "cardOnFileHint": "Premium model access is verified against this card. Replacing it starts a new $0 verification.",
+    "cardOnFileHint": "Premium model access is verified against this card. Replacing it starts a new zero-amount verification.",
     "cardPendingHint": "We are waiting for your bank to confirm this card. Premium models unlock as soon as it clears.",
     "cardNoDetails": "Card details unavailable",
     "cardStatusValidated": "Verified",
@@ -21780,7 +21815,7 @@
     "retryCard": "Try again",
     "cardWorking": "Working…",
     "replaceCardWarning": "Your current card keeps working until the new one is verified, so premium models are never interrupted. The old card is removed automatically once the new one is confirmed.",
-    "retryCardMessage": "We will start a new $0 verification. Your card is not charged.",
+    "retryCardMessage": "We will start a new zero-amount verification. Your card is not charged.",
     "replaceCardConfirm": "Continue",
     "cardValidationFailed": "We could not start card verification. Please try again.",
     "removeCard": "Remove card",
@@ -21836,7 +21871,7 @@
       "cta": "Compare plans"
     },
     "paymentMethodTitle": "Payment method",
-    "paymentMethodIntro": "The card your subscription and any metered usage are charged to. Adding one runs a $0 verification, never a charge.",
+    "paymentMethodIntro": "The card your subscription and any metered usage are charged to. Adding one runs a zero-amount verification, never a charge.",
     "cardOnFile": "Card on file",
     "card": "Card",
     "noCard": "No card on file yet.",
@@ -21861,11 +21896,6 @@
     "colAmount": "Amount",
     "colProvider": "Sent via",
     "colStatus": "Status",
-    "planName": {
-      "free": "Free",
-      "pro": "Pro",
-      "teams": "Teams"
-    },
     "cycleLabel": "Billing cycle",
     "getPaidTab": "Get paid",
     "merchantTitle": "Taking card payments",
@@ -23688,7 +23718,7 @@
     "environmentPreview": "Preview",
     "environmentDevelopment": "Development",
     "costToBuild": "Cost to build",
-    "costUnderOneCent": "<$0.01",
+    "costUnderOneCent": "<{amount}",
     "costRunsAndTokens": "{requests} runs · {tokens} tokens",
     "storyPoints": "Story points",
     "investorMilestone": "Investor milestone",
@@ -26462,7 +26492,7 @@
           "launchWindow": "Product or service launched after 1 January 2024",
           "oneProduct": "Exactly one product or service entered per company",
           "founderOwnership": "Founders still hold an ownership stake",
-          "fundingCap": "Under $10M raised in combined funding",
+          "fundingCap": "Under {amount} raised in combined funding",
           "registered": "Legally registered and compliant in its jurisdiction",
           "categoryFit": "Fits one of the official entry categories",
           "cohort": "Currently in the presenting cohort or programme",
@@ -28605,6 +28635,8 @@
       "stepsExhaustedFiles": "Changed so far: {files}.",
       "stepsExhaustedUnchanged": "I used every step this turn allows reading the app and stopped before changing it, so nothing is different yet. Say \"continue\" and I will make the changes.",
       "buildNotAuthored": "I set up the app's starter workspace but did not write the app itself, so the preview still shows the template page. Say \"continue\" and I will build what you asked for.",
+      "responseTruncatedRetry": "Response hit the output limit — retrying in smaller steps (attempt {attempt} of {max})",
+      "toolCallUnreadableRetry": "The model sent an unreadable tool call — asking again (attempt {attempt} of {max})",
       "answeredWithoutChange": "I answered here but did not put anything on the canvas. Ask me to add this to the canvas and I will create the object for it.",
       "unverifiedCreationPlain": "I described a canvas change but did not actually make one, so nothing was created. Tell me which object to create and I will build it on the canvas.",
       "unverifiedCreationTabular": "I described a canvas change but did not actually make one, so nothing was created. Ask me again and I will query the dataset on this canvas and build the artifact from its real values.",
@@ -28744,6 +28776,7 @@
           "failed": "The app could not be created. Try again.",
           "kitTagline": "Front end and back end, ready to run in your browser.",
           "mobileKitTagline": "Phone app and API, previewed in a phone frame in your browser.",
+          "agentsKitTagline": "A team of AI agents with no front end, ready to launch in your browser.",
           "askBrain": "Or just ask Brain, for example “Build a marketing website for my bakery”."
         }
       },
@@ -30161,6 +30194,7 @@
     "blankCanvasTagline": "An empty board. Say what you want and it takes shape.",
     "startersLabel": "Ways to start",
     "starterKitLabel": "App starter kit",
+    "starterKitAgentsLabel": "AI agent teams",
     "runtimeObject": {
       "projectHealth": "{title} health",
       "projectRoadmap": "{title} roadmap",
@@ -37840,7 +37874,7 @@
       "titleAccent": "Spawn it.",
       "lede": "Type the game you want. Spawn builds it in Roblox Studio.",
       "start": "Start your free week",
-      "fine": "7 days free · then $1.99/month · no card to start"
+      "fine": "7 days free · then monthly · no card to start"
     },
     "play": {
       "pick": "Try it: tap a game 👇",
@@ -37923,7 +37957,7 @@
         }
       ],
       "parentsTitle": "For parents",
-      "parents": "Parents: the membership and credit packs are bought on this site through Stripe's secure checkout, and you choose every top-up. Nothing is charged from inside the app, and there are no surprise renewals beyond the $1.99 monthly membership, which you can cancel any time."
+      "parents": "Parents: the membership and credit packs are bought on this site through Stripe's secure checkout, and you choose every top-up. Nothing is charged from inside the app, and there are no surprise renewals beyond the monthly membership, which you can cancel any time."
     },
     "pricing": {
       "title": "Pick your pack",
@@ -39236,7 +39270,6 @@
     "resets": "Resets",
     "limitsLifted": "limits lifted",
     "limitsLiftedHint": "You are a superadmin operator, so every limit is lifted for you — the plan’s own limits still apply to its members.",
-    "usageEmpty": "No usage meters for this plan.",
     "meterOf": "{used} / {limit} {unit}",
     "upgrade": "Upgrade",
     "managePlan": "Manage plan",
@@ -39244,12 +39277,6 @@
       "past_due": "Past due",
       "canceled": "Canceled",
       "trialing": "Trial",
-      "incomplete": "Incomplete"
-    },
-    "plans": {
-      "free": "Free",
-      "pro": "Pro",
-      "teams": "Teams",
       "enterprise": "Enterprise"
     },
     "units": {

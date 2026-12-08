@@ -1,9 +1,6 @@
-# Specs — the domain PRDs
+# Product strategy and stage specifications
 
-Open product work lives in **one PRD per stage of the arc**. Each file holds only what is left to build;
-finished sections are archived word for word in [DONE.md](../../DONE.md). Outstanding work is also tracked
-in [ROADMAP.md](../../ROADMAP.md) (the Consolidated Gap Register), under the same stage. Consolidated and
-verified against the code on 2026-11-17. Standalone PRD 49/50 design files, the pipeline map and the app-manifest contract were folded in on 2026-11-24.
+The five stages describe what a customer can accomplish. Platform defines contracts shared across the stages. Use the stage files for the product requirements and standing designs, the [roadmap](../../ROADMAP.md) for engineering acceptance counts, and [DONE.md](../../DONE.md) for completed work and evidence.
 
 | Domain | File | Holds |
 |---|---|---|
@@ -13,6 +10,27 @@ verified against the code on 2026-11-17. Standalone PRD 49/50 design files, the 
 | 📊 Measure | [measure.md](./measure.md) | Vertical KPI dashboards, Insights (session replay), creation outcome metrics |
 | 📣 Reach | [reach.md](./reach.md) | Marketing campaigns, the blog capability register, the company directory, marketing content |
 | 🧰 Platform | [platform.md](./platform.md) | Data model, the UI design system and collection view, browser performance, identity federation, close-out, search, typed ids, cutover |
+
+## Implementation review, December 8 2026
+
+| Scope | Implementation evidence | Remaining proof or work |
+|---|---|---|
+| Idea | The Canvas session routes record outcomes. The stage PRD keeps its delivery contract and operations runbook. | UX-G004 covers idea capture and UX-G005 covers the experiment verdict that returns to Measure. |
+| Make | The browser and IDE share manifest acceptance scenarios. The deploy registry offers static R2, GitHub Actions and Cloudflare Workers. | Protected preview enforcement (SEC-03), full-stack managed deployment (DEP-G002) and a golden-path autonomous ticket (AE-06). |
+| Run | The governance service and PolicyPacksPanel implement policy-pack management. | SOC 2 scope, SIEM destination, control owners and independent attestation (SEC-15). |
+| Measure | **15 of 20 inventory items implemented (75%)**. The KPI producers, dashboard integrations and delivery-cost attribution are archived by ID. | Design-partner use, event lake, replay site key, replay checkout and a live experiment measurement source. |
+| Reach | PRD 30 has **1 of 5 tracks implemented (20%)**, the C0 journey prompt. The Growth campaign engine handles audiences, rendering and delivery. | PRD 30 C1–C4 cover Canvas mailbox connection, the executive catalog entry, the ICP picker and attributed campaign ROI. |
+| Platform | The Documents Worker serves render, watermark, extract and health routes over the API service binding. | REL-G015 retains clean-install and launch verification. |
+
+The 154 engineering entries have stable IDs and acceptance gates. The stage PRDs cover additional customer outcomes and overlap those entries. The Measure inventory above has its own denominator. A product-wide completion percentage would require comparable acceptance inventories for the other stages.
+
+## Supporting specifications
+
+| Owner | Detail |
+|---|---|
+| Make | [Code dossier](./code-dossier.md), [visualizer](./visualizer-three-questions.md), [knowledge host memory](./knowledge-host-memory-plan.md) |
+| Reach | [Daily AI Brief](./daily-ai-brief.md) |
+| Platform | [Documents service](./documents-service.md), [zero-cost platform](./zero-cost-platform.md) |
 
 ## Where a numbered PRD went
 
@@ -62,7 +80,7 @@ still open. If the section is missing there, it shipped, and you'll find it in D
 - [`data-model/`](./data-model/): the consolidation coverage map read by the `check:burnrate-parity` and
   model-coverage guards.
 - [`tasks/`](./tasks/): per-ticket PRDs (`task-<id>.md`) committed by the platform
-  (`api/src/application/repos/commitPrdToRepo.ts`). These are snapshots and may cite retired PRD paths;
+  (`api/src/application/repos/commitPrdToRepo.ts`). The 42 numbered files preserve per-ticket snapshots. Four named reviews cover [workspace convergence](./tasks/one-stage-one-editor.md), [duplication](./tasks/platform-duplication-audit.md), the [editor fork](./tasks/synapse-vscode-fork.md) and [platform gaps](./tasks/unified-platform-gap-review.md). Historical snapshots may cite retired PRD paths;
   use the table above.
 
 The end-state design docs were folded into the domain files on 2026-11-18. [`../design/`](../design/) keeps only

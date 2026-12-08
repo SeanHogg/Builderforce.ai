@@ -28,7 +28,7 @@ describe('runAlertSweep per-rule isolation', () => {
   it('regression: runAlertSweep isolates a throwing rule, reports it with alert + tenant, and still fires the rest', async () => {
     const writes: Array<{ op: string; payload: unknown }> = [];
     const db = {
-      select: () => ({ from: () => ({ where: async () => [rule(1, 1), rule(2, null)] }) }),
+      select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit: async () => [rule(1, 1), rule(2, null)] }) }) }) }),
       update: () => ({ set: (s: unknown) => ({ where: async () => { writes.push({ op: 'update', payload: s }); } }) }),
       insert: () => ({ values: async (v: unknown) => { writes.push({ op: 'insert', payload: v }); } }),
     } as unknown as Db;

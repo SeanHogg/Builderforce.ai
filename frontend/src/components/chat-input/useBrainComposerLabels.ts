@@ -39,6 +39,12 @@ const STATUS_PATH: Readonly<Record<string, string>> = {
   evermind: 'evermindStatus.label',
   evermindLearning: 'evermindStatus.learning',
   evermindFrozen: 'evermindStatus.frozen',
+  // Plan names and "Upgrade" are owned once, in `common`.
+  upgrade: 'common.upgrade',
+  'plans.free': 'common.plan.free',
+  'plans.pro': 'common.plan.pro',
+  'plans.teams': 'common.plan.teams',
+  'plans.enterprise': 'common.plan.enterprise',
 };
 
 const PICKER_PATH: Readonly<Record<string, string>> = {

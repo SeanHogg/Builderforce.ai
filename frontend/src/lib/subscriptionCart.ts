@@ -1,3 +1,4 @@
+import { priceForCycle } from '@builderforce/spend-contract';
 import type { CartItem } from './CartContext';
 
 export type SubscriptionTargetPlan = 'pro' | 'teams';
@@ -9,7 +10,7 @@ export function calculateSubscriptionLine(
   billingCycle: SubscriptionBillingCycle,
   seats: number,
 ): { unitPrice: number; total: number } {
-  const unitPrice = billingCycle === 'yearly' ? plan.yearly : plan.monthly;
+  const unitPrice = priceForCycle(billingCycle, plan.monthly, plan.yearly);
   return { unitPrice, total: unitPrice * (targetPlan === 'teams' ? seats : 1) };
 }
 

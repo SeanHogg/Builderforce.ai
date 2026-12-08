@@ -32,6 +32,8 @@ Failed verification returns to execution within a bounded retry and cost budget.
 The first commercial milestone is reliable **L3**. Autonomy never bypasses security policy, financial limits or mandatory approval boundaries.
 
 
+Completed entries and their acceptance evidence are in [DONE.md](../../DONE.md#engineering-program-entries-december-8-2026).
+
 ## Entries
 
 ### AE-01 — Re-baseline autonomous execution metrics
@@ -213,28 +215,6 @@ evidence:
 blocker: null
 ```
 
-### AE-09 — Independent agent review
-
-```yaml roadmap
-id: AE-09
-program: autonomous-execution
-priority: P0
-status: done
-arc: make
-source: PRD-37
-dependencies:
-  - AE-03
-objective: Independent agent review.
-acceptance:
-  - The reviewer identity must differ from every author identity; a self-review holds the ship.
-  - Identities compare trimmed and case-insensitive, so a case or space variant of an author is still the author. An empty or whitespace-only reviewer is refused.
-  - The review is bound to the hash of the exact diff it read.
-  - A review of an earlier revision is stale and refused; a fresh review of the current diff clears it.
-evidence:
-  - 2026-12-01 the ship review gate (`reviewGate`, packages/run-guards/src/evidence/gates.ts) enforces all four. It reads identities through one `reviewerIdentity` helper. The new `independentReview.test.ts` hashes real diff text with the shared `contentHash` and passed 9 tests in 1 file. With the existing `gates.test.ts` and `ledger.test.ts`, 58 tests passed in 3 files.
-blocker: null
-```
-
 ### AE-10 — Deterministic completion gates
 
 ```yaml roadmap
@@ -266,7 +246,7 @@ blocker: null
 id: AE-11
 program: autonomous-execution
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-37
 dependencies:
@@ -275,7 +255,7 @@ objective: Budget and resource enforcement.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - CI acceptance results
+  - USD caps and a local spend meter live in packages/agent-run/src/policy/budget/usd.ts. The API checks dispatch admission in humanDispatchAdmission.ts. Cross-host resource enforcement still needs acceptance evidence.
 blocker: null
 ```
 
@@ -414,29 +394,6 @@ acceptance:
   - In staging, replay one synthetic incident twice and verify one run collects evidence, requests approval and executes only the approved remediation after authorization.
 evidence:
   - CI acceptance results
-blocker: null
-```
-
-### AE-19 — Human approval and steering
-
-```yaml roadmap
-id: AE-19
-program: autonomous-execution
-priority: P0
-status: done
-arc: make
-source: PRD-37
-dependencies:
-  - AE-08
-objective: Human approval and steering.
-acceptance:
-  - A run the approval gate refuses is held rather than dispatched, and the hold appears on the ticket ledger as `autorun_awaiting_approval`.
-  - Approving through the existing `PATCH /api/approvals/:id` resumes the held run only for a MANAGER+ session holding `approval:approve`. The decider's user and role come from the authenticated session, so a body claiming `role`, `userId` or `isManager` changes nothing. Answering a run question steers the paused run exactly once.
-  - Every approve or reject of a ticket's run gate is recorded on that ticket's ledger as `autorun_approval_decided`, naming the human decider, their role and the run the approval resumed.
-evidence:
-  - 2026-12-01 the new `approvalGateResume.test.ts` (route level, forged-body developer refused, manager resume, rejection) and `executionEvidence.ledger.test.ts` (hold and human release on the ledger) passed 7 tests in 2 files.
-  - The surrounding wave passed 95 tests in 9 files, including `assignDispatchRun.integration.test.ts` (the gate holds instead of dispatching), `runDispatchAuthz.test.ts` (MANAGER gate), `decideApproval.test.ts` (an answered question resumes once; a losing concurrent decide does nothing) and `ticketLifecycleLedger.test.ts`. The frontend `TicketLifecyclePanel.test.tsx` passed 11 tests in 1 file.
-  - The decision writer is `recordApprovalDecisionEvidence` (api/src/application/activity/executionEvidence.ts), called from `decideApproval`. It writes through the single tool-audit writer.
 blocker: null
 ```
 

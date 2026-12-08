@@ -72,10 +72,16 @@ export function canvasDeliveryLedger(run: CanvasRun): DeliveryLedger {
           free: MAX_INTERRUPTED_TURN_RECOVERIES,
           handoff: continueOn(truncated ? TRUNCATED_HANDOFF_DIRECTIVE : MALFORMED_HANDOFF_DIRECTIVE),
           spent: 'fall',
+          // A re-statement is a RECOVERY the run is making, not a failure: a notice (the
+          // `message` category, which the timeline keeps out of its error rows), in the
+          // viewer's language. The facts stay in `result` for the triage report. Only a ladder
+          // that is spent without recovering is a failure, and the turn's tail reports that.
           onRestate: (attempt) => options.onTrace?.({
-            ts: new Date().toISOString(), category: 'error',
-            label: truncated ? 'response truncated' : 'malformed tool call',
-            isError: true,
+            ts: new Date().toISOString(), category: 'message',
+            label: truncated
+              ? notices.responseTruncatedRetry(attempt, MAX_INTERRUPTED_TURN_RECOVERIES)
+              : notices.toolCallUnreadableRetry(attempt, MAX_INTERRUPTED_TURN_RECOVERIES),
+            isError: false,
             result: { finishReason: run.lastFinishReason, model: turn.model ?? null, attempt },
           }),
         },

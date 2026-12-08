@@ -6,7 +6,8 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * scored since the last tick and raises ONE system alert per tenant naming the issues
  * whose most recent flagged run is new since then — not the whole window again.
  */
-import { and, gte, isNotNull } from 'drizzle-orm';
+import { and, asc, gt, gte, isNotNull } from 'drizzle-orm';
+import { readAllKeysetPages } from '../operations/keysetPages';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { runModelOutcomes } from '../../infrastructure/database/schema';
@@ -41,14 +42,22 @@ export function runAnomalyAlertMessage(issues: readonly RunAnomalyIssue[]): stri
 
 export async function runRunAnomalyNotifySweep(env: Env, db: Db, nowMs: number = Date.now()): Promise<{ tenants: number; alerted: number }> {
   const sinceMs = nowMs - DAY_MS;
-  const tenants = await runTelemetryDatabase(db)
-    .selectDistinct({ tenantId: runModelOutcomes.tenantId })
-    .from(runModelOutcomes)
-    .where(acrossTenants(runModelOutcomes, 'scheduled_sweep', and(
-      isNotNull(runModelOutcomes.tenantId),
-      isNotNull(runModelOutcomes.executionId),
-      gte(runModelOutcomes.createdAt, new Date(sinceMs)),
-    )));
+  // Every tenant with a freshly scored run is notified, so the distinct read is keyset-paged by tenant id
+  // (bounded statements, full coverage).
+  const tenants = await readAllKeysetPages(
+    (after, limit) => runTelemetryDatabase(db)
+      .selectDistinct({ tenantId: runModelOutcomes.tenantId })
+      .from(runModelOutcomes)
+      .where(acrossTenants(runModelOutcomes, 'scheduled_sweep', and(
+        isNotNull(runModelOutcomes.tenantId),
+        isNotNull(runModelOutcomes.executionId),
+        gte(runModelOutcomes.createdAt, new Date(sinceMs)),
+        after === undefined ? undefined : gt(runModelOutcomes.tenantId, after),
+      )))
+      .orderBy(asc(runModelOutcomes.tenantId))
+      .limit(limit),
+    (row) => row.tenantId ?? 0,
+  );
   let alerted = 0;
   for (const { tenantId } of tenants) {
     if (tenantId == null) continue;

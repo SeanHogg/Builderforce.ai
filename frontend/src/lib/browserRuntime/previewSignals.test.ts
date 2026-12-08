@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PreviewConsoleMessage, PreviewError } from '@seanhogg/builderforce-webcontainers';
+import type { PreviewConsoleMessage, PreviewCspViolation, PreviewError } from '@seanhogg/builderforce-webcontainers';
 import type { PreviewSignalSource } from './previewSignals';
 
 const BASE = 'https://preview.builderforce.ai/__bfwc/abc/';
@@ -8,13 +8,17 @@ const BASE = 'https://preview.builderforce.ai/__bfwc/abc/';
 function fakeRuntime() {
   const errors = new Set<(error: PreviewError) => void>();
   const consoles = new Set<(message: PreviewConsoleMessage) => void>();
+  const violations = new Set<(violation: PreviewCspViolation) => void>();
   const runtime: PreviewSignalSource = {
     url: BASE,
     onError: (listener) => { errors.add(listener); return () => { errors.delete(listener); }; },
     onPreviewConsole: (listener) => { consoles.add(listener); return () => { consoles.delete(listener); }; },
+    onCspViolation: (listener) => { violations.add(listener); return () => { violations.delete(listener); }; },
   };
   return {
     runtime,
+    emitCsp: (violation: PreviewCspViolation) => violations.forEach((listener) => listener(violation)),
+    cspListeners: () => violations.size,
     emitError: (error: PreviewError) => errors.forEach((listener) => listener(error)),
     emitConsole: (message: PreviewConsoleMessage) => consoles.forEach((listener) => listener(message)),
     listeners: () => errors.size + consoles.size,
@@ -92,5 +96,43 @@ describe('previewSignals', () => {
     expect(stores.console.readConsoleEntries(WS)[0]!.count).toBe(1);
     detach();
     expect(fake.listeners()).toBe(0);
+  });
+
+
+  it('regression: an enforced CSP violation lands in the console as an error AND in the problems store', async () => {
+    const { attachPreviewSignals, setPreviewWorkspace, stores } = await load();
+    const fake = fakeRuntime();
+    attachPreviewSignals(fake.runtime);
+    setPreviewWorkspace(WS);
+    fake.emitCsp({ directive: 'script-src-elem', blockedOrigin: 'https://cdn.example', disposition: 'enforce' });
+    expect(stores.console.readConsoleEntries(WS).map((entry) => [entry.level, entry.text])).toEqual([
+      ['error', 'Blocked by Content-Security-Policy (script-src-elem): https://cdn.example'],
+    ]);
+    expect(stores.diagnostics.readBuildFailures(WS)).toEqual([expect.objectContaining({
+      source: 'runtime',
+      message: 'Blocked by Content-Security-Policy (script-src-elem): https://cdn.example',
+    })]);
+  });
+
+  it('regression: a report-only CSP violation is a console warning and not a problem', async () => {
+    const { attachPreviewSignals, setPreviewWorkspace, stores } = await load();
+    const fake = fakeRuntime();
+    attachPreviewSignals(fake.runtime);
+    setPreviewWorkspace(WS);
+    fake.emitCsp({ directive: 'img-src', blockedOrigin: 'https://tiles.example', disposition: 'report' });
+    expect(stores.console.readConsoleEntries(WS).map((entry) => entry.level)).toEqual(['warn']);
+    expect(stores.diagnostics.readBuildFailures(WS)).toEqual([]);
+  });
+
+  it('regression: CSP violations before any run claims the preview are dropped, and detach unsubscribes', async () => {
+    const { attachPreviewSignals, setPreviewWorkspace, stores } = await load();
+    const fake = fakeRuntime();
+    const detach = attachPreviewSignals(fake.runtime);
+    fake.emitCsp({ directive: 'img-src', blockedOrigin: 'https://a.example', disposition: 'enforce' });
+    setPreviewWorkspace(WS);
+    expect(stores.console.readConsoleEntries(WS)).toEqual([]);
+    expect(fake.cspListeners()).toBe(1);
+    detach();
+    expect(fake.cspListeners()).toBe(0);
   });
 });

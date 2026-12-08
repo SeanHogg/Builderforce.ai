@@ -36,6 +36,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { usePlanName } from '@/lib/usePlanName';
 import PageContainer from '@/components/PageContainer';
 import { DestinationIndex, type IndexItem } from '@/components/shell/DestinationIndex';
 import { Button } from '@/components/ui';
@@ -72,12 +73,64 @@ const rowStyle: React.CSSProperties = {
   display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 'var(--font-size-body)', padding: '6px 0',
 };
 
+const mutedText: React.CSSProperties = { fontSize: 'var(--font-size-body)', color: 'var(--text-muted)', margin: 0 };
+const cellStyle: React.CSSProperties = { padding: '8px 10px 8px 0' };
+const NOWRAP: React.CSSProperties = { whiteSpace: 'nowrap' };
+
+/** One billing card: a title, an optional intro line, then its content. */
+function Section({ title, intro, introGap = 14, children }: { title: string; intro?: string; introGap?: number; children: React.ReactNode }) {
+  return (
+    <div style={cardStyle}>
+      <div style={sectionTitle}>{title}</div>
+      {intro && <p style={{ ...mutedText, margin: `0 0 ${introGap}px`, lineHeight: 1.55 }}>{intro}</p>}
+      {children}
+    </div>
+  );
+}
+
+/** A label/value line. */
+function Line({ label, value, valueStyle }: { label: React.ReactNode; value: React.ReactNode; valueStyle?: React.CSSProperties }) {
+  return (
+    <div style={rowStyle}>
+      <span style={{ color: 'var(--text-muted)' }}>{label}</span>
+      <span style={{ color: 'var(--text-primary)', ...valueStyle }}>{value}</span>
+    </div>
+  );
+}
+
+interface TableCell { content: React.ReactNode; style?: React.CSSProperties }
+
+/** A table that scrolls inside its own container; the page never does. */
+function DataTable({ headings, minWidth, rows }: { headings: string[]; minWidth: number; rows: Array<{ key: string | number; cells: TableCell[] }> }) {
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-body)', minWidth }}>
+        <thead>
+          <tr>
+            {headings.map((heading) => (
+              <th key={heading} style={{ textAlign: 'left', padding: '6px 10px 6px 0', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{heading}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ key, cells }) => (
+            <tr key={key} style={{ borderTop: '1px solid var(--border-subtle)' }}>
+              {cells.map((cell, index) => <td key={index} style={{ ...cellStyle, ...cell.style }}>{cell.content}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export type BillingView = 'account' | 'payouts' | 'getPaid' | 'tax';
 
 export default function BillingClient({ view = 'account' }: { view?: BillingView }) {
   const { formatCents } = useMoneyFormat();
   const fmt = useFormat();
   const t = useTranslations('billing');
+  const planName = usePlanName();
   const locale = useLocale();
   const tenant = getStoredTenant();
   // `Tenant.id` is a string in the stored session; every billing route keys on
@@ -159,25 +212,17 @@ export default function BillingClient({ view = 'account' }: { view?: BillingView
 
   const renderAccount = () => (
     <>
-      <div style={cardStyle}>
-        <div style={sectionTitle}>{t('planTitle')}</div>
+      <Section title={t('planTitle')}>
         {subscription ? (
           <div style={{ display: 'grid', gap: 2 }}>
-            {[
-              { label: t('plan'), value: t(`planName.${subscription.effectivePlan}`) },
-              { label: t('status'), value: subscription.billingStatus },
-              { label: t('cycleLabel'), value: subscription.billingCycle ? t(`cycle.${subscription.billingCycle}`) : t('none') },
-              { label: t('seats'), value: subscription.seatCount == null ? t('none') : String(subscription.seatCount) },
-              { label: t('billingEmail'), value: subscription.billingEmail ?? t('none') },
-            ].map(({ label, value }) => (
-              <div key={label} style={rowStyle}>
-                <span style={{ color: 'var(--text-muted)' }}>{label}</span>
-                <span style={{ color: 'var(--text-primary)' }}>{value}</span>
-              </div>
-            ))}
+            <Line label={t('plan')} value={planName(subscription.effectivePlan)} />
+            <Line label={t('status')} value={subscription.billingStatus} />
+            <Line label={t('cycleLabel')} value={subscription.billingCycle ? t(`cycle.${subscription.billingCycle}`) : t('none')} />
+            <Line label={t('seats')} value={subscription.seatCount == null ? t('none') : String(subscription.seatCount)} />
+            <Line label={t('billingEmail')} value={subscription.billingEmail ?? t('none')} />
           </div>
         ) : (
-          <p style={{ fontSize: 'var(--font-size-body)', color: 'var(--text-muted)', margin: 0 }}>{tenantId == null ? t('noWorkspace') : t('loading')}</p>
+          <p style={mutedText}>{tenantId == null ? t('noWorkspace') : t('loading')}</p>
         )}
         <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border-subtle)', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {/* The brochure is a LINK from the console, never the console itself. */}
@@ -192,27 +237,22 @@ export default function BillingClient({ view = 'account' }: { view?: BillingView
             {t('comparePlans')} →
           </Link>
         </div>
-      </div>
+      </Section>
       <ManagedAgentHostPanel tenantId={tenantId ?? undefined} />
       <ApiBalanceCard />
 
-      <div style={cardStyle}>
-        <div style={sectionTitle}>{t('paymentMethodTitle')}</div>
-        <p style={{ fontSize: 'var(--font-size-body)', color: 'var(--text-muted)', margin: '0 0 12px', lineHeight: 1.55 }}>{t('paymentMethodIntro')}</p>
+      <Section title={t('paymentMethodTitle')} intro={t('paymentMethodIntro')} introGap={12}>
         {card?.validated ? (
-          <div style={rowStyle}>
-            <span style={{ color: 'var(--text-muted)' }}>{t('cardOnFile')}</span>
-            <span style={{ color: 'var(--text-primary)' }}>{card.brand ?? t('card')} •••• {card.last4 ?? '····'}</span>
-          </div>
+          <Line label={t('cardOnFile')} value={`${card.brand ?? t('card')} •••• ${card.last4 ?? '····'}`} />
         ) : (
-          <p style={{ fontSize: 'var(--font-size-body)', color: 'var(--text-muted)', margin: '0 0 12px' }}>{t('noCard')}</p>
+          <p style={{ ...mutedText, margin: '0 0 12px' }}>{t('noCard')}</p>
         )}
         <RoleGate capability="billing.manage">
           <Button size="sm" variant={card?.validated ? 'ghost' : 'primary'} loading={busy} onClick={() => void startCardValidation()}>
             {card?.validated ? t('replaceCard') : t('addCard')}
           </Button>
         </RoleGate>
-      </div>
+      </Section>
     </>
   );
 
@@ -227,98 +267,67 @@ export default function BillingClient({ view = 'account' }: { view?: BillingView
    */
   const renderGetPaid = () => (
     <>
-      <div style={cardStyle}>
-        <div style={sectionTitle}>{t('merchantTitle')}</div>
-        <p style={{ fontSize: 'var(--font-size-body)', color: 'var(--text-muted)', margin: '0 0 14px', lineHeight: 1.55 }}>{t('merchantIntro')}</p>
+      <Section title={t('merchantTitle')} intro={t('merchantIntro')}>
         <MerchantAccount returnTo="/billing/get-paid" onChanged={() => void loadReceivables()} />
-      </div>
+      </Section>
 
-      <div style={cardStyle}>
-        <div style={sectionTitle}>{t('collectionsTitle')}</div>
-        <p style={{ fontSize: 'var(--font-size-body)', color: 'var(--text-muted)', margin: '0 0 14px', lineHeight: 1.55 }}>{t('collectionsIntro')}</p>
+      <Section title={t('collectionsTitle')} intro={t('collectionsIntro')}>
         <CollectionsWorklist onChased={() => void loadReceivables()} />
-      </div>
+      </Section>
 
-      <div style={cardStyle}>
-        <div style={sectionTitle}>{t('receivablesTitle')}</div>
+      <Section title={t('receivablesTitle')}>
         {receivables.length === 0 ? (
-          <p style={{ fontSize: 'var(--font-size-body)', color: 'var(--text-muted)', margin: 0 }}>{t('noReceivables')}</p>
+          <p style={mutedText}>{t('noReceivables')}</p>
         ) : (
-          // Wide content scrolls inside its own container; the page never does.
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-body)', minWidth: 480 }}>
-              <thead>
-                <tr>
-                  {[t('colInvoice'), t('colCustomer'), t('colOutstanding'), t('colDue'), t('colAge')].map((heading) => (
-                    <th key={heading} style={{ textAlign: 'left', padding: '6px 10px 6px 0', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{heading}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {receivables.map((invoice) => (
-                  <tr key={invoice.reference} style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                    <td style={{ padding: '8px 10px 8px 0', whiteSpace: 'nowrap' }}>{invoice.reference}</td>
-                    <td style={{ padding: '8px 10px 8px 0' }}>{invoice.customerName}</td>
-                    <td style={{ padding: '8px 10px 8px 0', color: 'var(--text-primary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                      {fmt.number(invoice.outstanding, { style: 'currency', currency: invoice.currency })}
-                    </td>
-                    <td style={{ padding: '8px 10px 8px 0', whiteSpace: 'nowrap' }}>{invoice.dueAtISO ? date(invoice.dueAtISO) : t('none')}</td>
-                    {/* Overdue is the only state worth colouring: a current invoice
-                        is not news, and colouring every row is colouring none. */}
-                    <td style={{ padding: '8px 10px 8px 0', whiteSpace: 'nowrap', color: invoice.ageingDays > 0 ? 'var(--coral-bright)' : 'var(--text-muted)' }}>
-                      {invoice.ageingDays > 0 ? t('daysOverdue', { count: invoice.ageingDays }) : t('current')}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            headings={[t('colInvoice'), t('colCustomer'), t('colOutstanding'), t('colDue'), t('colAge')]}
+            minWidth={480}
+            rows={receivables.map((invoice) => ({
+              key: invoice.reference,
+              cells: [
+                { content: invoice.reference, style: NOWRAP },
+                { content: invoice.customerName },
+                { content: fmt.number(invoice.outstanding, { style: 'currency', currency: invoice.currency }), style: { ...NOWRAP, color: 'var(--text-primary)', fontWeight: 600 } },
+                { content: invoice.dueAtISO ? date(invoice.dueAtISO) : t('none'), style: NOWRAP },
+                // Overdue is the only state worth colouring: a current invoice is not news.
+                { content: invoice.ageingDays > 0 ? t('daysOverdue', { count: invoice.ageingDays }) : t('current'), style: { ...NOWRAP, color: invoice.ageingDays > 0 ? 'var(--coral-bright)' : 'var(--text-muted)' } },
+              ],
+            }))}
+          />
         )}
-      </div>
+      </Section>
     </>
   );
 
   const renderPayouts = () => (
     <>
-      <div style={cardStyle}>
-        <div style={sectionTitle}>{t('destinationsTitle')}</div>
-        <p style={{ fontSize: 'var(--font-size-body)', color: 'var(--text-muted)', margin: '0 0 14px', lineHeight: 1.55 }}>{t('destinationsIntro')}</p>
+      <Section title={t('destinationsTitle')} intro={t('destinationsIntro')}>
         <PayoutConnections returnTo="/billing/payouts" onChanged={() => void loadPayouts()} />
-      </div>
+      </Section>
 
-      <div style={cardStyle}>
-        <div style={sectionTitle}>{t('historyTitle')}</div>
+      <Section title={t('historyTitle')}>
         <div style={{ ...rowStyle, borderBottom: '1px solid var(--border-subtle)', paddingBottom: 10, marginBottom: 6 }}>
           <span style={{ color: 'var(--text-muted)' }}>{t('totalPaid')}</span>
           <span style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{money(paidCents)}</span>
         </div>
         {payouts.length === 0 ? (
-          <p style={{ fontSize: 'var(--font-size-body)', color: 'var(--text-muted)', margin: 0 }}>{t('noPayouts')}</p>
+          <p style={mutedText}>{t('noPayouts')}</p>
         ) : (
-          // Wide content scrolls inside its own container; the page never does.
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-body)', minWidth: 420 }}>
-              <thead>
-                <tr>
-                  {[t('colDate'), t('colAmount'), t('colProvider'), t('colStatus')].map((heading) => (
-                    <th key={heading} style={{ textAlign: 'left', padding: '6px 10px 6px 0', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{heading}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {payouts.map((payout) => (
-                  <tr key={payout.id} style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                    <td style={{ padding: '8px 10px 8px 0', whiteSpace: 'nowrap' }}>{date(payout.occurredAtISO)}</td>
-                    <td style={{ padding: '8px 10px 8px 0', color: 'var(--text-primary)', fontWeight: 600 }}>{money(payout.amountCents)}</td>
-                    <td style={{ padding: '8px 10px 8px 0' }}>{payout.provider}</td>
-                    <td style={{ padding: '8px 10px 8px 0' }}>{payout.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            headings={[t('colDate'), t('colAmount'), t('colProvider'), t('colStatus')]}
+            minWidth={420}
+            rows={payouts.map((payout) => ({
+              key: payout.id,
+              cells: [
+                { content: date(payout.occurredAtISO), style: NOWRAP },
+                { content: money(payout.amountCents), style: { color: 'var(--text-primary)', fontWeight: 600 } },
+                { content: payout.provider },
+                { content: payout.status },
+              ],
+            }))}
+          />
         )}
-      </div>
+      </Section>
     </>
   );
 

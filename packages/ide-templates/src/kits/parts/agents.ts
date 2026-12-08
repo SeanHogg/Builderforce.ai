@@ -67,6 +67,7 @@ export const AGENTS: KitPart = {
   kind: 'extra',
   label: 'AI agents (coordinator, developer, tester)',
   aliases: ['agent'],
+  standalone: true,
   // No service of its own: the briefs sit at the project's `agents/` folder.
   serviceId: 'api',
   root: '/agents',

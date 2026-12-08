@@ -19,12 +19,7 @@ import { type AppBlueprint } from '@builderforce/creation-canvas-contract';
 import { type BuiltinCtx, type BuiltinTool } from './builtinToolContext';
 import { ownedProjectId } from './ownedProjectId';
 
-type Json = Record<string, unknown>;
-
-// --- tiny JSON-schema helpers (same shapes the main catalog uses) ---
-const S = { type: 'string' } as const;
-const N = { type: 'number' } as const;
-const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required });
+import { N, obj, S, type Json } from './builtinToolSchema';
 
 /**
  * Error thrown when blueprint detection fails

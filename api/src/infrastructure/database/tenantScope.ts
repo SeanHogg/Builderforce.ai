@@ -116,7 +116,7 @@ export function scopedToNullableTenant(
  *   `scheduled_sweep` — a cron sweep, which HAS no caller and therefore no tenant
  *     to filter by: it is the platform acting on its own schedule over every
  *     tenant's rows, which is what a sweep IS. The access control is that it is
- *     unreachable from a request at all — it runs from `scheduled()` or from the
+ *     unreachable from a request at all — it runs from an operation or from the
  *     superadmin force-run, and both are gated before this code is entered.
  *     Declared here rather than filed in the frozen baseline for the reason this
  *     helper exists at all: several sweeps sit in that baseline today for a

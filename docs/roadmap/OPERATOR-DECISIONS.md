@@ -4,14 +4,12 @@ Work only an operator can do: repository settings, secrets, provider accounts an
 
 | Action | Unblocks | Needed |
 |---|---|---|
-| Add `BF_QA_EMAIL` and `BF_QA_PASSWORD` as **repository** secrets (Settings → Secrets and variables → Actions; `qa-e2e` has no `environment:`, so environment secrets are not visible to it), using a dedicated least-privilege QA account. Host confirmed: `https://builderforce.ai` (operator, 2026-11-25) | `REL-03` (without them the `qa-e2e` job goes red; it is advisory and does not fail the release) | Done (2026-11-25) |
 | Enable branch protection on `main`, require the release checks, and decide whether coverage and CodeQL are required | `REL-10`, `REL-G002` | GitHub branch rules or rulesets and required check names |
 | Grant read access to production run data for the autonomous baseline | `AE-01`, `AE-04` | A manager-role API token for the production tenant (`BF_API_TOKEN`, local env only) |
 | Supply a dedicated Stripe test-mode tenant and run a deployed test-mode upgrade | `COM-01`, `COM-G001` | Stripe is configured in GitHub Actions CI/CD (operator confirmed 2026-12-01). Only the upgrade evidence is open |
-| Provide `OVSX_PAT` (the Marketplace uses OIDC; `VSCE_PAT` is not needed) | `REL-G003`, `REL-07` | Done (2026-11-25) |
 | Decide whether a red commit may publish to the CDN | `REL-G008` | Release order is currently deliberate |
 | Provide a Cloudflare token scoped to the `builderforce.ai` zone (Zone Settings: Edit, WAF: Edit) | `HOST-G028` | Token |
-| Complete the burnrateos.com provider actions, identity-cutover comms and redirect verification | [RETIREMENT.md](./RETIREMENT.md) | Provider actions |
+| Complete the burnrateos.com provider actions, identity-cutover comms and redirect verification | [Retirement](./DISPOSITIONS.md#retirement) | Provider actions |
 | Review tenant-scoped empty unmapped chat candidates and explicitly authorize deletion of superseded server rows | `AE-G002` | Written approval covering the candidate IDs and tenant |
 | Approve changes to Ideas surface copy, request-shaped Capture and the no-data reply | `UX-G004` | Product go-ahead on the linked mockup and behavior |
 | Choose survey anonymity, close window, publishing and sending roles, and suppression defaults | `UX-G007` | Product decision on the proposed anonymous, 14-day and role-gated defaults |

@@ -21,6 +21,7 @@ import { clip, createEventLog, type WorkforceEvent } from "./events.js";
 import { BUILTIN_CONNECTORS, createSourceRegistry, type ConnectorContext, type SourceConnector, type SourceItem } from "./intel.js";
 import { createKnowledgeStore, type KnowledgeRecord } from "./knowledge.js";
 import { subscribersOf, type WorkforceAgent, type WorkforceOrg } from "./org.js";
+import { MC_PER_USD, unknownTurnMc } from "./pricing.js";
 import { workforceExtension, workforceToolBrief } from "./tools.js";
 
 export type AssignmentStatus = "queued" | "running" | "finished" | "failed" | "cancelled";
@@ -94,7 +95,7 @@ export interface WorkforceDeps {
   now?: () => number;
 }
 
-export const MC_PER_USD = 100_000;
+export { MC_PER_USD };
 const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 const DEFAULT_LIMITS: Required<WorkforceLimits> = { concurrentRuns: 2, assignments: 60, eventDepth: 4, approvalTimeoutMs: 30 * 60_000 };
@@ -174,7 +175,8 @@ export function createWorkforce(deps: WorkforceDeps) {
       spentMc: () => own,
       unpricedCalls: () => unpriced,
       ...(left !== undefined ? { capMc: () => left } : {}),
-      add: (pricedMc) => void (pricedMc === undefined ? (unpriced += 1) : (own += pricedMc)),
+      // An unpriced turn is counted (at the conservative rate, `pricing.ts`), never as free: the run's own cap sees it too.
+      add: (pricedMc) => void (pricedMc === undefined ? ((unpriced += 1), (own += unknownTurnMc())) : (own += pricedMc)),
     };
   }
   const overBudget = () => capMc !== undefined && spentMc() >= capMc;
@@ -251,7 +253,10 @@ export function createWorkforce(deps: WorkforceDeps) {
     const assignment = assignments.find((entry) => entry.id === stamped.correlationId);
     if (!assignment) return;
     const usage = "usage" in event ? event.usage : undefined;
-    if (event.kind === "model.completed" && usage?.pricedMc !== undefined) charge(usage.pricedMc);
+    // A turn whose model has no known price is charged at the conservative rate and flagged, never counted as $0.
+    const priceUnknown = event.kind === "model.completed" && usage?.pricedMc === undefined;
+    const chargedMc = event.kind === "model.completed" ? (usage?.pricedMc ?? unknownTurnMc(usage)) : undefined;
+    if (chargedMc !== undefined) charge(chargedMc);
     log.emit({
       type: "run.event",
       agentId: assignment.agentId,
@@ -264,7 +269,9 @@ export function createWorkforce(deps: WorkforceDeps) {
       ...("reason" in event && typeof event.reason === "string" ? { reason: clip(event.reason) } : {}),
       ...(event.kind === "run.finished" ? { outcome: event.outcome } : {}),
       ...("model" in event && typeof event.model === "string" ? { model: event.model } : {}),
-      ...(usage ? { tokens: (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0), ...(usage.pricedMc !== undefined ? { pricedMc: usage.pricedMc } : {}) } : {}),
+      ...(usage ? { tokens: (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) } : {}),
+      ...(chargedMc !== undefined ? { pricedMc: chargedMc } : {}),
+      ...(priceUnknown ? { priceUnknown: true } : {}),
     });
   }
 

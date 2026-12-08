@@ -5,6 +5,8 @@ import { meterDefinition, type MeterKey, type MeterSnapshot, type MeterUnitKind 
 import { useConsumption } from '@/lib/useConsumption';
 import { Sparkline } from '@/components/charts/Sparkline';
 import { formatCredits } from '@/lib/canvasMoney';
+import { formatCompact } from '@/i18n/format';
+import { usePlanSummary } from '@/lib/usePlanSummary';
 
 /**
  * Sidebar consumption meter — the collapsible "USAGE" section, one card PER metered
@@ -28,29 +30,28 @@ import { formatCredits } from '@/lib/canvasMoney';
 
 const COLLAPSE_STORAGE_KEY = 'bf.usageMeter.collapsed';
 
+/** Decimal byte steps, largest first. */
+const BYTE_STEPS: ReadonlyArray<readonly [number, string]> = [[1_000_000_000, ' GB'], [1_000_000, ' MB'], [1_000, ' KB']];
+
 /** Per-unit-kind short format (the kind comes from the registry). Unit symbols (K/M/MB/GB) are universal, left literal. */
 function formatAmount(unitKind: MeterUnitKind, n: number, locale: string): string {
   if (n < 0) return '∞';
   // Credits are whole units the person spends and compares to a price, so they are never abbreviated.
   if (unitKind === 'credits') return formatCredits(n, { locale });
-  const short = (value: number, suffix: string) =>
-    `${Number.isInteger(value) ? value : value.toFixed(1)}${suffix}`;
   if (unitKind === 'bytes') {
-    if (n >= 1_000_000_000) return short(n / 1_000_000_000, ' GB');
-    if (n >= 1_000_000) return short(n / 1_000_000, ' MB');
-    if (n >= 1_000) return short(n / 1_000, ' KB');
-    return `${n} B`;
+    const step = BYTE_STEPS.find(([min]) => n >= min);
+    if (!step) return `${n} B`;
+    const value = n / step[0];
+    return `${Number.isInteger(value) ? value : value.toFixed(1)}${step[1]}`;
   }
-  if (n >= 1_000_000) return short(n / 1_000_000, 'M');
-  if (n >= 1_000) return short(n / 1_000, 'K');
-  return String(n);
+  return formatCompact(n, locale);
 }
 
 /** Bar colour escalates as the allowance fills — neutral → amber → red. */
 function barColor(percent: number): string {
   if (percent >= 100) return 'var(--danger)';
-  if (percent >= 80) return 'var(--warning, var(--warning))';
-  return 'var(--coral-bright, var(--coral-bright))';
+  if (percent >= 80) return 'var(--warning)';
+  return 'var(--coral-bright)';
 }
 
 /**
@@ -150,7 +151,7 @@ export function ConsumptionMeterCard({
           minWidth: 112,
           padding: '9px 11px',
           borderRadius: 'var(--radius-md)',
-          background: 'var(--bg-elevated, rgba(255,255,255,0.08))',
+          background: 'var(--bg-elevated)',
           border: '1px solid var(--border-subtle, var(--border))',
         }}
       >
@@ -204,7 +205,7 @@ export function ConsumptionMeterCard({
         style={{
           height: 6,
           borderRadius: 'var(--radius-sm)',
-          background: 'var(--bg-elevated, rgba(255,255,255,0.08))',
+          background: 'var(--bg-elevated)',
           overflow: 'hidden',
           margin: '10px 0 8px',
         }}
@@ -224,7 +225,7 @@ export function ConsumptionMeterCard({
         <span style={{ fontSize: 12, color: 'var(--text-muted, var(--muted))' }}>
           {unlimited ? t('usedAmount', { amount: formatAmount(unit, meter.used, locale) }) : t('percentUsed', { percent: percentUsed })}
         </span>
-        <Link href="/pricing" className="usage-meter-link" style={{ fontSize: 12, fontWeight: 500, color: 'var(--coral-bright, var(--coral-bright))' }}>
+        <Link href="/pricing" className="usage-meter-link" style={{ fontSize: 12, fontWeight: 500, color: 'var(--coral-bright)' }}>
           {isFree ? t('seePlans') : t('manage')} →
         </Link>
       </div>
@@ -254,6 +255,7 @@ export function ConsumptionMeterCard({
 export default function UsageMeter() {
   const t = useTranslations('usageMeter');
   const snapshot = useConsumption();
+  const isFree = usePlanSummary()?.isFree ?? false;
 
   // Collapsed by default so the meters don't crowd the navigation; a member who
   // opens the section keeps it open across sessions. Initialise collapsed
@@ -282,8 +284,6 @@ export default function UsageMeter() {
 
   // Self-gate: nothing to show until we have a tenant session and data.
   if (!snapshot || snapshot.meters.length === 0) return null;
-
-  const isFree = snapshot.plan.effective === 'free';
 
   return (
     <div className="usage-meter">

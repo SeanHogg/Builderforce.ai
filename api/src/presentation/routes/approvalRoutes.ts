@@ -9,7 +9,7 @@
  * PATCH  /api/approvals/:id      Accept or reject an approval (tenant JWT, MANAGER+)
  *
  * Expiring timed-out approvals is NOT a route. It used to be `GET /escalate`, guarded
- * by a `CRON_SECRET` query param — but Cloudflare crons invoke `scheduled()`, not a
+ * by a `CRON_SECRET` query param — but a platform timer invokes a worker handler, not a
  * URL, so nothing ever called it, and an unset secret made it an unauthenticated
  * bulk-mutate endpoint. It now runs natively on the `*​/5` tick as
  * `runApprovalExpirySweep` (application/approvals), so there is one cron pattern and

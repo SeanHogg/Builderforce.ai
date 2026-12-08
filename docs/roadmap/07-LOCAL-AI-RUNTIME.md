@@ -12,28 +12,9 @@ Tier 0 deterministic tools (search, AST, rules, cached results) → Tier 1 local
 Training proprietary models must not delay reliable autonomous execution.
 
 
+Completed entries and their acceptance evidence are in [DONE.md](../../DONE.md#engineering-program-entries-december-8-2026).
+
 ## Entries
-
-### AI-01 — Real browser WebGPU inference acceptance
-
-```yaml roadmap
-id: AI-01
-program: local-ai-runtime
-priority: P0
-status: done
-arc: make
-source: PRD-05
-dependencies: []
-objective: Real browser WebGPU inference acceptance.
-acceptance:
-  - A supported Chromium profile acquires a real WebGPU adapter and streams an answer from pinned local model weights with inference networking disabled after download.
-  - Capture adapter, model digest, time to first token, throughput and peak resident memory in the run artifact. A browser without WebGPU receives the documented CPU option or a capability error.
-evidence:
-  - Chromium 156 on AMD RDNA-2 streamed eight chunks offline from digest-verified Bonsai weights. The no-GPU control returned webgpu_unavailable and offered CPU. Timing, memory, protocol and model revision are in docs/roadmap/evidence/ai-01-webgpu-2026-11-30.json.
-blocker: null
-```
-
-**Design.** Drive the production browser engine via a browser harness with existing local model setup. Assert device selection and instrument lifecycle stages separately from download.
 
 ### AI-02 — Shared inference provider contract
 
@@ -161,49 +142,6 @@ blocker: null
 ```
 
 **Design.** Use the model catalog's revision and shard digest as cache identity, persist a download journal, and publish a completed revision atomically after verification.
-
-### AI-08 — Prefix and semantic caching
-
-```yaml roadmap
-id: AI-08
-program: local-ai-runtime
-priority: P1
-status: done
-arc: make
-source: PRD-05
-dependencies: []
-objective: Prefix and semantic caching.
-acceptance:
-  - The gateway marks the stable prompt prefix on supported providers and respects caller-managed cache markers. It keeps per-turn context out of that prefix.
-  - An eligible paraphrase is served before model dispatch and reported as a response-cache hit. Requests with a different tenant, principal, project, authorization role, model tier, embedding revision, stable instruction prefix or knowledge revision cannot reuse the hit.
-  - Misses and stale entries continue through normal inference and accounting. Both semantic and exact cache records carry expiry.
-evidence:
-  - The gateway semantic cache, semantic chat cache, prompt caching, and proxy completion cache suites passed 44 tests in 4 files. Coverage includes stable prefix placement, scoped and fresh semantic hits before dispatch, expiration and fallback.
-blocker: null
-```
-
-**Design.** Keep a provider-owned exact prefix key and a scoped semantic lookup in the existing cache layer. Tie semantic hits to model, policy and context revision and track hit quality.
-
-### AI-09 — Context compression
-
-```yaml roadmap
-id: AI-09
-program: local-ai-runtime
-priority: P1
-status: done
-arc: make
-source: PRD-05
-dependencies: []
-objective: Context compression.
-acceptance:
-  - A long task fits its context budget after compression while preserving quoted requirements, evidence pointers and unresolved blockers on a held-out fixture.
-  - A compression failure preserves the original transcript and returns a typed budget outcome where the request still exceeds limits.
-evidence:
-  - All 86 shared compaction tests in 10 files passed. A held-out 20-round investigation fit a 2,000-token budget with the quoted brief, evidence reference and pending approval intact. An oversized protected request returned the original rows and a typed budget outcome through the shared hook.
-blocker: null
-```
-
-**Design.** Reuse the existing context compaction pipeline with durable source references, token counts and explicit protected facts. Validate the compressed transcript before replacement.
 
 ### AI-10 — Parallel model execution
 

@@ -132,7 +132,7 @@ export function PublisherEarningsPanel({ busy, onRun }: Props) {
     return () => { cancelled = true; };
   }, [t]);
 
-  /** Cents → the reader's own currency formatting. Never a hand-rolled `$${n}`. */
+  /** Cents → the reader's own currency formatting. Never a hand-rolled template-literal dollar string. */
   const { formatCents } = useMoneyFormat();
   const money = (cents: number) => formatCents(cents, { currency: 'USD' });
 

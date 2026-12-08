@@ -1516,6 +1516,8 @@
   "No commands are available here": "此处没有可用的命令",
   "Unavailable": "不可用",
   "No such command: /{name}": "没有此命令：/{name}",
+  "{name} values:": "{name} 的可选值：",
+  "or a path": "或一个路径",
   "Trust the launcher's local certificate": "信任启动器的本地证书",
   "The launcher shows your app over HTTPS. To let your browser trust it, BuilderForce adds a local certificate to YOUR user certificate store. That certificate can only vouch for localhost addresses. Your system may ask you to confirm.": "启动器通过 HTTPS 显示你的应用。为了让浏览器信任它，BuilderForce 会将一个本地证书添加到你的用户证书存储中。该证书只能为 localhost 地址提供担保。系统可能会要求你确认。",
   "Trust and launch": "信任并启动",
@@ -1742,6 +1744,10 @@
   "Apply available ESLint fixes and scan the folder again.": "应用可用的 ESLint 修复并重新扫描文件夹。",
   "{0} · covered branches {1}/{2}": "{0} · 已覆盖分支 {1}/{2}",
   "Unavailable: {0}": "不可用：{0}",
+  "ESLint is not installed for {0}.": "{0} 未安装 ESLint。",
+  "ESLint did not finish within {1} s in {0}.": "{0} 中的 ESLint 未在 {1} 秒内完成。",
+  "ESLint failed in {0}: {1}": "{0} 中的 ESLint 失败：{1}",
+  "ESLint output from {0} could not be read.": "无法读取 {0} 的 ESLint 输出。",
   "Branch coverage unavailable (no coverage-summary.json).": "没有 coverage-summary.json，无法确定分支覆盖率。",
   "Visualizer findings: {0}. Skipped paths: {1}. Read or extraction errors: {2}.": "可视化工具发现 {0} 项问题。跳过 {1} 个路径。读取或提取错误 {2} 项。",
   "Files with measured line coverage: {0}. Files with measured zero coverage: {1}.": "有行覆盖率数据的文件：{0}。实测覆盖率为零的文件：{1}。",
@@ -1890,5 +1896,10 @@
   "Recovered from a checkpoint; {count} tasks resumed": "已从检查点恢复；继续了 {count} 个任务",
   "The agents could not start: {message}": "智能体无法启动：{message}",
   "This launch has no AI resource, so its agents cannot reach a model. Add an `ai` resource to the manifest.": "本次启动没有 AI 资源，因此其智能体无法访问模型。请在清单中添加 `ai` 资源。",
-  "Capability \"{0}\" is configured by both \"{1}\" and \"{2}\"; kept \"{1}\"'s. Choose one of them.": "能力“{0}”同时由“{1}”和“{2}”配置；保留了“{1}”的配置。请选择其中之一。"
+  "Capability \"{0}\" is configured by both \"{1}\" and \"{2}\"; kept \"{1}\"'s. Choose one of them.": "能力“{0}”同时由“{1}”和“{2}”配置；保留了“{1}”的配置。请选择其中之一。",
+  "Sign in again": "重新登录",
+  "Use workspace #{0}": "使用工作区 #{0}",
+  "BuilderForce couldn't switch to workspace #{0} (the server didn't answer{1}). Retrying automatically.": "BuilderForce 无法切换到工作区 #{0}（服务器没有响应{1}）。将自动重试。",
+  "Your editor key can only act in its own workspace (#{0}). Sign in again to work in workspace #{1}.": "您的编辑器密钥只能在其自身所属的工作区（#{0}）中操作。请重新登录以在工作区 #{1} 中工作。",
+  "BuilderForce couldn't switch to workspace #{0} (unexpected answer{1}). Retrying automatically.": "BuilderForce 无法切换到工作区 #{0}（收到意外响应{1}）。将自动重试。"
 }

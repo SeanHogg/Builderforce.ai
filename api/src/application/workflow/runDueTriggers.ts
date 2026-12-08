@@ -8,7 +8,7 @@ import { eachRow } from '../operations/eachRow';
  *   rss      → fetch the feed; if there are items newer than the cursor, run with
  *              them as payload and advance the cursor; next_run_at = now + poll
  *
- * Invoked from the Worker `scheduled()` handler. Each trigger is processed
+ * Invoked as a registered operation. Each trigger is processed
  * independently and failures are isolated so one bad feed/target can't stall the
  * rest of the sweep. Designed to be cheap on an idle tick (a single indexed
  * "due rows" query that returns nothing).

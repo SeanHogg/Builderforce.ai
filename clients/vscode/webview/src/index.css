@@ -107,6 +107,20 @@ body {
   font-size: var(--vscode-font-size, 13px);
 }
 
+/* A workspace the person selected that could not be re-scoped (`ParkedWorkspaceNotice`): the
+   reason, then the ways out. Actions wrap on a narrow panel rather than overflowing it. */
+.bf-parked__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.bf-parked__message {
+  overflow-wrap: anywhere;
+}
+
 /* A non-board screen whose content can outgrow the view (the Evermind sidebar).
    The canvas stylesheet pins `html/body/#root` to the viewport with overflow hidden,
    so a screen that does not scroll itself is simply clipped. */

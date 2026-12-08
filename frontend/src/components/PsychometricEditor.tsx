@@ -23,10 +23,9 @@ import {
   type PsychometricProfile,
 } from '@/lib/psychometric';
 import { faultText } from '@/lib/apiClient';
+import { usePlanName } from '@/lib/usePlanName';
 type Tab = 'sliders' | 'questionnaire' | 'import';
 
-/** Plan slug → display name (brand proper nouns; not translated). */
-const PLAN_LABEL: Record<string, string> = { free: 'Free', pro: 'Pro', teams: 'Teams' };
 
 interface Props {
   value?: PsychometricProfile;
@@ -41,10 +40,11 @@ interface Props {
 
 export default function PsychometricEditor({ value, onChange, forceUnlocked = false }: Props) {
   const t = useTranslations('psychometricEditor');
+  const planName = usePlanName();
   // Shared, session-cached catalog (fetched once across the editor + summary).
   const { catalog, loading, error } = usePsychometricCatalog();
   const entitled = forceUnlocked || (catalog?.entitled ?? false);
-  const planLabel = PLAN_LABEL[catalog?.requiredPlan ?? 'pro'] ?? PLAN_LABEL.pro;
+  const planLabel = planName(catalog?.requiredPlan ?? 'pro');
   const frameworks = catalog?.frameworks ?? [];
   const questions = catalog?.questions ?? [];
   const enneagram = catalog?.enneagram ?? [];

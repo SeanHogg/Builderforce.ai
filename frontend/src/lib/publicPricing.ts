@@ -42,7 +42,7 @@ let request: Promise<PublicPricingContract> | null = null;
 
 /** One in-browser request shared by every pricing surface. HTTP caching handles
  * subsequent page loads; the API's publish boundary invalidates its KV snapshot. */
-export function fetchPublicPricing(): Promise<PublicPricingContract> {
+export function loadPublicPricing(): Promise<PublicPricingContract> {
   if (!request) {
     request = apiRequest<PublicPricingContract>('/api/tenants/pricing', { auth: 'none' })
       .catch((error) => { request = null; throw error; });

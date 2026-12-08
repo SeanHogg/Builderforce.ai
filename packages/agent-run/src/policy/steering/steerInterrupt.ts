@@ -46,7 +46,7 @@ export interface InterruptWatch {
 }
 
 /** The run-keyed queue's watch (`runSteering.ts`). */
-export function runInterruptWatch(runKey: number): InterruptWatch {
+export function runInterruptWatch(runKey: number | string): InterruptWatch {
   return { hasInterrupt: () => hasRunInterrupt(runKey), onInterrupt: (listener) => onRunInterrupt(runKey, listener) };
 }
 
@@ -160,7 +160,7 @@ export async function runToolWithWatch(
 }
 
 /** {@link runToolWithWatch} over the run-keyed queue — the source's signature. */
-export function runToolInterruptibly(runTool: RunTool, runKey: number, runSignal: AbortSignal | undefined, name: string, args: unknown): Promise<unknown> {
+export function runToolInterruptibly(runTool: RunTool, runKey: number | string, runSignal: AbortSignal | undefined, name: string, args: unknown): Promise<unknown> {
   return runToolWithWatch(runTool, runInterruptWatch(runKey), runSignal, name, args);
 }
 
@@ -174,7 +174,7 @@ type AfterDispatch<M> = NonNullable<LoopHooks<M>["afterDispatch"]>;
 
 /** Wrap `afterDispatch`: once an interrupting message is waiting, the turn's remaining
  *  calls are not run (each gets a "skipped" row) and the next model call hears it. */
-export function skipOnSteer<M = RunMessage>(runKey: number, inner: AfterDispatch<M>): AfterDispatch<M> {
+export function skipOnSteer<M = RunMessage>(runKey: number | string, inner: AfterDispatch<M>): AfterDispatch<M> {
   return async (call, result, row, ctx) => {
     const post = (await inner(call, result, row, ctx)) as AfterDispatchDecision | undefined;
     if (post?.skipRemaining) return post;

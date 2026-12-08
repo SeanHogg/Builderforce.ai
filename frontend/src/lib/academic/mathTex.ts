@@ -384,9 +384,12 @@ export function texRenderMode(value: unknown): TexRenderMode {
   return 'plain';
 }
 
+const TEX_INLINE = '$';
+const TEX_DISPLAY = '$$';
+
 /** `\(…\)` and `\[…\]` as the `$`/`$$` spelling the markdown pipeline parses. */
 export function normalizeTexDelimiters(value: string): string {
   return value
-    .replace(/\\\[([\s\S]+?)\\\]/g, (_match, body: string) => `$$${body}$$`)
-    .replace(/\\\(([\s\S]+?)\\\)/g, (_match, body: string) => `$${body}$`);
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_match, body: string) => `${TEX_DISPLAY}${body}${TEX_DISPLAY}`)
+    .replace(/\\\(([\s\S]+?)\\\)/g, (_match, body: string) => `${TEX_INLINE}${body}${TEX_INLINE}`);
 }

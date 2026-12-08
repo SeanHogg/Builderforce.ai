@@ -24,7 +24,7 @@ import type { PublishHold } from './publishHold';
 import type { PendingCalls } from './pendingCalls';
 import { nowIso, pushTrace, recordAppended } from './runCells';
 import { canonicalTurnText, provenanceMetadata } from './turnPersistence';
-import type { BrainRunRequest } from './runTypes';
+import type { BrainRunRequest, RunKey } from './runTypes';
 import type { RunRoute } from './runRoute';
 import type { CacheServedStreak, RunSteerMessage, RunView } from '@builderforce/agent-run';
 
@@ -78,7 +78,7 @@ export interface BrainRunContext {
    *  null on an unbound local chat, whose id never leaves the machine. */
   serverChatId: number | null;
   /** The run's OWN cell key — a sub-agent's differs from the chat it lives in. */
-  runKey: number;
+  runKey: RunKey;
   c: RunCell;
   req: BrainRunRequest;
   /** Told the run's uniform outcome row (PRD 35 §8.2) once, when it ends: `startRun` holds it and merges the coder's grade in. Not part of the host's request. */

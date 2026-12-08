@@ -16,7 +16,8 @@ import { TenantApiKeyUsageRow } from '@/components/TenantApiKeyUsageRow';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { useFormat } from "@/i18n/useFormat";
 import { faultMessage } from '@/lib/apiClient';
-import { useErrorMessage } from '@/i18n/useErrorMessage';
+import { useAdminData } from '@/components/admin/adminShared';
+import { useErrorText } from '@/i18n/useErrorMessage';
 import { REPLAY_BLOCK } from '@/lib/replaySensitive';
 /**
  * Superadmin tab for minting / listing / revoking tenant `bfk_*` keys
@@ -24,15 +25,30 @@ import { REPLAY_BLOCK } from '@/lib/replaySensitive';
  * so the parent doesn't pass a `canShow` prop, the component decides.
  */
 export function TenantApiKeysAdminTab({ active }: { active: boolean }) {
-  const errorMessage = useErrorMessage();
   const fmt = useFormat();
   const t = useTranslations('admin');
   const confirm = useConfirm();
-  const [tenants, setTenants] = useState<AdminTenant[]>([]);
+  const errorText = useErrorText();
   const [tenantId, setTenantId] = useState<number | null>(null);
-  const [keys, setKeys] = useState<AdminTenantApiKey[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Tenant list loads when the tab becomes active; keys load for the selected tenant.
+  const tenantsLoad = useAdminData<AdminTenant[]>(
+    async () => (active ? (await adminApi.tenants()) ?? [] : []),
+    [active],
+    errorText,
+  );
+  const keysLoad = useAdminData<AdminTenantApiKey[]>(
+    async () => (active && tenantId != null ? (await adminApi.listTenantApiKeys(tenantId)) ?? [] : []),
+    [active, tenantId],
+    errorText,
+  );
+  const tenants = tenantsLoad.data ?? [];
+  const keys = keysLoad.data ?? [];
+  const loading = keysLoad.loading;
+  const error = keysLoad.error || tenantsLoad.error;
+  const { setData: setKeysData, setError: setLoadError, reload: reloadKeys } = keysLoad;
+  const setKeys = (update: (prev: AdminTenantApiKey[]) => AdminTenantApiKey[]) =>
+    setKeysData((prev) => update(prev ?? []));
+  const setError = (msg: string | null) => setLoadError(msg ?? '');
 
   const [newName, setNewName] = useState('');
   const [newAllowedOrigins, setNewAllowedOrigins] = useState<string[] | null>(null);
@@ -43,34 +59,10 @@ export function TenantApiKeysAdminTab({ active }: { active: boolean }) {
   const [savingEdit, setSavingEdit] = useState(false);
   const [expandedKeyId, setExpandedKeyId] = useState<string | null>(null);
 
-  // Load tenant list when the tab becomes active.
+  // Default to the first tenant once the list arrives.
   useEffect(() => {
-    if (!active) return;
-    let cancelled = false;
-    adminApi.tenants()
-      .then((rows) => {
-        if (cancelled) return;
-        const list = rows ?? [];
-        setTenants(list);
-        if (tenantId == null && list.length > 0) setTenantId(list[0].id);
-      })
-      .catch((e: Error) => !cancelled && setError(errorMessage(e)));
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, errorMessage]);
-
-  // Load keys for the selected tenant.
-  useEffect(() => {
-    if (!active || tenantId == null) return;
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    adminApi.listTenantApiKeys(tenantId)
-      .then((rows) => !cancelled && setKeys(rows ?? []))
-      .catch((e: Error) => !cancelled && setError(errorMessage(e)))
-      .finally(() => !cancelled && setLoading(false));
-    return () => { cancelled = true; };
-  }, [active, tenantId, errorMessage]);
+    if (tenantId == null && tenantsLoad.data && tenantsLoad.data.length > 0) setTenantId(tenantsLoad.data[0].id);
+  }, [tenantsLoad.data, tenantId]);
 
   if (!active) return null;
 
@@ -146,7 +138,7 @@ export function TenantApiKeysAdminTab({ active }: { active: boolean }) {
           ))}
         </Select>
         {tenantId != null && (
-          <button type="button" className="btn-ghost" onClick={() => setTenantId(tenantId)}>
+          <button type="button" className="btn-ghost" onClick={reloadKeys}>
             ↻ {t('common.refresh')}
           </button>
         )}

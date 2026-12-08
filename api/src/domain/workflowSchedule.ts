@@ -18,7 +18,7 @@
  * external dependency — this runs unchanged on the Cloudflare Workers runtime.
  *
  * Resolution note: the scheduler tick that consumes `nextCronTime` runs on a
- * coarse interval (see wrangler `[triggers] crons`), so schedules finer than
+ * coarse interval (the operation's run cadence), so schedules finer than
  * that interval are coalesced to it — `nextCronTime` itself is exact to the
  * minute.
  */

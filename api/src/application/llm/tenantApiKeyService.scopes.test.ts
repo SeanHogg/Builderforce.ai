@@ -3,7 +3,6 @@ import type { Db } from '../../infrastructure/database/connection';
 import {
   TENANT_API_SCOPES,
   isTenantApiScope,
-  deserializeScopes,
   keyHasScope,
   revokeTenantApiKeyByRawKey,
   touchTenantApiKey,
@@ -15,16 +14,6 @@ describe('tenant API key scopes', () => {
     expect(isTenantApiScope('webhooks:manage')).toBe(true);
     expect(isTenantApiScope('admin:everything')).toBe(false);
     expect(isTenantApiScope(42)).toBe(false);
-  });
-
-  it('deserializeScopes filters non-strings and tolerates malformed JSON', () => {
-    expect(deserializeScopes(null)).toBeNull();
-    expect(deserializeScopes('')).toBeNull();
-    expect(deserializeScopes('not json')).toBeNull();
-    expect(deserializeScopes(JSON.stringify(['ingest:feedback', 7, 'webhooks:manage']))).toEqual([
-      'ingest:feedback',
-      'webhooks:manage',
-    ]);
   });
 
   it('keyHasScope treats null/empty scopes as unrestricted (legacy keys)', () => {

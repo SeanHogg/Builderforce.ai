@@ -36,15 +36,7 @@ import { requireEnv as requireToolEnv, type BuiltinCtx, type BuiltinTool } from 
 import { maskSecurityTasks } from './builtinTaskVisibility';
 import type { Env } from '../../env';
 
-type Json = Record<string, unknown>;
-
-// --- tiny JSON-schema helpers (same shapes the main catalog uses) ------------
-const S = { type: 'string' } as const;
-const N = { type: 'number' } as const;
-const B = { type: 'boolean' } as const;
-const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required });
-const str = (v: unknown): string => String(v ?? '');
-const num = (v: unknown): number => Number(v);
+import { B, N, num, obj, S, str, type Json } from './builtinToolSchema';
 
 /**
  * These rows compare a branch against its base at the provider, which needs the

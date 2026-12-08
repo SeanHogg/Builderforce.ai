@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTranslator } from 'next-intl';
 import en from '@/i18n/messages/en.json';
 import { canvasNoticesFrom, type CanvasNoticeTranslator } from './canvasNotices';
+import { MAX_INTERRUPTED_TURN_RECOVERIES } from './canvasAiTurnBudget';
 
 const mocks = vi.hoisted(() => ({
   streamChatCompletion: vi.fn(),
@@ -507,8 +508,10 @@ describe('runCreationCanvasAi', () => {
     // The discarded attempt is recorded: a run that looks like "0 tool calls" in the
     // report was actually a model trying to act.
     expect(trace.mock.calls.some((call: unknown[]) => {
-      const event = call[0] as { label?: string; isError?: boolean } | undefined;
-      return event?.label === 'malformed tool call' && event.isError === true;
+      const event = call[0] as { label?: string; category?: string; isError?: boolean; result?: { finishReason?: string; model?: string | null; attempt?: number } } | undefined;
+      return event?.label === NOTICES.toolCallUnreadableRetry(1, MAX_INTERRUPTED_TURN_RECOVERIES)
+        && event.category === 'message' && event.isError === false
+        && event.result?.finishReason === 'MALFORMED_FUNCTION_CALL' && event.result.attempt === 1;
     })).toBe(true);
   });
 

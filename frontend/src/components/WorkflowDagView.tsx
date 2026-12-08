@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import type { WorkflowGraphNode, WorkflowGraphEdge } from '@/lib/builderforceApi';
 import { statusColor } from '@/lib/statusTone';
 import { WORKFLOW_STATUS_TONE } from './workflowRunUi';
+import { formatMoney } from '@/i18n/format';
 
 const NODE_W = 180;
 const NODE_H = 56;
@@ -233,7 +234,7 @@ export function WorkflowDagView({ nodes, edges, onNodeClick }: Props) {
                 >
                   {n.durationMs != null ? `${(n.durationMs / 1000).toFixed(1)}s` : ''}
                   {n.durationMs != null && n.estimatedCostUsd != null ? '  ·  ' : ''}
-                  {n.estimatedCostUsd != null ? `$${n.estimatedCostUsd.toFixed(4)}` : ''}
+                  {n.estimatedCostUsd != null ? formatMoney(n.estimatedCostUsd, 'USD', undefined, { minimumFractionDigits: 4, maximumFractionDigits: 4 }) : ''}
                 </text>
               )}
               {/* Status dot (top-right) */}

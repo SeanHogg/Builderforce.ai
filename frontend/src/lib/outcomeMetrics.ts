@@ -24,6 +24,8 @@
  * change in the metric contract rather than an edit to four components.
  */
 
+import { formatMoney } from '@/i18n/format';
+
 export type OutcomeMetricUnit = 'seconds' | 'percent' | 'agents' | 'count' | 'usd';
 export type OutcomeMetricDirection = 'higher' | 'lower';
 export type OutcomeMetricFamily =
@@ -149,7 +151,7 @@ export function outcomeFamilyLabel(t: OutcomeTranslator, family: OutcomeMetricFa
 export function formatOutcomeMetric(t: OutcomeTranslator, value: number | null, unit: OutcomeMetricUnit): string {
   if (value == null) return translated(t, 'notMeasured', 'Not measured');
   if (unit === 'percent') return `${Math.round(value * 100)}%`;
-  if (unit === 'usd') return `$${value.toFixed(2)}`;
+  if (unit === 'usd') return formatMoney(value);
   if (unit === 'seconds') {
     return value >= 60
       ? translated(t, 'unitMinutes', `${(value / 60).toFixed(value >= 600 ? 0 : 1)} min`, { value: (value / 60).toFixed(value >= 600 ? 0 : 1) })

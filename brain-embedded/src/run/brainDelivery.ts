@@ -77,6 +77,8 @@ export function brainDeliveryLedger(run: BrainRunContext, last: LastTurn): Deliv
       for (const write of held.splice(0)) write();
     },
     accept,
+    // Rungs the surface wants offered once per turn whichever model answers (`req.deliveryRungs.sticky`).
+    ...(req.deliveryRungs?.sticky?.length ? { sticky: req.deliveryRungs.sticky } : {}),
     // A FINISHING run ("make no more changes and run nothing") is never sent back for more work: the agent asks no rung of its record
     // turns or its final report (`PolicyContext.finishing`) and tells the ledger here what that skipped, once.
     async finalAccepted({ content }) {
@@ -113,7 +115,9 @@ export function brainDeliveryLedger(run: BrainRunContext, last: LastTurn): Deliv
           note(gate.trace.label, gate.trace.result, gate.trace.args());
         },
       }));
-      return [stopHook, ...gates];
+      // The surface's own rungs (PRD 51 `deliveryRungs`) ride AFTER the shared ones: a canvas build/mutation/executive rung is asked only once
+      // the shared gates have had their say. A surface that binds none (the VS Code panel, the web chat) walks exactly the rungs above.
+      return [stopHook, ...gates, ...(req.deliveryRungs?.rungs(turn) ?? [])];
     },
   };
 }

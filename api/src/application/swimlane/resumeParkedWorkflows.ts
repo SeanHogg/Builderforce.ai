@@ -10,7 +10,7 @@ import { eachRow } from '../operations/eachRow';
  * (success → advance; failure → needs_attention). It is poll-based on purpose so
  * it works regardless of whether the spawned workflow ran on the cloud executor
  * or a self-hosted agentHost — neither completion path needs to know about the
- * ticket. Invoked from the Worker `scheduled()` handler on the frequent tick,
+ * ticket. Invoked as a registered operation,
  * alongside the trigger sweep. Cheap on an idle tick (one indexed query).
  */
 

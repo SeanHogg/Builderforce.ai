@@ -30,6 +30,8 @@ export interface WorkforceStatus {
   knowledge: number;
   simulatedActions: number;
   spend: { usd: number; capUsd: number | null };
+  /** At least one turn's model had no known price and was counted at the conservative fallback: the spend is an estimate. */
+  priceUnknown: boolean;
 }
 
 const LIFECYCLE: ReadonlySet<string> = new Set(["workforce.started", "workforce.stopped", "runtime.recovered"]);
@@ -58,5 +60,6 @@ export function workforceStatus(org: WorkforceOrg, workforce: WorkforceStatusSou
     knowledge: new Set(history.flatMap((event) => (event.type === "knowledge.updated" ? [event.recordId] : []))).size,
     simulatedActions: history.filter((event) => event.type === "action.recorded" && !event.duplicate).length,
     spend: { usd: workforce.spentMc() / MC_PER_USD, capUsd: cap === undefined ? null : cap / MC_PER_USD },
+    priceUnknown: history.some((event) => event.type === "run.event" && event.priceUnknown === true),
   };
 }

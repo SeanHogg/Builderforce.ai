@@ -336,7 +336,7 @@ export function TaskInspectorSection({
     </section>
     {taskCost && taskCost.requests > 0 && <section className={styles.taskPrdSummary} aria-label={t('costToBuild')}>
       <div><span>{t('costToBuild')}</span></div>
-      <strong>{taskCost.estimatedCostUsd < 0.01 ? t('costUnderOneCent') : `$${taskCost.estimatedCostUsd.toFixed(2)}`}</strong>
+      <strong>{taskCost.estimatedCostUsd < 0.01 ? t('costUnderOneCent', { amount: fmt.currency(0.01) }) : fmt.currency(taskCost.estimatedCostUsd)}</strong>
       <p>{t('costRunsAndTokens', { requests: taskCost.requests, tokens: fmt.number(taskCost.totalTokens) })}</p>
     </section>}
     {actionStatus && <small role="status" className={styles.inspectorHint}>{actionStatus}</small>}

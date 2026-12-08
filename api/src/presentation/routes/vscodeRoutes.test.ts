@@ -121,7 +121,7 @@ describe('vscodeRoutes — workspace (tenant) management', () => {
 
   describe('POST /tenants/:id/token for a key-derived editor session', () => {
     const keyRow = (over: Record<string, unknown> = {}) => ({
-      revokedAt: null, createdByUserId: USER, client: 'vscode', scopes: null, allowedOrigins: null, ...over,
+      revokedAt: null, createdByUserId: USER, client: 'vscode', scopesJson: null, allowedOrigins: null, ...over,
     });
     const rescope = (rows: unknown[]) => {
       session.surface = 'vscode';
@@ -137,7 +137,7 @@ describe('vscodeRoutes — workspace (tenant) management', () => {
 
     it.each([
       ['non-device', { client: null }],
-      ['scoped', { scopes: JSON.stringify(['recordings:write']) }],
+      ['scoped', { scopesJson: ['recordings:write'] }],
       ['origin-allowlisted', { allowedOrigins: JSON.stringify(['https://app.example.com']) }],
     ])('refuses a %s key with editor_key_required', async (_name, over) => {
       const res = await rescope([keyRow(over)]);

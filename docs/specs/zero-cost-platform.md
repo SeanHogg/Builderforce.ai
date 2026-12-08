@@ -1,6 +1,6 @@
 # Zero-cost platform: free infrastructure, 70% plan margin, manual operations
 
-> **Status (2026-12-07):** code complete except Phase 6, about **95%** (see [Implementation status](#implementation-status-audit-and-gap-closure-2026-12-07)).
+> **December 8 review:** Phase 6 contract SQL is present in the working tree (migration 1400). Its verification, ordered deployment and provider actions remain open. The earlier weighted estimate is historical (see [Implementation status](#implementation-status-audit-and-gap-closure-2026-12-07)).
 > - Phases 0a–5, 7 and 8 are coded and tested, and the 21 audit gaps are closed.
 > - Typecheck, focused tests and the guards pass.
 > - Phase 6 (the contract push) and the deploy and console steps remain.
@@ -41,11 +41,11 @@
 | 3 Storage caps and retention | Done | **100%** | Usage is measured when an operator runs `tenant-storage-usage` (by design). |
 | 4 Cloudflare | Done | **100%** | *Operator:* whether `basic` fits the image (HOST-G044). |
 | 5 Pricing, terms, grandfathering | Done | **100%** | *Deploy:* publish release note 1397; Stripe and Neon console steps (COM-G035). |
-| 6 Contract push | Not started | **0%** | *Deploy:* HOST-G043. It ships after Phases 1–5 are deployed. |
+| 6 Contract push | Migration drafted in working tree | Unverified | *Deploy:* HOST-G043. It ships after Phases 1–5 are deployed. |
 | 7 Builderforce API | Done | **100%** | *Operator:* set `ANTHROPIC_ADMIN_KEY` and `OPENAI_ADMIN_KEY` to reconcile direct vendors. |
 | 8 Compare pages | Done | **100%** | *Operator:* confirm the new capability cells and the two free-allowance figures at the next price review. |
 | §0 Code-health goals | Partly met | **60%** | Signals and ratchets: met. Line and god-file goals: not met (see below). |
-| **Overall** | **Code complete except Phase 6** | **≈ 95%** | Phase 6 and the deploy steps. |
+| **December 7 estimate** | Before the Phase 6 migration draft | **≈ 95%** | Phase 6 and the deploy steps. |
 
 ### Gaps closed 2026-12-07
 

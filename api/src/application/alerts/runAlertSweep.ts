@@ -14,7 +14,8 @@ import { eachRow } from '../operations/eachRow';
  * and a notification failure never blocks the event row being written.
  */
 
-import { eq, inArray } from 'drizzle-orm';
+import { asc, eq, gt, inArray } from 'drizzle-orm';
+import { readAllKeysetPages } from '../operations/keysetPages';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { alerts, alertEvents, type AlertMetric } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -117,7 +118,14 @@ export async function notifyAlert(
 export async function runAlertSweep(env: Env, db: Db = buildDatabase(env)): Promise<void> {
   const now = Date.now();
 
-  const rules = await db.select().from(alerts).where(acrossTenants(alerts, 'scheduled_sweep', eq(alerts.enabled, true)));
+  // Every enabled rule is evaluated, so the read is keyset-paged by id (bounded statements, full coverage).
+  const rules = await readAllKeysetPages(
+    (after, limit) => db.select().from(alerts)
+      .where(acrossTenants(alerts, 'scheduled_sweep', eq(alerts.enabled, true), after === undefined ? undefined : gt(alerts.id, after)))
+      .orderBy(asc(alerts.id))
+      .limit(limit),
+    (rule) => rule.id,
+  );
 
   // Stamps and fired-event rows are collected and written set-based after the loop
   // (was 2-3 statements per rule); evaluation itself stays per rule.

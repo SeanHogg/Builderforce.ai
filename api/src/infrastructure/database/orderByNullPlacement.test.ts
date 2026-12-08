@@ -14,7 +14,7 @@ import { resolve } from 'node:path';
  * This is not a style rule. `runRepoActivitySweep` shipped with
  * `asc(sql\`${col} nulls first\`)` and therefore threw on its FIRST query on every
  * single cron tick: the repo-activity producer never ingested one event, and
- * because the sweep was fire-and-forget inside `scheduled()` the failure was
+ * because the sweep was fire-and-forget inside the sweep tick the failure was
  * invisible until an operator forced the sweep from the admin panel and read the
  * error back. A statically-detectable syntax error that costs a whole subsystem
  * deserves a check that runs in CI rather than a comment.

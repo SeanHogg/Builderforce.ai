@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
+import { getFormat } from '@/i18n/getFormat';
 import { startupProfilePath } from '@builderforce/creation-canvas-contract';
 import JsonLd from '@/components/JsonLd';
 import PublicDetailLayout, { PublicDetailFact, PublicDetailFacts, PublicDetailSection } from '@/components/PublicDetailLayout';
@@ -42,10 +43,10 @@ export default async function StartupProfilePage({ params }: { params: Promise<{
   if (!startup) notFound();
   const t = await getTranslations('startups.profile');
   const tv = await getTranslations('startups.vocab');
-  const locale = await getLocale();
+  const fmt = await getFormat();
   const label = (group: string, value: string | null) => (value && tv.has(`${group}.${value}`) ? tv(`${group}.${value}`) : value ?? '');
   const place = [startup.city, startup.region, startup.country].filter(Boolean).join(', ');
-  const money = (n: number | null) => (n == null ? null : new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n));
+  const money = (n: number | null) => (n == null ? null : fmt.currency(n, 'USD', { maximumFractionDigits: 0 }));
 
   return (
     <>
@@ -104,7 +105,7 @@ export default async function StartupProfilePage({ params }: { params: Promise<{
               {startup.fundingGoal != null && <PublicDetailFact label={t('fact.goal')}>{money(startup.fundingGoal)}</PublicDetailFact>}
               {startup.openRounds.map((round) => (
                 <PublicDetailFact key={round.name} label={round.round ? label('stage', round.round) || round.round : round.name}>
-                  {round.askAmount != null ? `${round.currency} ${new Intl.NumberFormat(locale).format(round.askAmount)}` : round.name}
+                  {round.askAmount != null ? `${round.currency} ${fmt.number(round.askAmount)}` : round.name}
                 </PublicDetailFact>
               ))}
               <PublicDetailFact label={t('fact.interest')}>{t('interested', { count: startup.inquiryCount })}</PublicDetailFact>

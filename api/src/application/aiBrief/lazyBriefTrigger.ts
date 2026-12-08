@@ -21,6 +21,7 @@
  */
 import type { Env } from '../../env';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { hasWindowRan, markWindowRan } from '../operations/workIndicators';
 
 const SOURCE = 'application/aiBrief/lazyBriefTrigger.ts';
 
@@ -79,8 +80,7 @@ export async function maybeAdvanceBrief(
     inFlightSince = now.getTime();
     started = true;
 
-    const kv = env.AUTH_CACHE_KV;
-    if (kv && (await kv.get(doneKey(date))) !== null) {
+    if (await hasWindowRan(env, doneKey(date))) {
       memo.date = date;
       memo.done = true;
       return;
@@ -96,7 +96,7 @@ export async function maybeAdvanceBrief(
     memo.notBefore = outcome.retryAt ? outcome.retryAt.getTime() : 0;
     if (outcome.done) {
       memo.done = true;
-      await kv?.put(doneKey(date), '1', { expirationTtl: DONE_TTL_SECONDS });
+      await markWindowRan(env, doneKey(date), DONE_TTL_SECONDS);
     }
   } catch (error) {
     reportCaughtError(error, { source: SOURCE, operation: 'advanceBrief', level: 'warning', context: { date } });

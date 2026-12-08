@@ -192,7 +192,7 @@ export function useBrainPanelController({
   // Read ABOVE the conversation hook: the run loop needs the model surface to fail over
   // when a model will not emit tool calls.
   const { modelSelection } = prefs;
-  const { llmModels, modelOptions, modelIdentity, selectedModel, pickFallbackModel, windowSources } = useBrainPanelModels(modelSelection);
+  const { llmModels, modelOptions, modelIdentity, selectedModel, pickFallbackModel, failoverPolicy, windowSources } = useBrainPanelModels(modelSelection, prefs.failover);
 
   const activeChatId = chats.activeChat?.id ?? null;
   const { ticketAdapter, participants, bumpParticipants } = useBrainPanelParticipants(activeChatId);
@@ -217,7 +217,8 @@ export function useBrainPanelController({
     model: selectedModel ?? persona.personaModelId,
     modelStrict: modelSelection.mode === 'model',
     routingMode: routingModeForSelection(modelSelection),
-    pickFallbackModel: modelSelection.mode === 'model' ? undefined : pickFallbackModel,
+    // PRD 51 D3: the funding policy decides it (a strict pick keeps none unless the person's own failover list says so).
+    pickFallbackModel,
     windowSources,
     // Summaries (the fold, the hand-off note) try the browser's own model first (PRD 42 · C2).
     onDeviceTasks: browserOnDeviceTasks(),
@@ -309,6 +310,7 @@ export function useBrainPanelController({
     personaLabel: persona.personaLabel,
     llmModels,
     ticketAdapter,
+    failoverPolicy,
   });
 
   const { error, dismissError, showProviderCapBanner, dismissProviderCap } = useBrainPanelBanners({ chats, conv });

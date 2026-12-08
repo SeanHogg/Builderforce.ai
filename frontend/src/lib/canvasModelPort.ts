@@ -20,6 +20,7 @@ import { cachedModelWindow } from '@/lib/llmModelWindow';
 import { toChatMessages } from '@/lib/canvasRunMessages';
 import { browserOnDeviceTasks } from '@/lib/brain/onDeviceTasks';
 import { specsFor } from '@/lib/canvasAiToolExecution';
+import { canvasActivity } from '@/lib/canvasRunActivity';
 
 /** The gateway's usage report as the agent's `ModelUsage` (prompt/completion → input/output). */
 function modelUsageOf(usage: NonNullable<CanvasTurn['usage']>): ModelUsage {
@@ -149,6 +150,8 @@ export function canvasModelTransport(run: CanvasRun): ModelTransport {
       const step = completions;
       completions += 1;
       run.finalText = '';
+      // The first completion is where the run's "Starting…" ends: publish the loop step.
+      canvasActivity(options).modelStarted();
       let result: CanvasTurn;
       try {
         result = await providerStream({
@@ -159,7 +162,7 @@ export function canvasModelTransport(run: CanvasRun): ModelTransport {
           messages: toChatMessages(request.messages),
           tools: request.tools ?? [],
           tool_choice: 'auto',
-          ...canvasTurnShape(run.workspaceTurn || run.truncatedOnce ? CANVAS_BUILD_RESPONSE_TOKENS : CANVAS_RESPONSE_TOKENS, options.runShaping),
+          ...canvasTurnShape(run.workspaceTurn || run.truncatedOnce ? CANVAS_BUILD_RESPONSE_TOKENS : CANVAS_RESPONSE_TOKENS, options.runShaping, { afterTruncation: run.truncatedOnce }),
           model: request.model,
           modelStrict: request.model ? request.strict : undefined,
           role: request.role,

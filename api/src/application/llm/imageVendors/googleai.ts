@@ -24,13 +24,14 @@ import {
   type ImageVendorModelEntry,
   type ImageVendorModule,
 } from './types';
+import { catalogById } from '../catalogIndex';
 
 const CATALOG: ReadonlyArray<ImageVendorModelEntry> = [
   { id: 'gemini-2.5-flash-image',     tier: 'STANDARD', label: 'Gemini 2.5 Flash Image (Google)', brand: 'Google' },
   { id: 'gemini-3-pro-image-preview', tier: 'PREMIUM',  label: 'Gemini 3 Pro Image (Google)',     brand: 'Google' },
 ];
 
-const CATALOG_BY_ID = new Map(CATALOG.map((m) => [m.id, m]));
+const CATALOG_BY_ID = catalogById(CATALOG);
 
 function tierForGoogleImageModel(modelId: string): ImageModelTier {
   return CATALOG_BY_ID.get(modelId)?.tier ?? 'STANDARD';

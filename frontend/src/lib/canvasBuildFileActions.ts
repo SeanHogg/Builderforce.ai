@@ -19,7 +19,7 @@ import { contentBytes, timeWrite } from '@/lib/browserRuntime/writeTiming';
  * refusal comes back through the provider as its error. `stored()` is the exact text the
  * provider wrote (after line-ending conforming), for the history/dependency report.
  */
-function canvasProvider(store: WorkspaceFileStore) {
+export function canvasProvider(store: WorkspaceFileStore) {
   const base = storeWorkspaceFs(store);
   let stored: string | undefined;
   const fs: WorkspaceFs = {

@@ -40,6 +40,8 @@ export const BATCH_SIZES = {
   MAX_TENANT_DISPATCHES_PER_TICK: TENANT_DISPATCHES_PER_WINDOW,
   MAX_TENANTS_PER_RUN: 400,
   MAX_RESUMES_PER_PASS: 200,
+  /** Rows per keyset page for a sweep that must read its WHOLE set (`readAllKeysetPages`). */
+  SWEEP_PAGE_ROWS: 500,
   // ── per-operation batch sizes (the registry entry's `batchSize`) ───────────────────────────
 
   'auto-exec': 400,

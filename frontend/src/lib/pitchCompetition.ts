@@ -35,6 +35,9 @@ export function isPitchObjectKind(kind: string): kind is PitchObjectKind {
  * across competitions. */
 export const PITCH_MAX_SCORE = 5;
 
+/** The combined-funding ceiling of the eligibility rule `fundingCap` (USD). */
+export const PITCH_FUNDING_CAP_USD = 10_000_000;
+
 export interface PitchCriterionSpec {
   id: string;
   label: string;

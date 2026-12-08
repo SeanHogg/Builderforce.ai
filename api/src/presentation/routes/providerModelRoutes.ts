@@ -12,7 +12,7 @@
  * invalidated by its writer, so opening the drawer costs no upstream call in steady state.
  */
 
-import type { Context, Hono } from 'hono';
+import type { Hono } from 'hono';
 import type { HonoEnv } from '../../env';
 import { parseOptionalBody, z } from './requestBody';
 import { isSupportedProvider, listTenantProviderKeys } from '../../application/llm/tenantProviderKeyService';
@@ -24,18 +24,15 @@ import {
   replaceProviderModelSelection,
 } from '../../application/llm/providerModelSelection';
 
-export interface ProviderModelRoutesGate {
-  requireTenantAccess(c: Context<HonoEnv>): Promise<{ tenantId: number }>;
-  respondToAccessError(c: Context<HonoEnv>, err: unknown): Response;
-}
+import { accessOrRefusal } from './llm/access';
 
 /** `models` is validated by `normalizeModelSelection`, which owns the id rules. */
 const ProviderModelsBody = z.object({ models: z.unknown().optional() });
 
-export function mountProviderModelRoutes(router: Hono<HonoEnv>, gate: ProviderModelRoutesGate): void {
+export function mountProviderModelRoutes(router: Hono<HonoEnv>): void {
   router.get('/provider-keys/:provider/models', async (c) => {
-    let access: { tenantId: number };
-    try { access = await gate.requireTenantAccess(c); } catch (err) { return gate.respondToAccessError(c, err); }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const provider = c.req.param('provider');
     if (!isSupportedProvider(provider)) return c.json({ error: 'unsupported provider' }, 400);
     if (!providerSupportsModelChoice(provider)) {
@@ -57,8 +54,8 @@ export function mountProviderModelRoutes(router: Hono<HonoEnv>, gate: ProviderMo
   });
 
   router.put('/provider-keys/:provider/models', async (c) => {
-    let access: { tenantId: number };
-    try { access = await gate.requireTenantAccess(c); } catch (err) { return gate.respondToAccessError(c, err); }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const provider = c.req.param('provider');
     if (!isSupportedProvider(provider) || !providerSupportsModelChoice(provider)) {
       return c.json({ error: 'unsupported_provider' }, 400);

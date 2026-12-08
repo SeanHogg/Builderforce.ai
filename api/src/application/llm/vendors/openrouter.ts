@@ -21,6 +21,7 @@ import {
 } from './types';
 import { isFreeModelId } from '@builderforce/model-catalog';
 import { CEREBRAS_STRICT_KEYWORDS, sanitizeExtraBodyForVendor } from '../jsonSchemaSanitize';
+import { catalogById } from '../catalogIndex';
 
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 
@@ -93,7 +94,7 @@ const CATALOG: ReadonlyArray<VendorModelEntry> = [
   // 'STANDARD' for usage logging.
 ];
 
-const CATALOG_BY_ID = new Map(CATALOG.map((m) => [m.id, m]));
+const CATALOG_BY_ID = catalogById(CATALOG);
 
 function tierForOpenRouterModel(modelId: string): AiModelTier {
   const known = CATALOG_BY_ID.get(modelId);

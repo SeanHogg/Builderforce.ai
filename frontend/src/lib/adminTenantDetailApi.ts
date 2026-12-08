@@ -5,6 +5,7 @@
  * existing `adminApi.tenantMembers` call rather than a second client for the same endpoint.
  */
 import { adminRequest } from '@/lib/apiClient';
+import { adminQuery, adminSend } from '@/lib/adminHttp';
 import type {
   AdminRefundRequest,
   AdminRefundResult,
@@ -38,10 +39,10 @@ export const adminTenantDetailApi = {
     adminRequest<TenantBillingHistory>(`${base(tenantId)}/billing/history`),
 
   margin: (tenantId: number, month?: string): Promise<TenantMarginReport> =>
-    adminRequest<TenantMarginReport>(`${base(tenantId)}/margin${month ? `?month=${encodeURIComponent(month)}` : ''}`),
+    adminRequest<TenantMarginReport>(`${base(tenantId)}/margin${adminQuery({ month })}`),
 
   teams: (tenantId: number): Promise<TenantTeams> => adminRequest<TenantTeams>(`${base(tenantId)}/teams`),
 
   refund: (tenantId: number, body: AdminRefundRequest): Promise<AdminRefundResult> =>
-    adminRequest<AdminRefundResult>(`${base(tenantId)}/refunds`, { method: 'POST', body: JSON.stringify(body) }),
+    adminSend<AdminRefundResult>('POST', `${base(tenantId)}/refunds`, body),
 };

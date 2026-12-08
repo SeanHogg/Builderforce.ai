@@ -122,7 +122,8 @@ export const RUNTIME_TOOLS: readonly RuntimeToolSpec[] = [
       "Launch the agents the running app's manifest declares (builderforce.json `agents`, `capabilities.workforce`) as a "
       + "workforce in the user's browser run, and open the Agent World there. Idempotent: a launched workforce is "
       + 'reported, not launched twice. `start: true` also hands the executive the objectives. Autonomy is the '
-      + "manifest's (supervised by default): every external action waits for a person in the Agent World.",
+      + "manifest's (supervised by default): every external action waits for a person in the Agent World. "
+      + 'When the app declares no agents, add a team first with canvas_add_agent_team.',
     parameters: obj({ ...projectOnly, start: { type: 'boolean', description: "Kick the workforce off on its objectives. Default false: it waits for work." } }, ['projectId']),
   },
   {

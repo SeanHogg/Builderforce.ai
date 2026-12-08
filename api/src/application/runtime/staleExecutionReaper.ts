@@ -9,7 +9,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * heartbeat or timeout to fail it. That stuck status pollutes the dashboard, the
  * fleet "active runs" view, and success-rate math.
  *
- * This sweep (run on the frequent scheduled() tick) fails any non-terminal
+ * This sweep (run as a registered operation) fails any non-terminal
  * execution that has outlived its deadline:
  *   • `running`              — startedAt older than RUNNING_DEADLINE_MS
  *   • `pending`/`submitted`  — createdAt older than QUEUED_DEADLINE_MS (never

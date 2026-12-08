@@ -20,12 +20,7 @@
 import { replayRoute, type BuiltinCtx, type BuiltinTool } from './builtinToolContext';
 import { idArg } from './builtinToolIds';
 
-type Json = Record<string, unknown>;
-
-// --- tiny JSON-schema helpers (same shapes the main catalog uses) ------------
-const N = { type: 'number' } as const;
-const S = { type: 'string' } as const;
-const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required });
+import { N, obj, S, type Json } from './builtinToolSchema';
 
 export const MAX_PUBLISH_ASSETS = 1000;
 export const MAX_PUBLISH_BYTES = 20 * 1024 * 1024;

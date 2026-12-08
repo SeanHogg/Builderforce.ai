@@ -1,6 +1,6 @@
 # Code dossier: Who, What, Where, When, Why and How, answered deterministically on every host
 
-Status: open. Tracked by `AE-G079` in [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md). Extends
+Implementation is in progress. The deterministic model, tools and facet extractors are in `packages/agent-tools/src/knowledge/dossier/`. Cross-host acceptance is tracked by `AE-G079` in [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md). Extends
 [visualizer-three-questions.md](./visualizer-three-questions.md) §7 (ViewSpec and the agent tools), which stays the owner of
 composed diagrams (§7.5) and the three-question shell.
 

@@ -1,6 +1,5 @@
 /**
- * Scheduled vendor-health runner — called by the Cloudflare Worker
- * `scheduled()` handler. Probes every registered vendor, persists each result,
+ * Vendor-health operation runner — run from the admin Operations page. Probes every registered vendor, persists each result,
  * compares against the previous persisted status, and emails superadmins when
  * a vendor's status changed.
  *
@@ -71,7 +70,7 @@ export async function runVendorHealthCron(env: CronEnv & { LLM_HEALTH_ALERT_RECI
   emailed: number;
 }> {
   const db = buildDatabase(workerEnv(env));
-  const healthDb = buildTransactionalDatabase(env as unknown as Parameters<typeof buildTransactionalDatabase>[0]);
+  const healthDb = buildTransactionalDatabase(workerEnv(env));
 
   const [previousByVendor, chatResults, imageResults] = await Promise.all([
     loadPreviousStatusByVendor(healthDb),

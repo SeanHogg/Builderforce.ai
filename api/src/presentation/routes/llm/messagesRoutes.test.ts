@@ -28,6 +28,7 @@ vi.mock('./apiWalletGate', async (orig) => ({
 
 vi.mock('./access', () => ({
   requireTenantAccess: async () => mocks.access,
+  accessOrRefusal: async () => mocks.access,
   respondToAccessError: (c: { json: (b: unknown, s: number) => Response }, e: unknown) => c.json({ error: String(e) }, 401),
 }));
 vi.mock('./gatewayGuards', () => ({
@@ -51,7 +52,8 @@ vi.mock('../../../application/llm/tenantProviderKeyService', () => ({
   resolveTenantLlmCredentials: async () => ({ vendorKeys: {} }),
   byoVendorIdsFromCredentials: () => new Set<string>(),
 }));
-vi.mock('../../../application/llm/gatewayCompletionProxy', () => ({
+vi.mock('../../../application/llm/gatewayCompletionProxy', async (orig) => ({
+  ...(await orig<typeof import('../../../application/llm/gatewayCompletionProxy')>()),
   proxyForCompletion: (_e: unknown, _a: unknown, _b: unknown, opts: unknown) => {
     mocks.proxyFor(opts);
     return { complete: (...a: unknown[]) => mocks.complete(...a) };
@@ -60,6 +62,7 @@ vi.mock('../../../application/llm/gatewayCompletionProxy', () => ({
 }));
 vi.mock('../../../application/llm/gatewayUsageLog', () => ({
   isPaidOverflowExhausted: async () => false,
+  logCascadeFailovers: () => undefined,
   logFailovers: () => undefined,
   logProviderAuthAlerts: () => undefined,
   logUsage: (...a: unknown[]) => mocks.logUsage(...a),

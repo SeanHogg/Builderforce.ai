@@ -24,10 +24,12 @@
 
 import type { SpendSavingsSummary } from './spendSavings';
 import { classifyModelFunding, type ChatDiagnosticsAccount, type ChatDiagnosticsData, type ChatDiagnosticsEvermind, type ChatDiagnosticsMeter, type ChatDiagnosticsRuns } from './chatDiagnostics';
+import type { ChatDiagnosticsWorkspacePark } from './workspaceParkDiagnostics';
 import { toolExposureInTrace } from './toolExposure';
-import { accountUsedInTrace, type BrainTraceEvent } from './brainTriage';
+import { accountUsedInTrace, modelFailoversInTrace, type BrainTraceEvent } from './brainTriage';
 import { sessionShippedInTrace, sessionWorkInTrace } from './staffingSummary';
 import { traceWithPersistedSteps } from './persistedSteps';
+import { describeFailoverPolicy, type FailoverPolicy } from './failoverPolicy';
 import type { BrainMessage } from './types';
 import { publishHoldFromPersonTurns, type PublishHold } from './runStore/publishHold';
 import { isInjectedTurnMetadata } from './injectedTurn';
@@ -118,6 +120,9 @@ export interface ChatDiagnosticsSources {
    *  tenant's token while the workspace selection still points elsewhere), so the report
    *  names both. Absent when the surface does not track a separate workspace selection. */
   workspaceTenantId?: number | string | null;
+  /** Why the selected workspace is parked, when the host says so (see `workspaceParkDiagnostics.ts`).
+   *  Absent when it is not parked — or when the surface does not track a workspace selection. */
+  workspacePark?: ChatDiagnosticsWorkspacePark | null;
   /** The caller's workspace role, when the host already knows it (from its own stored
    *  tenant/token — NEVER a new read: a capture must add no round trips). */
   role?: string | null;
@@ -137,6 +142,8 @@ export interface ChatDiagnosticsSources {
   model?: string | null;
   /** The model surface the pickers already loaded — reused, never re-fetched. */
   modelSurface?: ChatDiagnosticsModelSurface | null;
+  /** The failover policy in force for the chat's model (PRD 51 D3, `failoverPolicyFor`); absent = not stated. */
+  failoverPolicy?: FailoverPolicy | null;
   /** The build that produced the capture (extension version / web app version). */
   uiVersion?: string | null;
   /** Short SOURCE HASH of the client artifact — the identity `uiVersion` cannot carry
@@ -339,6 +346,8 @@ export async function gatherChatDiagnostics(src: ChatDiagnosticsSources): Promis
     ...(src.modelSurface?.canUsePremiumModels != null ? { canUsePremiumModels: src.modelSurface.canUsePremiumModels } : {}),
     ...(src.modelSurface?.data ? { planModelCount: src.modelSurface.data.length } : {}),
     byoProviders: src.modelSurface?.byo?.providers ?? [],
+    // The policy, and the failovers the run's trace shows (the gateway pool's silent ones included).
+    failoverPolicy: describeFailoverPolicy(src.failoverPolicy, modelFailoversInTrace(merged)),
     servedBy,
     extensionVersion: src.uiVersion ?? null,
     baseUrl: src.baseUrl ?? null,
@@ -365,6 +374,8 @@ export async function gatherChatDiagnostics(src: ChatDiagnosticsSources): Promis
     tenantId: src.tenantId ?? null,
     userId: src.userId ?? null,
     workspaceTenantId: src.workspaceTenantId ?? null,
+    // Only when parked: an unparked capture is byte-for-byte what it was before this field existed.
+    ...(src.workspacePark ? { workspacePark: src.workspacePark } : {}),
     role: src.role ?? null,
     evermind: toEvermind(head),
     lastLearn,

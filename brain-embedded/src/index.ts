@@ -66,7 +66,19 @@ export type { LocalAttemptFit, LocalChatMessage, LocalFetch, LocalFirstStreamInp
 export { createHostModelStream } from './hostModelStream';
 export { isFallbackFailure } from './hostModelStream';
 export { inferenceModeForModelPick } from './inferenceModeForModelPick';
-export { createModelFallbackChannel, modelFallbackText, DEFAULT_MODEL_FALLBACK_TEMPLATE, DEFAULT_MODEL_REMAPPED_TEMPLATE } from './modelFallback';
+export { createModelFallbackChannel, recordSilentFailover, modelFallbackText, DEFAULT_MODEL_FALLBACK_TEMPLATE, DEFAULT_MODEL_FAILOVER_TEMPLATE, DEFAULT_MODEL_REMAPPED_TEMPLATE } from './modelFallback';
+// PRD 51 D3 — model failover by funding: ONE resolver every surface reads.
+export {
+  resolveFailoverPolicy,
+  failoverPolicyFor,
+  failoverPickFallback,
+  parseFailoverSettings,
+  modelFailoverStep,
+  describeFailoverPolicy,
+  DEFAULT_FAILOVER_SETTINGS,
+  MAX_FAILOVER_MODELS,
+} from './failoverPolicy';
+export type { FailoverPolicy, FailoverMode, FailoverSettings, FailoverPolicyInput } from './failoverPolicy';
 export type { ModelFallbackChannel } from './modelFallback';
 export type { HostLocalPin, HostModelStreamInput, ModelFallbackEvent } from './hostModelStream';
 // Hybrid's `run.local-success` predictor (the engine's ML task catalog): the ONE store port
@@ -376,7 +388,7 @@ export type { RunProgress, RepeatedTarget, RepeatStreak } from './runProgress';
 
 // Live, in-flight activity — what the run is doing RIGHT NOW, so a surface can animate
 // the CURRENT step instead of only rendering settled ones.
-export { activityTarget, toolActivity, shortenTarget, describeLiveStep, midRunNotice, formatBytes } from './runActivity';
+export { activityTarget, toolActivity, betweenTurnsActivity, shortenTarget, describeLiveStep, midRunNotice, formatBytes } from './runActivity';
 export type { BrainRunActivity, BrainRunPhase } from './runActivity';
 export { resumeStateOf, parseResumeState, RESUME_STEPS, RESUME_FILES } from './run/runResumeState';
 export type { RunResumeState, ResumeTraceEvent } from './run/runResumeState';
@@ -799,6 +811,8 @@ export {
   type ToolCatalogMatch,
 } from './toolRouter';
 export type { ChatDiagnosticsData, ChatDiagnosticsEvermind, ChatDiagnosticsAccount, ChatDiagnosticsHistory, ChatDiagnosticsMeter, ChatDiagnosticsRun, ChatDiagnosticsRuns, AllowanceState } from './chatDiagnostics';
+export type { ChatDiagnosticsWorkspacePark, ChatDiagnosticsWorkspaceParkReason } from './workspaceParkDiagnostics';
+export { isWorkspaceParkedRun } from './workspaceParkDiagnostics';
 export type { ChatDiagnosticsSources, ChatDiagnosticsPlanSnapshot, ChatDiagnosticsModelSurface, ChatDiagnosticsEvermindHead, ChatDiagnosticsMessageLike } from './gatherChatDiagnostics';
 // WHERE a linked work item opens — the ONE routing table shared by the web host's
 // `router.push` and the VS Code host's external-URL open, so "Open" cannot mean two

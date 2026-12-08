@@ -93,11 +93,13 @@ export async function createCanvasBuild(input: {
   modality: ProjectModality;
   containerProjectId?: number | null;
   kitId?: string;
+  /** Extra kit parts; the template is `kit:<kitId>+<extra>+…`, which the API composes. */
+  extras?: string[];
 }): Promise<IdeProject> {
   return createIdeProject({
     name: input.title.trim().slice(0, 120) || 'New build',
     modality: input.modality,
     containerProjectId: input.containerProjectId ?? null,
-    ...(input.kitId ? { template: `kit:${input.kitId}` } : {}),
+    ...(input.kitId ? { template: `kit:${[input.kitId, ...(input.extras ?? [])].join('+')}` } : {}),
   });
 }

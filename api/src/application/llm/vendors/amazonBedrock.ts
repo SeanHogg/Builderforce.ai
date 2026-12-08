@@ -28,6 +28,7 @@
  */
 
 import { signAwsRequest, canonicalUri } from './awsSigV4';
+import { catalogById } from '../catalogIndex';
 import { VendorFatalError, VendorRetryableError, throwWithUpstreamDiagnostic, type VendorCallParams, type VendorCallResult, type VendorEnv, type VendorModelEntry, type VendorModule } from './types';
 
 /** `samplingParams: false` — the model 400s on `temperature` / `topP` (Claude 5.x removed
@@ -46,7 +47,7 @@ const CATALOG: ReadonlyArray<BedrockCatalogEntry> = [
   { id: 'meta.llama3-3-70b-instruct-v1:0', label: 'Llama 3.3 70B (Bedrock)', brand: 'Meta', tier: 'STANDARD' },
   { id: 'amazon.titan-text-premier-v1:0', label: 'Titan Text Premier (Bedrock)', brand: 'Amazon', tier: 'STANDARD' },
 ];
-const CATALOG_BY_ID = new Map(CATALOG.map((m) => [m.id, m]));
+const CATALOG_BY_ID = catalogById(CATALOG);
 
 function splitSentinel(apiKey: string): { accessKeyId: string; secretAccessKey: string; region: string } {
   const parts = apiKey.split('::');

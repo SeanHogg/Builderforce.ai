@@ -50,6 +50,8 @@ export interface CreateAppInput {
   title: string;
   modality: ProjectModality;
   kitId?: string;
+  /** Extra kit parts composed with `kitId`. */
+  extras?: string[];
   /** A lens's starter, made before anyone named a platform (`APP_STARTER_FIELD`). */
   starter?: boolean;
   /** Aborted when the caller stops waiting — a starter that answers after that is dropped. */
@@ -104,8 +106,8 @@ export function useCanvasSessionApp({ nodes, nodesRef, setNodes, stage, placeApp
   useLayoutEffect(() => { buildsRef.current = builds; }, [builds]);
 
   /** The data that gives a card a workspace: a durable project, or one in this browser. */
-  const workspaceFor = useCallback(async (input: { title: string; modality: ProjectModality; containerProjectId?: number | null; kitId?: string }): Promise<Partial<CreationNodeData>> => {
-    const kit = input.kitId ? composeKit(input.kitId) : undefined;
+  const workspaceFor = useCallback(async (input: { title: string; modality: ProjectModality; containerProjectId?: number | null; kitId?: string; extras?: string[] }): Promise<Partial<CreationNodeData>> => {
+    const kit = input.kitId ? composeKit(input.kitId, input.extras) : undefined;
     if (kit?.issues.length) throw new Error('Invalid starter kit.');
     if (persistence === 'server') {
       const ide = await createCanvasBuild(input);

@@ -90,7 +90,7 @@ describe('runSequenceSweep — do-not-contact', () => {
   it('sends nothing to a suppressed recipient, stops them for good, and still sends to everyone else', async () => {
     vi.mocked(sendFromMailbox).mockReset().mockResolvedValue({ ok: true, id: 'm1' } as never);
     vi.mocked(suppressedEmails).mockReset().mockResolvedValue(new Set(['gone@x.test']));
-    const { db, updates } = fakeDb([cadence()], [{ id: 5 }]);
+    const { db, updates } = fakeDb([cadence()], [{ tenantId: 1, id: 5 }]);
 
     const r = await runSequenceSweep({} as Env, NOW, db);
 
@@ -116,7 +116,7 @@ describe('runSequenceSweep — do-not-contact', () => {
   it('still sends when nobody is suppressed', async () => {
     vi.mocked(sendFromMailbox).mockReset().mockResolvedValue({ ok: true, id: 'm1' } as never);
     vi.mocked(suppressedEmails).mockReset().mockResolvedValue(new Set());
-    const { db } = fakeDb([cadence()], [{ id: 5 }]);
+    const { db } = fakeDb([cadence()], [{ tenantId: 1, id: 5 }]);
     const r = await runSequenceSweep({} as Env, NOW, db);
     expect(r).toMatchObject({ sent: 2, stopped: 0, failed: 0 });
     expect(sendFromMailbox).toHaveBeenCalledTimes(2);
@@ -132,7 +132,7 @@ describe('runSequenceSweep — do-not-contact', () => {
   it.each(['call', 'sms', 'task', 'social'])('stops a suppressed person on a %s step too, and creates no follow-up card', async (channel) => {
     vi.mocked(sendFromMailbox).mockReset();
     vi.mocked(suppressedEmails).mockReset().mockResolvedValue(new Set(['gone@x.test']));
-    const { db, inserts, updates } = fakeDb([stepOf(channel)], [{ id: 5 }]);
+    const { db, inserts, updates } = fakeDb([stepOf(channel)], [{ tenantId: 1, id: 5 }]);
 
     const r = await runSequenceSweep({} as Env, NOW, db);
 
@@ -146,9 +146,21 @@ describe('runSequenceSweep — do-not-contact', () => {
     expect(saved.enrolments[0]!.stoppedAtISO).toBe(NOW.toISOString());
   });
 
+  it('regression: N due cadences across tenants resolve their mailboxes in ONE statement, not one per cadence', async () => {
+    vi.mocked(sendFromMailbox).mockReset().mockResolvedValue({ ok: true, id: 'm1' } as never);
+    vi.mocked(suppressedEmails).mockReset().mockResolvedValue(new Set());
+    const rows = [1, 2, 3, 4].map((n) => ({ ...cadence(), id: `seq-${n}`, tenantId: n % 2 === 0 ? 1 : 2 }));
+    const { db, selects } = fakeDb(rows, [{ tenantId: 1, id: 5 }, { tenantId: 2, id: 6 }]);
+    await runSequenceSweep({} as Env, NOW, db);
+    // The cadence read plus exactly one mailbox read for the four cadences.
+    expect(selects).toEqual(['sweep', 'other']);
+    const toMailbox = vi.mocked(sendFromMailbox).mock.calls.map((c) => c[3]);
+    expect(new Set(toMailbox)).toEqual(new Set([5, 6]));
+  });
+
   it('still creates the card for a call step when nobody is suppressed', async () => {
     vi.mocked(suppressedEmails).mockReset().mockResolvedValue(new Set());
-    const { db, inserts } = fakeDb([stepOf('call')], [{ id: 5 }]);
+    const { db, inserts } = fakeDb([stepOf('call')], [{ tenantId: 1, id: 5 }]);
     const r = await runSequenceSweep({} as Env, NOW, db);
     expect(r).toMatchObject({ sent: 1, stopped: 0 });
     expect(inserts).toHaveLength(1);
@@ -165,7 +177,7 @@ describe('runSequenceSweep — do-not-contact', () => {
         { contactRef: 'Ok Person <ok@x.test>', name: 'Ok', enrolledAtISO: enrolledAt, stepsSent: 0 },
       ],
     });
-    const { db } = fakeDb([row], [{ id: 5 }]);
+    const { db } = fakeDb([row], [{ tenantId: 1, id: 5 }]);
 
     const r = await runSequenceSweep({} as Env, NOW, db);
 
@@ -179,7 +191,7 @@ describe('runSequenceSweep — do-not-contact', () => {
     vi.mocked(sendFromMailbox).mockReset();
     vi.mocked(recordActivity).mockReset();
     vi.mocked(suppressedEmails).mockReset().mockResolvedValue(new Set(['gone@x.test']));
-    const { db } = fakeDb([stepOf('email')], [{ id: 5 }]);
+    const { db } = fakeDb([stepOf('email')], [{ tenantId: 1, id: 5 }]);
 
     await runSequenceSweep({} as Env, NOW, db);
 
@@ -198,7 +210,7 @@ describe('runSequenceSweep — do-not-contact', () => {
       steps: [{ dayOffset: 0, channel: 'task', subject: 'x', body: 'y' }],
       enrolments: [{ contactRef: '@somebody', name: 'S', enrolledAtISO: enrolledAt, stepsSent: 0 }],
     });
-    const { db } = fakeDb([row], [{ id: 5 }]);
+    const { db } = fakeDb([row], [{ tenantId: 1, id: 5 }]);
     await runSequenceSweep({} as Env, NOW, db);
     expect(suppressedEmails).not.toHaveBeenCalled();
   });
@@ -206,7 +218,7 @@ describe('runSequenceSweep — do-not-contact', () => {
   it('fails closed: if the suppression check errors nothing is sent and the cadence stays due', async () => {
     vi.mocked(sendFromMailbox).mockReset();
     vi.mocked(suppressedEmails).mockReset().mockRejectedValue(new Error('db down'));
-    const { db, updates } = fakeDb([cadence()], [{ id: 5 }]);
+    const { db, updates } = fakeDb([cadence()], [{ tenantId: 1, id: 5 }]);
     await runSequenceSweep({} as Env, NOW, db);
     expect(sendFromMailbox).not.toHaveBeenCalled();
     expect(updates).toEqual([]);

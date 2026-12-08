@@ -13,6 +13,7 @@ import { dispatchEmbeddingVendor, EmbeddingCascadeExhaustedError, embeddingCostM
 import { VendorFatalError } from '../../../application/llm/vendors/types';
 import { estimateTokensFromChars } from '../../../application/llm/tokenUsage';
 import { logUsage } from '../../../application/llm/gatewayUsageLog';
+import { openRouterPoolKey } from '../../../application/llm/gatewayCompletionProxy';
 import { enforceTokenCaps, resolveUsageSurface, resolveWorkHints } from './gatewayGuards';
 import { creditGateDeps, gateCredits, holdCreditsForCall, releaseHoldInBackground } from './creditGate';
 import { isApiBilled, releaseApiHoldInBackground } from './apiWalletGate';
@@ -31,9 +32,7 @@ export function mountEmbeddingsRoutes(router: Hono<HonoEnv>): void {
     // OpenRouter's endpoint is down — so a single-vendor outage no longer fails
     // every vector workflow. Both vendors are optional; the cascade skips any
     // vendor without a key, and only 503s if NEITHER is configured.
-    const openRouterKey = !isPaidPlan(access.effectivePlan)
-      ? c.env.OPENROUTER_API_KEY
-      : (c.env.OPENROUTER_API_KEY_PRO ?? c.env.OPENROUTER_API_KEY);
+    const openRouterKey = openRouterPoolKey(c.env, isPaidPlan(access.effectivePlan));
     if (!openRouterKey && !c.env.VOYAGE_API_KEY && !(c.env.CLOUDFLARE_AI_API_TOKEN && c.env.CLOUDFLARE_ACCOUNT_ID)) {
       return c.json({ error: 'Embeddings vendor not configured (missing OPENROUTER_API_KEY and VOYAGE_API_KEY)' }, 503);
     }

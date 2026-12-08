@@ -30,11 +30,20 @@ export function tagReadFailure<E extends Error>(error: E, kind: ReadFailureKind)
   return error;
 }
 
+/** A server that did not answer is an outage; a key that may not act in the workspace is a refusal. */
+function parkedKind(reason: unknown): ReadFailureKind {
+  if (reason === "unreachable") return "unreachable";
+  if (reason === "editor_key_required") return "refused";
+  return "other";
+}
+
 function classifyOne(error: unknown): ReadFailureKind | undefined {
   if (typeof error !== "object" || error === null) return undefined;
   const tagged = (error as Record<symbol, unknown>)[KIND];
   if (tagged === "unreachable" || tagged === "refused" || tagged === "other") return tagged;
   const { status, code, name } = error as { status?: unknown; code?: unknown; name?: unknown };
+  // The selected workspace could not be re-scoped (`WorkspaceParkedError`): the recorded reason is the verdict.
+  if (code === "workspace_parked") return parkedKind((error as { park?: { reason?: unknown } }).park?.reason);
   if (typeof status === "number") {
     if (status === 401 || status === 403) return "refused";
     if (status >= 500) return "unreachable";

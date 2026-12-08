@@ -34,6 +34,7 @@ import {
   type VendorModelEntry,
   type VendorModule,
 } from './types';
+import { catalogById } from '../catalogIndex';
 
 // Paid Workers AI checkpoints joining the PRO paid pool (autoRoutableModelsByTier
 // pulls STANDARD/PREMIUM/ULTRA), LED by Cloudflare (PAID_LEAD_VENDOR) so the free
@@ -63,7 +64,7 @@ const CATALOG: ReadonlyArray<VendorModelEntry> = [
   { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', tier: 'STANDARD', label: 'Llama 3.3 70B FP8 Fast (Cloudflare)', brand: 'Meta',        contextWindow: 24000,  capabilities: ['tools', 'structured_output'] },
 ];
 
-const CATALOG_BY_ID = new Map(CATALOG.map((m) => [m.id, m]));
+const CATALOG_BY_ID = catalogById(CATALOG);
 
 function tierForCloudflareModel(modelId: string): AiModelTier {
   return CATALOG_BY_ID.get(modelId)?.tier ?? 'STANDARD';

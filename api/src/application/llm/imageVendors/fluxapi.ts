@@ -33,6 +33,7 @@ import {
   type ImageVendorModelEntry,
   type ImageVendorModule,
 } from './types';
+import { catalogById } from '../catalogIndex';
 
 const ENDPOINT = 'https://api.fluxapi.ai/api/v1/flux/kontext/generate';
 const TASK_ENDPOINT_BASE = 'https://api.fluxapi.ai/api/v1/flux/kontext/task';
@@ -42,7 +43,7 @@ const CATALOG: ReadonlyArray<ImageVendorModelEntry> = [
   { id: 'flux-kontext-max', tier: 'PREMIUM', label: 'Flux Kontext Max (FluxAPI)', brand: 'Black Forest Labs' },
 ];
 
-const CATALOG_BY_ID = new Map(CATALOG.map((m) => [m.id, m]));
+const CATALOG_BY_ID = catalogById(CATALOG);
 
 function tierForFluxApiModel(modelId: string): ImageModelTier {
   return CATALOG_BY_ID.get(modelId)?.tier ?? 'PREMIUM';

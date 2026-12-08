@@ -61,12 +61,12 @@ export function queueRunSteering(
 }
 
 /** Put steers a continuation could not act on back at the FRONT of the run's inbox, in order, each with its own flags and key. */
-export function requeueRunSteering(runKey: number, steers: readonly RunSteerMessage[]): void {
+export function requeueRunSteering(runKey: number | string, steers: readonly RunSteerMessage[]): void {
   requeueMessages(runKey, steers);
 }
 
 /** Take every message queued for a run, oldest first. Empty when none are waiting. */
-export function drainRunSteering(runKey: number): RunSteerMessage[] {
+export function drainRunSteering(runKey: number | string): RunSteerMessage[] {
   return drainQueue(runKey) as RunSteerMessage[];
 }
 

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
+import { usePlanName } from '@/lib/usePlanName';
 import { useConsumption } from '@/lib/useConsumption';
 import { TrendChart } from '@/components/charts/TrendChart';
 import { colorAt } from '@/components/charts/chartColors';
@@ -25,6 +26,7 @@ import { useMoneyFormat } from '@/lib/useMoneyFormat';
 export function AiConsumptionHeader() {
   const { formatCredits } = useMoneyFormat();
   const t = useTranslations('insights.aihub.consumption');
+  const planName = usePlanName();
   const snapshot = useConsumption();
   const meter = snapshot?.meters.find((m) => m.key === 'ai_credits');
 
@@ -63,7 +65,7 @@ export function AiConsumptionHeader() {
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
             <MiniStat label={t('used')} value={formatCredits(meter.used)} />
             {!meter.unlimited && <MiniStat label={t('remaining')} value={formatCredits(Math.max(0, meter.remaining))} />}
-            <MiniStat label={t('plan')} value={t(`planName.${snapshot.plan.effective}`)} />
+            <MiniStat label={t('plan')} value={planName(snapshot.plan.effective)} />
           </div>
         </div>
 

@@ -37,6 +37,7 @@ import { CanvasScreenProviders, canvasMessages } from './canvas/CanvasScreenProv
 import { makeT } from './chat/chatLabels';
 import { gatewayOnlyView, isProjectPageView, rootGate } from './auth/signedOutGate';
 import { ConnectionStrip } from './auth/ConnectionStrip';
+import { ParkedWorkspaceNotice } from './auth/ParkedWorkspaceNotice';
 import { VsCodeChatSurface } from './chat/VsCodeChatSurface';
 import { Project360Screen } from './screens/Project360Screen';
 import { ProjectPageScreen } from './screens/ProjectPageScreen';
@@ -96,8 +97,10 @@ export function WorkspaceApp() {
   const t = makeT(init.labels);
   const hasToken = !!(init.token || getToken());
   // The sidebar's host-backed conversation can mount while account features connect.
-  const gate = rootGate({ signedIn: init.signedIn, hasToken, localRoute: !!(init.localRoute || init.localPick), tokenFailed });
-  const connectionFailure = gate === 'connect-failed' ? (
+  const gate = rootGate({ signedIn: init.signedIn, hasToken, localRoute: !!(init.localRoute || init.localPick), tokenFailed, workspaceParked: !!init.workspacePark });
+  const connectionFailure = gate === 'workspace-parked' && init.workspacePark ? (
+    <ParkedWorkspaceNotice park={init.workspacePark} labels={init.labels} onRetry={() => void mintToken()} buttonClassName="bf-btn bf-btn--primary" />
+  ) : gate === 'connect-failed' ? (
     <>
       <p>{t('app.connectFailed', "Couldn't reach BuilderForce. Check your connection and try again.")}</p>
       <button className="bf-btn bf-btn--primary" onClick={() => void mintToken()}>
@@ -192,7 +195,7 @@ function BoardWithChat({ init }: { init: InitData }) {
     </CanvasBoundary>
   ) : board.state === 'none' ? chat : (
     <div className="bf-degraded-shell">
-      <BoardAuthNotice auth={board} labels={init.labels} />
+      <BoardAuthNotice auth={board} labels={init.labels} park={init.workspacePark} />
       {chat}
     </div>
   );
@@ -246,7 +249,7 @@ function VisualizationScreen({ init, connectionFailure }: { init: InitData; conn
         />
       </HostScopeProviders>
     </CanvasBoundary>
-  ) : <BoardAuthNotice auth={board} labels={init.labels} />;
+  ) : <BoardAuthNotice auth={board} labels={init.labels} park={init.workspacePark} />;
 
   return (
     <CanvasScreenProviders init={init}>

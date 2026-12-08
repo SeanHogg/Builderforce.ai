@@ -36,10 +36,7 @@ export interface TrendChartProps {
 const M = { top: 12, right: 16, bottom: 26, left: 48 };
 
 function compact(fmt: Formatter, n: number): string {
-  const abs = Math.abs(n);
-  if (abs >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (abs >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return fmt.number(Math.round(n));
+  return Math.abs(n) >= 1_000 ? fmt.compact(n) : fmt.number(Math.round(n));
 }
 
 export function TrendChart({

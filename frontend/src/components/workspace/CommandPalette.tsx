@@ -8,13 +8,8 @@ import { destinationHref, type GatedDestination } from '@/lib/destinations/useDe
 import styles from './CommandPalette.module.css';
 import { Icon } from '@/components/ui/Icon';
 import { OPEN_COMMAND_PALETTE_EVENT } from '@/lib/commandPalette';
+import { usePlanName } from '@/lib/usePlanName';
 
-const PLAN_LABEL: Record<string, string> = { free: 'Free', pro: 'Pro', teams: 'Teams' };
-
-/** Plan names are product nouns and stay literal in every locale. */
-function planLabel(plan: string | undefined): string {
-  return PLAN_LABEL[plan ?? ''] ?? 'Pro';
-}
 
 /**
  * Search-first navigation — the door that scales.
@@ -35,6 +30,7 @@ function planLabel(plan: string | undefined): string {
 export function CommandPalette() {
   const t = useTranslations('nav');
   const tp = useTranslations('commandPalette');
+  const planName = usePlanName();
   const router = useRouter();
   const { hasTenant } = useAuth();
   const destinations = useDestinations();
@@ -157,7 +153,7 @@ export function CommandPalette() {
                       <span className={styles.rowIcon}><Icon source={destination.icon} size={18} /></span>
                       <span className={styles.rowLabel}>{destination.label}</span>
                       {locked
-                        ? <span className={styles.rowLock}>{tp('locked', { plan: planLabel(destination.requiredPlan) })}</span>
+                        ? <span className={styles.rowLock}>{tp('locked', { plan: planName(destination.requiredPlan ?? 'pro') })}</span>
                         : <span className={styles.rowPath}>{destination.href}</span>}
                     </button>
                   </div>

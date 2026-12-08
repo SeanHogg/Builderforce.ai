@@ -6,6 +6,7 @@
  * on `RunPolicy.entryPoint`.
  */
 
+import { nextRetry } from "./runRetry.js";
 import type { LoopControl, LoopDispatchResult, LoopHooks, ParsedToolCall } from "@builderforce/agent-loop";
 
 import { RUN_CANCELLED_REASON, type ModelUsage, type RunMessage, type RunState } from "./contract.js";
@@ -199,11 +200,15 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
     afterTurn: async (ctx, turn) => {
       run.turnContent = turn.content ?? "";
       run.turnNative = nativeOfTurn(turn.meta);
-      const meta = turn.meta && typeof turn.meta === "object" ? (turn.meta as { model?: string; usage?: ModelUsage; interrupted?: TurnInterruption }) : undefined;
+      const meta = turn.meta && typeof turn.meta === "object" ? (turn.meta as { model?: string; usage?: ModelUsage; interrupted?: TurnInterruption; finishReason?: string }) : undefined;
       const model = meta ? meta.model : tally.model;
       const usage = meta?.usage;
       run.facts.model = meta?.model;
       run.facts.interruption = meta?.interrupted;
+      // The ONE `run.retry` step (PRD 51): a cut-off or unparseable turn is recovered here and on the ladder for EVERY surface, so it is named
+      // once, here, never per surface (`runRetry.ts`).
+      const retry = nextRetry(run.facts, meta?.interrupted);
+      if (retry) await emit(ports.events, { kind: "run.retry", step: ctx.step, ...retry, finishReason: meta?.finishReason ?? null, model: model ?? null });
       // A3's final turn was answered: the finish it owed is spent (see `beforeTurn`). A surface-final turn owes the guards nothing.
       if (run.selection?.finalBy === "guards") hooks.guards.finalTurnDone?.(contextAt(ctx.step, ctx.stepInCall));
       tallyTurn(tally, model, usage);

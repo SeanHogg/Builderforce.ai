@@ -30,7 +30,7 @@ import { nowIso, pushTrace } from './runCells';
 import { latestUserText } from './convoText';
 import { adoptAnswerWithoutModel } from './adoptAnswer';
 import { requestRunConfirm, resolveRunConfirm } from './runControl';
-import type { BrainRunRequest } from './runTypes';
+import type { BrainRunRequest, RunKey } from './runTypes';
 
 /** What the gate hands the preamble: the run is over, or the prefetched context for its tail. */
 export interface GateRun {
@@ -86,7 +86,7 @@ function settlePending(c: RunCell, port: PrefetchPort, req: BrainRunRequest, req
  * the pending confirm every surface renders (as the PreFetch chip), answered by
  * `resolveRunConfirm`. Stop declines it there; any other abort of the run declines it here.
  */
-function confirmVia(port: PrefetchPort, runKey: number, stop: AbortSignal | undefined) {
+function confirmVia(port: PrefetchPort, runKey: RunKey, stop: AbortSignal | undefined) {
   return async (action: PrefetchAction, request: string, detail?: string): Promise<boolean> => {
     if (port.confirm) return port.confirm(action, request, detail);
     if (stop?.aborted) return false;
@@ -132,7 +132,7 @@ function routedModel(c: RunCell, req: BrainRunRequest): string | undefined {
   return req.model || c.lastServedModel || undefined;
 }
 
-export async function answerDeterministically(chatId: number, c: RunCell, req: BrainRunRequest, runId?: string, runKey: number = chatId): Promise<GateRun> {
+export async function answerDeterministically(chatId: number, c: RunCell, req: BrainRunRequest, runId?: string, runKey: RunKey = chatId): Promise<GateRun> {
   const port = req.prefetch;
   if (!port || c.abort?.signal.aborted) return NOTHING;
   const query = latestUserText(c.transcript);

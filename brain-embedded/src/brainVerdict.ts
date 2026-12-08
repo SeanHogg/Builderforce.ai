@@ -62,6 +62,7 @@ export const LARGE_LOSSY_RESULT_BYTES = 20_000;
  */
 export type LikelyCause =
   | 'run-in-progress'
+  | 'workspace-parked'
   | 'memory-answered'
   | 'provider-failure'
   | 'spec-validation-incomplete'
@@ -84,6 +85,12 @@ export type LikelyCause =
 /** Everything the decision reads — each already measured by `computeBrainDiagnostics`. */
 export interface VerdictSignals {
   running: boolean;
+  /**
+   * The workspace the person selected is parked (the host could not re-scope to it) AND the conversation
+   * ended on an error: the run was refused before reaching a model, so no model, tool or context
+   * signal below describes it. Outranks every cause but a run still in flight.
+   */
+  workspaceParked?: boolean;
   outcome?: 'stopped' | 'unanswered-question' | 'answered';
   findingKinds?: readonly RunFindingKind[];
   memoryOnlyRun: boolean;
@@ -107,6 +114,7 @@ export interface VerdictSignals {
 /** Outcomes first, then specific causes, then traced findings and the health fallback. */
 const VERDICT_RULES: ReadonlyArray<readonly [LikelyCause, (signals: VerdictSignals) => boolean]> = [
   ['run-in-progress', (s) => s.running],
+  ['workspace-parked', (s) => s.workspaceParked === true],
   ['stopped', (s) => s.outcome === 'stopped'],
   ['memory-answered', (s) => s.memoryOnlyRun],
   ['provider-failure', (s) => s.providerFailure],

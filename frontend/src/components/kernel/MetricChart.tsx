@@ -22,6 +22,7 @@ import { useTranslations } from 'next-intl';
 import type { MetricSeries } from '@/lib/kernel/kernelApi';
 import { formatCents } from '@/lib/canvasMoney';
 import { useFormat } from '@/i18n/useFormat';
+import { numberFormatFor } from '@/i18n/format';
 
 /** Series index → token. Four hues, cycled — enough to tell three or four lines
  *  apart without inventing a palette that only reads in one theme. */
@@ -48,7 +49,7 @@ function path(points: { at: string; value: number }[], w: number, h: number, pad
 }
 
 function formatValue(value: number, unit: string | null, locale: string): string {
-  const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
+  const n = numberFormatFor(locale, { maximumFractionDigits: 2 }).format(value);
   if (!unit) return n;
   if (unit === 'cents') {
     return formatCents(value, { locale });

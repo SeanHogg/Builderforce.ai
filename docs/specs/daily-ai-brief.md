@@ -1,5 +1,7 @@
 # Daily AI Brief — end-state spec (2026-12-04, revised 2026-12-05)
 
+The current application wiring in `api/src/buildDailyBrief.ts` provides lazy, leased and manual execution. The dated launch observations below describe the original rollout. A published issue requires live evidence.
+
 ## Revision 2026-12-05: no LLM, deterministic + classical ML, lazy staged pipeline, free tier
 
 **Live state on 2026-12-05.** The first code was deployed and migration 1375 has run, but `/api/ai-brief/issues` returned `[]`: no issue had ever been published. That first design ran everything in one 09:00 UTC cron invocation and depended on a free-pool LLM for assessment and composition.

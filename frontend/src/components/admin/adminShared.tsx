@@ -61,6 +61,8 @@ export function useAdminFormat(): AdminFormatters {
 export function useAdminData<T>(
   fetcher: () => Promise<T>,
   deps: React.DependencyList = [],
+  /** How a rejection becomes the shown message; pass `useErrorText()` for the translated copy. */
+  toMessage: (e: unknown) => string = errText,
 ): {
   data: T | null;
   loading: boolean;
@@ -79,6 +81,8 @@ export function useAdminData<T>(
   // re-runs only when the caller's `deps` change or `reload()` bumps the nonce.
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
+  const toMessageRef = useRef(toMessage);
+  toMessageRef.current = toMessage;
 
   /** Stable manual-refresh trigger (call after a mutation). */
   const reload = useCallback(() => setNonce((n) => n + 1), []);
@@ -89,7 +93,7 @@ export function useAdminData<T>(
     setError('');
     fetcherRef.current()
       .then((d) => { if (!cancelled) setData(d); })
-      .catch((e) => { if (!cancelled) setError(errText(e)); })
+      .catch((e) => { if (!cancelled) setError(toMessageRef.current(e)); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
     // `deps` is the caller's parameterization; `nonce` is the manual-refresh bump.

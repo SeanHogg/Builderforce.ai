@@ -86,6 +86,33 @@ export interface WorldState {
   feed: WorkforceEvent[];
   /** The last event folded in. */
   seq: number;
+  /** When the last event applied for each agent happened: an older event for the same agent is stale. */
+  agentTs: Record<string, number>;
+}
+
+/**
+ * Which stream a store belongs to. An event that names another workforce or session is somebody else's (another tenant's
+ * run, an earlier session) and changes nothing. The in-page workforce's own events carry no ids and are trusted;
+ * `strict` (a remote stream) additionally drops an event that names none.
+ */
+export interface WorldScope {
+  workforceId?: string;
+  sessionId?: string;
+  strict?: boolean;
+}
+
+/** The optional ids a remote relay stamps on an event. */
+type ScopedEvent = WorkforceEvent & { workforceId?: string; sessionId?: string };
+
+/** Whether the event belongs to the scope's workforce and session. */
+export function inScope(event: WorkforceEvent, scope: WorldScope | undefined): boolean {
+  if (!scope) return true;
+  const { workforceId, sessionId } = event as ScopedEvent;
+  for (const [wanted, got] of [[scope.workforceId, workforceId], [scope.sessionId, sessionId]] as const) {
+    if (wanted === undefined) continue;
+    if (got === undefined ? scope.strict === true : got !== wanted) return false;
+  }
+  return true;
 }
 
 /** How much history the state keeps for its lists. */
@@ -133,6 +160,7 @@ export function initialWorld(org?: Pick<WorkforceOrg, "name" | "autonomy" | "age
     fixture: false,
     feed: [],
     seq: 0,
+    agentTs: {},
   };
 }
 
@@ -147,10 +175,21 @@ function withSource(state: WorldState, id: string, change: (source: WorldSource)
   return { ...state, sources: sources.map((source) => (source.id === id ? change(source) : source)) };
 }
 
-/** Fold one event in. Events at or before `state.seq` (a replay overlapping a live stream) change nothing. */
-export function reduceWorld(previous: WorldState, event: WorkforceEvent): WorldState {
+/**
+ * Fold one event in. Change nothing for: an event at or before `state.seq` (a replay overlapping a live stream), an event
+ * outside the `scope` (another workforce or session), and an event older than the last one applied for the same agent.
+ */
+export function reduceWorld(previous: WorldState, event: WorkforceEvent, scope?: WorldScope): WorldState {
   if (event.seq <= previous.seq) return previous;
-  let state: WorldState = { ...previous, seq: event.seq, ...(FEED_TYPES.has(event.type) ? { feed: tail([...previous.feed, event], WORLD_LIMITS.feed) } : {}) };
+  if (!inScope(event, scope)) return previous;
+  const agentId = "agentId" in event && typeof event.agentId === "string" ? event.agentId : undefined;
+  if (agentId !== undefined && event.ts < (previous.agentTs[agentId] ?? Number.NEGATIVE_INFINITY)) return previous;
+  let state: WorldState = {
+    ...previous,
+    seq: event.seq,
+    ...(agentId !== undefined ? { agentTs: { ...previous.agentTs, [agentId]: event.ts } } : {}),
+    ...(FEED_TYPES.has(event.type) ? { feed: tail([...previous.feed, event], WORLD_LIMITS.feed) } : {}),
+  };
   switch (event.type) {
     case "workforce.started":
       return { ...state, name: event.name, autonomy: event.autonomy, running: true };
@@ -226,11 +265,11 @@ export interface WorldEventSource {
 }
 
 /** The state, kept current with a source: its history first, then every new event. */
-export function createWorldStore(source: WorldEventSource, org?: Parameters<typeof initialWorld>[0]) {
-  let state = source.history().reduce(reduceWorld, initialWorld(org));
+export function createWorldStore(source: WorldEventSource, org?: Parameters<typeof initialWorld>[0], scope?: WorldScope) {
+  let state = source.history().reduce((world, event) => reduceWorld(world, event, scope), initialWorld(org));
   const listeners = new Set<(state: WorldState) => void>();
   const off = source.subscribe((event) => {
-    const next = reduceWorld(state, event);
+    const next = reduceWorld(state, event, scope);
     if (next === state) return;
     state = next;
     for (const listener of [...listeners]) listener(state);

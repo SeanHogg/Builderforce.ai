@@ -77,7 +77,7 @@ export function BrainErrorBanner({
       // (Local only, or no cloud route), or Specific model with nothing picked.
       {...remedies}
       labels={{
-        upgrade: t('upgrade'),
+        upgrade: tCommon('upgrade'),
         ...(plan ? { upgradeToPlan: t('upgradeToPlan', { plan }) } : {}),
         addCard: t('addCard'),
         signIn: t('signIn'),

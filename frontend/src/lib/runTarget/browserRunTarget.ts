@@ -270,6 +270,8 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
           relay: hostRelay,
           // The environment's state policy: `checkpoints: durable` keeps the workforce across reloads.
           durable: checkpoints,
+          // AVR-16: the agents wait for a person to accept what they ask for (the world's review panel).
+          awaitGrantAcceptance: true,
           environmentPort: (agent) => createEnvironmentToolPort({ fs: runtime.fs, runtime, app: application, shield }, { id: agent.id, tools: agent.tools }),
           readText: (path) => runtime.fs.readText(path),
           blocked: (detail) => shield.report('agent.tool_not_allowed', undefined, { applicationId: application.applicationId, ...detail }),

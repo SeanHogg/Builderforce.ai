@@ -23,7 +23,7 @@ import { reportCaughtError } from '../../application/observability/caughtErrorRe
  * THEIR OWN account — it is never resold or shared across workspaces, which is
  * why the pending PKCE record is scoped by tenant as well as by `state`.
  */
-import type { Context, Hono } from 'hono';
+import type { Hono } from 'hono';
 import type { HonoEnv } from '../../env';
 import {
   parsePastedAuthorizationCode,
@@ -48,24 +48,10 @@ import {
 } from '../../application/llm/tenantProviderKeyService';
 import { clearProviderAuthAlert } from '../../application/llm/providerAuthAlerts';
 import { parseOptionalBody, z } from './requestBody';
+import { accessOrRefusal } from './llm/access';
 
 /** Both optional: `state` may ride inside the paste, and a device grant has no paste. */
 const CompleteConnectBody = z.object({ code: z.string().nullish(), state: z.string().nullish() });
-
-/**
- * The caller's authentication, as the NARROWEST shape this flow needs: who is
- * connecting, and how to answer when they may not.
- *
- * Taken as a parameter rather than imported from `llmRoutes` on purpose — that
- * module imports this one to mount the routes, and depending back on it would
- * both close an import cycle and couple a self-contained flow to a 3,000-line
- * router. Only the two fields used here are named, so the real `TenantAccess`
- * satisfies it structurally with no changes.
- */
-export interface SubscriptionOAuthGate {
-  requireTenantAccess(c: Context<HonoEnv>): Promise<{ tenantId: number; userId: string | null }>;
-  respondToAccessError(c: Context<HonoEnv>, err: unknown): Response;
-}
 
 /** The PKCE material held server-side between `start` and `complete`. */
 interface PendingConnect {
@@ -251,14 +237,14 @@ function exchangeFailureResponse(error: unknown, provider: LlmProvider) {
  * provider in the registry, onto the router that already owns
  * `/provider-keys/*`.
  */
-export function mountSubscriptionOAuthRoutes(router: Hono<HonoEnv>, gate: SubscriptionOAuthGate): void {
+export function mountSubscriptionOAuthRoutes(router: Hono<HonoEnv>): void {
   for (const adapter of SUBSCRIPTION_OAUTH_PROVIDERS) {
     // Begin: mint PKCE + state, stash the verifier server-side, hand the browser
     // the authorize URL. The verifier never leaves the server — only the S256
     // challenge travels in the URL.
     router.post(`/provider-keys/${adapter.provider}/oauth/start`, async (c) => {
-      let access: { tenantId: number; userId: string | null };
-      try { access = await gate.requireTenantAccess(c); } catch (err) { return gate.respondToAccessError(c, err); }
+      const access = await accessOrRefusal(c);
+      if (access instanceof Response) return access;
       const kv = (c.env as { AUTH_CACHE_KV?: KVNamespace }).AUTH_CACHE_KV;
       if (!kv) return c.json({ error: 'OAuth connect unavailable (AUTH_CACHE_KV unbound)', code: 'oauth_unconfigured' }, 503);
 
@@ -305,8 +291,8 @@ export function mountSubscriptionOAuthRoutes(router: Hono<HonoEnv>, gate: Subscr
     // Finish: recover the verifier by `state` (which is also the CSRF check),
     // exchange the code, store the tokens encrypted.
     router.post(`/provider-keys/${adapter.provider}/oauth/complete`, async (c) => {
-      let access: { tenantId: number; userId: string | null };
-      try { access = await gate.requireTenantAccess(c); } catch (err) { return gate.respondToAccessError(c, err); }
+      const access = await accessOrRefusal(c);
+      if (access instanceof Response) return access;
       const kv = (c.env as { AUTH_CACHE_KV?: KVNamespace }).AUTH_CACHE_KV;
       if (!kv) return c.json({ error: 'OAuth connect unavailable (AUTH_CACHE_KV unbound)', code: 'oauth_unconfigured' }, 503);
 

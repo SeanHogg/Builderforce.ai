@@ -10,7 +10,7 @@
 
 import { Hono } from 'hono';
 import type { HonoEnv } from '../../env';
-import { requireTenantAccess, respondToAccessError } from './llmRoutes';
+import { accessOrRefusal, type TenantAccess } from './llm/access';
 import { semanticInvalidate, semanticLookup, semanticStore } from '../../application/llm/semanticCache';
 import { cacheScopeKey, principalScope } from '../../application/llm/cacheScope';
 import { parseOptionalBody, z } from './requestBody';
@@ -33,7 +33,7 @@ function sanitizeNamespace(ns: unknown): string {
  * segment is THE one every answer cache uses (`cacheScope`), so this route, the
  * gateway's own semantic step and the Q&A cache cannot disagree about who may read.
  */
-function accessNamespace(access: Awaited<ReturnType<typeof requireTenantAccess>>, requested: unknown): string {
+function accessNamespace(access: TenantAccess, requested: unknown): string {
   const principal = principalScope({
     userId: access.userId ?? null,
     agentHostId: access.agentHostId ?? null,
@@ -48,12 +48,8 @@ export function createSemanticCacheRoutes(): Hono<HonoEnv> {
 
   // POST /v1/semantic-cache/lookup → { hit?: { response, score } }
   router.post('/lookup', async (c) => {
-    let access;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
 
     const body = await parseOptionalBody(c, LookupBody);
 
@@ -70,12 +66,8 @@ export function createSemanticCacheRoutes(): Hono<HonoEnv> {
 
   // POST /v1/semantic-cache/store → { ok: true }
   router.post('/store', async (c) => {
-    let access;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
 
     const body = await parseOptionalBody(c, StoreBody);
 
@@ -94,9 +86,8 @@ export function createSemanticCacheRoutes(): Hono<HonoEnv> {
 
   // DELETE /v1/semantic-cache?namespace= — explicit partition invalidation.
   router.delete('/', async (c) => {
-    let access;
-    try { access = await requireTenantAccess(c); }
-    catch (err) { return respondToAccessError(c, err); }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     await semanticInvalidate(c.env, access.tenantId, accessNamespace(access, c.req.query('namespace')));
     return c.json({ ok: true });
   });

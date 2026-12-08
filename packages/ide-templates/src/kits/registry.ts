@@ -64,11 +64,20 @@ export function listKitOptions(): KitOptions {
   return { frontends: optionsOf('frontend'), backends: optionsOf('backend'), extras: optionsOf('extra'), namedKits: NAMED_KITS };
 }
 
+/** The extras that compose alone as a kit (agent teams), in registry order. */
+export function listAgentTeamParts(): KitPartOption[] {
+  return PARTS.filter((part) => part.kind === 'extra' && part.standalone).map((part) => ({
+    id: part.id, label: part.label, aliases: part.aliases ?? [],
+  }));
+}
+
 /** One entry of the starter-kit list; `formFactor` is its frontend's. */
 export interface StarterKitEntry {
   value: string;
   label: string;
   formFactor?: KitFormFactor;
+  /** Present only on standalone agent kits. */
+  category?: 'agents';
 }
 
 /** One list for interactive pickers and command completion. */
@@ -84,5 +93,7 @@ export function listStarterKits(): StarterKitEntry[] {
     }
   }
   for (const frontend of frontends) add(shortName(frontend), frontend.label, frontend);
-  return [...new Set([...NAMED_KITS, ...byId.keys()])].map((value) => byId.get(value) ?? { value, label: value });
+  const agentKits: StarterKitEntry[] = listAgentTeamParts().map((part) => ({ value: part.id, label: part.label, category: 'agents' }));
+  const kits = [...new Set([...NAMED_KITS, ...byId.keys()])].map((value) => byId.get(value) ?? { value, label: value });
+  return [...agentKits, ...kits];
 }

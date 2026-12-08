@@ -334,15 +334,10 @@ import { createReplayMethodSeedRoutes } from './presentation/routes/replayMethod
 import { createWebSearchRoutes } from './presentation/routes/webSearchRoutes';
 
 import { API_VERSION, deployedCommit } from './version';
-import {
-  OPENAPI_VERSION,
-  OPENAPI_TITLE,
-  OPENAPI_DESCRIPTION,
-} from './openapi/schema';
+import { buildOpenApiDocument } from './openapi/apiDocument';
 import { createIncidentRoutes } from './presentation/routes/incidentRoutes';
 import { createMonitoringRoutes } from './presentation/routes/monitoringRoutes';
 import { createMonitorWebhookRoutes } from './presentation/routes/monitorWebhookRoutes';
-import { handleInboundEmail } from './application/workflow/inboundEmail';
 // ── Insights-everywhere + enterprise-lens extensions (integration batch) ──
 import { createCatalogAnalyticsRoutes } from './presentation/routes/catalogAnalyticsRoutes';
 import { createFactsRoutes } from './presentation/routes/factsRoutes';
@@ -358,19 +353,18 @@ import { createEmpMetricsRoutes } from './presentation/routes/empMetricsRoutes';
 import { createForecastRoutes } from './presentation/routes/forecastRoutes';
 
 // Middleware
-import { addCorsToResponse, corsMiddleware, EXPOSED_HEADERS, ALLOWED_REQUEST_HEADERS, ALLOWED_METHODS, resolveAllowedOrigin, reportRefusedOrigin } from './presentation/middleware/cors';
+import { addCorsToResponse, corsMiddleware } from './presentation/middleware/cors';
 import { errorHandler }   from './presentation/middleware/errorHandler';
-import { errorResponseBody } from './presentation/middleware/errorResponse';
-import { isDatabaseUnavailable } from './application/shared/databaseAvailability';
+import { fatalFetchResponse, handleEmailMessage, preflightResponse } from './presentation/workerEntry';
 import { cachedApp } from './presentation/appCache';
 import { rateLimitMiddleware } from './presentation/middleware/rateLimitMiddleware';
+import { mountGatewayRateLimit } from './presentation/middleware/gatewayRateLimit';
 import { emulationMiddleware } from './presentation/middleware/emulationMiddleware';
 import { mountStorageCapGuard } from './presentation/middleware/storageCapGuard';
 import { bindAutoWindow } from './application/credits/autoWindowPort';
 import { tenantWindowAutoPort } from './application/ratelimit/tenantWindows';
 import {
   reportCaughtError,
-  reportUnhandledError,
   configureCaughtErrorReporter,
 } from './application/observability/caughtErrorReporter';
 import { runInRequestScope } from './application/shared/requestScope';
@@ -587,8 +581,7 @@ export function buildApp(env: Env): Hono<HonoEnv> {
   // (app.route('/llm'|'/v1', …) below) so every gateway path is throttled. The
   // middleware resolves the tenant from the machine-key/JWT bearer and falls
   // through for anonymous callers, so intentionally-public paths stay unlimited.
-  app.use('/llm/*', rateLimitMiddleware as Parameters<typeof app.use>[1]);
-  app.use('/v1/*',  rateLimitMiddleware as Parameters<typeof app.use>[1]);
+  mountGatewayRateLimit(app);
   // The remote MCP server runs the same billable tools as /v1/mcp/call, and is
   // reachable by any third-party MCP client, so it takes the same limit.
   app.use('/mcp',   rateLimitMiddleware as Parameters<typeof app.use>[1]);
@@ -613,65 +606,7 @@ export function buildApp(env: Env): Hono<HonoEnv> {
   app.get('/health', (c) => c.json({ status: 'ok', worker: 'api.builderforce.ai', version: API_VERSION, commit: deployedCommit(c.env) }));
 
   // OpenAPI 3.1 document — BuilderForce Agents-facing endpoints (P4-4)
-  app.get('/api/openapi.json', (c) => {
-    const doc = {
-      openapi: OPENAPI_VERSION,
-      info: { title: OPENAPI_TITLE, description: OPENAPI_DESCRIPTION, version: API_VERSION },
-      servers: [
-        { url: 'https://builderforce.ai/gateway', description: 'Production (primary domain — one whitelisted host for all traffic; prefer this)' },
-        { url: 'https://api.builderforce.ai', description: 'Production (direct API subdomain)' },
-      ],
-      paths: {
-        '/api/agent-registrations': {
-          get: { summary: 'List canonical agent registrations', operationId: 'listAgentRegistrations', tags: ['Agents'] },
-          post: { summary: 'Register an agent runtime', operationId: 'registerAgent', tags: ['Agents'] },
-        },
-        '/api/agent-registrations/frameworks': {
-          get: { summary: 'List supported frameworks and protocols', operationId: 'listAgentFrameworks', tags: ['Agents'] },
-        },
-        '/api/agent-registrations/{id}/capabilities': {
-          post: { summary: 'Report discovered agent capabilities and health', operationId: 'reportAgentCapabilities', tags: ['Agents'] },
-        },
-        '/api/agent-hosts': {
-          post: { summary: 'Register a BuilderForce Agents instance', operationId: 'registerAgentHost', tags: ['AgentHosts'] },
-        },
-        '/api/agent-hosts/{id}/heartbeat': {
-          patch: { summary: 'Send heartbeat', operationId: 'heartbeat', tags: ['AgentHosts'] },
-        },
-        '/api/agent-hosts/{id}/forward': {
-          post: { summary: 'Forward a remote task to a agentHost', operationId: 'forwardTask', tags: ['AgentHosts'] },
-        },
-        '/api/agent-hosts/{id}/context-bundle': {
-          get: { summary: 'Get last-synced .builderforce/ context bundle', operationId: 'getContextBundle', tags: ['AgentHosts'] },
-        },
-        '/api/agent-hosts/fleet': {
-          get: { summary: 'List online agentHosts in the fleet', operationId: 'getFleet', tags: ['AgentHosts'] },
-        },
-        '/api/telemetry/spans': {
-          post: { summary: 'Ingest telemetry spans', operationId: 'ingestSpans', tags: ['Telemetry'] },
-          get:  { summary: 'Query telemetry spans', operationId: 'querySpans', tags: ['Telemetry'] },
-        },
-        '/api/workflows': {
-          post: { summary: 'Register a workflow', operationId: 'registerWorkflow', tags: ['Workflows'] },
-          get:  { summary: 'List workflows', operationId: 'listWorkflows', tags: ['Workflows'] },
-        },
-        '/api/workflows/{id}/graph': {
-          get: { summary: 'Get workflow dependency graph', operationId: 'getWorkflowGraph', tags: ['Workflows'] },
-        },
-        '/api/teams/memory': {
-          post: { summary: 'Store a team memory entry', operationId: 'postTeamMemory', tags: ['Teams'] },
-          get:  { summary: 'Get recent team memory entries', operationId: 'getTeamMemory', tags: ['Teams'] },
-        },
-        '/api/import/kinds': {
-          get: { summary: 'List importable record kinds and their columns', operationId: 'listImportKinds', tags: ['Import'] },
-        },
-        '/api/import/{kind}': {
-          post: { summary: 'Import rows into a record kind (dryRun validates only)', operationId: 'importRows', tags: ['Import'] },
-        },
-      },
-    };
-    return c.json(doc);
-  });
+  app.get('/api/openapi.json', (c) => c.json(buildOpenApiDocument(API_VERSION)));
 
   // builderforceLLM — OpenAI-compatible multi-vendor LLM proxy (tenant or agentHost API key auth)
   // Video generation + server movie render — async media jobs (see videoRoutes.ts).
@@ -1389,15 +1324,6 @@ export function buildApp(env: Env): Hono<HonoEnv> {
 // Worker export
 // ---------------------------------------------------------------------------
 
-/** Minimal shape of a Cloudflare Email Routing message — typed locally so the
- *  build doesn't require the email-message types to be installed. */
-interface ForwardableEmailLike {
-  readonly from: string;
-  readonly to: string;
-  readonly headers?: { get?: (name: string) => string | null };
-  readonly raw?: unknown;
-}
-
 /**
  * Same-origin gateway prefix. Requests that arrive via `builderforce.ai/gateway/*`
  * (a Cloudflare route pointing the primary apex at this worker — see wrangler.toml)
@@ -1409,133 +1335,19 @@ interface ForwardableEmailLike {
 export { GATEWAY_PATH_PREFIX, stripGatewayPrefix } from './presentation/gatewayPrefix';
 
 export default {
-  /**
-   * Cloudflare Email Routing handler — receives inbound mail for addressed
-   * `inbound-email` workflow triggers (local-part = trigger token). Requires the
-   * Email Routing binding to be provisioned (see Gap Register). Typed loosely so
-   * the build doesn't depend on the email-types being present.
-  */
-  async email(message: ForwardableEmailLike, env: Env, ctx: ExecutionContext): Promise<void> {
-    return runInRequestScope({
-      env,
-      method: 'EMAIL',
-      path: `email:${message.to}`,
-      waitUntil: (task) => ctx.waitUntil(task),
-    }, async () => {
-      ctx.waitUntil((async () => {
-        let text = '';
-        try {
-          if (message.raw) text = await new Response(message.raw as ReadableStream).text();
-        } catch (error) { /* best-effort body read */ 
-          reportCaughtError(error, { source: "index.ts", operation: "email" });
-        }
-        const result = await handleInboundEmail(env, {
-          to: message.to,
-          from: message.from,
-          subject: message.headers?.get?.('subject') ?? undefined,
-          text,
-        });
-        if (!result.ok) console.warn('[email:wf-trigger] not dispatched:', result.error);
-      })().catch((error) => reportCaughtError(error, {
-        source: 'index.ts',
-        operation: 'email workflow trigger',
-      })));
-    });
-  },
+  /** Inbound mail for addressed `inbound-email` workflow triggers (see `presentation/workerEntry.ts`). */
+  email: handleEmailMessage,
   async fetch(rawRequest: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     // Normalize the same-origin gateway path (builderforce.ai/gateway/*) → the bare
     // API surface before anything else looks at the request. No-op for direct
     // api.builderforce.ai traffic.
     const request = stripGatewayPrefix(rawRequest);
-    // Handle OPTIONS without building the app so we never require NEON_DATABASE_URL for preflight.
-    if (request.method === 'OPTIONS') {
-      const origin = request.headers.get('Origin');
-      // The SAME decision corsMiddleware makes on the real response — a preflight
-      // that answered `*` to an origin the response then refuses is what turns a
-      // config mismatch into "No 'Access-Control-Allow-Origin' header is present"
-      // on every endpoint. A refusal is a 403 here exactly as it is there.
-      const allow = resolveAllowedOrigin(origin, env.CORS_ORIGINS, new URL(request.url).pathname);
-      if (allow === null) {
-        reportRefusedOrigin({
-          origin,
-          pathname: new URL(request.url).pathname,
-          corsOrigins: env.CORS_ORIGINS,
-          // This runs before the app, so there is no ambient request context to
-          // deliver through — hand it one, or the report never leaves the console.
-          runtime: { env, method: 'OPTIONS', path: new URL(request.url).pathname, waitUntil: (task) => ctx.waitUntil(task) },
-        });
-        return new Response(null, { status: 403 });
-      }
-      return new Response(null, {
-        status: 204,
-        headers: {
-          'Access-Control-Allow-Origin': allow,
-          'Access-Control-Allow-Methods': ALLOWED_METHODS,
-          // SDK-emitted custom headers must be in this list or the browser
-          // will block the preflight: `Idempotency-Key` (cron retries),
-          // `X-Emulation-Token` (admin emulation flow), `X-AgentHost-Signature`
-          // (agentHost-relay HMAC).
-          'Access-Control-Allow-Headers': ALLOWED_REQUEST_HEADERS,
-          // Shared list — the middleware sets the SAME value on the actual
-          // response, which is the placement browsers actually honour.
-          'Access-Control-Expose-Headers': EXPOSED_HEADERS,
-          'Access-Control-Max-Age': '86400',
-          Vary: 'Origin',
-        },
-      });
-    }
-    // Guard the composition root + top-level dispatch. buildApp() (DB/client
-    // construction, service wiring) and any throw that escapes Hono would
-    // otherwise bubble to the Workers runtime as a bare Error 1101 page WITH NO
-    // CORS HEADERS — which browsers surface as a misleading "No
-    // Access-Control-Allow-Origin header is present" / net::ERR_FAILED on EVERY
-    // endpoint at once, hiding the real 500. Return a CORS'd JSON 500 instead so
-    // the browser can read the actual failure and the login page shows a real error.
+    if (request.method === 'OPTIONS') return preflightResponse(request, env, ctx);
+    // A throw that escapes the composition root or Hono is answered as a CORS'd JSON 500, never a bare 1101.
     try {
       return await resolveApp(env).fetch(request, env, ctx);
     } catch (err) {
-      // Deliberately NOT awaited. The durable sink is a Postgres write, and the
-      // failure this handler exists for is frequently Postgres itself being
-      // unreachable or slow under cold-start pressure — so awaiting it here spent
-      // the isolate's remaining CPU/time budget on a report instead of on the
-      // response, and a budget overrun is killed by the runtime as a HEADERLESS
-      // 1102, which is the exact "CORS error on every endpoint" this guard was
-      // added to prevent. waitUntil keeps the report durable without letting it
-      // stand between the browser and a readable error.
-      // A database outage is answered (503 database_unavailable, through the SAME
-      // `errorResponseBody` the app's errorHandler uses); the reporter itself skips it.
-      const outage = isDatabaseUnavailable(err);
-      const report = reportUnhandledError(err, {
-        source: 'index.ts',
-        operation: 'top-level fetch',
-      }, {
-        env,
-        method: request.method,
-        path: new URL(request.url).pathname,
-      });
-      try {
-        ctx.waitUntil(report);
-      } catch {
-        // No executionCtx (some test harnesses). The report is already
-        // best-effort internally; never let scheduling it fail the response.
-        void report;
-      }
-      const origin = request.headers.get('Origin');
-      const allow = resolveAllowedOrigin(origin, env.CORS_ORIGINS, new URL(request.url).pathname);
-      const message = err instanceof Error ? err.message : String(err);
-      const answer = outage ? errorResponseBody(err) : { status: 500, body: { error: message } };
-      return new Response(JSON.stringify(answer.body), {
-        status: answer.status,
-        headers: {
-          'Content-Type': 'application/json',
-          // Only for an origin the app itself would answer. A refused origin gets
-          // the same (headerless) treatment it gets from every other response —
-          // the error path is not a hole in the allow-list.
-          ...(allow ? { 'Access-Control-Allow-Origin': allow } : {}),
-          'Access-Control-Expose-Headers': 'x-request-id',
-          Vary: 'Origin',
-        },
-      });
+      return fatalFetchResponse(err, request, env, ctx);
     }
   },
 } satisfies ExportedHandler<Env>;

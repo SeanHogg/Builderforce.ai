@@ -1,10 +1,10 @@
 /**
  * Superadmin mint-on-behalf client for tenant API keys (bfk_*).
- * Copied `adminRequest` (not exported from adminApi) so this module does not
- * import adminApi.ts — that would be a cycle.
+ * Builds on `adminHttp` (never `adminApi`, which spreads this module — a cycle).
  */
 
 import { adminRequest } from './apiClient';
+import { adminQuery, adminSend } from './adminHttp';
 
 export interface AdminTenantApiKeyUsageRow {
   id: number;
@@ -55,10 +55,7 @@ export const adminTenantKeysApi = {
   },
 
   async mintTenantApiKey(tenantId: number, input: { name: string; allowedOrigins?: string[] | null }): Promise<AdminMintedTenantApiKey> {
-    return adminRequest<AdminMintedTenantApiKey>(`/api/admin/tenants/${tenantId}/api-keys`, {
-      method: 'POST',
-      body: JSON.stringify(input),
-    });
+    return adminSend<AdminMintedTenantApiKey>('POST', `/api/admin/tenants/${tenantId}/api-keys`, input);
   },
 
   async updateTenantApiKey(
@@ -66,15 +63,12 @@ export const adminTenantKeysApi = {
     keyId: string,
     patch: { name?: string; allowedOrigins?: string[] | null },
   ): Promise<AdminTenantApiKey> {
-    const res = await adminRequest<{ key: AdminTenantApiKey }>(`/api/admin/tenants/${tenantId}/api-keys/${keyId}`, {
-      method: 'PATCH',
-      body: JSON.stringify(patch),
-    });
+    const res = await adminSend<{ key: AdminTenantApiKey }>('PATCH', `/api/admin/tenants/${tenantId}/api-keys/${keyId}`, patch);
     return res.key;
   },
 
   async revokeTenantApiKey(tenantId: number, keyId: string): Promise<void> {
-    await adminRequest(`/api/admin/tenants/${tenantId}/api-keys/${keyId}`, { method: 'DELETE' });
+    await adminSend('DELETE', `/api/admin/tenants/${tenantId}/api-keys/${keyId}`);
   },
 
   async tenantApiKeyUsage(
@@ -82,13 +76,6 @@ export const adminTenantKeysApi = {
     keyId: string,
     params?: { days?: number; page?: number; limit?: number },
   ): Promise<AdminTenantApiKeyUsageResult> {
-    const q = new URLSearchParams();
-    if (params?.days  != null) q.set('days',  String(params.days));
-    if (params?.page  != null) q.set('page',  String(params.page));
-    if (params?.limit != null) q.set('limit', String(params.limit));
-    const suffix = q.toString();
-    return adminRequest<AdminTenantApiKeyUsageResult>(
-      `/api/admin/tenants/${tenantId}/api-keys/${keyId}/usage${suffix ? `?${suffix}` : ''}`,
-    );
+    return adminRequest<AdminTenantApiKeyUsageResult>(`/api/admin/tenants/${tenantId}/api-keys/${keyId}/usage${adminQuery(params, ['days', 'page', 'limit'])}`);
   },
 };

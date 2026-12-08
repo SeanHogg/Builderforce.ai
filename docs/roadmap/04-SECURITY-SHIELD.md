@@ -37,7 +37,7 @@ Native scanners need a WASM port or an external trusted scanning service. None i
 id: SEC-01
 program: security-shield
 priority: P0
-status: planned
+status: in-progress
 arc: run
 source: PRD-31-W10
 dependencies: []
@@ -45,7 +45,7 @@ objective: Complete PRD 31 W10.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - CI acceptance results
+  - Runtime Shield events, incidents and HTTP routes are implemented in api/src/application/security and presentation/routes/runtimeShieldRoutes.ts. The complete W10 acceptance remains open.
 blocker: null
 ```
 
@@ -55,7 +55,7 @@ blocker: null
 id: SEC-02
 program: security-shield
 priority: P0
-status: planned
+status: in-progress
 arc: run
 source: PRD-31-W10
 dependencies:
@@ -64,7 +64,7 @@ objective: Correct application identity and origin isolation.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - CI acceptance results
+  - Preview identity has implementation and tests in api/src/application/runtime/previewOriginKey.ts and previewIngress.test.ts. Deployed origin isolation is still awaiting the SEC-03 verification.
 blocker: null
 ```
 
@@ -193,7 +193,7 @@ blocker: null
 id: SEC-09
 program: security-shield
 priority: P0
-status: planned
+status: in-progress
 arc: run
 source: PRD-31-W10
 dependencies: []
@@ -201,7 +201,7 @@ objective: Tenant and workspace isolation.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - CI acceptance results
+  - The tenant query boundary has tests in api/src/infrastructure/database/tenantScope.test.ts. Whole-runtime workspace isolation requires separate evidence.
 blocker: null
 ```
 

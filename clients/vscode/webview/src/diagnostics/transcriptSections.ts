@@ -18,6 +18,7 @@ import {
   formatChatDiagnosticsReportJson,
   midRunNotice,
   formatSubagentDiagnostics,
+  isWorkspaceParkedRun,
   truncateMiddle,
 } from '@seanhogg/builderforce-brain-embedded';
 import type { BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
@@ -62,10 +63,12 @@ export function buildHeadLines(input: TranscriptInput, events: BrainTraceEvent[]
   // shared builder the web triage report uses, so both copy surfaces agree. The
   // MESSAGES go in too: the "narrated a tool call, made none" verdict is only
   // reachable by reading the turns against the trace.
-  if (events.length) {
+  // A run refused by a parked workspace has NO trace, yet its verdict is the whole answer: the block is still drawn.
+  const workspaceParked = isWorkspaceParkedRun(input.diagnostics, input.error);
+  if (events.length || workspaceParked) {
     lines.push(
       ...formatBrainDiagnostics(
-        computeBrainDiagnostics(events, input.model, input.messages, { running: input.running }),
+        computeBrainDiagnostics(events, input.model, input.messages, { running: input.running, workspaceParked }),
       ),
       '',
     );

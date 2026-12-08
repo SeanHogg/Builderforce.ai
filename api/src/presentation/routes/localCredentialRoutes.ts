@@ -19,22 +19,17 @@
  * a personal credential — those callers already reach the provider through the relay,
  * where the token never leaves the request.
  */
-import type { Context, Hono } from 'hono';
+import type { Hono } from 'hono';
 import type { HonoEnv } from '../../env';
 import { isSupportedProvider } from '../../application/llm/tenantProviderKeyService';
 import { issueLocalCredential, supportsLocalCredential } from '../../application/llm/localCredential';
 import { parseOptionalBody, z } from './requestBody';
+import { accessOrRefusal } from './llm/access';
 
-/** The narrow auth shape this module needs — `TenantAccess` satisfies it structurally. */
-export interface LocalCredentialGate {
-  requireTenantAccess(c: Context<HonoEnv>): Promise<{ tenantId: number; userId: string | null }>;
-  respondToAccessError(c: Context<HonoEnv>, err: unknown): Response;
-}
-
-export function mountLocalCredentialRoutes(router: Hono<HonoEnv>, gate: LocalCredentialGate): void {
+export function mountLocalCredentialRoutes(router: Hono<HonoEnv>): void {
   router.post('/provider-keys/:provider/local-credential', async (c) => {
-    let access: { tenantId: number; userId: string | null };
-    try { access = await gate.requireTenantAccess(c); } catch (err) { return gate.respondToAccessError(c, err); }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     c.header('Cache-Control', 'no-store');
     if (!access.userId) {
       return c.json({ error: 'A local credential is issued to a signed-in member only.', code: 'member_required' }, 403);

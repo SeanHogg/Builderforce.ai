@@ -10,6 +10,7 @@ import * as vscode from "vscode";
 import type { LocalFirstStore } from "@builderforce/local-first";
 import { DEFAULT_BENCH_THRESHOLD, sprtSignTest, type DynamicCheckScheduler, type RunDelta } from "@builderforce/run-delta";
 import { dynamicCheckOutcomes } from "@builderforce/run-delta/predict";
+import { excludeGlob } from "../shared/ignoredCacheDir";
 import { emitProductEvent } from "../telemetry/productEvents";
 import { computeInWorker } from "./deltaWorkerHost";
 import { RUN_DELTA_BUDGET_MS } from "./finalizeRunDelta";
@@ -22,7 +23,7 @@ export const DYNAMIC_TIER_SETTING = "runDelta.dynamicTier";
 export const CHECK_SCHEDULER_SETTING = "runDelta.predict.checkScheduler";
 
 const BENCH_GLOB = "**/*.bench.{ts,mts,cts,tsx,js,mjs,cjs,jsx}";
-const BENCH_EXCLUDE = "**/{node_modules,.git,.builderforce,dist,out,build,coverage}/**";
+const BENCH_EXCLUDE = excludeGlob("dist", "out", "build", "coverage");
 /** Bench files read at most (each is one vitest bench file; the runner reads every benchmark in each). */
 const MAX_BENCH_FILES = 200;
 

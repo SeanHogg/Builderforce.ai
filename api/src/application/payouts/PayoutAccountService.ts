@@ -28,11 +28,16 @@
  * to keep in sync.
  */
 
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { connectionCredentialConflict, connections, credentials, ledgerEntries } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
+import {
+  IS_DEFAULT, PAYOUT, PAYOUT_SECRET, ownPayouts, view,
+  type ConnectionRow, type PayoutAccountView, type PayoutConfig,
+} from './payoutConnections';
+import { listPayoutRecords, paidOutCents, payoutBalance, type PayoutBalance, type PayoutRecord } from './payoutLedger';
 import { getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { invalidatePersonPayouts, personPayoutsVersionKey } from './personPayoutsCache';
 import { credentialSecret, decryptCredentials, encryptCredentials } from '../integrations/credentialCrypto';
@@ -62,43 +67,7 @@ type PayoutDestination =
   | { connectionId: number };
 
 
-/** A connected destination as any surface may see it — never a credential. */
-export interface PayoutAccountView {
-  id: number;
-  provider: PayoutProviderName;
-  label: string;
-  currency: string | null;
-  country: string | null;
-  status: string;
-  isDefault: boolean;
-  lastError: string | null;
-  lastPayoutAtISO: string | null;
-  connectedAtISO: string;
-}
-
-export interface PayoutRecord {
-  id: number;
-  amountCents: number;
-  status: string;
-  provider: string;
-  reference: string | null;
-  memo: string | null;
-  externalRef: string | null;
-  occurredAtISO: string;
-}
-
-/** What a person is owed, what has left, and what is left to send. */
-export interface PayoutBalance {
-  earnedCents: number;
-  paidCents: number;
-  availableCents: number;
-}
-
-/** Earned − paid, floored at zero. The ONE arithmetic, shared by the workspace
- *  balance and the person-level one, so "available" cannot mean two things. */
-export function payoutBalance(earnedCents: number, paidCents: number): PayoutBalance {
-  return { earnedCents, paidCents, availableCents: Math.max(0, earnedCents - paidCents) };
-}
+export type { PayoutAccountView } from './payoutConnections';
 
 /** Everything that has left a person's account, in every workspace. */
 interface PersonPayoutLedger {
@@ -106,82 +75,7 @@ interface PersonPayoutLedger {
   payouts: PayoutRecord[];
 }
 
-/**
- * The `payout` rows on one account.
- *
- * `tenantId` null reads EVERY workspace, which is only honest for a PERSON: money
- * follows the person (an associate referred into five workspaces has one bank
- * account), and the access predicate is `account_ref = <that person>`. A workspace
- * or partner account belongs to one tenant, so asking for it everywhere is a bug,
- * and it throws rather than quietly reading another workspace's balance.
- */
-function payoutRowsOf(tenantId: number | null, account: LedgerAccount): SQL | undefined {
-  if (tenantId == null && account.kind !== 'user') {
-    throw new Error(`A ${account.kind} account belongs to one workspace; it has no cross-workspace payouts`);
-  }
-  return and(
-    eq(ledgerEntries.accountKind, account.kind),
-    eq(ledgerEntries.accountRef, account.ref),
-    eq(ledgerEntries.entryKind, 'payout'),
-    eq(ledgerEntries.denomination, USD_CENTS),
-  );
-}
-
-/** The kernel capability that makes a `connections` row a payout destination. */
-const PAYOUT = 'payout';
-
-/**
- * The purpose of the sealed secret. A payout credential is a stored vendor
- * credential rather than an OAuth grant — typed bank fields for `bank`, an API
- * credential for the rest — so it takes the kernel's existing `api_key` purpose.
- */
-const PAYOUT_SECRET = 'api_key';
-
-type ConnectionRow = typeof connections.$inferSelect;
-
-/**
- * The three facts a payout destination has that a mailbox does not.
- *
- * They live in the kernel's `config` rather than in three added columns, because
- * a column every other capability leaves null is how a shared table turns back
- * into six. `isDefault` is still enforced as data — migration 0459 puts a partial
- * unique index on this exact expression.
- */
-interface PayoutConfig {
-  currency?: string | null;
-  country?: string | null;
-  isDefault?: boolean;
-}
-
-const payoutConfig = (row: ConnectionRow): PayoutConfig => (row.config ?? {}) as PayoutConfig;
-
-/** SQL for "this row is the default", shared by the ordering and the lookup so
- *  the predicate and the partial index can never drift apart. */
-const IS_DEFAULT = sql`coalesce(${connections.config}->>'isDefault', 'false') = 'true'`;
-
-/** One person's payout connections in one workspace, narrowed by `extra`. */
-const ownPayouts = (tenantId: number, userId: string, ...extra: Array<SQL | undefined>) => and(
-  eq(connections.tenantId, tenantId),
-  eq(connections.userId, userId),
-  eq(connections.capability, PAYOUT),
-  ...extra,
-);
-
-function view(row: ConnectionRow): PayoutAccountView {
-  const config = payoutConfig(row);
-  return {
-    id: row.id,
-    provider: row.vendor as PayoutProviderName,
-    label: row.displayName,
-    currency: config.currency ?? null,
-    country: config.country ?? null,
-    status: row.status,
-    isDefault: config.isDefault === true,
-    lastError: row.lastError,
-    lastPayoutAtISO: row.lastSyncedAt ? row.lastSyncedAt.toISOString() : null,
-    connectedAtISO: row.createdAt.toISOString(),
-  };
-}
+export { payoutBalance, type PayoutBalance, type PayoutRecord } from './payoutLedger';
 
 export class PayoutAccountService {
   constructor(private readonly db: Db, private readonly env: Env) {}
@@ -326,64 +220,13 @@ export class PayoutAccountService {
 
   /** Money that has actually left THIS workspace, newest first. `tenantId` null =
    *  every workspace, for a person's account only (see `payoutRowsOf`). */
-  async payouts(tenantId: number | null, account: LedgerAccount, limit = 50): Promise<PayoutRecord[]> {
-    const own = payoutRowsOf(tenantId, account);
-    const rows = await this.db.select().from(ledgerEntries)
-      .where(tenantId == null
-        ? acrossTenants(ledgerEntries, 'subject_own_rows', own)
-        : scopedToTenant(ledgerEntries, tenantId, own))
-      .orderBy(desc(ledgerEntries.occurredAt))
-      .limit(Math.min(200, Math.max(1, limit)));
-    return rows.map((row) => {
-      const metadata = (row.metadata ?? {}) as Record<string, unknown>;
-      return {
-        id: row.id,
-        amountCents: Math.round(Math.abs(Number(row.amount) || 0)),
-        status: typeof metadata.status === 'string' ? metadata.status : 'paid',
-        provider: typeof metadata.provider === 'string' ? metadata.provider : 'unknown',
-        reference: row.reference,
-        memo: row.memo,
-        externalRef: typeof metadata.externalRef === 'string' ? metadata.externalRef : null,
-        occurredAtISO: row.occurredAt.toISOString(),
-      };
-    });
+  payouts(tenantId: number | null, account: LedgerAccount, limit = 50): Promise<PayoutRecord[]> {
+    return listPayoutRecords(this.db, tenantId, account, limit);
   }
 
-  /**
-   * Total already paid out of this workspace TO A BANK, in cents. One indexed SUM,
-   * never a fetch-and-add.
-   *
-   * ── THE `payout` COLLISION THIS FILTERS ─────────────────────────────────────
-   * Two different acts write `entry_kind = 'payout'` on the same user account:
-   *
-   *   · this service, when money LEAVES the platform to a person's destination;
-   *   · `application/marketplace/milestones.ts`, when an escrow milestone is
-   *     RELEASED — which credits the freelancer's in-platform balance and moves
-   *     nothing outward.
-   *
-   * Summing both made an escrow release look like a withdrawal, so it inflated
-   * "already paid out" and correspondingly REDUCED `availableCents` — the balance
-   * a seller is told they may withdraw. A freelancer who had been released a
-   * milestone was shown less money than they held, by exactly the amount they had
-   * just earned.
-   *
-   * The two are separable because escrow stamps its own reference namespace
-   * (`escrowLedgerReference` → `escrow:<milestoneId>:<action>`), which nothing else
-   * writes. Filtering on it here rather than splitting the entry kind keeps every
-   * existing row correct with no backfill: an escrow release IS a payout to the
-   * freelancer's balance, it is simply not a withdrawal.
-   */
-  async paidCents(tenantId: number | null, account: LedgerAccount): Promise<number> {
-    const own = and(
-      payoutRowsOf(tenantId, account),
-      sql`(${ledgerEntries.reference} is null or ${ledgerEntries.reference} not like 'escrow:%')`,
-    );
-    const [row] = await this.db.select({ total: sql<string>`coalesce(sum(abs(${ledgerEntries.amount})), 0)` })
-      .from(ledgerEntries)
-      .where(tenantId == null
-        ? acrossTenants(ledgerEntries, 'subject_own_rows', own)
-        : scopedToTenant(ledgerEntries, tenantId, own));
-    return Math.round(Number(row?.total ?? 0));
+  /** Total already paid out TO A BANK, in cents (escrow releases excluded — see `paidOutCents`). */
+  paidCents(tenantId: number | null, account: LedgerAccount): Promise<number> {
+    return paidOutCents(this.db, tenantId, account);
   }
 
   /** Earned − paid. `earnedCents` is the caller's domain fact (commission, an

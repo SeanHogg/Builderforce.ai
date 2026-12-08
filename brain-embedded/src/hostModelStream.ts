@@ -79,6 +79,7 @@ import {
 import type { InferenceMode } from '@builderforce/local-first';
 import { NO_LOCAL_MODEL, NO_SPECIFIC_MODEL, NOT_SIGNED_IN } from './chatError';
 import { pickThenAuto, type ModelFallbackEvent } from './hostPickFallback';
+import type { FailoverPolicy } from './failoverPolicy';
 import { createHandoffFit } from './windowFit/packForModel';
 import {
   createLocalFirstStream,
@@ -156,6 +157,13 @@ export interface HostModelStreamInput {
    * answered with Auto") — a fallback is never silent.
    */
   onFallback?: (event: ModelFallbackEvent) => void;
+  /**
+   * Who may answer when a gateway PICK fails (PRD 51 D3 — `resolveFailoverPolicy`), read per
+   * call from the call's model and routing. Absent = today's rule: Auto answers, and the
+   * person is told. `none` stops the turn with the remedy; `auto-select` tries the person's
+   * candidates in order.
+   */
+  failoverPolicy?: (call: { model?: string; routingMode?: string }) => MaybePromise<FailoverPolicy | undefined>;
   /**
    * Where this host persists the `run.local-success` predictor (browser storage on the
    * web and in Rovr, the extension's global storage in VS Code). Absent = no predictor:
@@ -342,10 +350,14 @@ export function createHostModelStream(input: HostModelStreamInput): StreamFn {
     // Hybrid: a gateway pick signed out (or a local pick this host cannot serve) has
     // nowhere to run — straight to Auto.
     if (!local && (isLocalModelRef(pick) || !cloud)) return auto(unpicked(opts), handlers);
+    const policy = local ? undefined : await input.failoverPolicy?.({ model: pickRef, ...(opts.routingMode ? { routingMode: opts.routingMode } : {}) });
     return pickThenAuto(pinned, () => auto(unpicked(opts), handlers), handlers, opts.signal, {
       from: pickRef,
       local: !!local,
       ...(input.onFallback ? { onFallback: input.onFallback } : {}),
+      ...(policy ? { policy } : {}),
+      ...(policy && cloud ? { viaModel: (model: string, h: StreamHandlers) => cloud({ ...opts, model, modelStrict: true }, h) } : {}),
+      ...(opts.conversationKey !== undefined ? { conversationKey: opts.conversationKey } : {}),
     });
   };
 }

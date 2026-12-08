@@ -21,6 +21,7 @@
 
 import { accountUsedInTrace, computeBrainDiagnostics, modelsUsedInTrace, type BrainDiagnostics, type BrainTraceEvent } from './brainTriage';
 import type { ChatDiagnosticsData } from './chatDiagnostics';
+import { isWorkspaceParkedRun } from './workspaceParkDiagnostics';
 import { staffingSummaryInTrace, type StaffingSummary } from './staffingSummary';
 import type { BrainMessage } from './types';
 
@@ -76,6 +77,9 @@ export interface BuildChatDiagnosticsReportInput {
   model?: string | null;
   /** True when the run was still executing when the capture was taken. */
   running?: boolean;
+  /** The conversation's current top-level error ('' / absent = none). With a parked workspace in
+   *  {@link diagnostics}, an error here is attributed to the park (verdict `workspace-parked`). */
+  conversationError?: string | null;
   surface: string;
   /** Injected clock, so a capture time can be pinned in a test. */
   now?: () => Date;
@@ -83,19 +87,21 @@ export interface BuildChatDiagnosticsReportInput {
 
 /** Assemble the persisted report. Pure; never throws. */
 export function buildChatDiagnosticsReport(input: BuildChatDiagnosticsReportInput): ChatDiagnosticsReport {
-  const { diagnostics, events, messages, model, running = false, surface, now } = input;
+  const { diagnostics, events, messages, model, running = false, surface, now, conversationError } = input;
   const configuredModel = model && model !== 'default' ? model : null;
+  // A refused run leaves no trace to judge, so the park is the verdict on its own; with a trace it is a rule like any other.
+  const workspaceParked = isWorkspaceParkedRun(diagnostics, conversationError);
   // No events ⇒ no run to describe. Reporting a zeroed BrainDiagnostics here would be a
   // measurement nobody took: "0 turns, 0 errors, healthy" reads as a clean run rather
   // than as a chat that has not run yet.
   const run = events.length
-    ? computeBrainDiagnostics(events, configuredModel ?? undefined, messages, { running })
+    ? computeBrainDiagnostics(events, configuredModel ?? undefined, messages, { running, workspaceParked })
     : null;
   return {
     schemaVersion: CHAT_DIAGNOSTICS_SCHEMA_VERSION,
     capturedAt: (now ? now() : new Date()).toISOString(),
     surface,
-    likelyCause: run?.likelyCause ?? null,
+    likelyCause: run?.likelyCause ?? (workspaceParked ? 'workspace-parked' : null),
     running,
     chat: diagnostics,
     run,

@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 /**
  * regression: the api bundle carries no document library (REL-G015, docs/specs/documents-service.md).
@@ -47,9 +47,8 @@ const AGENT_TOOLS_EXPORTS = (JSON.parse(readFileSync(path.join(AGENT_TOOLS, 'pac
 
 function resolveFile(base: string): string | undefined {
   const stripped = base.replace(/\.(?:js|ts)$/, '');
-  return [`${stripped}.ts`, path.join(stripped, 'index.ts'), base].find((candidate) => {
-    try { return readFileSync(candidate, 'utf8') !== undefined; } catch { return false; }
-  });
+  return [`${stripped}.ts`, path.join(stripped, 'index.ts'), base].find((candidate) =>
+    statSync(candidate, { throwIfNoEntry: false })?.isFile());
 }
 
 /** The file a specifier names, when it is relative or an `@builderforce/agent-tools` entry; anything else is not walked. */
@@ -62,54 +61,72 @@ function resolveWalked(specifier: string, from: string): string | undefined {
   return resolveFile(exported ? path.join(AGENT_TOOLS, exported) : path.join(AGENT_TOOLS, 'src', subpath));
 }
 
-/** Every file reachable from `entries`, mapped to the file that first reached it. */
-function reach(entries: string[]): Map<string, string> {
-  const seen = new Map<string, string>();
-  const queue = [...entries];
-  while (queue.length > 0) {
-    const file = queue.pop()!;
-    for (const specifier of specifiersOf(file)) {
-      const next = resolveWalked(specifier, file);
-      if (next && !seen.has(next)) { seen.set(next, file); queue.push(next); }
+// Build one filesystem snapshot for the suite. The direct-import check includes tests;
+// the transitive check starts at production callers and follows their resolved imports.
+const self = fileURLToPath(import.meta.url);
+const apiFiles = sourceFiles(API_SRC).filter((file) => file !== self);
+const productionCallers: string[] = [];
+const imports = new Map<string, string[]>();
+const edges = new Map<string, string[]>();
+const rootEntry = path.join(AGENT_TOOLS, AGENT_TOOLS_EXPORTS['.']!);
+const documentEntry = path.join(AGENT_TOOLS, AGENT_TOOLS_EXPORTS['./documents']!);
+
+beforeAll(() => {
+  for (const file of apiFiles) {
+    const specifiers = specifiersOf(file);
+    imports.set(file, specifiers);
+    if (!/\.test(?:-util)?\.tsx?$/.test(file) && specifiers.some((s) => s.startsWith('@builderforce/agent-tools'))) {
+      productionCallers.push(file);
     }
   }
-  return seen;
+
+  const queue = [...productionCallers, rootEntry, documentEntry];
+  while (queue.length) {
+    const file = queue.pop()!;
+    if (edges.has(file)) continue;
+    const specifiers = imports.get(file) ?? specifiersOf(file);
+    imports.set(file, specifiers);
+    const next = specifiers.map((s) => resolveWalked(s, file)).filter((p): p is string => p !== undefined);
+    edges.set(file, next);
+    queue.push(...next);
+  }
+}, 120_000);
+
+function reachingLibraries(entries: string[]): string[] {
+  const seen = new Set<string>();
+  const offenders: string[] = [];
+  const queue = [...entries];
+  while (queue.length) {
+    const file = queue.pop()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    if (imports.get(file)!.some((s) => FORBIDDEN_PACKAGE.test(s))) {
+      offenders.push(path.relative(REPO, file).split(path.sep).join('/'));
+    }
+    queue.push(...edges.get(file)!);
+  }
+  return offenders;
 }
 
-/** Files in the walk whose own imports name a document library: the modules the api must not reach. */
-const reachingLibraries = (entries: string[]): string[] => [
-  ...entries,
-  ...reach(entries).keys(),
-].filter((file) => specifiersOf(file).some((specifier) => FORBIDDEN_PACKAGE.test(specifier)))
-  .map((file) => path.relative(REPO, file).split(path.sep).join('/'));
-
 describe('regression: the api never reaches the document libraries through agent-tools', () => {
-  const self = fileURLToPath(import.meta.url);
-  const apiFiles = sourceFiles(API_SRC).filter((file) => file !== self && !/\.test(?:-util)?\.tsx?$/.test(file));
-
   it('no non-test api module transitively imports unpdf, pdf-lib, pptxgenjs or jszip (the bare agent-tools barrel included)', () => {
-    expect(reachingLibraries(apiFiles.filter((file) => specifiersOf(file).some((s) => s.startsWith('@builderforce/agent-tools'))))).toEqual([]);
+    expect(reachingLibraries(productionCallers)).toEqual([]);
   });
 
   it('the bare @builderforce/agent-tools root reaches no document library', () => {
-    expect(reachingLibraries([path.join(AGENT_TOOLS, AGENT_TOOLS_EXPORTS['.']!)])).toEqual([]);
+    expect(reachingLibraries([rootEntry])).toEqual([]);
   });
 
   it('the walker finds unpdf behind @builderforce/agent-tools/documents (positive control: it can see the leak)', () => {
-    const entry = path.join(AGENT_TOOLS, AGENT_TOOLS_EXPORTS['./documents']!);
-    expect(reachingLibraries([entry])).toContain('packages/agent-tools/src/knowledge/documents/documentText.ts');
+    expect(reachingLibraries([documentEntry])).toContain('packages/agent-tools/src/knowledge/documents/documentText.ts');
   });
 });
 
 describe('regression: the api imports no document library', () => {
-  const self = fileURLToPath(import.meta.url);
-  const offenders = sourceFiles(API_SRC)
-    .filter((file) => file !== self)
-    .flatMap((file) => specifiersOf(file)
+  it('imports none of unpdf, pdf-lib, pptxgenjs or jszip, nor the modules that wrap them', () => {
+    const offenders = apiFiles.flatMap((file) => imports.get(file)!
       .filter((specifier) => FORBIDDEN_PACKAGE.test(specifier) || FORBIDDEN_MODULE.test(specifier))
       .map((specifier) => `${path.relative(API_SRC, file).split(path.sep).join('/')} imports '${specifier}'`));
-
-  it('imports none of unpdf, pdf-lib, pptxgenjs or jszip, nor the modules that wrap them', () => {
     expect(offenders).toEqual([]);
   });
 

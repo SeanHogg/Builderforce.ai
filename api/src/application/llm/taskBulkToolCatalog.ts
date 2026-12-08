@@ -43,11 +43,7 @@ import { idArg } from './builtinToolIds';
 import { clampCount, clampLimit, snippet } from './listProjection';
 import { clampIndexLimit, projectTaskIndexPage, taskIndexLines, TASK_INDEX_FORMAT } from './taskIndexProjection';
 
-type Json = Record<string, unknown>;
-
-const N = { type: 'number' } as const;
-const B = { type: 'boolean' } as const;
-const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required });
+import { B, N, obj, type Json } from './builtinToolSchema';
 
 /** Most ids one `tasks.archive_many` call takes. */
 export const ARCHIVE_MANY_MAX_IDS = 200;

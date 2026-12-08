@@ -2,7 +2,7 @@ import { eachRow } from '../operations/eachRow';
 /**
  * runQaExplorationSweep — the scheduler half of the Agentic Tester.
  *
- * Fired from the frequent cron tick (api/src/index.ts scheduled()). For every
+ * Run as a registered operation. For every
  * enabled qa_schedules row whose next_run_at has elapsed, it snapshots the
  * heatmap, derives an exploration plan, enqueues a `qa_explorations` row
  * (trigger='schedule'), and re-arms next_run_at from the cron expression.

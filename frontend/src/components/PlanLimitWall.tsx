@@ -10,6 +10,8 @@ import { formatBytes } from '@/lib/formatBytes';
 import { fetchCreditPacks, startCreditPackCheckout } from '@/lib/creditPacks';
 import { closePlanLimitWall, planAfter, planLimitWallSnapshot, subscribePlanLimitWall, type PlanLimitError } from '@/lib/planLimitError';
 import { upgradeHref } from '@/lib/upgradeHref';
+import { useFormat } from '@/i18n/useFormat';
+import { usePlanName } from '@/lib/usePlanName';
 import { useMoneyFormat } from '@/lib/useMoneyFormat';
 import type { PrepaidPackDto } from '@/lib/prepaidPacks';
 
@@ -18,14 +20,14 @@ const MANAGE_STORAGE_HREF = '/settings/integrations';
 
 /** The number of a refusal, in the unit its meter counts. */
 function useRefusalFormatter(): (value: number | undefined, unit: PlanLimitUnit | undefined) => string {
+  const fmt = useFormat();
   const { formatCents, formatCredits } = useMoneyFormat();
-  const locale = useLocale();
   return (value, unit) => {
     if (value == null || !Number.isFinite(value)) return '—';
     if (unit === 'credits') return formatCredits(value);
     if (unit === 'usd_cents') return formatCents(value);
     if (unit === 'bytes') return formatBytes(value);
-    return new Intl.NumberFormat(locale).format(value);
+    return fmt.number(value);
   };
 }
 
@@ -82,17 +84,17 @@ function CreditPackPicker() {
  */
 export function PlanLimitWall({ error, onClose }: { error: PlanLimitError | null; onClose: () => void }) {
   const t = useTranslations('planLimitWall');
-  const tPlan = useTranslations('planBadge');
+  const tCommon = useTranslations('common');
+  const planName = usePlanName();
   const router = useRouter();
   const locale = useLocale();
   const formatValue = useRefusalFormatter();
   // The pack list is open for ONE refusal: a new refusal starts closed.
-  const [packsFor, setPacksFor] = useState<PlanLimitError | null>(null);
+  const [packsFor, setPacksFor] = useState<PlanLimitError>();
   const packsOpen = error !== null && packsFor === error;
 
   const code = error && isPlanLimitCode(error.code) ? error.code : null;
-  const planKey = `tier.${error?.currentPlan ?? 'free'}`;
-  const plan = error && tPlan.has(planKey as 'tier.free') ? tPlan(planKey as 'tier.free') : (error?.currentPlan ?? '');
+  const plan = error ? planName(error.currentPlan ?? 'free') : '';
   const actions: readonly PlanLimitAction[] = error && error.actions.length > 0 ? error.actions : ['upgrade'];
 
   const title = code ? t(`${code}.title` as 'fallback.title') : t('fallback.title');
@@ -127,10 +129,10 @@ export function PlanLimitWall({ error, onClose }: { error: PlanLimitError | null
             <Button variant="secondary" onClick={() => go(API_TOP_UP_PATH)}>{t('actions.topUpApi')}</Button>
           )}
           {actions.includes('buy_credits') && (
-            <Button variant="secondary" aria-expanded={packsOpen} onClick={() => setPacksFor(packsOpen ? null : error)}>{t('actions.buyCredits')}</Button>
+            <Button variant="secondary" aria-expanded={packsOpen} onClick={() => setPacksFor(packsOpen ? undefined : error ?? undefined)}>{t('actions.buyCredits')}</Button>
           )}
           {actions.includes('upgrade') && (
-            <Button variant="primary" onClick={() => go(upgradeHref(target))}>{t('actions.upgrade')}</Button>
+            <Button variant="primary" onClick={() => go(upgradeHref(target))}>{tCommon('upgrade')}</Button>
           )}
         </div>
       </div>

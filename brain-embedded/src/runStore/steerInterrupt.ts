@@ -20,6 +20,7 @@
  * the Brain's own part: recording the drained direction on the run's trace.
  */
 
+import type { RunKey } from './runTypes';
 import { markPendingWordsRead } from '../pendingWords';
 import { drainRunSteering, type RunSteerMessage } from '../runSteering';
 import type { RunCell } from './runCell';
@@ -30,7 +31,7 @@ import { nowIso, pushTrace } from './runCells';
  * now, so the device's journal marks them read: lost with the page before they are saved, they replay as the
  * mid-turn rows they became, not as a turn still awaiting an answer.
  */
-export function takeRunSteering(c: RunCell, runKey: number, step: number): RunSteerMessage[] {
+export function takeRunSteering(c: RunCell, runKey: RunKey, step: number): RunSteerMessage[] {
   const messages = drainRunSteering(runKey);
   if (messages.length > 0) {
     markPendingWordsRead(runKey, messages.map((m) => m.eventKey));

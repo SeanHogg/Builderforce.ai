@@ -10,65 +10,21 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * Every effect is best-effort and isolated ({@link runIsolatedEffect}): a failing one is retried, reported and audited without
  * preventing the next.
  */
-import type { ITaskRepository } from '../../domain/task/ITaskRepository';
 import type { IAuditRepository } from '../../domain/audit/IAuditRepository';
-import type { Execution } from '../../domain/execution/Execution';
 import type { Task } from '../../domain/task/Task';
 import { AuditEvent } from '../../domain/audit/AuditEvent';
 import { AuditEventType, ExecutionStatus, TaskStatus, asTaskId, asTenantId } from '../../domain/shared/types';
 import { isValidatorReviewPayload } from '../validation/validatorReviewMarker';
 import { isIncidentTriagePayload } from '../incident/incidentTriageMarker';
-import { parseActAsRole, isRoleAttributedRun } from './cloudDispatch';
+import { parseActAsRole, parseLaneKey, isRoleAttributedRun } from './cloudDispatch';
 import { isLifecycleNeutralRun } from './executionAuthority';
 import { isSubagentRun } from './cloudChildRuns';
 import { mapWithConcurrency } from './boundedPool';
 import { ticketKindForTaskType } from '../brain/ChatTicketService';
-import type { RuntimePorts } from './ports';
+import { landedRunOf, type LandedEffectDeps, type LandedOutcome, type LandedRun } from './landedRun';
 
-/** What the fan-out reads of a landed run. An `Execution` satisfies it; so does a set-based UPDATE's RETURNING row. */
-export interface LandedRun {
-  id: number;
-  tenantId: number;
-  taskId: number;
-  payload: string | null;
-  cloudAgentRef: string | null;
-  agentHostId: number | null;
-}
-
-/** The transition that landed. NO_CHANGES is a successful landing that wrote nothing (MK-09-W5):
- *  it is owed exactly the COMPLETED fan-out — lane move, metrics, next-lane trigger, milestone. */
-export interface LandedOutcome {
-  status: ExecutionStatus.RUNNING | ExecutionStatus.COMPLETED | ExecutionStatus.NO_CHANGES | ExecutionStatus.FAILED;
-  result?: string;
-  errorMessage?: string;
-}
-
-/** The collaborators the fan-out calls through. */
-export interface LandedEffectDeps {
-  tasks: ITaskRepository;
-  audit: IAuditRepository;
-  ports: RuntimePorts;
-}
-
-/** Project an `Execution` (or anything shaped like one) onto the fields the fan-out reads. */
-export function landedRunOf(e: Execution): LandedRun {
-  return {
-    id: Number(e.id), tenantId: Number(e.tenantId), taskId: Number(e.taskId),
-    payload: e.payload, cloudAgentRef: e.cloudAgentRef, agentHostId: e.agentHostId != null ? Number(e.agentHostId) : null,
-  };
-}
-
-/** Recover the lane an auto-run dispatch was started FOR from its stored payload (the auto-run trigger stamps `laneKey`).
- *  Tolerates a null / malformed payload - a manual or host run has no stamp, so the same-lane loop guard simply won't apply. */
-export function parseLaneKey(payload: string | null): string | undefined {
-  if (!payload) return undefined;
-  try {
-    const obj = JSON.parse(payload) as { laneKey?: unknown };
-    return typeof obj.laneKey === 'string' ? obj.laneKey : undefined;
-  } catch {
-    return undefined;
-  }
-}
+// The shapes and the run-row projection live in `landedRun.ts`; every caller keeps importing them from here.
+export { landedRunOf, type LandedEffectDeps, type LandedOutcome, type LandedRun };
 
 /**
  * Run one idempotent lifecycle side effect in isolation. A failure is retried, logged with correlation fields, and recorded as a

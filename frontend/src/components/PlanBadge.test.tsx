@@ -54,19 +54,19 @@ describe('PlanBadge', () => {
   it('shows tier, remaining allowance and an upgrade CTA on the free plan', () => {
     mockSnapshot(snapshot('free'));
     const { getByRole, getByText } = render(<PlanBadge />);
-    expect(getByText('planBadge.tier.free')).toBeTruthy();
+    expect(getByText('common.plan.free')).toBeTruthy();
     // The test i18n stub appends interpolated values, so this also asserts the
     // remaining allowance actually reaches the chip.
     expect(getByText(/planBadge\.tokensLeft 249,000/)).toBeTruthy();
-    expect(getByText('planBadge.upgrade')).toBeTruthy();
+    expect(getByText('common.upgrade')).toBeTruthy();
     expect(getByRole('link').getAttribute('href')).toBe('/pricing?upgrade=pro');
   });
 
   it('drops the upgrade CTA and links to plan management on a paid plan', () => {
     mockSnapshot(snapshot('pro'));
     const { getByRole, getByText, queryByText } = render(<PlanBadge />);
-    expect(getByText('planBadge.tier.pro')).toBeTruthy();
-    expect(queryByText('planBadge.upgrade')).toBeNull();
+    expect(getByText('common.plan.pro')).toBeTruthy();
+    expect(queryByText('common.upgrade')).toBeNull();
     expect(getByRole('link').getAttribute('href')).toBe('/pricing');
   });
 
@@ -82,7 +82,7 @@ describe('PlanBadge', () => {
     // both wrong and alarming.
     mockSnapshot(snapshot('teams', [tokenMeter({ unlimited: true, limit: -1, remaining: -1 })]));
     const { getByText, queryByText } = render(<PlanBadge />);
-    expect(getByText('planBadge.tier.teams')).toBeTruthy();
+    expect(getByText('common.plan.teams')).toBeTruthy();
     expect(queryByText('planBadge.tokensLeft')).toBeNull();
     expect(queryByText('planBadge.noTokens')).toBeNull();
   });
@@ -90,7 +90,7 @@ describe('PlanBadge', () => {
   it('shows the tier alone when there is no token meter at all', () => {
     mockSnapshot(snapshot('free', []));
     const { getByText, queryByText } = render(<PlanBadge />);
-    expect(getByText('planBadge.tier.free')).toBeTruthy();
+    expect(getByText('common.plan.free')).toBeTruthy();
     expect(queryByText('planBadge.tokensLeft')).toBeNull();
   });
 });

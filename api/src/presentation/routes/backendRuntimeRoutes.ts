@@ -33,7 +33,7 @@ import type { HonoEnv } from '../../env';
 import type { DbHandle as Db } from '../../application/shared/dbHandle';
 import { findProjectForTenant } from '../../application/backend';
 import { listSiteRecordsForHandler } from '../../application/ide/siteData';
-import { requireTenantAccess, respondToAccessError } from './llmRoutes';
+import { accessOrRefusal } from './llm/access';
 
 /** Same ceiling the in-process runtime applies — a handler runs inside a
  *  webhook's latency budget wherever it happens to be deployed. */
@@ -43,12 +43,8 @@ export function createBackendRuntimeRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
 
   router.get('/projects/:projectId/collections/:name', async (c) => {
-    let access;
-    try {
-      access = await requireTenantAccess(c);
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
 
     const project = await findProjectForTenant(db, access.tenantId, Number(c.req.param('projectId')));
     // 404 rather than 403: the existence of another tenant's project is itself

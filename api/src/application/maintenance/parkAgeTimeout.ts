@@ -13,7 +13,7 @@ import { eachRow } from '../operations/eachRow';
  *
  * The park-age clock is `ticket_runs.updated_at`: it is bumped on the park
  * transition and on nothing else while parked, so "now − updated_at" is the park
- * age. Run from the frequent scheduled() tick alongside resumeParkedWorkflows;
+ * age. Run as an operation alongside resumeParkedWorkflows;
  * idempotent (only touches rows past the deadline) and cheap on an idle tick.
  *
  * Threshold is env-tunable via PARK_AGE_TIMEOUT_MS (default 6h). The unpark is

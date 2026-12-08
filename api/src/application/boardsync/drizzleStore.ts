@@ -2,7 +2,7 @@
  * Drizzle-backed implementation of BoardSyncStore + credential decryption.
  *
  * Lives in the application layer (no Hono/route coupling) so the SyncEngine can
- * be wired in both the route handler and any future scheduled() runner. All
+ * be wired in both the route handler and any future operation runner. All
  * queries are scoped by tenantId where the table carries it.
  */
 

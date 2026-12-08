@@ -83,7 +83,7 @@ function parseBlock(block) {
 
 const entries = new Map();
 const programFiles = fs.readdirSync(roadmapDir).filter((f) => /^\d\d-.*\.md$/.test(f)).sort();
-for (const file of programFiles) {
+for (const file of [...programFiles, '../../DONE.md']) {
   const text = fs.readFileSync(path.join(roadmapDir, file), 'utf8');
   for (const match of text.matchAll(/```yaml roadmap\r?\n([\s\S]*?)```/g)) {
     const entry = parseBlock(match[1]);
@@ -92,6 +92,9 @@ for (const file of programFiles) {
     if (!prefix || !(prefix in PROGRAMS)) {
       fail(where, `id must be PREFIX-nn with a prefix from ${Object.keys(PROGRAMS).join(', ')}`);
       continue;
+    }
+    if ((file === '../../DONE.md') !== (entry.status === 'done')) {
+      fail(where, 'completed entries belong in DONE.md and open entries belong in the program file');
     }
     if (entries.has(entry.id)) fail(where, 'duplicate id');
     if (entry.program !== PROGRAMS[prefix]) fail(where, `program must be \`${PROGRAMS[prefix]}\` for prefix ${prefix}`);
@@ -124,6 +127,19 @@ for (const id of entries.keys()) visit(id, []);
 
 // The execution order: a table under "Immediate execution order", ranked 1..N, citing real ids.
 const roadmapText = fs.readFileSync(path.join(repoRoot, 'ROADMAP.md'), 'utf8');
+// Reconcile each published program percentage with its open and archived entries.
+for (const [prefix, program] of Object.entries(PROGRAMS)) {
+  const row = roadmapText.split(/\r?\n/).find((line) => line.startsWith(`| ${prefix} —`));
+  const fields = row?.split('|').map((field) => field.trim());
+  const programEntries = [...entries.values()].filter((entry) => entry.program === program);
+  const total = programEntries.length;
+  const done = programEntries.filter((entry) => entry.status === 'done').length;
+  const openP0 = programEntries.filter((entry) => entry.priority === 'P0' && entry.status !== 'done').length;
+  if (!total || fields?.[4] !== String(openP0) || fields[5] !== `${done} / ${total}` ||
+      fields[6] !== `${(100 * done / total).toFixed(1)}%`) {
+    fail('ROADMAP.md', `${prefix} program totals disagree with its entries`);
+  }
+}
 const orderStart = roadmapText.search(/^## Immediate execution order/m);
 if (orderStart < 0) {
   fail('ROADMAP.md', 'has no "## Immediate execution order" section');
@@ -138,7 +154,11 @@ if (orderStart < 0) {
     ranks.push(Number(rank));
     const ids = row.match(/\b[A-Z]+-\d{2}\b/g) ?? [];
     if (ids.length === 0) fail(`ROADMAP.md rank ${rank}`, 'cites no entry id');
-    for (const id of ids) if (!entries.has(id)) fail(`ROADMAP.md rank ${rank}`, `cites \`${id}\`, which does not exist`);
+    for (const id of ids) {
+      const entry = entries.get(id);
+      if (!entry) fail(`ROADMAP.md rank ${rank}`, `unknown entry ${id}`);
+      else if (entry.status === 'done') fail(`ROADMAP.md rank ${rank}`, `${id} is already complete`);
+    }
   }
   if (ranks.length === 0 || ranks.some((r, i) => r !== i + 1)) {
     fail('ROADMAP.md', `execution order ranks must run 1..N without a gap (found ${ranks.join(', ') || 'none'})`);
@@ -167,4 +187,9 @@ if (problems.length > 0) {
   console.error(`\n${problems.length} problem(s). See scripts/check-roadmap-entries.mjs.`);
   process.exit(1);
 }
-console.log(`check-roadmap-entries: OK (${entries.size} program entries, ${gapIds.size} gap entries)`);
+const counts = new Map([...STATUSES].map((status) => [status, 0]));
+for (const { status } of entries.values()) counts.set(status, counts.get(status) + 1);
+const done = counts.get('done');
+console.log(`check-roadmap-entries: OK (${done}/${entries.size} accepted, ${(100 * done / entries.size).toFixed(1)}%. ` +
+  `${counts.get('in-progress')} in progress, ${counts.get('blocked')} blocked, ${counts.get('planned')} planned. ` +
+  `${gapIds.size} gap entries.)`);

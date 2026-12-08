@@ -28,6 +28,7 @@ export function AllowanceBanner() {
   const fmt = useFormat();
   const { formatCredits } = useMoneyFormat();
   const t = useTranslations('brain.allowance');
+  const tCommon = useTranslations('common');
   const snapshot = useConsumption();
   const [dismissed, setDismissed] = useState('');
 
@@ -64,7 +65,7 @@ export function AllowanceBanner() {
           ? t('exhausted', { used: formatCredits(meter.used), limit: formatCredits(meter.limit), resets })
           : t('nearLimit', { percent: meter.percentUsed, remaining: formatCredits(meter.remaining), resets })}{' '}
         <Link href="/pricing" style={{ color: 'inherit', fontWeight: 600, textDecoration: 'underline' }}>
-          {t('upgrade')}
+          {tCommon('upgrade')}
         </Link>
         {' · '}
         <Link href="/settings/integrations" style={{ color: 'inherit', fontWeight: 600, textDecoration: 'underline' }}>

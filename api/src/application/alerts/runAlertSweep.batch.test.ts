@@ -8,6 +8,7 @@ vi.mock('./metricEvaluators', async (importOriginal) => ({
 }));
 
 const { runAlertSweep } = await import('./runAlertSweep');
+const { BATCH_SIZES } = await import('../operations/batchSizes');
 
 const rule = (id: number, windowDays = 30) => ({
   id, tenantId: 1, name: `r${id}`, metric: 'dora_lead_time_hours', comparator: 'gt', threshold: 10,
@@ -18,12 +19,28 @@ const rule = (id: number, windowDays = 30) => ({
 /** Counts statements: the sweep used to issue 2-3 writes per rule. */
 function makeDb(rules: ReturnType<typeof rule>[]) {
   const writes: Array<{ op: string; payload: unknown }> = [];
+  const pageLimits: number[] = [];
+  let cursor = 0;
   const db = {
-    select: () => ({ from: () => ({ where: async () => rules }) }),
+    // The rule read is keyset-paged: `.where().orderBy().limit(n)`, served in order from `rules`.
+    select: () => ({
+      from: () => ({
+        where: () => ({
+          orderBy: () => ({
+            limit: async (n: number) => {
+              pageLimits.push(n);
+              const page = rules.slice(cursor, cursor + n);
+              cursor += n;
+              return page;
+            },
+          }),
+        }),
+      }),
+    }),
     update: () => ({ set: (s: unknown) => ({ where: async () => { writes.push({ op: 'update', payload: s }); } }) }),
     insert: () => ({ values: async (v: unknown) => { writes.push({ op: 'insert', payload: v }); } }),
   } as unknown as Db;
-  return { db, writes };
+  return { db, writes, pageLimits };
 }
 
 describe('runAlertSweep write batching', () => {
@@ -38,6 +55,18 @@ describe('runAlertSweep write batching', () => {
     expect(writes[0]!.payload).toHaveProperty('lastTriggeredAt');
     expect(writes[2]!.payload).toHaveProperty('lastEvaluatedAt');
     expect(writes[3]!.payload).toHaveLength(2);
+  });
+
+  it('regression: the rule read is bounded (.limit per page) and every rule is still evaluated across pages', async () => {
+    const total = BATCH_SIZES.SWEEP_PAGE_ROWS + 100;
+    const { db, writes, pageLimits } = makeDb(Array.from({ length: total }, (_, i) => rule(i + 1)));
+    await runAlertSweep({} as Env, db);
+
+    expect(pageLimits).toEqual([BATCH_SIZES.SWEEP_PAGE_ROWS, BATCH_SIZES.SWEEP_PAGE_ROWS]);
+    const stamp = writes.find((w) => (w.payload as Record<string, unknown>).lastEvaluatedAt !== undefined);
+    expect(stamp).toBeDefined();
+    const insert = writes.find((w) => w.op === 'insert')!;
+    expect(insert.payload).toHaveLength(total);
   });
 
   it('writes nothing when there are no rules', async () => {

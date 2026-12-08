@@ -7,7 +7,9 @@
  * An entry the host or plan cannot run is shown disabled with its reason — never hidden.
  * The same pane renders a typed `/help` answer, including "no such command".
  */
+import { Fragment } from 'react';
 import type { ComposerHelpModel } from '@seanhogg/builderforce-brain-embedded';
+import { CommandChoices } from './CommandChoices';
 import type { PromptOptionsLabels } from './types';
 
 /** The host's composer commands for the Actions tab. Absent ⇒ no tab. */
@@ -19,13 +21,16 @@ export interface PromptOptionsCommands {
 
 export interface ActionsPaneProps {
   commands: PromptOptionsCommands;
-  labels: Pick<PromptOptionsLabels, 'actionsEmpty' | 'commandUnavailable' | 'noSuchCommand'>;
+  labels: Pick<PromptOptionsLabels, 'actionsEmpty' | 'commandUnavailable' | 'noSuchCommand' | 'commandValues' | 'commandOpenValue'>;
   /** Close the menu after a choice. */
   close?: () => void;
 }
 
 export function ActionsPane({ commands, labels, close }: ActionsPaneProps) {
   const { entries, unknown } = commands.help;
+  // Values are listed only for a focused answer (`/help starter-kit`): the full menu would
+  // bury every command under ~40 kits.
+  const focused = entries.length === 1 && unknown === undefined;
   return (
     <>
       {unknown !== undefined && (
@@ -35,8 +40,8 @@ export function ActionsPane({ commands, labels, close }: ActionsPaneProps) {
       {entries.map((entry) => {
         const unavailable = entry.availability.ok ? undefined : entry.availability.reason;
         return (
+          <Fragment key={entry.id}>
           <button
-            key={entry.id}
             type="button"
             className="bf-pmenu__item"
             disabled={unavailable !== undefined}
@@ -56,6 +61,8 @@ export function ActionsPane({ commands, labels, close }: ActionsPaneProps) {
             </span>
             {unavailable !== undefined && <span className="bf-pmenu__hint">{labels.commandUnavailable}</span>}
           </button>
+          {focused && <CommandChoices entry={entry} labels={labels} />}
+          </Fragment>
         );
       })}
     </>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ChatModelSelection } from '@/components/ChatInput';
 import type { BrainEffort } from '@/lib/brain';
 import { accountBrainPreferencesApi } from '@/lib/accountBrainPreferencesApi';
+import { DEFAULT_FAILOVER_SETTINGS, parseFailoverSettings, type FailoverSettings } from '@seanhogg/builderforce-brain-embedded';
 
 /**
  * Composer run-shaping toggles (the `/` menu + the `+` menu's web option) —
@@ -14,6 +15,7 @@ export function useBrainAccountPreferences() {
   const [webBrowsing, setWebBrowsing] = useState(false);
   const [modelSelection, setModelSelection] = useState<ChatModelSelection>({ mode: 'auto' });
   const [responseInstructions, setResponseInstructions] = useState('');
+  const [failover, setFailover] = useState<FailoverSettings>(DEFAULT_FAILOVER_SETTINGS);
   const [accountPreferencesReady, setAccountPreferencesReady] = useState(false);
   // Account preferences use the person-level credential and therefore follow the
   // user across tenants, projects, chats, browsers and devices. Workspace roles do
@@ -28,6 +30,7 @@ export function useBrainAccountPreferences() {
         setWebBrowsing(preferences.webBrowsing);
         setModelSelection(preferences.modelSelection);
         setResponseInstructions(preferences.responseInstructions);
+        setFailover(parseFailoverSettings(preferences));
       })
       .catch(() => { /* signed-out/embed surfaces keep safe defaults */ })
       .finally(() => { if (live) setAccountPreferencesReady(true); });
@@ -36,11 +39,11 @@ export function useBrainAccountPreferences() {
   useEffect(() => {
     if (!accountPreferencesReady) return;
     const timer = window.setTimeout(() => {
-      void accountBrainPreferencesApi.update({ effort, thinking, webBrowsing, modelSelection, responseInstructions })
+      void accountBrainPreferencesApi.update({ effort, thinking, webBrowsing, modelSelection, responseInstructions, ...failover })
         .catch(() => { /* the global API error surface reports save failures */ });
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [accountPreferencesReady, effort, thinking, webBrowsing, modelSelection, responseInstructions]);
+  }, [accountPreferencesReady, effort, thinking, webBrowsing, modelSelection, responseInstructions, failover]);
 
   return {
     effort,
@@ -52,5 +55,8 @@ export function useBrainAccountPreferences() {
     modelSelection,
     setModelSelection,
     responseInstructions,
+    /** PRD 51 D3: the person's failover preference — one value, shared with the VS Code extension. */
+    failover,
+    setFailover,
   };
 }

@@ -13,7 +13,7 @@ import { BATCH_SIZES } from '../operations/batchSizes';
  * (auto-creating contributors, attributing to the project), and advances the
  * watermark (`project_repositories.last_activity_synced_at`).
  *
- * Invoked from the Worker `scheduled()` frequent tick (mirrors runBoardSyncSweep).
+ * Invoked as a registered operation (mirrors runBoardSyncSweep).
  * Each repo is independent so one bad credential / unreachable host can't stall the
  * rest; bounded per tick so the sweep stays within the subrequest budget.
  */

@@ -53,7 +53,7 @@ describe('StarterKitPicker', () => {
     expect(busy.textContent).toContain(copy.surface.app.start.creating);
     for (const card of cards.filter((candidate) => candidate !== busy)) {
       expect(card.getAttribute('aria-busy')).toBe('false');
-      expect(card.textContent).toMatch(new RegExp(`${copy.surface.app.start.kitTagline}|${copy.surface.app.start.mobileKitTagline}`));
+      expect(card.textContent).toMatch(new RegExp(`${copy.surface.app.start.kitTagline}|${copy.surface.app.start.mobileKitTagline}|${copy.surface.app.start.agentsKitTagline}`));
     }
   });
 
@@ -64,5 +64,22 @@ describe('StarterKitPicker', () => {
     expect(mobile.textContent).toContain(copy.surface.app.start.mobileKitTagline);
     expect(web.textContent).toContain(copy.surface.app.start.kitTagline);
     expect(mobile.querySelector('[aria-hidden]')?.innerHTML).not.toBe(web.querySelector('[aria-hidden]')?.innerHTML);
+  });
+
+  it('regression: the agent kits are their own labelled group, listed above the app kits', () => {
+    const agentKits = kits.filter((kit) => kit.category === 'agents');
+    expect(agentKits.length).toBeGreaterThan(0);
+    const { cards, cardFor } = renderPicker();
+    const group = screen.getByRole('group', { name: copy.starterKitLabel });
+    const headings = [...group.querySelectorAll('strong')].map((heading) => heading.textContent);
+    expect(headings).toEqual([copy.starterKitAgentsLabel, copy.starterKitLabel]);
+    // The first cards are the agent kits, in registry order, wearing the agents tagline.
+    agentKits.forEach((kit, index) => {
+      expect(cards[index]).toBe(cardFor(kit.label));
+      expect(cards[index]!.textContent).toContain(copy.surface.app.start.agentsKitTagline);
+    });
+    const firstAppCard = cards[agentKits.length]!;
+    expect(firstAppCard.textContent).not.toContain(copy.surface.app.start.agentsKitTagline);
+    expect(group.textContent!.indexOf(copy.starterKitAgentsLabel)).toBeLessThan(group.textContent!.indexOf(firstAppCard.textContent!));
   });
 });

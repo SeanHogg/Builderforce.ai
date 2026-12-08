@@ -25,13 +25,14 @@
  */
 
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
+import { priceForCycle } from '@builderforce/spend-contract';
 import {
   quoteTotals, readQuoteLines, readSequenceEnrolments,
   type QuoteLine, type SequenceEnrolment,
 } from '@builderforce/creation-canvas-contract';
 import { evaluateGate, readProvenance, type ApprovalMode } from '@/lib/canvasApprovalGate';
 import type { CanvasFounderOpsContext } from '@/lib/canvasFounderOpsTools';
-import { fetchPublicPricing } from '@/lib/publicPricing';
+import { loadPublicPricing } from '@/lib/publicPricing';
 import {
   assembleTrustPacketCard, handoffPlanCard, listProspectShares, mintProspectShare,
   provisionTrialCard, readCallCard, readProspectEngagement, revokeProspectShare,
@@ -230,7 +231,7 @@ export function canvasSellMotionActions(ctx: CanvasFounderOpsContext): BrainActi
         const found = findCard(ctx, text(args.objectId, 64), 'quote');
         if ('error' in found) return found;
 
-        const pricing = await fetchPublicPricing();
+        const pricing = await loadPublicPricing();
         if (!pricing) return { error: 'The published pricing could not be read just now. Try again rather than inventing a price.' };
 
         const cycle = args.billingCycle === 'yearly' ? 'yearly' as const : 'monthly' as const;
@@ -242,8 +243,8 @@ export function canvasSellMotionActions(ctx: CanvasFounderOpsContext): BrainActi
         // is cents, which is what keeps a total from being re-derived out of a display
         // string somewhere later.
         const unitPriceCents = (plan: 'pro' | 'teams') => plan === 'teams'
-          ? Math.round((cycle === 'yearly' ? pricing.pricing.teams.perSeatYearly : pricing.pricing.teams.perSeatMonthly) * 100)
-          : Math.round((cycle === 'yearly' ? pricing.pricing.pro.yearly : pricing.pricing.pro.monthly) * 100);
+          ? Math.round(priceForCycle(cycle, pricing.pricing.teams.perSeatMonthly, pricing.pricing.teams.perSeatYearly) * 100)
+          : Math.round(priceForCycle(cycle, pricing.pricing.pro.monthly, pricing.pricing.pro.yearly) * 100);
 
         const existing = readQuoteLines(found.object.data.lines);
         const plan = args.plan === 'teams' ? 'teams' as const : args.plan === 'pro' ? 'pro' as const : null;

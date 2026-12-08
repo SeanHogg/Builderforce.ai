@@ -7,6 +7,7 @@
 import { BrainRequestError } from './chatError';
 import { StreamInterruptedError, TransportError } from './streamErrors';
 import type { StreamChatResult, StreamHandlers } from './streamChatCompletion';
+import type { FailoverPolicy } from './failoverPolicy';
 
 /** What `HostModelStreamInput.onFallback` is told: the pick that failed, and why. */
 export interface ModelFallbackEvent {
@@ -18,9 +19,16 @@ export interface ModelFallbackEvent {
    * Set when this is NOT a failure: `PIN_REMAPPED` — a built-in-model pin named another
    * vendor's model and runs on this browser's (`to`). Absent = a failed pick (above).
    */
-  code?: 'PIN_REMAPPED';
-  /** The model that answers instead, for `PIN_REMAPPED`. */
+  code?: 'PIN_REMAPPED' | 'FAILED_OVER';
+  /** The model that answers instead, for `PIN_REMAPPED` and `FAILED_OVER`. */
   to?: string;
+  /**
+   * Whether the person is told (the one-line notice). `false` = the gateway pool's own
+   * failover (PRD 51 D3): recorded in the trace and diagnostics, never shown. Absent = shown.
+   */
+  notify?: boolean;
+  /** The conversation the call belonged to (`StreamChatOptions.conversationKey`), so a silent move can be recorded on its run. */
+  conversationKey?: number;
 }
 
 /**
@@ -56,7 +64,16 @@ export async function pickThenAuto(
   fallback: () => Promise<StreamChatResult>,
   handlers: StreamHandlers,
   signal: AbortSignal | undefined,
-  pick: { from: string; local: boolean; onFallback?: (event: ModelFallbackEvent) => void },
+  pick: {
+    from: string;
+    local: boolean;
+    onFallback?: (event: ModelFallbackEvent) => void;
+    /** The funding policy for the pick (`resolveFailoverPolicy`); absent = today's rule (fall back to Auto, shown). */
+    policy?: FailoverPolicy;
+    /** Runs the call on one named model (the `auto-select` candidates). */
+    viaModel?: (model: string, handlers: StreamHandlers) => Promise<StreamChatResult>;
+    conversationKey?: number;
+  },
 ): Promise<StreamChatResult> {
   let committed = false;
   const watched: StreamHandlers = {
@@ -74,7 +91,29 @@ export async function pickThenAuto(
     return await pinned(watched);
   } catch (err) {
     if (committed || signal?.aborted || !isFallbackFailure(err, pick.local)) throw err;
-    pick.onFallback?.({ from: pick.from, reason: err instanceof Error ? err.message : String(err) });
+    const reason = err instanceof Error ? err.message : String(err);
+    const key = pick.conversationKey !== undefined ? { conversationKey: pick.conversationKey } : {};
+    // A device pick is not a funded model: the policy never applies to it.
+    const policy = pick.local ? undefined : pick.policy;
+    // The turn stops with the remedy banner: no other model answers silently.
+    if (policy?.mode === 'none') throw err;
+    if (policy?.mode === 'auto-select') {
+      const via = pick.viaModel;
+      let last: unknown = err;
+      for (const to of via ? policy.candidates : []) {
+        if (to === pick.from) continue;
+        try {
+          const result = await via!(to, watched);
+          pick.onFallback?.({ from: pick.from, to, reason, code: 'FAILED_OVER', notify: policy.notify, ...key });
+          return result;
+        } catch (next) {
+          if (committed || signal?.aborted || !isFallbackFailure(next, false)) throw next;
+          last = next;
+        }
+      }
+      throw last;
+    }
+    pick.onFallback?.({ from: pick.from, reason, ...(policy ? { notify: policy.notify } : {}), ...key });
     return fallback();
   }
 }

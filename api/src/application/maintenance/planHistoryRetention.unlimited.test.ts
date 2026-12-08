@@ -14,7 +14,9 @@ vi.mock('../tenant/tenantPlanSnapshot', () => ({
 const { isPurgeableHistoryWindow, tenantsByHistoryWindow } = await import('./planHistoryRetention');
 
 const dbOf = (ids: number[]) => ({
-  select: () => ({ from: () => Promise.resolve(ids.map((id) => ({ id, plan: `t${id}` }))) }),
+  select: () => ({
+    from: () => ({ where: () => ({ orderBy: () => ({ limit: async () => ids.map((id) => ({ id, plan: `t${id}` })) }) }) }),
+  }),
 }) as unknown as Db;
 
 describe('regression: unlimited history retention is never purged', () => {

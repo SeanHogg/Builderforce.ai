@@ -70,6 +70,11 @@ export interface PromptOptionsModel {
    * once `identity.canChoose` is known to be false.
    */
   identityPending?: boolean;
+  /**
+   * PRD 51 D3: the person's failover preference (auto-select switch + ordered list for a
+   * specific pick). Omit it where the host cannot persist the preference.
+   */
+  failover?: PromptOptionsFailover;
 }
 
 export interface ModelPaneProps {

@@ -1,3 +1,4 @@
+import { priceForCycle } from '@builderforce/spend-contract';
 import { DEFAULT_PRICING_DOCUMENT, pricingSummary, type PublishedPricingContract } from '../tenant/pricingConfiguration';
 
 export interface SalesRuleLike { ruleKey: string; plan: string; billingCycle: string; referralBps: number; salesBps: number }
@@ -9,12 +10,11 @@ export type SalesPricing = PublishedPricingContract['pricing'];
 const DEFAULT_SALES_PRICING: SalesPricing = pricingSummary(DEFAULT_PRICING_DOCUMENT);
 
 export function salesDealRevenueCents(plan: string, billingCycle: string, seats?: number, pricing: SalesPricing = DEFAULT_SALES_PRICING): number {
-  const yearly = billingCycle === 'yearly';
   if (plan === 'teams') {
     const count = Math.max(pricing.teams.minimumSeats, seats ?? pricing.teams.minimumSeats);
-    return (yearly ? pricing.teams.perSeatYearly : pricing.teams.perSeatMonthly) * count * 100;
+    return priceForCycle(billingCycle, pricing.teams.perSeatMonthly, pricing.teams.perSeatYearly) * count * 100;
   }
-  return (yearly ? pricing.pro.yearly : pricing.pro.monthly) * 100;
+  return priceForCycle(billingCycle, pricing.pro.monthly, pricing.pro.yearly) * 100;
 }
 
 export function commissionPercentToBps(value: unknown): number | null {

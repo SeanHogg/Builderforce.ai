@@ -125,6 +125,16 @@ function loadCatalogIds() {
     if (!fs.existsSync(file)) continue;
     readToolIds(fs.readFileSync(file, 'utf8'), ids);
     CATALOG_MODULES.add(path.relative(apiRoot, file));
+    // A module split into a same-named directory (careerToolCatalog/*.ts) keeps its rows there.
+    const partsDir = path.join(dir, m[2]);
+    if (fs.existsSync(partsDir) && fs.statSync(partsDir).isDirectory()) {
+      for (const part of fs.readdirSync(partsDir)) {
+        if (!part.endsWith('.ts') || part.endsWith('.test.ts')) continue;
+        const partFile = path.join(partsDir, part);
+        readToolIds(fs.readFileSync(partFile, 'utf8'), ids);
+        CATALOG_MODULES.add(path.relative(apiRoot, partFile));
+      }
+    }
   }
   return ids;
 }

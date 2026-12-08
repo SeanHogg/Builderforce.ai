@@ -1,11 +1,6 @@
 # 📊 Measure — grade the proof
 
-> **Domain PRD — open work only.** Consolidated 2026-11-17 from the per-PRD specs that used to live in
-> `docs/specs/NN-*.md`; every section was verified against the code that day. This file holds only
-> what is left to build. Finished sections are archived word for word in `DONE.md` ("✅ RESOLVED 2026-11-17 — PRD NN:
-> finished sections archived on consolidation"), with their § numbers kept, so a citation such as
-> `PRD 38 §4.3` resolves to the `## PRD 38` section here (open) or to DONE.md (shipped).
-> A gap in a PRD's numbering is a shipped section. Outstanding work is tracked in `ROADMAP.md` under **📊 Measure**.
+> Stage requirements and reference designs. [Strategy and implementation review](./README.md#implementation-review-december-8-2026) · [Engineering roadmap](../../ROADMAP.md) · [Completed sections](../../DONE.md).
 
 **Holds:** Metrics, KPI dashboards, experiment measurement, Insights (session replay, heatmaps, funnels), creation outcome metrics.
 
@@ -19,27 +14,12 @@
 
 ## Features and tasks — status
 
-Verified against the code 2026-11-21. This replaces the per-section `Remaining (verified …)` notes, which were stale: each now points at a row ID below. **Status** is `Complete`, `Incomplete`, `Blocked` (needs a producer that does not exist yet), or `Blocked — operator` (needs a credential, a provisioned resource or a business relationship, not code). The prose in the sections that follow is unchanged and remains the spec.
-
-**As of 2026-11-21: 20 rows — 15 Complete, 4 Blocked — operator (P25-14, P33-01, P33-02, P33-03), 1 Blocked on a missing producer (OUT-03). No row is Incomplete. Every code-buildable row is Complete.**
+The Measure inventory has 20 acceptance items. The 15 implemented items (75%) and their source references are in [DONE.md](../../DONE.md#measure-implementation-evidence). Four operational checks and one experiment data producer remain below.
 
 ### PRD 25 — Vertical KPI Dashboards
 
 | ID | Feature / task | Spec § | Status | Evidence (file paths) |
 |---|---|---|---|---|
-| P25-01 | Vertical presets carry their §5.3 KPI tiles (saas, ai_ml, fintech, medtech, biotech and the rest) | §5.3 | Complete | `api/src/application/dashboards/dashboardPresets.ts`, `dashboardPresets.test.ts` |
-| P25-02 | LTV tranches: `computeLtvTranches`, `customerEconomics` port, `GET /api/dashboards/ltv-tranches`, `growth.ltv-tranches` widget | §5.4, §25a.3 B3 | Complete | `api/src/application/dashboards/ltvTranches.ts` (+test), `api/src/application/finance/customerEconomics.ts` (+test), `api/src/presentation/routes/dashboardsRoutes.ts` |
-| P25-03 | `marketSize` canvas kind with TAM/SAM/SOM derive, deck `dataSources.ts` binding | §5.5, §6.3, §25a.4 C2 | Complete | `packages/creation-canvas-contract/src/marketSize.ts` (+test), `objectKinds.ts`, `api/src/application/deck/dataSources.ts` |
-| P25-04 | Metric keys `growth.*`, `ai.*` and vertical families (`clinical`, `payments`, `climate`, `hardware`, `security`, `market`) in the registry; `growth.*` is declared-only via `custom_kpis` (`latestDeclaredValue`) with derived cacPayback / ltv / ltvCac | §6.2, §25a.3 B2 | Complete | `api/src/application/dashboards/{growthMetrics,aiMetrics,declaredKpi,declaredStageKpi,clinicalMetrics,paymentsMetrics,climateMetrics,hardwareMetrics,securityMetrics,marketMetrics}.ts`, `verticalMetrics.test.ts`, `metricRegistry.ts` |
-| P25-05 | Vertical widget modules and `StageBar`, ids in `COMPOSABLE_WIDGET_IDS` | §6.2, §25a.3 B5, §25a.5 | Complete | `frontend/src/components/insights/widgets/{saasWidgets,aiWidgets,verticalWidgets,verticalTiles,StageBar}.tsx`, `api/src/application/dashboards/widgetIds.ts` |
-| P25-06 | Exit waterfall (`computeWaterfall`), `exitScenario` kind, `equity.exitPayoutAt`, waterfall routes | §6.3, §25a.4 C1 | Complete | `api/src/application/finance/exitWaterfall.ts` (+test), `exitWaterfallService.ts`, `api/src/application/dashboards/exitMetrics.ts` (+test), `objectKinds.ts` |
-| P25-07 | B1 MRR-economics producer rollup (MRR, new/expansion/contraction/churned MRR, customers, COGS, S&M, inference spend) with fact names that do not collide with marketing `growth.leads/conversions/spend` | §6.2, §7 B, §25a.3 B1 | Complete | Evidence: `kernel/rollups/revenueEconomics.ts` (spread into `REVENUE_ROLLUP`) emits `revenue.mrr/newMrr/expansionMrr/contractionMrr/churnedMrr/customers/customersLost`; `growthMetrics.ts` derives NRR/GRR/logo churn when undeclared (COGS/S&M/inference spend remain declared) |
-| P25-08 | B4 benchmark seeds for `saas` and `ai_ml` (sourced rows; `ON CONFLICT DO NOTHING`) plus `BENCHMARK_METRICS` growth keys and `benchmarkLiveValues.ts` extraction | §6.5, §25a.3 B4 | Complete | Evidence: `migrations/1359_measure_growth_benchmark_seeds.sql`, `insights/benchmarkLiveValues.ts`, growth keys in `BENCHMARK_METRICS` (source names are seed figures to verify before ship) |
-| P25-09 | Slice D benchmark seeds for the other eight verticals (sourced rows only; no band, no rows) | §6.5, §25a.5 | Complete | Evidence: `api/migrations/1363_measure_cybersecurity_benchmark_seeds.sql` seeds cybersecurity `nrr_pct` and `burn_multiple` (the only §5.3 metrics with two sourced anchors; a lone anchor cannot rank). fintech, healthtech, medtech, biotech, climate_energy, hardware_robotics and marketplace get no rows ("no band, no rows") and stay `cohortSeeded: false` |
-| P25-10 | FinanceLens reads the installed preset dashboard | §6.6 | Complete | Evidence: `FinanceLens.tsx` renders `FinanceDashboardView` (installed preset, pin control, Marketplace empty state) under `fin.verticalDashboard` in all five catalogs |
-| P25-11 | `toPublicProfile` carries the benchmark rating (elite/high/medium/low, never numbers) | §6.6 | Complete | `api/src/application/investor/startupDirectory.ts`, `frontend/src/lib/startupDirectory.ts` |
-| P25-12 | `companies.sector` validated through `isStartupSector` | §8 | Complete | `api/src/application/investor/companyWorkspace.ts` (`createCompany` uses `sectorFromInput`) |
-| P25-13 | Release notes (category `new`) for slices B, C and D | §7 ship rule, §25a.0 | Complete | Evidence: `migrations/1360_release_note_measure_saas_ai_dashboards.sql`, `1361_release_note_exit_waterfall_market_size.sql`, `1362_release_note_vertical_milestone_dashboards.sql` |
 | P25-14 | Slice D design-partner proof: two design-partner tenants per vertical run the dashboard for a month | §7 D, §25a.7 | Blocked — operator | Ticket #6925 (this chat). Business relationship, not code |
 
 ### PRD 33 — Insights
@@ -47,22 +27,20 @@ Verified against the code 2026-11-21. This replaces the per-section `Remaining (
 | ID | Feature / task | Spec § | Status | Evidence (file paths) |
 |---|---|---|---|---|
 | P33-01 | D18 event lake (exact funnels, flow, segments) | §2 | Blocked — operator | Ticket #6926 (this chat). Operator provisions the pipeline; a Pipelines binding fails deploy when the pipeline does not exist |
-| P33-02 | `NEXT_PUBLIC_REPLAY_SITE_KEY` set for builderforce.ai | §11 | Blocked — operator | Ticket #6927 (this chat). Read by `frontend/src/components/ReplayLoader.tsx`; set only in `frontend/.env.local.example` |
-| P33-03 | Stripe secrets and webhook (session-replay pack checkout answers 503 until set) | §11 | Blocked — operator | Ticket #6928 (this chat). Credentials; see Reach › Billing |
+| P33-02 | `NEXT_PUBLIC_REPLAY_SITE_KEY` set for builderforce.ai | §11 | Blocked — operator | Ticket #6927 (this chat). The frontend loader reads the build-time key in `frontend/src/components/ReplayLoader.tsx`. The production build setting needs verification |
+| P33-03 | Verify a deployed session-replay pack checkout and its signed webhook | §11 | Blocked — operator | Ticket #6928 (this chat). Stripe configuration was reported on December 1. Pack-specific checkout evidence remains open |
 
 ### Creation outcome metrics
 
 | ID | Feature / task | Spec § | Status | Evidence (file paths) |
 |---|---|---|---|---|
-| OUT-01 | `costPerDelivery` producer: attach the authoritative run cost (`llm_usage_log.cost_usd_millicents`) to delivery outcomes | Metric definitions — Cost per delivered outcome | Complete | Evidence: `POST /:id/outcomes` in `creationSessionRoutes.ts` attaches `readDeliveryCostMillicents` on succeeded delivery actions; `proof.build` already did; `prescription.verify` has no run to attribute |
-| OUT-02 | Presentation export of the sales brief (slides / PDF) | Instrumentation rollout | Complete | Evidence: `frontend/src/lib/outcomeSalesBriefExport.ts` renders a self-contained 16:9 HTML deck with `@page` rules; `OutcomeMetricsPanel.tsx` offers Markdown, HTML and Print (browser Save as PDF) exports, each content-free with definition version, denominator, window, freshness and suppressed-segment stamps |
 | OUT-03 | Bind live experiment traffic (`experiment` in `CONNECTED_CANVAS_ACTIONS`) | Instrumentation rollout | Blocked | Ticket #6929 (this chat). Blocker (verified 2026-11-21): `experiment` kind exists in `creation-canvas-contract` but has no `CONNECTED_CANVAS_ACTIONS` entry or adapter, and no live-traffic split measurement source exists; an authored table is not a measured split, so the producer must come first |
 
 ---
 
 ## PRD 25 — Vertical KPI Dashboards
 
-> Consolidated 2026-11-17 from `docs/specs/25-prd-vertical-kpi-dashboards.md` and its hand-off `docs/specs/25a-vertical-kpi-dashboards-implementation.md` (25a sections appear here as §25a.N). Verified against code 2026-11-21: Slices A, B, C and D are built ([P25-01](#features-and-tasks--status) through [P25-13](#features-and-tasks--status) Complete); only the Slice D design-partner proof ([P25-14](#features-and-tasks--status)) remains, and it is operator work.
+> Consolidated 2026-11-17 from `docs/specs/25-prd-vertical-kpi-dashboards.md` and its hand-off `docs/specs/25a-vertical-kpi-dashboards-implementation.md` (25a sections appear here as §25a.N). Verified against code 2026-11-21: Slices A, B, C and D are built ([P25-01 through P25-13](../../DONE.md#measure-implementation-evidence) Complete); only the Slice D design-partner proof ([P25-14](#features-and-tasks--status)) remains, and it is operator work.
 > Finished sections are archived in DONE.md ("PRD 25: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
@@ -262,7 +240,7 @@ Add `industry_benchmarks` rows for the §5.3 metrics per vertical and size band,
 
 Ship rule for each slice: it is a new capability, so it carries a `release_notes` row (category `new`) and a methodology-framed blog post per the platform's feature-shipping rule.
 
-**Status:** slice B, C and D code — [P25-01](#features-and-tasks--status) through [P25-13](#features-and-tasks--status) (Complete), including the release notes ([P25-13](#features-and-tasks--status)). Design-partner proof — [P25-14](#features-and-tasks--status) (Blocked — operator).
+**Status:** slice B, C and D code — [P25-01 through P25-13](../../DONE.md#measure-implementation-evidence) (Complete), including the release notes ([P25-13](#features-and-tasks--status)). Design-partner proof — [P25-14](#features-and-tasks--status) (Blocked — operator).
 
 ### §8 Open items
 

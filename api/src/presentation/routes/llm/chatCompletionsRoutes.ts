@@ -29,9 +29,9 @@ import { recordUndispatchedAnswer } from '../../../application/llm/tenantProxy';
 import { isUndispatchedOutcome } from '../../../application/llm/deterministic/deterministicCompletion';
 import { pricesForCall } from '../../../application/llm/catalogView';
 import { GUEST_TOKEN_PREFIX } from '../../../application/guest/guestToken';
-import { proxyForCompletion, tenantCanSelfFund } from '../../../application/llm/gatewayCompletionProxy';
+import { proxyCanServe, proxyForCompletion, requestedRoutingMode } from '../../../application/llm/gatewayCompletionProxy';
 import { expandGatewayModelRefs, recordGatewayChatModelActivity } from '../../../application/llm/gatewayChatSupport';
-import { logFailovers, logProviderAuthAlerts, logUsage } from '../../../application/llm/gatewayUsageLog';
+import { logCascadeFailovers, logUsage } from '../../../application/llm/gatewayUsageLog';
 import { readUsageRunTelemetry } from '../../../application/llm/usageRunTelemetry';
 import { isModelRole } from '@builderforce/agent-tools';
 import { isArcStage } from '@builderforce/workload';
@@ -134,8 +134,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     const isPro = poolAccess.premiumOverride || isPaidPlan(access.effectivePlan);
 
     // Validate required key for the active plan up-front so callers get a clear 503.
-    const requiredKey = isPro ? c.env.OPENROUTER_API_KEY_PRO ?? c.env.OPENROUTER_API_KEY : c.env.OPENROUTER_API_KEY;
-    if (!requiredKey && !tenantCanSelfFund(tenantCreds)) {
+    if (!proxyCanServe(c.env, isPro, tenantCreds)) {
       releaseHold();
       return c.json({
         error: isPro
@@ -150,9 +149,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     const reqOrigin = c.req.header('Origin') ?? null;
     const reqUserAgent = getUserAgent(c);
 
-    const routingMode = bodyAny.routingMode === 'auto' || bodyAny.routingMode === 'byo_pool'
-      ? bodyAny.routingMode
-      : undefined;
+    const routingMode = requestedRoutingMode(bodyAny.routingMode);
     if (bodyAny.routingMode != null && routingMode == null) delete bodyAny.routingMode;
     // Credit policy (Auto-only / no paid overflow), host egress, funding order, credentials —
     // built ONE way for every completion surface (`proxyCompletionOptions`).
@@ -271,9 +268,8 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
       requestBody: body as unknown as Record<string, unknown>, callerMetadata,
     };
 
-    const logCascadeFailovers = (): void => {
-      logFailovers(c.env, c.executionCtx, result.failovers, { tenantId: access.tenantId, requestId: traceId });
-      logProviderAuthAlerts(c.env, c.executionCtx, access.tenantId, result.failovers);
+    const logCascade = (): void => {
+      logCascadeFailovers(c.env, c.executionCtx, result.failovers, { tenantId: access.tenantId, requestId: traceId });
     };
 
     // ── Streaming ────────────────────────────────────────────────────────────
@@ -284,7 +280,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
       upstreamHeaders.set('connection', 'keep-alive');
 
       // Log any failovers that happened before this successful model
-      logCascadeFailovers();
+      logCascade();
       // A streamed undispatched answer (the deterministic pseudo-stream) is never metered,
       // but it is counted as served without a model — the same recorder as non-streaming.
       if (cacheHit) {
@@ -319,7 +315,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     const upstream = await result.response.json() as Record<string, unknown>;
 
     // Log any failovers, then log usage
-    logCascadeFailovers();
+    logCascade();
     if (cacheHit) {
       const saving = recordUndispatchedAnswer(c.env, { tenantId: access.tenantId, userId: access.userId, projectId: workHints.projectId ?? null }, result);
       if (saving) c.executionCtx?.waitUntil?.(saving);

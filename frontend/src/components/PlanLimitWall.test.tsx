@@ -81,9 +81,9 @@ describe('the one plan-limit wall', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toContain('storage_cap_reached.title');
     expect(screen.getByText('actions.manageStorage')).toBeTruthy();
-    expect(screen.getByText('actions.upgrade')).toBeTruthy();
+    expect(screen.getByText('upgrade')).toBeTruthy();
     expect(screen.queryByText('actions.buyCredits')).toBeNull();
-    fireEvent.click(screen.getByText('actions.upgrade'));
+    fireEvent.click(screen.getByText('upgrade'));
     expect(push).toHaveBeenCalledWith('/pricing?upgrade=pro');
   });
 
@@ -95,7 +95,7 @@ describe('the one plan-limit wall', () => {
     });
     fireEvent.click(screen.getByText('actions.buyCredits'));
     await waitFor(() => expect(screen.getByText(/packLine/)).toBeTruthy());
-    expect(screen.getByText('actions.upgrade')).toBeTruthy();
+    expect(screen.getByText('upgrade')).toBeTruthy();
   });
 
   it('a legacy 402 without a plan-limit code does not open the wall by itself', async () => {

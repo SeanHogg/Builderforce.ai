@@ -13,6 +13,7 @@
  */
 import { publicApiGet } from '@/lib/publicApi';
 import { DEFAULT_LOCALE } from '@/i18n/config';
+import { numberFormatFor } from '@/i18n/format';
 
 export interface SalaryRole { slug: string; title: string; discipline: string; family: string }
 export interface SalaryCity { slug: string; name: string; query: string; region: string }
@@ -76,7 +77,7 @@ export const getSalaryCityGuide = (role: string, city: string) =>
  */
 export function money(amount: number, currency: string, locale: string = DEFAULT_LOCALE): string {
   try {
-    return new Intl.NumberFormat(locale, {
+    return numberFormatFor(locale, {
       style: 'currency', currency, maximumFractionDigits: 0, minimumFractionDigits: 0,
     }).format(amount);
   } catch {

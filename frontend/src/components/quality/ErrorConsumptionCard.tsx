@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ConsumptionMeterCard } from '@/components/UsageMeter';
 import { useConsumption } from '@/lib/useConsumption';
+import { usePlanSummary } from '@/lib/usePlanSummary';
 import type { MeterSnapshot } from '@builderforce/consumption-contract';
 import { qualityApi, type QualityCollectorConsumption } from '@/lib/builderforceApi';
 
@@ -19,6 +20,7 @@ export function ErrorConsumptionCard({
 }) {
   const t = useTranslations('quality');
   const snapshot = useConsumption();
+  const isFree = usePlanSummary()?.isFree ?? false;
   const [scoped, setScoped] = useState<QualityCollectorConsumption | null>(null);
 
   useEffect(() => {
@@ -49,5 +51,5 @@ export function ErrorConsumptionCard({
   const title = collectorName
     ? t('setup.collectorConsumption', { name: collectorName })
     : t('aggregateConsumption');
-  return <ConsumptionMeterCard meter={meter} isFree={snapshot.plan.effective === 'free'} title={title} />;
+  return <ConsumptionMeterCard meter={meter} isFree={isFree} title={title} />;
 }

@@ -51,10 +51,10 @@ export interface RunSteerMessage {
   childReport?: Pick<ChildReportLike, "state" | "changedFiles" | "ticket">;
 }
 
-const inboxes = new Map<number, RunSteerMessage[]>();
+const inboxes = new Map<number | string, RunSteerMessage[]>();
 /** Runs whose waiting direction INTERRUPTS the step in flight. Cleared on drain. */
-const interrupting = new Set<number>();
-const interruptListeners = new Map<number, Set<() => void>>();
+const interrupting = new Set<number | string>();
+const interruptListeners = new Map<number | string, Set<() => void>>();
 
 /** The key a steered message's row is stored under: minted once at first enqueue, kept through every requeue. */
 export function newSteerKey(): string {
@@ -69,7 +69,7 @@ export function newSteerKey(): string {
  * saved, timed out and saved again from a requeue is the same row. A caller that already has the key
  * (a requeue) passes it. Returns the message as queued - its key included - or undefined for blank text.
  */
-export function queueRunSteering(runKey: number, text: string, opts?: { interrupt?: boolean; attachments?: unknown; fromPerson?: boolean; persist?: boolean; saved?: boolean; eventKey?: string; childReport?: RunSteerMessage["childReport"] }): RunSteerMessage | undefined {
+export function queueRunSteering(runKey: number | string, text: string, opts?: { interrupt?: boolean; attachments?: unknown; fromPerson?: boolean; persist?: boolean; saved?: boolean; eventKey?: string; childReport?: RunSteerMessage["childReport"] }): RunSteerMessage | undefined {
   const trimmed = text.trim();
   if (!trimmed) return undefined;
   const eventKey = opts?.eventKey ?? (opts?.persist ? newSteerKey() : undefined);
@@ -87,7 +87,7 @@ export function queueRunSteering(runKey: number, text: string, opts?: { interrup
  * Put messages that were drained but could not be acted on back at the FRONT of the run's inbox, in their
  * order: they are older than anything queued since, and the inbox is read oldest first.
  */
-export function requeueRunSteering(runKey: number, messages: readonly RunSteerMessage[]): void {
+export function requeueRunSteering(runKey: number | string, messages: readonly RunSteerMessage[]): void {
   if (messages.length === 0) return;
   inboxes.set(runKey, [...messages, ...(inboxes.get(runKey) ?? [])]);
 }
@@ -98,7 +98,7 @@ export function childWorkRefs(messages: readonly RunSteerMessage[]): string[] {
 }
 
 /** Take every message queued for a run, oldest first. Empty when none are waiting. */
-export function drainRunSteering(runKey: number): RunSteerMessage[] {
+export function drainRunSteering(runKey: number | string): RunSteerMessage[] {
   interrupting.delete(runKey);
   const queue = inboxes.get(runKey);
   if (!queue?.length) return [];
@@ -107,12 +107,12 @@ export function drainRunSteering(runKey: number): RunSteerMessage[] {
 }
 
 /** True while an interrupting message waits for the run's next turn. */
-export function hasRunInterrupt(runKey: number): boolean {
+export function hasRunInterrupt(runKey: number | string): boolean {
   return interrupting.has(runKey);
 }
 
 /** Be told when an interrupting message arrives for a run. Returns the unsubscribe. */
-export function onRunInterrupt(runKey: number, listener: () => void): () => void {
+export function onRunInterrupt(runKey: number | string, listener: () => void): () => void {
   const set = interruptListeners.get(runKey) ?? new Set<() => void>();
   set.add(listener);
   interruptListeners.set(runKey, set);
@@ -130,7 +130,7 @@ export function resetRunSteering(): void {
 }
 
 /** One run's inbox as the agent's `SteeringSource` port. */
-export function runSteeringSource(runKey: number): SteeringSource {
+export function runSteeringSource(runKey: number | string): SteeringSource {
   return {
     drain: (): SteerInput[] => {
       const interrupt = hasRunInterrupt(runKey);

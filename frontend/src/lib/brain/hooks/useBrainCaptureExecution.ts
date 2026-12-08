@@ -6,6 +6,7 @@ import {
   getMcpToolStatus,
   traceWithPersistedSteps,
   type BrainTraceEvent,
+  type FailoverPolicy,
 } from '@seanhogg/builderforce-brain-embedded';
 import { getProjectEvermindContributions } from '@/lib/projectEvermindApi';
 import { APP_VERSION, fetchApiVersion } from '@/lib/appVersions';
@@ -35,6 +36,7 @@ export function useBrainCaptureExecution({
   personaLabel,
   llmModels,
   ticketAdapter,
+  failoverPolicy,
 }: {
   chats: ReturnType<typeof useBrainChats>;
   conv: ReturnType<typeof useBrainConversation>;
@@ -49,6 +51,8 @@ export function useBrainCaptureExecution({
   personaLabel: string;
   llmModels: ReturnType<typeof useLlmModels>;
   ticketAdapter: ReturnType<typeof createChatTicketsRestAdapter>;
+  /** The funding failover policy in force (`useBrainPanelModels`); the report states it. */
+  failoverPolicy?: FailoverPolicy;
 }) {
   // Was a local 'idle' | 'copied' | 'error' + a 2000ms reset — the same states the
   // shared hook owns, so it replaces the local copy verbatim.
@@ -102,6 +106,8 @@ export function useBrainCaptureExecution({
         })(),
         trace: timelineTrace,
         model: model ?? null,
+        // PRD 51 D3: who may answer when this chat's model fails, and the failovers taken.
+        ...(failoverPolicy ? { failoverPolicy } : {}),
         // Shared cached model surface — `fundingSurface` keeps the vendor tagging the
         // classifier needs, so this reads the list the pickers already loaded instead
         // of re-fetching /llm/v1/models on every capture.

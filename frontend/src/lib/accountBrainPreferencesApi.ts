@@ -10,6 +10,10 @@ export interface AccountBrainPreferences {
   responseInstructions: string;
   /** Which cloud funds an unpinned turn (api `fundingOrder.ts`). */
   cloudOrder: CloudOrder;
+  /** PRD 51 D3 — absent = off. Read by the web chat and the VS Code extension alike. */
+  autoSelectOnFailover?: boolean;
+  /** PRD 51 D3 — the ordered failover list for a specifically picked model; absent = empty. */
+  failoverModels?: string[];
 }
 
 const request = <T>(opts: Parameters<typeof apiRequest>[1] = {}): Promise<T> =>

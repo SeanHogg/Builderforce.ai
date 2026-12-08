@@ -11,11 +11,11 @@ import type { Env } from '../../env';
 import { tenantApiKeys } from '../../infrastructure/database/schema';
 import { generateApiKey, hashSecret } from '../../infrastructure/auth/HashService';
 import { invalidateKeyCache } from '../../infrastructure/auth/keyResolutionCache';
+import { tenantApiKeyHashIs } from './tenantApiKeyLookup';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { coerceStringArrayOrNull } from '../../domain/shared/jsonColumn';
 import {
-  deserializeScopes as sharedDeserializeScopes,
   hasScope as sharedHasScope,
   scopeColumns as sharedScopeColumns,
   storedScopes,
@@ -75,18 +75,14 @@ export function isTenantApiScope(v: unknown): v is TenantApiScope {
 // `application/shared/scopeList.ts` — one implementation shared with publisher
 // API keys and extension install grants, which store the answer the same way.
 // Only the VOCABULARY is this module's, so only the vocabulary is bound here.
-/** Both scope columns (legacy text + jsonb twin) of a list for a write. */
-function scopeColumns(scopes: string[] | null | undefined): { scopes: string | null; scopesJson: string[] | null } {
+/** The `scopes_json` column value of a list for a write. */
+function scopeColumns(scopes: string[] | null | undefined): { scopesJson: string[] | null } {
   return sharedScopeColumns(scopes, TENANT_API_SCOPES);
 }
 
-export function deserializeScopes(value: string | null | undefined): string[] | null {
-  return sharedDeserializeScopes(value);
-}
-
-/** The scopes of a selected key row: the jsonb twin when present, else the legacy text (expand step, migration 1399). */
-export function scopesOfKeyRow(row: { scopes: string | null; scopesJson?: unknown }): string[] | null {
-  return storedScopes(row.scopes, row.scopesJson);
+/** The scopes of a selected key row, read from `scopes_json` only (the text column went in migration 1400). */
+export function scopesOfKeyRow(row: { scopesJson?: unknown }): string[] | null {
+  return storedScopes(row.scopesJson);
 }
 
 /**
@@ -169,7 +165,6 @@ const KEY_ROW_COLUMNS = {
   name:               tenantApiKeys.name,
   createdByUserId:    tenantApiKeys.createdByUserId,
   allowedOrigins:     tenantApiKeys.allowedOrigins,
-  scopes:             tenantApiKeys.scopes,
   scopesJson:         tenantApiKeys.scopesJson,
   lastUsedAt:        tenantApiKeys.lastUsedAt,
   revokedAt:          tenantApiKeys.revokedAt,
@@ -262,7 +257,7 @@ export async function mintTenantApiKey(
       createdByUserId: input.createdByUserId,
       client:          input.client ?? null,
       allowedOrigins:  serializeOrigins(input.allowedOrigins),
-      ...scopeColumns(input.scopes), // text + jsonb twin: the expand step writes both
+      ...scopeColumns(input.scopes),
       keyPrefix:       rawKey.slice(0, KEY_PREFIX_LENGTH),
       defaultBaseline:    input.defaultBaseline ?? null,
       monthlyBudgetCents: input.monthlyBudgetCents ?? null,
@@ -272,7 +267,6 @@ export async function mintTenantApiKey(
       id:             tenantApiKeys.id,
       name:           tenantApiKeys.name,
       allowedOrigins: tenantApiKeys.allowedOrigins,
-      scopes:         tenantApiKeys.scopes,
       scopesJson:     tenantApiKeys.scopesJson,
       createdAt:      tenantApiKeys.createdAt,
       defaultBaseline:    tenantApiKeys.defaultBaseline,
@@ -341,7 +335,6 @@ export async function resolveTenantApiKey(
     .select({
       id:             tenantApiKeys.id,
       tenantId:       tenantApiKeys.tenantId,
-      scopes:         tenantApiKeys.scopes,
       scopesJson:     tenantApiKeys.scopesJson,
       allowedOrigins: tenantApiKeys.allowedOrigins,
     })
@@ -352,7 +345,7 @@ export async function resolveTenantApiKey(
     .where(acrossTenants(
       tenantApiKeys,
       'share_token',
-      eq(tenantApiKeys.keyHash, keyHash),
+      tenantApiKeyHashIs(keyHash),
       isNull(tenantApiKeys.revokedAt),
     ))
     .limit(1);
@@ -430,7 +423,7 @@ export async function listTenantApiKeys(db: Db, tenantId: number): Promise<Tenan
 
 /** A selected key row as the service returns it: origins and scopes parsed, nullable policy normalised. */
 function toKeyRow(r: {
-  id: string; name: string; createdByUserId: string | null; allowedOrigins: unknown; scopes: string | null; scopesJson?: unknown;
+  id: string; name: string; createdByUserId: string | null; allowedOrigins: unknown; scopesJson?: unknown;
   lastUsedAt: Date | null; revokedAt: Date | null; createdAt: Date;
   defaultBaseline: string | null; monthlyBudgetCents: number | null; rpm: number | null;
   expiresAt: Date | null; keyPrefix: string | null;
@@ -573,7 +566,7 @@ export async function revokeTenantApiKeyByRawKey(
   const [row] = await db
     .update(tenantApiKeys)
     .set({ revokedAt: new Date() })
-    .where(and(eq(tenantApiKeys.keyHash, keyHash), isNull(tenantApiKeys.revokedAt)))
+    .where(and(tenantApiKeyHashIs(keyHash), isNull(tenantApiKeys.revokedAt)))
     .returning({ id: tenantApiKeys.id, keyHash: tenantApiKeys.keyHash });
   if (!row) return false;
 

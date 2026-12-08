@@ -3,7 +3,7 @@
 import { isPaidPlan } from '@builderforce/spend-contract';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
@@ -17,7 +17,8 @@ import { CardOnFile } from '@/components/llm/CardOnFile';
 import { pricingSchema } from '@/lib/structured-data';
 import { getRetainedDiscountCode, retainDiscountCode } from '@/lib/discountCode';
 import styles from './pricing.module.css';
-import { fetchPublicPricing, type PublicPricingContract, type PublicPricingPlan } from '@/lib/publicPricing';
+import type { PublicPricingPlan } from '@/lib/publicPricing';
+import { usePublicPricing } from '@/lib/usePublicPricing';
 import { NAV_GROUPS } from '@/lib/navGroups';
 import { isNavigationFeatureId } from '@/lib/navigationFeatures';
 import { useCart } from '@/lib/CartContext';
@@ -37,7 +38,7 @@ type Plan = BillingPlan;
 type Subscription = BillingSubscription;
 
 function PlanBadge({ plan }: { plan: Plan }) {
-  const t = useTranslations('planBadge.tier');
+  const t = useTranslations('common.plan');
   const labels: Record<Plan, string> = { free: t('free'), pro: t('pro'), teams: t('teams') };
   return <span className={styles.planBadge} data-plan={plan}>{labels[plan]}</span>;
 }
@@ -57,7 +58,7 @@ function PlanCta({ plan, effectivePlan, onUpgrade, isAnon, label, href, compact 
   compact?: boolean;
 }) {
   const t = useTranslations('pricing');
-  const tierT = useTranslations('planBadge.tier');
+  const tierT = useTranslations('common.plan');
   const planName = plan === 'teams' ? tierT('teams') : tierT('pro');
   // An anonymous visitor has no subscription, so never label a column as their
   // "Current plan"; the free column links them to sign-up instead.
@@ -87,8 +88,7 @@ export default function PricingPageClient() {
   const fmt = useFormat();
   const t = useTranslations('pricing');
   const tRoot = useTranslations();
-  const locale = useLocale();
-  const tierT = useTranslations('planBadge.tier');
+  const tierT = useTranslations('common.plan');
   const navT = useTranslations('nav');
   const confirm = useConfirm();
   const { tenant } = useAuth();
@@ -104,7 +104,7 @@ export default function PricingPageClient() {
   });
 
   const [sub, setSub] = useState<Subscription | null>(null);
-  const [publicPricing, setPublicPricing] = useState<PublicPricingContract | null>(null);
+  const { pricing: publicPricing, error: pricingError } = usePublicPricing();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -133,14 +133,8 @@ export default function PricingPageClient() {
   useEffect(() => { fetchSub(); }, [tenantId]);
 
   useEffect(() => {
-    let active = true;
-    fetchPublicPricing()
-      .then((contract) => { if (active) setPublicPricing(contract); })
-      .catch((cause) => {
-        if (active) setError(t('errorPricingContract', { reason: cause instanceof Error ? cause.message : String(cause) }));
-      });
-    return () => { active = false; };
-  }, [t]);
+    if (pricingError) setError(t('errorPricingContract', { reason: pricingError.message }));
+  }, [pricingError, t]);
 
   useEffect(() => {
     if (searchParams?.get('success') === '1') {
@@ -215,7 +209,7 @@ export default function PricingPageClient() {
 
   const configuredPlans = publicPricing?.plans ?? [];
   const planById = (id: Plan): PublicPricingPlan | undefined => configuredPlans.find((plan) => plan.id === id);
-  const formatPrice = (price: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: publicPricing?.currency ?? 'USD', maximumFractionDigits: 0 }).format(price);
+  const formatPrice = (price: number) => fmt.currency(price, publicPricing?.currency, { maximumFractionDigits: 0 });
   const nameOfTier = (tier: Plan) => planById(tier)?.name ?? tierT(tier);
 
   // Comparison columns: every number comes from `GET /api/pricing`.
@@ -227,12 +221,12 @@ export default function PricingPageClient() {
     return {
       tier,
       name: nameOfTier(tier),
-      priceLabel: cents === 0 ? t('priceFree') : `${formatPrice(cents / 100)}${suffix}`,
+      priceLabel: cents === 0 ? formatPrice(0) : `${formatPrice(cents / 100)}${suffix}`,
       note: perSeat && minimumSeats > 1 ? t('teamsVolumeNote', { min: minimumSeats }) : undefined,
       footer: <PlanCta plan={tier} effectivePlan={effectivePlan} onUpgrade={addPlanToCart} isAnon={isAnon} label={planById(tier)?.ctaLabel} href={planById(tier)?.ctaHref} />,
     };
   });
-  const formatAddonPrice = (price: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: publicPricing?.currency ?? 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(price);
+  const formatAddonPrice = (price: number) => fmt.currency(price, publicPricing?.currency);
 
   useEffect(() => {
     if (!publicPricing) return;
@@ -257,7 +251,7 @@ export default function PricingPageClient() {
         </div>
         <div className={styles.heroPanel}>
           <span className={styles.heroPanelLabel}>{planById('free')?.name ?? t('anonBannerTitle')}</span>
-          <h2>{t('priceFree')}</h2>
+          <h2>{formatPrice(0)}</h2>
           <p>{planById('free')?.description ?? t('anonBannerDesc')}</p>
           <a href={planById('free')?.ctaHref ?? '/register'} className={styles.primaryButton}>{planById('free')?.ctaLabel ?? t('anonBannerCta')}</a>
         </div>

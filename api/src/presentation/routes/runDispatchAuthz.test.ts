@@ -212,8 +212,8 @@ describe('approvalRoutes — creation is authenticated + role-gated', () => {
   });
 
   /**
-   * The bulk-mutate escalate ENDPOINT is gone — expiry now runs in scheduled() as
-   * runApprovalExpirySweep. Pin its absence: re-adding a public route that expires
+   * The bulk-mutate escalate ENDPOINT is gone — expiry now runs as the
+   * runApprovalExpirySweep operation. Pin its absence: re-adding a public route that expires
    * every tenant's approvals would reintroduce the unauthenticated hole that the
    * unset-CRON_SECRET bug created. It must not resolve as a route at all.
    */
@@ -224,7 +224,7 @@ describe('approvalRoutes — creation is authenticated + role-gated', () => {
     // harmless tenant-scoped lookup. What must never come back is the old
     // handler's `{ escalated }` shape: that endpoint expired EVERY tenant's
     // pending approvals and was unauthenticated whenever CRON_SECRET was unset.
-    // Expiry lives in scheduled() as runApprovalExpirySweep now.
+    // Expiry lives in the runApprovalExpirySweep operation now.
     const body = await res.json().catch(() => ({}));
     expect(body).not.toHaveProperty('escalated');
   });

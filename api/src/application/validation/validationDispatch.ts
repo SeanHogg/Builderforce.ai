@@ -13,7 +13,7 @@
  * Dispatch reuses the ONE canonical cloud-run path (dispatchCloudRunForTask), pinning
  * the Validator ref in the payload — the same contract the board lane-auto-run uses.
  */
-import { and, eq, isNull, lt, or, sql, ne, inArray } from 'drizzle-orm';
+import { and, eq, isNull, lt, lte, or, sql, ne, inArray } from 'drizzle-orm';
 import { tasks, projects, ideAgents, executions } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { findBuiltinAgentId } from '../agent/builtinAgentRef';
@@ -149,26 +149,57 @@ export async function runValidatorReviewSweep(env: Env, db: Db = buildDatabase(e
 
   const cutoff = new Date(Date.now() - REVIEW_INTERVAL_MS);
 
-  for (const [tenantId, validatorRef] of refByTenant) {
-    // Done items in this tenant due for (re)review, oldest-reviewed first.
-    const due = await db
-      .select({ id: tasks.id })
-      .from(tasks)
-      .innerJoin(projects, eq(projects.id, tasks.projectId))
-      .where(and(
-        eq(projects.tenantId, tenantId),
-        eq(tasks.status, TaskStatus.DONE),
-        ne(tasks.taskType, TaskType.GAP),
-        eq(tasks.archived, false),
-        or(isNull(tasks.lastReviewedAt), lt(tasks.lastReviewedAt, cutoff)),
-      ))
-      .orderBy(sql`${tasks.lastReviewedAt} ASC NULLS FIRST`)
-      .limit(MAX_REVIEWS_PER_TENANT);
+  // Done items due for (re)review, oldest-reviewed first, for EVERY validator tenant in one statement
+  // (was one per tenant), each tenant still capped at MAX_REVIEWS_PER_TENANT.
+  const dueByTenant = await dueReviewTaskIdsByTenant(db, [...refByTenant.keys()], cutoff, MAX_REVIEWS_PER_TENANT);
 
-    for (const t of due) {
-      const execId = await dispatchValidatorReview(env, db, { tenantId, taskId: t.id, validatorRef });
+  for (const [tenantId, validatorRef] of refByTenant) {
+    for (const taskId of dueByTenant.get(tenantId) ?? []) {
+      const execId = await dispatchValidatorReview(env, db, { tenantId, taskId, validatorRef });
       if (execId != null) out.dispatched += 1;
     }
+  }
+  return out;
+}
+
+/**
+ * The Done items due for (re)review, per tenant, in ONE statement: a `row_number()` window per tenant
+ * (oldest-reviewed first, never-reviewed first) keeps at most `perTenant` of each. A tenant with
+ * nothing due is absent from the map.
+ */
+export async function dueReviewTaskIdsByTenant(
+  db: Db,
+  tenantIds: readonly number[],
+  cutoff: Date,
+  perTenant: number,
+): Promise<Map<number, number[]>> {
+  const out = new Map<number, number[]>();
+  if (tenantIds.length === 0) return out;
+  const ranked = db
+    .select({
+      id: tasks.id,
+      tenantId: projects.tenantId,
+      rank: sql<number>`row_number() over (partition by ${projects.tenantId} order by ${tasks.lastReviewedAt} asc nulls first)`.as('review_rank'),
+    })
+    .from(tasks)
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .where(and(
+      inArray(projects.tenantId, [...tenantIds]),
+      eq(tasks.status, TaskStatus.DONE),
+      ne(tasks.taskType, TaskType.GAP),
+      eq(tasks.archived, false),
+      or(isNull(tasks.lastReviewedAt), lt(tasks.lastReviewedAt, cutoff)),
+    ))
+    .as('ranked_reviews');
+  const rows = await db
+    .select({ id: ranked.id, tenantId: ranked.tenantId })
+    .from(ranked)
+    .where(lte(ranked.rank, perTenant))
+    .orderBy(ranked.tenantId, ranked.rank);
+  for (const row of rows) {
+    const ids = out.get(row.tenantId) ?? [];
+    ids.push(row.id);
+    out.set(row.tenantId, ids);
   }
   return out;
 }

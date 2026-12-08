@@ -350,7 +350,7 @@ export interface SweepDeps {
  * deactivated, or whose payload predates the payload column, is dead-lettered so
  * it can't loop forever. Best-effort per row; returns the count attempted.
  *
- * Wired into the frequent-tick `scheduled()` cron in index.ts — mirrors
+ * Registered as an operation — mirrors
  * runRetentionPurge / reapStaleExecutions.
  *
  * Re-signals the cron gate while a failed delivery is still waiting to be retried and its retry is

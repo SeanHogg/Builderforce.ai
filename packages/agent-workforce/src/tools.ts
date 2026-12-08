@@ -182,7 +182,7 @@ export const WORKFORCE_TOOLS: readonly WorkforceTool[] = [
     async run(args, call, deps) {
       const result = await deps.sources.read(str(args.source));
       if (!result.ok) {
-        deps.log.emit({ type: "source.failed", sourceId: result.sourceId, reason: clip(result.reason), agentId: call.agent.id });
+        deps.log.emit({ type: "source.failed", sourceId: result.sourceId, reason: clip(result.reason), ...(result.unavailable ? { unavailable: true as const } : {}), agentId: call.agent.id });
         return refuse(result.reason);
       }
       deps.log.emit({ type: "source.read", sourceId: result.sourceId, connector: result.connector, items: result.items.length, fresh: result.fresh, fixture: result.fixture, agentId: call.agent.id });

@@ -17,6 +17,7 @@ import { brainRunStorePort } from './brainStore';
 import { brainSpendMeter } from './brainSpend';
 import { brainSteeringSource, personSteers } from './brainSteering';
 import { settleBrainRun } from './brainSettle';
+import { settleThenPort } from './afterSettle';
 import { brainEventSink } from './eventSink';
 import { closeOutPort } from '../runStore/deterministicFinish';
 import { verificationOf } from './brainCloseOut';
@@ -108,5 +109,5 @@ export async function runPrepared(run: BrainRunContext): Promise<void> {
     cacheStreak: run.cacheStreak,
     ...(signal ? { signal } : {}),
   });
-  await measureWorkflow(binding.events, { runId: c.runId, entryPoint: req.entryPoint, step: outcome.state.step, operation: 'host_settle' }, 'settle', () => settleBrainRun(run, outcome, last));
+  await measureWorkflow(binding.events, { runId: c.runId, entryPoint: req.entryPoint, step: outcome.state.step, operation: 'host_settle' }, 'settle', () => settleThenPort(run, outcome, () => settleBrainRun(run, outcome, last)));
 }

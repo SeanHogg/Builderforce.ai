@@ -53,6 +53,7 @@ import { modelChoiceLabels } from "./models/modelChoiceLabels";
 // The model list itself: one builder for the composer `/` menu AND this picker.
 import { buildModelItems, installStepDurability, modelCategoryLabel, type ChatModelSelection, type ModelCategory, type ModelChoiceLabels, NOT_SIGNED_IN } from "@seanhogg/builderforce-brain-embedded";
 import { watchDroppedWorkspace } from "./workspace/workspaceDrop";
+import { USE_WORKSPACE_COMMAND } from "./bfApi/workspaceParkInit";
 import { SELECTED_TENANT_KEY, getSelectedProject, initProjectState, onProjectChange, setSelectedProject, type SelectedProject } from "./project/projectState";
 import { clearLastSeenEverywhere } from "./knowledge/knowledgeLastSeenHost";
 import { getProjectNames, invalidateProjectNames } from "./project/projectNames";
@@ -429,6 +430,8 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   const savedTenant = context.globalState.get<number>(SELECTED_TENANT_KEY);
   if (typeof savedTenant === "number") bfApi.setSelectedWorkspace(savedTenant);
   context.subscriptions.push(watchDroppedWorkspace(context, () => resetWorkspaceViews(projects)));
+  // A workspace becoming (or ceasing to be) parked changes what the panels must say: re-push their init.
+  context.subscriptions.push(new vscode.Disposable(bfApi.onWorkspaceParkChange(() => refreshWorkspaceSurfaces())));
   const auth = BuilderForceAuthProvider.register(context);
   // Storage + credential for the durable write outboxes (activity, error reports,
   // unsaved chat turns, run outcomes) — a backlog from the last session replays now.
@@ -604,6 +607,11 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     vscode.commands.registerCommand("builderforce.createProject", () => createProject(context)),
     vscode.commands.registerCommand("builderforce.newAiProject", (typeId?: string) => newAiProject(context, () => ensureSignedIn(context), typeId)),
     vscode.commands.registerCommand("builderforce.createWorkspace", () => manageWorkspace(context, projects)),
+    // The parked-workspace notice's "Use workspace #N" (internal; the picker above is the manual way).
+    vscode.commands.registerCommand(USE_WORKSPACE_COMMAND, async (tenantId: number) => {
+      await applyWorkspace(context, projects, tenantId);
+      refreshWorkspaceSurfaces();
+    }),
     // Bring-your-own MCP servers: the same owner-gated routes the web settings
     // panel drives, so a server registered from either surface serves both.
     vscode.commands.registerCommand("builderforce.registerMcpServer", async () => {

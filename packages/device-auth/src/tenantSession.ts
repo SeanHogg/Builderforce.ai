@@ -77,7 +77,10 @@ export async function readEditorTenantToken(
 type WorkspaceTokenResult =
   | { state: 'minted'; jwt: EditorTenantToken }
   | { state: 'forbidden'; error: unknown; baseToken: string }
-  | { state: 'unavailable'; baseToken: string };
+  | { state: 'unavailable'; baseToken: string; cause: WorkspaceTokenFailureCause; status?: number };
+
+/** Why a re-scope came back `unavailable`: an HTTP answer, no answer at all, or an answer with no usable token. */
+export type WorkspaceTokenFailureCause = 'http' | 'network' | 'invalid_body';
 
 /** Re-scope an editor session, refreshing a stale base token at most once. */
 export async function resolveEditorWorkspaceToken(options: {
@@ -90,6 +93,9 @@ export async function resolveEditorWorkspaceToken(options: {
   refreshBase(): Promise<{ token: string } | null | undefined>;
 }): Promise<WorkspaceTokenResult | undefined> {
   let baseToken = options.baseToken;
+  // Recorded where the exit happens, so the host can say WHY the workspace could not be reached.
+  let cause: WorkspaceTokenFailureCause = 'network';
+  let status: number | undefined;
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
       if (!options.isCurrent()) return undefined;
@@ -99,20 +105,26 @@ export async function resolveEditorWorkspaceToken(options: {
       const stale = response.status === 401 || error?.code === 'session_stale';
       if (stale && attempt === 0) {
         const fresh = await options.refreshBase();
-        if (!fresh) break;
+        if (!fresh) { cause = 'http'; status = response.status; break; }
         baseToken = fresh.token;
         continue;
       }
       if (response.status === 403 && !stale) return { state: 'forbidden', error, baseToken };
-      if (!response.ok) break;
+      if (!response.ok) { cause = 'http'; status = response.status; break; }
       const jwt = await readEditorTenantToken(response, options.now, options.tenantId);
       if (jwt && options.isCurrent()) return { state: 'minted', jwt };
+      cause = 'invalid_body';
+      status = response.status;
       break;
     }
   } catch {
     // Network failures leave the host in charge of parking the workspace.
+    cause = 'network';
+    status = undefined;
   }
-  return options.isCurrent() ? { state: 'unavailable', baseToken } : undefined;
+  return options.isCurrent()
+    ? { state: 'unavailable', baseToken, cause, ...(status !== undefined ? { status } : {}) }
+    : undefined;
 }
 
 /** Exchange the key for the workspace it was issued in. Only an explicit refusal invalidates the key. */

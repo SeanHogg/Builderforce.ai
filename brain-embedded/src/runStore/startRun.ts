@@ -35,7 +35,7 @@ import { holdClaim, releaseClaim, type RunClaim } from './runClaim';
 import { budget, continuationLimits, within } from './deadline';
 import { handTurnToLiveRun, type StartOutcome } from './refusedStart';
 import { personMarkedRunTurns } from './chatAsks';
-import type { BrainRunRequest } from './runTypes';
+import type { BrainRunRequest, RunKey } from './runTypes';
 import type { RunCell } from './runCell';
 
 /**
@@ -56,11 +56,11 @@ const delegatingCells = new WeakSet<RunCell>();
  * continuation holds the chat) hands its turn to that run's inbox and resolves `'joined'` - the
  * caller's words are read once, never dropped (`refusedStart.ts`).
  */
-export async function startRun(runKey: number, request: BrainRunRequest, claim?: RunClaim): Promise<StartOutcome> {
+export async function startRun(runKey: RunKey, request: BrainRunRequest, claim?: RunClaim): Promise<StartOutcome> {
   // A host whose UI process cannot be trusted to outlive the run (see `runDriver.ts`)
   // executes it elsewhere; this store then only MIRRORS that run via applyRemoteRun.
   const driver = getRunDriver();
-  if (driver) {
+  if (driver && typeof runKey === 'number') {
     await driver.start(runKey, request);
     return 'ran';
   }
@@ -86,7 +86,7 @@ export async function startRun(runKey: number, request: BrainRunRequest, claim?:
   // by the host's run-independent sender, with no run and no lineage in hand — still
   // lands attributed. With the host's step durability installed the queue is stored per
   // chat and drained on startup / reconnect.
-  const steps = batchStepPersistence(request.persistence, stepDurabilityFor(chatId, runKey));
+  const steps = batchStepPersistence(request.persistence, typeof runKey === 'number' ? stepDurabilityFor(chatId, runKey) : {});
   const runPersistence = lineage
     ? lineagePersistence(steps.persistence, lineage, (msg) => appendRunMessage(chatId, msg))
     : steps.persistence;
@@ -231,7 +231,7 @@ export async function startRun(runKey: number, request: BrainRunRequest, claim?:
       await within(left(), async () => { await steps.flush(); }, () => undefined);
       // Direction nobody read becomes THIS chat's next turn, whichever chat is on screen. A Stop
       // ends the conversation's work, waiting words included.
-      if (continues && !aborted) await continueLeftovers(runKey, c, startRun, settleClaim, finished);
+      if (continues && !aborted && typeof runKey === 'number') await continueLeftovers(runKey, c, startRun, settleClaim, finished);
     } finally {
       releaseClaim(c, settleClaim);
     }

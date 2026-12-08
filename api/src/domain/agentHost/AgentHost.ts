@@ -11,8 +11,8 @@ export interface AgentHostProps {
   apiKeyHash: string | null;
   capabilities: string[] | null;
   declaredCapabilities: string[] | null;
-  /** Presence held by the relay DO (see onlineStatus.ts); absent on a legacy row. */
-  connected?: boolean | null;
+  /** Presence held by the relay DO (see onlineStatus.ts). */
+  connected: boolean;
   connectedAt: Date | null;
   lastSeenAt: Date | null;
   createdAt: Date;
@@ -58,8 +58,8 @@ export class AgentHost {
     return this.props.declaredCapabilities;
   }
 
-  get connected(): boolean | null {
-    return this.props.connected ?? null;
+  get connected(): boolean {
+    return this.props.connected;
   }
 
   get connectedAt(): Date | null {

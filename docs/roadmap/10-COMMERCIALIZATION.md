@@ -18,6 +18,8 @@ Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [
 | Agent Marketplace | Transaction fees |
 | Enterprise | Private deployments, governance and support |
 
+Completed entries and their acceptance evidence are in [DONE.md](../../DONE.md#engineering-program-entries-december-8-2026).
+
 ## Entries
 
 ### COM-01 — Stripe provisioning and tenant upgrades
@@ -65,7 +67,7 @@ blocker: null
 id: COM-03
 program: commercialization
 priority: P0
-status: planned
+status: in-progress
 arc: reach
 source: PRD-18
 dependencies:
@@ -75,7 +77,7 @@ design: Join usage to verified terminal outcomes and put unlinked events into an
 acceptance:
   - Given successful, failed and unattributed usage fixtures, reconcile total spend to the ledger and show that cost per success divides by verified successes only.
 evidence:
-  - CI acceptance results
+  - creationSessionRoutes.ts reads authoritative delivery costs through readDeliveryCostMillicents. The full ledger reconciliation including unattributed usage and verified successes remains open.
 blocker: null
 ```
 
@@ -191,23 +193,4 @@ acceptance:
 evidence:
   - CI acceptance results
 blocker: Operator must secure a customer participant and approval to use the baseline and measured outcomes in a case study.
-```
-
-### COM-10 — Evidence-backed marketing claims
-
-```yaml roadmap
-id: COM-10
-program: commercialization
-priority: P0
-status: done
-arc: reach
-source: PRD-18
-dependencies: []
-objective: Evidence-backed marketing claims.
-design: Check comparison catalogs against dated primary-source records keyed by localization path. Enforce source URL, unique ownership and a maximum review window in the release guard.
-acceptance:
-  - Run the release guard across every supported locale. A fixture with a canonical HTTPS source and current review date passes, and missing, malformed, expired and duplicate records each fail.
-evidence:
-  - Five CLI fixture tests passed for current, missing, malformed, expired and duplicate facts. The release guard passed against 3,120 vendor strings across five live catalogs. The guard enforces source record structure, and source review remains a reviewer responsibility.
-blocker: null
 ```

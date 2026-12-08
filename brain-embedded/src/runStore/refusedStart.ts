@@ -8,12 +8,12 @@
 import { recordedModelText } from '../attachmentTranscript';
 import { queueRunSteering } from '../runSteering';
 import type { ChatInputAttachment } from '../types';
-import type { BrainRunRequest } from './runTypes';
+import type { BrainRunRequest, RunKey } from './runTypes';
 
 /** What `startRun` resolves to: the run ran to its end, or its turn joined the run that already holds the chat. */
 export type StartOutcome = 'ran' | 'joined';
 
-export function handTurnToLiveRun(runKey: number, request: BrainRunRequest): void {
+export function handTurnToLiveRun(runKey: RunKey, request: BrainRunRequest): void {
   const turn = request.userTurn;
   if (turn === undefined) return;
   // Pictures ride as attachments (the inbox renders them as vision parts); everything else is already in the text.

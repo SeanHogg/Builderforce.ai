@@ -42,44 +42,37 @@ export function createHostApiClient(deps: {
   identity: () => HostIdentity | null;
   reportError: DurableErrorReporter;
 }): HostApiClient {
-  const headers = (key: string) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${key}` });
+  /** POST `body` as the connected host. Best-effort: a failed write must not crash the relay, but it is reported. */
+  const post = async (who: HostIdentity, hostId: number | string, suffix: string, body: unknown, operation: string): Promise<void> => {
+    try {
+      await fetch(`${baseUrlOf(deps.env)}/api/agent-hosts/${hostId}${suffix}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${who.apiKey}` },
+        body: JSON.stringify(body),
+      });
+    } catch (error) {
+      deps.reportError(error, { operation });
+    }
+  };
 
   return {
     async call(suffix, body, operation) {
       const who = deps.identity();
-      if (!who) return;
-      try {
-        await fetch(`${baseUrlOf(deps.env)}/api/agent-hosts/${who.agentHostId}${suffix}`, {
-          method: 'POST',
-          headers: headers(who.apiKey),
-          body: JSON.stringify(body),
-        });
-      } catch (error) {
-        // Best-effort: a failed write must not crash the relay, but it is reported.
-        deps.reportError(error, { operation });
-      }
+      if (who) await post(who, who.agentHostId, suffix, body, operation);
     },
 
     async forwardRemoteResult(msg) {
       const who = deps.identity();
       const fromId = msg.fromAgentHostId ? String(msg.fromAgentHostId) : null;
       if (!who || !fromId) return;
-      try {
-        await fetch(`${baseUrlOf(deps.env)}/api/agent-hosts/${fromId}/relay-result`, {
-          method: 'POST',
-          headers: headers(who.apiKey),
-          body: JSON.stringify({
-            type: 'remote.result',
-            taskCorrelationId: msg.taskCorrelationId,
-            fromAgentHostId: who.agentHostId,
-            result: msg.result,
-            status: msg.status,
-            error: msg.error,
-          }),
-        });
-      } catch (error) {
-        deps.reportError(error, { operation: 'persistRemoteResult' });
-      }
+      await post(who, fromId, '/relay-result', {
+        type: 'remote.result',
+        taskCorrelationId: msg.taskCorrelationId,
+        fromAgentHostId: who.agentHostId,
+        result: msg.result,
+        status: msg.status,
+        error: msg.error,
+      }, 'persistRemoteResult');
     },
   };
 }

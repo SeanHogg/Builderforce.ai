@@ -7,6 +7,7 @@ import { useNavigationFeatures } from '@/lib/NavigationFeaturesContext';
 import { Button } from '@/components/ui';
 import { NavIcon } from '@/components/navigation/NavIcon';
 import { useConsumption } from '@/lib/useConsumption';
+import { usePlanSummary } from '@/lib/usePlanSummary';
 import { ConsumptionMeterCard } from '@/components/UsageMeter';
 import { faultText } from '@/lib/apiClient';
 // The starting set for a new workspace: make the work, see the work, write it
@@ -19,9 +20,10 @@ const RECOMMENDED: readonly NavigationFeatureId[] = [
 export default function NavigationFeaturesSettings() {
   const t = useTranslations('settings.navigationFeatures');
   const tn = useTranslations('nav');
-  const tp = useTranslations('planBadge.tier');
+  const tp = useTranslations('common.plan');
   const { enabledIds, loading, save } = useNavigationFeatures();
   const consumption = useConsumption();
+  const isFree = usePlanSummary()?.isFree ?? false;
   const [selected, setSelected] = useState<NavigationFeatureId[]>(enabledIds);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
@@ -115,7 +117,7 @@ export default function NavigationFeaturesSettings() {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10 }}>
             {consumption.meters.map((meter) => (
-              <ConsumptionMeterCard key={meter.key} meter={meter} isFree={consumption.plan.effective === 'free'} />
+              <ConsumptionMeterCard key={meter.key} meter={meter} isFree={isFree} />
             ))}
           </div>
         </div>

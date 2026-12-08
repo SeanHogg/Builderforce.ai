@@ -116,6 +116,8 @@ export interface ModelCompletion {
   model?: string;
   /** Set when the turn was cut off (the output ceiling, an unparseable call) rather than finished. The transport reads its own vendor's finish reason. */
   interrupted?: TurnInterruption;
+  /** The vendor's own finish reason for the turn; the `run.retry` trace of an interrupted turn names it. */
+  finishReason?: string;
   /** The answer's native blocks (thinking, signed text, tool calls with signatures), kept on the row it becomes. */
   parts?: RunPart[];
   /** The answer's message-level fields, kept on the row it becomes (`RunMessage.meta`). */

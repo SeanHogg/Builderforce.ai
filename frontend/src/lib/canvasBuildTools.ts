@@ -42,7 +42,8 @@
  */
 
 import { MODALITIES } from '@/lib/modality';
-import { listStarterKits } from '@builderforce/ide-templates/kits';
+import { listKitOptions, listStarterKits } from '@builderforce/ide-templates/kits';
+import { canvasAgentTeamAction } from '@/lib/canvasAgentTeamTool';
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { canvasBuildCommandActions } from '@/lib/canvasBuildCommandAction';
 import { canvasReadBuildFileAction } from '@/lib/canvasBuildReads';
@@ -65,6 +66,7 @@ export {
 } from '@/lib/canvasBuildToolNames';
 
 const starterKitIds = listStarterKits().map(kit => kit.value);
+const extraIds = listKitOptions().extras.map(extra => extra.id);
 
 /**
  * The canvas's build actions.
@@ -80,7 +82,7 @@ export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] 
 
   const create: BrainAction = {
     name: 'canvas_create_build',
-    description: 'Create a Builder object and its project on this board. Account boards also support Evermind, fine-tuning and voice studios. Use this the moment the user asks for a website, a web app, or a mobile app — it provisions a seeded starter project (Vite + React for a website, React Native for mobile) that runs in the browser preview and can be published to a real URL. After it returns, author the app with canvas_write_build_file / canvas_edit_build_file. Do NOT describe an app in a document object when the user asked for a working one.',
+    description: 'Create a Builder object and its project on this board. Account boards also support Evermind, fine-tuning and voice studios. Use this the moment the user asks for a website, a web app, or a mobile app — it provisions a seeded starter project (Vite + React for a website, React Native for mobile) that runs in the browser preview and can be published to a real URL. For an AI agent team / workforce app use kitId 'growth-workforce' (or add a team to an existing build with canvas_add_agent_team). After it returns, author the app with canvas_write_build_file / canvas_edit_build_file. Do NOT describe an app in a document object when the user asked for a working one.',
     mutates: true,
     parameters: {
       type: 'object', required: ['title', 'modality'], additionalProperties: false,
@@ -88,7 +90,11 @@ export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] 
         title: { type: 'string', description: 'Short product name, e.g. "Recipe Box".' },
         kitId: {
           type: 'string', enum: starterKitIds,
-          description: 'For a designer workspace, select a starter kit to seed its framework, backend and application manifest.',
+          description: "For a designer workspace, select a starter kit to seed its framework, backend and application manifest. kitId 'growth-workforce' or 'agents' creates an app that is an AI agent team (agents only, no frontend).",
+        },
+        extras: {
+          type: 'array', items: { type: 'string', enum: extraIds },
+          description: "Optional parts added to the kit, e.g. extras: ['growth-workforce'] gives the app an AI agent team. Needs kitId.",
         },
         modality: {
           type: 'string',
@@ -98,19 +104,24 @@ export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] 
       },
     },
     run: async (raw: unknown) => {
-      const args = raw as { title?: unknown; modality?: unknown; kitId?: unknown };
+      const args = raw as { title?: unknown; modality?: unknown; kitId?: unknown; extras?: unknown };
       const title = typeof args.title === 'string' ? args.title.trim() : '';
       if (!title) return { error: 'A title is required.' };
       const modality = appModalityFor(args.modality, true);
       const code = hasCodeWorkspace(modality);
       if (!code && !ctx.durableProjects) return { requiresAccount: true, error: 'Save this board to an account to create a studio project.' };
-      const { kitId } = args;
+      const { kitId, extras } = args;
       if (kitId !== undefined && (typeof kitId !== 'string' || !starterKitIds.includes(kitId))) {
         return { error: 'Choose a starter kit from the kitId options.' };
       }
-      if (kitId && args.modality !== 'designer') return { error: 'Starter kits require the designer modality.' };
+      if (extras !== undefined && (!Array.isArray(extras) || extras.some(extra => typeof extra !== 'string' || !extraIds.includes(extra)))) {
+        return { error: 'Choose extras from the extras options.' };
+      }
+      const extraList = (extras as string[] | undefined) ?? [];
+      if (extraList.length && !kitId) return { error: 'extras are added to a starter kit: pass kitId too (kitId "growth-workforce" alone creates an AI agent team).' };
+      if ((kitId || extraList.length) && args.modality !== 'designer') return { error: 'Starter kits require the designer modality.' };
       try {
-        const build = await ctx.createBuild({ title, modality, ...(kitId ? { kitId } : {}) });
+        const build = await ctx.createBuild({ title, modality, ...(kitId ? { kitId } : {}), ...(extraList.length ? { extras: extraList } : {}) });
         const paths = code ? await workspacePaths(build.store).catch((): string[] => []) : [];
         return {
           ok: true,
@@ -128,6 +139,7 @@ export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] 
 
   return [
     create,
+    canvasAgentTeamAction(ctx, helpers),
     files.list,
     canvasReadBuildFileAction({ builds: () => ctx.builds(), resolve: resolveCanvasBuild, pathArg: workspacePathArg }),
     files.search,

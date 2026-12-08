@@ -207,10 +207,27 @@ export async function materializeBeforeTree(
   }
 }
 
+/**
+ * Where trees can live for the workspace `folders`: each folder itself plus its immediate child directories that hold a
+ * `.git` entry (a nested repository; trees are made under the REPOSITORY root). Symlinks/junctions are never followed.
+ */
+export async function candidateRoots(folders: readonly string[]): Promise<string[]> {
+  const roots = new Set(folders);
+  for (const folder of folders) {
+    const children = await fs.readdir(folder, { withFileTypes: true }).catch(() => []);
+    for (const child of children) {
+      if (!child.isDirectory() || child.isSymbolicLink()) continue; // a Dirent is one or the other; the link is never followed
+      const at = path.join(folder, child.name);
+      if (await fs.lstat(path.join(at, ".git")).then(() => true, () => false)) roots.add(at);
+    }
+  }
+  return [...roots];
+}
+
 /** At activation: before trees (and scratch folders) an earlier session left, older than an hour, removed links first. */
 export async function sweepOrphanedTrees(folders: readonly string[], now = Date.now()): Promise<void> {
   // `bf-delta-` in the OS temp folder: scratch folders AND `copy`-mode trees ({@link COPY_PREFIX}).
-  const parents = [...folders.map((f) => ({ dir: path.join(f, ...TREE_PARENT), prefix: TREE_PREFIX })), { dir: tmpdir(), prefix: COPY_PREFIX }];
+  const parents = [...(await candidateRoots(folders)).map((f) => ({ dir: path.join(f, ...TREE_PARENT), prefix: TREE_PREFIX })), { dir: tmpdir(), prefix: COPY_PREFIX }];
   for (const { dir, prefix } of parents) {
     const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
     for (const e of entries) {

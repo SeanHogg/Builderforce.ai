@@ -92,6 +92,54 @@ describe('<PromptOptionsMenu> Actions tab', () => {
     unmount();
   });
 
+  it('regression: /help starter-kit lists every kit and every --with extra', () => {
+    const kits = createComposerCommandRegistry(
+      [
+        {
+          id: 'starter-kit',
+          syntax: '/starter-kit <kit> [--with <extra,...>]',
+          args: [{ name: 'kit', required: true, choices: [{ value: 'react-node' }, { value: 'angular-node', label: 'Angular + Node' }, { value: 'vue-node' }] }],
+          flags: [{ name: 'with', multiple: true, choices: [{ value: 'postgres' }, { value: 'redis' }] }],
+          example: '/starter-kit react-node --with postgres',
+        },
+      ],
+      { describe: (id) => `About ${id}` },
+    );
+    const { el, unmount } = mount(
+      <ActionsPane commands={{ help: kits.help('starter-kit'), onChoose: () => {} }} labels={DEFAULT_PROMPT_OPTIONS_LABELS} />,
+    );
+    const choices = el.querySelector('.bf-pmenu__choices') as HTMLElement;
+    expect(choices.textContent).toContain('kit values:');
+    expect(choices.textContent).toContain('--with values:');
+    const values = Array.from(choices.querySelectorAll('code')).map((node) => node.textContent);
+    expect(values).toEqual(['react-node', 'angular-node', 'vue-node', 'postgres', 'redis']);
+    expect(choices.textContent).toContain('Angular + Node');
+    unmount();
+  });
+
+  it('renders no values block for an entry without choices, nor in the full menu', () => {
+    const none = createComposerCommandRegistry(
+      [{ id: 'scan', syntax: '/scan', args: [], example: '/scan' }],
+      { describe: (id) => `About ${id}` },
+    );
+    const focused = mount(<ActionsPane commands={{ help: none.help('scan'), onChoose: () => {} }} labels={DEFAULT_PROMPT_OPTIONS_LABELS} />);
+    expect(focused.el.querySelector('.bf-pmenu__choices')).toBeNull();
+    focused.unmount();
+    const full = mount(<ActionsPane commands={{ help: registry.help(), onChoose: () => {} }} labels={DEFAULT_PROMPT_OPTIONS_LABELS} />);
+    expect(full.el.querySelector('.bf-pmenu__choices')).toBeNull();
+    full.unmount();
+  });
+
+  it('shows the open note for an open argument', () => {
+    const open = createComposerCommandRegistry(
+      [{ id: 'run', syntax: '/run [target]', args: [{ name: 'target', required: false, open: true, choices: [{ value: 'dev' }] }], example: '/run dev' }],
+      { describe: (id) => `About ${id}` },
+    );
+    const { el, unmount } = mount(<ActionsPane commands={{ help: open.help('run'), onChoose: () => {} }} labels={DEFAULT_PROMPT_OPTIONS_LABELS} />);
+    expect(el.querySelector('.bf-pmenu__choices')?.textContent).toContain('or a path');
+    unmount();
+  });
+
   it('states when no command is registered', () => {
     const { el, unmount } = mount(<ActionsPane commands={{ help: { entries: [] }, onChoose: () => {} }} labels={DEFAULT_PROMPT_OPTIONS_LABELS} />);
     expect(el.textContent).toContain('No commands are available here');

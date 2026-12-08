@@ -167,7 +167,7 @@ import { getPullRequestDiffSummary } from '../repos/getPullRequestDiffSummary';
  *  the other, without importing this module's whole dependency graph. */
 export { BUILTIN_EXTENSION_ID } from './toolNaming';
 
-type Json = Record<string, unknown>;
+import { B, N, num, obj, S, str, type Json } from './builtinToolSchema';
 
 // The caller context, route replay and catalog-row shape now live in their own
 // module so a domain can declare its own CATALOG rows without a cycle back to
@@ -180,6 +180,10 @@ import { assertMayRunBuiltinTool } from './builtinToolAuthority';
 import { maskSecurityTasks } from './builtinTaskVisibility';
 import { idArg, syncIdField, withTicketSyncIds } from './builtinToolIds';
 import { prepareBuiltinToolArgs } from './builtinToolArgs';
+import { argPatch, patchId, patchNum, PATCH_BOOL, patchStr, queryPath, touchedPatch } from './builtinToolPatch';
+import { requireSegmentRow, updateSegmentRow } from './builtinSegmentScope';
+import { MAILBOX_TOOLS } from './builtin/mailboxTools';
+import { SOCIAL_ADS_TOOLS } from './builtin/socialAdsTools';
 import { taskCreatedHook } from '../task/taskCreationHook';
 import { publishProjectStaffingChanged } from '../swimlane/boardChangePublisher';
 import { deleteLaneAssignments, forLane, insertLaneAssignment, laneAgentAssignments } from '../swimlane/laneAgentAssignments';
@@ -264,11 +268,6 @@ async function storedRow(
 const storedStatus = (row: Record<string, unknown> | null): string | null => (typeof row?.status === 'string' ? row.status : null);
 
 
-// --- tiny JSON-schema helpers ----------------------------------------------
-const S = { type: 'string' } as const;
-const N = { type: 'number' } as const;
-const B = { type: 'boolean' } as const;
-const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required });
 
 /**
  * PRD 48 §4.6 — a "merge into main" grant is a PERSON's explicit action in the web UI, never an
@@ -279,7 +278,6 @@ const obj = (properties: Json, required: string[] = []): Json => ({ type: 'objec
 const MERGE_GRANT_NOT_HERE = 'This tool never grants a merge into main. If the person asks for a run\'s pull request to merge into main when it is done, tell them to use "Merge into main when done" (with a reason) on the run control in the web app.';
 /** An agent's delivery roles, as the board's role catalog names them. */
 const ROLE_KEYS_PARAM = { type: 'array', items: { type: 'string', enum: BUILTIN_ROLES.map((r) => r.key) } } as const;
-const num = (v: unknown): number => Number(v);
 
 /**
  * The spec lifecycle, read off the COLUMN. `specs.patch` advertises these as its
@@ -289,7 +287,6 @@ const num = (v: unknown): number => Number(v);
  * killed a turn on VS Code chat #115, 2026-09-20.
  */
 const SPEC_STATUSES = specStatusEnum.enumValues;
-const str = (v: unknown): string => String(v ?? '');
 /** Coerce an ISO date string arg to a Date for a timestamp column (undefined when absent/invalid). */
 const dt = (v: unknown): Date | undefined => {
   if (v == null || str(v) === '') return undefined;
@@ -1522,17 +1519,10 @@ const CATALOG: BuiltinTool[] = [
       // The before-image: an unchanged status passes through, and the post-write step needs it
       // to tell a transition INTO shipped from a save of an already-shipped item.
       const before = await storedRow(ctx, roadmapItems, str(a.id), seg);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.title != null) patch.title = str(a.title);
-      if (a.horizon != null) patch.horizon = str(a.horizon);
+      const patch = touchedPatch(a, { title: patchStr, horizon: patchStr, theme: patchStr, priority: patchStr, notes: patchStr, projectId: patchId });
       if (a.status !== undefined) patch.status = parseTicketStatus('roadmap', a.status, storedStatus(before));
-      if (a.theme != null) patch.theme = str(a.theme);
-      if (a.priority != null) patch.priority = str(a.priority);
       if (a.targetDate != null) patch.targetDate = dt(a.targetDate) ?? null;
-      if (a.notes != null) patch.notes = str(a.notes);
-      if (a.projectId != null) patch.projectId = idArg(a.projectId, 'projectId');
-      const [row] = await ctx.db.update(roadmapItems).set(patch).where(and(eq(roadmapItems.id, str(a.id)), eq(roadmapItems.tenantId, ctx.tenantId), eq(roadmapItems.segmentId, seg))).returning();
-      if (!row) throw new Error('roadmap item not found');
+      const row = await updateSegmentRow(ctx, roadmapItems, seg, str(a.id), patch, 'roadmap item');
       await afterRoadmapWrite(roadmapWriteScope(ctx, seg), before, row as Record<string, unknown>);
       return row;
     },
@@ -1615,13 +1605,10 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ id: S, name: S, description: S, status: { type: 'string', enum: [...TICKET_STATUS_VALUES.portfolio] }, targetDate: S }, ['id']),
     run: async (ctx, a) => {
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.name != null) patch.name = str(a.name);
-      if (a.description != null) patch.description = str(a.description);
+      const patch = touchedPatch(a, { name: patchStr, description: patchStr });
       if (a.status !== undefined) patch.status = parseTicketStatus('portfolio', a.status, storedStatus(await storedRow(ctx, portfolios, str(a.id), seg)));
       if (a.targetDate != null) patch.targetDate = dt(a.targetDate);
-      const [row] = await ctx.db.update(portfolios).set(patch).where(and(eq(portfolios.id, str(a.id)), eq(portfolios.tenantId, ctx.tenantId), eq(portfolios.segmentId, seg))).returning();
-      if (!row) throw new Error('portfolio not found');
+      const row = await updateSegmentRow(ctx, portfolios, seg, str(a.id), patch, 'portfolio');
       await bumpPmo(ctx);
       return row;
     },
@@ -1652,15 +1639,12 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ id: S, name: S, description: S, status: { type: 'string', enum: [...TICKET_STATUS_VALUES.initiative] }, portfolioId: { type: ['string', 'null'] }, startDate: S, targetDate: S }, ['id']),
     run: async (ctx, a) => {
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.name != null) patch.name = str(a.name);
-      if (a.description != null) patch.description = str(a.description);
+      const patch = touchedPatch(a, { name: patchStr, description: patchStr });
       if (a.status !== undefined) patch.status = parseTicketStatus('initiative', a.status, storedStatus(await storedRow(ctx, initiatives, str(a.id), seg)));
       if ('portfolioId' in a) patch.portfolioId = a.portfolioId != null ? str(a.portfolioId) : null;
       if (a.startDate != null) patch.startDate = dt(a.startDate);
       if (a.targetDate != null) patch.targetDate = dt(a.targetDate);
-      const [row] = await ctx.db.update(initiatives).set(patch).where(and(eq(initiatives.id, str(a.id)), eq(initiatives.tenantId, ctx.tenantId), eq(initiatives.segmentId, seg))).returning();
-      if (!row) throw new Error('initiative not found');
+      const row = await updateSegmentRow(ctx, initiatives, seg, str(a.id), patch, 'initiative');
       await bumpPmo(ctx);
       return row;
     },
@@ -1706,18 +1690,14 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ id: S, title: S, description: S, period: S, status: { type: 'string', enum: [...TICKET_STATUS_VALUES.objective] }, projectId: { type: ['number', 'null'] }, portfolioId: { type: ['string', 'null'] }, initiativeId: { type: ['string', 'null'] }, startDate: S, endDate: S }, ['id']),
     run: async (ctx, a) => {
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.title != null) patch.title = str(a.title);
-      if (a.description != null) patch.description = str(a.description);
-      if (a.period != null) patch.period = str(a.period);
+      const patch = touchedPatch(a, { title: patchStr, description: patchStr, period: patchStr });
       if (a.status !== undefined) patch.status = parseTicketStatus('objective', a.status, storedStatus(await storedRow(ctx, objectives, str(a.id), seg)));
       if ('projectId' in a) patch.projectId = a.projectId != null ? idArg(a.projectId, 'projectId') : null;
       if ('portfolioId' in a) patch.portfolioId = a.portfolioId != null ? str(a.portfolioId) : null;
       if ('initiativeId' in a) patch.initiativeId = a.initiativeId != null ? str(a.initiativeId) : null;
       if (a.startDate != null) patch.startDate = dt(a.startDate);
       if (a.endDate != null) patch.endDate = dt(a.endDate);
-      const [row] = await ctx.db.update(objectives).set(patch).where(and(eq(objectives.id, str(a.id)), eq(objectives.tenantId, ctx.tenantId), eq(objectives.segmentId, seg))).returning();
-      if (!row) throw new Error('objective not found');
+      const row = await updateSegmentRow(ctx, objectives, seg, str(a.id), patch, 'objective');
       await bumpPmo(ctx);
       return row;
     },
@@ -1728,9 +1708,7 @@ const CATALOG: BuiltinTool[] = [
     description: 'Link a delivery work-item to an OKR objective — the lineage edge. linkKind="initiative" needs initiativeId; "epic"/"task" needs the numeric taskId (an Epic IS a task with taskType="epic"). Connects board work to the objective it advances.',
     parameters: obj({ objectiveId: S, linkKind: { type: 'string', enum: ['initiative', 'epic', 'task'] }, initiativeId: S, taskId: N }, ['objectiveId', 'linkKind']),
     run: async (ctx, a) => {
-      const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const [own] = await ctx.db.select({ id: objectives.id }).from(objectives).where(and(eq(objectives.id, str(a.objectiveId)), eq(objectives.tenantId, ctx.tenantId), eq(objectives.segmentId, seg))).limit(1);
-      if (!own) throw new Error('objective not found');
+      const { seg } = await requireSegmentRow(ctx, objectives, str(a.objectiveId), 'objective');
       const linkKind = str(a.linkKind);
       const [row] = await ctx.db.insert(objectiveLinks).values({
         tenantId: ctx.tenantId, segmentId: seg, objectiveId: str(a.objectiveId), linkKind,
@@ -1787,9 +1765,7 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ objectiveId: S, title: S, metricType: { type: 'string', enum: ['number', 'percent', 'currency', 'boolean'] }, startValue: N, targetValue: N, currentValue: N, unit: S, status: { type: 'string', enum: ['on_track', 'at_risk', 'off_track', 'done'] } }, ['objectiveId', 'title']),
     run: async (ctx, a) => {
       const title = str(a.title).trim(); if (!title) throw new Error('title is required');
-      const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const [own] = await ctx.db.select({ id: objectives.id }).from(objectives).where(and(eq(objectives.id, str(a.objectiveId)), eq(objectives.tenantId, ctx.tenantId), eq(objectives.segmentId, seg))).limit(1);
-      if (!own) throw new Error('objective not found');
+      const { seg } = await requireSegmentRow(ctx, objectives, str(a.objectiveId), 'objective');
       // Idempotent create — a same-title KR already under this objective is returned
       // rather than duplicated.
       const existingKrs = await ctx.db.select().from(keyResults).where(and(eq(keyResults.tenantId, ctx.tenantId), eq(keyResults.segmentId, seg), eq(keyResults.objectiveId, str(a.objectiveId))));
@@ -1814,16 +1790,8 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ id: S, title: S, metricType: { type: 'string', enum: ['number', 'percent', 'currency', 'boolean'] }, startValue: N, targetValue: N, currentValue: N, unit: S, status: { type: 'string', enum: ['on_track', 'at_risk', 'off_track', 'done'] } }, ['id']),
     run: async (ctx, a) => {
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.title != null) patch.title = str(a.title);
-      if (a.metricType != null) patch.metricType = str(a.metricType);
-      if (a.startValue != null) patch.startValue = num(a.startValue);
-      if (a.targetValue != null) patch.targetValue = num(a.targetValue);
-      if (a.currentValue != null) patch.currentValue = num(a.currentValue);
-      if (a.unit != null) patch.unit = str(a.unit);
-      if (a.status != null) patch.status = str(a.status);
-      const [row] = await ctx.db.update(keyResults).set(patch).where(and(eq(keyResults.id, str(a.id)), eq(keyResults.tenantId, ctx.tenantId), eq(keyResults.segmentId, seg))).returning();
-      if (!row) throw new Error('key result not found');
+      const patch = touchedPatch(a, { title: patchStr, metricType: patchStr, startValue: patchNum, targetValue: patchNum, currentValue: patchNum, unit: patchStr, status: patchStr });
+      const row = await updateSegmentRow(ctx, keyResults, seg, str(a.id), patch, 'key result');
       await bumpPmo(ctx);
       return row;
     },
@@ -1884,8 +1852,7 @@ const CATALOG: BuiltinTool[] = [
     ),
     run: async (ctx, a) => {
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.goal != null) patch.goal = str(a.goal);
+      const patch = touchedPatch(a, { goal: patchStr, prd: patchStr });
       if (a.status != null) {
         // Rejected HERE rather than by the column, so the model is told what it may say.
         // Postgres answers an out-of-range enum with `invalid input value for enum
@@ -1900,10 +1867,7 @@ const CATALOG: BuiltinTool[] = [
         }
         patch.status = status;
       }
-      if (a.prd != null) patch.prd = str(a.prd);
-      const [row] = await ctx.db.update(specs).set(patch).where(and(eq(specs.id, str(a.id)), eq(specs.tenantId, ctx.tenantId), eq(specs.segmentId, seg))).returning();
-      if (!row) throw new Error('spec not found');
-      return row;
+      return updateSegmentRow(ctx, specs, seg, str(a.id), patch, 'spec');
     },
   },
 
@@ -1921,11 +1885,9 @@ const CATALOG: BuiltinTool[] = [
       const [target] = await ctx.db.select({ actionType: approvals.actionType }).from(approvals).where(and(eq(approvals.id, str(a.id)), eq(approvals.tenantId, ctx.tenantId), eq(approvals.segmentId, seg))).limit(1);
       if (!target) throw new Error('approval not found');
       if (isSelfOwnedApproval(target.actionType)) throw new Error('this approval is answered by its owner in the approvals queue, not by a tool');
-      const patch: Json = { status: str(a.status), updatedAt: new Date() };
-      if (a.reviewNote != null) patch.reviewNote = str(a.reviewNote);
-      if (a.responseText != null) patch.responseText = str(a.responseText);
-      const [row] = await ctx.db.update(approvals).set(patch).where(and(eq(approvals.id, str(a.id)), eq(approvals.tenantId, ctx.tenantId), eq(approvals.segmentId, seg))).returning();
-      if (!row) throw new Error('approval not found');
+      const patch = touchedPatch(a, { reviewNote: patchStr, responseText: patchStr });
+      patch.status = str(a.status);
+      const row = await updateSegmentRow(ctx, approvals, seg, str(a.id), patch, 'approval');
       // Deciding a run's question clears (or keeps) its "awaiting input" flag everywhere.
       if (row.executionId != null) await bumpExecutionState(ctx.env, ctx.tenantId);
       return row;
@@ -1962,14 +1924,8 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ id: S, title: S, description: S, category: S, visibility: S }, ['id']),
     run: async (ctx, a) => {
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.title != null) patch.title = str(a.title);
-      if (a.description != null) patch.description = str(a.description);
-      if (a.category != null) patch.category = str(a.category);
-      if (a.visibility != null) patch.visibility = str(a.visibility);
-      const [row] = await ctx.db.update(promptLibraryEntries).set(patch).where(and(eq(promptLibraryEntries.id, str(a.id)), eq(promptLibraryEntries.tenantId, ctx.tenantId), eq(promptLibraryEntries.segmentId, seg))).returning();
-      if (!row) throw new Error('prompt not found');
-      return row;
+      const patch = touchedPatch(a, { title: patchStr, description: patchStr, category: patchStr, visibility: patchStr });
+      return updateSegmentRow(ctx, promptLibraryEntries, seg, str(a.id), patch, 'prompt');
     },
   },
   {
@@ -2342,20 +2298,8 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ id: S, name: S, metric: S, comparator: { type: 'string', enum: ['gt', 'lt', 'gte', 'lte'] }, threshold: N, windowDays: N, scopeKind: { type: 'string', enum: ['tenant', 'project', 'team'] }, notifySlack: B, notifyEmail: B, enabled: B, cooldownHours: N }, ['id']),
     run: async (ctx, a) => {
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.name != null) patch.name = str(a.name);
-      if (a.metric != null) patch.metric = str(a.metric);
-      if (a.comparator != null) patch.comparator = str(a.comparator);
-      if (a.threshold != null) patch.threshold = num(a.threshold);
-      if (a.windowDays != null) patch.windowDays = num(a.windowDays);
-      if (a.scopeKind != null) patch.scopeKind = str(a.scopeKind);
-      if (typeof a.notifySlack === 'boolean') patch.notifySlack = a.notifySlack;
-      if (typeof a.notifyEmail === 'boolean') patch.notifyEmail = a.notifyEmail;
-      if (typeof a.enabled === 'boolean') patch.enabled = a.enabled;
-      if (a.cooldownHours != null) patch.cooldownHours = num(a.cooldownHours);
-      const [row] = await ctx.db.update(alerts).set(patch).where(and(eq(alerts.id, str(a.id)), eq(alerts.tenantId, ctx.tenantId), eq(alerts.segmentId, seg))).returning();
-      if (!row) throw new Error('alert not found');
-      return row;
+      const patch = touchedPatch(a, { name: patchStr, metric: patchStr, comparator: patchStr, threshold: patchNum, windowDays: patchNum, scopeKind: patchStr, notifySlack: PATCH_BOOL, notifyEmail: PATCH_BOOL, enabled: PATCH_BOOL, cooldownHours: patchNum });
+      return updateSegmentRow(ctx, alerts, seg, str(a.id), patch, 'alert');
     },
   },
   { tool: 'alerts.delete', mutates: true, description: 'Delete an alert rule.', parameters: obj({ id: S }, ['id']), run: async (ctx, a) => { const seg = await resolveSegment(ctx.db, ctx.tenantId); const rows = await ctx.db.delete(alerts).where(and(eq(alerts.id, str(a.id)), eq(alerts.tenantId, ctx.tenantId), eq(alerts.segmentId, seg))).returning({ id: alerts.id }); return { deleted: rows.length > 0 ? str(a.id) : null }; } },
@@ -2388,13 +2332,8 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ id: S, name: S, description: S, projectId: N }, ['id']),
     run: async (ctx, a) => {
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.name != null) patch.name = str(a.name);
-      if (a.description != null) patch.description = str(a.description);
-      if (a.projectId != null) patch.projectId = idArg(a.projectId, 'projectId');
-      const [row] = await ctx.db.update(workflowDefinitions).set(patch).where(and(eq(workflowDefinitions.id, str(a.id)), eq(workflowDefinitions.tenantId, ctx.tenantId), eq(workflowDefinitions.segmentId, seg))).returning();
-      if (!row) throw new Error('workflow definition not found');
-      return row;
+      const patch = touchedPatch(a, { name: patchStr, description: patchStr, projectId: patchId });
+      return updateSegmentRow(ctx, workflowDefinitions, seg, str(a.id), patch, 'workflow definition');
     },
   },
   { tool: 'workflow_definitions.remove', mutates: true, description: 'Delete a workflow definition.', parameters: obj({ id: S }, ['id']), run: async (ctx, a) => { const seg = await resolveSegment(ctx.db, ctx.tenantId); const rows = await ctx.db.delete(workflowDefinitions).where(and(eq(workflowDefinitions.id, str(a.id)), eq(workflowDefinitions.tenantId, ctx.tenantId), eq(workflowDefinitions.segmentId, seg))).returning({ id: workflowDefinitions.id }); return { deleted: rows.length > 0 ? str(a.id) : null }; } },
@@ -2429,12 +2368,8 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ jobId: S, name: S, schedule: S, enabled: B }, ['jobId']),
     run: async (ctx, a) => {
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.name != null) patch.name = str(a.name);
-      if (a.schedule != null) patch.schedule = str(a.schedule);
-      if (typeof a.enabled === 'boolean') patch.enabled = a.enabled;
-      const [row] = await ctx.db.update(cronJobs).set(patch).where(and(eq(cronJobs.id, str(a.jobId)), eq(cronJobs.tenantId, ctx.tenantId), eq(cronJobs.segmentId, seg))).returning();
-      if (!row) throw new Error('cron job not found');
+      const patch = touchedPatch(a, { name: patchStr, schedule: patchStr, enabled: PATCH_BOOL });
+      const row = await updateSegmentRow(ctx, cronJobs, seg, str(a.jobId), patch, 'cron job');
       if (ctx.env) await invalidateHostCronJobs(ctx.env, row.agentHostId);
       return row;
     },
@@ -2471,14 +2406,9 @@ const CATALOG: BuiltinTool[] = [
     description: 'Update a cloud agent (metadata, delivery roleKeys, or publish status).',
     parameters: obj({ agentId: S, name: S, title: S, bio: S, roleKeys: ROLE_KEYS_PARAM, published: B, status: S }, ['agentId']),
     run: async (ctx, a) => {
-      const patch: Json = { updatedAt: new Date() };
+      const patch = touchedPatch(a, { name: patchStr, title: patchStr, bio: patchStr, published: PATCH_BOOL, status: patchStr });
       const roleKeys = parseDeliveryRoleKeys(a.roleKeys);
       if (roleKeys) patch.roleKeys = roleKeys;
-      if (a.name != null) patch.name = str(a.name);
-      if (a.title != null) patch.title = str(a.title);
-      if (a.bio != null) patch.bio = str(a.bio);
-      if (typeof a.published === 'boolean') patch.published = a.published;
-      if (a.status != null) patch.status = str(a.status);
       const [row] = await ctx.db.update(ideAgents).set(patch).where(and(eq(ideAgents.id, str(a.agentId)), eq(ideAgents.tenantId, ctx.tenantId))).returning();
       if (!row) throw new Error('agent not found');
       if (ctx.env) await bumpAgentRosterVersion(ctx.env, ctx.tenantId).catch(reportedFallback(undefined, { source: 'application/llm/builtinMcpService.ts', operation: 'bumpAgentRosterVersion' }));
@@ -2525,13 +2455,8 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ id: S, status: { type: 'string', enum: ['not_started', 'in_progress', 'ready', 'out_of_scope'] }, ownerId: S, notes: S }, ['id']),
     run: async (ctx, a) => {
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.status != null) patch.status = str(a.status);
-      if (a.ownerId != null) patch.ownerId = str(a.ownerId);
-      if (a.notes != null) patch.notes = str(a.notes);
-      const [row] = await ctx.db.update(socControls).set(patch).where(and(eq(socControls.id, str(a.id)), eq(socControls.tenantId, ctx.tenantId), eq(socControls.segmentId, seg))).returning();
-      if (!row) throw new Error('control not found');
-      return row;
+      const patch = touchedPatch(a, { status: patchStr, ownerId: patchStr, notes: patchStr });
+      return updateSegmentRow(ctx, socControls, seg, str(a.id), patch, 'control');
     },
   },
   {
@@ -2539,9 +2464,7 @@ const CATALOG: BuiltinTool[] = [
     description: 'Attach evidence to a SOC 2 control (verified via the parent control, tenant+segment-scoped).',
     parameters: obj({ id: S, title: S, evidenceType: S, url: S, note: S }, ['id', 'title', 'evidenceType']),
     run: async (ctx, a) => {
-      const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const [control] = await ctx.db.select({ id: socControls.id }).from(socControls).where(and(eq(socControls.id, str(a.id)), eq(socControls.tenantId, ctx.tenantId), eq(socControls.segmentId, seg))).limit(1);
-      if (!control) throw new Error('control not found');
+      const { row: control, seg } = await requireSegmentRow(ctx, socControls, str(a.id), 'control');
       const [row] = await ctx.db.insert(socEvidence).values({ tenantId: ctx.tenantId, segmentId: seg, controlId: control.id, title: str(a.title), evidenceType: str(a.evidenceType), url: a.url != null ? str(a.url) : null, note: a.note != null ? str(a.note) : null }).returning();
       return row;
     },
@@ -2568,9 +2491,7 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ sessionId: S, title: S, description: S }, ['sessionId', 'title']),
     run: async (ctx, a) => {
       const title = str(a.title).trim(); if (!title) throw new Error('title is required');
-      const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const [session] = await ctx.db.select({ id: pokerSessions.id }).from(pokerSessions).where(and(eq(pokerSessions.id, str(a.sessionId)), eq(pokerSessions.tenantId, ctx.tenantId), eq(pokerSessions.segmentId, seg))).limit(1);
-      if (!session) throw new Error('session not found');
+      const { row: session, seg } = await requireSegmentRow(ctx, pokerSessions, str(a.sessionId), 'session');
       const [row] = await ctx.db.insert(pokerStories).values({ tenantId: ctx.tenantId, segmentId: seg, sessionId: session.id, title, description: a.description != null ? str(a.description) : null }).returning();
       return row;
     },
@@ -2580,9 +2501,7 @@ const CATALOG: BuiltinTool[] = [
     description: 'Cast a vote on a story (system user). One vote per story is kept (upsert by story).',
     parameters: obj({ storyId: S, value: S }, ['storyId', 'value']),
     run: async (ctx, a) => {
-      const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const [story] = await ctx.db.select({ id: pokerStories.id }).from(pokerStories).where(and(eq(pokerStories.id, str(a.storyId)), eq(pokerStories.tenantId, ctx.tenantId), eq(pokerStories.segmentId, seg))).limit(1);
-      if (!story) throw new Error('story not found');
+      const { row: story, seg } = await requireSegmentRow(ctx, pokerStories, str(a.storyId), 'story');
       const [row] = await ctx.db.insert(pokerVotes).values({ tenantId: ctx.tenantId, segmentId: seg, storyId: story.id, userId: 'system', value: str(a.value) }).returning();
       return row;
     },
@@ -2592,9 +2511,7 @@ const CATALOG: BuiltinTool[] = [
     description: 'Reveal all votes on a story.',
     parameters: obj({ storyId: S }, ['storyId']),
     run: async (ctx, a) => {
-      const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const [story] = await ctx.db.select({ id: pokerStories.id }).from(pokerStories).where(and(eq(pokerStories.id, str(a.storyId)), eq(pokerStories.tenantId, ctx.tenantId), eq(pokerStories.segmentId, seg))).limit(1);
-      if (!story) throw new Error('story not found');
+      const { row: story, seg } = await requireSegmentRow(ctx, pokerStories, str(a.storyId), 'story');
       await ctx.db.update(pokerVotes).set({ isRevealed: true, updatedAt: new Date() }).where(and(eq(pokerVotes.storyId, story.id), eq(pokerVotes.tenantId, ctx.tenantId), eq(pokerVotes.segmentId, seg)));
       return { revealed: str(a.storyId) };
     },
@@ -2620,9 +2537,7 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ retroId: S, category: S, content: S }, ['retroId', 'category', 'content']),
     run: async (ctx, a) => {
       const content = str(a.content).trim(); if (!content) throw new Error('content is required');
-      const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const [retro] = await ctx.db.select({ id: retrospectives.id }).from(retrospectives).where(and(eq(retrospectives.id, str(a.retroId)), eq(retrospectives.tenantId, ctx.tenantId), eq(retrospectives.segmentId, seg))).limit(1);
-      if (!retro) throw new Error('retro not found');
+      const { row: retro, seg } = await requireSegmentRow(ctx, retrospectives, str(a.retroId), 'retro');
       const [row] = await ctx.db.insert(retroItems).values({ tenantId: ctx.tenantId, segmentId: seg, retroId: retro.id, category: str(a.category), content }).returning();
       return row;
     },
@@ -2648,12 +2563,8 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ id: S, status: S, externalBoardId: S }, ['id']),
     run: async (ctx, a) => {
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.status != null) patch.status = str(a.status);
-      if (a.externalBoardId != null) patch.externalBoardId = str(a.externalBoardId);
-      const [row] = await ctx.db.update(boardConnections).set(patch).where(and(eq(boardConnections.id, str(a.id)), eq(boardConnections.tenantId, ctx.tenantId), eq(boardConnections.segmentId, seg))).returning();
-      if (!row) throw new Error('board connection not found');
-      return row;
+      const patch = touchedPatch(a, { status: patchStr, externalBoardId: patchStr });
+      return updateSegmentRow(ctx, boardConnections, seg, str(a.id), patch, 'board connection');
     },
   },
   { tool: 'board_connections.remove', mutates: true, description: 'Delete an external board connection.', parameters: obj({ id: S }, ['id']), run: async (ctx, a) => { const seg = await resolveSegment(ctx.db, ctx.tenantId); const rows = await ctx.db.delete(boardConnections).where(and(eq(boardConnections.id, str(a.id)), eq(boardConnections.tenantId, ctx.tenantId), eq(boardConnections.segmentId, seg))).returning({ id: boardConnections.id }); return { deleted: rows.length > 0 ? str(a.id) : null }; } },
@@ -2693,13 +2604,8 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ id: S, defaultBranch: S, isDefault: B, credentialId: S }, ['id']),
     run: async (ctx, a) => {
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.defaultBranch != null) patch.defaultBranch = str(a.defaultBranch);
-      if (typeof a.isDefault === 'boolean') patch.isDefault = a.isDefault;
-      if (a.credentialId != null) patch.credentialId = str(a.credentialId);
-      const [row] = await ctx.db.update(projectRepositories).set(patch).where(and(eq(projectRepositories.id, str(a.id)), eq(projectRepositories.tenantId, ctx.tenantId), eq(projectRepositories.segmentId, seg))).returning();
-      if (!row) throw new Error('repository not found');
-      return row;
+      const patch = touchedPatch(a, { defaultBranch: patchStr, isDefault: PATCH_BOOL, credentialId: patchStr });
+      return updateSegmentRow(ctx, projectRepositories, seg, str(a.id), patch, 'repository');
     },
   },
   {
@@ -2769,9 +2675,7 @@ const CATALOG: BuiltinTool[] = [
     parameters: obj({ boardId: S, name: S, maxConcurrentTickets: N }, ['boardId']),
     run: async (ctx, a) => {
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
-      const patch: Json = { updatedAt: new Date() };
-      if (a.name != null) patch.name = str(a.name);
-      if (a.maxConcurrentTickets != null) patch.maxConcurrentTickets = num(a.maxConcurrentTickets);
+      const patch = touchedPatch(a, { name: patchStr, maxConcurrentTickets: patchNum });
       const row = await updateBoardRow(ctx.env, ctx.db, { tenantId: ctx.tenantId, boardId: str(a.boardId), patch: patch as Partial<typeof boards.$inferInsert>, also: eq(boards.segmentId, seg) });
       if (!row) throw new Error('board not found');
       return row;
@@ -2809,594 +2713,10 @@ const CATALOG: BuiltinTool[] = [
   },
   { tool: 'swimlane_agents.remove', mutates: true, description: 'Unassign an agent from a swimlane.', parameters: obj({ boardId: S, laneId: S, id: S }, ['boardId', 'laneId', 'id']), run: async (ctx, a) => { const seg = await resolveSegment(ctx.db, ctx.tenantId); const [lane] = await ctx.db.select({ id: swimlanes.id }).from(swimlanes).innerJoin(boards, eq(swimlanes.boardId, boards.id)).where(and(eq(swimlanes.id, str(a.laneId)), eq(boards.id, str(a.boardId)), eq(swimlanes.tenantId, ctx.tenantId), eq(swimlanes.segmentId, seg))).limit(1); if (!lane) return { deleted: null }; const removed = await deleteLaneAssignments(ctx.db, ctx.env, ctx.tenantId, lane.id, eq(laneAgentAssignments.id, str(a.id)), eq(laneAgentAssignments.segmentId, seg)); return { deleted: removed.length > 0 ? str(a.id) : null }; } },
 
-  // ---- CONNECTED MAILBOXES + EMAIL MARKETING -------------------------------
-  //
-  // What "show me my inbox and email that list" needs the model to be able to do.
-  // Five reads and four writes, split along the line that matters: reading a
-  // mailbox, drafting a campaign and SCHEDULING one are safe to do
-  // speculatively, whereas `campaign.send` reaches thousands of real strangers
-  // and is the one call here that cannot be taken back.
-  //
-  // `campaign.schedule` sits on the safe side of that line deliberately, and it
-  // is the interesting case: it is a WRITE that arranges a send, so the instinct
-  // is to gate it like one. It is not gated, because scheduling decides nothing
-  // — `startDueCampaigns` re-runs every precondition at the moment the campaign
-  // actually starts, and refuses there. A scheduled campaign that should not go
-  // does not go.
-  //
-  // Two design notes that are load-bearing rather than stylistic:
-  //
-  //  • `mailbox.list_messages` returns the TRIAGE projection, not full messages.
-  //    The Brain re-sends its whole transcript every turn, so 25 full marketing
-  //    emails is tens of thousands of tokens that evict the actual conversation.
-  //    A model that needs one message in full asks for it by id.
-  //  • Every mailbox tool takes `accountEmail` as an alternative to a numeric id.
-  //    A user says "send it from hello@acme.com"; an agent has no id to hand, and
-  //    forcing one would cost a disambiguation round-trip on every single call.
-  {
-    tool: 'mailbox.list_connections', mutates: false,
-    description: 'List the Microsoft 365 and Gmail mailboxes connected to this workspace, with the account address, whether the grant is still live (`status`), and whether campaigns are allowed to send from it (`allowSending`). Call this FIRST when asked to read an inbox or send from "my email" — it is what tells you which mailbox the user means and whether you need to ask.',
-    parameters: obj({}),
-    run: async (ctx) => {
-      const { listMailboxConnections } = await import('../mailbox/mailboxService');
-      return { connections: await listMailboxConnections(ctx.db, ctx.tenantId) };
-    },
-  },
-  {
-    tool: 'mailbox.list_messages', mutates: false,
-    description: 'READ AND FILTER a connected mailbox. Returns a COMPACT projection of each message (sender, subject, received time, unread flag, and a ~600-character excerpt) — enough to triage, rank, summarise or answer "which of these need a reply?" without pulling whole emails into context. Filters combine: `q` free-text search, `from` sender substring, `subject` substring, `unread`, `hasAttachments`, and `after`/`before` ISO instants. Identify the mailbox by `accountEmail` or `connectionId`; with exactly one mailbox connected you may omit both. When a message needs reading in full, call mailbox.get_message with its id.',
-    parameters: obj({
-      connectionId: N, accountEmail: S, q: S, from: S, subject: S,
-      unread: B, hasAttachments: B, after: S, before: S, limit: N,
-    }, []),
-    run: async (ctx, a) => {
-      if (!ctx.env) throw new Error('reading a mailbox needs the platform environment');
-      const { resolveMailbox, readMailbox, toTriageMessages } = await import('../mailbox/mailboxService');
-      const resolved = await resolveMailbox(ctx.db, ctx.tenantId, {
-        connectionId: a.connectionId != null ? idArg(a.connectionId, 'connectionId') : null,
-        accountEmail: a.accountEmail != null ? str(a.accountEmail) : null,
-      });
-      if (!resolved.ok) throw new Error(resolved.error);
-      const result = await readMailbox(ctx.db, ctx.env, ctx.tenantId, resolved.connection.id, {
-        search: a.q != null ? str(a.q) : undefined,
-        from: a.from != null ? str(a.from) : undefined,
-        subject: a.subject != null ? str(a.subject) : undefined,
-        unreadOnly: a.unread === true,
-        hasAttachments: a.hasAttachments === true,
-        afterISO: a.after != null ? str(a.after) : undefined,
-        beforeISO: a.before != null ? str(a.before) : undefined,
-        limit: a.limit != null ? num(a.limit) : undefined,
-      });
-      if (!result.ok) throw new Error(result.error);
-      return {
-        accountEmail: result.accountEmail,
-        provider: result.provider,
-        total: result.messages.length,
-        messages: toTriageMessages(result.messages),
-      };
-    },
-  },
-  {
-    tool: 'mailbox.get_message', mutates: false,
-    description: 'Read ONE message from a connected mailbox in full — the complete plain-text body, every recipient, and a link into the provider\'s web client. Use after mailbox.list_messages has narrowed things down; reading many messages this way will exhaust your context.',
-    parameters: obj({ messageId: S, connectionId: N, accountEmail: S }, ['messageId']),
-    run: async (ctx, a) => {
-      if (!ctx.env) throw new Error('reading a mailbox needs the platform environment');
-      const { resolveMailbox, readMailboxMessage } = await import('../mailbox/mailboxService');
-      const resolved = await resolveMailbox(ctx.db, ctx.tenantId, {
-        connectionId: a.connectionId != null ? idArg(a.connectionId, 'connectionId') : null,
-        accountEmail: a.accountEmail != null ? str(a.accountEmail) : null,
-      });
-      if (!resolved.ok) throw new Error(resolved.error);
-      const result = await readMailboxMessage(
-        ctx.db, ctx.env, ctx.tenantId, resolved.connection.id, str(a.messageId),
-      );
-      if (!result.ok) throw new Error(result.error);
-      return result.message;
-    },
-  },
-  {
-    /**
-     * METADATA only, and there is deliberately no tool that returns the bytes.
-     *
-     * An attachment is megabytes of base64 and the Brain re-sends its whole
-     * transcript every turn, so one PDF in a tool result evicts the conversation
-     * it was supposed to help with. A model's job here is to FIND the right file
-     * and hand back its `downloadUrl`; opening it is the person's, in a browser
-     * that can stream it.
-     */
-    tool: 'mailbox.list_attachments', mutates: false,
-    description: 'List what is attached to ONE message — filename, MIME type, size in bytes, and whether it is `inline` (a signature logo or tracking pixel embedded in the body, rather than a real attachment somebody meant to send). Returns a `downloadUrl` per attachment for the person to open; the BYTES are never returned to you, because one PDF would evict this conversation from your context. Use `mailbox.list_messages` with `hasAttachments: true` to find candidate messages first.',
-    parameters: obj({ messageId: S, connectionId: N, accountEmail: S }, ['messageId']),
-    run: async (ctx, a) => {
-      if (!ctx.env) throw new Error('reading a mailbox needs the platform environment');
-      const { resolveMailbox, listMailboxAttachments } = await import('../mailbox/mailboxService');
-      const resolved = await resolveMailbox(ctx.db, ctx.tenantId, {
-        connectionId: a.connectionId != null ? idArg(a.connectionId, 'connectionId') : null,
-        accountEmail: a.accountEmail != null ? str(a.accountEmail) : null,
-      });
-      if (!resolved.ok) throw new Error(resolved.error);
-      const messageId = str(a.messageId);
-      const result = await listMailboxAttachments(
-        ctx.db, ctx.env, ctx.tenantId, resolved.connection.id, messageId,
-      );
-      if (!result.ok) throw new Error(result.error);
-      return {
-        accountEmail: resolved.connection.accountEmail,
-        attachments: result.attachments.map((attachment) => ({
-          ...attachment,
-          // The route, not a provider URL: a provider URL needs the mailbox's own
-          // access token, and handing one to a model or a browser would leak a
-          // credential that can read the whole mailbox and send as its owner.
-          downloadUrl: `/api/mailbox/connections/${resolved.connection.id}/messages/`
-            + `${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachment.id)}`,
-        })),
-      };
-    },
-  },
-  {
-    tool: 'mailbox.send', mutates: true,
-    description: 'Send ONE email from a connected mailbox — a reply, an introduction, a single follow-up. This is for individual correspondence; to email a LIST, build a campaign (campaign.create then campaign.send) so that suppression, one-click unsubscribe and the per-recipient delivery ledger all apply. The From address is always the connected mailbox and cannot be forged. A recipient on a do-not-contact list, or an address that cannot be read, is refused and nothing is sent.',
-    parameters: obj({ to: S, subject: S, html: S, connectionId: N, accountEmail: S, replyTo: S }, ['to', 'subject', 'html']),
-    run: async (ctx, a) => {
-      if (!ctx.env) throw new Error('sending from a mailbox needs the platform environment');
-      const { resolveMailbox, sendFromMailbox } = await import('../mailbox/mailboxService');
-      const resolved = await resolveMailbox(ctx.db, ctx.tenantId, {
-        connectionId: a.connectionId != null ? idArg(a.connectionId, 'connectionId') : null,
-        accountEmail: a.accountEmail != null ? str(a.accountEmail) : null,
-      }, { forSending: true });
-      if (!resolved.ok) throw new Error(resolved.error);
-      // No person is in the loop to be warned, so a do-not-contact recipient (any address in `to`) is refused.
-      const { isDoNotContact } = await import('../marketing/suppression');
-      if (await isDoNotContact(ctx.db, ctx.tenantId, str(a.to))) {
-        throw new Error('That recipient is on a do-not-contact list, or the address could not be read, so the message was NOT sent. If the address is malformed, correct it; if the person is on a list, do not try another route to them.');
-      }
-      const result = await sendFromMailbox(ctx.db, ctx.env, ctx.tenantId, resolved.connection.id, {
-        to: str(a.to),
-        subject: str(a.subject),
-        html: str(a.html),
-        replyTo: a.replyTo != null ? str(a.replyTo) : undefined,
-      });
-      if (!result.ok) throw new Error(result.error);
-      return { sent: true, from: result.accountEmail, id: result.id };
-    },
-  },
-  {
-    tool: 'marketing.list_templates', mutates: false,
-    description: 'List this workspace\'s reusable email templates — name, subject, and `mergeFields` (the placeholders each body references beyond the always-available name/email/logo). Use `mergeFields` to check the audience actually carries those attributes BEFORE building a campaign from a template; a missing one renders as an empty gap in a real person\'s inbox.',
-    parameters: obj({}),
-    run: async (ctx) => {
-      const { listTemplates } = await import('../marketing/templateLibrary');
-      const templates = await listTemplates(ctx.db, ctx.tenantId);
-      // Bodies are omitted: a template is several KB of table markup and the
-      // model needs the CONTRACT (subject + merge fields), not the HTML.
-      return {
-        templates: templates.map(({ bodyHtml: _body, ...rest }) => ({ ...rest, bytes: _body.length })),
-      };
-    },
-  },
-  {
-    tool: 'marketing.create_template', mutates: true,
-    description: 'Save an email template for reuse. `bodyHtml` is sanitized on write (script/iframe/event handlers stripped). Use `{{name}}`, `{{email}}`, `{{logo}}` and `{{unsubscribe}}` for the always-available fields, and any other `{{field}}` to pull from an audience member\'s attributes. Write table-based HTML with inline styles and state both text and background colours explicitly — mail clients strip stylesheets, and a body that inherits its colours renders black-on-black in a dark-mode inbox.',
-    parameters: obj({ name: S, subject: S, bodyHtml: S, description: S }, ['name', 'bodyHtml']),
-    run: async (ctx, a) => {
-      const { createTemplate } = await import('../marketing/templateLibrary');
-      const result = await createTemplate(ctx.db, ctx.tenantId, {
-        name: str(a.name),
-        subject: a.subject != null ? str(a.subject) : '',
-        bodyHtml: str(a.bodyHtml),
-        description: a.description != null ? str(a.description) : '',
-        source: 'generated',
-        createdBy: ctx.userId ?? null,
-      });
-      if (!result.ok) throw new Error(result.error);
-      return result.template;
-    },
-  },
-  {
-    tool: 'marketing.list_assets', mutates: false,
-    description: 'List the workspace\'s campaign logos and images with their public URLs — the URLs a template\'s <img src> must point at, because a recipient\'s mail client has no session and cannot load an authenticated one. A template using `{{logo}}` resolves the most recent asset of kind "logo" automatically.',
-    parameters: obj({ kind: S }, []),
-    run: async (ctx, a) => {
-      if (!ctx.env) throw new Error('listing assets needs the platform environment');
-      const { listAssets, resolveAssetOrigin } = await import('../marketing/templateLibrary');
-      const kind = str(a.kind);
-      return {
-        assets: await listAssets(
-          ctx.db, ctx.tenantId, resolveAssetOrigin(ctx.env),
-          kind === 'logo' || kind === 'image' ? kind : undefined,
-        ),
-      };
-    },
-  },
-  {
-    tool: 'marketing.generate_logo', mutates: true,
-    description: 'Generate a logo from a description of the brand and store it as a reusable campaign asset, returning its public URL. Describe the BUSINESS, not the picture ("a boutique coffee roaster in Melbourne") — the prompt is shaped for you into a flat, text-free mark that stays legible at 40 pixels tall in an email header. Counts against the workspace\'s image-generation credits.',
-    parameters: obj({ description: S, style: S, name: S }, ['description']),
-    run: (ctx, a) => replayRoute(ctx, 'POST', '/api/growth/assets/generate', {
-      description: str(a.description),
-      ...(a.style != null ? { style: str(a.style) } : {}),
-      ...(a.name != null ? { name: str(a.name) } : {}),
-    }),
-  },
-  {
-    tool: 'campaign.create', mutates: true,
-    description: 'Draft a marketing campaign against an audience. Creating it does NOT send it — the draft is reviewable and editable until campaign.send. Choose `channel`: "email" (default) or "sms". For EMAIL, choose `transport`: "platform" (default) sends from a DNS-verified sender identity through Builderforce; "mailbox" sends from a connected Microsoft 365 / Gmail account (pass `mailboxConnectionId`); "sendgrid" sends through the workspace\'s Twilio SendGrid connection (pass `connectorConnectionId` AND a verified `senderIdentityId`, because SendGrid enforces its own sender verification). For SMS the transport is always "twilio": pass `connectorConnectionId` (the workspace\'s Twilio connection), `fromNumber` (your Twilio number in E.164, e.g. +14155551234) and `bodyText` instead of `bodyHtml` — an SMS reaches only the audience members who have a mobile number on file and have not replied STOP, and every message automatically carries "Reply STOP to opt out." Pass `templateId` to inherit that template\'s subject and body, which are COPIED in — editing the template afterwards will not change this campaign. Pass `scheduledAt` (ISO 8601) to have it send itself at that time instead of waiting for campaign.send.',
-    parameters: obj({
-      name: S, audienceId: N, subject: S, bodyHtml: S, bodyText: S, templateId: N,
-      channel: S, transport: S, senderIdentityId: N, mailboxConnectionId: N, connectorConnectionId: S,
-      fromName: S, fromNumber: S, scheduledAt: S, projectId: N,
-    }, ['name', 'audienceId']),
-    run: (ctx, a) => replayRoute(ctx, 'POST', '/api/growth/campaigns', {
-      name: str(a.name),
-      audienceId: idArg(a.audienceId, 'audienceId'),
-      ...(a.subject != null ? { subject: str(a.subject) } : {}),
-      ...(a.bodyHtml != null ? { bodyHtml: str(a.bodyHtml) } : {}),
-      ...(a.bodyText != null ? { bodyText: str(a.bodyText) } : {}),
-      ...(a.templateId != null ? { templateId: idArg(a.templateId, 'templateId') } : {}),
-      ...(a.channel != null ? { channel: str(a.channel) } : {}),
-      ...(a.transport != null ? { transport: str(a.transport) } : {}),
-      ...(a.senderIdentityId != null ? { senderIdentityId: idArg(a.senderIdentityId, 'senderIdentityId') } : {}),
-      ...(a.mailboxConnectionId != null ? { mailboxConnectionId: idArg(a.mailboxConnectionId, 'mailboxConnectionId') } : {}),
-      ...(a.connectorConnectionId != null ? { connectorConnectionId: str(a.connectorConnectionId) } : {}),
-      ...(a.fromName != null ? { fromName: str(a.fromName) } : {}),
-      ...(a.fromNumber != null ? { fromNumber: str(a.fromNumber) } : {}),
-      ...(a.scheduledAt != null ? { scheduledAt: str(a.scheduledAt) } : {}),
-      ...(a.projectId != null ? { projectId: idArg(a.projectId, 'projectId') } : {}),
-    }),
-  },
-  {
-    tool: 'campaign.schedule', mutates: true,
-    description: 'Schedule a DRAFT campaign to send itself at a given time, or clear its schedule by passing `scheduledAt: null`. Scheduling is not sending: every precondition — a resolvable sender, a body, a non-empty audience, suppression — is re-checked at the moment it actually starts, so a campaign scheduled for Tuesday that loses its mailbox connection on Monday refuses to send rather than failing halfway through the audience. Prefer this to calling campaign.send at a chosen time; nothing has to stay awake for it.',
-    parameters: obj({ campaignId: N, scheduledAt: S }, ['campaignId']),
-    run: (ctx, a) => replayRoute(ctx, 'PATCH', `/api/growth/campaigns/${idArg(a.campaignId, 'campaignId')}`, {
-      // Explicit null clears the schedule — `str()` would turn it into "", which
-      // the route also reads as "clear", but passing the null through keeps the
-      // tool's contract and the route's the same shape.
-      scheduledAt: a.scheduledAt == null ? null : str(a.scheduledAt),
-    }),
-  },
-  {
-    tool: 'campaign.send', mutates: true,
-    description: 'SEND a draft campaign to its whole audience NOW. THIS REACHES REAL PEOPLE AND CANNOT BE UNDONE — confirm with the user before calling it, and never call it speculatively or to "test" a campaign. Suppressed addresses are excluded; an email carries a working one-click unsubscribe and an SMS carries the STOP notice. Returns what was queued, what was suppressed, how many the channel could not reach (`unreachable` — members with no mobile number, or who replied STOP), and the first batch\'s result; a large audience finishes on the background sweep.',
-    parameters: obj({ campaignId: N }, ['campaignId']),
-    run: (ctx, a) => replayRoute(ctx, 'POST', `/api/growth/campaigns/${idArg(a.campaignId, 'campaignId')}/send`),
-  },
-  {
-    tool: 'campaign.list', mutates: false,
-    description: 'List this workspace\'s marketing campaigns with their channel, status, schedule and delivery counters (recipients, sent, failed, suppressed, opened, clicked). The counters are maintained by the send engine, so they are what actually happened rather than what was intended — and for SMS they are corrected when the carrier reports back, so a message handed over but never delivered counts as failed rather than sent.',
-    parameters: obj({}),
-    run: (ctx) => replayRoute(ctx, 'GET', '/api/growth/campaigns'),
-  },
+  // ---- CONNECTED MAILBOXES + EMAIL MARKETING / SOCIAL / PAID ADS / MEASUREMENT (builtin/*) ----
+  ...MAILBOX_TOOLS,
+  ...SOCIAL_ADS_TOOLS,
 
-  // ---- CONNECTED SOCIAL ACCOUNTS + SOCIAL CAMPAIGNS -------------------------
-  //
-  // The same split as email, drawn in the same place. Reading a feed and drafting a
-  // campaign are safe to do speculatively; `social.publish` and
-  // `social_campaign.publish` speak in public as the brand and cannot be taken back,
-  // so they are absent from CLOUD_AGENT_PLATFORM_TOOLS and go through the
-  // manager-gated route rather than calling the service directly.
-  //
-  // Publishing is deliberately NOT a `connectors.call` on the X or LinkedIn manifest:
-  // that would leave every caller to know each network's own posting shape, and would
-  // skip the campaign ledger that makes a post idempotent and reportable.
-  {
-    tool: 'social.list_accounts', mutates: false,
-    description: 'List the social accounts connected to this workspace (X, LinkedIn, Facebook Pages, Instagram, TikTok, YouTube, Reddit, Pinterest, Threads, Bluesky, Google Business Profile) with the network, the connection name, whether it is `ready` to publish, and `missingFields` naming anything still needed (a Page id, an author URN, an Instagram account id). Call this FIRST when asked to read a feed or post to "our socials" — it is what tells you which accounts exist and whether you must ask. `publishMode` says what each network accepts: `text` posts anything, `media` REFUSES a text-only post (Instagram, TikTok, Pinterest, YouTube), and `none` is read-and-measure only. YouTube posts go out as a campaign: the video is uploaded in the background and the post shows its upload progress until it is published.',
-    parameters: obj({}),
-    run: async (ctx) => {
-      if (!ctx.env) throw new Error('reading social accounts needs the platform environment');
-      const { listSocialAccounts } = await import('../social/socialService');
-      return { accounts: await listSocialAccounts(ctx.db, ctx.env, ctx.tenantId) };
-    },
-  },
-  {
-    tool: 'social.read_feed', mutates: false,
-    description: 'READ the workspace\'s own recent social posts, merged newest-first across every connected account, with engagement (likes, comments, shares, views) and a permalink each. Use it to answer "how are our posts doing", to find the best-performing message before writing more, or to check whether something already went out. Narrow with `networks` (comma list such as "x,linkedin"), `accounts` (connection ids) or `q` (free text). Per-account failures come back in `errors` rather than blanking the feed — an account listed there needs reconnecting.',
-    parameters: obj({ networks: S, accounts: S, q: S, limit: N }, []),
-    run: async (ctx, a) => {
-      if (!ctx.env) throw new Error('reading a social feed needs the platform environment');
-      const { readSocialFeed, socialFeedQueryFrom } = await import('../social/socialService');
-      // The SAME parser the REST route uses — a second copy is how "networks=x" comes
-      // to mean one thing on the canvas and another to an agent.
-      const query = socialFeedQueryFrom({
-        networks: a.networks != null ? str(a.networks) : null,
-        accounts: a.accounts != null ? str(a.accounts) : null,
-        q: a.q != null ? str(a.q) : null,
-        limit: a.limit != null ? num(a.limit) : null,
-      });
-      return readSocialFeed(ctx.db, ctx.env, ctx.tenantId, query, 'agent');
-    },
-  },
-  {
-    tool: 'social.publish', mutates: true,
-    description: 'Publish ONE post to ONE connected social account. THIS IS PUBLIC AND CANNOT BE UNDONE — confirm with the user before calling it, and never call it to "test". Name the account with `connectionId`, or with `network` when the workspace has exactly one account on that network. Instagram and TikTok require `mediaUrls` (public https URLs they fetch themselves); the others accept text alone. To post the same announcement everywhere, build a social campaign instead so the per-account ledger and idempotency apply.',
-    parameters: obj({ text: S, connectionId: S, network: S, linkUrl: S, mediaUrls: { type: 'array', items: { type: 'string' } } }, ['text']),
-    run: (ctx, a) => replayRoute(ctx, 'POST', '/api/social/publish', {
-      text: str(a.text),
-      ...(a.connectionId != null ? { connectionId: str(a.connectionId) } : {}),
-      ...(a.network != null ? { network: str(a.network) } : {}),
-      ...(a.linkUrl != null ? { linkUrl: str(a.linkUrl) } : {}),
-      ...(Array.isArray(a.mediaUrls) ? { mediaUrls: a.mediaUrls.map(String) } : {}),
-    }),
-  },
-  {
-    tool: 'social_campaign.create', mutates: true,
-    description: 'Draft a social campaign — one announcement, published to every connected account. Creating it does NOT publish it; the draft is reviewable and editable until social_campaign.publish. Omit `connectionIds` to target every ready account. Use `variants` for per-network copy ({"x":"280 characters","linkedin":"a paragraph"}) — an absent network falls back to `body`, so only write a variant where the wording should actually differ. Pass `scheduledAt` (ISO) to publish later. The returned campaign carries `blockers` naming anything that would stop it.',
-    parameters: obj({
-      name: S, body: S, linkUrl: S, scheduledAt: S, projectId: N,
-      mediaUrls: { type: 'array', items: { type: 'string' } },
-      connectionIds: { type: 'array', items: { type: 'string' } },
-      variants: { type: 'object' },
-    }, ['name', 'body']),
-    run: (ctx, a) => replayRoute(ctx, 'POST', '/api/social/campaigns', {
-      name: str(a.name),
-      body: str(a.body),
-      ...(a.linkUrl != null ? { linkUrl: str(a.linkUrl) } : {}),
-      ...(Array.isArray(a.mediaUrls) ? { mediaUrls: a.mediaUrls.map(String) } : {}),
-      ...(Array.isArray(a.connectionIds) ? { connectionIds: a.connectionIds.map(String) } : {}),
-      ...(a.variants != null ? { variants: a.variants } : {}),
-      ...(a.scheduledAt != null ? { scheduledAt: str(a.scheduledAt) } : {}),
-      ...(a.projectId != null ? { projectId: idArg(a.projectId, 'projectId') } : {}),
-    }),
-  },
-  {
-    tool: 'social_campaign.publish', mutates: true,
-    description: 'PUBLISH a social campaign to every account it targets. THIS IS PUBLIC AND CANNOT BE UNDONE — confirm with the user first. Each account is published at most once, so a retry is safe; a campaign with more targets than one batch finishes on the background sweep. Networks that need media and have none are SKIPPED rather than failed. Returns what published, what failed, and each post\'s permalink.',
-    parameters: obj({ campaignId: N }, ['campaignId']),
-    run: (ctx, a) => replayRoute(ctx, 'POST', `/api/social/campaigns/${idArg(a.campaignId, 'campaignId')}/publish`),
-  },
-  {
-    tool: 'social_campaign.list', mutates: false,
-    description: 'List this workspace\'s social campaigns with their status, per-account posts and permalinks. The counters are maintained by the publisher, so they are what actually went out rather than what was intended.',
-    parameters: obj({ projectId: N }, []),
-    run: (ctx, a) => replayRoute(ctx, 'GET', a.projectId != null ? `/api/social/campaigns?projectId=${idArg(a.projectId, 'projectId')}` : '/api/social/campaigns'),
-  },
-
-  // ---- PAID ADVERTISING -----------------------------------------------------
-  //
-  // The same split as email and social, drawn in the same place and for a sharper
-  // reason. Reading what is running and what it cost is safe; `ads.create_campaign`,
-  // `ads.update_campaign` and `ads.sync` all move money or the ledger money is judged
-  // by, so they are absent from CLOUD_AGENT_PLATFORM_TOOLS and go through the
-  // manager-gated route rather than calling the service directly.
-  //
-  // A wrong budget is worse than a wrong post: a post can be deleted, while a campaign
-  // keeps spending until somebody notices.
-  {
-    tool: 'ads.list_accounts', mutates: false,
-    description: 'List the ad accounts connected to this workspace (Google Ads, Meta, LinkedIn, TikTok, X, Reddit, Pinterest, Snapchat) with the network, whether it is `ready` to spend, `missingFields` naming anything still needed (an ad account id, a customer id), and `objectives` listing what that network can actually buy. Call this FIRST when asked about paid media — it is what tells you which accounts exist and whether you must ask which one.',
-    parameters: obj({}),
-    run: async (ctx) => {
-      if (!ctx.env) throw new Error('reading ad accounts needs the platform environment');
-      const { listAdAccounts } = await import('../advertising/adsService');
-      return { accounts: await listAdAccounts(ctx.db, ctx.env, ctx.tenantId) };
-    },
-  },
-  {
-    tool: 'ads.list_campaigns', mutates: false,
-    description: 'READ what is actually running right now, live from every connected ad network, with each campaign\'s status, objective, daily and total budget (in cents of the account currency) and schedule. This is the truth from the networks, as opposed to what our ledger last recorded — use it before changing anything. Narrow with `networks` (comma list such as "meta,google") or `accounts` (connection ids). Per-account failures come back in `errors` rather than blanking the list; an account listed there needs reconnecting.',
-    parameters: obj({ networks: S, accounts: S }, []),
-    run: async (ctx, a) => {
-      if (!ctx.env) throw new Error('reading ad campaigns needs the platform environment');
-      const { readAdCampaigns, adCampaignQueryFrom } = await import('../advertising/adsService');
-      // The SAME parser the REST route uses — a second copy is how "networks=meta"
-      // comes to mean one thing on the canvas and another to an agent.
-      const query = adCampaignQueryFrom({
-        networks: a.networks != null ? str(a.networks) : null,
-        accounts: a.accounts != null ? str(a.accounts) : null,
-      });
-      return readAdCampaigns(ctx.db, ctx.env, ctx.tenantId, query, 'agent');
-    },
-  },
-  {
-    tool: 'ads.insights', mutates: false,
-    description: 'READ the daily paid-media ledger — spend, impressions, clicks and conversions per campaign per day — plus totals with cost-per-click, cost-per-conversion and click-through rate derived from them. Money is in CENTS of the account currency. This reads our own stored ledger rather than the networks, so it is fast and still answers when a grant has expired; `ads.sync` is what refreshes it. Defaults to the last 28 days; narrow with `since`/`until` (YYYY-MM-DD) or `networks`.',
-    parameters: obj({ since: S, until: S, networks: S }, []),
-    run: (ctx, a) => {
-      const query = new URLSearchParams();
-      if (a.since != null) query.set('since', str(a.since));
-      if (a.until != null) query.set('until', str(a.until));
-      if (a.networks != null) query.set('networks', str(a.networks));
-      const qs = query.toString();
-      return replayRoute(ctx, 'GET', qs ? `/api/ads/insights?${qs}` : '/api/ads/insights');
-    },
-  },
-  {
-    tool: 'ads.create_campaign', mutates: true,
-    description: 'Create a paid campaign on ONE ad network. THIS SPENDS REAL MONEY — confirm the network, the objective and the budget with the user before calling it, and never call it to "test". It is created PAUSED unless you pass `launch: true`, so writing it down is not the same act as starting to spend. Budgets are decimals in the account currency (`dailyBudget: 50` is fifty dollars), and one of dailyBudget or totalBudget is required. `objective` must be one of awareness, traffic, engagement, leads, conversions, app_installs, video_views — call ads.list_accounts first to see which the target network supports, because it will refuse one it cannot serve.',
-    parameters: obj({
-      name: S, objective: S, connectionId: S, network: S,
-      dailyBudget: N, totalBudget: N, startsAt: S, endsAt: S,
-      launch: { type: 'boolean' },
-    }, ['name', 'objective']),
-    run: (ctx, a) => replayRoute(ctx, 'POST', '/api/ads/campaigns', {
-      name: str(a.name),
-      objective: str(a.objective),
-      ...(a.connectionId != null ? { connectionId: str(a.connectionId) } : {}),
-      ...(a.network != null ? { network: str(a.network) } : {}),
-      ...(a.dailyBudget != null ? { dailyBudget: num(a.dailyBudget) } : {}),
-      ...(a.totalBudget != null ? { totalBudget: num(a.totalBudget) } : {}),
-      ...(a.startsAt != null ? { startsAt: str(a.startsAt) } : {}),
-      ...(a.endsAt != null ? { endsAt: str(a.endsAt) } : {}),
-      ...(a.launch === true ? { launch: true } : {}),
-    }),
-  },
-  {
-    tool: 'ads.update_campaign', mutates: true,
-    description: 'Change a live paid campaign — rename it, re-budget it, PAUSE it or resume it. THIS MOVES MONEY: setting `status: "active"` starts spending and changing a budget changes the rate. Pausing is the safe direction and is what to reach for when a campaign is underperforming or the user asks you to stop something. Identify the campaign by the network\'s own id (`externalId` from ads.list_campaigns) plus the account (`connectionId`, or `network` when the workspace has one account there). Budgets are decimals in the account currency.',
-    parameters: obj({
-      externalId: S, connectionId: S, network: S, name: S, status: S,
-      dailyBudget: N, totalBudget: N,
-    }, ['externalId']),
-    run: (ctx, a) => replayRoute(ctx, 'PATCH', `/api/ads/campaigns/${encodeURIComponent(str(a.externalId))}`, {
-      ...(a.connectionId != null ? { connectionId: str(a.connectionId) } : {}),
-      ...(a.network != null ? { network: str(a.network) } : {}),
-      ...(a.name != null ? { name: str(a.name) } : {}),
-      ...(a.status != null ? { status: str(a.status) } : {}),
-      ...(a.dailyBudget != null ? { dailyBudget: num(a.dailyBudget) } : {}),
-      ...(a.totalBudget != null ? { totalBudget: num(a.totalBudget) } : {}),
-    }),
-  },
-  // ---- THE TWO LEVELS BENEATH A CAMPAIGN ------------------------------------
-  //
-  // The same money rule, one level down — and on most networks the AD SET is where the
-  // daily budget actually lives, so creating one is exactly as expensive a mistake as
-  // creating a campaign. Every write here goes through the manager-gated route rather
-  // than calling `adSetService` directly, for the reason stated above.
-  //
-  // They exist so an agent says the same words the canvas form says. `adTargeting.ts`
-  // is ONE vocabulary on purpose: if the panel offers "placements" and an agent had to
-  // invent its own name for the same idea, the two would drift, and the failure that
-  // follows is a budget spent correctly on people nobody asked for.
-  {
-    tool: 'ads.list_ad_sets', mutates: false,
-    description: 'READ the ad sets on one ad account — the level BENEATH a campaign, where the audience and (on most networks) the daily budget live. Each comes back with its `targeting` in the shared vocabulary (countries, ageMin/ageMax, genders, interests, placements, devices), the network\'s own spec verbatim in `nativeTargeting` for audiences that vocabulary cannot name, plus status, bid and budget in CENTS. Pass `campaignId` (the network\'s own campaign id from ads.list_campaigns) for just one campaign\'s sets. Identify the account with `connectionId`, or `network` when the workspace has one account there.',
-    parameters: obj({ connectionId: S, network: S, campaignId: S }, []),
-    run: (ctx, a) => {
-      const query = new URLSearchParams();
-      if (a.connectionId != null) query.set('connectionId', str(a.connectionId));
-      if (a.network != null) query.set('network', str(a.network));
-      if (a.campaignId != null) query.set('campaignId', str(a.campaignId));
-      const qs = query.toString();
-      return replayRoute(ctx, 'GET', qs ? `/api/ads/adsets?${qs}` : '/api/ads/adsets');
-    },
-  },
-  {
-    tool: 'ads.create_ad_set', mutates: true,
-    description: 'Create an ad set under an existing campaign — this is how an AUDIENCE is named. THIS SPENDS REAL MONEY: on most networks the daily budget lives here, not on the campaign. Created PAUSED unless you pass `launch: true`. `objective` is the PARENT campaign\'s objective carried down (several networks declare it at this level) and must be one that network supports. `targeting` is an object using ONLY these keys: countries (ISO 3166-1 alpha-2, e.g. ["US","GB"]), ageMin, ageMax (whole numbers 13-65), genders (["male"] or ["female"] — omit for everyone), interests (phrases), placements (feed, search, stories, video, audience_network), devices (mobile, desktop, tablet). A dimension the network cannot place is REFUSED BY NAME rather than dropped, so read the refusal instead of retrying without it. Budgets and bids are decimals in the account currency.',
-    parameters: obj({
-      campaignId: S, name: S, objective: S, connectionId: S, network: S,
-      targeting: { type: 'object' }, dailyBudget: N, bid: N,
-      startsAt: S, endsAt: S, launch: B,
-    }, ['campaignId', 'name', 'objective']),
-    run: (ctx, a) => replayRoute(ctx, 'POST', '/api/ads/adsets', {
-      campaignId: str(a.campaignId),
-      name: str(a.name),
-      objective: str(a.objective),
-      ...(a.connectionId != null ? { connectionId: str(a.connectionId) } : {}),
-      ...(a.network != null ? { network: str(a.network) } : {}),
-      ...(a.targeting != null ? { targeting: a.targeting } : {}),
-      ...(a.dailyBudget != null ? { dailyBudget: num(a.dailyBudget) } : {}),
-      ...(a.bid != null ? { bid: num(a.bid) } : {}),
-      ...(a.startsAt != null ? { startsAt: str(a.startsAt) } : {}),
-      ...(a.endsAt != null ? { endsAt: str(a.endsAt) } : {}),
-      ...(a.launch === true ? { launch: true } : {}),
-    }),
-  },
-  {
-    tool: 'ads.update_ad_set', mutates: true,
-    description: 'Change an ad set — rename it, re-budget it, RE-TARGET it, pause it or resume it. THIS MOVES MONEY: `status: "active"` starts spending, and the budget here is usually the one that governs. `targeting` REPLACES the whole spec rather than merging into it (every network replaces here), so send every dimension you still want — omitting one DROPS it and widens the audience. Identify the set by the network\'s own id (`externalId` from ads.list_ad_sets) plus the account.',
-    parameters: obj({
-      externalId: S, connectionId: S, network: S, name: S, status: S,
-      targeting: { type: 'object' }, dailyBudget: N, bid: N,
-    }, ['externalId']),
-    run: (ctx, a) => replayRoute(ctx, 'PATCH', `/api/ads/adsets/${encodeURIComponent(str(a.externalId))}`, {
-      ...(a.connectionId != null ? { connectionId: str(a.connectionId) } : {}),
-      ...(a.network != null ? { network: str(a.network) } : {}),
-      ...(a.name != null ? { name: str(a.name) } : {}),
-      ...(a.status != null ? { status: str(a.status) } : {}),
-      ...(a.targeting != null ? { targeting: a.targeting } : {}),
-      ...(a.dailyBudget != null ? { dailyBudget: num(a.dailyBudget) } : {}),
-      ...(a.bid != null ? { bid: num(a.bid) } : {}),
-    }),
-  },
-  {
-    tool: 'ads.list_ads', mutates: false,
-    description: 'READ the ads — the creatives a person actually sees — on one ad account, optionally only those inside one ad set (`adSetId`, the network\'s own id from ads.list_ad_sets). Each comes back with its headline, body, call to action and the destination URL AS IT WENT LIVE, which is UTM-tagged and therefore not byte-for-byte what was submitted.',
-    parameters: obj({ connectionId: S, network: S, adSetId: S }, []),
-    run: (ctx, a) => {
-      const query = new URLSearchParams();
-      if (a.connectionId != null) query.set('connectionId', str(a.connectionId));
-      if (a.network != null) query.set('network', str(a.network));
-      if (a.adSetId != null) query.set('adSetId', str(a.adSetId));
-      const qs = query.toString();
-      return replayRoute(ctx, 'GET', qs ? `/api/ads/ads?${qs}` : '/api/ads/ads');
-    },
-  },
-  {
-    tool: 'ads.create_ad', mutates: true,
-    description: 'Create one ad inside an ad set. THIS SPENDS REAL MONEY once launched; created PAUSED unless you pass `launch: true`. Do NOT tag `destinationUrl` yourself — utm_source, utm_medium, utm_campaign and utm_content are stamped server-side from the campaign\'s own stored tag before any network sees the URL, and the tag actually applied comes back as `utmCampaign`. A utm_* parameter you wrote deliberately is kept rather than overwritten. Networks that can only promote EXISTING content (Pinterest, X) need `creativeRef` — the id of the post or pin — instead of new copy; ads.list_accounts says which ones.',
-    parameters: obj({
-      adSetId: S, name: S, connectionId: S, network: S,
-      headline: S, body: S, callToAction: S, destinationUrl: S, creativeRef: S, launch: B,
-    }, ['adSetId', 'name']),
-    run: (ctx, a) => replayRoute(ctx, 'POST', '/api/ads/ads', {
-      adSetId: str(a.adSetId),
-      name: str(a.name),
-      ...(a.connectionId != null ? { connectionId: str(a.connectionId) } : {}),
-      ...(a.network != null ? { network: str(a.network) } : {}),
-      ...(a.headline != null ? { headline: str(a.headline) } : {}),
-      ...(a.body != null ? { body: str(a.body) } : {}),
-      ...(a.callToAction != null ? { callToAction: str(a.callToAction) } : {}),
-      ...(a.destinationUrl != null ? { destinationUrl: str(a.destinationUrl) } : {}),
-      ...(a.creativeRef != null ? { creativeRef: str(a.creativeRef) } : {}),
-      ...(a.launch === true ? { launch: true } : {}),
-    }),
-  },
-  {
-    tool: 'ads.update_ad', mutates: true,
-    description: 'Rename an ad, PAUSE it or resume it. THIS MOVES MONEY when resuming. Deliberately narrow: on every one of these networks a live ad\'s copy and destination are IMMUTABLE — a changed creative is re-reviewed, so it is a NEW ad (ads.create_ad), not an edit. Identify it by the network\'s own id (`externalId` from ads.list_ads) plus the account.',
-    parameters: obj({ externalId: S, connectionId: S, network: S, name: S, status: S }, ['externalId']),
-    run: (ctx, a) => replayRoute(ctx, 'PATCH', `/api/ads/ads/${encodeURIComponent(str(a.externalId))}`, {
-      ...(a.connectionId != null ? { connectionId: str(a.connectionId) } : {}),
-      ...(a.network != null ? { network: str(a.network) } : {}),
-      ...(a.name != null ? { name: str(a.name) } : {}),
-      ...(a.status != null ? { status: str(a.status) } : {}),
-    }),
-  },
-  {
-    tool: 'ads.sync', mutates: true,
-    description: 'Pull campaigns and daily delivery from every connected ad network into the workspace ledger now, instead of waiting for the scheduled sweep. Safe to repeat — each day is upserted, never appended, so spend cannot compound. Re-reads a trailing window because networks RESTATE history as conversions attribute late. Use it when the user says the numbers look stale, or right after a change you want reflected.',
-    parameters: obj({}),
-    run: (ctx) => replayRoute(ctx, 'POST', '/api/ads/sync'),
-  },
-
-  // ---- MEASUREMENT (site + product analytics) --------------------------------
-  //
-  // Entirely read-only, so all of it is safe for an autonomous run. This is the half
-  // of a campaign the paying network cannot report: an ad platform knows what it
-  // charged, only these know whether anything came of it.
-  {
-    tool: 'measurement.list_properties', mutates: false,
-    description: 'List the analytics properties connected to this workspace (Google Analytics 4, Google Search Console, Plausible, PostHog) with whether each is `ready`, and — importantly — `measures` and `dimensions` naming what that platform can actually report. Search Console has no concept of a session and PostHog has no organic search position, so check this before promising a number that cannot exist.',
-    parameters: obj({}),
-    run: async (ctx) => {
-      if (!ctx.env) throw new Error('reading analytics properties needs the platform environment');
-      const { listAnalyticsProperties } = await import('../analytics/analyticsService');
-      return { properties: await listAnalyticsProperties(ctx.db, ctx.env, ctx.tenantId) };
-    },
-  },
-  {
-    tool: 'measurement.overview', mutates: false,
-    description: 'READ site and product analytics over a window — totals plus a daily series, per connected property. Each property answers for ITSELF and the numbers are deliberately NOT summed across platforms: adding GA4 sessions to Plausible visits would describe nothing. A measure a platform does not report is ABSENT rather than zero, so a missing key means "cannot know", not "none". Defaults to the last 28 days (four whole weeks, so weekly seasonality does not read as a trend); pass `days`, or `since`/`until` as YYYY-MM-DD.',
-    parameters: obj({ days: N, since: S, until: S, properties: S }, []),
-    run: (ctx, a) => {
-      const query = new URLSearchParams();
-      if (a.days != null) query.set('days', String(num(a.days)));
-      if (a.since != null) query.set('since', str(a.since));
-      if (a.until != null) query.set('until', str(a.until));
-      if (a.properties != null) query.set('properties', str(a.properties));
-      const qs = query.toString();
-      return replayRoute(ctx, 'GET', qs ? `/api/measurement/overview?${qs}` : '/api/measurement/overview');
-    },
-  },
-  {
-    tool: 'measurement.breakdown', mutates: false,
-    description: 'READ one analytics property cut by a dimension: `channel` (the one attribution needs — it says whether paid spend produced any of these sessions), `campaign`, `page`, `query` (Search Console only) or `country`. Pair it with ads.insights to answer "did the spend work": ads.insights gives what was charged, this gives what arrived. Name the property with `property` (connection id) or `source` (ga4, search_console, plausible, posthog) when there is one of that kind. A platform that cannot serve the dimension says so and names the ones it can.',
-    parameters: obj({ dimension: S, property: S, source: S, days: N, since: S, until: S, limit: N }, []),
-    run: (ctx, a) => {
-      const query = new URLSearchParams();
-      query.set('dimension', a.dimension != null ? str(a.dimension) : 'channel');
-      if (a.property != null) query.set('property', str(a.property));
-      if (a.source != null) query.set('source', str(a.source));
-      if (a.days != null) query.set('days', String(num(a.days)));
-      if (a.since != null) query.set('since', str(a.since));
-      if (a.until != null) query.set('until', str(a.until));
-      if (a.limit != null) query.set('limit', String(num(a.limit)));
-      return replayRoute(ctx, 'GET', `/api/measurement/breakdown?${query.toString()}`);
-    },
-  },
 
   // ---- Integrations + Platform migration (Jira/Monday/Rally/GitLab/Bitbucket/GitHub → BuilderForce) ----
   // The Brain can drive the whole "connect → test → migrate" flow: create a
@@ -3645,7 +2965,7 @@ const CATALOG: BuiltinTool[] = [
   // ---- Agent hosts (register / deregister / tool audit) ----
   { tool: 'agent_hosts.register', mutates: true, description: 'Register a new agent host (returns a one-time API key).', parameters: obj({ name: S }, ['name']), run: (ctx, a) => replayRoute(ctx, 'POST', '/api/agent-hosts', { name: str(a.name).trim() }) },
   { tool: 'agent_hosts.deregister', mutates: true, description: 'Deregister an agent host (revokes its key).', parameters: obj({ agentHostId: N }, ['agentHostId']), run: (ctx, a) => replayRoute(ctx, 'DELETE', `/api/agent-hosts/${idArg(a.agentHostId, 'agentHostId')}`) },
-  { tool: 'agent_hosts.tool_audit', mutates: false, description: 'Tool-call audit events for an agent host.', parameters: obj({ agentHostId: N, runId: S, limit: N }, ['agentHostId']), run: (ctx, a) => { const q = new URLSearchParams(); if (a.runId != null) q.set('runId', str(a.runId)); if (a.limit != null) q.set('limit', String(num(a.limit))); const qs = q.toString(); return replayRoute(ctx, 'GET', `/api/agent-hosts/${idArg(a.agentHostId, 'agentHostId')}/tool-audit${qs ? `?${qs}` : ''}`); } },
+  { tool: 'agent_hosts.tool_audit', mutates: false, description: 'Tool-call audit events for an agent host.', parameters: obj({ agentHostId: N, runId: S, limit: N }, ['agentHostId']), run: (ctx, a) => replayRoute(ctx, 'GET', queryPath(`/api/agent-hosts/${idArg(a.agentHostId, 'agentHostId')}/tool-audit`, a, { runId: patchStr, limit: patchNum })) },
 
   // ---- Agent host config (runtime config JSON) ----
   { tool: 'agent_host_config.get', mutates: false, description: 'Get an agent host’s runtime config JSON.', parameters: obj({ agentHostId: N }, ['agentHostId']), run: (ctx, a) => replayRoute(ctx, 'GET', `/api/agent-hosts/${idArg(a.agentHostId, 'agentHostId')}/config`) },
@@ -3665,7 +2985,7 @@ const CATALOG: BuiltinTool[] = [
   // ---- Agent host channels (multi-channel messaging) ----
   { tool: 'channels.list', mutates: false, description: 'List messaging channels on an agent host.', parameters: obj({ agentHostId: N }, ['agentHostId']), run: (ctx, a) => replayRoute(ctx, 'GET', `/api/agent-hosts/${idArg(a.agentHostId, 'agentHostId')}/channels`) },
   { tool: 'channels.create', mutates: true, description: 'Create a messaging channel (whatsapp/telegram/slack/discord/teams/webhook…).', parameters: obj({ agentHostId: N, platform: S, name: S, config: S, enabled: B }, ['agentHostId', 'platform', 'name']), run: (ctx, a) => replayRoute(ctx, 'POST', `/api/agent-hosts/${idArg(a.agentHostId, 'agentHostId')}/channels`, { platform: str(a.platform), name: str(a.name), config: a.config != null ? str(a.config) : undefined, ...(typeof a.enabled === 'boolean' ? { enabled: a.enabled } : {}) }) },
-  { tool: 'channels.update', mutates: true, description: 'Update a messaging channel.', parameters: obj({ agentHostId: N, channelId: S, name: S, config: S, enabled: B }, ['agentHostId', 'channelId']), run: (ctx, a) => { const body: Json = {}; if (a.name != null) body.name = str(a.name); if (a.config != null) body.config = str(a.config); if (typeof a.enabled === 'boolean') body.enabled = a.enabled; return replayRoute(ctx, 'PATCH', `/api/agent-hosts/${idArg(a.agentHostId, 'agentHostId')}/channels/${encodeURIComponent(str(a.channelId))}`, body); } },
+  { tool: 'channels.update', mutates: true, description: 'Update a messaging channel.', parameters: obj({ agentHostId: N, channelId: S, name: S, config: S, enabled: B }, ['agentHostId', 'channelId']), run: (ctx, a) => replayRoute(ctx, 'PATCH', `/api/agent-hosts/${idArg(a.agentHostId, 'agentHostId')}/channels/${encodeURIComponent(str(a.channelId))}`, argPatch(a, { name: patchStr, config: patchStr, enabled: PATCH_BOOL })) },
   { tool: 'channels.delete', mutates: true, description: 'Delete a messaging channel.', parameters: obj({ agentHostId: N, channelId: S }, ['agentHostId', 'channelId']), run: (ctx, a) => replayRoute(ctx, 'DELETE', `/api/agent-hosts/${idArg(a.agentHostId, 'agentHostId')}/channels/${encodeURIComponent(str(a.channelId))}`) },
 
   // ---- Agent host workspace (synced directories + files) ----
@@ -3690,7 +3010,7 @@ const CATALOG: BuiltinTool[] = [
   // Web cap names are integrations.create/update/remove; ported under those exact names
   // so the web exclude matches (replays the same /api/integrations routes).
   { tool: 'integrations.create', mutates: true, description: 'Store an integration credential (GitHub/GitLab/Jira/etc).', parameters: obj({ provider: { type: 'string', enum: ['github', 'gitlab', 'bitbucket', 'jira', 'confluence', 'freshservice'] }, name: S, baseUrl: S, projectId: N, credentials: obj({}) }, ['provider', 'name', 'credentials']), run: (ctx, a) => replayRoute(ctx, 'POST', '/api/integrations', { provider: str(a.provider), name: str(a.name), baseUrl: a.baseUrl != null ? str(a.baseUrl) : undefined, projectId: a.projectId != null ? idArg(a.projectId, 'projectId') : undefined, credentials: (a.credentials ?? {}) as Json }) },
-  { tool: 'integrations.update', mutates: true, description: 'Update an integration credential.', parameters: obj({ id: S, name: S, baseUrl: S, isEnabled: B }, ['id']), run: (ctx, a) => { const body: Json = {}; if (a.name != null) body.name = str(a.name); if (a.baseUrl != null) body.baseUrl = str(a.baseUrl); if (typeof a.isEnabled === 'boolean') body.isEnabled = a.isEnabled; return replayRoute(ctx, 'PATCH', `/api/integrations/${encodeURIComponent(str(a.id))}`, body); } },
+  { tool: 'integrations.update', mutates: true, description: 'Update an integration credential.', parameters: obj({ id: S, name: S, baseUrl: S, isEnabled: B }, ['id']), run: (ctx, a) => replayRoute(ctx, 'PATCH', `/api/integrations/${encodeURIComponent(str(a.id))}`, argPatch(a, { name: patchStr, baseUrl: patchStr, isEnabled: PATCH_BOOL })) },
   { tool: 'integrations.remove', mutates: true, description: 'Delete an integration credential.', parameters: obj({ id: S }, ['id']), run: (ctx, a) => replayRoute(ctx, 'DELETE', `/api/integrations/${encodeURIComponent(str(a.id))}`) },
 
   // ---- Repos: list_pull_requests already exists above; add the project-default toggle is also above.
@@ -3712,7 +3032,7 @@ const CATALOG: BuiltinTool[] = [
   { tool: 'repo_analysis.start', mutates: true, description: 'Run the Architect: create an architecture-analysis task on a project and start it. The result is written back as a PRD. Requires a repo mapped to the project.', parameters: obj({ projectId: N }, ['projectId']), run: (ctx, a) => replayRoute(ctx, 'POST', `/api/repo-analysis/projects/${idArg(a.projectId, 'projectId')}/architect`, {}) },
 
   // ---- Analytics ----
-  { tool: 'analytics.activity_calendar', mutates: false, description: 'Contributor activity calendar (humans + AI agents).', parameters: obj({ from: S, to: S, contributorId: N }), run: (ctx, a) => { const q = new URLSearchParams(); if (a.from != null) q.set('from', str(a.from)); if (a.to != null) q.set('to', str(a.to)); if (a.contributorId != null) q.set('contributorId', String(idArg(a.contributorId, 'contributorId'))); const qs = q.toString(); return replayRoute(ctx, 'GET', `/api/analytics/activity-calendar${qs ? `?${qs}` : ''}`); } },
+  { tool: 'analytics.activity_calendar', mutates: false, description: 'Contributor activity calendar (humans + AI agents).', parameters: obj({ from: S, to: S, contributorId: N }), run: (ctx, a) => replayRoute(ctx, 'GET', queryPath('/api/analytics/activity-calendar', a, { from: patchStr, to: patchStr, contributorId: patchId })) },
   { tool: 'analytics.sync_agents', mutates: true, description: 'Refresh AI-agent contributor data.', parameters: obj({}), run: (ctx) => replayRoute(ctx, 'POST', '/api/analytics/sync-agents', {}) },
 
   // ---- Tasks: the assignable team roster (humans + cloud agents) ----
@@ -4026,7 +3346,7 @@ const CATALOG: BuiltinTool[] = [
 
   // ---- Workflow DEFINITIONS: write/run/import + computed reads not backed by a plain table op ----
   { tool: 'workflows.create', mutates: true, description: 'Create a workflow definition.', parameters: obj({ name: S, description: S, projectId: N }, ['name']), run: (ctx, a) => replayRoute(ctx, 'POST', '/api/workflow-definitions', { name: str(a.name), description: a.description != null ? str(a.description) : undefined, projectId: a.projectId != null ? idArg(a.projectId, 'projectId') : undefined }) },
-  { tool: 'workflows.update', mutates: true, description: 'Update a workflow definition (name/description/project).', parameters: obj({ id: S, name: S, description: S, projectId: N }, ['id']), run: (ctx, a) => { const body: Json = {}; if (a.name != null) body.name = str(a.name); if (a.description != null) body.description = str(a.description); if (a.projectId != null) body.projectId = idArg(a.projectId, 'projectId'); return replayRoute(ctx, 'PATCH', `/api/workflow-definitions/${encodeURIComponent(str(a.id))}`, body); } },
+  { tool: 'workflows.update', mutates: true, description: 'Update a workflow definition (name/description/project).', parameters: obj({ id: S, name: S, description: S, projectId: N }, ['id']), run: (ctx, a) => replayRoute(ctx, 'PATCH', `/api/workflow-definitions/${encodeURIComponent(str(a.id))}`, argPatch(a, { name: patchStr, description: patchStr, projectId: patchId })) },
   { tool: 'workflows.remove', mutates: true, description: 'Delete a workflow definition.', parameters: obj({ id: S }, ['id']), run: (ctx, a) => replayRoute(ctx, 'DELETE', `/api/workflow-definitions/${encodeURIComponent(str(a.id))}`) },
   { tool: 'workflows.run', mutates: true, description: 'Run a workflow on a target. runtime is "host" (pass agentHostId) or "cloud" (pass cloudAgentRef).', parameters: obj({ id: S, runtime: { type: 'string', enum: ['host', 'cloud'] }, agentHostId: N, cloudAgentRef: S }, ['id', 'runtime']), run: (ctx, a) => replayRoute(ctx, 'POST', `/api/workflow-definitions/${encodeURIComponent(str(a.id))}/run`, { runtime: str(a.runtime), agentHostId: a.agentHostId != null ? idArg(a.agentHostId, 'agentHostId') : null, cloudAgentRef: a.cloudAgentRef != null ? str(a.cloudAgentRef) : null }) },
   { tool: 'workflows.import_yaml', mutates: true, description: 'Create a workflow from a YAML/JSON document.', parameters: obj({ name: S, yaml: S }, ['name', 'yaml']), run: (ctx, a) => replayRoute(ctx, 'POST', '/api/workflow-definitions/import', { name: str(a.name), yaml: str(a.yaml) }) },

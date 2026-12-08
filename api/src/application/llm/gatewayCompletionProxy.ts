@@ -58,6 +58,29 @@ export function tenantCanSelfFund(creds: {
     || (creds.openRouterConnections?.some((connection) => connection.hasKey) ?? false);
 }
 
+/** The operator's OpenRouter pool key for the plan tier: the Pro key (falling back to the shared one) or the shared one. */
+export function openRouterPoolKey(env: Pick<Env, 'OPENROUTER_API_KEY' | 'OPENROUTER_API_KEY_PRO'>, isPro: boolean): string | undefined {
+  return isPro ? env.OPENROUTER_API_KEY_PRO ?? env.OPENROUTER_API_KEY : env.OPENROUTER_API_KEY;
+}
+
+/**
+ * The ONE "is the gateway configured to serve this request" gate: the operator's pool key for the
+ * tier is set, OR the tenant can fund the call themselves ({@link tenantCanSelfFund}). A false
+ * answer is the pre-flight "LLM proxy not configured" 503.
+ */
+export function proxyCanServe(
+  env: Pick<Env, 'OPENROUTER_API_KEY' | 'OPENROUTER_API_KEY_PRO'>,
+  isPro: boolean,
+  creds: Parameters<typeof tenantCanSelfFund>[0],
+): boolean {
+  return Boolean(openRouterPoolKey(env, isPro)) || tenantCanSelfFund(creds);
+}
+
+/** The body's `routingMode` when it is a mode the gateway accepts (`auto` | `byo_pool`), else undefined. */
+export function requestedRoutingMode(value: unknown): 'auto' | 'byo_pool' | undefined {
+  return value === 'auto' || value === 'byo_pool' ? value : undefined;
+}
+
 /** The per-request credentials + routing options {@link proxyForCompletion} layers on. */
 interface CompletionProxyOptions {
   /** `CreditPolicy.disablePaidOverflow`: the funded paid backstop is closed (always on Free). */

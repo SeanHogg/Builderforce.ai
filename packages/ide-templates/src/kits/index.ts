@@ -8,7 +8,9 @@
  * this entry. The `react-vite` part is built on `VANILLA_TEMPLATE` — one copy of those bytes.
  */
 export { composeKit, composeParts, resolveKit, KIT_README_FILE } from './compose';
-export { KIT_PARTS, NAMED_KITS, findKitPart, listKitOptions, listStarterKits } from './registry';
+export { addKitPart } from './addPart';
+export type { AddKitPartProject, AddKitPartResult } from './addPart';
+export { KIT_PARTS, NAMED_KITS, findKitPart, listKitOptions, listStarterKits, listAgentTeamParts } from './registry';
 export type { KitOptions, KitPartOption, StarterKitEntry } from './registry';
 export { installStepId, KIT_API_PORT, KIT_WEB_PORT } from './parts/fragments';
 export type {

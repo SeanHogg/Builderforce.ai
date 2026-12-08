@@ -44,7 +44,7 @@
  */
 
 import { asJsonRecord } from '../../domain/shared/json';
-import { eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import {
   readSequenceEnrolments, readSequenceSteps, sequenceDueSteps, sequenceNextDueAt,
   type SequenceChannel, type SequenceDueStep, type SequenceEnrolment,
@@ -210,6 +210,18 @@ async function dispatch(
   }
 }
 
+/** One connected mailbox per tenant, for every tenant in `tenantIds`, in ONE statement (none when empty). */
+export async function mailboxIdsByTenant(db: Db, tenantIds: readonly number[]): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  const distinct = [...new Set(tenantIds)];
+  if (distinct.length === 0) return out;
+  const found = await db.select({ tenantId: mailboxConnections.tenantId, id: mailboxConnections.id })
+    .from(mailboxConnections)
+    .where(acrossTenants(mailboxConnections, 'scheduled_sweep', inArray(mailboxConnections.tenantId, distinct)));
+  for (const mailbox of found) if (!out.has(mailbox.tenantId)) out.set(mailbox.tenantId, mailbox.id);
+  return out;
+}
+
 /**
  * Drive every running cadence one tick.
  *
@@ -253,12 +265,24 @@ export async function runSequenceSweep(
   /** Cadences evaluated with nothing to send: only their due stamp is written. */
   const stamps: Array<{ id: string; at: Date }> = [];
 
+  // What is due per cadence is a pure read of its own JSON, so it is settled for the whole tick up
+  // front: that is what lets the mailbox lookup below be ONE statement for every due tenant.
+  const dueByRow = new Map<string, SequenceDueStep[]>();
   for (const row of rows) {
     const content = asJsonRecord(row.content);
-    const due: SequenceDueStep[] = sequenceDueSteps(
+    dueByRow.set(row.id, sequenceDueSteps(
       { state: content.sequenceState, steps: content.steps, enrolments: content.enrolments },
       now,
-    ).slice(0, MAX_SENDS_PER_SEQUENCE);
+    ).slice(0, MAX_SENDS_PER_SEQUENCE));
+  }
+  const mailboxByTenant = await mailboxIdsByTenant(
+    db,
+    rows.filter((row) => (dueByRow.get(row.id)?.length ?? 0) > 0).map((row) => row.tenantId),
+  );
+
+  for (const row of rows) {
+    const content = asJsonRecord(row.content);
+    const due: SequenceDueStep[] = dueByRow.get(row.id) ?? [];
     if (due.length === 0) {
       stamps.push({ id: row.id, at: nextDueStamp(content) });
       continue;
@@ -266,13 +290,9 @@ export async function runSequenceSweep(
 
     result.sequences += 1;
 
-    // Resolved once per cadence, not once per person: a forty-recipient step would
-    // otherwise be forty identical connection lookups, which is the N+1 the performance
-    // rule names by name.
-    const [mailbox] = await db.select({ id: mailboxConnections.id })
-      .from(mailboxConnections)
-      .where(eq(mailboxConnections.tenantId, row.tenantId))
-      .limit(1);
+    // Resolved once per TENANT for the whole tick (`mailboxIdsByTenant`), not once per cadence or
+    // per person: forty cadences of one tenant would otherwise be forty identical connection
+    // lookups, which is the N+1 the performance rule names by name.
     const socialConnectionIds = Array.isArray(content.socialConnectionIds)
       ? content.socialConnectionIds.map((value) => String(value)).slice(0, 8)
       : [];
@@ -302,7 +322,7 @@ export async function runSequenceSweep(
       tenantId: row.tenantId,
       sessionId: row.sessionId,
       sequenceTitle: String(content.title ?? row.sessionTitle ?? 'Sequence'),
-      mailboxId: mailbox?.id ?? null,
+      mailboxId: mailboxByTenant.get(row.tenantId) ?? null,
       socialConnectionIds,
       taskX: baseX,
       taskY: baseY,

@@ -48,6 +48,7 @@ import type { ResolvedArtifacts } from '../../domain/shared/types';
 import type { Env } from '../../env';
 import { reportedFallback } from '../../application/observability/caughtErrorReporter';
 import { createAlarmCursor } from './alarmCursor';
+import { reportFailureAs } from './reportedFailure';
 
 interface StartBody {
   executionId: number;
@@ -213,12 +214,21 @@ export class CloudRunnerDO implements DurableObject {
     const payload = withHandoffRecorded(body.payload, recordedAt);
     const cursor: Cursor = { ...body, payload, stage: 'prep', model };
     await this.cursors.save(cursor);
-    await this.db.update(executions)
-      .set({ payload, updatedAt: new Date() })
-      .where(and(eq(executions.id, body.executionId), eq(executions.tenantId, body.tenantId)))
-      .catch((error) => this.reportError(error, { operation: 'start', context: { logMessage: '[cloud-runner] handoff stamp failed', details: { executionId: body.executionId } } }));
+    await this.patchExecution(body, { payload, updatedAt: new Date() }, 'start', '[cloud-runner] handoff stamp failed');
     await markCloudExecutionRunning(this.runtimeService, body.executionId);
     await this.cursors.arm();
+  }
+
+  /** A best-effort write onto this run's execution row: a failure is reported, never thrown. */
+  private async patchExecution(
+    run: { executionId: number; tenantId: number },
+    set: Partial<typeof executions.$inferInsert>,
+    operation: string,
+    logMessage: string,
+  ): Promise<void> {
+    await this.db.update(executions).set(set)
+      .where(and(eq(executions.id, run.executionId), eq(executions.tenantId, run.tenantId)))
+      .catch((error) => this.reportError(error, { operation, context: { logMessage, details: { executionId: run.executionId } } }));
   }
 
   alarm(): Promise<void> {
@@ -232,9 +242,7 @@ export class CloudRunnerDO implements DurableObject {
     if (cursor.payload && !cursor.payload.includes('"firstTickAt"')) {
       cursor.payload = withFirstTick(cursor.payload, new Date().toISOString());
       await this.cursors.save(cursor);
-      await this.db.update(executions).set({ payload: cursor.payload, updatedAt: new Date() })
-        .where(and(eq(executions.id, cursor.executionId), eq(executions.tenantId, cursor.tenantId)))
-        .catch((error) => this.reportError(error, { operation: 'alarm', context: { logMessage: '[cloud-runner] first-tick stamp failed', details: { executionId: cursor.executionId } } }));
+      await this.patchExecution(cursor, { payload: cursor.payload, updatedAt: new Date() }, 'alarm', '[cloud-runner] first-tick stamp failed');
     }
 
     // Cross-tick conclusion: the /cancel endpoint flipped the row to CANCELLED, or
@@ -275,8 +283,7 @@ export class CloudRunnerDO implements DurableObject {
         // Stamped on the row too, so run history and diagnostics can say whether this run
         // could build and test what it wrote.
         cursor.payload = withRunSandbox(cursor.payload, cursor.sandbox ?? 'none');
-        await this.db.update(executions).set({ payload: cursor.payload }).where(and(eq(executions.id, cursor.executionId), eq(executions.tenantId, cursor.tenantId)))
-          .catch((error) => this.reportError(error, { operation: 'alarm', context: { logMessage: '[cloud-runner] sandbox stamp failed', details: { executionId: cursor.executionId } } }));
+        await this.patchExecution(cursor, { payload: cursor.payload }, 'alarm', '[cloud-runner] sandbox stamp failed');
         const { systemPrompt, userContent, execParams, agentPsychometric, shipPolicy } = await prepareCloudRun(
           this.env, this.db, cursor.executionId,
           { id: cursor.taskId, title: cursor.taskTitle, description: cursor.taskDescription },
@@ -383,7 +390,7 @@ export class CloudRunnerDO implements DurableObject {
         const paused = await executionPort.findById(asExecutionId(cursor.executionId))
           .then((row) => (row && !row.isTerminal ? executionPort.update(row.markPaused()) : null)) // a run that concluded meanwhile is a benign race: nothing to pause or report
           .then((saved) => saved?.status === ExecutionStatus.PAUSED)
-          .catch((error) => { this.reportError(error, { operation: "alarm", context: { logMessage: '[cloud-runner] pause transition failed', details: { executionId: cursor.executionId, tenantId: cursor.tenantId, error: error instanceof Error ? `${error.name}: ${error.message}` : String(error) } } }); return false; });
+          .catch((error) => { reportFailureAs(this.reportError, 'alarm', '[cloud-runner] pause transition failed', { executionId: cursor.executionId, tenantId: cursor.tenantId })(error); return false; });
         // Narrate the pause — WITH the question — into the ticket's linked Brain
         // chats, so the human driving the conversation sees what the agent needs
         // (Slack/email via approvalNotifier are the only other channels). Keyed by
@@ -412,11 +419,7 @@ export class CloudRunnerDO implements DurableObject {
                 ...(result.telemetry ? { telemetry: result.telemetry } : {}),
               }
             : { status: ExecutionStatus.FAILED, errorMessage: result.output, ...(result.telemetry ? { telemetry: result.telemetry } : {}), ...(result.blocker ? { blocker: result.blocker } : {}) },
-        ).catch((error) => this.reportError(error, { operation: "alarm", level: 'warning', context: { logMessage: '[cloud-runner] terminal transition was rejected', details: {
-          executionId: cursor.executionId,
-          tenantId: cursor.tenantId,
-          error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
-        } } }));
+        ).catch(reportFailureAs(this.reportError, 'alarm', '[cloud-runner] terminal transition was rejected', { executionId: cursor.executionId, tenantId: cursor.tenantId }, 'warning'));
       }
       await this.cleanup(cursor.executionId);
     } catch (err) {
@@ -437,11 +440,7 @@ export class CloudRunnerDO implements DurableObject {
       // runner within minutes — the machinery that already exists for a dropped run.
       // Either way we must NOT cleanup(): that deletes the cursor this run resumes from.
       if (isInfrastructureEviction(message)) {
-        await this.cursors.saveAndArm(cursor).catch((error) => this.reportError(error, { operation: "alarm", context: { logMessage: '[cloud-runner] crash cursor persistence failed; reaper must recover', details: {
-          executionId: cursor.executionId,
-          tenantId: cursor.tenantId,
-          error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
-        } } }));
+        await this.cursors.saveAndArm(cursor).catch(reportFailureAs(this.reportError, 'alarm', '[cloud-runner] crash cursor persistence failed; reaper must recover', { executionId: cursor.executionId, tenantId: cursor.tenantId }));
         return;
       }
 
@@ -450,11 +449,7 @@ export class CloudRunnerDO implements DurableObject {
         await this.runtimeService.update(cursor.executionId, {
           status: ExecutionStatus.FAILED,
           errorMessage: message,
-        }).catch((error) => this.reportError(error, { operation: "alarm", level: 'warning', context: { logMessage: '[cloud-runner] crash failure transition was rejected', details: {
-          executionId: cursor.executionId,
-          tenantId: cursor.tenantId,
-          error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
-        } } }));
+        }).catch(reportFailureAs(this.reportError, 'alarm', '[cloud-runner] crash failure transition was rejected', { executionId: cursor.executionId, tenantId: cursor.tenantId }, 'warning'));
       }
       await this.cleanup(cursor.executionId);
     }
@@ -519,10 +514,7 @@ export class CloudRunnerDO implements DurableObject {
       // Learned Model Routing: the single durable-surface terminal chokepoint —
       // every DO terminal path (finish, cancel, error) routes through cleanup, so
       // scoring here covers them all. Idempotent + best-effort (never blocks).
-      await scoreRunOutcome(this.env, this.db, { executionId }).catch((error) => this.reportError(error, { operation: "cleanup", context: { logMessage: '[cloud-runner] outcome scoring failed', details: {
-        executionId,
-        error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
-      } } }));
+      await scoreRunOutcome(this.env, this.db, { executionId }).catch(reportFailureAs(this.reportError, 'cleanup', '[cloud-runner] outcome scoring failed', { executionId }));
     }
     await this.cursors.drop();
     await this.state.storage.delete(CONCLUDED_KEY);

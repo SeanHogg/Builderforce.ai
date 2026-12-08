@@ -10,6 +10,14 @@ import * as path from "node:path";
 /** The cache folder, relative to the workspace root. */
 export const CACHE_DIR = [".builderforce", "cache"] as const;
 
+/** The folders no workspace file scan walks into: dependencies, git's own data and our own cache root. */
+export const SCAN_EXCLUDED_FOLDERS = ["node_modules", ".git", CACHE_DIR[0]] as const;
+
+/** The `**\/{a,b,…}/**` exclude glob for `findFiles`: {@link SCAN_EXCLUDED_FOLDERS} plus any `extra` folder names. */
+export function excludeGlob(...extra: string[]): string {
+  return `**/{${[...SCAN_EXCLUDED_FOLDERS, ...extra].join(",")}}/**`;
+}
+
 /**
  * Create `<root>/.builderforce/cache/<sub…>` and make sure `.builderforce/cache/.gitignore`
  * ignores everything in it. An existing ignore file is left alone (`wx`); any other write

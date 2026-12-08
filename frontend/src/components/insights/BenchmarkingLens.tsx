@@ -37,26 +37,18 @@ function ordinal(n: number | null): string {
   return `${v}${suffix}`;
 }
 
-/** Render a metric value with its unit (units are short tokens like '%', 'h', '/wk'). */
-function fmtValue(fmt: Formatter, m: BenchmarkMetric): string {
-  if (m.value == null) return '—';
-  const v = m.value;
-  const rounded = Math.abs(v) >= 100 ? fmt.number(Math.round(v)) : v.toFixed(1);
-  const u = m.unit;
-  if (!u) return rounded;
-  if (u === '$') return `$${rounded}`;
-  if (u === '%') return `${rounded}%`;
-  return `${rounded}${u}`;
-}
-
+/** Render a metric value with its unit (units are short tokens like '%', 'h', '/wk'). One decimal below 100, whole above. */
 function fmtBench(fmt: Formatter, value: number | null, unit: string | null): string {
   if (value == null) return '—';
-  const rounded = Math.abs(value) >= 100 ? fmt.number(Math.round(value)) : value.toFixed(1);
+  const digits = Math.abs(value) >= 100 ? 0 : 1;
+  if (unit === '$') return fmt.currency(value, 'USD', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const rounded = digits === 0 ? fmt.number(Math.round(value)) : value.toFixed(1);
   if (!unit) return rounded;
-  if (unit === '$') return `$${rounded}`;
   if (unit === '%') return `${rounded}%`;
   return `${rounded}${unit}`;
 }
+
+const fmtValue = (fmt: Formatter, m: BenchmarkMetric): string => fmtBench(fmt, m.value, m.unit);
 
 const RATING_COLOR: Record<BenchmarkRating, { bg: string; fg: string }> = {
   elite: { bg: 'rgba(16,185,129,0.16)', fg: 'var(--emerald-bright)' },

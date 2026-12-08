@@ -86,6 +86,11 @@ export function useCopyDiagnostics({
         // a parked re-scope handing back another tenant's token — is what a 403 "Project
         // belongs to a different workspace" on every platform write actually looks like.
         workspaceTenantId: init.tenantId ?? null,
+        // WHY the workspace is parked, when it is (the host records it): the user cannot paste logs,
+        // so the report names the reason and the remedy itself.
+        workspacePark: init.workspacePark
+          ? { tenantId: init.workspacePark.tenantId, keyTenantId: init.workspacePark.keyTenantId, reason: init.workspacePark.reason, status: init.workspacePark.status, since: init.workspacePark.since }
+          : null,
         messages: conv.messages,
         // The chat lives in this machine's local-first store, keyed by the local chat id.
         historyLocation: init.chatHistoryPath
@@ -127,6 +132,7 @@ export function useCopyDiagnostics({
         messages: conv.messages,
         model: init.model,
         running: conv.sending,
+        conversationError: conv.error,
         surface: 'VS Code (VSIX)',
       });
       // Best-effort store — the copy must NEVER fail because persistence did.
@@ -166,7 +172,7 @@ export function useCopyDiagnostics({
       );
       window.setTimeout(() => setCopyState('idle'), 3000);
     }
-  }, [conv, init.model, init.extensionVersion, init.buildId, init.builtAt, init.posixShell, init.baseUrl, init.chatHistoryPath, modelSurface, associatedProject, associatedProjectId, activeChat?.title, chatVisibility, chatMode, chatId, serverChatId, ticketAdapter, apiReq, init.project?.id, init.project?.name, t]);
+  }, [conv, init.model, init.extensionVersion, init.buildId, init.builtAt, init.posixShell, init.baseUrl, init.chatHistoryPath, modelSurface, associatedProject, associatedProjectId, activeChat?.title, chatVisibility, chatMode, chatId, serverChatId, ticketAdapter, apiReq, init.workspacePark, init.project?.id, init.project?.name, t]);
 
   return { copyState, canCopy, copyTranscript };
 }

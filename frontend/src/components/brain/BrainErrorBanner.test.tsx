@@ -48,7 +48,7 @@ describe('BrainErrorBanner', () => {
     const { getByText } = render(
       <BrainErrorBanner composerId="test-composer" error="Plan limit reached" action={{ kind: 'upgrade' }} onDismiss={vi.fn()} />,
     );
-    fireEvent.click(getByText('brain.upgrade'));
+    fireEvent.click(getByText('common.upgrade'));
     expect(push).toHaveBeenCalledWith('/pricing?upgrade=pro');
   });
 

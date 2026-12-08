@@ -5,7 +5,7 @@ import { JOURNAL_FILE } from "../localFirst/localFirstJournalIo";
 import { listLocalModels, localModelOptions } from "../models/localModels";
 import { BUILD_ID, BUILT_AT } from "../diagnostics/buildInfo";
 import { posixShellReport } from "@builderforce/agent-tools/node-posix-shell";
-import { boundToken, getTenantJwt, getCurrentUserId, workspaceTenantId } from "../bfApi";
+import { boundToken, getTenantJwt, getCurrentUserId, initFramePark, workspacePark, workspaceTenantId } from "../bfApi";
 import { getBaseUrl, getWebBaseUrl, getLocalModelsConfig, SECRET_KEY } from "../gateway/gateway";
 import { fetchPersonalityBlock } from "../memory/personalityLimbic";
 import { INIT_GROUNDING_BUDGET_MS, stableGroundingWithin } from "../memory/grounding";
@@ -142,6 +142,8 @@ export async function buildWorkspaceInit(
     ...inferenceModeInit(),
     // token / tenantId / localPick: see `initFrameAuth`.
     ...initFrameAuth({ signedIn, bound: token, workspaceTenantId: workspaceTenantId(), routeDegraded: modelChoice === fallbackRoute, model: modelChoice.model }),
+    // WHY the selected workspace cannot be acted in (read after the mint above, which records it).
+    ...initFramePark(workspacePark()),
     // Manual pick > active project's Evermind pin > configured default. Sending the
     // `project_evermind:<id>` pin lets the gateway serve the project's CURRENT learned
     // model on every completion (auto-following learning bumps mid-session).

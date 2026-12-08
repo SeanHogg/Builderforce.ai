@@ -33,7 +33,7 @@
 import { Hono } from 'hono';
 import type { HonoEnv } from '../env';
 import { corsMiddleware, addCorsToResponse } from './middleware/cors';
-import { rateLimitMiddleware } from './middleware/rateLimitMiddleware';
+import { mountGatewayRateLimit } from './middleware/gatewayRateLimit';
 import { errorHandler } from './middleware/errorHandler';
 import { runInRequestScope } from '../application/shared/requestScope';
 import { createLlmRoutes } from './routes/llmRoutes';
@@ -61,8 +61,7 @@ export function buildGatewayApp(): Hono<HonoEnv> {
   // applies (`app.use('/llm/*'|'/v1/*', rateLimitMiddleware)` in index.ts), so a
   // request sees identical throttling whichever Worker answers it. Inert unless
   // TENANT_RATE_LIMITER is bound.
-  app.use('/llm/*', rateLimitMiddleware as Parameters<typeof app.use>[1]);
-  app.use('/v1/*', rateLimitMiddleware as Parameters<typeof app.use>[1]);
+  mountGatewayRateLimit(app);
 
   // Video generation + server movie render — async media jobs. Mounted before the
   // generic `/llm` gateway so `/llm/v1/videos/*` resolves here (same order as index.ts).

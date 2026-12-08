@@ -89,6 +89,17 @@ export function logProviderAuthAlerts(
   if (ctx) ctx.waitUntil(promise); else void promise;
 }
 
+/** What every completion surface does with a finished cascade's failovers: the failover log, then the auth alerts. */
+export function logCascadeFailovers(
+  env: Env,
+  ctx: ExecutionContext,
+  failovers: ReadonlyArray<FailoverEvent>,
+  attribution: { tenantId: number; requestId: string },
+): void {
+  logFailovers(env, ctx, failovers, attribution);
+  logProviderAuthAlerts(env, ctx, attribution.tenantId, failovers);
+}
+
 /**
  * Write one row to llm_usage_log, fire-and-forget via ctx.waitUntil.
  * `llmProduct` accepts any product label — chat (`builderforceLLM*`) or image

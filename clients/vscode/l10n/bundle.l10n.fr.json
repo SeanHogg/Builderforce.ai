@@ -1516,6 +1516,8 @@
   "No commands are available here": "Aucune commande n'est disponible ici",
   "Unavailable": "Indisponible",
   "No such command: /{name}": "Commande inconnue : /{name}",
+  "{name} values:": "Valeurs de {name} :",
+  "or a path": "ou un chemin",
   "Trust the launcher's local certificate": "Faire confiance au certificat local du lanceur",
   "The launcher shows your app over HTTPS. To let your browser trust it, BuilderForce adds a local certificate to YOUR user certificate store. That certificate can only vouch for localhost addresses. Your system may ask you to confirm.": "Le lanceur affiche votre application en HTTPS. Pour que votre navigateur lui fasse confiance, BuilderForce ajoute un certificat local à VOTRE magasin de certificats utilisateur. Ce certificat ne peut garantir que des adresses localhost. Votre système peut vous demander de confirmer.",
   "Trust and launch": "Faire confiance et lancer",
@@ -1742,6 +1744,10 @@
   "Apply available ESLint fixes and scan the folder again.": "Appliquer les corrections ESLint disponibles et analyser à nouveau le dossier.",
   "{0} · covered branches {1}/{2}": "{0} · branches couvertes {1}/{2}",
   "Unavailable: {0}": "Indisponible : {0}",
+  "ESLint is not installed for {0}.": "ESLint n'est pas installé pour {0}.",
+  "ESLint did not finish within {1} s in {0}.": "ESLint n'a pas terminé en {1} s dans {0}.",
+  "ESLint failed in {0}: {1}": "ESLint a échoué dans {0} : {1}",
+  "ESLint output from {0} could not be read.": "La sortie d'ESLint de {0} n'a pas pu être lue.",
   "Branch coverage unavailable (no coverage-summary.json).": "Couverture des branches indisponible (coverage-summary.json absent).",
   "Visualizer findings: {0}. Skipped paths: {1}. Read or extraction errors: {2}.": "Constats du visualiseur : {0}. Chemins ignorés : {1}. Erreurs de lecture ou d’extraction : {2}.",
   "Files with measured line coverage: {0}. Files with measured zero coverage: {1}.": "Fichiers avec couverture de lignes mesurée : {0}. Dont couverture nulle : {1}.",
@@ -1890,5 +1896,10 @@
   "Recovered from a checkpoint; {count} tasks resumed": "Repris depuis un point de contrôle ; {count} tâches relancées",
   "The agents could not start: {message}": "Les agents n’ont pas pu démarrer : {message}",
   "This launch has no AI resource, so its agents cannot reach a model. Add an `ai` resource to the manifest.": "Ce lancement n’a pas de ressource d’IA : ses agents ne peuvent pas joindre de modèle. Ajoutez une ressource `ai` au manifeste.",
-  "Capability \"{0}\" is configured by both \"{1}\" and \"{2}\"; kept \"{1}\"'s. Choose one of them.": "La capacité « {0} » est configurée à la fois par « {1} » et par « {2} » ; celle de « {1} » a été conservée. Choisissez-en une."
+  "Capability \"{0}\" is configured by both \"{1}\" and \"{2}\"; kept \"{1}\"'s. Choose one of them.": "La capacité « {0} » est configurée à la fois par « {1} » et par « {2} » ; celle de « {1} » a été conservée. Choisissez-en une.",
+  "Sign in again": "Se reconnecter",
+  "Use workspace #{0}": "Utiliser l’espace de travail #{0}",
+  "BuilderForce couldn't switch to workspace #{0} (the server didn't answer{1}). Retrying automatically.": "BuilderForce n’a pas pu basculer vers l’espace de travail #{0} (le serveur n’a pas répondu{1}). Nouvelle tentative automatique.",
+  "Your editor key can only act in its own workspace (#{0}). Sign in again to work in workspace #{1}.": "Votre clé d’éditeur ne peut agir que dans son propre espace de travail (#{0}). Reconnectez-vous pour travailler dans l’espace de travail #{1}.",
+  "BuilderForce couldn't switch to workspace #{0} (unexpected answer{1}). Retrying automatically.": "BuilderForce n’a pas pu basculer vers l’espace de travail #{0} (réponse inattendue{1}). Nouvelle tentative automatique."
 }

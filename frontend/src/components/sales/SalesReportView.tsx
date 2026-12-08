@@ -23,6 +23,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { BarChart } from '@/components/charts/BarChart';
 import { SALES_REPORT_WINDOWS, type SalesReport, type SalesReportWindow } from '@/lib/salesApi';
 import { useMoneyFormat } from '@/lib/useMoneyFormat';
+import { numberFormatFor } from '@/i18n/format';
 
 const cardStyle: React.CSSProperties = {
   background: 'var(--bg-base)',
@@ -55,7 +56,7 @@ export function SalesReportView({ report, window = 'month', onWindowChange, onSe
     () => (cents: number) => formatCents(cents, { locale, maximumFractionDigits: 0 }),
     [locale],
   );
-  const number = useMemo(() => (value: number) => new Intl.NumberFormat(locale).format(value), [locale]);
+  const number = useMemo(() => (value: number) => numberFormatFor(locale).format(value), [locale]);
 
   const current = report.windows.find((row) => row.window === window) ?? report.windows[0];
 

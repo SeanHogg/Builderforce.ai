@@ -42,18 +42,19 @@ import type {
   CheckoutSessionResult,
   CardValidationSessionOpts,
   CardValidationSessionResult,
+  RetrievedCheckoutSession,
   WebhookEvent,
 } from './PaymentProvider';
 import { PaymentNotConfiguredError } from './PaymentProvider';
 import { checkoutSessionParams, type CheckoutLineItem, type HostedCheckoutDescriptor } from './stripeCheckoutSession';
-import { stripePurchaseReversal } from './stripePurchaseReversal';
-import { stripeSubscriptionInvoicePaid } from './stripeSubscriptionInvoice';
-import { signedTenantField } from './signedTenantId';
-import { billedMonthlyCentsField, type StripeSubscriptionJson } from './stripeSubscriptionItem';
+import { createConnectedAccount, createConnectedAccountLink, connectedAccountStatus } from './stripeConnect';
+import { createCardValidationSession, detachCards } from './stripeCards';
+import { retrieveCheckoutSession } from './stripeCheckoutRead';
+import { addInvoiceItem, ensureDiscountCoupon } from './stripeInvoicing';
+import { stripeWebhookEvent, fetchStripeCard, type StripeEvent } from './stripeWebhookEvents';
 import { verifyStripeSignature } from './stripeWebhookSignature';
-import { derivedIdempotencyKey, stripeGet, stripePost as stripePostWith, stripeRequest } from './stripeHttp';
-import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
-import { TenantBillingCycle, TenantPlan } from '../../domain/shared/types';
+import { derivedIdempotencyKey, stripePost as stripePostWith, stripeRequest } from './stripeHttp';
+import { TenantPlan } from '../../domain/shared/types';
 
 /** Stripe line quantity. Integer 1–99; anything else is 1. */
 function billingQuantity(raw: unknown): number {
@@ -165,7 +166,7 @@ export class StripeProvider implements PaymentProvider {
     };
     const extraParams: Record<string, string> = {};
     if (opts.discount) {
-      extraParams['discounts[0][coupon]'] = await this.ensureDiscountCoupon(opts.discount);
+      extraParams['discounts[0][coupon]'] = await ensureDiscountCoupon(this.config.secretKey, opts.discount);
       metadata.discountRedemptionId = opts.discount.redemptionId;
       metadata.discountCode = opts.discount.code;
     }
@@ -280,93 +281,21 @@ export class StripeProvider implements PaymentProvider {
     }, 'Stripe subscription checkout error').then(checkoutLink);
   }
 
-  // ── Connect: the tenant's OWN merchant account (FO-C4) ──────────────────
-  //
-  // Three calls and one checkout mode. Everything above settles to Builderforce;
-  // everything here settles to the TENANT, with the tenant as merchant of record.
-  //
-  // Deliberately DESTINATION charges rather than direct ones: the session is
-  // created on the platform account with `transfer_data[destination]`, so
-  // `retrieveCheckoutSession` and the single signed webhook endpoint keep working
-  // unchanged. A direct charge would live on the connected account and need a second
-  // webhook endpoint with a second secret and a second verification path — three more
-  // things to get right for no behaviour the tenant can perceive.
+  // ── Connect: the tenant's OWN merchant account (FO-C4) — see ./stripeConnect ──
 
-  /** Create a connected account for a tenant. It can take no money until onboarding
-   *  completes; `createConnectedAccountLink` is where that happens. */
   async createConnectedAccount(opts: { email?: string | null; country?: string | null; metadata: Record<string, string> }): Promise<{ accountId: string }> {
     this.requireConfigured();
-    const params = new URLSearchParams({
-      // `standard`: Stripe owns the dashboard for the connected account, which is
-      // what makes the TENANT — not us — responsible for their own disputes,
-      // refunds and tax reporting. An `express` account would put those on the
-      // platform, which is a commitment this product has not made.
-      type: 'standard',
-      'capabilities[card_payments][requested]': 'true',
-      'capabilities[transfers][requested]': 'true',
-    });
-    if (opts.email) params.set('email', opts.email);
-    if (opts.country) params.set('country', opts.country.toUpperCase().slice(0, 2));
-    for (const [key, value] of Object.entries(opts.metadata)) params.set(`metadata[${key}]`, value);
-
-    // Keyed by the tenant (it is in `metadata`) + the account's own shape: a retried
-    // onboarding start returns the account already created instead of a second one.
-    const account = await this.stripePost<{ id: string }>(
-      'https://api.stripe.com/v1/accounts', params, 'Stripe connect account error',
-      await derivedIdempotencyKey('connect-account', params.toString()),
-    );
-    return { accountId: account.id };
+    return createConnectedAccount(this.config.secretKey, opts);
   }
 
-  /** A single-use onboarding URL. Short-lived by Stripe's design, which is why it is
-   *  never stored: a persisted link is one that has expired by the time it is used. */
   async createConnectedAccountLink(opts: { accountId: string; returnUrl: string; refreshUrl: string }): Promise<{ url: string }> {
     this.requireConfigured();
-    const params = new URLSearchParams({
-      account: opts.accountId,
-      return_url: opts.returnUrl,
-      refresh_url: opts.refreshUrl,
-      type: 'account_onboarding',
-    });
-    const link = await this.stripePost<{ url: string }>(
-      'https://api.stripe.com/v1/account_links', params, 'Stripe account link error',
-      await derivedIdempotencyKey(`account-link-${opts.accountId}`, params.toString(), { hourly: true }),
-    );
-    return { url: link.url };
+    return createConnectedAccountLink(this.config.secretKey, opts);
   }
 
-  /** What Stripe says about the account — the only thing that may authorise a link. */
   async connectedAccountStatus(accountId: string): Promise<ConnectedAccountStatus> {
     this.requireConfigured();
-    const res = await stripeRequest(this.config.secretKey, `https://api.stripe.com/v1/accounts/${encodeURIComponent(accountId)}`);
-    if (!res.ok) {
-      const err = await res.json() as { error?: { message?: string } };
-      throw new Error(`Stripe connect account read error: ${err.error?.message ?? res.status}`);
-    }
-    const account = await res.json() as {
-      id: string;
-      charges_enabled?: boolean;
-      payouts_enabled?: boolean;
-      details_submitted?: boolean;
-      country?: string | null;
-      default_currency?: string | null;
-      requirements?: { currently_due?: string[] | null; past_due?: string[] | null } | null;
-    };
-    // `currently_due` and `past_due` overlap; a set keeps the list honest rather than
-    // showing the tenant the same outstanding document twice.
-    const outstanding = new Set([
-      ...(account.requirements?.currently_due ?? []),
-      ...(account.requirements?.past_due ?? []),
-    ]);
-    return {
-      accountId: account.id,
-      chargesEnabled: account.charges_enabled === true,
-      payoutsEnabled: account.payouts_enabled === true,
-      detailsSubmitted: account.details_submitted === true,
-      country: account.country ?? null,
-      defaultCurrency: account.default_currency ? account.default_currency.toUpperCase() : null,
-      requirements: [...outstanding],
-    };
+    return connectedAccountStatus(this.config.secretKey, accountId);
   }
 
   /**
@@ -398,202 +327,23 @@ export class StripeProvider implements PaymentProvider {
     return stripePostWith<T>(this.config.secretKey, url, params, failure, idempotencyKey);
   }
 
-  /**
-   * Read a checkout session back from Stripe.
-   *
-   * This is the ONLY thing that may authorise a paid grant. A `session_id` in a
-   * redirect URL is a string the buyer's browser handed us and can be edited in
-   * the address bar; `payment_status` from Stripe is not.
-   */
-  async retrieveCheckoutSession(sessionId: string): Promise<{
-    id: string;
-    paymentStatus: string;
-    amountTotalCents: number;
-    currency: string;
-    paymentIntentId: string | null;
-    subscriptionId: string | null;
-    customerEmail: string | null;
-    metadata: Record<string, string>;
-  } | null> {
+  async retrieveCheckoutSession(sessionId: string): Promise<RetrievedCheckoutSession | null> {
     this.requireConfigured();
-    const res = await stripeRequest(this.config.secretKey, `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`);
-    if (!res.ok) return null;
-    const session = await res.json() as {
-      id: string;
-      payment_status?: string;
-      amount_total?: number;
-      total_details?: { amount_tax?: number } | null;
-      currency?: string;
-      payment_intent?: string | { id?: string } | null;
-      subscription?: string | { id?: string } | null;
-      customer_details?: { email?: string | null } | null;
-      metadata?: Record<string, string> | null;
-    };
-    const intent = session.payment_intent;
-    // A `mode=subscription` session carries no payment intent — it carries a
-    // subscription. Reading only the intent is why a recurring purchase looked
-    // unpaid to a caller that had just been told the money moved.
-    const subscription = session.subscription;
-    return {
-      id: session.id,
-      paymentStatus: session.payment_status ?? 'unpaid',
-      // EXCLUDING tax: settlement compares and credits the price, never the tax Stripe added.
-      amountTotalCents: (session.amount_total ?? 0) - (session.total_details?.amount_tax ?? 0),
-      currency: (session.currency ?? 'usd').toUpperCase(),
-      paymentIntentId: typeof intent === 'string' ? intent : intent?.id ?? null,
-      subscriptionId: typeof subscription === 'string' ? subscription : subscription?.id ?? null,
-      customerEmail: session.customer_details?.email ?? null,
-      metadata: session.metadata ?? {},
-    };
+    return retrieveCheckoutSession(this.config.secretKey, sessionId);
   }
 
-  private async ensureDiscountCoupon(discount: NonNullable<CheckoutSessionOpts['discount']>): Promise<string> {
-    const couponId = `bf_${discount.id.replace(/-/g, '')}_${discount.percentOff}_${discount.durationYears * 12}`;
-    const params = new URLSearchParams({
-      id: couponId,
-      name: `${discount.code} — ${discount.percentOff}% off`,
-      percent_off: String(discount.percentOff),
-      duration: 'repeating',
-      duration_in_months: String(discount.durationYears * 12),
-      'metadata[discountCodeId]': discount.id,
-    });
-    const res = await stripeRequest(this.config.secretKey, 'https://api.stripe.com/v1/coupons', {
-      method: 'POST',
-      params,
-      idempotencyKey: `builderforce-discount-${couponId}`,
-    });
-    if (!res.ok) {
-      const err = await res.json() as { error?: { code?: string; message?: string } };
-      if (err.error?.code !== 'resource_already_exists') {
-        throw new Error(`Stripe coupon error: ${err.error?.message ?? res.status}`);
-      }
-    }
-    return couponId;
-  }
-
-  /**
-   * A pending line on the customer's next invoice.
-   *
-   * Deliberately does NOT create or finalise an invoice. Stripe sweeps pending
-   * items onto the next invoice the customer's subscription generates, which is
-   * precisely the behaviour PRD 24 §5.4 asks for — the customer gets one bill,
-   * with the extension's usage on it, and no second payment moment.
-   *
-   * The idempotency key is passed to Stripe rather than merely being remembered
-   * here, so a retried sweep is refused at the processor even if this Worker has
-   * no memory of the first attempt.
-   */
   async addInvoiceItem(opts: InvoiceItemOpts): Promise<{ itemId: string } | null> {
-    // Returns null rather than throwing: the caller is a billing sweep, and a
-    // deployment with no Stripe key must still be able to CLOSE a period and
-    // record what was owed. Throwing here would stop the meter as well as the bill.
-    if (!this.config.secretKey) return null;
-    if (!Number.isInteger(opts.amountCents) || opts.amountCents <= 0) return null;
-
-    const params = new URLSearchParams({
-      customer: opts.externalCustomerId,
-      amount: String(opts.amountCents),
-      currency: opts.currency.trim().toLowerCase(),
-      description: opts.description.slice(0, 500),
-    });
-    for (const [key, value] of Object.entries(opts.metadata)) {
-      params.set(`metadata[${key}]`, value);
-    }
-
-    const item = await this.stripePost<{ id: string }>(
-      'https://api.stripe.com/v1/invoiceitems', params, 'Stripe invoice item error', opts.idempotencyKey,
-    );
-    return { itemId: item.id };
+    return addInvoiceItem(this.config.secretKey, opts);
   }
 
   async createCardValidationSession(opts: CardValidationSessionOpts): Promise<CardValidationSessionResult> {
-    // Stripe Checkout in `setup` mode collects + validates a card (a $0 SetupIntent)
-    // without charging — the exact "validate a card on file" flow. On completion Stripe
-    // fires `checkout.session.completed` with `mode: 'setup'`, which parseWebhook maps
-    // to a `card.validated` event.
     this.requireConfigured();
-    const params = new URLSearchParams({
-      mode: 'setup',
-      // Metered OpenRouter billing needs an actual billing profile, not merely a
-      // usable PAN. Stripe Checkout stores the entered name/address on the
-      // PaymentMethod and Customer; no subscription is created and no charge is made.
-      billing_address_collection: 'required',
-      success_url: opts.successUrl,
-      cancel_url: opts.cancelUrl,
-      'metadata[tenantId]': String(opts.tenantId),
-      'metadata[purpose]': 'card_validation',
-      'setup_intent_data[metadata][tenantId]': String(opts.tenantId),
-    });
-    if (opts.externalCustomerId) {
-      params.set('customer', opts.externalCustomerId);
-      params.set('customer_update[address]', 'auto');
-      params.set('customer_update[name]', 'auto');
-    } else {
-      params.set('customer_email', opts.billingEmail);
-      params.set('customer_creation', 'always');
-    }
-
-    // Business id = tenant (+ customer, in the params); the hour bucket keeps a returning
-    // user from being handed a session Stripe minted a day ago. A retry/double-click
-    // inside the hour is refused at the processor and returns the SAME session.
-    const session = await this.stripePost<{ id: string; url: string; customer: string | null }>(
-      'https://api.stripe.com/v1/checkout/sessions',
-      params,
-      'Stripe card-validation error',
-      await derivedIdempotencyKey(`card-validation-${opts.tenantId}`, params.toString(), { hourly: true }),
-    );
-    return {
-      sessionId: session.id,
-      checkoutUrl: session.url,
-      externalCustomerId: session.customer ?? opts.externalCustomerId ?? null,
-    };
+    return createCardValidationSession(this.config.secretKey, opts);
   }
 
-  /**
-   * Detach a stored card.
-   *
-   * A known `paymentMethodId` is one call and touches exactly that card. Without
-   * one (rows validated before migration 0346) we fall back to listing the
-   * customer's cards and detaching each — correct for those tenants because they
-   * predate multi-card support and hold exactly one.
-   *
-   * A missing/unknown customer or an empty list is a normal "nothing to do" (0),
-   * not an error: the caller's goal is "Stripe no longer holds their card", which
-   * is already true in that case.
-   */
   async detachCards(opts: { paymentMethodId?: string | null; externalCustomerId?: string | null }): Promise<number> {
     this.requireConfigured();
-
-    if (opts.paymentMethodId) return this.detachOne(opts.paymentMethodId);
-    if (!opts.externalCustomerId) return 0;
-
-    const list = await stripeGet<{ data?: Array<{ id: string }> }>(
-      this.config.secretKey,
-      `https://api.stripe.com/v1/payment_methods?customer=${encodeURIComponent(opts.externalCustomerId)}&type=card&limit=100`,
-      'Stripe payment-method list error',
-    );
-    // A deleted/unknown customer (null = 404) has nothing attached — treat as already-clean
-    // rather than failing a removal the user asked for.
-    if (!list) return 0;
-    const { data = [] } = list;
-
-    let detached = 0;
-    for (const pm of data) detached += await this.detachOne(pm.id);
-    return detached;
-  }
-
-  /** Detach one payment method. Returns 1 if WE detached it, 0 if it was already
-   *  gone (Stripe 400s on a re-detach — the desired end state either way). */
-  private async detachOne(paymentMethodId: string): Promise<number> {
-    const res = await stripeRequest(
-      this.config.secretKey,
-      `https://api.stripe.com/v1/payment_methods/${encodeURIComponent(paymentMethodId)}/detach`,
-      { method: 'POST', idempotencyKey: `builderforce-detach-${paymentMethodId}` },
-    );
-    if (res.ok) return 1;
-    if (res.status === 400 || res.status === 404) return 0;
-    const err = await res.json() as { error?: { message?: string } };
-    throw new Error(`Stripe detach error: ${err?.error?.message ?? res.status}`);
+    return detachCards(this.config.secretKey, opts);
   }
 
   async cancelSubscription(externalSubscriptionId: string): Promise<void> {
@@ -618,381 +368,13 @@ export class StripeProvider implements PaymentProvider {
     const verified = await verifyStripeSignature(rawBody, signatureHeader, this.config.webhookSecret);
     if (!verified) throw new Error('Invalid Stripe webhook signature');
 
-    const event = JSON.parse(rawBody) as { type: string; data: { object: Record<string, unknown> } };
-    const obj = event.data.object;
-
-    switch (event.type) {
-      case 'checkout.session.completed': {
-        const meta = (obj['metadata'] ?? {}) as Record<string, string>;
-        const sub = obj['subscription'] as string | null;
-        const customer = obj['customer'] as string;
-
-        // `setup` mode = the explicit CARD-VALIDATION flow (a $0 SetupIntent), not a
-        // subscription purchase. Stripe reuses checkout.session.completed for both, so
-        // branch on mode BEFORE the subscription mapping below (a setup session has no
-        // subscription and would otherwise activate a plan the tenant never bought).
-        if (obj['mode'] === 'setup') {
-          const setupIntentId = obj['setup_intent'] as string | null;
-          const card = setupIntentId
-            ? await this.fetchCard(`https://api.stripe.com/v1/setup_intents/${setupIntentId}?expand[]=payment_method`)
-            : undefined;
-          return {
-            type: 'card.validated',
-            externalCustomerId: customer,
-            externalSubscriptionId: '',
-            ...signedTenantField(meta, 'tenantId'),
-            billingEmail:
-              (obj['customer_email'] as string | undefined) ??
-              ((obj['customer_details'] as Record<string, string> | undefined)?.['email']),
-            ...(card?.brand ? { paymentBrand: card.brand } : {}),
-            ...(card?.last4 ? { paymentLast4: card.last4 } : {}),
-            // The handle a later remove/replace detaches by (migration 0346).
-            ...(card?.id ? { paymentMethodId: card.id } : {}),
-            raw: event,
-          };
-        }
-
-        const customerDetails = obj['customer_details'] as Record<string, string> | undefined;
-
-        // A marketplace listing purchase is `mode: 'payment'` with
-        // `purchaseKind: marketplace_listing`. It used to be a dedicated
-        // `listing.purchased` event; it now falls through to the self-named
-        // ownFlow below (`checkout.completed`) so the purchase registry settles
-        // it the same way a workforce agent or skill is settled. Stamping
-        // `tenantId` (in addition to `buyerTenantId`) on the session is what
-        // lets ownFlow fill `event.tenantId`.
-
-        // A knowledge listing (`knowledge_listing`) is no longer branched here: it
-        // falls through to the self-named ownFlow below and the purchase registry
-        // settles it by kind, like every other pay-once flow.
-
-        // A TENANT's own invoice, paid by THEIR customer (FO-C4). Settled by the
-        // purchase registry like any self-named purchase, but it keeps its OWN event
-        // name: `invoice.paid` is what workspace `integration` triggers subscribe to,
-        // and the tenant on it is the SELLER (`invoiceTenantId`), not a buyer.
-        if (meta['purchaseKind'] === 'tenant_invoice') {
-          return {
-            type: 'invoice.paid',
-            purchaseKind: 'tenant_invoice',
-            checkoutSessionId: obj['id'] as string,
-            metadata: meta,
-            ...signedTenantField(meta, 'invoiceTenantId'),
-            externalCustomerId: customer ?? '',
-            externalSubscriptionId: '',
-            billingEmail: (obj['customer_email'] as string | undefined) ?? customerDetails?.['email'],
-            raw: event,
-          };
-        }
-
-        if (meta['purchaseKind'] === 'business_phone') {
-          return {
-            type: 'addon.activated', purchaseKind: 'business_phone',
-            activationCents: Number(meta['activationCents']), monthlyCents: Number(meta['monthlyCents']),
-            cartId: meta['cartId'],
-            ...signedTenantField(meta, 'tenantId'),
-            externalCustomerId: customer, externalSubscriptionId: sub ?? '',
-            billingEmail: (obj['customer_email'] as string | undefined) ?? customerDetails?.['email'], raw: event,
-          };
-        }
-        // EVERY OTHER FLOW THAT NAMES ITSELF. A credit pack, a workforce agent, a
-        // site or Spawn subscription, an extension plan: each stamps `purchaseKind`
-        // on its session, and none of them is the workspace's Builderforce plan. They
-        // used to fall through to the plan activation below (defaulting to Pro); now
-        // they arrive as their own event and are settled by the purchase registry.
-        const ownFlow = meta['purchaseKind'];
-        if (ownFlow) {
-          const common = {
-            purchaseKind: ownFlow,
-            checkoutSessionId: obj['id'] as string,
-            ...signedTenantField(meta, 'tenantId'),
-            externalCustomerId: customer ?? '',
-            billingEmail: (obj['customer_email'] as string | undefined) ?? customerDetails?.['email'],
-            metadata: meta,
-            raw: event,
-          };
-          return obj['mode'] === 'subscription'
-            ? { type: 'addon.activated', externalSubscriptionId: sub ?? '', ...common }
-            : { type: 'checkout.completed', externalSubscriptionId: '', ...common };
-        }
-
-        const rawSeats = parseInt(meta['seats'] ?? '1', 10);
-
-        // A Checkout Session carries no card details of its own, so read them off the
-        // subscription's payment method.
-        const card = sub
-          ? await this.fetchCard(
-              `https://api.stripe.com/v1/subscriptions/${sub}` +
-                '?expand[]=default_payment_method&expand[]=latest_invoice.payment_intent.payment_method',
-            )
-          : undefined;
-
-        return {
-          type: 'subscription.activated',
-          ...signedTenantField(meta, 'tenantId'),
-          ...(meta['discountRedemptionId'] ? { discountRedemptionId: meta['discountRedemptionId'] } : {}),
-          ...(meta['salesReferralId'] ? { salesReferralId: meta['salesReferralId'] } : {}),
-          externalCustomerId: customer,
-          externalSubscriptionId: sub ?? '',
-          billingCycle: (meta['billingCycle'] as TenantBillingCycle) ?? TenantBillingCycle.MONTHLY,
-          billingEmail:
-            (obj['customer_email'] as string | undefined) ??
-            customerDetails?.['email'] ??
-            meta['billingEmail'],
-          targetPlan: (meta['targetPlan'] as TenantPlan.PRO | TenantPlan.TEAMS | undefined) ?? TenantPlan.PRO,
-          seats: isNaN(rawSeats) ? 1 : rawSeats,
-          ...(card?.brand ? { paymentBrand: card.brand } : {}),
-          ...(card?.last4 ? { paymentLast4: card.last4 } : {}),
-          raw: event,
-        };
-      }
-
-      case 'customer.subscription.updated': {
-        const status = obj['status'] as string;
-        const customer = obj['customer'] as string;
-        const meta = (obj['metadata'] ?? {}) as Record<string, string>;
-        if (meta['purchaseKind'] === 'business_phone') {
-          const addonType = addonStateOf(status);
-          return addonType ? { type: addonType, purchaseKind: 'business_phone', activationCents: Number(meta['activationCents']), monthlyCents: Number(meta['monthlyCents']), ...signedTenantField(meta, 'tenantId'), externalCustomerId: customer, externalSubscriptionId: obj['id'] as string, raw: event } : null;
-        }
-
-        // A MARKETPLACE EXTENSION plan, not the workspace's own. Branched here
-        // for the same reason the add-on above is: falling through would let a
-        // vendor subscription's status change move the customer's BuilderForce
-        // plan, so a failed card on a $9 payroll connector would downgrade the
-        // whole workspace.
-        if (meta['purchaseKind'] === 'extension_plan') {
-          const extType = status === 'active' || status === 'trialing' ? 'extension.subscription.activated'
-            : status === 'past_due' || status === 'unpaid' ? 'extension.subscription.past_due'
-              : status === 'canceled' ? 'extension.subscription.cancelled' : null;
-          return extType
-            ? { type: extType, purchaseKind: 'extension_plan', externalCustomerId: customer, externalSubscriptionId: obj['id'] as string, raw: event }
-            : null;
-        }
-
-        // Any other self-named subscription (Spawn, a site subscription) is an
-        // add-on of its own flow, for the reason the two branches above give.
-        if (meta['purchaseKind']) {
-          const addonType = addonStateOf(status);
-          return addonType
-            ? {
-                type: addonType,
-                purchaseKind: meta['purchaseKind'],
-                ...signedTenantField(meta, 'tenantId'),
-                externalCustomerId: customer,
-                externalSubscriptionId: obj['id'] as string,
-                // What the item bills NOW: after a price migration the signed metadata still names the
-                // checkout's amount, and recording that would undo the migration on every update.
-                ...billedMonthlyCentsField(obj as StripeSubscriptionJson),
-                metadata: meta,
-                raw: event,
-              }
-            : null;
-        }
-
-        // Only statuses that carry an actual billing verdict may move the tenant's
-        // plan. Anything else (incomplete, paused, …) is acknowledged and ignored —
-        // treating them as a renewal would activate a plan that was never paid for.
-        const mapped = mapSubscriptionStatus(status);
-        if (!mapped) return null;
-
-        return {
-          type: mapped,
-          externalCustomerId: customer,
-          externalSubscriptionId: obj['id'] as string,
-          billingCycle: (meta['billingCycle'] as TenantBillingCycle | undefined),
-          raw: event,
-        };
-      }
-
-      case 'customer.subscription.deleted': {
-        const meta = (obj['metadata'] ?? {}) as Record<string, string>;
-        if (meta['purchaseKind'] === 'business_phone') {
-          return { type: 'addon.cancelled', purchaseKind: 'business_phone', activationCents: Number(meta['activationCents']), monthlyCents: Number(meta['monthlyCents']), ...signedTenantField(meta, 'tenantId'), externalCustomerId: obj['customer'] as string, externalSubscriptionId: obj['id'] as string, raw: event };
-        }
-        // Same branch, same reason as `customer.subscription.updated` above.
-        if (meta['purchaseKind'] === 'extension_plan') {
-          return {
-            type: 'extension.subscription.cancelled',
-            purchaseKind: 'extension_plan',
-            externalCustomerId: obj['customer'] as string,
-            externalSubscriptionId: obj['id'] as string,
-            raw: event,
-          };
-        }
-        if (meta['purchaseKind']) {
-          return {
-            type: 'addon.cancelled',
-            purchaseKind: meta['purchaseKind'],
-            ...signedTenantField(meta, 'tenantId'),
-            externalCustomerId: obj['customer'] as string,
-            externalSubscriptionId: obj['id'] as string,
-            ...billedMonthlyCentsField(obj as StripeSubscriptionJson),
-            metadata: meta,
-            raw: event,
-          };
-        }
-        return {
-          type: 'subscription.cancelled',
-          externalCustomerId: obj['customer'] as string,
-          externalSubscriptionId: obj['id'] as string,
-          raw: event,
-        };
-      }
-
-      // A PLAN subscription's paid period — the monthly AI-credit grant. See stripeSubscriptionInvoice.ts.
-      case 'invoice.paid':
-        return stripeSubscriptionInvoicePaid(event);
-
-      case 'invoice.payment_failed': {
-        return {
-          type: 'payment.failed',
-          externalCustomerId: obj['customer'] as string,
-          externalSubscriptionId: obj['subscription'] as string ?? '',
-          raw: event,
-        };
-      }
-
-      /**
-       * THE CARD WENT AWAY.
-       *
-       * `card_validated_at` was stamped once and only `setup_intent.setup_failed`
-       * ever cleared it — so a card that later expired, was removed by the customer,
-       * or was detached after a failed charge kept PREMIUM unlocked indefinitely. The
-       * validation is a claim about a card that still exists; when the card stops
-       * existing the claim has to stop with it.
-       *
-       * `payment_method.detached` fires whether the removal came from the customer
-       * portal, from our own replace flow, or from Stripe expiring it. The replace
-       * case is harmless: the replacement's `card.validated` has already landed by
-       * the time we detach the displaced card (see the webhook route's ordering), so
-       * this arrives at an already-revalidated row and the tenant never loses access.
-       */
-      case 'payment_method.detached': {
-        const customer = obj['customer'];
-        // A detach event carries the customer it was detached FROM. Without one there
-        // is nothing to resolve the tenant by, so acknowledge and ignore rather than
-        // guess — clearing the wrong tenant's premium would be far worse than missing
-        // one revocation, which the staleness window catches anyway.
-        if (typeof customer !== 'string' || !customer) return null;
-        return {
-          type: 'card.validation_failed',
-          externalCustomerId: customer,
-          externalSubscriptionId: '',
-          raw: event,
-        };
-      }
-
-      case 'setup_intent.setup_failed': {
-        const meta = (obj['metadata'] ?? {}) as Record<string, string>;
-        return {
-          type: 'card.validation_failed',
-          externalCustomerId: obj['customer'] as string,
-          externalSubscriptionId: '',
-          ...signedTenantField(meta, 'tenantId'),
-          raw: event,
-        };
-      }
-
-      // A FULL refund or a LOST dispute of a pay-once purchase — see stripePurchaseReversal.ts.
-      case 'charge.refunded':
-      case 'charge.dispute.closed':
-        return stripePurchaseReversal(event, this.config.secretKey);
-
-      default:
-        return null; // unhandled event type — not an error
-    }
+    const event = JSON.parse(rawBody) as StripeEvent;
+    return stripeWebhookEvent(event, this.config.secretKey, (url) => this.fetchCard(url));
   }
 
-  /**
-   * Best-effort card brand/last4 for display ("Visa ••1234"), given a Stripe URL that
-   * expands the payment method. Handles both the SetupIntent shape (`payment_method`)
-   * and the Subscription shape (`default_payment_method`, falling back to the latest
-   * invoice's payment intent). Returns undefined on any failure — these details are
-   * cosmetic and must never fail an otherwise-good webhook, in which case the tenant's
-   * existing brand/last4 is left untouched.
-   */
-  private async fetchCard(url: string): Promise<{ brand?: string; last4?: string; id?: string } | undefined> {
-    try {
-      const res = await stripeRequest(this.config.secretKey, url);
-      if (!res.ok) return undefined;
-      const body = await res.json() as StripeCardCarrier;
-      // Keep the payment METHOD alongside its card details — the method's id is
-      // what a later detach needs, and reading it here means the two can't drift.
-      const pm =
-        body.payment_method ??
-        body.default_payment_method ??
-        body.latest_invoice?.payment_intent?.payment_method;
-      const card = pm?.card;
-      if (!card) return undefined;
-      return {
-        ...(card.brand ? { brand: card.brand } : {}),
-        ...(card.last4 ? { last4: card.last4 } : {}),
-        ...(pm?.id ? { id: pm.id } : {}),
-      };
-    } catch (error) {
-      reportCaughtError(error, { source: 'StripeProvider', operation: 'fetchCard' });
-      return undefined;
-    }
-  }
-}
-
-interface StripePaymentMethod {
-  /** The `pm_…` handle a detach targets (migration 0346). Present whenever the
-   *  payment method was expanded rather than returned as a bare id string. */
-  id?: string;
-  card?: { brand?: string; last4?: string } | null;
-}
-
-/** The subset of Stripe objects `fetchCard` can pull an expanded card off. */
-interface StripeCardCarrier {
-  /** SetupIntent */
-  payment_method?: StripePaymentMethod | null;
-  /** Subscription */
-  default_payment_method?: StripePaymentMethod | null;
-  /** Subscription fallback, when no default payment method is set */
-  latest_invoice?: { payment_intent?: { payment_method?: StripePaymentMethod | null } | null } | null;
-}
-
-/**
- * Translate a Stripe subscription status into a billing verdict.
- * Returns null for statuses that must NOT move the tenant's plan either way.
- * See: https://stripe.com/docs/api/subscriptions/object#subscription_object-status
- */
-function mapSubscriptionStatus(status: string): WebhookEvent['type'] | null {
-  switch (status) {
-    case 'active':
-    case 'trialing':
-      return 'subscription.renewed';
-    case 'past_due':
-    case 'unpaid':
-      return 'subscription.past_due';
-    case 'canceled':
-      return 'subscription.cancelled';
-    // incomplete / incomplete_expired / paused carry no verdict: the customer either
-    // hasn't paid yet or is deliberately suspended. `customer.subscription.deleted`
-    // handles real terminations.
-    default:
-      return null;
-  }
-}
-
-/**
- * The add-on lifecycle a self-named subscription's Stripe status maps onto — the
- * same three verdicts {@link mapSubscriptionStatus} gives a plan, for a recurring
- * charge that is NOT the plan. Null for statuses that carry no verdict.
- */
-function addonStateOf(status: string): 'addon.activated' | 'addon.past_due' | 'addon.cancelled' | null {
-  switch (status) {
-    case 'active':
-    case 'trialing':
-      return 'addon.activated';
-    case 'past_due':
-    case 'unpaid':
-      return 'addon.past_due';
-    case 'canceled':
-      return 'addon.cancelled';
-    default:
-      return null;
+  /** The card behind an expanded Stripe URL (see {@link fetchStripeCard}). */
+  private fetchCard(url: string) {
+    return fetchStripeCard(this.config.secretKey, url);
   }
 }
 

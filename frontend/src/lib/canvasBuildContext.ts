@@ -47,7 +47,7 @@ export interface CanvasBuildToolsContext {
    * Injected because provisioning is the canvas's own concern: it owns node
    * placement, the container-project edge, and the account gate.
    */
-  createBuild: (input: { title: string; modality: ProjectModality; kitId?: string }) => Promise<BoundCanvasBuild>;
+  createBuild: (input: { title: string; modality: ProjectModality; kitId?: string; extras?: string[] }) => Promise<BoundCanvasBuild>;
   /**
    * Tell the host a file changed underneath it, so an open workspace panel
    * re-reads it instead of showing a stale editor buffer over new content.

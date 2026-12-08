@@ -43,6 +43,7 @@ import { assertSafeUrl } from '../../infrastructure/net/ssrfGuard';
 import { fetchPublic } from '../../infrastructure/net/fetchPublic';
 import { bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import { recordActivity, SYSTEM_ACTOR } from '../activity/activityLog';
+import { BATCH_SIZES } from '../operations/batchSizes';
 import { listingSlug, parseJsonFeed, parseRssFeed, type SourcedListing } from './sourcingFeed';
 import { JOB_BOARD_CAPABILITY, JOB_BOARD_RESOURCE, sourceApiKey, type SourceConfig } from './sourcingSources';
 
@@ -368,7 +369,8 @@ export async function runSourcingSweep(db: Db, env: Env): Promise<SourcingSweepR
         eq(connections.capability, JOB_BOARD_CAPABILITY),
         eq(connections.status, 'connected'),
       )!,
-    ));
+    ))
+    .limit(BATCH_SIZES.MAX_CONNECTIONS_PER_PASS);
 
   for (const row of rows) {
     const config = (row.config ?? {}) as SourceConfig;

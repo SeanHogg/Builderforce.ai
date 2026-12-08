@@ -8,6 +8,7 @@ vi.mock('@seanhogg/builderforce-webcontainers', async (importOriginal) => ({
     writeTree: () => undefined,
     onError: () => () => undefined,
     onPreviewConsole: () => () => undefined,
+    onCspViolation: () => () => undefined,
     listProcesses: () => [],
     dispose: vi.fn(),
   }),

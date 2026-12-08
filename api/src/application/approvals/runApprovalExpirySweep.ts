@@ -5,8 +5,8 @@ import { isSelfOwnedApproval } from '../../domain/approval/selfOwned';
  *
  * This used to be `GET /api/approvals/escalate`, an HTTP endpoint authenticated by a
  * `CRON_SECRET` query param and "intended to be called by a Cloudflare Cron Trigger".
- * Nothing ever called it: no `[triggers]` cron maps to a URL (Cloudflare crons invoke
- * the `scheduled()` handler, not a route), no GitHub Action hit it, and `CRON_SECRET`
+ * Nothing ever called it: no trigger mapped to a URL (a platform timer invokes
+ * a worker handler, not a route), no GitHub Action hit it, and `CRON_SECRET`
  * had no value set anywhere. So the sweep was unreachable code guarded by a secret
  * whose absence made the endpoint an unauthenticated bulk-mutate hole.
  *

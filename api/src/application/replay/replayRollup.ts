@@ -29,6 +29,7 @@ import {
 } from '../../infrastructure/database/schema';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { hasWindowRan, markWindowRan } from '../operations/workIndicators';
 import { DAY_MS } from '../../domain/shared/time';
 import type { ReplayScope } from '../../domain/replay/replayScope';
 import { isRegressed, MAX_CANDIDATES, pickRepresentatives, type RateWindow } from '../../domain/replay/issueClusters';
@@ -186,20 +187,19 @@ export async function runReplayRollup(env: Env, db: Db, now: Date = new Date()):
     .groupBy(replayRecordings.siteId, replayRecordings.tenantId);
 
   const result: ReplayRollupResult = { sites: 0, issues: 0, representatives: 0, regressed: 0 };
-  const kv = env.AUTH_CACHE_KV;
   const day = dayOf(now);
   for (const site of active) {
     const scope: ReplayScope = { tenantId: site.tenantId, siteId: site.siteId };
     const gate = replayRollupGateKey(scope.siteId, day);
     try {
-      if (kv && (await kv.get(gate))) continue;
+      if (await hasWindowRan(env, gate)) continue;
       const out = await rollupSite(store, scope, now);
       result.sites += 1;
       result.issues += out.issues;
       result.representatives += out.representatives;
       result.regressed += out.regressed;
       if (out.representatives > 0 || out.regressed > 0) await bumpSiteVersion(env, scope.siteId);
-      if (kv) await kv.put(gate, '1', { expirationTtl: 2 * 86_400 });
+      await markWindowRan(env, gate, 2 * 86_400);
     } catch (error) {
       reportCaughtError(error, { source: SOURCE, operation: 'runReplayRollup', context: { details: { siteId: scope.siteId } } });
     }

@@ -21,6 +21,7 @@ import type { CloudRunAllowance } from '@/lib/builderforceApi';
  */
 export function WorkspaceAllowanceBanner({ allowance }: { allowance: CloudRunAllowance | null }) {
   const t = useTranslations('board');
+  const tCommon = useTranslations('common');
   if (!allowance?.overAllowance) return null;
 
   return (
@@ -49,7 +50,7 @@ export function WorkspaceAllowanceBanner({ allowance }: { allowance: CloudRunAll
         href="/pricing"
         style={{ marginLeft: 'auto', color: 'var(--link, var(--text-primary))', fontWeight: 600, whiteSpace: 'nowrap' }}
       >
-        {t('allowance.upgrade')}
+        {tCommon('upgrade')}
       </Link>
     </div>
   );

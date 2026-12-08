@@ -27,6 +27,7 @@
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient';
 import { getOrSetCached, invalidateCached, setCached } from '../../infrastructure/cache/readThroughCache';
+import { createIsolateMemo } from '../../infrastructure/cache/isolateMemo';
 import type { CacheEnv } from '../../infrastructure/cache/readThroughCache';
 
 /** Narrow env slice — mirrors `CooldownEnv` / `VendorHealthEnv`. */
@@ -123,7 +124,7 @@ export function parseRetryAfter(headers: Headers, now: number = Date.now()): num
 /** Per-isolate fallback when `AUTH_CACHE_KV` is unbound (tests, local dev) —
  *  the same shape `vendorHealth.ts` keeps, but read/written THROUGH the shared
  *  cache helpers so L1 invalidation and KV expiry stay in one place. */
-const memoryRecords = new Map<string, ByoCooldownRecord>();
+const memoryRecords = createIsolateMemo<ByoCooldownRecord>();
 
 async function readRecord(env: ByoCooldownEnv, key: string): Promise<ByoCooldownRecord | null> {
   if (env.AUTH_CACHE_KV) {
@@ -140,10 +141,7 @@ async function readRecord(env: ByoCooldownEnv, key: string): Promise<ByoCooldown
       reportCaughtError(error, { source: 'application/llm/byoCooldown.ts', operation: 'readRecord' });
     }
   }
-  const local = memoryRecords.get(key);
-  if (!local) return null;
-  if (Date.now() >= local.until) { memoryRecords.delete(key); return null; }
-  return local;
+  return memoryRecords.get(key) ?? null;
 }
 
 /** The live record for one tenant+vendor+model, or null. Cached read (L1+KV). */
@@ -204,7 +202,7 @@ export async function recordByoCooldown(
       ? Math.min(Math.ceil(retryAfterSeconds), MAX_TTL_SECONDS)
       : byoCooldownTtlSeconds(strikes);
     const record: ByoCooldownRecord = { until: Date.now() + ttl * 1000, strikes, reason };
-    memoryRecords.set(key, record);
+    memoryRecords.set(key, record, record.until);
     // WRITE first, then invalidate — a reader that misses in between reloads the
     // stored record, never a stale "not cooled" (the providerHeadroom pattern).
     if (env.AUTH_CACHE_KV) {

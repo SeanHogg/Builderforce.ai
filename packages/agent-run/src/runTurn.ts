@@ -253,7 +253,7 @@ export async function completeTurn(
       name: call.name,
       arguments: call.name === REPORT_BLOCKER_TOOL.function.name ? redactJsonText(call.arguments) : call.arguments,
     })),
-    meta: { model: completion.model, usage: completion.usage, interrupted: completion.interrupted, ...(completion.parts ? { parts: completion.parts } : {}), ...(completion.meta ? { native: completion.meta } : {}) },
+    meta: { model: completion.model, usage: completion.usage, interrupted: completion.interrupted, ...(completion.finishReason ? { finishReason: completion.finishReason } : {}), ...(completion.parts ? { parts: completion.parts } : {}), ...(completion.meta ? { native: completion.meta } : {}) },
   };
 }
 

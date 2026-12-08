@@ -30,6 +30,7 @@
 
 import type { Env } from '../../env';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
+import { createIsolateMemo } from '../../infrastructure/cache/isolateMemo';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { bumpRoutingInputsVersion } from './routingInputsVersion';
 import { deferPastResponse } from '../shared/requestScope';
@@ -165,7 +166,7 @@ type HeadroomEnv = { AUTH_CACHE_KV?: KVNamespace };
 const headroomKey = (tenantId: number, vendor: string): string => `byoheadroom:${tenantId}:${vendor}`;
 
 /** Per-isolate fallback for environments without `AUTH_CACHE_KV` (unit tests, local dev). */
-const memoryRecords = new Map<string, number>();
+const memoryRecords = createIsolateMemo<true>();
 
 /** Test seam. */
 export function _resetMemoryHeadroom(): void {
@@ -180,10 +181,9 @@ export function _resetMemoryHeadroom(): void {
  */
 export async function recordLowHeadroom(env: HeadroomEnv, tenantId: number, vendor: string, h: AccountHeadroom): Promise<void> {
   const key = headroomKey(tenantId, vendor);
-  const held = memoryRecords.get(key);
-  if (held && Date.now() < held) return;
+  if (memoryRecords.get(key)) return;
   const ttl = recordSeconds(h);
-  memoryRecords.set(key, Date.now() + ttl * 1000);
+  memoryRecords.set(key, true, Date.now() + ttl * 1000);
   try {
     // WRITE first, then invalidate and bump: a reader that misses in between reloads the
     // stored record, never a "not low" it would cache under the fresh routing token. The
@@ -201,10 +201,7 @@ async function isRecordedLow(env: HeadroomEnv, tenantId: number, vendor: string)
   const key = headroomKey(tenantId, vendor);
   return getOrSetCached<boolean>(env as unknown as Env, key, async () => {
     if (env.AUTH_CACHE_KV) return (await env.AUTH_CACHE_KV.get(key)) != null;
-    const until = memoryRecords.get(key);
-    if (until && Date.now() < until) return true;
-    memoryRecords.delete(key);
-    return false;
+    return memoryRecords.get(key) === true;
   }, { kvTtlSeconds: READ_TTL_SECONDS });
 }
 

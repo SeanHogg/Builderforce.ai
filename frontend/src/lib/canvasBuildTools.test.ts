@@ -77,6 +77,41 @@ describe('canvas_create_build starter kits', () => {
   });
 });
 
+describe('canvas_create_build extras and agent kits', () => {
+  const actionFor = (createBuild: ReturnType<typeof vi.fn>) =>
+    canvasBuildActions({ builds: () => [], createBuild: createBuild as never }).find(item => item.name === 'canvas_create_build')!;
+
+  it('passes extras through to workspace provisioning next to the kit', async () => {
+    const createBuild = vi.fn(async () => ({ ...build('a', 'Store'), store: localFileStore('canvas-extras') }));
+    await expect(actionFor(createBuild).run({ title: 'Store', modality: 'designer', kitId: 'react-node', extras: ['growth-workforce'] } as never))
+      .resolves.toMatchObject({ ok: true });
+    expect(createBuild).toHaveBeenCalledWith({ title: 'Store', modality: 'designer', kitId: 'react-node', extras: ['growth-workforce'] });
+  });
+
+  it('refuses an invalid extra, extras without a kit, and extras off the designer modality, before creating anything', async () => {
+    const createBuild = vi.fn();
+    const action = actionFor(createBuild);
+    await expect(action.run({ title: 'S', modality: 'designer', kitId: 'react-node', extras: ['nope'] } as never)).resolves.toMatchObject({ error: expect.stringContaining('extras') });
+    await expect(action.run({ title: 'S', modality: 'designer', kitId: 'react-node', extras: 'growth-workforce' } as never)).resolves.toMatchObject({ error: expect.stringContaining('extras') });
+    await expect(action.run({ title: 'S', modality: 'designer', extras: ['growth-workforce'] } as never)).resolves.toMatchObject({ error: expect.stringContaining('kitId') });
+    await expect(action.run({ title: 'S', modality: 'mobile', kitId: 'react-node', extras: ['growth-workforce'] } as never)).resolves.toMatchObject({ error: expect.stringContaining('designer') });
+    expect(createBuild).not.toHaveBeenCalled();
+  });
+
+  it('regression: agent kits are offered in kitId, and extras offer the agent teams', () => {
+    const properties = (actionFor(vi.fn()).parameters as { properties: Record<string, { enum?: string[]; items?: { enum: string[] }; description: string }> }).properties;
+    expect(properties.kitId.enum).toEqual(expect.arrayContaining(['growth-workforce', 'agents']));
+    expect(properties.extras.items!.enum).toEqual(expect.arrayContaining(['growth-workforce', 'agents']));
+    expect(actionFor(vi.fn()).description).toContain('growth-workforce');
+  });
+
+  it('an agent kit is created on the designer modality with no frontend extras', async () => {
+    const createBuild = vi.fn(async () => ({ ...build('a', 'Team'), store: localFileStore('canvas-agent-kit') }));
+    await expect(actionFor(createBuild).run({ title: 'Team', modality: 'designer', kitId: 'growth-workforce' } as never)).resolves.toMatchObject({ ok: true });
+    expect(createBuild).toHaveBeenCalledWith({ title: 'Team', modality: 'designer', kitId: 'growth-workforce' });
+  });
+});
+
 describe('canvas_edit_build_file', () => {
   /** Seed one file, run the edit action over it, and return the action result plus the file after. */
   const edit = async (id: string, source: string, args: { find: string; replace: string; replaceAll?: boolean }) => {

@@ -82,6 +82,10 @@ export interface PromptOptionsLabels extends ModelChoiceLabels, LocalModelLabels
   commandUnavailable: string;
   /** Heads a `/help` answer to an unknown command; `{name}` is filled with what was typed. */
   noSuchCommand: string;
+  /** Heads the accepted values of one argument or flag in a focused `/help <command>`; `{name}` is the argument or `--flag`. */
+  commandValues: string;
+  /** Beside an open argument's values: any other value is accepted too. */
+  commandOpenValue: string;
 }
 
 export const DEFAULT_PROMPT_OPTIONS_LABELS: PromptOptionsLabels = {
@@ -122,6 +126,8 @@ export const DEFAULT_PROMPT_OPTIONS_LABELS: PromptOptionsLabels = {
   actionsEmpty: 'No commands are available here',
   commandUnavailable: 'Unavailable',
   noSuchCommand: 'No such command: /{name}',
+  commandValues: '{name} values:',
+  commandOpenValue: 'or a path',
 };
 
 /** Merge a host's partial overrides over the English defaults. */

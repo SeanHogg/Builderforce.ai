@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { isRetiredScaffold, RETIRED_SCAFFOLD_CONTENT, VANILLA_TEMPLATE } from '../index';
-import { KIT_PARTS, NAMED_KITS, findKitPart, listKitOptions, listStarterKits } from './registry';
+import { KIT_PARTS, NAMED_KITS, findKitPart, listAgentTeamParts, listKitOptions, listStarterKits } from './registry';
 
 describe('the kit part registry', () => {
   it('lists every part once, by kind, with the named kits — the ONE list /starter-kit and /help read', () => {
@@ -16,6 +16,16 @@ describe('the kit part registry', () => {
 
   it('marks every mobile kit as a phone app, and no web kit', () => {
     for (const kit of listStarterKits()) expect(kit.formFactor, kit.value).toBe(/^(expo|capacitor)/.test(kit.value) ? 'phone' : undefined);
+  });
+
+  it('lists the standalone agent kits first, with category agents and their part label', () => {
+    const kits = listStarterKits();
+    expect(kits.slice(0, 2)).toEqual([
+      { value: 'agents', label: KIT_PARTS.agents!.label, category: 'agents' },
+      { value: 'growth-workforce', label: KIT_PARTS['growth-workforce']!.label, category: 'agents' },
+    ]);
+    expect(kits.filter((kit) => kit.category === 'agents')).toHaveLength(2);
+    expect(listAgentTeamParts().map((part) => part.id)).toEqual(['agents', 'growth-workforce']);
   });
 
   it('resolves aliases only within their kind', () => {

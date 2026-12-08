@@ -129,6 +129,7 @@ export async function runCanvasGroupTurn(ctx: CanvasGroupTurnContext): Promise<s
           disabledModels: brainRuntimeRef.current.disabledModels,
           onCompletion: recordBrainCompletion, onModelDisabled: disableBrainModel, onOutcome,
           onModel: (served) => setRunServedBy(canvasRunKey(sessionId), served),
+          onActivity: (next) => run.activity(next),
           onModelFallback: (model) => setModelSelection({ mode: 'model', model }),
           participant: { ref, name, instructions: typeof agent.data.instructions === 'string' ? agent.data.instructions : agent.data.subtitle },
           conversation: groupConversation,
@@ -179,6 +180,7 @@ export async function runCanvasGroupTurn(ctx: CanvasGroupTurnContext): Promise<s
     disabledModels: brainRuntimeRef.current.disabledModels,
     onCompletion: recordBrainCompletion, onModelDisabled: disableBrainModel, onOutcome,
     onModel: (served) => setRunServedBy(canvasRunKey(sessionId), served),
+    onActivity: (next) => run.activity(next),
     onModelFallback: (model) => setModelSelection({ mode: 'model', model }),
     onUnanswered: (outcome) => { turnUnansweredRef.current = outcome; },
     // The canvas runner takes recall + learn only, and deliberately NOT the

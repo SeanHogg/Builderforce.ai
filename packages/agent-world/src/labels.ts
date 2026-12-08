@@ -5,6 +5,64 @@
  */
 import type { AgentRunState } from "./runState.js";
 
+/**
+ * A label that depends on a count: the form for the count's plural category (`Intl.PluralRules(locale)`), with `{count}`
+ * filled. `one` and `other` are required (every locale has them); `zero`, `two`, `few`, `many` only where a language
+ * needs them, and a missing category falls back to `other`.
+ */
+export interface PluralLabel {
+  zero?: string;
+  one: string;
+  two?: string;
+  few?: string;
+  many?: string;
+  other: string;
+}
+
+/** A plain label, or one with plural forms. */
+export type Label = string | PluralLabel;
+
+/** What a grant-review panel says (AVR-16). */
+export interface GrantLabels {
+  heading: string;
+  intro: string;
+  /** Shown while the review waits for a person. */
+  pending: string;
+  declined: string;
+  accepted: string;
+  accept: string;
+  decline: string;
+  /** `{count}` agents asking */
+  agentsHeading: Label;
+  tools: string;
+  noTools: string;
+  budget: string;
+  noBudget: string;
+  /** `{count}` */
+  budgetTokens: Label;
+  /** `{count}` */
+  budgetSteps: Label;
+  autonomyHeading: string;
+  externalHeading: string;
+  externalSimulated: string;
+  externalNone: string;
+  effectBlocked: string;
+  effectApproval: string;
+  effectAllowed: string;
+  /** `{tools}` */
+  alwaysApprove: string;
+  sourcesHeading: string;
+  sourcesNone: string;
+  ceilingHeading: string;
+  /** `{amount}` */
+  ceilingDay: string;
+  /** `{amount}` */
+  ceilingMonth: string;
+  /** `{amount}` */
+  ceilingAgents: string;
+  ceilingNone: string;
+}
+
 export interface WorldLabels {
   title: string;
   region: string;
@@ -36,13 +94,22 @@ export interface WorldLabels {
   agentsHeading: string;
   sourcesHeading: string;
   sourcesEmpty: string;
-  /** `{items} {reads}` */
-  sourceItems: string;
+  /** `{count}` */
+  sourceItems: Label;
+  /** `{count}` */
+  sourceReads: Label;
   fixture: string;
   /** `{count}` */
-  knowledgeCount: string;
+  knowledgeCount: Label;
   /** `{count}` */
-  actionsCount: string;
+  actionsCount: Label;
+  /** `{count}`: spoken when the number of approvals waiting changes. */
+  approvalsWaiting: Label;
+  /** `{agent} {state}`: spoken when an agent's state changes. */
+  announceState: string;
+  /** How to use the office and the list without a mouse. */
+  keyboardHint: string;
+  grants: GrantLabels;
   columns: { agent: string; role: string; department: string; state: string; task: string; runs: string; tokens: string };
   inspectorClose: string;
   inspectorRole: string;
@@ -90,7 +157,7 @@ export interface WorldLabels {
     knowledge: string;
     budgetReached: string;
     /** `{count}` */
-    recovered: string;
+    recovered: Label;
   };
 }
 
@@ -120,10 +187,45 @@ export const DEFAULT_WORLD_LABELS: WorldLabels = {
   agentsHeading: "Agents",
   sourcesHeading: "Sources",
   sourcesEmpty: "No source read yet.",
-  sourceItems: "{items} items · {reads} reads",
+  sourceItems: { one: "{count} item", other: "{count} items" },
+  sourceReads: { one: "{count} read", other: "{count} reads" },
   fixture: "fixture",
-  knowledgeCount: "{count} knowledge records",
-  actionsCount: "{count} simulated actions",
+  knowledgeCount: { one: "{count} knowledge record", other: "{count} knowledge records" },
+  actionsCount: { one: "{count} simulated action", other: "{count} simulated actions" },
+  approvalsWaiting: { one: "{count} approval waiting for you", other: "{count} approvals waiting for you" },
+  announceState: "{agent}: {state}",
+  keyboardHint: "Keyboard: Tab moves between agents and buttons, the arrow keys move between agents in the office, Enter or Space opens an agent, Escape closes it.",
+  grants: {
+    heading: "Review what this workforce asks for",
+    intro: "Nothing runs until you accept. Every external action is simulated: it is recorded and nothing is sent outside.",
+    pending: "Waiting for you to accept: no agent works until then.",
+    declined: "Declined: nothing was started.",
+    accepted: "Accepted: the workforce is active.",
+    accept: "Accept and activate",
+    decline: "Decline",
+    agentsHeading: { one: "{count} agent", other: "{count} agents" },
+    tools: "Tools",
+    noTools: "none",
+    budget: "Budget",
+    noBudget: "no limit",
+    budgetTokens: { one: "{count} token", other: "{count} tokens" },
+    budgetSteps: { one: "{count} step", other: "{count} steps" },
+    autonomyHeading: "Autonomy",
+    externalHeading: "External actions (simulated)",
+    externalSimulated: "simulated",
+    externalNone: "No external actions.",
+    effectBlocked: "blocked",
+    effectApproval: "needs your approval",
+    effectAllowed: "allowed",
+    alwaysApprove: "Always asks you first: {tools}",
+    sourcesHeading: "Sources",
+    sourcesNone: "No sources.",
+    ceilingHeading: "Total budget ceiling",
+    ceilingDay: "{amount} per day",
+    ceilingMonth: "{amount} per month",
+    ceilingAgents: "The agents' own limits add up to {amount}",
+    ceilingNone: "No ceiling is set.",
+  },
   columns: { agent: "Agent", role: "Role", department: "Department", state: "State", task: "Task", runs: "Runs", tokens: "Tokens" },
   inspectorClose: "Close",
   inspectorRole: "Role",
@@ -155,13 +257,45 @@ export const DEFAULT_WORLD_LABELS: WorldLabels = {
     sourceFailed: "{source} could not be read: {reason}",
     knowledge: "{agent} recorded: {title}",
     budgetReached: "The daily budget was reached",
-    recovered: "Recovered from a checkpoint; {count} tasks resumed",
+    recovered: { one: "Recovered from a checkpoint; {count} task resumed", other: "Recovered from a checkpoint; {count} tasks resumed" },
   },
 };
 
-/** A label with its `{name}` placeholders filled; an unknown placeholder stays as written. */
-export function formatLabel(template: string, values: Readonly<Record<string, string | number>>): string {
-  return template.replace(/\{(\w+)\}/g, (whole, key: string) => (key in values ? String(values[key]) : whole));
+const pluralRules = new Map<string, Intl.PluralRules>();
+const rulesFor = (locale: string | undefined): Intl.PluralRules => {
+  const key = locale ?? "";
+  let rules = pluralRules.get(key);
+  if (!rules) {
+    try {
+      rules = new Intl.PluralRules(locale);
+    } catch {
+      rules = new Intl.PluralRules("en");
+    }
+    pluralRules.set(key, rules);
+  }
+  return rules;
+};
+
+/** The form of a label for the values: a plural label is chosen by `values.count` and `locale`. */
+export function pickLabel(label: Label, values: Readonly<Record<string, string | number>>, locale?: string): string {
+  if (typeof label === "string") return label;
+  const count = Number(values.count);
+  if (!Number.isFinite(count)) return label.other;
+  return label[rulesFor(locale).select(count)] ?? label.other;
+}
+
+/**
+ * A label with its `{name}` placeholders filled; an unknown placeholder stays as written. A plural label is chosen by
+ * `values.count` through `Intl.PluralRules(locale)`. With a `locale`, number values are written the way the locale
+ * writes numbers; without one they are written as JavaScript does (a host that formats its own passes strings).
+ */
+export function formatLabel(label: Label, values: Readonly<Record<string, string | number>>, locale?: string): string {
+  const numbers = locale ? new Intl.NumberFormat(locale) : undefined;
+  return pickLabel(label, values, locale).replace(/\{(\w+)\}/g, (whole, key: string) => {
+    if (!(key in values)) return whole;
+    const value = values[key]!;
+    return typeof value === "number" && numbers ? numbers.format(value) : String(value);
+  });
 }
 
 /** The defaults with a host's labels laid over them, one level deep in each group. */
@@ -174,6 +308,7 @@ export function resolveWorldLabels(overrides: DeepPartial<WorldLabels> = {}): Wo
     autonomy: { ...base.autonomy, ...overrides.autonomy },
     columns: { ...base.columns, ...overrides.columns },
     feed: { ...base.feed, ...overrides.feed },
+    grants: { ...base.grants, ...overrides.grants },
   } as WorldLabels;
 }
 

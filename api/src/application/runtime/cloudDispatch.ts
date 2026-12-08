@@ -111,26 +111,30 @@ export function isTerminalExecutionStatus(status: string | null | undefined): bo
   return status === ExecutionStatus.COMPLETED || status === ExecutionStatus.FAILED || status === ExecutionStatus.CANCELLED;
 }
 
+/** Run `read` over the parsed payload object; a missing or unparseable payload yields `fallback`. */
+export function readPayload<T>(payload: string | null | undefined, read: (p: Record<string, unknown>) => T, fallback: T): T {
+  if (!payload) return fallback;
+  try { return read(JSON.parse(payload) as Record<string, unknown>); } catch { return fallback; }
+}
+
+/** The payload as a mutable object ({} when missing or unparseable). */
+export function payloadObject(payload: string | null | undefined): Record<string, unknown> {
+  return readPayload(payload, (p) => p, {});
+}
+
+/** A non-blank string, trimmed; anything else is undefined. */
+export function trimmedString(v: unknown): string | undefined {
+  return typeof v === 'string' && v.trim() ? v.trim() : undefined;
+}
+
 /** The cloud agent that ran a run, parsed off its execution payload. */
 export function parseCloudAgentRef(payload: string | undefined): string | undefined {
-  if (!payload) return undefined;
-  try {
-    const p = JSON.parse(payload) as { cloudAgentRef?: unknown };
-    return typeof p.cloudAgentRef === 'string' && p.cloudAgentRef.trim() ? p.cloudAgentRef.trim() : undefined;
-  } catch {
-    return undefined;
-  }
+  return readPayload(payload, (p) => trimmedString(p.cloudAgentRef), undefined);
 }
 
 /** Brain chat that originated a dispatched run. Absent for headless/board runs. */
 export function parseOriginatingChatId(payload: string | null | undefined): number | undefined {
-  if (!payload) return undefined;
-  try {
-    const value = (JSON.parse(payload) as { chatId?: unknown }).chatId;
-    return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined;
-  } catch {
-    return undefined;
-  }
+  return readPayload(payload, (p) => (typeof p.chatId === 'number' && Number.isSafeInteger(p.chatId) && p.chatId > 0 ? p.chatId : undefined), undefined);
 }
 
 /** The ROLE a run ran AS, off its payload — the reviewer round-trip stamps `reviewRole`,
@@ -157,29 +161,14 @@ export function isRoleAttributedRun(payload: string | null | undefined): boolean
 }
 
 export function parseActAsRole(payload: string | null | undefined): string | undefined {
-  if (!payload) return undefined;
-  try {
-    const p = JSON.parse(payload) as { actAsRole?: unknown; reviewRole?: unknown };
-    const role = typeof p.actAsRole === 'string' ? p.actAsRole : typeof p.reviewRole === 'string' ? p.reviewRole : undefined;
-    return role && role.trim() ? role.trim() : undefined;
-  } catch {
-    return undefined;
-  }
+  return readPayload(payload, (p) => trimmedString(typeof p.actAsRole === 'string' ? p.actAsRole : typeof p.reviewRole === 'string' ? p.reviewRole : undefined), undefined);
 }
 
 /** Reviewer-only role stamp. Unlike parseActAsRole this intentionally excludes
  * producers: producer evidence is auto-attested from delivered work, while a
  * reviewer must submit an explicit approve/changes-requested judgement. */
 export function parseReviewRole(payload: string | null | undefined): string | undefined {
-  if (!payload) return undefined;
-  try {
-    const p = JSON.parse(payload) as { reviewRole?: unknown };
-    return typeof p.reviewRole === 'string' && p.reviewRole.trim()
-      ? p.reviewRole.trim()
-      : undefined;
-  } catch {
-    return undefined;
-  }
+  return readPayload(payload, (p) => trimmedString(p.reviewRole), undefined);
 }
 
 /**
@@ -191,13 +180,7 @@ export function parseReviewRole(payload: string | null | undefined): string | un
  * it against THIS lane, not against `tasks.status` — see `authorizeManagedTaskExecution`.
  */
 export function parseLaneKey(payload: string | null | undefined): string | undefined {
-  if (!payload) return undefined;
-  try {
-    const p = JSON.parse(payload) as { laneKey?: unknown };
-    return typeof p.laneKey === 'string' && p.laneKey.trim() ? p.laneKey.trim() : undefined;
-  } catch {
-    return undefined;
-  }
+  return readPayload(payload, (p) => trimmedString(p.laneKey), undefined);
 }
 
 /**
@@ -208,14 +191,7 @@ export function parseLaneKey(payload: string | null | undefined): string | undef
  * The tri-state lets "Auto" un-pin without clobbering a pin set by a prior run.
  */
 export function parseRepoId(payload: string | undefined): string | undefined {
-  if (!payload) return undefined;
-  try {
-    const p = JSON.parse(payload) as { repoId?: unknown };
-    if (!('repoId' in p)) return undefined;
-    return typeof p.repoId === 'string' ? p.repoId.trim() : '';
-  } catch {
-    return undefined;
-  }
+  return readPayload(payload, (p) => (!('repoId' in p) ? undefined : typeof p.repoId === 'string' ? p.repoId.trim() : ''), undefined);
 }
 
 /**
@@ -235,14 +211,10 @@ export function parseRepoId(payload: string | undefined): string | undefined {
  * connected. Rewriting at the reader means no caller can reintroduce it.
  */
 export function parseModel(payload: string | undefined): string | undefined {
-  if (!payload) return undefined;
-  try {
-    const p = JSON.parse(payload) as { model?: unknown };
+  return readPayload(payload, (p) => {
     if (typeof p.model !== 'string' || !p.model.trim()) return undefined;
     return canonicalModelId(p.model) || undefined;
-  } catch {
-    return undefined;
-  }
+  }, undefined);
 }
 
 /**
@@ -252,22 +224,12 @@ export function parseModel(payload: string | undefined): string | undefined {
  * again), so a stuck run gets at most one durable retry — never an infinite loop.
  */
 export function markReaperRequeued(payload: string | null | undefined): string {
-  let obj: Record<string, unknown> = {};
-  if (payload) {
-    try { obj = JSON.parse(payload) as Record<string, unknown>; } catch { obj = {}; }
-  }
-  obj.reaperRequeued = true;
-  return JSON.stringify(obj);
+  return JSON.stringify({ ...payloadObject(payload), reaperRequeued: true });
 }
 
 /** True if a run has already been re-queued once by the reaper (see {@link markReaperRequeued}). */
 export function wasReaperRequeued(payload: string | null | undefined): boolean {
-  if (!payload) return false;
-  try {
-    return (JSON.parse(payload) as { reaperRequeued?: unknown }).reaperRequeued === true;
-  } catch {
-    return false;
-  }
+  return readPayload(payload, (p) => p.reaperRequeued === true, false);
 }
 
 /**
@@ -279,9 +241,8 @@ export function wasReaperRequeued(payload: string | null | undefined): boolean {
  * client can't dominate the learned score. Returns undefined when absent/empty.
  */
 export function parseRoutingBias(payload: string | undefined): Record<string, number> | undefined {
-  if (!payload) return undefined;
-  try {
-    const raw = (JSON.parse(payload) as { routingBias?: unknown }).routingBias;
+  return readPayload(payload, (p) => {
+    const raw = p.routingBias;
     if (!raw || typeof raw !== 'object') return undefined;
     const out: Record<string, number> = {};
     for (const [model, w] of Object.entries(raw as Record<string, unknown>)) {
@@ -289,9 +250,7 @@ export function parseRoutingBias(payload: string | undefined): Record<string, nu
       if (model && Number.isFinite(n) && n !== 0) out[model] = Math.max(-1, Math.min(1, n));
     }
     return Object.keys(out).length > 0 ? out : undefined;
-  } catch {
-    return undefined;
-  }
+  }, undefined);
 }
 
 /**
@@ -303,13 +262,7 @@ export function parseRoutingBias(payload: string | undefined): Record<string, nu
  * anything but one of the five known stages.
  */
 export function parseArcStage(payload: string | undefined): ArcStage | undefined {
-  if (!payload) return undefined;
-  try {
-    const raw = (JSON.parse(payload) as { arcStage?: unknown }).arcStage;
-    return isArcStage(raw) ? raw : undefined;
-  } catch {
-    return undefined;
-  }
+  return readPayload(payload, (p) => (isArcStage(p.arcStage) ? p.arcStage : undefined), undefined);
 }
 
 /**
@@ -320,12 +273,7 @@ export function parseArcStage(payload: string | undefined): ArcStage | undefined
  * can't crash the loop. Returns `[]` when absent — the loop then gates nothing.
  */
 export function parsePolicyGates(payload: string | undefined): PolicyGate[] {
-  if (!payload) return [];
-  try {
-    return coercePolicyGates((JSON.parse(payload) as { policyGates?: unknown }).policyGates);
-  } catch {
-    return [];
-  }
+  return readPayload(payload, (p) => coercePolicyGates(p.policyGates), []);
 }
 
 /**
@@ -354,14 +302,7 @@ export function parsePolicyGates(payload: string | undefined): PolicyGate[] {
  * instruction became correct and still never arrived.
  */
 export function parseRoleInstruction(payload: string | null | undefined): string | null {
-  if (!payload) return null;
-  try {
-    const raw = (JSON.parse(payload) as { reviewInstruction?: unknown }).reviewInstruction;
-    const instruction = typeof raw === 'string' ? raw.trim() : '';
-    return instruction || null;
-  } catch {
-    return null;
-  }
+  return readPayload(payload, (p) => trimmedString(p.reviewInstruction) ?? null, null);
 }
 
 interface FollowUpContext { directive: string; priorExecutionId: number | null }
@@ -373,16 +314,13 @@ interface FollowUpContext { directive: string; priorExecutionId: number | null }
  * run treats the user's message as the goal (on top of the task + evolved PRD).
  */
 export function parseFollowUp(payload: string | undefined): FollowUpContext | null {
-  if (!payload) return null;
-  try {
-    const f = (JSON.parse(payload) as { followUp?: { directive?: unknown; priorExecutionId?: unknown } }).followUp;
-    const directive = typeof f?.directive === 'string' ? f.directive.trim() : '';
+  return readPayload(payload, (p) => {
+    const f = p.followUp as { directive?: unknown; priorExecutionId?: unknown } | undefined;
+    const directive = trimmedString(f?.directive);
     if (!directive) return null;
     const prior = typeof f?.priorExecutionId === 'number' && Number.isFinite(f.priorExecutionId) ? f.priorExecutionId : null;
     return { directive, priorExecutionId: prior };
-  } catch {
-    return null;
-  }
+  }, null);
 }
 
 /**
@@ -425,10 +363,7 @@ export function stripAdmissionStamps(payload: string | undefined): string | unde
  * new directive. The directive becomes the headline instruction in prepareCloudRun.
  */
 export function buildFollowUpPayload(priorPayload: string | null | undefined, followUp: { directive: string; priorExecutionId: number }): string {
-  let obj: Record<string, unknown> = {};
-  if (priorPayload) {
-    try { obj = JSON.parse(priorPayload) as Record<string, unknown>; } catch { obj = {}; }
-  }
+  const obj = payloadObject(priorPayload);
   delete obj.remediation; // a re-run is not the prior run's auto-fix attempt
   delete obj.policyGates; // the prior run's snapshot of policy: `submit` re-resolves the CURRENT tenant gates for the new run
   for (const key of SERVER_STAMPED_KEYS) delete obj[key]; // where the PRIOR run landed; dispatch stamps this run's own
@@ -442,9 +377,8 @@ interface RemediationContext { attempt: number; maxAttempts: number; buildError:
  *  distinguishes a PR-branch (pre-merge) failure from a deploy-branch (post-merge)
  *  one; absent/garbage → 'post_merge' for back-compat with older payloads. */
 export function parseRemediation(payload: string | undefined): RemediationContext | null {
-  if (!payload) return null;
-  try {
-    const r = (JSON.parse(payload) as { remediation?: Record<string, unknown> }).remediation;
+  return readPayload(payload, (p) => {
+    const r = p.remediation as Record<string, unknown> | undefined;
     if (!r || r.kind !== 'build_failure' || typeof r.buildError !== 'string') return null;
     return {
       attempt: typeof r.attempt === 'number' ? r.attempt : 1,
@@ -453,9 +387,7 @@ export function parseRemediation(payload: string | undefined): RemediationContex
       runUrl: typeof r.runUrl === 'string' ? r.runUrl : null,
       phase: r.phase === 'pre_merge' ? 'pre_merge' : 'post_merge',
     };
-  } catch {
-    return null;
-  }
+  }, null);
 }
 
 /**
@@ -479,28 +411,19 @@ export function parseRemediation(payload: string | undefined): RemediationContex
  * in-request Worker executor was removed — still parses as undefined, which the ceiling
  * helper treats as long-lived, so a live run is never reaped prematurely. */
 export function parseExecutor(payload: string | null | undefined): CloudExecutor | undefined {
-  if (!payload) return undefined;
-  try {
-    const e = (JSON.parse(payload) as { executor?: unknown }).executor;
+  return readPayload(payload, (p) => {
     // `container` is legacy (a container once ran its own loop); it ran — and resumes —
     // as the one cloud runtime.
-    if (e === 'container') return 'durable';
-    return e === 'durable' || e === 'github_actions' ? e : undefined;
-  } catch {
-    return undefined;
-  }
+    if (p.executor === 'container') return 'durable';
+    return p.executor === 'durable' || p.executor === 'github_actions' ? p.executor : undefined;
+  }, undefined);
 }
 
 /** Stamp the resolved cloud executor into the execution payload so the orphan
  *  detectors can measure it against the right silence ceiling. Idempotent (re-stamps
  *  overwrite). Returns the payload unchanged shape with `executor` set. */
 export function withExecutor(payload: string | null | undefined, executor: CloudExecutor): string {
-  let obj: Record<string, unknown> = {};
-  if (payload) {
-    try { obj = JSON.parse(payload) as Record<string, unknown>; } catch { obj = {}; }
-  }
-  obj.executor = executor;
-  return JSON.stringify(obj);
+  return JSON.stringify({ ...payloadObject(payload), executor });
 }
 
 /**
@@ -513,23 +436,12 @@ export function withExecutor(payload: string | null | undefined, executor: Cloud
 type RunSandboxStamp = 'container' | 'actions' | 'none';
 
 export function withRunSandbox(payload: string | null | undefined, sandbox: RunSandboxStamp): string {
-  let obj: Record<string, unknown> = {};
-  if (payload) {
-    try { obj = JSON.parse(payload) as Record<string, unknown>; } catch { obj = {}; }
-  }
-  obj.sandbox = sandbox;
-  return JSON.stringify(obj);
+  return JSON.stringify({ ...payloadObject(payload), sandbox });
 }
 
 /** The stamp off a payload, or undefined for a run that predates it. */
 export function parseRunSandbox(payload: string | null | undefined): RunSandboxStamp | undefined {
-  if (!payload) return undefined;
-  try {
-    const v = (JSON.parse(payload) as { sandbox?: unknown }).sandbox;
-    return v === 'container' || v === 'actions' || v === 'none' ? v : undefined;
-  } catch {
-    return undefined;
-  }
+  return readPayload(payload, (p) => (p.sandbox === 'container' || p.sandbox === 'actions' || p.sandbox === 'none' ? p.sandbox : undefined), undefined);
 }
 
 /**

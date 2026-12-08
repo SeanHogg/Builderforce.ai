@@ -13,6 +13,7 @@ vi.mock('@seanhogg/builderforce-webcontainers', async (importOriginal) => ({
     setPreviewScripts: () => undefined,
     onError: () => () => undefined,
     onPreviewConsole: () => () => undefined,
+    onCspViolation: () => () => undefined,
     listProcesses: () => [],
     portPolicy: { register: () => () => undefined },
     killApplication: () => undefined,

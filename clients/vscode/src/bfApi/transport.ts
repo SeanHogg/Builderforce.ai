@@ -5,6 +5,8 @@ import { getBaseUrl } from "../gateway/gateway";
 import { assertPlatformRequestAllowed } from "../platform/platformPolicy";
 import { trackReachability } from "../sync/outboxStorage";
 import { exchangeJwt, tenantOfToken, workspaceTenantId } from "./session";
+import { workspacePark, type WorkspacePark } from "./workspacePark";
+import { workspaceParkMessage } from "./workspaceParkMessage";
 
 /**
  * A request init that may pin the tenant it must act as. A durable outbox replaying a
@@ -28,9 +30,14 @@ export type AuthedInit = RequestInit & { asTenant?: number | "current" | "any" }
  */
 export class WorkspaceParkedError extends Error {
   readonly code = "workspace_parked";
-  constructor() {
-    super(vscode.l10n.t("The workspace you selected can't be reached right now. BuilderForce will retry automatically."));
+  /** Why the workspace is parked, when the session recorded it: the message and the policy classifier read it. */
+  readonly park?: WorkspacePark;
+  constructor(park?: WorkspacePark) {
+    super(park
+      ? workspaceParkMessage(park)
+      : vscode.l10n.t("The workspace you selected can't be reached right now. BuilderForce will retry automatically."));
     this.name = "WorkspaceParkedError";
+    this.park = park;
   }
 }
 
@@ -41,14 +48,14 @@ export function isWorkspaceParked(error: unknown): boolean {
 
 function assertActsAs(token: string, asTenant: number | undefined): void {
   if (asTenant !== undefined && tenantOfToken(token) !== asTenant) {
-    throw new WorkspaceParkedError();
+    throw new WorkspaceParkedError(workspacePark());
   }
 }
 
 /** The workspace selected NOW; unknown means the request cannot be pinned to it, so it is refused. */
 export function currentWorkspaceOrThrow(): number {
   const current = workspaceTenantId();
-  if (current === undefined) throw new WorkspaceParkedError();
+  if (current === undefined) throw new WorkspaceParkedError(workspacePark());
   return current;
 }
 

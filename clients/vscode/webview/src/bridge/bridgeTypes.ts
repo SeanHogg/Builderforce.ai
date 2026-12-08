@@ -69,6 +69,9 @@ export interface InitData {
   localPick?: true;
   /** The tenant this frame is for (absent before the first mint). */
   tenantId?: number;
+  /** Present while the selected workspace cannot be acted in (its re-scope failed): why, and
+   *  the localized text to show. Absent otherwise. The host owns the wording (`workspaceParkMessage.ts`). */
+  workspacePark?: import('../../../src/bfApi/workspaceParkInit').WorkspaceParkInit;
   grounding?: string;
   signedIn: boolean;
   /** The configured `builderforce.permissionMode`, as a boolean: the standing answer to

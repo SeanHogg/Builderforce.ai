@@ -9,13 +9,15 @@ import type { ComposerCommandExecutor } from "./dispatch";
 import type { ComposerCommandText } from "./labels";
 import type { ComposerWorkspacePort } from "./workspacePort";
 import { clearedLint, scanLint } from "./scanLint";
+import { lintFailureMessage } from "./scanLintMessage";
+import { excludeGlob } from "../shared/ignoredCacheDir";
 
 const active = new Set<string>();
 const limit = 80;
 
 async function coverageSummaries(root: string): Promise<string[]> {
   const pattern = new vscode.RelativePattern(vscode.Uri.file(root), "**/coverage-summary.json");
-  const summaries = await vscode.workspace.findFiles(pattern, "**/{node_modules,.git}/**");
+  const summaries = await vscode.workspace.findFiles(pattern, excludeGlob());
   const lines: string[] = [];
   for (const uri of summaries) {
     const name = path.relative(root, uri.fsPath);
@@ -74,7 +76,7 @@ export function scanExecutor(secrets: vscode.SecretStorage, port: ComposerWorksp
     try {
       const lines: string[] = [];
       const configs = await vscode.workspace.findFiles(new vscode.RelativePattern(vscode.Uri.file(root),
-        "**/{eslint.config.js,eslint.config.cjs,eslint.config.mjs,eslint.config.ts,eslint.config.cts,eslint.config.mts,.eslintrc,.eslintrc.js,.eslintrc.cjs,.eslintrc.json,.eslintrc.yml,.eslintrc.yaml}"), "**/{node_modules,.git}/**");
+        "**/{eslint.config.js,eslint.config.cjs,eslint.config.mjs,eslint.config.ts,eslint.config.cts,eslint.config.mts,.eslintrc,.eslintrc.js,.eslintrc.cjs,.eslintrc.json,.eslintrc.yml,.eslintrc.yaml}"), excludeGlob());
       const projects = [...new Set(configs.map(uri => path.dirname(uri.fsPath)))].sort();
       if (!projects.length) projects.push(root);
       let offerFix = false;
@@ -89,12 +91,12 @@ export function scanExecutor(secrets: vscode.SecretStorage, port: ComposerWorksp
           const dirty = vscode.workspace.textDocuments.some(doc => doc.isDirty && vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath === root);
           if (dirty) return { kind: "text", tone: "error", lines: [vscode.l10n.t("Save open changes before applying fixes.")] };
           const applied = await run(true);
-          if ("error" in applied) lines.push(vscode.l10n.t("Unavailable: {0}", applied.error));
+          if ("error" in applied) lines.push(lintFailureMessage(applied.error, root, project));
           lint = await run();
           const cleared = clearedLint(before, lint);
           if (cleared !== undefined) lines.push(vscode.l10n.t("ESLint findings cleared on recheck: {0}", cleared));
         }
-        if ("error" in lint) lines.push(vscode.l10n.t("Unavailable: {0}", lint.error));
+        if ("error" in lint) lines.push(lintFailureMessage(lint.error, root, project));
         else {
           const messages = lint.files.flatMap(f => f.messages.map(m => {
             const detail = `${path.relative(root, f.filePath)}:${m.line ?? 1} · ${m.ruleId ?? "ESLint"} · ${m.message}`;

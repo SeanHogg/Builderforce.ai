@@ -29,6 +29,7 @@ export const WORK_SIGNAL_KEY = 'ops:work-since';
 const DUE_KEY = 'ops:due';
 const STALL_KEY = 'ops:stall';
 const BATCH_KEY = 'llm-batch:open';
+const WINDOW_RAN_STAMP = '1';
 
 /** A leaked "work waiting" stamp expires on its own after a week. */
 const WORK_SIGNAL_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -179,6 +180,24 @@ export async function readScheduleStall(env: WorkIndicatorEnv): Promise<StalledS
   } catch (error) {
     reportCaughtError(error, { source: SOURCE, operation: 'readScheduleStall', level: 'warning' });
     return [];
+  }
+}
+
+/**
+ * "Ran this window" marker: the ONE writer behind every once-per-window gate (the day's brief, a site's
+ * nightly rollup, a tenant's daily nudge). The value is a fixed stamp; a reader only asks whether the key exists. Best-effort: a lost write costs a repeat of idempotent work, never a lost run.
+ */
+export async function markWindowRan(env: WorkIndicatorEnv, key: string, ttlSeconds: number): Promise<void> {
+  await kvWrite(env, 'markWindowRan', (kv) => kv.put(key, WINDOW_RAN_STAMP, { expirationTtl: ttlSeconds }));
+}
+
+/** Whether {@link markWindowRan} stamped `key` and it has not expired. Unbound KV or a read error says no (the gate then re-runs). */
+export async function hasWindowRan(env: WorkIndicatorEnv, key: string): Promise<boolean> {
+  try {
+    return (await env.AUTH_CACHE_KV?.get(key)) != null;
+  } catch (error) {
+    reportCaughtError(error, { source: SOURCE, operation: 'hasWindowRan', level: 'warning', context: { details: { key } } });
+    return false;
   }
 }
 

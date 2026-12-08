@@ -22,6 +22,7 @@ import {
   type ProviderDiagnostic,
 } from '@/lib/builderforceApi';
 import { useFormat } from "@/i18n/useFormat";
+import { formatMoney } from '@/i18n/format';
 import { faultMessage } from '@/lib/apiClient';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
 import { REPLAY_BLOCK } from '@/lib/replaySensitive';
@@ -79,7 +80,8 @@ type TFn = ReturnType<typeof useTranslations>;
  *  rounding a month of genuine usage to "$0.00". */
 function formatUsd(millicents: number): string {
   const usd = millicentsToUsd(millicents);
-  return `$${usd >= 0.01 || usd === 0 ? usd.toFixed(2) : usd.toFixed(4)}`;
+  const digits = usd >= 0.01 || usd === 0 ? 2 : 4;
+  return formatMoney(usd, 'USD', undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 /**

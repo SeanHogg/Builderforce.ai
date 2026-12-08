@@ -8,7 +8,7 @@
  * service id or one resource id are issues, and the first part's entry is kept. An
  * unknown kit or extra is an issue naming every valid id.
  */
-import { findKitPart, KIT_PARTS, listKitOptions } from './registry';
+import { findKitPart, KIT_PARTS, listAgentTeamParts, listKitOptions } from './registry';
 import type {
   ComposedKit, KitDefinition, KitIssue, KitIssueCode, KitIssueParams, KitManifest, KitPart,
 } from './types';
@@ -30,7 +30,7 @@ const ids = (options: { id: string }[]) => options.map((option) => option.id);
 /** The English default of each issue (`KitIssue.message`); localizing hosts word it from `code` + `params`. */
 const ISSUE_ENGLISH: { [C in KitIssueCode]: (params: KitIssueParams[C]) => string } = {
   'unknown-kit': (p) =>
-    `Unknown starter kit "${p.kit}". Use <frontend>-<backend> or a frontend alone. Named kits: ${p.namedKits.join(', ')}. Frontends: ${p.frontends.join(', ')}. Backends: ${p.backends.join(', ')}.`,
+    `Unknown starter kit "${p.kit}". Use <frontend>-<backend>, a frontend alone, or an agent kit. Named kits: ${p.namedKits.join(', ')}. Frontends: ${p.frontends.join(', ')}. Backends: ${p.backends.join(', ')}. Agent kits: ${p.agentKits.join(', ')}.`,
   'unknown-extra': (p) => `Unknown extra "${p.extra}". Extras: ${p.extras.join(', ')}.`,
   'missing-requirement': (p) => `"${p.part}" needs a ${p.kind} part in the kit.`,
   'path-conflict': (p) => `File "${p.key}" comes from both "${p.kept}" and "${p.dropped}"; kept "${p.kept}"'s.`,
@@ -38,10 +38,11 @@ const ISSUE_ENGLISH: { [C in KitIssueCode]: (params: KitIssueParams[C]) => strin
   'resource-conflict': (p) => `Resource "${p.key}" comes from both "${p.kept}" and "${p.dropped}"; kept "${p.kept}"'s.`,
   'capability-conflict': (p) => `Capability "${p.key}" is configured by both "${p.kept}" and "${p.dropped}"; kept "${p.kept}"'s. Choose one of them.`,
   'unknown-service': (p) => `"${p.part}" adds to service "${p.service}", which no part in this kit declares.`,
+  'agent-conflict': (p) => `Agent "${p.key}" already exists in the project with different content, so "${p.dropped}" was not added.`,
 };
 
 /** An issue: its code, params, the English sentence, and the key it is about. */
-function kitIssue<C extends KitIssueCode>(code: C, key: string, params: KitIssueParams[C]): KitIssue {
+export function kitIssue<C extends KitIssueCode>(code: C, key: string, params: KitIssueParams[C]): KitIssue {
   return { code, key, params, message: ISSUE_ENGLISH[code](params) } as KitIssue;
 }
 
@@ -49,25 +50,29 @@ function kitIssue<C extends KitIssueCode>(code: C, key: string, params: KitIssue
 export function resolveKit(kitId: string, extras: readonly string[] = []): { kit?: KitDefinition; issues: KitIssue[] } {
   const issues: KitIssue[] = [];
   const name = kitId.trim().toLowerCase();
-  let frontend = findKitPart(name, 'frontend');
+  // An agent team is a kit on its own: no frontend, no backend.
+  const standalone = findKitPart(name, 'extra');
+  let frontend = standalone?.standalone ? undefined : findKitPart(name, 'frontend');
   let backend: KitPart | undefined;
-  for (let at = name.indexOf('-'); !frontend && at > 0; at = name.indexOf('-', at + 1)) {
+  for (let at = name.indexOf('-'); !frontend && !standalone?.standalone && at > 0; at = name.indexOf('-', at + 1)) {
     const left = findKitPart(name.slice(0, at), 'frontend');
     const right = findKitPart(name.slice(at + 1), 'backend');
     if (left && right) [frontend, backend] = [left, right];
   }
   const options = listKitOptions();
-  if (!frontend) {
+  if (!frontend && !standalone?.standalone) {
     issues.push(kitIssue('unknown-kit', kitId, {
       kit: kitId, namedKits: options.namedKits, frontends: ids(options.frontends), backends: ids(options.backends),
+      agentKits: ids(listAgentTeamParts()),
     }));
   }
-  const extraIds: string[] = [];
+  const extraIds: string[] = standalone?.standalone ? [standalone.id] : [];
   for (const raw of extras) {
     const extra = findKitPart(raw, 'extra');
     if (!extra) issues.push(kitIssue('unknown-extra', raw, { extra: raw, extras: ids(options.extras) }));
     else if (!extraIds.includes(extra.id)) extraIds.push(extra.id);
   }
+  if (standalone?.standalone) return { kit: { id: standalone.id, extras: extraIds }, issues };
   if (!frontend) return { issues };
   const id = backend ? `${frontend.id}-${backend.id}` : frontend.id;
   return { kit: { id, frontend: frontend.id, ...(backend ? { backend: backend.id } : {}), extras: extraIds }, issues };
@@ -88,8 +93,14 @@ ${lines.join('\n')}
 - in Builderforce or the VS Code extension, type \`/launch\` in the composer (or choose **Run in browser**);
 - \`/launch prod\` runs the production environment's settings.
 
-The API answers \`GET /health\`, \`GET /api/items\` and \`POST /api/items\`; the web app calls it through \`${BACKEND_INGRESS_PATH}\`.
-${phone?.deviceNotes ? `\n## Phone app\n\nThe browser preview runs the web target in a phone frame. ${phone.deviceNotes} Native builds run on your machine or in a cloud build service, not in the browser.\n` : ''}`;
+${parts.some((part) => part.kind === 'backend')
+    ? `\nThe API answers \`GET /health\`, \`GET /api/items\` and \`POST /api/items\`; the web app calls it through \`${BACKEND_INGRESS_PATH}\`.\n`
+    : ''}${phone?.deviceNotes ? `\n## Phone app\n\nThe browser preview runs the web target in a phone frame. ${phone.deviceNotes} Native builds run on your machine or in a cloud build service, not in the browser.\n` : ''}`;
+}
+
+/** A part's files at their project-relative paths (`agents/coordinator.md`): the ONE path mapping `composeParts` and `addKitPart` share. */
+export function partFiles(part: KitPart): Record<string, string> {
+  return Object.fromEntries(Object.entries(part.files).map(([relative, content]) => [`${part.root.slice(1)}/${relative}`, content]));
 }
 
 /** Merge the parts into one file tree and one manifest. Exported for hosts and tests composing parts directly. */
@@ -113,8 +124,7 @@ export function composeParts(name: string, parts: readonly KitPart[]): ComposedK
   };
 
   for (const part of parts) {
-    for (const [relative, content] of Object.entries(part.files)) {
-      const path = `${part.root.slice(1)}/${relative}`;
+    for (const [path, content] of Object.entries(partFiles(part))) {
       if (claim('path-conflict', path, part.id)) files[path] = content;
     }
     for (const [id, service] of Object.entries(part.manifest.services ?? {})) {

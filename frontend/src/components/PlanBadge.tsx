@@ -26,6 +26,7 @@ import { useFormat } from "@/i18n/useFormat";
 export function PlanBadge() {
   const fmt = useFormat();
   const t = useTranslations('planBadge');
+  const tCommon = useTranslations('common');
   const plan = usePlanSummary();
   if (!plan) return null;
   const { label, isFree, remaining, exhausted, title, href, tone } = plan;
@@ -76,7 +77,7 @@ export function PlanBadge() {
         </span>
       )}
       {isFree && (
-        <span aria-hidden style={{ fontWeight: 700, opacity: 0.9 }}>{t('upgrade')}</span>
+        <span aria-hidden style={{ fontWeight: 700, opacity: 0.9 }}>{tCommon('upgrade')}</span>
       )}
     </Link>
   );

@@ -1,25 +1,15 @@
-# docs
+# Contributor documentation
 
-The one home for written specs, design docs and reference material. New documents go here,
-not in a new top-level folder.
+Start with the [stage specifications](./specs/README.md) for the product requirements behind Idea, Make, Run, Measure and Reach. For engineering priorities and completion by program, see the [roadmap](../ROADMAP.md). Accepted work and its evidence are in [DONE.md](../DONE.md).
 
-## Where this fits
-Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([definitions](../docs/specs/README.md)). This package serves **every stage**: the specs and reference material behind all of them. Strategy: [docs/roadmap/00-STRATEGY.md](../docs/roadmap/00-STRATEGY.md).
-
-| Folder | What lives there |
+| If you need | Read |
 |---|---|
-| [`specs/`](specs/) | Product PRDs and implementation notes, numbered (`NN-prd-*.md`; `NNa-*` is the build hand-off for `NN`). [`specs/README.md`](specs/README.md) is the index; `specs/data-model/` is the consolidation coverage map the `check:burnrate-parity` / model-coverage guards read. `specs/tasks/` holds per-ticket PRDs (`task-<id>.md`) committed by the platform (`commitPrdToRepo.ts`). |
-| [`design/`](design/) | UI and system design docs (creation canvas, the PRD 35 one-kernel design, the local-first review). |
-| [`compliance/`](compliance/) | Privacy, accessibility and data-processing policies and assessments. |
-| [`guides/`](guides/) | How-to guides for contributors. |
-| [`marketing/`](marketing/) | Marketing process rules (claims review). |
-| [`partnerships/`](partnerships/) | Integration approval requests to third parties. |
-| [`api/`](api/) | Machine-readable API contracts (schemas). |
-| `private/` | **Operator-only, gitignored.** Strategy, competitor analysis, pitch-deck source, GTM and pricing research. This repository is public — anything that should not be read by competitors goes here (or in a `*.local.md` file), never in a tracked folder. |
+| Engineering strategy, program entries, release gates and baselines | [Engineering strategy](./roadmap/00-STRATEGY.md) and [roadmap artifacts](./roadmap/) |
+| Outstanding defects and work outside the active programs | [Gap register](./roadmap/GAP-REGISTER.md) and [dispositions](./roadmap/DISPOSITIONS.md) |
+| Historical ticket PRDs or data-model coverage used by repository checks | [Ticket snapshots and design reviews](./specs/tasks/) and [data-model maps](./specs/data-model/) |
+| Architecture diagrams and Creation Canvas release evidence | [Design artifacts](./design/) |
+| Privacy, accessibility, security reviews or integration requests | [Compliance](./compliance/), [security](./security/) and [partnerships](./partnerships/) |
+| Dated branch-review findings and task batches | [Branch reviews](./branch-review/) |
+| Published end-user documentation | [Documentation site source](../docs-site/) |
 
-Here, on purpose:
-
-- **`ROADMAP.md` / `DONE.md`** (repository root) — outstanding work and its finished record.
-- **`docs-site/`** — the published end-user documentation site.
-- **Package `docs/` folders** (`agent-runtime/docs`, `sdk/docs`, …) — documentation that
-  ships with that package.
+Package-specific documentation lives alongside its package. Keep confidential operator research in the gitignored `docs/private/` directory or a `*.local.md` file.

@@ -19,13 +19,7 @@ import { mayWriteAssignmentScope } from '../agent/agentAssignmentPolicy';
 import { ForbiddenError } from '../../domain/shared/errors';
 import type { BuiltinCtx, BuiltinTool } from './builtinToolContext';
 
-type Json = Record<string, unknown>;
-
-const S = { type: 'string' } as const;
-const N = { type: 'number' } as const;
-const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required });
-const str = (v: unknown): string => String(v ?? '');
-const num = (v: unknown): number => Number(v);
+import { N, num, obj, S, str, type Json } from './builtinToolSchema';
 
 const service = (ctx: BuiltinCtx) => new AgentAssignmentService(ctx.db, ctx.env);
 

@@ -71,12 +71,12 @@ describe('isAgentHostOnline with relay-held presence', () => {
   const now = Date.now();
   it('reads connected + last_seen_at, with no staleness window', () => {
     const longAgo = new Date(now - 6 * 60 * 60 * 1000);
-    expect(isAgentHostOnline({ connected: true, connectedAt: longAgo, lastSeenAt: longAgo }, now)).toBe(true);
-    expect(isAgentHostOnline({ connected: false, connectedAt: null, lastSeenAt: new Date(now) }, now)).toBe(false);
-    expect(isAgentHostOnline({ connected: true, connectedAt: new Date(now), lastSeenAt: null }, now)).toBe(false);
+    expect(isAgentHostOnline({ connected: true, lastSeenAt: longAgo })).toBe(true);
+    expect(isAgentHostOnline({ connected: false, lastSeenAt: new Date(now) })).toBe(false);
+    expect(isAgentHostOnline({ connected: true, lastSeenAt: null })).toBe(false);
   });
-  it('a legacy row without `connected` keeps the old connectedAt + freshness rule', () => {
-    expect(isAgentHostOnline({ connectedAt: new Date(now), lastSeenAt: new Date(now - 60_000) }, now)).toBe(true);
-    expect(isAgentHostOnline({ connected: null, connectedAt: new Date(now), lastSeenAt: new Date(now - 60 * 60_000) }, now)).toBe(false);
+  it('regression: a host with connected=false and a fresh connectedAt is offline (the legacy connectedAt branch is gone)', () => {
+    const row = { connected: false, connectedAt: new Date(now), lastSeenAt: new Date(now - 60_000) };
+    expect(isAgentHostOnline(row)).toBe(false);
   });
 });

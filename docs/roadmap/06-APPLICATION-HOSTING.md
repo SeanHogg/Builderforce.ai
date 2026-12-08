@@ -199,7 +199,7 @@ blocker: null
 id: HOST-10
 program: application-hosting
 priority: P1
-status: planned
+status: in-progress
 arc: run
 source: PRD-31
 dependencies: []
@@ -208,7 +208,7 @@ design: Record immutable deployment versions and use compare-and-swap to move th
 acceptance:
   - Activate a new revision, roll back to the previous digest and verify both outcomes are audited. A failed health check leaves the active revision reachable.
 evidence:
-  - CI acceptance results
+  - api/src/application/ide/siteReleases.ts and the deployed-commit rollback path implement version selection and rollback (DEP-G005). Failed-health-check continuity for the application runtime remains open.
 blocker: null
 ```
 

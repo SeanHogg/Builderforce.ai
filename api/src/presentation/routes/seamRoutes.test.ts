@@ -11,8 +11,10 @@ const svcState = vi.hoisted(() => ({
 vi.mock('../middleware/serviceTokenAuth', () => ({
   authenticateServiceToken: async () => svcState.current ?? svcState.bfkKey,
 }));
-vi.mock('./llmRoutes', () => ({
-  respondToAccessError: (c: any, e: unknown) => c.json({ error: String(e) }, 401),
+vi.mock('./llm/access', () => ({
+  orRefusal: async (c: any, authenticate: () => Promise<unknown>) => {
+    try { return await authenticate(); } catch (e) { return c.json({ error: String(e) }, 401); }
+  },
 }));
 
 import { createSeamRoutes } from './seamRoutes';

@@ -31,16 +31,12 @@ import { getPrescription, listPrescriptions } from '../replay/prescriptionReads'
 import type { ReplayScope } from '../../domain/replay/replayScope';
 import { oneLineDigest } from '../../domain/replay/visitDigest';
 
-type Json = Record<string, unknown>;
+import { N, obj, S, type Json } from './builtinToolSchema';
 
-const S = { type: 'string' } as const;
-const N = { type: 'number' } as const;
 const FILTER = {
   type: 'object',
   description: 'Optional ReplayFilter: { all: [{ field, op, value }] } — fields device, browser, os, country, referrer, entryPath, exitPath, visitedPath, clickedSelector, frustration, durationMs, activeMs, pageCount, release, smartEvent, tag, converted, variant, issue.',
 } as const;
-const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required });
-
 export const REPLAY_TOOL_IDS = [
   'replay.overview',
   'replay.funnel_evaluate',

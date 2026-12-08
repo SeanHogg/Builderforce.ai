@@ -1,16 +1,14 @@
-# Strategy
+# Product strategy and engineering priorities
 
-BuilderForce.ai is an **autonomous creation, execution and hosting platform**, not a broad business-management platform that also supports AI agents.
+The product strategy follows **Idea → Make → Run → Measure → Reach**. A team captures an idea and chooses a proof, builds it, operates it, grades its outcome and brings the result to customers. The outcome informs the next idea. Platform supplies the shared data, identity and interface contracts. The [stage PRDs](../specs/README.md) define those outcomes.
 
-> BuilderForce enables people and autonomous AI workforces to create, execute, test, secure, deploy and operate applications within portable, intelligent execution environments.
+The ten engineering programs support that strategy. WebContainers supply portable execution, autonomous agents carry out the work, and hosting keeps applications available beyond a browser session. Each engineering entry retains its customer-stage tag.
 
-`Idea → Make → Run → Measure → Reach` stays as the customer-facing methodology and as the `arc:` tag on every entry. The engineering roadmap is organized by the ten programs below. The WebContainer is the foundational execution environment, and autonomous execution is its primary consumer.
-
-This strategy is a proposal awaiting approval. Its allocations, schedule, architecture extensions and targets must be validated against the baseline ([BASELINES.md](./BASELINES.md)) before they are treated as commitments.
+The engineering proposal awaits approval. Its allocations, schedule, architecture extensions and targets must be validated against the baseline ([BASELINES.md](./BASELINES.md)) before they are treated as commitments.
 
 ## Why the roadmap changed
 
-The previous roadmap spread effort across recruiting, creative editors, marketing, finance, meetings, marketplaces and knowledge visualization before the execution platform was dependable. The historical figures below are from that roadmap, **not re-measured**; see [BASELINES.md](./BASELINES.md).
+The previous roadmap spread effort across recruiting, creative editors, marketing, finance, meetings, marketplaces and knowledge visualization before the execution platform was dependable. The figures below are historical. Later Worker measurements are recorded separately; see [BASELINES.md](./BASELINES.md).
 
 | Signal | Historical value |
 |---|---|
@@ -19,7 +17,7 @@ The previous roadmap spread effort across recruiting, creative editors, marketin
 | Autonomous trigger errors | 282 in the 30 days to October 25 |
 | Frontend Worker size | 10.82 MiB against a 10 MiB limit (108.2%), one failed release |
 
-Other gaps: two competing autonomous delivery engines; browser execution that ends with the session; an incomplete application manifest; live container preview disabled; incomplete security enforcement; fleet failover that does not redispatch; no proven golden-path cloud-agent run; CI that can report success despite failed publishing or acceptance tests; no tenant upgrade path.
+Other gaps: two competing autonomous delivery engines; browser execution that ends with the session; an incomplete application manifest; live container preview disabled; incomplete security enforcement; fleet failover that does not redispatch; no proven golden-path cloud-agent run; CI that can report success despite failed publishing or acceptance tests; deployed tenant upgrade awaiting proof.
 
 ## Principles
 
@@ -66,7 +64,7 @@ flowchart TB
 | UX — Execution Experience | P1 | [09](./09-EXECUTION-EXPERIENCE.md) | Visualize and control environments |
 | COM — Commercialization | P1 | [10](./10-COMMERCIALIZATION.md) | Monetize execution and hosting |
 
-Everything else is in [MAINTENANCE.md](./MAINTENANCE.md), [DEFERRED.md](./DEFERRED.md) or [RETIREMENT.md](./RETIREMENT.md). Nothing was deleted: the outstanding technical detail is in [GAP-REGISTER.md](./GAP-REGISTER.md).
+Everything else is in [work outside the programs](./DISPOSITIONS.md). Nothing was deleted: the outstanding technical detail is in [GAP-REGISTER.md](./GAP-REGISTER.md).
 
 ## Proposed engineering allocation (next 90 days)
 
@@ -109,7 +107,7 @@ The baseline phase fixes the hardware, workload, concurrency, cache and infrastr
 
 ## Entry format
 
-Every entry is a ` ```yaml roadmap ` block in its program file. `scripts/check-roadmap-entries.mjs` enforces it.
+Open program entries live in files 01–10. Completed entries move with their YAML and acceptance evidence to [DONE.md](../../DONE.md). `scripts/check-roadmap-entries.mjs` enforces it.
 
 ```yaml
 id: AE-13
@@ -140,10 +138,10 @@ blocker: null
 |---|---|
 | [ROADMAP.md](../../ROADMAP.md) | Executive roadmap |
 | [DONE.md](../../DONE.md) | Completed work with evidence |
-| `01`–`10` | One file per program, one entry per capability |
+| `01`–`10` | One file per program for open capabilities |
 | [GAP-REGISTER.md](./GAP-REGISTER.md) | Detailed outstanding technical work from the previous roadmap |
 | [BASELINES.md](./BASELINES.md) | Measured values and how to reproduce them |
 | [ACCEPTANCE-GATES.md](./ACCEPTANCE-GATES.md) | Release pipeline stages against the jobs that exist |
 | [DEPENDENCIES.md](./DEPENDENCIES.md) | Entry-to-entry prerequisites |
 | [OPERATOR-DECISIONS.md](./OPERATOR-DECISIONS.md) | Actions only an operator can take |
-| [MAINTENANCE.md](./MAINTENANCE.md), [DEFERRED.md](./DEFERRED.md), [RETIREMENT.md](./RETIREMENT.md) | Dispositions of everything outside the ten programs |
+| [Dispositions](./DISPOSITIONS.md) | Dispositions of everything outside the ten programs |

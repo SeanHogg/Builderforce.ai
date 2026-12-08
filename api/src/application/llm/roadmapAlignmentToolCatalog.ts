@@ -51,11 +51,7 @@ import { maskSecurityTasks } from './builtinTaskVisibility';
 import { idArg } from './builtinToolIds';
 import { TASK_TABLE_KINDS } from '../../domain/sync/syncProtocol';
 
-type Json = Record<string, unknown>;
-
-const S = { type: 'string' } as const;
-const N = { type: 'number' } as const;
-const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required });
+import { N, obj, S, type Json } from './builtinToolSchema';
 
 export const DEFAULT_ROADMAP_PATH = 'ROADMAP.md';
 /** The roadmap's read cap. GitHub's contents API serves files up to 1 MB inline; past that the read fails anyway. */

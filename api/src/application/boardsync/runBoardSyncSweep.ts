@@ -11,7 +11,7 @@ import { BATCH_SIZES } from '../operations/batchSizes';
  *   2. drains the transactional outbox (`SyncEngine.drainOutbox`) so locally
  *      originated changes are pushed back to the provider with retry/backoff.
  *
- * Invoked from the Worker `scheduled()` handler on the frequent tick (mirrors
+ * Invoked as a registered operation (mirrors
  * `runDueTriggers`). Each connection is processed independently so one bad
  * credential / unreachable provider can't stall the rest of the sweep. Cheap on
  * an idle tick: a single indexed "active connections" query, then an in-memory
@@ -34,7 +34,7 @@ export interface BoardSyncSweepEnv {
   NEON_DATABASE_URL: string;
   INTEGRATION_ENCRYPTION_SECRET?: string;
   JWT_SECRET: string;
-  /** Optional — present when invoked from the Worker scheduled() handler. Lets the
+  /** Optional — present when invoked from the operation runner. Lets the
    *  ITSM path bump the Quality lens cache. Degrades gracefully when absent. */
   AUTH_CACHE_KV?: KVNamespace;
 }

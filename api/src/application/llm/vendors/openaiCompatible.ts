@@ -20,6 +20,7 @@
 
 import { pseudoStreamFromCall } from './pseudoStream';
 import { sanitizeExtraBodyForVendor } from '../jsonSchemaSanitize';
+import { createIsolateMemo } from '../../../infrastructure/cache/isolateMemo';
 import {
   AUTH_STATUSES,
   buildOpenAIChatBody,
@@ -142,8 +143,8 @@ interface OpenAICompatibleVendorOptions {
  * set (chat, stream, `/models`); remembering the URL of whichever call ran first would
  * send the next call to the right host but the WRONG path.
  */
-const regionByKeyDigest = new Map<string, number>();
 const REGION_MEMO_MAX_ENTRIES = 512;
+const regionByKeyDigest = createIsolateMemo<number>({ maxEntries: REGION_MEMO_MAX_ENTRIES });
 
 /** FNV-1a over the key + vendor id. Not cryptographic and does not need to be: a
  *  collision only picks the wrong host FIRST, which the fallback then corrects. */
@@ -158,12 +159,7 @@ function keyDigest(vendorId: string, apiKey: string): string {
 }
 
 function rememberRegion(digest: string, hostIndex: number): void {
-  // Cheap FIFO eviction — order of insertion is Map's own iteration order.
-  if (regionByKeyDigest.size >= REGION_MEMO_MAX_ENTRIES) {
-    const oldest = regionByKeyDigest.keys().next();
-    if (!oldest.done) regionByKeyDigest.delete(oldest.value);
-  }
-  regionByKeyDigest.set(digest, hostIndex);
+  regionByKeyDigest.set(digest, hostIndex); // bounded: the memo evicts its oldest entry past the cap
 }
 
 /** True for the rejections that mean "wrong platform for this key" — the upstream

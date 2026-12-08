@@ -9,6 +9,8 @@
  * before the surface mounted is still shown.
  */
 import type { ModelFallbackEvent } from './hostModelStream';
+import { modelFailoverStep } from './failoverPolicy';
+import { noteRunStep } from './runStore/runNote';
 
 export interface ModelFallbackChannel {
   /** Pass as `createHostModelStream({ onFallback })`. */
@@ -21,12 +23,27 @@ export interface ModelFallbackChannel {
   clear: () => void;
 }
 
-export function createModelFallbackChannel(): ModelFallbackChannel {
+/**
+ * A model move the person is NOT told about (`notify: false`, PRD 51 D3 — the gateway
+ * pool's own failover): it lands on the run's trace as a `loop.model_failover` step, so
+ * diagnostics show it. A call with no conversation, or a run with no cell, records nothing.
+ */
+export function recordSilentFailover(event: ModelFallbackEvent): void {
+  if (event.conversationKey !== undefined) noteRunStep(event.conversationKey, modelFailoverStep(event));
+}
+
+export function createModelFallbackChannel(opts: { recordSilent?: (event: ModelFallbackEvent) => void } = {}): ModelFallbackChannel {
   let current: ModelFallbackEvent | null = null;
   const listeners = new Set<() => void>();
   const notify = () => { for (const listener of [...listeners]) listener(); };
+  const recordSilent = opts.recordSilent ?? recordSilentFailover;
   return {
-    report: (event) => { current = event; notify(); },
+    report: (event) => {
+      // Never shown: only recorded.
+      if (event.notify === false) { recordSilent(event); return; }
+      current = event;
+      notify();
+    },
     subscribe: (listener) => {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
@@ -48,6 +65,9 @@ export function modelFallbackText(template: string, event: Pick<ModelFallbackEve
 
 /** English default — every host passes its own localized template. */
 export const DEFAULT_MODEL_FALLBACK_TEMPLATE = 'Your pick {model} failed; answered with Auto.';
+
+/** English default for a `FAILED_OVER` event (the person's own failover list answered) — hosts pass a localized one. */
+export const DEFAULT_MODEL_FAILOVER_TEMPLATE = 'Your pick {model} failed; answered with {to}.';
 
 /** English default for a `PIN_REMAPPED` event (not a failure) — hosts pass a localized one. */
 export const DEFAULT_MODEL_REMAPPED_TEMPLATE = 'Your pick {model} is not available in this browser; used {to} instead.';

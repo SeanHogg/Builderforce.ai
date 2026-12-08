@@ -32,7 +32,7 @@ export interface AgentHostDirectoryFilter {
 }
 
 /** Bounds the staleness of writers that cannot invalidate (project-link edits in other
- *  routes are not; heartbeat liveness is recomputed at read time). KV's minimum TTL is 60 s. */
+ *  routes are not). KV's minimum TTL is 60 s. */
 const DIRECTORY_TTL_SECONDS = 60;
 const DIRECTORY_L1_TTL_MS = 30_000;
 const directoryKey = (tenantId: number): string => `agent-hosts:dir:${tenantId}`;
@@ -49,8 +49,8 @@ export interface AgentHostDirectoryEntry {
   slug: string;
   status: string;
   online: boolean;
-  /** Presence held by the relay DO; null on a legacy row. Kept so the cached entry can be re-judged. */
-  connected?: boolean | null;
+  /** Presence held by the relay DO. */
+  connected: boolean;
   connectedAt: Date | null;
   lastSeenAt: Date | null;
   createdAt: Date;
@@ -78,35 +78,18 @@ export async function listAgentHostDirectory(
   // Cache the UNFILTERED tenant list and filter in JS, so one entry (one invalidation)
   // serves every status / project variant. Dates come back from KV as ISO strings,
   // which is exactly what the JSON response would have serialized them to.
+  // `online` is the relay-held `connected` flag, not a clock-dependent staleness check, so
+  // the cached value stays correct until the DO's attach/detach invalidates the entry.
   const all = await getOrSetCached(
     filter.env,
     directoryKey(tenantId),
     () => loadEntries(db, tenantId, service, null),
     { kvTtlSeconds: DIRECTORY_TTL_SECONDS, l1TtlMs: DIRECTORY_L1_TTL_MS },
   );
-  // `online` goes stale in the cache as the clock moves, so it (and the summary fields
-  // derived from it) is recomputed here from the cached liveness timestamps — which is
-  // why a routine heartbeat does not have to invalidate the entry.
-  const now = Date.now();
-  const live = all.map((e) => withLiveOnline(e, now));
-  const byStatus = status === 'online' ? live.filter((e) => e.online)
-    : status === 'offline' ? live.filter((e) => !e.online)
-    : live;
+  const byStatus = status === 'online' ? all.filter((e) => e.online)
+    : status === 'offline' ? all.filter((e) => !e.online)
+    : all;
   return applyFilter(byStatus, filter);
-}
-
-/** Re-derive the clock-dependent fields of a (possibly cached) entry. */
-function withLiveOnline(e: AgentHostDirectoryEntry, now: number): AgentHostDirectoryEntry {
-  const online = isAgentHostOnline(e, now);
-  return {
-    ...e,
-    online,
-    capabilitySummary: {
-      ...e.capabilitySummary,
-      distributed: online && e.projectIds.length > 1,
-      remoteDispatch: online && e.capabilities.includes('remote-dispatch'),
-    },
-  };
 }
 
 const applyFilter = (entries: AgentHostDirectoryEntry[], filter: AgentHostDirectoryFilter): AgentHostDirectoryEntry[] =>

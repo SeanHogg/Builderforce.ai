@@ -68,6 +68,8 @@ export interface KitPart {
   manifest: ManifestFragment;
   /** Additions to services declared by other parts, keyed by service id. */
   attach?: Readonly<Record<string, ServiceAttachment>>;
+  /** An extra that composes alone as a kit (agent teams): no frontend, no backend. */
+  standalone?: boolean;
   /** Part kinds the kit must also hold for this part to work (an extra needs a backend). */
   requires?: readonly KitPartKind[];
 }
@@ -76,7 +78,8 @@ export interface KitPart {
 export interface KitDefinition {
   /** Canonical id: `<frontend>-<backend>`, or the frontend alone. */
   id: string;
-  frontend: string;
+  /** Absent for a standalone extra kit (an agent team). */
+  frontend?: string;
   backend?: string;
   extras: string[];
 }
@@ -101,7 +104,7 @@ interface KitConflictParams {
  * English default for hosts that do not localize.
  */
 export interface KitIssueParams {
-  'unknown-kit': { kit: string; namedKits: readonly string[]; frontends: readonly string[]; backends: readonly string[] };
+  'unknown-kit': { kit: string; namedKits: readonly string[]; frontends: readonly string[]; backends: readonly string[]; agentKits: readonly string[] };
   'unknown-extra': { extra: string; extras: readonly string[] };
   'missing-requirement': { part: string; kind: KitPartKind };
   'path-conflict': KitConflictParams;
@@ -110,6 +113,8 @@ export interface KitIssueParams {
   /** Two parts configure one capability (`agents`, `workforce`, …): one config wins, so the other's agents may break its ceilings. */
   'capability-conflict': KitConflictParams;
   'unknown-service': { part: string; service: string };
+  /** Adding a part: the project already declares this agent id with different content. */
+  'agent-conflict': KitConflictParams;
 }
 
 export type KitIssueCode = keyof KitIssueParams;

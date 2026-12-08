@@ -1,8 +1,8 @@
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
  * Retention purge — daily deletion of rows from append-only diagnostic/telemetry
- * tables that would otherwise grow unbounded. Run from the daily cron tick
- * (scheduled() in index.ts), mirroring the vendor-health cron.
+ * tables that would otherwise grow unbounded. Run as an operation
+ * from the admin Operations page, mirroring the vendor-health operation.
  *
  * WHICH tables and HOW LONG each keeps is not decided here: it is the shared
  * {@link SWEPT_TABLES} registry, because the vacuum sweep that reclaims the space

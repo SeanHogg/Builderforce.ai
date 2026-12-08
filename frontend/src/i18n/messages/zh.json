@@ -2042,6 +2042,29 @@
     "updated": "更新于 {when} · 范围：{scope}"
   },
   "common": {
+    "agentHostUsage": {
+      "loading": "正在加载用量…",
+      "error": "错误：{error}",
+      "inputTokens": "输入令牌",
+      "outputTokens": "输出令牌",
+      "contextTokens": "上下文令牌",
+      "compactions": "压缩次数",
+      "snapshots": "快照（{count}）",
+      "none": "暂无用量快照。",
+      "input": "输入",
+      "output": "输出",
+      "context": "上下文",
+      "contextWindow": "上下文窗口",
+      "contextOf": "{percent}%，共 {max}",
+      "compactionsCount": "压缩次数：{count}"
+    },
+    "plan": {
+      "free": "免费版",
+      "pro": "专业版",
+      "teams": "团队版",
+      "enterprise": "企业版"
+    },
+    "upgrade": "升级",
     "schedule": {
       "manualProcessing": "在管理员处理到期工作时运行，不会按时钟自动触发。"
     },
@@ -2304,7 +2327,6 @@
     "packsFailed": "无法开始结账，请重试。",
     "packLine": "{credits} 积分，{price}",
     "actions": {
-      "upgrade": "升级",
       "buyCredits": "购买积分",
       "topUpApi": "充值 API",
       "manageStorage": "管理存储空间"
@@ -2549,6 +2571,34 @@
     "metaDescription": "阅读 Builderforce.ai {document} 当前发布的版本。"
   },
   "llmUsage": {
+    "providerStatus": "LLM 提供商状态",
+    "loading": "加载中…",
+    "loadingUsage": "正在加载用量…",
+    "usageUnavailable": "用量不可用：{error}",
+    "usageSummary": "用量汇总",
+    "totalRequests": "总请求数",
+    "promptTokens": "提示词令牌",
+    "completionTokens": "补全令牌",
+    "bySource": "按来源 · 最近 7 天",
+    "byProject": "按项目 · 最近 7 天",
+    "byCredential": "按集成 / API 密钥",
+    "byModel": "按模型",
+    "estTotal": "预计共 {total}",
+    "est": "预计 {cost}",
+    "reqCount": "{count} 次请求",
+    "tokCount": "{count} 令牌",
+    "modelsCount": "{count} 个模型",
+    "byoIntegration": "自带集成",
+    "apiKey": "API 密钥",
+    "kindCloud": "云端",
+    "kindOnPrem": "本地部署",
+    "kindWeb": "网页 / SDK",
+    "preferred": "首选",
+    "cooldownUntil": "冷却至 {time}",
+    "available": "可用",
+    "cooldown": "冷却中",
+    "asOf": "截至 {when}",
+    "modelsAvailable": "{count} 个模型可用",
     "byUser": "按用户 · 最近 7 天",
     "byTeam": "按团队 · 最近 7 天",
     "byRepo": "按仓库 · 最近 7 天",
@@ -2562,7 +2612,7 @@
     "costSourceBilled": "费用为模型供应商对这些请求实际收取的金额。",
     "costSourceEstimated": "费用根据目录中的每 token 价格估算，并非供应商实际收取的金额。",
     "costSourceMixed": "{total} 个已定价请求中有 {billed} 个显示供应商实际收取的金额；其余按目录中的每 token 价格估算。",
-    "costSourceUnpriced": "{count} 个请求没有可用价格，此处按 $0 计算，表示未知，而非免费。"
+    "costSourceUnpriced": "{count} 个请求没有可用价格，此处按零计算，表示未知，而非免费。"
   },
   "usageMeter": {
     "title": "用量",
@@ -2961,11 +3011,6 @@
         "used": "已用",
         "remaining": "剩余",
         "plan": "套餐",
-        "planName": {
-          "free": "免费版",
-          "pro": "专业版",
-          "teams": "团队版"
-        },
         "trendAria": "本月每日 AI 积分消耗",
         "noTrend": "本月暂无积分使用"
       }
@@ -11663,7 +11708,6 @@
     "continueToPayment": "继续付款",
     "planComparison": "套餐对比",
     "colFeature": "功能",
-    "priceFree": "$0",
     "priceProMonthly": "${price}/月",
     "priceTeamsMonthly": "${price}/席位/月",
     "teamsVolumeNote": "至少 {min} 个席位",
@@ -12632,7 +12676,7 @@
       "promptCompletion": "['{'\"prompt\":\"…\",\"completion\":\"…\"'}']",
       "promptFunctionAddCases": "['{'\"prompt\":\"function add\",\"cases\":[…]'}']",
       "recipientExampleComSupportsInput": "recipient@example.com — 支持 '{{'input'}}'",
-      "replacementSupports1": "替换内容（支持 $1）",
+      "replacementSupports1": "替换内容（支持编号反向引用）",
       "retrievalQueryQueryOp": "检索查询（query 操作）",
       "sharedSecretOrYourTwilioAuthToken": "共享密钥，或你的 Twilio 认证令牌",
       "supportsInput": "支持 '{{'input'}}'",
@@ -13464,11 +13508,11 @@
       },
       "hired-video-vs-linkedin-recruiter-2026-comparison": {
         "title": "Builderforce 对比 LinkedIn Recruiter：2026 年成本与能力拆解",
-        "description": "LinkedIn Recruiter Corporate 每个席位起价约 1,080 美元/月。Builderforce Pro 是按月收取的固定费率套餐，当前价格请见定价页面。下面看看 2026 年两者各能带来什么——以及各自的优势所在。"
+        "description": "LinkedIn Recruiter Corporate 按席位计费。Builderforce Pro 是按月收取的固定费率套餐，当前价格请见定价页面。下面看看 2026 年两者各能带来什么——以及各自的优势所在。"
       },
       "hired-video-vs-ziprecruiter-pricing-ai-video-screening": {
         "title": "Builderforce 对比 ZipRecruiter：定价、AI 匹配与视频筛选比较",
-        "description": "ZipRecruiter Standard 每个职位名额起价约 299 美元/月。Builderforce Pro 是按月收取的固定费率套餐，而不是按名额计价，当前价格请见定价页面。下面是工作流层面的对比。"
+        "description": "ZipRecruiter Standard 按职位名额计费。Builderforce Pro 是按月收取的固定费率套餐，而不是按名额计价，当前价格请见定价页面。下面是工作流层面的对比。"
       },
       "research-employers-with-reviews-and-salary-data": {
         "title": "如何使用雇主调研工具：10 分钟看懂评价与薪资数据",
@@ -14329,7 +14373,6 @@
     "openInBuilder": "在 Builder 中打开 →",
     "brainModality": "Brain — {modality}",
     "brainAs": "以 {name} 身份运行的 Brain",
-    "upgrade": "升级",
     "upgradeToPlan": "升级到 {plan}",
     "addCard": "添加银行卡",
     "signIn": "登录",
@@ -14338,7 +14381,6 @@
     "allowance": {
       "exhausted": "本周期的 AI 积分已用完（{used} / {limit}）。付费模型将暂停，直至 {resets} 续期；Auto 仍可继续使用。购买积分或升级套餐即可继续。",
       "nearLimit": "AI 积分已使用 {percent}%——距 {resets} 还剩 {remaining}。积分用完后 Auto 仍可继续使用。",
-      "upgrade": "升级",
       "connectAccount": "连接你自己的账户",
       "dismiss": "关闭"
     },
@@ -14603,8 +14645,7 @@
     "allowance": {
       "title": "此工作区已用完容器分钟额度。",
       "detail": "本月在 {plan} 方案下已使用 {used}/{limit} 容器分钟。超出部分将消耗 AI 积分，积分归零后云端运行会停止。购买积分或升级方案即可让智能体继续运行。",
-      "onPremNote": "本地部署与 VS Code 运行不受影响。",
-      "upgrade": "升级"
+      "onPremNote": "本地部署与 VS Code 运行不受影响。"
     }
   },
   "projectsContent": {
@@ -18701,7 +18742,7 @@
       "name": "连接名称",
       "apiKey": "OpenRouter API 密钥（可选）",
       "clearKey": "移除已保存的密钥并使用 Builderforce 托管计费",
-      "billing": "每次请求都经由 Builderforce 路由，并收取 0.01 美元平台费。使用自己的密钥时，OpenRouter 收取令牌费用；不提供密钥时，Builderforce 还会收取 OpenRouter 令牌成本。",
+      "billing": "每次请求都经由 Builderforce 路由，并按请求收取固定平台费。使用自己的密钥时，OpenRouter 收取令牌费用；不提供密钥时，Builderforce 还会收取 OpenRouter 令牌成本。",
       "orderTitle": "模型顺序",
       "orderHint": "智能体会先运行最上面的模型，失败后依次向下切换。“测试连接”测试的是最上面那个。",
       "removeModel": "从此连接中移除 {model}",
@@ -20793,7 +20834,7 @@
       },
       "replace": {
         "label": "替换",
-        "blurb": "查找并替换——支持字面量子字符串或正则表达式（支持 $1 反向引用）。"
+        "blurb": "查找并替换——支持字面量子字符串或正则表达式（支持编号反向引用）。"
       },
       "chunkText": {
         "label": "文本分块",
@@ -21782,16 +21823,10 @@
     "discardConfirm": "放弃“{title}”？其回复和风险登记将一并删除。"
   },
   "planBadge": {
-    "tier": {
-      "free": "免费版",
-      "pro": "专业版",
-      "teams": "团队版"
-    },
     "freeHint": "您使用的是免费套餐 — 对话运行在 BuilderForce 内置模型上。点击查看套餐并升级。",
     "paidHint": "您的工作区使用 {plan} 套餐。点击管理您的套餐。",
     "tokensLeft": "剩余 {count} 积分",
-    "noTokens": "积分已用完",
-    "upgrade": "升级"
+    "noTokens": "积分已用完"
   },
   "billing": {
     "cardOnFileTitle": "已绑定的银行卡",
@@ -21886,11 +21921,6 @@
     "colAmount": "金额",
     "colProvider": "通过",
     "colStatus": "状态",
-    "planName": {
-      "free": "免费版",
-      "pro": "专业版",
-      "teams": "团队版"
-    },
     "cycleLabel": "计费周期",
     "getPaidTab": "收款",
     "merchantTitle": "接受刷卡付款",
@@ -23685,7 +23715,7 @@
     "noticePlanLimitBoard": "已达到你的套餐可保存画布的上限。升级之前，此画布仅保留在此设备上。",
     "noticeConflictsHeld": "{count, plural, other {# 项编辑与来自其他标签页或设备的更改冲突。请在同步面板中查看。}}",
     "costToBuild": "构建成本",
-    "costUnderOneCent": "<$0.01",
+    "costUnderOneCent": "<{amount}",
     "costRunsAndTokens": "{requests} 次运行 · {tokens} 个 token",
     "scopeKind": "范围",
     "scopeId": "范围 ID",
@@ -27204,7 +27234,7 @@
           "launchWindow": "产品或服务于 2024 年 1 月 1 日之后发布",
           "oneProduct": "每家公司仅可提交一款产品或服务",
           "founderOwnership": "创始人仍持有股权",
-          "fundingCap": "累计融资低于 1000 万美元",
+          "fundingCap": "累计融资低于 {amount}",
           "registered": "在所属司法辖区依法注册并合规",
           "categoryFit": "符合官方参赛类别之一",
           "cohort": "目前属于本期路演批次或项目",
@@ -29347,6 +29377,8 @@
       "stepsExhaustedFiles": "目前已修改：{files}。",
       "stepsExhaustedUnchanged": "我在本轮用完了所有步骤来读取应用，在修改之前就停止了，所以还没有任何变化。说“继续”，我就会进行修改。",
       "buildNotAuthored": "我已搭好应用的起始工作区，但还没有编写应用本身，所以预览中仍是模板页面。说“继续”，我会把你要的应用做出来。",
+      "responseTruncatedRetry": "回复达到输出上限——改为分更小的步骤重试（第 {attempt} 次，共 {max} 次）",
+      "toolCallUnreadableRetry": "模型发送了无法解析的工具调用——正在重新请求（第 {attempt} 次，共 {max} 次）",
       "answeredWithoutChange": "我在这里作了回答，但没有在画布上放置任何内容。让我把它添加到画布，我就会为它创建对象。",
       "unverifiedCreationPlain": "我描述了一处画布改动，但并没有真正执行，因此什么都没有创建。告诉我要创建哪个对象，我就会把它建在画布上。",
       "unverifiedCreationTabular": "我描述了一处画布改动，但并没有真正执行，因此什么都没有创建。再让我做一次，我会查询这个画布上的数据集，并用真实数值来构建该产物。",
@@ -29480,6 +29512,7 @@
           "failed": "无法创建应用，请重试。",
           "kitTagline": "前端与后端，可直接在浏览器中运行。",
           "mobileKitTagline": "手机应用与 API，在浏览器的手机框架中预览。",
+          "agentsKitTagline": "无需前端的 AI 智能体团队，可在浏览器中直接启动。",
           "askBrain": "也可以直接问 Brain，例如“为我的面包店做一个营销网站”。"
         }
       },
@@ -30897,6 +30930,7 @@
     "blankCanvasTagline": "一块空白画板。说出你的需求，它便成形。",
     "startersLabel": "开始方式",
     "starterKitLabel": "应用入门套件",
+    "starterKitAgentsLabel": "AI 智能体团队",
     "runtimeObject": {
       "projectHealth": "{title} 健康度",
       "projectRoadmap": "{title} 路线图",
@@ -38582,7 +38616,7 @@
       "titleAccent": "就生成。",
       "lede": "输入你想要的游戏，Spawn 就在 Roblox Studio 里把它做出来。",
       "start": "开始免费一周",
-      "fine": "7 天免费 · 之后每月 1.99 美元 · 开始时无需银行卡"
+      "fine": "7 天免费 · 之后按月收费 · 开始时无需银行卡"
     },
     "play": {
       "pick": "试一试：点一个游戏 👇",
@@ -38665,7 +38699,7 @@
         }
       ],
       "parentsTitle": "给家长",
-      "parents": "致家长：会员和积分包都在本网站通过 Stripe 安全结账购买，每次充值都由您决定。应用内不会产生任何扣费，除了每月 1.99 美元、可随时取消的会员外，没有任何意外续费。"
+      "parents": "致家长：会员和积分包都在本网站通过 Stripe 安全结账购买，每次充值都由您决定。应用内不会产生任何扣费，除了可随时取消的月度会员外，没有任何意外续费。"
     },
     "pricing": {
       "title": "选择你的积分包",
@@ -39978,7 +40012,6 @@
     "resets": "重置时间",
     "limitsLifted": "已解除限制",
     "limitsLiftedHint": "你是超级管理员运营者，因此你的所有限制均已解除 — 套餐本身的限制仍适用于其成员。",
-    "usageEmpty": "此套餐没有用量计量项。",
     "meterOf": "{used} / {limit} {unit}",
     "upgrade": "升级",
     "managePlan": "管理套餐",
@@ -39986,12 +40019,6 @@
       "past_due": "已逾期",
       "canceled": "已取消",
       "trialing": "试用中",
-      "incomplete": "未完成"
-    },
-    "plans": {
-      "free": "免费版",
-      "pro": "专业版",
-      "teams": "团队版",
       "enterprise": "企业版"
     },
     "units": {

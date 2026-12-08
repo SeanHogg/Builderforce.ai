@@ -362,6 +362,8 @@ acceptance:
 evidence:
   - 2026-12-07 the versioned growth-workforce kit composes a manifest with five agents. The local Chromium launcher test starts the workforce, exercises approval gates for simulated actions, and recovers on reload with published WebContainers 2026.11.53.
   - Empty-workspace install retry, installer idempotency and the pre-activation grant review still need acceptance evidence.
+  - Reported before F1–F9 on 2026-12-08: the agent kits could not be found. `/help starter-kit` (brain-ui `ActionsPane`, used by both the `/` menu and the `/help` reply) shows only syntax and one example, never `args[].choices` or `flags[].choices`. The agent parts (`agents`, `growth-workforce`) are `--with` extras, not kits, and the web paths (`StarterKitPicker`, `canvas_create_build.kitId`) take no extras at all.
+  - Reported before F1–F9 on 2026-12-08: no model tool could create an agent team. The VSIX agent has no starter-kit or manifest-agents tool, and `runtime.workforce_*` only launch agents a manifest already declares. They are answered only in a web tab that holds the browser run, so the VSIX launcher page never answers them.
 blocker: null
 ```
 
@@ -383,7 +385,7 @@ acceptance:
   - Keyboard and reduced-motion modes provide equivalent status and navigation. The view avoids stale or cross-tenant agent events.
 evidence:
   - 2026-12-07 the local Chromium launcher test renders the isometric Agent World, displays the workforce state and approvals, and recovers the view on reload.
-  - The 3D renderer, equivalent keyboard and reduced-motion navigation, and event-scope acceptance remain open.
+  - December 8 assessment §7 records F5 and F9 implementation. The three-agent browser fixture, equivalent keyboard and reduced-motion navigation, and event-scope acceptance still need verification.
 blocker: null
 ```
 

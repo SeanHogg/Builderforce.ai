@@ -1,11 +1,6 @@
 # 📣 Reach — sell, be found, grow
 
-> **Domain PRD — open work only.** Consolidated 2026-11-17 from the per-PRD specs that used to live in
-> `docs/specs/NN-*.md`; every section was verified against the code that day. This file holds only
-> what is left to build. Finished sections are archived word for word in `DONE.md` ("✅ RESOLVED 2026-11-17 — PRD NN:
-> finished sections archived on consolidation"), with their § numbers kept, so a citation such as
-> `PRD 38 §4.3` resolves to the `## PRD 38` section here (open) or to DONE.md (shipped).
-> A gap in a PRD's numbering is a shipped section. Outstanding work is tracked in `ROADMAP.md` under **📣 Reach**.
+> Stage requirements and reference designs. [Strategy and implementation review](./README.md#implementation-review-december-8-2026) · [Engineering roadmap](../../ROADMAP.md) · [Completed sections](../../DONE.md).
 
 **Holds:** Billing and commerce, the company directory and marketplace, marketing and campaigns, SEO and the blog, distribution.
 
@@ -21,7 +16,7 @@
 
 ## PRD 30 — Prompt-driven marketing campaign (compose Growth, do not clone HubSpot)
 
-> Consolidated 2026-11-17 from `docs/specs/30-prd-guided-marketing-campaign.md`. Verified against code 2026-11-17: Partly built — C0 (journey prompt) shipped; C1–C4 open.
+> Consolidated 2026-11-17 from `docs/specs/30-prd-guided-marketing-campaign.md`. Track completion reviewed December 8: C0 (journey prompt) shipped, 1 of 5 tracks (20%). C1–C4 remain open. The prompt and executive use-case registry still expose the limits described below.
 > Finished sections are archived in DONE.md ("PRD 30: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 

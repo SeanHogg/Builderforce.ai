@@ -360,8 +360,8 @@ type TenantApiKeyRow = {
   createdByUserId?: string | null;
   /** The key creator's superadmin flag as cached with the key (can be stale). */
   creatorIsSuperadmin?: boolean;
-  /** Serialized scope list; absent = unrestricted. */
-  scopes?: string | null;
+  /** The `scopes_json` scope list; absent = unrestricted. */
+  scopesJson?: string[] | null;
   /** The device-flow app the key was issued to. */
   client?: string | null;
 };
@@ -386,7 +386,7 @@ function mockDb(opts: {
   usageRow?:  { used?: bigint | number | null; day?: number; month?: number };
   /** Rows for the local-egress host lookup, which chains `.orderBy().limit()`.
    *  Default `[]` — no runtime connected, so vendors call out directly. */
-  agentHostRows?: Array<{ id: number; connectedAt: Date | null; lastSeenAt: Date | null }>;
+  agentHostRows?: Array<{ id: number; connected: boolean; connectedAt: Date | null; lastSeenAt: Date | null }>;
 }) {
   // Drizzle-style chainable selects: each terminal `.limit(1)` resolves
   // with `[row]`. Two distinct lookups happen in the bfk_* path: the key
@@ -589,7 +589,7 @@ describe('requireTenantAccess (bfk_* path)', () => {
 
     it('refuses a scoped key, an origin-allowlisted key and a non-device key', async () => {
       const refused: Array<[string, TenantApiKeyRow]> = [
-        ['scoped', { ...keyRow, scopes: JSON.stringify(['recordings:write']) }],
+        ['scoped', { ...keyRow, scopesJson: ['recordings:write'] }],
         ['origin-allowlisted', { ...keyRow, allowedOrigins: JSON.stringify(['https://app.example.com']) }],
         ['non-device', { ...keyRow, client: null }],
       ];
@@ -894,7 +894,7 @@ describe('POST /provider-keys/:provider/test', () => {
     mocks.buildDatabase.mockReturnValue(mockDb({
       keyRow: { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
       tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
-      agentHostRows: [{ id: 7, connectedAt: new Date(), lastSeenAt: new Date() }],
+      agentHostRows: [{ id: 7, connected: true, connectedAt: new Date(), lastSeenAt: new Date() }],
     }));
     mocks.llmProxyForPlan.mockReturnValue({
       complete: vi.fn(async () => ({

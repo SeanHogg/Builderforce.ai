@@ -4,6 +4,7 @@
  * driver holds only the composition (PRD 35 §5 rule 4).
  */
 
+import type { RetryFacts } from "./runRetry.js";
 import type { ToolSchema } from "@builderforce/agent-tools";
 import type { ParsedToolCall } from "@builderforce/agent-loop";
 import type { EventSink, RunEvent, RunMessage, RunPolicy, RunPorts, RunState, RunTask } from "./contract.js";
@@ -88,7 +89,7 @@ export function applyCompaction(state: RunState, view: TurnView, result: { messa
  * whether it was cut off (read by the stall ladder and by the dispatch of its calls), and
  * whether a call in it was declined (said once, after the round).
  */
-export interface TurnFacts {
+export interface TurnFacts extends RetryFacts {
   model?: string;
   interruption?: TurnInterruption;
   /** A call with unusable arguments was declined this round. */

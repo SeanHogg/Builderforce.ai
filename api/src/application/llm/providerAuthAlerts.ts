@@ -34,6 +34,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  */
 
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
+import { createIsolateMemo } from '../../infrastructure/cache/isolateMemo';
 import { bumpRoutingInputsVersion } from './routingInputsVersion';
 import { and, desc, eq, gte } from 'drizzle-orm';
 import { buildTransactionalDatabase } from '../../infrastructure/database/connection';
@@ -302,7 +303,7 @@ function alertKey(tenantId: number, subject: AuthAlertSubject): string {
 
 /** Per-isolate fallback for environments without `AUTH_CACHE_KV` (unit tests, local
  *  dev). Values carry their own expiry because a Map has no TTL. */
-const memoryAlerts = new Map<string, { alert: AuthAlert; until: number }>();
+const memoryAlerts = createIsolateMemo<AuthAlert>();
 
 /** Either flavour of stored alert. */
 type AuthAlert = ProviderAuthAlert | ConnectionAuthAlert;
@@ -361,7 +362,7 @@ async function recordAuthAlert(
   alert: AuthAlert,
 ): Promise<void> {
   const key = alertKey(tenantId, subject);
-  memoryAlerts.set(key, { alert, until: alert.at + ALERT_TTL_SECONDS * 1000 });
+  memoryAlerts.set(key, alert, alert.at + ALERT_TTL_SECONDS * 1000);
   // WRITE first, then drop the read-through entry and bump the routing token: a reader
   // that misses in between reloads the stored alert, never a "healthy" it would then
   // cache under the fresh token. The invalidation makes the settings page reflect a fresh
@@ -503,8 +504,7 @@ async function loadAuthAlert<T extends AuthAlert>(
         }
       }
       const local = memoryAlerts.get(key);
-      if (local && Date.now() < local.until) return isValid(local.alert) ? local.alert : null;
-      if (local) memoryAlerts.delete(key);
+      if (local) return isValid(local) ? local : null;
       return (await recover?.()) ?? null;
     },
     { kvTtlSeconds: ALERT_READ_TTL_SECONDS },

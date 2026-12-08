@@ -19,7 +19,7 @@ import type { ServedRead } from './hostRunContext';
 import type { BrainRunOpening } from './openingSections';
 import type { PackageDirProbe } from '../handOffParallelism';
 import type { PrefetchPort } from '@builderforce/prefetch';
-import type { ModelPreflightResult, RunRef, RunWorkPort } from '@builderforce/agent-run';
+import type { DeliveryTurn, LadderRung, ModelPreflightResult, RunRef, RunWorkPort } from '@builderforce/agent-run';
 import type { CheckRecord, EvidencePolicy, OutgoingFile, ReviewVerdict, ShipPolicy } from '@builderforce/run-guards';
 
 /** The verifier port every deterministic run gate reads (PRD 45 §4.4). */
@@ -444,6 +444,17 @@ export interface BrainRunRequest {
    */
   entryPoint: RunEntryPoint;
   /**
+   * Extra delivery rungs the SURFACE owes (PRD 51): appended to `brainDeliveryLedger`'s own after the shared stop-hook and gates, walked by the
+   * same stall ladder. The canvas's build / mutation / executive / shortfall rungs ride here as DATA (`canvasDeliveryRungs.ts`); a host that
+   * sets none walks exactly the shared rungs. `sticky` ids are offered once per turn, whichever model answers.
+   */
+  deliveryRungs?: BrainDeliveryRungs;
+  /**
+   * Called ONCE after the shared settle with how the run ended (`run/afterSettle.ts`), whether it answered, was stopped or failed. The canvas
+   * stages or applies the turn's board changes here. A throw is traced and swallowed: the port can never change the run's own outcome.
+   */
+  afterSettle?: (settled: BrainRunSettled) => void | Promise<void>;
+  /**
    * Told once, at run end, how the run ended and under which run id its calls were
    * recorded (`runEndOutcome.ts`) — the host stores it beside its usage ledger for the
    * pipeline route report. Also told, on the chat's NEXT request, whether a PreFetch
@@ -451,6 +462,25 @@ export interface BrainRunRequest {
    * Omit and nothing is reported. Best-effort.
    */
   recordRunOutcome?: (end: RunOutcomeReport) => Promise<unknown> | void;
+}
+
+/** The rungs a surface adds to the shared delivery ladder, as data. */
+export interface BrainDeliveryRungs {
+  /** The surface's rungs for this would-be final turn (pure over the turn's facts). */
+  rungs(turn: DeliveryTurn): readonly LadderRung[];
+  /** Rung ids offered once per turn, whichever model answers. */
+  sticky?: readonly string[];
+}
+
+/** How a run ended, as the `afterSettle` port reads it. */
+export interface BrainRunSettled {
+  kind: 'finished' | 'paused' | 'yielded' | 'failed' | 'stopped';
+  /** The settled answer (`finished`), or the question a paused run stopped on. Empty otherwise. */
+  answer: string;
+  /** The person pressed Stop. */
+  aborted: boolean;
+  /** What the shared settle threw, when it threw. */
+  error?: unknown;
 }
 
 /** One report about a run's end (`outcome`) or its PreFetch decision (`gateAccepted`). */

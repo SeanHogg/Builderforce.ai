@@ -37,6 +37,16 @@ import { recordContextContribution } from '../trust/trustService';
 import { type Db } from '../../infrastructure/database/connection';
 import { boards, tasks } from '../../infrastructure/database/schema';
 import { ensureTaskPrd, loadWorkspaceContext } from './cloudAgent/prd';
+import {
+  PLATFORM_TOOLS_DIRECTIVE,
+  fileCountLabel,
+  followUpDirectiveBody,
+  incidentDirectiveBody,
+  priorChangesBlockBody,
+  remediationDirectiveBody,
+  reviewDirectiveBody,
+  workspaceBlockBody,
+} from './cloudPrepareDirectives';
 
 /**
  * Prep shared by both cloud surfaces (the durable `CloudRunnerDO` and the Cloudflare
@@ -190,23 +200,10 @@ export async function prepareCloudRun(
   // record the judgement. See parseRoleInstruction for the measured impact.
   const roleInstruction = parseRoleInstruction(payload);
 
-  // Show the agent the repo it's about to edit BEFORE it spends an LLM call, so a
-  // wrong/empty binding is caught up-front instead of after a conceptual non-answer
-  // (the exec #54 failure: the agent never saw that only `agent-runtime` was bound).
-  const workspaceBlock = workspace.repo
-    ? `## Repository / workspace\n\n`
-      + `Your changes run against **${repoLabel}** (base \`${workspace.repo.base}\`), which currently contains ${workspace.fileCount}${workspace.truncated ? '+' : ''} file(s). Top-level entries:\n\n`
-      + (workspace.topLevel.length ? workspace.topLevel.map((p) => `- \`${p}\``).join('\n') : '_(empty repository)_')
-      + `\n\nIf these files are clearly UNRELATED to what the task asks for (e.g. the task is about a website but this repo holds none of its code), do NOT invent a conceptual answer or edit unrelated files — say so plainly in your summary, name the bound repository (${repoLabel}), and state that the correct repo must be bound. Explore with list_files / search_code before concluding.`
-    : `## Repository / workspace\n\n`
-      + `⚠ No repository is bound to this task${workspace.reason ? ` (${workspace.reason})` : ''}, so there are no files to edit. Return the complete deliverable in your final summary and state that a repository must be bound before code can ship.`;
-
-  const priorChangesBlock = priorChanges.length
-    ? `## Files already on this branch from prior passes\n\n`
-      + `A previous run already committed these files to this task's branch. They are part of the OPEN pull request. `
-      + `Reconcile against this list: update what's still needed, and **delete any that are dead code** — stubs, placeholders, unreferenced files, or anything that should not ship in this PR — with the delete_file tool. Do not leave orphaned files just because a prior pass created them.\n\n`
-      + priorChanges.map((c) => `- \`${c.path}\` (${c.status})`).join('\n')
-    : null;
+  // The repo the agent is about to edit is shown BEFORE it spends an LLM call, so a wrong/empty
+  // binding is caught up-front (the prompt text lives in cloudPrepareDirectives).
+  const workspaceBlock = workspaceBlockBody(workspace, repoLabel);
+  const priorChangesBlock = priorChangesBlockBody(priorChanges);
 
   // ── The run's context, as BLOCKS ────────────────────────────────────────────
   //
@@ -230,34 +227,22 @@ export async function prepareCloudRun(
     {
       kind: 'directive', subject: `review:${executionId}`, channel: 'user', order: RUN_CONTEXT_ORDER.review,
       trustTier: 'tenant', pinned: true,
-      body: isReviewRun
-        ? `## Acceptance review (do NOT edit code)\n\nThis is a VALIDATOR REVIEW of already-Done work — verify the ticket was genuinely completed against its PRD/requirements and the repository. Read the branch/PR and the relevant code with search_code / read_file, judge whether the deliverable is complete and correct, then call the \`builtin_reviews_record\` tool with your verdict ('complete' or 'gaps'), a short assessment, and any concrete gaps (each becomes a GAP ticket).\n\n**Anchor every gap you can to the code.** When a gap is about a specific line you read, pass \`path\` (repo-relative, exactly as it appears in the change) and \`line\` on that gap — it is then posted as an inline comment on the pull request, on that line, where a human reviewer will actually see it. Only anchor to files this change actually touched. Leave \`path\`/\`line\` unset for gaps about work that is MISSING (no tests, an unimplemented requirement) — those have nowhere to point and go in the review summary, which is equally visible. Do NOT invent a location to satisfy the field.\n\nDo NOT write_file / delete_file or change the ticket's status — you are reviewing, not implementing.`
-        : '',
+      body: isReviewRun ? reviewDirectiveBody() : '',
     },
     {
       kind: 'directive', subject: `incident:${executionId}`, channel: 'user', order: RUN_CONTEXT_ORDER.incident,
       trustTier: 'tenant', pinned: true,
-      body: isIncidentRun
-        ? `## Incident triage (do NOT edit code)\n\nYou are the INCIDENT MANAGER working an OPEN incident${incidentRunId ? ` (incident \`${incidentRunId}\`)` : ''} — help-desk triage and response, NOT a code change. Steps:\n1. Read the incident with \`builtin_incidents_get\`; read the source ticket in the task description.\n2. **Search the knowledge base FIRST** with \`builtin_docs_search\` for prior similar incidents, RCAs, or known-errors — if this has happened before, reuse the documented workaround/resolution instead of starting from scratch.\n3. Work out WHICH SYSTEM the issue pertains to and record it with \`builtin_incidents_classify\`.\n4. Set an accurate severity with \`builtin_incidents_update\` (sev1 = full outage / broad impact … sev4 = minor).\n5. Page whoever is on call with \`builtin_oncall_page\` (check \`builtin_oncall_list\` first). Escalation to later tiers happens automatically on a timer until someone acknowledges.\n6. Post what you find and do to the war-room feed with \`builtin_incidents_add_note\`.\n7. When the incident is resolved, set its status to resolved with \`builtin_incidents_update\`, then **publish a post-mortem** with \`builtin_incidents_postmortem\` (root cause, contributing factors, resolution, what went well/wrong, and concrete action items) — it becomes a searchable Knowledge RCA, files the action items as remediation tasks, and teaches the workforce not to repeat the cause.\nDo NOT write_file / delete_file — you are triaging, not implementing.`
-        : '',
+      body: isIncidentRun ? incidentDirectiveBody(incidentRunId) : '',
     },
     {
       kind: 'directive', subject: `remediation:${executionId}`, channel: 'user', order: RUN_CONTEXT_ORDER.remediation,
       trustTier: 'tenant', pinned: true,
-      body: remediation
-        ? `## Build failure to fix (attempt ${remediation.attempt}/${remediation.maxAttempts})\n\n${
-            remediation.phase === 'pre_merge'
-              ? 'The CI build on this task’s pull-request branch FAILED — it must be green before the PR can merge. Fix the cause below — do not re-do unrelated work.'
-              : 'A previous change for this task was merged but the build then FAILED. Fix the cause below — do not re-do unrelated work.'
-          }\n\n${remediation.buildError}${remediation.runUrl ? `\n\nCI run: ${remediation.runUrl}` : ''}`
-        : '',
+      body: remediation ? remediationDirectiveBody(remediation) : '',
     },
     {
       kind: 'directive', subject: `follow-up:${executionId}`, channel: 'user', order: RUN_CONTEXT_ORDER.followUp,
       trustTier: 'tenant', pinned: true,
-      body: followUp
-        ? `## Follow-up directive (act on this first)\n\nThe user reviewed the previous run${followUp.priorExecutionId != null ? ` (execution #${followUp.priorExecutionId})` : ''} and sent this new direction. Treat it as the primary goal for THIS run, building on the work already committed to the task's branch (see the prior-files list below) rather than starting over:\n\n${followUp.directive}`
-        : '',
+      body: followUp ? followUpDirectiveBody(followUp) : '',
     },
     {
       kind: 'workspace', subject: `workspace:${taskRow.id}`, channel: 'user', order: RUN_CONTEXT_ORDER.workspace,
@@ -293,12 +278,7 @@ export async function prepareCloudRun(
       // project as it works instead of silently dropping out-of-scope findings.
       kind: 'tooling', subject: 'platform-tools', channel: 'system',
       order: RUN_CONTEXT_ORDER.platformTooling, trustTier: 'operator', pinned: true,
-      body: 'You ALSO have PLATFORM tools (prefixed `builtin_`) to manage the project as you work — they act on the SAME project boards the humans use, not the repo. '
-        + 'Use `builtin_tasks_list` / `builtin_tasks_get` to see what is already tracked; '
-        + '`builtin_tasks_create` to file a NEW task for any gap, bug, or follow-up work you find that is OUT OF SCOPE for THIS task — do NOT silently drop it, capture it as a task so it is not lost; '
-        + '`builtin_tasks_update` to reflect progress; and `builtin_objectives_update` / `builtin_key_results_update` to update the OKR/objective progress your work advances. '
-        + "They default to THIS run's project; pass an explicit projectId only to target another. "
-        + 'When you finish, base any "what remains" statement on real state — the tasks you actually created plus `builtin_tasks_list` — never a guess.',
+      body: PLATFORM_TOOLS_DIRECTIVE,
     },
     {
       kind: 'capabilities', subject: `capabilities:${executionId}`, channel: 'system',
@@ -364,7 +344,7 @@ export async function prepareCloudRun(
       priorFiles: priorChanges.length,
     },
     result: `${summarizeBlocks(runContext.envelope.blocks)}`
-      + ` · ${repoLabel ? `workspace ${repoLabel} (${workspace.fileCount}${workspace.truncated ? '+' : ''} file(s))` : `no repo bound${workspace.reason ? ` (${workspace.reason})` : ''}`}`
+      + ` · ${repoLabel ? `workspace ${repoLabel} (${fileCountLabel(workspace)} file(s))` : `no repo bound${workspace.reason ? ` (${workspace.reason})` : ''}`}`
       + ` · ${priorChanges.length ? `${priorChanges.length} prior file(s) on branch` : 'clean branch'}`,
     durationMs: Date.now() - tPrep0,
   });

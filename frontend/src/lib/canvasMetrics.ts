@@ -26,6 +26,7 @@ import {
   type TabularTimeGrain,
 } from './canvasTabularData';
 import { slugify } from '@builderforce/creation-canvas-contract';
+import { numberFormatFor } from '@/i18n/format';
 import { evaluateFormula, expressionReferences, isFormulaError, parseExpression, type FormulaError } from './canvasFormula';
 
 export const METRIC_FORMATS = ['number', 'currency', 'percent', 'duration'] as const;
@@ -251,9 +252,9 @@ export function formatMetricValue(value: number, definition: Pick<MetricDefiniti
   }
   try {
     if (format === 'currency' && definition.unit) {
-      return new Intl.NumberFormat(locale, { style: 'currency', currency: definition.unit.toUpperCase(), maximumFractionDigits: decimals }).format(value);
+      return numberFormatFor(locale, { style: 'currency', currency: definition.unit.toUpperCase(), maximumFractionDigits: decimals }).format(value);
     }
-    const formatted = new Intl.NumberFormat(locale, {
+    const formatted = numberFormatFor(locale, {
       ...(format === 'percent' ? { style: 'percent' as const, maximumFractionDigits: decimals } : { maximumFractionDigits: decimals }),
     }).format(format === 'percent' ? value / 100 : value);
     return definition.unit && format !== 'percent' ? `${formatted} ${definition.unit}` : formatted;

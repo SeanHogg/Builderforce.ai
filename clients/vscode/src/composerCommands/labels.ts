@@ -309,5 +309,7 @@ export function composerCommandWebviewLabels(): Record<string, string> {
     "app.actionsEmpty": t("No commands are available here"),
     "app.commandUnavailable": t("Unavailable"),
     "app.noSuchCommand": t("No such command: /{name}"),
+    "app.commandValues": t("{name} values:"),
+    "app.commandOpenValue": t("or a path"),
   };
 }

@@ -18,6 +18,7 @@ import {
   type ImageVendorModelEntry,
   type ImageVendorModule,
 } from './types';
+import { catalogById } from '../catalogIndex';
 
 const ENDPOINT = 'https://api.together.xyz/v1/images/generations';
 
@@ -30,7 +31,7 @@ const CATALOG: ReadonlyArray<ImageVendorModelEntry> = [
   { id: 'black-forest-labs/FLUX.1-schnell-Free', tier: 'FREE', label: 'Flux Schnell (Together · Free)', brand: 'Black Forest Labs' },
 ];
 
-const CATALOG_BY_ID = new Map(CATALOG.map((m) => [m.id, m]));
+const CATALOG_BY_ID = catalogById(CATALOG);
 
 function tierForTogetherModel(modelId: string): ImageModelTier {
   return CATALOG_BY_ID.get(modelId)?.tier ?? 'FREE';

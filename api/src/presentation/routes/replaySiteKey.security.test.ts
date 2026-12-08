@@ -72,7 +72,7 @@ describe('the key → member-session exchange', () => {
   it('refuses a key scoped to replay:ingest — no tenant JWT is minted', async () => {
     const router = authApp({
       id: 'k1', tenantId: 7, revokedAt: null, createdByUserId: 'u-site-owner',
-      client: 'replay', scopes: JSON.stringify(['replay:ingest']),
+      client: 'replay', scopesJson: ['replay:ingest'],
     });
     const res = await router.request('/tenant-api-key-token', {
       method: 'POST',

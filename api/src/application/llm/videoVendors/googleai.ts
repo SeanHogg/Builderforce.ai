@@ -19,6 +19,7 @@ import {
   type VideoStepResult,
   type VideoVendorModule,
 } from './types';
+import { catalogById } from '../catalogIndex';
 import { fetchWithVendorTimeout } from '../vendors/types';
 import { bytesToBase64 } from '../../../domain/shared/bytes';
 import type { ModelTier } from '@builderforce/model-catalog';
@@ -29,7 +30,7 @@ const CATALOG: ReadonlyArray<VideoModelEntry> = [
   { id: 'veo-3.1-fast-generate-preview', tier: 'PREMIUM', label: 'Veo 3.1 Fast (Google)', brand: 'Google', durations: [4, 6, 8] },
 ];
 
-const CATALOG_BY_ID = new Map(CATALOG.map((m) => [m.id, m]));
+const CATALOG_BY_ID = catalogById(CATALOG);
 
 /** How long to wait between operation polls. Veo clips take ~1–3 minutes. */
 const POLL_INTERVAL_MS = 15_000;

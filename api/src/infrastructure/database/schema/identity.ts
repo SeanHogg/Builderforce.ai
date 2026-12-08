@@ -276,10 +276,11 @@ export const tenantApiKeys = pgTable('tenant_api_keys', {
   allowedOrigins:   jsonb('allowed_origins').$type<string[]>(),
   /** JSON array of endpoint scopes (e.g. ["ingest:feedback"]). NULL / empty =
    *  unrestricted full-tenant key (legacy LLM-gateway keys); non-empty = the key
-   *  is limited to exactly these scopes. See migration 0070. */
-  scopes:           text('scopes'),
-  /** jsonb twin of `scopes` (migration 1399, expand step): readers prefer it, writers write both. */
+   *  is limited to exactly these scopes. See migrations 0070 (added as text), 1399 (jsonb);
+   *  the text column is dropped by the held zero-cost contract migration (push 2). */
   scopesJson:       jsonb('scopes_json'),
+  /** @deprecated No code reads or writes it; dropped by the held zero-cost contract migration (HOST-G043, push 2). */
+  scopes:           text('scopes'),
   lastUsedAt:       timestamp('last_used_at', { withTimezone: true }),
   revokedAt:        timestamp('revoked_at', { withTimezone: true }),
   /** The device-flow app the key was minted for (`DEVICE_CLIENTS`: vscode, synapse,
@@ -417,6 +418,12 @@ export const tenants = pgTable('tenants', {
    * by the `plan-change-notice` operation from the subscription's `current_period_end`.
    */
   limitsEffectiveFrom: timestamp('limits_effective_from', { withTimezone: true }),
+  /** @deprecated No code reads or writes it; dropped by the held zero-cost contract migration (HOST-G043, push 2). */
+  paidOverflowDailyCap:   integer('paid_overflow_daily_cap'),
+  /** @deprecated No code reads or writes it; dropped by the held zero-cost contract migration (HOST-G043, push 2). */
+  premiumDailyCap:        integer('premium_daily_cap'),
+  /** @deprecated No code reads or writes it; dropped by the held zero-cost contract migration (HOST-G043, push 2). */
+  imageCreditsDailyLimit: integer('image_credits_daily_limit'),
   /** When the owners were mailed the plan-change notice (migration 1389); one notice per tenant. */
   planChangeNotifiedAt: timestamp('plan_change_notified_at', { withTimezone: true }),
   /** When the subscription item was moved to the new price (migration 1389); the migration runs once per tenant. */
@@ -438,17 +445,6 @@ export const tenants = pgTable('tenants', {
    * accent set. NULL keeps that default; a stored palette replaces it.
    */
   brandPalette:           jsonb('brand_palette'),
-  /** RETIRED: the per-tenant daily paid-overflow $ cap (migration 0130). The gateway no longer
-   *  reads it — paid overflow is decided by the AI-credit policy (`application/credits`). The
-   *  column stays until a contract migration drops it (expand/contract). */
-  paidOverflowDailyCap:   integer('paid_overflow_daily_cap'),
-  /** RETIRED: the per-tenant daily premium $ cap (migration 0952). The gateway no longer
-   *  reads it — a paid pin is bounded by the AI-credit wallet. Same contract-migration note. */
-  premiumDailyCap:        integer('premium_daily_cap'),
-  /** RETIRED: the per-tenant daily image-credit override (migration 0131). Nothing reads
-   *  or writes it any more (media is priced in AI credits); the column is dropped by
-   *  the contract push. */
-  imageCreditsDailyLimit: integer('image_credits_daily_limit'),
   /** Team-wide DEFAULT per-seat monthly AI spend cap in millicents (1/100000 USD)
    *  — migration 0359. Owner-configured (Teams plan). NULL → no default (seats
    *  uncapped unless individually set); >= 0 → applied to every seat with no

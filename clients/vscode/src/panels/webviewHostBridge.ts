@@ -9,6 +9,7 @@ import { assertPlatformSocketAllowed, platformPolicyFrame, platformSocketUrl } f
 import { isInferenceMode } from "@builderforce/local-first";
 import { setInferenceMode } from "../models/inferenceModeSetting";
 import { DOWNLOAD_LOCAL_MODEL_COMMAND } from "../models/noLocalModelPrompt";
+import { USE_WORKSPACE_COMMAND } from "../bfApi/workspaceParkInit";
 import { callLocalPersistence } from "../localFirst/localPersistenceDispatch";
 import { createLocalWorkRepository } from "../localWork/localWorkRepository";
 import { handleChatRailRequest } from "../chatRail/chatRailHost";
@@ -296,6 +297,14 @@ export async function handleSharedHostMessage(
     case "signin":
       void vscode.commands.executeCommand("builderforce.signIn");
       return true;
+    // The parked-workspace notice's "Use workspace #N": the extension's own switch, for a workspace id.
+    case "workspace.use": {
+      const tenantId = (msg as WebviewInbound & { tenantId?: unknown }).tenantId;
+      if (typeof tenantId === "number" && Number.isSafeInteger(tenantId) && tenantId > 0) {
+        void vscode.commands.executeCommand(USE_WORKSPACE_COMMAND, tenantId);
+      }
+      return true;
+    }
     // The `/` menu's mode control and the first-run question: applied at once (the turn
     // the question held runs in it), persisted, and re-pushed to every panel via `init`.
     case "setInferenceMode": {

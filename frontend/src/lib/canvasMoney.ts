@@ -41,6 +41,7 @@
  */
 
 import { millicentsToCents } from '@builderforce/spend-contract';
+import { numberFormatFor } from '@/i18n/format';
 
 /**
  * ISO-4217 codes we accept, plus the symbols that map onto them.
@@ -372,7 +373,7 @@ export function formatMoney(
 
   const formatted = (() => {
     try {
-      return new Intl.NumberFormat(locale, {
+      return numberFormatFor(locale, {
         ...(value.currency ? { style: 'currency' as const, currency: value.currency } : {}),
         ...(compact && Math.abs(value.amount) >= 10_000
           ? { notation: 'compact' as const, maximumFractionDigits: 1 }
@@ -402,7 +403,7 @@ export function formatMoney(
  *
  * So both shapes exist on purpose — and until now the CENTS shape had no home, which is
  * exactly what the DRY rule predicts: twenty-plus surfaces each wrote their own
- * `new Intl.NumberFormat(locale, {style:'currency'}).format(cents / 100)` or, worse,
+ * `a hand-built currency formatter` or, worse,
  * `` `${cur} ${(cents/100).toFixed(2)}` ``. They had already drifted — some show cents,
  * some round to whole units, some prefix a bare currency CODE where every other surface
  * renders a symbol — so the same $1,250.00 read three different ways depending on which
@@ -419,7 +420,7 @@ export function formatCents(
   if (cents == null || !Number.isFinite(cents)) return '—';
   const { currency = 'USD', locale, maximumFractionDigits } = options;
   try {
-    return new Intl.NumberFormat(locale, {
+    return numberFormatFor(locale, {
       style: 'currency',
       currency,
       ...(maximumFractionDigits == null ? {} : { maximumFractionDigits }),
@@ -499,5 +500,5 @@ export function percentBalance(rows: unknown, column: string, tolerance = 0.5): 
  */
 export function formatCredits(credits: number | null | undefined, options: { locale?: string } = {}): string {
   if (credits == null || !Number.isFinite(credits)) return '—';
-  return new Intl.NumberFormat(options.locale, { maximumFractionDigits: 0 }).format(Math.round(credits));
+  return numberFormatFor(options.locale, { maximumFractionDigits: 0 }).format(Math.round(credits));
 }

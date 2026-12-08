@@ -16,7 +16,7 @@ import { usePricingContract } from '@/lib/usePricingContract';
  */
 export default function CompetitorCompareJsonLd({ seo }: { seo: CompetitorSeo }) {
   const t = useTranslations();
-  const tierT = useTranslations('planBadge.tier');
+  const tierT = useTranslations('common.plan');
   const { contract } = usePricingContract();
   const pricing = contract
     ? offerInputFromContract(contract, (tier) => tierT(tier), () => '/pricing')

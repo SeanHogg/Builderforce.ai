@@ -37,7 +37,10 @@ export function projectSlug(name: string): string {
  * Always without an opener: the preview is AI-written code on the preview origin,
  * and `window.opener` would let it navigate the builder's own tab. Nothing needs
  * the opener either: the tab is answered by the preview origin's service worker
- * through the relay this tab already holds (same site, so the same registration).
+ * through the relay this tab holds (same site, so the same registration). THIS tab must stay
+ * open: it is what serves the preview. Opening the new tab backgrounds it and the browser may
+ * have stopped the worker, so on a navigation the worker asks this tab to reconnect and waits
+ * (up to 15 s) for it; past that the new tab shows a "not running" page with a Retry.
  */
 export function openPreviewInTab(url: string): void {
   window.open(url, '_blank', 'noopener,noreferrer');

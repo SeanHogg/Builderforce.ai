@@ -1,3 +1,4 @@
+import { formatCompact } from '@/i18n/format';
 import { stripReplayMomentTrailer } from '@builderforce/interaction-contract';
 import { MathAwareText } from '@/components/academic/MathAwareText';
 import type { CreationNodeData } from '../types';
@@ -28,10 +29,7 @@ export function textValue(value: unknown, fallback = ''): string {
 
 /** Compact engagement numbers: 12400 reads as 12.4k on a 460px tile. */
 export function compactCount(value: unknown): string {
-  const n = Number(value) || 0;
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}m`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-  return String(n);
+  return formatCompact(Number(value) || 0);
 }
 
 export function scoreTone(score: unknown): 'good' | 'watch' | 'risk' | 'empty' {

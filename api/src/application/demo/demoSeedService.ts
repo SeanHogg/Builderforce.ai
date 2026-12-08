@@ -266,6 +266,16 @@ async function wipeTenantContent(env: Env, db: Db, tenantId: number, keepProject
   if (ids.length > 0) await db.delete(tasks).where(scopedToTenant(tasks, tenantId, inArray(tasks.projectId, ids)));
 }
 
+/** A tenant's project ids by key, for the given keys, in ONE statement (none when empty). */
+export async function existingProjectIdsByKey(db: Db, tenantId: number, keys: readonly string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (keys.length === 0) return out;
+  const rows = await db.select({ id: projects.id, key: projects.key }).from(projects)
+    .where(and(eq(projects.tenantId, tenantId), inArray(projects.key, [...keys])));
+  for (const row of rows) if (!out.has(row.key)) out.set(row.key, row.id);
+  return out;
+}
+
 async function seedPersona(env: Env, db: Db, bp: DemoBlueprint): Promise<DemoPersonaSeedResult> {
   const user = await ensureDemoUser(db, bp);
   const tenant = await ensureDemoTenant(env, db, bp, user.id);
@@ -275,13 +285,14 @@ async function seedPersona(env: Env, db: Db, bp: DemoBlueprint): Promise<DemoPer
 
   const now = Date.now();
   const projectIds = new Map<string, number>();
+  // One read for every blueprint project (was one per project): the survivors of the wipe, by key.
+  const existingByKey = await existingProjectIdsByKey(db, tenantId, bp.projects.map((p) => p.key));
   for (const p of bp.projects) {
-    const [existing] = await db.select({ id: projects.id }).from(projects)
-      .where(and(eq(projects.tenantId, tenantId), eq(projects.key, p.key))).limit(1);
-    if (existing) {
+    const existingId = existingByKey.get(p.key);
+    if (existingId !== undefined) {
       await db.update(projects).set({ name: p.name, description: p.description, updatedAt: new Date() })
-        .where(eq(projects.id, existing.id));
-      projectIds.set(p.key, existing.id);
+        .where(eq(projects.id, existingId));
+      projectIds.set(p.key, existingId);
     } else {
       const [row] = await db.insert(projects).values({
         tenantId,

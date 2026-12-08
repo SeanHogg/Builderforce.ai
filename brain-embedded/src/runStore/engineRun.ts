@@ -20,7 +20,8 @@
 import type { BrainTraceEvent } from '../brainTriage';
 import { chatErrorAction } from '../chatError';
 import type { BrainMessage } from '../types';
-import { emit, emitStreaming, getCell, pushTrace, recordAppended, recordRunFailure } from './runCells';
+import type { BrainRunActivity } from '../runActivity';
+import { emit, emitStreaming, getCell, pushTrace, recordAppended, recordRunFailure, setActivity } from './runCells';
 import { beginRun } from './beginRun';
 import { requestRunConfirm } from './runControl';
 import type { RunKey } from './runTypes';
@@ -42,6 +43,12 @@ export interface RunEngineControl {
    * was streamed in. A chat-keyed engine (a local ACP agent answering in a Brain chat) persists through its own port.
    */
   append(message: BrainMessage): void;
+  /**
+   * Publish what the run is doing RIGHT NOW (`thinking`, a tool, between turns) — the same live
+   * activity a chat run publishes. `beginRun` opens it as `starting`; an engine that never calls this
+   * leaves the surface reading "Starting…" for the whole run. `null` clears it. Ignored after Stop.
+   */
+  activity(next: BrainRunActivity | null): void;
 }
 
 /** A run's body. Resolve when the turn is settled; throw to surface an error. */
@@ -78,6 +85,7 @@ export async function startEngineRun(key: RunKey, engine: BrainRunEngine): Promi
       recordAppended(c, message);
       emit(c);
     },
+    activity: (next) => { if (!signal.aborted) setActivity(c, next); },
   };
   try {
     await engine(control);

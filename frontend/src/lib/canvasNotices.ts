@@ -44,6 +44,11 @@ export interface CanvasNotices {
    *  app, after every recovery was spent. Distinct from `addedToCanvas`: the board holds a
    *  template, not what was asked for, and the preview proves it. */
   buildNotAuthored: string;
+  /** A response hit the output limit and the turn is asking again in smaller steps — a
+   *  RECOVERY the run narrates, not a failure. `attempt` of `max` re-statements. */
+  responseTruncatedRetry(attempt: number, max: number): string;
+  /** The model's tool call could not be parsed and the turn is asking again — a recovery too. */
+  toolCallUnreadableRetry(attempt: number, max: number): string;
   /** The model provider failed under the request — went silent, or broke mid-answer
    *  (overloaded, errored) — and no other model could take over, so the turn was
    *  abandoned. Distinct from `noAnswer`: nothing is wrong with what was asked, and
@@ -84,6 +89,8 @@ export function canvasNoticesFrom(t: CanvasNoticeTranslator): CanvasNotices {
       : t('stepsExhausted')),
     stepsExhaustedUnchanged: t('stepsExhaustedUnchanged'),
     buildNotAuthored: t('buildNotAuthored'),
+    responseTruncatedRetry: (attempt, max) => t('responseTruncatedRetry', { attempt, max }),
+    toolCallUnreadableRetry: (attempt, max) => t('toolCallUnreadableRetry', { attempt, max }),
     providerFailed: t('providerFailed'),
     stoppedPartway: t('stoppedPartway'),
     toolError: (detail) => t('toolError', { detail }),

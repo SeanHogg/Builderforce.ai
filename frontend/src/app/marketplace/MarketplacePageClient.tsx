@@ -7,6 +7,7 @@ import { useMarketplacePublisherToken } from '@/lib/marketplace/useMarketplacePu
 import Link from 'next/link';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useFormat } from '@/i18n/useFormat';
 import { useConfirm } from '@/components/ConfirmProvider';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -164,6 +165,7 @@ export default function MarketplacePageClient() {
   const { addItem, hasItem } = useCart();
   const tenantId = tenant?.id ?? '';
   const tm = useTranslations('marketplace');
+  const fmt = useFormat();
   // The families' own copy — labels, the derived publish CTA and the one-line
   // note under each grid all live under `marketplace.family`.
   const tf = useTranslations('marketplace.family');
@@ -918,7 +920,7 @@ export default function MarketplacePageClient() {
                     <td style={tdStyle}>
                       {(item.price ?? 0) === 0
                         ? tm('free')
-                        : `$${(item.price ?? 0).toFixed(2)}${item.pricingModel === 'consumption' ? ` / ${item.priceUnit ?? tm('defaultPriceUnit')}` : ''}`}
+                        : `${fmt.currency(item.price ?? 0)}${item.pricingModel === 'consumption' ? ` / ${item.priceUnit ?? tm('defaultPriceUnit')}` : ''}`}
                     </td>
                     <td style={tdMutedStyle}>
                       <button

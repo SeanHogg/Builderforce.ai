@@ -10,11 +10,13 @@
  * person's turn (`noteContinuationProgress`) and by a run that actually progressed.
  */
 
+import type { RunKey } from './runTypes';
+
 /** Consecutive no-progress continuation runs before the auto-continue chain stops. */
 export const MAX_NO_PROGRESS_CONTINUATIONS = 3;
 
 /** Per-chat streak of consecutive continuation runs that made no progress. */
-const streaks = new Map<number, number>();
+const streaks = new Map<RunKey, number>();
 
 /** Forget every streak (`resetBrainRunStore`: tests, teardown). */
 export function resetContinuationProgress(): void {
@@ -22,12 +24,12 @@ export function resetContinuationProgress(): void {
 }
 
 /** A person's turn starts the chain over: their words may continue freely again. */
-export function notePersonTurn(runKey: number): void {
+export function notePersonTurn(runKey: RunKey): void {
   streaks.delete(runKey);
 }
 
 /** Whether the auto-continue chain may start another continuation run. */
-export function mayAutoContinue(runKey: number): boolean {
+export function mayAutoContinue(runKey: RunKey): boolean {
   return (streaks.get(runKey) ?? 0) < MAX_NO_PROGRESS_CONTINUATIONS;
 }
 
@@ -35,13 +37,13 @@ export function mayAutoContinue(runKey: number): boolean {
  * Record one settled continuation run's progress. `progressed` is true when the run
  * changed a file or gained a passing check. Returns the new streak.
  */
-export function noteContinuationProgress(runKey: number, progressed: boolean): number {
+export function noteContinuationProgress(runKey: RunKey, progressed: boolean): number {
   const next = progressed ? 0 : (streaks.get(runKey) ?? 0) + 1;
   streaks.set(runKey, next);
   return next;
 }
 
 /** The streak for a chat (the diagnostics' Runs line reads it). */
-export function continuationStreakOf(runKey: number): number {
+export function continuationStreakOf(runKey: RunKey): number {
   return streaks.get(runKey) ?? 0;
 }

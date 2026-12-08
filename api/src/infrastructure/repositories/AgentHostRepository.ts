@@ -62,7 +62,7 @@ export class AgentHostRepository implements IAgentHostRepository {
       apiKeyHash: row.apiKeyHash ?? null,
       capabilities: row.capabilities ? (JSON.parse(row.capabilities) as string[]) : null,
       declaredCapabilities: row.declaredCapabilities ? (JSON.parse(row.declaredCapabilities) as string[]) : null,
-      connected: row.connected ?? null,
+      connected: row.connected,
       connectedAt: row.connectedAt ?? null,
       lastSeenAt: row.lastSeenAt ?? null,
       createdAt: row.createdAt,

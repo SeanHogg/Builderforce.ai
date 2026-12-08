@@ -17,6 +17,7 @@
  */
 export const CANVAS_BUILD_WORKSPACE_WRITE_TOOLS: ReadonlySet<string> = new Set([
   'canvas_create_build',
+  'canvas_add_agent_team',
   'canvas_write_build_file',
   'canvas_edit_build_file',
   'canvas_restore_build_file',
@@ -42,6 +43,7 @@ import { CANVAS_SHELL_TOOLS } from '@builderforce/creation-canvas-contract';
 /** Every tool name this module contributes. Used by the guest-boundary contract. */
 export const CANVAS_BUILD_TOOL_NAMES = [
   'canvas_create_build',
+  'canvas_add_agent_team',
   'canvas_list_build_files',
   'canvas_read_build_file',
   'canvas_search_build_files',

@@ -3,6 +3,7 @@
 import { createMcpHttpClient, McpAuthChallenge, isExpiredMcpSession, type McpHttpSession } from '@seanhogg/builderforce-mcp/client';
 import { assertSafeUrl } from '../../../infrastructure/net/ssrfGuard';
 import { fetchPublic } from '../../../infrastructure/net/fetchPublic';
+import { createIsolateMemo } from '../../../infrastructure/cache/isolateMemo';
 
 /** How a server is addressed. `auto` = probe, then remember what answered. */
 export type McpProtocol = 'auto' | 'mcp' | 'legacy';
@@ -58,9 +59,9 @@ function headersFor(conn: McpServerConnection, accept: string): Record<string, s
 }
 
 // Cache session metadata only. Worker isolates cannot share promises or fetch streams between requests.
-const sessions = new Map<string, { session: McpHttpSession; expires: number }>();
 const SESSION_TTL_MS = 5 * 60_000;
 const MAX_SESSIONS = 256;
+const sessions = createIsolateMemo<McpHttpSession>({ maxEntries: MAX_SESSIONS });
 
 async function sessionKey(conn: McpServerConnection): Promise<string | undefined> {
   if (!conn.sessionScope) return;
@@ -82,8 +83,7 @@ async function usingMcp<T>(
 ): Promise<T> {
   assertLiveSafe(conn.serverUrl);
   const key = await sessionKey(conn);
-  const cached = key ? sessions.get(key) : undefined;
-  const live = cached && cached.expires > Date.now() ? cached.session : undefined;
+  const live = key ? sessions.get(key) : undefined;
 
   async function runSession(session?: McpHttpSession): Promise<T> {
     const client = createMcpHttpClient({
@@ -101,9 +101,7 @@ async function usingMcp<T>(
           throw new McpNegotiationError(error);
         }
         if (key) {
-          sessions.delete(key);
-          sessions.set(key, { session, expires: Date.now() + SESSION_TTL_MS });
-          if (sessions.size > MAX_SESSIONS) sessions.delete(sessions.keys().next().value!);
+          sessions.set(key, session, Date.now() + SESSION_TTL_MS);
         }
       }
       return await run(client);
@@ -116,10 +114,10 @@ async function usingMcp<T>(
     return await runSession(live);
   } catch (error) {
     if (!live || !key || !isExpiredMcpSession(error)) throw error;
-    if (sessions.get(key) === cached) sessions.delete(key);
+    if (sessions.get(key) === live) sessions.delete(key);
     // Only replay discovery. A misbehaving upstream may return 404 after a write.
     if (!recoverExpiredSession) throw error;
-    return runSession(sessions.get(key)?.session);
+    return runSession(sessions.get(key));
   }
 }
 

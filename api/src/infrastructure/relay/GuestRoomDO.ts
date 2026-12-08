@@ -323,11 +323,7 @@ export class GuestRoomDO extends HibernatingRoom {
       this.meta = meta;
       await this.state.storage.put('meta', meta);
     }
-    if (!(await this.admit(visitorId, clean(name, 40)))) {
-      return Response.json({ error: 'room_full' }, { status: 409 });
-    }
-    this.broadcastRoster();
-    return Response.json({ state: this.stateFor(meta, visitorId) });
+    return this.admitAndAnswer(meta, visitorId, name);
   }
 
   private async handleJoin(request: Request): Promise<Response> {
@@ -335,6 +331,11 @@ export class GuestRoomDO extends HibernatingRoom {
     if (!visitorId) return Response.json({ error: 'visitorId is required' }, { status: 400 });
     const meta = await this.live();
     if (!meta) return Response.json({ error: 'room_gone' }, { status: 410 });
+    return this.admitAndAnswer(meta, visitorId, name);
+  }
+
+  /** Admit the visitor (or refuse a full room), tell everyone, and answer the room's state — the tail of /open and /join. */
+  private async admitAndAnswer(meta: RoomMeta, visitorId: string, name: string | undefined): Promise<Response> {
     if (!(await this.admit(visitorId, clean(name, 40)))) {
       return Response.json({ error: 'room_full' }, { status: 409 });
     }

@@ -42,6 +42,7 @@ export function StudioAccountControl() {
 function AccountMenu({ name, email, onSignOut }: { name: string | null; email: string | null; onSignOut: () => void }) {
   const t = useTranslations('studio.topBar');
   const tPlan = useTranslations('planBadge');
+  const tCommon = useTranslations('common');
   const fmt = useFormat();
   const plan = usePlanSummary();
   const [open, setOpen] = useState(false);
@@ -92,7 +93,7 @@ function AccountMenu({ name, email, onSignOut }: { name: string | null; email: s
                     </span>
                   )}
                 </span>
-                <span style={{ color: plan.tone, fontWeight: 700 }}>{plan.isFree ? tPlan('upgrade') : t('managePlan')}</span>
+                <span style={{ color: plan.tone, fontWeight: 700 }}>{plan.isFree ? tCommon('upgrade') : t('managePlan')}</span>
               </Link>
             </>
           )}

@@ -34,7 +34,7 @@ blocker: null
 id: UX-02
 program: execution-experience
 priority: P0
-status: planned
+status: in-progress
 arc: measure
 source: PRD-21
 dependencies: []
@@ -42,7 +42,7 @@ objective: Live agent execution timeline.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - CI acceptance results
+  - CanvasRunActivity.tsx renders run activity and packages/brain-ui/src/BrainTimeline.tsx renders the conversation timeline. Coverage of the complete environment execution timeline is still open.
 blocker: null
 ```
 
@@ -88,7 +88,7 @@ blocker: null
 id: UX-05
 program: execution-experience
 priority: P0
-status: planned
+status: in-progress
 arc: measure
 source: PRD-21
 dependencies: []
@@ -96,7 +96,7 @@ objective: Approval and intervention controls.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - CI acceptance results
+  - ApprovalResolveControl.tsx handles decisions and AE-19 covers the route and ledger. A combined environment-level intervention flow still needs verification.
 blocker: null
 ```
 

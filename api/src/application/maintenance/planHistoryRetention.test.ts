@@ -19,18 +19,29 @@ const cutoffIso = (days: number) => new Date(NOW.getTime() - days * DAY_MS).toIS
 /** `Db` that builds real statements but answers the tenant read and records batches. */
 function fakeDb(tenantRows: unknown[]) {
   const batches: unknown[][] = [];
+  const pageLimits: number[] = [];
+  let cursor = 0;
   const db = Object.assign(Object.create(realDb) as Db, {
-    // The tenant read awaits `.from(...)`; the delete statements build `.from(...).where(...)` sub-selects, which must stay real.
+    // The tenant read is `.from(tenants).where(..).orderBy(..).limit(n)` (keyset pages, served in order from
+    // `tenantRows`); the delete statements build `.from(...).where(...)` sub-selects, which must stay real.
     select: (fields: Parameters<Db['select']>[0]) => ({
-      from: (table: Parameters<ReturnType<Db['select']>['from']>[0]) =>
-        Object.assign(Promise.resolve(tenantRows), {
-          where: (condition: Parameters<ReturnType<ReturnType<Db['select']>['from']>['where']>[0]) =>
-            realDb.select(fields).from(table).where(condition),
-        }),
+      from: (table: Parameters<ReturnType<Db['select']>['from']>[0]) => ({
+        where: (condition: Parameters<ReturnType<ReturnType<Db['select']>['from']>['where']>[0]) =>
+          Object.assign(realDb.select(fields).from(table).where(condition), {
+            orderBy: () => ({
+              limit: async (n: number) => {
+                pageLimits.push(n);
+                const page = tenantRows.slice(cursor, cursor + n);
+                cursor += n;
+                return page;
+              },
+            }),
+          }),
+      }),
     }),
     batch: async (items: unknown[]) => { batches.push(items); return []; },
   });
-  return { db, batches };
+  return { db, batches, pageLimits };
 }
 
 describe('tenantsByHistoryWindow', () => {
@@ -48,6 +59,17 @@ describe('tenantsByHistoryWindow', () => {
       [PLAN_LIMITS[TenantPlan.PRO].historyRetentionDays]: [2],
       [PLAN_LIMITS[TenantPlan.TEAMS].historyRetentionDays]: [3],
     });
+  });
+});
+
+describe('tenantsByHistoryWindow paging', () => {
+  it('regression: the tenant read is bounded (.limit per page) and every tenant is still covered across pages', async () => {
+    const rows = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, plan: 'free', billingStatus: 'none', trialEndsAt: null }));
+    const { db, pageLimits } = fakeDb(rows);
+    const byDays = await tenantsByHistoryWindow(db, NOW, 2);
+    // 5 tenants at 2 per page: pages of 2, 2, 1 (the short page ends the loop).
+    expect(pageLimits).toEqual([2, 2, 2]);
+    expect(Object.fromEntries(byDays)).toEqual({ [PLAN_LIMITS[TenantPlan.FREE].historyRetentionDays]: [1, 2, 3, 4, 5] });
   });
 });
 

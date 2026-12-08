@@ -72,6 +72,50 @@ export async function permissionsForRole(db: Db, role: string, env?: Env): Promi
   return getOrSetCached<Permission[]>(env, roleCacheKey(role), load, { kvTtlSeconds: TTL_SECONDS });
 }
 
+/** Every layer of one member's resolution, plus the folded result — what the admin Permission Debugger shows. */
+export interface PermissionBreakdown {
+  rolePermissions: Permission[];
+  modulePermissions: string[];
+  userGrants: string[];
+  userRevocations: string[];
+  effective: Permission[];
+}
+
+/** The four layers of {@link effectivePermissionsFor} and their fold, uncached. */
+export async function permissionBreakdownFor(
+  db: Db,
+  tenantId: number,
+  userId: string,
+  role: string,
+  env?: Env,
+): Promise<PermissionBreakdown> {
+  // The role set may itself be cached; the two member-scoped reads are
+  // independent of it and of each other, so issue all three together.
+  const [rolePermissions, assignedModules, overrides] = await Promise.all([
+    permissionsForRole(db, role, env),
+    db
+      .select({ permissions: platformModules.permissions })
+      .from(tenantMemberModules)
+      .innerJoin(platformModules, eq(tenantMemberModules.moduleId, platformModules.id))
+      .where(and(eq(tenantMemberModules.tenantId, tenantId), eq(tenantMemberModules.userId, userId))),
+    db
+      .select({ permission: userPermissionOverrides.permission, granted: userPermissionOverrides.granted })
+      .from(userPermissionOverrides)
+      .where(and(eq(userPermissionOverrides.tenantId, tenantId), eq(userPermissionOverrides.userId, userId))),
+  ]);
+
+  const modulePermissions = assignedModules.flatMap((m) => coerceStringArray(m.permissions));
+  const userGrants = overrides.filter((o) => o.granted).map((o) => o.permission);
+  const userRevocations = overrides.filter((o) => !o.granted).map((o) => o.permission);
+  return {
+    rolePermissions,
+    modulePermissions,
+    userGrants,
+    userRevocations,
+    effective: resolveEffectivePermissions({ rolePermissions, modulePermissions, userGrants, userRevocations }),
+  };
+}
+
 /**
  * The full effective permission set for one member of one workspace.
  *
@@ -85,29 +129,7 @@ export async function effectivePermissionsFor(
   role: string,
   env?: Env,
 ): Promise<Permission[]> {
-  const load = async (): Promise<Permission[]> => {
-    // The role set may itself be cached; the two member-scoped reads are
-    // independent of it and of each other, so issue all three together.
-    const [rolePermissions, assignedModules, overrides] = await Promise.all([
-      permissionsForRole(db, role, env),
-      db
-        .select({ permissions: platformModules.permissions })
-        .from(tenantMemberModules)
-        .innerJoin(platformModules, eq(tenantMemberModules.moduleId, platformModules.id))
-        .where(and(eq(tenantMemberModules.tenantId, tenantId), eq(tenantMemberModules.userId, userId))),
-      db
-        .select({ permission: userPermissionOverrides.permission, granted: userPermissionOverrides.granted })
-        .from(userPermissionOverrides)
-        .where(and(eq(userPermissionOverrides.tenantId, tenantId), eq(userPermissionOverrides.userId, userId))),
-    ]);
-
-    return resolveEffectivePermissions({
-      rolePermissions,
-      modulePermissions: assignedModules.flatMap((m) => coerceStringArray(m.permissions)),
-      userGrants: overrides.filter((o) => o.granted).map((o) => o.permission),
-      userRevocations: overrides.filter((o) => !o.granted).map((o) => o.permission),
-    });
-  };
+  const load = async (): Promise<Permission[]> => (await permissionBreakdownFor(db, tenantId, userId, role, env)).effective;
 
   if (!env) return load();
   return getOrSetCached<Permission[]>(env, memberCacheKey(tenantId, userId, role), load, {

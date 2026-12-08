@@ -59,10 +59,15 @@ export interface Formatter {
   currency(value: number | null | undefined, currency?: string, options?: Intl.NumberFormatOptions): string;
   /**
    * A money figure for a dashboard: no trailing `.00` on a whole amount, at most
-   * two decimals otherwise. The shape a dozen hand-rolled `$${n.toLocaleString(…)}`
+   * two decimals otherwise. The shape a dozen hand-rolled template-literal dollar
    * helpers were each reaching for, stated once.
    */
   money(value: number | null | undefined, currency?: string): string;
+  /**
+   * An abbreviated count or amount — `1.2K` / `3.4M` (locale-aware: `1,2 Mio.`).
+   * THE compact formatter: one fraction digit at most, no trailing `.0`.
+   */
+  compact(value: number | null | undefined): string;
   /** `0`–`1` as a percentage. */
   percent(value: number | null | undefined, fractionDigits?: number): string;
   /** `in 3 days` / `vor 2 Stunden`, relative to `now`. */
@@ -108,7 +113,7 @@ function setFor(locale: Locale): FormatterSet {
     dateTime: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
     time: new Intl.DateTimeFormat(locale, { timeStyle: 'short' }),
     dateLong: new Intl.DateTimeFormat(locale, { dateStyle: 'full' }),
-    number: new Intl.NumberFormat(locale),
+    number: numberFormatFor(locale),
     relative: new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }),
     list: new Intl.ListFormat(locale, { type: 'unit' }),
   };
@@ -125,13 +130,42 @@ function dateTimeWith(locale: Locale, options: Intl.DateTimeFormatOptions): Intl
   return built;
 }
 
-function numberWith(locale: Locale, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+/**
+ * THE cached `Intl.NumberFormat` for a locale + option set. Pure modules that cannot call
+ * `useFormat()` (canvas metrics, salary, money helpers) build theirs here instead of
+ * constructing one per call.
+ */
+export function numberFormatFor(locale: Locale | string | undefined, options: Intl.NumberFormatOptions = {}): Intl.NumberFormat {
   const key = `n:${locale}:${JSON.stringify(options)}`;
   const hit = adHoc.get(key);
   if (hit) return hit as Intl.NumberFormat;
   const built = new Intl.NumberFormat(locale, options);
   adHoc.set(key, built);
   return built;
+}
+
+const numberWith = numberFormatFor;
+
+/**
+ * THE money formatter for non-React callers (pure helpers that cannot call `useFormat()`):
+ * `formatMoney(1.5, 'USD', 'en', { maximumFractionDigits: 0 })`. Pass MAJOR units. Hand-built
+ * template-literal dollar strings drift on grouping, symbol placement and rounding; this does not.
+ * Absent or non-finite input renders {@link EMPTY_VALUE}, never a fabricated zero.
+ */
+export function formatMoney(
+  value: number | null | undefined,
+  currency = 'USD',
+  locale: Locale | string = DEFAULT_LOCALE,
+  options: Intl.NumberFormatOptions = {},
+): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return EMPTY_VALUE;
+  return numberFormatFor(locale, { ...options, style: 'currency', currency }).format(value);
+}
+
+/** THE compact number formatter for non-React callers: `formatCompact(1500, 'en')` → `1.5K`. */
+export function formatCompact(value: number | null | undefined, locale: Locale | string = DEFAULT_LOCALE, fractionDigits = 1): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return EMPTY_VALUE;
+  return numberFormatFor(locale, { notation: 'compact', maximumFractionDigits: fractionDigits }).format(value);
 }
 
 /**
@@ -192,19 +226,9 @@ export function formatterFor(locale: Locale = DEFAULT_LOCALE): Formatter {
       if (value === null || value === undefined || !Number.isFinite(value)) return EMPTY_VALUE;
       return options ? numberWith(locale, options).format(value) : s.number.format(value);
     },
-    currency: (value, currency = 'USD', options) => {
-      if (value === null || value === undefined || !Number.isFinite(value)) return EMPTY_VALUE;
-      return numberWith(locale, { ...options, style: 'currency', currency }).format(value);
-    },
-    money: (value, currency = 'USD') => {
-      if (value === null || value === undefined || !Number.isFinite(value)) return EMPTY_VALUE;
-      return numberWith(locale, {
-        style: 'currency',
-        currency,
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2,
-      }).format(value);
-    },
+    currency: (value, currency = 'USD', options) => formatMoney(value, currency, locale, options),
+    money: (value, currency = 'USD') => formatMoney(value, currency, locale, { minimumFractionDigits: 0, maximumFractionDigits: 2 }),
+    compact: (value) => formatCompact(value, locale),
     percent: (value, fractionDigits = 0) => {
       if (value === null || value === undefined || !Number.isFinite(value)) return EMPTY_VALUE;
       return numberWith(locale, {

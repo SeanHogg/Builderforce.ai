@@ -18,6 +18,7 @@ import type { HonoEnv } from '../../env';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { requestDb } from '../shared/dbHandle';
 import { resolveTenantPlan, type TenantPlanSnapshot } from '../tenant/tenantPlanSnapshot';
+import { tenantApiKeyHashIs } from './tenantApiKeyLookup';
 import { originAllowed, scopesOfKeyRow, touchTenantApiKey, keyMayActInOtherWorkspace } from './tenantApiKeyService';
 import { coerceStringArrayOrNull } from '../../domain/shared/jsonColumn';
 import { TenantRole } from '../../domain/shared/types';
@@ -26,7 +27,7 @@ import { tenantApiKeys, users } from '../../infrastructure/database/schema';
 import { loadAgentHostKeyByHash } from '../../infrastructure/auth/agentHostKeyLookup';
 import { resolveKeyCached, type ResolvedKey } from '../../infrastructure/auth/keyResolutionCache';
 import { resolveTenantMembership, type ResolvedMembership } from '../auth/tenantMembership';
-import { verifyJwt, signJwt } from '../../infrastructure/auth/JwtService';
+import { verifyJwt, signJwt, isTokenRejection } from '../../infrastructure/auth/JwtService';
 import { parseMachineSubject } from '../../infrastructure/auth/machineSubject';
 import { hashSecret } from '../../infrastructure/auth/HashService';
 import { apiKeyPolicyOf, type ApiKeyPolicy } from '../apiWallet/apiKeyPolicy';
@@ -87,7 +88,6 @@ async function loadTenantApiKey(db: Db, lookup: { keyHash: string } | { id: stri
       tenantId:        tenantApiKeys.tenantId,
       revokedAt:       tenantApiKeys.revokedAt,
       allowedOrigins:  tenantApiKeys.allowedOrigins,
-      scopes:          tenantApiKeys.scopes,
       scopesJson:      tenantApiKeys.scopesJson,
       // A key minted by a superadmin (e.g. the IDE editor key) inherits the
       // superadmin's unlimited budget — mirrors the JWT path's users.isSuperadmin.
@@ -116,7 +116,7 @@ async function loadTenantApiKey(db: Db, lookup: { keyHash: string } | { id: stri
     })
     .from(tenantApiKeys)
     .leftJoin(users, eq(users.id, tenantApiKeys.createdByUserId))
-    .where('keyHash' in lookup ? eq(tenantApiKeys.keyHash, lookup.keyHash) : eq(tenantApiKeys.id, lookup.id))
+    .where('keyHash' in lookup ? tenantApiKeyHashIs(lookup.keyHash) : eq(tenantApiKeys.id, lookup.id))
     .limit(1);
   if (!r || r.revokedAt) return { ok: false, reason: 'Invalid or revoked tenant API key' };
   if (keyIsExpired(r.expiresAt)) return { ok: false, reason: 'Expired tenant API key' };
@@ -276,7 +276,10 @@ export async function resolveBearerTenantId(c: Context<HonoEnv>): Promise<number
     // only SELECTS the tenant to rate-limit; it grants no access (authMiddleware enforces that).
     // An unverifiable JWT is the caller's mistake, not an outage: no tenant to throttle, nothing to report.
     let payload: Awaited<ReturnType<typeof verifyJwt>> | null = null;
-    try { payload = await verifyJwt(token, c.env.JWT_SECRET, { allowAudience: true }); } catch { return null; }
+    try { payload = await verifyJwt(token, c.env.JWT_SECRET, { allowAudience: true }); } catch (error) {
+      if (isTokenRejection(error)) return null; // a refused token; a server fault falls to the reporting catch below
+      throw error;
+    }
     return typeof payload?.tid === 'number' ? payload.tid : null;
   } catch (error) { /* fail open (the route's own auth still runs), but a key-lookup outage must be visible */
     reportCaughtError(error, { source: 'application/llm/gatewayAccess.ts', operation: 'resolveBearerTenantId', level: 'warning' });

@@ -18,6 +18,7 @@ import { dailyTokenLimitReached, seatSpendCapReached } from '../../../applicatio
 import { millicentsToCents } from '../../../domain/shared/money';
 import { isReservedClientRunId } from '../../../domain/execution/cloudRunId';
 import { planLimitRefusalResponse } from '../../middleware/planLimitRefusal';
+import { background } from '../../middleware/background';
 import type { TenantAccess } from './access';
 
 /**
@@ -204,9 +205,7 @@ export async function enforceTokenCaps(
     if (spend && spend.seatControlsEnabled && spend.capMillicents != null) {
       // Ping the seat + owners as they cross 50/80/100% — off the hot path.
       const notifyPromise = maybeEmitSpendNotification(db, c.env as Env, access.tenantId, access.userId, spend);
-      try { c.executionCtx.waitUntil(notifyPromise); } catch { void notifyPromise.catch((error) => {
-        reportCaughtError(error, { source: 'presentation/routes/llm/gatewayGuards.ts', operation: 'enforceTokenCaps' });
-      }); }
+      background(c, notifyPromise, 'enforceTokenCaps');
       if (!spend.hasBudget) {
         return {
           blocked: planLimitRefusalResponse(seatSpendCapReached(plan, {

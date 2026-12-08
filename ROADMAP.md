@@ -1,6 +1,6 @@
 # Builderforce.ai — Roadmap
 
-> **Outstanding work only.** Finished work moves to [DONE.md](./DONE.md). The detailed technical gaps from the previous roadmap are in [docs/roadmap/GAP-REGISTER.md](./docs/roadmap/GAP-REGISTER.md), word for word. The strategy behind this file is [00-STRATEGY.md](./docs/roadmap/00-STRATEGY.md); it is a proposal that still needs approval, and its allocations, schedule and targets are not forecasts.
+> The product strategy follows [Idea, Make, Run, Measure and Reach](./docs/specs/README.md). The ten engineering programs below support those stages. [DONE.md](./DONE.md) holds accepted entries and [the gap register](./docs/roadmap/GAP-REGISTER.md) tracks individual defects.
 
 ## Direction
 
@@ -19,55 +19,54 @@ Enabling work never outranks a broken execution or Idea→Real journey.
 
 ## Programs
 
-**Overall completion on 2026-12-07 is 18.2% (28 of 154 entries).** Each entry marked `done` counts once. The remaining 126 comprise 43 in progress, 19 blocked and 64 planned. The percentages below measure completed entries.
+**Engineering acceptance on 2026-12-08 is 18.8% (29 of 154 program entries).** Each entry counts once when its acceptance criteria are met. Of the 125 open entries, 52 are in progress, 19 are blocked and 54 are planned. Twenty-seven open entries still cite a generic program-level acceptance criterion. The table measures accepted entries. Product-stage coverage and production success rates have their own evidence.
 
-Capacity groups are the proposed 90-day allocation from the strategy, not existing staffing commitments. "Open P0" counts P0 entries not yet `done`.
+Capacity groups are the proposed 90-day allocation from the strategy, not existing staffing commitments. "Open P0" counts P0 entries not yet `done`. The final column identifies work teams can take on concurrently and the specific prerequisites for integration or acceptance. See the [entry-level dependencies](./docs/roadmap/DEPENDENCIES.md) and [operator actions](./docs/roadmap/OPERATOR-DECISIONS.md).
 
-| Program | Priority | Capacity group | Open P0 | Done / total | Complete | File |
-|---|---|---|---|---|---|---|
-| WC — WebContainers | P0 | WebContainers and execution infrastructure: 35% | 3 | 17 / 20 | 85.0% | [01](./docs/roadmap/01-WEBCONTAINERS.md) |
-| AE — Autonomous Execution | P0 | Autonomous agents and delivery: 30% (with AVR) | 15 | 2 / 22 | 9.1% | [02](./docs/roadmap/02-AUTONOMOUS-EXECUTION.md) |
-| AVR — Agent Virtualization | P0 | Autonomous agents and delivery: 30% (with AE) | 9 | 0 / 19 | 0.0% | [03](./docs/roadmap/03-AGENT-VIRTUALIZATION.md) |
-| SEC — Security Shield | P0 | Security, reliability and release: 15% (with REL) | 11 | 0 / 15 | 0.0% | [04](./docs/roadmap/04-SECURITY-SHIELD.md) |
-| REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 9 | 5 / 16 | 31.3% | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) |
-| HOST — Application Hosting | P1 | Hosting, billing and commercialization: 7% (with COM) | 2 | 0 / 13 | 0.0% | [06](./docs/roadmap/06-APPLICATION-HOSTING.md) |
-| AI — Local AI Runtime | P1 | Local AI, Evermind and knowledge: 10% (with MEM) | 2 | 3 / 14 | 21.4% | [07](./docs/roadmap/07-LOCAL-AI-RUNTIME.md) |
-| MEM — Evermind and Knowledge | P1 | Local AI, Evermind and knowledge: 10% (with AI) | 3 | 0 / 14 | 0.0% | [08](./docs/roadmap/08-EVERMIND-KNOWLEDGE.md) |
-| UX — Execution Experience | P1 | Other product capabilities: 3% | 5 | 0 / 11 | 0.0% | [09](./docs/roadmap/09-EXECUTION-EXPERIENCE.md) |
-| COM — Commercialization | P1 | Hosting, billing and commercialization: 7% (with HOST) | 3 | 1 / 10 | 10.0% | [10](./docs/roadmap/10-COMMERCIALIZATION.md) |
+| Program | Priority | Capacity group | Open P0 | Done / total | Complete | File | Parallel work and dependencies |
+|---|---|---|---|---|---|---|---|
+| WC — WebContainers | P0 | WebContainers and execution infrastructure: 35% | 3 | 17 / 20 | 85.0% | [01](./docs/roadmap/01-WEBCONTAINERS.md) | **Acceptance gated.** All three open entries (WC-02, WC-05, WC-06) need deployed enforcement evidence from SEC-03. Run their browser and IDE verification alongside Security. |
+| AE — Autonomous Execution | P0 | Autonomous agents and delivery: 30% (with AVR) | 15 | 2 / 22 | 9.1% | [02](./docs/roadmap/02-AUTONOMOUS-EXECUTION.md) | **Parallel by task.** Multi-repository execution can proceed. The golden-path run (AE-06) needs WC-02, SEC-03 and REL-03. Agent handoffs (AE-14) need the AVR-04 manifest. |
+| AVR — Agent Virtualization | P0 | Autonomous agents and delivery: 30% (with AE) | 9 | 0 / 19 | 0.0% | [03](./docs/roadmap/03-AGENT-VIRTUALIZATION.md) | **Parallel by task.** Start with the portable host (AVR-01). Agent memory (AVR-08) needs MEM-02. The factory (AVR-10) needs AVR-04 and scoped permissions from SEC-08. |
+| SEC — Security Shield | P0 | Security, reliability and release: 15% (with REL) | 11 | 0 / 15 | 0.0% | [04](./docs/roadmap/04-SECURITY-SHIELD.md) | **Parallel by task.** Start W10 enforcement (SEC-01) and verify ingress and egress (SEC-03). External API declarations (SEC-04) need WC-02. Agent permissions (SEC-08) need AVR-06. |
+| REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 8 | 6 / 16 | 37.5% | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) | **Parallel now.** Post-deploy QA (REL-03) can proceed on its accepted baseline. Its result unblocks the AE-06 golden-path run. Branch protection (REL-10) needs an operator. |
+| HOST — Application Hosting | P1 | Hosting, billing and commercialization: 7% (with COM) | 2 | 0 / 13 | 0.0% | [06](./docs/roadmap/06-APPLICATION-HOSTING.md) | **Parallel by task.** Gateway and domain work can proceed. Live preview (HOST-02) needs WC-06, SEC-03 and staged ingress. Persistent execution (HOST-06) needs HOST-03 and operator provisioning. Its WC-13 prerequisite is accepted. |
+| AI — Local AI Runtime | P1 | Local AI, Evermind and knowledge: 10% (with MEM) | 2 | 3 / 14 | 21.4% | [07](./docs/roadmap/07-LOCAL-AI-RUNTIME.md) | **Parallel by task.** Provider and cache work can proceed. Task routing (AI-06) consumes AE-22 outcomes. Model evaluation (AI-12) needs AVR-14. For concurrent inference (AI-10), WC-18 is accepted but runtime limit enforcement still needs confirmation. |
+| MEM — Evermind and Knowledge | P1 | Local AI, Evermind and knowledge: 10% (with AI) | 3 | 0 / 14 | 0.0% | [08](./docs/roadmap/08-EVERMIND-KNOWLEDGE.md) | **Parallel now.** Recall evaluation (MEM-01) and offline persistence (MEM-03) can proceed alongside the other programs. The recall index integration (MEM-02) follows MEM-01 and supplies AVR-08. |
+| UX — Execution Experience | P1 | Other product capabilities: 3% | 5 | 0 / 11 | 0.0% | [09](./docs/roadmap/09-EXECUTION-EXPERIENCE.md) | **Parallel by task.** Timeline and approval controls can proceed. Coordinate workforce views with AVR-17 and model controls with AI-02 and AI-07. The factory UI (UX-08) needs AVR-10 and AVR-14. |
+| COM — Commercialization | P1 | Hosting, billing and commercialization: 7% (with HOST) | 3 | 1 / 10 | 10.0% | [10](./docs/roadmap/10-COMMERCIALIZATION.md) | **Parallel by task.** Checkout verification (COM-01) can proceed with a test tenant. Metering (COM-02) needs AE-11 budget enforcement, then outcome reporting (COM-03) can reconcile spend. |
 
-Everything else is in [MAINTENANCE.md](./docs/roadmap/MAINTENANCE.md), [DEFERRED.md](./docs/roadmap/DEFERRED.md) or [RETIREMENT.md](./docs/roadmap/RETIREMENT.md). Other capabilities get no primary engineering time unless they enable execution, satisfy a contractual obligation or fix a critical security issue.
+Everything else is in [work outside the programs](./docs/roadmap/DISPOSITIONS.md). Other capabilities get no primary engineering time unless they enable execution, satisfy a contractual obligation or fix a critical security issue.
 
-**Studio local-first — about 90% complete (2026-12-01).** Implementation is in place. All 344 focused tests and the local Chromium service-worker check passed. Release acceptance remains open for the authenticated QA suite, prepared-model generation on WebGPU, and a live database outage in an isolated environment (`WC-G007`). [Studio local-first status and acceptance](./docs/specs/make.md#design--studio-local-first)
+WebContainers has implementation evidence for all 20 entries. Three still need deployed ingress and isolation proof, giving **17/20 accepted (85%)**. The remaining programs include entries with partial code or operational outcomes, so acceptance is the comparable measure across programs.
 
-**Growth Workforce — 0 of 2 related program entries done.** `AVR-16` and `AVR-17` are in progress. The launcher proof passed locally on published WebContainers `2026.11.53`. Starter-kit installation recovery and the 3D visualization acceptance criteria remain open. [December 7 assessment](./docs/roadmap/WORKFORCE-ASSESSMENT-2026-12-07.md#6-phase-1-status-2026-12-07)
+**Studio local-first assessment (2026-12-01).** Implementation is in place. All 344 focused tests and the local Chromium service-worker check passed. Release acceptance remains open for the authenticated QA suite, prepared-model generation on WebGPU, and a live database outage in an isolated environment (`WC-G007`). [Studio local-first status and acceptance](./docs/specs/make.md#design--studio-local-first)
+
+**Growth Workforce — 0 of 2 related program entries accepted.** `AVR-16` and `AVR-17` are in progress. The launcher proof passed locally on published WebContainers `2026.11.53`. The December 8 assessment records F1–F9 implementation. Installation recovery, grant review and equivalent 3D and keyboard behavior still need acceptance results. [December 7 assessment](./docs/roadmap/WORKFORCE-ASSESSMENT-2026-12-07.md#7-reported-issues-and-completion-status-2026-12-08)
 
 ## Immediate execution order
 
-The first 20 items. Operator actions proceed in parallel. Stripe tenant provisioning needs verification. See [operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md).
+Operator actions can proceed alongside engineering. [Operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md)
 
 | Rank | Work item | Entries |
 |---|---|---|
-| 1 | Capture current benchmarks and complete the regression baseline | `REL-01` |
-| 2 | Resolve Worker bundle and deployment failures | `REL-05` |
-| 3 | Make CI and release gates fail closed | `REL-03`, `REL-04` |
-| 4 | Fix critical tenant and runtime isolation gaps | `SEC-02`, `SEC-09` |
-| 5 | Finalize Application Manifest v1 | `WC-02` |
-| 6 | Enable secure live application preview | `WC-06`, `HOST-02` |
-| 7 | Complete Security Shield enforcement | `SEC-01`, `SEC-03` |
-| 8 | Validate full-stack WebContainer reference applications | `WC-04`, `WC-05` |
-| 9 | Consolidate autonomous execution engines | `AE-02` |
-| 10 | Fix autonomous trigger and dispatch failures | `AE-04`, `AE-05` |
-| 11 | Implement deterministic progress and blocker reporting | `AE-07`, `AE-08` |
-| 12 | Implement independent review and completion gates | `AE-09`, `AE-10` |
-| 13 | Establish golden-path autonomous execution E2E | `AE-06` |
-| 14 | Implement durable execution checkpoints and redispatch | `AE-12`, `WC-13` |
-| 15 | Implement portable Brain execution host | `AVR-01`, `AVR-02` |
-| 16 | Implement virtualized agent environments | `AVR-03`, `AVR-04` |
-| 17 | Integrate agent memory and knowledge retrieval | `MEM-01`, `MEM-02` |
-| 18 | Prove local browser AI execution | `AI-01` |
-| 19 | Implement persistent hosting and resource metering | `HOST-06`, `COM-02` |
-| 20 | Enable paid execution and tenant upgrades | `COM-01` |
+| 1 | Record a green post-deploy QA run | `REL-03` |
+| 2 | Fix critical tenant and runtime isolation gaps | `SEC-02`, `SEC-09` |
+| 3 | Finalize Application Manifest v1 | `WC-02` |
+| 4 | Enable secure live application preview | `WC-06`, `HOST-02` |
+| 5 | Complete Security Shield enforcement | `SEC-01`, `SEC-03` |
+| 6 | Verify deployed networking for the reference application | `WC-05` |
+| 7 | Consolidate autonomous execution engines | `AE-02` |
+| 8 | Fix autonomous trigger and dispatch failures | `AE-04`, `AE-05` |
+| 9 | Implement deterministic progress and blocker reporting | `AE-07`, `AE-08` |
+| 10 | Verify deterministic completion gates | `AE-10` |
+| 11 | Establish golden-path autonomous execution E2E | `AE-06` |
+| 12 | Verify durable execution checkpoints and redispatch | `AE-12` |
+| 13 | Implement portable Brain execution host | `AVR-01`, `AVR-02` |
+| 14 | Implement virtualized agent environments | `AVR-03`, `AVR-04` |
+| 15 | Integrate agent memory and knowledge retrieval | `MEM-01`, `MEM-02` |
+| 16 | Implement persistent hosting and resource metering | `HOST-06`, `COM-02` |
+| 17 | Enable paid execution and tenant upgrades | `COM-01` |
 
 ## Delivery phases
 
@@ -83,18 +82,7 @@ Progression depends on exit gates, not calendar dates. Weeks are indicative. Sec
 | 5 — Agent Factory and intelligent execution | 17–22 | Agent-generated agents, bounded nested runtimes, local routing, knowledge packs, outcome learning | A parent workforce provisions a child, delegates, verifies and releases the resources |
 | 6 — Scale and commercialization | 21–24 | Multi-tenant load, adversarial and failure-injection testing, cost optimization, billing validation | Commercially viable, secure, repeatable autonomous execution and hosting |
 
-Status 2026-12-07. Phase membership follows the scope above. Each program entry is counted once. Each done entry scores 1, each in-progress entry scores 0.5, and planned and blocked entries score 0.
-
-| Phase | Entries | Done | In progress | Blocked | Planned | Weighted | Entry IDs |
-|---|---:|---:|---:|---:|---:|---:|---|
-| 0 | 12 | 5 | 1 | 2 | 4 | 45.8% | `AE-01`, `REL-01..08`, `REL-10`, `REL-13..14` |
-| 1 | 27 | 13 | 1 | 4 | 9 | 50.0% | `WC-01..13`, `WC-15..17`, `SEC-01..04`, `SEC-09`, `REL-11..12`, `HOST-02`, `UX-01`, `UX-03..04` |
-| 2 | 25 | 2 | 9 | 0 | 14 | 26.0% | `AE-02..13`, `AE-15..17`, `AE-19..21`, `REL-09`, `SEC-07`, `SEC-12`, `UX-02`, `UX-05..06`, `UX-11` |
-| 3 | 27 | 0 | 16 | 0 | 11 | 29.6% | `AVR-01..09`, `AVR-16..19`, `AE-14`, `MEM-01..06`, `MEM-09..10`, `MEM-12..14`, `UX-07`, `SEC-08` |
-| 4 | 11 | 0 | 2 | 2 | 7 | 9.1% | `HOST-01`, `HOST-03..12` |
-| 5 | 27 | 5 | 13 | 8 | 1 | 42.6% | `AVR-10..15`, `AI-01..13`, `MEM-07..08`, `MEM-11`, `WC-14`, `WC-20`, `AE-22`, `UX-08..09` |
-| 6 | 25 | 3 | 1 | 3 | 18 | 14.0% | `COM-01..10`, `WC-18..19`, `HOST-13`, `AI-14`, `AE-18`, `SEC-05..06`, `SEC-10..11`, `SEC-13..15`, `REL-15..16`, `UX-10` |
-| **Overall** | 154 | 28 | 43 | 19 | 64 | 32.1% |  |
+Program acceptance is counted once in the table above. Delivery phases describe sequencing and their exit gates.
 
 - Phase 0. The November 26 release exercised all three order gates in REL-06. The November 30 Worker build passed the REL-05 size budget at 89.0%. REL-03 still needs a green post-deploy Playwright job. REL-02 passed the full local frontend suite, all four hosted unit shards and 30 frontend guards. The current versions need a fresh release run.
 - Phase 1. 17 of the 20 WC entries are done, including WC-04, whose reference app ran in the browser and IDE launcher on 2026-12-01. WC-02, WC-05 and WC-06 are blocked: their local browser and IDE checks pass, but deployed enforcement for SEC-03 (in progress) is still unverified.
@@ -102,9 +90,9 @@ Status 2026-12-07. Phase membership follows the scope above. Each program entry 
 - Phase 3. AVR-16 and AVR-17 have a working launcher proof of concept. AVR-18 and AVR-19 track the web composer and shared coding-agent catalog.
 - Phases 3 through 6. Acceptance and designs are recorded in the program files. Hosted runtime and TLS evidence need provider and staging actions. COM-01 is in progress. Stripe is configured in GitHub Actions CI/CD, and a deployed test-mode upgrade is still needed. See [operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md) and [completed gaps](./DONE.md).
 
-## Idea → Deploy (2026-12-02)
+## Idea → Deploy assessment recorded 2026-12-02
 
-Can someone take an idea from capture to a live deployment from any modality, on the shared WebContainers runtime and the agent pipeline? Today: yes for front-end and static apps in the Web IDE and Canvas (build, preview and typecheck in the tab, then one-click static publish); partly for full-stack apps, which run in the browser for the session and reach production only through a generated GitHub Actions workflow; not yet for the cloud agent pipeline (container preview off, `HOST-G007`). CLI/MCP/REST and the VSIX can now publish, list releases and roll back, but canvas and build tools still run only in the frontend (`UP-G009`).
+Can someone take an idea from capture to a live deployment from any modality, on the shared WebContainers runtime and the agent pipeline? At the time of that review: yes for front-end and static apps in the Web IDE and Canvas (build, preview and typecheck in the tab, then one-click static publish); partly for full-stack apps, which run in the browser for the session and reach production only through a generated GitHub Actions workflow; not yet for the cloud agent pipeline (container preview off, `HOST-G007`). CLI/MCP/REST and the VSIX can now publish, list releases and roll back, but canvas and build tools still run only in the frontend (`UP-G009`).
 
 **Method.** Each cell is a 0–100 readiness score for one modality at one stage, judged from the roadmap docs and checked against the code (≥ 75 works end to end, 40–74 partial, < 40 blocked or missing). A modality's score is the mean of its seven stages; the overall score is the mean of the six modality scores, rounded. Baseline is the 2026-12-02 readiness review, before that day's landings. Current re-scores only cells with landed code. A cell reads `baseline→current` where it changed.
 
@@ -142,7 +130,7 @@ Projected overall from the review: 54% after R0, 64% after R1, 72% after R2, 79%
 
 ## Key targets
 
-Proposed engineering targets, not forecasts. The historical baselines are **not re-measured**; see [BASELINES.md](./docs/roadmap/BASELINES.md).
+Proposed engineering targets, not forecasts. Dated follow-up measurements for frontend tests and bundle size are recorded separately; see [BASELINES.md](./docs/roadmap/BASELINES.md).
 
 | Metric | Historical baseline | 90-day | 180-day |
 |---|---|---|---|
@@ -175,15 +163,15 @@ Public copy states today's evidence. **Available** = shipped and repeatably veri
 | P1 | Costs connect to outcomes | Beta | Unattributed-spend coverage and reconciliation | `COM-03` |
 | P2 | Create "anything" | Beta | Limits, exports and owner in `creationObjectRegistry` | `WC-17` |
 | P2 | Model/provider freedom | Planned | Provider copy from the live catalog; "30+ providers" is hardcoded | `AI-02` |
-| P2 | Fair comparisons | Planned | Sourced, dated, expiring vendor facts | `COM-10` |
+| P2 | Fair comparisons | Planned | Source review and renewal of dated vendor facts (release guard implemented) | `COM-10` |
 | P2 | Value for CEOs/revenue leaders | Beta | Measured production values and one customer proof | `COM-09` |
 
 ## Absorption programs
 
 No longer drive the main roadmap. Contractual obligations, security issues, data preservation and redirect requirements are still completed.
 
-- **hired.video absorption** ([PRD 18](./docs/specs/platform.md#prd-18--hiredvideo--builderforceai-port-cutover-and-retirement)): maintenance and cutover to a redirect shell. See [MAINTENANCE.md](./docs/roadmap/MAINTENANCE.md).
-- **burnrateos.com shutdown** ([PRD 19](./docs/specs/run.md)): retirement. Held by `check:burnrate-parity`, `check:no-burnrate-runtime`, `check:burnrate-policy`. See [RETIREMENT.md](./docs/roadmap/RETIREMENT.md).
+- **hired.video absorption** ([PRD 18](./docs/specs/platform.md#prd-18--hiredvideo--builderforceai-port-cutover-and-retirement)): maintenance and cutover to a redirect shell. See [Maintenance](./docs/roadmap/DISPOSITIONS.md#maintenance).
+- **burnrateos.com shutdown** ([PRD 19](./docs/specs/run.md)): retirement. Held by `check:burnrate-parity`, `check:no-burnrate-runtime`, `check:burnrate-policy`. See [Retirement](./docs/roadmap/DISPOSITIONS.md#retirement).
 
 ## Files
 
@@ -191,9 +179,9 @@ No longer drive the main roadmap. Contractual obligations, security issues, data
 |---|---|
 | [DONE.md](./DONE.md) | Completed work with evidence |
 | [docs/roadmap/00-STRATEGY.md](./docs/roadmap/00-STRATEGY.md) | Vision, principles, architecture, entry format, governance |
-| `docs/roadmap/01`–`10` | One file per program, one `yaml roadmap` block per entry |
+| `docs/roadmap/01`–`10` | One file per program, one `yaml roadmap` block per open entry |
 | [GAP-REGISTER.md](./docs/roadmap/GAP-REGISTER.md) | Detailed outstanding technical work, each line with a program ID |
 | [BASELINES.md](./docs/roadmap/BASELINES.md), [ACCEPTANCE-GATES.md](./docs/roadmap/ACCEPTANCE-GATES.md), [DEPENDENCIES.md](./docs/roadmap/DEPENDENCIES.md), [OPERATOR-DECISIONS.md](./docs/roadmap/OPERATOR-DECISIONS.md) | Measurements, release gates, prerequisites, operator actions |
-| [MAINTENANCE.md](./docs/roadmap/MAINTENANCE.md), [DEFERRED.md](./docs/roadmap/DEFERRED.md), [RETIREMENT.md](./docs/roadmap/RETIREMENT.md) | Everything outside the ten programs |
+| [Dispositions](./docs/roadmap/DISPOSITIONS.md) | Everything outside the ten programs |
 
-`scripts/check-roadmap-entries.mjs` (part of `npm test` in `api/`) checks ids, dependencies, blockers, the execution order and the gap-register prefixes.
+`scripts/check-roadmap-entries.mjs` (part of `npm test` in `api/`) checks IDs, dependencies, blockers, the open execution order, program totals and gap-register prefixes. Run `node scripts/check-roadmap-entries.mjs` at the repository root to reproduce the counts.

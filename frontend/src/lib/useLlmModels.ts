@@ -79,6 +79,9 @@ const EMPTY: LlmModelLists = { models: [], freeModels: [], codingModels: [], tea
 
 const CACHE_KEY = LLM_MODELS_CACHE_KEY;
 
+/** The shared, module-cached lists as a promise — for non-React callers (the stream's failover policy). */
+export { load as loadLlmModels };
+
 function load(): Promise<LlmModelLists> {
   const cached = readClientCached<LlmModelLists>(CACHE_KEY);
   if (cached) return Promise.resolve(cached);

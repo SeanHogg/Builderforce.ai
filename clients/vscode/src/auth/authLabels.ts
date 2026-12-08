@@ -21,5 +21,6 @@ export function authLabels(): Record<string, string> {
     "app.connecting": t("Connecting…"),
     "app.connectFailed": t("Couldn't reach BuilderForce. Check your connection and try again."),
     "app.retry": t("Retry"),
+    "app.signInAgain": t("Sign in again"),
   };
 }

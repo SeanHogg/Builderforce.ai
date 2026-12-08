@@ -16,6 +16,7 @@ import {
   codingModelsForPlan,
 } from '../../../application/llm/LlmProxyService';
 import { allVendorFlagships } from '../../../application/llm/vendors';
+import { proxyCanServe } from '../../../application/llm/gatewayCompletionProxy';
 import { getCatalogCached } from '../../../application/llm/modelCatalog';
 import { llmHealthReport } from '../../../application/health/platformHealth';
 import { parsePlan } from '../../../domain/tenant/effectivePlan';
@@ -52,9 +53,9 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
     let access: TenantAccess | null = null;
     try {
       access = await requireTenantAccess(c);
-    } catch (error) {
-      if (error instanceof TenantAccessError && WORKSPACE_REFUSAL_CODES.has(error.code)) {
-        return respondToAccessError(c, error);
+    } catch (thrown) {
+      if (thrown instanceof TenantAccessError && WORKSPACE_REFUSAL_CODES.has(thrown.code)) {
+        return respondToAccessError(c, thrown);
       }
       access = null;
     }
@@ -190,8 +191,7 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
       allVendorFlagships().map(({ vendor, agentic, chat }) => [vendor, { agentic, chat }]),
     );
 
-    const requiredKey = isPro ? c.env.OPENROUTER_API_KEY_PRO ?? c.env.OPENROUTER_API_KEY : c.env.OPENROUTER_API_KEY;
-    if (!requiredKey && !openRouterConnections.some((connection) => connection.hasKey)) {
+    if (!proxyCanServe(c.env, isPro, { openRouterConnections })) {
       return c.json({
         configured: false,
         product: productName,

@@ -28,6 +28,7 @@ import {
   type ImageVendorModelEntry,
   type ImageVendorModule,
 } from './types';
+import { catalogById } from '../catalogIndex';
 
 const ENDPOINT_BASE = 'https://gen.pollinations.ai/image/';
 
@@ -37,7 +38,7 @@ const CATALOG: ReadonlyArray<ImageVendorModelEntry> = [
   { id: 'lykon/dreamshaper-8-lcm',           tier: 'FREE', label: 'DreamShaper 8 LCM (Pollinations)', brand: 'Lykon' },
 ];
 
-const CATALOG_BY_ID = new Map(CATALOG.map((m) => [m.id, m]));
+const CATALOG_BY_ID = catalogById(CATALOG);
 
 function tierForPollinationsModel(modelId: string): ImageModelTier {
   return CATALOG_BY_ID.get(modelId)?.tier ?? 'FREE';

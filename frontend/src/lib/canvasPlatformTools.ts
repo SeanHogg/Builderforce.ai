@@ -17,6 +17,7 @@ import {
 import { executeCanvasTool, specsFor } from '@/lib/canvasAiToolExecution';
 import { malformedCallLabel } from '@builderforce/agent-loop';
 import type { CanvasRun } from '@/lib/canvasAiRun';
+import { canvasActivity } from '@/lib/canvasRunActivity';
 
 /** The delivery rung that arms the reserved authoring phase (`canvasDelivery.ts`). */
 export const MUTATION_RUNG = 'canvas.mutation';
@@ -73,6 +74,7 @@ export function canvasPlatformTools(run: CanvasRun): PlatformTools {
       // settle (its own transport owns the cancellation); nothing after it runs.
       run.throwIfStopped();
       const toolStartedAt = Date.now();
+      canvasActivity(options).toolStarted(name, args);
       const action = byName.get(name);
       if (!run.workspaceTurn && CANVAS_BUILD_TOOLS.has(name)) run.workspaceTurn = true;
       const words = name === 'canvas_add_object' ? authoredDocumentWords(args) : null;
@@ -105,6 +107,7 @@ export function canvasPlatformTools(run: CanvasRun): PlatformTools {
       }
       const isError = !!(outcome && typeof outcome === 'object' && 'error' in outcome);
       options.onTrace?.({ ts: new Date().toISOString(), category: isError ? 'error' : 'tool', label: name, durationMs: Math.max(0, Date.now() - toolStartedAt), args, result: outcome, isError });
+      canvasActivity(options).toolSettled();
       return { data: outcome, isError };
     },
   };

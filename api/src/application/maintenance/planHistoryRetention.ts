@@ -20,7 +20,7 @@
  * `boundedDelete` (at most `PURGE_BATCH_ROWS` rows), sent with the rest of its endpoint in a single
  * `runPurgeBatch` round trip. A backlog drains over successive runs, as every swept table does.
  */
-import { and, inArray, lt } from 'drizzle-orm';
+import { and, asc, gt, inArray, lt } from 'drizzle-orm';
 import { buildDatabase, databaseForConnection, type Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import {
@@ -35,6 +35,8 @@ import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { DAY_MS } from '../../domain/shared/time';
 import { resolveHistoryRetentionDays } from '../../domain/tenant/PlanLimits';
 import { limitsInputOf } from '../tenant/tenantPlanSnapshot';
+import { BATCH_SIZES } from '../operations/batchSizes';
+import { readAllKeysetPages } from '../operations/keysetPages';
 import { boundedDelete, runPurgeBatch, type PurgeStatement } from './boundedPurge';
 
 /** Tenant ids per delete statement: keeps the `IN (...)` list a sane size. */
@@ -55,10 +57,23 @@ export function isPurgeableHistoryWindow(days: number | null | undefined): days 
 }
 
 /** Tenant ids grouped by the number of days their plan keeps history; unlimited plans are left out. */
-export async function tenantsByHistoryWindow(db: Db, now: Date = new Date()): Promise<Map<number, number[]>> {
-  const rows = await db
-    .select({ id: tenants.id, plan: tenants.plan, billingStatus: tenants.billingStatus, trialEndsAt: tenants.trialEndsAt, limitsEffectiveFrom: tenants.limitsEffectiveFrom, planChangeNotifiedAt: tenants.planChangeNotifiedAt, createdAt: tenants.createdAt })
-    .from(tenants);
+export async function tenantsByHistoryWindow(
+  db: Db,
+  now: Date = new Date(),
+  pageSize: number = BATCH_SIZES.SWEEP_PAGE_ROWS,
+): Promise<Map<number, number[]>> {
+  // Every tenant must be covered (one missed here keeps its history forever), so the read is
+  // keyset-paged by id: bounded statements, identical coverage.
+  const rows = await readAllKeysetPages(
+    (after, limit) => db
+      .select({ id: tenants.id, plan: tenants.plan, billingStatus: tenants.billingStatus, trialEndsAt: tenants.trialEndsAt, limitsEffectiveFrom: tenants.limitsEffectiveFrom, planChangeNotifiedAt: tenants.planChangeNotifiedAt, createdAt: tenants.createdAt })
+      .from(tenants)
+      .where(after === undefined ? undefined : gt(tenants.id, after))
+      .orderBy(asc(tenants.id))
+      .limit(limit),
+    (row) => row.id,
+    pageSize,
+  );
   const byDays = new Map<number, number[]>();
   for (const row of rows) {
     const days: number | null | undefined = resolveHistoryRetentionDays(limitsInputOf(row, now));

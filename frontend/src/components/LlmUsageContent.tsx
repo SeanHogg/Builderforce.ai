@@ -5,27 +5,31 @@ import { useFormat } from "@/i18n/useFormat";
 import { useMoneyFormat } from '@/lib/useMoneyFormat';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
 import { costSourceNotes } from '@/lib/usageCostSource';
+import { usePlanName } from '@/lib/usePlanName';
+import { UsageCard, UsageFigure, UsageLabel, UsageRow, UsageRows, UsageStat, usageCardStyle } from '@/components/usage/UsageParts';
 
-const cardStyle: React.CSSProperties = {
-  background: 'var(--bg-base)',
-  border: '1px solid var(--border-subtle)',
-  borderRadius: 'var(--radius-lg)',
-  padding: 16,
+const KIND_META: Record<UsageByKind['kind'], { labelKey: 'kindCloud' | 'kindOnPrem' | 'kindWeb'; color: string }> = {
+  cloud: { labelKey: 'kindCloud', color: 'var(--indigo-bright)' },
+  'on-prem': { labelKey: 'kindOnPrem', color: 'var(--cyan-bright)' },
+  web: { labelKey: 'kindWeb', color: 'var(--text-secondary)' },
 };
 
-function fmtNum(n: number) {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-  return String(n);
-}
-
-const KIND_META: Record<UsageByKind['kind'], { label: string; color: string }> = {
-  cloud: { label: 'Cloud', color: 'var(--indigo-bright, var(--indigo-bright))' },
-  'on-prem': { label: 'On-prem', color: 'var(--cyan-bright, var(--cyan-bright))' },
-  web: { label: 'Web / SDK', color: 'var(--text-secondary)' },
-};
+const dot = (color: string): React.CSSProperties => ({ width: 8, height: 8, borderRadius: '50%', background: color, flexShrink: 0 });
+const badge: React.CSSProperties = { fontWeight: 700, textTransform: 'uppercase', borderRadius: 'var(--radius-sm)' };
 
 interface AttributionRow { totalTokens: number; requests: number; estimatedCostUsd: number }
+
+/** The request and token figures every usage row ends with. */
+function ReqTok({ requests, tokens }: { requests: number; tokens: number }) {
+  const fmt = useFormat();
+  const t = useTranslations('llmUsage');
+  return (
+    <>
+      <UsageFigure>{t('reqCount', { count: fmt.compact(requests) })}</UsageFigure>
+      <UsageFigure color="var(--cyan-bright)">{t('tokCount', { count: fmt.compact(tokens) })}</UsageFigure>
+    </>
+  );
+}
 
 /** One spend-attribution breakdown (per project / user / team / repo): a row per bucket, hidden when there are none. */
 function AttributionCard<Row extends AttributionRow>({ title, subtitle, rows, rowKey, rowLabel, mono = false, fmtUsd }: {
@@ -38,32 +42,20 @@ function AttributionCard<Row extends AttributionRow>({ title, subtitle, rows, ro
   mono?: boolean;
   fmtUsd: (n: number) => string;
 }) {
+  const t = useTranslations('llmUsage');
   if (rows.length === 0) return null;
   return (
-    <div style={cardStyle}>
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 }}>
-        <div style={{ fontWeight: 600, fontSize: 14 }}>{title}</div>
-        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{subtitle}</div>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <UsageCard title={title} aside={subtitle}>
+      <UsageRows>
         {rows.map((row) => (
-          <div
-            key={rowKey(row)}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 12,
-              padding: '8px 10px', borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)',
-            }}
-          >
-            <span style={{ flex: 1, fontSize: 12, fontWeight: 600, ...(mono ? { fontFamily: 'var(--font-mono)' } : {}), color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rowLabel(row)}</span>
-            <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>{fmtNum(row.requests)} req</span>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--cyan-bright, var(--cyan-bright))', flexShrink: 0 }}>{fmtNum(row.totalTokens)} tok</span>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--coral-bright)', flexShrink: 0, minWidth: 56, textAlign: 'right' }}>
-              est. {fmtUsd(row.estimatedCostUsd)}
-            </span>
-          </div>
+          <UsageRow key={rowKey(row)}>
+            <UsageLabel mono={mono}>{rowLabel(row)}</UsageLabel>
+            <ReqTok requests={row.requests} tokens={row.totalTokens} />
+            <UsageFigure color="var(--coral-bright)" minWidth={56}>{t('est', { cost: fmtUsd(row.estimatedCostUsd) })}</UsageFigure>
+          </UsageRow>
         ))}
-      </div>
-    </div>
+      </UsageRows>
+    </UsageCard>
   );
 }
 
@@ -71,6 +63,7 @@ export function LlmUsageContent() {
   const errorMessage = useErrorMessage();
   const fmt = useFormat();
   const t = useTranslations('llmUsage');
+  const planName = usePlanName();
   const { formatCents } = useMoneyFormat();
   const fmtUsd = (n: number) => {
     if (n === 0) return formatCents(0, { maximumFractionDigits: 0 });
@@ -112,25 +105,23 @@ export function LlmUsageContent() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Health / Provider Status */}
-      <div style={cardStyle}>
+      <div style={usageCardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-          <div style={{ fontWeight: 600, fontSize: 14 }}>LLM Provider Status</div>
+          <div style={{ fontWeight: 600, fontSize: 14 }}>{t('providerStatus')}</div>
           {health && (
             <span
               style={{
+                ...badge,
                 fontSize: 11,
-                fontWeight: 700,
-                textTransform: 'uppercase',
                 padding: '3px 8px',
-                borderRadius: 'var(--radius-sm)',
-                background: health.status === 'ok' ? 'rgba(0,229,204,0.15)' : 'rgba(244,114,94,0.15)',
-                color: health.status === 'ok' ? 'var(--cyan-bright, var(--cyan-bright))' : 'var(--coral-bright)',
+                background: health.status === 'ok' ? 'var(--surface-cyan-soft)' : 'var(--error-bg)',
+                color: health.status === 'ok' ? 'var(--cyan-bright)' : 'var(--coral-bright)',
               }}
             >
               {health.status}
             </span>
           )}
-          {loadingHealth && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Loading…</span>}
+          {loadingHealth && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t('loading')}</span>}
         </div>
 
         {errorHealth && (
@@ -152,74 +143,51 @@ export function LlmUsageContent() {
                     fontWeight: 600,
                     borderRadius: 'var(--radius-md)',
                     border: '1px solid var(--border-subtle)',
-                    background: poolTab === pool ? 'var(--surface-coral-soft, rgba(244,114,94,0.15))' : 'var(--bg-elevated)',
+                    background: poolTab === pool ? 'var(--surface-coral-soft)' : 'var(--bg-elevated)',
                     color: poolTab === pool ? 'var(--coral-bright)' : 'var(--text-secondary)',
                     cursor: 'pointer',
                     textTransform: 'capitalize',
                   }}
                 >
-                  {pool}
+                  {planName(pool)}
                 </button>
               ))}
             </div>
 
             {/* Model list */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <UsageRows>
               {((poolTab === 'free' ? health.free : health.pro) ?? []).map((m) => (
-                <div
-                  key={m.model}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '8px 10px',
-                    borderRadius: 'var(--radius-md)',
-                    background: 'var(--bg-elevated)',
-                    opacity: m.available ? 1 : 0.5,
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '50%',
-                      background: m.available ? 'var(--cyan-bright, var(--cyan-bright))' : 'var(--text-muted)',
-                      flexShrink: 0,
-                    }}
-                  />
-                  <span style={{ flex: 1, fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
-                    {m.model}
-                  </span>
+                <UsageRow key={m.model} gap={10} style={{ opacity: m.available ? 1 : 0.5 }}>
+                  <span style={dot(m.available ? 'var(--cyan-bright)' : 'var(--text-muted)')} />
+                  <UsageLabel mono>{m.model}</UsageLabel>
                   {m.preferred && (
                     <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--coral-bright)' }}>
-                      preferred
+                      {t('preferred')}
                     </span>
                   )}
                   {!m.available && m.cooldownUntil && (
                     <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                      cooldown until {fmt.time(m.cooldownUntil)}
+                      {t('cooldownUntil', { time: fmt.time(m.cooldownUntil) })}
                     </span>
                   )}
                   <span
                     style={{
+                      ...badge,
                       fontSize: 10,
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
                       padding: '2px 6px',
-                      borderRadius: 'var(--radius-sm)',
-                      background: m.available ? 'rgba(0,229,204,0.12)' : 'var(--bg-base)',
-                      color: m.available ? 'var(--cyan-bright, var(--cyan-bright))' : 'var(--text-muted)',
+                      background: m.available ? 'var(--surface-cyan-soft)' : 'var(--bg-base)',
+                      color: m.available ? 'var(--cyan-bright)' : 'var(--text-muted)',
                     }}
                   >
-                    {m.available ? 'available' : 'cooldown'}
+                    {m.available ? t('available') : t('cooldown')}
                   </span>
-                </div>
+                </UsageRow>
               ))}
-            </div>
+            </UsageRows>
 
             <div style={{ marginTop: 10, fontSize: 11, color: 'var(--text-muted)' }}>
-              As of {fmt.dateTime(health.timestamp)} ·{' '}
-              {models.length > 0 ? `${models.length} models available` : ''}
+              {t('asOf', { when: fmt.dateTime(health.timestamp) })} ·{' '}
+              {models.length > 0 ? t('modelsAvailable', { count: models.length }) : ''}
             </div>
           </>
         )}
@@ -227,161 +195,97 @@ export function LlmUsageContent() {
 
       {/* Usage stats */}
       {loadingUsage && (
-        <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading usage…</div>
+        <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{t('loadingUsage')}</div>
       )}
       {errorUsage && (
-        <div style={{ ...cardStyle, fontSize: 13, color: 'var(--coral-bright)' }}>
-          Usage unavailable: {errorUsage}
+        <div style={{ ...usageCardStyle, fontSize: 13, color: 'var(--coral-bright)' }}>
+          {t('usageUnavailable', { error: errorUsage })}
         </div>
       )}
       {usage && (
         <>
           {/* Totals */}
-          <div style={{ ...cardStyle }}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 14 }}>Usage Summary</div>
+          <div style={usageCardStyle}>
+            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 14 }}>{t('usageSummary')}</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 16 }}>
-              {[
-                { label: 'Total requests', value: fmtNum(usage.totalRequests), color: 'var(--coral-bright)' },
-                { label: 'Prompt tokens', value: fmtNum(usage.promptTokens), color: 'var(--cyan-bright, var(--cyan-bright))' },
-                { label: 'Completion tokens', value: fmtNum(usage.completionTokens), color: 'var(--text-secondary)' },
-              ].map(({ label, value, color }) => (
-                <div key={label}>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>{label}</div>
-                  <div style={{ fontSize: 22, fontWeight: 700, color }}>{value}</div>
-                </div>
-              ))}
+              <UsageStat label={t('totalRequests')} value={fmt.compact(usage.totalRequests)} color="var(--coral-bright)" />
+              <UsageStat label={t('promptTokens')} value={fmt.compact(usage.promptTokens)} color="var(--cyan-bright)" />
+              <UsageStat label={t('completionTokens')} value={fmt.compact(usage.completionTokens)} color="var(--text-secondary)" />
             </div>
           </div>
 
           {/* By source — CLOUD vs ON-PREM vs WEB, with estimated cost (7-day) */}
           {bySource && bySource.byKind.length > 0 && (
-            <div style={cardStyle}>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 }}>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>By Source · last 7 days</div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  est. {fmtUsd(bySource.totals.estimatedCostUsd)} total
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <UsageCard title={t('bySource')} aside={t('estTotal', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}>
+              <UsageRows>
                 {bySource.byKind.map((k) => {
                   const meta = KIND_META[k.kind];
                   return (
-                    <div
-                      key={k.kind}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: 12,
-                        padding: '8px 10px', borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)',
-                      }}
-                    >
-                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: meta.color, flexShrink: 0 }} />
-                      <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>{meta.label}</span>
-                      <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>{fmtNum(k.requests)} req</span>
-                      <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--cyan-bright, var(--cyan-bright))', flexShrink: 0 }}>{fmtNum(k.totalTokens)} tok</span>
-                      <span style={{ fontSize: 11, fontWeight: 600, color: meta.color, flexShrink: 0, minWidth: 56, textAlign: 'right' }}>
-                        est. {fmtUsd(k.estimatedCostUsd)}
-                      </span>
-                    </div>
+                    <UsageRow key={k.kind}>
+                      <span style={dot(meta.color)} />
+                      <UsageLabel>{t(meta.labelKey)}</UsageLabel>
+                      <ReqTok requests={k.requests} tokens={k.totalTokens} />
+                      <UsageFigure color={meta.color} minWidth={56}>{t('est', { cost: fmtUsd(k.estimatedCostUsd) })}</UsageFigure>
+                    </UsageRow>
                   );
                 })}
-              </div>
+              </UsageRows>
               <div style={{ marginTop: 10, fontSize: 11, color: 'var(--text-muted)' }}>
                 {costSourceNotes(bySource.byCostSource).map(({ key, values }) => t(key, values)).join(' ')}
               </div>
-            </div>
+            </UsageCard>
           )}
 
-          {/* By project — agent spend attributed to each project, rolling up to
-              the account total above (0103). */}
+          {/* By project / user / team / repo — spend attributed to each, rolling up to the account total above. */}
           {bySource && (
-            <AttributionCard
-              title="By Project · last 7 days"
-              subtitle={<>rolls up to {fmtUsd(bySource.totals.estimatedCostUsd)} account total</>}
-              rows={bySource.perProject} rowKey={(p) => p.projectId ?? 'none'} rowLabel={(p) => p.projectName} fmtUsd={fmtUsd}
-            />
+            <>
+              <AttributionCard
+                title={t('byProject')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
+                rows={bySource.perProject} rowKey={(p) => p.projectId ?? 'none'} rowLabel={(p) => p.projectName} fmtUsd={fmtUsd}
+              />
+              <AttributionCard
+                title={t('byUser')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
+                rows={bySource.perUser} rowKey={(u) => u.userId ?? 'none'} rowLabel={(u) => u.userName} fmtUsd={fmtUsd}
+              />
+              <AttributionCard
+                title={t('byTeam')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
+                rows={bySource.perTeam} rowKey={(tm) => tm.teamId} rowLabel={(tm) => tm.teamName} fmtUsd={fmtUsd}
+              />
+              <AttributionCard
+                title={t('byRepo')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
+                rows={bySource.perRepo} rowKey={(r) => r.repoId} rowLabel={(r) => r.repoLabel} mono fmtUsd={fmtUsd}
+              />
+            </>
           )}
 
-          {/* By user — spend attributed to each individual human / SDK caller. */}
-          {bySource && (
-            <AttributionCard
-              title={t('byUser')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
-              rows={bySource.perUser} rowKey={(u) => u.userId ?? 'none'} rowLabel={(u) => u.userName} fmtUsd={fmtUsd}
-            />
-          )}
-
-          {/* By team — usage mapped to a team via team membership. */}
-          {bySource && (
-            <AttributionCard
-              title={t('byTeam')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
-              rows={bySource.perTeam} rowKey={(tm) => tm.teamId} rowLabel={(tm) => tm.teamName} fmtUsd={fmtUsd}
-            />
-          )}
-
-          {/* By repo — spend attributed to the explicit repo of the originating task. */}
-          {bySource && (
-            <AttributionCard
-              title={t('byRepo')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
-              rows={bySource.perRepo} rowKey={(r) => r.repoId} rowLabel={(r) => r.repoLabel} mono fmtUsd={fmtUsd}
-            />
-          )}
-
-          {/* By model */}
+          {/* By integration / API key */}
           {usage.byCredential.length > 0 && (
-            <div style={cardStyle}>
-              <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 12 }}>By Integration / API Key</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <UsageCard title={t('byCredential')}>
+              <UsageRows>
                 {usage.byCredential.map((credential) => (
-                  <div key={`${credential.type}:${credential.id}`} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 10px', borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)' }}>
-                    <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>{credential.name}</span>
-                    <span style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{credential.type === 'integration' ? 'BYO integration' : 'API key'}</span>
-                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{fmtNum(credential.modelCount)} models</span>
-                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{fmtNum(credential.requests)} req</span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--cyan-bright, var(--cyan-bright))' }}>{fmtNum(credential.tokens)} tok</span>
-                  </div>
+                  <UsageRow key={`${credential.type}:${credential.id}`}>
+                    <UsageLabel>{credential.name}</UsageLabel>
+                    <span style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{credential.type === 'integration' ? t('byoIntegration') : t('apiKey')}</span>
+                    <UsageFigure>{t('modelsCount', { count: fmt.compact(credential.modelCount) })}</UsageFigure>
+                    <ReqTok requests={credential.requests} tokens={credential.tokens} />
+                  </UsageRow>
                 ))}
-              </div>
-            </div>
+              </UsageRows>
+            </UsageCard>
           )}
 
           {/* By model */}
           {usage.byModel && usage.byModel.length > 0 && (
-            <div style={cardStyle}>
-              <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 12 }}>By Model</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <UsageCard title={t('byModel')}>
+              <UsageRows>
                 {usage.byModel.map((m) => (
-                  <div
-                    key={m.model}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '8px 10px',
-                      borderRadius: 'var(--radius-md)',
-                      background: 'var(--bg-elevated)',
-                    }}
-                  >
-                    <span
-                      style={{
-                        flex: 1,
-                        fontSize: 12,
-                        fontFamily: 'var(--font-mono)',
-                        color: 'var(--text-primary)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {m.model}
-                    </span>
-                    <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>
-                      {fmtNum(m.requests)} req
-                    </span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--cyan-bright, var(--cyan-bright))', flexShrink: 0 }}>
-                      {fmtNum(m.tokens)} tok
-                    </span>
-                  </div>
+                  <UsageRow key={m.model}>
+                    <UsageLabel mono>{m.model}</UsageLabel>
+                    <ReqTok requests={m.requests} tokens={m.tokens} />
+                  </UsageRow>
                 ))}
-              </div>
-            </div>
+              </UsageRows>
+            </UsageCard>
           )}
         </>
       )}

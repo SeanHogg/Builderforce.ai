@@ -231,3 +231,43 @@ describe('composeKit — the growth-workforce extra', () => {
     expect(issues).toContainEqual(expect.objectContaining({ code: 'capability-conflict', key: 'agents', params: { key: 'agents', kept: 'agents', dropped: 'growth-workforce' } }));
   });
 });
+
+describe('composeKit — standalone agent kits (F2)', () => {
+  it('resolves a standalone extra, by id or alias, to a kit with no frontend', () => {
+    for (const name of ['growth-workforce', 'workforce', 'agents', 'agent', 'Growth']) {
+      const { kit, issues } = resolveKit(name);
+      expect(issues, name).toEqual([]);
+      expect(kit?.frontend, name).toBeUndefined();
+      expect(kit?.extras, name).toEqual([kit!.id]);
+    }
+    expect(resolveKit('workforce').kit?.id).toBe('growth-workforce');
+  });
+
+  it('regression: an agents-only kit is accepted — no issues, no services, no ingress routes, a manifest and brief files', () => {
+    for (const name of ['agents', 'growth-workforce']) {
+      const kit = composeKit(name);
+      expect(kit.issues, name).toEqual([]);
+      expect(kit.manifest.services).toEqual({});
+      expect(kit.manifest.ingress.routes).toEqual([]);
+      expect(Object.keys(kit.manifest.agents ?? {}).length).toBeGreaterThan(0);
+      expect(kit.files[MANIFEST_FILE]).toBe(kit.manifestText);
+      for (const agent of Object.values(kit.manifest.agents!)) expect(kit.files[agent.instructions]).toBeDefined();
+    }
+    expect(composeKit('growth-workforce').manifest.resources?.ai).toEqual({ type: 'ai' });
+  });
+
+  it('regression: an agents-only kit README does not claim an API', () => {
+    expect(composeKit('agents').files['README.md']).not.toContain('/api/items');
+    expect(composeKit('react-node').files['README.md']).toContain('/api/items');
+  });
+
+  it('names the agent kits in the unknown-kit issue', () => {
+    const issue = composeKit('nope').issues[0]!;
+    expect(issue).toMatchObject({ code: 'unknown-kit', params: { agentKits: ['agents', 'growth-workforce'] } });
+    expect(issue.message).toContain('Agent kits: agents, growth-workforce');
+  });
+
+  it('still rejects a non-standalone extra as a kit', () => {
+    expect(composeKit('postgres').issues[0]?.code).toBe('unknown-kit');
+  });
+});

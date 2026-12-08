@@ -26,13 +26,13 @@ import {
   EVERMIND_MODEL_ROOT,
   evermindGenerate,
   evermindGenerateWithTools,
-  evermindGenerateMedia,
   buildEvermindCompletion,
   benchmarkEvermind,
   exportEvermindArtifact,
   EXPORT_FORMATS,
   type ExportFormat,
 } from '../../application/llm/evermindRuntime';
+import { evermindGenerateMedia } from '../../application/llm/evermindMedia';
 import { normalizeEvermindTools, resolveEvermindToolChoice } from '@seanhogg/builderforce-memory/evermind';
 import { evermindToolChoiceMinMargin } from '../../application/llm/evermindToolCall';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';

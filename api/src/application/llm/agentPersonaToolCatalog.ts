@@ -26,11 +26,7 @@ import { listTenantAgentNames, listTenantAgentsForRole, resolveAgentPersonaBrief
 import { staffUnfilledRole } from '../manager/staffUnfilledRole';
 import type { Env } from '../../env';
 
-type Json = Record<string, unknown>;
-
-const S = { type: 'string' } as const;
-const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required });
-const str = (v: unknown): string => String(v ?? '');
+import { obj, S, str, type Json } from './builtinToolSchema';
 
 /**
  * Compiling a persona reads the workspace's agent rows through the cached base, which

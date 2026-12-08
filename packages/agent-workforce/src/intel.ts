@@ -37,9 +37,15 @@ export interface SourceHealth {
   detail?: string;
 }
 
+/**
+ * The host's fetch port for live sources: the request goes through the HOST (the editor's extension host, a server), never
+ * out of the page, whose CSP blocks every origin but its own. A host with no such path supplies none.
+ */
+export type SourceFetch = (url: string, init?: { signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+
 export interface ConnectorContext {
-  /** The host's fetch (a page's, or a proxy through the host); absent: the connector cannot reach the network. */
-  fetch?: (url: string, init?: { signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+  /** The host's {@link SourceFetch}; absent: a live source is `unavailable` on this host, never a blocked request. */
+  fetch?: SourceFetch;
   signal?: AbortSignal;
 }
 
@@ -52,6 +58,8 @@ export interface SourceConnector {
   commercialUse: boolean;
   /** True for test data: every item it yields is marked a fixture, in the views and in knowledge built on it. */
   fixture?: boolean;
+  /** True when the connector reads a live network source: with no {@link SourceFetch} from the host it is unavailable, and never tries the page's own fetch. */
+  network?: boolean;
   fetch(params: Record<string, unknown>, cursor: string | undefined, context: ConnectorContext): Promise<ExtractionBatch>;
   health?(context: ConnectorContext): Promise<SourceHealth>;
 }
@@ -80,7 +88,8 @@ export interface SourceItem {
 
 export type SourceReadResult =
   | { ok: true; sourceId: string; connector: string; items: SourceItem[]; fresh: number; fixture: boolean }
-  | { ok: false; sourceId: string; reason: string };
+  /** `unavailable`: the host has no way to reach this live source (no fetch port), as opposed to the source failing. */
+  | { ok: false; sourceId: string; reason: string; unavailable?: true };
 
 const DAY_MS = 86_400_000;
 /** The most items one read keeps, whatever a connector returns. */
@@ -134,7 +143,7 @@ export function createSourceRegistry(options: { sources: readonly WorkforceSourc
     list: () =>
       [...sources.values()].map((source) => {
         const connector = connectors.get(source.connector);
-        return { id: source.id, connector: source.connector, enabled: source.enabled, registered: !!connector, fixture: connector?.fixture === true, usage: source.usage };
+        return { id: source.id, connector: source.connector, enabled: source.enabled, registered: !!connector, fixture: connector?.fixture === true, unavailable: connector?.network === true && !options.context?.fetch, usage: source.usage };
       }),
     async read(sourceId: string): Promise<SourceReadResult> {
       const source = sources.get(sourceId);
@@ -142,6 +151,9 @@ export function createSourceRegistry(options: { sources: readonly WorkforceSourc
       if (!source.enabled) return { ok: false, sourceId, reason: `Source "${sourceId}" is declared off (enabled: false) until its access is authorised.` };
       const connector = connectors.get(source.connector);
       if (!connector) return { ok: false, sourceId, reason: `No connector "${source.connector}" is available on this host.` };
+      if (connector.network && !options.context?.fetch) {
+        return { ok: false, sourceId, unavailable: true, reason: `Source "${sourceId}" is unavailable on this host: it has no fetch path to ${connector.name} (a page cannot reach it itself).` };
+      }
       let batch: ExtractionBatch;
       try {
         batch = await connector.fetch(source.params, cursors.get(sourceId), options.context ?? {});
@@ -249,6 +261,7 @@ export const HACKER_NEWS_CONNECTOR: SourceConnector = {
   capabilities: ["discover", "fetch"],
   // Public posts may be read and summarised; republishing them is the user's call per source (`usage.commercial`).
   commercialUse: true,
+  network: true,
   async fetch(params, cursor, context) {
     if (!context.fetch) throw new Error("Hacker News needs network access, and this host gave the connector none.");
     const list = HN_LISTS.includes(params.list as (typeof HN_LISTS)[number]) ? (params.list as string) : "topstories";

@@ -1,11 +1,6 @@
 # 🔨 Make — Build
 
-> **Domain PRD — open work only.** Consolidated 2026-11-17 from the per-PRD specs that used to live in
-> `docs/specs/NN-*.md`; every section was verified against the code that day. This file holds only
-> what is left to build. Finished sections are archived word for word in `DONE.md` ("✅ RESOLVED 2026-11-17 — PRD NN:
-> finished sections archived on consolidation"), with their § numbers kept, so a citation such as
-> `PRD 38 §4.3` resolves to the `## PRD 38` section here (open) or to DONE.md (shipped).
-> A gap in a PRD's numbering is a shipped section. Outstanding work is tracked in `ROADMAP.md` under **🔨 Make**.
+> Stage requirements and reference designs. [Strategy and implementation review](./README.md#implementation-review-december-8-2026) · [Engineering roadmap](../../ROADMAP.md) · [Completed sections](../../DONE.md).
 
 **Holds:** Agent runs and the one kernel, cloud/IDE runtime, autonomous delivery, knowledge graph / packs / local-first, canvas runtimes and studio, previews, hosting and the customer app platform.
 
@@ -13,6 +8,7 @@
 
 - [PRD 50 — One-pipeline validation and diagnostic gaps](#prd-50--one-pipeline-validation-and-diagnostic-gaps)
 - [Design — Agent pipeline map](#design--agent-pipeline-map)
+- [PRD 51 — One Brain host: VSIX and Canvas/Studio call the same functions](#prd-51--one-brain-host-vsix-and-canvasstudio-call-the-same-functions)
 - [Tasks / Deliverables — review 2026-11-21](#tasks--deliverables--review-2026-11-21)
 - [PRD 09 — Cloud Agent Validation & Hardening](#prd-09--cloud-agent-validation--hardening)
 - [PRD 23 — Manager PR Review, Acceptance Evidence, and Ticket Recovery](#prd-23--manager-pr-review-acceptance-evidence-and-ticket-recovery)
@@ -232,16 +228,7 @@ The editor host is shared by panel and participant. `brainRunHostPorts.ts` binds
 
 ### 3. Resolved findings from the 2026-11-22 map
 
-| Former finding | Current evidence |
-| --- | --- |
-| Participant owns its run and is labeled web | `clients/vscode/src/participantRun.ts` calls host.start; host supplies vscode. nativeBrainRun.ts and its prompt builder are gone. |
-| VSIX children skip the gate | brainRunHostPorts.ts binds startThrough; brainRunHost.ts uses it for children. |
-| Adapters call runAgent and replace module sets | They now call `packages/agent-run/src/openRun.ts`, which owns factory composition. Brain now supplies history ports and preflight facts; no hook replacement remains. |
-| Full/quick algorithm exists only in Brain | It now lives in `packages/agent-run/src/route/routeRun.ts`; Brain runRoute.ts supplies facts and retains one decision. Configuration parity remains open. |
-| startRun directly duplicates deterministic finish | deterministicFinish.ts exposes closeOutPort; openRun invokes it before the finish gate or for unfinished-settlement upkeep. startRun records the outcome. A refused finish may cause another legitimate attempt. |
-| Four editor prompt assembly layers | `brain-embedded/src/runStore/openingSections.ts` renders opening data, followed by Brain directives. Former useChatSystemPrompt, host runPreamble, and participant prompt files are gone. |
-| Legacy child standing instructions are independently implemented | `agent-runtime/src/agents/subagent-prompt.ts` calls shared subagentSystemPrompt and adds session context. The gateway validates the caller's session before invoking shared admission. |
-| Kernel header names the wrong caller | `packages/agent-loop/src/loop.ts` now names openRun → runAgent correctly. |
+[Archived findings and source evidence](../../DONE.md#agent-pipeline-map-findings). Host configuration parity is tracked in the following section.
 
 ### 4. Consolidated policies and host responsibilities
 
@@ -370,6 +357,94 @@ check-one-execution --enforce, the source-package graph check and git diff --che
 The shared runtime observes check results after authorized dispatch. A validation request reads the named spec, matches its declared commands and directories to completed exits, and carries background job evidence across durable ticks. Settlement emits `run.spec_validation` with completion, failure, pending and unverified counts. Brain records this event in the trace and diagnostic report. The stored-capture tool returns evidence from saved snapshots, including their age and whether the run was still in progress.
 
 See the current [acceptance record](#prd-50--one-pipeline-validation-and-diagnostic-gaps) for local results and the remaining installed-host checks.
+
+---
+
+## PRD 51 — One Brain host: VSIX and Canvas/Studio call the same functions
+
+> Status: **end-state design approved 2026-12-08 (D1–D5 below); implementation in progress.** Source: the 2026-12-08 divergence map (VSIX chat #177029 and studio session `57b74926`) and the operator rule "both surfaces should call the same shared algorithm/code/functions".
+
+### The rule
+
+Every concern between the user pressing Send and the reply settling has one implementation. The VS Code panel, the web Brain chat and the Canvas/Studio Brain all call it. A surface supplies only DATA and PORTS: its tool catalog, its system block, its extra delivery rungs, where messages and steps are stored, and what happens to the board at settle. A surface never supplies a second driver, model transport, ledger, budget, activity publisher, timeline rule or diagnostics builder.
+
+### Where it stands (verified 2026-12-08)
+
+The kernel is shared: `openRun` → `runAgent` → `runAgentLoop`. The web Brain chat already runs the VSIX path, `useBrainConversation` → `startRun` → `prepareBrainRun` → `runPrepared` (`useBrainPanelController.ts:209`). **Canvas is the only fork.** It goes `useCanvasBrainTurn` → `startEngineRun` → `runCanvasGroupTurn` → `runCreationCanvasAi` → `openRun`, and builds its own ports, so 13 of 15 host concerns are parallel copies. The user-visible results:
+
+| Concern | VSIX / web chat | Canvas today |
+|---|---|---|
+| Streaming reply | streams (`turnStream.ts:45`) | none: no `onText`, `streamingText=""` (`BrainSurface.tsx:195`) |
+| Execution steps | always shown, persisted as `role:'tool'` rows | hidden by default (`brainDockPreferences.ts:57`), no `llm` nodes, reset each turn (`engineRun.ts:68`) |
+| Output ceiling / idle | ≥16,384 on tool turns; 240 s | 3,200 → 8,192; 75 s (`canvasAiTurnBudget.ts`) |
+| Effort default | Balanced, thinking off, persisted | Quick, thinking on, per session |
+| Model hand-off | one-line notice, picker untouched | re-pins the picker to the replacement model with `strict` set, and excludes the model it handed away from for the rest of the session (`runCanvasGroupTurn.ts:184`) |
+| Delivery ladder | `brainDeliveryLedger` | `canvasDeliveryLedger` (separate rungs and wording) |
+| Tool menu | 64, Brain ranker, role cap, pins | 96, default ranker, no pins |
+| Compaction | `brainCompaction` + per-model window fit | agent default at 128K, no fold marker |
+| Diagnostics | `gatherChatDiagnostics` / `brainTriage` | `buildCreationCanvasDiagnosticsReport` (journal-based) |
+
+### End state: codemap
+
+**One driver.** Canvas Send calls the same `startRun(key, BrainRunRequest)` as the other surfaces, with `entryPoint: 'canvas'`. `startRun` and the run cell take a `RunKey` (number or string), which `engineRun` already uses, so a canvas session id is a run key. `startEngineRun` remains only for engines that are not the agent, such as local ACP agents.
+
+**Canvas supplies these ports and nothing else:**
+
+| Port (existing `BrainRunRequest`/host seam) | Canvas supplies |
+|---|---|
+| `tools` | `canvasActions` + MCP entries + guest packs, as catalog DATA. Selected by the shared `selectToolsForTurn` with the Brain ranker and `DEFAULT_TOOL_LIMIT`. Prompt-named canvas tools go through the existing `alwaysAdvertised` pin. |
+| system / persona block | the canvas system prompt (`canvasAiSystemPrompt.ts`) and the board snapshot |
+| `deliveryRungs` (new, additive: extra rungs appended to `brainDeliveryLedger`) | `canvas.build`, `canvas.mutation` (with `AUTHORING_PHASE_DIRECTIVE`), `canvas.executive` (sticky), `canvas.shortfall`. Each is a rung record moved out of `canvasDelivery.ts` into `canvasDeliveryRungs.ts`. |
+| persistence (`persistReply`, `persistStep`, history seed) | the canvas session timeline. Steps persist like the VSIX's, so earlier turns keep their tool rows. |
+| `afterSettle` (new, additive) | board proposals staged or auto-applied, the executive-contract check, `recordOutcome` (from `settleCanvasTurn.ts`) |
+| memory | the shared `prepareBrainRun` recall, PreFetch and memory-first answer. Canvas's opt-out becomes a request flag only if the operator wants to keep it (see D5). |
+
+**Deleted once Canvas runs on the shared driver:** `canvasModelPort.ts`, `canvasRunPorts.ts`, the runner body of `creationCanvasAi.ts` (it becomes a request builder), `canvasDelivery.ts` (its `canvas.interrupted`, `canvas.degenerate` and `canvas.spoken` rungs are replaced by the shared truncation, malformed-call and restate handling), the ceilings and idle timeout in `canvasAiTurnBudget.ts` (`CANVAS_TOOL_LIMIT` included), `canvasAiTurnTail.ts` (replaced by shared settle plus rung `settle` text), `canvasRunActivity.ts` (shared `turnStream`/`callRunner` publish activity), and the triage half of `creationCanvasDiagnostics.ts`. The action journal stays and becomes one section of the shared report.
+
+**One view.** One `BrainConversationView` in `packages/brain-ui`: the timeline, the live activity row and the streaming text. The VSIX webview, the web chat and the Canvas dock all render it. Its "Show execution steps" preference is ONE hook, `useExecutionStepsPreference`, persisted per user and used on every surface. That preference replaces the canvas-only `showExecutionDetail` and gives the VSIX the same toggle.
+
+**One run shaping.** The shared `useRunShaping` (persisted) backs the Canvas composer as well, with one default.
+
+**Retries (operator decision 2026-12-08).**
+- Every truncation or malformed-call recovery emits ONE `run.retry` step (`{ reason: 'truncated' | 'malformed', attempt, max, finishReason, model }`), on every surface, from the shared kernel and ladder.
+- `BrainTimeline` renders it as a muted line only when execution steps are shown.
+- It is always in the trace, the persisted steps and the diagnostics report.
+- When every retry is spent, the behaviour stays as it is today: the turn-tail notice, and no extra row.
+
+**One diagnostics report.** Canvas "Copy diagnostics" uses `gatherChatDiagnostics` + `brainTriage` + `buildTranscript`, with the canvas journal and board objects as a surface section.
+
+### Sequence (Canvas Send, end state)
+
+1. `CanvasComposer` → the shared `useBrainConversation(runKey = canvas session)` → `startRun(key, { entryPoint: 'canvas', tools, system, deliveryRungs, persistence, afterSettle })`.
+2. `prepareBrainRun`: route, recall/PreFetch, window fit, catalog selection. These are the same calls the VSIX makes.
+3. `runPrepared` → `openRun`: `turnStream` streams text and activity, `callRunner` runs tools with the shared guards and confirm, and `brainDeliveryLedger` runs the shared rungs plus the canvas rungs.
+4. Settle: the shared `settleBrainRun`, then the canvas `afterSettle` port applies the board changes.
+5. Group turn: each draft specialist and the synthesis are sequential `startRun` turns on the same key (see D4). No turn has its own runner.
+
+### Operator decisions (2026-12-08)
+
+- **D1 Execution steps: ON, as the VSIX does it.** Every turn's executions (thinking, tool calls, retries, recall/learn) sit in ONE collapsed section above the reply, and the person expands it for detail. The shared view renders that group the same way on every surface. The "Show execution steps" preference remains one shared setting, default on. `run.retry` lines appear inside the group only when it is on, and are always in diagnostics.
+- **D2 Run shaping:** Balanced, thinking off, persisted, through the shared `useRunShaping` on every surface.
+- **D3 Model failover by funding.** ONE shared resolver, `resolveFailoverPolicy(funding, settings)` in brain-embedded, decides it. Every surface and the gateway call read it. No surface re-pins the picker. The cases:
+
+  | Funding | Failover | What the person sees |
+  |---|---|---|
+  | Free plan (model shown as "Builderforce") | internal, in the gateway pool | nothing. The failover is recorded in the trace and diagnostics only. |
+  | Builderforce paid (platform-managed models) | internal, in the gateway pool | nothing. Diagnostics only. |
+  | BYO with more than one connected model/account (`byo_pool`) | only when the person's **"Auto-select another model on failover"** setting is on, across their own accounts | a one-line notice naming the model that answered. With the setting off, the turn stops with the remedy banner. |
+  | A specifically picked model (e.g. through OpenRouter) | only to the person's own **ordered failover list**, picked in the model picker, and only when the auto-select setting is on | the same one-line notice. With no list or the setting off, the turn stops with the remedy banner, and no other model answers silently. |
+
+  The auto-select setting and the failover list are one per-user preference, read by both surfaces. They default to off and an empty list, so nothing answers on a model the person did not choose until they opt in.
+- **D4 Canvas multi-agent turn:** sequential shared runs on one key: each specialist, then the synthesis, is a `startRun` turn.
+- **D5 Memory-first answer and PreFetch:** on for Canvas, the same as the VSIX. Canvas's opt-out is removed.
+
+### Done when
+
+- `frontend/src` imports neither `openRun` nor `startEngineRun` for a Brain turn. `scripts/check-one-execution.mjs` enforces it.
+- None of the files listed under "Deleted" exists.
+- A cross-surface conformance test runs one scripted model and tool sequence through the VSIX host ports and through the Canvas ports. It asserts identical activity phases, trace categories, `run.retry` steps, settle outcome and diagnostics verdict.
+- Canvas streams its reply, shows "Thought for…" and tool rows when steps are on, keeps earlier turns' steps after a reload, and hands off models without touching the picker.
+- Both surfaces read the same execution-steps and run-shaping preferences.
 
 ---
 

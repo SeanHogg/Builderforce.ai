@@ -764,6 +764,8 @@ export interface BrainDiagnosticsContext {
    * broken.
    */
   running?: boolean;
+  /** The selected workspace is parked and the conversation ended on an error — see `VerdictSignals.workspaceParked`. */
+  workspaceParked?: boolean;
 }
 
 /** What this run asked of BuilderForce memory, from the trace — not the project's inventory. */
@@ -1036,6 +1038,7 @@ export function computeBrainDiagnostics(
     .filter((finding) => finding.severity !== 'info').map((finding) => finding.kind);
   const likelyCause = decideLikelyCause({
     running,
+    workspaceParked: ctx.workspaceParked === true,
     specValidationIncomplete: specValidation?.incomplete === true,
     specValidationFailed: (specValidation?.failed ?? 0) > 0,
     memoryOnlyRun,
@@ -1144,6 +1147,8 @@ export interface BuildBrainTriageOptions {
    * mid-flight describes an UNFINISHED run, not a failed one.
    */
   running?: boolean;
+  /** The selected workspace is parked and the conversation ended on an error (`isWorkspaceParkedRun`). */
+  workspaceParked?: boolean;
   /** The in-flight step at capture time (which tool, on what, since when). */
   activity?: BrainRunActivity | null;
 }
@@ -1153,7 +1158,7 @@ export interface BuildBrainTriageOptions {
  * header → errors-first → full event log → derived log lines → transcript.
  */
 export function buildBrainTriageReport(opts: BuildBrainTriageOptions): string {
-  const { capturedAt, messages = [], chatId, chatTitle, agentLabel, configuredModel, surface, error, running, activity } = opts;
+  const { capturedAt, messages = [], chatId, chatTitle, agentLabel, configuredModel, surface, error, running, workspaceParked, activity } = opts;
   // The caller's `events` are the LIVE trace, which only covers the current
   // session — a reopened or resumed chat holds none of the earlier run's steps in
   // memory, only their durable `role:'tool'` rows. Merging them back in is what
@@ -1179,7 +1184,7 @@ export function buildBrainTriageReport(opts: BuildBrainTriageOptions): string {
 
   // Diagnostics block — the A-vs-B verdict + the token/tool-payload/downgrade
   // numbers behind it. Same builder the VS Code transcript uses.
-  lines.push('', ...formatBrainDiagnostics(computeBrainDiagnostics(events, configuredModel, messages, { running })));
+  lines.push('', ...formatBrainDiagnostics(computeBrainDiagnostics(events, configuredModel, messages, { running, workspaceParked })));
 
   // Structural honesty flag — a "saved the file" claim with no successful file-write
   // tool call this run (the "it said it updated the file but didn't" failure mode).

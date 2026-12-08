@@ -10,6 +10,7 @@
 import { createRelayModelTransport, type EnvironmentToolPort } from "@builderforce/agent-env";
 import { declaresAgents, readWorkforce, type WorkforceAgent, type WorkforceManifest, type WorkforceOrg } from "./org.js";
 import { createWorkforce, type Workforce, type WorkforceSnapshot, type WorkforceStore } from "./workforce.js";
+import { createGrantGate, GRANTS_DECLINED_MESSAGE, GRANTS_PENDING_MESSAGE, registerGrantGate, requestedGrants, type GrantGate } from "./grants.js";
 
 /** The host's model relay: structurally the webcontainers `HostRelay.forwardAi`. */
 export interface AiForwarder {
@@ -111,10 +112,16 @@ export interface BrowserWorkforceHost {
   blocked?(detail: { agentId: string; tool?: string; gateId?: string }): void;
   /** Tests: an IndexedDB of their own. */
   indexedDB?: IDBFactory;
+  /**
+   * Grant review (AVR-16): the workforce is provisioned and its checkpoint recovered only after a person accepts what it
+   * asks for (`result.grants.accept()`, from the world's review panel). Until then `assign`/`kickoff` refuse, and a
+   * decline means nothing ever runs. Default: off, the workforce starts at once.
+   */
+  awaitGrantAcceptance?: boolean;
 }
 
 export type BrowserWorkforceStart =
-  | { ok: true; org: WorkforceOrg; workforce: Workforce }
+  | { ok: true; org: WorkforceOrg; workforce: Workforce; /** Present when `awaitGrantAcceptance` was asked for. */ grants?: GrantGate }
   /** `no-agents`: the manifest declares none. `no-model`: it has agents but no `ai` resource, or the host no relay. */
   | { ok: false; code: "no-agents" | "no-model"; org?: WorkforceOrg };
 
@@ -155,7 +162,31 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost): Promise
     if (event.type === "run.event" && event.kind === "policy.blocked") host.blocked?.({ agentId: event.agentId, ...(event.tool ? { tool: event.tool } : {}), ...(event.gateId ? { gateId: event.gateId } : {}) });
     if (event.type === "run.settled" && event.outcome === "failed") host.report("error", `agent:${event.agentId}`, event.error ?? "failed");
   });
-  // A checkpoint puts its history back before anyone draws the world from it.
-  await workforce.start();
-  return { ok: true, org, workforce };
+  if (!host.awaitGrantAcceptance) {
+    // A checkpoint puts its history back before anyone draws the world from it.
+    await workforce.start();
+    return { ok: true, org, workforce };
+  }
+  return { ok: true, org, ...gatedByGrants(host, org, workforce) };
+}
+
+/** The workforce behind the grant gate: its real start runs on acceptance, and nothing is assigned before it. */
+function gatedByGrants(host: BrowserWorkforceHost, org: WorkforceOrg, workforce: Workforce): { workforce: Workforce; grants: GrantGate } {
+  const grants = createGrantGate(requestedGrants(org), async () => {
+    try {
+      await workforce.start();
+    } catch (error) {
+      host.report("error", "agents", error instanceof Error ? error.message : String(error));
+      throw error;
+    }
+  });
+  const refusal = () => ({ ok: false as const, error: grants.state() === "declined" ? GRANTS_DECLINED_MESSAGE : GRANTS_PENDING_MESSAGE });
+  const gated: Workforce = {
+    ...workforce,
+    assign: (...args: Parameters<Workforce["assign"]>) => (grants.active() ? workforce.assign(...args) : refusal()),
+    kickoff: () => (grants.active() ? workforce.kickoff() : refusal()),
+    publish: (...args: Parameters<Workforce["publish"]>) => (grants.active() ? workforce.publish(...args) : refusal()),
+  };
+  registerGrantGate(gated, grants);
+  return { workforce: gated, grants };
 }

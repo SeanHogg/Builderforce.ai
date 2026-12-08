@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useConsumption } from '@/lib/useConsumption';
 import { upgradeHref } from '@/lib/upgradeHref';
+import { usePlanName } from '@/lib/usePlanName';
 
 /** The plan funding this workspace, as every plan control presents it. */
 export interface PlanSummary {
@@ -28,6 +29,7 @@ export interface PlanSummary {
  */
 export function usePlanSummary(): PlanSummary | null {
   const t = useTranslations('planBadge');
+  const planName = usePlanName();
   const snapshot = useConsumption();
   if (!snapshot) return null;
 
@@ -41,8 +43,7 @@ export function usePlanSummary(): PlanSummary | null {
 
   // A tier the catalog doesn't know (a plan added server-side ahead of the copy)
   // must not throw in a header — fall back to the raw key, title-cased.
-  const tierKey = `tier.${tier}` as 'tier.free';
-  const label = t.has(tierKey) ? t(tierKey) : tier.replace(/^./, (ch) => ch.toUpperCase());
+  const label = planName(tier);
 
   return {
     label,

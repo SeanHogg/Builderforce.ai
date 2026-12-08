@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useFormat } from '@/i18n/useFormat';
 import { getProjectSpend, type ProjectSpend } from '@/lib/project360Api';
 
 const WINDOWS: ReadonlyArray<ProjectSpend['window']> = ['today', 'week', 'month'];
@@ -38,13 +39,10 @@ const tabStyle = (active: boolean): React.CSSProperties => ({
   cursor: 'pointer',
 });
 
-const compact = (n: number): string =>
-  n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
-  : n >= 1_000 ? `${(n / 1_000).toFixed(1)}k`
-  : String(n);
 
 export function ProjectSpendWidget({ projectId }: { projectId: number }) {
   const t = useTranslations('projectSpend');
+  const fmt = useFormat();
   const [window, setWindow] = useState<ProjectSpend['window']>('month');
   const [data, setData] = useState<ProjectSpend | null>(null);
   const [error, setError] = useState(false);
@@ -97,18 +95,18 @@ export function ProjectSpendWidget({ projectId }: { projectId: number }) {
               <div style={{ fontSize: 'var(--font-size-eyebrow)', color: 'var(--text-muted)' }}>{t('cost')}</div>
             </div>
             <div>
-              <div style={{ fontSize: 'var(--font-size-section)', fontWeight: 700, color: 'var(--text-primary)' }}>{compact(data.totalTokens)}</div>
+              <div style={{ fontSize: 'var(--font-size-section)', fontWeight: 700, color: 'var(--text-primary)' }}>{fmt.compact(data.totalTokens)}</div>
               <div style={{ fontSize: 'var(--font-size-eyebrow)', color: 'var(--text-muted)' }}>{t('tokens')}</div>
             </div>
             <div>
-              <div style={{ fontSize: 'var(--font-size-section)', fontWeight: 700, color: 'var(--text-primary)' }}>{compact(data.requests)}</div>
+              <div style={{ fontSize: 'var(--font-size-section)', fontWeight: 700, color: 'var(--text-primary)' }}>{fmt.compact(data.requests)}</div>
               <div style={{ fontSize: 'var(--font-size-eyebrow)', color: 'var(--text-muted)' }}>{t('requests')}</div>
             </div>
           </div>
 
           {data.byoTokens > 0 && (
             <p style={{ fontSize: 'var(--font-size-eyebrow)', color: 'var(--text-secondary)', margin: '10px 0 0' }}>
-              {t('byoNote', { tokens: compact(data.byoTokens) })}
+              {t('byoNote', { tokens: fmt.compact(data.byoTokens) })}
             </p>
           )}
 
@@ -121,7 +119,7 @@ export function ProjectSpendWidget({ projectId }: { projectId: number }) {
                 >
                   <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.model}</span>
                   <span style={{ flexShrink: 0, color: 'var(--text-muted)' }}>
-                    ${m.costUsd.toFixed(2)} · {compact(m.totalTokens)}
+                    {fmt.currency(m.costUsd)} · {fmt.compact(m.totalTokens)}
                   </span>
                 </li>
               ))}

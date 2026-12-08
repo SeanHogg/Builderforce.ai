@@ -16,7 +16,7 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { HonoEnv } from '../../env';
 import { parseBody, z } from './requestBody';
-import { requireTenantAccess, respondToAccessError, type TenantAccess } from './llmRoutes';
+import { accessOrRefusal } from './llm/access';
 import { featureGateBody, resolveFeatureEntitlement } from '../middleware/featureGate';
 import { planLimitRefusal } from '../middleware/planLimitRefusal';
 import { VIDEO_PRODUCT_NAMES, mediaProductForPlan } from '../../application/llm/mediaProducts';
@@ -62,8 +62,8 @@ export function createVideoRoutes(): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
 
   router.post('/generations', async (c) => {
-    let access: TenantAccess;
-    try { access = await requireTenantAccess(c); } catch (err) { return respondToAccessError(c, err); }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const body = await parseBody(c, VideoGenerationBody);
 
     // Paid clip models are what credits buy (`resolveVideoChain`): the free tier only at
@@ -103,8 +103,8 @@ export function createVideoRoutes(): Hono<HonoEnv> {
   });
 
   router.post('/renders', async (c) => {
-    let access: TenantAccess;
-    try { access = await requireTenantAccess(c); } catch (err) { return respondToAccessError(c, err); }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     // Browser export works on every plan; rendering offline is the paid convenience.
     const entitlement = await resolveFeatureEntitlement(c.env, access.tenantId, access.userId, 'serverVideoRender');
     if (!entitlement.entitled) return c.json(featureGateBody(entitlement), 402);
@@ -128,8 +128,8 @@ export function createVideoRoutes(): Hono<HonoEnv> {
   });
 
   router.get('/jobs/:id', async (c) => {
-    let access: TenantAccess;
-    try { access = await requireTenantAccess(c); } catch (err) { return respondToAccessError(c, err); }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const ns = c.env.MEDIA_JOB;
     if (!ns) return c.json({ error: 'Video generation is not configured on this deployment' }, 503);
     const id = c.req.param('id');

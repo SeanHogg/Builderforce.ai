@@ -12,7 +12,7 @@
 
 > BuilderForce enables people and autonomous AI workforces to create, execute, test, secure, deploy and operate applications within portable, intelligent execution environments.
 
-Every capability sits in one of five stages, defined in [docs/specs/README.md](docs/specs/README.md). The engineering roadmap is organised by ten programs in [docs/roadmap/00-STRATEGY.md](docs/roadmap/00-STRATEGY.md), where the strategy and its status live.
+The product strategy follows **Idea → Make → Run → Measure → Reach**. Platform supplies shared identity, data and interface contracts. Each stage has a specification describing its requirements and implementation evidence. [Stage specifications](./docs/specs/README.md)
 
 | Stage | Question |
 |---|---|
@@ -22,25 +22,14 @@ Every capability sits in one of five stages, defined in [docs/specs/README.md](d
 | Measure | Is it working? |
 | Reach | Sell it, be found, grow it. |
 
-| Program | Priority | Objective |
-|---|---|---|
-| WC — WebContainers | P0 | Universal execution environment |
-| AE — Autonomous Execution | P0 | Reliable, independent task completion |
-| AVR — Agent Virtualization | P0 | Self-contained agent workforces |
-| SEC — Security Shield | P0 | Secure code and runtime execution |
-| REL — Reliability and Release | P0 | Verified releases and recoverable runs |
-| HOST — Application Hosting | P1 | Persistent, commercially hosted applications |
-| AI — Local AI Runtime | P1 | Reduce external inference dependency |
-| MEM — Evermind and Knowledge | P1 | Improve agent intelligence and efficiency |
-| UX — Execution Experience | P1 | Visualize and control environments |
-| COM — Commercialization | P1 | Monetize execution and hosting |
+The engineering roadmap groups the work into ten programs and records how many entries have met their acceptance criteria. [Engineering priorities](./docs/roadmap/00-STRATEGY.md) · [Current completion by program](./ROADMAP.md#programs) · [Documentation index](./docs/README.md)
 
-### Shipped capabilities
+### Capability guides
 
 - [Web Containers](https://builderforce.ai/features/web-containers) (Make): Node, Python, PHP, .NET and Rust behind one execution contract and a `builderforce.json` manifest.
 - [Agent Environment](https://builderforce.ai/features/agent-environment) (Make): agents declared on the manifest, running inside the environment and visible in the Room.
 - [Autonomous Execution](https://builderforce.ai/features/autonomous-execution) (Make): ticket admission, evidence before completion, and a ship policy.
-- [Security Shield](https://builderforce.ai/features/security-shield) (Run): isolation, ingress and egress policy, audit and SIEM export.
+- [Security Shield](https://builderforce.ai/features/security-shield) (Run) covers runtime policy and isolation. Deployed enforcement and SIEM integration are tracked in the [security program](./docs/roadmap/04-SECURITY-SHIELD.md).
 - [Knowledge Map](https://builderforce.ai/features/knowledge-map) (Idea): the Visualizer's streamed map of a project.
 
 ---
@@ -743,7 +732,7 @@ Theme persists to `localStorage('bf-theme')` with an anti-FOUC inline script app
 
 ## Roadmap & Gap Register
 
-Open work lives in the **Consolidated Gap Register** in **[ROADMAP.md](./ROADMAP.md)**, grouped by stage of the arc. Finished work moves to **[DONE.md](./DONE.md)**.
+Use the [roadmap](./ROADMAP.md) for engineering priorities and acceptance by program. Individual defects live in the [gap register](./docs/roadmap/GAP-REGISTER.md). Maintenance, deferred work and retirements share one [disposition list](./docs/roadmap/DISPOSITIONS.md). Completed work and its evidence move to [DONE.md](./DONE.md).
 
 ---
 

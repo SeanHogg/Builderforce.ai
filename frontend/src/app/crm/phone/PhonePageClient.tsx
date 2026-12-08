@@ -1,13 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useAuth } from '@/lib/AuthContext';
 import { useCart } from '@/lib/CartContext';
 import { usePhone } from '@/lib/usePhone';
-import { fetchPublicPricing, type PublicPricingContract } from '@/lib/publicPricing';
+import { usePublicPricing } from '@/lib/usePublicPricing';
+import { useFormat } from '@/i18n/useFormat';
 import styles from './phone.module.css';
 
 /**
@@ -47,9 +48,9 @@ function PhoneOffer() {
   const pageT = useTranslations('phonePage');
   const { isAuthenticated } = useAuth();
   const { addItem, hasItem, openCart } = useCart();
-  const [pricing, setPricing] = useState<PublicPricingContract | null>(null);
+  const fmt = useFormat();
+  const { pricing } = usePublicPricing();
 
-  useEffect(() => { void fetchPublicPricing().then(setPricing); }, []);
 
   const phone = pricing?.businessPhone;
   const add = () => {
@@ -63,7 +64,7 @@ function PhoneOffer() {
     <section className={styles.hero}>
       <div><p className={styles.eyebrow}>{t('eyebrow')}</p><h1>{t('title')}</h1><p>{t('description')}</p></div>
       <div className={styles.offer}>
-        <strong>{phone ? `$${phone.monthly.toFixed(2)}${t('perMonth')}` : '—'}</strong>
+        <strong>{phone ? `${fmt.currency(phone.monthly, pricing?.currency)}${t('perMonth')}` : '—'}</strong>
         <p>{phone ? t('activation', { price: phone.activation }) : pageT('loading')}</p>
         <button type="button" onClick={add} disabled={!phone}>{hasItem('service:business-phone') ? t('viewCart') : t('addToCart')}</button>
         {!isAuthenticated && <Link href="/register">{pageT('createAccount')}</Link>}

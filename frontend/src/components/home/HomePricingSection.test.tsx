@@ -10,7 +10,7 @@ vi.mock('@/lib/apiClient', () => ({ apiRequest: vi.fn(async () => pricingContrac
 
 // The old document still supplies names, prices and links; it must NOT supply the limits.
 vi.mock('@/lib/publicPricing', () => ({
-  fetchPublicPricing: async () => ({
+  loadPublicPricing: async () => ({
     currency: 'USD',
     plans: (['free', 'pro', 'teams'] as const).map((id) => ({
       id, name: `${id}-name`, description: `${id}-desc`, monthly: 0, priceSuffix: '', minimumSeats: 1,

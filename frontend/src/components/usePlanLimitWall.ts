@@ -5,7 +5,7 @@ import { closePlanLimitWall, isPlanLimitError, openPlanLimitWall, type PlanLimit
 
 /**
  * Opens THE plan-limit wall (`PlanLimitWall`, mounted once by the app layout) for a caught error.
- * This replaces every component's own `useState<PlanLimitError | null>` + `<UpgradeModal>` pair.
+ * This replaces every component's own plan-limit state + `<UpgradeModal>` pair.
  *
  *   const { report } = usePlanLimitWall();
  *   try { … } catch (error) { if (!report(error)) setError(…); }

@@ -1,7 +1,7 @@
 /**
  * Per-vendor health probe — shared by:
  *   - POST /api/admin/llm-health/:vendor (manual button)
- *   - scheduled() cron handler (daily run, emails superadmins on status change)
+ *   - the vendor-health operation (emails superadmins on status change)
  *
  * For each model in the vendor's catalog, send a 1-token chat completion and
  * record the outcome. Output is summarised into `status` for fast UI rendering:
@@ -22,6 +22,7 @@ import {
   type VendorEnv,
   type VendorId,
 } from './vendors';
+import { createIsolateMemo } from '../../infrastructure/cache/isolateMemo';
 
 export type VendorHealthStatus = 'ok' | 'degraded' | 'down' | 'unconfigured';
 
@@ -50,12 +51,12 @@ const PROBE_MESSAGES: Array<Record<string, unknown>> = [
 /**
  * In-memory per-vendor cooldown for the MANUAL probe button. Each manual probe
  * fans out N upstream calls (N = the vendor's catalog size), so a superadmin
- * clicking repeatedly can burn meaningful free-tier quota. The scheduled() cron
- * is naturally rate-limited by its schedule and does NOT use this. Pure +
+ * clicking repeatedly can burn meaningful free-tier quota. The vendor-health operation
+ * is run on demand by an operator and does NOT use this. Pure +
  * testable: the caller passes `nowMs`, and the min interval is configurable.
  */
 const MANUAL_PROBE_MIN_INTERVAL_MS = 60_000; // at most one manual probe per vendor per minute
-const lastManualProbeAt = new Map<string, number>();
+const lastManualProbeAt = createIsolateMemo<number>();
 
 export function tryAcquireProbeSlot(
   vendor: string,
@@ -177,7 +178,7 @@ export async function probeVendor(env: VendorEnv, vendor: VendorId): Promise<Ven
   };
 }
 
-/** Probe every registered vendor in parallel — used by the scheduled() cron. */
+/** Probe every registered vendor in parallel — used by the vendor-health operation. */
 export async function probeAllVendors(
   env: VendorEnv,
   vendors: readonly VendorId[],

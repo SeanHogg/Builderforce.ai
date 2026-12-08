@@ -25,7 +25,7 @@ import { probeOpenRouterConnection } from '../../../application/llm/byoCredentia
 import { reportedFallback } from '../../../application/observability/caughtErrorReporter';
 import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import { evaluatePremiumModelAccess, premiumModelGateBody } from '../../../domain/tenant/planFeatures';
-import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
+import { accessOrRefusal, type TenantAccess } from './access';
 
 /**
  * Premium entitlement for the OpenRouter connection surface. Creating, editing and
@@ -45,8 +45,8 @@ function requireOpenRouterEntitlement(c: Context<HonoEnv>, access: TenantAccess)
 
 export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
   router.get('/openrouter-connections', async (c) => {
-    let access: TenantAccess;
-    try { access = await requireTenantAccess(c); } catch (err) { return respondToAccessError(c, err); }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const connections = await listOpenRouterConnections(c.env, access.tenantId);
     // Attach the rejected-account notice for the same reason the provider LIST does: a
     // registration whose key was revoked or ran out of credit looks identical to a healthy
@@ -75,8 +75,8 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
   });
 
   router.post('/openrouter-connections', async (c) => {
-    let access: TenantAccess;
-    try { access = await requireTenantAccess(c); } catch (err) { return respondToAccessError(c, err); }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const gated = requireOpenRouterEntitlement(c, access);
     if (gated) return gated;
     const body = await parseOptionalBody(c, OpenRouterConnectionBody);
@@ -93,8 +93,8 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
   });
 
   router.put('/openrouter-connections/:id', async (c) => {
-    let access: TenantAccess;
-    try { access = await requireTenantAccess(c); } catch (err) { return respondToAccessError(c, err); }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const gated = requireOpenRouterEntitlement(c, access);
     if (gated) return gated;
     const id = Number(c.req.param('id'));
@@ -125,8 +125,8 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
   // that OpenRouter retired), and until now nothing on this surface could tell an operator
   // so. Same verdict shape, same probe module — see `probeOpenRouterConnection`.
   router.post('/openrouter-connections/:id/test', async (c) => {
-    let access: TenantAccess;
-    try { access = await requireTenantAccess(c); } catch (err) { return respondToAccessError(c, err); }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const gated = requireOpenRouterEntitlement(c, access);
     if (gated) return gated;
     const id = Number(c.req.param('id'));
@@ -168,8 +168,8 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
   });
 
   router.delete('/openrouter-connections/:id', async (c) => {
-    let access: TenantAccess;
-    try { access = await requireTenantAccess(c); } catch (err) { return respondToAccessError(c, err); }
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
     const id = Number(c.req.param('id'));
     if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'invalid connection id' }, 400);
     const deleted = await deleteOpenRouterConnection(c.env, access.tenantId, id);

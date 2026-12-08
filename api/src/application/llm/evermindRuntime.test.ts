@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   evermindGenerate,
-  evermindGenerateMedia,
   benchmarkEvermind,
   exportEvermindArtifact,
   buildEvermindCompletion,
   loadEvermindModel,
   type ArtifactStore,
 } from './evermindRuntime';
+import { evermindGenerateMedia, loadEvermindMediaModel } from './evermindMedia';
 import {
   buildEvermindFixtureStore as buildFixture,
   buildEvermindMediaFixtureStore as buildMediaFixture,
@@ -31,6 +31,16 @@ describe('evermindGenerate (real .evermind from a mock R2)', () => {
     await loadEvermindModel(store, ref);
     expect(store.calls.length).toBe(afterFirst); // served from the per-isolate cache
     expect(afterFirst).toBe(2);
+  }, 20000);
+
+  it('regression: a second load for the same ref is served from the isolate memo (same instance, no re-fetch)', async () => {
+    const ref = 'evermind-models/1/fixture-memo';
+    const store = buildFixture(ref);
+    const first = await loadEvermindModel(store, ref);
+    const calls = store.calls.length;
+    const second = await loadEvermindModel(store, ref);
+    expect(second).toBe(first);
+    expect(store.calls.length).toBe(calls);
   }, 20000);
 
   it('throws a clear error when the artifact is missing', async () => {
@@ -63,6 +73,16 @@ describe('evermindGenerateMedia (video/image from a self-contained media artifac
     const afterFirst = store.calls.length;
     await evermindGenerateMedia(store, ref, { maxFrames: 1, seed: 1 });
     expect(store.calls.length).toBe(afterFirst); // no re-fetch
+  }, 20000);
+
+  it('regression: a second media load for the same ref is served from the isolate memo (same instance, no re-fetch)', async () => {
+    const ref = 'evermind-models/1/fixture-media-memo';
+    const store = buildMediaFixture(ref, 'video');
+    const first = await loadEvermindMediaModel(store, ref);
+    const calls = store.calls.length;
+    const second = await loadEvermindMediaModel(store, ref);
+    expect(second).toBe(first);
+    expect(store.calls.length).toBe(calls);
   }, 20000);
 
   it('the TEXT loader rejects a media artifact with a clear steer to the media endpoint', async () => {

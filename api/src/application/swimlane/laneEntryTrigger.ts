@@ -75,7 +75,7 @@ export { mutationCanTriggerLaneEntry, type LaneEntryInputs } from './laneEntryCh
  *
  * Two ways to say "don't": the caller passes `signalCronGate: false` (the auto-exec sweep
  * does, so its forced run through the admin route stays quiet too), or the call runs in
- * the scheduled() invocation, whose request scope `src/index.ts` opens with
+ * the sweep invocation, whose request scope `src/index.ts` opens with
  * `method: 'CRON'` — that covers every cron-path caller without threading a flag through
  * each of them.
  */

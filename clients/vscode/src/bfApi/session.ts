@@ -4,6 +4,11 @@ import { getApiKey, getBaseUrl } from "../gateway/gateway";
 import { setOutboxScope, trackReachability } from "../sync/outboxStorage";
 import { setCurrentWorkspace } from "../workspace/workspaceSelection";
 import { classifyWorkspaceRefusal, reportWorkspaceRefusal } from "../auth/gatewayAuth";
+import { clearWorkspacePark, parkReasonOfUnavailable, recordWorkspacePark, type WorkspacePark } from "./workspacePark";
+
+// The reason a workspace is parked lives in `workspacePark.ts` (one owner); this module writes it.
+export { onWorkspaceParkChange, workspacePark } from "./workspacePark";
+export type { WorkspacePark, WorkspaceParkReason } from "./workspacePark";
 
 /**
  * Client for BuilderForce's tenant APIs (projects/tasks/connection). The extension holds
@@ -24,6 +29,7 @@ export function setSelectedWorkspace(tenantId: number | undefined): void {
   if (tenantId === selectedTenantId) return;
   selectedTenantId = tenantId;
   tokens.active = undefined; // re-derive on next call
+  clearWorkspacePark(); // a park describes the PREVIOUS selection
   // A mint in flight resolved the OLD selection: the next call must start its own.
   exchanges.clear();
   notifySessionChange("workspace");
@@ -140,9 +146,10 @@ function syncOutboxScope(): void {
  * later base re-mint ({@link syncOutboxScope}) cannot un-park them on a token we no longer
  * hand out.
  */
-function parkWorkspaceWrites(): void {
+function parkWorkspaceWrites(park: Omit<WorkspacePark, "since">): void {
   tokens.active = undefined;
   setOutboxScope({ workspace: undefined });
+  recordWorkspacePark(park);
 }
 
 /** The tenant a token we minted acts as, or undefined when it is not one of ours. */
@@ -244,13 +251,14 @@ async function mintJwt(secrets: vscode.SecretStorage, force: boolean): Promise<s
   if (!result || !isCurrent()) return undefined;
   if (result.state === "minted") {
     tokens.active = result.jwt;
+    clearWorkspacePark();
     syncOutboxScope();
     return tokens.active.token;
   }
   if (result.state === "forbidden") {
     const refusal = classifyWorkspaceRefusal(403, result.error);
     if (refusal === "editor_key_required") {
-      parkWorkspaceWrites();
+      parkWorkspaceWrites({ tenantId: target, keyTenantId: base.tenantId, reason: "editor_key_required", status: 403 });
       const key = await getApiKey(secrets);
       if (!isCurrent()) return undefined;
       if (key) reportWorkspaceRefusal(refusal, key, target);
@@ -258,7 +266,12 @@ async function mintJwt(secrets: vscode.SecretStorage, force: boolean): Promise<s
       dropWorkspaceSelection(target);
     }
   } else {
-    parkWorkspaceWrites();
+    parkWorkspaceWrites({
+      tenantId: target,
+      keyTenantId: base.tenantId,
+      reason: parkReasonOfUnavailable(result),
+      ...(result.status !== undefined ? { status: result.status } : {}),
+    });
   }
   return result.baseToken;
 }
@@ -267,6 +280,7 @@ export function clearJwt(): void {
   jwtEpoch++;
   exchanges.clear();
   cache.clear();
+  clearWorkspacePark();
   // Signed out (or re-keying): durable writes hold until the next identity is known.
   setOutboxScope({ workspace: undefined });
   // The SELECTION survives a re-key: gateway calls keep naming it until the next exchange.

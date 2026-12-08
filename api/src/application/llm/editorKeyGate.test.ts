@@ -46,12 +46,12 @@ describe('assertLiveEditorKey', () => {
 });
 
 describe('assertExchangeableKeyRow', () => {
-  const row = (over: Record<string, unknown> = {}) => ({ id: 'k1', revokedAt: null, scopes: null, ...over });
+  const row = (over: Record<string, unknown> = {}) => ({ id: 'k1', revokedAt: null, scopesJson: null, ...over });
 
   it('passes a live, unrestricted key row through', () => {
     const r = row();
     expect(assertExchangeableKeyRow(r)).toEqual({ ok: true, row: r });
-    expect(assertExchangeableKeyRow(row({ scopes: '[]' }))).toMatchObject({ ok: true });
+    expect(assertExchangeableKeyRow(row({ scopesJson: [] }))).toMatchObject({ ok: true });
   });
 
   it('refuses a missing row and a revoked row with the same 401', () => {
@@ -61,7 +61,7 @@ describe('assertExchangeableKeyRow', () => {
   });
 
   it('refuses a scoped key (it may not act as the member) with the same 401', () => {
-    expect(assertExchangeableKeyRow(row({ scopes: JSON.stringify(['replay:ingest']) })))
+    expect(assertExchangeableKeyRow(row({ scopesJson: ['replay:ingest'] })))
       .toMatchObject({ ok: false, status: 401, code: 'invalid_api_key' });
   });
 });

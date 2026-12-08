@@ -79,7 +79,7 @@ export async function assertLiveEditorKey(
  * scoped key (a public `bfr_` site key above all, which is a least-privilege service token and
  * never becomes a member session), gets the one answer an unknown key gets.
  */
-export function assertExchangeableKeyRow<T extends { revokedAt: Date | null; scopes: string | null; scopesJson?: unknown }>(
+export function assertExchangeableKeyRow<T extends { revokedAt: Date | null; scopesJson?: unknown }>(
   row: T | undefined,
 ): { ok: true; row: T } | EditorKeyRefusal {
   if (!row || row.revokedAt) return INVALID_API_KEY;

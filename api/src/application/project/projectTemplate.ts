@@ -48,7 +48,9 @@ export interface TemplateObject {
 
 function explicitTemplate(template: string | null): Record<string, string> | null {
   if (!template?.startsWith('kit:')) return templateByName(template) ?? null;
-  const kit = composeKit(template.slice(4));
+  // `kit:<kitId>` or `kit:<kitId>+<extra>+…` (the web's extras).
+  const [kitId = '', ...extras] = template.slice(4).split('+');
+  const kit = composeKit(kitId, extras);
   return kit.issues.length ? null : kit.files;
 }
 

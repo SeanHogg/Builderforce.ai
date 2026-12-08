@@ -107,6 +107,7 @@ export const GROWTH_WORKFORCE: KitPart = {
   kind: 'extra',
   label: 'Growth workforce (executive, research, content, sales, knowledge; fixture sources)',
   aliases: ['workforce', 'growth'],
+  standalone: true,
   serviceId: 'api',
   root: '/agents',
   files: Object.fromEntries(Object.entries(BRIEFS).map(([id, brief]) => [`${id}.md`, brief])),

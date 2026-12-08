@@ -64,6 +64,8 @@ vi.mock("../platform/platformCallGate", () => ({
 
 import { handleSharedHostMessage, watchedWebviewCount, webviewErrorLines } from "./webviewHostBridge";
 import { logLine, reportExtensionError } from "../diagnostics/errorReporter";
+import * as vscode from "vscode";
+import { USE_WORKSPACE_COMMAND } from "../bfApi/workspaceParkInit";
 import { UNKNOWN_PERSISTENCE_METHOD } from "../localFirst/localPersistenceDispatch";
 
 type Ctx = Parameters<typeof handleSharedHostMessage>[0];
@@ -287,6 +289,25 @@ describe("the root error fallback's host messages", () => {
     await handleSharedHostMessage(ctx, view.webview, { type: "webview.copy", text: "boom\n\nError: boom" } as never, view.owner);
     expect(editor.writeText).toHaveBeenCalledWith("boom\n\nError: boom");
     expect(editor.showInformationMessage).toHaveBeenCalledWith("Error details copied to clipboard.");
+    view.dispose();
+  });
+});
+
+describe("the parked-workspace notice's \"Use workspace\" (workspace.use)", () => {
+  it("runs the extension's workspace switch for a valid tenant id", async () => {
+    const view = surface();
+    expect(await handleSharedHostMessage(ctx, view.webview, { type: "workspace.use", tenantId: 14 } as never, view.owner)).toBe(true);
+    expect(vscode.commands.executeCommand).toHaveBeenCalledWith(USE_WORKSPACE_COMMAND, 14);
+    view.dispose();
+  });
+
+  it("regression: a webview-supplied value that is not a positive integer runs nothing", async () => {
+    const view = surface();
+    vi.mocked(vscode.commands.executeCommand).mockClear();
+    for (const tenantId of ["14", -1, 0, 1.5, undefined, null]) {
+      await handleSharedHostMessage(ctx, view.webview, { type: "workspace.use", tenantId } as never, view.owner);
+    }
+    expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
     view.dispose();
   });
 });

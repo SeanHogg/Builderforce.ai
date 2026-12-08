@@ -26,7 +26,7 @@ import { Hono } from 'hono';
 import type { HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { authenticateServiceToken } from '../middleware/serviceTokenAuth';
-import { respondToAccessError } from './llmRoutes';
+import { orRefusal } from './llm/access';
 import { ingestCustomerFeedback } from '../../application/reports/customerFeedbackInbox';
 import { parseEvents, WEBHOOK_EVENTS } from '../../application/seams/webhookService';
 import {
@@ -80,12 +80,8 @@ export function createSeamRoutes(db: Db): Hono<HonoEnv> {
   router.post('/ingest/feedback', async (c) => {
     const body = await parseOptionalBody(c, FeedbackIngestBody);
 
-    let svc;
-    try {
-      svc = await authenticateServiceToken(c, 'ingest:feedback', { accountId: body.accountId, companyId: body.companyId });
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const svc = await orRefusal(c, () => authenticateServiceToken(c, 'ingest:feedback', { accountId: body.accountId, companyId: body.companyId }));
+    if (svc instanceof Response) return svc;
 
     const eventId = (body.eventId ?? '').trim();
     const text = (body.text ?? '').trim();
@@ -111,14 +107,10 @@ export function createSeamRoutes(db: Db): Hono<HonoEnv> {
   // door different: the service token resolves ONE end-client segment, and the
   // response keeps the shape the host integration already parses.
   router.get('/webhooks', async (c) => {
-    let svc;
-    try {
-      svc = await authenticateServiceToken(c, 'webhooks:manage', {
-        accountId: c.req.query('accountId'), companyId: c.req.query('companyId'),
-      });
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const svc = await orRefusal(c, () => authenticateServiceToken(c, 'webhooks:manage', {
+      accountId: c.req.query('accountId'), companyId: c.req.query('companyId'),
+    }));
+    if (svc instanceof Response) return svc;
     const rows = await listSegmentWebhookSubscriptions(db, svc.tenantId, svc.segmentId);
     // The secret is never returned after creation.
     return c.json({ subscriptions: rows, availableEvents: WEBHOOK_EVENTS });
@@ -127,12 +119,8 @@ export function createSeamRoutes(db: Db): Hono<HonoEnv> {
   router.post('/webhooks', async (c) => {
     const body = await parseOptionalBody(c, WebhookSubscribeBody);
 
-    let svc;
-    try {
-      svc = await authenticateServiceToken(c, 'webhooks:manage', { accountId: body.accountId, companyId: body.companyId });
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const svc = await orRefusal(c, () => authenticateServiceToken(c, 'webhooks:manage', { accountId: body.accountId, companyId: body.companyId }));
+    if (svc instanceof Response) return svc;
 
     // Caller may supply a secret (to verify deliveries) or the use case mints one;
     // either way it is returned ONCE and never again on list.
@@ -150,14 +138,10 @@ export function createSeamRoutes(db: Db): Hono<HonoEnv> {
   });
 
   router.delete('/webhooks/:id', async (c) => {
-    let svc;
-    try {
-      svc = await authenticateServiceToken(c, 'webhooks:manage', {
-        accountId: c.req.query('accountId'), companyId: c.req.query('companyId'),
-      });
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const svc = await orRefusal(c, () => authenticateServiceToken(c, 'webhooks:manage', {
+      accountId: c.req.query('accountId'), companyId: c.req.query('companyId'),
+    }));
+    if (svc instanceof Response) return svc;
     const id = c.req.param('id');
     const deleted = await deleteSegmentWebhookSubscription(db, svc.tenantId, svc.segmentId, id);
     if (!deleted) return c.json({ error: 'subscription not found' }, 404);
@@ -179,14 +163,10 @@ export function createSeamRoutes(db: Db): Hono<HonoEnv> {
       plan: z.string().nullish(),
     }));
 
-    let svc;
-    try {
-      svc = await authenticateServiceToken(c, 'segments:manage', {
-        accountId: body.accountId ?? undefined, companyId: body.companyId ?? undefined,
-      });
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const svc = await orRefusal(c, () => authenticateServiceToken(c, 'segments:manage', {
+      accountId: body.accountId ?? undefined, companyId: body.companyId ?? undefined,
+    }));
+    if (svc instanceof Response) return svc;
 
     const accountId = (body.accountId ?? '').trim();
     const companyId = (body.companyId ?? '').trim();
@@ -214,14 +194,10 @@ export function createSeamRoutes(db: Db): Hono<HonoEnv> {
 
   // Plan / status propagation from the host (spec 05 §3.3).
   router.put('/admin/segments/:id', async (c) => {
-    let svc;
-    try {
-      svc = await authenticateServiceToken(c, 'segments:manage', {
-        accountId: c.req.query('accountId'), companyId: c.req.query('companyId'),
-      });
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const svc = await orRefusal(c, () => authenticateServiceToken(c, 'segments:manage', {
+      accountId: c.req.query('accountId'), companyId: c.req.query('companyId'),
+    }));
+    if (svc instanceof Response) return svc;
 
     const body = await parseOptionalBody(c, z.looseObject({
       plan: z.string().nullish(),
@@ -252,14 +228,10 @@ export function createSeamRoutes(db: Db): Hono<HonoEnv> {
   // row (migrations 0056–0061+ carry segment_id ON DELETE CASCADE) and the run
   // telemetry that lives beyond the core cascade.
   router.delete('/admin/segments/:id', async (c) => {
-    let svc;
-    try {
-      svc = await authenticateServiceToken(c, 'segments:manage', {
-        accountId: c.req.query('accountId'), companyId: c.req.query('companyId'),
-      });
-    } catch (err) {
-      return respondToAccessError(c, err);
-    }
+    const svc = await orRefusal(c, () => authenticateServiceToken(c, 'segments:manage', {
+      accountId: c.req.query('accountId'), companyId: c.req.query('companyId'),
+    }));
+    if (svc instanceof Response) return svc;
 
     const target = authorizeSegmentTarget(svc, c.req.param('id'));
     if (!target.ok) return c.json({ error: target.error }, target.status);

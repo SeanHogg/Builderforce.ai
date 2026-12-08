@@ -1,4 +1,5 @@
 import type { SpendSavingsSummary } from './spendSavings';
+import { workspaceParkLine, workspaceParkSignal, type ChatDiagnosticsWorkspacePark } from './workspaceParkDiagnostics';
 
 /**
  * chatDiagnostics — a pure serializer for the "Copy diagnostics" action.
@@ -119,6 +120,8 @@ export interface ChatDiagnosticsAccount {
   model?: string | null;
   /** Which purse funds `model`: 'byo:<vendor>' | 'plan' | 'premium' | 'auto'. */
   modelFunding?: string | null;
+  /** The failover policy in force and the failovers taken (PRD 51 D3), already a line (`describeFailoverPolicy`). */
+  failoverPolicy?: string | null;
   /** Whether the plan entitles the tenant to premium/frontier models. */
   canUsePremiumModels?: boolean;
   /** How many models the plan pool currently offers. */
@@ -245,6 +248,12 @@ export interface ChatDiagnosticsData {
    * absent line means "not gathered", never "no workspace selection".
    */
   workspaceTenantId?: number | string | null;
+  /**
+   * Present only while the selected workspace is PARKED (the host could not re-scope its token to
+   * it, so requests for it are not sent): why, since when, and which tenant the key acts as.
+   * Replaces the bare MISMATCH line with the reason and the remedy (see `workspaceParkDiagnostics.ts`).
+   */
+  workspacePark?: ChatDiagnosticsWorkspacePark | null;
   /**
    * The caller's WORKSPACE (tenant) role — 'viewer' | 'contributor' | 'developer' |
    * 'manager' | 'owner', as the surface knows it.
@@ -453,6 +462,9 @@ function linkedTicketIsOpen(ticket: { kind: string; status?: string }): boolean 
 function diagnosticsSignals(d: ChatDiagnosticsData): string[] {
   const out: string[] = [];
   const ev = d.evermind;
+
+  // A parked workspace is why identity, the tool catalog and every run fail: named FIRST.
+  if (d.workspacePark) out.push(workspaceParkSignal(d.workspacePark));
 
   // #1 real cause: the chat isn't bound to a project (the learn gate keys on the
   // CHAT's projectId, not the panel's selected project).
@@ -928,7 +940,9 @@ export function formatChatDiagnostics(d: ChatDiagnosticsData): string[] {
   // selection". A MISMATCH with the line above is the exact cause of a 403 "Project
   // belongs to a different workspace" on every platform write — a parked re-scope handed
   // back another tenant's token while the workspace selection still points elsewhere.
-  if (d.workspaceTenantId != null) {
+  if (d.workspacePark) {
+    lines.push(workspaceParkLine(d.workspacePark));
+  } else if (d.workspaceTenantId != null) {
     const same = `${d.workspaceTenantId}` === `${d.tenantId}`;
     lines.push(`- Workspace tenant (selected): #${d.workspaceTenantId}${same ? ' (same as the token tenant)' : ' — MISMATCH: platform writes will 403 against this workspace'}`);
   }
@@ -956,6 +970,7 @@ export function formatChatDiagnostics(d: ChatDiagnosticsData): string[] {
         + `${acct.planModelCount != null ? ` · ${acct.planModelCount} models in plan pool` : ''}`
         + ` · BYO accounts: ${acct.byoProviders?.length ? acct.byoProviders.join(', ') : 'none'}`,
     );
+    if (acct.failoverPolicy) lines.push(`- Model failover: ${acct.failoverPolicy}`);
     const meters = acct.meters ?? [];
     if (meters.length) {
       lines.push(`- Usage this period${acct.periodStart ? ` (since ${acct.periodStart}` : ''}${acct.resetsAt ? `${acct.periodStart ? ', ' : ' ('}resets ${acct.resetsAt})` : acct.periodStart ? ')' : ''}:`);

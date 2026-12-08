@@ -59,13 +59,23 @@ export interface CanvasRunShaping {
  *
  * No shaping ⇒ the canvas's long-standing request (`base`, `reasoning: low`), which is
  * also what the composer's defaults (Quick + Thinking) produce.
+ *
+ * `afterTruncation` (a response of this turn was already cut off at the ceiling) sends NO
+ * `reasoning`, whatever the shaping says. Measured: a reasoning model (`nvidia/nemotron-3.5-super-vl:free`)
+ * spent part of the 8,192-token ceiling thinking, and the `canvas_write_build_file` that followed
+ * was cut off mid-JSON (`finishReason: "length"`) twice in one turn. A recovery is asking for
+ * LESS output per response, so the whole ceiling goes to the call rather than to reasoning.
  */
-export function canvasTurnShape(base: number, shaping: CanvasRunShaping | undefined): { maxTokens: number; reasoning?: { level: 'low' | 'medium' | 'high' } } {
-  if (!shaping) return { maxTokens: base, reasoning: { level: 'low' } };
+export function canvasTurnShape(
+  base: number,
+  shaping: CanvasRunShaping | undefined,
+  { afterTruncation = false }: { afterTruncation?: boolean } = {},
+): { maxTokens: number; reasoning?: { level: 'low' | 'medium' | 'high' } } {
+  if (!shaping) return { maxTokens: base, ...(afterTruncation ? {} : { reasoning: { level: 'low' as const } }) };
   const profile = effortProfile(shaping.effort);
   return {
     maxTokens: Math.max(base, profile.maxTokens),
-    ...(shaping.thinking ? { reasoning: { level: profile.reasoningLevel } } : {}),
+    ...(shaping.thinking && !afterTruncation ? { reasoning: { level: profile.reasoningLevel } } : {}),
   };
 }
 

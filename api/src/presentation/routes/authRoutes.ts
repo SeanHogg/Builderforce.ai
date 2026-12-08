@@ -22,7 +22,6 @@ import {
   tenants,
   userLegalAcceptances,
   users,
-  tenantApiKeys,
   tenantMembers,
   salesAssociateSettings,
   salesReferrals,
@@ -38,6 +37,7 @@ import { persistWebSessionToken } from '../../application/auth/webSessionStore';
 import { parseTokenTimeToDate } from '../../infrastructure/auth/MfaService';
 import { revokeTenantApiKeyByRawKey } from '../../application/llm/tenantApiKeyService';
 import { assertExchangeableKeyRow } from '../../application/llm/editorKeyGate';
+import { findKeyRowForExchange } from '../../application/llm/tenantApiKeyLookup';
 import { claimsFromContext, getClientIp, getCloudflareClientIp, getUserAgent } from '../middleware/requestClaims';
 import { issueVerificationCode, verifyVerificationCode, type VerifyResult } from '../../application/auth/EmailVerificationService';
 import { checkTermsAcceptance, invalidateAcceptedTermsVersion, recordAcceptance } from '../../application/legal/termsAcceptance';
@@ -369,19 +369,7 @@ export function createAuthRoutes(authService: AuthService, tenantService: Tenant
     if (!body.apiKey) return c.json({ error: 'apiKey is required' }, 400);
 
     const keyHash = await hashSecret(body.apiKey);
-    const [found] = await db
-      .select({
-        id: tenantApiKeys.id,
-        tenantId: tenantApiKeys.tenantId,
-        revokedAt: tenantApiKeys.revokedAt,
-        createdByUserId: tenantApiKeys.createdByUserId,
-        client: tenantApiKeys.client,
-        scopes: tenantApiKeys.scopes,
-        scopesJson: tenantApiKeys.scopesJson,
-      })
-      .from(tenantApiKeys)
-      .where(eq(tenantApiKeys.keyHash, keyHash))
-      .limit(1);
+    const found = await findKeyRowForExchange(db, keyHash);
 
     // Unknown, revoked or scoped (a public `bfr_` Insights site key above all) - one answer.
     const gate = assertExchangeableKeyRow(found);

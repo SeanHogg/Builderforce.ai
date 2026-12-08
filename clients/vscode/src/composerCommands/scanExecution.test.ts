@@ -50,6 +50,20 @@ it("regression: /scan-fix verifies edits with a separate read-only check", async
   expect(state.lint.mock.calls.map(call => call[1])).toEqual([false, true, false]);
 });
 
+it("regression: /scan does not lint .builderforce/cache", async () => {
+  state.lint.mockResolvedValue(clean);
+  await run(false);
+  const excludes = (state.workspace.findFiles.mock.calls as unknown as unknown[][]).map(call => call[1]);
+  expect(excludes.length).toBeGreaterThan(0);
+  for (const exclude of excludes) expect(exclude).toContain(".builderforce");
+});
+
+it("regression: every ESLint failure line names the project folder", async () => {
+  state.lint.mockResolvedValue({ error: { kind: "missing" } });
+  const reply = await run(false);
+  expect(reply).toMatchObject({ lines: expect.arrayContaining(["ESLint is not installed for ."]) });
+});
+
 it("regression: an untrusted folder never executes workspace checks", async () => {
   state.workspace.isTrusted = false;
   expect(await run(true)).toMatchObject({ tone: "error" });

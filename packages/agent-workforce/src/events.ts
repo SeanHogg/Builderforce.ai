@@ -18,7 +18,7 @@ export type WorkforceEventBody =
   | { type: "agent.retired"; agentId: string; reason: string }
   | { type: "task.assigned"; agentId: string; runId: string; task: string; by: string; eventId?: string }
   /** One kernel `RunEvent`, flattened to what a view needs. */
-  | { type: "run.event"; agentId: string; runId: string; kind: string; step: number; tool?: string; ok?: boolean; gateId?: string; reason?: string; outcome?: string; model?: string; tokens?: number; pricedMc?: number }
+  | { type: "run.event"; agentId: string; runId: string; kind: string; step: number; tool?: string; ok?: boolean; gateId?: string; reason?: string; outcome?: string; model?: string; tokens?: number; pricedMc?: number; /** The turn's model had no known price: `pricedMc` is the conservative fallback (`pricing.ts`), not a measured price. */ priceUnknown?: true }
   | { type: "run.settled"; agentId: string; runId: string; outcome: RunOutcomeKind | string; output?: string; error?: string }
   /** A message on the bus: agent-to-agent communication and event-driven assignment (`to` is who it woke). */
   | { type: "message.sent"; from: string; to: string[]; event: string; eventId: string; summary: string }
