@@ -41,7 +41,8 @@ function resolveViteBin() {
   return join(dirname(pkgPath), rel);
 }
 
-const build = spawnSync(process.execPath, [resolveViteBin(), 'build', '--config', 'webview/vite.config.ts'], {
+// The webview bundle outgrew Node's default heap (OOM in `pnpm run package`, 2026-12-08), so the vite child gets 8 GB, as frontend's vitest does.
+const build = spawnSync(process.execPath, ['--max-old-space-size=8192', resolveViteBin(), 'build', '--config', 'webview/vite.config.ts'], {
   cwd: vscodeDir,
   stdio: 'inherit',
   shell: false,
