@@ -44,6 +44,13 @@ it('puts the workspace picker and the stage stepper in the same desktop header',
   expect(header.getByRole('tab', { name: /^Idea,/ })).toHaveAttribute('aria-selected', 'true');
 });
 
+it('puts a single workspace picker in the phone canvas chrome', () => {
+  renderWithPhase(chrome('graph', true, <button type="button">Workspace picker</button>), { phase: 'idea', signals: {} });
+  const picker = screen.getByRole('button', { name: 'Workspace picker' });
+  expect(screen.getByTestId('canvas-app-bar').parentElement).toContainElement(picker);
+  expect(screen.queryByTestId('studio-header')).toBeNull();
+});
+
 describe('CanvasTopChrome — the path card', () => {
   it('opens from the header badge on the board in an unready phase', () => {
     renderWithPhase(chrome('graph'), { phase: 'measure', signals: {} });

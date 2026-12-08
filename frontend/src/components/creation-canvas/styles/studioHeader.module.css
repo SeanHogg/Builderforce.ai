@@ -31,8 +31,9 @@
 .phase > [role='tablist'] { padding:0; }
 .status { display:flex; flex:0 1 auto; align-items:center; justify-content:flex-end; gap:8px; min-width:0; }
 .actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:4px; margin-left:auto; }
-.workspaceSwitcher { max-width:min(320px, 100cqi); font-size:12px; }
-.workspaceSwitcher :global(.tenant-chip) { max-width:100%; }
+.workspaceSwitcher, .phoneWorkspaceSwitcher { max-width:min(320px, 100%); min-width:0; font-size:12px; }
+.phoneWorkspaceSwitcher { align-self:flex-end; padding:4px 8px; }
+.workspaceSwitcher :global(.tenant-chip), .phoneWorkspaceSwitcher :global(.tenant-chip) { max-width:100%; }
 .workspaceSwitcher :global(.tenant-chip__workspace) { overflow:hidden; text-overflow:ellipsis; }
 @container (max-width:980px) {
   .header .breadcrumb .pill:last-child { max-width:150px; }
