@@ -42,4 +42,82 @@ export function LegalHistoryDrawer({ context, onClose }: LegalHistoryDrawerProps
     setExpanded(versions.length ? versions[0].id : null);
   }, [versions]);
 
+  return (
+    <SlideOutPanel
+      open={!!context}
+      onClose={onClose}
+      title={`${t('legal.history.title')} · ${label}`}
+      width="wide"
+      widthStorageKey="legal-history"
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {loading && <div className="text-muted" style={{ fontSize: 13 }}>{t('legal.history.loading')}</div>}
+        {error && <div className="admin-error">{error}</div>}
+        {!loading && !error && versions.length === 0 && (
+          <div className="text-muted" style={{ fontSize: 13 }}>{t('legal.history.empty')}</div>
+        )}
+        {versions.map((v) => {
+          const isOpen = expanded === v.id;
+          return (
+            <div
+              key={v.id}
+              className="health-card"
+              style={{ padding: 0, overflow: 'hidden' }}
+            >
+              <button
+                type="button"
+                onClick={() => setExpanded(isOpen ? null : v.id)}
+                aria-expanded={isOpen}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                  padding: '12px 14px',
+                  background: 'transparent',
+                  border: 'none',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <span aria-hidden style={{ color: 'var(--text-muted)' }}>{isOpen ? '▾' : '▸'}</span>
+                <span style={{ fontWeight: 600 }}>v{v.version}</span>
+                <span
+                  className="health-label"
+                  style={{
+                    fontSize: 10,
+                    padding: '2px 8px',
+                    borderRadius: 'var(--radius-full)',
+                    border: '1px solid var(--border)',
+                    background: 'var(--surface)',
+                  }}
+                >
+                  {v.changeKind === 'amend' ? t('legal.history.amend') : v.changeKind === 'draft' ? t('legal.history.draft') : t('legal.history.publish')}
+                </span>
+                <span className="text-muted" style={{ fontSize: 11, marginLeft: 'auto' }}>
+                  {fmtDateTime(v.createdAt)}
+                </span>
+              </button>
+              {isOpen && (
+                <div
+                  style={{
+                    borderTop: '1px solid var(--border-subtle)',
+                    padding: 16,
+                    maxHeight: 420,
+                    overflowY: 'auto',
+                    background: 'var(--bg-deep)',
+                  }}
+                >
+                  <LegalDocPreview content={v.content} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </SlideOutPanel>
+  );
+}
 
