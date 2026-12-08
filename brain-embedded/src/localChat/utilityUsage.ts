@@ -15,7 +15,7 @@ import type { RunUsageLedger } from './usageLedger';
 /** The observer that books each SERVED task call into `ledger` under `run`'s chat. A failed write goes to `onError`. */
 export function utilityUsageObserver(
   ledger: Pick<RunUsageLedger, 'record'>,
-  run: { chatId: number; runKey: number | string; mode?: 'chat' | 'work' },
+  run: { chatId: number; runKey: number; mode?: 'chat' | 'work' },
   onError: (error: unknown) => void = () => undefined,
 ): OnDeviceObserver {
   return (event) => {

@@ -14,6 +14,15 @@ describe('utilityUsageObserver', () => {
     });
   });
 
+  it('regression: a served on-device event records a row with the numeric runKey', () => {
+    const record = vi.fn(async () => undefined);
+    utilityUsageObserver({ record }, { chatId: 3, runKey: 42 })({ kind: 'summarize', engine: 'bfi-serve', model: 'qwen', outcome: 'served', ms: 5, promptTokens: 2, completionTokens: 1 });
+    expect(record).toHaveBeenCalledTimes(1);
+    const row = (record.mock.calls[0] as unknown as [{ runKey: unknown }])[0];
+    expect(row.runKey).toBe(42);
+    expect(typeof row.runKey).toBe('number');
+  });
+
   it('books the current engine id as itself (the retired `synapse` above maps onto it)', () => {
     const record = vi.fn(async () => undefined);
     utilityUsageObserver({ record }, run)({ kind: 'summarize', engine: 'bfi-serve', model: 'qwen', outcome: 'served', ms: 5, promptTokens: 1, completionTokens: 1 });
