@@ -2,6 +2,29 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.258] — Deterministic scan and local model recovery
+
+- `/scan` runs on the host without starting a model turn.
+- When the GPU runs out of memory loading a local BFI model, the runtime retries on the CPU if the model fits there. The runtime remembers the GPU refusal for that model until the engine restarts.
+
+## [2026.11.257] — The chat launches the agent team it made
+
+- **Ask for a team and see it run.** After the chat adds an agent team, the new `workspace_launch_app` tool runs `/launch` for the workspace (or a folder inside it), after you approve it. If the app is already launched, it says so instead of launching twice.
+- **The chat tells you your step.** Its reply says that nothing runs until you choose Accept and activate in the Agent World, then Start the workforce, and that every external action waits for you.
+- The chat no longer offers the web-only `runtime.workforce_*` tools, which can't reach a team launched from VS Code.
+- The `agents` starter kit now declares the gateway model, so its agents can answer.
+
+## [2026.11.256] — Agent teams from a starter kit
+
+- **Agent kits stand alone.** `/starter-kit growth-workforce` writes a five-agent team (executive, research, content, sales, knowledge) with fixture sources, a $2.00 daily budget and supervised autonomy. `/starter-kit agents` writes a coding team (coordinator, developer, tester). Neither needs a frontend, and both are listed first.
+- **`/help <command>` lists the values.** `/help starter-kit` shows every kit and extra under the command.
+- **Ask the chat for an agent team.** The new `workspace_add_agent_team` tool adds a team to the app in your workspace, keeping its services. It asks for approval, writes only inside the workspace, and refuses to overwrite.
+- **`/starter-kit` can be run again.** Files identical to the kit's are skipped, a repeat install says it is already installed, and a partial write offers the same command to finish.
+- **Review before anything runs.** `/launch` opens the Agent World with what the team asks for: agents, tools, budgets, autonomy, external actions and sources. Nothing runs, and nothing is spent, until you choose Accept and activate. Every external action is simulated and recorded.
+- **The Agent World works by keyboard.** Tab moves between agents and buttons, the arrow keys move between agents, and reduced motion is respected. Labels use plural forms in all five languages.
+- **Spend is counted honestly.** A turn whose price is unknown is charged at the dearest model the team's `ai` resource allows, and a budget stop on an estimate says so.
+- The live Hacker News source fetches through the launcher instead of the page, so the page's content policy no longer blocks it. The agents plugin is minified and kept under a 600 KB budget.
+
 ## [2026.11.253] — The new `/launch` page, and scan and fix from the composer
 
 `/launch` runs on builderforce-webcontainers 2026.11.53. Versions 2026.11.251 and 2026.11.252 still carried 2026.11.38.

@@ -13235,6 +13235,10 @@
       "tags": "Schlagwörter"
     },
     "posts": {
+      "start-an-agent-team-from-a-starter-kit": {
+        "title": "Ein Agententeam aus einem Starter-Kit starten und im Room mit ihm arbeiten",
+        "description": "Das Growth-Workforce-Starter-Kit liefert fünf Agenten mit Budget, Autonomiestufe und Test-Quellen. Starten Sie es aus dem Chat, mit /launch in VS Code oder aus der Studio-Vorschau, prüfen Sie, was es anfordert, starten Sie es und genehmigen Sie seine Aktionen am Desk jedes Agenten im 3D-Room."
+      },
       "daily-ai-brief": {
         "title": "Ein täglicher KI-Brief, der verifizierte Ergebnisse von bloßen Behauptungen trennt",
         "description": "Bei KI auf dem Laufenden zu bleiben heißt Dutzende Quellen und keine Möglichkeit, Hype von einem reproduzierbaren Ergebnis zu unterscheiden. Der tägliche KI-Brief liest sie für dich, markiert die Funde nach Evidenz und Reifegrad, empfiehlt Experimente und landet jeden Morgen in deinem Postfach."

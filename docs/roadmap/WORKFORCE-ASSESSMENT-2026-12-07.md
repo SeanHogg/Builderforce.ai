@@ -271,6 +271,24 @@ All 12 open items are coded, with tests. Two Opus reviews found 2 blockers, 9 ma
 - Verification: one targeted pass over the Builderforce.ai packages, which also fixed a focus bug in the grant panel.
 - Shipped in VSIX 2026.11.256. Recorded in DONE.md.
 
+### 7.5 Launching agents from every chat (2026-12-08)
+
+An audit traced whether a person chatting on each surface can get the app's own agents created and launched. Before the fixes, only the Canvas could create a team and launch it, and only when the App surface opened after the team existed. The Studio could do it only if the model restarted the run unprompted. The web chat could add one agent at a time, with no model. The VS Code chat could create a team but not launch it, and no surface told the model that a person must accept the grants.
+
+| Surface | Create the team | Run picks it up | Launch | Model told the person's step |
+|---|---|---|---|---|
+| Creation Canvas | `canvas_create_build` (agent kits), `canvas_add_agent_team` | `canvas_add_agent_team` restarts the App run (`runRestarts.ts`) | `runtime.workforce_launch` | `grants` and a note in the launch, status and assign results |
+| Studio (Canvas lens, IDE fallback) | Same tools | Same restart; IDE also `workspace_application_stop`/`_start` | Same | Same |
+| Web chat (docked Brain) | `app_manifest.add_agent_team` (API, from `applyAgentTeam`, with the `ai` resource) | The person opens the preview; Studio and Canvas App runs now serve runtime tools to other tabs | `runtime.workforce_launch` from any tab | Same; host-neutral "not attached" text |
+| VS Code chat | `workspace_add_agent_team` | `/launch` reads the manifest | `workspace_launch_app` (approval, runs `/launch`); `runtime.workforce_*` no longer advertised there | Tool result and system prompt |
+| Cloud agents | `app_manifest.add_agent`, `app_manifest.add_agent_team` added to the allowlist | Needs a person's browser run | `runtime.workforce_launch` | Same as web |
+
+Also fixed: the `agents` kit declares the gateway `ai` resource, so its agents have a model. A second start of an agents-only run (no services) no longer restarts it and drops its workforce. What is still open:
+- A run held only by the preview panel (`useLivePreview`) is not restartable from a tool. The person is told to restart it.
+- A model never accepts the grants. That stays a person's step by design.
+
+**Completion.** This document's scope (§7.3) stays 18 of 18 (100%). The chat-launch work is 4 of 4 surfaces (100%) plus cloud agents. Against the whole brief (§6.1, 21 areas, partial counted as half): 11 done, 4 partial, 6 not built or untested, **62%**. The AVR program has no entry whose acceptance is met yet: 10 in progress, 5 planned, 4 blocked.
+
 ## 8. Limitations of this assessment
 
 - Peak memory, CPU and model-inference latency were not measured. Existing evidence is referenced, not repeated.

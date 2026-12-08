@@ -13235,6 +13235,10 @@
       "tags": "Etiquetas"
     },
     "posts": {
+      "start-an-agent-team-from-a-starter-kit": {
+        "title": "Pon en marcha un equipo de agentes desde un kit de inicio y trabaja con él en la sala",
+        "description": "El kit de inicio del equipo de crecimiento te da cinco agentes con un presupuesto, un nivel de autonomía y fuentes de datos de prueba. Lánzalo desde el chat, con /launch en VS Code o desde la vista previa de Studio, revisa lo que pide, ponlo en marcha y aprueba sus acciones desde la mesa de cada agente en la sala 3D."
+      },
       "daily-ai-brief": {
         "title": "Un resumen diario de IA que separa los resultados verificados de las afirmaciones",
         "description": "Estar al día en IA significa decenas de fuentes y ninguna forma de distinguir el bombo de un resultado reproducible. El Resumen diario de IA las lee por ti, etiqueta los hallazgos por evidencia y madurez, recomienda experimentos y llega a tu bandeja de entrada cada mañana."

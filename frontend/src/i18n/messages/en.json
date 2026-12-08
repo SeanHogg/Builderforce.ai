@@ -13206,6 +13206,10 @@
       "tags": "Tags"
     },
     "posts": {
+      "start-an-agent-team-from-a-starter-kit": {
+        "title": "Start an agent team from a starter kit, and work with it in the Room",
+        "description": "The growth workforce starter kit gives you five agents with a budget, an autonomy level and fixture sources. Launch it from the chat, from /launch in VS Code or from the Studio preview, review what it asks for, start it, and approve its actions from each agent's desk in the 3D room."
+      },
       "daily-ai-brief": {
         "title": "A daily AI brief that separates verified results from claims",
         "description": "Keeping up with AI means dozens of sources and no way to tell hype from a reproducible result. The Daily AI Brief reads them for you, labels the discoveries by evidence and maturity, recommends experiments, and lands in your inbox each morning."

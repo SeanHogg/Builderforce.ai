@@ -13235,6 +13235,10 @@
       "tags": "Étiquettes"
     },
     "posts": {
+      "start-an-agent-team-from-a-starter-kit": {
+        "title": "Lancer une équipe d’agents à partir d’un kit de démarrage, et travailler avec elle dans la salle",
+        "description": "Le kit de démarrage de l’équipe de croissance vous donne cinq agents avec un budget, un niveau d’autonomie et des sources de test. Lancez-le depuis le chat, avec /launch dans VS Code ou depuis l’aperçu de Studio, vérifiez ce qu’il demande, démarrez-le et approuvez ses actions depuis le bureau de chaque agent dans la salle 3D."
+      },
       "daily-ai-brief": {
         "title": "Un brief IA quotidien qui sépare les résultats vérifiés des simples affirmations",
         "description": "Rester à jour en IA, c'est des dizaines de sources et aucun moyen de distinguer le battage d'un résultat reproductible. Le Brief IA quotidien les lit pour vous, étiquette les découvertes selon la preuve et la maturité, recommande des expériences et arrive dans votre boîte de réception chaque matin."

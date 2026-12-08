@@ -1,5 +1,21 @@
 [
   {
+    "slug": "start-an-agent-team-from-a-starter-kit",
+    "title": "Start an agent team from a starter kit, and work with it in the Room",
+    "date": "2026-12-08",
+    "description": "The growth workforce starter kit gives you five agents with a budget, an autonomy level and fixture sources. Launch it from the chat, from /launch in VS Code or from the Studio preview, review what it asks for, start it, and approve its actions from each agent's desk in the 3D room.",
+    "tags": [
+      "agents",
+      "workforce",
+      "starter-kits",
+      "webcontainers",
+      "collaboration",
+      "idea-to-real",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "close-the-tab-your-app-is-still-there",
     "title": "Close the tab. Your app is still there.",
     "date": "2026-12-07",
@@ -2244,7 +2260,7 @@
     "slug": "hired-video-vs-linkedin-recruiter-2026-comparison",
     "title": "Builderforce vs LinkedIn Recruiter: A 2026 Cost and Capability Breakdown",
     "date": "2026-05-25",
-    "description": "LinkedIn Recruiter Corporate starts at ~$1,080/month per seat. Builderforce Pro is a flat monthly plan; the pricing page carries current figures. Here's what each gets you in 2026 — and where each one wins.",
+    "description": "LinkedIn Recruiter Corporate is billed per seat. Builderforce Pro is a flat monthly plan; the pricing page carries current figures. Here's what each gets you in 2026 — and where each one wins.",
     "tags": [
       "comparison",
       "recruiting",
@@ -2259,7 +2275,7 @@
     "slug": "hired-video-vs-ziprecruiter-pricing-ai-video-screening",
     "title": "Builderforce vs ZipRecruiter: Pricing, AI Matching, and Video Screening Compared",
     "date": "2026-05-25",
-    "description": "ZipRecruiter Standard starts at ~$299/mo per job slot. Builderforce Pro is a flat monthly plan rather than a per-slot price; the pricing page carries current figures. Here's the workflow-level comparison.",
+    "description": "ZipRecruiter Standard is billed per job slot. Builderforce Pro is a flat monthly plan rather than a per-slot price; the pricing page carries current figures. Here's the workflow-level comparison.",
     "tags": [
       "comparison",
       "recruiting",
