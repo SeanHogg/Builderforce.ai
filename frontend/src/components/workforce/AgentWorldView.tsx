@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { adoptWorldStyles, createWorldStore, mountAgentWorld, type WorldLabels } from '@builderforce/agent-world';
+import { grantGateOf } from '@builderforce/agent-workforce';
 import type { LaunchedWorkforce } from '@/lib/workforce/browserWorkforces';
 import styles from './AgentWorldView.module.css';
 
@@ -31,6 +32,8 @@ export function AgentWorldView({ launched }: { launched: LaunchedWorkforce }) {
       store,
       labels,
       locale,
+      // AVR-16: the review panel lists what the workforce asks for; the agents start only after Accept.
+      ...(grantGateOf(workforce) ? { grantReview: grantGateOf(workforce)! } : {}),
       actions: {
         approve: (id, approved) => void workforce.resolveApproval(id, approved),
         assign: (agentId, task) => void workforce.assign(agentId, task, 'person'),

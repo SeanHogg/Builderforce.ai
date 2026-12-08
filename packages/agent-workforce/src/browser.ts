@@ -9,6 +9,8 @@
  */
 import { createRelayModelTransport, type EnvironmentToolPort } from "@builderforce/agent-env";
 import { declaresAgents, readWorkforce, type WorkforceAgent, type WorkforceManifest, type WorkforceOrg } from "./org.js";
+import type { SourceFetch } from "./intel.js";
+export { pageFetchSource } from "./sourceHosts.js";
 import { createWorkforce, type Workforce, type WorkforceSnapshot, type WorkforceStore } from "./workforce.js";
 import { createGrantGate, GRANTS_DECLINED_MESSAGE, GRANTS_PENDING_MESSAGE, registerGrantGate, requestedGrants, type GrantGate } from "./grants.js";
 
@@ -20,6 +22,22 @@ export interface AiForwarder {
 export interface AiResourceRef {
   resourceId: string;
   models?: string[];
+}
+
+/**
+ * The host relay's fetch path for live sources, when it has one (`relay.fetchSource`: the extension host performs the
+ * request, so the page's CSP never sees it). A relay without it — every release that predates it — gives none, and the
+ * workforce's live sources are `unavailable`.
+ */
+export function relayFetchSource(relay: unknown): SourceFetch | undefined {
+  const candidate = (relay as { fetchSource?: unknown } | null | undefined)?.fetchSource;
+  if (typeof candidate !== "function") return undefined;
+  const fetchSource = candidate as (request: { url: string }) => Promise<{ status: number; body: string }>;
+  // The relay's wire shape is `{ status, body }`; the connectors read a `fetch`-like response.
+  return async (url) => {
+    const answer = await fetchSource.call(relay, { url });
+    return { ok: answer.status >= 200 && answer.status < 300, status: answer.status, json: async () => JSON.parse(answer.body) as unknown };
+  };
 }
 
 /** The manifest's first `ai` resource: the model relay's target. */
@@ -110,6 +128,11 @@ export interface BrowserWorkforceHost {
   report(kind: "error" | "diagnostics", subject: string, text: string): void;
   /** A gate blocked an agent's call: policy telemetry for the host's Shield. */
   blocked?(detail: { agentId: string; tool?: string; gateId?: string }): void;
+  /**
+   * How a live source (Hacker News…) is fetched: THROUGH THE HOST (the extension host, a server), because the page's CSP
+   * blocks every origin but its own. Absent: live sources report `unavailable`, and the page's own `fetch` is never tried.
+   */
+  fetchSource?: SourceFetch | undefined;
   /** Tests: an IndexedDB of their own. */
   indexedDB?: IDBFactory;
   /**
@@ -157,6 +180,7 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost): Promise
       onError: (message) => host.report("diagnostics", "agents", message),
     }),
     correlation: { environmentId: host.environment, runtimeId: host.applicationId },
+    ...(host.fetchSource ? { connectorContext: { fetch: host.fetchSource } } : {}),
   });
   workforce.events.subscribe((event) => {
     if (event.type === "run.event" && event.kind === "policy.blocked") host.blocked?.({ agentId: event.agentId, ...(event.tool ? { tool: event.tool } : {}), ...(event.gateId ? { gateId: event.gateId } : {}) });

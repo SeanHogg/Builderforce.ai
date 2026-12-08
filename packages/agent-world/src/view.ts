@@ -8,13 +8,14 @@
  * as markup — summaries rest on untrusted source content. Styles are `WORLD_CSS`, which the host links (`styles.ts`).
  */
 import { millicentsToUsd } from "@builderforce/spend-contract";
+import { makeDom, type Children } from "./dom.js";
 import { arcPath, layoutOffice, pointsAttr, type Point } from "./geometry.js";
+import { createGrantReview, type GrantReviewPort } from "./grantReview.js";
+import { installKeyboard } from "./keyboard.js";
 import { formatLabel, resolveWorldLabels, type DeepPartial, type WorldLabels } from "./labels.js";
 import { ATTENTION_STATES } from "./runState.js";
 import { worldCounts, type WorldAgent, type WorldState, type WorldStore } from "./state.js";
 import type { WorkforceEvent } from "@builderforce/agent-workforce";
-
-const SVG = "http://www.w3.org/2000/svg";
 
 export interface AgentWorldActions {
   /** A person's answer to an approval. */
@@ -29,6 +30,11 @@ export interface AgentWorldOptions {
   store: Pick<WorldStore, "get" | "subscribe">;
   labels?: DeepPartial<WorldLabels>;
   actions?: AgentWorldActions;
+  /**
+   * The grant review (AVR-16): while it is pending the world lists what the workforce asks for and offers Accept and
+   * Decline; the start button and the task box wait for Accept, and a decline says nothing was started. Absent: no review.
+   */
+  grantReview?: GrantReviewPort;
   /** For numbers and money. Default: the document's language. */
   locale?: string;
   /** When a render runs after a change. Default: the next animation frame. */
@@ -44,8 +50,6 @@ export interface AgentWorldView {
   destroy(): void;
 }
 
-type Children = Array<Node | string | false | undefined>;
-
 export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions): AgentWorldView {
   const doc = parent.ownerDocument;
   const labels = resolveWorldLabels(options.labels);
@@ -55,25 +59,19 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
   const usd = (mc: number) => money.format(millicentsToUsd(mc));
   const schedule = options.schedule ?? ((render: () => void) => void (doc.defaultView?.requestAnimationFrame ?? setTimeout)(() => render()));
 
-  // ── Element helpers: text only through textContent ─────────────────────────────
-  function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, children: Children = [], attrs: Record<string, string> = {}): HTMLElementTagNameMap[K] {
-    const node = doc.createElement(tag);
-    if (className) node.className = className;
-    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
-    for (const child of children) if (child !== false && child !== undefined) node.append(typeof child === "string" ? doc.createTextNode(child) : child);
-    return node;
-  }
-  function svg(tag: string, attrs: Record<string, string | number> = {}, children: Children = []): SVGElement {
-    const node = doc.createElementNS(SVG, tag) as SVGElement;
-    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
-    for (const child of children) if (child !== false && child !== undefined) node.append(typeof child === "string" ? doc.createTextNode(child) : child);
-    return node;
-  }
+  // ── Element helpers: text only through text nodes ─────────────────────────────
+  const dom = makeDom(doc);
+  const { el, svg } = dom;
+  /** A label filled in for this locale: plural forms by count, numbers written the locale's way. */
+  const say = (label: Parameters<typeof formatLabel>[0], values: Record<string, string | number>) => formatLabel(label, values, locale);
 
   // ── The skeleton, built once ───────────────────────────────────────────────────
   const title = el("h2", "bfw-title");
   const autonomy = el("span", "bfw-badge");
   const status = el("span", "bfw-status", [], { role: "status", "aria-live": "polite" });
+  // Spoken changes for the list/dashboard: an agent's new state and the approvals waiting (visually hidden).
+  const announcer = el("p", "bfw-sr-only bfw-announce", [], { role: "status", "aria-live": "polite", "aria-atomic": "true" });
+  const keyboardHint = el("p", "bfw-hint", [labels.keyboardHint], { id: `bfw-hint-${Math.random().toString(36).slice(2, 8)}` });
   const spend = el("span", "bfw-spend");
   const startButton = el("button", "bfw-button bfw-primary bfw-start", [labels.start], { type: "button", "data-focus": "start", hidden: "" });
   const notices = el("div", "bfw-notices");
@@ -94,9 +92,17 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
   const heading = (text: string) => el("h3", "bfw-heading", [text]);
   const th = (text: string) => el("th", undefined, [text], { scope: "col" });
   const c = labels.columns;
+  const review = options.grantReview
+    ? createGrantReview({ dom, labels, locale, autonomyLabel: (mode) => labels.autonomy[mode as keyof WorldLabels["autonomy"]] ?? mode, usd: (value) => money.format(value), port: options.grantReview })
+    : undefined;
+  /** Work starts only once the person accepted the grants, when there is a review at all. */
+  const activated = () => !options.grantReview || options.grantReview.state() === "accepted";
   const root = el("section", "bfw", [
     el("header", "bfw-head", [title, autonomy, status, spend, options.actions?.kickoff ? startButton : undefined]),
+    announcer,
+    keyboardHint,
     notices,
+    review?.element,
     el("div", "bfw-main", [
       office,
       el("div", "bfw-side", [
@@ -105,7 +111,7 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
       ]),
     ]),
     el("div", "bfw-lower", [
-      el("section", "bfw-panel bfw-panel-agents", [heading(labels.agentsHeading), el("table", "bfw-table", [el("thead", undefined, [el("tr", undefined, [th(c.agent), th(c.role), th(c.department), th(c.state), th(c.task), th(c.runs), th(c.tokens)])]), tableBody])]),
+      el("section", "bfw-panel bfw-panel-agents", [heading(labels.agentsHeading), el("table", "bfw-table", [el("thead", undefined, [el("tr", undefined, [th(c.agent), th(c.role), th(c.department), th(c.state), th(c.task), th(c.runs), th(c.tokens)])]), tableBody], { "aria-label": labels.agentsHeading })]),
       el("section", "bfw-panel", [heading(labels.sourcesHeading), sourcesList, tallies]),
     ]),
     inspector,
@@ -175,7 +181,7 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
       });
     });
     const [minX, minY, width, height] = layout.box;
-    return svg("svg", { class: "bfw-svg", viewBox: `${minX.toFixed(0)} ${minY.toFixed(0)} ${width.toFixed(0)} ${height.toFixed(0)}`, role: "group", "aria-label": labels.office }, [...rooms, ...desks, svg("g", { class: "bfw-messages", "aria-hidden": "true" }, arcs)]);
+    return svg("svg", { class: "bfw-svg", viewBox: `${minX.toFixed(0)} ${minY.toFixed(0)} ${width.toFixed(0)} ${height.toFixed(0)}`, role: "group", "aria-label": labels.office, "aria-describedby": keyboardHint.id }, [...rooms, ...desks, svg("g", { class: "bfw-messages", "aria-hidden": "true" }, arcs)]);
   }
 
   // ── The feed ───────────────────────────────────────────────────────────────────
@@ -195,9 +201,25 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
       case "source.failed": return formatLabel(f.sourceFailed, { source: event.sourceId, reason: event.reason });
       case "knowledge.updated": return formatLabel(f.knowledge, { agent: event.agentId, title: event.title });
       case "budget.threshold.reached": return f.budgetReached;
-      case "runtime.recovered": return formatLabel(f.recovered, { count: number.format(event.redispatched.length) });
+      case "runtime.recovered": return say(f.recovered, { count: event.redispatched.length });
       default: return undefined;
     }
+  }
+
+  // ── Spoken changes: the list's accessible equivalent of the office's colours ────
+  let spokenStates: Map<string, string> | undefined;
+  let spokenApprovals = 0;
+  function announce(state: WorldState): void {
+    const now = new Map(state.agents.map((agent) => [agent.id, agent.state] as const));
+    const lines: string[] = [];
+    // The first draw only records: a person is not told what was already there.
+    if (spokenStates) {
+      for (const agent of state.agents) if (spokenStates.get(agent.id) !== agent.state) lines.push(formatLabel(labels.announceState, { agent: agent.id, state: labels.states[agent.state] }));
+      if (state.approvals.length !== spokenApprovals && state.approvals.length > 0) lines.push(say(labels.approvalsWaiting, { count: state.approvals.length }));
+    }
+    spokenStates = now;
+    spokenApprovals = state.approvals.length;
+    if (lines.length > 0) announcer.textContent = lines.slice(-3).join(". ");
   }
 
   // ── One render ─────────────────────────────────────────────────────────────────
@@ -214,8 +236,11 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     status.textContent = formatLabel(labels.statusLine, { working: number.format(counts.working), idle: number.format(counts.idle), waiting: number.format(counts.waiting), failed: number.format(counts.failed) });
     spend.textContent = state.capMc !== undefined ? formatLabel(labels.spentOfCap, { spent: usd(state.spentMc), cap: usd(state.capMc) }) : formatLabel(labels.spent, { spent: usd(state.spentMc) });
 
-    // Offered until anything ran: after that, work comes from people and events.
-    startButton.hidden = !state.running || state.agents.some((entry) => entry.runs > 0);
+    // Offered until anything ran: after that, work comes from people and events. Never before the grants are accepted.
+    startButton.hidden = !activated() || !state.running || state.agents.some((entry) => entry.runs > 0);
+    assignForm.hidden = !activated();
+    review?.update();
+    announce(state);
 
     replace(notices, [
       state.fixture && el("p", "bfw-notice bfw-notice-fixture", [labels.fixtureNotice]),
@@ -261,11 +286,11 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
           el("li", `bfw-source${source.failed ? " bfw-source-failed" : ""}`, [
             el("span", "bfw-source-id", [source.id]),
             source.fixture && el("span", "bfw-pill bfw-fixture", [labels.fixture]),
-            el("span", "bfw-source-count", [formatLabel(labels.sourceItems, { items: number.format(source.items), reads: number.format(source.reads) })]),
+            el("span", "bfw-source-count", [`${say(labels.sourceItems, { count: source.items })} · ${say(labels.sourceReads, { count: source.reads })}`]),
             source.failed && el("span", "bfw-source-error", [source.failed]),
           ]),
         ));
-    tallies.textContent = `${formatLabel(labels.knowledgeCount, { count: number.format(state.knowledge) })} · ${formatLabel(labels.actionsCount, { count: number.format(state.actions) })}`;
+    tallies.textContent = `${say(labels.knowledgeCount, { count: state.knowledge })} · ${say(labels.actionsCount, { count: state.actions })}`;
 
     const agent = selected ? state.agents.find((entry) => entry.id === selected) : undefined;
     if (!agent) inspector.setAttribute("hidden", "");
@@ -313,14 +338,8 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     const agent = target?.closest("[data-agent]");
     if (agent) toggle(agent.getAttribute("data-agent")!);
   });
-  root.addEventListener("keydown", (event) => {
-    const target = event.target instanceof Element ? event.target : null;
-    if (event.key === "Escape" && selected) return select(undefined);
-    if ((event.key === "Enter" || event.key === " ") && target?.matches("g[data-agent]")) {
-      event.preventDefault();
-      toggle(target.getAttribute("data-agent")!);
-    }
-  });
+  // Tab reaches every agent, button and link; Enter/Space open an agent, arrows move between agents, Escape closes.
+  const offKeyboard = installKeyboard({ root, selected: () => selected, toggle, close: () => select(undefined) });
   closeButton.addEventListener("click", () => select(undefined));
   startButton.addEventListener("click", () => {
     startButton.hidden = true;
@@ -334,7 +353,14 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     taskInput.value = "";
   });
 
-  const off = options.store.subscribe(request);
+  const offStore = options.store.subscribe(request);
+  // An answer to the review redraws at once (the start button and the task box open or stay shut).
+  const offReview = options.grantReview?.subscribe(request);
+  const off = () => {
+    offStore();
+    offReview?.();
+    offKeyboard();
+  };
   render();
 
   return {

@@ -204,7 +204,29 @@ export function onRunStopped(hook: (chatId: number) => void): void {
   stopHooks.add(hook);
 }
 
+/**
+ * A host that SEQUENCES several runs on one key (the canvas: each specialist, then the Brain) has stretches where no run is live -
+ * a Stop pressed there reaches no run's abort. This is the same Stop seen from those stretches: the signal aborts on the next
+ * `stopRun(runKey)`, so the sequencer ends and no further turn starts. Dispose when the sequence ends.
+ */
+const stopWatchers = new Map<RunKey, Set<AbortController>>();
+export function watchRunStop(runKey: RunKey): { signal: AbortSignal; dispose: () => void } {
+  const controller = new AbortController();
+  let set = stopWatchers.get(runKey);
+  if (!set) { set = new Set(); stopWatchers.set(runKey, set); }
+  set.add(controller);
+  return {
+    signal: controller.signal,
+    dispose: () => {
+      const watching = stopWatchers.get(runKey);
+      watching?.delete(controller);
+      if (watching && watching.size === 0) stopWatchers.delete(runKey);
+    },
+  };
+}
+
 export function stopRun(chatId: RunKey): void {
+  for (const watcher of stopWatchers.get(chatId) ?? []) watcher.abort();
   dropWaitingWords(chatId);
   const driver = driverFor(chatId);
   if (driver) return driver.stop(chatId as number);
@@ -350,7 +372,7 @@ export function resolveRunConfirm(chatId: RunKey, ok: boolean): void {
  * truth for it). `trace` is taken as sent: the remote side decides how much of its
  * bounded trace to ship (see the VS Code host's delta relay).
  */
-export function applyRemoteRun(chatId: number, snapshot: BrainRunSnapshot): void {
+export function applyRemoteRun(chatId: RunKey, snapshot: BrainRunSnapshot): void {
   const c = getCell(chatId);
   if (c.abort) return; // an in-process loop owns this cell
   c.running = snapshot.running;

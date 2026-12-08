@@ -43,7 +43,8 @@ import { useConfirm } from '@/components/ConfirmProvider';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { RoleGate } from '@/components/RoleGate';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
-import { useDomainCheckPoll } from '@/hooks/useDomainCheckPoll';
+import { usePolledResource } from '@/hooks/usePolledResource';
+import { DOMAIN_CHECK_POLL } from '@/lib/polling/pollPolicy';
 const cardStyle: React.CSSProperties = {
   background: 'var(--bg-base)',
   border: '1px solid var(--border-subtle)',
@@ -184,10 +185,10 @@ export default function IdentityProvidersPanel() {
   useEffect(() => { void load(); }, [load]);
 
   // While a domain claim waits on its TXT record, re-read: the GET runs the lazy `sso-domains` check.
-  useDomainCheckPoll(async (signal) => {
+  usePolledResource(async (signal) => {
     const sso = await ssoConnectionsApi.list();
     if (!signal.aborted) setConnections(sso.connections);
-  }, connections.some((connection) => connection.domains.some((domain) => !domain.verified)));
+  }, { ...DOMAIN_CHECK_POLL, enabled: connections.some((connection) => connection.domains.some((domain) => !domain.verified)) });
 
   // -------------------------------------------------------------------------
   // SSO

@@ -79,18 +79,19 @@ export function useCanvasTurnQueue({ appendTimeline, assistantGate, canvasRun, e
     // The narrated turn is the authority on whether there is anything to stop. It lives
     // on the run cell, so a board remounted mid-turn still stops it, and the store clears
     // it at the first press — a second press while the loop unwinds is inert.
-    if (!turn) return;
+    // A turn on the shared `startRun` has no narrated `turn`: it is live while its run is running or its request is pending.
+    if (!turn && !canvasRun.running && !canvasRun.pendingTurn) return;
     // Drops the held turns; the run store aborts the stream, declines a pending approval
     // and settles the cell.
     stopTurns();
     setActiveAgentIds(new Set());
     setNotice(t('noticeBrainStopped'));
-    appendTimeline('system', t('noticeBrainStopped'), { scope: resolvedScopeMode, objectIds: [...scopedNodeIds] }, turn.id ? `${turn.id}:stopped` : undefined);
-    if (persistence === 'server' && turn.id) void creationSessionsApi.recordOutcome(sessionId, {
+    appendTimeline('system', t('noticeBrainStopped'), { scope: resolvedScopeMode, objectIds: [...scopedNodeIds] }, turn?.id ? `${turn.id}:stopped` : undefined);
+    if (persistence === 'server' && turn?.id) void creationSessionsApi.recordOutcome(sessionId, {
       correlationId: turn.id, action: 'prompt.evaluate', phase: 'failed', actorType: 'user',
       durationMs: Date.now() - turn.startedAt, metadata: { stopped: true },
     }).catch(() => undefined);
-  }, [appendTimeline, persistence, resolvedScopeMode, scopedNodeIds, sessionId, setActiveAgentIds, setNotice, stopTurns, t, turn]);
+  }, [appendTimeline, canvasRun.pendingTurn, canvasRun.running, persistence, resolvedScopeMode, scopedNodeIds, sessionId, setActiveAgentIds, setNotice, stopTurns, t, turn]);
   /**
    * The canvas narrates its own turn failures (`settleCanvasTurnFailure`). An error that
    * escaped the engine body before it could — the run cell's error — is said here once,

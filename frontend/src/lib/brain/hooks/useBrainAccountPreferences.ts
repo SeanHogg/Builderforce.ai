@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatModelSelection } from '@/components/ChatInput';
 import type { BrainEffort } from '@/lib/brain';
-import { accountBrainPreferencesApi } from '@/lib/accountBrainPreferencesApi';
-import { DEFAULT_FAILOVER_SETTINGS, parseFailoverSettings, type FailoverSettings } from '@seanhogg/builderforce-brain-embedded';
+import { accountBrainPreferencesApi, type AccountBrainPreferences } from '@/lib/accountBrainPreferencesApi';
+import { DEFAULT_FAILOVER_SETTINGS, changedPreferences, parseFailoverSettings, type FailoverSettings } from '@seanhogg/builderforce-brain-embedded';
 
 /**
  * Composer run-shaping toggles (the `/` menu + the `+` menu's web option) —
@@ -36,16 +36,29 @@ export function useBrainAccountPreferences() {
       .finally(() => { if (live) setAccountPreferencesReady(true); });
     return () => { live = false; };
   }, []);
+  // What the server last held for THIS writer (loaded, or sent). Only keys that differ from it
+  // are sent, so a surface that loaded before another one changed a value never overwrites it.
+  const saved = useRef<AccountBrainPreferences | null>(null);
   useEffect(() => {
     if (!accountPreferencesReady) return;
+    const current = { effort, thinking, webBrowsing, modelSelection, responseInstructions, ...failover } as AccountBrainPreferences;
+    saved.current ??= current;
+    const patch = changedPreferences(saved.current, current);
+    if (Object.keys(patch).length === 0) return;
     const timer = window.setTimeout(() => {
-      void accountBrainPreferencesApi.update({ effort, thinking, webBrowsing, modelSelection, responseInstructions, ...failover })
+      void accountBrainPreferencesApi.update(patch)
+        .then(() => { saved.current = { ...saved.current!, ...patch }; })
         .catch(() => { /* the global API error surface reports save failures */ });
     }, 300);
     return () => window.clearTimeout(timer);
   }, [accountPreferencesReady, effort, thinking, webBrowsing, modelSelection, responseInstructions, failover]);
 
+  // The shape a run request consumes (`options.runShaping`): ONE value every web surface
+  // (Brain panel, Canvas composer) passes on, persisted per user with the account preferences.
+  const runShaping = useMemo<{ effort: BrainEffort; thinking: boolean }>(() => ({ effort, thinking }), [effort, thinking]);
+
   return {
+    runShaping,
     effort,
     setEffort,
     thinking,

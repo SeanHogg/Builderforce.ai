@@ -16,8 +16,8 @@ export function kitIssueText(issue: KitIssue): string {
   switch (issue.code) {
     case "unknown-kit": {
       const p = issue.params;
-      return t("Unknown starter kit \"{0}\". Use <frontend>-<backend> or a frontend alone. Named kits: {1}. Frontends: {2}. Backends: {3}.",
-        p.kit, list(p.namedKits), list(p.frontends), list(p.backends));
+      return t("Unknown starter kit \"{0}\". Use <frontend>-<backend>, a frontend alone, or an agent kit. Named kits: {1}. Frontends: {2}. Backends: {3}. Agent kits: {4}.",
+        p.kit, list(p.namedKits), list(p.frontends), list(p.backends), list(p.agentKits));
     }
     case "unknown-extra": return t("Unknown extra \"{0}\". Extras: {1}.", issue.params.extra, list(issue.params.extras));
     case "missing-requirement": {
@@ -29,6 +29,7 @@ export function kitIssueText(issue: KitIssue): string {
     case "resource-conflict": return t("Resource \"{0}\" comes from both \"{1}\" and \"{2}\"; kept \"{1}\"'s.", issue.params.key, issue.params.kept, issue.params.dropped);
     case "capability-conflict": return t("Capability \"{0}\" is configured by both \"{1}\" and \"{2}\"; kept \"{1}\"'s. Choose one of them.", issue.params.key, issue.params.kept, issue.params.dropped);
     case "unknown-service": return t("\"{0}\" adds to service \"{1}\", which no part in this kit declares.", issue.params.part, issue.params.service);
+    case "agent-conflict": return t("Agent \"{0}\" already exists in the project with different content, so \"{1}\" was not added.", issue.params.key, issue.params.dropped);
   }
 }
 

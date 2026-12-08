@@ -60,6 +60,8 @@ export interface SourceConnector {
   fixture?: boolean;
   /** True when the connector reads a live network source: with no {@link SourceFetch} from the host it is unavailable, and never tries the page's own fetch. */
   network?: boolean;
+  /** The exact hostnames a `network` connector reads: the allowlist a host's source fetch is limited to (`liveSourceHosts`). */
+  hosts?: readonly string[];
   fetch(params: Record<string, unknown>, cursor: string | undefined, context: ConnectorContext): Promise<ExtractionBatch>;
   health?(context: ConnectorContext): Promise<SourceHealth>;
 }
@@ -262,6 +264,7 @@ export const HACKER_NEWS_CONNECTOR: SourceConnector = {
   // Public posts may be read and summarised; republishing them is the user's call per source (`usage.commercial`).
   commercialUse: true,
   network: true,
+  hosts: [new URL(HN_API).hostname],
   async fetch(params, cursor, context) {
     if (!context.fetch) throw new Error("Hacker News needs network access, and this host gave the connector none.");
     const list = HN_LISTS.includes(params.list as (typeof HN_LISTS)[number]) ? (params.list as string) : "topstories";

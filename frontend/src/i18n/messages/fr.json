@@ -2076,7 +2076,9 @@
       "free": "Gratuit",
       "pro": "Pro",
       "teams": "Équipes",
-      "enterprise": "Entreprise"
+      "enterprise": "Entreprise",
+      "agenthost": "Managed AgentHost",
+      "api": "API"
     },
     "upgrade": "Mettre à niveau",
     "schedule": {
@@ -14494,6 +14496,15 @@
     "noLocalModel": "Aucun modèle de cet appareil ne peut répondre. Passez en Hybride ou téléchargez un modèle local.",
     "modelFallback": "Votre choix {model} a échoué ; réponse donnée avec Auto.",
     "modelRemapped": "Votre choix {model} n'est pas disponible dans ce navigateur ; {to} a été utilisé à la place.",
+    "modelFailedOver": "Votre choix {model} a échoué ; {to} a répondu.",
+    "failoverAutoSelect": "Choisir automatiquement un autre modèle en cas d'échec",
+    "failoverAutoSelectHint": "Si le modèle choisi échoue, essayer un autre de vos modèles au lieu de s'arrêter.",
+    "failoverListHeading": "Modèles de secours, dans l'ordre",
+    "failoverListEmpty": "Aucun modèle de secours pour l'instant : le tour s'arrête si votre choix échoue.",
+    "failoverAddModel": "Ajouter un modèle de secours",
+    "failoverMoveUp": "Monter",
+    "failoverMoveDown": "Descendre",
+    "failoverRemove": "Retirer",
     "switchToHybrid": "Passer en Hybride",
     "downloadLocalModel": "Télécharger un modèle local",
     "noSpecificModel": "« Modèle précis » est activé, mais aucun modèle n’est choisi. Choisissez-en un ou passez en Hybride.",
@@ -17039,6 +17050,25 @@
     "errGeneric": "Une erreur s’est produite. Veuillez réessayer."
   },
   "admin": {
+    "commissionsPanel": {
+      "title": "Commissions de parrainage et de vente",
+      "lead": "Définissez les pourcentages selon les tarifs actuels des forfaits Builderforce. Les taux sont figés lors de la première conversion d’un client parrainé.",
+      "save": "Enregistrer la politique",
+      "saving": "Enregistrement…",
+      "saved": "Politique de commissions enregistrée. Les commissions déjà acquises conservent leur instantané d’origine.",
+      "plan": "Forfait",
+      "priceBasis": "Base de prix",
+      "referral": "Parrainage %",
+      "salesAssisted": "Vente assistée %",
+      "referralAria": "Pourcentage de parrainage de {rule}",
+      "salesAria": "Pourcentage de vente de {rule}",
+      "price": {
+        "proMonthly": "{amount}/mois",
+        "proYearly": "{amount}/an",
+        "seatMonthly": "{amount}/siège/mois",
+        "seatYearly": "{amount}/siège/an"
+      }
+    },
     "tenantDetail": {
       "title": "Espace de travail : {name}",
       "titleLoading": "Espace de travail",
@@ -17100,12 +17130,6 @@
           "trialing": "En essai",
           "past_due": "En retard",
           "cancelled": "Résilié",
-          "other": "Autre"
-        },
-        "plan": {
-          "free": "Free",
-          "pro": "Pro",
-          "teams": "Teams",
           "other": "Autre"
         }
       },
@@ -17415,7 +17439,7 @@
     },
     "users": {
       "colPlan": "Meilleur forfait",
-      "searchPlaceholder": "Rechercher par e-mail, nom d'utilisateur ou ID",
+      "searchPlaceholder": "Rechercher par e-mail, nom d'utilisateur ou GUID utilisateur",
       "count": "{count, plural, one {# utilisateur} other {# utilisateurs}}",
       "empty": "Aucun utilisateur trouvé.",
       "colEmail": "E-mail",
@@ -18334,13 +18358,6 @@
         "dbUsage": "{used} sur {cap} ({pct})",
         "cloudflareLink": "Tableau de bord Cloudflare",
         "neonLink": "Tableau de bord Neon",
-        "planName": {
-          "free": "Free",
-          "pro": "Pro",
-          "teams": "Teams",
-          "agenthost": "Managed AgentHost",
-          "api": "API"
-        },
         "project": {
           "core": "Core",
           "operational": "Opérationnelle",
@@ -42829,10 +42846,45 @@
     "agentsHeading": "Agents",
     "sourcesHeading": "Sources",
     "sourcesEmpty": "Aucune source lue pour l’instant.",
-    "sourceItems": "{items} éléments · {reads} lectures",
+    "sourceItems": { "one": "{count} élément", "other": "{count} éléments" },
+    "sourceReads": { "one": "{count} lecture", "other": "{count} lectures" },
     "fixture": "données de test",
-    "knowledgeCount": "{count} fiches de connaissance",
-    "actionsCount": "{count} actions simulées",
+    "knowledgeCount": { "one": "{count} fiche de connaissance", "other": "{count} fiches de connaissance" },
+    "actionsCount": { "one": "{count} action simulée", "other": "{count} actions simulées" },
+    "approvalsWaiting": { "one": "{count} approbation vous attend", "other": "{count} approbations vous attendent" },
+    "announceState": "{agent} : {state}",
+    "keyboardHint": "Clavier : Tab passe d’un agent ou d’un bouton à l’autre, les flèches se déplacent entre les agents du bureau, Entrée ou Espace ouvre un agent, Échap le ferme.",
+    "grants": {
+      "heading": "Vérifiez ce que demande cette équipe d’agents",
+      "intro": "Rien ne s’exécute avant votre acceptation. Chaque action externe est simulée : elle est enregistrée et rien n’est envoyé à l’extérieur.",
+      "pending": "En attente de votre acceptation : aucun agent ne travaille d’ici là.",
+      "declined": "Refusé : rien n’a été démarré.",
+      "accepted": "Accepté : l’équipe d’agents est active.",
+      "accept": "Accepter et activer",
+      "decline": "Refuser",
+      "agentsHeading": { "one": "{count} agent", "other": "{count} agents" },
+      "tools": "Outils",
+      "noTools": "aucun",
+      "budget": "Budget",
+      "noBudget": "aucune limite",
+      "budgetTokens": { "one": "{count} jeton", "other": "{count} jetons" },
+      "budgetSteps": { "one": "{count} étape", "other": "{count} étapes" },
+      "autonomyHeading": "Autonomie",
+      "externalHeading": "Actions externes (simulées)",
+      "externalSimulated": "simulée",
+      "externalNone": "Aucune action externe.",
+      "effectBlocked": "bloquée",
+      "effectApproval": "nécessite votre approbation",
+      "effectAllowed": "autorisée",
+      "alwaysApprove": "Vous demande toujours d’abord : {tools}",
+      "sourcesHeading": "Sources",
+      "sourcesNone": "Aucune source.",
+      "ceilingHeading": "Plafond total du budget",
+      "ceilingDay": "{amount} par jour",
+      "ceilingMonth": "{amount} par mois",
+      "ceilingAgents": "Les limites propres des agents totalisent {amount}",
+      "ceilingNone": "Aucun plafond n’est défini."
+    },
     "columns": {
       "agent": "Agent",
       "role": "Rôle",
@@ -42872,7 +42924,7 @@
       "sourceFailed": "Impossible de lire {source} : {reason}",
       "knowledge": "{agent} a enregistré : {title}",
       "budgetReached": "Le budget du jour est atteint",
-      "recovered": "Repris depuis un point de contrôle ; {count} tâches relancées"
+      "recovered": { "one": "Repris depuis un point de contrôle ; {count} tâche relancée", "other": "Repris depuis un point de contrôle ; {count} tâches relancées" }
     }
   },
   "agentWorkforce": {

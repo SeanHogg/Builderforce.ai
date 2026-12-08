@@ -11,4 +11,9 @@ describe('modelRefusalAction', () => {
   it('leaves an ordinary request failure to the transcript', () => {
     expect(modelRefusalAction(brainRequestError(400, { error: 'bad' }))).toBeNull();
   });
+
+  it('regression: a refusal the shared run left on its snapshot (errorAction on the thrown error) is still the banner', () => {
+    const error = Object.assign(new Error('no model'), { errorAction: { kind: 'model_lacks_tools' } });
+    expect(modelRefusalAction(error)).toEqual({ kind: 'model_lacks_tools' });
+  });
 });

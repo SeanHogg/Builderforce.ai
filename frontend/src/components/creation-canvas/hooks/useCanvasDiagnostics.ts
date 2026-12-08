@@ -1,38 +1,45 @@
 /** Canvas diagnostics and outcome metrics. */
 import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
-import { buildCreationCanvasDiagnosticsReport } from '@/lib/creationCanvasDiagnostics';
-import { safeTraceJson } from '../canvasArtifactExport';
+import { canvasDiagnosticsSection } from '@/lib/canvasDiagnosticsSection';
 import { captureDiagnosticsContext } from '@/lib/diagnosticsCapture';
+import { APP_VERSION, fetchApiVersion } from '@/lib/appVersions';
+import { getStoredTenant, getStoredUser } from '@/lib/auth';
+import { fetchConsumptionSnapshot } from '@/lib/useConsumption';
 import { type CreationOutcomeMetrics, type CreationSessionInvitation, creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
 import { buildProofJourneyDiagnosticsReport } from '@/lib/proofJourneyDiagnostics';
 import { copyTextToClipboard } from '@/lib/useCopyToClipboard';
 import { faultMessage } from '@/lib/apiClient';
-import { readStoredInferenceMode, webInferenceModeNow, webSignedIn } from '@/lib/localFirst/webInferenceMode';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { Edge } from '@xyflow/react';
-import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 import type { ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
-import type { BrainAction, BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
-import type { ChatModelSelection } from '@/components/ChatInput';
-import type { CanvasAiCompletion } from '@/lib/canvasAiRun';
+import {
+  formatChatDiagnostics,
+  gatherChatDiagnostics,
+  getMcpToolStatus,
+  type BrainAction,
+  type ChatDiagnosticsModelSurface,
+  type FailoverPolicy,
+  type UseBrainConversation,
+} from '@seanhogg/builderforce-brain-embedded';
 import type { CanvasJournal } from '@/lib/canvasActionJournal';
 import type { ToastApi } from '@/components/ToastProvider';
 import type { useTranslations } from 'next-intl';
 
 export interface UseCanvasDiagnosticsDeps {
   allMembers: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[];
-  autoApplyRef: RefObject<boolean>;
-  brainRunStartedAt: number | null;
-  brainRuntimeRef: RefObject<{ completions: CanvasAiCompletion[]; disabledModels: string[]; }>;
-  brainTrace: BrainTraceEvent[];
   canvasActions: BrainAction<unknown, unknown>[];
+  /** The canvas session's shared Brain conversation (`useBrainConversation(runKey = sessionId)`):
+   *  its messages, trace and `buildTriageReport` are the shared report's inputs. */
+  conv: Pick<UseBrainConversation, 'messages' | 'trace' | 'buildTriageReport'>;
+  /** The funding failover policy in force; the shared report states it. */
+  failoverPolicy?: FailoverPolicy;
+  /** The model surface the pickers already loaded — reused, never re-fetched. */
+  modelSurface?: ChatDiagnosticsModelSurface | null;
   currentGraphRef: RefObject<string>;
   edges: Edge[];
   effectiveSelectedIds: string[];
   journalRef: RefObject<CanvasJournal>;
   lastSavedGraphRef: RefObject<string>;
-  memoryEnabled: boolean;
-  modelSelection: ChatModelSelection;
   nodes: CanvasObject[];
   pendingInvitations: CreationSessionInvitation[];
   persistence: 'local' | 'server';
@@ -41,7 +48,6 @@ export interface UseCanvasDiagnosticsDeps {
   resolvedScopeMode: 'frame' | 'selection' | 'canvas' | 'connected';
   revisionRef: RefObject<number>;
   saveInFlightRef: RefObject<boolean>;
-  scopedNodeIds: Set<string>;
   scopedNodes: CanvasObject[];
   sessionId: string;
   sessionMode: 'chat' | 'work';
@@ -54,64 +60,70 @@ export interface UseCanvasDiagnosticsDeps {
   setOutcomeMetricsOpen: Dispatch<SetStateAction<boolean>>;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
   thinking: boolean;
-  timeline: CanvasTimelineMessage[];
   title: string;
   toast: ToastApi;
   undoStackRef: RefObject<string[]>;
 }
 
-export function useCanvasDiagnostics({ allMembers, autoApplyRef, brainRunStartedAt, brainRuntimeRef, brainTrace, canvasActions, currentGraphRef, edges, effectiveSelectedIds, journalRef, lastSavedGraphRef, memoryEnabled, modelSelection, nodes, pendingInvitations, persistence, proposedChanges, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodeIds, scopedNodes, sessionId, sessionMode, sessionRole, setDiagnosticsOpen, setHistoryOpen, setOutcomeMetrics, setOutcomeMetricsError, setOutcomeMetricsLoading, setOutcomeMetricsOpen, t, thinking, timeline, title, toast, undoStackRef }: UseCanvasDiagnosticsDeps) {
-  const buildDiagnostics = useCallback(async () => buildCreationCanvasDiagnosticsReport({
-    sessionId, title, persistence, role: sessionRole, revision: revisionRef.current, realtimeState,
-    // Objects are passed WHOLE: the report decides which fields explain whether
-    // an object can act, so every caller reports the same evidence rather than
-    // each one choosing a different subset (which is how the field that mattered
-    // — a workflow's step count — came to be missing).
-    objects: nodes.map((node) => ({ id: node.id, data: node.data as Record<string, unknown> })),
-    connectionCount: edges.length,
-    selectedObjectIds: effectiveSelectedIds,
-    hiddenObjectCount: nodes.filter((node) => node.data.placementHidden === true).length,
-    lockedObjectCount: nodes.filter((node) => node.data.placementLocked === true).length,
-    redactedObjectCount: nodes.filter((node) => node.data.redacted === true).length,
-    canonicalResourceCount: nodes.filter((node) => !!node.data.resourceId).length,
-    memberCount: persistence === 'local' ? 1 : allMembers.length,
-    pendingInvitationCount: pendingInvitations.length,
-    unsavedChanges: currentGraphRef.current !== lastSavedGraphRef.current,
-    saveInFlight: saveInFlightRef.current,
-    undoDepth: undoStackRef.current.length,
-    timeline: timeline.map((message) => ({ role: message.messageRole === 'assistant' ? 'Brain' : message.messageRole, body: message.body, createdAt: message.createdAt })),
-    brain: { scope: resolvedScopeMode, thinking, proposedChangeCount: proposedChanges.length, actionCount: canvasActions.length },
-    brainRuntime: {
-      selection: modelSelection,
+export function useCanvasDiagnostics({ allMembers, canvasActions, conv, currentGraphRef, edges, effectiveSelectedIds, failoverPolicy, journalRef, lastSavedGraphRef, modelSurface, nodes, pendingInvitations, persistence, proposedChanges, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes, sessionId, sessionMode, sessionRole, setDiagnosticsOpen, setHistoryOpen, setOutcomeMetrics, setOutcomeMetricsError, setOutcomeMetricsLoading, setOutcomeMetricsOpen, t, thinking, title, toast, undoStackRef }: UseCanvasDiagnosticsDeps) {
+  /**
+   * ONE report (PRD 51): the same shared builders the web chat's capture uses —
+   * `gatherChatDiagnostics` → `formatChatDiagnostics`, then the conversation's
+   * `buildTriageReport` (verdict, run summary, trace, transcript, keyed by the canvas
+   * session) — with the canvas facts appended as ONE surface section.
+   */
+  const buildDiagnostics = useCallback(async () => {
+    const tenant = getStoredTenant();
+    const user = getStoredUser();
+    const mcp = getMcpToolStatus();
+    const diagnostics = await gatherChatDiagnostics({
+      surface: 'Canvas',
+      chatId: null,
+      chatTitle: title,
       mode: sessionMode,
-      // WHERE models run and why — the stored choice (or none), the default it fell back
-      // to, and whether a session made that default Hybrid. A no-model report is
-      // unreadable without them: "Local only, never chosen, signed out" and "Local only,
-      // chosen" are two different bugs.
-      inference: { mode: webInferenceModeNow(), chosen: readStoredInferenceMode() !== null, signedIn: webSignedIn() },
-      memoryEnabled,
-      autoApply: autoApplyRef.current,
-      runStartedAt: brainRunStartedAt == null ? null : new Date(brainRunStartedAt).toISOString(),
-      scope: resolvedScopeMode,
-      scopedObjectIds: [...scopedNodeIds],
-      availableTools: canvasActions.map((action) => action.name),
-      disabledModels: [...brainRuntimeRef.current.disabledModels],
-      completions: [...brainRuntimeRef.current.completions],
-    },
-    trace: brainTrace.map((event) => ({
-      ts: event.ts, category: event.category, label: event.label,
-      ok: event.isError === true ? false : null,
-      detail: [event.args === undefined ? '' : `args=${safeTraceJson(event.args)}`, event.result === undefined ? '' : `result=${safeTraceJson(event.result)}`].filter(Boolean).join(' '),
-    })),
-    // What the person and the agent DID, with durations — the evidence that lets
-    // the report explain how the board got into the state it is in, rather than
-    // only restating that state back to whoever is already looking at it.
-    actions: journalRef.current.entries(),
-    // How much of the board the last turn could actually see. A turn scoped to a
-    // selection is why "I don't see that file anywhere on the canvas" could be
-    // said about a file that was on the canvas.
-    scopedObjectCount: scopedNodes.length,
-  }, await captureDiagnosticsContext()), [allMembers.length, autoApplyRef, brainRunStartedAt, brainRuntimeRef, brainTrace, canvasActions, currentGraphRef, edges.length, effectiveSelectedIds, journalRef, lastSavedGraphRef, memoryEnabled, modelSelection, nodes, pendingInvitations.length, persistence, proposedChanges.length, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodeIds, scopedNodes.length, sessionId, sessionMode, sessionRole, thinking, timeline, title, undoStackRef]);
+      tenantId: tenant?.id ?? null,
+      userId: user?.id ?? null,
+      role: tenant?.role ?? null,
+      messages: conv.messages,
+      historyLocation: typeof window !== 'undefined'
+        ? `${window.location.origin}${window.location.pathname} (Canvas session ${sessionId})`
+        : null,
+      tools: { count: canvasActions.length, error: mcp.error, loading: mcp.loading },
+      trace: conv.trace,
+      ...(failoverPolicy ? { failoverPolicy } : {}),
+      ...(modelSurface ? { modelSurface } : {}),
+      uiVersion: APP_VERSION,
+      readPlan: () => fetchConsumptionSnapshot(),
+      readApiVersion: () => fetchApiVersion(),
+    });
+    const section = canvasDiagnosticsSection({
+      sessionId, title, persistence, role: sessionRole, revision: revisionRef.current, realtimeState,
+      // Objects are passed WHOLE: the section decides which fields explain whether
+      // an object can act, so every caller reports the same evidence.
+      objects: nodes.map((node) => ({ id: node.id, data: node.data as Record<string, unknown> })),
+      connectionCount: edges.length,
+      selectedObjectIds: effectiveSelectedIds,
+      hiddenObjectCount: nodes.filter((node) => node.data.placementHidden === true).length,
+      lockedObjectCount: nodes.filter((node) => node.data.placementLocked === true).length,
+      redactedObjectCount: nodes.filter((node) => node.data.redacted === true).length,
+      canonicalResourceCount: nodes.filter((node) => !!node.data.resourceId).length,
+      memberCount: persistence === 'local' ? 1 : allMembers.length,
+      pendingInvitationCount: pendingInvitations.length,
+      unsavedChanges: currentGraphRef.current !== lastSavedGraphRef.current,
+      saveInFlight: saveInFlightRef.current,
+      undoDepth: undoStackRef.current.length,
+      brain: { scope: resolvedScopeMode, thinking, proposedChangeCount: proposedChanges.length, actionCount: canvasActions.length },
+      // What the person and the agent DID, with durations.
+      actions: journalRef.current.entries(),
+      // How much of the board the last turn could actually see.
+      scopedObjectCount: scopedNodes.length,
+    });
+    return [
+      formatChatDiagnostics(diagnostics).join('\n'),
+      conv.buildTriageReport('Canvas Brain', 'Canvas'),
+      section.join('\n'),
+    ].join('\n\n');
+  }, [allMembers.length, canvasActions, conv, currentGraphRef, edges.length, effectiveSelectedIds, failoverPolicy, journalRef, lastSavedGraphRef, modelSurface, nodes, pendingInvitations.length, persistence, proposedChanges.length, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes.length, sessionId, sessionMode, sessionRole, thinking, title, undoStackRef]);
 
   /**
    * Unlike `buildDiagnostics` above (all in-memory canvas state), this reads

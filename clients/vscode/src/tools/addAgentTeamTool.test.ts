@@ -1,0 +1,100 @@
+import * as path from "node:path";
+import { describe, expect, it } from "vitest";
+import { composeKit, KIT_PARTS } from "@builderforce/ide-templates/kits";
+import { ideSystemPromptBase } from "@seanhogg/builderforce-brain-embedded";
+import { fakeWorkspacePort, folderRef } from "../composerCommands/testWorkspacePort";
+import { ADD_AGENT_TEAM_TOOL, addAgentTeamToolDef } from "./addAgentTeamTool";
+
+const app = folderRef("app");
+const at = (relative: string) => path.join(app.path, ...relative.split("/"));
+const MANIFEST = ".builderforce/builderforce.json";
+
+function run(port: ReturnType<typeof fakeWorkspacePort>, args: Record<string, unknown> = { team: "growth-workforce" }) {
+  const tool = addAgentTeamToolDef({ port: () => port });
+  return tool.execute(args, app.path).then((text) => JSON.parse(text) as Record<string, any>);
+}
+
+describe("workspace_add_agent_team", () => {
+  it("is advertised: named in the IDE prompt, with the team enum, and marked mutating so it asks for approval", () => {
+    const tool = addAgentTeamToolDef({ port: () => fakeWorkspacePort([app]) });
+    expect(tool.name).toBe(ADD_AGENT_TEAM_TOOL);
+    expect(tool.mutating).toBe(true);
+    expect((tool.parameters as any).properties.team.enum).toEqual(["agents", "growth-workforce"]);
+    expect((tool.parameters as any).required).toEqual(["team"]);
+    expect(tool.description).toMatch(/agent team/);
+    expect(tool.description).toContain("/launch");
+    expect(ideSystemPromptBase(true)).toContain(ADD_AGENT_TEAM_TOOL);
+  });
+
+  it("regression: asking for an agent team with no manifest composes the standalone kit, like /starter-kit <team>", async () => {
+    const port = fakeWorkspacePort([app]);
+    const reply = await run(port);
+    const kit = composeKit("growth-workforce");
+    expect(reply).toMatchObject({ ok: true, team: "growth-workforce", unchanged: false, next: "Run /launch to start the team in the Agent World." });
+    expect(reply.agents).toEqual(Object.keys(KIT_PARTS["growth-workforce"]!.manifest.agents!));
+    expect([...reply.written].sort()).toEqual(Object.keys(kit.files).sort());
+    expect(port.files.get(at(MANIFEST))).toBe(kit.manifestText);
+  });
+
+  it("regression: with a manifest it merges the team, keeping the services, and writes the briefs", async () => {
+    const base = composeKit("react-node");
+    const port = fakeWorkspacePort([app], { [at(MANIFEST)]: base.manifestText });
+    const reply = await run(port, { team: "agents" });
+    expect(reply).toMatchObject({ ok: true, team: "agents", unchanged: false, agents: ["coordinator", "developer", "tester"] });
+    expect(reply.written).toContain("agents/coordinator.md");
+    expect(reply.written[reply.written.length - 1]).toBe(MANIFEST);
+    const merged = JSON.parse(port.files.get(at(MANIFEST))!);
+    expect(merged.services).toEqual(base.manifest.services);
+    expect(Object.keys(merged.agents)).toEqual(["coordinator", "developer", "tester"]);
+    expect(port.files.has(at("agents/tester.md"))).toBe(true);
+  });
+
+  it("regression: adding the same team twice is a no-op", async () => {
+    const port = fakeWorkspacePort([app], { [at(MANIFEST)]: composeKit("react-node").manifestText });
+    await run(port, { team: "agents" });
+    const before = new Map(port.files);
+    const again = await run(port, { team: "agents" });
+    expect(again).toMatchObject({ ok: true, unchanged: true, written: [] });
+    expect(port.files).toEqual(before);
+  });
+
+  it("regression: a conflicting agent or file is an error with issues, and nothing is written", async () => {
+    const manifest = JSON.stringify({ version: 1, name: "x", services: {}, agents: { coordinator: { role: "other", instructions: "a.md", tools: [], budget: {} } } });
+    const port = fakeWorkspacePort([app], { [at(MANIFEST)]: manifest });
+    const reply = await run(port, { team: "agents" });
+    expect(reply.ok).toBe(false);
+    expect(reply.error).toBeTruthy();
+    expect(reply.issues).toContainEqual(expect.objectContaining({ code: "agent-conflict", key: "coordinator" }));
+    expect([...port.files.keys()]).toEqual([at(MANIFEST)]);
+    expect(port.files.get(at(MANIFEST))).toBe(manifest);
+
+    const filePort = fakeWorkspacePort([app], { [at(MANIFEST)]: composeKit("react-node").manifestText, [at("agents/tester.md")]: "mine" });
+    const fileReply = await run(filePort, { team: "agents" });
+    expect(fileReply.issues).toContainEqual(expect.objectContaining({ code: "path-conflict", key: "agents/tester.md" }));
+    expect(filePort.files.size).toBe(2);
+  });
+
+  it("refuses every path when one is a symbolic link", async () => {
+    const port = fakeWorkspacePort([app]);
+    port.refused.add(at("agents/executive.md"));
+    const reply = await run(port);
+    expect(reply.ok).toBe(false);
+    expect(port.files.size).toBe(0);
+  });
+
+  it("an unknown team, or an unknown folder, is an error", async () => {
+    expect((await run(fakeWorkspacePort([app]), { team: "nope" })).ok).toBe(false);
+    expect((await run(fakeWorkspacePort([app]), { team: "agents", folder: "other" })).error).toContain("other");
+  });
+
+  it("with several folders open, `folder` picks one", async () => {
+    const other = folderRef("lib");
+    const port = fakeWorkspacePort([other, app]);
+    const ambiguous = JSON.parse(await addAgentTeamToolDef({ port: () => port }).execute({ team: "agents" }, path.join(app.path, "..", "elsewhere")));
+    expect(ambiguous.ok).toBe(false);
+    expect(ambiguous.error).toContain("folder");
+    const reply = await run(port, { team: "agents", folder: "app" });
+    expect(reply.ok).toBe(true);
+    expect(port.files.has(at("agents/coordinator.md"))).toBe(true);
+  });
+});

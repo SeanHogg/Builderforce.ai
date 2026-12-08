@@ -268,12 +268,12 @@ export interface StreamChatOptions {
    */
   metadata?: CompletionMetadata;
   /**
-   * The run's own chat key on THIS device — what a host groups the conversation's calls
+   * The run's own key on THIS device (a chat id, or a string run key such as `canvas:<id>`) — what a host groups the conversation's calls
    * by (the local-success label waits under it for the chat's verdict). Never on the
    * wire: on a local-first host it is a view key that must not leave the machine
    * (PRD 36), which is why it is not {@link CompletionMetadata.chatId}.
    */
-  conversationKey?: number;
+  conversationKey?: number | string;
   /**
    * Silence that ends this request — no response headers, or zero bytes read, for this
    * long — defaulting to {@link STREAM_IDLE_MS}. A stalled upstream never settles, so

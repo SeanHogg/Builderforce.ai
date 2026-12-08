@@ -12,6 +12,7 @@ import { BrainCapabilityPicker } from '@/components/brain/BrainCapabilityPicker'
 import { useLocalizedModalities } from '@/lib/useModalityCopy';
 import AssigneeHovercard from '../../workforce/AssigneeHovercard';
 import { useBrainPanel } from './BrainPanelContext';
+import { buildWebFailover } from '@/lib/brain/failoverControl';
 import { modeVocabularyFor } from '@/lib/brain/useChatModeCopy';
 import { useLabelLookup } from '@/i18n/useLabelLookup';
 
@@ -89,6 +90,9 @@ export function BrainComposer() {
   const effectiveModel = useMemo(() => lastServedModel(conv.messages), [conv.messages]);
   // The Status tab reads the Evermind of the project this chat is about.
   const account = useMemo(() => ({ projectId: ctxProjectId ?? null }), [ctxProjectId]);
+  // PRD 51 D3: the shared failover control in the Model tab, bound to the account preference.
+  const { failover: failoverSettings, setFailover } = prefs;
+  const failover = useMemo(() => buildWebFailover(failoverSettings, setFailover, (key) => tBrain(key as never)), [failoverSettings, setFailover, tBrain]);
   const personaLookup = useLabelLookup(personaPath);
   const personaLabels = useMemo(() => stringsFrom(DEFAULT_PERSONA_PICKER_LABELS, personaLookup), [personaLookup]);
   const recipientLookup = useLabelLookup(recipientPath);
@@ -125,6 +129,7 @@ export function BrainComposer() {
       effectiveModel={effectiveModel}
       account={account}
       onModelSelectionChange={prefs.setModelSelection}
+      failover={failover}
       composerId={composerId}
       modeGate={modeGate}
       autoMode={autoApprove}

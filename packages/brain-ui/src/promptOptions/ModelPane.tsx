@@ -37,6 +37,7 @@ import { LocalModelList } from '../localModels/LocalModelList';
 import { useLocalModels } from '../localModels/useLocalModels';
 import type { PromptOptionsInferenceMode } from '../inferenceMode/InferenceModeControl';
 import type { PromptOptionsLabels } from './types';
+import { FailoverControl, type PromptOptionsFailover } from './FailoverControl';
 
 /** Model wiring for the `/` menu. Omit it on a surface with no model choice. */
 export interface PromptOptionsModel {
@@ -152,6 +153,12 @@ export function ModelPane({ model, labels, identity, inUse, inferenceMode, onPic
   const lockedLocal = items.filter((item) =>
     item.category === 'auto' ? model.selection.mode !== 'auto' : item.category === 'local' && !storeKeys.has(item.key));
 
+  // The models the person may add to their failover list: a named cloud model, never an on-device ref.
+  const failoverCandidates = useMemo(
+    () => items.flatMap((item) => (item.selection.mode === 'model' && item.category !== 'local' ? [{ id: item.selection.model, label: item.label }] : [])),
+    [items],
+  );
+
   return (
     <>
       {inUse && (
@@ -189,6 +196,7 @@ export function ModelPane({ model, labels, identity, inUse, inferenceMode, onPic
             {!listed.length && filter !== 'local' && <div className="bf-pmenu__empty">{labels.noModels}</div>}
           </div>
           {filter === 'local' && localSection}
+          {model.failover && <FailoverControl failover={model.failover} {...(activeRef ? { pickedModel: activeRef } : {})} candidates={failoverCandidates} />}
         </>
       ) : (
         <>

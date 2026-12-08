@@ -208,7 +208,8 @@ describe("the platform stays on the gateway when the model does not", () => {
   it("never lets a Hybrid fallback be silent — both chat surfaces hear onFallback", () => {
     const routing = stripComments(fs.readFileSync(path.join(SRC, "models/modelRouting.ts"), "utf8"));
     const participant = stripComments(fs.readFileSync(path.join(SRC, "chat/builderforceTurn.ts"), "utf8"));
-    const host = stripComments(fs.readFileSync(path.join(SRC, "brain/brainRunHost.ts"), "utf8"));
+    // The run host's fallback reporter moved out of `brainRunHost.ts` (PRD 51 D3) into `runModelSetup.ts`.
+    const host = stripComments(fs.readFileSync(path.join(SRC, "brain/runModelSetup.ts"), "utf8"));
     const participantRun = stripComments(fs.readFileSync(path.join(SRC, "chat/participantRun.ts"), "utf8"));
     // The seam hands the shared step the surface's handler…
     expect(routing).toContain("...(onFallback ? { onFallback } : {})");

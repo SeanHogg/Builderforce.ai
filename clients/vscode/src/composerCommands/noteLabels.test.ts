@@ -11,7 +11,7 @@ import { kitIssueText } from "./noteLabels";
 const conflict = { key: "agents", kept: "agents", dropped: "growth-workforce" };
 /** One issue of every code: the switch is exhaustive, so a new code fails to compile here until it is worded. */
 const ISSUES: { [C in KitIssue["code"]]: Extract<KitIssue, { code: C }>["params"] } = {
-  "unknown-kit": { kit: "x", namedKits: ["a"], frontends: ["react"], backends: ["node"] },
+  "unknown-kit": { kit: "x", namedKits: ["a"], frontends: ["react"], backends: ["node"], agentKits: ["agents"] },
   "unknown-extra": { extra: "x", extras: ["agents"] },
   "missing-requirement": { part: "postgres", kind: "backend" },
   "path-conflict": conflict,
@@ -19,6 +19,7 @@ const ISSUES: { [C in KitIssue["code"]]: Extract<KitIssue, { code: C }>["params"
   "resource-conflict": conflict,
   "capability-conflict": conflict,
   "unknown-service": { part: "postgres", service: "api" },
+  "agent-conflict": conflict,
 };
 
 describe("kit issue wording", () => {

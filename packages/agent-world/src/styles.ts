@@ -68,7 +68,20 @@ export const WORLD_CSS = `
 .bfw-shadow { fill: rgba(0, 0, 0, 0.18); }
 .bfw-body, .bfw-head { fill: var(--bfw-state, var(--bfw-idle)); stroke: var(--bfw-surface); stroke-width: 1.5; }
 .bfw-ring { fill: none; stroke: transparent; stroke-width: 2; }
-.bfw-agent:focus-visible .bfw-ring, .bfw-selected .bfw-ring { stroke: var(--bfw-text); }
+.bfw-selected .bfw-ring { stroke: var(--bfw-text); }
+.bfw-agent:focus-visible .bfw-ring { stroke: var(--bfw-accent); stroke-width: 3.5; }
+.bfw-agent:focus-visible .bfw-shadow { stroke: var(--bfw-accent); stroke-width: 2; }
+.bfw [hidden] { display: none !important; }
+.bfw-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.bfw-hint { margin: 0; color: var(--bfw-muted); font-size: 12px; }
+.bfw-grants { display: grid; gap: 8px; border-color: var(--bfw-warn); }
+.bfw-grants h3, .bfw-grants h4, .bfw-grants p, .bfw-grants ul { margin: 0; }
+.bfw-grants ul { padding: 0; list-style: none; display: grid; gap: 6px; }
+.bfw-grants caption { text-align: start; }
+.bfw-grant-action { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.bfw-grant-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.bfw-grant-declined { color: var(--bfw-error); font-weight: 600; }
+.bfw-link:focus-visible, .bfw-row:focus-within { outline: 2px solid var(--bfw-accent); outline-offset: 2px; }
 .bfw-name { fill: var(--bfw-text); font-size: 11px; font-weight: 600; }
 .bfw-doing { fill: var(--bfw-muted); font-size: 10px; }
 .bfw-alert circle { fill: var(--bfw-warn); }
@@ -84,7 +97,10 @@ export const WORLD_CSS = `
 .bfw-message-new { opacity: 0.9; animation: bfw-flow 1s linear infinite; }
 @keyframes bfw-bob { 50% { transform: translateY(-2px); } }
 @keyframes bfw-flow { to { stroke-dashoffset: -12; } }
-@media (prefers-reduced-motion: reduce) { .bfw-head, .bfw-message-new { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .bfw-head, .bfw-message-new { animation: none !important; }
+  .bfw, .bfw *, .bfw *::before, .bfw *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
 .bfw-approvals, .bfw-feed, .bfw-sources { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .bfw-feed { max-height: 260px; overflow: auto; }
 .bfw-approval { border: 1px solid var(--bfw-warn); border-radius: var(--bfw-radius); padding: 8px; }

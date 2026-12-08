@@ -151,6 +151,8 @@ export function toCompletion(result: StreamChatResult, requested?: string): Mode
     ...(result.resolvedModel ? { model: result.resolvedModel } : {}),
     // A cut-off turn is told apart from a finished one by the vendor's own finish reason (`finishReason.ts`).
     ...(interruption ? { interrupted: interruption } : {}),
+    // The kernel's `run.retry` step names the vendor's reason for the cut-off.
+    ...(interruption && result.finishReason ? { finishReason: result.finishReason } : {}),
   };
 }
 

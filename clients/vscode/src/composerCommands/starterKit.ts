@@ -3,6 +3,10 @@
  * `ide-templates` part registry, written into a workspace folder.
  *
  * - A kit with issues (a fragment conflict, a part that needs another) writes NOTHING.
+ * - Idempotent and retryable: a kit file already holding the kit's exact bytes is not a conflict and is not
+ *   rewritten; when every file is identical nothing is written and the reply says so; a write that stops
+ *   partway offers the same command again, which finishes the rest. The write path is `kitFiles.ts`, shared
+ *   with the `workspace_add_agent_team` tool.
  * - A folder holding anything besides `.git` / `.vscode` / `.builderforce` (the folder the
  *   extension itself creates) needs a modal approval first, which names every file that would
  *   be overwritten. Declined ⇒ nothing is written. Only the emptiness test ignores those
@@ -20,8 +24,10 @@ import { composeKit } from "@builderforce/ide-templates/kits";
 import type { ComposerCommandExecutor } from "./dispatch";
 import type { ComposerCommandText } from "./labels";
 import { messageOf } from "../shared/messageOf";
-import { chooseFolder, inFolder, launchFollowUp, type ComposerWorkspacePort } from "./workspacePort";
-import { WriteRefusedError, writeRefusedReply } from "./writeContainment";
+import { chooseFolder, launchFollowUp, type ComposerWorkspacePort } from "./workspacePort";
+import { writeRefusedReply } from "./writeContainment";
+import { checkKitWrites, readKitFile, writeKitFiles } from "./kitFiles";
+import { STARTER_KIT_COMMAND_ID } from "./entries";
 import { findFolderManifest, LEGACY_MANIFEST_FILES, MANIFEST_PATH, WORKSPACE_DIR } from "./manifestLocation";
 
 /**
@@ -37,6 +43,10 @@ export interface StarterKitDeps {
   text: ComposerCommandText;
 }
 
+/** The line that runs this install again: identical files are skipped, so it completes what a partial write left. */
+const retryCommand = (kitId: string, extras: readonly string[]): string =>
+  `/${STARTER_KIT_COMMAND_ID} ${kitId}${extras.length > 0 ? ` --with ${extras.join(",")}` : ""}`;
+
 export function starterKitExecutor({ port, text }: StarterKitDeps): ComposerCommandExecutor {
   return async (args) => {
     const kitId = String(args.kit);
@@ -50,12 +60,24 @@ export function starterKitExecutor({ port, text }: StarterKitDeps): ComposerComm
 
     const paths = Object.keys(kit.files);
     // Every path is checked BEFORE anything is written or asked: one refused path writes none.
-    const refused = await port.checkWrites(paths.map((file) => inFolder(folder, file)));
+    const refused = await checkKitWrites(port, folder, paths);
     if (refused.length > 0) return writeRefusedReply(text, refused);
-    const occupied = (await port.listDir(folder.path)).some((name) => !IGNORED_ENTRIES.has(name));
-    // Checked even in an "empty" folder: a kit file inside an ignored folder (`.builderforce/builderforce.json`) is still a conflict.
+    // A file already holding the kit's exact bytes is neither a conflict nor rewritten: that is what makes a repeat install
+    // a no-op and a retry after a partial write finish the rest.
+    const identical = new Set<string>();
     const conflicts: string[] = [];
-    for (const file of paths) if (await port.exists(inFolder(folder, file))) conflicts.push(file);
+    for (const file of paths) {
+      const existing = await readKitFile(port, folder, file);
+      if (existing === undefined) continue;
+      if (existing === kit.files[file]) identical.add(file);
+      else conflicts.push(file);
+    }
+    const todo = paths.filter((file) => !identical.has(file));
+    if (todo.length === 0) return { kind: "text", tone: "info", lines: [text.kitAlreadyInstalled(kitId, folder.name)] };
+    // The top-level entries the kit's own identical files made (an earlier, partly written run) are not someone else's content.
+    const ours = new Set([...identical].map((file) => file.split("/")[0]!));
+    const occupied = (await port.listDir(folder.path)).some((name) => !IGNORED_ENTRIES.has(name) && !ours.has(name));
+    // Checked even in an "empty" folder: a kit file inside an ignored folder (`.builderforce/builderforce.json`) is still a conflict.
     // A legacy root manifest stops being read once the kit's `.builderforce/builderforce.json` exists: said before and after.
     const legacy = await findFolderManifest(port, folder, LEGACY_MANIFEST_FILES);
     const superseded = legacy ? [text.kitSupersedesLegacy(legacy.relative, MANIFEST_PATH)] : [];
@@ -64,29 +86,29 @@ export function starterKitExecutor({ port, text }: StarterKitDeps): ComposerComm
         ? [...conflicts.slice(0, MAX_LISTED_CONFLICTS), "…"]
         : conflicts;
       const [question, approve] = conflicts.length > 0
-        ? [text.kitConflicts(folder.name, paths.length, listed), text.kitOverwrite]
-        : [text.kitNonEmpty(folder.name, paths.length), text.kitWrite];
+        ? [text.kitConflicts(folder.name, todo.length, listed), text.kitOverwrite]
+        : [text.kitNonEmpty(folder.name, todo.length), text.kitWrite];
       const approved = await port.confirm([question, ...superseded].join(" "), approve);
       if (!approved) return { kind: "text", tone: "info", lines: [text.kitDeclined(folder.name)] };
     }
 
-    const written: string[] = [];
-    for (const file of paths) {
-      try {
-        await port.writeText(inFolder(folder, file), kit.files[file]!);
-      } catch (error) {
-        // A write refused (or failing) partway: name the file, and every file already written.
-        const reason = error instanceof WriteRefusedError ? text.writeRefusedReason : messageOf(error);
-        return { kind: "text", tone: "error", lines: [text.kitStopped(file, reason, written)] };
-      }
-      written.push(file);
+    const { written, failure } = await writeKitFiles(port, folder, Object.fromEntries(todo.map((file) => [file, kit.files[file]!])));
+    if (failure) {
+      // A write refused (or failing) partway: name the file, and every file already written; running the line again finishes the rest.
+      const reason = failure.refused ? text.writeRefusedReason : messageOf(failure.error);
+      return {
+        kind: "text",
+        tone: "error",
+        lines: [text.kitStopped(failure.file, reason, written)],
+        actions: [{ label: text.kitRetry, command: retryCommand(kitId, extras) }],
+      };
     }
     const next = launchFollowUp(port, text);
     return {
       kind: "text",
       tone: "info",
       lines: [
-        text.kitWritten(kitId, paths.length, folder.name),
+        text.kitWritten(kitId, written.length, folder.name),
         text.services(Object.keys(kit.manifest.services)),
         text.resources(Object.keys(kit.manifest.resources ?? {})),
         ...superseded,

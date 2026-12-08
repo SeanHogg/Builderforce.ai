@@ -13,6 +13,7 @@
  * showing — set by {@link setPreviewWorkspace} when a run starts.
  */
 import type { PreviewConsoleMessage, PreviewCspViolation, PreviewError, PreviewRuntime } from '@seanhogg/builderforce-webcontainers';
+import { createCspLoadDedupe } from './cspLoadDedupe';
 import { clearBuildFailures, recordBuildFailure } from '@/lib/buildDiagnostics';
 import { clearConsoleEntries, recordConsoleMessage } from '@/lib/previewConsole';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
@@ -77,15 +78,18 @@ export function cspViolationText(violation: PreviewCspViolation): string {
 export function attachPreviewSignals(runtime: PreviewSignalSource): () => void {
   if (attached.has(runtime)) return () => {};
   attached.add(runtime);
+  const dedupe = createCspLoadDedupe();
   const stopErrors = runtime.onError((error: PreviewError) => {
     if (current !== null) recordBuildFailure(current, previewFailureFrom(error, runtime.url));
   });
   const stopConsole = runtime.onPreviewConsole((message: PreviewConsoleMessage) => {
-    if (current !== null) recordConsoleMessage(current, message);
+    // A load failure the page's own CSP caused was just recorded as the violation itself: not twice.
+    if (current !== null && !dedupe.isDuplicate(message.text)) recordConsoleMessage(current, message);
   });
   const stopCsp = runtime.onCspViolation((violation: PreviewCspViolation) => {
     if (current === null) return;
     const text = cspViolationText(violation);
+    dedupe.noteViolation(violation.blockedOrigin);
     // Enforced: the page is broken, so it is a problem as well as a console error. Report-only: a warning, nothing broke.
     if (violation.disposition === 'report') {
       recordConsoleMessage(current, { level: 'warn', text });

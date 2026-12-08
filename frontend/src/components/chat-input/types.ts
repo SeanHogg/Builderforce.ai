@@ -1,6 +1,6 @@
 import type { ChatModeVocabulary } from '@/lib/brain/useChatModeCopy';
 import type { ReactNode } from 'react';
-import type { ChatModelOptions, ChatModelSelection, ComposerAttachment, ComposerSuggestion, InferenceModeGate, ModelIdentityContext, QueuedTurns } from '@seanhogg/builderforce-brain-ui';
+import type { ChatModelOptions, ChatModelSelection, ComposerAttachment, ComposerSuggestion, InferenceModeGate, ModelIdentityContext, PromptOptionsFailover, QueuedTurns } from '@seanhogg/builderforce-brain-ui';
 import type { ContextUsage, DirectedRecipient, TicketTag } from '@seanhogg/builderforce-brain-embedded';
 import type { BrainEffort, ChatMode } from '@/lib/brain';
 import type { TemplateEntry } from '@/lib/templates/contract';
@@ -106,6 +106,9 @@ export interface ChatInputProps {
   modelSelection?: ChatModelSelection;
   modelOptions?: ChatModelOptions;
   onModelSelectionChange?: (selection: ChatModelSelection) => void;
+  /** PRD 51 D3: the person's failover preference, mounted in the Model tab as brain-ui's one
+   *  `FailoverControl`. Omit where the host has no per-user preference (guest, canvas). */
+  failover?: PromptOptionsFailover;
   /**
    * This composer's id on its surface — the key a banner beside it opens ITS `/` menu
    * with (brain-ui's `requestComposerMenu`: "Download a local model", "Pick a model").

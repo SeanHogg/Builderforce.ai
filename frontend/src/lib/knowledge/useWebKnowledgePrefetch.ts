@@ -25,13 +25,18 @@ export interface WebKnowledgePrefetch {
   timelinePrefetch: TimelinePrefetch;
 }
 
+/** THE web PreFetch port for a project: the chat's, and the canvas's (PRD 51 D5), are the same one. */
+export function webKnowledgePrefetchPort(projectId: number | null) {
+  return projectId == null ? null : createBrowserKnowledgePrefetchPort({
+    client: createWebKnowledgeClient(projectId),
+    calibration: localStorageCalibration(BROWSER_PREFETCH_CALIBRATION_KEY),
+  });
+}
+
 export function useWebKnowledgePrefetch(projectId: number | null): WebKnowledgePrefetch {
   const router = useRouter();
   const { labels, labelOf } = usePrefetchLabels();
-  const port = useMemo(() => (projectId == null ? null : createBrowserKnowledgePrefetchPort({
-    client: createWebKnowledgeClient(projectId),
-    calibration: localStorageCalibration(BROWSER_PREFETCH_CALIBRATION_KEY),
-  })), [projectId]);
+  const port = useMemo(() => webKnowledgePrefetchPort(projectId), [projectId]);
   const prepareRun = useCallback(async (): Promise<Partial<BrainRunRequest>> => (port ? { prefetch: port } : {}), [port]);
   const timelinePrefetch = useMemo<TimelinePrefetch>(() => ({
     labels,

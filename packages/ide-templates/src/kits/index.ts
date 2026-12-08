@@ -7,7 +7,7 @@
  * IDE scaffolds. Hosts that compose kits (the VS Code extension's `/starter-kit`) import
  * this entry. The `react-vite` part is built on `VANILLA_TEMPLATE` — one copy of those bytes.
  */
-export { composeKit, composeParts, resolveKit, KIT_README_FILE } from './compose';
+export { composeKit, composeParts, partFiles, resolveKit, KIT_README_FILE } from './compose';
 export { addKitPart } from './addPart';
 export type { AddKitPartProject, AddKitPartResult } from './addPart';
 export { KIT_PARTS, NAMED_KITS, findKitPart, listKitOptions, listStarterKits, listAgentTeamParts } from './registry';

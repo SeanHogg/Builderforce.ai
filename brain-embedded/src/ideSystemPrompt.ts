@@ -157,6 +157,13 @@ export const SHELL_USE_DIRECTIVE =
   "Use `run_command` for BUILDING and CHECKING — install, build, type-check, lint, test — and verify your changes with it before reporting done. Take the commands from the project itself: read the nearest `package.json` `scripts` (or the Makefile / pyproject) for the package you changed and run ITS typecheck / test / lint script, scoped to the files you touched where the script allows it. TypeScript is CHECKED, not executed: never run a `.ts` file with `node` — use the project's typecheck script, or `npx tsc --noEmit -p <that package's tsconfig>` when it has none. Do NOT use `run_command` for git: `git_status`, `git_diff`, `git_history`, `git_sync_latest`, `git_undo`, `git_redo`, `git_commit`, `git_push`, `open_pull_request` and `git_cleanup_merged` already exist, they are safer, and their failures tell you what to do next where raw git's do not. When a `run_command` DOES fail, read the output before retrying: a non-zero exit from a build or test run is a real result to act on, not a reason to run the same command again. To review which tickets have pending code (unmerged branches, conflicts, squash-merge leftovers), call `review_ticket_branches` once — never a `git branch` / `git log main..X` loop plus a tasks.get per ticket.";
 
 /**
+ * "Create an agent team / workforce / agents" has ONE verb in the editor. Without the line, the model writes
+ * agent files by hand (or an unrelated agent definition) and the app's Agent World never sees them.
+ */
+export const AGENT_TEAM_DIRECTIVE =
+  "To create an agent team, an AI workforce or agents inside the user's app (its container), call `workspace_add_agent_team` — never hand-write agent files or a manifest `agents` block. It adds the team to the folder's builderforce.json (or composes the kit when there is none) and refuses rather than overwriting. Then tell the user to run /launch to start the team in the Agent World.";
+
+/**
  * The base persona line. `hasWorkspace=false` → conversational (the local file
  * tools are unavailable with no folder open), but the BuilderForce platform tools
  * (tasks/projects/OKRs/executions) are always available on both surfaces.
@@ -171,7 +178,7 @@ export function ideSystemPromptBase(hasWorkspace: boolean): string {
   // All workspace-only: they name `run_command` and the git tools, and stating them
   // where those do not exist would tell the agent off for correctly reporting that it
   // cannot run anything.
-  if (hasWorkspace) parts.push(DISCOVERY_DIRECTIVE, CODE_NAVIGATION_DIRECTIVE, SHELL_USE_DIRECTIVE, NO_HANDOFF_DIRECTIVE, SHIP_CLEANUP_DIRECTIVE);
+  if (hasWorkspace) parts.push(DISCOVERY_DIRECTIVE, CODE_NAVIGATION_DIRECTIVE, SHELL_USE_DIRECTIVE, NO_HANDOFF_DIRECTIVE, SHIP_CLEANUP_DIRECTIVE, AGENT_TEAM_DIRECTIVE);
   parts.push(DISPATCH_STRATEGY_DIRECTIVE);
   return parts.join("\n\n");
 }

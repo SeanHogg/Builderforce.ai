@@ -26,6 +26,7 @@ import {
   type PersistedStep,
 } from '@seanhogg/builderforce-brain-embedded';
 import { modelMoveOf, type ModelMove } from './timelineModelMoves';
+import { RETRY_STEP_LABEL, retryOf, type RetryFacts } from './timeline/retryStep';
 
 /** A next-step chip under a PreFetch answer (`PrefetchResult.chips`). */
 export interface TimelineAnswerChip {
@@ -93,6 +94,9 @@ export type TimelineNode =
   // The run moved models — its transcript re-packed for the next model's window, or a
   // local-first turn that fell over to another model (`timelineModelMoves.ts`).
   | { key: string; kind: 'modelMove'; ts: number; order: number; move: ModelMove }
+  // A truncated or malformed model turn was retried (`run.retry`). Always in the trace; the transcript draws it as a
+  // muted line INSIDE the turn's executions group (`groupToolNodes`), only while execution steps are shown.
+  | ({ key: string; kind: 'retry'; ts: number; order: number } & RetryFacts)
   // The run auto-compacted its working context: `count` older steps folded into the memory
   // `note` it continues from — an AUTO consolidation marker (`@seanhogg/builderforce-memory/working`).
   // `message` is the durable auto marker; null for a fold known only from its run step
@@ -127,6 +131,7 @@ export const ORDER: Record<TimelineNode['kind'], number> = {
   activity: 4,
   tool: 4,
   modelMove: 4,
+  retry: 4,
   compacted: 4,
   learn: 5,
   reconcile: 6,
@@ -293,6 +298,10 @@ export function stepNode(step: PersistedStep, ts: number, key: string): Timeline
         const dropped = (step.args as { droppedMessages?: unknown } | undefined)?.droppedMessages;
         return { key, kind: 'compacted', ts, order: ORDER.compacted, message: null, count: typeof dropped === 'number' ? dropped : 0, note: '' };
       }
+      if (step.label === RETRY_STEP_LABEL) {
+        const retry = retryOf(step.result);
+        return retry ? { key, kind: 'retry', ts, order: ORDER.retry, ...retry } : null;
+      }
       const move = modelMoveOf(step.label, step.args);
       return move ? { key, kind: 'modelMove', ts, order: ORDER.modelMove, move } : null;
     }
@@ -333,7 +342,7 @@ export function traceNode(ev: BrainTraceEvent, index: number, step: number): Tim
     // older traces that predate ttftMs.
     ? { key: `trace-${index}`, kind: 'thinking', ts, order: ORDER.thinking, durationMs: ev.ttftMs ?? ev.durationMs, step }
     // 'message' trace events are dropped (the durable assistant message already renders
-    // that text) — except a model move or a fold, which `stepNode` turns into its step.
+    // that text) — except a model move, a fold or a retry, which `stepNode` turns into its step.
     : stepNode({ category: ev.category, label: ev.label, args: ev.args, result: ev.result, isError: ev.isError, durationMs: ev.durationMs }, ts, `trace-${index}`);
   traceDerived.set(ev, { index, step, node });
   return node;

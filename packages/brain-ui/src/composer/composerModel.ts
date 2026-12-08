@@ -67,6 +67,8 @@ export interface ComposerModelInput {
   identityPending?: boolean;
   /** `false` on a host that cannot carry the BYO pool route (`ChatModelOptions.byoPool`). */
   byoPool?: boolean;
+  /** PRD 51 D3: the failover preference both surfaces read (`/api/account/brain-preferences`). */
+  failover?: PromptOptionsModel['failover'];
 }
 
 /** `ComposerOptions.model` for one host. Pure — memoize on its inputs. */
@@ -80,5 +82,6 @@ export function composerModel(input: ComposerModelInput): PromptOptionsModel {
     identity: (input.catalog ? input.catalog.identity : undefined) ?? input.fallbackIdentity,
     localStore: input.localStore,
     identityPending: input.identityPending ?? !composerCatalogLoaded(input.catalog),
+    ...(input.failover ? { failover: input.failover } : {}),
   };
 }

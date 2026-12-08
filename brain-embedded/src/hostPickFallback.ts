@@ -28,7 +28,7 @@ export interface ModelFallbackEvent {
    */
   notify?: boolean;
   /** The conversation the call belonged to (`StreamChatOptions.conversationKey`), so a silent move can be recorded on its run. */
-  conversationKey?: number;
+  conversationKey?: number | string;
 }
 
 /**
@@ -72,7 +72,7 @@ export async function pickThenAuto(
     policy?: FailoverPolicy;
     /** Runs the call on one named model (the `auto-select` candidates). */
     viaModel?: (model: string, handlers: StreamHandlers) => Promise<StreamChatResult>;
-    conversationKey?: number;
+    conversationKey?: number | string;
   },
 ): Promise<StreamChatResult> {
   let committed = false;

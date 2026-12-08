@@ -26,10 +26,17 @@ export interface ModelFallbackChannel {
 /**
  * A model move the person is NOT told about (`notify: false`, PRD 51 D3 — the gateway
  * pool's own failover): it lands on the run's trace as a `loop.model_failover` step, so
- * diagnostics show it. A call with no conversation, or a run with no cell, records nothing.
+ * diagnostics show it. The key is the call's `conversationKey` — the run's chat id, which is
+ * the run key on the web chat and in the editor; a call without one is reported through
+ * `report` (a warning line), never skipped.
  */
-export function recordSilentFailover(event: ModelFallbackEvent): void {
-  if (event.conversationKey !== undefined) noteRunStep(event.conversationKey, modelFailoverStep(event));
+export function recordSilentFailover(event: ModelFallbackEvent, report: (line: string) => void = console.warn): void {
+  // A call that names no conversation has no run to write to: the move is REPORTED, never dropped.
+  if (event.conversationKey === undefined) {
+    report(`Model failover not recorded on a run (no conversation key): ${modelFailoverStep(event).result}`);
+    return;
+  }
+  noteRunStep(event.conversationKey, modelFailoverStep(event));
 }
 
 export function createModelFallbackChannel(opts: { recordSilent?: (event: ModelFallbackEvent) => void } = {}): ModelFallbackChannel {

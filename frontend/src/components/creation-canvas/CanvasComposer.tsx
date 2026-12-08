@@ -8,7 +8,6 @@ import { PreviewPickChips } from '@/components/builder/PreviewPickChip';
 import { Icon } from '@/components/ui/Icon';
 import { mergeRefs } from '@/lib/mergeRefs';
 import { canvasComposerIntent, type CanvasComposerClarifierOutcome } from '@/lib/canvasComposerIntents';
-import { CANVAS_RESPONSE_TOKENS } from '@/lib/canvasAiTurnBudget';
 import type { CanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
 import { canvasSurfaceDefinition, type CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import type { CreationTemplate } from '@/lib/templates/creationTemplates';
@@ -233,7 +232,6 @@ export function CanvasComposer({
             {...(suggestions ? { suggestions } : {})}
             memoryUnavailableReason={memoryProjectId == null || !signedIn ? t('memoryNeedsProject') : memoryLoading ? t('memoryLoading') : undefined}
             // `canvasTurnShape` raises a level's ceiling to the canvas's own, never lowers it.
-            effortMinAnswerTokens={CANVAS_RESPONSE_TOKENS}
             // A board that lives only on this device has no workspace behind it, so it gets
             // neither the Status tab nor the settings link.
             account={signedIn ? { projectId: memoryProjectId } : null}

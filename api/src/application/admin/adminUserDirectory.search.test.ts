@@ -1,0 +1,37 @@
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import type { Db } from '../../infrastructure/database/connection';
+import { adminDirectoryPageFrom } from './adminDirectoryPage';
+import { listAdminUsers } from './adminUserDirectory';
+
+const pg = new PGlite();
+const db = drizzle(pg) as unknown as Db;
+const id = 'a1b2c3d4-1234-4321-8765-abcdef012345';
+
+beforeAll(async () => {
+  await pg.exec(`
+    CREATE TABLE users (id varchar(36) PRIMARY KEY, email text, username text,
+      display_name text, is_superadmin boolean, created_at timestamp, account_type text);
+    CREATE TABLE tenant_members (user_id varchar(36), tenant_id integer, is_active boolean);
+    CREATE TABLE tenants (id integer, plan text, billing_status text, trial_ends_at timestamp, is_demo boolean);
+  `);
+  await pg.query(`INSERT INTO users (id, email, username, display_name) VALUES
+    ($1, 'owner@example.test', 'qauser', 'Directory Owner'),
+    ('00000000-0000-4000-8000-000000000000', 'other@example.test', 'other', 'Other User')`, [id]);
+}, 60_000);
+
+afterAll(() => pg.close());
+
+it.each([id, id.toUpperCase(), '  8765-ABCD  ', 'OWNER@EXAMPLE', 'QAUSER', 'Directory Owner'])(
+  'finds the matching account for %s',
+  async (q) => {
+    const result = await listAdminUsers(db, adminDirectoryPageFrom({ q }));
+    expect(result.total).toBe(1);
+    expect(result.rows.map((row) => row.id)).toEqual([id]);
+  },
+);
+
+it('treats wildcard characters in a GUID fragment literally', async () => {
+  expect(await listAdminUsers(db, adminDirectoryPageFrom({ q: '8765%CD' }))).toEqual({ rows: [], total: 0 });
+});

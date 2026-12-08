@@ -34,13 +34,13 @@ export interface BrainMirrorMessage {
  * produces its own.
  */
 export function brainMirrorData(input: {
-  timeline: ReadonlyArray<{ messageRole: string; body: string; createdAt: string }>;
+  timeline: ReadonlyArray<{ messageRole: string; body: string; createdAt: string; metadata?: { step?: unknown } }>;
   trace: readonly unknown[];
   running: boolean;
   runStartedAt: number | null;
   priorAiResponse: unknown;
 }): Partial<Record<BrainMirrorField, unknown>> {
-  const messages: BrainMirrorMessage[] = input.timeline.map((message) => ({
+  const messages: BrainMirrorMessage[] = input.timeline.filter((message) => !message.metadata?.step).map((message) => ({
     role: message.messageRole, content: message.body, createdAt: message.createdAt,
   }));
   const lastAnswer = [...input.timeline].reverse().find((message) => message.messageRole === 'assistant')?.body;

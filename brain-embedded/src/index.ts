@@ -78,6 +78,7 @@ export {
   DEFAULT_FAILOVER_SETTINGS,
   MAX_FAILOVER_MODELS,
 } from './failoverPolicy';
+export { changedPreferences } from './changedPreferences';
 export type { FailoverPolicy, FailoverMode, FailoverSettings, FailoverPolicyInput } from './failoverPolicy';
 export type { ModelFallbackChannel } from './modelFallback';
 export type { HostLocalPin, HostModelStreamInput, ModelFallbackEvent } from './hostModelStream';
@@ -146,6 +147,8 @@ export type { ChatErrorAction, ChatErrorActionKind, LocalEngineFailureCode, Plat
 // menu from it and the request builder consumes it, so they cannot drift.
 export { effortProfile, isEffort, reasoningForRun } from './effort';
 export type { Effort, EffortProfile, ReasoningLevel, ReasoningIntent } from './effort';
+// The ONE list of invariants a canvas-shaped run request holds (asserted by the brain-embedded and the frontend conformance tests).
+export { canvasRequestViolations } from './run/canvasRequestConformance';
 
 // The composer's toggles → prompt directives. ONE compiler, both surfaces: the web and
 // VS Code copies had drifted on the effort prose, on a redundant "think step by step"
@@ -260,6 +263,7 @@ export {
   startRun,
   runBrainLoop,
   stopRun,
+  watchRunStop,
   stopBeforeStart,
   isRunning,
   isLive,
@@ -282,7 +286,7 @@ export {
   startEngineRun,
 } from './brainRunStore';
 export type { BrainRunRequest, BrainRunSnapshot, BrainRunPersistence, BrainStreamFn, BrainRunEngine, RunEngineControl, RunKey, RunServedBy, RunTurn } from './brainRunStore';
-export type { AvoidedRunCall, RunOutcomeReport, RunPipelineSettings, RunStageModels } from './runStore/runTypes';
+export type { AvoidedRunCall, BrainDeliveryRungs, BrainRunSettled, RunOutcomeReport, RunPipelineSettings, RunStageModels } from './runStore/runTypes';
 // PRD 45 §4.4 host ports (verifier / git / reviewer) — the deterministic run gates read these.
 export type { VerifierPort, GitPort, ReviewerPort } from './runStore/runTypes';
 // PRD 35 E7: what a host's pre-turn BYO health check hands the run.

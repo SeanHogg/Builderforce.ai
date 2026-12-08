@@ -16,7 +16,7 @@
  *      a status a person or the prescription flow set is never overwritten).
  */
 
-import { and, arrayContains, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import {
@@ -66,25 +66,64 @@ interface OpenIssue {
 
 /** Up to three representatives per open issue, replacing the previous ones. */
 async function writeRepresentatives(store: Db, scope: ReplayScope, issues: OpenIssue[]): Promise<number> {
-  let written = 0;
+  if (issues.length === 0) return 0;
+  const byFingerprint = await candidatesByFingerprint(store, scope, [...new Set(issues.map((i) => i.fingerprint))]);
+  const rows: Array<{ issueId: string } & ReturnType<typeof pickRepresentatives>[number]> = [];
   for (const issue of issues) {
-    const candidates = await store
-      .select({ recordingId: replayRecordings.id, steps: replayRecordings.steps })
-      .from(replayRecordings)
-      .where(and(
-        eq(replayRecordings.tenantId, scope.tenantId),
-        eq(replayRecordings.siteId, scope.siteId),
-        arrayContains(replayRecordings.issueFps, [issue.fingerprint]),
-      ))
-      .orderBy(desc(replayRecordings.startedAt))
-      .limit(MAX_CANDIDATES);
-    const reps = pickRepresentatives(candidates);
-    await store.delete(replayIssueRepresentatives).where(eq(replayIssueRepresentatives.issueId, issue.id));
-    if (reps.length === 0) continue;
-    await store.insert(replayIssueRepresentatives).values(reps.map((rep) => ({ issueId: issue.id, ...rep })));
-    written += reps.length;
+    for (const rep of pickRepresentatives(byFingerprint.get(issue.fingerprint) ?? [])) rows.push({ issueId: issue.id, ...rep });
   }
-  return written;
+  await store.delete(replayIssueRepresentatives).where(inArray(replayIssueRepresentatives.issueId, issues.map((i) => i.id)));
+  if (rows.length === 0) return 0;
+  await store.insert(replayIssueRepresentatives).values(rows);
+  return rows.length;
+}
+
+/**
+ * The newest `MAX_CANDIDATES` kept recordings per fingerprint, in ONE statement: the recordings'
+ * `issue_fps` are unnested, a `row_number()` window per fingerprint (newest first) ranks them, and
+ * the outer select keeps rank ≤ the cap. A fingerprint with nothing kept is absent from the map.
+ */
+async function candidatesByFingerprint(
+  store: Db,
+  scope: ReplayScope,
+  fingerprints: string[],
+): Promise<Map<string, Array<{ recordingId: string; steps: string[] }>>> {
+  const exploded = store
+    .select({
+      recordingId: replayRecordings.id,
+      steps: replayRecordings.steps,
+      startedAt: replayRecordings.startedAt,
+      fingerprint: sql<string>`unnest(${replayRecordings.issueFps})`.as('candidate_fp'),
+    })
+    .from(replayRecordings)
+    .where(and(
+      eq(replayRecordings.tenantId, scope.tenantId),
+      eq(replayRecordings.siteId, scope.siteId),
+      arrayOverlaps(replayRecordings.issueFps, fingerprints),
+    ))
+    .as('exploded_candidates');
+  const ranked = store
+    .select({
+      recordingId: exploded.recordingId,
+      steps: exploded.steps,
+      fingerprint: exploded.fingerprint,
+      rank: sql<number>`row_number() over (partition by ${exploded.fingerprint} order by ${exploded.startedAt} desc)`.as('candidate_rank'),
+    })
+    .from(exploded)
+    .where(inArray(exploded.fingerprint, fingerprints))
+    .as('ranked_candidates');
+  const rows = await store
+    .select({ recordingId: ranked.recordingId, steps: ranked.steps, fingerprint: ranked.fingerprint })
+    .from(ranked)
+    .where(lte(ranked.rank, MAX_CANDIDATES))
+    .orderBy(ranked.fingerprint, ranked.rank);
+  const out = new Map<string, Array<{ recordingId: string; steps: string[] }>>();
+  for (const row of rows) {
+    const list = out.get(row.fingerprint) ?? [];
+    list.push({ recordingId: row.recordingId, steps: row.steps });
+    out.set(row.fingerprint, list);
+  }
+  return out;
 }
 
 /** Flag issues whose rate rose past their interval after the newest release. */

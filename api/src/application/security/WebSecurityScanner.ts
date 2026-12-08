@@ -46,6 +46,7 @@
  *   is itself an SSRF vector would be the worst possible irony.
  */
 import type { FindingSeverity, TrustCriterion } from './SecurityAuditService';
+import { isBlockedHost } from '../../infrastructure/net/ssrfGuard';
 
 /** A single web-scan check result, mapped onto the platform finding shape. */
 export interface WebFinding {
@@ -99,32 +100,7 @@ export class ScanTargetError extends Error {
 }
 
 // ── SSRF guard ────────────────────────────────────────────────────────────────
-
-/** Hostnames that must never be fetched from our infrastructure. */
-const BLOCKED_HOST_EXACT = new Set(['localhost', 'localhost.localdomain', 'metadata.google.internal']);
-
-/** True for a hostname that resolves to a private / loopback / link-local space. */
-function isBlockedHost(host: string): boolean {
-  const h = host.toLowerCase();
-  if (BLOCKED_HOST_EXACT.has(h)) return true;
-  if (h.endsWith('.local') || h.endsWith('.internal') || h.endsWith('.localhost')) return true;
-
-  // IPv6 loopback / unique-local / link-local.
-  if (h === '::1' || h === '[::1]') return true;
-  if (h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80') || h.startsWith('[fc') || h.startsWith('[fd') || h.startsWith('[fe80')) return true;
-
-  // IPv4 literal ranges: 10/8, 127/8, 169.254/16 (link-local + AWS/GCP metadata),
-  // 172.16/12, 192.168/16, 0.0.0.0.
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
-  if (m) {
-    const [a, b] = [Number(m[1]), Number(m[2])];
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-  }
-  return false;
-}
+// The host/IP classification is the shared `isBlockedHost` (infrastructure/net/ssrfGuard) — no private copy here.
 
 /**
  * Validate + normalize a user-supplied scan target to an `https`/`http` origin URL.

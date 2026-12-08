@@ -41,11 +41,11 @@
 | 3 Storage caps and retention | Done | **100%** | Usage is measured when an operator runs `tenant-storage-usage` (by design). |
 | 4 Cloudflare | Done | **100%** | *Operator:* whether `basic` fits the image (HOST-G044). |
 | 5 Pricing, terms, grandfathering | Done | **100%** | *Deploy:* publish release note 1397; Stripe and Neon console steps (COM-G035). |
-| 6 Contract push | Migration drafted in working tree | Unverified | *Deploy:* HOST-G043. It ships after Phases 1–5 are deployed. |
+| 6 Contract push | Push 1 coded; push 2 held | **90%** | *Deploy:* HOST-G043 push 2, the column drops. It applies only once push 1's Worker is live (see "Phase 6" below). |
 | 7 Builderforce API | Done | **100%** | *Operator:* set `ANTHROPIC_ADMIN_KEY` and `OPENAI_ADMIN_KEY` to reconcile direct vendors. |
 | 8 Compare pages | Done | **100%** | *Operator:* confirm the new capability cells and the two free-allowance figures at the next price review. |
-| §0 Code-health goals | Partly met | **60%** | Signals and ratchets: met. Line and god-file goals: not met (see below). |
-| **December 7 estimate** | Before the Phase 6 migration draft | **≈ 95%** | Phase 6 and the deploy steps. |
+| §0 Code-health goals | God files and all 76 signals met; line goal not met | **85%** | The −10% line goal (HOST-G046). It needs a decision, because splitting files adds lines (see "Code health 2026-12-08"). |
+| **December 8 estimate** | After the code-health pass and Phase 6 push 1 | **≈ 97%** | Phase 6 push 2, the deploy and console steps, and the line goal. |
 
 ### Gaps closed 2026-12-07
 
@@ -96,7 +96,7 @@
 15. **Sync and check buttons.**
     - "Sync all workspace boards now" (`POST /api/board-connections/sync-now`, run through `runOperation`).
     - "Check now" for publisher domains.
-    - One `useDomainCheckPoll` hook (`usePolledResource`, 30 s, only while a domain is pending) for custom, SSO and publisher domains.
+    - One domain-check cadence for custom, SSO and publisher domains: `usePolledResource` with the `DOMAIN_CHECK_POLL` policy (30 s, only while a domain is pending). The `useDomainCheckPoll` wrapper was inlined on 2026-12-08.
 16. **Meters.** Each consumption meter is one entry in `consumption/meterSources.ts`.
 17. **Compare gaps closed.**
     - Windsurf and the four new gateways have their own capability cells, and the cell-sharing code is deleted.
@@ -133,7 +133,66 @@
   Several of these were regex over-matches, such as comments, the canonical definitions themselves, or non-money numbers. The regexes in `scripts/code-signals.json` were tightened. The signal baselines were lowered with `--update`.
 - **Code-size ratchet.** It passes in every scope. The `scheduled` scope fell from 38,358 to 37,264 lines, and its god files from 27 to 23.
 - **Not met:** the −10% line goal for the touched scopes (about 92.5k lines against a target of 81,380 or fewer) and the god-file goal (≤ 45). Meeting them needs a dedicated refactor of `builderforceApi.ts` (9,449 lines) and the gateway scope. Neither was in this pass.
-- **Signals for later phases** (the P, G, O families listed in §0.3 against Phases 5 and 7) are still above target. They need their own clean-up.
+- **Signals for later phases** (the P, G and O families in §0.3, against Phases 5 and 7) were still above target on 2026-12-07. The 2026-12-08 pass below closed them.
+
+### Phase 6 (2026-12-08): the contract ships as two pushes
+
+The migrations in `api/migrations` apply **before** the new Worker goes live. The live Worker still selected the dropped columns, so dropping them in the same push would break it. The contract is therefore split, following the expand/contract rule.
+
+- **Push 1, coded:** `1400_zero_cost_contract_prepare.sql`.
+  - It backfills `tenant_api_keys.scopes_json` from the `scopes` text, which is JSON (`deserializeScopes`), so the meaning is unchanged. The step is idempotent and guarded by `information_schema`.
+  - It makes `agent_hosts.connected` `NOT NULL DEFAULT false`.
+  - It drops nothing.
+  - Code no longer reads the old columns:
+    - `isAgentHostOnline` and the directory query read `connected` and `last_seen_at`;
+    - `withLiveOnline` is deleted;
+    - scopes come from the jsonb column only (`storedScopes`, `scopesOfKeyRow`).
+  - Drizzle keeps the four old columns, marked `@deprecated`, so push 1's schema still matches the database.
+  - Tests:
+    - `zeroCostContractMigration.test.ts` has a `regression:` test that the drops are held;
+    - `onlineStatus.test.ts`;
+    - `tenantApiKeyService.scopesJson.test.ts`.
+- **Push 2, held:** the drops of `tenant_api_keys.scopes`, `tenants.paid_overflow_daily_cap`, `premium_daily_cap` and `image_credits_daily_limit`.
+  - The SQL and the Drizzle patch are in `held-migrations/zero_cost_contract_drop.*`, outside the repo. This follows migration 1372's precedent.
+  - Apply them as the next free migration number once push 1's Worker is live, and remove the four Drizzle declarations in the same commit.
+  - `limits_effective_from` stays nullable: NULL means the current limits apply now.
+
+### Code health 2026-12-08: the god-file and signal pass
+
+Measured over the working tree with the §0.5 scope globs. Files split out of a scope were added to that scope's globs in `scripts/code-size.baseline.json`: the admin route sub-routers and `application/admin/*` ports, `openapi/apiDocument.ts`, `presentation/workerEntry.ts`, `gatewayRateLimit`, `isolateMemo`, `components/usage/**`, `usePlanName` and `usePublicPricing`. A split therefore cannot hide lines.
+
+| Scope | Baseline lines | Now | Baseline god files | Now |
+|---|---|---|---|---|
+| billing | 11,684 | 11,654 | 8 | 5 |
+| scheduled | 37,143 | 37,544 | 23 | 11 |
+| gateway | 37,584 | 38,263 | 18 | 8 |
+| durableObjects | 4,348 | 4,471 | 5 | 3 |
+| pricingUi | 2,000 | 1,944 | 0 | 0 |
+| **Total** | **92,759** | **93,876** | **54** | **27** |
+
+- **God files: met.** There are 27 against the ≤ 45 goal. These files were split:
+  - `builtinMcpService` (4,614 → 359; it now composes 29 domain tool files plus `toolFactories`);
+  - `adminRoutes` (2,575 → 60, composing 14 sub-routers over 17 application ports);
+  - `frontend/lib/adminApi` (1,544 → 144);
+  - `ProjectEvermindCoordinatorDO` (1,378 → 306);
+  - `projectEvermind` (1,766 → 103);
+  - `vendors/types` (1,518 → 31);
+  - `StripeProvider` (998 → 380);
+  - `AnalysisRunnerDO` (860 → 264);
+  - `anthropic`, `registry`, `careerToolCatalog`, `UsagePanel`, `SecurityPanel`, `PaymentProvider` and `PayoutAccountService`;
+  - eight runtime and scheduled files.
+- **Signals: 76 of 76 at target.** Fixed in this pass:
+  - all of G1–G19;
+  - P1–P9, now on the `common.plan.*` / `common.upgrade` keys, the `format.ts` money primitives (`numberFormatFor`, `formatMoney`, `formatCompact`), `usePlanName` and `usePublicPricing`;
+  - O1, O6, O10, O12, O18 and O19;
+  - B12 (`priceForCycle`).
+
+  O6 now reads its sweeps through `operations/keysetPages.ts`. O7 is 0: `sequenceRunner`, `demoSeedService`, `validationDispatch` and `replayRollup` each batch with `inArray` or a `row_number` window. D9 is 1: there is one engine, `startPollLoop`, and the `useDomainCheckPoll` wrapper is deleted. P5 now excludes `i18n/format.ts`, the primitive's one home, as D3 does for `json.ts`.
+- **Lines: not met (HOST-G046).** The total is 93,876 against the ≤ 81,380 goal, which is **+1.2% on the baseline instead of −10%**.
+  - Splitting a god file adds per-file headers and imports. `builtinMcpService` alone added about 590 lines.
+  - Most of what remains is distinct SQL and business logic, not duplication.
+  - The goal can only be met by removing behaviour or by re-baselining. That is the user's decision, not a refactor.
+- **Whole repository: not met.** The repository is about 1,632k lines against the ≤ 1,539,167 goal, and has 979 god files. Most of the growth comes from other programs (`apps/` alone is about 78.6k lines), which this program does not touch. It needs a re-baseline (HOST-G046).
 
 ### Deliberate deviations (accepted)
 
@@ -153,8 +212,9 @@
 - COM-G035: console steps after deploy.
 - COM-G036: the OpenRouter spend endpoint.
 - COM-G037: media price calibration.
-- HOST-G043: the Phase 6 contract push.
+- HOST-G043: Phase 6 push 2, the held column drops. *Blocker:* push 1's Worker must be live first.
 - HOST-G044: whether `basic` fits the image.
+- HOST-G046: the −10% line goal and the whole-repository re-baseline. *Blocker:* a user decision, to re-baseline or to cut behaviour.
 
 ## 0. Code-health baseline and reduction goal
 

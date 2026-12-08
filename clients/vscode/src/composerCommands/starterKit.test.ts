@@ -161,3 +161,75 @@ describe("/starter-kit", () => {
     expect(port.files.has(at(MANIFEST))).toBe(true);
   });
 });
+
+describe("/starter-kit — idempotent and retryable (F6)", () => {
+  const kit = composeKit("react-node", ["postgres"]);
+  const installed = () => Object.fromEntries(Object.entries(kit.files).map(([file, content]) => [at(file), content]));
+
+  it("regression: files identical to the kit's are not a conflict — no question, only the missing ones written", async () => {
+    const [first, ...rest] = kitFiles;
+    const port = fakeWorkspacePort([app], { [at(first!)]: kit.files[first!]! });
+    const reply = await run(port);
+    expect(port.asked).toEqual([]);
+    for (const file of rest) expect(port.files.get(at(file)), file).toBe(kit.files[file]);
+    expect(reply.kind === "text" ? reply.lines[0] : "").toBe(`Wrote the react-node starter kit: ${rest.length} files into app.`);
+  });
+
+  it("regression: a repeat install writes nothing and says it is already installed", async () => {
+    const port = fakeWorkspacePort([app], installed());
+    const writes: string[] = [];
+    const write = port.writeText;
+    port.writeText = async (file, text) => { writes.push(file); await write(file, text); };
+    const reply = await run(port);
+    expect(writes).toEqual([]);
+    expect(port.asked).toEqual([]);
+    expect(reply).toMatchObject({ kind: "text", tone: "info" });
+    expect(reply.kind === "text" ? reply.lines : []).toEqual([composerCommandText().kitAlreadyInstalled("react-node", "app")]);
+    expect(reply.kind === "text" ? reply.lines[0] : "").toContain("already installed");
+  });
+
+  it("regression: a file that differs is still a conflict, named in the question, while the identical ones are not", async () => {
+    const [same, different] = kitFiles;
+    const port = fakeWorkspacePort([app], { [at(same!)]: kit.files[same!]!, [at(different!)]: "mine" });
+    port.approve = false;
+    await run(port);
+    expect(port.asked[0]!.message).toContain(different!);
+    expect(port.asked[0]!.message).not.toContain(`${same!},`);
+    expect(port.files.get(at(different!))).toBe("mine");
+  });
+
+  it("regression: a partial failure offers the same command again, and running it completes the rest without a question", async () => {
+    const port = fakeWorkspacePort([app]);
+    const third = kitFiles[2]!;
+    const check = port.checkWrites;
+    port.checkWrites = async () => [];
+    port.refused.add(at(third));
+    const stopped = await run(port);
+    expect(stopped).toMatchObject({ kind: "text", tone: "error", actions: [{ label: composerCommandText().kitRetry, command: "/starter-kit react-node --with postgres" }] });
+
+    port.checkWrites = check;
+    port.refused.clear();
+    const retried = await run(port);
+    expect(port.asked).toEqual([]);
+    for (const file of kitFiles) expect(port.files.get(at(file)), file).toBe(kit.files[file]);
+    expect(retried.kind === "text" ? retried.lines[0] : "").toBe(`Wrote the react-node starter kit: ${kitFiles.length - 2} files into app.`);
+  });
+
+  it("regression: the retry action carries no --with when the kit has no extras", async () => {
+    const port = fakeWorkspacePort([app]);
+    port.checkWrites = async () => [];
+    const files = Object.keys(composeKit("react-node").files);
+    port.refused.add(at(files[1]!));
+    const reply = await run(port, { kit: "react-node" });
+    expect(reply).toMatchObject({ actions: [{ command: "/starter-kit react-node" }] });
+  });
+
+  it("writes a standalone agent kit with no frontend", async () => {
+    const port = fakeWorkspacePort([app]);
+    const reply = await run(port, { kit: "growth-workforce" });
+    expect(reply).toMatchObject({ kind: "text", tone: "info" });
+    expect(port.files.has(at(MANIFEST))).toBe(true);
+    expect(port.files.has(at("agents/executive.md"))).toBe(true);
+    expect([...port.files.keys()].some((file) => file.startsWith(at("web")))).toBe(false);
+  });
+});

@@ -2062,7 +2062,9 @@
       "free": "免费版",
       "pro": "专业版",
       "teams": "团队版",
-      "enterprise": "企业版"
+      "enterprise": "企业版",
+      "agenthost": "托管 AgentHost",
+      "api": "API"
     },
     "upgrade": "升级",
     "schedule": {
@@ -14480,6 +14482,15 @@
     "noLocalModel": "本设备上没有可以回答的模型。请切换到混合模式，或下载一个本地模型。",
     "modelFallback": "你选择的 {model} 失败了；已改用自动模式回答。",
     "modelRemapped": "你选择的 {model} 在此浏览器中不可用；已改用 {to}。",
+    "modelFailedOver": "你选择的 {model} 失败了；已改用 {to} 回答。",
+    "failoverAutoSelect": "故障转移时自动选择其他模型",
+    "failoverAutoSelectHint": "如果你选择的模型失败，则改用你的其他模型，而不是直接停止。",
+    "failoverListHeading": "故障转移模型（按顺序）",
+    "failoverListEmpty": "尚无故障转移模型——所选模型失败时本轮将停止。",
+    "failoverAddModel": "添加故障转移模型",
+    "failoverMoveUp": "上移",
+    "failoverMoveDown": "下移",
+    "failoverRemove": "移除",
     "switchToHybrid": "切换到混合模式",
     "downloadLocalModel": "下载本地模型",
     "noSpecificModel": "已开启“指定模型”，但尚未选择模型。请选择一个模型，或切换到混合模式。",
@@ -17039,6 +17050,25 @@
     "errGeneric": "出现问题，请重试。"
   },
   "admin": {
+    "commissionsPanel": {
+      "title": "推荐与销售佣金",
+      "lead": "按当前 Builderforce 套餐定价设置百分比。费率在被推荐客户首次转化时生成快照。",
+      "save": "保存政策",
+      "saving": "正在保存…",
+      "saved": "佣金政策已保存。已产生的佣金保留其原有快照。",
+      "plan": "套餐",
+      "priceBasis": "定价基准",
+      "referral": "推荐 %",
+      "salesAssisted": "销售协助 %",
+      "referralAria": "{rule} 推荐百分比",
+      "salesAria": "{rule} 销售百分比",
+      "price": {
+        "proMonthly": "{amount}/月",
+        "proYearly": "{amount}/年",
+        "seatMonthly": "{amount}/席位/月",
+        "seatYearly": "{amount}/席位/年"
+      }
+    },
     "tenantDetail": {
       "title": "工作区：{name}",
       "titleLoading": "工作区",
@@ -17100,12 +17130,6 @@
           "trialing": "试用中",
           "past_due": "已逾期",
           "cancelled": "已取消",
-          "other": "其他"
-        },
-        "plan": {
-          "free": "Free",
-          "pro": "Pro",
-          "teams": "Teams",
           "other": "其他"
         }
       },
@@ -17415,7 +17439,7 @@
     },
     "users": {
       "colPlan": "最高套餐",
-      "searchPlaceholder": "搜索邮箱、用户名或 ID",
+      "searchPlaceholder": "按邮箱、用户名或用户 GUID 搜索",
       "count": "{count, plural, other {# 个用户}}",
       "empty": "未找到用户。",
       "colEmail": "邮箱",
@@ -18334,13 +18358,6 @@
         "dbUsage": "{used} / {cap}（{pct}）",
         "cloudflareLink": "Cloudflare 控制台",
         "neonLink": "Neon 控制台",
-        "planName": {
-          "free": "Free",
-          "pro": "Pro",
-          "teams": "Teams",
-          "agenthost": "托管 AgentHost",
-          "api": "API"
-        },
         "project": {
           "core": "核心库",
           "operational": "运营库",
@@ -42829,10 +42846,45 @@
     "agentsHeading": "代理",
     "sourcesHeading": "来源",
     "sourcesEmpty": "尚未读取任何来源。",
-    "sourceItems": "{items} 条 · 读取 {reads} 次",
+    "sourceItems": { "one": "{count} 条", "other": "{count} 条" },
+    "sourceReads": { "one": "读取 {count} 次", "other": "读取 {count} 次" },
     "fixture": "测试数据",
-    "knowledgeCount": "{count} 条知识记录",
-    "actionsCount": "{count} 个模拟操作",
+    "knowledgeCount": { "one": "{count} 条知识记录", "other": "{count} 条知识记录" },
+    "actionsCount": { "one": "{count} 个模拟操作", "other": "{count} 个模拟操作" },
+    "approvalsWaiting": { "one": "{count} 项审批等待你处理", "other": "{count} 项审批等待你处理" },
+    "announceState": "{agent}：{state}",
+    "keyboardHint": "键盘：Tab 在智能体和按钮之间移动，方向键在办公室中的智能体之间移动，Enter 或空格打开智能体，Esc 关闭。",
+    "grants": {
+      "heading": "查看此工作团队的请求",
+      "intro": "在你接受之前不会运行任何内容。所有外部操作均为模拟：只会记录，不会向外发送任何内容。",
+      "pending": "等待你接受：在此之前没有智能体工作。",
+      "declined": "已拒绝：未启动任何内容。",
+      "accepted": "已接受：工作团队已启用。",
+      "accept": "接受并启用",
+      "decline": "拒绝",
+      "agentsHeading": { "one": "{count} 个智能体", "other": "{count} 个智能体" },
+      "tools": "工具",
+      "noTools": "无",
+      "budget": "预算",
+      "noBudget": "无限制",
+      "budgetTokens": { "one": "{count} 个令牌", "other": "{count} 个令牌" },
+      "budgetSteps": { "one": "{count} 步", "other": "{count} 步" },
+      "autonomyHeading": "自主程度",
+      "externalHeading": "外部操作（模拟）",
+      "externalSimulated": "模拟",
+      "externalNone": "没有外部操作。",
+      "effectBlocked": "已阻止",
+      "effectApproval": "需要你的批准",
+      "effectAllowed": "允许",
+      "alwaysApprove": "始终先询问你：{tools}",
+      "sourcesHeading": "数据源",
+      "sourcesNone": "没有数据源。",
+      "ceilingHeading": "预算上限合计",
+      "ceilingDay": "每天 {amount}",
+      "ceilingMonth": "每月 {amount}",
+      "ceilingAgents": "各智能体自身的限额合计 {amount}",
+      "ceilingNone": "未设置上限。"
+    },
     "columns": {
       "agent": "智能体",
       "role": "角色",
@@ -42872,7 +42924,7 @@
       "sourceFailed": "无法读取 {source}：{reason}",
       "knowledge": "{agent} 已记录：{title}",
       "budgetReached": "已达到每日预算",
-      "recovered": "已从检查点恢复；继续了 {count} 个任务"
+      "recovered": { "one": "已从检查点恢复；继续了 {count} 个任务", "other": "已从检查点恢复；继续了 {count} 个任务" }
     }
   },
   "agentWorkforce": {

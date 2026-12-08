@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { gatewayModelWindows, type RunWindowSources } from '@seanhogg/builderforce-brain-embedded';
 import { browserPageEngines } from './localFirst';
 
@@ -13,4 +14,9 @@ export function browserRunWindowSources(surface: Parameters<typeof gatewayModelW
     cloud: gatewayModelWindows(surface),
     probes: () => browserPageEngines().probe(),
   };
+}
+
+/** The window sources for the model surface in hand - the one memo the Brain panel and the canvas both read. */
+export function useBrowserRunWindowSources(surface: Parameters<typeof gatewayModelWindows>[0]): RunWindowSources {
+  return useMemo(() => browserRunWindowSources(surface), [surface]);
 }

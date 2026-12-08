@@ -1,0 +1,44 @@
+import {
+  fetchMcpToolEntries,
+  mcpActionsFrom,
+  type BrainAction,
+} from '@seanhogg/builderforce-brain-embedded';
+import { brainConfig } from '@/lib/brain/runtime';
+import { guestBrainConfig } from '@/lib/brain/guestRuntime';
+import { webInferenceModeNow } from '@/lib/localFirst/webInferenceMode';
+import { GUEST_RESEARCH_ACTIONS } from '@/lib/guestResearchActions';
+import { loadGuestCareerActions } from '@/lib/guestCareerActions';
+import { localRuntimeToolRouter, webPlatformWireToolName } from '@/lib/runTarget/runtimeTools/runtimeToolRoute';
+
+/**
+ * The canvas's tool CATALOG, as data (PRD 51): the board's `canvas_*` actions, the tenant's MCP entries and the guest packs.
+ * Which of them the model is shown each turn is the shared selector's (`selectToolsForTurn`, the Brain ranker, the default tool
+ * limit); this only says what exists on this board right now.
+ */
+export interface CanvasToolCatalog {
+  actions: BrainAction[];
+  /** Provider names from the authenticated MCP relay catalog. */
+  wireToolNames: Array<{ name: string; wireName: string }>;
+}
+
+export async function loadCanvasToolCatalog(persistence: 'local' | 'server', canvasActions: readonly BrainAction[]): Promise<CanvasToolCatalog> {
+  const transport = (persistence === 'server' ? brainConfig : guestBrainConfig).transport;
+  let mcpActions: BrainAction[] = [];
+  if (persistence === 'server') {
+    try {
+      // `runtime.*` tools answer where the app runs (a browser run in this tab or another), not always through the gateway relay.
+      mcpActions = mcpActionsFrom(await fetchMcpToolEntries(transport), transport, undefined, localRuntimeToolRouter, webPlatformWireToolName);
+    } catch {
+      // Canvas-native AI remains useful if an MCP extension is temporarily down.
+    }
+  }
+  // A logged-out board has no tenant and so no MCP catalog, which is where research lives. These carry the SAME names as the MCP ones
+  // (see guestResearchActions), so one system prompt is correct on both. Career tools are pure over text the visitor supplies; their
+  // catalogue is a platform read, so under Local only they are skipped.
+  const researchActions = persistence === 'server' ? [] : GUEST_RESEARCH_ACTIONS;
+  const careerActions = persistence === 'server' || webInferenceModeNow() === 'local-only' ? [] : await loadGuestCareerActions();
+  return {
+    actions: [...canvasActions, ...mcpActions, ...researchActions, ...careerActions],
+    wireToolNames: mcpActions.flatMap(({ name, wireName }) => wireName ? [{ name, wireName }] : []),
+  };
+}

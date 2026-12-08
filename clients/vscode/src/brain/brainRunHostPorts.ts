@@ -61,6 +61,7 @@ import { editorSessionDelta } from "../runDelta/editorSessionDelta";
 import { withWorkspaceStaleness } from "../memory/memoryStaleness";
 import { evermindWithinBudget } from "../memory/evermindBudget";
 import { routeStreamForRun } from "./runStream";
+import { readFailoverSettings } from "../bfApi/failoverPreferences";
 
 /** The Sessions-tree overlay source for host-owned runs (one bucket, not per panel). */
 const RUNS_SOURCE = "brain-host";
@@ -201,6 +202,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     startThrough: (spec) => gated.start(spec),
     stream: streamForRoute,
     modelChoice: (personaModel) => resolveRunModelChoice(secrets, personaModel),
+    failoverSettings: () => readFailoverSettings(secrets),
     localProbes: localWindowProbes,
     localModels: localWindowModels,
     onDeviceTasks,

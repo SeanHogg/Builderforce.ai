@@ -35,7 +35,7 @@ import type { ChildApprover } from "../child/childApprovalRelay";
 import type { ChildLedger } from "../child/childLedger";
 import type { EditorRunSettings } from "../models/stageModels";
 import type { ShipPorts, ShipPortsRun } from "../verify/shipPorts";
-import type { RunOutcomeReport } from "@seanhogg/builderforce-brain-embedded";
+import type { FailoverSettings, RunOutcomeReport } from "@seanhogg/builderforce-brain-embedded";
 import type { PlatformChatIdentity } from "../platform/platformTools";
 import type { EffectiveModelChoice as ModelChoice } from "../models/modelState";
 
@@ -91,6 +91,11 @@ export interface BrainRunHostPorts {
    * request and its `stream` both take this one choice. Omitted ⇒ the request's own `model` / `modelStrict` / `routingMode` stand.
    */
   modelChoice?(personaModel?: string): Promise<ModelChoice>;
+  /**
+   * The person's failover preference (PRD 51 D3), read per run from the one per-user
+   * setting the web chat reads too. Omitted ⇒ the default: off, empty list.
+   */
+  failoverSettings?(): Promise<FailoverSettings>;
   /** The live on-device runtimes, asked only when a turn moves onto a local model so the
    *  window gate packs for that runtime's real window. Omitted ⇒ the catalog row. */
   localProbes?(): Promise<readonly LocalRuntimeProbe[]>;

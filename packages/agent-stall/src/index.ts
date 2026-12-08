@@ -95,6 +95,8 @@ const ANNOUNCE_GERUND =
  */
 const TOOL_IDENT = [
   'builtin_[a-z0-9]+(?:_[a-z0-9]+)+',
+  // The creation canvas's board tools (PRD 51): its system prompt names them, so the shared selector pins them like any named catalog tool.
+  'canvas_[a-z0-9]+(?:_[a-z0-9]+)+',
   'mcp__[a-z0-9_]+',
   'mcp_[a-f0-9]{8}_[a-z0-9_]+',
   '(?:platform|workspace|memory|catalog|(?:ext|connector)-[a-z0-9-]+)__[a-z0-9]+(?:[_-][a-z0-9]+)*',

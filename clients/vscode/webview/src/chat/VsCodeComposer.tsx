@@ -46,6 +46,7 @@ import { editorStarters } from './editorStarters';
 import { steerRun } from './chatChildren';
 import { useHostAttachmentDownload } from './attachmentDownload';
 import type { useComposerModels } from './useComposerModels';
+import { useFailoverControl } from './useFailoverControl';
 import type { useRunShaping } from './useRunShaping';
 import type { TypeaheadTicket } from './useTicketRail';
 
@@ -175,6 +176,8 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
   }, [onAttach]);
 
   const { composerModels, modelSelection, chooseModel, catalogLoaded } = models;
+  // PRD 51 D3: the failover preference, one value shared with the web chat.
+  const failover = useFailoverControl(init.labels);
   // "Pick a model" (the error banner beside this composer) opens this menu's Model tab.
   const openMenu = useComposerMenuRequest(composerId);
   // One object until a setting moves: the menu (and the composer around it) is memoized on it, so a streamed token or a
@@ -185,13 +188,13 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
     memory: { enabled: memory.enabled, onChange: memory.onChange, available: projectId != null },
     effort: { value: shaping.effort, onChange: shaping.setEffort },
     thinking: { value: shaping.thinking, onChange: shaping.setThinking },
-    model: composerModel({ catalog: composerModels, selection: modelSelection, onChange: chooseModel, effective: servedModel ?? init.model, localStore: webviewLocalModelStore, identityPending: !catalogLoaded }),
+    model: composerModel({ catalog: composerModels, selection: modelSelection, onChange: chooseModel, effective: servedModel ?? init.model, localStore: webviewLocalModelStore, identityPending: !catalogLoaded, failover }),
     inferenceMode: webviewInferenceMode(init),
     ...(openMenu ? { openMenu } : {}),
     autoMode,
     session,
     ...(commands ? { commands } : {}),
-  }), [mode, memory.enabled, memory.onChange, projectId, shaping, composerModels, modelSelection, chooseModel, servedModel, init, catalogLoaded, openMenu, autoMode, session, commands]);
+  }), [mode, memory.enabled, memory.onChange, projectId, shaping, composerModels, modelSelection, chooseModel, servedModel, init, catalogLoaded, failover, openMenu, autoMode, session, commands]);
 
   const suggestions = useMemo(() => (suggest ? {
     // Fixed next steps — a chip seeds the box; the person edits and sends it. The same

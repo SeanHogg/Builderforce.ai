@@ -73,6 +73,15 @@ export function traceStepFor(event: RunEvent, ts: string): BrainTraceEvent | nul
       };
     case 'stall.recovered':
       return stallTraceStep(event, ts);
+    case 'run.retry':
+      // The kernel's ONE retry step (PRD 51): always in the trace, the persisted steps and the diagnostics report; whether a surface SHOWS it is the timeline's.
+      return {
+        ts,
+        category: 'message',
+        label: 'run.retry',
+        args: { step: event.step },
+        result: { reason: event.reason, attempt: event.attempt, max: event.max, finishReason: event.finishReason, model: event.model },
+      };
     case 'run.routed':
       return {
         ts,

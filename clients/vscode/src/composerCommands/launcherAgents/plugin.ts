@@ -17,7 +17,7 @@
 import type { LauncherPluginContext } from "@seanhogg/builderforce-webcontainers/launcher/server";
 import type { EnvironmentToolPort } from "@builderforce/agent-env";
 import { declaresAgents, readWorkforce, worldIsPrimary } from "@builderforce/agent-workforce";
-import { startBrowserWorkforce } from "@builderforce/agent-workforce/browser";
+import { relayFetchSource, startBrowserWorkforce } from "@builderforce/agent-workforce/browser";
 import { createWorldStore, formatLabel, mountAgentWorld, type DeepPartial, type WorldLabels } from "@builderforce/agent-world";
 
 /** What the extension hands the plugin (`agentsPluginConfig.ts`). JSON only: it travels in `launch.json`. */
@@ -28,7 +28,7 @@ export interface AgentsPluginConfig {
   failed: string;
   /** The manifest has agents but no `ai` resource, or the launch has no model relay. */
   noModel: string;
-  /** Start the workforce on its objectives as soon as it is provisioned. Default: a person presses start. */
+  /** Start the workforce on its objectives once the person accepts its grants. Default: a person presses start. */
   autostart?: boolean;
   labels: DeepPartial<WorldLabels>;
 }
@@ -45,11 +45,15 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
     started = await startBrowserWorkforce({
       manifest: context.manifest as Parameters<typeof startBrowserWorkforce>[0]["manifest"],
       relay: context.hostRelay,
+      // Live sources (Hacker News) are fetched by the host, never the page (its CSP blocks them): none ⇒ `unavailable`.
+      fetchSource: relayFetchSource(context.hostRelay),
       environment: context.environment,
       applicationId: context.application.applicationId,
       environmentPort: (agent) => context.environmentPort({ id: agent.id, tools: agent.tools }) as unknown as EnvironmentToolPort,
       readText: (path) => context.runtime.fs.readText(path),
       durable: context.state.checkpoints === "durable",
+      // AVR-16: nothing starts until a person accepts what the workforce asks for, in the world's review panel.
+      awaitGrantAcceptance: true,
       report: (kind, subject, text) => context.report({ kind, subject, text }),
       // A gate that blocked a call is policy telemetry: the Shield hears it beside the environment's own refusals.
       blocked: (detail) => context.shield.report("agent.tool_not_allowed", undefined, detail),
@@ -64,11 +68,12 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
     return;
   }
 
-  const { org, workforce } = started;
+  const { org, workforce, grants } = started;
   const store = createWorldStore(workforce.events, org);
   const world = mountAgentWorld(element, {
     store,
     labels: config.labels,
+    ...(grants ? { grantReview: grants } : {}),
     actions: {
       approve: (id, approved) => void workforce.resolveApproval(id, approved),
       assign: (agentId, task) => void workforce.assign(agentId, task, "person"),
@@ -81,5 +86,12 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
       store.close();
     });
   });
-  if (config.autostart && workforce.assignments().length === 0) workforce.kickoff();
+  // `autostart` still waits for the person's Accept: the kickoff follows the gate, never precedes it.
+  if (config.autostart) {
+    const kickoff = (accepted: boolean) => {
+      if (accepted && workforce.assignments().length === 0) workforce.kickoff();
+    };
+    if (grants) void grants.activated().then(kickoff);
+    else kickoff(true);
+  }
 }

@@ -58,7 +58,7 @@ import {
 import { sendWorkspaceInviteEmail } from '../../infrastructure/email/EmailService';
 import { sendTransactionalEmail } from '../../application/email/sendEmail';
 import { headerHints } from '../../application/email/emailLocaleResolver';
-import { countActiveSessionsAndTokens } from '../../application/security/sessionCounts';
+import { listTenantMemberSecurity } from '../../application/admin/adminMemberSecurity';
 import { recordActivity, resolveActorFromContext } from '../../application/activity/activityLog';
 import { getTeamSpendOverview, invalidateTeamSpendCaches, usdToMillicents } from '../../application/consumption/memberSpend';
 import {
@@ -1175,42 +1175,7 @@ export function createTenantRoutes(tenantService: TenantService, db: Db): Hono<H
   });
 
   async function loadSecurityUsers(tenantId: number) {
-    const memberRows = await db
-      .select({
-        userId: users.id,
-        email: users.email,
-        username: users.username,
-        displayName: users.displayName,
-        mfaEnabled: users.mfaEnabled,
-        mfaEnabledAt: users.mfaEnabledAt,
-        psychometric: users.psychometric,
-        role: tenantMembers.role,
-        joinedAt: tenantMembers.joinedAt,
-      })
-      .from(tenantMembers)
-      .innerJoin(users, eq(users.id, tenantMembers.userId))
-      .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.isActive, true)));
-
-    const userIds = memberRows.map((row) => row.userId);
-
-    const { sessionsByUser, tokensByUser } = await countActiveSessionsAndTokens(db, userIds);
-
-    return {
-      users: memberRows.map((row) => ({
-        id: row.userId,
-        email: row.email,
-        username: row.username,
-        displayName: row.displayName,
-        mfaEnabled: row.mfaEnabled,
-        mfaEnabledAt: row.mfaEnabledAt,
-        // A person's personality (parsed) — displayed on their card, self-hides when unset.
-        psychometric: row.psychometric ? (JSON.parse(row.psychometric) as unknown) : null,
-        role: row.role,
-        joinedAt: row.joinedAt,
-        activeSessions: sessionsByUser.get(row.userId) ?? 0,
-        activeTokens: tokensByUser.get(row.userId) ?? 0,
-      })),
-    };
+    return { users: await listTenantMemberSecurity(db, tenantId, { includeMembership: true }) };
   }
 
   // GET /api/tenants/:id/security/users/:userId

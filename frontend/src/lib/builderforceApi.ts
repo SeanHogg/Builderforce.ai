@@ -8298,6 +8298,8 @@ export interface CreationTimelineMessage {
     tools?: string[];
     error?: boolean;
     authoredBy?: { kind: 'agent' | 'brain' | 'human'; ref: string; name: string };
+    /** An execution STEP of a turn (a tool call, a recall, a retry), saved by the shared run beside the replies. Never a message: the model transcript and the thread skip it. */
+    step?: Record<string, unknown>;
   };
   createdBy: string | null;
   createdAt: string;

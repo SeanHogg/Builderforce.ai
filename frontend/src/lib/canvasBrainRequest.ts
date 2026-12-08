@@ -1,0 +1,125 @@
+import {
+  effortProfile,
+  reasoningForRun,
+  resolveBrainStream,
+  type BrainRunPersistence,
+  type BrainRunRequest,
+  type BrainRunSettled,
+  type BrainStreamFn,
+  type ChatCompletionMessage,
+  type ChatMode,
+  type EvermindRunHooks,
+  type RunWindowSources,
+} from '@seanhogg/builderforce-brain-embedded';
+import type { RunRef } from '@builderforce/agent-run';
+import type { PrefetchPort } from '@builderforce/prefetch';
+import { brainConfig } from '@/lib/brain/runtime';
+import { guestBrainConfig } from '@/lib/brain/guestRuntime';
+import { browserOnDeviceTasks } from '@/lib/brain/onDeviceTasks';
+import { reportWebRunOutcome } from '@/lib/brain/webRunOutcome';
+import type { BrainEffort } from '@/lib/brain';
+import type { CanvasPhase } from '@/lib/canvasPhases';
+import { canvasSystemMessages } from '@/lib/canvasAiSystemPrompt';
+import { canvasDeliveryRungs } from '@/lib/canvasDeliveryRungs';
+import { canvasNeedsConfirm, canvasRunTool, canvasToolSpecs, type CanvasToolPortDeps } from '@/lib/canvasToolPort';
+import type { CanvasToolCatalog } from '@/lib/canvasToolCatalog';
+import type { CanvasTurnState } from '@/lib/canvasTurnState';
+
+/**
+ * A canvas turn as the shared run's REQUEST (PRD 51): DATA and PORTS, nothing that runs.
+ *
+ * `startRun(canvasRunKey, request)` is the one driver every surface calls. The canvas supplies what only it knows - its tool
+ * catalog, its system block (the canvas prompt and the board snapshot), its extra delivery rungs, where rows are stored and what
+ * happens to the board at settle - and the run owns the rest: the model transport and its failover, the output ceiling and idle
+ * timeout, the tool selection, compaction, the delivery ledger, the activity row, the trace and the diagnostics.
+ */
+export interface CanvasBrainRequestInput {
+  /** What this run is asked: the user's request, or a specialist's / synthesis prompt for a group turn. */
+  prompt: string;
+  /** The board as this turn sees it. */
+  canvasSnapshot: string;
+  persistence: 'local' | 'server';
+  catalog: CanvasToolCatalog;
+  state: CanvasTurnState;
+  /** The session's earlier turns, seeded the first time the run's cell is touched. */
+  history: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>;
+  participant?: { ref: string; name: string; instructions?: string };
+  mode?: ChatMode;
+  projectId?: number | null;
+  model?: string;
+  modelStrict?: boolean;
+  routingMode?: 'auto' | 'byo_pool';
+  arcStage?: CanvasPhase;
+  /** The shared, persisted run shaping (Balanced, thinking off by default). */
+  effort: BrainEffort;
+  thinking: boolean;
+  /** Read live, so a mid-run Auto toggle is honoured. */
+  autoApprove: () => boolean;
+  /** The shared recall, memory-first answer and learn hooks (D5: on for the canvas). */
+  evermind?: EvermindRunHooks;
+  /** The shared PreFetch port (D5: on for the canvas). */
+  prefetch?: PrefetchPort;
+  /** Where the run's window fit learns a model's window - the web chat's `browserRunWindowSources`. */
+  windowSources?: RunWindowSources;
+  runId?: RunRef;
+  /** The canvas session timeline, as the run's persistence port. */
+  runPersistence: BrainRunPersistence;
+  afterSettle: (settled: BrainRunSettled) => void | Promise<void>;
+  onToolDone?: CanvasToolPortDeps['onToolDone'];
+}
+
+/** The system block: the canvas prompt and the board snapshot. The conversation and the request ride the shared run's own transcript. */
+export function canvasSystemBlock(input: Pick<CanvasBrainRequestInput, 'prompt' | 'canvasSnapshot' | 'persistence' | 'participant' | 'mode' | 'projectId'>): string {
+  return canvasSystemMessages({
+    prompt: input.prompt,
+    canvasSnapshot: input.canvasSnapshot,
+    persistence: input.persistence,
+    // The shared run's recall (and the knowledge-pack cards its hooks merge in) fills the memory block.
+    memoryBlock: '',
+    ...(input.participant ? { participant: input.participant } : {}),
+    ...(input.mode ? { mode: input.mode } : {}),
+    ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
+    conversation: [],
+  }).filter((message) => message.role === 'system').map((message) => String((message as ChatCompletionMessage).content)).join('\n\n');
+}
+
+/** The arc stage the gateway nudges its role/cost ordering by, riding every wire request of the run. */
+function withArcStage(stream: BrainStreamFn, arcStage: CanvasPhase | undefined): BrainStreamFn {
+  return arcStage ? (opts, handlers) => stream({ ...opts, arcStage }, handlers) : stream;
+}
+
+export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRunRequest {
+  const config = input.persistence === 'server' ? brainConfig : guestBrainConfig;
+  const toolPort = { state: input.state, autoApprove: input.autoApprove, ...(input.onToolDone ? { onToolDone: input.onToolDone } : {}) };
+  return {
+    entryPoint: 'canvas',
+    // The run's uniform outcome row (PRD 35 section 8.2) goes to the one write-back door, ambient and skipped on a guest board.
+    reportRunRecord: reportWebRunOutcome,
+    ...(input.runId ? { runId: input.runId } : {}),
+    resolvedSystemPrompt: canvasSystemBlock(input),
+    // Where each round trip runs is the config's: the Brain's own stream (so an unpinned, tool-free turn may be served on the
+    // browser's model first). The failover policy and the model hand-off are the stream's and the run's, never re-pinned here.
+    stream: withArcStage(resolveBrainStream(config), input.arcStage),
+    persistence: input.runPersistence,
+    // A canvas session has no server chat of its own: no chat id leaves the machine, the board's timeline is the store.
+    serverChatId: null,
+    userTurn: input.prompt,
+    seed: input.history.filter((message) => message.role !== 'system') as BrainRunRequest['seed'],
+    tools: canvasToolSpecs(input.catalog.actions),
+    ...(input.catalog.wireToolNames.length ? { wireToolNames: input.catalog.wireToolNames } : {}),
+    runTool: canvasRunTool(toolPort),
+    needsConfirm: canvasNeedsConfirm(toolPort),
+    deliveryRungs: canvasDeliveryRungs(input.state),
+    afterSettle: input.afterSettle,
+    ...(input.model ? { model: input.model, modelStrict: input.modelStrict === true } : {}),
+    ...(input.routingMode ? { routingMode: input.routingMode } : {}),
+    maxTokens: effortProfile(input.effort).maxTokens,
+    reasoning: reasoningForRun({ effort: input.effort, thinking: input.thinking }),
+    onDeviceTasks: browserOnDeviceTasks(),
+    chatMode: input.mode ?? 'chat',
+    ...(input.projectId != null ? { projectId: input.projectId } : {}),
+    ...(input.evermind ? { evermind: input.evermind } : {}),
+    ...(input.prefetch ? { prefetch: input.prefetch } : {}),
+    ...(input.windowSources ? { windowSources: input.windowSources } : {}),
+  };
+}

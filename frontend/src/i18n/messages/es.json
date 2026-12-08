@@ -2076,7 +2076,9 @@
       "free": "Gratis",
       "pro": "Pro",
       "teams": "Equipos",
-      "enterprise": "Empresa"
+      "enterprise": "Empresa",
+      "agenthost": "Managed AgentHost",
+      "api": "API"
     },
     "upgrade": "Mejorar plan",
     "schedule": {
@@ -14494,6 +14496,15 @@
     "noLocalModel": "Ningún modelo de este dispositivo puede responder. Cambia a Híbrido o descarga un modelo local.",
     "modelFallback": "Tu elección {model} falló; se respondió con Auto.",
     "modelRemapped": "Tu elección {model} no está disponible en este navegador; se usó {to} en su lugar.",
+    "modelFailedOver": "Tu elección {model} falló; respondió {to}.",
+    "failoverAutoSelect": "Seleccionar otro modelo automáticamente si falla",
+    "failoverAutoSelectHint": "Si el modelo que elegiste falla, prueba otro de los tuyos en lugar de detenerse.",
+    "failoverListHeading": "Modelos de respaldo, en orden",
+    "failoverListEmpty": "Aún no hay modelos de respaldo: el turno se detiene si tu elección falla.",
+    "failoverAddModel": "Añadir un modelo de respaldo",
+    "failoverMoveUp": "Subir",
+    "failoverMoveDown": "Bajar",
+    "failoverRemove": "Quitar",
     "switchToHybrid": "Cambiar a Híbrido",
     "downloadLocalModel": "Descargar un modelo local",
     "noSpecificModel": "«Modelo concreto» está activado, pero no hay ningún modelo elegido. Elige uno o cambia a Híbrido.",
@@ -17039,6 +17050,25 @@
     "errGeneric": "Algo salió mal. Inténtalo de nuevo."
   },
   "admin": {
+    "commissionsPanel": {
+      "title": "Comisiones por referidos y ventas",
+      "lead": "Define porcentajes según los precios actuales de los planes de Builderforce. Las tasas se fijan cuando un cliente referido se convierte por primera vez.",
+      "save": "Guardar política",
+      "saving": "Guardando…",
+      "saved": "Política de comisiones guardada. Las comisiones ya generadas conservan su instantánea original.",
+      "plan": "Plan",
+      "priceBasis": "Base de precio",
+      "referral": "Referidos %",
+      "salesAssisted": "Venta asistida %",
+      "referralAria": "Porcentaje de referidos de {rule}",
+      "salesAria": "Porcentaje de ventas de {rule}",
+      "price": {
+        "proMonthly": "{amount}/mes",
+        "proYearly": "{amount}/año",
+        "seatMonthly": "{amount}/puesto/mes",
+        "seatYearly": "{amount}/puesto/año"
+      }
+    },
     "tenantDetail": {
       "title": "Espacio de trabajo: {name}",
       "titleLoading": "Espacio de trabajo",
@@ -17100,12 +17130,6 @@
           "trialing": "En prueba",
           "past_due": "Vencido",
           "cancelled": "Cancelado",
-          "other": "Otro"
-        },
-        "plan": {
-          "free": "Free",
-          "pro": "Pro",
-          "teams": "Teams",
           "other": "Otro"
         }
       },
@@ -17415,7 +17439,7 @@
     },
     "users": {
       "colPlan": "Mejor plan",
-      "searchPlaceholder": "Buscar por correo, usuario o ID",
+      "searchPlaceholder": "Buscar por correo, nombre de usuario o GUID de usuario",
       "count": "{count, plural, one {# usuario} other {# usuarios}}",
       "empty": "No se encontraron usuarios.",
       "colEmail": "Email",
@@ -18334,13 +18358,6 @@
         "dbUsage": "{used} de {cap} ({pct})",
         "cloudflareLink": "Panel de Cloudflare",
         "neonLink": "Panel de Neon",
-        "planName": {
-          "free": "Free",
-          "pro": "Pro",
-          "teams": "Teams",
-          "agenthost": "Managed AgentHost",
-          "api": "API"
-        },
         "project": {
           "core": "Core",
           "operational": "Operativa",
@@ -42829,10 +42846,45 @@
     "agentsHeading": "Agentes",
     "sourcesHeading": "Fuentes",
     "sourcesEmpty": "Aún no se ha leído ninguna fuente.",
-    "sourceItems": "{items} elementos · {reads} lecturas",
+    "sourceItems": { "one": "{count} elemento", "other": "{count} elementos" },
+    "sourceReads": { "one": "{count} lectura", "other": "{count} lecturas" },
     "fixture": "datos de prueba",
-    "knowledgeCount": "{count} registros de conocimiento",
-    "actionsCount": "{count} acciones simuladas",
+    "knowledgeCount": { "one": "{count} registro de conocimiento", "other": "{count} registros de conocimiento" },
+    "actionsCount": { "one": "{count} acción simulada", "other": "{count} acciones simuladas" },
+    "approvalsWaiting": { "one": "{count} aprobación espera tu respuesta", "other": "{count} aprobaciones esperan tu respuesta" },
+    "announceState": "{agent}: {state}",
+    "keyboardHint": "Teclado: Tab se mueve entre agentes y botones, las flechas se mueven entre los agentes de la oficina, Intro o Espacio abre un agente y Esc lo cierra.",
+    "grants": {
+      "heading": "Revisa lo que solicita este equipo de agentes",
+      "intro": "Nada se ejecuta hasta que aceptes. Cada acción externa es simulada: se registra y no se envía nada al exterior.",
+      "pending": "Esperando tu aceptación: ningún agente trabaja hasta entonces.",
+      "declined": "Rechazado: no se inició nada.",
+      "accepted": "Aceptado: el equipo de agentes está activo.",
+      "accept": "Aceptar y activar",
+      "decline": "Rechazar",
+      "agentsHeading": { "one": "{count} agente", "other": "{count} agentes" },
+      "tools": "Herramientas",
+      "noTools": "ninguna",
+      "budget": "Presupuesto",
+      "noBudget": "sin límite",
+      "budgetTokens": { "one": "{count} token", "other": "{count} tokens" },
+      "budgetSteps": { "one": "{count} paso", "other": "{count} pasos" },
+      "autonomyHeading": "Autonomía",
+      "externalHeading": "Acciones externas (simuladas)",
+      "externalSimulated": "simulada",
+      "externalNone": "No hay acciones externas.",
+      "effectBlocked": "bloqueada",
+      "effectApproval": "requiere tu aprobación",
+      "effectAllowed": "permitida",
+      "alwaysApprove": "Siempre te pregunta antes: {tools}",
+      "sourcesHeading": "Fuentes",
+      "sourcesNone": "No hay fuentes.",
+      "ceilingHeading": "Límite total de presupuesto",
+      "ceilingDay": "{amount} al día",
+      "ceilingMonth": "{amount} al mes",
+      "ceilingAgents": "Los límites propios de los agentes suman {amount}",
+      "ceilingNone": "No se ha fijado ningún límite."
+    },
     "columns": {
       "agent": "Agente",
       "role": "Rol",
@@ -42872,7 +42924,7 @@
       "sourceFailed": "No se pudo leer {source}: {reason}",
       "knowledge": "{agent} registró: {title}",
       "budgetReached": "Se alcanzó el presupuesto diario",
-      "recovered": "Recuperado desde un punto de control; {count} tareas reanudadas"
+      "recovered": { "one": "Recuperado desde un punto de control; {count} tarea reanudada", "other": "Recuperado desde un punto de control; {count} tareas reanudadas" }
     }
   },
   "agentWorkforce": {

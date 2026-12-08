@@ -8,7 +8,7 @@ import {
   type FailoverSettings,
 } from '@seanhogg/builderforce-brain-embedded';
 import { useChatModelOptions, useLlmModels } from '@/lib/useLlmModels';
-import { browserRunWindowSources } from '@/lib/brain/runWindowSources';
+import { useBrowserRunWindowSources } from '@/lib/brain/runWindowSources';
 import { setWebFailoverContext } from '@/lib/brain/failoverContext';
 import type { useBrainAccountPreferences } from './useBrainAccountPreferences';
 
@@ -46,6 +46,6 @@ export function useBrainPanelModels(
     [failoverPolicy, modelSelection.mode, llmModels],
   );
   // The window fit's sources: a failover onto a smaller model is packed for its window.
-  const windowSources = useMemo(() => browserRunWindowSources(llmModels.fundingSurface), [llmModels]);
+  const windowSources = useBrowserRunWindowSources(llmModels.fundingSurface);
   return { llmModels, modelOptions, modelIdentity, selectedModel, pickFallbackModel, failoverPolicy, windowSources };
 }

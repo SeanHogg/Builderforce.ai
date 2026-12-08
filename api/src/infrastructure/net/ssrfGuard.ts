@@ -31,16 +31,83 @@ export function isBlockedIpv4(host: string): boolean {
     (a === 172 && b >= 16 && b <= 31) ||  // 172.16.0.0/12 private
     (a === 192 && b === 168) ||           // 192.168.0.0/16 private
     (a === 100 && b >= 64 && b <= 127) || // 100.64.0.0/10 CGNAT
+    (a === 192 && b === 0) ||             // 192.0.0.0/16 IETF protocol assignments / TEST-NET-1 (wider than the /24 on purpose)
+    (a === 198 && (b === 18 || b === 19)) || // 198.18.0.0/15 benchmarking
     a >= 224                              // 224.0.0.0/4 multicast + 240/4 reserved
   );
+}
+
+/** Decode an IPv4-mapped IPv6 host (`::ffff:1.2.3.4` or the canonical hex form
+ *  `::ffff:102:304` that `URL` produces) into the dotted IPv4 it wraps, or null. */
+function unwrapMappedIpv4(host: string): string | null {
+  const dotted = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(host);
+  if (dotted?.[1]) return dotted[1];
+  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+  if (hex?.[1] && hex[2]) {
+    const hi = parseInt(hex[1], 16);
+    const lo = parseInt(hex[2], 16);
+    return `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+  }
+  return null;
+}
+
+/** Why a host is blocked. Callers that only need a yes/no use {@link isBlockedHost};
+ *  callers that explain the refusal to an agent map the kind to their own wording. */
+export type BlockedHostKind =
+  | 'name'              // localhost / metadata hostnames
+  | 'suffix'            // .local / .internal / .lan / .localhost / .home.arpa
+  | 'ipv4'              // private / loopback / link-local / metadata / reserved IPv4 literal
+  | 'ipv4-mapped'       // IPv4-mapped IPv6 wrapping a blocked IPv4
+  | 'ipv6-loopback'     // ::1, ::, and their expanded spellings
+  | 'ipv6-unique-local' // fc00::/7
+  | 'ipv6-link-local';  // fe80::/10
+
+const BLOCKED_NAMES = new Set(['localhost', 'localhost.localdomain', 'metadata', 'metadata.google.internal']);
+const BLOCKED_SUFFIXES = ['.local', '.internal', '.lan', '.localhost', '.home.arpa'];
+
+/** Lower-case, strip IPv6 brackets and a trailing root dot (`localhost.` is localhost). */
+export function normalizeHost(host: string): string {
+  return host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+}
+
+/** THE host classifier: null when `rawHost` is not blocked, else the reason. Every
+ *  server-side-fetch guard (assertSafeUrl, the cloud `web` egress policy, the web
+ *  security scanner, the DNS-rebinding check) goes through this one function. */
+export function classifyBlockedHost(rawHost: string): BlockedHostKind | null {
+  const host = normalizeHost(rawHost);
+  if (BLOCKED_NAMES.has(host)) return 'name';
+  if (BLOCKED_SUFFIXES.some((s) => host.endsWith(s))) return 'suffix';
+  if (isBlockedIpv4(host)) return 'ipv4';
+  if (host.includes(':')) {
+    const wrapped = unwrapMappedIpv4(host);
+    if (wrapped) return isBlockedIpv4(wrapped) ? 'ipv4-mapped' : null;
+    if (/^(::1?|0(:0){7}|0(:0){6}:1)$/.test(host)) return 'ipv6-loopback';
+    if (/^f[cd][0-9a-f]{0,2}:/.test(host)) return 'ipv6-unique-local';
+    if (/^fe[89ab][0-9a-f]?:/.test(host)) return 'ipv6-link-local';
+  }
+  return isBlockedIpv6(host) ? classifyLegacyIpv6(host) : null;
+}
+
+/** The prefix rules {@link isBlockedIpv6} has always applied (kept verbatim so no
+ *  host blocked before is ever unblocked). */
+function classifyLegacyIpv6(host: string): BlockedHostKind {
+  if (host.startsWith('fe80:')) return 'ipv6-link-local';
+  if (host.startsWith('fc') || host.startsWith('fd')) return 'ipv6-unique-local';
+  if (host.startsWith('::ffff:')) return 'ipv4-mapped';
+  return 'ipv6-loopback';
 }
 
 /** Reject an IPv6 literal in a loopback / link-local / unique-local / IPv4-mapped
  *  private range. Input should be lower-cased + de-bracketed. Returns false for a
  *  non-matching / non-IPv6 string. */
 export function isBlockedIpv6(host: string): boolean {
+  const wrapped = unwrapMappedIpv4(host);
+  if (wrapped && isBlockedIpv4(wrapped)) return true;
   return (
     host === '::1' || host === '::' ||
+    /^(::1?|0(:0){7}|0(:0){6}:1)$/.test(host) ||
+    /^fe[89ab][0-9a-f]?:/.test(host) ||   // fe80::/10 link-local (whole /10, not just fe80:)
+    /^f[cd][0-9a-f]{0,2}:/.test(host) ||
     host.startsWith('fe80:') ||           // link-local
     host.startsWith('fc') || host.startsWith('fd') || // fc00::/7 unique-local
     host.startsWith('::ffff:127.') ||     // IPv4-mapped loopback
@@ -52,14 +119,7 @@ export function isBlockedIpv6(host: string): boolean {
 /** True if a (already lower-cased, de-bracketed) host is an internal/loopback/
  *  private/metadata target that must never be fetched server-side. */
 export function isBlockedHost(host: string): boolean {
-  const blockedNames = new Set(['localhost', 'metadata.google.internal']);
-  const blockedSuffixes = ['.local', '.internal', '.lan', '.localhost'];
-  return (
-    blockedNames.has(host) ||
-    blockedSuffixes.some((s) => host.endsWith(s)) ||
-    isBlockedIpv4(host) ||
-    isBlockedIpv6(host)
-  );
+  return classifyBlockedHost(host) !== null;
 }
 
 /** Thrown when a URL/host resolves (literally or via DNS) to a blocked address. */

@@ -12,8 +12,8 @@
  *   • `clients/vscode/src/modelRouting.ts` policy half — Local only / Hybrid / Specific:
  *     what each mode promises, when a turn may be served on this machine first, when a
  *     pinned provider that cannot authorize fails the turn vs. falls back;
- *   • `frontend/src/lib/canvasModelPort.ts` policy half — the canvas turn asks for what
- *     the policy says (role / model / strictness / exclusions) and reports success back;
+ *   • the canvas turn (`frontend/src/lib/canvasBrainRequest.ts`) — it passes model / strictness
+ *     to the shared `startRun`, which applies this policy;
  *   • the on-prem gateway model config — the pinned / specific / auto rules;
  *   • the BYO resolution signal (`tenantProviderKeyService.unresolvedReasons`,
  *     `byoCredentialHealth.ts`) — why a configured credential could not be used, and the

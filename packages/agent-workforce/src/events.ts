@@ -27,7 +27,7 @@ export type WorkforceEventBody =
   /** A simulated external action, written to the audit trail; `duplicate` when an identical action was already recorded. */
   | { type: "action.recorded"; auditId: string; agentId: string; tool: string; simulated: true; summary: string; duplicate: boolean }
   | { type: "source.read"; sourceId: string; connector: string; items: number; fresh: number; fixture: boolean; agentId?: string }
-  | { type: "source.failed"; sourceId: string; reason: string; agentId?: string }
+  | { type: "source.failed"; sourceId: string; reason: string; /** The host has no fetch path to this live source (as opposed to the source failing). */ unavailable?: true; agentId?: string }
   | { type: "knowledge.updated"; recordId: string; agentId: string; kind: string; title: string; sources: number }
   | { type: "budget.updated"; spentMc: number; capMc?: number }
   | { type: "budget.threshold.reached"; spentMc: number; capMc: number }

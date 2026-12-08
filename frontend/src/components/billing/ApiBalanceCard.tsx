@@ -9,6 +9,7 @@ import { useMoneyFormat } from '@/lib/useMoneyFormat';
 import { useFormat } from '@/i18n/useFormat';
 import { faultText } from '@/lib/apiClient';
 import { ApiAutoReloadPanel } from './ApiAutoReloadPanel';
+import { DefLine } from './DefLine';
 import { ApiStatementPanel } from './ApiStatementPanel';
 
 const defaultRedirect = (url: string) => { window.location.href = url; };
@@ -63,10 +64,10 @@ export function ApiBalanceCard({ redirectTo = defaultRedirect }: { redirectTo?: 
 
       {balance && (
         <dl style={{ display: 'grid', gap: 6, margin: '0 0 14px' }}>
-          <Row label={t('balance')} value={formatCents(balance.balanceCents)} strong />
-          <Row label={t('holds')} value={formatCents(balance.holdsCents)} />
+          <DefLine label={t('balance')} value={formatCents(balance.balanceCents)} strong />
+          <DefLine label={t('holds')} value={formatCents(balance.holdsCents)} />
           {balance.nextExpiry && (
-            <Row
+            <DefLine
               label={t('expiry')}
               value={t('expiryValue', { amount: formatCents(balance.nextExpiry.amountCents), date: fmt.dateTime(balance.nextExpiry.at) })}
             />
@@ -107,15 +108,6 @@ export function ApiBalanceCard({ redirectTo = defaultRedirect }: { redirectTo?: 
       <ApiAutoReloadPanel open={panel === 'autoReload'} onClose={() => setPanel(null)} />
       <ApiStatementPanel open={panel === 'statement'} onClose={() => setPanel(null)} />
     </section>
-  );
-}
-
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 'var(--font-size-body)' }}>
-      <dt style={{ color: 'var(--text-muted)' }}>{label}</dt>
-      <dd style={{ margin: 0, color: 'var(--text-primary)', fontWeight: strong ? 700 : 400 }}>{value}</dd>
-    </div>
   );
 }
 

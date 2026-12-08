@@ -1,0 +1,57 @@
+import { describe, expect, it, vi } from 'vitest';
+import { canvasRequestViolations } from '@seanhogg/builderforce-brain-embedded';
+import { newCanvasTurnState } from '@/lib/canvasTurnState';
+import { buildCanvasBrainRequest, type CanvasBrainRequestInput } from './canvasBrainRequest';
+
+/**
+ * The frontend half of PRD 51's cross-surface claim: the canvas builds exactly the request the brain-embedded conformance test mirrors.
+ * Both assert the ONE invariant list, `canvasRequestViolations` (shared fields set, entryPoint 'canvas', a string run key means no
+ * server chat, no surface-owned model port or turn budget, effort and thinking forwarded).
+ */
+vi.mock('@seanhogg/builderforce-brain-embedded', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@seanhogg/builderforce-brain-embedded')>()),
+  resolveBrainStream: () => async () => ({ text: '', toolCalls: [], finishReason: 'stop' }),
+}));
+vi.mock('@/lib/brain/runtime', () => ({ brainConfig: {} }));
+vi.mock('@/lib/brain/guestRuntime', () => ({ guestBrainConfig: {} }));
+vi.mock('@/lib/brain/onDeviceTasks', () => ({ browserOnDeviceTasks: () => undefined }));
+vi.mock('@/lib/brain/webRunOutcome', () => ({ reportWebRunOutcome: async () => undefined }));
+
+function input(overrides: Partial<CanvasBrainRequestInput> = {}): CanvasBrainRequestInput {
+  const notices = {} as CanvasBrainRequestInput['state']['notices'];
+  return {
+    prompt: 'add an object',
+    canvasSnapshot: 'Board snapshot: (empty)',
+    persistence: 'server',
+    catalog: { actions: [], wireToolNames: [] },
+    state: newCanvasTurnState({ prompt: 'add an object', notices, actions: [], canvasSnapshot: 'Board snapshot: (empty)' }),
+    history: [],
+    effort: 'balanced',
+    thinking: false,
+    autoApprove: () => false,
+    runPersistence: { sendMessages: async () => [] },
+    afterSettle: () => undefined,
+    ...overrides,
+  };
+}
+
+describe('buildCanvasBrainRequest conforms to the shared canvas-request invariants', () => {
+  it('regression: the real canvas request holds every shared invariant', () => {
+    expect(canvasRequestViolations(buildCanvasBrainRequest(input()), { effort: 'balanced', thinking: false })).toEqual([]);
+  });
+
+  it('regression: effort and thinking are forwarded (a thorough, thinking turn still conforms)', () => {
+    const request = buildCanvasBrainRequest(input({ effort: 'thorough', thinking: true }));
+    expect(canvasRequestViolations(request, { effort: 'thorough', thinking: true })).toEqual([]);
+  });
+
+  it('regression: a guest (local) board conforms too, on the same builder', () => {
+    expect(canvasRequestViolations(buildCanvasBrainRequest(input({ persistence: 'local' })), { effort: 'balanced', thinking: false })).toEqual([]);
+  });
+
+  it('regression: windowSources, when passed, ride the request (the web chat\'s window-fit port)', () => {
+    const windowSources = { cloud: () => 8_000 };
+    expect(buildCanvasBrainRequest(input({ windowSources })).windowSources).toBe(windowSources);
+    expect(buildCanvasBrainRequest(input()).windowSources).toBeUndefined();
+  });
+});

@@ -450,3 +450,10 @@ describe('stallRecoveryToolChoice', () => {
     expect(stallRecoveryToolChoice({ availableToolCount: 0 })).toBeUndefined();
   });
 });
+
+describe('toolNamesMentionedIn canvas tools', () => {
+  it('regression: a prompt naming a multi-segment canvas tool pins it, so the shared selector advertises it', () => {
+    expect(toolNamesMentionedIn('Use canvas_add_object to put the roadmap on the board')).toContain('canvas_add_object');
+    expect(toolNamesMentionedIn('call canvas_create_build then canvas_write_build_file')).toEqual(expect.arrayContaining(['canvas_create_build', 'canvas_write_build_file']));
+  });
+});

@@ -43,7 +43,6 @@ export const HISTORY_STATUSES = ['succeeded', 'pending', 'failed', 'refunded', '
 export const DEBIT_REASONS = ['tokens', 'request_fee', 'byo_service_fee', 'savings_share', 'container_minutes', 'other'] as const;
 
 export const BILLING_STATUSES = ['none', 'pending', 'active', 'trialing', 'past_due', 'cancelled'] as const;
-export const PLAN_IDS = ['free', 'pro', 'teams'] as const;
 export const MEMBER_ROLES = ['owner', 'manager', 'developer', 'contributor', 'viewer'] as const;
 export const TEAM_MEMBER_KINDS = ['human', 'cloud_agent', 'host_agent'] as const;
 
@@ -63,7 +62,6 @@ export const refundErrorKey = (code: string) =>
 export const channelKey = (channel: string) => `costs.channel.${channel}`;
 export const billingStatusKey = (status: string) =>
   known(BILLING_STATUSES, status) ? `overview.billingStatus.${status}` : 'overview.billingStatus.other';
-export const planKey = (plan: string) => (known(PLAN_IDS, plan) ? `overview.plan.${plan}` : 'overview.plan.other');
 export const roleKey = (role: string) => (known(MEMBER_ROLES, role) ? `members.role.${role}` : 'members.role.other');
 export const teamMemberKindKey = (kind: string) =>
   known(TEAM_MEMBER_KINDS, kind) ? `members.kind.${kind}` : 'members.kind.other';
@@ -81,7 +79,6 @@ export function tenantDetailRegistryKeys(): string[] {
     ...ADMIN_REFUND_ERROR_CODES.map(refundErrorKey), refundErrorKey('?'),
     ...AI_COST_CHANNELS.map(channelKey),
     ...BILLING_STATUSES.map(billingStatusKey), billingStatusKey('?'),
-    ...PLAN_IDS.map(planKey), planKey('?'),
     ...MEMBER_ROLES.map(roleKey), roleKey('?'),
     ...TEAM_MEMBER_KINDS.map(teamMemberKindKey), teamMemberKindKey('?'),
   ];

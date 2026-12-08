@@ -1856,6 +1856,15 @@
 
 .bf-pmenu__filters { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 
+/* PRD 51 D3 failover control: wraps at any width (360px included), theme tokens only. */
+.bf-pmenu__failover { display: grid; gap: 6px; padding: 8px 9px 4px; border-top: 1px solid var(--bf-border, rgba(128, 128, 128, 0.35)); }
+.bf-pmenu__failoverSwitch { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; cursor: pointer; }
+.bf-pmenu__failoverList { display: grid; gap: 4px; }
+.bf-pmenu__failoverItems { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.bf-pmenu__failoverItem { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.bf-pmenu__failoverItem .bf-pmenu__optName { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+.bf-pmenu__filter:disabled { opacity: 0.4; cursor: default; }
+
 .bf-pmenu__filter {
   padding: 2px 8px;
   border-radius: 999px;

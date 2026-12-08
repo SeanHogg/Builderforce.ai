@@ -17,6 +17,7 @@ import { canvasSurface } from '@/lib/canvasHost';
 import { useBrainUnreadReplies } from '../useBrainUnreadReplies';
 import type { BrainSurfaceContextValue } from '../brainSurfaceContext';
 import { useCanvasRefusalBanner } from './useCanvasTurnGate';
+import { useWorkforceRoomRuns } from './useWorkforceRoomRuns';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { CanvasSurfaceDef } from '@/lib/canvasSurfaces';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
@@ -72,6 +73,8 @@ export interface UseCanvasBrainSurfaceDeps {
 
 export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainTrace, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath, refusal, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData }: UseCanvasBrainSurfaceDeps) {
   const brainNode = nodes.find((node) => node.data.kind === 'chat') ?? null;
+  // The project's launched workforce lights the room's agent stations (each agent's state under `agentRunKey`).
+  useWorkforceRoomRuns(sessionId, evermindProjectId);
   /**
    * Where the ONE Brain surface actually renders.
    *

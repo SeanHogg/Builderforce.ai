@@ -1,9 +1,8 @@
-/** The session's action journal and the Brain's runtime facts — completions, disabled models, provenance. */
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+/** The session's action journal (the Brain's runtime facts live on the shared run trace). */
+import { useCallback, useEffect, useMemo } from 'react';
 import { sessionCanvasJournal, writeStoredJournal } from '@/lib/canvasJournalStore';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { useLatestRef } from './useLatestRef';
-import type { CanvasAiCompletion } from '@/lib/canvasAiRun';
 
 export interface UseCanvasBrainRuntimeDeps {
   sessionId: string;
@@ -79,29 +78,5 @@ export function useCanvasBrainRuntime({ sessionId }: UseCanvasBrainRuntimeDeps) 
         ...(entry.durationMs != null ? { durationMs: entry.durationMs } : {}),
       }));
   }, [journal]);
-  /** Effective inference facts accumulated by this mounted Creation Session.
-   * Kept out of render state: observing completions must not remount the board. */
-  const brainRuntimeRef = useRef<{ completions: CanvasAiCompletion[]; disabledModels: string[] }>({
-    completions: [], disabledModels: [],
-  });
-  const recordBrainCompletion = useCallback((completion: CanvasAiCompletion) => {
-    brainRuntimeRef.current.completions = [...brainRuntimeRef.current.completions, completion].slice(-50);
-  }, []);
-  /**
-   * What the LAST completion of the turn just finished actually ran on — the resolved
-   * model and the tools it called. Stamped onto the assistant message so a thumb
-   * pressed on it (now or after a reload) can be filed against the model that earned
-   * it, exactly as the Brain chat files provenance. Without this the Canvas — a large
-   * share of all model calls — could rate nothing.
-   */
-  const lastTurnProvenance = useCallback((): { model?: string; tools?: string[] } => {
-    const last = brainRuntimeRef.current.completions[brainRuntimeRef.current.completions.length - 1];
-    if (!last?.resolvedModel) return {};
-    return { model: last.resolvedModel, ...(last.toolCalls.length ? { tools: last.toolCalls } : {}) };
-  }, []);
-  const disableBrainModel = useCallback((model: string) => {
-    if (!model || brainRuntimeRef.current.disabledModels.includes(model)) return;
-    brainRuntimeRef.current.disabledModels = [...brainRuntimeRef.current.disabledModels, model];
-  }, []);
-  return { journalRef, recentJournalEvidence, brainRuntimeRef, disableBrainModel, recordBrainCompletion, lastTurnProvenance };
+  return { journalRef, recentJournalEvidence };
 }

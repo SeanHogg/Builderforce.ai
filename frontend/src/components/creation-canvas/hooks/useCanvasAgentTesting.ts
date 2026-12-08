@@ -3,7 +3,6 @@ import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 
 import { newNode, specBoardOf } from '../canvasNodeHelpers';
 import { creationObjectDefinition } from '../creationObjectRegistry';
 import { runCreationCanvasAi } from '@/lib/creationCanvasAi';
-import type { CanvasAiCompletion } from '@/lib/canvasAiRun';
 import { scoreAgentTestResponse } from '../canvasAgentTest';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { CreationFlowNode } from '../CreationNode';
@@ -13,25 +12,23 @@ import type { CanvasNotices } from '@/lib/canvasNotices';
 import type { ChatModelSelection } from '@/components/ChatInput';
 import { routingModeForSelection } from '@seanhogg/builderforce-brain-embedded';
 
+
 export interface UseCanvasAgentTestingDeps {
-  brainRuntimeRef: RefObject<{ completions: CanvasAiCompletion[]; disabledModels: string[]; }>;
   canEdit: boolean;
   canvasNotices: CanvasNotices;
   describeTurnError: (error: unknown, fallbackKey: 'noticeBrainFailed' | 'noticeAgentTestFailed' | 'noticeAgentGroupFailed') => string;
-  disableBrainModel: (model: string) => void;
   edges: Edge[];
   modelSelection: ChatModelSelection;
   nodes: CanvasObject[];
   persistence: 'local' | 'server';
   placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
-  recordBrainCompletion: (completion: CanvasAiCompletion) => void;
   setEdges: Dispatch<SetStateAction<Edge[]>>;
   setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
   setNotice: (text: string) => void;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasAgentTesting({ brainRuntimeRef, canEdit, canvasNotices, describeTurnError, disableBrainModel, edges, modelSelection, nodes, persistence, placeAppendedRef, recordBrainCompletion, setEdges, setNodes, setNotice, t }: UseCanvasAgentTestingDeps) {
+export function useCanvasAgentTesting({ canEdit, canvasNotices, describeTurnError, edges, modelSelection, nodes, persistence, placeAppendedRef, setEdges, setNodes, setNotice, t }: UseCanvasAgentTestingDeps) {
   const addAgentKnowledge = useCallback((agentId: string, content: string) => {
     const agent = nodes.find((node) => node.id === agentId && node.data.kind === 'agent');
     const authored = content.trim();
@@ -63,9 +60,9 @@ export function useCanvasAgentTesting({ brainRuntimeRef, canEdit, canvasNotices,
     setNotice(t('noticeTestingAgent', { name: agent.data.title }));
     try {
       const response = await runCreationCanvasAi({
-        prompt: testPrompt.trim(), canvasSnapshot: snapshot, persistence, canvasActions: [], notices: canvasNotices,
-        disabledModels: brainRuntimeRef.current.disabledModels,
-        onCompletion: recordBrainCompletion, onModelDisabled: disableBrainModel,
+        prompt: testPrompt.trim(), runKey: `canvas-test:${agentId}`, canvasSnapshot: snapshot, persistence, canvasActions: [], notices: canvasNotices,
+        // The shared run shaping default (Balanced, thinking off); a test turn keeps no timeline of its own.
+        effort: 'balanced', thinking: false,
         ...(modelSelection.mode === 'model' ? { model: modelSelection.model, modelStrict: true } : {}),
         routingMode: routingModeForSelection(modelSelection),
         participant: { ref: agent.data.resourceId || agent.id, name: agent.data.title, instructions: typeof agent.data.instructions === 'string' ? agent.data.instructions : agent.data.subtitle },
@@ -91,6 +88,6 @@ export function useCanvasAgentTesting({ brainRuntimeRef, canEdit, canvasNotices,
       setNodes((current) => current.map((node) => node.id === agentId ? { ...node, data: { ...node.data, testStatus: t('noticeAgentTestStatusError', { reason: message }) } } : node));
       setNotice(message);
     }
-  }, [brainRuntimeRef, canvasNotices, describeTurnError, disableBrainModel, edges, modelSelection, nodes, persistence, recordBrainCompletion, setEdges, setNodes, setNotice, t]);
+  }, [canvasNotices, describeTurnError, edges, modelSelection, nodes, persistence, setEdges, setNodes, setNotice, t]);
   return { addAgentKnowledge, runAgentTest };
 }

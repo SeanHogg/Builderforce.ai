@@ -114,6 +114,20 @@ describe('previewSignals', () => {
     })]);
   });
 
+  it('regression: a "Failed to load" console error for an origin the CSP just blocked is not recorded a second time', async () => {
+    const { attachPreviewSignals, setPreviewWorkspace, stores } = await load();
+    const fake = fakeRuntime();
+    attachPreviewSignals(fake.runtime);
+    setPreviewWorkspace(WS);
+    fake.emitCsp({ directive: 'script-src-elem', blockedOrigin: 'https://cdn.example', disposition: 'enforce' });
+    fake.emitConsole({ level: 'error', text: 'Failed to load script https://cdn.example/lib.js', href: BASE });
+    fake.emitConsole({ level: 'error', text: 'Failed to load stylesheet https://other.example/a.css', href: BASE });
+    expect(stores.console.readConsoleEntries(WS).map((entry) => entry.text)).toEqual([
+      'Blocked by Content-Security-Policy (script-src-elem): https://cdn.example',
+      'Failed to load stylesheet https://other.example/a.css',
+    ]);
+  });
+
   it('regression: a report-only CSP violation is a console warning and not a problem', async () => {
     const { attachPreviewSignals, setPreviewWorkspace, stores } = await load();
     const fake = fakeRuntime();

@@ -84,6 +84,7 @@
   "config.webUrl.desc": "BuilderForce 网页应用的基础 URL（看板等内嵌页面所在处）。留空则从 `builderforce.baseUrl` 推导（api.* → 根域名）。",
   "config.knowledgeDevOrigins.desc": "除 localhost 外，知识视图的 API 沙盒可向其发送请求的其他来源（例如 `https://staging.example.com`）。默认为空。",
   "config.knowledgeJudgeBudgetFiles.desc": "地图完成后，一次审查使用模型评判的文件数量。超出预算的文件保留到下一次审查。0 表示只生成地图，不做评判。默认 500。",
+  "config.diagnosticsSnapshotOnHeapRefusal.desc": "当堆内存闸门在一次会话中首次因内存不足而拒绝重型工作时，写入一份堆快照（并在知识日志中记录一行），以便诊断原因。若机器的可用内存不足以安全写入，则会跳过。默认开启。",
   "config.knowledgeHostHeapBudgetMB.desc": "扩展主机在重型知识工作（审查、后台索引器、代码分析、加载知识包）被暂缓或因内存不足而被拒绝之前，可使用的最大堆内存（MB）。主机在约 2300 MB 时会崩溃，请将此值保持在其以下。内存较小的机器上请调低。默认 1600。",
   "config.knowledgeAutoIndex.desc": "从启动起在后台为每个工作区文件夹建立索引，不调用任何模型：先是文件列表，然后是已打开和可见的文件，再是其余文件及其发现。默认关闭：此时只有在文件夹的可视化工具打开且你按下“运行”后才会为其建立索引，关闭可视化工具后索引即停止。内置分析器从不自行运行，仅在你请求时运行（运行可视化工具或运行审查）。输入时会暂停索引。",
   "config.runDeltaPredictNaturalness.desc": "在智能体运行之后，估计哪些新行对本仓库而言不寻常，依据是仓库自身未改动的代码。在本次运行的差异卡片上显示为“≈ N 行不寻常代码（预测）”：只是值得查看的地方，绝不是结论。在差异计算之后运行，仅在本设备上。默认开启。",
@@ -185,6 +186,5 @@
   "config.maxRunBudgetUsd.desc": "每次运行的花费上限，单位为美元（0 = 关闭）。达到 80% 时会提醒运行，达到上限时运行停止并总结已完成的工作；不会回滚任何内容。按内置价格表计价；本机上的模型不产生费用。",
   "config.agent.outlineFirstReads.desc": "大纲优先读取。启用后，首次读取大文件会返回其大纲加前 40 行，而不是对整个文件分页 —— 用 `offset`/`limit` 读取特定片段。默认启用。",
   "config.images.maxEdge.desc": "附加图片发送给模型前缩放到的最长边（像素）（视觉模型本身也会缩小更大的图片）。较小的 PNG、WebP 和 JPEG 图片以及所有 GIF 按原样发送。",
-  "config.images.jpegQuality.desc": "附加图片需要重新编码时（JPEG，若有透明度则为 WebP）首先尝试的质量（0.3–1）；只有在仍然太大而无法内联发送时才会使用更低的级别。",
-  "config.diagnosticsSnapshotOnHeapRefusal.desc": "当堆内存闸门在一次会话中首次因内存不足而拒绝重型工作时，写入一份堆快照（并在知识日志中记录一行），以便诊断原因。若机器的可用内存不足以安全写入，则会跳过。默认开启。"
+  "config.images.jpegQuality.desc": "附加图片需要重新编码时（JPEG，若有透明度则为 WebP）首先尝试的质量（0.3–1）；只有在仍然太大而无法内联发送时才会使用更低的级别。"
 }

@@ -35,6 +35,7 @@ function ReqTok({ requests, tokens }: { requests: number; tokens: number }) {
 function AttributionCard<Row extends AttributionRow>({ title, subtitle, rows, rowKey, rowLabel, mono = false, fmtUsd }: {
   title: React.ReactNode;
   subtitle: React.ReactNode;
+  // `subtitle` is null until the breakdown has loaded; no card renders before then.
   rows: Row[];
   rowKey: (row: Row) => string | number;
   rowLabel: (row: Row) => string;
@@ -79,6 +80,8 @@ export function LlmUsageContent() {
   const [errorHealth, setErrorHealth] = useState<string | null>(null);
   const [poolTab, setPoolTab] = useState<'free' | 'pro'>('free');
   const [bySource, setBySource] = useState<DashboardUsage | null>(null);
+  // Every attribution card rolls up to the same account total and formats cost the same way.
+  const attribution = { fmtUsd, subtitle: bySource ? t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) }) : null };
 
   useEffect(() => {
     llmApi
@@ -205,14 +208,13 @@ export function LlmUsageContent() {
       {usage && (
         <>
           {/* Totals */}
-          <div style={usageCardStyle}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 14 }}>{t('usageSummary')}</div>
+          <UsageCard title={t('usageSummary')}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 16 }}>
               <UsageStat label={t('totalRequests')} value={fmt.compact(usage.totalRequests)} color="var(--coral-bright)" />
               <UsageStat label={t('promptTokens')} value={fmt.compact(usage.promptTokens)} color="var(--cyan-bright)" />
               <UsageStat label={t('completionTokens')} value={fmt.compact(usage.completionTokens)} color="var(--text-secondary)" />
             </div>
-          </div>
+          </UsageCard>
 
           {/* By source — CLOUD vs ON-PREM vs WEB, with estimated cost (7-day) */}
           {bySource && bySource.byKind.length > 0 && (
@@ -239,22 +241,10 @@ export function LlmUsageContent() {
           {/* By project / user / team / repo — spend attributed to each, rolling up to the account total above. */}
           {bySource && (
             <>
-              <AttributionCard
-                title={t('byProject')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
-                rows={bySource.perProject} rowKey={(p) => p.projectId ?? 'none'} rowLabel={(p) => p.projectName} fmtUsd={fmtUsd}
-              />
-              <AttributionCard
-                title={t('byUser')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
-                rows={bySource.perUser} rowKey={(u) => u.userId ?? 'none'} rowLabel={(u) => u.userName} fmtUsd={fmtUsd}
-              />
-              <AttributionCard
-                title={t('byTeam')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
-                rows={bySource.perTeam} rowKey={(tm) => tm.teamId} rowLabel={(tm) => tm.teamName} fmtUsd={fmtUsd}
-              />
-              <AttributionCard
-                title={t('byRepo')} subtitle={t('rollsUpTo', { total: fmtUsd(bySource.totals.estimatedCostUsd) })}
-                rows={bySource.perRepo} rowKey={(r) => r.repoId} rowLabel={(r) => r.repoLabel} mono fmtUsd={fmtUsd}
-              />
+              <AttributionCard title={t('byProject')} rows={bySource.perProject} rowKey={(p) => p.projectId ?? 'none'} rowLabel={(p) => p.projectName} {...attribution} />
+              <AttributionCard title={t('byUser')} rows={bySource.perUser} rowKey={(u) => u.userId ?? 'none'} rowLabel={(u) => u.userName} {...attribution} />
+              <AttributionCard title={t('byTeam')} rows={bySource.perTeam} rowKey={(tm) => tm.teamId} rowLabel={(tm) => tm.teamName} {...attribution} />
+              <AttributionCard title={t('byRepo')} rows={bySource.perRepo} rowKey={(r) => r.repoId} rowLabel={(r) => r.repoLabel} mono {...attribution} />
             </>
           )}
 

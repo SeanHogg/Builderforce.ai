@@ -112,6 +112,23 @@ const meterTitleStyle: React.CSSProperties = {
  */
 export type MeterCardInput = Omit<MeterSnapshot, 'key' | 'unit'> & { key: string; unit: string };
 
+/**
+ * A labelled link to where a meter is configured or reported, or — for a meter this build has no
+ * destination for — the same content in a plain element, so the card never renders a dead link.
+ */
+function MeterLink({ href, label, className, style, fallback, children }: {
+  href: string | undefined;
+  label: string;
+  className: string;
+  style: React.CSSProperties;
+  fallback: 'span' | 'div';
+  children: React.ReactNode;
+}) {
+  if (href) return <Link href={href} className={className} aria-label={label} title={label} style={style}>{children}</Link>;
+  const Plain = fallback;
+  return <Plain style={fallback === 'span' ? meterTitleStyle : style}>{children}</Plain>;
+}
+
 export function ConsumptionMeterCard({
   meter, isFree, title, usageOnly = false, periodLabel,
 }: {
@@ -182,20 +199,16 @@ export function ConsumptionMeterCard({
         {/* The title routes to the configuration / key entry point for this
             resource — as plain text for a meter this build doesn't know, since
             there is no entry point to route to. */}
-        {presentation ? (
-          <Link
-            href={presentation.configHref}
-            className="usage-meter-title-link"
-            aria-label={t('configure', { meter: meterName })}
-            title={t('configure', { meter: meterName })}
-            style={{ ...meterTitleStyle, textDecoration: 'none' }}
-          >
-            <span aria-hidden style={{ fontSize: '1rem' }}>{presentation.icon}</span>
-            {meterName}
-          </Link>
-        ) : (
-          <span style={meterTitleStyle}>{meterName}</span>
-        )}
+        <MeterLink
+          href={presentation?.configHref}
+          label={t('configure', { meter: meterName })}
+          className="usage-meter-title-link"
+          style={{ ...meterTitleStyle, textDecoration: 'none' }}
+          fallback="span"
+        >
+          {presentation && <span aria-hidden style={{ fontSize: '1rem' }}>{presentation.icon}</span>}
+          {meterName}
+        </MeterLink>
         <span style={{ fontSize: 12, color: 'var(--text-secondary, var(--muted))', textAlign: 'right' }}>
           {allowanceLabel}
         </span>
@@ -231,22 +244,16 @@ export function ConsumptionMeterCard({
       </div>
 
       {meter.trend && meter.trend.length > 1 && meter.trend.some((v) => v > 0) && (
-        presentation ? (
-          <Link
-            href={presentation.insightHref}
-            className="usage-meter-chart-link"
-            aria-label={t('openReport', { meter: meterName })}
-            title={t('openReport', { meter: meterName })}
-            style={{ display: 'block', marginTop: 8, cursor: 'pointer' }}
-          >
-            <Sparkline values={meter.trend} width={220} height={26} color={barColor(percentUsed)} ariaLabel={t('trendAria')} />
-          </Link>
-        ) : (
-          // The trend is still true without a report to open it in.
-          <div style={{ display: 'block', marginTop: 8 }}>
-            <Sparkline values={meter.trend} width={220} height={26} color={barColor(percentUsed)} ariaLabel={t('trendAria')} />
-          </div>
-        )
+        // The trend is still true without a report to open it in, so it degrades to a plain block.
+        <MeterLink
+          href={presentation?.insightHref}
+          label={t('openReport', { meter: meterName })}
+          className="usage-meter-chart-link"
+          style={{ display: 'block', marginTop: 8, cursor: presentation ? 'pointer' : undefined }}
+          fallback="div"
+        >
+          <Sparkline values={meter.trend} width={220} height={26} color={barColor(percentUsed)} ariaLabel={t('trendAria')} />
+        </MeterLink>
       )}
     </div>
   );

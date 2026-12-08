@@ -287,8 +287,8 @@ interface ChatCompletionResponse {
         requestId?: string;
         /**
          * Daily token budget snapshot at request time. Use `remaining` to
-         * pre-emptively throttle before the gateway returns 429
-         * `plan_token_limit_exceeded`. Same numbers are exposed via the
+         * pre-emptively throttle before the gateway returns 402
+         * `daily_token_limit_reached`. Same numbers are exposed via the
          * `x-builderforce-daily-tokens-{used,limit,remaining}` response headers.
          */
         dailyTokens?: {
@@ -527,8 +527,8 @@ declare class BuilderforceApiError extends Error {
      *
      * Unset only for pre-dispatch errors where no vendor was ever selected:
      * `401`/`403` auth failures, `400` validation failures, `409` idempotent
-     * replay, and tenant-cap 429s (`plan_token_limit_exceeded`,
-     * `claw_token_limit_exceeded`) — those caps are per-tenant, not per-model.
+     * replay, and tenant plan-limit 402s (`daily_token_limit_reached`,
+     * `ai_credits_exhausted`) — those caps are per-tenant, not per-model.
      *
      * Sourced from the gateway's catalog lookup so consumers never have to
      * parse the model id to recover vendor identity.
@@ -621,7 +621,7 @@ declare class EmbeddingsApi {
  *
  * Image generations are billed against the tenant's daily token budget at a
  * flat per-image rate (currently ~1000 tokens/image — deliberately conservative).
- * Hitting the cap returns the same `429 plan_token_limit_exceeded` envelope
+ * Hitting the cap returns the same `402 daily_token_limit_reached` envelope
  * as chat — caller code that already handles that path needs no changes.
  */
 declare class ImagesApi {
@@ -706,8 +706,8 @@ declare class BuilderforceClient {
  *
  *   rate_limit          — the gateway's whole cascade was rate-limited (429
  *                         `cascade_exhausted`). Retry later (`retryAfter`).
- *   token_cap           — a per-TENANT cap was hit (plan/monthly/host/claw token
- *                         or image-credit limit). TERMINAL for this billing
+ *   token_cap           — a per-TENANT plan limit or wallet refusal (HTTP 402: credits,
+ *                         minutes, storage, daily token guard, spend cap). TERMINAL for this billing
  *                         window — a different model won't help.
  *   schema_too_complex  — every candidate rejected the `response_format.json_schema`
  *                         as too complex for its constrained-decoding engine.
@@ -743,7 +743,7 @@ interface ErrorClassification {
     retryAfter?: number;
     /** HTTP status, when the error reached the gateway. */
     status?: number;
-    /** Gateway error code slug, when present (`schema_too_complex`, `plan_token_limit_exceeded`, …). */
+    /** Gateway error code slug, when present (`schema_too_complex`, `daily_token_limit_reached`, …). */
     code?: string;
     /** Human-readable message (the gateway's, or the thrown error's). */
     message: string;

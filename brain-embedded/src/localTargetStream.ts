@@ -41,7 +41,7 @@ export type StreamFn = (opts: Omit<StreamChatOptions, 'transport'>, handlers?: S
  */
 export type LocalAttemptFit = (
   messages: ChatCompletionMessage[],
-  target: { ref: string; contextTokens?: number; tools?: readonly unknown[]; maxTokens?: number; conversation?: number },
+  target: { ref: string; contextTokens?: number; tools?: readonly unknown[]; maxTokens?: number; conversation?: number | string },
 ) => Promise<ChatCompletionMessage[]>;
 
 /** A local model resolved to where it runs. */

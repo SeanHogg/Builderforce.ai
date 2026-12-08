@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import type { SQL } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 
 const mocks = vi.hoisted(() => ({ bumpSiteVersion: vi.fn(async () => {}) }));
 vi.mock('./replayCacheKeys', async (importOriginal) => ({
@@ -13,7 +13,7 @@ vi.mock('./replayCacheKeys', async (importOriginal) => ({
   bumpSiteVersion: mocks.bumpSiteVersion,
 }));
 
-import { bigrams, isRegressed, jaccardDistance, pickRepresentatives, wilson } from '../../domain/replay/issueClusters';
+import { bigrams, isRegressed, jaccardDistance, MAX_CANDIDATES, pickRepresentatives, wilson } from '../../domain/replay/issueClusters';
 import { rollupSite, runReplayRollup } from './replayRollup';
 
 const SITE = '11111111-2222-4333-8444-555555555555';
@@ -70,12 +70,14 @@ function fakeStore(answers: unknown[][]) {
   let i = 0;
   const db = {
     select: () => {
-      const rows = answers[i++] ?? [];
+      // A select consumes its answer only when awaited; a `.as()` subquery never is.
+      const take = () => answers[i++] ?? [];
       const chain: Record<string, unknown> = {};
       for (const m of ['from', 'innerJoin', 'groupBy', 'orderBy']) chain[m] = () => chain;
       chain.where = (w: SQL) => { wheres.push(w); return chain; };
-      chain.limit = async () => rows;
-      chain.then = (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) => Promise.resolve(rows).then(res, rej);
+      chain.limit = async () => take();
+      chain.as = () => new Proxy({}, { get: (_t, key) => (typeof key === 'symbol' ? undefined : sql.raw(String(key))) });
+      chain.then = (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) => Promise.resolve(take()).then(res, rej);
       return chain;
     },
     delete: () => ({ where: async (w: SQL) => { deletes.push(w); } }),
@@ -88,7 +90,7 @@ function fakeStore(answers: unknown[][]) {
 describe('rollupSite', () => {
   const issue = { id: ISSUE, fingerprint: 'fp1', route: '/checkout', status: 'ongoing' };
   const release = { releaseKey: 'r9', firstSeenAt: new Date('2026-10-05T00:00:00Z') };
-  const candidates = [{ recordingId: rid(1), steps: ['page:/', 'page:/checkout'] }];
+  const candidates = [{ recordingId: rid(1), steps: ['page:/', 'page:/checkout'], fingerprint: 'fp1' }];
   const issueDaily = [{ issueId: ISSUE, day: '2026-09-20', sessions: '10' }, { issueId: ISSUE, day: '2026-10-08', sessions: '90' }];
   const routeDaily = [{ route: '/checkout', day: '2026-09-20', sessions: '1000' }, { route: '/checkout', day: '2026-10-08', sessions: '1000' }];
 
@@ -101,8 +103,32 @@ describe('rollupSite', () => {
     expect(store.updates[0]).toMatchObject({ status: 'regressed' });
     // The candidate read is the issue's fingerprint, inside the full scope.
     const candidateWhere = dialect.sqlToQuery(store.wheres[1]!);
-    expect(candidateWhere.sql).toContain('"replay_recordings"."issue_fps" @>');
-    expect(candidateWhere.params).toEqual(expect.arrayContaining([7, SITE, '{"fp1"}']));
+    expect(candidateWhere.sql).toContain('"replay_recordings"."issue_fps" &&');
+    expect(candidateWhere.params).toEqual(expect.arrayContaining([7, SITE]));
+  });
+
+  it('regression: N issues cost ONE candidates select, each issue gets only its own fingerprint, capped at 200', async () => {
+    const issueB = { id: 'dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee', fingerprint: 'fp2', route: '/cart', status: 'ignored' };
+    const rows = [
+      { recordingId: rid(1), steps: ['page:/a'], fingerprint: 'fp1' },
+      { recordingId: rid(2), steps: ['page:/b'], fingerprint: 'fp2' },
+    ];
+    const store = fakeStore([[issue, issueB], rows, [release], issueDaily, routeDaily]);
+    const out = await rollupSite(store.db, SCOPE, NOW);
+    // 1 issues select + 1 candidates select + 3 regression reads — not one candidates select per issue.
+    expect(store.selects()).toBe(5);
+    expect(out.representatives).toBe(2);
+    expect(store.deletes).toHaveLength(1);
+    expect(dialect.sqlToQuery(store.deletes[0]!).params).toEqual([ISSUE, issueB.id]);
+    expect(store.inserts).toHaveLength(1);
+    expect(store.inserts[0]).toEqual([
+      expect.objectContaining({ issueId: ISSUE, recordingId: rid(1) }),
+      expect.objectContaining({ issueId: issueB.id, recordingId: rid(2) }),
+    ]);
+    // The cap is applied in SQL: rank <= MAX_CANDIDATES (200) over a per-fingerprint window.
+    const capWhere = dialect.sqlToQuery(store.wheres[3]!);
+    expect(capWhere.params).toEqual([MAX_CANDIDATES]);
+    expect(MAX_CANDIDATES).toBe(200);
   });
 
   it('never re-flags a status a person set', async () => {
@@ -120,7 +146,7 @@ describe('runReplayRollup', () => {
     const kvStore = new Map<string, string>();
     const kv = { get: async (k: string) => kvStore.get(k) ?? null, put: async (k: string, v: string) => { kvStore.set(k, v); } };
     const issue = { id: ISSUE, fingerprint: 'fp1', route: '/checkout', status: 'ignored' };
-    const first = fakeStore([[{ siteId: SITE, tenantId: 7 }], [issue], [{ recordingId: rid(1), steps: ['page:/'] }]]);
+    const first = fakeStore([[{ siteId: SITE, tenantId: 7 }], [issue], [{ recordingId: rid(1), steps: ['page:/'], fingerprint: 'fp1' }]]);
     const out = await runReplayRollup({ AUTH_CACHE_KV: kv } as never, first.db, NOW);
     expect(out).toEqual({ sites: 1, issues: 1, representatives: 1, regressed: 0 });
     expect(mocks.bumpSiteVersion).toHaveBeenCalledTimes(1);

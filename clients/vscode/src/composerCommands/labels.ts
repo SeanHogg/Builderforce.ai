@@ -47,6 +47,10 @@ export interface ComposerCommandText extends ComposerCommandLabels, LocLabels {
   kitOverwrite: string;
   kitDeclined(folder: string): string;
   kitWritten(kit: string, fileCount: number, folder: string): string;
+  /** Every file of the kit is already in the folder, byte for byte: nothing was written. */
+  kitAlreadyInstalled(kit: string, folder: string): string;
+  /** The label of the action that runs the same `/starter-kit` line again to finish a partial write. */
+  kitRetry: string;
   /** The folder holds a legacy root manifest `file`: the kit's `canonical` supersedes it (delete it, or cancel and move it). */
   kitSupersedesLegacy(file: string, canonical: string): string;
   services(names: readonly string[]): string;
@@ -201,6 +205,8 @@ export function composerCommandText(): ComposerCommandText {
     kitOverwrite: t("Overwrite and write"),
     kitDeclined: (folder) => t("The starter kit was not written: writing into {0} was not approved.", folder),
     kitWritten: (kit, fileCount, folder) => t("Wrote the {0} starter kit: {1} files into {2}.", kit, fileCount, folder),
+    kitAlreadyInstalled: (kit, folder) => t("The {0} starter kit is already installed in {1}: every file is identical, so nothing was written.", kit, folder),
+    kitRetry: t("Run again to finish"),
     kitSupersedesLegacy: (file, canonical) =>
       t("{0} at the folder root will no longer be read: the starter kit's {1} supersedes it. Delete it once the kit is written, or cancel and run /manifest move to keep it as the manifest.", file, canonical),
     services: (names) => t("Services: {0}", names.length > 0 ? names.join(", ") : t("none")),

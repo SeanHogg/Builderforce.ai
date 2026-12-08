@@ -23,6 +23,7 @@ import { subagentControlToolDefs } from "../subagent/subagentControlTools";
 import type { ChildControls } from "../child/childRunSpawner";
 import { withChildCommandGuard } from "../subagent/subagentCommandGuard";
 import { ticketBranchReviewToolDef } from "../tickets/ticketBranchTool";
+import { addAgentTeamToolDef } from "../tools/addAgentTeamTool";
 import { desktopBackedTools } from "../context/desktopContext";
 import { withLocalResearch } from "../localResearch/researchPort";
 import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
@@ -67,7 +68,7 @@ export async function brainToolCatalog(
   // while a model on this machine can answer it.
   const localTools = root
     ? await withLocalResearch(await desktopBackedTools(
-        [...TOOL_DEFS, ...(projectId != null ? [ticketBranchReviewToolDef(secrets, projectId)] : [])],
+        [...TOOL_DEFS, addAgentTeamToolDef(), ...(projectId != null ? [ticketBranchReviewToolDef(secrets, projectId)] : [])],
         { localRepoMap: true, localSemanticSearch: true },
       ))
     : [];

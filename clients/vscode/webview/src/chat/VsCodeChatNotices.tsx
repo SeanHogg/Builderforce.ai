@@ -94,6 +94,7 @@ export function VsCodeChatNotices({ conv, chatsError, onDismissChatsError, bundl
           // The line names the pick; WHY (the host's clamped detail) follows in brackets.
           fallback: t('app.modelFallback', 'Your pick {model} failed; answered with Auto.') + (fallbackEvent?.reason ? ` (${fallbackEvent.reason})` : ''),
           remapped: t('app.modelRemapped', 'Your pick {model} is not available here; used {to} instead.'),
+          failedOver: t('app.modelFailedOver', 'Your pick {model} failed; answered with {to}.'),
           dismiss: errorLabels.dismiss,
         }}
       />

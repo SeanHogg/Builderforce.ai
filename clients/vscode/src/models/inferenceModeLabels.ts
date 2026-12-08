@@ -76,6 +76,17 @@ export function inferenceModeLabels(): Record<string, string> {
     // The webview's Hybrid fallback notice — the participant's catalog string, its `{0}`
     // handed back as brain-ui's `{model}` token so one translation serves both surfaces.
     "app.modelFallback": t("Your pick {0} failed; answered with Auto.", "{model}"),
+    // The notice when the person's own failover list answered (`FAILED_OVER`, PRD 51 D3).
+    "app.modelFailedOver": t("Your pick {0} failed; answered with {1}.", "{model}", "{to}"),
+    // The `/` menu's failover control (brain-ui `FailoverControl`).
+    "app.failoverAutoSelect": t("Auto-select another model on failover"),
+    "app.failoverAutoSelectHint": t("If the model you picked fails, try another one of yours instead of stopping."),
+    "app.failoverListHeading": t("Failover models, in order"),
+    "app.failoverListEmpty": t("No failover models yet - the turn stops if your pick fails."),
+    "app.failoverAddModel": t("Add a failover model"),
+    "app.failoverMoveUp": t("Move up"),
+    "app.failoverMoveDown": t("Move down"),
+    "app.failoverRemove": t("Remove"),
     // A built-in-model pin remapped to the one this editor's browser engine ships (`PIN_REMAPPED`, not a failure).
     "app.modelRemapped": t("Your pick {0} is not available here; used {1} instead.", "{model}", "{to}"),
   };

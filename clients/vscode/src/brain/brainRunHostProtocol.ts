@@ -106,7 +106,7 @@ export type RunHostMessage =
   | { type: "run.interrupted"; runs: InterruptedRunView[] }
   /** Hybrid's pick (`from`) failed and the turn was answered with Auto — the panel shows
    *  the one-line notice for this chat. `reason` is WHY (clamped), shown after the line. */
-  | { type: "run.modelFallback"; chatId: number; from: string; reason?: string }
+  | { type: "run.modelFallback"; chatId: number; from: string; reason?: string; to?: string; code?: "PIN_REMAPPED" | "FAILED_OVER" }
   /**
    * A run's delta card (PRD 41 §C11.1, §C14; the contract's `RunDeltaCardPayload`). `pending` is posted as soon as the
    * delta starts computing, one per run; each computed delta for one repository replaces it once stored

@@ -8,7 +8,7 @@ import type { ChatInputProps } from './types';
 
 export type ComposerOptionProps = Pick<ChatInputProps,
   | 'effort' | 'onEffortChange' | 'effortMinAnswerTokens' | 'thinking' | 'onThinkingChange'
-  | 'modelSelection' | 'modelOptions' | 'onModelSelectionChange' | 'effectiveModel' | 'modelIdentity' | 'composerId'
+  | 'modelSelection' | 'modelOptions' | 'onModelSelectionChange' | 'effectiveModel' | 'modelIdentity' | 'composerId' | 'failover'
   | 'chatMode' | 'onChatModeChange' | 'memoryEnabled' | 'onMemoryChange' | 'memoryUnavailableReason'
   | 'canConsolidate' | 'consolidating' | 'forking' | 'onConsolidate' | 'onFork'
   | 'autoMode' | 'onAutoModeChange'
@@ -22,7 +22,7 @@ export type ComposerOptionProps = Pick<ChatInputProps,
 export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
   const {
     effort, onEffortChange, effortMinAnswerTokens, thinking, onThinkingChange,
-    modelSelection, modelOptions, onModelSelectionChange, effectiveModel, modelIdentity, composerId,
+    modelSelection, modelOptions, onModelSelectionChange, effectiveModel, modelIdentity, composerId, failover,
     chatMode, onChatModeChange, memoryEnabled, onMemoryChange, memoryUnavailableReason,
     canConsolidate = false, consolidating = false, forking = false, onConsolidate, onFork,
     autoMode, onAutoModeChange,
@@ -56,6 +56,7 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
             // The web reads its catalogue through `useChatModelOptions`, whose identity is
             // the account's own verdict — never a pending placeholder.
             identityPending: false,
+            ...(failover ? { failover } : {}),
           }),
         }
       : {}),
@@ -69,7 +70,7 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
     ...(onConsolidate && onFork ? { session: { canConsolidate, consolidating, forking, onConsolidate, onFork } } : {}),
   }), [
     effort, onEffortChange, effortMinAnswerTokens, thinking, onThinkingChange,
-    modelSelection, modelOptions, onModelSelectionChange, effectiveModel, modelIdentity,
+    modelSelection, modelOptions, onModelSelectionChange, effectiveModel, modelIdentity, failover,
     chatMode, onChatModeChange, memoryEnabled, onMemoryChange, memoryUnavailableReason,
     canConsolidate, consolidating, forking, onConsolidate, onFork, autoMode, onAutoModeChange,
     offersModel, inference, openMenu,

@@ -329,7 +329,12 @@ const launcherAgentsPlugin = harness || integration ? null : {
   nodePaths: peerNodePaths,
   plugins: [agentToolsTsResolve, pinnedMemoryResolve],
   sourcemap: !production,
-  minify: production,
+  // Always minified, not only in a production build: the page downloads this module on every `/launch`, so it is held to a
+  // size budget (`launcherAgents/pluginBundleBudget.test.ts`, target 600 KB) in the build a person runs too. A dev build
+  // keeps its sourcemap, which is what debugging reads.
+  minify: true,
+  treeShaking: true,
+  legalComments: "none",
   logLevel: "warning",
 };
 

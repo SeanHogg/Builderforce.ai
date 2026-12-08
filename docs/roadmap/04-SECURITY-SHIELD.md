@@ -74,7 +74,7 @@ blocker: null
 id: SEC-03
 program: security-shield
 priority: P0
-status: in-progress
+status: blocked
 arc: run
 source: PRD-31-W10
 dependencies:
@@ -87,8 +87,11 @@ acceptance:
 evidence:
   - 2026-11-30 signed egress policy, worker policy route, browser preview origin and egress allowlist suites passed 117 tests in 4 files.
   - Container preview ingress, preview origin key, preview dev server and sandbox egress handler suites passed 83 tests in 6 files, including the Cloudflare container library contract with a local double.
+  - December 8 local rerun passed all 21 tests in previewIngress.test.ts, workerEgressPolicy.test.ts and previewOriginKey.test.ts. The deployed API health endpoint reported b8d255990b11. The protected preview and egress checks on ticket 7056 still require deployed evidence.
   - Production enforcement awaits the deployed isolation probe and `SANDBOX_EGRESS_ENFORCE` rollout (AE-G035), and container ingress remains gated by `PREVIEW_INGRESS_ENABLED` (HOST-G007). External API declarations and runtime/API relay compatibility remain open in HOST-G003 and HOST-G034.
-blocker: null
+  - December 8 authenticated browser sign-in reached the scoped project check. GET /api/projects/11 returned HTTP 428 TERMS_ACCEPTANCE_REQUIRED before any protected preview or egress request.
+  - After terms acceptance the scoped project request returned HTTP 200. The project had no available preview and ticket 7056 had no executions. Its standard Run now action accepted the existing QA fixture (execution 32752). The execution trace identified the durable executor with sandbox set to none. The execution preview endpoint returned HTTP 200 with available=false.
+blocker: The project 11 fixture needs a live preview and recorded deployed ingress and egress results.
 ```
 
 ### SEC-04 — Manifest-declared external APIs

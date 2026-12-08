@@ -7,9 +7,8 @@
  * in the other. The server tier now comes from one shared builder
  * (`projectMemoryHooks`) and this composes the on-device tier in front of it.
  *
- * The creation canvas is deliberately NOT a caller: its runner takes commands, not
- * questions, and replaying a stored answer for "add a node" would return prose where
- * an artifact was asked for. It keeps recall + contribution only.
+ * The creation canvas is a caller too (PRD 51 D5), through `gatedBrainMemoryHooks`: the same
+ * recall, memory-first answer and answer-cache write, behind the same memory switch.
  *
  * The tiers, nearest first:
  *   1. **On-device** — an SSM-embedded answer memory in this browser. No server in the
@@ -52,4 +51,17 @@ export function projectBrainMemoryHooks(
     onDeviceMemoryHooks(() => getOnDeviceAnswerMemory(projectId)),
     projectMemoryHooks(projectId, apiRequest, chatId),
   );
+}
+
+/**
+ * The hooks a run actually passes: `projectBrainMemoryHooks` behind the conversation's memory switch (recall AND the answer-cache
+ * write that is this surface's learn). Off, or no project, ⇒ undefined: no recall, no learn. The ONE gate the web chat and the
+ * canvas share, so neither re-states "memory off means no hooks".
+ */
+export function gatedBrainMemoryHooks(input: {
+  projectId: number | null | undefined;
+  chatId?: number | null;
+  memoryEnabled: boolean;
+}): EvermindRunHooks | undefined {
+  return input.memoryEnabled ? projectBrainMemoryHooks(input.projectId, input.chatId) : undefined;
 }

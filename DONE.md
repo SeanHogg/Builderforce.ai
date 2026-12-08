@@ -1,3 +1,31 @@
+## ✅ RESOLVED 2026-12-08: zero-cost platform, code-health pass and Phase 6 push 1
+
+[zero-cost-platform.md](docs/specs/zero-cost-platform.md). Nothing in this pass was compiled or tested; it waits for the user-triggered review.
+
+- **Phase 6 push 1 (HOST-G043, narrowed).**
+  - `1400_zero_cost_contract_prepare.sql` backfills `scopes_json` and sets `agent_hosts.connected` NOT NULL.
+  - Code reads only the new columns: `isAgentHostOnline`, `agentHostOnline`, `storedScopes` and `scopesOfKeyRow`. `withLiveOnline` is deleted.
+  - The drops are held for push 2.
+- **God files 54 → 27 (goal ≤ 45).**
+  - Split: `builtinMcpService` (4,614 → 359, into 29 domain tool files plus `toolFactories`), `adminRoutes` (2,575 → 60, 14 sub-routers over 17 `application/admin` ports), `frontend/lib/adminApi` (1,544 → 144) and `ProjectEvermindCoordinatorDO` (1,378 → 306).
+  - Also split: `projectEvermind`, `vendors/types`, `vendors/anthropic`, `vendors/registry`, `careerToolCatalog`, `StripeProvider`, `PaymentProvider`, `PayoutAccountService`, `AnalysisRunnerDO`, `UsagePanel`, `SecurityPanel`, and eight runtime and scheduled files.
+- **Signals: 76 of 76 at target.** Every G signal is at target. The P signals use `common.plan.*` / `common.upgrade`, the `format.ts` money primitives, `usePlanName` and `usePublicPricing`.
+  - O1, O10, O12, O18 and O19 are at 0.
+  - O6 is at 0 through `operations/keysetPages.ts`.
+  - O7 is at 0 through batched `sequenceRunner`, `demoSeedService`, `validationDispatch` and `replayRollup`.
+  - D9 is one polling engine; the `useDomainCheckPoll` wrapper is inlined.
+  - B12 uses `priceForCycle`.
+- **Scope globs.** Every split-out file was added to its scope in `scripts/code-size.baseline.json`, so moving code does not hide lines.
+- **One SSRF classifier.** `infrastructure/net/ssrfGuard.ts` `classifyBlockedHost` now holds the union of the rules in `ssrfGuard`, `cloudWebEgress` and `WebSecurityScanner`, whose private copies are deleted.
+  - Ported in: mapped IPv6 in hex form, the full fe80::/10 range, 192.0.0.0/16 and 198.18.0.0/15, `metadata`, `.home.arpa` and `localhost.localdomain`.
+  - The regression tests cover every host each old copy blocked.
+- **Member security query.** It is one port, `listTenantMemberSecurity(db, tenantId, { includeMembership })`, used by both the admin route and the tenant `/security` route.
+- **Still open:**
+  - HOST-G043 push 2 (deploy);
+  - HOST-G046, the line goal (a user decision);
+  - HOST-G047, the remaining god files;
+  - HOST-G048, the `fc`/`fd` hostname false positive (security review).
+
 ## Engineering program entries, December 8 2026
 
 These 29 completed entries retain their IDs for dependency checks and roadmap totals. Evidence dates belong to the individual entries.

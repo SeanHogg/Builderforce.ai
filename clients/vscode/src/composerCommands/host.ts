@@ -14,6 +14,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { caTrustCheckCommand, caTrustCommand, createLocalLauncher } from "@seanhogg/builderforce-webcontainers/launcher/server";
 import { admitLaunchManifest } from "./admitLaunchManifest";
+import { launcherFetchSource } from "./launcherAgents/sourceFetch";
 import { vsixForwardAi } from "./aiRelay";
 import { watchComposerHelp } from "./helpRefresh";
 import { ensureLauncherTrust, trustCommandRunner, type CaTrustDecision, type LauncherTrustDeps } from "./launcherTrust";
@@ -181,7 +182,12 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
       text,
       launchers,
       // The page's own strings in the editor's language, worded when the launcher starts.
-      start: async (request) => createLocalLauncher({ ...await admitLaunchManifest(request, text), distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(), forwardAi: vsixForwardAi(ctx.secrets), plugins: launcherPlugins(distDir, logLine) }),
+      start: async (request) => {
+        const admitted = await admitLaunchManifest(request, text);
+        // Live sources (Hacker News) are read by this host, only from the manifest's own enabled sources' hosts.
+        const fetchSource = launcherFetchSource(admitted.manifestText);
+        return createLocalLauncher({ ...admitted, distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(), forwardAi: vsixForwardAi(ctx.secrets), ...(fetchSource ? { fetchSource } : {}), plugins: launcherPlugins(distDir, logLine) });
+      },
       trust: (ca, force) => ensureLauncherTrust(ca, launcherTrustDeps(ctx, text), force),
       openExternal: openUrlVerbatim((target) => vscode.env.openExternal(target)),
       editorBrowser,

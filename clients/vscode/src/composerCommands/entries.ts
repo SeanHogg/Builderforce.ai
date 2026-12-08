@@ -53,8 +53,8 @@ export interface ComposerCommandContext {
   externalLabel: string;
 }
 
-/** Every kit `/starter-kit` accepts: the named kits, every frontend × backend pair, then each frontend alone. */
-export function starterKitChoices(): ComposerCommandChoice[] {
+/** Every kit `/starter-kit` accepts: the agent kits first, then the named kits, every frontend × backend pair, then each frontend alone. */
+export function starterKitChoices(): Array<ComposerCommandChoice & { category?: "agents" }> {
   return listStarterKits();
 }
 
@@ -74,7 +74,8 @@ export function buildComposerCommands(context: ComposerCommandContext): Composer
   const extras = starterKitExtraChoices();
   // An environment named like a subcommand is that subcommand (`launch.ts`): never listed twice.
   const environments = (context.environments ?? []).filter((choice) => !LAUNCH_SUBCOMMANDS.has(choice.value));
-  const exampleKit = kits[0]?.value ?? "react-node";
+  // The example is an app kit: the agent kits are listed first, and a `--with` extra needs a backend.
+  const exampleKit = kits.find((kit) => kit.category !== "agents")?.value ?? "react-node";
   const exampleExtra = extras[0]?.value;
   return [
     {

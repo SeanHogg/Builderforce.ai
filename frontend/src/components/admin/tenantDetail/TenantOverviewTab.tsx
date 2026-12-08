@@ -2,7 +2,8 @@
 import { useTranslations } from 'next-intl';
 import { useFormat } from '@/i18n/useFormat';
 import type { TenantOverview } from '@/lib/adminTenantDetailApi';
-import { billingStatusKey, planKey, walletLabelKey, WALLET_DENOMINATION } from './tenantDetailLabels';
+import { usePlanName } from '@/lib/usePlanName';
+import { billingStatusKey, walletLabelKey, WALLET_DENOMINATION } from './tenantDetailLabels';
 import { useLedgerAmount } from './useLedgerAmount';
 
 const STRIPE_CUSTOMER_URL = 'https://dashboard.stripe.com/customers/';
@@ -22,6 +23,7 @@ export default function TenantOverviewTab({ overview }: { overview: TenantOvervi
   // Registry keys (`tenantDetailLabels.ts`) are relative to the drawer's namespace.
   const label = useTranslations('admin.tenantDetail');
   const fmt = useFormat();
+  const planName = usePlanName();
   const ledgerAmount = useLedgerAmount();
   const { tenant, legacyLimits, stripe, wallets, storage, owners } = overview;
   const megabytes = (bytes: number) => fmt.number(bytes / 1_000_000, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 0 });
@@ -30,7 +32,7 @@ export default function TenantOverviewTab({ overview }: { overview: TenantOvervi
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <section style={grid} aria-label={t('billingHeading')}>
-        <Fact label={t('planLabel')}>{t('planValue', { plan: label(planKey(tenant.plan)), effective: label(planKey(tenant.effectivePlan)) })}</Fact>
+        <Fact label={t('planLabel')}>{t('planValue', { plan: planName(tenant.plan), effective: planName(tenant.effectivePlan) })}</Fact>
         <Fact label={t('billingStatusLabel')}>{label(billingStatusKey(tenant.billingStatus))}</Fact>
         <Fact label={t('trialLabel')}>
           {tenant.trialEndsAt ? t(tenant.isTrialing ? 'trialActive' : 'trialEnded', { date: fmt.date(tenant.trialEndsAt) }) : t('noTrial')}

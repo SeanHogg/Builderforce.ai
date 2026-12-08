@@ -1,5 +1,5 @@
 /** One Brain turn on the board — compose the request, run it, stage its proposals. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
+import { type Dispatch, type RefObject, type SetStateAction, useCallback, useRef } from 'react';
 import { getStoredTenantToken } from '@/lib/auth';
 import { cSuiteCanvasWorkflow, executiveUseCaseFromPrompt } from '@/lib/templates/promptUseCases';
 import { trackActivity } from '@/lib/activity/tracker';
@@ -7,8 +7,11 @@ import { canvasSurface } from '@/lib/canvasHost';
 import { creationSessionsApi, type CreationSessionSummary, type CreationTimelineMessage } from '@/lib/builderforceApi';
 import { newNode } from '../canvasNodeHelpers';
 import type { CreationFlowNode } from '../CreationNode';
-import type { CanvasAiCompletion } from '@/lib/canvasAiRun';
-import { isRunning, setPendingRunTurn, startEngineRun, type BrainAction } from '@seanhogg/builderforce-brain-embedded';
+import { unverifiedCreationClaim } from '@/lib/canvasTurnOutcome';
+import type { CanvasTurnState } from '@/lib/canvasTurnState';
+import type { BrainRunSettled } from '@seanhogg/builderforce-brain-embedded';
+import type { BrainEffort } from '@/lib/brain';
+import { isRunning, setPendingRunTurn, type BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import type { ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
 import type { useTranslations } from 'next-intl';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
@@ -19,7 +22,6 @@ import type { Edge } from '@xyflow/react';
 import type { CanvasNotices } from '@/lib/canvasNotices';
 import type { ChatModelSelection } from '@/components/ChatInput';
 import type { CanvasJournal } from '@/lib/canvasActionJournal';
-import type { CanvasRunShaping } from '@/lib/canvasAiTurnBudget';
 import type { GuestLimitRefusal } from '@/lib/guestLimit';
 import { canvasTurnSnapshot } from '../brainTurn/turnSnapshot';
 import { turnAgentNodes } from '../brainTurn/turnParticipants';
@@ -30,25 +32,24 @@ import { canvasRunKey } from '../brainTurn/canvasRunKey';
 import type { CanvasModelRefusal } from '../brainTurn/modelRefusal';
 import type { InferenceModeGate } from '@seanhogg/builderforce-brain-ui';
 import { useLatestRef } from './useLatestRef';
+import { useLlmModels } from '@/lib/useLlmModels';
+import { useBrowserRunWindowSources } from '@/lib/brain/runWindowSources';
 
 export interface UseCanvasBrainTurnDeps {
   appendTimeline: (role: 'user' | 'assistant' | 'system', body: string, metadata?: CreationTimelineMessage['metadata'], clientMessageId?: string) => string;
   autoApplyRef: RefObject<boolean>;
-  brainRuntimeRef: RefObject<{ completions: CanvasAiCompletion[]; disabledModels: string[]; }>;
   canvasActions: BrainAction<unknown, unknown>[];
   canvasNotices: CanvasNotices;
   /** The in-flight turn's correlation id and start — what Stop records. The run itself
    *  (abort, trace, approvals) lives in the run store under `canvasRunKey(sessionId)`. */
   currentUserId: string | null;
   describeTurnError: (error: unknown, fallbackKey: 'noticeBrainFailed' | 'noticeAgentTestFailed' | 'noticeAgentGroupFailed') => string;
-  disableBrainModel: (model: string) => void;
   edges: Edge[];
   effectiveSelectedIds: string[];
   evermindProjectId: number | null;
   inFlightUseCaseIdRef: RefObject<string | null>;
   initialPromptSubmittedRef: RefObject<boolean>;
   journalRef: RefObject<CanvasJournal>;
-  lastTurnProvenance: () => { model?: string; tools?: string[]; };
   members: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[];
   memoryEnabled: boolean;
   /**
@@ -60,11 +61,10 @@ export interface UseCanvasBrainTurnDeps {
   modeGate: Pick<InferenceModeGate, 'request'>;
   modelSelection: ChatModelSelection;
   /** The composer's Effort and Thinking for this session. */
-  runShaping: CanvasRunShaping;
+  runShaping: { effort: BrainEffort; thinking: boolean };
   nodes: CanvasObject[];
   persistence: 'local' | 'server';
   prompt: string;
-  recordBrainCompletion: (completion: CanvasAiCompletion) => void;
   requireAccount: (action: string, title: string, description: string) => void;
   resolvedScopeMode: 'frame' | 'selection' | 'canvas' | 'connected';
   scopedNodeIds: Set<string>;
@@ -78,7 +78,6 @@ export interface UseCanvasBrainTurnDeps {
   setGuestLimit: Dispatch<SetStateAction<GuestLimitRefusal | null>>;
   /** The board's live no-model refusal (`modelRefusal.ts`) — set by a refused turn, cleared by the next. */
   setModelRefusal: Dispatch<SetStateAction<CanvasModelRefusal | null>>;
-  setModelSelection: Dispatch<SetStateAction<ChatModelSelection>>;
   setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
   setNotice: (text: string) => void;
   setPrompt: Dispatch<SetStateAction<string>>;
@@ -90,17 +89,20 @@ export interface UseCanvasBrainTurnDeps {
   timeline: CanvasTimelineMessage[];
   title: string;
   turnToolCallsRef: RefObject<Set<string>>;
-  turnUnansweredRef: RefObject<{ reason: string; detail?: string; } | null>;
 }
 
-export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, brainRuntimeRef, canvasActions, canvasNotices, currentUserId, describeTurnError, disableBrainModel, edges, effectiveSelectedIds, evermindProjectId, inFlightUseCaseIdRef, initialPromptSubmittedRef, journalRef, lastTurnProvenance, members, memoryEnabled, modeGate, modelSelection, runShaping, nodes, persistence, prompt, recordBrainCompletion, requireAccount, resolvedScopeMode, scopedNodeIds, scopedNodes, sessionId, sessionMode, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setModelSelection, setNodes, setNotice, setPrompt, setProposedChanges, setSelectedId, setSelectedIds, stage, t, timeline, title, turnToolCallsRef, turnUnansweredRef }: UseCanvasBrainTurnDeps) {
+export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions, canvasNotices, currentUserId, describeTurnError, edges, effectiveSelectedIds, evermindProjectId, inFlightUseCaseIdRef, initialPromptSubmittedRef, journalRef, members, memoryEnabled, modeGate, modelSelection, runShaping, nodes, persistence, prompt, requireAccount, resolvedScopeMode, scopedNodeIds, scopedNodes, sessionId, sessionMode, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setNodes, setNotice, setPrompt, setProposedChanges, setSelectedId, setSelectedIds, stage, t, timeline, title, turnToolCallsRef }: UseCanvasBrainTurnDeps) {
+  // The session's run cell is claimed by the first shared run of a turn; this covers the stretch before it (the canonical group turn).
+  const turnInFlightRef = useRef(false);
+  // The web chat's window-fit sources, from the same cached model surface (a failover onto a smaller model is packed for its window).
+  const windowSources = useBrowserRunWindowSources(useLlmModels().fundingSurface);
   const runTurn = useCallback((promptOverride?: string) => {
     const requestText = (promptOverride ?? prompt).trim();
     const runKey = canvasRunKey(sessionId);
     // The run store is the truth about whether a turn is in flight (`thinking` trails it
     // by a render): a second start would be refused by the store anyway, but only after
     // this turn had already written its request into the transcript.
-    if (!requestText || isRunning(runKey)) return;
+    if (!requestText || isRunning(runKey) || turnInFlightRef.current) return;
     // A tenant board with no tenant token cannot run a turn: the request would leave
     // without an Authorization header and come back 401 "Missing or malformed
     // Authorization header" — which is exactly what one signed-in user's diagnostics
@@ -129,17 +131,17 @@ export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, brainRuntimeR
     inFlightUseCaseIdRef.current = executiveUseCase?.id ?? null;
     const executiveWorkflow = executiveUseCase ? cSuiteCanvasWorkflow(executiveUseCase) : null;
     trackActivity('creation_prompt_submitted', { sessionId, metadata: { clientSurface: canvasSurface(), scope: resolvedScopeMode, objectKinds: [...new Set(scopedNodes.map((node) => node.data.kind))], ...(executiveUseCase ? { useCaseId: executiveUseCase.id } : {}) } });
-    // THE run: one cell in the shared run store (`startEngineRun`), keyed by the session —
-    // single-flight, outliving whichever placement started it, stopped by `stopRun`, and
-    // asking for approvals through the gate the surface's ToolConfirmBar answers. The
-    // body below runs synchronously up to its first await, inside the store's claim.
+    // THE turn: a sequence of shared runs (`startRun`, PRD 51) on the session's key - single-flight,
+    // outliving whichever placement started it, stopped by `stopRun`, and asking for approvals through
+    // the gate the surface's ToolConfirmBar answers.
     //
     // The optimistic bubble opens NOW — the instant the turn is accepted — and the run's
     // start (`beginRun`, which the store runs inside its claim) closes it the moment the
     // turn's own row is appended below. Every path that accepted the turn reaches here,
     // so there is nothing earlier to unwind.
     setPendingRunTurn(runKey, { text: requestText });
-    void startEngineRun(runKey, async (run) => {
+    turnInFlightRef.current = true;
+    void (async () => {
       setNotice(t('noticeBrainEvaluating'));
       // A new turn answers the last refusal's banner, whichever way it was sent.
       setModelRefusal(null);
@@ -147,10 +149,6 @@ export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, brainRuntimeR
       const promptAuthor = persistence === 'server' ? members.find((member) => member.userId === currentUserId) : null;
       const requestMessageId = appendTimeline('user', requestText, { scope: resolvedScopeMode, objectIds: [...scopedNodeIds], authoredBy: { kind: 'human', ref: currentUserId || 'local', name: promptAuthor?.displayName || 'You' } }, initialMessage?.clientMessageId);
       const promptStartedAt = performance.now();
-      // What Stop records against — named on the run cell, so it outlives this component.
-      // The abort handle is the cell's too, so a Stop pressed while the request is
-      // assembled still lands.
-      run.correlate(requestMessageId);
       if (persistence === 'server') void creationSessionsApi.recordOutcome(sessionId, { correlationId: requestMessageId, action: 'prompt.evaluate', phase: 'started', metadata: { scope: resolvedScopeMode, ...(executiveUseCase ? { useCaseId: executiveUseCase.id } : {}) } }).catch(() => undefined);
       // A composer submission is a chat interaction, so reveal its Brain object
       // immediately. Waiting for the vendor request to succeed left a blank canvas
@@ -166,7 +164,6 @@ export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, brainRuntimeR
       setSelectedId(brainId);
       setSelectedIds([brainId]);
       stage.reset();
-      turnUnansweredRef.current = null;
       turnToolCallsRef.current = new Set();
       setNodes((current) => current.map((node) => node.data.kind === 'chat' ? { ...node, data: { ...node.data, trace: [] } } : node));
       setProposedChanges([]);
@@ -197,10 +194,15 @@ export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, brainRuntimeR
         'turn', 'brain.turn',
         `scope=${resolvedScopeMode} (${scopedNodes.length}/${nodes.length} objects) · ${request.slice(0, 80)}`,
       );
-      const settle: CanvasTurnSettleContext = { appendTimeline, autoApplyRef, brainId, describeTurnError, effectiveSelectedIds, executiveUseCase, executiveWorkflow, lastTurnProvenance, nodes, persistence, promptStartedAt, request, requestMessageId, resolvedScopeMode, signal: run.signal, scopedNodeIds, sessionId, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setNodes, setNotice, setProposedChanges, stage, t, turnDone, turnUnansweredRef };
+      const settle: CanvasTurnSettleContext = { appendTimeline, autoApplyRef, brainId, describeTurnError, effectiveSelectedIds, executiveUseCase, executiveWorkflow, nodes, persistence, promptStartedAt, request, requestMessageId, resolvedScopeMode, scopedNodeIds, sessionId, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setNodes, setNotice, setProposedChanges, stage, t, turnDone };
       try {
-        const answer = await runCanvasGroupTurn({ appendTimeline, autoApplyRef, brainId, brainRuntimeRef, canvasActions, canvasNotices, connectedAgentNodes, describeTurnError, disableBrainModel, evermindProjectId, journalRef, memoryEnabled, modelSelection, runShaping, nodes, persistence, recordBrainCompletion, request, requestMessageId, resolvedScopeMode, scopedNodeIds, sessionId, sessionMode, setActiveAgentIds, setModelSelection, setNodes, run, stage, t, timeline, title, turnSnapshot, turnToolCallsRef, turnUnansweredRef });
-        settleCanvasTurnSuccess(settle, answer);
+        // The board's tail runs as the Brain run's `afterSettle` port: stage or apply what the turn proposed, check the executive contract.
+        const settleBrainRun = (settled: BrainRunSettled, state: CanvasTurnState): void => {
+          if (settled.kind === 'failed' || settled.kind === 'yielded') return;
+          const unverified = settled.aborted ? null : unverifiedCreationClaim(canvasNotices, settled.answer, state.canvasChanged, state.hasTabularData, state.mutationRequested);
+          settleCanvasTurnSuccess(settle, settled.answer, { aborted: settled.aborted, unverified });
+        };
+        await runCanvasGroupTurn({ appendTimeline, autoApplyRef, brainId, canvasActions, canvasNotices, connectedAgentNodes, describeTurnError, evermindProjectId, journalRef, memoryEnabled, modelSelection, runShaping, nodes, persistence, request, requestMessageId, resolvedScopeMode, scopedNodeIds, sessionId, sessionMode, setActiveAgentIds, setNodes, stage, t, timeline, title, turnSnapshot, turnToolCallsRef, settleBrainRun, windowSources });
       } catch (error) {
         // The canvas narrates its own failure (transcript row, notice, outcome record), so
         // the run settles cleanly rather than repeating it as the cell's error.
@@ -210,9 +212,10 @@ export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, brainRuntimeR
         // the span ignores a second close); this is the floor for a settle that threw
         // part-way, so no turn is ever left reading "never completed".
         turnDone({ ok: false, detail: 'ended without settling' });
+        turnInFlightRef.current = false;
       }
-    });
-  }, [prompt, persistence, inFlightUseCaseIdRef, sessionId, resolvedScopeMode, scopedNodes, setNotice, t, initialPromptSubmittedRef, timeline, members, appendTimeline, scopedNodeIds, currentUserId, nodes, setSelectedId, setSelectedIds, stage, turnUnansweredRef, turnToolCallsRef, setNodes, setProposedChanges, edges, effectiveSelectedIds, setActiveAgentIds, journalRef, autoApplyRef, describeTurnError, lastTurnProvenance, setAcceptedProposalIds, setAutoApplyPending, setEdges, setGuestLimit, brainRuntimeRef, canvasActions, canvasNotices, disableBrainModel, evermindProjectId, memoryEnabled, modelSelection, runShaping, recordBrainCompletion, sessionMode, setModelSelection, title, requireAccount, setPrompt, setModelRefusal]);
+    })();
+  }, [prompt, persistence, inFlightUseCaseIdRef, sessionId, resolvedScopeMode, scopedNodes, setNotice, t, initialPromptSubmittedRef, timeline, members, appendTimeline, scopedNodeIds, currentUserId, nodes, setSelectedId, setSelectedIds, stage, turnToolCallsRef, setNodes, setProposedChanges, edges, effectiveSelectedIds, setActiveAgentIds, journalRef, autoApplyRef, describeTurnError, setAcceptedProposalIds, setAutoApplyPending, setEdges, setGuestLimit, canvasActions, canvasNotices, evermindProjectId, memoryEnabled, modelSelection, runShaping, sessionMode, title, requireAccount, setPrompt, setModelRefusal, windowSources]);
   /**
    * THE canvas turn entry: through the first-run gate, then the turn. Let through at once,
    * it is exactly the turn it always was (this render's `runTurn`). HELD, it runs the

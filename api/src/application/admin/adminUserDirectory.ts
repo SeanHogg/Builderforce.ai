@@ -40,8 +40,8 @@ export async function listAdminUsers(
   page: AdminDirectoryPage,
   now: Date = new Date(),
 ): Promise<AdminDirectoryResult<AdminUserEntry>> {
-  const search = searchClause(page, (pattern, q) => sql`(
-    u.email ILIKE ${pattern} OR u.username ILIKE ${pattern} OR u.display_name ILIKE ${pattern} OR u.id::text = ${q}
+  const search = searchClause(page, (pattern) => sql`(
+    u.email ILIKE ${pattern} OR u.username ILIKE ${pattern} OR u.display_name ILIKE ${pattern} OR u.id::text ILIKE ${pattern}
   )`);
   const result = await db.execute(sql`
     SELECT

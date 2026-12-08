@@ -302,8 +302,8 @@ var BuilderforceApiError = class extends Error {
    *
    * Unset only for pre-dispatch errors where no vendor was ever selected:
    * `401`/`403` auth failures, `400` validation failures, `409` idempotent
-   * replay, and tenant-cap 429s (`plan_token_limit_exceeded`,
-   * `claw_token_limit_exceeded`) — those caps are per-tenant, not per-model.
+   * replay, and tenant plan-limit 402s (`daily_token_limit_reached`,
+   * `ai_credits_exhausted`) — those caps are per-tenant, not per-model.
    *
    * Sourced from the gateway's catalog lookup so consumers never have to
    * parse the model id to recover vendor identity.
@@ -518,14 +518,20 @@ var BuilderforceClient = class {
 
 // src/application/classifyError.ts
 var TOKEN_CAP_CODES = /* @__PURE__ */ new Set([
-  "agent_host_token_limit_exceeded",
-  "plan_token_limit_exceeded",
-  "plan_monthly_token_limit_exceeded",
-  "member_spend_cap_exceeded",
-  "premium_daily_cap_exceeded",
-  "image_credit_limit_exceeded",
-  "video_credit_limit_exceeded",
-  "claw_token_limit_exceeded"
+  "ai_credits_exhausted",
+  "container_minutes_exhausted",
+  "storage_cap_reached",
+  "byo_fee_unfunded",
+  "api_balance_exhausted",
+  "api_key_budget_exceeded",
+  "plan_feature_unavailable",
+  "auto_window_exhausted",
+  "daily_token_limit_reached",
+  "seat_spend_cap_reached",
+  "error_events_cap_reached",
+  "realtime_editor_limit_reached",
+  "outbound_fetches_cap_reached",
+  "feedback_submissions_cap_reached"
 ]);
 function classifyError(err) {
   if (!(err instanceof BuilderforceApiError)) {

@@ -2062,7 +2062,9 @@
       "free": "Free",
       "pro": "Pro",
       "teams": "Teams",
-      "enterprise": "Enterprise"
+      "enterprise": "Enterprise",
+      "agenthost": "Managed AgentHost",
+      "api": "API"
     },
     "upgrade": "Upgrade",
     "schedule": {
@@ -14465,6 +14467,15 @@
     "noLocalModel": "No model on this device can answer. Switch to Hybrid, or download a local model.",
     "modelFallback": "Your pick {model} failed; answered with Auto.",
     "modelRemapped": "Your pick {model} is not available in this browser; used {to} instead.",
+    "modelFailedOver": "Your pick {model} failed; answered with {to}.",
+    "failoverAutoSelect": "Auto-select another model on failover",
+    "failoverAutoSelectHint": "If the model you picked fails, try another one of yours instead of stopping.",
+    "failoverListHeading": "Failover models, in order",
+    "failoverListEmpty": "No failover models yet - the turn stops if your pick fails.",
+    "failoverAddModel": "Add a failover model",
+    "failoverMoveUp": "Move up",
+    "failoverMoveDown": "Move down",
+    "failoverRemove": "Remove",
     "switchToHybrid": "Switch to Hybrid",
     "downloadLocalModel": "Download a local model",
     "noSpecificModel": "Specific model is on, but no model is picked. Pick one, or switch to Hybrid.",
@@ -17024,6 +17035,25 @@
     "errGeneric": "Something went wrong. Please try again."
   },
   "admin": {
+    "commissionsPanel": {
+      "title": "Referral and sales commissions",
+      "lead": "Set percentages by current Builderforce plan pricing. Rates are snapshotted when a referred customer first converts.",
+      "save": "Save policy",
+      "saving": "Saving…",
+      "saved": "Commission policy saved. Existing earned commissions retain their original snapshot.",
+      "plan": "Plan",
+      "priceBasis": "Price basis",
+      "referral": "Referral %",
+      "salesAssisted": "Sales-assisted %",
+      "referralAria": "{rule} referral percent",
+      "salesAria": "{rule} sales percent",
+      "price": {
+        "proMonthly": "{amount}/month",
+        "proYearly": "{amount}/year",
+        "seatMonthly": "{amount}/seat/month",
+        "seatYearly": "{amount}/seat/year"
+      }
+    },
     "tenantDetail": {
       "title": "Workspace: {name}",
       "titleLoading": "Workspace",
@@ -17085,12 +17115,6 @@
           "trialing": "Trialing",
           "past_due": "Past due",
           "cancelled": "Cancelled",
-          "other": "Other"
-        },
-        "plan": {
-          "free": "Free",
-          "pro": "Pro",
-          "teams": "Teams",
           "other": "Other"
         }
       },
@@ -17400,7 +17424,7 @@
     },
     "users": {
       "colPlan": "Best plan",
-      "searchPlaceholder": "Search email, username or ID",
+      "searchPlaceholder": "Search by email, username or user GUID",
       "count": "{count, plural, one {# user} other {# users}}",
       "empty": "No users found.",
       "colEmail": "Email",
@@ -18319,13 +18343,6 @@
         "dbUsage": "{used} of {cap} ({pct})",
         "cloudflareLink": "Cloudflare dashboard",
         "neonLink": "Neon dashboard",
-        "planName": {
-          "free": "Free",
-          "pro": "Pro",
-          "teams": "Teams",
-          "agenthost": "Managed AgentHost",
-          "api": "API"
-        },
         "project": {
           "core": "Core",
           "operational": "Operational",
@@ -41884,10 +41901,45 @@
     "agentsHeading": "Agents",
     "sourcesHeading": "Sources",
     "sourcesEmpty": "No source read yet.",
-    "sourceItems": "{items} items · {reads} reads",
+    "sourceItems": { "one": "{count} item", "other": "{count} items" },
+    "sourceReads": { "one": "{count} read", "other": "{count} reads" },
     "fixture": "fixture",
-    "knowledgeCount": "{count} knowledge records",
-    "actionsCount": "{count} simulated actions",
+    "knowledgeCount": { "one": "{count} knowledge record", "other": "{count} knowledge records" },
+    "actionsCount": { "one": "{count} simulated action", "other": "{count} simulated actions" },
+    "approvalsWaiting": { "one": "{count} approval waiting for you", "other": "{count} approvals waiting for you" },
+    "announceState": "{agent}: {state}",
+    "keyboardHint": "Keyboard: Tab moves between agents and buttons, the arrow keys move between agents in the office, Enter or Space opens an agent, Escape closes it.",
+    "grants": {
+      "heading": "Review what this workforce asks for",
+      "intro": "Nothing runs until you accept. Every external action is simulated: it is recorded and nothing is sent outside.",
+      "pending": "Waiting for you to accept: no agent works until then.",
+      "declined": "Declined: nothing was started.",
+      "accepted": "Accepted: the workforce is active.",
+      "accept": "Accept and activate",
+      "decline": "Decline",
+      "agentsHeading": { "one": "{count} agent", "other": "{count} agents" },
+      "tools": "Tools",
+      "noTools": "none",
+      "budget": "Budget",
+      "noBudget": "no limit",
+      "budgetTokens": { "one": "{count} token", "other": "{count} tokens" },
+      "budgetSteps": { "one": "{count} step", "other": "{count} steps" },
+      "autonomyHeading": "Autonomy",
+      "externalHeading": "External actions (simulated)",
+      "externalSimulated": "simulated",
+      "externalNone": "No external actions.",
+      "effectBlocked": "blocked",
+      "effectApproval": "needs your approval",
+      "effectAllowed": "allowed",
+      "alwaysApprove": "Always asks you first: {tools}",
+      "sourcesHeading": "Sources",
+      "sourcesNone": "No sources.",
+      "ceilingHeading": "Total budget ceiling",
+      "ceilingDay": "{amount} per day",
+      "ceilingMonth": "{amount} per month",
+      "ceilingAgents": "The agents' own limits add up to {amount}",
+      "ceilingNone": "No ceiling is set."
+    },
     "columns": {
       "agent": "Agent",
       "role": "Role",
@@ -41927,7 +41979,7 @@
       "sourceFailed": "{source} could not be read: {reason}",
       "knowledge": "{agent} recorded: {title}",
       "budgetReached": "The daily budget was reached",
-      "recovered": "Recovered from a checkpoint; {count} tasks resumed"
+      "recovered": { "one": "Recovered from a checkpoint; {count} task resumed", "other": "Recovered from a checkpoint; {count} tasks resumed" }
     }
   },
   "agentWorkforce": {

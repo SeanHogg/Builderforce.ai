@@ -14,17 +14,15 @@ import { modelRefusalAction } from './modelRefusal';
 /** What settling a turn reads: the board's live deps plus the facts this turn fixed when it began. */
 export interface CanvasTurnSettleContext extends Pick<UseCanvasBrainTurnDeps,
   | 'appendTimeline' | 'autoApplyRef' | 'describeTurnError' | 'effectiveSelectedIds'
-  | 'lastTurnProvenance' | 'nodes' | 'persistence' | 'resolvedScopeMode' | 'scopedNodeIds' | 'sessionId'
+  | 'nodes' | 'persistence' | 'resolvedScopeMode' | 'scopedNodeIds' | 'sessionId'
   | 'setAcceptedProposalIds' | 'setActiveAgentIds' | 'setAutoApplyPending' | 'setEdges' | 'setGuestLimit'
-  | 'setModelRefusal' | 'setNodes' | 'setNotice' | 'setProposedChanges' | 'stage' | 't' | 'turnUnansweredRef'> {
+  | 'setModelRefusal' | 'setNodes' | 'setNotice' | 'setProposedChanges' | 'stage' | 't'> {
   /** The user's request, trimmed. */
   request: string;
   /** The transcript id of the request — every line this turn writes is keyed off it. */
   requestMessageId: string;
   /** The Brain object this turn answered through. */
   brainId: string;
-  /** The run cell's Stop signal (`stopRun(canvasRunKey(sessionId))`). */
-  signal: AbortSignal;
   /** `performance.now()` when the turn began. */
   promptStartedAt: number;
   /** Closes the turn's journal span. */
@@ -34,25 +32,24 @@ export interface CanvasTurnSettleContext extends Pick<UseCanvasBrainTurnDeps,
   executiveWorkflow: ExecutiveCanvasWorkflow | null;
 }
 
-/** The turn answered: write the answer, stage what it proposed, report the outcome. */
-export function settleCanvasTurnSuccess(ctx: CanvasTurnSettleContext, answer: string): void {
-  const { appendTimeline, autoApplyRef, brainId, effectiveSelectedIds, executiveUseCase, executiveWorkflow, lastTurnProvenance, nodes, persistence, promptStartedAt, request, requestMessageId, resolvedScopeMode, signal, scopedNodeIds, sessionId, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setNodes, setNotice, setProposedChanges, stage, t, turnDone, turnUnansweredRef } = ctx;
+/**
+ * The shared run settled (PRD 51 `afterSettle`): the reply is already saved by the run's persistence port, so this stages what the
+ * turn proposed, applies what may apply on its own, checks the executive contract and reports the outcome.
+ *
+ * `unverified` is the notice for an answer that CLAIMS a canvas change nobody made (`unverifiedCreationClaim`): the saved reply
+ * cannot be rewritten, so it is recorded beside it as a failed-turn row the model never reads back.
+ */
+export function settleCanvasTurnSuccess(ctx: CanvasTurnSettleContext, answer: string, outcome: { aborted: boolean; unverified?: string | null }): void {
+  const { appendTimeline, autoApplyRef, brainId, effectiveSelectedIds, executiveUseCase, executiveWorkflow, nodes, persistence, promptStartedAt, request, requestMessageId, resolvedScopeMode, scopedNodeIds, sessionId, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setNodes, setNotice, setProposedChanges, stage, t, turnDone } = ctx;
   // A run the user stopped has no result to record. `stopCanvasRun` already
   // unwound the UI and wrote the "you stopped this" line; a late answer from a
   // request that was already in flight must not overwrite it. The journal still
   // closes the turn: returning with the span open is a `brain.turn` that "never
   // completed" in the next diagnostics report, for a turn that did.
-  if (signal.aborted) {
+  if (outcome.aborted) {
     turnDone({ ok: false, detail: 'stopped by user' });
     return;
   }
-  // A runtime notice ("I couldn't prepare any canvas changes…") is NOT something
-  // Brain said, and writing it into the transcript as an assistant reply is what
-  // let one failed turn become the template for the next: the following request
-  // carried it as an example answer and a free model reproduced it verbatim.
-  // Recorded as a failed turn instead — visible to the user, invisible to the model.
-  const unanswered = turnUnansweredRef.current;
-  turnUnansweredRef.current = null;
   // A turn that ran at all means the allowance is no longer spent (a new day,
   // or they took the account) — retire the conversion CTA the refusal armed.
   setGuestLimit(null);
@@ -69,11 +66,10 @@ export function settleCanvasTurnSuccess(ctx: CanvasTurnSettleContext, answer: st
   const executiveContractSatisfied = !executiveWorkflow || executiveWorkflow.outputs.some((kind) => changedKinds.has(kind as CreationObjectKind));
   turnDone({ ok: executiveContractSatisfied, detail: `${changes.length} proposed change(s)${executiveUseCase ? ` · ${executiveUseCase.id} ${executiveContractSatisfied ? 'complete' : 'incomplete'}` : ''}` });
   const shouldAutoApply = changes.length > 0 && (autoApplyRef.current || canvasChangesCanAutoApply(changes));
-  if (answer.trim() && unanswered) {
-    appendTimeline('system', answer.trim(), { scope: resolvedScopeMode, objectIds: [...scopedNodeIds], error: true }, `${requestMessageId}:unanswered`);
-    setNodes((current) => current.map((node) => node.id === brainId ? { ...node, data: { ...node.data, subtitle: request, aiResponse: answer.trim() } } : node));
-  } else if (answer.trim()) {
-    appendTimeline('assistant', answer.trim(), { scope: resolvedScopeMode, objectIds: [...scopedNodeIds], authoredBy: { kind: 'brain', ref: 'brain', name: 'Brain' }, ...lastTurnProvenance() }, `${requestMessageId}:assistant`);
+  if (outcome.unverified) {
+    appendTimeline('system', outcome.unverified, { scope: resolvedScopeMode, objectIds: [...scopedNodeIds], error: true }, `${requestMessageId}:unverified`);
+  }
+  if (answer.trim()) {
     setNodes((current) => current.map((node) => node.id === brainId ? { ...node, data: { ...node.data, subtitle: request, aiResponse: answer.trim() } } : node));
     const promptTargets = effectiveSelectedIds.filter((id) => id !== brainId && nodes.some((node) => node.id === id && node.data.kind !== 'chat'));
     if (promptTargets.length) setEdges((current) => associateBrainWithArtifacts(current, brainId, promptTargets));
@@ -100,8 +96,8 @@ export function settleCanvasTurnSuccess(ctx: CanvasTurnSettleContext, answer: st
 
 /** The turn threw: close it as stopped, or record the failure where the user and diagnostics see it. */
 export function settleCanvasTurnFailure(ctx: CanvasTurnSettleContext, error: unknown): void {
-  const { appendTimeline, describeTurnError, executiveUseCase, persistence, promptStartedAt, request, requestMessageId, resolvedScopeMode, signal, scopedNodeIds, sessionId, setActiveAgentIds, setModelRefusal, setNotice, turnDone } = ctx;
-  if (isCanvasRunAborted(error) || signal.aborted) {
+  const { appendTimeline, describeTurnError, executiveUseCase, persistence, promptStartedAt, request, requestMessageId, resolvedScopeMode, scopedNodeIds, sessionId, setActiveAgentIds, setModelRefusal, setNotice, turnDone } = ctx;
+  if (isCanvasRunAborted(error)) {
     // Stop is not a failure. The journal still closes the turn (an open span
     // would make the next diagnostics report unreadable), and the transcript
     // entry was written by `stopCanvasRun` at the moment the user asked.

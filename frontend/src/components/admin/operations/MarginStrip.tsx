@@ -6,6 +6,7 @@
  */
 import { useTranslations } from 'next-intl';
 import { useFormat } from '@/i18n/useFormat';
+import { usePlanName } from '@/lib/usePlanName';
 import { AdminError, AdminLoading, useAdminData } from '../adminShared';
 import { operationsApi, type MarginOverview } from './operationsClient';
 import { useOpenTenantDetailTab } from '../tenantDetail/useOpenTenantDetail';
@@ -16,6 +17,7 @@ const NEON_DASHBOARD_URL = 'https://console.neon.tech';
 export default function MarginStrip() {
   const t = useTranslations('admin.operations.margin');
   const fmt = useFormat();
+  const planName = usePlanName();
   const tDetail = useTranslations('admin.tenantDetail');
   const openTenant = useOpenTenantDetailTab();
   const { data, loading, error } = useAdminData<MarginOverview>(() => operationsApi.margin());
@@ -53,7 +55,7 @@ export default function MarginStrip() {
               const below = line.marginPct != null && line.marginPct < data.targetPct;
               return (
                 <tr key={line.plan} data-testid={`margin-plan-${line.plan}`}>
-                  <td>{t(`planName.${line.plan}`)}</td>
+                  <td>{planName(line.plan)}</td>
                   <td>{fmt.money(line.revenueCents / 100, 'USD')}</td>
                   <td>{fmt.money(cost / 100, 'USD')}</td>
                   <td style={{ color: below ? 'var(--warning)' : undefined, fontWeight: 600 }}>
@@ -83,7 +85,7 @@ export default function MarginStrip() {
                     onClick={() => openTenant(Number(tenant.tenantId), 'costs')}
                     aria-label={tDetail('openCosts', { name: tenant.name })}
                   >
-                    {tenant.name} <span className="text-muted">({t(`planName.${tenant.plan}`)})</span>{' '}
+                    {tenant.name} <span className="text-muted">({planName(tenant.plan)})</span>{' '}
                     <span style={{ color: 'var(--warning)', fontWeight: 600 }}>{pct(tenant.marginPct)}</span>
                   </button>
                 </li>

@@ -49,6 +49,7 @@ export {
   isLive,
   getRunTrace,
   stopRun,
+  watchRunStop,
   stopBeforeStart,
   clearRunError,
   resolveRunConfirm,

@@ -3,6 +3,7 @@ import { isSubscriptionSignInUrl } from "@builderforce/model-catalog";
 import { artifactRoutePath, type ChatInputAttachment, type SteerTurn } from "@seanhogg/builderforce-brain-embedded";
 import { routeRunAutoApprove, routeRunConfirm, routeRunSteer, routeRunStart, routeRunStop } from "../agents/runVerbRouter";
 import { getCurrentUserId } from "../bfApi";
+import { failoverPatchOf, readFailoverSettings, writeFailoverSettings } from "../bfApi/failoverPreferences";
 import { logLine } from "../diagnostics/errorReporter";
 import type { BrainRunHost, WebviewRunStart } from "../brain/brainRunHost";
 import { getWebBaseUrl } from "../gateway/gateway";
@@ -533,6 +534,15 @@ export class WorkspaceSurface implements vscode.Disposable {
       case "context.pick":
         this.respond(msg.id, true, await pickWorkspaceContext());
         break;
+      // PRD 51 D3: the `/` menu's failover control reads/writes the ONE per-user preference the web chat reads too.
+      case "failover.get":
+        this.respond(msg.id, true, await readFailoverSettings(this.ctx.secrets));
+        break;
+      case "failover.set": {
+        await writeFailoverSettings(this.ctx.secrets, failoverPatchOf(msg));
+        this.respond(msg.id, true, await readFailoverSettings(this.ctx.secrets));
+        break;
+      }
       // A composer line that may be a `/` command, BEFORE any run starts: run here, never by a model (PRD 31 §W11).
       case "composer.input":
         try {

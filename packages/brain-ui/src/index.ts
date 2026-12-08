@@ -470,6 +470,9 @@ export type { FullBrainComposerLabels } from './composer/brainComposerLabels';
 // pending entitlement and the pin → choice rule, once for every host.
 export { composerModel, composerCatalogLoaded, withLocalModels, modelSelectionFrom } from './composer/composerModel';
 export type { ComposerModelCatalog, ComposerModelInput } from './composer/composerModel';
+// PRD 51 D3: the ONE failover control (auto-select switch + ordered list), mounted by the `/` menu's Model tab on every surface.
+export { FailoverControl, DEFAULT_FAILOVER_LABELS } from './promptOptions/FailoverControl';
+export type { FailoverLabels, FailoverCandidate, FailoverControlProps, PromptOptionsFailover } from './promptOptions/FailoverControl';
 
 // Content translation (PRD 42 - Part E): one TranslatableText, one provider per host.
 export * from './translation';

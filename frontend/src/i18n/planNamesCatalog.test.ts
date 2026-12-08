@@ -30,6 +30,14 @@ describe('plan names and "Upgrade" live once, in common', () => {
     expect(c.brain.allowance.upgrade).toBeUndefined();
     expect(c.board.allowance.upgrade).toBeUndefined();
   });
+
+  it.each(Object.keys(CATALOGS))('%s: regression: admin plan-name groups are gone, common.plan covers margin lines', (locale) => {
+    const c = CATALOGS[locale]!;
+    expect(c.admin.tenantDetail.overview.plan).toBeUndefined();
+    expect(c.admin.operations.margin.planName).toBeUndefined();
+    expect(typeof c.common.plan.agenthost).toBe('string');
+    expect(typeof c.common.plan.api).toBe('string');
+  });
 });
 
 describe('prices are never typed into the English catalog', () => {

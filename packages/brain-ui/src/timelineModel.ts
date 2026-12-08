@@ -12,6 +12,7 @@
 import { stepSig, type BrainMessage, type BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
 import { answerTextOf } from '@builderforce/agent-loop';
 import { modelMoveOf } from './timelineModelMoves';
+import { RETRY_STEP_LABEL } from './timeline/retryStep';
 import { messageNode, ORDER, traceNode, TRACE_RANK, withoutCoveredFolds, type TimelineNode } from './timelineNodes';
 
 // The node shapes live with their derivation (`timelineNodes.ts`); re-exported unchanged.
@@ -56,7 +57,7 @@ export function buildSettledTimeline(messages: BrainMessage[], trace: BrainTrace
   // step (same category+label+ts) isn't rendered twice.
   const traceStepSigs = new Set<string>();
   for (const ev of trace) {
-    if ((ev.category !== 'llm' && ev.category !== 'message') || modelMoveOf(ev.label, ev.args)) traceStepSigs.add(stepSig(ev.category, ev.label, ev.ts));
+    if ((ev.category !== 'llm' && ev.category !== 'message') || ev.label === RETRY_STEP_LABEL || modelMoveOf(ev.label, ev.args)) traceStepSigs.add(stepSig(ev.category, ev.label, ev.ts));
   }
 
   messages.forEach((message, i) => {

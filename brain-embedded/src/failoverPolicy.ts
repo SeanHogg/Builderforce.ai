@@ -18,6 +18,7 @@
  * (`/api/account/brain-preferences`).
  */
 
+import { MAX_FAILOVER_MODELS, cleanFailoverModelIds } from '@builderforce/model-catalog';
 import { classifyModelFunding } from './chatDiagnostics';
 import type { RunNoteStep } from './runStore/runNote';
 import type { ModelFallbackEvent } from './hostPickFallback';
@@ -32,8 +33,7 @@ export interface FailoverSettings {
 
 export const DEFAULT_FAILOVER_SETTINGS: FailoverSettings = { autoSelectOnFailover: false, failoverModels: [] };
 
-/** The longest failover list kept (a runaway list is never useful and bloats the preference row). */
-export const MAX_FAILOVER_MODELS = 10;
+export { MAX_FAILOVER_MODELS };
 
 export type FailoverMode = 'internal' | 'auto-select' | 'none';
 
@@ -59,22 +59,14 @@ export interface FailoverPolicyInput {
 const INTERNAL: FailoverPolicy = { mode: 'internal', candidates: [], notify: false };
 const NONE: FailoverPolicy = { mode: 'none', candidates: [], notify: false };
 
-const cleanIds = (ids: readonly unknown[], exclude?: string | null): string[] => {
-  const out: string[] = [];
-  for (const id of ids) {
-    if (typeof id !== 'string') continue;
-    const trimmed = id.trim();
-    if (trimmed && trimmed !== exclude && !out.includes(trimmed)) out.push(trimmed);
-  }
-  return out;
-};
+const cleanIds = cleanFailoverModelIds;
 
 /** Read the preference off whatever a host stored — anything unknown is the default (off, empty). */
 export function parseFailoverSettings(input: unknown): FailoverSettings {
   const body = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
   return {
     autoSelectOnFailover: body.autoSelectOnFailover === true,
-    failoverModels: Array.isArray(body.failoverModels) ? cleanIds(body.failoverModels).slice(0, MAX_FAILOVER_MODELS) : [],
+    failoverModels: cleanIds(body.failoverModels).slice(0, MAX_FAILOVER_MODELS),
   };
 }
 

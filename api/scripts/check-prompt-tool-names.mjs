@@ -118,7 +118,7 @@ function loadCatalogIds() {
   // Names that are spread into an array literal somewhere in the catalog.
   const spread = new Set([...catalogText.matchAll(/\.\.\.([A-Z][A-Z0-9_]*),/g)].map((m) => m[1]));
   const dir = path.dirname(path.resolve(apiRoot, CATALOG_FILE));
-  for (const m of catalogText.matchAll(/import\s*\{([^}]+)\}\s*from\s*'\.\/([A-Za-z0-9_]+)'/g)) {
+  for (const m of catalogText.matchAll(/import\s*\{([^}]+)\}\s*from\s*'\.\/((?:builtin\/)?[A-Za-z0-9_]+)'/g)) {
     const names = m[1].split(',').map((n) => n.trim().split(/\s+as\s+/)[0].trim());
     if (!names.some((n) => spread.has(n))) continue;
     const file = path.join(dir, `${m[2]}.ts`);

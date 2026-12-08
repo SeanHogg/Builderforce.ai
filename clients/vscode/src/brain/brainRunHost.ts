@@ -26,12 +26,9 @@
 
 import {
   clearRunError,
-  gatewayModelWindows,
   getGlobalRunState,
   getRunSnapshot,
-  isFailedToolResult,
   isRunning,
-  nextFallbackModel,
   resolveRunConfirm,
   runAbortSignal,
   savedChatOf,
@@ -42,25 +39,23 @@ import {
   type BrainRunOutcome,
 } from "@seanhogg/builderforce-brain-embedded";
 import { newBrainRunRef } from "@builderforce/agent-run";
-import type { ToolDef } from "../tools/fileTools";
 import type { ShipPolicy } from "@builderforce/run-guards";
-import { approvalRequestFor, argsRecord, createNativeRunTool, nativeNeedsConfirm, nativeToolSpecs, toolLabel } from "../native/nativeRunTool";
+import { approvalRequestFor, nativeNeedsConfirm, nativeToolSpecs } from "../native/nativeRunTool";
+import { createHostRunTool } from "./runToolCalls";
 import { chatLedgerRequest } from "../run/runUsageLedgerPorts";
-import { RunKnowledgeRecorder, recordingOnly } from "@builderforce/agent-tools";
+import { recordingOnly } from "@builderforce/agent-tools";
 import { resolveName } from "@seanhogg/builderforce-mcp";
 import { createChildRuns } from "../child/childRuns";
 import { createRunRelay } from "../run/runRelay";
 import { createLlmFailureLogger } from "../models/llmFailureLog";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
-import { readOrDegrade } from "../shared/degradedRead";
 import { childControls, ownerFinishHold } from "../child/childRunSpawner";
 import { createChildRunHost, ownerOf, type RunSpec } from "../child/childRunHost";
 import { createChildApprovalRelay } from "../child/childApprovalRelay";
 import { createRunWatches } from "../run/runWatches";
-import { finishedRun } from "@builderforce/agent-run/memory";
-import { appendedIdsOf, settledAnswerOf } from "../run/hostRunLifecycle";
-import { OWNER_NAME, type BrainRunHost, type BrainRunHostPorts, type RunNoteOptions, type ToolRunInfo } from "./brainRunHostContract";
+import { appendedIdsOf } from "../run/hostRunLifecycle";
+import { OWNER_NAME, type BrainRunHost, type BrainRunHostPorts } from "./brainRunHostContract";
 import type { PlatformChatIdentity } from "../platform/platformTools";
 import { runContextFields, startRunRepo } from "../run/runSetup";
 import { runRequestFields } from "../models/stageModels";
@@ -68,39 +63,23 @@ import { createRunSteer } from "../run/runSteer";
 import { composeStopHooks } from "../runDelta/codeHealthStop";
 import { createTurnQueue } from "../run/runTurnQueue";
 import { askedText } from "../run/runAsked";
-import { fallbackDetail } from "../models/modelFallbackDetail";
+import { setupRunModel } from "./runModelSetup";
+import { bindIdentityWithin, CHAT_IDENTITY_TIMEOUT_MS } from "./runIdentity";
+import { createRunNotes } from "./runNotes";
+import { specRequestFields } from "./runSpecFields";
 
 export { syncMessageFor } from "./brainRunHostProtocol";
 export type { RunHostMessage, RunSink, RunSyncMessage, RunToolMessage, SinkEntry, WebviewRunStart } from "./brainRunHostProtocol";
 export { OWNER_NAME } from "./brainRunHostContract";
 export type { BrainRunHost, BrainRunHostPorts, RunContextPack, RunNoteOptions, ToolRunInfo } from "./brainRunHostContract";
 
-/**
- * PRD 36: the default upper bound (ms) on the identity bind a run awaits before turn 1.
- * The bind reaches over the network (`chatIdentity`); a slow or unreachable endpoint
- * must degrade the run to the UNBOUND identity (local path), never hold it.
- */
-export const CHAT_IDENTITY_TIMEOUT_MS = 5_000;
-
-/**
- * The identity bind, bounded. Resolves to the bound identity when the bind lands in
- * time; on a timeout OR a rejected bind (the same shape a dead endpoint reports) it
- * resolves to `undefined` = UNBOUND, so the run proceeds on the local chat id instead
- * of hanging. Never rejects — a bind failure is a degradation, not a run failure.
- */
-async function bindIdentityWithin(
-  bind: (() => Promise<{ serverChatId: number | null; clientChatId?: string }>) | undefined,
-  timeoutMs: number,
-): Promise<{ serverChatId: number | null; clientChatId?: string } | undefined> {
-  if (!bind) return undefined;
-  return readOrDegrade("chat identity bind", bind, timeoutMs, undefined, "the run uses the unbound local chat id");
-}
+export { CHAT_IDENTITY_TIMEOUT_MS } from "./runIdentity";
 
 export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
   const relay = createRunRelay();
   /** A failed model call (`llm.complete` error step) is one line in the output channel - the webview's banner cannot carry the request detail. */
   const logLlmFailures = createLlmFailureLogger(hostLog);
-  const notes = new Map<number, RunKnowledgeRecorder>();
+  const { notesFor, flushNote } = createRunNotes(ports);
   /** Live per-run gate flags; `needsConfirm` reads them so a switch flipped mid-run
    *  takes effect on the NEXT call instead of after the run (the shared gate's rule). */
   const flags = new Map<number, { autoApprove: boolean }>();
@@ -126,31 +105,6 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     relay.forget,
   );
   const offStore = subscribeRunStore(() => ports.onRunsChanged?.(getGlobalRunState()));
-
-  const notesFor = (chatId: number): RunKnowledgeRecorder => {
-    let n = notes.get(chatId);
-    if (!n) {
-      n = new RunKnowledgeRecorder();
-      notes.set(chatId, n);
-    }
-    return n;
-  };
-
-  const flushNote = async (runKey: number, chatId: number, opts: RunNoteOptions, since: { startedAt: string; seen: ReadonlySet<number> }): Promise<void> => {
-    const n = notes.get(runKey);
-    // Dropped even when empty: a recorder per key that never noted anything is still a recorder.
-    notes.delete(runKey);
-    if (!n || n.isEmpty) return;
-    try {
-      // The note and the code map are written on every outcome; what the run LEARNED (and the final answer a read-only
-      // investigation learns from) belongs to a completed run, read from THIS run's rows only (`settledAnswerOf`).
-      const { learn, answer } = settledAnswerOf(chatId, getRunSnapshot(runKey), since.startedAt, since.seen);
-      await ports.sessionNote?.(chatId, finishedRun(n, answer), { ...opts, learn });
-    } catch (error) {
-      // A note is best-effort — never a run failure — but a failed one is reported, not skipped.
-      hostLog(`[run note] not written for chat ${chatId}: ${messageOf(error)}`);
-    }
-  };
 
   /** The server chat a run lives in — its owner's, for a sub-agent. */
   const chatOf = (p: RunSpec): number => savedChatOf(p.chatId, p.child?.lineage);
@@ -225,18 +179,6 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // The workspace as it is NOW, handed to the run as data: `prepareBrainRun` puts it in the prompt.
     const grounding = await ports.grounding?.();
 
-    // What a finished tool call means to this host — the knowledge loop, the Changes
-    // view and the panel's feed. A sub-agent's calls are its own run's, read the same way.
-    const recordToolRun = (def: ToolDef, record: Record<string, unknown>, out: unknown): void => {
-      const ok = !isFailedToolResult(out);
-      const name = def.name;
-      // The knowledge record itself is kept by the loop (`knowledge` below, successes
-      // only), so the per-turn ledger and this run's note + code map are ONE record.
-      const info: ToolRunInfo = { chatId, name, args: record, mutating: def.mutating, remote: !!def.remote, ok };
-      ports.onToolRun?.(info);
-      broadcast({ type: "run.tool", chatId, name, mutating: def.mutating, remote: !!def.remote, ok, label: toolLabel(defs, name, record) });
-    };
-
     // The run's chat OFF this machine (PRD 36) — bound now when signed in, bounded by
     // `CHAT_IDENTITY_TIMEOUT_MS`: a slow/unreachable identity endpoint degrades the run
     // to the UNBOUND identity (local path) instead of holding it. Without the port the
@@ -249,54 +191,39 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // THIS run's sub-agents — and, for a sub-agent, its own (the pointer nests). Read at
     // call time: the run's abort controller is created by `startRun`, after this catalog.
     const children = childControls(childHost, ownerOf(p, OWNER_NAME));
-    // A sub-agent is a clone of its owner: the same catalog, built the same way.
-    // The chat's Memory switch (`p.evermind`) gates the memory TOOLS as well as the
-    // loop's recall: "off" must mean the run neither reads nor writes project memory.
-    // A sub-agent shares its owner's chat: it runs in the owner's Brain chat, so it
-    // is threaded the SAME chat identity and translates `chatId` args through it too.
+    // A sub-agent is a clone of its owner: the same catalog, the SAME chat identity. The chat's Memory switch
+    // (`p.evermind`) gates the memory TOOLS as well as the loop's recall: "off" = no project memory read or written.
     const opts: { memory: boolean; audit?: { auditId: string; runId: string }; chatIdentity?: PlatformChatIdentity } =
       { memory: p.evermind, ...(p.audit ? { audit: p.audit } : {}), ...(identity ? { chatIdentity: { localChatId: chatId, serverChatId: identity.serverChatId, ...(identity.clientChatId ? { clientChatId: identity.clientChatId } : {}) } } : {}) };
     const defs = await ports.tools(projectId, children, () => runAbortSignal(key), opts);
     broadcast({ type: "run.tools", chatId: key, count: defs.length });
-    const native = createNativeRunTool({
+    const runTool = createHostRunTool({
+      ports,
       defs,
-      root,
-      ...(gates.length ? { gates } : {}),
-      ...(directives ? { hooks: directives.hooks } : {}),
-      events: { onToolStart: () => undefined, onToolResult: () => undefined },
-      labels: ports.labels,
-      defaultRepo: repo.current,
-      // The run owns the background jobs its calls start; they die when it settles.
-      runKey: key,
+      repoReady: repo.ready,
+      key,
+      chatId,
+      broadcast,
+      native: {
+        defs,
+        root,
+        ...(gates.length ? { gates } : {}),
+        ...(directives ? { hooks: directives.hooks } : {}),
+        events: { onToolStart: () => undefined, onToolResult: () => undefined },
+        labels: ports.labels,
+        defaultRepo: repo.current,
+        // The run owns the background jobs its calls start; they die when it settles.
+        runKey: key,
+      },
     });
-    // `signal` is the call's Stop (the run's, or the step's when a steer may interrupt it).
-    const runTool = async (name: string, args: unknown, signal?: AbortSignal): Promise<unknown> => {
-      const def = defs.find((d) => d.name === name);
-      await repo.ready;
-      // Every other call is lent the RUN's Stop, so Stop reaches every tool.
-      const out = await native(name, args, signal ?? runAbortSignal(key));
-      if (def) recordToolRun(def, argsRecord(args), out);
-      return out;
-    };
     // The gate reads the LIVE flag: `nativeNeedsConfirm` is the one predicate every
     // host surface shares, re-bound per call so a mid-run switch is honoured. The run hands
     // it its narrowed ship policy (PRD 48): a publish that policy allows needs no card.
     const needsConfirm = (req: { name: string; args: unknown; shipPolicy?: ShipPolicy }): boolean =>
       nativeNeedsConfirm(defs, flag.autoApprove ? "acceptEdits" : "ask", gates)(req);
     approvals.describeWith(key, (name, args, evidence) => approvalRequestFor(defs, gates, name, args, evidence));
-    // A Hybrid pick that failed and was answered with Auto is announced to THIS chat's
-    // panel, which shows the one-line notice — a fallback is never silent.
-    // A sub-agent's stream stays silent: its parent run already told the person.
-    // THE run's model choice, decided ONCE here (the panel posted its raw pick and the persona's model as data): the request below and
-    // the transport both take this one choice. A sub-agent keeps the pick its owner handed it (`modelForChildRun`).
-    const choice = !p.child ? await ports.modelChoice?.(p.personaModel) : undefined;
-    const pick: { model?: string; modelStrict?: boolean; routingMode?: "auto" | "byo_pool" } = choice ?? p;
-    const transport = await ports.stream(p.child ? undefined : (event) => broadcast({ type: "run.modelFallback", chatId: key, from: event.from, reason: fallbackDetail(event) }), choice);
-    const usage = { chatId, runKey: key, ...(p.chatMode ? { mode: p.chatMode } : {}) };
-    const stream = ports.recordUsage?.(transport, usage) ?? transport;
-    const onDeviceTasks = ports.onDeviceTasksFor?.({ chatId, runKey: key }) ?? ports.onDeviceTasks;
-    const surface = p.modelSurface ?? null;
-    const settings = await ports.runSettings?.(projectId);
+    // The run's model choice, transport and failover policy (`runModelSetup.ts`).
+    const { pick, usage, stream, settings, requestFields: modelFields } = await setupRunModel(ports, p, key, chatId, projectId, broadcast);
     const runSettings = runRequestFields(settings);
     const onStop = composeStopHooks(directives?.hooks.onStop, p.child ? undefined : ports.codeHealthStop?.(root || undefined, runId));
     try {
@@ -319,21 +246,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
         // Local-domain substitutions keep their local names even when they started from a relay entry.
         wireToolNames: defs.flatMap(({ name, remote, wireName }) =>
           wireName && (remote || resolveName(wireName)?.source === "memory") ? [{ name, wireName }] : []),
-        ...(pick.model ? { model: pick.model } : {}),
-        ...(pick.modelStrict != null ? { modelStrict: pick.modelStrict } : {}),
-        ...(pick.routingMode ? { routingMode: pick.routingMode } : {}),
-        ...(pick.modelStrict ? {} : { pickFallbackModel: (tried: readonly string[]) => nextFallbackModel(surface, tried) }),
-        // The surface's connected-account windows and the live on-device runtimes: a
-        // failover onto a smaller model (cloud or local) is packed for it.
-        windowSources: {
-          cloud: gatewayModelWindows(surface),
-          ...(ports.localProbes ? { probes: ports.localProbes } : {}),
-          ...(ports.localModels ? { models: ports.localModels } : {}),
-        },
-        // Summaries (the fold, the hand-off note) try `bfi serve` / the local engines first (PRD 42 · C2).
-        ...(onDeviceTasks ? { onDeviceTasks } : {}),
-        ...(p.maxTokens ? { maxTokens: p.maxTokens } : {}),
-        ...(p.reasoning ? { reasoning: p.reasoning } : {}),
+        ...modelFields,
         runTool,
         needsConfirm,
         // PRD 45 ship-gate ports: post-edit diagnostics, the outgoing gate, the reviewer (PRD 46 §3.6).
@@ -363,18 +276,9 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
           memory: p.evermind,
           ...(p.turnContext ? { turnContext: p.turnContext } : {}),
         }),
-        ...(p.seed ? { seed: p.seed } : {}),
-        ...(p.priorResearch ? { priorResearch: p.priorResearch } : {}),
-        ...(p.userTurn != null ? { userTurn: p.userTurn } : {}),
-        ...(p.seedIds ? { seedIds: p.seedIds } : {}),
-        ...(p.injectedTurnIds?.length ? { injectedTurnIds: p.injectedTurnIds } : {}),
-        ...(p.userTurnMessageId != null ? { userTurnMessageId: p.userTurnMessageId } : {}),
-        projectId: p.projectId ?? null,
-        ...(p.chatMode ? { chatMode: p.chatMode } : {}),
+        ...specRequestFields(p),
         ...(ports.reportOutcome ? { reportOutcome: (o: BrainRunOutcome) => ports.reportOutcome!(o) } : {}),
         ...(ports.reportRunRecord ? { reportRunRecord: (record: Parameters<NonNullable<BrainRunHostPorts["reportRunRecord"]>>[0]) => ports.reportRunRecord!(record) } : {}),
-        ...(p.child ? { lineage: p.child.lineage } : {}),
-        ...(p.childWorkRefs?.length ? { childWorkRefs: p.childWorkRefs } : {}),
         ...runSettings,
         ...chatLedgerRequest(ports, chatId),
         // The workspace's stop hooks first, then (top-level runs only) the FIX TURN: what the run's own changes made worse.

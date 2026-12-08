@@ -136,7 +136,7 @@ export function brainTurnObserver(run: BrainRunContext, savedTokens: () => numbe
         // The coder re-ask is asked of the SAME turn's menu with the run's record and the planner's brief, not the turn's forced brief or
         // steer, and keeps the turn's `tool_choice`: it is one more request, never a turn of its own.
         ...(reask ? { tail: [runBrief(run, tools.length)], ...(t.toolChoice ? { toolChoice: t.toolChoice } : {}) } : {}),
-        call: { prompt_cache_key: `brain:${run.serverChatId ?? req.clientChatId ?? 'local'}`, conversationKey: run.chatId },
+        call: { prompt_cache_key: `brain:${run.serverChatId ?? req.clientChatId ?? 'local'}`, conversationKey: typeof run.runKey === 'string' ? run.runKey : run.chatId },
         fit: (messages, model) => run.windowFit.prepare({ messages, ...(model ? { model } : {}), ...(tools.length > 0 ? { tools } : {}), maxTokens, step: t.step }),
         around: (stream) => asLiveTurn(c, stream),
         completed(result) {

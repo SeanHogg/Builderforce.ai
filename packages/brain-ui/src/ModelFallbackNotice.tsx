@@ -9,6 +9,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import {
+  DEFAULT_MODEL_FAILOVER_TEMPLATE,
   DEFAULT_MODEL_FALLBACK_TEMPLATE,
   DEFAULT_MODEL_REMAPPED_TEMPLATE,
   modelFallbackText,
@@ -21,12 +22,15 @@ export interface ModelFallbackNoticeLabels {
   fallback: string;
   /** The line for a `PIN_REMAPPED` event — must contain `{model}` and `{to}`. */
   remapped: string;
+  /** The line for a `FAILED_OVER` event (the person's own failover list answered) — must contain `{model}` and `{to}`. */
+  failedOver: string;
   dismiss: string;
 }
 
 export const DEFAULT_MODEL_FALLBACK_LABELS: ModelFallbackNoticeLabels = {
   fallback: DEFAULT_MODEL_FALLBACK_TEMPLATE,
   remapped: DEFAULT_MODEL_REMAPPED_TEMPLATE,
+  failedOver: DEFAULT_MODEL_FAILOVER_TEMPLATE,
   dismiss: 'Dismiss',
 };
 
@@ -50,7 +54,7 @@ export function ModelFallbackNotice({ channel, labels: partial, className }: Mod
   const labels = { ...DEFAULT_MODEL_FALLBACK_LABELS, ...partial };
   return (
     <div className={['bf-fallback-notice', className].filter(Boolean).join(' ')} role="status" aria-live="polite">
-      <span className="bf-fallback-notice__text">{modelFallbackText(event.code === 'PIN_REMAPPED' ? labels.remapped : labels.fallback, event)}</span>
+      <span className="bf-fallback-notice__text">{modelFallbackText(event.code === 'PIN_REMAPPED' ? labels.remapped : event.code === 'FAILED_OVER' ? labels.failedOver : labels.fallback, event)}</span>
       <button
         type="button"
         className="bf-fallback-notice__dismiss"

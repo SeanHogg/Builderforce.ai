@@ -85,6 +85,8 @@ export interface CanvasTranscriptMessage {
   body: string;
   metadata?: {
     error?: boolean;
+    /** An execution step the shared run saved: never a message the model reads again. */
+    step?: Record<string, unknown>;
     authoredBy?: { kind: 'agent' | 'brain' | 'human'; ref: string; name: string };
     /** Advisory-thread marker, copied at import so this loader can ask `boundaryAdmits`. */
     marker?: string;
@@ -114,6 +116,8 @@ export function canvasTranscriptForModel(
     // Replaying it as a prior turn is what let one failed turn become the template
     // for every turn after it.
     if (message.metadata?.error === true) return [];
+    // An execution step (a tool call, a retry) is the run's record, not something anyone said: the model never reads it back.
+    if (message.metadata?.step) return [];
     const body = message.body.trim();
     if (!body) return [];
     // The same exclusion by CONTENT, for transcripts saved before these were recorded

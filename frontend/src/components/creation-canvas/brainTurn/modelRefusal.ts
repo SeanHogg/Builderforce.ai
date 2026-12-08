@@ -22,6 +22,7 @@ const MODEL_VERDICTS: ReadonlySet<ChatErrorAction['kind']> = new Set(['no_local_
 
 /** The verdict when `error` is a no-model refusal with a remedy, else null. */
 export function modelRefusalAction(error: unknown): ChatErrorAction | null {
-  const action = chatErrorAction(error);
+  // A run that failed before its settle left its verdict on the run cell; the sequencer carries it on the error (`creationCanvasAi.ts`).
+  const action = chatErrorAction(error) ?? (error as { errorAction?: ChatErrorAction | null } | null)?.errorAction ?? null;
   return action && MODEL_VERDICTS.has(action.kind) ? action : null;
 }

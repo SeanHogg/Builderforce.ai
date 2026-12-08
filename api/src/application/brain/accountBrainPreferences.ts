@@ -3,7 +3,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { settings } from '../../infrastructure/database/schema';
 import type { UserId } from '../../domain/shared/types';
 import { getOrSetCached, invalidateCached, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
-import { isCloudOrder, type CloudOrder } from '@builderforce/model-catalog';
+import { MAX_FAILOVER_MODELS, cleanFailoverModelIds, isCloudOrder, type CloudOrder } from '@builderforce/model-catalog';
 
 export const BRAIN_EFFORTS = ['quick', 'balanced', 'thorough'] as const;
 export const BRAIN_MODEL_MODES = ['auto', 'byo_pool', 'model'] as const;
@@ -25,9 +25,6 @@ export interface AccountBrainPreferences {
   failoverModels?: string[];
 }
 
-/** Mirrors brain-embedded's `MAX_FAILOVER_MODELS` (the api does not depend on the client package). */
-const MAX_FAILOVER_MODELS = 10;
-
 export const DEFAULT_ACCOUNT_BRAIN_PREFERENCES: AccountBrainPreferences = {
   effort: 'balanced',
   thinking: false,
@@ -36,17 +33,6 @@ export const DEFAULT_ACCOUNT_BRAIN_PREFERENCES: AccountBrainPreferences = {
   responseInstructions: '',
   cloudOrder: 'inferred',
 };
-
-/** A list of model ids: trimmed, deduplicated, bounded; anything else is the empty list. */
-function parseFailoverModels(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  const out: string[] = [];
-  for (const id of value) {
-    const model = typeof id === 'string' ? id.trim().slice(0, 500) : '';
-    if (model && !out.includes(model)) out.push(model);
-  }
-  return out.slice(0, MAX_FAILOVER_MODELS);
-}
 
 const BRAIN_SETTINGS_FEATURE = 'brain';
 
@@ -88,7 +74,7 @@ export function parseAccountBrainPreferences(input: unknown): AccountBrainPrefer
     ? selection.mode as AccountBrainModelMode
     : 'auto';
   const model = typeof selection.model === 'string' ? selection.model.trim().slice(0, 500) : '';
-  const failoverModels = parseFailoverModels(body.failoverModels);
+  const failoverModels = cleanFailoverModelIds(body.failoverModels).slice(0, MAX_FAILOVER_MODELS);
   return {
     effort,
     thinking: body.thinking === true,

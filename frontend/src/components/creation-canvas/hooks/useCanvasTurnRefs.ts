@@ -12,13 +12,9 @@ import { useRef } from 'react';
  *  - `turnToolCallsRef`: every tool this turn actually CALLED, by advertised name. Cleared
  *    at the start of every turn beside the trace. It is what makes
  *    `ExecutiveCanvasWorkflow.requiredTools` an enforcement rather than a sentence.
- *  - `turnUnansweredRef`: set when the string the turn runner returned is a RUNTIME NOTICE
- *    rather than an answer Brain produced — read once when the turn settles, so the notice
- *    is shown without entering the transcript the next turn is built from.
  */
 export function useCanvasTurnRefs() {
   const inFlightUseCaseIdRef = useRef<string | null>(null);
   const turnToolCallsRef = useRef<Set<string>>(new Set());
-  const turnUnansweredRef = useRef<{ reason: string; detail?: string } | null>(null);
-  return { inFlightUseCaseIdRef, turnToolCallsRef, turnUnansweredRef };
+  return { inFlightUseCaseIdRef, turnToolCallsRef };
 }

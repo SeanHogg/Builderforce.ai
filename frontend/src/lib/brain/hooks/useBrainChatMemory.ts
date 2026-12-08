@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useChatMemorySwitch } from '@seanhogg/builderforce-brain-ui';
 import type { useBrainChats } from '@/lib/brain';
 import { brain } from '@/lib/builderforceApi';
-import { projectBrainMemoryHooks } from '@/lib/brainMemoryHooks';
+import { gatedBrainMemoryHooks } from '@/lib/brainMemoryHooks';
 
 /**
  * Project-Evermind memory for the active chat: the recall/learn hooks, the
@@ -19,11 +19,6 @@ export function useBrainChatMemory({ chats, pinnedProjectId, viewingProjectId }:
   // steps). Bound to the chat's project (falling back to the pinned/viewing one a
   // new chat will be created under, so learning + recall stay on the same model).
   const evermindProjectId = activeChat?.projectId ?? pinnedProjectId ?? viewingProjectId ?? null;
-  // Chat-tiered recall: this conversation's own memories first, the project's after.
-  const evermind = useMemo(
-    () => projectBrainMemoryHooks(evermindProjectId, activeChatId),
-    [evermindProjectId, activeChatId],
-  );
 
   // Self-heal Evermind learning scope (web parity with the VS Code webview). The server's
   // chat→Evermind learn gate keys on `brain_chats.projectId`: a project-less chat NEVER
@@ -73,7 +68,11 @@ export function useBrainChatMemory({ chats, pinnedProjectId, viewingProjectId }:
     setEnabled(false);
   }, [activeChatId, activeChat?.memoryEnabled, setEnabled]);
   // Gate the Evermind hooks on the per-chat switch — off ⇒ no recall/learn this chat.
-  const gatedEvermind = memoryEnabled ? evermind : undefined;
+  // Chat-tiered recall: this conversation's own memories first, the project's after (the canvas passes the same gate).
+  const gatedEvermind = useMemo(
+    () => gatedBrainMemoryHooks({ projectId: evermindProjectId, chatId: activeChatId, memoryEnabled }),
+    [evermindProjectId, activeChatId, memoryEnabled],
+  );
 
   return { evermindProjectId, memoryEnabled, toggleMemory, gatedEvermind };
 }
