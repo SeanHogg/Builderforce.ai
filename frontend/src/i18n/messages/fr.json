@@ -18240,7 +18240,8 @@
         "db-reclaim": { "label": "Récupération d'espace de la base", "description": "Réécrire la table de journaux la plus gonflée lorsqu'elle dépasse les seuils de taille et de gonflement." },
         "db-vacuum": { "label": "Vacuum de la base de données", "description": "Exécuter un vacuum sur chaque table de journaux purgée par la rétention pour réutiliser les pages libérées." },
         "deferred-dispatch": { "label": "Envois différés", "description": "Renvoyer avec attente croissante les exécutions uniques en attente que l'admission a différées et abandonner celles qui sont refusées." },
-        "demo-reseed": { "label": "Réinitialisation de la démo", "description": "Réalimenter les locataires de démo pour qu'une démo modifiée par des visiteurs ne reste jamais sale." },
+        "demo-reseed": { "label": "Réinitialisation de la démo", "description": "Vider et réalimenter maintenant les espaces de démo. À lancer aussi souvent que nécessaire." },
+        "demo-reseed-weekly": { "label": "Nettoyage hebdomadaire de la démo", "description": "Vidage et réalimentation hebdomadaires automatiques des espaces de démo, déclenchés par une connexion à la démo. Ignoré si une réinitialisation manuelle a eu lieu dans les 2 derniers jours." },
         "difficulty-router-training": { "label": "Entraînement du routeur de difficulté", "description": "Ajuster les modèles de difficulté par locataire et globalement à partir des résultats en cascade et les mettre en cache." },
         "escalation": { "label": "Escalade des incidents", "description": "Alerter le niveau d'astreinte suivant pour chaque incident non acquitté dont le minuteur est écoulé." },
         "eval-drift": { "label": "Dérive des évaluations", "description": "Signaler les régressions de qualité par action et par modèle sur les scores d'évaluation enregistrés." },
@@ -23028,7 +23029,9 @@
     },
     "install": {
       "title": "One script, every capability",
-      "description": "Installez-le une fois sur le site client. Les changements de widgets s’appliquent au prochain chargement de page sans redéployer le site. Les cartes de chaleur et l’enregistrement de sessions ne démarrent que si la balise porte aussi la clé de votre site Insights (data-site) ; elle est ajoutée ici dès que l’espace de travail a un site Insights."
+      "description": "Installez-le une fois sur le site client. Les changements de widgets s’appliquent au prochain chargement de page sans redéployer le site. Les cartes de chaleur et l’enregistrement de sessions ne démarrent que si la balise porte aussi la clé de votre site Insights (data-site) ; elle est ajoutée ici dès que l’espace de travail a un site Insights.",
+      "guestTitle": "Votre extrait d’installation est généré pour votre espace de travail",
+      "guestBody": "Créez un compte gratuit et Builderforce génère un script portant la clé de votre propre espace de travail, prêt à coller dans votre site."
     },
     "consent": {
       "title": "Consent log",

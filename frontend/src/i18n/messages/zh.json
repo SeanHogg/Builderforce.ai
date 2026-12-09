@@ -18240,7 +18240,8 @@
         "db-reclaim": { "label": "数据库空间回收", "description": "当膨胀最严重的日志表同时超过大小和膨胀阈值时重写该表。" },
         "db-vacuum": { "label": "数据库 Vacuum", "description": "对每个经保留期清理的日志表执行 vacuum，使释放的页面得以复用。" },
         "deferred-dispatch": { "label": "延迟派发", "description": "以退避方式重新派发被准入延迟的挂起一次性运行，并放弃被拒绝的运行。" },
-        "demo-reseed": { "label": "演示重置", "description": "重新填充演示租户，使访客改动过的演示不会一直处于脏状态。" },
+        "demo-reseed": { "label": "演示重置", "description": "立即清空并重新填充演示工作区，可按需多次运行。" },
+        "demo-reseed-weekly": { "label": "每周演示清理", "description": "每周自动清空并重新填充演示工作区，由演示登录触发。若过去 2 天内已手动重置，则跳过。" },
         "difficulty-router-training": { "label": "难度路由训练", "description": "根据级联结果按租户和全局拟合难度模型并缓存。" },
         "escalation": { "label": "事件升级", "description": "对计时已到的每个未确认事件，呼叫下一级值班人员。" },
         "eval-drift": { "label": "评估漂移", "description": "根据已保存的评估分数标记每个操作与模型的质量退化。" },
@@ -23035,7 +23036,9 @@
     },
     "install": {
       "title": "One script, every capability",
-      "description": "在客户网站上安装一次即可。组件的更改会在下次页面加载时生效，无需重新部署宿主站点。只有当标签同时带有你的 Insights 站点密钥（data-site）时，热图和会话回放才会启动；工作区创建 Insights 站点后，该密钥会自动加入此处。"
+      "description": "在客户网站上安装一次即可。组件的更改会在下次页面加载时生效，无需重新部署宿主站点。只有当标签同时带有你的 Insights 站点密钥（data-site）时，热图和会话回放才会启动；工作区创建 Insights 站点后，该密钥会自动加入此处。",
+      "guestTitle": "安装代码片段将为您的工作区生成",
+      "guestBody": "创建免费账户后，Builderforce 会生成带有您自己工作区密钥的脚本，可直接粘贴到您的网站中。"
     },
     "consent": {
       "title": "Consent log",

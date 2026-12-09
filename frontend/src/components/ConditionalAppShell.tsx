@@ -33,7 +33,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { useIsFreelancer, useIsSalesAssociate } from '@/lib/rbac';
 import { findActiveGroup, isFreelancerAllowedPath, isSalesAllowedPath } from '@/lib/navGroups';
 import { classifyGuestBrainstormEntry, classifyShell, isFramedEmbed, isLocalFirstAppRoute, isReferenceSurface, rendersAppShell } from '@/lib/shellRouting';
-import { rendersOperatorShell } from '@/lib/workbenchPolicy';
+import { isStageRoute, rendersOperatorShell } from '@/lib/workbenchPolicy';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { convertVisitor } from '@/lib/marketingApi';
@@ -245,14 +245,16 @@ function useShellContent(children: React.ReactNode): React.ReactNode {
     // therefore saw a different product from the one they were signing up for.
     // Every part of that shell self-gates on auth (disable, never hide), so the
     // difference between the two visitors is what is ENABLED, not what exists.
-    // Every previewable route now — not just the local-first canvas. The page
-    // renders over the sample workspace and `<SessionGate>` walls the actions
-    // that need an account, which is the same "indicate the gate, keep the
-    // surface" rule `RoleGate` and `UpgradeGate` already apply to capability
-    // and plan. What is left below is operator tooling, where there is nothing
-    // honest to preview and the teaser is the correct answer.
+    // A guest keeps the real shell (rail, Brain, panel) so they can see every
+    // destination the product has — but only the CANVAS mounts its page: that is
+    // their own local-first board, the try-before-you-sign-up surface. Every other
+    // destination shows its marketing teaser in the panel instead of the page.
+    // The page never mounts, so it fires no API reads: no sample data, no
+    // "Missing or malformed Authorization header", no blank surface. What the
+    // destination does is described; using it takes an account.
     if (rendersAppShell(pathname, false)) {
-      return <AppShell>{children}</AppShell>;
+      const guestUsesPage = isLocalFirstAppRoute(pathname) || isStageRoute(pathname);
+      return <AppShell>{guestUsesPage ? children : <RouteMarketing pathname={pathname} />}</AppShell>;
     }
     // …and a guest who is mid-board keeps that shell while they consult a
     // destination: the teaser is the honest answer, but it belongs in the panel

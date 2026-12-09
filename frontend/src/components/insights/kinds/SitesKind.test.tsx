@@ -10,7 +10,7 @@ vi.mock('@/lib/replaySitesApi', () => ({ replaySitesApi: sites }));
 // Writes are MANAGER-only (RoleGate over `insights.manageSites`); the role is driven per test.
 const permission = vi.hoisted(() => ({ allowed: true }));
 vi.mock('@/lib/rbac', () => ({ usePermission: () => ({ allowed: permission.allowed, role: permission.allowed ? 'manager' : 'viewer', required: 'manager' }) }));
-vi.mock('@/domains/guest/presentation/useSampleWorkspace', () => ({ useSampleWorkspace: () => ({ ready: true, signedIn: true, isSample: false }) }));
+vi.mock('@/domains/guest/presentation/useSampleWorkspace', () => ({ useSampleWorkspace: () => ({ ready: true, signedIn: true }) }));
 
 const { SitesKind } = await import('./SitesKind');
 

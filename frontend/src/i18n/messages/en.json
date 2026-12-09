@@ -18225,7 +18225,8 @@
         "db-reclaim": { "label": "Database reclaim", "description": "Rewrite the worst-bloated log table when it is past both size and bloat thresholds." },
         "db-vacuum": { "label": "Database vacuum", "description": "Vacuum every retention-swept log table so freed pages are reused." },
         "deferred-dispatch": { "label": "Deferred dispatch", "description": "Re-dispatch parked one-shot runs that admission deferred, with backoff, and abandon refused ones." },
-        "demo-reseed": { "label": "Demo reseed", "description": "Reseed the demo tenants so a visitor-edited demo never stays dirty." },
+        "demo-reseed": { "label": "Demo reseed", "description": "Wipe and reseed the demo workspaces now. Run it as often as needed." },
+        "demo-reseed-weekly": { "label": "Weekly demo clean", "description": "Automatic weekly wipe + reseed of the demo workspaces, triggered by a demo sign-in. Skipped when a manual reseed ran in the last 2 days." },
         "difficulty-router-training": { "label": "Difficulty router training", "description": "Fit the difficulty heads per tenant and globally from cascade outcomes and cache them." },
         "escalation": { "label": "Incident escalation", "description": "Page the next on-call tier for every unacknowledged incident whose timer elapsed." },
         "eval-drift": { "label": "Eval drift", "description": "Flag per-action, per-model quality regressions over stored eval scores." },
@@ -23010,7 +23011,9 @@
     },
     "install": {
       "title": "One script, every capability",
-      "description": "Install this once on the customer site. Widget changes apply on the next page load without redeploying the host. Heatmaps and session replay start only when the tag also carries your Insights site key (data-site); it is added here once the workspace has an Insights site."
+      "description": "Install this once on the customer site. Widget changes apply on the next page load without redeploying the host. Heatmaps and session replay start only when the tag also carries your Insights site key (data-site); it is added here once the workspace has an Insights site.",
+      "guestTitle": "Your install snippet is made for your workspace",
+      "guestBody": "Create a free account and Builderforce generates a script carrying your own workspace key, ready to paste into your site."
     },
     "consent": {
       "title": "Consent log",

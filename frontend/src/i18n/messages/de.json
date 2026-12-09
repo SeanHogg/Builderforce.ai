@@ -18240,7 +18240,8 @@
         "db-reclaim": { "label": "Datenbankspeicher freigeben", "description": "Die am stärksten aufgeblähte Log-Tabelle neu schreiben, wenn sie Größen- und Aufblähungsschwelle überschreitet." },
         "db-vacuum": { "label": "Datenbank-Vacuum", "description": "Jede durch die Aufbewahrung bereinigte Log-Tabelle vacuumen, damit freigewordene Seiten wiederverwendet werden." },
         "deferred-dispatch": { "label": "Zurückgestellte Starts", "description": "Geparkte Einmal-Runs, die die Zulassung zurückgestellt hat, mit Backoff erneut starten und abgelehnte verwerfen." },
-        "demo-reseed": { "label": "Demo zurücksetzen", "description": "Die Demo-Mandanten neu befüllen, damit eine von Besuchern veränderte Demo nie verschmutzt bleibt." },
+        "demo-reseed": { "label": "Demo zurücksetzen", "description": "Die Demo-Workspaces jetzt leeren und neu befüllen. Beliebig oft ausführbar." },
+        "demo-reseed-weekly": { "label": "Wöchentliche Demo-Bereinigung", "description": "Automatisches wöchentliches Leeren und Neubefüllen der Demo-Workspaces, ausgelöst durch eine Demo-Anmeldung. Wird übersprungen, wenn in den letzten 2 Tagen manuell zurückgesetzt wurde." },
         "difficulty-router-training": { "label": "Training des Schwierigkeits-Routers", "description": "Die Schwierigkeitsköpfe je Mandant und global aus Kaskaden-Ergebnissen anpassen und zwischenspeichern." },
         "escalation": { "label": "Vorfall-Eskalation", "description": "Die nächste Bereitschaftsstufe für jeden unbestätigten Vorfall alarmieren, dessen Timer abgelaufen ist." },
         "eval-drift": { "label": "Eval-Drift", "description": "Qualitätsrückgänge je Aktion und Modell anhand gespeicherter Eval-Werte markieren." },
@@ -23028,7 +23029,9 @@
     },
     "install": {
       "title": "One script, every capability",
-      "description": "Einmal auf der Kundenseite installieren. Änderungen an Widgets gelten beim nächsten Seitenaufruf, ohne die Seite neu zu deployen. Heatmaps und Sitzungsaufzeichnung starten nur, wenn das Tag zusätzlich Ihren Insights-Site-Schlüssel (data-site) trägt; er wird hier ergänzt, sobald der Workspace eine Insights-Site hat."
+      "description": "Einmal auf der Kundenseite installieren. Änderungen an Widgets gelten beim nächsten Seitenaufruf, ohne die Seite neu zu deployen. Heatmaps und Sitzungsaufzeichnung starten nur, wenn das Tag zusätzlich Ihren Insights-Site-Schlüssel (data-site) trägt; er wird hier ergänzt, sobald der Workspace eine Insights-Site hat.",
+      "guestTitle": "Ihr Installations-Snippet wird für Ihren Workspace erstellt",
+      "guestBody": "Erstellen Sie ein kostenloses Konto, und Builderforce erzeugt ein Skript mit Ihrem eigenen Workspace-Schlüssel, bereit zum Einfügen in Ihre Website."
     },
     "consent": {
       "title": "Consent log",

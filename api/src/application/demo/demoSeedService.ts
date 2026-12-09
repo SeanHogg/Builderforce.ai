@@ -4,7 +4,8 @@
  * DESIGN inside demo tenants only: every reseed wipes visitor-made changes
  * (tasks, OKRs, knowledge, activity, usage, extra projects/agents) and restores
  * the blueprint, so the demo always looks freshly mid-sprint. Runs from the
- * deploy hook (`POST /api/demo/reseed`), the nightly cron backstop, and lazily
+ * deploy hook (`POST /api/demo/reseed`), a superadmin's `demo-reseed` run on the
+ * Operations page, the weekly automatic `demo-reseed-weekly`, and lazily
  * from the first `POST /api/demo/session` when a persona tenant does not exist.
  *
  * Cost guardrails: demo tenants get plan='pro' for the full feature surface but

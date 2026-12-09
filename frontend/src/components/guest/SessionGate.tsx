@@ -78,12 +78,8 @@ export function SessionGate({ action, children, variant = 'inline', className, s
   const { ready, signedIn } = useSampleWorkspace();
   const t = useTranslations('guest');
 
-  // `signedIn`, NOT `isSample`. The two are different questions and only one of
-  // them is this component's: a guest on a local-first canvas is looking at
-  // their OWN work rather than the sample workspace — so the notice stays away
-  // — but hiring an agent from that board still needs an account. Gating on
-  // "the data is sample" would have quietly let every guarded action through on
-  // exactly the surface a guest spends the most time on.
+  // A guest on a local-first canvas is working on their OWN board, but hiring
+  // an agent from it still needs an account — so the gate asks `signedIn`.
   //
   // Until the session has been read, render the control as-is: showing a wall to
   // somebody who turns out to be signed in is worse than one frame of a live

@@ -54,7 +54,7 @@ export interface Env {
   GUEST_BRAIN_ENABLED?: string;
   /** Kill switch for the sales-cycle demo accounts (seeded persona tenants entered
    *  from the marketing shell — migration 0360). Set to the string "false" to
-   *  disable `POST /api/demo/session` and the nightly reseed; any other value (or
+   *  disable `POST /api/demo/session` and the `demo-reseed` operation; any other value (or
    *  unset) leaves it ON. Toggle via `wrangler secret put DEMO_ACCOUNTS_ENABLED`. */
   DEMO_ACCOUNTS_ENABLED?: string;
   /** Operator-wide emergency halt for every autonomous agent run. The workspace

@@ -1,28 +1,19 @@
 /**
  * The `/demo` doors and the marketing funnel behind them.
  *
- *  - `demoEntryPath(persona)` says which surface a door opens on. It replaced
- *    `startDemoSession`, which minted a real short-lived session for one of five
- *    SEEDED SERVER TENANTS. Those tenants were shared, cost-capped and wiped by
- *    a nightly reseed — so a visitor's edits were destroyed by design at exactly
- *    the moment they had invested enough to care. There is one sample workspace
- *    now, it lives in the visitor's own guest session, and entering it is a
- *    navigation rather than a round trip that could fail on a per-IP counter.
+ *  - `startDemoSession(persona)` signs the visitor in to one of the five seeded
+ *    DEMO ACCOUNTS (`POST /api/demo/session`): a real, short-lived session on a
+ *    shared server workspace full of demo data. The workspaces are wiped and
+ *    reseeded weekly (operation `demo-reseed`), so a visitor's changes are
+ *    temporary. A signed-out visitor who is NOT in a demo sees each
+ *    destination's marketing teaser instead — never sample data in the browser.
  *  - `trackDemoEvent` attaches the persona to a journey event and hands it to
- *    `visitorJourney`, which records EVERY logged-out visitor's
- *    navigation. The demo's funnel is one persona-shaped slice of that, not its
- *    own stream — it used to be the only one, which is why the rest of the site
- *    was unmeasured.
- *  - `submitSalesLead` posts a "book a demo" / exit-intent lead. Lead capture is
- *    a different thing from the product demo and is untouched by any of this.
- *
- * The demo-mode CHROME went with the tenants: a banner saying "you are in a
- * demo" only ever activated when the authenticated tenant matched a minted demo
- * session, and there is no minted session to match. `<SampleDataNotice>` is its
- * honest replacement — it is mounted once by the shell, decides its own
- * visibility, and covers every surface rather than the five a tour knew about.
+ *    `visitorJourney`.
+ *  - `submitSalesLead` posts a "book a demo" / exit-intent lead.
  */
 import { apiRequestStream } from './apiClient';
+import { AUTH_API_URL, persistSession } from './auth';
+import type { AuthUser, Tenant } from './types';
 import { getVisitorId } from './visitor';
 import { trackVisitorEvent } from './visitorJourney';
 
@@ -31,40 +22,49 @@ export type DemoPersona = 'ai-team' | 'insights' | 'pmo' | 'talent' | 'governanc
 
 export const DEMO_PERSONAS: DemoPersona[] = ['ai-team', 'insights', 'pmo', 'talent', 'governance'];
 
-/**
- * Where each door on `/demo` lands.
- *
- * Five doors, ONE sample workspace behind them — which is the change. They used
- * to be five SEEDED SERVER TENANTS a visitor borrowed with a minted session:
- * shared, cost-capped, and wiped by a nightly reseed, so the visitor's edits
- * were destroyed by design at the exact moment they had invested enough to care.
- * Now a door is just the surface the sample workspace opens on, in the visitor's
- * OWN guest session — they edit it, it is theirs, and the boards they build are
- * claimed into their workspace when they sign up (`claimPendingDrafts`).
- *
- * The five cards stay because the five ENTRY POINTS are genuinely different
- * questions ("show me the team", "show me the numbers"), and their copy is
- * already written in five languages.
- */
-const DEMO_ENTRY_PATHS: Record<DemoPersona, string> = {
-  'ai-team': '/workforce',
-  insights: '/insights',
-  pmo: '/pmo',
-  talent: '/workforce',
-  governance: '/seat/governance',
-};
+interface DemoSessionResponse {
+  persona: DemoPersona;
+  entryPath: string;
+  webToken: string;
+  tenantToken: string;
+  user: { id: number | string; email: string; username?: string; displayName?: string };
+  tenant: { id: number | string; name: string; slug: string; role: string };
+}
 
 /**
- * Enter the sample workspace through one of the `/demo` doors.
+ * Sign in to the persona's demo account and return where it opens.
  *
- * No network call and nothing to fail: the guest session already exists (or is
- * minted on first read by `guestSessionStore`), the surfaces render for a
- * signed-out visitor, and the transport answers their reads from the sample
- * workspace. What used to be a round trip that could 429 on a per-IP counter is
- * now a navigation.
+ * The caller does a full-page navigation to `entryPath` so the AuthProvider
+ * rehydrates the stored session, the same way the OAuth return does. Throws
+ * with the server's error code (`demo_limit_reached`, `demo_disabled`, …).
  */
-export function demoEntryPath(persona: DemoPersona): string {
-  return DEMO_ENTRY_PATHS[persona];
+export async function startDemoSession(persona: DemoPersona): Promise<{ entryPath: string }> {
+  const res = await fetch(`${AUTH_API_URL}/api/demo/session`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ persona, visitorId: getVisitorId() }),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
+    throw new Error(body.code ?? body.error ?? `demo_session_failed_${res.status}`);
+  }
+  const data = (await res.json()) as DemoSessionResponse;
+  const user: AuthUser = {
+    id: String(data.user.id),
+    email: data.user.email,
+    name: data.user.displayName ?? data.user.username ?? data.user.email,
+    isSuperadmin: false,
+    accountType: 'standard',
+    accountTypeSelected: true,
+  };
+  const tenant: Tenant = {
+    id: String(data.tenant.id),
+    name: data.tenant.name,
+    slug: data.tenant.slug,
+    role: data.tenant.role,
+  };
+  persistSession(data.webToken, user, data.tenantToken, tenant);
+  return { entryPath: data.entryPath };
 }
 
 // ---------------------------------------------------------------------------

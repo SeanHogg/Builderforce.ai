@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { demoEntryPath, DEMO_PERSONAS, trackDemoEvent, type DemoPersona } from '@/lib/demoApi';
+import { DEMO_PERSONAS, startDemoSession, trackDemoEvent, type DemoPersona } from '@/lib/demoApi';
 import { observeResizeOnAnimationFrame } from '@/lib/observeResize';
 
 /** Compact product-area marks — presentation only; copy comes from i18n. */
@@ -25,6 +25,7 @@ const PERSONA_META: Record<DemoPersona, { icon: string; accent: string }> = {
 export function DemoShowcase() {
   const t = useTranslations('demo.showcase');
   const [loading, setLoading] = useState<DemoPersona | null>(null);
+  const [error, setError] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
   const [lastSlide, setLastSlide] = useState(DEMO_PERSONAS.length - 1);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -69,24 +70,20 @@ export function DemoShowcase() {
     setActiveSlide(slide);
   };
 
-  /**
-   * Open the sample workspace at this door.
-   *
-   * There is nothing to await and nothing to fail any more. It used to POST for
-   * a minted session against one of five seeded server tenants — which could
-   * 429 on a per-IP counter, which is why this function had a loading state and
-   * an error state at all. The surfaces render for a signed-out visitor now and
-   * the transport answers their reads from the sample workspace, so entering is
-   * a navigation. Kept as a full-page assign rather than a router push so the
-   * shell mounts fresh at the destination, exactly as it did before.
-   */
-  const enter = (persona: DemoPersona) => {
+  /** Sign in to this door's demo account, then open it with a full-page load
+   *  so the shell rehydrates the new session. */
+  const enter = async (persona: DemoPersona) => {
     if (loading) return;
     setLoading(persona);
-    // Fired, not queued: the assign below unloads this page, and the funnel's
-    // "which door did they take" is the one event the demo exists to measure.
-    trackDemoEvent({ kind: 'demo.enter', persona, path: demoEntryPath(persona) });
-    window.location.assign(demoEntryPath(persona));
+    setError(false);
+    try {
+      const { entryPath } = await startDemoSession(persona);
+      trackDemoEvent({ kind: 'demo.enter', persona, path: entryPath });
+      window.location.assign(entryPath);
+    } catch {
+      setLoading(null);
+      setError(true);
+    }
   };
 
   return (
@@ -110,7 +107,7 @@ export function DemoShowcase() {
                 key={persona}
                 type="button"
                 className="demo-card"
-                onClick={() => enter(persona)}
+                onClick={() => void enter(persona)}
                 disabled={loading != null}
                 aria-busy={isLoading}
                 style={{ ['--card-accent' as string]: meta.accent }}
@@ -157,6 +154,7 @@ export function DemoShowcase() {
           </button>
         </div>
 
+        {error && <p className="demo-showcase-note" role="alert" style={{ color: 'var(--error-text)' }}>{t('error')}</p>}
         <p className="demo-showcase-note">{t('note')}</p>
       </div>
 

@@ -12,7 +12,6 @@ import { useProjectScope } from '@/lib/ProjectScopeContext';
 import { useOnboardingPrompt } from '@/lib/onboarding';
 import { useFounderJourney } from '@/lib/useFounderJourney';
 import { groupsForStage, NAV_GROUPS, type Stage } from '@/lib/navGroups';
-import { useSampleWorkspace } from '@/domains/guest/presentation/useSampleWorkspace';
 import { ChatInput } from '@/components/ChatInput';
 import { ProjectsContent } from '@/components/ProjectsContent';
 import { TabCountBadge } from '@/components/TabCountBadge';
@@ -67,10 +66,7 @@ export default function DashboardPage() {
   const { currentProjectId } = useProjectScope();
   const tenantId = tenant?.id != null ? Number(tenant.id) : undefined;
   const journey = useFounderJourney();
-  const { isSample } = useSampleWorkspace();
-  // A guest previewing the product is always shown mid-idea — that is the
-  // sample workspace's own posture — never the "no signal yet" empty state.
-  const currentStage: Stage | null = journey.stage ?? (isSample ? 'idea' : null);
+  const currentStage: Stage | null = journey.stage ?? null;
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [agentHostList, setAgentHostList] = useState<AgentHost[]>([]);

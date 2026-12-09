@@ -18240,7 +18240,8 @@
         "db-reclaim": { "label": "Recuperación de espacio de la base de datos", "description": "Reescribir la tabla de registros más inflada cuando supera los umbrales de tamaño e inflado." },
         "db-vacuum": { "label": "Vacuum de la base de datos", "description": "Hacer vacuum de cada tabla de registros purgada por retención para reutilizar las páginas liberadas." },
         "deferred-dispatch": { "label": "Envíos diferidos", "description": "Reenviar con espera creciente las ejecuciones únicas aparcadas que la admisión difirió y abandonar las rechazadas." },
-        "demo-reseed": { "label": "Reinicio de la demo", "description": "Volver a sembrar los inquilinos de demo para que una demo modificada por visitantes nunca quede sucia." },
+        "demo-reseed": { "label": "Reinicio de la demo", "description": "Vaciar y volver a sembrar ahora los espacios de demo. Se puede ejecutar tantas veces como haga falta." },
+        "demo-reseed-weekly": { "label": "Limpieza semanal de la demo", "description": "Vaciado y resembrado semanal automático de los espacios de demo, activado por un inicio de sesión en la demo. Se omite si hubo un reinicio manual en los últimos 2 días." },
         "difficulty-router-training": { "label": "Entrenamiento del enrutador de dificultad", "description": "Ajustar los modelos de dificultad por inquilino y globales a partir de los resultados en cascada y guardarlos en caché." },
         "escalation": { "label": "Escalado de incidentes", "description": "Avisar al siguiente nivel de guardia por cada incidente sin reconocer cuyo temporizador venció." },
         "eval-drift": { "label": "Deriva de evaluaciones", "description": "Marcar regresiones de calidad por acción y modelo sobre las puntuaciones de evaluación guardadas." },
@@ -23028,7 +23029,9 @@
     },
     "install": {
       "title": "One script, every capability",
-      "description": "Instálalo una vez en el sitio del cliente. Los cambios de widgets se aplican en la siguiente carga de página sin volver a desplegar el sitio. Los mapas de calor y la grabación de sesiones solo arrancan cuando la etiqueta lleva también la clave de tu sitio de Insights (data-site); se añade aquí en cuanto el espacio de trabajo tiene un sitio de Insights."
+      "description": "Instálalo una vez en el sitio del cliente. Los cambios de widgets se aplican en la siguiente carga de página sin volver a desplegar el sitio. Los mapas de calor y la grabación de sesiones solo arrancan cuando la etiqueta lleva también la clave de tu sitio de Insights (data-site); se añade aquí en cuanto el espacio de trabajo tiene un sitio de Insights.",
+      "guestTitle": "Tu fragmento de instalación se genera para tu espacio de trabajo",
+      "guestBody": "Crea una cuenta gratuita y Builderforce generará un script con la clave de tu propio espacio de trabajo, listo para pegar en tu sitio."
     },
     "consent": {
       "title": "Consent log",

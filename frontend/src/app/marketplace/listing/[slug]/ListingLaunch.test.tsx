@@ -38,7 +38,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePat
 
 // `SessionGate` decides its own state from the sample-workspace hook; the tests
 // drive that hook directly, the same way `RoleGate.test.tsx` does.
-const sampleWorkspace = vi.hoisted(() => ({ current: { ready: true, signedIn: false, isSample: true } }));
+const sampleWorkspace = vi.hoisted(() => ({ current: { ready: true, signedIn: false } }));
 vi.mock('@/domains/guest/presentation/useSampleWorkspace', () => ({
   useSampleWorkspace: () => sampleWorkspace.current,
 }));
@@ -56,7 +56,7 @@ const renderLaunch = (item: CreationListing) => render(<ListingLaunch listing={i
 beforeEach(() => {
   launchMock.mockReset();
   auth.current = { user: null };
-  sampleWorkspace.current = { ready: true, signedIn: false, isSample: true };
+  sampleWorkspace.current = { ready: true, signedIn: false };
 });
 
 describe('ListingLaunch', () => {
@@ -169,7 +169,7 @@ describe('a copy needs a workspace', () => {
 
   it('hands a signed-in buyer with a workspace the live control', async () => {
     auth.current = { user: { id: 'u2' } };
-    sampleWorkspace.current = { ready: true, signedIn: true, isSample: false };
+    sampleWorkspace.current = { ready: true, signedIn: true };
     launchMock.mockResolvedValue({ mode: 'preview', entitled: false, title: 'x', objects: [] });
     renderLaunch(listing({ priceCents: 500, delivery: 'copy' }));
     const buy = await screen.findByRole('button', { name: /buy/i });
