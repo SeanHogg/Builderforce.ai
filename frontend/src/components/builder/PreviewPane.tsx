@@ -16,6 +16,8 @@ import type { ProjectVersions } from './useProjectVersions';
 import type { RunPhase, RunStep } from './useWorkspaceRun';
 import styles from './workspaceChrome.module.css';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
+import type { RunSession } from '@/lib/runTarget/runTarget';
+import { AgentsView } from '@/components/workforce/AgentsView';
 
 /**
  * How a project type frames its preview:
@@ -39,7 +41,7 @@ const SIZES: ReadonlyArray<{ id: PreviewSize; icon: IconName; width: string }> =
  * app, framed as a page on the workspace's ground — or, before there is one, a
  * status that says what is happening.
  */
-export function PreviewPane({ projectId, projectName, url, phase, step, runnable, onRestart, onOpenVersions, versions, edit, framing, onOpenDevicePanel }: {
+export function PreviewPane({ projectId, projectName, url, phase, step, runnable, onRestart, onOpenVersions, versions, edit, framing, onOpenDevicePanel, agentsSession }: {
   projectId: WorkspaceId;
   /** Names the preview's address (`<project>-preview.builderforce.ai`). */
   projectName: string;
@@ -56,15 +58,23 @@ export function PreviewPane({ projectId, projectName, url, phase, step, runnable
   edit: PointAndEdit;
   framing: PreviewFraming;
   onOpenDevicePanel?: () => void;
+  /**
+   * The run's session while it holds the manifest's agents. An agents-only app (no page to frame) shows their Agent
+   * World as the whole preview; an app with a page offers it beside the page ("Agents").
+   */
+  agentsSession?: RunSession | null;
 }) {
   const t = useTranslations('ide');
+  const tAgents = useTranslations('agentWorkforce');
+  const [agentsChosen, setAgentsChosen] = useState(false);
+  const showAgents = !!agentsSession && (!url || agentsChosen);
   const [size, setSize] = useState<PreviewSize>('desktop');
   const bezel = framing === 'bezel' || (framing === 'both' && size === 'phone');
   const starting = phase === 'starting';
   const width = SIZES.find((s) => s.id === size)?.width ?? '100%';
   const desktop = size === 'desktop';
 
-  const status = previewStatusFor({ url, phase, runnable });
+  const status = showAgents ? null : previewStatusFor({ url, phase, runnable });
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -76,7 +86,7 @@ export function PreviewPane({ projectId, projectName, url, phase, step, runnable
           </>
         )}
         <ToolbarIcon icon="refresh" label={t('workspace.restart')} disabled={starting || !runnable} onClick={onRestart} />
-        <AddressPill projectId={projectId} projectName={projectName} url={url} phase={phase} />
+        <AddressPill projectId={projectId} projectName={projectName} url={url} phase={phase} agents={!!agentsSession} />
         {!bezel && (
           <button
             type="button"
@@ -107,6 +117,11 @@ export function PreviewPane({ projectId, projectName, url, phase, step, runnable
             ))}
           </div>
         )}
+        {agentsSession && url && (
+          <button type="button" className={styles.toolbarButton} aria-pressed={agentsChosen} onClick={() => setAgentsChosen((v) => !v)}>
+            <span className={styles.toolbarButtonLabel}>{tAgents('tab')}</span>
+          </button>
+        )}
         {!bezel && (
           <ToolbarIcon icon="external-link" label={t('workspace.openInTab')} disabled={!url} onClick={() => { if (url) openPreviewInTab(url); }} />
         )}
@@ -118,7 +133,11 @@ export function PreviewPane({ projectId, projectName, url, phase, step, runnable
         </p>
       )}
       <div className={styles.previewStage}>
-        {bezel ? (
+        {showAgents && agentsSession ? (
+          <div style={{ height: '100%', overflow: 'auto' }}>
+            <AgentsView projectId={String(projectId)} session={agentsSession} />
+          </div>
+        ) : bezel ? (
           <DevicePreview url={url} onOpenDevicePanel={onOpenDevicePanel ?? (() => {})} />
         ) : (
           <div className={styles.previewStageInner} data-size={size}>
@@ -155,11 +174,12 @@ function previewStatusFor({ url, phase, runnable }: { url: string | undefined; p
   return runnable ? 'starting' : 'empty';
 }
 
-function AddressPill({ projectId, projectName, url, phase }: { projectId: WorkspaceId; projectName: string; url: string | undefined; phase: RunPhase }) {
+function AddressPill({ projectId, projectName, url, phase, agents }: { projectId: WorkspaceId; projectName: string; url: string | undefined; phase: RunPhase; agents: boolean }) {
   const t = useTranslations('ide.workspace');
   const fmt = useFormat();
   const { updatedAt, now } = usePreviewFreshness(projectId, url);
-  const live = !!url && phase === 'live';
+  // An agents-only run is live with no address: its agents are what runs.
+  const live = (!!url || agents) && phase === 'live';
   const label = phase === 'starting' ? t('statusStarting') : live ? t('statusLive') : phase === 'failed' || phase === 'blocked' ? t('statusStopped') : t('statusIdle');
   return (
     <div className={styles.addressPill}>

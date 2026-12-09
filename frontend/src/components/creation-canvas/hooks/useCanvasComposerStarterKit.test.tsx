@@ -10,7 +10,7 @@ vi.mock('@/lib/workspaceFileEvents', () => ({ notifyWorkspaceFilesChanged: vi.fn
 
 import { canvasStarterKitExecutor, useCanvasComposerStarterKit } from './useCanvasComposerStarterKit';
 
-const text = { kitIssues: 'issues:', kitIssue: (issue: { code: string }) => `issue ${issue.code}` };
+const text = { kitIssues: 'issues:', kitIssue: (issue: { code: string }) => `issue ${issue.code}`, launchHint: 'Run /launch' };
 
 describe('canvasStarterKitExecutor', () => {
   it('regression: on a board with no app the kit becomes the first app, is selected, shown on the App surface, and is announced', async () => {
@@ -27,6 +27,18 @@ describe('canvasStarterKitExecutor', () => {
     expect(showApp).toHaveBeenCalledTimes(1);
     expect(reply).toMatchObject({ kind: 'text', tone: 'info' });
     expect((reply as { lines: string[] }).lines[0]).toMatch(/^Added React/);
+    // No agents in the kit: no /launch offer.
+    expect((reply as { lines: string[] }).lines).toHaveLength(1);
+  });
+
+  it('regression: a kit with agents offers /launch, since nothing starts them until it runs', async () => {
+    const createApp = vi.fn(async () => ({ objectId: 'node-2', title: 'x', modality: 'designer', store: {} } as never));
+    const run = canvasStarterKitExecutor({ text: text as never, createApp, selectApp: vi.fn(), showApp: vi.fn(), added: (kit) => `Added ${kit}` });
+
+    const reply = await run({ kit: 'growth-workforce' });
+
+    expect(reply).toMatchObject({ kind: 'text', tone: 'info' });
+    expect((reply as { lines: string[] }).lines).toContain('Run /launch');
   });
 
   it('a kit with issues makes no app and says why', async () => {

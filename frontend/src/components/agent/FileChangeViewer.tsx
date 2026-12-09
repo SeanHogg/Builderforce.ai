@@ -4,6 +4,7 @@ import { getLanguage } from '@/lib/utils';
 import { runtimeApi, type TaskFileContent } from '@/lib/builderforceApi';
 import { useEffect, useState } from 'react';
 import { ChunkErrorBoundary } from '@/components/ChunkErrorBoundary';
+import { loadMonacoReact } from '@/lib/monaco/bundledMonaco';
 import { faultMessage } from '@/lib/apiClient';
 /**
  * Read-only Monaco viewer for one changed file in the Changes tab.
@@ -26,7 +27,7 @@ function DiffLoading() {
 }
 
 const MonacoDiffEditor = dynamic(
-  () => import(/* webpackChunkName: "monaco-editor-react" */ '@monaco-editor/react').then((m) => m.DiffEditor),
+  () => loadMonacoReact().then((m) => m.DiffEditor),
   { ssr: false, loading: () => <DiffLoading /> }
 );
 

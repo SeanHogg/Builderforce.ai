@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from 'react';
 import { useRegisterComposerCommands, type ComposerCommandExecutor } from '@seanhogg/builderforce-brain-embedded';
 import { STARTER_KIT_COMMAND_ID } from '@builderforce/composer-commands';
+import { declaresAgents, type WorkforceManifest } from '@builderforce/agent-workforce';
 import { composeKit, listStarterKits } from '@builderforce/ide-templates/kits';
 import { useWorkspaceComposerCommands } from '@/components/builder/useWorkspaceComposerCommands';
 import { useComposerTranslate, useWebComposerCommandText, useWebStarterKitReasons } from '@/lib/brain/composerCommands/useWebComposerCommandText';
@@ -26,7 +27,7 @@ const listOf = (value: string | string[] | undefined): string[] => (Array.isArra
  * appears there) — instead of being written into an existing workspace. A kit with issues makes nothing.
  */
 export function canvasStarterKitExecutor({ text, createApp, selectApp, showApp, added }: {
-  text: Pick<WebComposerCommandText, 'kitIssues' | 'kitIssue'>;
+  text: Pick<WebComposerCommandText, 'kitIssues' | 'kitIssue' | 'launchHint'>;
   createApp: CanvasSessionAppActions['createApp'];
   selectApp: CanvasSessionAppActions['selectApp'];
   /** Show the App surface: the new app's preview (and its Agent World) is what the person sees next. */
@@ -43,7 +44,9 @@ export function canvasStarterKitExecutor({ text, createApp, selectApp, showApp, 
     const build = await createApp({ title, modality: KIT_APP_MODALITY, kitId, ...(extras.length > 0 ? { extras } : {}) });
     selectApp(build.objectId);
     showApp();
-    return { kind: 'text', tone: 'info', lines: [added(title)] };
+    // A kit with agents is only half there until /launch starts them: say so, as the workspace's /starter-kit does.
+    const launch = declaresAgents(kit.manifest as unknown as WorkforceManifest) ? [text.launchHint] : [];
+    return { kind: 'text', tone: 'info', lines: [added(title), ...launch] };
   };
 }
 
