@@ -23,10 +23,9 @@ export function StageToolbar({ phase, promptControl, prove, ...view }: StageTool
   const t = useTranslations('creationCanvas');
   return (
     <div className={styles.toolbar} data-testid="stage-toolbar">
-      <WorkspaceViewBar {...view} />
-      <div className={styles.surfaces}>
+      <WorkspaceViewBar {...view} surfaceNavigation={
         <CanvasSurfaceSwitcher surface={view.surface} onChange={view.setSurface} variant="header" allowedIds={surfacesForPhase(phase).filter((id) => viewForSurface(id) === null)} />
-      </div>
+      } />
       {view.surface === 'ideas' && prove && prove.available !== false && (
         <button type="button" className={styles.pill} disabled={prove.disabled} onClick={prove.run}>
           <ProveIdeaIcon />{t('proveIt')}

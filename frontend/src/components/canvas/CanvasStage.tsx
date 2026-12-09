@@ -115,7 +115,7 @@ export function CanvasStage() {
                 // teammate joined from the footer must land on the board being
                 // looked at, not on every cached instance behind it.
                 stageActive={selected}
-                workspaceSwitcher={selected && showWorkspaceSwitcher ? <TenantProjectSwitcher /> : undefined}
+                workspaceSwitcher={selected && showWorkspaceSwitcher ? <TenantProjectSwitcher align="start" /> : undefined}
                 // THE WAY OUT, on a phone. `/create/<id>` draws its own app bar at that
                 // width (the shell's header stands down on a stage route), and its back
                 // button goes to the canvas LIBRARY. It is a prop rather than a push

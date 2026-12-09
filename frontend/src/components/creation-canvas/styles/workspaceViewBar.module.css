@@ -7,9 +7,14 @@
   box-sizing:border-box; padding:2px; color:var(--canvas-ink);
 }
 
-.tabs {
-  flex:none; display:inline-flex; align-items:center; gap:2px; padding:2px;
+.navigation {
+  display:flex; flex-wrap:wrap; align-items:center; max-width:100%; padding:2px;
   border:1px solid var(--canvas-line); border-radius:var(--radius-md); background:var(--canvas-panel-muted);
+}
+.tabs { display:flex; flex-wrap:wrap; align-items:center; gap:2px; }
+.navigation > [role='group'] {
+  flex-wrap:wrap; margin-inline-start:4px; padding:0 0 0 4px;
+  border:0; border-inline-start:1px solid var(--canvas-line); border-radius:0; background:transparent;
 }
 .tab {
   flex:none; display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:2px 10px;

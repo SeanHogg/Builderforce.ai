@@ -98,11 +98,18 @@ export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, s
           exactly one of the two is handed the ref and the status pieces. */}
       {!phoneViewport && <div ref={topChromeRef} className={headerStyles.region}>
         <StudioHeader persistence={sessionId ? <StudioPersistence /> : undefined}
-          breadcrumb={<StudioBreadcrumb title={title} {...(onExitToLibrary ? { onExit: onExitToLibrary } : {})} {...(sessionId ? { switcher: <ProjectSwitcher title={title} currentId={sessionId} showProjectActions={showProjectActions ?? false} /> } : {})} />}
-          actions={<>
-            {workspaceSwitcher && <div className={headerStyles.workspaceSwitcher}>{workspaceSwitcher}</div>}
-            {actions}
-          </>}
+          breadcrumb={<StudioBreadcrumb
+            title={title}
+            onExit={onExitToLibrary}
+            workspaceSwitcher={workspaceSwitcher}
+            switcher={sessionId ? <ProjectSwitcher
+              title={title}
+              currentId={sessionId}
+              showProjectActions={showProjectActions}
+              onExitToLibrary={workspaceSwitcher ? onExitToLibrary : undefined}
+            /> : undefined}
+          />}
+          actions={actions}
           tools={<>
             <StageToolbar phase={phase} surface={surface} setSurface={setSurface} collapsed={collapsed} promptControl={promptControl} prove={prove} />
             {secondaryActions}

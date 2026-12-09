@@ -32,7 +32,9 @@
 .status { display:flex; flex:0 1 auto; align-items:center; justify-content:flex-end; gap:8px; min-width:0; }
 .actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:4px; margin-left:auto; }
 .workspaceSwitcher, .phoneWorkspaceSwitcher { max-width:min(320px, 100%); min-width:0; font-size:12px; }
-.phoneWorkspaceSwitcher { align-self:flex-end; padding:4px 8px; }
+.phoneWorkspaceSwitcher { align-self:flex-start; padding:4px 8px; }
+.workspaceSwitcher { flex:0 1 auto; }
+.workspaceSwitcher :global(.tenant-chip) { background:transparent; padding-inline:6px; }
 .workspaceSwitcher :global(.tenant-chip), .phoneWorkspaceSwitcher :global(.tenant-chip) { max-width:100%; }
 .workspaceSwitcher :global(.tenant-chip__workspace) { overflow:hidden; text-overflow:ellipsis; }
 @container (max-width:980px) {
@@ -50,7 +52,6 @@
 .switcherRow { display:flex; align-items:center; gap:6px; padding:6px 8px; border:0; border-radius:var(--radius-md); background:transparent; color:var(--canvas-ink); font:600 12px var(--font-sans); text-align:left; text-decoration:none; cursor:pointer; }
 .switcherRow:hover, .switcherRow[aria-current='page'] { background:var(--canvas-hover); }
 .floatingNote { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:0; padding:8px 12px; border-top:1px solid var(--canvas-line); color:var(--canvas-muted); font-size:12px; }
-.surfaces { display:flex; margin-left:auto; max-width:100%; overflow-x:auto; scrollbar-width:none; }
 
 .pill {
   display:inline-flex; flex:none; align-items:center; justify-content:center; gap:6px; min-width:28px; min-height:28px; padding:2px 8px;

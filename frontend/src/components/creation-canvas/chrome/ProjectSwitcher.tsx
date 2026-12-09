@@ -14,13 +14,14 @@ export interface ProjectSwitcherProps {
   title: string;
   currentId: string;
   showProjectActions?: boolean;
+  onExitToLibrary?: () => void;
 }
 
 /** How many boards the menu lists; the library holds the rest. */
 const SWITCHER_LIMIT = 8;
 
 /** Mounted only while the menu is open, so nothing is fetched until somebody asks. */
-function SwitcherList({ currentId, close }: { currentId: string; close: () => void }) {
+function SwitcherList({ currentId, close, onExitToLibrary }: { currentId: string; close: () => void; onExitToLibrary?: () => void }) {
   const t = useTranslations('creationCanvas.studioHeader');
   const projectId = useOptionalProjectScope()?.currentProjectId ?? null;
   const { entries, loading, failed } = useRecentBoards(projectId);
@@ -38,11 +39,12 @@ function SwitcherList({ currentId, close }: { currentId: string; close: () => vo
       onClick={close}
     >{entry.title}</Link>)}
     <button type="button" className={styles.switcherRow} onClick={newCanvas}><Icon name="plus" size={14} />{t('newApp')}</button>
+    {onExitToLibrary && <button type="button" className={styles.switcherRow} onClick={() => { close(); onExitToLibrary(); }}>{t('back')}</button>}
   </div>;
 }
 
 /** The session's name, as the way to another of your apps. */
-export function ProjectSwitcher({ title, currentId, showProjectActions }: ProjectSwitcherProps) {
+export function ProjectSwitcher({ title, currentId, showProjectActions, onExitToLibrary }: ProjectSwitcherProps) {
   const t = useTranslations('creationCanvas.studioHeader');
   const [drawerOpen, setDrawerOpen] = useState(false);
   return <StudioPopover dismissible={!drawerOpen}
@@ -51,7 +53,7 @@ export function ProjectSwitcher({ title, currentId, showProjectActions }: Projec
     trigger={<><strong className={styles.title} aria-current="page">{title}</strong><Icon name="chevron-down" size={13} /></>}
   >
     {(close) => <>
-      <SwitcherList currentId={currentId} close={close} />
+      <SwitcherList currentId={currentId} close={close} onExitToLibrary={onExitToLibrary} />
       {showProjectActions && (
         <CanvasAppPanel sessionId={currentId} onOpenChange={(open) => { setDrawerOpen(open); if (!open) close(); }} />
       )}
