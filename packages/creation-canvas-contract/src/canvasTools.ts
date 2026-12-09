@@ -698,6 +698,10 @@ export function canvasImageToolRedirect(kind: string): string {
  */
 export const CANVAS_GAME_TOOL = 'canvas_add_game';
 
+/** The agent-team tool's name, spelled once here so the declaration, the redirect that points at it and the
+ *  `check-canvas-tool-contract` guard (which resolves `name: CONST` only from this package) all agree. */
+export const CANVAS_AGENT_TEAM_TOOL = 'canvas_add_agent_team';
+
 /** What a generated game is authored FOR. The artifact genuinely differs. */
 export const GAME_PLATFORMS = ['web', 'roblox'] as const;
 export type GamePlatform = (typeof GAME_PLATFORMS)[number];

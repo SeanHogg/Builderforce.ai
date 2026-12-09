@@ -22,6 +22,7 @@
 
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { validateFileContentForPath } from '@builderforce/ide-file-contract';
+import { CANVAS_AGENT_TEAM_TOOL } from '@builderforce/creation-canvas-contract';
 import { MANIFEST_PATH, MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { applyAgentTeam, listAgentTeamParts } from '@builderforce/ide-templates/kits';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
@@ -38,7 +39,7 @@ import { LAUNCH_TEAM_NEXT } from '@/lib/workforce/workforceFlow';
 const teamIds = listAgentTeamParts().map((part) => part.id);
 
 /** The tool's name, shared with the redirect that points at it. */
-export const AGENT_TEAM_TOOL = 'canvas_add_agent_team';
+export const AGENT_TEAM_TOOL = CANVAS_AGENT_TEAM_TOOL;
 
 /** The app's name when the model gives none and the board has no build yet. */
 const DEFAULT_WORKFORCE_TITLE = 'Agent workforce';
@@ -87,7 +88,7 @@ export function canvasAgentTeamAction(ctx: CanvasBuildToolsContext, helpers: Bui
 
 function agentTeamAction(ctx: CanvasBuildToolsContext, helpers: BuildWorkspaceHelpers): BrainAction {
   return {
-    name: AGENT_TEAM_TOOL,
+    name: CANVAS_AGENT_TEAM_TOOL,
     description: "THE tool to create an agent team, an AI workforce, or agents, in ONE call: it declares the team's agents in the app's manifest and writes their instruction files into the build's workspace. Use it whenever the user asks for an agent workforce, AI workforce, agent team, team of agents, or agents (never hand-build agent cards). The board needs NO build first: with none, this creates the app from the team's starter kit itself (title optional) and returns the created build and the agents in one result. It restarts the app's running run so the run declares the team. After it returns, start the team with runtime.workforce_launch (start: true); a person must then accept the grants before anything runs.",
     mutates: true,
     parameters: {
