@@ -1858,6 +1858,8 @@
   "training": "training",
   "App": "App",
   "{plugin} could not start: {message}": "{plugin} could not start: {message}",
+  "{plugin} failed while the tab changed: {message}": "{plugin} failed while the tab changed: {message}",
+  "Promoting to {environments} will need attention ({count} to review).": "Promoting to {environments} will need attention ({count} to review).",
   "Agent World": "Agent World",
   "Agent World: the workforce's agents, approvals and activity": "Agent World: the workforce's agents, approvals and activity",
   "Waiting": "Waiting",

@@ -176,5 +176,7 @@ export function launcherPageLabels(): LauncherLabels {
     typeTraining: t("training"),
     appPanel: t("App"),
     pluginFailed: template("{plugin} could not start: {message}", "plugin", "message"),
+    tabListenerFailed: template("{plugin} failed while the tab changed: {message}", "plugin", "message"),
+    promotionNeeds: template("Promoting to {environments} will need attention ({count} to review).", "environments", "count"),
   };
 }

@@ -1858,6 +1858,8 @@
   "training": "训练",
   "App": "应用",
   "{plugin} could not start: {message}": "{plugin} 无法启动：{message}",
+  "{plugin} failed while the tab changed: {message}": "切换标签页时 {plugin} 失败：{message}",
+  "Promoting to {environments} will need attention ({count} to review).": "升级到 {environments} 时需要处理（{count} 项待查看）。",
   "Agent World": "智能体世界",
   "Agent World: the workforce's agents, approvals and activity": "智能体世界：团队的智能体、审批和活动",
   "Waiting": "等待中",
