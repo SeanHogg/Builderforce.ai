@@ -513,7 +513,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
   const syncSocialCampaign = useCanvasSocialCampaignSync({ setNodes, setNotice, tSocial });
   const { nodesRef, framedBoardRef, stage, appendTimeline, edgesRef, updateNodeData, moveDealFromNode, updateWebsiteViewport } = useCanvasBoardModel({ canEdit, canvasTextRef, cardsEditable, edges, layoutViewportRef, lockBlocked, nodes, noteSaveState, setNodes, setNotice, setTimeline, syncSocialCampaign, t });
   const sessionApp = useCanvasSessionApp({ nodes, nodesRef, setNodes, stage, placeAppendedRef, persistence });
-  const canvasComposer = useCanvasComposer({ app: sessionApp.app, createApp: sessionApp.createApp, selectApp: sessionApp.selectApp, canEdit, prompt, setPrompt, appendTimeline, messages: canvasConversation.messages });
+  const canvasComposer = useCanvasComposer({ app: sessionApp.app, createApp: sessionApp.createApp, selectApp: sessionApp.selectApp, showApp, canEdit, prompt, setPrompt, appendTimeline, messages: canvasConversation.messages });
   // The app the lens expects, made once the loaded board is on screen — before the first turn.
   const entryApp = useCanvasEntryApp({ boardLoaded, nodes, modality: lensDef.appModality, canEdit, appTitle: title.trim() || t('surface.app.defaultAppTitle'), createApp: sessionApp.createApp });
 

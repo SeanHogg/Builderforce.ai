@@ -2,10 +2,12 @@
 
 import { useCallback, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
+import type { WebLaunchText } from '@/lib/workspace/workspaceLaunch';
 import {
   webComposerChoiceLabels,
   webComposerCommandText,
   webComposerReasons,
+  webLaunchText,
   webStarterKitReasons,
   type ComposerTranslate,
   type WebComposerChoiceLabels,
@@ -36,4 +38,26 @@ export function useWebStarterKitReasons(): WebStarterKitReasons {
 export function useWebComposerRegistryCopy(): { reasons: WebComposerReasons; choices: WebComposerChoiceLabels } {
   const t = useComposerTranslate();
   return useMemo(() => ({ reasons: webComposerReasons(t), choices: webComposerChoiceLabels(t) }), [t]);
+}
+
+/** Run declines the preview words (`livePreview.reason.<code>`); any other code is said through its detail. */
+const PREVIEW_DECLINES: ReadonlySet<string> = new Set([
+  'noBlueprint', 'serviceDeclined', 'databaseDeclined', 'invalidSpec', 'noFiles', 'noContainerPreview', 'blueprintUnavailable',
+  'runtimeUnavailable', 'superseded',
+]);
+
+/** The web `/launch`'s wording, in the person's language. */
+export function useWebLaunchText(): WebLaunchText {
+  const t = useComposerTranslate();
+  const tWorld = useTranslations('agentWorld');
+  const tWorkforce = useTranslations('agentWorkforce');
+  const tReason = useTranslations('livePreview.reason');
+  return useMemo(() => webLaunchText(t, {
+    accept: tWorld('grants.accept'),
+    start: tWorld('start'),
+    world: tWorld('title'),
+    tab: tWorkforce('tab'),
+    noModel: tWorkforce('noModel'),
+    previewDecline: (code) => (PREVIEW_DECLINES.has(code) ? tReason(code as never) : undefined),
+  }), [t, tWorld, tWorkforce, tReason]);
 }

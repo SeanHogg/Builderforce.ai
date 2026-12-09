@@ -43199,7 +43199,7 @@
       "scan": "使用 Visualizer 和已配置的 ESLint 规则扫描此文件夹。",
       "scanFix": "应用可用的 ESLint 修复，然后再次扫描该文件夹。",
       "loc": "无需模型即可度量代码：代码行数、测试行数、超过 400 行的文件、最大的文件以及按文件夹汇总的表格。/loc 后接路径可度量单个文件夹。",
-      "launch": "使用本地启动器运行此工作区的应用。/launch external 在你的浏览器中打开；/launch stop 停止运行。"
+      "launch": "运行此应用并启动其代理：在网页上于预览中运行，在桌面应用中使用本地启动器。/launch stop 停止运行。"
     },
     "problem": {
       "missingArg": "缺少参数：{name}",
@@ -43252,10 +43252,30 @@
       "supersedesLegacy": "项目根目录下的 {file} 将不再被读取：入门套件的 {canonical} 会取代它。套件写入后请删除它。",
       "replacesServices": "此套件未声明任何服务，因此会替换清单中应用的服务。若要保留它们，请改为让智能体“添加智能体团队”。",
       "services": "服务：{names}",
-      "resources": "资源：{names}"
+      "resources": "资源：{names}",
+      "launchHint": "运行 /launch 以启动应用及其代理。",
+      "runRestarted": "已重启应用的运行，预览将载入该套件的代理。",
+      "runRestartFailed": "无法重启应用的运行：请在预览中重启它，以载入该套件的代理。"
     },
     "canvas": {
       "added": "已将 {kit} 入门应用添加到画板。"
+    },
+    "launch": {
+      "started": "已在预览中启动 {app}。",
+      "restarted": "已重启 {app}，使其运行当前清单。",
+      "declined": "{app} 未能启动：{reason}",
+      "restartFailed": "无法使用清单中的代理重启 {app}。请在预览中重启它，然后再次运行 /launch。",
+      "pending": "{app} 正在其应用界面上启动。预览就绪后，再次运行 /launch 以启动其代理。",
+      "inPreview": "{app} 正在预览中运行。其清单未声明任何代理。",
+      "noManifest": "{app} 还没有清单，因此其预览会自行启动。使用 /starter-kit 添加入门套件。",
+      "launched": "已启动代理工作团队：{count, plural, other {# 个代理}}。",
+      "alreadyLaunched": "代理工作团队已在此次运行中启动。",
+      "review": "目前还没有任何内容在运行：请查看代理可以执行的操作，然后在{world}（预览的“{tab}”标签页）或 3D 房间中某个代理的工位上点击“{accept}”，再点击“{start}”。",
+      "active": "工作团队已启用：可在{world}（预览的“{tab}”标签页）中查看。",
+      "stopped": "已停止 {app} 及其代理工作团队。",
+      "nothingToStop": "此标签页中没有运行 {app} 的任何内容。",
+      "notOnWeb": "/launch {choice} 仅在桌面应用中可用。在这里，/launch 会在预览中运行应用。",
+      "checksFailed": "上次检查失败，且预览门禁已开启"
     },
     "menu": {
       "actionsTab": "操作",
@@ -43266,7 +43286,7 @@
       "commandOpenValue": "或其他值",
       "commandOpenPath": "或文件或文件夹路径",
       "manifestMoveChoice": "把根目录下的清单移入 .builderforce/",
-      "launchStopChoice": "停止正在运行的启动器",
+      "launchStopChoice": "停止正在运行的应用",
       "launchExternalChoice": "在外部浏览器中打开启动器"
     },
     "rows": {

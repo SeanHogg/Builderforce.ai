@@ -69,7 +69,7 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
     session = result.session;
     publishActiveRun({ projectId, session, declined: result.declined, blueprint: null });
     const unserve = serveRuntimeToolsFromThisTab();
-    const unregister = registerRunRestart(projectId, { restart: restartForAgents, manifestFiles: readManifestFiles });
+    const unregister = registerRunRestart(projectId, { restart: restartForAgents, manifestFiles: readManifestFiles, stop: async () => { await stopRun(); } });
     hosting = () => { unserve(); unregister(); };
     unsubscribe = session.onState(() => changed(session));
     changed(session);
@@ -83,6 +83,17 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
       if (requested !== generation || !session) return false;
       await release(true);
       return (await launch(requested)).ok;
+    });
+  }
+
+  function stopRun() {
+    return serialize(async () => {
+      try {
+        await release(true);
+        return status();
+      } catch (error) {
+        return { ok: false as const, code: 'stopFailed', detail: toolErrorMessage(error, 'Stopping the application failed.') };
+      }
     });
   }
 
@@ -125,16 +136,7 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
         return status();
       });
     },
-    stop() {
-      return serialize(async () => {
-        try {
-          await release(true);
-          return status();
-        } catch (error) {
-          return { ok: false as const, code: 'stopFailed', detail: toolErrorMessage(error, 'Stopping the application failed.') };
-        }
-      });
-    },
+    stop: stopRun,
     async detach() {
       generation++;
       unsubscribe?.();

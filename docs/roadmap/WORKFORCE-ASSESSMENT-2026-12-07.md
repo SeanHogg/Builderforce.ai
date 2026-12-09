@@ -287,6 +287,12 @@ Also fixed: the `agents` kit declares the gateway `ai` resource, so its agents h
 - A run held only by the preview panel (`useLivePreview`) is not restartable from a tool. The person is told to restart it.
 - A model never accepts the grants. That stays a person's step by design.
 
+**Reported 2026-12-09, fixed.** On the web, `/starter-kit growth-workforce` wrote the kit, but nothing on the canvas or in Studio picked it up. `/launch` was refused as "Available in the desktop app for now", and the copied diagnostics did not record either command. Now:
+- The web registers `/launch` wherever `/starter-kit` writes into an app (Studio, a canvas app with a code workspace). It is implemented in `lib/workspace/workspaceLaunch.ts` and reuses `restartRunForAgents` and `launchWorkforce`.
+- `/launch` brings the run up to date: it restarts a run held in the tab, or starts the run through the App surface or Studio's application. When the manifest declares agents, it launches the workforce and tells the person to accept the grant review. `/launch stop` stops the workforce and the run; the desktop-only choices say why not.
+- `/starter-kit` on the web offers `/launch` and restarts a held run when the kit declares agents. A kit added to an empty board opens the app's App surface.
+- The Brain triage report has a "Composer commands" section: every `/` command with its outcome, and its reply, or the reason it was refused.
+
 **Completion.** This document's scope (§7.3) stays 18 of 18 (100%). The chat-launch work is 4 of 4 surfaces (100%) plus cloud agents. Against the whole brief (§6.1, 21 areas, partial counted as half): 11 done, 4 partial, 6 not built or untested, **62%**. The AVR program has no entry whose acceptance is met yet: 10 in progress, 5 planned, 4 blocked.
 
 ## 8. Limitations of this assessment

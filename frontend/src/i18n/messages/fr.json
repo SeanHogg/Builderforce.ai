@@ -43199,7 +43199,7 @@
       "scan": "Analyse ce dossier avec le Visualizer et les règles ESLint configurées.",
       "scanFix": "Applique les corrections ESLint disponibles et analyse à nouveau le dossier.",
       "loc": "Mesure le code sans modèle : lignes de code, lignes de tests, fichiers de plus de 400 lignes, plus gros fichiers et tableau par dossier. /loc suivi d’un chemin mesure un seul dossier.",
-      "launch": "Exécute l’application de cet espace de travail avec le lanceur local. /launch external l’ouvre dans votre navigateur ; /launch stop l’arrête."
+      "launch": "Exécute cette application et lance ses agents : dans l’aperçu sur le web, avec le lanceur local dans l’application de bureau. /launch stop l’arrête."
     },
     "problem": {
       "missingArg": "Argument manquant : {name}",
@@ -43252,10 +43252,30 @@
       "supersedesLegacy": "{file} à la racine du projet ne sera plus lu : {canonical} du kit de démarrage le remplace. Supprimez-le une fois le kit écrit.",
       "replacesServices": "Ce kit ne déclare aucun service, donc il remplace les services de l’application dans le manifeste. Pour les conserver, demandez plutôt à l’agent d’« ajouter une équipe d’agents ».",
       "services": "Services : {names}",
-      "resources": "Ressources : {names}"
+      "resources": "Ressources : {names}",
+      "launchHint": "Exécutez /launch pour démarrer l’application et lancer ses agents.",
+      "runRestarted": "L’exécution de l’application a été redémarrée pour que l’aperçu prenne en compte les agents du kit.",
+      "runRestartFailed": "L’exécution de l’application n’a pas pu être redémarrée : redémarrez-la depuis l’aperçu pour qu’elle prenne en compte les agents du kit."
     },
     "canvas": {
       "added": "L’application de démarrage {kit} a été ajoutée au tableau."
+    },
+    "launch": {
+      "started": "{app} a démarré dans l’aperçu.",
+      "restarted": "{app} a été redémarrée pour exécuter le manifeste actuel.",
+      "declined": "{app} n’a pas démarré : {reason}",
+      "restartFailed": "{app} n’a pas pu être redémarrée avec les agents du manifeste. Redémarrez-la depuis l’aperçu, puis exécutez de nouveau /launch.",
+      "pending": "{app} démarre sur sa surface App. Exécutez de nouveau /launch une fois l’aperçu prêt pour lancer ses agents.",
+      "inPreview": "{app} s’exécute dans l’aperçu. Son manifeste ne déclare aucun agent.",
+      "noManifest": "{app} n’a pas encore de manifeste : son aperçu démarre tout seul. Ajoutez un kit de démarrage avec /starter-kit.",
+      "launched": "L’équipe d’agents est lancée : {count, plural, one {# agent} other {# agents}}.",
+      "alreadyLaunched": "L’équipe d’agents est déjà lancée dans cette exécution.",
+      "review": "Rien ne s’exécute encore : vérifiez ce que les agents peuvent faire et appuyez sur « {accept} » dans le {world} (l’onglet {tab} de l’aperçu) ou au bureau d’un agent dans la salle 3D, puis sur « {start} ».",
+      "active": "Elle est active : suivez-la dans le {world} (l’onglet {tab} de l’aperçu).",
+      "stopped": "{app} et son équipe d’agents ont été arrêtées.",
+      "nothingToStop": "Rien de {app} ne s’exécute dans cet onglet.",
+      "notOnWeb": "/launch {choice} ne fonctionne que dans l’application de bureau. Ici, /launch exécute l’application dans l’aperçu.",
+      "checksFailed": "les dernières vérifications ont échoué et le blocage de l’aperçu est activé"
     },
     "menu": {
       "actionsTab": "Actions",
@@ -43266,7 +43286,7 @@
       "commandOpenValue": "ou une autre valeur",
       "commandOpenPath": "ou un chemin de fichier ou de dossier",
       "manifestMoveChoice": "Déplacer un manifeste de la racine dans .builderforce/",
-      "launchStopChoice": "Arrêter le lanceur en cours d’exécution",
+      "launchStopChoice": "Arrêter l’application en cours d’exécution",
       "launchExternalChoice": "Ouvrir le lanceur dans votre navigateur externe"
     },
     "rows": {

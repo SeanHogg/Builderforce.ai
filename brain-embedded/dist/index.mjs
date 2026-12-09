@@ -453,7 +453,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-UWZUSG7Y.mjs";
+} from "./chunk-DYCRG67I.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -497,24 +497,25 @@ import {
   describeComposerProblem,
   handleComposerInput,
   isCommandLine,
-  isComposerReply,
   mayBeComposerCommand,
   parseComposerInput,
   persistableReply,
-  replyFromContent,
   replyRowOf,
   replyText,
   replyToComposerLine,
   runCommandLine,
-  startComposerJob,
-  storedComposerReply
-} from "./chunk-MJUHY3XC.mjs";
+  startComposerJob
+} from "./chunk-VUGLL3NG.mjs";
 import {
   COMPOSER_COMMAND_META_KEY,
+  composerCommandExchanges,
   composerCommandMetadata,
   isComposerCommandMessage,
-  parseComposerCommandRow
-} from "./chunk-5MTMDOZC.mjs";
+  isComposerReply,
+  parseComposerCommandRow,
+  replyFromContent,
+  storedComposerReply
+} from "./chunk-LZ74H4IJ.mjs";
 
 // src/config.tsx
 import { createContext, useContext, useEffect, useMemo } from "react";
@@ -21349,6 +21350,7 @@ export {
   completionOnDeviceTasks,
   composeEvermindHooks,
   composerCommandActions,
+  composerCommandExchanges,
   composerCommandMetadata,
   composerCommandName,
   computeBrainDiagnostics,

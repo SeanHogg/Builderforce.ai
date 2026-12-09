@@ -43199,7 +43199,7 @@
       "scan": "Analiza esta carpeta con el Visualizer y las reglas de ESLint configuradas.",
       "scanFix": "Aplica las correcciones de ESLint disponibles y vuelve a analizar la carpeta.",
       "loc": "Mide el código sin un modelo: líneas de código, líneas de pruebas, archivos de más de 400 líneas, los archivos más grandes y una tabla por carpeta. /loc seguido de una ruta mide una sola carpeta.",
-      "launch": "Ejecuta la app de este espacio de trabajo con el lanzador local. /launch external la abre en tu navegador; /launch stop la detiene."
+      "launch": "Ejecuta esta app e inicia sus agentes: en la vista previa en la web, con el lanzador local en la app de escritorio. /launch stop la detiene."
     },
     "problem": {
       "missingArg": "Falta el argumento: {name}",
@@ -43252,10 +43252,30 @@
       "supersedesLegacy": "{file} en la raíz del proyecto dejará de leerse: lo reemplaza {canonical} del kit inicial. Elimínalo cuando el kit esté escrito.",
       "replacesServices": "Este kit no declara servicios, así que reemplaza los servicios de la app en el manifiesto. Para conservarlos, pide al agente que «añada un equipo de agentes».",
       "services": "Servicios: {names}",
-      "resources": "Recursos: {names}"
+      "resources": "Recursos: {names}",
+      "launchHint": "Ejecuta /launch para iniciar la app y sus agentes.",
+      "runRestarted": "Se reinició la ejecución de la app para que la vista previa incorpore los agentes del kit.",
+      "runRestartFailed": "No se pudo reiniciar la ejecución de la app: reiníciala desde la vista previa para que incorpore los agentes del kit."
     },
     "canvas": {
       "added": "Se añadió la app inicial {kit} al tablero."
+    },
+    "launch": {
+      "started": "Se inició {app} en la vista previa.",
+      "restarted": "Se reinició {app} para que ejecute el manifiesto actual.",
+      "declined": "{app} no se inició: {reason}",
+      "restartFailed": "No se pudo reiniciar {app} con los agentes del manifiesto. Reiníciala desde la vista previa y vuelve a ejecutar /launch.",
+      "pending": "{app} se está iniciando en su superficie App. Vuelve a ejecutar /launch cuando la vista previa esté lista para iniciar sus agentes.",
+      "inPreview": "{app} se está ejecutando en la vista previa. Su manifiesto no declara agentes.",
+      "noManifest": "{app} aún no tiene manifiesto, así que su vista previa se inicia sola. Añade un kit inicial con /starter-kit.",
+      "launched": "Se inició el equipo de agentes: {count, plural, one {# agente} other {# agentes}}.",
+      "alreadyLaunched": "El equipo de agentes ya está iniciado en esta ejecución.",
+      "review": "Todavía no se ejecuta nada: revisa lo que pueden hacer los agentes y pulsa «{accept}» en el {world} (la pestaña {tab} de la vista previa) o en el escritorio de un agente en la sala 3D, y después «{start}».",
+      "active": "Está activo: síguelo en el {world} (la pestaña {tab} de la vista previa).",
+      "stopped": "Se detuvieron {app} y su equipo de agentes.",
+      "nothingToStop": "No hay nada de {app} en ejecución en esta pestaña.",
+      "notOnWeb": "/launch {choice} solo funciona en la app de escritorio. Aquí, /launch ejecuta la app en la vista previa.",
+      "checksFailed": "las últimas comprobaciones fallaron y el bloqueo de la vista previa está activado"
     },
     "menu": {
       "actionsTab": "Acciones",
@@ -43266,7 +43286,7 @@
       "commandOpenValue": "u otro valor",
       "commandOpenPath": "o la ruta de un archivo o carpeta",
       "manifestMoveChoice": "Mover un manifiesto de la raíz a .builderforce/",
-      "launchStopChoice": "Detener el lanzador en ejecución",
+      "launchStopChoice": "Detener la app en ejecución",
       "launchExternalChoice": "Abrir el lanzador en tu navegador externo"
     },
     "rows": {

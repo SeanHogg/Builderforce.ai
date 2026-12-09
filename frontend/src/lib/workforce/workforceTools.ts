@@ -57,15 +57,23 @@ function current(run: ActiveRun): LaunchedWorkforce | undefined {
   return held?.session === run.session ? held : undefined;
 }
 
+/** Whether the project's manifest files (path → content, `MANIFEST_READ_PATHS`) declare agents. Unreadable ⇒ false. */
+export function manifestFilesDeclareAgents(files: Readonly<Record<string, string>>): boolean {
+  try {
+    const source = MANIFEST_READ_PATHS.map((path) => files[path]).find((text) => text !== undefined);
+    const manifest: unknown = source === undefined ? undefined : JSON.parse(source);
+    return typeof manifest === 'object' && manifest !== null && declaresAgents(manifest as WorkforceManifest);
+  } catch {
+    return false;
+  }
+}
+
 /** Whether the project's manifest, as it is now, declares agents (read through the run's owner in this tab). */
 async function manifestNowDeclaresAgents(projectId: string): Promise<boolean> {
   const owner = restartableRunFor(projectId);
   if (!owner) return false;
   try {
-    const files = await owner.manifestFiles();
-    const source = MANIFEST_READ_PATHS.map((path) => files[path]).find((text) => text !== undefined);
-    const manifest: unknown = source === undefined ? undefined : JSON.parse(source);
-    return typeof manifest === 'object' && manifest !== null && declaresAgents(manifest as WorkforceManifest);
+    return manifestFilesDeclareAgents(await owner.manifestFiles());
   } catch {
     return false;
   }

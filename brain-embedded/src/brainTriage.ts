@@ -34,6 +34,7 @@ import {
 } from './brainClaimDetectors';
 import { formatBrainProvenance } from './brainProvenance';
 import { computeBrainDiagnostics } from './brainDiagnosticsCompute';
+import { composerCommandExchanges, type ComposerCommandOutcome } from './composerCommandRows';
 
 export { isTicketWriteTool };
 
@@ -92,6 +93,30 @@ export { toolExposureInTrace, type ToolExposure } from './toolExposure';
 function cap(s: unknown, n = 2000): string {
   const str = typeof s === 'string' ? s : JSON.stringify(s ?? '');
   return str.length > n ? str.slice(0, n) + `… (+${str.length - n} chars)` : str;
+}
+
+const COMMAND_OUTCOME_TEXT: Record<ComposerCommandOutcome, string> = {
+  ok: 'ok',
+  error: 'error',
+  unavailable: 'unavailable (refused, never ran)',
+  'no-reply': 'no reply recorded (still running, or interrupted)',
+};
+const COMMAND_REPLY_LINES = 20;
+
+/**
+ * The `/` commands the person ran and what the host answered. They never reach the model, so the trace above holds no
+ * record of them: without this section "I ran /starter-kit and nothing happened" has nothing to read.
+ */
+function composerCommandLines(messages: BrainMessage[]): string[] {
+  const exchanges = composerCommandExchanges(messages);
+  if (!exchanges.length) return [];
+  const lines = ['', `--- Composer commands (${exchanges.length}) ---`];
+  for (const exchange of exchanges) {
+    lines.push(`[${exchange.at ?? ''}] ${exchange.line == null ? '(command row not loaded)' : cap(exchange.line, 300)} → ${COMMAND_OUTCOME_TEXT[exchange.outcome]}`);
+    for (const line of exchange.reply.slice(0, COMMAND_REPLY_LINES)) lines.push(`    ${cap(line, 300)}`);
+    if (exchange.reply.length > COMMAND_REPLY_LINES) lines.push(`    … +${exchange.reply.length - COMMAND_REPLY_LINES} more lines`);
+  }
+  return lines;
 }
 
 export interface BuildBrainTriageOptions {
@@ -187,6 +212,8 @@ export function buildBrainTriageReport(opts: BuildBrainTriageOptions): string {
     const summary = ev.result !== undefined ? cap(ev.result, 300) : cap(ev.args, 300);
     lines.push(`[${ev.ts}] ${level.padEnd(5)} ${ev.label}${summary ? ` — ${summary}` : ''}`);
   }
+
+  lines.push(...composerCommandLines(messages));
 
   if (messages.length) {
     lines.push('', `--- Conversation (${messages.length}) ---`);

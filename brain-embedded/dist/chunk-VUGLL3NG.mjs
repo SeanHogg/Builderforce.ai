@@ -1,6 +1,6 @@
 import {
   composerCommandMetadata
-} from "./chunk-5MTMDOZC.mjs";
+} from "./chunk-LZ74H4IJ.mjs";
 
 // src/composerCommands/parse.ts
 var COMMAND = /^\/([a-z][a-z-]*)(?:\s|$)/;
@@ -176,44 +176,6 @@ function createComposerCommandRegistry(entries, labels) {
   };
 }
 
-// src/composerCommands/reply.ts
-var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-var isStringArray = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");
-function isHelpChoice(value) {
-  return isRecord(value) && typeof value.value === "string" && (value.label === void 0 || typeof value.label === "string");
-}
-function isHelpParam(value) {
-  return isRecord(value) && typeof value.name === "string" && (value.openHint === void 0 || typeof value.openHint === "string") && (value.open === void 0 || typeof value.open === "boolean") && (value.choices === void 0 || Array.isArray(value.choices) && value.choices.every(isHelpChoice));
-}
-function isHelpEntry(value) {
-  if (!isRecord(value)) return false;
-  const availability = value.availability;
-  const availabilityOk = isRecord(availability) && (availability.ok === true || availability.ok === false && typeof availability.reason === "string");
-  return typeof value.id === "string" && typeof value.syntax === "string" && typeof value.description === "string" && typeof value.example === "string" && typeof value.insertText === "string" && typeof value.runnable === "boolean" && Array.isArray(value.args) && value.args.every(isHelpParam) && Array.isArray(value.flags) && value.flags.every(isHelpParam) && availabilityOk;
-}
-function isComposerReply(value) {
-  if (!isRecord(value)) return false;
-  if (value.kind === "help") {
-    const help = value.help;
-    return isRecord(help) && Array.isArray(help.entries) && help.entries.every(isHelpEntry) && (help.unknown === void 0 || typeof help.unknown === "string") && (value.lines === void 0 || isStringArray(value.lines));
-  }
-  if (value.kind !== "text") return false;
-  if (value.tone !== "info" && value.tone !== "error" || !isStringArray(value.lines)) return false;
-  if (value.link !== void 0 && typeof value.link !== "string") return false;
-  if (value.actions === void 0) return true;
-  return Array.isArray(value.actions) && value.actions.every((action) => isRecord(action) && typeof action.label === "string" && typeof action.command === "string");
-}
-function storedComposerReply(stored, liveHelp) {
-  if (isRecord(stored) && stored.kind === "help" && stored.help === void 0 && liveHelp) {
-    const lines = isStringArray(stored.lines) ? stored.lines : void 0;
-    return { kind: "help", help: liveHelp, ...lines ? { lines } : {} };
-  }
-  return isComposerReply(stored) ? stored : null;
-}
-function replyFromContent(content) {
-  return { kind: "text", tone: "info", lines: content.split("\n").filter((line) => line.trim().length > 0) };
-}
-
 // src/composerCommands/dispatch.ts
 var messageOf = (error) => error instanceof Error ? error.message : String(error);
 function actionExecutor(actions) {
@@ -250,7 +212,7 @@ async function replyToComposerLine(input, deps) {
     case "unknown":
       return { kind: "help", help: registry.helpForUnknown(input.name) };
     case "unavailable":
-      return errorReply([copy.unavailable(input.id, input.reason)]);
+      return { kind: "text", tone: "error", refusal: "unavailable", lines: [copy.unavailable(input.id, input.reason)] };
     case "invalid":
       return { kind: "help", help: registry.help(input.id), lines: [copy.invalid(input.id), ...input.problems.map((problem) => copy.problem(problem))] };
     case "command": {
@@ -532,9 +494,6 @@ export {
   describeComposerProblem,
   HELP_COMMAND_ID,
   createComposerCommandRegistry,
-  isComposerReply,
-  storedComposerReply,
-  replyFromContent,
   actionExecutor,
   ComposerCommandGoneError,
   classifyComposerLine,
@@ -552,4 +511,4 @@ export {
   mayBeComposerCommand,
   composerCommandActions
 };
-//# sourceMappingURL=chunk-MJUHY3XC.mjs.map
+//# sourceMappingURL=chunk-VUGLL3NG.mjs.map

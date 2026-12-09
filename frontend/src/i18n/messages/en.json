@@ -42254,7 +42254,7 @@
       "scan": "Scan this folder with the Visualizer and configured ESLint rules.",
       "scanFix": "Apply available ESLint fixes and scan the folder again.",
       "loc": "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc followed by a path measures one folder.",
-      "launch": "Run this workspace's app with the local launcher. /launch external opens it in your browser; /launch stop stops it."
+      "launch": "Run this app and launch its agents: in the preview on the web, with the local launcher in the desktop app. /launch stop stops it."
     },
     "problem": {
       "missingArg": "Missing argument: {name}",
@@ -42307,10 +42307,30 @@
       "supersedesLegacy": "{file} at the project root will no longer be read: the starter kit's {canonical} supersedes it. Delete it once the kit is written.",
       "replacesServices": "This kit declares no services, so it replaces the app's services in the manifest. To keep them, ask the agent to \"add an agent team\" instead.",
       "services": "Services: {names}",
-      "resources": "Resources: {names}"
+      "resources": "Resources: {names}",
+      "launchHint": "Run /launch to start the app and launch its agents.",
+      "runRestarted": "Restarted the app's run so the preview picks up the kit's agents.",
+      "runRestartFailed": "The app's run could not be restarted: restart it from the preview so it picks up the kit's agents."
     },
     "canvas": {
       "added": "Added the {kit} starter app to the board."
+    },
+    "launch": {
+      "started": "Started {app} in the preview.",
+      "restarted": "Restarted {app} so it runs the current manifest.",
+      "declined": "{app} did not start: {reason}",
+      "restartFailed": "{app} could not be restarted with the manifest's agents. Restart it from the preview, then run /launch again.",
+      "pending": "{app} is starting on its App surface. Run /launch again once the preview is up to launch its agents.",
+      "inPreview": "{app} is running in the preview. Its manifest declares no agents.",
+      "noManifest": "{app} has no manifest yet, so its preview starts by itself. Add a starter kit with /starter-kit.",
+      "launched": "Launched the agent workforce: {count, plural, one {# agent} other {# agents}}.",
+      "alreadyLaunched": "The agent workforce is already launched in this run.",
+      "review": "Nothing runs yet: review what the agents may do and press “{accept}” in the {world} (the preview's {tab} tab) or at an agent's desk in the 3D room, then “{start}”.",
+      "active": "It is active: follow it in the {world} (the preview's {tab} tab).",
+      "stopped": "Stopped {app} and its agent workforce.",
+      "nothingToStop": "Nothing of {app} is running in this tab.",
+      "notOnWeb": "/launch {choice} runs in the desktop app only. Here, /launch runs the app in the preview.",
+      "checksFailed": "the last checks failed and the preview gate is on"
     },
     "menu": {
       "actionsTab": "Actions",
@@ -42321,7 +42341,7 @@
       "commandOpenValue": "or another value",
       "commandOpenPath": "or a file or folder path",
       "manifestMoveChoice": "Move a root manifest into .builderforce/",
-      "launchStopChoice": "Stop the running launcher",
+      "launchStopChoice": "Stop the running app",
       "launchExternalChoice": "Open the launcher in your external browser"
     },
     "rows": {

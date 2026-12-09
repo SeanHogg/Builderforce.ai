@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
-import { kitIssueText, webComposerChoiceLabels, webComposerCommandText, webComposerReasons, type ComposerTranslate } from './webComposerCommandText';
+import { kitIssueText, webComposerChoiceLabels, webComposerCommandText, webComposerReasons, webLaunchText, type ComposerTranslate } from './webComposerCommandText';
 
 const LOCALES = ['en', 'zh', 'es', 'fr', 'de'] as const;
 
@@ -95,6 +95,58 @@ describe('webComposerCommandText', () => {
   it('gives the disabled reasons and the disabled choices their labels', () => {
     expect(webComposerReasons(t).starterKit).toBe('Open the canvas or an app in Studio to add a starter kit');
     expect(webComposerReasons(t).desktop).toBe('Available in the desktop app for now');
-    expect(webComposerChoiceLabels(t).launchStop).toBe('Stop the running launcher');
+    expect(webComposerChoiceLabels(t).launchStop).toBe('Stop the running app');
+  });
+});
+
+describe('webLaunchText (the web /launch), in every locale', () => {
+  const full = (locale: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../i18n/messages', `${locale}.json`), 'utf8')) as {
+    composerCommands: Record<string, unknown>;
+    agentWorld: { title: string; start: string; grants: { accept: string } };
+    agentWorkforce: { tab: string; noModel: string };
+    livePreview: { reason: Record<string, string> };
+  };
+
+  it.each(LOCALES)('%s words every /launch outcome from its own catalog, with the Agent World labels it quotes', (locale) => {
+    const messages = full(locale);
+    const known = leaves(messages.composerCommands);
+    const translator = createTranslator({ locale, messages: messages.composerCommands as never, onError: (error) => { throw error; } });
+    const tl: ComposerTranslate = (key, values = {}) => {
+      if (!known.has(key)) throw new Error(`missing ${locale} composerCommands.${key}`);
+      return (translator as unknown as (k: string, v: Record<string, string | number>) => string)(key, values);
+    };
+    const launch = webLaunchText(tl, {
+      accept: messages.agentWorld.grants.accept,
+      start: messages.agentWorld.start,
+      world: messages.agentWorld.title,
+      tab: messages.agentWorkforce.tab,
+      noModel: messages.agentWorkforce.noModel,
+      previewDecline: (code) => messages.livePreview.reason[code],
+    });
+    const lines = [
+      launch.started('App'), launch.restarted('App'), launch.restartFailed('App'), launch.pending('App'), launch.inPreview('App'),
+      launch.noManifest('App'), launch.launched(1), launch.launched(4), launch.alreadyLaunched, launch.review, launch.active,
+      launch.stopped('App'), launch.nothingToStop('App'), launch.notOnWeb('external'),
+      launch.declined('App', 'runtimeUnavailable'), launch.declined('App', 'checksFailed'), launch.declined('App', 'weird', 'its detail'),
+    ];
+    for (const line of lines) {
+      expect(line.length).toBeGreaterThan(5);
+      expect(line).not.toMatch(/\{|launch\.\w+/);
+    }
+    expect(launch.review).toContain(messages.agentWorld.grants.accept);
+    expect(launch.review).toContain(messages.agentWorld.start);
+    expect(launch.review).toContain(messages.agentWorld.title);
+    expect(launch.launched(4)).toContain('4');
+    expect(launch.declined('App', 'runtimeUnavailable')).toContain(messages.livePreview.reason.runtimeUnavailable);
+    expect(launch.declined('App', 'weird', 'its detail')).toContain('its detail');
+    expect(launch.noModel).toBe(messages.agentWorkforce.noModel);
+  });
+
+  it('every locale words the kit follow-ups the web /starter-kit now says', () => {
+    for (const locale of LOCALES) {
+      const kit = full(locale).composerCommands.kit as Record<string, string>;
+      for (const key of ['launchHint', 'runRestarted', 'runRestartFailed']) expect(kit[key]?.trim(), `${locale} kit.${key}`).toBeTruthy();
+      expect(kit.launchHint).toContain('/launch');
+    }
   });
 });

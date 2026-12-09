@@ -3,7 +3,7 @@
  * (a board's timeline, a Brain chat) may KEEP it. The transcript is read by everyone on the chat, so a reply is allow-listed
  * by SHAPE, not just by size: anything outside the shape below is dropped, and the client falls back to the row's readable `content`.
  *
- * - `text`: `tone` ∈ info|error, `lines` (string[]), an optional http(s) `link`, optional follow-up `actions`, each a
+ * - `text`: `tone` ∈ info|error, `lines` (string[]), an optional `refusal: 'unavailable'`, an optional http(s) `link`, optional follow-up `actions`, each a
  *   `{ label, command }` whose command is a `/command` line (the same grammar the composer parses). A label is a short
  *   one-line string: control characters are stripped and it is capped (the client also shows the command beside it).
  * - `help`: only its optional `lines`. The help MODEL is not stored: the client re-derives it from its live registry.
@@ -73,6 +73,8 @@ export function sanitizeComposerReply(raw: unknown): Record<string, unknown> | u
       kind: 'text', tone: raw.tone, lines,
       ...(typeof raw.link === 'string' ? { link: raw.link } : {}),
       ...(actions && actions.length > 0 ? { actions } : {}),
+      // The "cannot run here" mark (the command never ran): read by the copied diagnostics report. Any other value is dropped.
+      ...(raw.refusal === 'unavailable' ? { refusal: 'unavailable' } : {}),
     };
   } else {
     return undefined;

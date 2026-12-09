@@ -50,6 +50,14 @@ describe('buildWebComposerRegistry', () => {
     expect(available(registry, 'manifest')).toEqual({ ok: false, reason: reasons.desktop });
   });
 
+  it('regression: a workspace that registers /launch makes it available on the web (it was listed "desktop app for now")', () => {
+    const registry = buildWebComposerRegistry({ registered: { 'starter-kit': run, launch: run }, environments: [], text, reasons, choices });
+    expect(available(registry, 'launch')).toEqual({ ok: true });
+    for (const id of ['manifest', 'scan', 'scan-fix', 'loc']) {
+      expect(available(registry, id), id).toEqual({ ok: false, reason: reasons.desktop });
+    }
+  });
+
   it('offers the kits and extras the editor offers, and no certificate-trust choice', () => {
     const registry = buildWebComposerRegistry({ registered: { 'starter-kit': run }, environments: [], text, reasons, choices });
     const kit = registry.get('starter-kit')!;

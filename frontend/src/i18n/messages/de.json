@@ -43199,7 +43199,7 @@
       "scan": "Durchsucht diesen Ordner mit dem Visualizer und den konfigurierten ESLint-Regeln.",
       "scanFix": "Wendet verfügbare ESLint-Korrekturen an und durchsucht den Ordner erneut.",
       "loc": "Misst den Code ohne Modell: Codezeilen, Testzeilen, Dateien über 400 Zeilen, die größten Dateien und eine Tabelle nach Ordnern. /loc mit einem Pfad misst einen einzelnen Ordner.",
-      "launch": "Führt die App dieses Arbeitsbereichs mit dem lokalen Launcher aus. /launch external öffnet sie in Ihrem Browser; /launch stop beendet sie."
+      "launch": "Führt diese App aus und startet ihre Agenten: im Web in der Vorschau, in der Desktop-App mit dem lokalen Launcher. /launch stop beendet sie."
     },
     "problem": {
       "missingArg": "Fehlendes Argument: {name}",
@@ -43252,10 +43252,30 @@
       "supersedesLegacy": "{file} im Projektstamm wird nicht mehr gelesen: {canonical} des Starter-Kits ersetzt sie. Löschen Sie sie, sobald das Kit geschrieben ist.",
       "replacesServices": "Dieses Kit deklariert keine Dienste und ersetzt daher die Dienste der App im Manifest. Um sie zu behalten, bitten Sie stattdessen den Agenten, „ein Agententeam hinzuzufügen“.",
       "services": "Dienste: {names}",
-      "resources": "Ressourcen: {names}"
+      "resources": "Ressourcen: {names}",
+      "launchHint": "Führen Sie /launch aus, um die App und ihre Agenten zu starten.",
+      "runRestarted": "Der Lauf der App wurde neu gestartet, damit die Vorschau die Agenten des Kits übernimmt.",
+      "runRestartFailed": "Der Lauf der App konnte nicht neu gestartet werden: Starten Sie ihn in der Vorschau neu, damit er die Agenten des Kits übernimmt."
     },
     "canvas": {
       "added": "Die Starter-App {kit} wurde zum Board hinzugefügt."
+    },
+    "launch": {
+      "started": "{app} wurde in der Vorschau gestartet.",
+      "restarted": "{app} wurde neu gestartet und führt jetzt das aktuelle Manifest aus.",
+      "declined": "{app} wurde nicht gestartet: {reason}",
+      "restartFailed": "{app} konnte nicht mit den Agenten des Manifests neu gestartet werden. Starten Sie die App in der Vorschau neu und führen Sie dann /launch erneut aus.",
+      "pending": "{app} startet auf ihrer App-Oberfläche. Führen Sie /launch erneut aus, sobald die Vorschau läuft, um ihre Agenten zu starten.",
+      "inPreview": "{app} läuft in der Vorschau. Ihr Manifest deklariert keine Agenten.",
+      "noManifest": "{app} hat noch kein Manifest, daher startet ihre Vorschau von selbst. Fügen Sie mit /starter-kit ein Starter-Kit hinzu.",
+      "launched": "Das Agenten-Team wurde gestartet: {count, plural, one {# Agent} other {# Agenten}}.",
+      "alreadyLaunched": "Das Agenten-Team ist in diesem Lauf bereits gestartet.",
+      "review": "Noch läuft nichts: Prüfen Sie, was die Agenten dürfen, und klicken Sie in der {world} (Tab „{tab}“ der Vorschau) oder am Schreibtisch eines Agenten im 3D-Raum auf „{accept}“, dann auf „{start}“.",
+      "active": "Es ist aktiv: Verfolgen Sie es in der {world} (Tab „{tab}“ der Vorschau).",
+      "stopped": "{app} und ihr Agenten-Team wurden beendet.",
+      "nothingToStop": "Von {app} läuft in diesem Tab nichts.",
+      "notOnWeb": "/launch {choice} läuft nur in der Desktop-App. Hier führt /launch die App in der Vorschau aus.",
+      "checksFailed": "die letzten Prüfungen sind fehlgeschlagen und die Vorschau-Sperre ist aktiv"
     },
     "menu": {
       "actionsTab": "Aktionen",
@@ -43266,7 +43286,7 @@
       "commandOpenValue": "oder ein anderer Wert",
       "commandOpenPath": "oder ein Datei- oder Ordnerpfad",
       "manifestMoveChoice": "Ein Manifest aus dem Stammverzeichnis nach .builderforce/ verschieben",
-      "launchStopChoice": "Den laufenden Launcher beenden",
+      "launchStopChoice": "Die laufende App beenden",
       "launchExternalChoice": "Den Launcher in Ihrem externen Browser öffnen"
     },
     "rows": {

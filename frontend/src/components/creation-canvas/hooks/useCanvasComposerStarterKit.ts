@@ -1,6 +1,6 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary.
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useRegisterComposerCommands, type ComposerCommandExecutor } from '@seanhogg/builderforce-brain-embedded';
 import { STARTER_KIT_COMMAND_ID } from '@builderforce/composer-commands';
 import { composeKit, listStarterKits } from '@builderforce/ide-templates/kits';
@@ -9,6 +9,7 @@ import { useComposerTranslate, useWebComposerCommandText, useWebStarterKitReason
 import type { WebComposerCommandText } from '@/lib/brain/composerCommands/webComposerCommandText';
 import { hasCodeWorkspace } from '@/lib/canvasBuildContext';
 import type { SessionApp } from '@/lib/canvasSessionApp';
+import type { WorkspaceRunStart } from '@/lib/workspace/workspaceLaunch';
 import type { CanvasSessionAppActions } from './useCanvasSessionApp';
 
 /**
@@ -21,12 +22,15 @@ const listOf = (value: string | string[] | undefined): string[] => (Array.isArra
 
 /**
  * `/starter-kit` on a board with NO app yet: the kit becomes the board's first app — a new Builder object with the kit's files
- * behind it, made the app the surface runs — instead of being written into an existing workspace. A kit with issues makes nothing.
+ * behind it, made the app the surface runs and shown on the App surface (its preview starts it, and an agent kit's Agent World
+ * appears there) — instead of being written into an existing workspace. A kit with issues makes nothing.
  */
-export function canvasStarterKitExecutor({ text, createApp, selectApp, added }: {
+export function canvasStarterKitExecutor({ text, createApp, selectApp, showApp, added }: {
   text: Pick<WebComposerCommandText, 'kitIssues' | 'kitIssue'>;
   createApp: CanvasSessionAppActions['createApp'];
   selectApp: CanvasSessionAppActions['selectApp'];
+  /** Show the App surface: the new app's preview (and its Agent World) is what the person sees next. */
+  showApp: () => void;
   /** "Added the <kit> starter app to the board." */
   added: (kitTitle: string) => string;
 }): ComposerCommandExecutor {
@@ -38,6 +42,7 @@ export function canvasStarterKitExecutor({ text, createApp, selectApp, added }: 
     const title = listStarterKits().find((entry) => entry.value === kitId)?.label ?? kitId;
     const build = await createApp({ title, modality: KIT_APP_MODALITY, kitId, ...(extras.length > 0 ? { extras } : {}) });
     selectApp(build.objectId);
+    showApp();
     return { kind: 'text', tone: 'info', lines: [added(title)] };
   };
 }
@@ -48,17 +53,27 @@ export function canvasStarterKitExecutor({ text, createApp, selectApp, added }: 
  *  - an app with a code workspace: the kit is written into THAT app's workspace, like in Studio (`useWorkspaceComposerCommands`),
  *    whether or not the App surface is the one on screen.
  * `canEdit` false (a viewer), or an app with no code workspace, registers no executor and says why (`unavailableReason`).
+ *
+ * Beside a workspace's `/starter-kit`, the web `/launch` (`workspaceLaunch.ts`): a run this tab does not hold yet is started
+ * by showing the App surface, whose auto-run is the run's one starter (`useAutoRun`), so nothing races it.
  */
-export function useCanvasComposerStarterKit({ app, createApp, selectApp, canEdit }: {
+export function useCanvasComposerStarterKit({ app, createApp, selectApp, showApp, canEdit }: {
   app: SessionApp | null;
   createApp: CanvasSessionAppActions['createApp'];
   selectApp: CanvasSessionAppActions['selectApp'];
+  /** Show the App surface (`CreationCanvas`'s `showApp`). */
+  showApp: () => void;
   canEdit: boolean;
 }): void {
   const text = useWebComposerCommandText();
   const t = useComposerTranslate();
   const reasons = useWebStarterKitReasons();
   const codeWorkspace = app != null && hasCodeWorkspace(app.modality);
+  // `/launch` with no run in this tab: show the App surface; its auto-run starts the run and `/launch` waits for it.
+  const startRun = useCallback(async (): Promise<WorkspaceRunStart> => {
+    showApp();
+    return { status: 'opening' };
+  }, [showApp]);
   // Why the command is disabled, when it is: a viewer may not write; an app with no code workspace has nowhere to take a kit.
   // An empty board that may be edited is NOT disabled — the first-app executor below owns that state.
   const unavailableReason = !canEdit ? reasons.cannotEdit : app != null && !codeWorkspace ? reasons.noCodeWorkspace : undefined;
@@ -67,9 +82,10 @@ export function useCanvasComposerStarterKit({ app, createApp, selectApp, canEdit
     name: app?.title ?? '',
     enabled: canEdit && codeWorkspace,
     ...(unavailableReason ? { unavailableReason } : {}),
+    startRun,
   });
   const contribution = useMemo(() => (canEdit && app == null
-    ? { executors: { [STARTER_KIT_COMMAND_ID]: canvasStarterKitExecutor({ text, createApp, selectApp, added: (kit) => t('canvas.added', { kit }) }) } }
-    : null), [canEdit, app, text, createApp, selectApp, t]);
+    ? { executors: { [STARTER_KIT_COMMAND_ID]: canvasStarterKitExecutor({ text, createApp, selectApp, showApp, added: (kit) => t('canvas.added', { kit }) }) } }
+    : null), [canEdit, app, text, createApp, selectApp, showApp, t]);
   useRegisterComposerCommands(contribution);
 }

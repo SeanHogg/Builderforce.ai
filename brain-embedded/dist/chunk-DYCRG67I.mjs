@@ -6,8 +6,9 @@ import {
   trimRepetitionLoop
 } from "./chunk-Q5FQLY4T.mjs";
 import {
+  composerCommandExchanges,
   isComposerCommandMessage
-} from "./chunk-5MTMDOZC.mjs";
+} from "./chunk-LZ74H4IJ.mjs";
 
 // src/streamFailureDetail.ts
 function hostOf(url) {
@@ -28670,6 +28671,24 @@ function cap(s, n = 2e3) {
   const str5 = typeof s === "string" ? s : JSON.stringify(s ?? "");
   return str5.length > n ? str5.slice(0, n) + `\u2026 (+${str5.length - n} chars)` : str5;
 }
+var COMMAND_OUTCOME_TEXT = {
+  ok: "ok",
+  error: "error",
+  unavailable: "unavailable (refused, never ran)",
+  "no-reply": "no reply recorded (still running, or interrupted)"
+};
+var COMMAND_REPLY_LINES = 20;
+function composerCommandLines(messages) {
+  const exchanges = composerCommandExchanges(messages);
+  if (!exchanges.length) return [];
+  const lines = ["", `--- Composer commands (${exchanges.length}) ---`];
+  for (const exchange of exchanges) {
+    lines.push(`[${exchange.at ?? ""}] ${exchange.line == null ? "(command row not loaded)" : cap(exchange.line, 300)} \u2192 ${COMMAND_OUTCOME_TEXT[exchange.outcome]}`);
+    for (const line of exchange.reply.slice(0, COMMAND_REPLY_LINES)) lines.push(`    ${cap(line, 300)}`);
+    if (exchange.reply.length > COMMAND_REPLY_LINES) lines.push(`    \u2026 +${exchange.reply.length - COMMAND_REPLY_LINES} more lines`);
+  }
+  return lines;
+}
 function buildBrainTriageReport(opts) {
   const { capturedAt, messages = [], chatId, chatTitle, agentLabel, configuredModel, surface, error, running, workspaceParked, activity } = opts;
   const events = traceWithPersistedSteps(messages, opts.events);
@@ -28706,6 +28725,7 @@ function buildBrainTriageReport(opts) {
     const summary = ev.result !== void 0 ? cap(ev.result, 300) : cap(ev.args, 300);
     lines.push(`[${ev.ts}] ${level.padEnd(5)} ${ev.label}${summary ? ` \u2014 ${summary}` : ""}`);
   }
+  lines.push(...composerCommandLines(messages));
   if (messages.length) {
     lines.push("", `--- Conversation (${messages.length}) ---`);
     for (const m of messages) {
@@ -29082,4 +29102,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-UWZUSG7Y.mjs.map
+//# sourceMappingURL=chunk-DYCRG67I.mjs.map

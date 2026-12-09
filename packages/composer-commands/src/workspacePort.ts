@@ -72,7 +72,7 @@ export async function chooseFolder(port: ComposerWorkspacePort, placeHolder: str
 }
 
 /**
- * The sentences `launchFollowUp` words. Each is optional: a host with no `/launch` (the web) words neither, and its
+ * The sentences `launchFollowUp` words. Each is optional: a host with no `/launch` (a web page that registers none) words neither, and its
  * reply then ends without a follow-up whether or not `offerLaunch` is passed.
  */
 export interface LaunchFollowUpText {

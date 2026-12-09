@@ -251,6 +251,7 @@ __export(src_exports, {
   completionOnDeviceTasks: () => completionOnDeviceTasks,
   composeEvermindHooks: () => composeEvermindHooks,
   composerCommandActions: () => composerCommandActions,
+  composerCommandExchanges: () => composerCommandExchanges,
   composerCommandMetadata: () => composerCommandMetadata,
   composerCommandName: () => composerCommandName,
   computeBrainDiagnostics: () => computeBrainDiagnostics,
@@ -6609,6 +6610,45 @@ function userTurnContentOf(m) {
   return [{ type: "text", text: text2 }, ...images.map((url) => ({ type: "image_url", image_url: { url } }))];
 }
 
+// src/composerCommands/reply.ts
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isStringArray = (value) => Array.isArray(value) && value.every((item2) => typeof item2 === "string");
+function isHelpChoice(value) {
+  return isRecord(value) && typeof value.value === "string" && (value.label === void 0 || typeof value.label === "string");
+}
+function isHelpParam(value) {
+  return isRecord(value) && typeof value.name === "string" && (value.openHint === void 0 || typeof value.openHint === "string") && (value.open === void 0 || typeof value.open === "boolean") && (value.choices === void 0 || Array.isArray(value.choices) && value.choices.every(isHelpChoice));
+}
+function isHelpEntry(value) {
+  if (!isRecord(value)) return false;
+  const availability = value.availability;
+  const availabilityOk = isRecord(availability) && (availability.ok === true || availability.ok === false && typeof availability.reason === "string");
+  return typeof value.id === "string" && typeof value.syntax === "string" && typeof value.description === "string" && typeof value.example === "string" && typeof value.insertText === "string" && typeof value.runnable === "boolean" && Array.isArray(value.args) && value.args.every(isHelpParam) && Array.isArray(value.flags) && value.flags.every(isHelpParam) && availabilityOk;
+}
+function isComposerReply(value) {
+  if (!isRecord(value)) return false;
+  if (value.kind === "help") {
+    const help = value.help;
+    return isRecord(help) && Array.isArray(help.entries) && help.entries.every(isHelpEntry) && (help.unknown === void 0 || typeof help.unknown === "string") && (value.lines === void 0 || isStringArray(value.lines));
+  }
+  if (value.kind !== "text") return false;
+  if (value.tone !== "info" && value.tone !== "error" || !isStringArray(value.lines)) return false;
+  if (value.link !== void 0 && typeof value.link !== "string") return false;
+  if (value.refusal !== void 0 && value.refusal !== "unavailable") return false;
+  if (value.actions === void 0) return true;
+  return Array.isArray(value.actions) && value.actions.every((action) => isRecord(action) && typeof action.label === "string" && typeof action.command === "string");
+}
+function storedComposerReply(stored, liveHelp) {
+  if (isRecord(stored) && stored.kind === "help" && stored.help === void 0 && liveHelp) {
+    const lines = isStringArray(stored.lines) ? stored.lines : void 0;
+    return { kind: "help", help: liveHelp, ...lines ? { lines } : {} };
+  }
+  return isComposerReply(stored) ? stored : null;
+}
+function replyFromContent(content) {
+  return { kind: "text", tone: "info", lines: content.split("\n").filter((line2) => line2.trim().length > 0) };
+}
+
 // src/composerCommandRows.ts
 var COMPOSER_COMMAND_META_KEY = "composerCommand";
 function composerCommandMetadata(row2) {
@@ -6638,6 +6678,32 @@ function parseComposerCommandRow(msg) {
 }
 function isComposerCommandMessage(msg) {
   return parseComposerCommandRow(msg) !== null;
+}
+function replyOutcome(stored) {
+  const reply = storedComposerReply(stored);
+  if (!reply || reply.kind !== "text" || reply.tone !== "error") return "ok";
+  return reply.refusal === "unavailable" ? "unavailable" : "error";
+}
+function composerCommandExchanges(messages) {
+  const exchanges = [];
+  const byJob = /* @__PURE__ */ new Map();
+  for (const message2 of messages) {
+    const row2 = parseComposerCommandRow(message2);
+    if (!row2) continue;
+    const at2 = message2.createdAt ?? null;
+    if (row2.kind === "input") {
+      const exchange = { at: at2, line: message2.content, jobId: row2.jobId ?? null, outcome: "no-reply", reply: [] };
+      exchanges.push(exchange);
+      if (row2.jobId) byJob.set(row2.jobId, exchange);
+      continue;
+    }
+    const reply = message2.content.split("\n").filter((line2) => line2.trim().length > 0);
+    const outcome = replyOutcome(row2.reply);
+    const asked = row2.jobId ? byJob.get(row2.jobId) : void 0;
+    if (asked && asked.outcome === "no-reply") Object.assign(asked, { outcome, reply });
+    else exchanges.push({ at: at2, line: null, jobId: row2.jobId ?? null, outcome, reply });
+  }
+  return exchanges;
 }
 
 // src/provenance.ts
@@ -39479,44 +39545,6 @@ function createComposerCommandRegistry(entries, labels) {
   };
 }
 
-// src/composerCommands/reply.ts
-var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-var isStringArray = (value) => Array.isArray(value) && value.every((item2) => typeof item2 === "string");
-function isHelpChoice(value) {
-  return isRecord(value) && typeof value.value === "string" && (value.label === void 0 || typeof value.label === "string");
-}
-function isHelpParam(value) {
-  return isRecord(value) && typeof value.name === "string" && (value.openHint === void 0 || typeof value.openHint === "string") && (value.open === void 0 || typeof value.open === "boolean") && (value.choices === void 0 || Array.isArray(value.choices) && value.choices.every(isHelpChoice));
-}
-function isHelpEntry(value) {
-  if (!isRecord(value)) return false;
-  const availability = value.availability;
-  const availabilityOk = isRecord(availability) && (availability.ok === true || availability.ok === false && typeof availability.reason === "string");
-  return typeof value.id === "string" && typeof value.syntax === "string" && typeof value.description === "string" && typeof value.example === "string" && typeof value.insertText === "string" && typeof value.runnable === "boolean" && Array.isArray(value.args) && value.args.every(isHelpParam) && Array.isArray(value.flags) && value.flags.every(isHelpParam) && availabilityOk;
-}
-function isComposerReply(value) {
-  if (!isRecord(value)) return false;
-  if (value.kind === "help") {
-    const help = value.help;
-    return isRecord(help) && Array.isArray(help.entries) && help.entries.every(isHelpEntry) && (help.unknown === void 0 || typeof help.unknown === "string") && (value.lines === void 0 || isStringArray(value.lines));
-  }
-  if (value.kind !== "text") return false;
-  if (value.tone !== "info" && value.tone !== "error" || !isStringArray(value.lines)) return false;
-  if (value.link !== void 0 && typeof value.link !== "string") return false;
-  if (value.actions === void 0) return true;
-  return Array.isArray(value.actions) && value.actions.every((action) => isRecord(action) && typeof action.label === "string" && typeof action.command === "string");
-}
-function storedComposerReply(stored, liveHelp) {
-  if (isRecord(stored) && stored.kind === "help" && stored.help === void 0 && liveHelp) {
-    const lines = isStringArray(stored.lines) ? stored.lines : void 0;
-    return { kind: "help", help: liveHelp, ...lines ? { lines } : {} };
-  }
-  return isComposerReply(stored) ? stored : null;
-}
-function replyFromContent(content) {
-  return { kind: "text", tone: "info", lines: content.split("\n").filter((line2) => line2.trim().length > 0) };
-}
-
 // src/composerCommands/dispatch.ts
 var messageOf = (error) => error instanceof Error ? error.message : String(error);
 function actionExecutor(actions) {
@@ -39553,7 +39581,7 @@ async function replyToComposerLine(input, deps) {
     case "unknown":
       return { kind: "help", help: registry2.helpForUnknown(input.name) };
     case "unavailable":
-      return errorReply([copy.unavailable(input.id, input.reason)]);
+      return { kind: "text", tone: "error", refusal: "unavailable", lines: [copy.unavailable(input.id, input.reason)] };
     case "invalid":
       return { kind: "help", help: registry2.help(input.id), lines: [copy.invalid(input.id), ...input.problems.map((problem) => copy.problem(problem))] };
     case "command": {
@@ -45468,6 +45496,24 @@ function cap(s, n2 = 2e3) {
   const str7 = typeof s === "string" ? s : JSON.stringify(s ?? "");
   return str7.length > n2 ? str7.slice(0, n2) + `\u2026 (+${str7.length - n2} chars)` : str7;
 }
+var COMMAND_OUTCOME_TEXT = {
+  ok: "ok",
+  error: "error",
+  unavailable: "unavailable (refused, never ran)",
+  "no-reply": "no reply recorded (still running, or interrupted)"
+};
+var COMMAND_REPLY_LINES = 20;
+function composerCommandLines(messages) {
+  const exchanges = composerCommandExchanges(messages);
+  if (!exchanges.length) return [];
+  const lines = ["", `--- Composer commands (${exchanges.length}) ---`];
+  for (const exchange of exchanges) {
+    lines.push(`[${exchange.at ?? ""}] ${exchange.line == null ? "(command row not loaded)" : cap(exchange.line, 300)} \u2192 ${COMMAND_OUTCOME_TEXT[exchange.outcome]}`);
+    for (const line2 of exchange.reply.slice(0, COMMAND_REPLY_LINES)) lines.push(`    ${cap(line2, 300)}`);
+    if (exchange.reply.length > COMMAND_REPLY_LINES) lines.push(`    \u2026 +${exchange.reply.length - COMMAND_REPLY_LINES} more lines`);
+  }
+  return lines;
+}
 function buildBrainTriageReport(opts) {
   const { capturedAt, messages = [], chatId, chatTitle, agentLabel, configuredModel, surface: surface2, error, running, workspaceParked, activity } = opts;
   const events = traceWithPersistedSteps(messages, opts.events);
@@ -45504,6 +45550,7 @@ function buildBrainTriageReport(opts) {
     const summary = ev.result !== void 0 ? cap(ev.result, 300) : cap(ev.args, 300);
     lines.push(`[${ev.ts}] ${level.padEnd(5)} ${ev.label}${summary ? ` \u2014 ${summary}` : ""}`);
   }
+  lines.push(...composerCommandLines(messages));
   if (messages.length) {
     lines.push("", `--- Conversation (${messages.length}) ---`);
     for (const m of messages) {
@@ -54625,6 +54672,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   completionOnDeviceTasks,
   composeEvermindHooks,
   composerCommandActions,
+  composerCommandExchanges,
   composerCommandMetadata,
   composerCommandName,
   computeBrainDiagnostics,

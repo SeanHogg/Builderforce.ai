@@ -17,8 +17,11 @@ export interface ComposerReplyAction {
 export type ComposerReply =
   /** `/help`, an unknown command, or a typo's syntax: the registry's help model, rendered as a list. */
   | { kind: "help"; help: ComposerHelpModel; lines?: string[] }
-  /** A command's outcome or refusal, already worded in the person's language. */
-  | { kind: "text"; tone: "info" | "error"; lines: string[]; link?: string; actions?: ComposerReplyAction[] };
+  /**
+   * A command's outcome or refusal, already worded in the person's language. `refusal: "unavailable"` marks the
+   * registry's "cannot run here" answer (the command never ran), so a diagnostics report can tell it from a failure.
+   */
+  | { kind: "text"; tone: "info" | "error"; lines: string[]; link?: string; actions?: ComposerReplyAction[]; refusal?: "unavailable" };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
@@ -66,6 +69,7 @@ export function isComposerReply(value: unknown): value is ComposerReply {
   if (value.kind !== "text") return false;
   if ((value.tone !== "info" && value.tone !== "error") || !isStringArray(value.lines)) return false;
   if (value.link !== undefined && typeof value.link !== "string") return false;
+  if (value.refusal !== undefined && value.refusal !== "unavailable") return false;
   if (value.actions === undefined) return true;
   return Array.isArray(value.actions)
     && value.actions.every((action) => isRecord(action) && typeof action.label === "string" && typeof action.command === "string");

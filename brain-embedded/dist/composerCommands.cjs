@@ -245,6 +245,7 @@ function isComposerReply(value) {
   if (value.kind !== "text") return false;
   if (value.tone !== "info" && value.tone !== "error" || !isStringArray(value.lines)) return false;
   if (value.link !== void 0 && typeof value.link !== "string") return false;
+  if (value.refusal !== void 0 && value.refusal !== "unavailable") return false;
   if (value.actions === void 0) return true;
   return Array.isArray(value.actions) && value.actions.every((action) => isRecord(action) && typeof action.label === "string" && typeof action.command === "string");
 }
@@ -295,7 +296,7 @@ async function replyToComposerLine(input, deps) {
     case "unknown":
       return { kind: "help", help: registry.helpForUnknown(input.name) };
     case "unavailable":
-      return errorReply([copy.unavailable(input.id, input.reason)]);
+      return { kind: "text", tone: "error", refusal: "unavailable", lines: [copy.unavailable(input.id, input.reason)] };
     case "invalid":
       return { kind: "help", help: registry.help(input.id), lines: [copy.invalid(input.id), ...input.problems.map((problem) => copy.problem(problem))] };
     case "command": {

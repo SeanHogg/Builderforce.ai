@@ -24,12 +24,13 @@ const wrapper = ({ children }: { children: ReactNode }) => <ComposerCommandsProv
 function mount(over: { canEdit?: boolean; messages?: never[] } = {}) {
   const createApp = vi.fn(async () => ({ objectId: 'node-1' } as never));
   const selectApp = vi.fn();
+  const showApp = vi.fn();
   const appendTimeline = vi.fn(() => 'id');
   const onAsk = vi.fn();
   const view = renderHook(() => {
     const [prompt, setPrompt] = useState('');
     const composer = useCanvasComposer({
-      app: null, createApp, selectApp, canEdit: over.canEdit ?? true, prompt, setPrompt, appendTimeline: appendTimeline as never, messages: over.messages ?? [],
+      app: null, createApp, selectApp, showApp, canEdit: over.canEdit ?? true, prompt, setPrompt, appendTimeline: appendTimeline as never, messages: over.messages ?? [],
     });
     // What `CanvasComposer` does: publish its own submit (the armed verb) as the model submit.
     composer.composerCommands.modelSubmitRef.current = (text) => onAsk(text);
