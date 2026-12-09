@@ -31,6 +31,13 @@ declare global {
 }
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
+// CI installs only frontend and clients/vscode, so packages/* sources (e.g. agent-workforce) resolve
+// their dependencies from these node_modules rather than a per-package install.
+const sourceNodePaths = [join(root, 'frontend/node_modules'), join(root, 'clients/vscode/node_modules')];
+// ONE set of esbuild options for every in-memory bundle of frontend sources.
+const frontendBundle = {
+  absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, nodePaths: sourceNodePaths,
+} as const;
 // The launcher serves the process worker the page talks to, so it must come from the SAME WebContainers install as the
 // page under test (bundled from `frontend/`). The VS Code client may pin an older runtime while its publish waits on the API.
 const launcherModule = pathToFileURL(join(root, 'frontend/node_modules/@seanhogg/builderforce-webcontainers/dist/launcher/server/index.js')).href;
@@ -56,7 +63,7 @@ async function launchKit(directory: string, kitName: string, extras: string[], r
       export { composeKit } from './packages/ide-templates/src/kits/index.ts';
       export { admitLaunchManifest } from './clients/vscode/src/composerCommands/admitLaunchManifest.ts';
     ` },
-    tsconfig: join(root, 'frontend/tsconfig.json'), outfile: kitModule,
+    tsconfig: join(root, 'frontend/tsconfig.json'), outfile: kitModule, nodePaths: sourceNodePaths,
     bundle: true, platform: 'node', format: 'esm',
   });
   const { composeKit, admitLaunchManifest } = await import(pathToFileURL(kitModule).href);
@@ -182,28 +189,28 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
   // Run the product entry on the local HTTPS host. Bind the three deployment-specific
   // endpoints (origins, host Worker and telemetry) to the launcher's own settings.
   const worker = await build({
-    absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'esm',
+    ...frontendBundle, format: 'esm',
     entryPoints: ['frontend/src/lib/browserRuntime/codeScan.worker.ts'],
   });
   await page.context().route(address.origin + '/codeScan.worker.ts', route => route.fulfill({
     contentType: 'application/javascript', body: worker.outputFiles[0]!.text,
   }));
   const extension = await build({
-    absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'esm',
-    nodePaths: [join(root, 'frontend/node_modules')], entryPoints: ['frontend/src/lib/training/torchPythonExtension.ts'],
+    ...frontendBundle, format: 'esm',
+    entryPoints: ['frontend/src/lib/training/torchPythonExtension.ts'],
   });
   await page.context().route('**/__bfwc/torch-extension.js', route => route.fulfill({
     contentType: 'application/javascript', body: extension.outputFiles[0]!.text,
   }));
   const inference = await build({
-    absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'esm',
+    ...frontendBundle, format: 'esm',
     entryPoints: ['frontend/src/lib/training/checkpointCompletion.worker.ts'],
   });
   await page.context().route(address.origin + '/checkpointCompletion.worker.ts', route => route.fulfill({
     contentType: 'application/javascript', body: inference.outputFiles[0]!.text,
   }));
   const app = await build({
-    absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'iife',
+    ...frontendBundle, format: 'iife',
     stdin: { resolveDir: root, contents: `
           ${surface === 'studio' ? `
           import { createWorkspaceApplication } from './frontend/src/components/builder/workspaceApplication';
@@ -320,7 +327,7 @@ test('IDE Stop unloads the guest and restarting its launcher preserves acknowled
   (await import(assetModule)).writeIdeLauncherAssets(distDir);
   const registryEntry = join(directory, 'registry.mjs');
   await build({ entryPoints: [join(root, 'clients/vscode/src/composerCommands/folderLaunchers.ts')],
-    bundle: true, platform: 'node', format: 'esm', outfile: registryEntry });
+    bundle: true, platform: 'node', format: 'esm', outfile: registryEntry, nodePaths: sourceNodePaths });
   const { FolderLaunchers } = await import(pathToFileURL(registryEntry).href);
   const registry = new FolderLaunchers();
   const start = async (port?: number) => (await launchKit(directory, 'react-node', ['postgres'], false, { port, distDir })).launcher;
@@ -595,8 +602,8 @@ test('project Run trains a Python adapter and reloads its persisted checkpoint f
   try {
     await bootProjectRun(page, launcher.url, 4);
     const reference = await build({
-      absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'iife',
-      nodePaths: [join(root, 'frontend/node_modules')], entryPoints: ['qa-e2e/fixtures/webcontainer-training.ts'],
+      ...frontendBundle, format: 'iife',
+      entryPoints: ['qa-e2e/fixtures/webcontainer-training.ts'],
     });
     await page.evaluate(reference.outputFiles[0]!.text);
     const script = await readFile(join(root, 'qa-e2e/fixtures/webcontainer-training.py'), 'utf8');
