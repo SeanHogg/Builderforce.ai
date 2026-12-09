@@ -1,7 +1,7 @@
 // Test support shared by the packages and the frontend: the files reachable from an entry
 // by STATIC imports, read as source text. ONE implementation; each caller supplies only
 // how ITS non-relative specifiers resolve (`resolve`), so the walk cannot drift per package.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTypeScript, parseModuleSpecifiers } from './lib/moduleImports.mjs';
@@ -35,7 +35,10 @@ export function staticSpecifiers(source, file = 'source.tsx') {
 /** The source file a path names (extensionless, `./x.js` for `./x.ts`, or a directory index), or null. */
 export function resolveSourceFile(base) {
   const bare = base.replace(/\.m?js$/, '');
-  return EXTENSIONS.map((extension) => bare + extension).find((candidate) => /\.tsx?$/.test(candidate) && existsSync(candidate)) ?? null;
+  const typed = EXTENSIONS.map((extension) => bare + extension).find((candidate) => /\.tsx?$/.test(candidate) && existsSync(candidate));
+  if (typed) return typed;
+  // A plain JS source named directly (`./x.mjs`); TS sources above still win.
+  return /\.(mjs|cjs|js)$/.test(base) && existsSync(base) && statSync(base).isFile() ? base : null;
 }
 
 /** Throws the one error every resolver uses for an import that leads nowhere. */

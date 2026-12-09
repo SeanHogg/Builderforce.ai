@@ -27,13 +27,20 @@ vi.mock('@/lib/gameTargets', () => ({
 let failure: Error | null = null;
 vi.mock('../world3d/WorldViewport', async () => {
   await chunk.gate;
-  const rejectWith = chunk.rejectWith;
   const WorldViewport = () => {
     if (failure) throw failure;
     return <div data-testid="world-viewport" />;
   };
-  // A getter that throws makes the loader's `.then(m => m.WorldViewport)` REJECT with this very error.
-  return rejectWith ? { get WorldViewport(): never { throw rejectWith; } } : { WorldViewport };
+  return { WorldViewport };
+});
+// The mocked module is evaluated once and reused across `vi.resetModules()`, so a per-test download
+// failure cannot be injected from its factory; reject at the loader, read at call time, instead.
+vi.mock('../world3d/LazyWorldViewport', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../world3d/LazyWorldViewport')>();
+  return {
+    ...original,
+    loadWorldViewport: () => (chunk.rejectWith ? Promise.reject(chunk.rejectWith) : original.loadWorldViewport()),
+  };
 });
 
 /**
