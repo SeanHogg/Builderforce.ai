@@ -12,9 +12,16 @@ import { SEAT_KIND, type SeatKind } from './SeatKind';
 import { slugify } from '@builderforce/creation-canvas-contract';
 import type { TenantMemberProps, TenantProps } from './tenantProps';
 import { rosterWith } from './tenantRoster';
-import { validatedProPayment, validatedTeamsPayment } from './subscriptionActivation';
+import { validatedProPayment, validatedTeamsPayment, type ActivatedPayment } from './subscriptionActivation';
 
 export type { TenantMemberProps } from './tenantProps';
+
+/** What a paid activation records: the validated payment fields, the cycle and the provider's ids. */
+interface SubscriptionActivation extends ActivatedPayment {
+  billingCycle: TenantBillingCycle;
+  externalCustomerId?: string | null;
+  externalSubscriptionId?: string | null;
+}
 
 /**
  * Tenant aggregate root.
@@ -294,14 +301,7 @@ export class Tenant {
     );
   }
 
-  activateProSubscription(input: {
-    billingCycle: TenantBillingCycle;
-    billingEmail: string;
-    billingPaymentBrand: string;
-    billingPaymentLast4: string;
-    externalCustomerId?: string | null;
-    externalSubscriptionId?: string | null;
-  }): Tenant {
+  activateProSubscription(input: SubscriptionActivation): Tenant {
     const payment = validatedProPayment(input);
 
     return new Tenant({
@@ -319,15 +319,7 @@ export class Tenant {
     });
   }
 
-  activateTeamsSubscription(input: {
-    seats: number;
-    billingCycle: TenantBillingCycle;
-    billingEmail: string;
-    billingPaymentBrand: string;
-    billingPaymentLast4: string;
-    externalCustomerId?: string | null;
-    externalSubscriptionId?: string | null;
-  }): Tenant {
+  activateTeamsSubscription(input: SubscriptionActivation & { seats: number }): Tenant {
     const payment = validatedTeamsPayment(input);
 
     return new Tenant({

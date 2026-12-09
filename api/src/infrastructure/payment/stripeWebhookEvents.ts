@@ -67,48 +67,29 @@ export async function fetchStripeCard(secretKey: string, url: string): Promise<{
   }
 }
 
+type StatusVerdict = 'activated' | 'past_due' | 'cancelled';
+
 /**
- * Translate a Stripe subscription status into a billing verdict.
- * Returns null for statuses that must NOT move the tenant's plan either way.
- * See: https://stripe.com/docs/api/subscriptions/object#subscription_object-status
+ * Translate a Stripe subscription status into a billing verdict, and pick the event a kind of
+ * subscription (plan, add-on, extension plan) reports for it. Null for statuses that must NOT
+ * move anything either way: incomplete / incomplete_expired / paused mean the customer either
+ * hasn't paid yet or is deliberately suspended, and `customer.subscription.deleted` handles real
+ * terminations. See: https://stripe.com/docs/api/subscriptions/object#subscription_object-status
  */
-function mapSubscriptionStatus(status: string): WebhookEvent['type'] | null {
+function eventForStatus<T extends string>(events: Record<StatusVerdict, T>, status: string): T | null {
   switch (status) {
-    case 'active':
-    case 'trialing':
-      return 'subscription.renewed';
-    case 'past_due':
-    case 'unpaid':
-      return 'subscription.past_due';
-    case 'canceled':
-      return 'subscription.cancelled';
-    // incomplete / incomplete_expired / paused carry no verdict: the customer either
-    // hasn't paid yet or is deliberately suspended. `customer.subscription.deleted`
-    // handles real terminations.
-    default:
-      return null;
+    case 'active': case 'trialing': return events.activated;
+    case 'past_due': case 'unpaid': return events.past_due;
+    case 'canceled': return events.cancelled;
+    default: return null;
   }
 }
 
-/**
- * The add-on lifecycle a self-named subscription's Stripe status maps onto — the
- * same three verdicts {@link mapSubscriptionStatus} gives a plan, for a recurring
- * charge that is NOT the plan. Null for statuses that carry no verdict.
- */
-function addonStateOf(status: string): 'addon.activated' | 'addon.past_due' | 'addon.cancelled' | null {
-  switch (status) {
-    case 'active':
-    case 'trialing':
-      return 'addon.activated';
-    case 'past_due':
-    case 'unpaid':
-      return 'addon.past_due';
-    case 'canceled':
-      return 'addon.cancelled';
-    default:
-      return null;
-  }
-}
+const PLAN_EVENTS = { activated: 'subscription.renewed', past_due: 'subscription.past_due', cancelled: 'subscription.cancelled' } as const;
+const ADDON_EVENTS = { activated: 'addon.activated', past_due: 'addon.past_due', cancelled: 'addon.cancelled' } as const;
+const EXTENSION_EVENTS = {
+  activated: 'extension.subscription.activated', past_due: 'extension.subscription.past_due', cancelled: 'extension.subscription.cancelled',
+} as const;
 
 const emailOf = (obj: Record<string, unknown>): string | undefined =>
   (obj['customer_email'] as string | undefined) ??
@@ -234,7 +215,7 @@ function subscriptionUpdated(event: StripeEvent): WebhookEvent | null {
   const customer = obj['customer'] as string;
   const meta = (obj['metadata'] ?? {}) as Record<string, string>;
   if (meta['purchaseKind'] === 'business_phone') {
-    const addonType = addonStateOf(status);
+    const addonType = eventForStatus(ADDON_EVENTS, status);
     return addonType ? { type: addonType, purchaseKind: 'business_phone', activationCents: Number(meta['activationCents']), monthlyCents: Number(meta['monthlyCents']), ...signedTenantField(meta, 'tenantId'), externalCustomerId: customer, externalSubscriptionId: obj['id'] as string, raw: event } : null;
   }
 
@@ -244,9 +225,7 @@ function subscriptionUpdated(event: StripeEvent): WebhookEvent | null {
   // plan, so a failed card on a $9 payroll connector would downgrade the
   // whole workspace.
   if (meta['purchaseKind'] === 'extension_plan') {
-    const extType = status === 'active' || status === 'trialing' ? 'extension.subscription.activated'
-      : status === 'past_due' || status === 'unpaid' ? 'extension.subscription.past_due'
-        : status === 'canceled' ? 'extension.subscription.cancelled' : null;
+    const extType = eventForStatus(EXTENSION_EVENTS, status);
     return extType
       ? { type: extType, purchaseKind: 'extension_plan', externalCustomerId: customer, externalSubscriptionId: obj['id'] as string, raw: event }
       : null;
@@ -255,7 +234,7 @@ function subscriptionUpdated(event: StripeEvent): WebhookEvent | null {
   // Any other self-named subscription (Spawn, a site subscription) is an
   // add-on of its own flow, for the reason the two branches above give.
   if (meta['purchaseKind']) {
-    const addonType = addonStateOf(status);
+    const addonType = eventForStatus(ADDON_EVENTS, status);
     return addonType
       ? {
           type: addonType,
@@ -275,7 +254,7 @@ function subscriptionUpdated(event: StripeEvent): WebhookEvent | null {
   // Only statuses that carry an actual billing verdict may move the tenant's
   // plan. Anything else (incomplete, paused, …) is acknowledged and ignored —
   // treating them as a renewal would activate a plan that was never paid for.
-  const mapped = mapSubscriptionStatus(status);
+  const mapped = eventForStatus(PLAN_EVENTS, status);
   if (!mapped) return null;
 
   return {

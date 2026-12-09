@@ -47,11 +47,10 @@ export async function ensureStripeWebhookEvents(
   const everything = current.has('*');
   const alreadyEnabled = required.filter((t) => everything || current.has(t));
   const added = required.filter((t) => !everything && !current.has(t));
-  const endpointStatus = endpoint.status;
-  if (added.length === 0) return { status: 'unchanged', endpointId: endpoint.id, added, alreadyEnabled, endpointStatus };
+  if (added.length === 0) return { status: 'unchanged', endpointId: endpoint.id, added, alreadyEnabled, endpointStatus: endpoint.status };
 
   await port.setEnabledEvents(endpoint.id, [...endpoint.enabledEvents, ...added]);
-  return { status: 'updated', endpointId: endpoint.id, added, alreadyEnabled, endpointStatus };
+  return { status: 'updated', endpointId: endpoint.id, added, alreadyEnabled, endpointStatus: endpoint.status };
 }
 
 /** The operator-facing one-liner, or null when nothing needed doing. */

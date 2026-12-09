@@ -87,27 +87,40 @@ export interface CheckoutSessionResult {
   externalSubscriptionId: string | null;
 }
 
-export interface BusinessPhoneCheckoutOpts {
+/** What a tenant's recurring add-on checkout (Business Phone, Managed AgentHost) carries. */
+interface RecurringAddonCheckoutBase {
   tenantId: number;
   cartId: string;
   billingEmail: string;
   currency: string;
-  activationCents: number;
   monthlyCents: number;
   successUrl: string;
   cancelUrl: string;
 }
 
+export interface BusinessPhoneCheckoutOpts extends RecurringAddonCheckoutBase {
+  activationCents: number;
+}
+
 /** Recurring Managed AgentHost add-on. Quantity is the hosted AgentHost count. */
-export interface ManagedAgentHostCheckoutOpts {
-  tenantId: number;
-  cartId: string;
-  billingEmail: string;
-  currency: string;
-  monthlyCents: number;
+export interface ManagedAgentHostCheckoutOpts extends RecurringAddonCheckoutBase {
   quantity: number;
+}
+
+/**
+ * The fields every processor-hosted one-line checkout takes. `productName` is shown on the processor's
+ * page; `metadata` is stamped on the session (and its payment intent, or its subscription in subscription mode) and read back to authorise, never
+ * trusted from a client; the same `idempotencyKey` for the same buyer + item makes a double-click one session.
+ */
+interface HostedCheckoutBase {
+  amountCents: number;
+  currency: string;
+  productName: string;
+  billingEmail?: string | null;
   successUrl: string;
   cancelUrl: string;
+  metadata: Record<string, string>;
+  idempotencyKey: string;
 }
 
 /**
@@ -118,17 +131,9 @@ export interface ManagedAgentHostCheckoutOpts {
  * to remember those two fields. Quantity is the Stripe line quantity — unit
  * amount stays the listing's price.
  */
-export interface MarketplaceListingCheckoutOpts {
-  amountCents: number;
-  currency: string;
-  productName: string;
+export interface MarketplaceListingCheckoutOpts extends HostedCheckoutBase {
   /** Copies of the listing on the Stripe line. Defaults to 1; clamped 1–99. */
   quantity?: number;
-  billingEmail?: string | null;
-  successUrl: string;
-  cancelUrl: string;
-  metadata: Record<string, string>;
-  idempotencyKey: string;
 }
 
 /** Options to start an explicit CARD-VALIDATION session (SetupIntent / $0 auth) —
@@ -155,17 +160,7 @@ export interface CardValidationSessionResult {
 export type { WebhookEvent } from './paymentWebhookEvent';
 
 /** A one-off purchase, hosted by the processor. */
-export interface OneTimeCheckoutOpts {
-  amountCents: number;
-  currency: string;
-  productName: string;
-  billingEmail?: string | null;
-  successUrl: string;
-  cancelUrl: string;
-  /** Stamped on the session AND its payment intent, and read back to authorise. */
-  metadata: Record<string, string>;
-  /** Same key for the same buyer + item, so a double-click is one session. */
-  idempotencyKey: string;
+export interface OneTimeCheckoutOpts extends HostedCheckoutBase {
   /** Stripe line quantity. Defaults to 1. */
   quantity?: number;
   /** Keep the card on a customer for later off-session charges (API auto-reload). */
@@ -184,20 +179,9 @@ export interface OneTimeCheckoutOpts {
  * because the seller sets it on their listing and changes it when they like; a
  * Price object per listing per change is a catalogue we would have to reconcile.
  */
-export interface SubscriptionCheckoutOpts {
-  amountCents: number;
-  currency: string;
-  /** Shown on the processor's page — the app's own name, not ours. */
-  productName: string;
-  billingEmail?: string | null;
+export interface SubscriptionCheckoutOpts extends HostedCheckoutBase {
   /** 'month' | 'year'. Monthly is the default a listing offers. */
   interval: 'month' | 'year';
-  successUrl: string;
-  cancelUrl: string;
-  /** Stamped on the session and read back to authorise. Never trusted from a client. */
-  metadata: Record<string, string>;
-  /** Same key for the same subscriber + listing, so a double-click is one session. */
-  idempotencyKey: string;
 }
 
 /**
@@ -214,20 +198,9 @@ export interface SubscriptionCheckoutOpts {
  * There is no application fee, deliberately. Builderforce is not a party to a tenant
  * invoicing their own customer.
  */
-export interface InvoicePaymentLinkOpts {
+export interface InvoicePaymentLinkOpts extends HostedCheckoutBase {
   /** The tenant's connected account — money settles here. */
   merchantAccountId: string;
-  amountCents: number;
-  currency: string;
-  /** Shown on the processor's page: the tenant's own invoice reference. */
-  productName: string;
-  billingEmail?: string | null;
-  successUrl: string;
-  cancelUrl: string;
-  /** Stamped on the session and read back to authorise. Never trusted from a client. */
-  metadata: Record<string, string>;
-  /** Same key for the same invoice, so re-issuing does not mint a second link. */
-  idempotencyKey: string;
 }
 
 export type { InvoiceItemOpts } from './paymentInvoiceItem';

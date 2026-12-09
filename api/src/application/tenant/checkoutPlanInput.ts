@@ -1,5 +1,6 @@
 import { TenantPlan, type TenantBillingCycle } from '../../domain/shared/types';
 import { ValidationError } from '../../domain/shared/errors';
+import type { CheckoutSessionOpts } from '../../infrastructure/payment/PaymentProvider';
 
 /** What a Pro/Teams checkout needs; the pricing fields come from the published pricing document, never the browser cart. */
 export interface CheckoutSessionInput {
@@ -16,13 +17,7 @@ export interface CheckoutSessionInput {
   productName: string;
   successUrl: string;
   cancelUrl: string;
-  discount?: {
-    id: string;
-    code: string;
-    percentOff: number;
-    durationYears: number;
-    redemptionId: string;
-  };
+  discount?: CheckoutSessionOpts['discount'];
   salesReferralId?: string;
 }
 

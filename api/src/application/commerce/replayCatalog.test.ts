@@ -10,7 +10,6 @@ import {
   REPLAY_PACKS,
   REPLAY_RECORDINGS_DENOMINATION,
   REPLAY_UNIT_BYTES,
-  SESSION_REPLAY_ADDON,
   SESSION_REPLAY_SLUG,
 } from './replayCatalog';
 
@@ -24,7 +23,6 @@ describe('replayCatalog', () => {
       ['p1m', 1_000_000, 120_000],
     ]);
     expect(SESSION_REPLAY_SLUG).toBe('session-replay');
-    expect(SESSION_REPLAY_ADDON).toBe('session_replay');
     expect(REPLAY_FREE_MONTHLY_UNITS).toBe(5_000);
     expect(REPLAY_UNIT_BYTES).toBe(2_097_152);
     expect(REPLAY_RECORDINGS_DENOMINATION).toBe('replay_recordings');

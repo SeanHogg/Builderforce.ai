@@ -5,7 +5,6 @@ import {
   UNLIMITED,
   hasUnlimitedUsageOverride,
   resolveLimit,
-  resolveOverriddenLimit,
   type NumericLimitKey,
 } from './limitResolver';
 import {
@@ -70,26 +69,6 @@ describe('resolveLimit', () => {
   it('a positive override does not lift a non-token meter (different axis)', () => {
     expect(resolveLimit('errorEventsMonthly', { effectivePlan: TenantPlan.FREE, tenantUsageOverride: 999_999_999 }))
       .toBe(PLAN_LIMITS[TenantPlan.FREE].errorEventsMonthly);
-  });
-});
-
-describe('resolveOverriddenLimit', () => {
-  it('-1 is unlimited whatever the fallback', () => {
-    expect(resolveOverriddenLimit(-1, 10)).toBe(-1);
-  });
-
-  it('an explicit value, zero included, beats the fallback', () => {
-    expect(resolveOverriddenLimit(0, 10)).toBe(0);
-    expect(resolveOverriddenLimit(250, 10)).toBe(250);
-  });
-
-  it('null and undefined take the fallback', () => {
-    expect(resolveOverriddenLimit(null, 10)).toBe(10);
-    expect(resolveOverriddenLimit(undefined, 10)).toBe(10);
-  });
-
-  it('an unlimited fallback is passed through', () => {
-    expect(resolveOverriddenLimit(null, -1)).toBe(-1);
   });
 });
 

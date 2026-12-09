@@ -7,20 +7,14 @@ export interface ActivatedPayment {
   billingPaymentLast4: string;
 }
 
-interface PaymentInput {
-  billingEmail: string;
-  billingPaymentBrand: string;
-  billingPaymentLast4: string;
-}
-
-const normalized = (input: PaymentInput): ActivatedPayment => ({
+const normalized = (input: ActivatedPayment): ActivatedPayment => ({
   billingEmail: input.billingEmail.trim().toLowerCase(),
   billingPaymentBrand: input.billingPaymentBrand.trim() || 'card',
   billingPaymentLast4: input.billingPaymentLast4,
 });
 
 /** Validate a Pro activation's payment fields and return them normalised. */
-export function validatedProPayment(input: PaymentInput): ActivatedPayment {
+export function validatedProPayment(input: ActivatedPayment): ActivatedPayment {
   if (!input.billingEmail.trim()) {
     throw new ValidationError('billingEmail is required for Pro plan');
   }
@@ -33,7 +27,7 @@ export function validatedProPayment(input: PaymentInput): ActivatedPayment {
 }
 
 /** Validate a Teams activation (email, at least one seat) and return its payment fields normalised. */
-export function validatedTeamsPayment(input: PaymentInput & { seats: number }): ActivatedPayment {
+export function validatedTeamsPayment(input: ActivatedPayment & { seats: number }): ActivatedPayment {
   if (!input.billingEmail.trim()) {
     throw new ValidationError('billingEmail is required for Teams plan');
   }

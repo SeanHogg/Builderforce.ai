@@ -82,15 +82,3 @@ export function resolvePerSeatLimit(
   if (perSeat === UNLIMITED) return UNLIMITED;
   return perSeat * Math.max(1, Math.floor(input.seats));
 }
-
-/**
- * The three-state override convention shared by every per-tenant cap column:
- *   • override === -1  → -1 (unlimited; the caller skips the gate)
- *   • override >= 0    → that explicit value
- *   • otherwise        → the fallback (the plan or global default)
- */
-export function resolveOverriddenLimit(override: number | null | undefined, fallback: number): number {
-  if (override === UNLIMITED) return UNLIMITED;
-  if (override != null && override >= 0) return override;
-  return fallback;
-}
