@@ -34,8 +34,8 @@ import {
 const config: BrainConfig = {
   transport: {
     baseUrl: 'https://api.builderforce.ai',
-    // Return the current bearer token. In a browser this is a SHORT-LIVED
-    // relay token fetched from the backend — never a bfk_* secret. See below.
+    // Return the current bearer token. This is the signed-in
+    // user's own session token — never a bfk_* secret. See "Auth" below.
     getToken: () => sessionStore.token,
     onUnauthorized: () => refreshToken(),
   },
@@ -92,33 +92,10 @@ function CheckoutTools() {
 `BrainAction` is the contract: `{ name, description, parameters (JSON Schema), run }`.
 Registrations are last-writer-wins by `name` and auto-unregister on unmount.
 
-## Server-to-server auth (don't leak your API key)
+## Auth
 
-Builderforce `bfk_*` keys are **server-only by default** (the gateway rejects a
-browser `Origin` unless explicitly allowlisted). So for a browser surface, keep
-the secret on the backend and hand the browser a short-lived relay token:
-
-```
-Browser  ──►  Your backend (holds bfk_*)  ──►  api.builderforce.ai/llm/v1/embed-session
-   ▲                                                          │
-   └──────────────── short-lived embed token ◄────────────────┘
-Browser then calls the gateway directly with the short-lived token (getToken()).
-```
-
-Minimal relay (Node/Express) — the secret never reaches the client:
-
-```ts
-app.post('/brain/token', async (req, res) => {
-  const r = await fetch('https://api.builderforce.ai/llm/v1/embed-session', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.BUILDERFORCE_API_KEY}` }, // bfk_*
-    // No browser Origin header here — this is a server-to-server call.
-  });
-  res.status(r.status).json(await r.json()); // { token, expiresAt }
-});
-```
-
-Wire `config.transport.getToken` to fetch/refresh from `/brain/token`.
+First-party surfaces sign in with the user's own session token, supplied through
+`BrainTransport.getToken`. The Brain is never embedded in other websites.
 
 ## Persistence adapter
 

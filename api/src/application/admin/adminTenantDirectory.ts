@@ -12,6 +12,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { AI_CREDITS, API_USD } from '../kernel/denominations';
 import { tenantWalletBalances } from '../kernel/tenantBalances';
 import { MANAGED_AGENT_HOST_FEATURE } from '../tenant/managedAgentHostSubscription';
+import { activePersonMember } from '../tenant/activePersonMember';
 import { searchClause, withTotal, type AdminDirectoryPage, type AdminDirectoryResult } from './adminDirectoryPage';
 import { tenantBillingState, type TenantBillingState } from './adminTenantBilling';
 
@@ -105,7 +106,7 @@ export async function listAdminTenants(
       (SELECT s.value->>'status' FROM settings s
         WHERE s.tenant_id = t.id AND s.scope = 'tenant' AND s.scope_ref = '' AND s.feature = ${MANAGED_AGENT_HOST_FEATURE}
         LIMIT 1) AS "managedAgentHostStatus",
-      (SELECT COUNT(DISTINCT tm.user_id)::int FROM tenant_members tm WHERE tm.tenant_id = t.id AND tm.is_active = true) AS "memberCount",
+      (SELECT COUNT(DISTINCT tenant_members.user_id)::int FROM tenant_members WHERE ${activePersonMember(sql`t.id`)}) AS "memberCount",
       (SELECT COUNT(*)::int FROM agent_hosts ah WHERE ah.tenant_id = t.id) AS "agentHostCount",
       d.code AS "discountCode",
       d.percent_off AS "discountPercentOff",

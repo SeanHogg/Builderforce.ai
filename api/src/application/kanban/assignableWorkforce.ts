@@ -19,6 +19,7 @@
  * so a just-built agent is immediately pickable rather than hidden behind the TTL.
  */
 import { and, eq, inArray } from 'drizzle-orm';
+import { activePersonMember } from '../tenant/activePersonMember';
 import { ideAgents, tenantMembers, users, freelancerEngagements } from '../../infrastructure/database/schema';
 import type { Db } from '../../infrastructure/database/connection';
 import { activeHiredAgentIds, usableByTenant } from '../workforce/hiredAgents';
@@ -54,7 +55,8 @@ export async function loadAssignableWorkforce(db: Db, tenantId: number): Promise
       .select({ id: users.id, displayName: users.displayName, username: users.username, email: users.email })
       .from(tenantMembers)
       .innerJoin(users, eq(users.id, tenantMembers.userId))
-      .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.isActive, true))),
+      // never the platform's service accounts (the QA agent, AUTH-G025)
+      .where(activePersonMember(tenantId)),
     db
       .select({
         userId: freelancerEngagements.freelancerUserId,

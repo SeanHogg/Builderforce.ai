@@ -34,7 +34,7 @@ __export(src_exports, {
   AiSurface: () => AiSurface,
   AttachmentPreview: () => AttachmentPreview,
   Avatar: () => Avatar,
-  BUILDERFORCE_PRODUCT_NAME: () => import_builderforce_brain_embedded33.BUILDERFORCE_PRODUCT_NAME,
+  BUILDERFORCE_PRODUCT_NAME: () => import_builderforce_brain_embedded36.BUILDERFORCE_PRODUCT_NAME,
   BrainComposer: () => BrainComposer,
   BrainConversationView: () => BrainConversationView,
   BrainMark: () => BrainMark,
@@ -44,6 +44,7 @@ __export(src_exports, {
   ChatHistoryRow: () => ChatHistoryRow,
   ChatTicketStats: () => ChatTicketStats,
   ChatTicketsPanel: () => ChatTicketsPanel,
+  ComposerCommandReply: () => ComposerCommandReply,
   ConnectionsPanel: () => ConnectionsPanel,
   ContextChip: () => ContextChip,
   CopyButton: () => CopyButton,
@@ -52,6 +53,7 @@ __export(src_exports, {
   DEFAULT_CHAT_ERROR_LABELS: () => DEFAULT_CHAT_ERROR_LABELS,
   DEFAULT_CHAT_HISTORY_LABELS: () => DEFAULT_CHAT_HISTORY_LABELS,
   DEFAULT_CHAT_TICKETS_LABELS: () => DEFAULT_CHAT_TICKETS_LABELS,
+  DEFAULT_COMPOSER_COMMAND_ROW_LABELS: () => DEFAULT_COMPOSER_COMMAND_ROW_LABELS,
   DEFAULT_COMPOSER_LABELS: () => DEFAULT_COMPOSER_LABELS,
   DEFAULT_CONNECTIONS_LABELS: () => DEFAULT_CONNECTIONS_LABELS,
   DEFAULT_EVERMIND_LABELS: () => DEFAULT_EVERMIND_LABELS,
@@ -63,7 +65,7 @@ __export(src_exports, {
   DEFAULT_LOCAL_RAIL_LABELS: () => DEFAULT_LOCAL_RAIL_LABELS,
   DEFAULT_MENTION_LABELS: () => DEFAULT_MENTION_LABELS,
   DEFAULT_MODEL_FALLBACK_LABELS: () => DEFAULT_MODEL_FALLBACK_LABELS,
-  DEFAULT_MODEL_IDENTITY: () => import_builderforce_brain_embedded33.DEFAULT_MODEL_IDENTITY,
+  DEFAULT_MODEL_IDENTITY: () => import_builderforce_brain_embedded36.DEFAULT_MODEL_IDENTITY,
   DEFAULT_MODEL_MOVE_LABELS: () => DEFAULT_MODEL_MOVE_LABELS,
   DEFAULT_PENDING_CHANGES_LABELS: () => DEFAULT_PENDING_CHANGES_LABELS,
   DEFAULT_PERSONA_PICKER_LABELS: () => DEFAULT_PERSONA_PICKER_LABELS,
@@ -97,11 +99,11 @@ __export(src_exports, {
   LocalModelList: () => LocalModelList,
   LocalModelRow: () => LocalModelRow,
   MIN_DETECT_CONFIDENCE: () => MIN_DETECT_CONFIDENCE,
-  MODEL_CATEGORIES: () => import_builderforce_brain_embedded33.MODEL_CATEGORIES,
+  MODEL_CATEGORIES: () => import_builderforce_brain_embedded36.MODEL_CATEGORIES,
   Markdown: () => Markdown,
   ModelFallbackNotice: () => ModelFallbackNotice,
   OriginalRequest: () => OriginalRequest,
-  PROJECT_EVERMIND_MODEL_PREFIX: () => import_builderforce_brain_embedded33.PROJECT_EVERMIND_MODEL_PREFIX,
+  PROJECT_EVERMIND_MODEL_PREFIX: () => import_builderforce_brain_embedded36.PROJECT_EVERMIND_MODEL_PREFIX,
   PendingChangesList: () => PendingChangesList,
   PendingQuestionBanner: () => PendingQuestionBanner,
   PersonaPicker: () => PersonaPicker,
@@ -141,7 +143,8 @@ __export(src_exports, {
   TranslationProvider: () => TranslationProvider,
   WorkSpendPanel: () => WorkSpendPanel,
   WorkStatusPanel: () => WorkStatusPanel,
-  activeModelKey: () => import_builderforce_brain_embedded33.activeModelKey,
+  activeModelKey: () => import_builderforce_brain_embedded36.activeModelKey,
+  answeredJobIds: () => answeredJobIds,
   askUserAnchorId: () => import_builderforce_brain_embedded4.askUserAnchorId,
   attachmentPreviewLabels: () => attachmentPreviewLabels,
   attachmentPreviewLabelsFrom: () => attachmentPreviewLabelsFrom,
@@ -149,11 +152,11 @@ __export(src_exports, {
   avatarColor: () => avatarColor,
   brainComposerLabelsFrom: () => brainComposerLabelsFrom,
   browserDownload: () => browserDownload,
-  buildModelItems: () => import_builderforce_brain_embedded33.buildModelItems,
+  buildModelItems: () => import_builderforce_brain_embedded36.buildModelItems,
   buildSettledTimeline: () => buildSettledTimeline,
   buildTimeline: () => buildTimeline,
   bundleLookup: () => bundleLookup,
-  byoVendorLabel: () => import_builderforce_brain_embedded33.byoVendorLabel,
+  byoVendorLabel: () => import_builderforce_brain_embedded36.byoVendorLabel,
   cachedConsumptionSnapshot: () => cachedConsumptionSnapshot,
   chatActivityLabelsFrom: () => chatActivityLabelsFrom,
   chatDiagnosticsReads: () => chatDiagnosticsReads,
@@ -167,6 +170,7 @@ __export(src_exports, {
   chipPreviewItem: () => chipPreviewItem,
   commandOf: () => commandOf,
   composerCatalogLoaded: () => composerCatalogLoaded,
+  composerCommandRowLabels: () => composerCommandRowLabels,
   composerLabels: () => composerLabels,
   composerLabelsFrom: () => composerLabelsFrom,
   composerModel: () => composerModel,
@@ -178,12 +182,12 @@ __export(src_exports, {
   dataCopyOf: () => dataCopyOf,
   defaultTranslationCache: () => defaultTranslationCache,
   detectForeignLanguage: () => detectForeignLanguage,
-  displayModelName: () => import_builderforce_brain_embedded33.displayModelName,
+  displayModelName: () => import_builderforce_brain_embedded36.displayModelName,
   evermindLabelsFromBundle: () => evermindLabelsFromBundle,
   evermindLearnedStatus: () => evermindLearnedStatus,
   evermindNextAction: () => evermindNextAction,
   fetchConsumptionSnapshot: () => fetchConsumptionSnapshot,
-  filterModelItems: () => import_builderforce_brain_embedded33.filterModelItems,
+  filterModelItems: () => import_builderforce_brain_embedded36.filterModelItems,
   formatContextTokens: () => formatContextTokens,
   formatDownloadSize: () => formatDownloadSize,
   formatDuration: () => formatDuration,
@@ -199,7 +203,7 @@ __export(src_exports, {
   inferenceModeOption: () => inferenceModeOption,
   initialsOf: () => initialsOf,
   invalidateConsumptionSnapshot: () => invalidateConsumptionSnapshot,
-  isManagerRole: () => import_builderforce_brain_embedded34.isManagerRole,
+  isManagerRole: () => import_builderforce_brain_embedded37.isManagerRole,
   languageDisplayName: () => languageDisplayName,
   liveActivityLabelsFrom: () => liveActivityLabelsFrom,
   loadEvermindBuilds: () => loadEvermindBuilds,
@@ -207,8 +211,8 @@ __export(src_exports, {
   localRailLabelsFrom: () => localRailLabelsFrom,
   localRailLabelsFromBundle: () => localRailLabelsFromBundle,
   memoryTranslationCache: () => memoryTranslationCache,
-  modelCategoryLabel: () => import_builderforce_brain_embedded33.modelCategoryLabel,
-  modelInUse: () => import_builderforce_brain_embedded33.modelInUse,
+  modelCategoryLabel: () => import_builderforce_brain_embedded36.modelCategoryLabel,
+  modelInUse: () => import_builderforce_brain_embedded36.modelInUse,
   modelMoveLine: () => modelMoveLine,
   modelMoveOf: () => modelMoveOf,
   modelRemedies: () => modelRemedies,
@@ -216,14 +220,14 @@ __export(src_exports, {
   ownMessageOf: () => ownMessageOf,
   parseAskUser: () => import_builderforce_brain_embedded4.parseAskUser,
   pendingChangesSummary: () => pendingChangesSummary,
-  perMillionUsd: () => import_builderforce_brain_embedded33.perMillionUsd,
+  perMillionUsd: () => import_builderforce_brain_embedded36.perMillionUsd,
   planIsPaid: () => planIsPaid,
   preferredEvermindBuild: () => preferredEvermindBuild,
   prefetchChipLabelsFrom: () => prefetchChipLabelsFrom,
   prefetchLabelText: () => prefetchLabelText,
-  premiumCostLabel: () => import_builderforce_brain_embedded33.premiumCostLabel,
-  productForPlan: () => import_builderforce_brain_embedded33.productForPlan,
-  productModelName: () => import_builderforce_brain_embedded33.productModelName,
+  premiumCostLabel: () => import_builderforce_brain_embedded36.premiumCostLabel,
+  productForPlan: () => import_builderforce_brain_embedded36.productForPlan,
+  productModelName: () => import_builderforce_brain_embedded36.productModelName,
   promptOptionsLabels: () => promptOptionsLabels,
   promptOptionsLabelsFrom: () => promptOptionsLabelsFrom,
   promptTrailingAction: () => promptTrailingAction,
@@ -232,7 +236,7 @@ __export(src_exports, {
   requestComposerMenu: () => requestComposerMenu,
   resolvePendingChangesLabels: () => resolvePendingChangesLabels,
   resolveTeacherOptions: () => resolveTeacherOptions,
-  revealsModelId: () => import_builderforce_brain_embedded33.revealsModelId,
+  revealsModelId: () => import_builderforce_brain_embedded36.revealsModelId,
   rovingRadioNextIndex: () => rovingRadioNextIndex,
   safeAttachmentUrl: () => safeAttachmentUrl,
   saveBlobAs: () => saveBlobAs,
@@ -260,6 +264,8 @@ __export(src_exports, {
   useChatMemorySwitch: () => useChatMemorySwitch,
   useChatParticipants: () => useChatParticipants,
   useChatRowActions: () => useChatRowActions,
+  useCommandRowRenderer: () => useCommandRowRenderer,
+  useComposerCommands: () => useComposerCommands,
   useComposerMenuRequest: () => useComposerMenuRequest,
   useConsumptionSnapshot: () => useConsumptionSnapshot,
   useDismissibleNotice: () => useDismissibleNotice,
@@ -2364,18 +2370,21 @@ function MessageActions({
   text,
   labels,
   onReplay,
+  onRunCommand,
   onRate,
   rating
 }) {
   if (!text.trim()) return null;
-  if ((0, import_builderforce_brain_embedded6.parseComposerCommandRow)(message)?.kind === "reply") return null;
+  const commandRow = (0, import_builderforce_brain_embedded6.parseComposerCommandRow)(message);
+  if (commandRow?.kind === "reply") return null;
+  const replay = commandRow?.kind === "input" && onRunCommand ? () => onRunCommand(message.content) : onReplay ? () => onReplay(message, role) : void 0;
   const rate = (next) => (event) => {
     event.stopPropagation();
     onRate?.(message, rating === next ? 0 : next);
   };
   return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
     /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(CopyButton, { text, labels, icon: true }),
-    onReplay && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+    replay && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
       "button",
       {
         type: "button",
@@ -2384,7 +2393,7 @@ function MessageActions({
         "aria-label": labels.replay,
         onClick: (e) => {
           e.stopPropagation();
-          onReplay(message, role);
+          replay();
         },
         children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { "aria-hidden": true, children: "\u21BB" })
       }
@@ -2451,6 +2460,7 @@ function UserRowInner({
   focusClass,
   renderMsg,
   onReplay,
+  onRunCommand,
   onDownloadAttachment,
   pending = false
 }) {
@@ -2474,7 +2484,7 @@ function UserRowInner({
         }
       ),
       node.text && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "bf-tl__bubble bf-tl__bubble--user", children: renderMsg(node.message, "user", node.text) }),
-      !pending && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "bf-tl__actions bf-tl__actions--hover", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(MessageActions, { message: node.message, role: "user", text: node.text, labels, onReplay }) })
+      !pending && /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "bf-tl__actions bf-tl__actions--hover", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(MessageActions, { message: node.message, role: "user", text: node.text, labels, onReplay, onRunCommand }) })
     ] })
   ] });
 }
@@ -3296,6 +3306,7 @@ function BrainTimelineInner({
   renderAssistantActions,
   renderAfterMessage,
   onReplayMessage,
+  onRunCommand,
   onRateMessage,
   ratings,
   onInternalLink,
@@ -3381,6 +3392,7 @@ function BrainTimelineInner({
                 focusClass: focusClass(node.message.id),
                 renderMsg,
                 onReplay: onReplayMessage,
+                onRunCommand,
                 onDownloadAttachment
               },
               node.key
@@ -5791,8 +5803,8 @@ function PromptOptionsMenu({
     show();
   }, [openToken, openTab, openSection, show]);
   (0, import_react40.useEffect)(() => {
-    if (!open) setFocusFailover(false);
-  }, [open]);
+    if (!open && focusFailover) setFocusFailover(false);
+  }, [open, focusFailover]);
   const identity = model?.identity ?? import_builderforce_brain_embedded20.DEFAULT_MODEL_IDENTITY;
   const items = (0, import_react40.useMemo)(() => model ? (0, import_builderforce_brain_embedded20.buildModelItems)(model.options, labels, identity) : [], [model, labels, identity]);
   const inUse = (0, import_react40.useMemo)(
@@ -6091,7 +6103,7 @@ function inferenceModeOption(state) {
 }
 
 // src/index.ts
-var import_builderforce_brain_embedded33 = require("@seanhogg/builderforce-brain-embedded");
+var import_builderforce_brain_embedded36 = require("@seanhogg/builderforce-brain-embedded");
 
 // src/picker/PickerShell.tsx
 var import_jsx_runtime50 = require("react/jsx-runtime");
@@ -10054,7 +10066,7 @@ function preferredEvermindBuild(builds, pick2 = {}) {
 }
 
 // src/index.ts
-var import_builderforce_brain_embedded34 = require("@seanhogg/builderforce-brain-embedded");
+var import_builderforce_brain_embedded37 = require("@seanhogg/builderforce-brain-embedded");
 
 // src/evermind/labelBundle.ts
 var STATIC_KEYS = [
@@ -12108,6 +12120,175 @@ function composerModel(input) {
     ...input.failover ? { failover: input.failover } : {}
   };
 }
+
+// src/composerCommands/useComposerCommands.ts
+var import_react79 = require("react");
+var import_builderforce_brain_embedded35 = require("@seanhogg/builderforce-brain-embedded");
+
+// src/composerCommands/ComposerCommandRows.tsx
+var import_react78 = require("react");
+var import_builderforce_brain_embedded34 = require("@seanhogg/builderforce-brain-embedded");
+
+// src/composerCommands/ComposerCommandReply.tsx
+var import_builderforce_brain_embedded33 = require("@seanhogg/builderforce-brain-embedded");
+
+// src/composerCommands/labels.ts
+var DEFAULT_COMPOSER_COMMAND_ROW_LABELS = {
+  running: "Running\u2026",
+  interrupted: "Interrupted \u2014 no reply was recorded.",
+  dismiss: "Dismiss",
+  noChat: "There is no chat to record the command in."
+};
+function composerCommandRowLabels(overrides) {
+  return { ...DEFAULT_COMPOSER_COMMAND_ROW_LABELS, ...overrides };
+}
+
+// src/composerCommands/ComposerCommandReply.tsx
+var import_jsx_runtime95 = require("react/jsx-runtime");
+function ComposerCommandReply({ reply: given, labels, menuLabels, commands, onRun, onDismiss }) {
+  const text = composerCommandRowLabels(labels);
+  const reply = (0, import_builderforce_brain_embedded33.isComposerReply)(given) ? given : { kind: "text", tone: "info", lines: [] };
+  const tone = reply.kind === "text" ? reply.tone : "info";
+  return /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: `bf-command-reply bf-command-reply--${tone}`, role: tone === "error" ? "alert" : "status", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: "bf-command-reply__body", children: [
+      (reply.lines ?? []).map((line2, index) => /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("p", { className: "bf-command-reply__line", children: line2 }, index)),
+      reply.kind === "help" && /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("div", { className: "bf-command-reply__list", children: /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
+        ActionsPane,
+        {
+          commands: { help: reply.help, onChoose: (id) => {
+            onDismiss?.();
+            commands?.onChoose(id);
+          } },
+          labels: promptOptionsLabels(menuLabels)
+        }
+      ) }),
+      reply.kind === "text" && reply.link && /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("code", { className: "bf-command-reply__link", children: reply.link }),
+      reply.kind === "text" && reply.actions && reply.actions.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("div", { className: "bf-command-reply__actions", children: reply.actions.map((action) => (
+        // A label is free text from the transcript: the exact command the button runs is always shown beside it.
+        /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("button", { type: "button", className: "bf-btn bf-command-reply__action", title: action.command, onClick: () => onRun(action.command), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("span", { className: "bf-command-reply__action-label", children: action.label }),
+          /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("code", { className: "bf-command-reply__action-command", children: action.command })
+        ] }, action.command)
+      )) })
+    ] }),
+    onDismiss && /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("button", { type: "button", className: "bf-btn bf-command-reply__dismiss", "aria-label": text.dismiss, title: text.dismiss, onClick: onDismiss, children: "\xD7" })
+  ] });
+}
+
+// src/composerCommands/ComposerCommandRows.tsx
+var import_jsx_runtime96 = require("react/jsx-runtime");
+function answeredJobIds(messages) {
+  const ids = /* @__PURE__ */ new Set();
+  for (const message of messages) {
+    const row = (0, import_builderforce_brain_embedded34.parseComposerCommandRow)(message);
+    if (row?.kind === "reply" && row.jobId) ids.add(row.jobId);
+  }
+  return ids;
+}
+function CommandInput({ text, runId, ctx }) {
+  const state = (0, import_react78.useSyncExternalStore)(ctx.runs.subscribe, ctx.runs.snapshot);
+  const status = runId === void 0 ? "done" : (0, import_builderforce_brain_embedded34.commandRunStatus)(runId, state, ctx.persistedAnswered);
+  return /* @__PURE__ */ (0, import_jsx_runtime96.jsxs)(import_jsx_runtime96.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime96.jsx)("span", { className: "bf-command-input", children: text }),
+    status === "running" && /* @__PURE__ */ (0, import_jsx_runtime96.jsx)("span", { className: "bf-command-running", role: "status", children: ctx.labels.running }),
+    status === "interrupted" && /* @__PURE__ */ (0, import_jsx_runtime96.jsx)("span", { className: "bf-command-running", role: "status", children: ctx.labels.interrupted })
+  ] });
+}
+function CommandReply({ stored, content, runId, ctx, commands, onRun }) {
+  const state = (0, import_react78.useSyncExternalStore)(ctx.runs.subscribe, ctx.runs.snapshot);
+  const live = runId === void 0 ? void 0 : state.live.get(runId);
+  const reply = live ?? (0, import_builderforce_brain_embedded34.storedComposerReply)(stored, commands?.help) ?? (0, import_builderforce_brain_embedded34.replyFromContent)(content);
+  return /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(ComposerCommandReply, { reply, labels: ctx.labels, menuLabels: ctx.menuLabels, commands, onRun });
+}
+function useCommandRowRenderer(live) {
+  const latest = (0, import_react78.useRef)(live);
+  latest.current = live;
+  const answered = (0, import_react78.useRef)({ from: [], ids: /* @__PURE__ */ new Set() });
+  if (answered.current.from !== live.messages) answered.current = { from: live.messages, ids: answeredJobIds(live.messages) };
+  return (0, import_react78.useCallback)((msg) => {
+    const row = (0, import_builderforce_brain_embedded34.parseComposerCommandRow)(msg);
+    if (!row) return void 0;
+    const { runs, commands, onRun, labels, menuLabels } = latest.current;
+    const ctx = { runs, persistedAnswered: answered.current.ids, labels: composerCommandRowLabels(labels), menuLabels };
+    if (row.kind === "input") return /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(CommandInput, { text: msg.content, runId: row.jobId, ctx });
+    return /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(CommandReply, { stored: row.reply, content: msg.content, runId: row.jobId, ctx, commands, onRun });
+  }, []);
+}
+
+// src/composerCommands/useComposerCommands.ts
+function useComposerCommands({
+  host,
+  help,
+  draftStore,
+  submit,
+  seed,
+  persistence,
+  ensureChatId,
+  reloadMessages,
+  activeChatId = null,
+  messages,
+  labels,
+  menuLabels
+}) {
+  const runs = (0, import_react79.useMemo)(() => new import_builderforce_brain_embedded35.CommandRuns(), []);
+  const refused = (0, import_react79.useMemo)(() => /* @__PURE__ */ new Map(), []);
+  const [failure, setFailure] = (0, import_react79.useState)(null);
+  const live = (0, import_react79.useRef)({ persistence, ensureChatId, reloadMessages });
+  live.current = { persistence, ensureChatId, reloadMessages };
+  const noChat = composerCommandRowLabels(labels).noChat;
+  const noChatRef = (0, import_react79.useRef)(noChat);
+  noChatRef.current = noChat;
+  const awaitingChat = (0, import_react79.useRef)(null);
+  (0, import_react79.useEffect)(() => {
+    if (awaitingChat.current === null || activeChatId !== awaitingChat.current) return;
+    awaitingChat.current = null;
+    live.current.reloadMessages();
+  }, [activeChatId]);
+  (0, import_react79.useEffect)(() => host.onReply((frame) => {
+    runs.settle(frame.jobId, frame.reply);
+    live.current.reloadMessages();
+    if (!frame.recorded) setFailure(frame.reply);
+  }), [host, runs]);
+  const ask = (0, import_react79.useCallback)((body) => host.input(body), [host]);
+  const runCommand = (0, import_react79.useCallback)((line2) => {
+    const record = async (rows) => {
+      const id = await live.current.ensureChatId();
+      if (id == null) throw new Error(noChatRef.current);
+      await live.current.persistence.sendMessages(id, rows);
+      live.current.reloadMessages();
+      awaitingChat.current = id;
+      return id;
+    };
+    return (0, import_builderforce_brain_embedded35.runCommandLine)(line2, { record, ask, runs, newRunId: () => crypto.randomUUID() }, refused);
+  }, [ask, runs, refused]);
+  const actions = (0, import_builderforce_brain_embedded35.composerCommandActions)({
+    draft: draftStore,
+    submit,
+    seed,
+    runCommand,
+    ask: (line2) => ask({ text: line2 }),
+    showFailure: setFailure
+  });
+  const latest = (0, import_react79.useRef)(actions);
+  latest.current = actions;
+  const submitLine = (0, import_react79.useCallback)(() => latest.current.submitLine(), []);
+  const run = (0, import_react79.useCallback)((line2) => latest.current.run(line2), []);
+  const queueOr = (0, import_react79.useCallback)((queueAfter) => latest.current.queueOr(queueAfter), []);
+  const commands = (0, import_react79.useMemo)(() => help ? {
+    help,
+    onChoose: (id) => latest.current.choose(help, id)
+  } : void 0, [help]);
+  const renderMessage = useCommandRowRenderer({
+    runs,
+    messages,
+    commands,
+    onRun: run,
+    ...labels ? { labels } : {},
+    ...menuLabels ? { menuLabels } : {}
+  });
+  const dismissFailure = (0, import_react79.useCallback)(() => setFailure(null), []);
+  return { submit: submitLine, queueOr, run, commands, renderMessage, failure, dismissFailure };
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   ActionsPane,
@@ -12124,6 +12305,7 @@ function composerModel(input) {
   ChatHistoryRow,
   ChatTicketStats,
   ChatTicketsPanel,
+  ComposerCommandReply,
   ConnectionsPanel,
   ContextChip,
   CopyButton,
@@ -12132,6 +12314,7 @@ function composerModel(input) {
   DEFAULT_CHAT_ERROR_LABELS,
   DEFAULT_CHAT_HISTORY_LABELS,
   DEFAULT_CHAT_TICKETS_LABELS,
+  DEFAULT_COMPOSER_COMMAND_ROW_LABELS,
   DEFAULT_COMPOSER_LABELS,
   DEFAULT_CONNECTIONS_LABELS,
   DEFAULT_EVERMIND_LABELS,
@@ -12222,6 +12405,7 @@ function composerModel(input) {
   WorkSpendPanel,
   WorkStatusPanel,
   activeModelKey,
+  answeredJobIds,
   askUserAnchorId,
   attachmentPreviewLabels,
   attachmentPreviewLabelsFrom,
@@ -12247,6 +12431,7 @@ function composerModel(input) {
   chipPreviewItem,
   commandOf,
   composerCatalogLoaded,
+  composerCommandRowLabels,
   composerLabels,
   composerLabelsFrom,
   composerModel,
@@ -12340,6 +12525,8 @@ function composerModel(input) {
   useChatMemorySwitch,
   useChatParticipants,
   useChatRowActions,
+  useCommandRowRenderer,
+  useComposerCommands,
   useComposerMenuRequest,
   useConsumptionSnapshot,
   useDismissibleNotice,

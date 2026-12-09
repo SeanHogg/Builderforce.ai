@@ -2,17 +2,16 @@
  * Machine (service) token subjects — the ONE decoder for a JWT `sub` that is NOT a
  * person.
  *
- * Two prefixes are minted server-to-server and reach the same middleware a human
- * token does:
+ * The `agentHost:` prefix is minted server-to-server and reaches the same middleware a
+ * human token does:
  *
  *   `agentHost:<id>`   — an on-prem agent host that exchanged its API key for a
  *                        short-lived JWT (`authRoutes` API-key exchange). `<id>` is
  *                        `agent_hosts.id`, so this sub carries a REAL agent identity.
  *   `agentHost:mcp`    — the built-in MCP relay replaying a route in-process on behalf
  *                        of a gateway key. No specific agent — a service caller.
- *   `embed:<keyId>`    — a short-lived embed-session token minted from a `bfk_*` key.
  *
- * None of them has a `users` row, which is why every consumer has to know the shape:
+ * Neither has a `users` row, which is why every consumer has to know the shape:
  * the auth middleware skips session/terms checks for them, the superadmin resolver
  * skips its user lookup, and the gateway skips the membership check. That test used to
  * be open-coded as `sub.startsWith('agentHost:')` in three places, each with its own
@@ -25,20 +24,21 @@
  * along (see {@link ../../application/task/taskLifecycle.resolveTransitionActor}).
  */
 
-export type MachineSubjectKind = 'agent_host' | 'embed';
+import { MACHINE_SUBJECT_PREFIX } from '@builderforce/session-introspection';
+
+export type MachineSubjectKind = 'agent_host';
 
 export interface MachineSubject {
   kind: MachineSubjectKind;
-  /** `agent_hosts.id` when the sub names a specific host; null for `agentHost:mcp`
-   *  and for embed sessions, which name no agent. */
+  /** `agent_hosts.id` when the sub names a specific host; null for `agentHost:mcp`,
+   *  which names no agent. */
   agentHostId: number | null;
   /** Everything after the prefix, verbatim (`'5'`, `'mcp'`, a key id). */
   suffix: string;
 }
 
 const PREFIXES: ReadonlyArray<readonly [string, MachineSubjectKind]> = [
-  ['agentHost:', 'agent_host'],
-  ['embed:', 'embed'],
+  [MACHINE_SUBJECT_PREFIX, 'agent_host'],
 ];
 
 /**

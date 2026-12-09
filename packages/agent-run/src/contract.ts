@@ -319,9 +319,22 @@ export interface SpendMeter {
    * and the hold are one step, so two concurrent turns can never both pass on the same remainder. The hold is settled by
    * the ledger when the turn is charged, and dropped by `release`. Absent ⇒ no ledger is shared; only the run's own cap applies.
    */
-  reserve?(): SpendReservation;
+  reserve?(turn?: TurnSize): SpendReservation;
   /** Drop a hold that was never settled (the turn errored, or the run ended or was cancelled before it was charged). */
   release?(): void;
+  /**
+   * Charge a hold as spent, estimated: the request it was held for was sent and then abandoned (aborted, or its reply lost), so the
+   * provider may still bill it and nothing settled it. Equivalent to charging the hold as an estimate; a hold nobody placed forfeits nothing.
+   */
+  forfeit?(): void;
+}
+
+/** How big the turn about to be asked is: what a reservation is sized to. */
+export interface TurnSize {
+  /** The estimated tokens of the request's input (the transcript), by the compaction's own estimate. */
+  inputTokens: number;
+  /** The most tokens the reply may run to; absent ⇒ the ledger's expected reply size. */
+  maxOutputTokens?: number;
 }
 
 /** What a shared ledger answers a reservation with: held, or refused with what is left and what the turn was expected to need. */

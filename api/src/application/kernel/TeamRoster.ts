@@ -31,6 +31,7 @@
  * {@link teamRosterCacheKey}.
  */
 import { and, eq, inArray } from 'drizzle-orm';
+import { activePersonMember } from '../tenant/activePersonMember';
 import type { Db } from '../../infrastructure/database/connection';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { ideAgents, tenantMembers, users, freelancerEngagements } from '../../infrastructure/database/schema';
@@ -176,7 +177,8 @@ export async function loadTeamRoster(db: Db, tenantId: number, now = Date.now())
       })
       .from(tenantMembers)
       .innerJoin(users, eq(users.id, tenantMembers.userId))
-      .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.isActive, true))),
+      // never the platform's service accounts (the QA agent, AUTH-G025)
+      .where(activePersonMember(tenantId)),
     db
       .select({
         id: users.id,

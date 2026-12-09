@@ -6,6 +6,7 @@ import { desc, eq } from 'drizzle-orm';
 import { readTimelineTail } from '../../domain/shared/timelineTail';
 import { brainChatMessages } from '../../infrastructure/database/schema';
 import { ADVISORY_THREAD_AI_CONTEXT_ERROR, advisoryChatAdmittedToAiContext } from '../commerce/advisoryReservation';
+import { withoutComposerCommandRows } from './composerCommandRows';
 import { accessibleChat, type ChatTicketDeps } from './chatTicketAccess';
 
 /** A chat's message transcript (role/content/seq), tenant/user-scoped through
@@ -20,14 +21,16 @@ export async function listChatMessages(
   if (!await advisoryChatAdmittedToAiContext(db, chatId, env)) {
     return { error: ADVISORY_THREAD_AI_CONTEXT_ERROR };
   }
-  return readTimelineTail(
-    (rows) => db
-      .select({ role: brainChatMessages.role, content: brainChatMessages.content, seq: brainChatMessages.seq, createdAt: brainChatMessages.createdAt })
+  const rows = await readTimelineTail(
+    (take) => db
+      .select({ role: brainChatMessages.role, content: brainChatMessages.content, seq: brainChatMessages.seq, createdAt: brainChatMessages.createdAt, metadata: brainChatMessages.metadata })
       .from(brainChatMessages)
       .where(eq(brainChatMessages.chatId, chatId))
       .orderBy(desc(brainChatMessages.seq))
-      .limit(rows),
+      .limit(take),
     limit,
     500,
   );
+  // A `/` composer command row is the person talking to the host, never a turn the Brain may read.
+  return withoutComposerCommandRows(rows).map(({ metadata: _metadata, ...turn }) => turn);
 }

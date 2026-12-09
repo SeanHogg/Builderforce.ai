@@ -55,8 +55,8 @@ export function gatewayCostMc(usage: Record<string, unknown>): number | undefine
 }
 
 /**
- * The answer's usage. A cost the gateway reports is the turn's actual price and wins; else it is priced from the book when the
- * model has a known price; else it carries no `pricedMc` (the workforce counts it at a ceiling and flags it estimated).
+ * The answer's usage. A cost the gateway reports is the turn's measured price; when the book also prices the model, the dearer of
+ * the two counts (see below); with neither it carries no `pricedMc` (the workforce counts it at a ceiling and flags it estimated).
  */
 export function usageOf(answer: Record<string, unknown>, book: PriceBook): ModelUsage | undefined {
   const usage = answer.usage as Record<string, unknown> | undefined;
@@ -67,9 +67,11 @@ export function usageOf(answer: Record<string, unknown>, book: PriceBook): Model
   const model = typeof answer.model === "string" ? answer.model : undefined;
   const price = model ? priceForUsage(book, model, { promptTokens: inputTokens }) : undefined;
   const billedMc = gatewayCostMc(usage);
-  const pricedMc = billedMc !== undefined ? billedMc : price
+  const bookMc = price
     ? computeCostMillicents({ prompt: price.input, completion: price.output }, { promptTokens: inputTokens, completionTokens: outputTokens, totalTokens: inputTokens + outputTokens, cacheReadTokens: Math.min(cacheReadTokens, inputTokens) })
     : undefined;
+  // Both known: the dearer. A BYOK call's `cost` can be only the router's own fee, so the gateway figure alone could undercount a turn the book prices fully.
+  const pricedMc = billedMc !== undefined && bookMc !== undefined ? Math.max(billedMc, bookMc) : billedMc ?? bookMc;
   return { inputTokens, outputTokens, ...(cacheReadTokens > 0 ? { cacheReadTokens } : {}), ...(pricedMc !== undefined ? { pricedMc } : {}) };
 }
 

@@ -112,7 +112,12 @@ async function acceptWorkspace(
         return { ok: false, code: 'invalidSpec', detail: error instanceof Error ? error.message : String(error) };
       }
     }
-    return { ...accepted, state, ...(agents ? { agents } : {}), ...(budget ? { resourceBudget: budget } : {}), ...(tree ? { tree } : {}) };
+    return {
+      ...accepted, state,
+      ...(typeof manifest.name === 'string' && manifest.name ? { name: manifest.name } : {}),
+      environment: { name: browser[0], tier: browser[1]?.tier ?? 'non-production' },
+      ...(agents ? { agents } : {}), ...(budget ? { resourceBudget: budget } : {}), ...(tree ? { tree } : {}),
+    };
   };
   if (manifest.services !== undefined) {
     const result = toApplicationSpec(manifest, browser[0], { projectId });
@@ -255,7 +260,12 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       current = null;
       runtime.setPreviewScripts([]);
       releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
-    }, judged.previewServices, runtime);
+    }, judged.previewServices, runtime, {
+      spec: judged.spec,
+      name: judged.name ?? null,
+      environment: judged.environment?.name ?? null,
+      tier: judged.environment?.tier ?? null,
+    });
     if (judged.agents) {
       const { manifest, environment, durable: checkpoints } = judged.agents;
       // The same ports the app's services have: its model relay, its files, and the `env.*` port per agent

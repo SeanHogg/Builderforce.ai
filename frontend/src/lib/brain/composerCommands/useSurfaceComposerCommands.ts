@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { useComposerCommands } from '@seanhogg/builderforce-brain-ui';
 import type { BrainMessage, ComposerDraftStore } from '@seanhogg/builderforce-brain-embedded';
-import { useBrainComposerLabels } from '@/components/chat-input/useBrainComposerLabels';
+import { useBrainComposerLabels } from '../useBrainComposerLabels';
 import { useComposerTranslate } from './useWebComposerCommandText';
 import { useWebComposerHost, type ComposerRowPersistence } from './useWebComposerHost';
 import { useWebComposerRegistry } from './useWebComposerRegistry';

@@ -23,7 +23,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { agentCheckoutApi } from '@/lib/builderforceApi';
+import { agentCheckoutApi } from '@/lib/marketplaceCheckoutApi';
 import { isPurchaseRequiredError } from '@/lib/planLimitError';
 import { formatCents } from '@/lib/canvasMoney';
 

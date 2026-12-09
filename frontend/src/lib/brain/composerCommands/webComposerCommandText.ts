@@ -7,14 +7,11 @@
  * `/scan` and `/loc` are described (the `/help` list shows them) and refused with a reason until they register.
  */
 import type { ComposerCommandProblem } from '@seanhogg/builderforce-brain-embedded';
-import type { ComposerCommandText } from '@builderforce/composer-commands';
+import { MANIFEST_PATH, type ComposerCommandText } from '@builderforce/composer-commands';
 import type { KitIssue } from '@builderforce/ide-templates/kits';
 
 /** A next-intl translator over the `composerCommands` namespace, key-erased so this module needs no catalog types. */
 export type ComposerTranslate = (key: string, values?: Record<string, string | number>) => string;
-
-/** The manifest path the descriptions name (`.builderforce/builderforce.json`). */
-const MANIFEST_PATH = '.builderforce/builderforce.json';
 
 const list = (items: readonly string[]): string => items.join(', ');
 

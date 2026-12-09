@@ -99,6 +99,21 @@ describe('opening a Brain chat as a creation session', () => {
     expect(seeded[0]!.clientMessageId).toBe('legacy-chat:117:1');
   });
 
+  it('regression: `/` composer command rows are skipped on import, not seeded onto the board', async () => {
+    chatAccess.mockResolvedValue(CHAT);
+    getMessages.mockResolvedValue([
+      msg(1, 'user', 'go'),
+      { ...msg(2, 'user', '/help'), metadata: JSON.stringify({ composerCommand: 'input', jobId: 'j1' }) },
+      { ...msg(3, 'assistant', 'Commands: /help'), metadata: JSON.stringify({ composerCommand: 'reply', jobId: 'j1' }) },
+      msg(4, 'assistant', 'the closing summary'),
+    ]);
+    const { db, timelineValues } = makeDb();
+
+    await open('chat', '117', db);
+    const seeded = timelineValues.find((v) => Array.isArray(v)) as Array<Record<string, unknown>>;
+    expect(seeded.map((r) => r.body)).toEqual(['go', 'the closing summary']);
+  });
+
   it('files a tool step as a system line rather than dropping it', async () => {
     chatAccess.mockResolvedValue(CHAT);
     getMessages.mockResolvedValue([msg(1, 'tool', '')]);

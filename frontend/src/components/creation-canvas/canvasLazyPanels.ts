@@ -75,6 +75,12 @@ export const CanvasGamePanel = dynamic(
   { ssr: false },
 );
 
+// The Environments console: every live run of this workspace, its services, topology and logs.
+export const EnvironmentsPanel = dynamic(
+  () => import('@/components/environments/EnvironmentsPanel').then((module) => module.EnvironmentsPanel),
+  { ssr: false },
+);
+
 export const CanvasPublishPanel = dynamic(
   () => import('./CanvasPublishPanel').then((module) => module.CanvasPublishPanel),
   { ssr: false },

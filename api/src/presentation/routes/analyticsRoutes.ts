@@ -14,6 +14,7 @@
 
 import { Hono } from 'hono';
 import { and, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { activePersonMember } from '../../application/tenant/activePersonMember';
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
 import {
   contributors,
@@ -114,7 +115,7 @@ async function buildActivityCalendar(
       })
       .from(tenantMembers)
       .innerJoin(users, eq(users.id, tenantMembers.userId))
-      .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.isActive, true)));
+      .where(activePersonMember(tenantId));
 
     let synth = 0;
     for (const m of memberRows) {

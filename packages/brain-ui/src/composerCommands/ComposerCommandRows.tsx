@@ -15,9 +15,10 @@ import type { ReactNode } from 'react';
 import {
   commandRunStatus,
   parseComposerCommandRow,
+  replyFromContent,
+  storedComposerReply,
   type BrainMessage,
   type CommandRuns,
-  type ComposerReply,
 } from '@seanhogg/builderforce-brain-embedded';
 import type { PromptOptionsCommands } from '../promptOptions/ActionsPane';
 import type { PromptOptionsLabels } from '../promptOptions/types';
@@ -53,8 +54,11 @@ function CommandInput({ text, runId, ctx }: { text: string; runId: string | unde
   );
 }
 
-function CommandReply({ stored, runId, ctx, commands, onRun }: {
-  stored: ComposerReply;
+function CommandReply({ stored, content, runId, ctx, commands, onRun }: {
+  /** The reply as stored on the row: UNTRUSTED (a board's timeline is shared), checked before it is drawn. */
+  stored: unknown;
+  /** The row's readable text — what is drawn when the stored reply is malformed. */
+  content: string;
   runId: string | undefined;
   ctx: RowContext;
   commands: PromptOptionsCommands | undefined;
@@ -62,7 +66,8 @@ function CommandReply({ stored, runId, ctx, commands, onRun }: {
 }) {
   const state = useSyncExternalStore(ctx.runs.subscribe, ctx.runs.snapshot);
   const live = runId === undefined ? undefined : state.live.get(runId);
-  return <ComposerCommandReply reply={live ?? stored} labels={ctx.labels} menuLabels={ctx.menuLabels} commands={commands} onRun={onRun} />;
+  const reply = live ?? storedComposerReply(stored, commands?.help) ?? replyFromContent(content);
+  return <ComposerCommandReply reply={reply} labels={ctx.labels} menuLabels={ctx.menuLabels} commands={commands} onRun={onRun} />;
 }
 
 export interface CommandRowRendererInput {
@@ -90,6 +95,6 @@ export function useCommandRowRenderer(live: CommandRowRendererInput): (msg: Brai
     const { runs, commands, onRun, labels, menuLabels } = latest.current;
     const ctx: RowContext = { runs, persistedAnswered: answered.current.ids, labels: composerCommandRowLabels(labels), menuLabels };
     if (row.kind === 'input') return <CommandInput text={msg.content} runId={row.jobId} ctx={ctx} />;
-    return <CommandReply stored={row.reply as ComposerReply} runId={row.jobId} ctx={ctx} commands={commands} onRun={onRun} />;
+    return <CommandReply stored={row.reply} content={msg.content} runId={row.jobId} ctx={ctx} commands={commands} onRun={onRun} />;
   }, []);
 }

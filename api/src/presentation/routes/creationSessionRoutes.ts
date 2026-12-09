@@ -62,6 +62,7 @@ import type { Env, HonoEnv } from '../../env';
 import { resolveAppBaseUrl } from '../../env';
 import { resolveChatAccess } from '../../application/brain/chatAccess';
 import { BrainService } from '../../application/brain/BrainService';
+import { withoutComposerCommandRows } from '../../application/brain/composerCommandRows';
 import type { PlanLimits } from '../../domain/tenant/planLimitTable';
 import { resolveTenantLimits, type TenantLimitsInput } from '../../domain/tenant/tenantLimits';
 import { limitsInputOf, resolveTenantEffectivePlan, resolveTenantPlanLimits } from '../../application/tenant/tenantPlanSnapshot';
@@ -163,7 +164,7 @@ import { boundedIntParam, limitParam, offsetParam } from '../../domain/shared/bo
 // the third caller. See `creationGraphWriter.ts` for why it returns statements rather
 // than executing them.
 import { restrictedResourceContent, validateResourceAccess as validateCreationResourceAccess } from '../../application/creation/resourceAccess';
-import { sanitizeTimelineMetadata, timelineRole } from '../../application/creation/timelineMetadata';
+import { sanitizeClaimedTimelineMetadata, sanitizeTimelineMetadata, timelineRole } from '../../application/creation/timelineMetadata';
 import { appendTimelineMessage } from '../../application/creation/timelineWriter';
 import {
   appendCreationEvent,
@@ -896,13 +897,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       const text = typeof message.body === 'string' ? message.body.trim().slice(0, 50_000) : '';
       if (!text) return [];
       const messageRole = message.role === 'assistant' || message.role === 'system' ? message.role : 'user';
-      const rawMeta = message.metadata && typeof message.metadata === 'object' && !Array.isArray(message.metadata) ? message.metadata as Record<string, unknown> : {};
-      const author = rawMeta.authoredBy && typeof rawMeta.authoredBy === 'object' && !Array.isArray(rawMeta.authoredBy) ? rawMeta.authoredBy as Record<string, unknown> : null;
-      const metadata = author ? { authoredBy: {
-        kind: author.kind === 'agent' ? 'agent' : 'brain',
-        ref: String(author.ref || '').slice(0, 128),
-        name: String(author.name || '').slice(0, 160),
-      } } : {};
+      const metadata = sanitizeClaimedTimelineMetadata(message.metadata, messageRole);
       return [{ sessionId, clientMessageId: String(message.clientMessageId || crypto.randomUUID()).slice(0, 128), messageRole, body: text, metadata, createdBy: userId }];
     }) : [];
     if (!claimedTimeline.length && typeof body.initialPrompt === 'string' && body.initialPrompt.trim()) claimedTimeline.push({ sessionId, clientMessageId: `claim:${clientSessionId}`, messageRole: 'user', body: body.initialPrompt.trim().slice(0, 50_000), metadata: {}, createdBy: userId });
@@ -2859,7 +2854,8 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       // session seed cannot drift from what the chat itself shows.
       const transcript = await new BrainService(db).getMessages(chatId, tenantId, userId, 500);
       if ('error' in transcript) return c.json({ error: transcript.error }, 404);
-      initialTimeline = transcript.map((m) => ({ id: m.id, role: m.role, content: m.content, createdAt: m.createdAt }));
+      // A `/` composer command's rows are the person talking to the host, not the conversation: not seeded onto the board.
+      initialTimeline = withoutComposerCommandRows(transcript).map((m) => ({ id: m.id, role: m.role, content: m.content, createdAt: m.createdAt }));
     } else if (resourceType === 'workflow') {
       if (!UUID_RE.test(resourceId)) return c.json({ error: 'Invalid workflow id' }, 400);
       const [definition] = await db.select({ id: workflowDefinitions.id, name: workflowDefinitions.name, projectId: workflowDefinitions.projectId })

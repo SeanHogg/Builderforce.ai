@@ -131,4 +131,29 @@ describe('requireAuth', () => {
     expect(res.status).toBe(200);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('regression: refuses an extension install token (typ + aud, jti-less, sub = install id)', async () => {
+    const install = await bearer({
+      typ: 'bf_ext_install', aud: 'extension-install', sub: '11111111-1111-4111-8111-111111111111',
+      pub: 7, pkg: 'p', scopes: ['tools:call'], exp: FUTURE,
+    });
+    expect((await request(env, install)).status).toBe(401);
+  });
+
+  it('regression: refuses any typ-bearing token, even for a machine subject or with a jti', async () => {
+    expect((await request(env, await bearer({ sub: 'agentHost:5', typ: 'x', exp: FUTURE }))).status).toBe(401);
+    expect((await request(env, await bearer({ sub: 'u1', typ: 'x', jti: 'j1', exp: FUTURE }))).status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('regression: refuses a jti-less token whose subject is not a machine subject', async () => {
+    expect((await request(env, await bearer({ sub: 'u1', exp: FUTURE }))).status).toBe(401);
+    expect((await request(env, await bearer({ sub: 'claw:qa-tester', exp: FUTURE }))).status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('regression: still admits a jti-bearing session (introspected) and agentHost:mcp jti-less', async () => {
+    expect((await request(env, await bearer({ sub: 'u1', exp: FUTURE, jti: 'j1' }))).status).toBe(200);
+    expect((await request(env, await bearer({ sub: 'agentHost:mcp', exp: FUTURE }))).status).toBe(200);
+  });
 });

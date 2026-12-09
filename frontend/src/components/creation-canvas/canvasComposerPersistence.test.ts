@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { composerCommandMetadata, type ComposerCommandRow } from '@seanhogg/builderforce-brain-embedded';
-import { CANVAS_COMMAND_CHAT_ID, canvasComposerPersistence } from './canvasComposerPersistence';
+import { CANVAS_COMMAND_CHAT_ID, NON_COMMAND_ROW_CODE, canvasComposerPersistence } from './canvasComposerPersistence';
 
 type Row = Parameters<ReturnType<typeof canvasComposerPersistence>['sendMessages']>[1][number];
 
@@ -26,10 +26,25 @@ describe('canvasComposerPersistence', () => {
     expect(saved[0]!.role).toBe('user');
   });
 
+  it('regression: the reply row keeps its readable text as `content` (lines joined) next to its structured reply, so a stripped reply still has a meaningful fallback', async () => {
+    const appendTimeline = vi.fn(() => 'id');
+    const port = canvasComposerPersistence(appendTimeline);
+    const content = ['Added the React starter app.', 'Open it from the board.'].join('\n');
+    await port.sendMessages(CANVAS_COMMAND_CHAT_ID, [
+      row({ role: 'assistant', content, kind: 'reply', jobId: 'j1', reply: { kind: 'text', tone: 'info', lines: content.split('\n') }, eventKey: 'k-out' }),
+    ]);
+    expect(appendTimeline).toHaveBeenCalledWith('assistant', content, expect.anything(), 'k-out');
+  });
+
+  it('regression: a refused non-command row fails with a diagnostic code, not English copy for a person', async () => {
+    const port = canvasComposerPersistence(vi.fn(() => 'id'));
+    await expect(port.sendMessages(CANVAS_COMMAND_CHAT_ID, [{ role: 'user', content: 'hello' } as Row])).rejects.toMatchObject({ code: NON_COMMAND_ROW_CODE });
+  });
+
   it('refuses a row that is not a command row: the timeline\'s other rows belong to the turn\'s own persistence', async () => {
     const appendTimeline = vi.fn(() => 'id');
     const port = canvasComposerPersistence(appendTimeline);
-    await expect(port.sendMessages(CANVAS_COMMAND_CHAT_ID, [{ role: 'user', content: 'hello', metadata: null } as Row])).rejects.toThrow(/command rows/);
+    await expect(port.sendMessages(CANVAS_COMMAND_CHAT_ID, [{ role: 'user', content: 'hello' } as Row])).rejects.toThrow(/command rows/);
     expect(appendTimeline).not.toHaveBeenCalled();
   });
 });

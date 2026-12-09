@@ -40,3 +40,11 @@ describe('the plan matrix a collaborator is measured against', () => {
     }
   });
 });
+
+describe('the service seat kind (AUTH-G025)', () => {
+  it('regression: a service membership is recognised and never consumes a seat', () => {
+    expect(asSeatKind('service')).toBe(SEAT_KIND.SERVICE);
+    expect(consumesSeat('service')).toBe(false);
+    expect(consumesSeat(SEAT_KIND.SEAT)).toBe(true);
+  });
+});

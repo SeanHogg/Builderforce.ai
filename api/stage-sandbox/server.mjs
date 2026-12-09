@@ -179,7 +179,7 @@ async function measureMedia(browser, objects) {
 async function runSandbox(spec) {
   const api = makeApi(spec.apiBaseUrl, spec.agentToken);
   const started = Date.now();
-  const bundle = await api.get(`/api/creation-listings/sandbox/${spec.runId}/claim`);
+  const bundle = await api.get(`/api/stage-sandbox-runs/${spec.runId}/claim`);
   if (!bundle.harness) { console.log('[stage-sandbox] run not claimable (already taken or gone).'); return; }
 
   const objects = Array.isArray(bundle.objects) ? bundle.objects : [];
@@ -195,7 +195,7 @@ async function runSandbox(spec) {
       'sandbox run',
     );
     const blocked = findings.some((f) => f.severity === 'block');
-    await api.patch(`/api/creation-listings/sandbox/${spec.runId}`, {
+    await api.patch(`/api/stage-sandbox-runs/${spec.runId}`, {
       status: blocked ? 'failed' : 'passed',
       findings,
       summary: findings.length
@@ -204,7 +204,7 @@ async function runSandbox(spec) {
       durationMs: Date.now() - started,
     });
   } catch (err) {
-    await api.patch(`/api/creation-listings/sandbox/${spec.runId}`, {
+    await api.patch(`/api/stage-sandbox-runs/${spec.runId}`, {
       status: 'error', errorMessage: errMsg(err), durationMs: Date.now() - started,
     }).catch(() => {});
   } finally {

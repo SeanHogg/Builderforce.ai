@@ -38,3 +38,17 @@ export const SESSION_INTROSPECT_CACHE_TTL = { kvTtlSeconds: 60, l1TtlMs: 30_000 
 export type SessionIntrospection =
   | { active: true; sub: string; tenantId: number | null; jti: string; exp: number }
   | { active: false; reason: 'revoked' | 'expired' | 'unknown' };
+
+/**
+ * The prefix of a machine (service) JWT subject — `agentHost:<id|mcp>`. A machine subject
+ * resolves to NO `users` row and is minted server-to-server, so it is the one subject
+ * admitted without a `jti`. The api's `machineSubject.ts` decodes the rest of the shape
+ * (kind, host id); the worker only needs the yes/no. Spelled ONCE, here, because both
+ * ends import this package.
+ */
+export const MACHINE_SUBJECT_PREFIX = 'agentHost:';
+
+/** True for an `agentHost:<id|mcp>` service subject. */
+export function isMachineSubject(sub: string | null | undefined): boolean {
+  return !!sub && sub.startsWith(MACHINE_SUBJECT_PREFIX);
+}

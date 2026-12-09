@@ -1,5 +1,19 @@
 [
   {
+    "slug": "slash-commands-now-work-on-the-web",
+    "title": "Type / on the web. Start an app from a kit in one line.",
+    "date": "2026-12-08",
+    "description": "The slash commands that used to exist only in the desktop app now work in the web composer, in the Brain panel, in Studio and on the creation canvas. Type /starter-kit react-node and a new app is created and opened on your board, instantly, with no model round-trip.",
+    "tags": [
+      "creation-canvas",
+      "slash-commands",
+      "starter-kits",
+      "idea-to-real",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "start-an-agent-team-from-a-starter-kit",
     "title": "Start an agent team from a starter kit, and work with it in the Room",
     "date": "2026-12-08",

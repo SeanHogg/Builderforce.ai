@@ -26,8 +26,9 @@ export function createSessionIntrospectRoutes(): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
 
   router.get('/introspect', authMiddleware, (c) => {
-    // A machine token (`agentHost:<id>` / `embed:<keyId>`) carries no jti and is
-    // not revocable per token, so there is no verdict to cache for it.
+    // A machine token (`agentHost:<id>`) is not revocable per token (no authTokens row; the
+    // api skips the revocation lookup for it), so no tokenJti is set and there is no verdict
+    // to cache for it.
     const jti = c.get('tokenJti');
     if (!jti) return c.json({ error: 'Token carries no jti to introspect' }, 400);
 

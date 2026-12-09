@@ -5,6 +5,7 @@
  * same canonical projection the workspace directory uses ({@link highestWorkspacePlan}).
  */
 import { sql } from 'drizzle-orm';
+import { QA_AGENT_ACCOUNT_TYPE } from '../../domain/tenant/serviceAccount';
 import type { PlanTier } from '@builderforce/spend-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import { searchClause, withTotal, type AdminDirectoryPage, type AdminDirectoryResult } from './adminDirectoryPage';
@@ -76,6 +77,8 @@ export async function listAdminUsers(
     LEFT JOIN tenant_members tm ON tm.user_id = u.id AND tm.is_active = true
     LEFT JOIN tenants t ON t.id = tm.tenant_id
     WHERE ${search}
+      -- the platform-minted QA agent identity (AUTH-G025) is a service account, never a person to administer
+      AND u.account_type IS DISTINCT FROM ${QA_AGENT_ACCOUNT_TYPE}
     GROUP BY u.id, u.email, u.username, u.display_name, u.is_superadmin, u.usage_limits_exempt, u.created_at, u.account_type
     ORDER BY u.created_at DESC
     LIMIT ${page.limit} OFFSET ${page.offset}

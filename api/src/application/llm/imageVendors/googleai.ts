@@ -26,9 +26,12 @@ import {
 } from './types';
 import { catalogById } from '../catalogIndex';
 
+/** The one spelling of the Gemini 3 Pro Image id (the cost table imports it). The -preview id was shut down 2026-06-25 (https://aistudio.google.com/docs/deprecations). */
+export const GOOGLE_PRO_IMAGE_MODEL_ID = 'gemini-3-pro-image';
+
 const CATALOG: ReadonlyArray<ImageVendorModelEntry> = [
   { id: 'gemini-2.5-flash-image',     tier: 'STANDARD', label: 'Gemini 2.5 Flash Image (Google)', brand: 'Google' },
-  { id: 'gemini-3-pro-image-preview', tier: 'PREMIUM',  label: 'Gemini 3 Pro Image (Google)',     brand: 'Google' },
+  { id: GOOGLE_PRO_IMAGE_MODEL_ID,    tier: 'PREMIUM',  label: 'Gemini 3 Pro Image (Google)',     brand: 'Google' },
 ];
 
 const CATALOG_BY_ID = catalogById(CATALOG);

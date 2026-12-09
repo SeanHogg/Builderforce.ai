@@ -135,6 +135,7 @@ export const RELATED_ARTICLES: Record<string, string[]> = {
     'ideas-scratchpad-on-the-canvas',
     'walk-me-through-what-you-made',
     'send-the-link-join-without-an-account',
+    'slash-commands-now-work-on-the-web',
     'run-your-app-on-the-canvas',
     'your-app-talks-back',
     'builderforce-studio-describe-it-run-it',

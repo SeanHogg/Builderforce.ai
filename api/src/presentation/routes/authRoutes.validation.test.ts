@@ -118,6 +118,16 @@ describe('POST /web/register body validation', () => {
     expect(await unticked.json()).toEqual({ error: 'You must accept the Terms of Use and Privacy Policy' });
   });
 
+  it('regression: refuses a reserved .invalid address (the QA agent / guest machine accounts) before any lookup', async () => {
+    for (const email of ['qa-agent-t7@qa-agent.invalid', 'guest-1@guest.invalid', 'X@Y.INVALID ']) {
+      const db = stubDb([]);
+      const res = await post(app(db), '/web/register', { ...valid, email });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'Invalid email address' });
+      expect(db.select).not.toHaveBeenCalled();
+    }
+  });
+
   it('lets a well-formed body through to the handler', async () => {
     const db = stubDb([{ id: 'existing-user' }]);
     const res = await post(app(db), '/web/register', { ...valid, name: 'extra keys are ignored', anonId: null });

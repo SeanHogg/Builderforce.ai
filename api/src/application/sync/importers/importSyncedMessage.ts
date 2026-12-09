@@ -29,6 +29,7 @@ import { isStepId } from '../../brain/chatStepStore';
 import { isStepRow } from '@builderforce/agent-loop';
 import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStepStore, SyncStoreSet } from '../syncPorts';
 import { messageAuthorFor } from '../../brain/messageAuthor';
+import { sanitizeBrainMessageMetadata } from '../../composerCommands/composerCommandMark';
 import {
   appliedExisting,
   appliedNew,
@@ -78,7 +79,8 @@ function readMessage(payload: unknown): Parsed<MessageFields> {
       eventKey,
       role: m.role,
       content: m.content,
-      metadata: typeof m.metadata === 'string' ? m.metadata : null,
+      // Both the insert and the update read this: a composer-command mark is kept by shape only.
+      metadata: typeof m.metadata === 'string' ? sanitizeBrainMessageMetadata(m.metadata, m.role) ?? null : null,
       createdAt: m.createdAt,
     },
   };

@@ -11,6 +11,7 @@ import { messageColumns, type BrainChatMessageRow } from './brainChatShapes';
 import type { Db } from '../../infrastructure/database/connection';
 import { bumpChatMessages, bumpUnreadForChatAudience } from './chatCacheVersions';
 import { isStepRow } from '@builderforce/agent-loop';
+import { sanitizeBrainMessageMetadata } from '../composerCommands/composerCommandMark';
 import { anchorStepSeqs, appendSteps } from './chatStepStore';
 import { assertTenantStorageAvailable, type StorageGuardOptions } from '../storage/tenantStorageCap';
 
@@ -124,7 +125,8 @@ async function insertTurns(
       chatId,
       role: msg.role,
       content: msg.content,
-      metadata: msg.metadata ?? null,
+      // The transcript is shared and replayed in the UI: a composer-command mark is kept by shape only.
+      metadata: sanitizeBrainMessageMetadata(msg.metadata, msg.role) ?? null,
       eventKey: msg.eventKey ?? null,
       authorUserId: msg.role === 'user' ? (msg.authorUserId ?? null) : null,
       createdAt: msg.createdAt,

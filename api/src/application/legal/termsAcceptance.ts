@@ -25,7 +25,8 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { legalDocumentAcceptances, legalDocuments, userLegalAcceptances, userTermsAgreements } from '../../infrastructure/database/schema';
+import { legalDocumentAcceptances, legalDocuments, userLegalAcceptances, userTermsAgreements, users } from '../../infrastructure/database/schema';
+import { isServiceAccount } from '../../domain/tenant/serviceAccount';
 import { acrossTenants, scopedToNullableTenant, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { recordActivity, type ActorIdentity } from '../activity/activityLog';
 import { INVALIDATE_WITH_LKG, OUTAGE_STALE_TTL_SECONDS, getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
@@ -131,7 +132,15 @@ export async function checkTermsAcceptance(
   }
 
   const acceptedVersion = await getAcceptedTermsVersion(db, userId, env);
-  return { requiredVersion, acceptedVersion, needsAcceptance: acceptedVersion !== requiredVersion };
+  if (acceptedVersion === requiredVersion) return { requiredVersion, acceptedVersion, needsAcceptance: false };
+  // A platform-minted service account (the QA agent, AUTH-G025) is a machine: nobody can
+  // click "accept" for it, so it is exempt. Read only on the not-accepted path, so every
+  // person who has accepted pays nothing for it.
+  const [account] = await db.select({ accountType: users.accountType }).from(users).where(eq(users.id, userId)).limit(1);
+  if (isServiceAccount({ accountType: account?.accountType })) {
+    return { requiredVersion, acceptedVersion, needsAcceptance: false };
+  }
+  return { requiredVersion, acceptedVersion, needsAcceptance: true };
 }
 
 /** Call after publishing or amending a legal document. Best-effort. */

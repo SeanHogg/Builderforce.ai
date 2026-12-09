@@ -29,6 +29,8 @@ export type { PanelWidth };
 export interface SlideOutPanelTab {
   id: string;
   label: string;
+  /** When set, the tab carries a danger dot and this is its accessible description (e.g. "1 failed"). */
+  alert?: string;
 }
 
 export interface SlideOutPanelProps {
@@ -273,6 +275,7 @@ export function SlideOutPanel({
                 role="tab"
                 id={`slide-tab-${t.id}`}
                 aria-selected={activeTabId === t.id}
+                aria-label={t.alert ? `${t.label}, ${t.alert}` : undefined}
                 tabIndex={activeTabId === t.id ? 0 : -1}
                 onClick={() => onTabChange?.(t.id)}
                 style={{
@@ -288,6 +291,12 @@ export function SlideOutPanel({
                 }}
               >
                 {t.label}
+                {t.alert && (
+                  <span
+                    aria-hidden
+                    style={{ display: 'inline-block', width: 7, height: 7, marginLeft: 6, borderRadius: 'var(--radius-full)', background: 'var(--danger)' }}
+                  />
+                )}
               </button>
             ))}
           </div>

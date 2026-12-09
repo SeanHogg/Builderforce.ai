@@ -8,7 +8,7 @@
  * The link carries the launcher's per-launch token in its fragment, so it is shown for the
  * person to copy and reopened through the host (`/launch` or `/launch external`), never logged.
  */
-import type { ComposerReply } from '@seanhogg/builderforce-brain-embedded';
+import { isComposerReply, type ComposerReply } from '@seanhogg/builderforce-brain-embedded';
 import { ActionsPane, type PromptOptionsCommands } from '../promptOptions/ActionsPane';
 import { promptOptionsLabels } from '../promptOptions/types';
 import type { PromptOptionsLabels } from '../promptOptions/types';
@@ -27,8 +27,10 @@ export interface ComposerCommandReplyProps {
   onDismiss?: () => void;
 }
 
-export function ComposerCommandReply({ reply, labels, menuLabels, commands, onRun, onDismiss }: ComposerCommandReplyProps) {
+export function ComposerCommandReply({ reply: given, labels, menuLabels, commands, onRun, onDismiss }: ComposerCommandReplyProps) {
   const text = composerCommandRowLabels(labels);
+  // Never throw on a reply that is not the shape it claims (a stored one crossed a trust boundary): draw nothing rather than crash the transcript.
+  const reply: ComposerReply = isComposerReply(given) ? given : { kind: 'text', tone: 'info', lines: [] };
   const tone = reply.kind === 'text' ? reply.tone : 'info';
   return (
     <div className={`bf-command-reply bf-command-reply--${tone}`} role={tone === 'error' ? 'alert' : 'status'}>
@@ -46,8 +48,10 @@ export function ComposerCommandReply({ reply, labels, menuLabels, commands, onRu
         {reply.kind === 'text' && reply.actions && reply.actions.length > 0 && (
           <div className="bf-command-reply__actions">
             {reply.actions.map((action) => (
-              <button key={action.command} type="button" className="bf-btn bf-command-reply__action" onClick={() => onRun(action.command)}>
-                {action.label}
+              // A label is free text from the transcript: the exact command the button runs is always shown beside it.
+              <button key={action.command} type="button" className="bf-btn bf-command-reply__action" title={action.command} onClick={() => onRun(action.command)}>
+                <span className="bf-command-reply__action-label">{action.label}</span>
+                <code className="bf-command-reply__action-command">{action.command}</code>
               </button>
             ))}
           </div>

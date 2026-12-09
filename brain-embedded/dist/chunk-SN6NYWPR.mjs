@@ -13138,7 +13138,7 @@ function isExemptFromTestRule(path, policy) {
   return (policy.newSourceTestExempt ?? []).some((source) => new RegExp(source, "i").test(normalized));
 }
 function needsTest(file, policy) {
-  return !!policy.newSourceNeedsTest && file.isNew && isSourceFile(file.absPath) && !isTestPath2(file.absPath) && !isExemptFromTestRule(file.absPath, policy);
+  return !!policy.newSourceNeedsTest && file.isNew && !file.declarationOnly && isSourceFile(file.absPath) && !isTestPath2(file.absPath) && !isExemptFromTestRule(file.absPath, policy);
 }
 function covers(test, file, policy) {
   const coverage = policy.newSourceTestCoverage ?? ["stem"];
@@ -13209,7 +13209,7 @@ function outgoingGate(files2, ledger, policy) {
       const hasTest = files2.some((t) => t !== file && !t.deleted && isTestPath2(t.absPath) && covers(t, file, policy));
       if (!hasTest) {
         return refuse(
-          `git_push refused: ${file.absPath} is new and has no test in this push. Add ${stem2}.test.ts covering it, commit, and push again \u2014 the host runs the checks.`
+          `git_push refused: ${file.absPath} is new and has no test in this push. Add ${stem2}.test.ts covering it, commit, and push again \u2014 the host runs the checks.` + (file.classifyNote ? ` (${file.classifyNote})` : "")
         );
       }
     }
@@ -13301,6 +13301,10 @@ function shellPublishHint(command) {
   if (!gitCommandPattern("commit|push").test(command)) return null;
   return "That shell command publishes. Use the git_commit / git_push tools instead: git_push runs the evidence gates and the independent review before the push leaves the machine.";
 }
+
+// ../packages/run-guards/src/evidence/declarationOnly.ts
+var LINE_BREAKS = new RegExp(`\r
+?|[${String.fromCharCode(8232, 8233)}]`, "g");
 
 // ../packages/run-guards/src/placeholders.ts
 var LINE_CAP = 160;
@@ -14707,6 +14711,9 @@ function createModelHook(options = {}) {
 }
 
 // ../packages/agent-run/src/policy/compaction/rows.ts
+function transcriptTokens2(rows) {
+  return tokensOf2(rows.map(toPackRow), defaultEstimateTokens);
+}
 function toPackRow(m) {
   const row2 = { role: m.role, content: m.content };
   if (m.task) row2.task = true;
@@ -14765,8 +14772,11 @@ function foldOf(before, after) {
   const covered = before.length - tail - (lead < 0 ? 0 : lead);
   return covered > 0 ? { note: after[noteAt].content, covered } : void 0;
 }
+function isRunRow(row2) {
+  return typeof row2.content === "string" && !("tool_calls" in row2) && !("tool_call_id" in row2);
+}
 async function foldRows(rows, options, summarize) {
-  const packed = rows.map(toPackRow);
+  const packed = rows.map((row2) => toPackRow(isRunRow(row2) ? row2 : toRunRow(row2)));
   const result = await compactMessages(packed, options, summarize);
   const fold = result.droppedMessages > 0 ? foldOf(packed, result.messages) : void 0;
   return { result, messages: result.messages.map(toRunRow), ...fold ? { fold } : {} };
@@ -24741,6 +24751,9 @@ function isMutationCall(name, args) {
   return !isReadOnlyShellCall(name, args);
 }
 var ASK_TOOLS = /* @__PURE__ */ new Set(["ask_human", "ask_user"]);
+function turnSizeOf(transcript, reserveTokens) {
+  return { inputTokens: transcriptTokens2(transcript), ...reserveTokens !== void 0 && reserveTokens > 0 ? { maxOutputTokens: reserveTokens } : {} };
+}
 function asLoopControl(control) {
   return control;
 }
@@ -24770,7 +24783,7 @@ function kernelHooks(run) {
   const { takeSteers, takeJoined, lateSteerNote, takeFollowUps, flushFinishDirections } = steeringTakers(run, contextAt);
   return {
     beforeTurn: async (ctx) => {
-      const verdict = run.budget?.beforeTurn();
+      const verdict = run.budget?.beforeTurn(turnSizeOf(transcript, policy.budgets.reserveTokens));
       if (verdict?.kind === "contain") {
         append({ role: "assistant", content: verdict.text });
         await emit(ports.events, { kind: "budget.contained", step: ctx.step, spentMc: verdict.spentMc, capMc: verdict.capMc, unpricedCalls: verdict.unpricedCalls, text: verdict.text, blocker: verdict.blocker });
@@ -25080,7 +25093,7 @@ function usdBudget(usdCap, meter) {
   let warned = false;
   let unpricedSaid = false;
   return {
-    beforeTurn() {
+    beforeTurn(turn) {
       const inherited = meter.capMc?.();
       const capMc = inherited !== void 0 ? Math.min(own2, inherited) : own2;
       const caps = { maxSpendMillicents: capMc };
@@ -25089,7 +25102,7 @@ function usdBudget(usdCap, meter) {
       const usage = { spendMillicents: spentMc };
       const budget = evaluateRunBudget(usage, caps);
       if (!budget.ok) return { kind: "contain", text: budgetContainedReply(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: budget.blocker };
-      const held = meter.reserve?.();
+      const held = meter.reserve?.(turn);
       if (held && !held.ok) {
         return { kind: "contain", text: sharedBudgetContainedReply(spentMc, held.remainingMc, held.neededMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: runBudgetBlocker("spend", spentMc + held.neededMc, capMc) };
       }
@@ -25108,6 +25121,10 @@ function usdBudget(usdCap, meter) {
     },
     release() {
       meter.release?.();
+    },
+    forfeit() {
+      if (meter.forfeit) meter.forfeit();
+      else meter.release?.();
     }
   };
 }
@@ -25241,10 +25258,13 @@ async function runAgent(input) {
     kernelDone(loopResult.cancelled || signal?.aborted ? "cancelled" : loopResult.finished && !loopResult.ok ? "failed" : "completed", { steps: loopResult.step - state.step, toolCalls: tally.toolCalls, toolErrors: tally.toolErrors, tokens: tally.tokens });
   } catch (err) {
     kernelDone(signal?.aborted ? "cancelled" : "failed");
-    budget?.release();
+    if (signal?.aborted) budget?.forfeit();
+    else budget?.release();
     const reason = err instanceof Error ? err.message : String(err);
     return settle(input, hooks, state, transcript, "failed", { reason, ...signal?.aborted || !isResumable(input, err) ? {} : { cause: err } });
   }
+  if (signal?.aborted) budget?.forfeit();
+  else budget?.release();
   state.step = loopResult.step;
   state.messages = transcript;
   state.reads = { ...state.reads, servedStreak: run.cache.state() };
@@ -25258,11 +25278,20 @@ async function runAgent(input) {
     return settle(input, hooks, state, transcript, "paused", { question: loopResult.awaitingInput.question, approvalId });
   }
   if (loopResult.exhausted || loopResult.finished && loopResult.ok && !loopResult.output.trim()) {
-    let output;
-    try {
-      output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, loopResult.exhausted && loopResult.exhaustedBy === "failures" ? { failureStreak: loopResult.failureStreak } : {});
-    } catch (err) {
-      return settle(input, hooks, state, transcript, "failed", { reason: err instanceof Error ? err.message : String(err), ...isResumable(input, err) ? { cause: err } : {} });
+    let output = null;
+    const refused = budget?.beforeTurn(turnSizeOf(transcript, void 0));
+    if (refused?.kind === "contain") {
+      await emit(ports.events, { kind: "budget.contained", step: state.step, spentMc: refused.spentMc, capMc: refused.capMc, unpricedCalls: refused.unpricedCalls, text: refused.text, blocker: refused.blocker });
+      if (!loopResult.exhausted) return settle(input, hooks, state, transcript, "finished", { output: refused.text });
+    } else {
+      try {
+        output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, loopResult.exhausted && loopResult.exhaustedBy === "failures" ? { failureStreak: loopResult.failureStreak } : {});
+      } catch (err) {
+        if (signal?.aborted) budget?.forfeit();
+        else budget?.release();
+        return settle(input, hooks, state, transcript, "failed", { reason: err instanceof Error ? err.message : String(err), ...isResumable(input, err) ? { cause: err } : {} });
+      }
+      budget?.release();
     }
     if (output) return settle(input, hooks, state, transcript, "finished", { output });
   }
@@ -29047,4 +29076,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-EKGLF244.mjs.map
+//# sourceMappingURL=chunk-SN6NYWPR.mjs.map

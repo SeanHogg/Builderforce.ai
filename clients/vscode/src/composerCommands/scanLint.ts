@@ -104,7 +104,8 @@ export async function scanLint(root: string, fix = false, excludes: readonly str
     }
   }
   const exe = consoleNodePath();
-  const args = [cli, ".", "--format", "json",
+  const formatter = path.resolve(__dirname, "../assets/scan-eslint-formatter.cjs");
+  const args = [cli, ".", "--format", formatter,
     "--ignore-pattern", `${CACHE_DIR[0]}/**`,
     ...excludes.flatMap(dir => ["--ignore-pattern", ignoreGlobOf(path.relative(root, dir).split(path.sep).join("/"))]),
     ...await cacheArgs(root),
@@ -128,13 +129,7 @@ export async function scanLint(root: string, fix = false, excludes: readonly str
       Array.isArray(f.messages) && f.messages.every((m: LintFile["messages"][number]) => typeof m?.message === "string"))) {
       return { error: { kind: "json" } };
     }
-    // Drop source text and fix replacements before collecting the next package's results.
-    const files: LintFile[] = parsed.map(({ filePath, messages }: LintFile) => ({
-      filePath, messages: messages.map(({ ruleId, message, line, fix, fatal }) => ({
-        ruleId, message, line, fix: !!fix, fatal,
-      })),
-    }));
-    return { files };
+    return { files: parsed };
   } catch {
     return { error: { kind: "json" } };
   }

@@ -46,14 +46,20 @@ export interface FoldResult {
   fold?: FoldMark;
 }
 
+/** A row already in the run's shape: plain text, and no tool call named the OpenAI way. Anything else is the pack's own row and is converted. */
+function isRunRow(row: RunMessage | PackMessage): row is RunMessage {
+  return typeof row.content === "string" && !("tool_calls" in row) && !("tool_call_id" in row);
+}
+
 /** Fold `rows` to the budget `options` name, summarising the dropped middle through `summarize`. */
 export async function foldRows(
   rows: readonly (RunMessage | PackMessage)[],
   options: CompactOptions,
   summarize?: CompactionSummarizer,
 ): Promise<FoldResult> {
-  // A caller may hand rows already in the pack's own shape (`content: unknown`): `toPackRow` reads only the fields both shapes share.
-  const packed = rows.map((row) => toPackRow(row as RunMessage));
+  // A caller may hand rows in the pack's own OpenAI shape (`tool_calls`, `tool_call_id`, `content: unknown`): they are converted to the
+  // run's rows first (`toRunRow`), so a tool pair survives the fold instead of being read as a bare row.
+  const packed = rows.map((row) => toPackRow(isRunRow(row) ? row : toRunRow(row)));
   const result = await compactMessages(packed as unknown as Array<Record<string, unknown>>, options, summarize);
   const fold = result.droppedMessages > 0 ? foldOf(packed, result.messages as unknown as PackMessage[]) : undefined;
   return { result, messages: result.messages.map(toRunRow), ...(fold ? { fold } : {}) };

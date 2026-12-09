@@ -12,6 +12,7 @@
  */
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
 import type { BrowserWorkforceHost } from '@builderforce/agent-workforce/browser';
+import type { EnvironmentView, TopologyLayout } from '@seanhogg/builderforce-webcontainers-core/app/view';
 
 export type RunTargetId = 'browser' | 'container';
 
@@ -72,6 +73,8 @@ export interface RunLogLine {
   serviceId: string;
   text: string;
   at: number;
+  /** `runtime`: a line the runtime wrote ABOUT the service (a restart, an exit). Absent: the service's own output. */
+  source?: 'runtime';
 }
 
 /** A running app on one target. */
@@ -120,6 +123,18 @@ export interface RunSession {
   logs(serviceId?: string): ReadableStream<RunLogLine>;
   /** Restart one service; the others keep running. */
   restart(serviceId: string): Promise<void>;
+  /**
+   * The environment as ONE projection (`projectEnvironment`): services in start order with state, port, restarts,
+   * last error and what each waits on. Absent on a target that does not run an application runtime (a container
+   * preview); `undefined` once the session was stopped.
+   */
+  environment?(): EnvironmentView | undefined;
+  /** The services as start layers and `dependsOn` edges (`topologyLayout` over the run's spec). Absent where `environment` is. Never throws: an invalid graph has no layout (`undefined`), recorded once by the session. */
+  topology?(): TopologyLayout | undefined;
+  /** Stop one service and every service that depends on it. A no-op once the session was stopped. */
+  stopService?(serviceId: string): Promise<void>;
+  /** Start one service after the services it depends on. Rejects with `ApplicationStartError` when it failed or was stopped. */
+  startService?(serviceId: string): Promise<void>;
   /** Acknowledge pending resource checkpoints before suspending a recoverable session. */
   checkpoint?(): Promise<void>;
   /** Whether and how the run's state is being kept. Changes are announced through `onState`. */

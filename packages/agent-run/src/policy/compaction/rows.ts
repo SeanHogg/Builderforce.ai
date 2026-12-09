@@ -9,7 +9,12 @@
 
 import type { RunMessage } from "../../contract.js";
 import type { HandoffAccessor } from "./handoff.js";
-import type { PackMessage } from "./pack.js";
+import { defaultEstimateTokens, tokensOf, type PackMessage } from "./pack.js";
+
+/** What a transcript costs as a request's input, by the compaction's OWN estimate (`compact.ts` counts rows the same way), never a second estimator. */
+export function transcriptTokens(rows: readonly RunMessage[]): number {
+  return tokensOf(rows.map(toPackRow), defaultEstimateTokens);
+}
 
 /** Map a RunMessage row to the packer's OpenAI shape. Its `content` is the row's TEXT: a row's parts ride along but are not counted. */
 export function toPackRow(m: RunMessage): PackMessage {

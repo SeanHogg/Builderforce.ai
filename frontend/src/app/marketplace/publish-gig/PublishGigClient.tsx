@@ -43,7 +43,8 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { fetchProjects } from '@/lib/api';
 import type { Project } from '@/lib/types';
-import { tasksApi, gigMarketplaceApi, type Task } from '@/lib/builderforceApi';
+import { tasksApi, type Task } from '@/lib/builderforceApi';
+import { gigMarketplaceApi } from '@/lib/marketplaceCheckoutApi';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import PageContainer from '@/components/PageContainer';
 import {

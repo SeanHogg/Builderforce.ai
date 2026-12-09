@@ -176,6 +176,44 @@ function createComposerCommandRegistry(entries, labels) {
   };
 }
 
+// src/composerCommands/reply.ts
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isStringArray = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");
+function isHelpChoice(value) {
+  return isRecord(value) && typeof value.value === "string" && (value.label === void 0 || typeof value.label === "string");
+}
+function isHelpParam(value) {
+  return isRecord(value) && typeof value.name === "string" && (value.openHint === void 0 || typeof value.openHint === "string") && (value.open === void 0 || typeof value.open === "boolean") && (value.choices === void 0 || Array.isArray(value.choices) && value.choices.every(isHelpChoice));
+}
+function isHelpEntry(value) {
+  if (!isRecord(value)) return false;
+  const availability = value.availability;
+  const availabilityOk = isRecord(availability) && (availability.ok === true || availability.ok === false && typeof availability.reason === "string");
+  return typeof value.id === "string" && typeof value.syntax === "string" && typeof value.description === "string" && typeof value.example === "string" && typeof value.insertText === "string" && typeof value.runnable === "boolean" && Array.isArray(value.args) && value.args.every(isHelpParam) && Array.isArray(value.flags) && value.flags.every(isHelpParam) && availabilityOk;
+}
+function isComposerReply(value) {
+  if (!isRecord(value)) return false;
+  if (value.kind === "help") {
+    const help = value.help;
+    return isRecord(help) && Array.isArray(help.entries) && help.entries.every(isHelpEntry) && (help.unknown === void 0 || typeof help.unknown === "string") && (value.lines === void 0 || isStringArray(value.lines));
+  }
+  if (value.kind !== "text") return false;
+  if (value.tone !== "info" && value.tone !== "error" || !isStringArray(value.lines)) return false;
+  if (value.link !== void 0 && typeof value.link !== "string") return false;
+  if (value.actions === void 0) return true;
+  return Array.isArray(value.actions) && value.actions.every((action) => isRecord(action) && typeof action.label === "string" && typeof action.command === "string");
+}
+function storedComposerReply(stored, liveHelp) {
+  if (isRecord(stored) && stored.kind === "help" && stored.help === void 0 && liveHelp) {
+    const lines = isStringArray(stored.lines) ? stored.lines : void 0;
+    return { kind: "help", help: liveHelp, ...lines ? { lines } : {} };
+  }
+  return isComposerReply(stored) ? stored : null;
+}
+function replyFromContent(content) {
+  return { kind: "text", tone: "info", lines: content.split("\n").filter((line) => line.trim().length > 0) };
+}
+
 // src/composerCommands/dispatch.ts
 var messageOf = (error) => error instanceof Error ? error.message : String(error);
 function actionExecutor(actions) {
@@ -186,6 +224,14 @@ function actionExecutor(actions) {
     return run(args);
   };
 }
+var ComposerCommandGoneError = class extends Error {
+  constructor(id) {
+    super(`the "${id}" command is no longer available here`);
+    this.id = id;
+    this.name = "ComposerCommandGoneError";
+  }
+  id;
+};
 var errorReply = (lines) => ({ kind: "text", tone: "error", lines });
 function classifyComposerLine(text, registry) {
   const input = parseComposerInput(text, registry);
@@ -217,6 +263,7 @@ async function replyToComposerLine(input, deps) {
       try {
         return await run(input.args);
       } catch (error) {
+        if (error instanceof ComposerCommandGoneError) return { kind: "help", help: registry.helpForUnknown(input.id) };
         const mapped = deps.mapError?.(error, input.id);
         if (mapped) return mapped;
         return errorReply([copy.failed(input.id, messageOf(error))]);
@@ -479,73 +526,17 @@ function composerCommandActions(deps) {
   return { submitLine, run, choose, queueOr };
 }
 
-// src/composerCommands/contributions.tsx
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { jsx } from "react/jsx-runtime";
-var EMPTY = { executors: {}, environments: [] };
-var ContributionsContext = createContext(EMPTY);
-var RegistrarContext = createContext(null);
-function ComposerCommandsProvider({ children }) {
-  const entries = useRef([]);
-  const [version, setVersion] = useState(0);
-  const bump = useCallback(() => setVersion((v) => v + 1), []);
-  const register = useCallback((contribution) => {
-    const token = /* @__PURE__ */ Symbol("composer-command-registration");
-    entries.current = [...entries.current, { contribution, token }];
-    bump();
-    return () => {
-      entries.current = entries.current.filter((entry) => entry.token !== token);
-      bump();
-    };
-  }, [bump]);
-  const value = useMemo(() => {
-    const executors = {};
-    const environments = /* @__PURE__ */ new Map();
-    for (const { contribution } of entries.current) {
-      Object.assign(executors, contribution.executors);
-      for (const choice of contribution.environments ?? []) environments.set(choice.value, choice);
-    }
-    return { executors, environments: [...environments.values()] };
-  }, [version]);
-  return /* @__PURE__ */ jsx(RegistrarContext.Provider, { value: register, children: /* @__PURE__ */ jsx(ContributionsContext.Provider, { value, children }) });
-}
-function useComposerCommandContributions() {
-  return useContext(ContributionsContext);
-}
-var signatureOf = (contribution) => JSON.stringify([
-  Object.keys(contribution.executors).sort(),
-  (contribution.environments ?? []).map((choice) => [choice.value, choice.label ?? null])
-]);
-function useRegisterComposerCommands(contribution) {
-  const register = useContext(RegistrarContext);
-  const latest = useRef(contribution);
-  useEffect(() => {
-    latest.current = contribution;
-  }, [contribution]);
-  const signature = contribution ? signatureOf(contribution) : null;
-  useEffect(() => {
-    if (!register || signature === null) return;
-    const first = latest.current;
-    if (!first) return;
-    const executors = {};
-    for (const id of Object.keys(first.executors)) {
-      executors[id] = (args) => {
-        const run = latest.current?.executors[id];
-        if (!run) return Promise.reject(new Error(`the "${id}" command is no longer available here`));
-        return run(args);
-      };
-    }
-    return register({ executors, ...first.environments ? { environments: first.environments } : {} });
-  }, [register, signature]);
-}
-
 export {
   composerCommandName,
   parseComposerInput,
   describeComposerProblem,
   HELP_COMMAND_ID,
   createComposerCommandRegistry,
+  isComposerReply,
+  storedComposerReply,
+  replyFromContent,
   actionExecutor,
+  ComposerCommandGoneError,
   classifyComposerLine,
   replyToComposerLine,
   handleComposerInput,
@@ -559,9 +550,6 @@ export {
   runCommandLine,
   isCommandLine,
   mayBeComposerCommand,
-  composerCommandActions,
-  ComposerCommandsProvider,
-  useComposerCommandContributions,
-  useRegisterComposerCommands
+  composerCommandActions
 };
-//# sourceMappingURL=chunk-3ZLHIXNO.mjs.map
+//# sourceMappingURL=chunk-PM3BP7ZV.mjs.map

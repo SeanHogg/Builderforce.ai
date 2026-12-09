@@ -30,6 +30,7 @@ const ENDPOINT = 'https://api.voyageai.com/v1/embeddings';
  */
 export const DEFAULT_VOYAGE_EMBEDDING_MODEL = 'voyage-3-lite';
 
+// Rates: https://docs.voyageai.com/docs/pricing (USD per 1M tokens) - checked 2026-12-09
 const CATALOG: ReadonlyArray<EmbeddingVendorModelEntry> = [
   { id: 'voyage-3-lite', label: 'Voyage 3 Lite',  brand: 'Voyage AI', dimensions: 512, inputUsdPerMillionTokens: 0.02 },
   { id: 'voyage-3',      label: 'Voyage 3',       brand: 'Voyage AI', dimensions: 1024, inputUsdPerMillionTokens: 0.06 },

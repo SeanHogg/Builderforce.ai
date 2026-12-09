@@ -124,9 +124,10 @@ describe('the one composer', () => {
   it('regression: Enter goes through the `/` command surface first; a line that is a command never reaches the verb', () => {
     const modelSubmitRef = { current: () => undefined as void };
     const runCommand = vi.fn();
-    // A command surface that recognises "/starter-kit" and passes everything else to the composer's own submit.
+    // A NEUTRAL command surface: it owns the line (no routing is re-implemented here — the real classification is exercised
+    // end to end in `useCanvasComposer.e2e.test.tsx`). This test pins only that Enter goes to the surface, never straight to a verb.
     const surface = {
-      submit: vi.fn(() => { if ((field() as HTMLTextAreaElement).value.startsWith('/')) runCommand(); else modelSubmitRef.current(); }),
+      submit: vi.fn(() => { runCommand(); }),
       queueOr: (queueAfter: () => void) => queueAfter, run: vi.fn(), commands: undefined,
       renderMessage: () => undefined, failure: null, dismissFailure: vi.fn(), labels: {}, menuLabels: {},
     } as unknown as Props['composerCommands']['surface'];
@@ -150,6 +151,23 @@ describe('the one composer', () => {
     const { onCaptureIdea } = renderComposer({ composerCommands: { surface, modelSubmitRef } });
     fireEvent.keyDown(field(), { key: 'Enter' });
     expect(onCaptureIdea).toHaveBeenCalledWith('Dog walking for towers');
+  });
+
+  it('regression: the published model submit sends the line it is GIVEN, not this render\'s (stale) box — the `//` escape sets the box and submits in one tick', () => {
+    const modelSubmitRef = { current: (() => undefined) as (text?: string) => void };
+    const surface = {
+      submit: vi.fn(), run: vi.fn(), commands: undefined,
+      renderMessage: () => undefined, failure: null, dismissFailure: vi.fn(), labels: {}, menuLabels: {},
+    } as unknown as Props['composerCommands']['surface'];
+    const { onCaptureIdea } = renderComposer({ composerCommands: { surface, modelSubmitRef }, input: { value: '//old line', onChange: vi.fn() } });
+    modelSubmitRef.current('/literal slash message');
+    expect(onCaptureIdea).toHaveBeenCalledWith('/literal slash message');
+    expect(onCaptureIdea).not.toHaveBeenCalledWith('//old line');
+  });
+
+  it('regression: the canvas draws no Queue button (Send was the queue before commands; Alt+Enter queueing is not offered here)', () => {
+    renderComposer({ input: { value: 'Dog walking for towers', onChange: vi.fn(), running: true } as never });
+    expect(screen.queryByRole('button', { name: /queue/i })).toBeNull();
   });
 
   it('never submits an empty or blank line', () => {

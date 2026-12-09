@@ -3142,6 +3142,20 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+/* The command a follow-up button runs, shown under its label so a label can never hide what it does. */
+.bf-command-reply__action {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+.bf-command-reply__action-command {
+  font-family: var(--bf-font-mono, monospace);
+  font-size: 0.85em;
+  color: var(--bf-text-muted, var(--bf-muted, inherit));
+  overflow-wrap: anywhere;
+}
 .bf-command-reply__dismiss {
   flex: 0 0 auto;
 }

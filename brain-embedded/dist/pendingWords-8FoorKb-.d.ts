@@ -1,5 +1,5 @@
-import { B as BrainTraceEvent, U as UsageSurface, a as BrainMessage, P as PackageDirProbe } from './handOffParallelism-8KHS2MMg.cjs';
-import { L as LocalRuntimeId, b as LocalEndpoint, a as LocalRuntimeProbe, c as LocalModel, O as OnDeviceRuntimeId } from './probe-qyswQE8J.cjs';
+import { B as BrainTraceEvent, U as UsageSurface, a as BrainMessage, P as PackageDirProbe } from './handOffParallelism-8KHS2MMg.js';
+import { L as LocalRuntimeId, b as LocalEndpoint, a as LocalRuntimeProbe, c as LocalModel, O as OnDeviceRuntimeId } from './probe-qyswQE8J.js';
 import { EvermindRecallResult } from '@seanhogg/builderforce-memory/evermind';
 import { ConsolidateOptions, ConsolidatedMemory } from '@seanhogg/builderforce-memory/working';
 
@@ -411,6 +411,18 @@ interface OutgoingFile {
      * "unavailable" with this reason and never passes it on working-tree evidence (OD-3).
      */
     unavailable?: string;
+    /**
+     * Set by the host from the file's bytes at HEAD when it is a barrel (only re-exports) or a
+     * type-only module (see `isDeclarationOnlySource`): no behaviour to test, so the
+     * new-source-needs-a-test rule exempts it whatever its name.
+     */
+    declarationOnly?: boolean;
+    /**
+     * Why the host could not classify the file as declaration-only (e.g. its bytes could not be
+     * read). Informational and FAIL-CLOSED: it never drops a required check or the test
+     * requirement (unlike `unavailable`); it is only appended to a missing-test refusal.
+     */
+    classifyNote?: string;
     /**
      * For a test file: the paths its relative imports resolve to (same key space as
      * `absPath`, extension optional). Read by the host from the pushed bytes.
@@ -908,7 +920,7 @@ declare function localFallbackTrace(ts: string, step: number, attempts: readonly
 interface BrainTransport {
     /** Gateway base URL, e.g. https://api.builderforce.ai (no trailing slash). */
     baseUrl: string;
-    /** Returns the current bearer token (tenant JWT or embed relay token), or null. */
+    /** Returns the current bearer token (the user's session token), or null. */
     getToken: () => string | null;
     /** Called on a 401 so the host can clear the session / redirect. */
     onUnauthorized?: (res: Response, hadToken: boolean) => void;
@@ -2541,6 +2553,8 @@ interface GitPort {
         diffHash: string;
         baseBranch: boolean;
         diff?: string;
+        /** Set when `git diff` itself failed: a blank `diff` with files is then an error, not a net-empty change. */
+        diffFailed?: string;
         /** Why the outgoing change could not be computed (no upstream, empty set): reported "unavailable", never a pass, never reviewed. */
         unavailable?: string;
         /**

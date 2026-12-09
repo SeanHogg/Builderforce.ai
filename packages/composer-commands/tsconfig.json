@@ -18,7 +18,9 @@
     "moduleResolution": "bundler",
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "lib": ["ES2022"],
+    "lib": ["ES2022", "DOM"],
+    "typeRoots": ["../../frontend/node_modules/@types"],
+    "types": ["node"],
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "noEmit": true

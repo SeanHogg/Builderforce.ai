@@ -112,7 +112,7 @@ function signClaims(claims: Record<string, unknown>, secret: string): Promise<st
 async function verifyClaims<T extends { exp: number }>(
   token: string,
   secret: string,
-  options?: { nowSeconds?: number; allowAudience?: boolean },
+  options?: { nowSeconds?: number; allowAudience?: boolean; allowTyp?: boolean },
 ): Promise<T> {
   const verdict = await verifyHs256<T>(token, requireSecret(secret), { nowSeconds: options?.nowSeconds });
   if (!verdict.ok) throw new Error(FAILURE_MESSAGE[verdict.reason]);
@@ -120,11 +120,20 @@ async function verifyClaims<T extends { exp: number }>(
   // verifier unless the caller opts in. Only authMiddleware opts in, and then enforces the
   // audience's method + path list.
   if (!options?.allowAudience && hasAudience(verdict.claims)) throw new Error(AUDIENCE_REFUSED_MESSAGE);
+  // DENY BY DEFAULT (AUTH-G023): a `typ` claim marks an opaque capability token (install,
+  // runner, export, run token). It is never a session, so the session/web/emulation
+  // verifiers refuse it even if some future token type forgets to omit `tid`/`sub`.
+  // Only the opaque verifier opts in.
+  if (!options?.allowTyp && (verdict.claims as { typ?: unknown }).typ !== undefined
+    && (verdict.claims as { typ?: unknown }).typ !== null) throw new Error(TYP_REFUSED_MESSAGE);
   return verdict.claims;
 }
 
 /** Thrown message when a scoped (`aud`) token reaches a verifier that did not opt in. */
 export const AUDIENCE_REFUSED_MESSAGE = 'Token audience is not valid here';
+
+/** Thrown message when a typed capability token (`typ`) reaches a session verifier. */
+export const TYP_REFUSED_MESSAGE = 'Token type is not valid here';
 
 function hasAudience(claims: object): boolean {
   const aud = (claims as { aud?: unknown }).aud;
@@ -138,8 +147,12 @@ export async function signOpaqueJwt(claims: Record<string, unknown>, secret: str
 
 /** Verify a claim set signed by {@link signOpaqueJwt}. Signature and expiry only —
  *  every claim inside is the caller's to check. */
-export async function verifyOpaqueJwt<T extends { exp: number }>(token: string, secret: string): Promise<T> {
-  return verifyClaims<T>(token, secret);
+export async function verifyOpaqueJwt<T extends { exp: number }>(
+  token: string,
+  secret: string,
+  options?: { allowAudience?: boolean },
+): Promise<T> {
+  return verifyClaims<T>(token, secret, { ...options, allowTyp: true });
 }
 
 /**

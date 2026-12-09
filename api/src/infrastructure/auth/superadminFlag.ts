@@ -15,8 +15,8 @@ import { isMachineSubject } from './machineSubject';
  * a demotion propagates within {@link SUPERADMIN_FLAG_TTL_SECONDS} (60 s — this
  * also gates every `/api/admin/*` request via `superAdminMiddleware`, so the
  * window is kept at the KV floor), or immediately through
- * {@link invalidateSuperadminFlag}. Machine/service subs (`agentHost:*`,
- * `embed:*` — see {@link isMachineSubject}) have no `users` row and are never
+ * {@link invalidateSuperadminFlag}. Machine/service subs (`agentHost:*` —
+ * see {@link isMachineSubject}) have no `users` row and are never
  * superadmin, so they skip the lookup entirely.
  */
 /** KV TTL of the cached flag — the KV minimum, so a demotion bites within a minute. */

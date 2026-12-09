@@ -220,7 +220,7 @@ export function resolveReplayAuth(args: {
     return { kind: 'forward', forwardToken: token, subject: REPLAY_MACHINE_SUBJECT };
   }
   const userId = args.userId?.trim() ?? '';
-  // A machine-shaped id (`agentHost:5`, `embed:…`) is not a person; and an agent run's
+  // A machine-shaped id (`agentHost:5`) is not a person; and an agent run's
   // `userId` is its own ref, which the `agentRef` guard above already excluded.
   if (!args.agentRef && userId && parseMachineSubject(userId) === null) {
     return { kind: 'user', subject: userId };

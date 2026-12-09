@@ -37,6 +37,7 @@ import { stepRow } from '@builderforce/agent-loop';
 import { MANAGER_ORIGIN } from './chatAccess';
 import { resolveChatMode } from './chatMode';
 import { messageColumns } from './brainChatShapes';
+import { withoutComposerCommandRows } from './composerCommandRows';
 import { canAccessChat } from './brainChatGuards';
 import { ADVISORY_THREAD_AI_CONTEXT_ERROR, advisoryChatAdmittedToAiContext } from '../commerce/advisoryReservation';
 import { appendRaw } from './brainMessageStore';
@@ -97,7 +98,9 @@ export async function agentReply(
   // Conversation turns only: the `role:'tool'` step rows (this reply's own, and every
   // client run's) are timeline evidence, not transcript — left in, they would eat the
   // 80-row window and render as empty lines in the prompt.
-  const msgs = await readTimelineTail(
+  // `/` composer command rows (the person's line, the host's answer) are not conversation either: kept out of the
+  // transcript the agent reads and out of "the newest user turn" it answers.
+  const msgs = withoutComposerCommandRows(await readTimelineTail(
     (rows) => db
       .select(messageColumns)
       .from(brainChatMessages)
@@ -106,7 +109,7 @@ export async function agentReply(
       .limit(rows),
     80,
     80,
-  );
+  ));
   if (msgs.length === 0) return { error: 'Nothing to reply to' as const };
   // Client fan-out AND sendMessages waitUntil can both call this for the same
   // turn; return the already-posted reply instead of running the LLM twice.

@@ -22,6 +22,7 @@ import { and, eq, gte, sql as dsql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { listTenantRecipients } from '../tenant/tenantRecipients';
+import { activePersonMember } from '../tenant/activePersonMember';
 import { llmUsageLog, tenantMembers, tenants, users } from '../../infrastructure/database/schema';
 import { getOrSetCached, invalidateCached, getCacheVersion, bumpCacheVersion, peekCached, setCached } from '../../infrastructure/cache/readThroughCache';
 import { resolveUsageLimitsExempt } from '../llm/tenantTokenAvailability';
@@ -310,7 +311,7 @@ export async function getTeamSpendOverview(db: Db, env: Env | undefined, tenantI
         })
         .from(tenantMembers)
         .innerJoin(users, eq(users.id, tenantMembers.userId))
-        .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.isActive, true))),
+        .where(activePersonMember(tenantId)),
       usageDatabaseOf(db)
         .select({ userId: llmUsageLog.userId, spent: dsql<number>`COALESCE(SUM(${llmUsageLog.costUsdMillicents}), 0)` })
         .from(llmUsageLog)

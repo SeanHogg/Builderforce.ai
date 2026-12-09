@@ -112,8 +112,8 @@ export function resolveTransitionActor(input: TransitionActorInput): TransitionA
   if (rawUser) {
     const machine = parseMachineSubject(rawUser);
     if (!machine) return { actorKind: 'human', actorRef: ref(rawUser) };
-    // A machine sub that names a specific host IS an identity; `agentHost:mcp` and
-    // embed sessions name none, so they fall through to the explicit fields below.
+    // A machine sub that names a specific host IS an identity; `agentHost:mcp`
+    // names none, so it falls through to the explicit fields below.
     if (machine.agentHostId != null) {
       return { actorKind: 'host_agent', actorRef: ref(machine.agentHostId) };
     }

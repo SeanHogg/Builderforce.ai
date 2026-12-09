@@ -101,9 +101,12 @@ describe('tenant-wide meeting (no project)', () => {
 });
 
 describe('refusals', () => {
+  it('regression: an embed: subject is an ordinary user id, so on a project-bound room it is refused as a non-member', async () => {
+    expect(await join(UUID, 'embed:k1')).toBe(false);
+  });
+
   it('denies machine subjects, malformed ids and a throwing check', async () => {
     expect(await join(UUID, 'agentHost:5')).toBe(false);
-    expect(await join(UUID, 'embed:k1')).toBe(false);
     expect(await join('canvas:1234567890123456789012345678901234567', 'attendee')).toBe(false);
     loadProjectTeamMembers.mockRejectedValue(new Error('db down'));
     expect(await join(UUID, 'stranger')).toBe(false);

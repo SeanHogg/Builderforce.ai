@@ -4,7 +4,7 @@
  * image and proxies `POST /run` to it.
  *
  * Flow: claim the queued exploration → establish a session (persona login for a
- * customer site, or the injected agent token for the Builderforce self-test) →
+ * customer site, or the tenant QA agent's own session for the Builderforce self-test) →
  * drive a real Chromium through the heat-derived plan, capturing console /
  * pageerror / 5xx-network / crash / assertion findings → post findings → patch
  * the run outcome. All callbacks hit the PUBLIC API authenticated by the short-
@@ -17,6 +17,7 @@
 import { createServer } from 'node:http';
 import { chromium } from 'playwright';
 import { REPLAY_EXPORT_JOB, runReplayExport, validateReplayExportJob } from './replayExport.mjs';
+import { runBaseUrlFor, selfTestStateFor, unauthenticatedRunRefusal } from './selfTestState.mjs';
 import {
   PAGE_CAPTURE_JOB,
   PAGE_RENDER_JOB,
@@ -39,14 +40,6 @@ const STEP_TIMEOUT = 8_000;
 const ERROR_BOUNDARY_RE = /something went wrong|application error|unhandled runtime error|this page isn'?t working|500 internal/i;
 
 // ── API client (Bearer = the per-run agent token) ────────────────────────────
-
-function decodeTid(token) {
-  try {
-    const part = token.split('.')[1];
-    const json = Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
-    return JSON.parse(json);
-  } catch { return {}; }
-}
 
 function makeApi(baseUrl, token) {
   const url = (p) => `${baseUrl.replace(/\/$/, '')}${p}`;
@@ -107,25 +100,6 @@ async function loginPersona(browser, baseUrl, secret) {
   }
 }
 
-/** Self-test storageState: inject the agent token as the SPA's web+tenant token
- *  (localStorage) + cookies, so the explorer runs authenticated against the
- *  Builderforce app itself. */
-function selfTestState(token, origin) {
-  const { hostname } = new URL(origin);
-  const claims = decodeTid(token);
-  const localStorage = [
-    { name: 'bf_web_token', value: token },
-    { name: 'bf_tenant_token', value: token },
-    { name: 'bf_user', value: JSON.stringify({ id: claims.sub ?? 'agent:qa-tester', email: 'agent@builderforce.ai' }) },
-    { name: 'bf_tenant', value: JSON.stringify({ id: claims.tid ?? 0, name: 'agent' }) },
-  ];
-  const cookie = (name) => ({
-    name, value: token, domain: hostname, path: '/',
-    expires: Math.floor(Date.now() / 1000) + 60 * 60 * 6,
-    httpOnly: false, secure: hostname !== 'localhost', sameSite: 'Lax',
-  });
-  return { cookies: [cookie('bf_web_token'), cookie('bf_tenant_token')], origins: [{ origin, localStorage }] };
-}
 
 // ── Explorer (drive the plan, capture runtime errors) ────────────────────────
 
@@ -301,7 +275,12 @@ async function runExploration(spec) {
 
   const explorationId = bundle.exploration.id;
   const plan = bundle.plan ?? [];
-  const runBaseUrl = (bundle.target?.baseUrl ?? spec.apiBaseUrl).replace(/\/$/, '');
+  const runBaseUrl = runBaseUrlFor(bundle, spec.apiBaseUrl);
+  const refusal = unauthenticatedRunRefusal(bundle);
+  if (refusal) {
+    await api.patch(`/api/qa/explorations/${explorationId}`, { status: 'error', errorMessage: refusal });
+    return;
+  }
   if (plan.length === 0) {
     await api.patch(`/api/qa/explorations/${explorationId}`, { status: 'error', errorMessage: 'Exploration had an empty plan.', targetUrl: runBaseUrl });
     return;
@@ -311,12 +290,15 @@ async function runExploration(spec) {
   // crashes from the container's small /dev/shm.
   const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   try {
+    // A persona login for a customer site; a self-test's own QA-agent session (AUTH-G025); else
+    // UNAUTHENTICATED. The runner token (spec.agentToken) is for API calls only — it is never put
+    // in browser state, which may be on a third-party site.
     let storageState;
     if (bundle.credential) {
       const secret = await api.get(`/api/qa/credentials/${bundle.credential.id}/secret`);
       storageState = await loginPersona(browser, runBaseUrl, secret);
     } else {
-      storageState = selfTestState(spec.agentToken, runBaseUrl);
+      storageState = selfTestStateFor(bundle);
     }
     const context = await browser.newContext({ baseURL: runBaseUrl, storageState });
     const page = await context.newPage();

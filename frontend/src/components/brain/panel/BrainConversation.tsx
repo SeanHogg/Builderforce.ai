@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { BrainConversationView, StarterGroup, StarterTile, SurfaceEmptyState, TranslationPickerScope, requestComposerMenu } from '@seanhogg/builderforce-brain-ui';
@@ -158,7 +158,8 @@ export function BrainConversation() {
   // A `/` command's line and its reply are host rows of the chat, drawn before the timeline's own rows (never model turns).
   const { renderMessage: renderCommandRow } = composerCommands;
   const { renderTimelineMessage } = timeline;
-  const renderMessage = useCallback<typeof renderTimelineMessage>(
+  // A command row is any ReactNode the renderer answers with; the timeline's own row is the fallback.
+  const renderMessage = useCallback<(...args: Parameters<typeof renderTimelineMessage>) => ReactNode>(
     (message, ...rest) => renderCommandRow(message) ?? renderTimelineMessage(message, ...rest),
     [renderCommandRow, renderTimelineMessage],
   );

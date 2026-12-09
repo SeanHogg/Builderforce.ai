@@ -26,7 +26,8 @@
 import { REPLAY_PLAYER_GLOBAL, type ReplayExportDto, type ReplayManifest } from '@builderforce/interaction-contract';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
-import { signOpaqueJwt, verifyOpaqueJwt } from '../../infrastructure/auth/JwtService';
+import { signOpaqueJwt } from '../../infrastructure/auth/JwtService';
+import { readTypedOpaqueToken } from '../auth/containerRunTokens';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import {
   ConflictError,
@@ -107,15 +108,10 @@ export async function mintExportToken(env: Env, tenantId: number, exportId: stri
 
 /** The export a runner callback acts on: the token must name exactly this export. */
 export async function authorizeExportRunner(env: Env, db: Db, authorization: string | undefined, exportId: string): Promise<ExportRow> {
-  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
-  if (!token) throw new UnauthorizedError('Missing export token');
-  let claims: ExportClaims;
-  try {
-    claims = await verifyOpaqueJwt<ExportClaims>(token, env.JWT_SECRET);
-  } catch {
-    throw new UnauthorizedError('Invalid or expired export token');
-  }
-  if (claims.typ !== EXPORT_TOKEN_TYPE || claims.eid !== exportId || !Number.isInteger(claims.xt)) {
+  if (!authorization?.startsWith('Bearer ')) throw new UnauthorizedError('Missing export token');
+  const claims = await readTypedOpaqueToken<ExportClaims>(env, authorization, EXPORT_TOKEN_TYPE);
+  if (!claims) throw new UnauthorizedError('Invalid or expired export token');
+  if (claims.eid !== exportId || !Number.isInteger(claims.xt)) {
     throw new UnauthorizedError('Export token does not match this export');
   }
   const row = await findExportForRunner(db, claims.xt, exportId);

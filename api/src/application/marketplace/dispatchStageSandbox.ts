@@ -7,20 +7,12 @@
  * behave exactly as it did before this feature existed.
  */
 
-import { signJwt } from '../../infrastructure/auth/JwtService';
-import { TenantRole } from '../../domain/shared/types';
 import type { Env } from '../../env';
+import { mintStageSandboxRunToken } from './stageSandboxRunnerScope';
 
-/**
- * Mint a short-lived (1h), tenant-scoped JWT the container uses to claim its
- * own run and report back — nothing else. The `claw:` subject prefix skips
- * end-user terms enforcement (machine identity); no `jti`/`sv` so it isn't tied
- * to a user session. `VIEWER` — tighter than QA's `DEVELOPER` — because this
- * token never reads a credential secret, only its own run row.
- */
-export function mintStageSandboxToken(env: Env, tenantId: number): Promise<string> {
-  return signJwt({ sub: 'claw:stage-sandbox', tid: tenantId, role: TenantRole.VIEWER }, env.JWT_SECRET, 3600);
-}
+// The container's token is a 1h capability token bound to ONE run and its tenant
+// (`stageSandboxRunnerScope`, AUTH-G024) — it can claim that run and report its result,
+// nothing else, and is not a user session. `stageSandboxRoutes` admits it as VIEWER.
 
 export interface StageSandboxDispatchArgs {
   runId: string;
@@ -32,7 +24,7 @@ export async function dispatchStageSandbox(env: Env, args: StageSandboxDispatchA
   const ns = env.STAGE_SANDBOX_CONTAINER;
   if (!ns) return false; // binding not provisioned — the run row is marked 'error' by the caller.
 
-  const agentToken = await mintStageSandboxToken(env, args.tenantId);
+  const agentToken = await mintStageSandboxRunToken(env, { tenantId: args.tenantId, runId: args.runId });
   const apiBaseUrl = env.INTERNAL_API_BASE_URL ?? 'https://api.builderforce.ai';
 
   const stub = ns.get(ns.idFromName(`stage-sandbox:${args.runId}`));

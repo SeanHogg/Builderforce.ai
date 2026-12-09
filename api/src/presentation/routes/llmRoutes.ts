@@ -8,7 +8,6 @@
  *   ./llm/providerKeyRoutes          /provider-keys/*, /byo-precedence (+ OAuth, selected models)
  *   ./llm/openRouterConnectionRoutes /openrouter-connections/*
  *   ./llm/messagesRoutes             POST /v1/responses, POST /v1/messages
- *   ./llm/embedSessionRoutes         POST /v1/embed-session
  *   ./llm/mcpGatewayRoutes           /v1/mcp/tools, /v1/mcp/surfaces, /v1/mcp/call
  *   ./llm/skillLibraryRoutes         /v1/skills, /v1/skills/:name/package
  *   ./llm/chatCompletionsRoutes      POST /v1/chat/completions (multi-vendor cascade)
@@ -23,7 +22,6 @@ import type { HonoEnv } from '../../env';
 import { mountProviderKeyRoutes } from './llm/providerKeyRoutes';
 import { mountOpenRouterConnectionRoutes } from './llm/openRouterConnectionRoutes';
 import { mountMessagesRoutes } from './llm/messagesRoutes';
-import { mountEmbedSessionRoutes } from './llm/embedSessionRoutes';
 import { mountMcpGatewayRoutes } from './llm/mcpGatewayRoutes';
 import { mountSkillLibraryRoutes } from './llm/skillLibraryRoutes';
 import { mountChatCompletionsRoutes } from './llm/chatCompletionsRoutes';
@@ -47,7 +45,6 @@ export function createLlmRoutes(): Hono<HonoEnv> {
   mountProviderKeyRoutes(router);
   mountOpenRouterConnectionRoutes(router);
   mountMessagesRoutes(router);
-  mountEmbedSessionRoutes(router);
   mountMcpGatewayRoutes(router);
   mountSkillLibraryRoutes(router);
   mountChatCompletionsRoutes(router);

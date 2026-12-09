@@ -41,11 +41,12 @@ function app() {
   const a = new Hono<HonoEnv>();
   a.onError(errorHandler as never);
   a.get('/api/x', authMiddleware, (c) => c.json({ role: c.get('role'), tenantId: c.get('tenantId') }));
+  a.get('/api/svc', authMiddleware, (c) => c.json({ serviceAccount: c.get('serviceAccount') ?? false }));
   return a;
 }
 
-async function call() {
-  return app().request('/api/x', { headers: { Authorization: 'Bearer t' } }, { JWT_SECRET: 's' } as never, ctx);
+async function call(path = '/api/x') {
+  return app().request(path, { headers: { Authorization: 'Bearer t' } }, { JWT_SECRET: 's' } as never, ctx);
 }
 
 beforeEach(() => {
@@ -85,6 +86,21 @@ describe('authMiddleware tenant membership re-check', () => {
     const res = await call();
     expect(res.status).toBe(200);
     expect(mocks.resolveTenantMembership).not.toHaveBeenCalled();
+  });
+
+  it('regression: an embed: subject is a user subject and is refused', async () => {
+    mocks.payload = { sub: 'embed:k1', tid: 7, role: 'developer', jti: 'j9' };
+    mocks.membership = null;
+    const res = await call();
+    expect(res.status).toBe(401);
+    expect(mocks.resolveTenantMembership).toHaveBeenCalledWith(expect.anything(), expect.any(Function), 7, 'embed:k1');
+  });
+
+  it('regression: an isService membership flags the request as a service account, a person does not', async () => {
+    mocks.membership = { isSuperadmin: false, role: 'viewer', isService: true } as never;
+    expect(await (await call('/api/svc')).json()).toEqual({ serviceAccount: true });
+    mocks.membership = { isSuperadmin: false, role: 'viewer' };
+    expect(await (await call('/api/svc')).json()).toEqual({ serviceAccount: false });
   });
 
   it('does not consult membership for a token with no workspace', async () => {

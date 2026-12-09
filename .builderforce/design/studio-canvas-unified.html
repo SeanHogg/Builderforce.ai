@@ -548,6 +548,86 @@ table.t td.num{font-family:var(--mono);text-align:right}
   #home{padding-top:48px}
   .url{display:none}
 }
+/* ---------- UX program (2026-12-08): environment view (UX-01/03/04) + run inspector (UX-02/05/06) ---------- */
+.envhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
+.envhead h3{margin:0;font-size:15px}
+.envhead .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border:1px solid var(--line);border-radius:11px;font-size:11.5px;color:var(--muted);background:var(--panel)}
+.fresh{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
+.fresh.stale{color:var(--warn)}
+.svc{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin-bottom:8px}
+.svc.failed{border-color:color-mix(in srgb,var(--bad) 50%,var(--line))}
+.svc .nm{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;min-width:0}
+.svc .nm b{font-weight:600}
+.svc .meta{grid-column:2/4;font-size:11.5px;color:var(--faint);display:flex;flex-wrap:wrap;gap:4px 12px}
+.svc .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.svc .meta span,.envrow .s span{overflow-wrap:anywhere;min-width:0}
+.svc .err{grid-column:2/4;margin-top:6px;padding:8px 10px;border-radius:4px;background:color-mix(in srgb,var(--bad) 8%,var(--bg));font-family:var(--mono);font-size:11.5px;color:var(--bad);white-space:pre-wrap;overflow-wrap:anywhere}
+.svc .wait{grid-column:2/4;font-size:11.5px;color:var(--warn)}
+.grp{margin:14px 0 6px}
+.topo{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:10px;overflow-x:auto}
+.topo svg{display:block;max-width:none}
+span.dot.run{display:inline-block;padding:0;border:0;margin:0;border-radius:50%;background:var(--accent)}
+.topo .edge{stroke:var(--faint);stroke-width:1.4;fill:none}
+.topo .edge.wait{stroke:var(--warn);stroke-dasharray:4 3}
+.topo .node rect{fill:var(--panel-2);stroke:var(--line);stroke-width:1.2;rx:6}
+.topo .node.sel rect{stroke:var(--accent);stroke-width:2}
+.topo .node.failed rect{stroke:var(--bad)}
+.topo .node text{fill:var(--text);font:600 12px var(--sans)}
+.topo .node .sub{fill:var(--muted);font:11px var(--mono)}
+.topo .node{cursor:pointer}
+.topo .node:focus-visible rect{stroke:var(--accent);stroke-width:2.4}
+.topo .lane{fill:var(--faint);font:600 10px var(--sans);letter-spacing:.08em;text-transform:uppercase}
+.logtools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.logtools select,.logtools input{height:30px;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+.logtools input{flex:1;min-width:140px}
+.logv{border:1px solid var(--line);border-radius:6px;background:var(--bg);font:11.5px/1.55 var(--mono);max-height:380px;overflow:auto;padding:6px 0}
+.logv .ln{display:grid;grid-template-columns:58px 64px minmax(0,1fr);gap:8px;padding:0 10px}
+.logv .ln .t{color:var(--faint)}
+.logv .ln .sv{color:var(--accent)}
+.logv .ln.rt .m{color:var(--muted);font-style:italic}
+.logv .ln.bad .m{color:var(--bad)}
+.logv mark{background:var(--accent-bg-2);color:inherit}
+.envrow{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin-bottom:8px}
+.envrow .s{grid-column:2/3;font-size:11.5px;color:var(--faint);display:flex;flex-wrap:wrap;gap:4px 10px}
+.envrow .acts{grid-row:1/3;grid-column:3;display:flex;gap:6px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips .c{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+/* run inspector */
+.orch{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:14px;align-items:start}
+.rlist{display:flex;flex-direction:column;gap:6px}
+.rlist button{display:grid;grid-template-columns:10px minmax(0,1fr);gap:2px 8px;text-align:left;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.rlist button.on{border-color:var(--accent);background:var(--accent-bg)}
+.rlist .s{grid-column:2;font-size:11px;color:var(--faint)}
+.insp{border:1px solid var(--line);border-radius:6px;background:var(--panel);min-width:0}
+.insp .ih{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.insp .ih h3{margin:0;font-size:14px}
+.insp .obj{flex-basis:100%;font-size:12px;color:var(--muted)}
+.rc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel-2)}
+.rc .steer{flex:1;min-width:160px;display:flex;gap:6px}
+.rc .steer input{flex:1;min-width:0;height:28px;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+.rc .why{flex-basis:100%;font-size:11.5px;color:var(--muted)}
+.btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.appr{margin:12px 14px 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--warn) 55%,var(--line));border-radius:6px;background:color-mix(in srgb,var(--warn) 7%,var(--panel));display:grid;gap:6px}
+.appr .acts{display:flex;gap:6px;flex-wrap:wrap}
+.tl{padding:8px 14px 14px;display:flex;flex-direction:column;gap:2px}
+.tl .st{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 0;border-bottom:1px dashed color-mix(in srgb,var(--line) 70%,transparent)}
+.tl .st .ic{margin-top:1px;color:var(--muted)}
+.tl .st .b{min-width:0}
+.tl .st .b .d{font-size:11.5px;color:var(--faint);overflow-wrap:anywhere}
+.tl .st .ms{font:11px var(--mono);color:var(--faint)}
+.tl .st.live .ic{color:var(--accent)}
+.tl .st.fail .ic{color:var(--bad)}
+.tl .st.hidden{display:none}
+.tl .sub{margin:4px 0 4px 24px;padding:8px 10px;border-left:2px solid var(--accent-bg-2);display:grid;gap:4px}
+.tl .sub .row{display:flex;gap:8px;align-items:center;font-size:12px;flex-wrap:wrap}
+.tl .sub .row .sp{flex:1}
+.scrub{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line)}
+.scrub input{flex:1}
+.toggle{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+@media (max-width:900px){.orch{grid-template-columns:1fr}.rlist{flex-direction:row;overflow-x:auto}.rlist button{min-width:220px}}
+@media (max-width:640px){.svc{grid-template-columns:12px minmax(0,1fr)}.svc .acts{grid-column:2;justify-content:flex-start;margin-top:6px}.envrow{grid-template-columns:10px minmax(0,1fr)}.envrow .acts{grid-row:auto;grid-column:2;margin-top:6px}.logv .ln{grid-template-columns:52px minmax(0,1fr)}.logv .ln .sv{display:none}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -890,7 +970,8 @@ const DEST = [
     rows: [['bad', 'Production build failed', 'Scotch & Patty · opened 2h ago', 'SEV 3'], ['ok', 'Preview slow to start', 'Resolved · cold install cache', 'Yesterday'], ['ok', 'Orders API 502s', 'Resolved · upstream timeout', 'Nov 28']] },
   { id: 'knowledge', stage: 'make', label: 'Knowledge', icon: 'book', seat: 'Support', tabs: ['Knowledge', 'Skills', 'Personas', 'Prompts', 'Facts'], desc: 'What your agents know: docs, skills and facts.',
     rows: [['ok', 'Menu and prices', 'From the menu_items table · synced', '6 facts'], ['ok', 'Pickup policy', 'Doc · written by you', '1 page'], ['warn', 'Allergy information', 'Missing — customers ask weekly', '—']] },
-  { id: 'orchestration', stage: 'run', label: 'Orchestration', icon: 'flow', seat: 'Brain', tabs: ['Runs', 'Schedules'], desc: 'What runs on its own, and when.' },
+  { id: 'environments', stage: 'run', label: 'Environments', icon: 'desk', seat: 'CTO', body: 'envs', tabs: ['Running', 'Stopped'], desc: 'Every app running now, in this browser, in VS Code or in the cloud. Start, stop and restart it here.' },
+  { id: 'orchestration', stage: 'run', label: 'Orchestration', icon: 'flow', seat: 'Brain', body: 'orch', tabs: ['Runs', 'Schedules'], desc: 'What your agents are doing, step by step. Pause, steer or stop a run; replay a finished one.' },
   { id: 'growth', stage: 'run', label: 'Growth', icon: 'mega', seat: 'CMO', tabs: ['Mailboxes', 'Audiences', 'Senders', 'Brand', 'Campaigns'], desc: 'Audiences, campaigns and the brand they go out under.',
     rows: [['warn', 'Launch post', 'Draft · Instagram', 'Not sent'], ['ok', 'Pickup reminder email', 'Audience: past customers · 212', 'Weekly']] },
   { id: 'inbox', stage: 'run', label: 'Inbox', icon: 'mail', seat: 'CMO', tabs: ['Mail', 'Phone'], desc: 'Customer email and calls, answered with your Knowledge.' },
@@ -1172,6 +1253,8 @@ function renderPanelBody() {
   $$('#pIndex button').forEach((b) => { const on = b.dataset.tab === S.ptab; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'true' : 'false'); });
   if (d.body === 'apps') renderAppsPanel(d);
   else if (d.body === 'quality') renderQuality(d);
+  else if (d.body === 'envs') renderEnvironments(d);
+  else if (d.body === 'orch') renderOrchestration(d);
   else m.innerHTML = pHead(d) + (first && (d.kpis || d.rows) ? (d.kpis ? kpis(d.kpis) : '') + (d.rows ? d.rows.map((r) => lrow(r)).join('') : '') : pEmpty(d));
   $$('#pMain [data-ask]').forEach((b) => (b.onclick = () => askBrain(b.dataset.ask, d.icon, b.dataset.prompt || '')));
   m.scrollTop = 0;
@@ -1207,6 +1290,82 @@ function renderQuality(d) {
      ['warn', 'Failed to fetch /api/orders', 'Retrospective board · 4 users', '61 events'],
      ['warn', 'Hydration mismatch in <Hero>', 'Renewal portal · 2 users', '18 events']].map((r) => lrow(r, 'Fix with the Brain')).join('');
   $$('#pMain [data-ask]').forEach((b) => (b.dataset.prompt = 'Fix this error'));
+}
+
+/* ===== Environments panel (UX-01): EnvironmentRegistry over live RunSessions (browser) + folder launchers (VS Code) + cloud ===== */
+const ENVS = [
+  { app: APPS[0].name, env: 'development', host: 'This browser tab', icon: 'tab', st: [['running', 4], ['failed', 1], ['queued', 1]], when: 'started 6 min ago', state: 'live' },
+  { app: APPS[1].name, env: 'development', host: 'VS Code · retro-board folder', icon: 'code', st: [['running', 3]], when: 'started 1 h ago', state: 'live' },
+  { app: 'Renewal portal', env: 'staging', host: 'Cloud container', icon: 'rocket', st: [['running', 2], ['starting', 1]], when: 'started by an agent · 2 min ago', state: 'live' },
+  { app: APPS[0].name, env: 'production-build', host: 'This browser tab', icon: 'tab', st: [['stopped', 5]], when: 'stopped yesterday', state: 'stopped' },
+];
+function renderEnvironments(d) {
+  const m = $('#pMain'), list = ENVS.filter((e) => (S.ptab === 'Running' ? e.state === 'live' : e.state !== 'live'));
+  m.innerHTML = pHead(d) + kpis([['Running', String(ENVS.filter((e) => e.state === 'live').length)], ['Services up', '9'], ['Failed services', '1', 1], ['Hosts', '3']]) +
+    list.map((e, i) => `<div class="envrow"><span class="dot ${e.st.some(([s]) => s === 'failed') ? 'bad' : e.state === 'live' ? '' : 'off'}"></span>
+      <div><b>${esc(e.app)}</b> <span class="tag">${esc(e.env)}</span></div>
+      <div class="acts">${e.state === 'live' ? `<button class="btn" data-open-env="${i}">${ic('eye')}Open</button><button class="btn" data-stop-env="${i}">${ic('stop')}Stop</button>` : `<button class="btn" data-start-env="${i}">${ic('play')}Start</button>`}</div>
+      <div class="s"><span>${ic(e.icon, 'sm')} ${esc(e.host)}</span><span class="chips">${e.st.map(([s, n]) => `<span class="c"><span class="dot ${STATE_DOT[s]}" style="width:6px;height:6px"></span>${n} ${STATE_LABEL[s].toLowerCase()}</span>`).join('')}</span><span>${esc(e.when)}</span></div></div>`).join('') +
+    `<p class="muted" style="font-size:11.5px;margin-top:10px">Runs in a browser tab end when the tab closes; VS Code runs end when VS Code does. Cloud runs keep going.</p>`;
+  $$('#pMain [data-open-env]').forEach((b) => (b.onclick = () => { closePanel(); openApp(ENVS[+b.dataset.openEnv].app); S.envTab = 'Services'; setView('runs', 'run'); }));
+  $$('#pMain [data-stop-env]').forEach((b) => (b.onclick = () => { ENVS[+b.dataset.stopEnv].state = 'stopped'; ENVS[+b.dataset.stopEnv].st = [['stopped', 5]]; renderEnvironments(d); toast('Stopped in reverse dependency order'); }));
+  $$('#pMain [data-start-env]').forEach((b) => (b.onclick = () => { ENVS[+b.dataset.startEnv].state = 'live'; ENVS[+b.dataset.startEnv].st = [['starting', 5]]; renderEnvironments(d); toast('Starting in dependency order'); }));
+}
+
+/* ===== Run inspector (UX-02/05/06): ONE timeline (BrainTimeline) + ONE RunControls over RunControlPort, for Brain runs and platform executions ===== */
+const RUNS = [
+  { id: 'r1', agent: 'Brain · Build', kind: 'Brain run', obj: 'Add online ordering with a basket and checkout to Scotch & Patty', model: 'Code Sonnet', cost: '$0.42', state: 'live', when: 'now',
+    steps: [['spark', 'Plan', 'Basket in local storage, checkout posts to /api/orders, confirmation email', '3.1s', 'think'], ['file', 'Read src/Menu.jsx', '128 lines', '40ms'], ['file', 'Read api/src/routes/orders.ts', '64 lines', '35ms'],
+      ['code', 'Edit src/Basket.jsx', 'new file · 96 lines', '1.2s'], ['code', 'Edit api/src/routes/orders.ts', '+38 −4', '0.9s'], ['term', 'npm run typecheck', 'passed', '6.4s'],
+      ['team', 'Sub-agent · Tester', 'writes checkout tests', '', 'sub'], ['play', 'Restart service api', 'ready in 2.0s', '2.0s'], ['eye', 'Check the preview at 375px', 'running…', '', 'live']] },
+  { id: 'r2', agent: 'Release manager', kind: 'Cloud execution', obj: 'Ship the Renewal portal release to staging', model: 'Plan Opus', cost: '$1.10', state: 'approval', when: '4 min',
+    steps: [['spark', 'Plan', 'Build, run checks, deploy the Worker to staging', '2.4s', 'think'], ['term', 'npm run build', 'passed · 1.2 MB', '41s'], ['check', 'Run checks', '3 / 3 passed', '18s'],
+      ['shield', 'Deploy to staging needs approval', 'site.publish is a gated act — waiting for a person', '', 'live']] },
+  { id: 'r3', agent: 'Support agent', kind: 'Brain run', obj: 'Answer the overnight order questions', model: 'Auto', cost: '$0.06', state: 'done', when: '2 h ago',
+    steps: [['mail', 'Read 6 emails', 'inbox · last 12 h', '1.1s'], ['book', 'Search Knowledge', '3 facts matched', '220ms'], ['send', 'Draft 6 replies', 'saved as drafts', '8.2s'], ['check', 'Done', '6 drafts ready to send', '']] },
+  { id: 'r4', agent: 'Brain · Build', kind: 'Cloud execution', obj: 'Upgrade Vite to 7 in Retrospective board', model: 'Code Sonnet', cost: '$0.31', state: 'failed', when: 'yesterday',
+    steps: [['file', 'Read package.json', '', '30ms'], ['code', 'Edit package.json', 'vite 6.3 → 7.1', '0.4s'], ['term', 'npm install', 'ERESOLVE peer @vitejs/plugin-react@4', '22s', 'fail'], ['err', 'Stopped', 'the install failed; nothing was committed', '', 'fail']] },
+];
+S.runSel = 'r1'; S.showSteps = true; S.paused = false; S.scrub = null; S.canControl = true;
+const SUB = [['Tester', 'Writing checkout tests', 'running'], ['Reviewer', 'Waiting for Tester', 'queued']];
+function renderOrchestration(d) {
+  const m = $('#pMain');
+  if (S.ptab !== 'Runs') { m.innerHTML = pHead(d) + pEmpty(d); return; }
+  const r = RUNS.find((x) => x.id === S.runSel), done = ['done', 'failed'].includes(r.state);
+  const shown = S.scrub == null ? r.steps.length : S.scrub;
+  const stBadge = { live: S.paused ? ['warn', 'Paused'] : ['run', 'Running'], approval: ['warn', 'Needs approval'], done: ['', 'Finished'], failed: ['bad', 'Failed'] }[r.state];
+  m.innerHTML = pHead(d, `<label class="toggle"><input type="checkbox" id="showSteps" ${S.showSteps ? 'checked' : ''}> Show execution steps</label>`) + `<div class="orch">
+    <nav class="rlist" aria-label="Runs">${RUNS.map((x) => `<button class="${x.id === S.runSel ? 'on' : ''}" data-run="${x.id}" aria-current="${x.id === S.runSel}"><span class="dot ${{ live: 'run', approval: 'warn', done: '', failed: 'bad' }[x.state]}"></span><b>${esc(x.agent)}</b><span class="s">${esc(x.kind)} · ${esc(x.when)}</span></button>`).join('')}</nav>
+    <section class="insp" aria-label="Run inspector">
+      <div class="ih"><span class="dot ${stBadge[0]}"></span><h3>${esc(r.agent)}</h3><span class="pill">${esc(r.kind)}</span><span class="pill">${esc(r.model)}</span><span class="pill">${esc(r.cost)}</span><span class="tag">${stBadge[1]}</span><div class="obj">${esc(r.obj)}</div></div>
+      ${done ? '' : `<div class="rc" role="toolbar" aria-label="Run controls">
+        ${S.paused ? `<button class="btn primary" id="rcResume" ${S.canControl ? '' : 'disabled'}>${ic('play')}Resume</button>` : `<button class="btn" id="rcPause" ${S.canControl ? '' : 'disabled'}>${ic('stop')}Pause</button>`}
+        <div class="steer"><input id="rcSteer" placeholder="Steer: tell it what to do differently…" aria-label="Steer this run" ${S.canControl ? '' : 'disabled'}><button class="btn" id="rcSend" ${S.canControl ? '' : 'disabled'}>${ic('send')}Send</button></div>
+        <button class="btn danger" id="rcStop" ${S.canControl ? '' : 'disabled'}>${ic('x')}Stop</button>
+        ${S.paused ? '<div class="why">Paused after the current step. It waits here, at no cost, until you resume.</div>' : ''}
+        ${S.canControl ? '' : '<div class="why">Only a manager on this project can pause, steer or stop runs.</div>'}</div>`}
+      ${r.state === 'approval' ? `<div class="appr" role="alert"><b>${ic('shield', 'sm')} Approve deploy to staging?</b><span class="muted" style="font-size:12px">Renewal portal · build passed, 3 / 3 checks · the Worker goes live at staging.renewals.app</span>
+        <div class="acts"><button class="btn primary" id="apOk">${ic('check')}Approve and deploy</button><button class="btn" id="apNo">${ic('x')}Reject</button><button class="btn" id="apAsk">${ic('chat')}Ask why</button></div></div>` : ''}
+      <div class="tl" aria-live="polite">${r.steps.map((s, i) => {
+        const [icn, t, dsc, ms, k] = s, hidden = !S.showSteps && !['think', 'live', 'fail', 'sub'].includes(k) && i !== r.steps.length - 1;
+        if (i >= shown) return '';
+        return `<div class="st ${k === 'live' && !S.paused ? 'live' : ''} ${k === 'fail' ? 'fail' : ''} ${hidden ? 'hidden' : ''}">${ic(icn)}<div class="b"><div>${esc(t)}</div>${dsc ? `<div class="d">${esc(dsc)}</div>` : ''}${k === 'sub' ? `<div class="sub">${SUB.map(([a, w, st]) => `<div class="row"><span class="dot ${st === 'running' ? 'run' : 'warn'}"></span><b>${a}</b><span class="muted">${w}</span><span class="sp"></span><button class="btn" style="height:24px">${ic('chat', 'sm')}Steer</button></div>`).join('')}</div>` : ''}</div><span class="ms">${esc(ms)}</span></div>`;
+      }).join('')}${!S.showSteps ? `<p class="muted" style="font-size:11.5px;margin:6px 0 0">${r.steps.length} steps · showing the plan, sub-agents and anything that needs you. Turn on "Show execution steps" for every tool call.</p>` : ''}</div>
+      ${done ? `<div class="scrub"><button class="btn" id="rpPlay">${ic('play')}Replay</button><input type="range" id="rpRange" min="0" max="${r.steps.length}" value="${shown}" aria-label="Replay position: step ${shown} of ${r.steps.length}"><span class="mono muted" style="font-size:11.5px">${shown} / ${r.steps.length}</span><button class="btn" id="rpExport">${ic('share')}Export evidence</button></div>` : ''}
+    </section></div>`;
+  $('#showSteps').onchange = (e) => { S.showSteps = e.target.checked; renderOrchestration(d); };
+  $$('#pMain [data-run]').forEach((b) => (b.onclick = () => { S.runSel = b.dataset.run; S.scrub = null; S.paused = false; renderOrchestration(d); }));
+  const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
+  on('#rcPause', () => { S.paused = true; renderOrchestration(d); toast('Pausing after the current step'); });
+  on('#rcResume', () => { S.paused = false; renderOrchestration(d); toast('Resumed'); });
+  on('#rcSend', () => { const v = $('#rcSteer').value.trim(); if (!v) return; r.steps.push(['chat', 'You steered', v, '', 'think']); renderOrchestration(d); toast('Steer delivered at the next step'); });
+  on('#rcStop', () => { r.state = 'failed'; r.steps.push(['stop', 'Stopped by you', 'nothing after this step ran', '', 'fail']); renderOrchestration(d); });
+  on('#apOk', () => { r.state = 'live'; r.steps.splice(-1, 1, ['shield', 'Approved by you', 'recorded in the approvals ledger', '', 'think'], ['rocket', 'Deploy Worker to staging', 'running…', '', 'live']); renderOrchestration(d); });
+  on('#apNo', () => { r.state = 'failed'; r.steps.splice(-1, 1, ['x', 'Rejected by you', 'recorded in the approvals ledger · nothing deployed', '', 'fail']); renderOrchestration(d); });
+  on('#apAsk', () => askBrain('Deploy approval · Renewal portal', 'shield', 'Why does this deploy need approval and what changes?'));
+  on('#rpExport', () => toast('Evidence bundle: timeline, run delta, approvals ledger, diagnostics report'));
+  const rg = $('#rpRange'); if (rg) rg.oninput = (e) => { S.scrub = +e.target.value; renderOrchestration(d); $('#rpRange').focus(); };
+  on('#rpPlay', () => { S.scrub = 0; const t = setInterval(() => { if (S.panel !== 'orchestration' || S.scrub == null) return clearInterval(t); S.scrub++; renderOrchestration(d); if (S.scrub >= r.steps.length) clearInterval(t); }, 500); });
 }
 
 /* palette */
@@ -1464,10 +1623,111 @@ function renderData() {
   </tbody></table>`;
 }
 
-/* Runs: the failed production build, with ONE way to fix it — into the Brain */
+/* ===== Environment view (UX-01/03/04). ONE projection: projectEnvironment() → EnvironmentView, rendered here,
+   on the VS Code launcher page and in the desktop app. Data below is the EnvironmentView shape. ===== */
+const ENV = {
+  name: 'Scotch & Patty', environment: 'development', tier: 'Browser', updatedAt: Date.now(),
+  services: [
+    { id: 'migrate', role: 'task', state: 'finished', restarts: 0, dependsOn: ['db'], meta: 'drizzle migrate · exit 0 · 1.8s' },
+    { id: 'db', role: 'database', state: 'running', port: 5432, restarts: 0, dependsOn: [], meta: 'PGlite · 3 tables · 412 kB' },
+    { id: 'cache', role: 'database', state: 'running', port: 6379, restarts: 0, dependsOn: [], meta: 'Valkey · 18 keys' },
+    { id: 'api', role: 'service', state: 'running', port: 8787, url: 'api.patties.preview.builderforce.ai', restarts: 1, dependsOn: ['db', 'cache', 'migrate'], meta: 'node · hono · ready in 2.1s' },
+    { id: 'web', role: 'service', state: 'running', port: 5173, url: 'patties.preview.builderforce.ai', restarts: 0, dependsOn: ['api'], meta: 'vite dev · ready in 640ms' },
+    { id: 'emails', role: 'service', state: 'failed', port: 8790, restarts: 3, dependsOn: ['api'], meta: 'node · exited 1 three times', lastError: 'Error: RESEND_API_KEY is not set\n    at src/emails/send.ts:9' },
+    { id: 'orders-sync', role: 'service', state: 'queued', restarts: 0, dependsOn: ['emails'], meta: 'node · waits for emails' },
+  ],
+};
+const STATE_DOT = { running: '', ready: '', finished: 'off', stopped: 'off', failed: 'bad', queued: 'warn', starting: 'run', stopping: 'run' };
+const STATE_LABEL = { running: 'Running', ready: 'Ready', finished: 'Finished', stopped: 'Stopped', failed: 'Failed', queued: 'Queued', starting: 'Starting', stopping: 'Stopping' };
+const ROLE_LABEL = { task: 'One-off tasks', database: 'Databases', service: 'Services' };
+const LOGS = [
+  ['12:04:01', 'db', 'out', 'PGlite ready on :5432'], ['12:04:01', 'cache', 'out', 'Valkey ready on :6379'],
+  ['12:04:02', 'migrate', 'out', 'applied 0003_orders.sql'], ['12:04:03', 'migrate', 'rt', 'exited 0 · finished'],
+  ['12:04:04', 'api', 'out', 'listening on :8787'], ['12:04:05', 'web', 'out', 'VITE ready in 640 ms · http://localhost:5173'],
+  ['12:04:05', 'emails', 'bad', 'Error: RESEND_API_KEY is not set'], ['12:04:06', 'emails', 'rt', 'exited 1 · restart 1 of 3 in 1s'],
+  ['12:04:08', 'emails', 'bad', 'Error: RESEND_API_KEY is not set'], ['12:04:09', 'emails', 'rt', 'exited 1 · restart 2 of 3 in 2s'],
+  ['12:04:12', 'emails', 'bad', 'Error: RESEND_API_KEY is not set'], ['12:04:12', 'emails', 'rt', 'gave up after 3 restarts · failed'],
+  ['12:04:12', 'orders-sync', 'rt', 'queued · waits for emails'], ['12:05:40', 'api', 'out', 'GET /api/menu 200 4ms'],
+  ['12:05:41', 'web', 'out', 'hmr update /src/Menu.jsx'], ['12:05:43', 'api', 'out', 'POST /api/orders 201 11ms'],
+];
+S.envTab = 'Services'; S.envSel = null; S.logSvc = 'all'; S.logQ = '';
+const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 5 ? 'just now' : s < 60 ? `${s}s ago` : `${Math.round(s / 60)} min ago`; };
+const waitingOn = (s) => s.dependsOn.filter((d) => { const x = ENV.services.find((y) => y.id === d); return x && !['running', 'ready', 'finished'].includes(x.state); });
+
 function renderRuns() {
+  const m = $('#runsV'), running = ENV.services.filter((s) => ['running', 'ready'].includes(s.state)).length, bad = ENV.services.filter((s) => s.state === 'failed').length;
+  m.innerHTML = `<div class="envhead"><h3>${esc(S.app)}</h3>
+      <span class="pill">${ic('desk', 'sm')}${esc(ENV.tier)}</span><span class="pill">${esc(ENV.environment)}</span>
+      <span class="pill"><span class="dot"></span>${running} running${bad ? ` · <span style="color:var(--bad)">${bad} failed</span>` : ''}</span>
+      <span class="fresh" id="envFresh" role="status" aria-live="polite">${ic('reload', 'sm')}Updated ${ago(ENV.updatedAt)}</span><span class="sp"></span>
+      <button class="btn" id="envRestart">${ic('reload')}Restart all</button><button class="btn" id="envStop">${ic('stop')}Stop</button>
+      <button class="btn" id="envCopy">${ic('copy')}Copy diagnostics</button></div>
+    <div class="tabs2" role="tablist">${['Services', 'Topology', 'Logs', 'Builds'].map((t) => `<button role="tab" data-et="${t}" class="${S.envTab === t ? 'on' : ''}" aria-selected="${S.envTab === t}">${t}${t === 'Services' && bad ? ` <span class="dot bad" style="width:6px;height:6px"></span>` : ''}</button>`).join('')}</div>
+    <div id="envBody"></div>`;
+  $$('#runsV [data-et]').forEach((b) => (b.onclick = () => { S.envTab = b.dataset.et; renderRuns(); }));
+  $('#envRestart').onclick = () => { toast('Restarting in dependency order: db, cache → migrate → api → web'); ENV.updatedAt = Date.now(); };
+  $('#envStop').onclick = () => toast('Stopping in reverse order: web, emails → api → cache, db');
+  $('#envCopy').onclick = () => toast('Copied: service states, last lines, 3 errors, build result — one report');
+  ({ Services: renderServices, Topology: renderTopology, Logs: renderLogs, Builds: renderBuilds })[S.envTab]();
+}
+function svcCard(s) {
+  const w = waitingOn(s), on = ['running', 'ready'].includes(s.state);
+  return `<div class="svc ${s.state === 'failed' ? 'failed' : ''}" data-svc="${s.id}"><span class="dot ${STATE_DOT[s.state]}"></span>
+    <div class="nm"><b class="mono">${esc(s.id)}</b><span class="tag">${STATE_LABEL[s.state]}${s.restarts ? ` · ${s.restarts} restart${s.restarts > 1 ? 's' : ''}` : ''}</span></div>
+    <div class="acts">${s.role === 'task' ? `<button class="btn" data-act="rerun">${ic('reload')}Run again</button>` : on ? `<button class="btn" data-act="restart">${ic('reload')}Restart</button><button class="btn" data-act="stop">${ic('stop')}Stop</button>` : `<button class="btn" data-act="start" ${w.length ? 'disabled title="Waits for ' + esc(w.join(', ')) + '"' : ''}>${ic('play')}Start</button>`}<button class="btn" data-act="logs">${ic('term')}Logs</button></div>
+    <div class="meta"><span>${esc(s.meta)}</span>${s.port ? `<span class="mono">:${s.port}</span>` : ''}${s.url ? `<span class="mono">${esc(s.url)}</span>` : ''}${s.dependsOn.length ? `<span>needs ${esc(s.dependsOn.join(', '))}</span>` : ''}</div>
+    ${w.length ? `<div class="wait">${ic('warn', 'sm')} Waits for ${esc(w.join(', '))} to be ready</div>` : ''}
+    ${s.lastError ? `<div class="err">${esc(s.lastError)}</div><div class="acts" style="grid-column:2/4;justify-content:flex-start;margin-top:6px"><button class="btn primary" data-act="fix">${ic('spark')}Fix with the Brain</button></div>` : ''}</div>`;
+}
+function renderServices() {
+  const b = $('#envBody');
+  b.innerHTML = ['task', 'database', 'service'].map((r) => { const list = ENV.services.filter((s) => s.role === r); return list.length ? `<p class="cap grp">${ROLE_LABEL[r]}</p>${list.map(svcCard).join('')}` : ''; }).join('');
+  bindSvcActs(b);
+}
+function bindSvcActs(root) {
+  $$('[data-act]', root).forEach((btn) => (btn.onclick = () => {
+    const s = ENV.services.find((x) => x.id === btn.closest('[data-svc]').dataset.svc), a = btn.dataset.act;
+    if (a === 'logs') { S.envTab = 'Logs'; S.logSvc = s.id; renderRuns(); return; }
+    if (a === 'fix') { addCtx(`${s.id} failed`, 'warn'); brainC.set(`Fix the ${s.id} service`); return; }
+    if (a === 'stop') { s.state = 'stopped'; toast(`${s.id} stopped${ENV.services.some((x) => x.dependsOn.includes(s.id)) ? ' — its dependents were stopped first' : ''}`); }
+    if (a === 'start') { s.state = 'starting'; setTimeout(() => { s.state = 'running'; ENV.updatedAt = Date.now(); renderRuns(); }, 900); }
+    if (a === 'restart' || a === 'rerun') { const prev = s.state; s.state = 'starting'; setTimeout(() => { s.state = a === 'rerun' ? 'finished' : prev; s.restarts += a === 'restart' ? 1 : 0; ENV.updatedAt = Date.now(); renderRuns(); }, 900); }
+    ENV.updatedAt = Date.now(); renderRuns();
+  }));
+}
+/* topology: layers from serviceGraph().startOrder — topologyLayout(spec) */
+function renderTopology() {
+  const layer = {}; const L = (id) => layer[id] ?? (layer[id] = (() => { const s = ENV.services.find((x) => x.id === id); return s.dependsOn.length ? 1 + Math.max(...s.dependsOn.map(L)) : 0; })());
+  ENV.services.forEach((s) => L(s.id));
+  const layers = []; ENV.services.forEach((s) => (layers[layer[s.id]] ||= []).push(s));
+  const NW = 150, NH = 52, GX = 70, GY = 18, W = layers.length * (NW + GX) + 20, H = Math.max(...layers.map((l) => l.length)) * (NH + GY) + 40;
+  const pos = {}; layers.forEach((l, i) => l.forEach((s, j) => (pos[s.id] = { x: 10 + i * (NW + GX), y: 30 + j * (NH + GY) + ((Math.max(...layers.map((q) => q.length)) - l.length) * (NH + GY)) / 2 })));
+  const edges = ENV.services.flatMap((s) => s.dependsOn.map((d) => { const a = pos[d], b = pos[s.id], wait = waitingOn(s).includes(d); return `<path class="edge ${wait ? 'wait' : ''}" d="M${a.x + NW} ${a.y + NH / 2} C ${a.x + NW + GX / 2} ${a.y + NH / 2}, ${b.x - GX / 2} ${b.y + NH / 2}, ${b.x} ${b.y + NH / 2}" marker-end="url(#arr)"><title>${esc(s.id)} needs ${esc(d)}${wait ? ' (not ready)' : ''}</title></path>`; }));
+  const nodes = ENV.services.map((s) => { const p = pos[s.id], c = s.state === 'failed' ? 'var(--bad)' : s.state === 'queued' ? 'var(--warn)' : ['finished', 'stopped'].includes(s.state) ? 'var(--faint)' : 'var(--ok)';
+    return `<g class="node ${s.state === 'failed' ? 'failed' : ''} ${S.envSel === s.id ? 'sel' : ''}" data-node="${s.id}" tabindex="0" role="button" aria-label="${esc(s.id)}, ${STATE_LABEL[s.state]}${s.port ? ', port ' + s.port : ''}"><rect x="${p.x}" y="${p.y}" width="${NW}" height="${NH}"/><circle cx="${p.x + 14}" cy="${p.y + 18}" r="4.5" fill="${c}"/><text x="${p.x + 26}" y="${p.y + 22}">${esc(s.id)}</text><text class="sub" x="${p.x + 14}" y="${p.y + 40}">${STATE_LABEL[s.state]}${s.port ? ' · :' + s.port : ''}</text></g>`; });
+  const lanes = layers.map((_, i) => `<text class="lane" x="${10 + i * (NW + GX)}" y="16">${i === 0 ? 'Starts first' : 'Then ' + (i + 1)}</text>`);
+  const sel = ENV.services.find((s) => s.id === S.envSel);
+  $('#envBody').innerHTML = `<div class="topo"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Service topology: ${ENV.services.length} services in ${layers.length} start layers"><defs><marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--faint)"/></marker></defs>${lanes.join('')}${edges.join('')}${nodes.join('')}</svg></div>
+    <p class="muted" style="font-size:11.5px;margin:8px 0">Arrows point from what a service needs to the service. Dashed: waiting on something that is not ready. Select a service, or use Tab and Enter.</p>
+    ${sel ? svcCard(sel) : ''}`;
+  $$('#envBody [data-node]').forEach((g) => { const pick = () => { S.envSel = g.dataset.node; renderTopology(); $(`#envBody [data-node="${S.envSel}"]`).focus(); }; g.onclick = pick; g.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } }; });
+  bindSvcActs($('#envBody'));
+}
+function renderLogs() {
+  const q = S.logQ.toLowerCase(), rows = LOGS.filter(([, sv, , msg]) => (S.logSvc === 'all' || sv === S.logSvc) && (!q || msg.toLowerCase().includes(q) || sv.includes(q)));
+  const hl = (t) => (q ? esc(t).replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (x) => `<mark>${x}</mark>`) : esc(t));
+  $('#envBody').innerHTML = `<div class="logtools"><select id="logSvc" aria-label="Service"><option value="all">All services (merged)</option>${ENV.services.map((s) => `<option value="${s.id}" ${S.logSvc === s.id ? 'selected' : ''}>${s.id}</option>`).join('')}</select>
+      <input id="logQ" type="search" placeholder="Search output…" aria-label="Search output" value="${esc(S.logQ)}"><button class="btn" id="logCopy">${ic('copy')}Copy diagnostics</button></div>
+    <div class="logv" role="log" aria-label="Service output">${rows.length ? rows.map(([t, sv, k, msg]) => `<div class="ln ${k === 'rt' ? 'rt' : k === 'bad' ? 'bad' : ''}"><span class="t">${t}</span><span class="sv">${esc(sv)}</span><span class="m">${hl(msg)}</span></div>`).join('') : '<div class="ln"><span></span><span></span><span class="m muted">No output matches.</span></div>'}</div>
+    <p class="muted" style="font-size:11.5px;margin:8px 0">Italic lines come from the runtime (restarts, exits, queueing); the rest is the service's own output. Output is kept across restarts.</p>`;
+  $('#logSvc').onchange = (e) => { S.logSvc = e.target.value; renderLogs(); };
+  $('#logQ').oninput = (e) => { S.logQ = e.target.value; const pos = e.target.selectionStart; renderLogs(); const i = $('#logQ'); i.focus(); i.setSelectionRange(pos, pos); };
+  $('#logCopy').onclick = () => toast('Copied one report: states, last lines, errors, preview errors, build result');
+}
+/* Builds: the failed production build, with ONE way to fix it — into the Brain */
+function renderBuilds() {
   const fail = S.problems > 0;
-  $('#runsV').innerHTML = `<div class="h2"><h3>Runs</h3><span class="muted">builds, deploys and checks for this app</span></div>
+  $('#envBody').innerHTML = `
   ${fail ? `<div class="run failed"><span class="dot bad"></span><b>Production build</b><span class="mono muted">12s</span><span class="s">vite build · 4 min ago · started by Publish</span>
     <div class="err">RangeError: Maximum call stack size exceeded\n    at esbuild/lib/main.js (crypto)</div>
     <div class="acts"><button class="btn primary" id="fixBuild">${ic('spark')}Fix with the Brain</button><button class="btn" id="viewLog">${ic('term')}Full log</button></div></div>` :
@@ -1478,7 +1738,9 @@ function renderRuns() {
   const vl = $('#viewLog'); if (vl) vl.onclick = () => toast('The terminal opens under the stage');
 }
 $('#runAgain').onclick = () => { setStatus('run', 'Building…'); setTimeout(() => { setStatus(S.problems ? 'bad' : 'ok', S.problems ? 'Build failed' : 'Running'); renderRuns(); }, 1200); };
-$('#stProb').onclick = () => { if (S.problems) setView('runs', 'run'); };
+$('#stProb').onclick = () => { if (S.problems) { S.envTab = 'Builds'; setView('runs', 'run'); } };
+// freshness: "Updated Ns ago" from the projection's freshness.updatedAt; past 30s with no event it says so plainly
+setInterval(() => { const f = $('#envFresh'); if (!f) return; const stale = Date.now() - ENV.updatedAt > 30000; f.classList.toggle('stale', stale); f.innerHTML = `${ic(stale ? 'warn' : 'reload', 'sm')}${stale ? 'No update for ' + ago(ENV.updatedAt).replace(' ago', '') + ' · reconnecting' : 'Updated ' + ago(ENV.updatedAt)}`; }, 5000);
 function renderProblems() {
   $('#probText').textContent = S.problems ? `${S.problems} problem` : 'No problems';
   $('#stProb use').setAttribute('href', S.problems ? '#i-err' : '#i-checkc');
@@ -1661,6 +1923,9 @@ if (h.includes('rail')) navPref = false;
 if (h.includes('wide')) navPref = true;
 settleNav();
 if (h.includes('menu')) toggleMe(true);
+// UX program review links: #runs,et=Topology (environment tab) · #p=orchestration,run=r2 (inspector run)
+const et = h.find((x) => x.startsWith('et=')); if (et) S.envTab = et.slice(3);
+const rn = h.find((x) => x.startsWith('run=')); if (rn) S.runSel = rn.slice(4);
 if (h.some((x) => ['work', ...VIEWS.map((v) => v.id)].includes(x))) { openApp(APPS[0].name); const v = h.find((x) => VIEWS.some((y) => y.id === x)); if (v) setView(v); }
 const ph = h.find((x) => x.startsWith('p='));
 if (ph) openPanel(ph.slice(2));

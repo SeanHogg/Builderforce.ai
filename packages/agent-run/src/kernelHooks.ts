@@ -9,7 +9,8 @@
 import { nextRetry } from "./runRetry.js";
 import type { LoopControl, LoopDispatchResult, LoopHooks, ParsedToolCall } from "@builderforce/agent-loop";
 
-import { RUN_CANCELLED_REASON, type ModelUsage, type RunMessage, type RunState } from "./contract.js";
+import { RUN_CANCELLED_REASON, type ModelUsage, type RunMessage, type RunState, type TurnSize } from "./contract.js";
+import { transcriptTokens } from "./policy/compaction/rows.js";
 import type { GuardControl, PolicyContext, PolicyHooks } from "./policy/index.js";
 import { steerSkip, type InterruptWatch } from "./policy/steering/index.js";
 import { steeringTakers } from "./kernelSteering.js";
@@ -70,6 +71,13 @@ export interface KernelRun {
   cache: CacheServedStreak;
   /** The run's hold on its USD cap (`RunPolicy.budgets.usd`); absent when the run has none. */
   budget?: UsdBudget;
+  /** A turn was begun (`turn.started`) and its answer has not come back: the model request is out, so an abort leaves it possibly billed. */
+  turnOpen: boolean;
+}
+
+/** How big the turn about to be asked is: the transcript's input tokens and the reply it may run to (`RunPolicy.budgets.reserveTokens`). */
+export function turnSizeOf(transcript: readonly RunMessage[], reserveTokens: number | undefined): TurnSize {
+  return { inputTokens: transcriptTokens(transcript), ...(reserveTokens !== undefined && reserveTokens > 0 ? { maxOutputTokens: reserveTokens } : {}) };
 }
 
 /** A guard's control as the kernel's control: the options ride along for the ask hook. */
@@ -119,9 +127,11 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
 
   return {
     beforeTurn: async (ctx) => {
+      run.turnOpen = false;
       // The run's USD cap is held first: at the cap the run stops with a contained answer before any other work of the step;
       // at 80% the model is told once to converge, in the volatile tail's own tagged row.
-      const verdict = run.budget?.beforeTurn();
+      // The hold is sized to the turn: its input is the transcript so far, its output the most the reply may run to.
+      const verdict = run.budget?.beforeTurn(turnSizeOf(transcript, policy.budgets.reserveTokens));
       if (verdict?.kind === "contain") {
         append({ role: "assistant", content: verdict.text });
         await emit(ports.events, { kind: "budget.contained", step: ctx.step, spentMc: verdict.spentMc, capMc: verdict.capMc, unpricedCalls: verdict.unpricedCalls, text: verdict.text, blocker: verdict.blocker });
@@ -196,10 +206,12 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       run.facts.interruption = undefined;
 
       await emit(ports.events, { kind: "turn.started", step: ctx.step });
+      run.turnOpen = true;
       return undefined;
     },
 
     afterTurn: async (ctx, turn) => {
+      run.turnOpen = false;
       run.turnContent = turn.content ?? "";
       run.turnNative = nativeOfTurn(turn.meta);
       const meta = turn.meta && typeof turn.meta === "object" ? (turn.meta as { model?: string; usage?: ModelUsage; interrupted?: TurnInterruption; finishReason?: string }) : undefined;

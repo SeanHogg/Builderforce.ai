@@ -18,6 +18,7 @@ import type { Env } from '../../env';
 import { canAccessMeeting, loadMeetingByRoomKey, type MeetingCaller } from './meetingAccess';
 import { resolveSessionAccess } from '../creation/sessionAccess';
 import { projectInTenant } from '../project/projectOwnership';
+import { isMachineSubject } from '../../infrastructure/auth/machineSubject';
 
 export type MediaRoomCaller = MeetingCaller;
 
@@ -27,9 +28,6 @@ export type MediaRoomAuthoriser = (db: Db, env: Env | undefined, caller: MediaRo
 export interface MediaRoomRule { /** Must capture the room id as group 1. */ pattern: RegExp; authorise: MediaRoomAuthoriser; }
 
 const UUID_SOURCE = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-
-/** Machine subjects (`agentHost:<id>`, `embed:<keyId>`) are not people; they never join a call. */
-const MACHINE_SUBJECT = /^(agentHost|embed):/;
 
 /** A meeting that is over (or called off) has no room to signal in. */
 const CLOSED_MEETING = new Set(['cancelled', 'ended']);
@@ -65,7 +63,10 @@ export async function canJoinMediaRoom(
   roomKey: string,
   rules: readonly MediaRoomRule[] = MEDIA_ROOM_RULES,
 ): Promise<boolean> {
-  if (MACHINE_SUBJECT.test(caller.userId ?? '')) return false;
+  // Machine subjects (`agentHost:<id>`) are not people; they never join a call. Every other
+  // subject is a user: a tenant-wide room relies on authMiddleware's membership re-check
+  // upstream to have refused a subject with no tenant_members row before it got here.
+  if (isMachineSubject(caller.userId)) return false;
   for (const rule of rules) {
     const match = rule.pattern.exec(roomKey);
     if (!match?.[1]) continue;

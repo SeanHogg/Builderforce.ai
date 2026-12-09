@@ -36,6 +36,8 @@ vi.mock('../middleware/authMiddleware', async (importOriginal) => {
     c.set('tenantId', 91);
     c.set('userId', 'user-1');
     c.set('segmentId', 'segment-1');
+    // What the real gate sets for an isService membership (its own test: authMiddleware.membership).
+    if (c.req.header('x-service-account') === '1') c.set('serviceAccount', true);
     await next();
   };
 
@@ -132,6 +134,26 @@ describe('POST /qa/events — an authenticated flush is unchanged', () => {
     expect(inserted).toHaveLength(1);
     // The heatmap version bump still fires, or the ranking would serve stale.
     expect(bumpCacheVersion).toHaveBeenCalled();
+  });
+});
+
+describe('regression: POST /qa/events — a service account is not user behaviour (AUTH-G025)', () => {
+  beforeEach(() => {
+    bumpCacheVersion.mockClear();
+  });
+
+  it('acknowledges the QA agent\'s batch without storing it or moving the heat map', async () => {
+    const { db, inserted } = recordingDb();
+    const res = await app(db).request('/api/qa/events', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tenant-token', 'x-service-account': '1' },
+      body: JSON.stringify(BODY),
+    }, ENV);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ inserted: 0 });
+    expect(inserted).toEqual([]);
+    expect(bumpCacheVersion).not.toHaveBeenCalled();
   });
 });
 

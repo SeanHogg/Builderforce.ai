@@ -32,6 +32,7 @@ export function agentWorldLabels(): WorldLabels {
     budgetReachedMonth: t("The monthly budget is spent: no new work starts this month."),
     budgetReachedMonthEstimated: t("The monthly budget is spent (estimated: a model had no known price): no new work starts this month."),
     spentEstimated: t("estimated"),
+    spentEstimatedLine: template("≈ {spent} ({estimated})", "spent", "estimated"),
     fixtureNotice: t("Fixture data: the sources in this launch are test fixtures, not live feeds."),
     stopped: t("Stopped"),
     start: t("Start the workforce"),
@@ -123,6 +124,7 @@ export function agentWorldLabels(): WorldLabels {
       sourceFailed: template("{source} could not be read: {reason}", "source", "reason"),
       knowledge: template("{agent} recorded: {title}", "agent", "title"),
       budgetReached: t("The daily budget was reached"),
+      budgetReachedMonth: t("The monthly budget was reached"),
       recovered: plural("Recovered from a checkpoint; {count} task resumed", "Recovered from a checkpoint; {count} tasks resumed"),
     },
   };

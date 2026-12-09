@@ -326,6 +326,16 @@ describe('summarizeChat', () => {
     );
   });
 
+  it('regression: `/` composer command rows are not conversation — a chat of one real line plus command rows is not summarized', async () => {
+    vi.mocked(timelineTail.readTimelineTail).mockResolvedValueOnce([
+      { role: 'user', content: '/help', metadata: JSON.stringify({ composerCommand: 'input', jobId: 'j1' }) },
+      { role: 'assistant', content: 'Commands: /help', metadata: JSON.stringify({ composerCommand: 'reply', jobId: 'j1' }) },
+      { role: 'user', content: 'hello', metadata: null },
+    ] as never);
+    const result = await summarizeChat({} as never, 5, 1, 'user-1', { OPENROUTER_API_KEY: 'test-key' } as never);
+    expect(result).toEqual({ summary: null, reason: 'Not enough messages to summarize' });
+  });
+
   it('PRD 42 Part D: a client-supplied summary is stored cleaned, with no model call and a usage row', async () => {
     const sets: Record<string, unknown>[] = [];
     const db = {

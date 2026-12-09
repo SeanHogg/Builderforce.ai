@@ -54,7 +54,7 @@ describe("the running total's estimate marker", () => {
 describe("the stop banner names the cap", () => {
   it("regression: a monthly stop is a monthly notice and keeps the day's header figures", () => {
     const afterUpdate = reduceWorld(initialWorld(ORG), body({ type: "budget.updated", spentMc: 5_000, capMc: 200_000 }));
-    const state = reduceWorld(afterUpdate, body({ type: "budget.threshold.reached", spentMc: 3_000_000, capMc: 3_000_000, cap: "month" }));
+    const state = reduceWorld(afterUpdate, body({ type: "budget.threshold.reached", spentMc: 3_000_000, capMc: 3_000_000, cap: "month" }, 2));
     expect(state).toMatchObject({ budgetReached: true, budgetCap: "month", spentMc: 5_000, capMc: 200_000 });
     expect(budgetNotice(state, DEFAULT_WORLD_LABELS)).toBe(DEFAULT_WORLD_LABELS.budgetReachedMonth);
   });
@@ -64,6 +64,24 @@ describe("the stop banner names the cap", () => {
     expect(budgetNotice({ budgetCap: "day", budgetEstimated: true }, DEFAULT_WORLD_LABELS)).toBe(DEFAULT_WORLD_LABELS.budgetReachedEstimated);
     expect(budgetNotice({ budgetCap: "month", budgetEstimated: true }, DEFAULT_WORLD_LABELS)).toBe(DEFAULT_WORLD_LABELS.budgetReachedMonthEstimated);
     expect(DEFAULT_WORLD_LABELS.budgetReachedMonth).not.toBe(DEFAULT_WORLD_LABELS.budgetReached);
+  });
+
+  it("regression: a stop clears when a later update shows THAT cap's bucket back under it, not another bucket, and not a late settlement", () => {
+    const stopped = (cap?: "month") => reduceWorld(initialWorld(ORG), body({ type: "budget.threshold.reached", spentMc: 100, capMc: 100, ...(cap ? { cap } : {}) }, 1));
+    // The month stop survives an update that only shows the day under its cap.
+    expect(reduceWorld(stopped("month"), body({ type: "budget.updated", spentMc: 5, capMc: 100, monthSpentMc: 100, monthCapMc: 100 }, 2))).toMatchObject({ budgetReached: true });
+    // ...and ends with one that shows the month under its cap.
+    expect(reduceWorld(stopped("month"), body({ type: "budget.updated", spentMc: 5, capMc: 100, monthSpentMc: 5, monthCapMc: 100 }, 2))).toMatchObject({ budgetReached: false });
+    // A day stop ends when the day is back under its cap (a new day)...
+    expect(reduceWorld(stopped(), body({ type: "budget.updated", spentMc: 5, capMc: 100 }, 2))).toMatchObject({ budgetReached: false });
+    // ...but not for a settlement that landed after the stop.
+    expect(reduceWorld(stopped(), body({ type: "budget.updated", spentMc: 90, capMc: 100, stopped: true }, 2))).toMatchObject({ budgetReached: true });
+  });
+
+  it("regression: the feed line for a monthly stop says monthly", () => {
+    const { source, parent } = mount();
+    source.emit({ type: "budget.threshold.reached", spentMc: 3_000_000, capMc: 3_000_000, cap: "month" });
+    expect(parent.textContent).toContain(DEFAULT_WORLD_LABELS.feed.budgetReachedMonth);
   });
 
   it("regression: the monthly banner is rendered in the view", () => {

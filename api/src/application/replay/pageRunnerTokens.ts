@@ -10,7 +10,8 @@
 
 import type { ReplayCaptureDevice } from '@builderforce/interaction-contract';
 import type { Env } from '../../env';
-import { signOpaqueJwt, verifyOpaqueJwt } from '../../infrastructure/auth/JwtService';
+import { signOpaqueJwt } from '../../infrastructure/auth/JwtService';
+import { readTypedOpaqueToken } from '../auth/containerRunTokens';
 import { UnauthorizedError } from '../../domain/shared/errors';
 
 const TOKEN_TTL_SECONDS = 60 * 60;
@@ -56,15 +57,9 @@ export function mintRenderToken(env: Env, input: { tenantId: number; siteId: str
 }
 
 async function verify<T extends { typ: string; exp: number }>(env: Env, authorization: string | undefined, typ: T['typ']): Promise<T> {
-  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
-  if (!token) throw new UnauthorizedError('Missing runner token');
-  let claims: T;
-  try {
-    claims = await verifyOpaqueJwt<T>(token, env.JWT_SECRET);
-  } catch {
-    throw new UnauthorizedError('Invalid or expired runner token');
-  }
-  if (claims.typ !== typ) throw new UnauthorizedError('Runner token is not for this job');
+  if (!authorization?.startsWith('Bearer ')) throw new UnauthorizedError('Missing runner token');
+  const claims = await readTypedOpaqueToken<T>(env, authorization, typ);
+  if (!claims) throw new UnauthorizedError('Invalid, expired or wrong-type runner token');
   return claims;
 }
 

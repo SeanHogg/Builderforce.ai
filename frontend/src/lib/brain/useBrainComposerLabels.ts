@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { brainComposerLabelsFrom, type BrainComposerLabels } from '@seanhogg/builderforce-brain-ui';
 import { meterDefinition } from '@builderforce/consumption-contract';
-import { useChatModeCopy, type ChatModeVocabulary } from '@/lib/brain/useChatModeCopy';
+import { useChatModeCopy, type ChatModeVocabulary } from './useChatModeCopy';
 import { useLabelLookup } from '@/i18n/useLabelLookup';
 import { spendCatalogPath } from './useSpendLabels';
 

@@ -34,6 +34,8 @@ export type WorkforceEventBody =
   /** `estimated`: a turn counted toward the stop had no known price, so the stop came from an estimate. `cap`: which cap stopped it (absent ⇒ the day's); for the month, `spentMc`/`capMc` are the month's. */
   | { type: "budget.threshold.reached"; spentMc: number; capMc: number; estimated?: true; cap?: "month" }
   | { type: "runtime.checkpointed"; runs: number; events: number }
+  /** Something the workforce tried and could not do (a run that would not cancel, a checkpoint that would not save): reported, never swallowed. */
+  | { type: "runtime.error"; where: "cancel" | "checkpoint" | "ledger"; reason: string; agentId?: string }
   | { type: "runtime.recovered"; runs: number; redispatched: string[] };
 
 /**

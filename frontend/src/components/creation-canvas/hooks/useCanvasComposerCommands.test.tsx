@@ -9,7 +9,7 @@ vi.mock('@/lib/brain/composerCommands/useSurfaceComposerCommands', () => ({
 import { CANVAS_COMMAND_CHAT_ID } from '../canvasComposerPersistence';
 import { useCanvasComposerCommands } from './useCanvasComposerCommands';
 
-function mount(over: { prompt?: string; setPrompt?: (next: string) => void; appendTimeline?: ReturnType<typeof vi.fn> } = {}) {
+function mount(over: { prompt?: string; setPrompt?: (next: string | ((current: string) => string)) => void; appendTimeline?: ReturnType<typeof vi.fn> } = {}) {
   const appendTimeline = over.appendTimeline ?? vi.fn(() => 'id');
   const setPrompt = over.setPrompt ?? vi.fn();
   const view = renderHook(() => useCanvasComposerCommands({ prompt: over.prompt ?? '', setPrompt, appendTimeline: appendTimeline as never, messages: [] }));
@@ -24,6 +24,15 @@ describe('useCanvasComposerCommands', () => {
     view.result.current.modelSubmitRef.current = modelSubmit;
     (surface.input!.submit as () => void)();
     expect(modelSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: the model submit is handed the draft store\'s CURRENT line, not the composer\'s stale render (the `//` escape sets the box then submits in one tick)', () => {
+    const { view } = mount({ prompt: '//hello' });
+    const modelSubmit = vi.fn();
+    view.result.current.modelSubmitRef.current = modelSubmit;
+    const store = surface.input!.draftStore as { set: (text: string) => void };
+    act(() => { store.set('/hello'); (surface.input!.submit as () => void)(); });
+    expect(modelSubmit).toHaveBeenCalledWith('/hello');
   });
 
   it('regression: command rows are written to the board\'s timeline, through the CURRENT appendTimeline', async () => {

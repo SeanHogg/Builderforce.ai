@@ -1920,6 +1920,8 @@
   "{source} could not be read: {reason}": "{source} could not be read: {reason}",
   "{agent} recorded: {title}": "{agent} recorded: {title}",
   "The daily budget was reached": "The daily budget was reached",
+  "The monthly budget was reached": "The monthly budget was reached",
+  "≈ {spent} ({estimated})": "≈ {spent} ({estimated})",
   "Recovered from a checkpoint; {count} tasks resumed": "Recovered from a checkpoint; {count} tasks resumed",
   "Recovered from a checkpoint; {count} task resumed": "Recovered from a checkpoint; {count} task resumed",
   "{count} knowledge record": "{count} knowledge record",

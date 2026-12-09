@@ -72,7 +72,7 @@ describe('useWorkspaceComposerCommands', () => {
 
   it('asks through the app confirm dialog before overwriting, and an answer of no writes nothing', async () => {
     const { store, files } = makeStore({ 'package.json': '{"name":"mine"}' });
-    const confirm = vi.fn(async () => false);
+    const confirm = vi.fn<(options: unknown) => Promise<boolean>>(async () => false);
     const view = mount({ store, name: 'My app' }, confirm);
     await waitFor(() => expect(view.result.current.executors['starter-kit']).toBeDefined());
     await view.result.current.executors['starter-kit']!({ kit: 'react-node' });

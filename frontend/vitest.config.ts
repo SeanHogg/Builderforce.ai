@@ -108,7 +108,7 @@ export default defineConfig({
     //    here is what lets its files import them at all, as ONE copy.
     dedupe: [
       'react', 'react-dom', 'react/jsx-runtime', 'react-markdown', 'remark-gfm', '@seanhogg/builderforce-brain-embedded',
-      'three', '@react-three/fiber', '@react-three/drei', '@seanhogg/builderforce-memory', '@testing-library/react',
+      'three', '@react-three/fiber', '@react-three/drei', '@react-three/rapier', '@seanhogg/builderforce-memory', '@testing-library/react',
     ],
   },
 });

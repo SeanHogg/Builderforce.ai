@@ -1,3 +1,13 @@
+## ✅ RESOLVED 2026-12-09: `/` commands on the web, `embed-session` removed, container-run auth (AUTH-G023, AUTH-G024, AUTH-G025)
+
+Reviewed by Sonnet (composer commands) and Opus (auth) until clean. Targeted typechecks and vitest suites pass.
+
+- **`/` commands on the web (CHAT-G019, first phase).** The command system moved out of the VS Code webview into brain-embedded `composerCommands/`, brain-ui (`useComposerCommands`, `ComposerCommandReply`, `ComposerCommandRows`) and `@builderforce/composer-commands`. The web Brain, Studio and canvas show the `/` typeahead and run `/starter-kit` in the page. Command rows are marked `composerCommand` in metadata; the API sanitizes them (`composerReplySanitizer`, `composerCommandMark`) and keeps them out of model input, memory and learning (`withoutComposerCommandRows`). CHAT-G019 stays open for the web `/launch`, `/manifest`, `/loc` and `/scan` executors.
+- **`embed-session` removed.** The unused `POST /api/llm/embed-session` route is deleted, and the embed subject branch is gone from gateway access, machine subjects and media-room access. `machineSubject` now recognises only `agentHost:`, owned by `@builderforce/session-introspection`.
+- **AUTH-G023.** The extension install token carries its own `typ`; `verifyClaims` refuses typed tokens unless the caller opts in, and the worker accepts a jti-less token only for `agentHost:` subjects.
+- **AUTH-G024.** The QA runner and stage-sandbox get container-run tokens (`typ`, `xt`, `rid`) checked by `containerRunOrSession` / `containerRunOnly` on their own routes (`/api/stage-sandbox-runs`). The run's state acts as revocation.
+- **AUTH-G025.** The QA self-test signs in as a per-tenant service account (`accountType` `qa_agent`, `seatKind` `service`, VIEWER) with a short-lived session (`issueQaSelfTestSession`), recorded on the exploration by expand-only migration 1402. The session id is never returned by the public exploration or finding projections. `activePersonMember` is the one predicate that keeps service accounts out of people lists (10 sites), and register rejects reserved `.invalid` machine addresses.
+
 ## ✅ RESOLVED 2026-12-09: One local ticket writer, and the ship and verify gates (WC-G005, WC-G006)
 
 Reviewed by Opus over seven rounds. Not compiled or run in this pass.
@@ -126,6 +136,21 @@ The canvas preview rendered AI-written sites unstyled. It had no way to see why.
 - **WC-G017: failures invisible.** The injected preview diagnostics now report element load failures as console errors: once per URL, query stripped, capped. `frontend/src/lib/browserRuntime/previewSignals.ts` subscribes to `runtime.onCspViolation`. Enforced violations go to the Console as errors and to Problems; report-only ones are warnings. `cspLoadDedupe.ts` drops a matching "Failed to load" line so a block is not reported twice. `canvas_read_preview_console` reads the same store.
 - **WC-G018: open in new tab.** A browser stops an idle service worker and its ports go with it. The cold re-attach had 3 s, and the studio tab had just gone into the background. Top-level navigations (`swServe.isTopLevelNavigation`: `navigate` + `document`, never the studio iframe) now wait 15 s and re-ask every 3 s (`swReattach.ts`). A page ignores re-attach requests while its last attach is unacknowledged. On failure the tab gets an HTML page naming the reason, with a Retry link (`swNotRunningPage.ts`).
 - **Review and verification.** An Opus review returned 15 findings, all addressed. Two nits remain: the CSP violation's `at` is still `preview`, and `swRouter.ts` is 405 lines. Webcontainers typecheck passes, with 342 targeted tests locally. The Release CI ran core with 1,495 tests and published 2026.11.54 for both packages with provenance. Frontend: 6 targeted files, 49 tests pass on 2026.11.54. Commits: webcontainers `c29ed53`, `207193e`, `cc31b8b` (tag `v2026.11.54`); Builderforce `7054167ad` (api, frontend, studio, clients/vscode bumped and lockfiles refreshed).
+
+## ✅ RESOLVED 2026-12-09: zero-cost operator items, the code half (COM-G035, COM-G036, COM-G037)
+
+An Opus review (billing and payments) covered the diff, and its findings (one high, three medium and seven low) were fixed. Per the current strategy nothing was compiled or tested locally. Commit `825bc184d`.
+
+- **COM-G035, Stripe webhook events as an operation.** The `stripe-webhook-events` operation (Operations → Billing, `dispatches: true`) adds every event the webhook handles to the endpoint and verifies the saved set (`infrastructure/payment/stripeWebhookEndpoints.ts`, `application/billing/paymentWebhook/ensureStripeWebhookEvents.ts`).
+  - The handled set comes from ONE table, `STRIPE_EVENT_HANDLERS` in `stripeWebhookEvents.ts`, so the endpoint and the handler cannot disagree.
+  - The request sends a sorted event list with an hourly idempotency key.
+  - Still open (console): the Email Sending domain, the Neon plan, and `plan-change-notice` after deploy.
+- **COM-G036, OpenRouter spend.** `openRouterSpend.ts` follows the documented `GET /api/v1/activity` contract (management key, per-day USD `usage`). `billing-reconcile` reconciles completed UTC days only (`reconcilePeriod.ts`; on the 1st it reconciles the previous month). Before this, the window ended at "now", so OpenRouter always read as missing. Still open: the operator sets the key.
+- **COM-G037, prices and retired Google models.**
+  - Google shut down `veo-3.1-fast-generate-preview` on 2026-10-22. Video now goes through `gemini-omni-1.2-flash` on the Interactions API ($0.07/s at 720p, durations 4/6/8 s). The output URI is accepted only from Google hosts, and the files are polled until ACTIVE.
+  - `gemini-3-pro-image-preview` → `gemini-3-pro-image` ($0.134 per image), including the `nano-banana-pro` skill script.
+  - Embedding prices (OpenRouter, Voyage) and the credit examples match the published prices. A regression test fails if a retired Google id comes back.
+  - Still open: calibration against a month of invoices.
 
 ## ✅ RESOLVED 2026-12-08: zero-cost platform, code-health pass and Phase 6 push 1
 

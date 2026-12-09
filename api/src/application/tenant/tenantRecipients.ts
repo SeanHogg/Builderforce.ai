@@ -5,6 +5,7 @@
  * active-membership predicate is written once.
  */
 import { and, eq, inArray } from 'drizzle-orm';
+import { activePersonMember } from './activePersonMember';
 import type { Db } from '../../infrastructure/database/connection';
 import type { TenantRoleName } from '../../domain/shared/types';
 import { tenantMembers, users } from '../../infrastructure/database/schema';
@@ -29,10 +30,6 @@ export async function listTenantRecipients(
     .select({ userId: users.id, email: users.email, displayName: users.displayName })
     .from(tenantMembers)
     .innerJoin(users, eq(tenantMembers.userId, users.id))
-    .where(and(
-      eq(tenantMembers.tenantId, tenantId),
-      eq(tenantMembers.isActive, true),
-      inArray(tenantMembers.role, [...roles]),
-    ));
+    .where(and(activePersonMember(tenantId), inArray(tenantMembers.role, [...roles])));
   return limit === undefined ? query : query.limit(limit);
 }

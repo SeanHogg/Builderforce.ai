@@ -18,6 +18,7 @@ import type { Edge, ReactFlowInstance } from '@xyflow/react';
 import type { useTranslations } from 'next-intl';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 import { timelineToLocal } from '../localTimeline';
+import { journalableTimeline } from './journalableTimeline';
 import type { PresenceRelay } from '@/domains/canvas/application/PresenceRelay';
 import type { CanvasPresenceState } from '@builderforce/creation-canvas-contract';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
@@ -150,17 +151,21 @@ export function useCanvasSessionSync({ activeMemberIdsRef, activePresenceInitial
 
   /**
    * TRANSCRIPT ROWS ARE KEPT AT ONCE. A turn's reply is the one thing a person cannot redo, and it must
-   * not wait on the board's debounce — nor on `canEdit`: a commenter's chat turns are theirs to keep.
+   * not wait on the board's debounce — nor on the board's debounce. The server takes a transcript row from an editor or above only, so a person who cannot
+   * edit keeps their `/` command rows local (see `journalableTimeline`).
    */
   useEffect(() => {
     if (!hydratedRef.current || timeline.length === 0) return;
-    const state: BoardState = { board: { nodes, edges }, timeline: timelineToLocal(timeline), viewport: viewportRef.current };
+    // A viewer's `/` command rows stay local: the server refuses a non-editor's transcript row (a dead letter), see `journalableTimeline`.
+    const kept = journalableTimeline(timeline, canEdit);
+    if (kept.length === 0) return;
+    const state: BoardState = { board: { nodes, edges }, timeline: timelineToLocal(kept), viewport: viewportRef.current };
     void ensureBoardSession(state)
       .then((session) => session.appendMessages(state.timeline))
       .catch((error: unknown) => reportLocalFirstFailure('canvasTimelineAppend', error));
   // The board in `state` is only what `ensureBoardSession` creates a missing board from.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ensureBoardSession, hydratedRef, timeline]);
+  }, [ensureBoardSession, hydratedRef, timeline, canEdit]);
 
   // A kept board off stage (or the last board held behind a full-screen route) is
   // not being looked at: it must not announce presence, nor keep the API awake.

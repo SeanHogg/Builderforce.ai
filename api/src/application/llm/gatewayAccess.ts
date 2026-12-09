@@ -27,7 +27,7 @@ import { TenantRole } from '../../domain/shared/types';
 import { buildDatabase } from '../../infrastructure/database/connection';
 import { loadAgentHostKeyByHash } from '../../infrastructure/auth/agentHostKeyLookup';
 import { resolveKeyCached } from '../../infrastructure/auth/keyResolutionCache';
-import { verifyJwt, signJwt } from '../../infrastructure/auth/JwtService';
+import { verifyJwt } from '../../infrastructure/auth/JwtService';
 import { parseMachineSubject } from '../../infrastructure/auth/machineSubject';
 import { hashSecret } from '../../infrastructure/auth/HashService';
 import { apiKeyPolicyOf } from '../apiWallet/apiKeyPolicy';
@@ -149,9 +149,8 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
     throw new Error('Workspace token is required');
   }
 
-  // Service tokens carry no real user: agentHost instances (`agentHost:*`) and short-lived
-  // embed-session tokens (`embed:*`) minted server-to-server from a bfk_* key.
-  // Neither has a tenant_members row, so both skip the membership check. Decoded through
+  // Service tokens carry no real user: agentHost instances (`agentHost:*`) have no
+  // tenant_members row, so they skip the membership check. Decoded through
   // the ONE machine-subject parser rather than re-spelling the prefixes here.
   const isServiceToken = parseMachineSubject(payload.sub) !== null;
   // Join `users.isSuperadmin` into the membership check so we don't depend on
@@ -163,6 +162,9 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
   // and the superadmin flag and usage-limit exemption are read live, not trusted from the JWT.
   const membership = isServiceToken ? null : await resolveMembership(c, payload.tid, payload.sub);
   if (!isServiceToken && !membership) throw new Error('User is not an active member of this tenant');
+  // Least privilege (AUTH-G025): the platform's service accounts (the QA agent) browse the app,
+  // they never spend on a model.
+  if (membership?.isService === true) throw new Error('Service accounts cannot use the LLM gateway');
 
   return {
     userId: isServiceToken ? null : payload.sub,
@@ -174,27 +176,9 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
     role: payload.role,
     // `users.isSuperadmin` (joined into the membership query above) is the
     // sole source of truth — fresh on every call, instant revocation.
-    // Service tokens (agentHost / embed) are never superadmin.
+    // Service tokens (agentHost) are never superadmin.
     isSuperadmin: membership?.isSuperadmin === true,
     limitsExempt: membership?.limitsExempt === true,
     ...(await resolveTenantPlan(c.env, payload.tid)),
   };
-}
-
-/**
- * Mint the SHORT-LIVED tenant-scoped relay JWT `POST /v1/embed-session` hands back.
- * Its `sub` is `embed:<keyId>`, which {@link requireTenantAccess} recognises as a
- * service token (no tenant_members row required).
- */
-export function mintEmbedSessionToken(
-  env: HonoEnv['Bindings'],
-  tenantApiKeyId: string,
-  tenantId: number,
-  ttlSeconds: number,
-): Promise<string> {
-  return signJwt(
-    { sub: `embed:${tenantApiKeyId}`, tid: tenantId, role: TenantRole.DEVELOPER },
-    env.JWT_SECRET,
-    ttlSeconds,
-  );
 }

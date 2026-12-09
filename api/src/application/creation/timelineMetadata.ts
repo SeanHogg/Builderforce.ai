@@ -10,6 +10,7 @@
  * a canvas transcript message (`creation/sync/importSyncedCanvasTimeline.ts`).
  */
 
+import { sanitizeComposerCommand } from '../composerCommands/composerCommandMark';
 import { CREATION_UUID_RE } from './creationGraphWriter';
 
 export type TimelineRole = 'user' | 'assistant' | 'system';
@@ -68,28 +69,25 @@ function stepEntry(raw: unknown): { step?: Record<string, unknown> } {
   return step ? { step } : {};
 }
 
-/** The `metadata.composerCommand` mark's size cap on the structured reply a reply row carries. */
-const COMMAND_REPLY_JSON_CAP = 8192;
-const COMMAND_JOB_ID_CAP = 64;
-
 /**
- * A `/` composer command's row mark (`composerCommandMetadata` in brain-embedded): the typed line (`input`, a person's
- * message) or the host's answer (`reply`, with its structured reply), joined by the job id. Allow-listed key by key and size
- * capped like a step, so a board keeps its command rows without storing arbitrary client JSON. Kept for the roles that write
- * them — `user` for the line, `assistant` for the reply — and dropped otherwise.
+ * The metadata a CLAIMED guest transcript row keeps when a local session is claimed into an account: who authored it (an
+ * agent or the Brain; a person's row is attributed by the claim itself) and its `/` command mark, allow-listed exactly as a
+ * live timeline write (`sanitizeComposerCommand`) so a claimed command row still reads back as one.
  */
-export function sanitizeComposerCommand(raw: unknown, role: TimelineRole): { composerCommand?: Record<string, unknown> } {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const mark = raw as Record<string, unknown>;
-  const kind = mark.kind;
-  if (!((kind === 'input' && role === 'user') || (kind === 'reply' && role === 'assistant'))) return {};
-  const reply = kind === 'reply' ? boundedJson(mark.reply, COMMAND_REPLY_JSON_CAP) : undefined;
+export function sanitizeClaimedTimelineMetadata(raw: unknown, role: TimelineRole): Record<string, unknown> {
+  const meta = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  const author = meta.authoredBy && typeof meta.authoredBy === 'object' && !Array.isArray(meta.authoredBy)
+    ? meta.authoredBy as Record<string, unknown>
+    : null;
   return {
-    composerCommand: {
-      kind,
-      ...(typeof mark.jobId === 'string' ? { jobId: mark.jobId.slice(0, COMMAND_JOB_ID_CAP) } : {}),
-      ...(reply !== undefined ? { reply } : {}),
-    },
+    ...(author ? {
+      authoredBy: {
+        kind: author.kind === 'agent' ? 'agent' : 'brain',
+        ref: String(author.ref || '').slice(0, 128),
+        name: String(author.name || '').slice(0, 160),
+      },
+    } : {}),
+    ...sanitizeComposerCommand(meta.composerCommand, role),
   };
 }
 

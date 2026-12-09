@@ -27,12 +27,14 @@ export function useCanvasComposerCommands({ prompt, setPrompt, appendTimeline, m
   /** The transcript the conversation draws (`canvasTimelineAsBrainMessages`). */
   messages: readonly BrainMessage[];
 }) {
-  /** What a line that is not a command does: the composer's own submit (its armed verb, its clarifier). */
-  const modelSubmitRef = useRef<() => void>(noop);
+  /** What a line that is not a command does: the composer's own submit (its armed verb, its clarifier), given the line to send. */
+  const modelSubmitRef = useRef<(text?: string) => void>(noop);
   const appendRef = useLatestRef(appendTimeline);
   const draftStore = useStateDraftStore(prompt, setPrompt);
   const persistence = useMemo(() => canvasComposerPersistence((...args) => appendRef.current(...args)), [appendRef]);
-  const submit = useCallback(() => modelSubmitRef.current(), []);
+  // The line is read from the DRAFT STORE (always current, even within one tick), never from the composer's render closure:
+  // the `//` escape writes the unescaped line to the box and submits in the same tick, before the composer has re-rendered.
+  const submit = useCallback(() => modelSubmitRef.current(draftStore.get()), [draftStore]);
   const seed = useCallback((text: string) => { if (!seedCanvasComposer(text)) setPrompt(text); }, [setPrompt]);
   const commands = useSurfaceComposerCommands({
     draftStore, submit, seed, persistence, ensureChatId: ensureCanvasChatId, reloadMessages: noop, messages,
@@ -41,4 +43,4 @@ export function useCanvasComposerCommands({ prompt, setPrompt, appendTimeline, m
 }
 
 export type CanvasComposerCommands = ReturnType<typeof useCanvasComposerCommands>['commands'];
-export type CanvasModelSubmitRef = MutableRefObject<() => void>;
+export type CanvasModelSubmitRef = MutableRefObject<(text?: string) => void>;

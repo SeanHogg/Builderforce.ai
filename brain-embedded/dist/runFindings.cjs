@@ -8385,6 +8385,10 @@ function gitCommandPattern(verbs) {
   return new RegExp(`\\bgit\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+|--\\S+(?:=\\S+)?\\s+)*(?:${verbs})\\b`, "i");
 }
 
+// ../packages/run-guards/src/evidence/declarationOnly.ts
+var LINE_BREAKS = new RegExp(`\r
+?|[${String.fromCharCode(8232, 8233)}]`, "g");
+
 // ../packages/run-guards/src/placeholders.ts
 var PLACEHOLDER_PATTERNS = [
   // --- Comments that say "this is not done" (the Brain's table). ---
@@ -10039,8 +10043,11 @@ function foldOf(before, after) {
   const covered = before.length - tail - (lead < 0 ? 0 : lead);
   return covered > 0 ? { note: after[noteAt].content, covered } : void 0;
 }
+function isRunRow(row2) {
+  return typeof row2.content === "string" && !("tool_calls" in row2) && !("tool_call_id" in row2);
+}
 async function foldRows(rows, options, summarize) {
-  const packed = rows.map(toPackRow);
+  const packed = rows.map((row2) => toPackRow(isRunRow(row2) ? row2 : toRunRow(row2)));
   const result = await compactMessages(packed, options, summarize);
   const fold = result.droppedMessages > 0 ? foldOf(packed, result.messages) : void 0;
   return { result, messages: result.messages.map(toRunRow), ...fold ? { fold } : {} };

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import { kitIssueText, webComposerChoiceLabels, webComposerCommandText, webComposerReasons, type ComposerTranslate } from './webComposerCommandText';
 
@@ -22,12 +23,12 @@ function leaves(node: unknown, prefix = ''): Map<string, string> {
 
 const placeholders = (text: string): string[] => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort();
 
-/** A translator over the English catalog that fills `{name}` placeholders the way next-intl does. */
+/** A translator over the English catalog: the real next-intl formatter, so ICU `{count, plural, …}` is formatted as in the app. */
 const english = leaves(catalog('en'));
+const intl = createTranslator({ locale: 'en', messages: catalog('en') as never, onError: () => {} });
 const t: ComposerTranslate = (key, values = {}) => {
-  const text = english.get(key);
-  if (text === undefined) throw new Error(`missing composerCommands.${key}`);
-  return text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? `{${name}}`));
+  if (!english.has(key)) throw new Error(`missing composerCommands.${key}`);
+  return (intl as unknown as (k: string, v: Record<string, string | number>) => string)(key, values);
 };
 
 describe('composerCommands catalog', () => {

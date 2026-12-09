@@ -75,7 +75,7 @@ export function manifestInitExecutor({ port, text, readFiles, detect, show }: Ma
         text.services(detected.services),
         text.resources(detected.resources),
         ...text.noteLines(detected.notes),
-        next.line,
+        ...(next.line === undefined ? [] : [next.line]),
       ],
       ...(next.actions ? { actions: next.actions } : {}),
     };

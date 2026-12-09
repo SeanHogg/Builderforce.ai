@@ -13895,6 +13895,10 @@
         "title": "Ve tu código como una imagen 3D, con el código al lado",
         "description": "La vista de conocimiento ahora muestra el código y una imagen 3D del sistema lado a lado, en una ubicación compartida. Haz clic en una forma para leer su código, en un método para entrar en él, y previsualiza una reestructuración antes de que nadie cambie una línea."
       },
+      "slash-commands-now-work-on-the-web": {
+        "title": "Escribe / en la web. Empieza una aplicación desde un kit en una línea.",
+        "description": "Los comandos con barra que antes solo existían en la aplicación de escritorio ya funcionan en el compositor web: en el panel del Brain, en Studio y en el lienzo de creación. Escribe /starter-kit react-node y se crea y abre una aplicación nueva en tu tablero, al instante y sin viaje de ida y vuelta al modelo."
+      },
       "run-your-app-on-the-canvas": {
         "title": "Ejecuta la aplicación que tu tablero acaba de construir, sin salir del tablero",
         "description": "Un lienzo que escribe un backend, una página y una nota de configuración no tenía dónde ejecutarlos. La superficie de aplicación ensambla todas las tarjetas de código en una aplicación funcional, con anchos de dispositivo reales, en el mismo tablero donde la construiste."
@@ -18300,6 +18304,7 @@
         "stage-sandbox-reap": { "label": "Limpieza de ejecuciones de sandbox", "description": "Retirar las ejecuciones de stage-sandbox que siguen en running pasado su latido para liberar capacidad." },
         "stakeholder-digest": { "label": "Resumen para partes interesadas", "description": "Generar el resumen de alineación para aprobadores requeridos y partes informadas." },
         "stakeholder-escalations": { "label": "Escalados a partes interesadas", "description": "Enviar recordatorios de escalado a las 24 y 4 horas y registrar los incumplimientos de SLA." },
+        "stripe-webhook-events": { "label": "Eventos del webhook de Stripe", "description": "Habilitar en el endpoint del webhook de Stripe todos los tipos de evento que procesa el manejador (facturas pagadas, reembolsos, resultados de disputas) sin quitar ninguno." },
         "tenant-storage-usage": { "label": "Uso de almacenamiento del espacio", "description": "Medir los datos guardados de cada espacio de trabajo frente a la cuota de su plan y avisar por correo a los propietarios que superan el 80 % y el 100 %." },
         "validator": { "label": "Validador de elementos terminados", "description": "Volver a revisar los elementos terminados de cada inquilino frente al código; las lagunas pasan a ser tareas." },
         "webhook-retry": { "label": "Reintento de webhooks", "description": "Reenviar los webhooks salientes fallidos con espera exponencial acotada." },
@@ -31682,6 +31687,163 @@
       "cancelled": "Cancelada"
     }
   },
+  "environments": {
+    "title": "Entornos",
+    "crumb": "Ejecución",
+    "empty": "No hay ningún entorno en ejecución.",
+    "emptyHint": "Ejecuta una aplicación desde su vista previa y aparecerá aquí. Una ejecución en una pestaña del navegador termina al cerrar la pestaña.",
+    "listLabel": "Entornos en ejecución",
+    "back": "Todos los entornos",
+    "ended": "Este entorno se ha detenido.",
+    "project": "Proyecto {id}",
+    "notManaged": "No se puede controlar desde aquí",
+    "host": {
+      "browser": "Esta pestaña del navegador",
+      "container": "Contenedor en la nube"
+    },
+    "tier": {
+      "production": "Producción",
+      "non-production": "No producción"
+    },
+    "state": {
+      "running": "En ejecución",
+      "ready": "Listo",
+      "finished": "Terminado",
+      "stopped": "Detenido",
+      "failed": "Con error",
+      "queued": "En cola",
+      "starting": "Iniciando",
+      "stopping": "Deteniendo"
+    },
+    "stateCount": "{count} {state, select, running {en ejecución} ready {listos} finished {terminados} stopped {detenidos} failed {con error} queued {en cola} starting {iniciando} stopping {deteniéndose} other {{state}}}",
+    "summary": {
+      "up": "{count} en ejecución",
+      "failed": "{count} con error"
+    },
+    "kpi": {
+      "label": "Totales",
+      "running": "Entornos en ejecución",
+      "up": "Servicios activos",
+      "failed": "Servicios con error"
+    },
+    "listTabs": {
+      "running": "En ejecución",
+      "stopped": "Detenidos"
+    },
+    "noneRunning": "Ningún entorno está en ejecución ahora mismo.",
+    "noneStopped": "Ningún entorno está detenido.",
+    "listHint": "Una ejecución en una pestaña del navegador termina al cerrar la pestaña. Las ejecuciones en la nube siguen activas.",
+    "fresh": {
+      "updated": "Actualizado hace {seconds} s",
+      "stale": "Sin actualizaciones desde hace {seconds} s · reconectando",
+      "staleAnnounce": "El entorno de ejecución no envía actualizaciones desde hace más de {seconds} segundos; reconectando."
+    },
+    "builds": {
+      "unavailable": "Las compilaciones no están disponibles para esta ejecución."
+    },
+    "brain": {
+      "fixPrompt": "El servicio «{service}» de mi entorno en ejecución falló. Encuentra la causa y corrígela.\n\nÚltimo error ({phase}): {message}\n\nSalida reciente:\n{output}",
+      "noOutput": "(sin salida)"
+    },
+    "tabs": {
+      "services": "Servicios",
+      "topology": "Topología",
+      "logs": "Registros",
+      "builds": "Compilaciones"
+    },
+    "group": {
+      "task": "Tareas puntuales",
+      "database": "Bases de datos",
+      "service": "Servicios"
+    },
+    "action": {
+      "restartAll": "Reiniciar todo",
+      "stopAll": "Detener todo",
+      "startAll": "Iniciar todo",
+      "copyDiagnostics": "Copiar diagnóstico",
+      "copied": "Copiado",
+      "copyFailed": "No se pudo copiar",
+      "restart": "Reiniciar",
+      "stop": "Detener",
+      "start": "Iniciar",
+      "rerun": "Ejecutar de nuevo",
+      "logs": "Registros",
+      "open": "Abrir",
+      "fixWithBrain": "Corregir con el Brain"
+    },
+    "restarts": "{count, plural, one {# reinicio} other {# reinicios}}",
+    "port": "Puerto {port}",
+    "needs": "Necesita {services}",
+    "waitsFor": "Espera a que {services} esté listo",
+    "failure": "Error ({phase}): {message}",
+    "willRestart": "Se reiniciará automáticamente.",
+    "topology": {
+      "unavailable": "La topología no está disponible para esta ejecución.",
+      "graphLabel": "Topología de servicios: {services} servicios en {layers} capas de inicio",
+      "first": "Se inicia primero",
+      "layer": "Capa {n}",
+      "listLabel": "Servicios por orden de inicio",
+      "hint": "Las flechas van de lo que un servicio necesita al servicio. Línea discontinua: espera algo que aún no está listo. Selecciona un servicio para abrir sus registros.",
+      "nodeLabel": "{service}, {state}",
+      "nodeLabelPort": "{service}, {state}, puerto {port}",
+      "edge": "{service} necesita {dependency}",
+      "edgeWaiting": "{service} necesita {dependency} (no está listo)"
+    },
+    "logs": {
+      "service": "Servicio",
+      "allServices": "Todos los servicios (combinados)",
+      "source": "Origen",
+      "source_all": "Toda la salida",
+      "source_output": "Salida del servicio",
+      "source_runtime": "Notas del entorno de ejecución",
+      "search": "Buscar en la salida",
+      "searchPlaceholder": "Buscar en la salida…",
+      "label": "Salida del servicio",
+      "empty": "Aún no hay salida.",
+      "noMatch": "Ninguna salida coincide.",
+      "visibleCount": "{count, plural, one {# línea mostrada} other {# líneas mostradas}}",
+      "hint": "Las líneas en cursiva provienen del entorno de ejecución (reinicios, salidas, cola); el resto es la salida del servicio. La salida se conserva entre reinicios."
+    },
+    "report": {
+      "target": "Destino: {target}",
+      "securityTitle": "Decisiones de seguridad ({count})",
+      "securityNone": "(ninguna)",
+      "previewErrorsTitle": "Errores de la vista previa ({count})",
+      "buildFailuresTitle": "Fallos de compilación y comprobaciones ({count})",
+      "buildEvidenceTitle": "Salida de la compilación y puerta de la vista previa",
+      "environmentTitle": "Entorno",
+      "name": "Nombre",
+      "environment": "Entorno",
+      "production": "Producción",
+      "yes": "sí",
+      "no": "no",
+      "unknown": "desconocido",
+      "none": "(ninguno)",
+      "servicesTitle": "Servicios ({count})",
+      "field": {
+        "runtime": "entorno de ejecución",
+        "state": "estado",
+        "port": "puerto",
+        "restarts": "reinicios",
+        "exit": "salida",
+        "url": "url"
+      },
+      "failure": "error ({phase}{exit}{restart}): {message}",
+      "failureExit": ", salida {code}",
+      "failureWillRestart": ", se reiniciará",
+      "issuesTitle": "Problemas y rechazos ({count})",
+      "issueDeclined": "rechazado",
+      "issueSkipped": "omitido {severity}",
+      "issuesMore": "… {count} más sin listar",
+      "errorsTitle": "Errores ({count})",
+      "errorLine": "[{phase}] {serviceId}: {message}",
+      "logsTitle": "Registros ({count} líneas)",
+      "logsTitleCut": "Registros ({shown} de {total} líneas; {omitted} líneas anteriores no incluidas)",
+      "logsTitleDropped": "Registros ({count} líneas, {dropped} líneas anteriores descartadas)",
+      "logRuntimeMark": "[entorno de ejecución]",
+      "noOutput": "(sin salida)"
+    }
+  },
   "livePreview": {
     "stateFailed": "Los cambios de tu app no se están guardando ahora mismo ({detail}). Se reintentará automáticamente.",
     "stateOtherTab": "Este proyecto está abierto en otra pestaña, que guarda su estado. Los cambios hechos aquí no se guardarán.",
@@ -42891,6 +43053,7 @@
     "budgetReachedMonth": "El presupuesto mensual se agotó: este mes no empieza ningún trabajo nuevo.",
     "budgetReachedMonthEstimated": "El presupuesto mensual se agotó (estimado: un modelo no tenía precio conocido): este mes no empieza ningún trabajo nuevo.",
     "spentEstimated": "estimado",
+    "spentEstimatedLine": "≈ {spent} ({estimated})",
     "fixtureNotice": "Datos de prueba: las fuentes de este lanzamiento son datos de prueba, no fuentes en vivo.",
     "stopped": "Detenido",
     "start": "Iniciar el equipo",
@@ -42990,6 +43153,7 @@
       "sourceFailed": "No se pudo leer {source}: {reason}",
       "knowledge": "{agent} registró: {title}",
       "budgetReached": "Se alcanzó el presupuesto diario",
+      "budgetReachedMonth": "Se alcanzó el presupuesto mensual",
       "recovered": { "one": "Recuperado desde un punto de control; {count} tarea reanudada", "other": "Recuperado desde un punto de control; {count} tareas reanudadas" }
     }
   },

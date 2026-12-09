@@ -1,7 +1,7 @@
 // No 'use client' directive: rendered only by `CreationCanvas`, which already declares
 // the boundary — the same reason `CanvasCommandBar` and `CanvasSessionActions` each
 // state at the top of themselves.
-import { useEffect, useMemo, type CSSProperties, type MutableRefObject } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChatInput, type ChatInputProps } from '@/components/ChatInput';
 import { PreviewPickChips } from '@/components/builder/PreviewPickChip';
@@ -13,6 +13,7 @@ import type { CanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
 import { canvasSurfaceDefinition, type CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import type { CreationTemplate } from '@/lib/templates/creationTemplates';
 import { REPLAY_MASK } from '@/lib/replaySensitive';
+import type { CanvasModelSubmitRef } from './hooks/useCanvasComposerCommands';
 import { CanvasActionsTrigger } from './CanvasActionsTrigger';
 import { CanvasComposerClarifier, CanvasComposerIntent, useComposerClarifier, useComposerIntent } from './CanvasComposerIntent';
 import { CanvasRunActivity } from './CanvasRunActivity';
@@ -111,7 +112,7 @@ export interface CanvasComposerProps {
    * The board's `/` commands (`useCanvasComposerCommands`). Enter and Send go through them: a typed command runs in-page and is
    * recorded in the transcript; any other line falls through to this composer's own submit, published as `modelSubmitRef`.
    */
-  composerCommands: { surface: SurfaceComposerCommands; modelSubmitRef: MutableRefObject<() => void> };
+  composerCommands: { surface: SurfaceComposerCommands; modelSubmitRef: CanvasModelSubmitRef };
   input: CanvasComposerInputProps;
 }
 
@@ -146,16 +147,19 @@ export function CanvasComposer({
     compose,
     defineAppAgent: appAgents?.onDefine ?? compose,
   };
-  /** The ONE submit branch: Enter and Send cannot disagree about what a line meant. */
-  const submit = () => {
-    const text = input.value.trim();
+  /**
+   * The ONE submit branch: Enter and Send cannot disagree about what a line meant. `line` is the text to send when the caller
+   * knows it better than this render's `input.value` (the `//` escape sets the box and submits in the same tick, so this
+   * closure still holds the old text); absent, the box's current text.
+   */
+  const submit = (line?: string) => {
+    const text = (line ?? input.value).trim();
     if (!text) return;
     (choice ? outcomes[choice.outcome] : compose)(text);
   };
   // What a line that is not a `/` command does: the one branch above, read at call time so it is never a render behind.
   const { surface: commands, modelSubmitRef } = composerCommands;
   useEffect(() => { modelSubmitRef.current = submit; });
-  const onQueue = useMemo(() => commands.queueOr(() => modelSubmitRef.current()), [commands, modelSubmitRef]);
   const toggleDock = () => {
     // Docking puts the prompt in the Brain panel, so it OPENS that panel: a control whose
     // effect is invisible until you find the launcher reads as one that did nothing.
@@ -226,9 +230,6 @@ export function CanvasComposer({
             {...input}
             className={styles.composer}
             onSubmit={commands.submit}
-            // A command typed while Brain works runs at once; any other line queues exactly as Send does (`sendSteers` unchanged).
-            onQueue={onQueue}
-            sendSteers={false}
             // The `/` typeahead and the menu's Actions tab: the same commands the editor offers.
             commands={commands.commands}
             // The active verb names the box AND its button — two strings from one registry row.

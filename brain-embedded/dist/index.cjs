@@ -65,6 +65,7 @@ __export(src_exports, {
   CONSOLIDATION_MARKER_PREFIX: () => import_working25.CONSOLIDATION_MARKER_PREFIX,
   CONSOLIDATION_META: () => import_working25.CONSOLIDATION_META,
   CommandRuns: () => CommandRuns,
+  ComposerCommandGoneError: () => ComposerCommandGoneError,
   ComposerCommandsProvider: () => ComposerCommandsProvider,
   DEFAULT_AGENT_MODEL_SENTINEL: () => DEFAULT_AGENT_MODEL_SENTINEL,
   DEFAULT_CHAT_ACTIVITY_LABELS: () => DEFAULT_CHAT_ACTIVITY_LABELS,
@@ -372,6 +373,7 @@ __export(src_exports, {
   isCoderReask: () => isCoderReask,
   isCommandLine: () => isCommandLine,
   isComposerCommandMessage: () => isComposerCommandMessage,
+  isComposerReply: () => isComposerReply,
   isConnectFailure: () => isConnectFailure,
   isConnectedAccountUnused: () => isConnectedAccountUnused,
   isConsolidationMarker: () => import_working25.isConsolidationMarker,
@@ -529,6 +531,7 @@ __export(src_exports, {
   recordPublishRefusal: () => recordPublishRefusal,
   recordSilentFailover: () => recordSilentFailover,
   repeatedFailureAdvisory: () => repeatedFailureAdvisory,
+  replyFromContent: () => replyFromContent,
   replyRowOf: () => replyRowOf,
   replyText: () => replyText,
   replyToComposerLine: () => replyToComposerLine,
@@ -593,6 +596,7 @@ __export(src_exports, {
   stopRun: () => stopRun,
   stoppedBeforeStartRow: () => stoppedBeforeStartRow,
   stoppedTurnMetadata: () => stoppedTurnMetadata,
+  storedComposerReply: () => storedComposerReply,
   streamChatCompletion: () => streamChatCompletion,
   streamSummaryCompletion: () => streamSummaryCompletion,
   stripAskUser: () => stripAskUser,
@@ -4346,6 +4350,83 @@ function slotKeyedRows(rows, find) {
 function numericChatId(key) {
   return typeof key === "number" ? key : void 0;
 }
+
+// ../packages/creation-canvas-contract/src/roomDesign.ts
+var CANVAS_ROOM_DESIGN_SCHEMA_VERSION = 1;
+var ROOM_FURNITURE_SPECS = {
+  tableRound: { footprint: [2.7, 0.74, 2.7], seats: [], rests: true, round: true, solid: true },
+  tableLong: { footprint: [5.2, 0.74, 1.5], seats: [], rests: true, solid: true },
+  desk: { footprint: [1.6, 0.74, 0.8], seats: [], rests: true, solid: true },
+  counter: { footprint: [2.6, 0.9, 0.7], seats: [], rests: true, solid: true },
+  // A seat's spot is just BEHIND the piece (+Z, the sitter's back): the room's
+  // bodies are standing figures, and one drawn inside a chair reads as a collision.
+  chair: { footprint: [0.55, 0.9, 0.55], seats: [[0, 0.45]], rests: false, solid: false },
+  stool: { footprint: [0.4, 0.7, 0.4], seats: [[0, 0.35]], rests: false, solid: false },
+  sofa: { footprint: [1.9, 0.8, 0.9], seats: [[-0.5, 0.75], [0.5, 0.75]], rests: false, solid: true },
+  partition: { footprint: [1.7, 1.4, 0.06], seats: [], rests: false, solid: true },
+  whiteboard: { footprint: [1.8, 1.2, 0.06], seats: [], rests: false, solid: true, wallMounted: true, color: "#f4f6f8", takesImage: true },
+  screen: { footprint: [2.4, 1.4, 0.08], seats: [], rests: false, solid: true, wallMounted: true, color: "#0f172a", takesImage: true },
+  poster: { footprint: [1, 1.4, 0.04], seats: [], rests: false, solid: false, wallMounted: true, takesImage: true },
+  shelf: { footprint: [1.2, 1.8, 0.35], seats: [], rests: false, solid: true },
+  fridge: { footprint: [0.8, 1.8, 0.75], seats: [], rests: false, solid: true, color: "#d9dee5" },
+  plant: { footprint: [0.5, 1.3, 0.5], seats: [], rests: false, round: true, solid: true, color: "#3f8f4f" },
+  lamp: { footprint: [0.35, 1.6, 0.35], seats: [], rests: false, round: true, solid: false, color: "#f5e6b8" },
+  rug: { footprint: [3, 0.02, 2], seats: [], rests: false, solid: false, color: "#7c6f9c" },
+  model: { footprint: [1, 1, 1], seats: [], rests: false, solid: true, takesModel: true }
+};
+var STANDUP_ROOM = {
+  floorWidth: 14,
+  floorDepth: 10.4,
+  wallHeight: 4.2,
+  tableRadius: 1.35,
+  tableHeight: 0.74
+};
+function piece(id, kind, x, z, yaw = 0, extra = {}) {
+  return { id, kind, position: extra.position ?? [x, 0, z], yaw, scale: extra.scale ?? [1, 1, 1], ...extra.color ? { color: extra.color } : {} };
+}
+function standupRoom() {
+  const diameter = STANDUP_ROOM.tableRadius * 2;
+  const [w, h, d] = ROOM_FURNITURE_SPECS.tableRound.footprint;
+  return {
+    schemaVersion: CANVAS_ROOM_DESIGN_SCHEMA_VERSION,
+    layout: "standup",
+    floor: { width: STANDUP_ROOM.floorWidth, depth: STANDUP_ROOM.floorDepth },
+    wall: { height: STANDUP_ROOM.wallHeight },
+    furniture: [
+      piece("tableRound-1", "tableRound", 0, 0, 0, { scale: [diameter / w, STANDUP_ROOM.tableHeight / h, diameter / d] })
+    ]
+  };
+}
+function defaultCanvasRoomDesign() {
+  return standupRoom();
+}
+function roomDesignGeometry(design) {
+  const rests = design.furniture.flatMap((item2) => {
+    const spec2 = ROOM_FURNITURE_SPECS[item2.kind];
+    if (!spec2.rests) return [];
+    return [{
+      x: item2.position[0],
+      z: item2.position[2],
+      halfX: spec2.footprint[0] * item2.scale[0] / 2,
+      halfZ: spec2.footprint[2] * item2.scale[2] / 2,
+      yaw: item2.yaw,
+      height: item2.position[1] + spec2.footprint[1] * item2.scale[1],
+      round: !!spec2.round
+    }];
+  });
+  return {
+    halfWidth: design.floor.width / 2,
+    halfDepth: design.floor.depth / 2,
+    wallZ: -design.floor.depth / 2,
+    wallHeight: design.wall.height,
+    rests
+  };
+}
+
+// ../packages/creation-canvas-contract/src/roomGeometryDefault.ts
+var DEFAULT_ROOM_GEOMETRY = Object.freeze({
+  ...roomDesignGeometry(defaultCanvasRoomDesign())
+});
 
 // ../packages/creation-canvas-contract/src/canvasTools.ts
 var CANVAS_SHELL_TOOLS = {
@@ -22278,7 +22359,7 @@ function isExemptFromTestRule(path, policy) {
   return (policy.newSourceTestExempt ?? []).some((source) => new RegExp(source, "i").test(normalized));
 }
 function needsTest(file, policy) {
-  return !!policy.newSourceNeedsTest && file.isNew && isSourceFile(file.absPath) && !isTestPath2(file.absPath) && !isExemptFromTestRule(file.absPath, policy);
+  return !!policy.newSourceNeedsTest && file.isNew && !file.declarationOnly && isSourceFile(file.absPath) && !isTestPath2(file.absPath) && !isExemptFromTestRule(file.absPath, policy);
 }
 function covers(test, file, policy) {
   const coverage = policy.newSourceTestCoverage ?? ["stem"];
@@ -22349,7 +22430,7 @@ function outgoingGate(files2, ledger, policy) {
       const hasTest = files2.some((t) => t !== file && !t.deleted && isTestPath2(t.absPath) && covers(t, file, policy));
       if (!hasTest) {
         return refuse(
-          `git_push refused: ${file.absPath} is new and has no test in this push. Add ${stem2}.test.ts covering it, commit, and push again \u2014 the host runs the checks.`
+          `git_push refused: ${file.absPath} is new and has no test in this push. Add ${stem2}.test.ts covering it, commit, and push again \u2014 the host runs the checks.` + (file.classifyNote ? ` (${file.classifyNote})` : "")
         );
       }
     }
@@ -22441,6 +22522,10 @@ function shellPublishHint(command) {
   if (!gitCommandPattern("commit|push").test(command)) return null;
   return "That shell command publishes. Use the git_commit / git_push tools instead: git_push runs the evidence gates and the independent review before the push leaves the machine.";
 }
+
+// ../packages/run-guards/src/evidence/declarationOnly.ts
+var LINE_BREAKS = new RegExp(`\r
+?|[${String.fromCharCode(8232, 8233)}]`, "g");
 
 // ../packages/run-guards/src/placeholders.ts
 var LINE_CAP = 160;
@@ -23427,6 +23512,9 @@ function createModelHook(options = {}) {
 }
 
 // ../packages/agent-run/src/policy/compaction/rows.ts
+function transcriptTokens2(rows) {
+  return (0, import_handoff8.tokensOf)(rows.map(toPackRow), import_handoff8.defaultEstimateTokens);
+}
 function toPackRow(m) {
   const row2 = { role: m.role, content: m.content };
   if (m.task) row2.task = true;
@@ -23485,8 +23573,11 @@ function foldOf(before, after) {
   const covered = before.length - tail - (lead < 0 ? 0 : lead);
   return covered > 0 ? { note: after[noteAt].content, covered } : void 0;
 }
+function isRunRow(row2) {
+  return typeof row2.content === "string" && !("tool_calls" in row2) && !("tool_call_id" in row2);
+}
 async function foldRows(rows, options, summarize) {
-  const packed = rows.map(toPackRow);
+  const packed = rows.map((row2) => toPackRow(isRunRow(row2) ? row2 : toRunRow(row2)));
   const result = await compactMessages(packed, options, summarize);
   const fold = result.droppedMessages > 0 ? foldOf(packed, result.messages) : void 0;
   return { result, messages: result.messages.map(toRunRow), ...fold ? { fold } : {} };
@@ -33434,6 +33525,9 @@ function isMutationCall(name, args) {
   return !isReadOnlyShellCall(name, args);
 }
 var ASK_TOOLS = /* @__PURE__ */ new Set(["ask_human", "ask_user"]);
+function turnSizeOf(transcript, reserveTokens) {
+  return { inputTokens: transcriptTokens2(transcript), ...reserveTokens !== void 0 && reserveTokens > 0 ? { maxOutputTokens: reserveTokens } : {} };
+}
 function asLoopControl(control) {
   return control;
 }
@@ -33463,7 +33557,7 @@ function kernelHooks(run) {
   const { takeSteers, takeJoined, lateSteerNote, takeFollowUps, flushFinishDirections } = steeringTakers(run, contextAt);
   return {
     beforeTurn: async (ctx) => {
-      const verdict = run.budget?.beforeTurn();
+      const verdict = run.budget?.beforeTurn(turnSizeOf(transcript, policy.budgets.reserveTokens));
       if (verdict?.kind === "contain") {
         append({ role: "assistant", content: verdict.text });
         await emit(ports.events, { kind: "budget.contained", step: ctx.step, spentMc: verdict.spentMc, capMc: verdict.capMc, unpricedCalls: verdict.unpricedCalls, text: verdict.text, blocker: verdict.blocker });
@@ -33773,7 +33867,7 @@ function usdBudget(usdCap, meter) {
   let warned = false;
   let unpricedSaid = false;
   return {
-    beforeTurn() {
+    beforeTurn(turn) {
       const inherited = meter.capMc?.();
       const capMc = inherited !== void 0 ? Math.min(own2, inherited) : own2;
       const caps = { maxSpendMillicents: capMc };
@@ -33782,7 +33876,7 @@ function usdBudget(usdCap, meter) {
       const usage = { spendMillicents: spentMc };
       const budget2 = evaluateRunBudget(usage, caps);
       if (!budget2.ok) return { kind: "contain", text: budgetContainedReply(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: budget2.blocker };
-      const held = meter.reserve?.();
+      const held = meter.reserve?.(turn);
       if (held && !held.ok) {
         return { kind: "contain", text: sharedBudgetContainedReply(spentMc, held.remainingMc, held.neededMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: runBudgetBlocker("spend", spentMc + held.neededMc, capMc) };
       }
@@ -33801,6 +33895,10 @@ function usdBudget(usdCap, meter) {
     },
     release() {
       meter.release?.();
+    },
+    forfeit() {
+      if (meter.forfeit) meter.forfeit();
+      else meter.release?.();
     }
   };
 }
@@ -33934,10 +34032,13 @@ async function runAgent(input) {
     kernelDone(loopResult.cancelled || signal?.aborted ? "cancelled" : loopResult.finished && !loopResult.ok ? "failed" : "completed", { steps: loopResult.step - state.step, toolCalls: tally.toolCalls, toolErrors: tally.toolErrors, tokens: tally.tokens });
   } catch (err) {
     kernelDone(signal?.aborted ? "cancelled" : "failed");
-    budget2?.release();
+    if (signal?.aborted) budget2?.forfeit();
+    else budget2?.release();
     const reason = err instanceof Error ? err.message : String(err);
     return settle(input, hooks, state, transcript, "failed", { reason, ...signal?.aborted || !isResumable(input, err) ? {} : { cause: err } });
   }
+  if (signal?.aborted) budget2?.forfeit();
+  else budget2?.release();
   state.step = loopResult.step;
   state.messages = transcript;
   state.reads = { ...state.reads, servedStreak: run.cache.state() };
@@ -33951,11 +34052,20 @@ async function runAgent(input) {
     return settle(input, hooks, state, transcript, "paused", { question: loopResult.awaitingInput.question, approvalId });
   }
   if (loopResult.exhausted || loopResult.finished && loopResult.ok && !loopResult.output.trim()) {
-    let output;
-    try {
-      output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, loopResult.exhausted && loopResult.exhaustedBy === "failures" ? { failureStreak: loopResult.failureStreak } : {});
-    } catch (err) {
-      return settle(input, hooks, state, transcript, "failed", { reason: err instanceof Error ? err.message : String(err), ...isResumable(input, err) ? { cause: err } : {} });
+    let output = null;
+    const refused = budget2?.beforeTurn(turnSizeOf(transcript, void 0));
+    if (refused?.kind === "contain") {
+      await emit(ports.events, { kind: "budget.contained", step: state.step, spentMc: refused.spentMc, capMc: refused.capMc, unpricedCalls: refused.unpricedCalls, text: refused.text, blocker: refused.blocker });
+      if (!loopResult.exhausted) return settle(input, hooks, state, transcript, "finished", { output: refused.text });
+    } else {
+      try {
+        output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, loopResult.exhausted && loopResult.exhaustedBy === "failures" ? { failureStreak: loopResult.failureStreak } : {});
+      } catch (err) {
+        if (signal?.aborted) budget2?.forfeit();
+        else budget2?.release();
+        return settle(input, hooks, state, transcript, "failed", { reason: err instanceof Error ? err.message : String(err), ...isResumable(input, err) ? { cause: err } : {} });
+      }
+      budget2?.release();
     }
     if (output) return settle(input, hooks, state, transcript, "finished", { output });
   }
@@ -39356,6 +39466,44 @@ function createComposerCommandRegistry(entries, labels) {
   };
 }
 
+// src/composerCommands/reply.ts
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isStringArray = (value) => Array.isArray(value) && value.every((item2) => typeof item2 === "string");
+function isHelpChoice(value) {
+  return isRecord(value) && typeof value.value === "string" && (value.label === void 0 || typeof value.label === "string");
+}
+function isHelpParam(value) {
+  return isRecord(value) && typeof value.name === "string" && (value.openHint === void 0 || typeof value.openHint === "string") && (value.open === void 0 || typeof value.open === "boolean") && (value.choices === void 0 || Array.isArray(value.choices) && value.choices.every(isHelpChoice));
+}
+function isHelpEntry(value) {
+  if (!isRecord(value)) return false;
+  const availability = value.availability;
+  const availabilityOk = isRecord(availability) && (availability.ok === true || availability.ok === false && typeof availability.reason === "string");
+  return typeof value.id === "string" && typeof value.syntax === "string" && typeof value.description === "string" && typeof value.example === "string" && typeof value.insertText === "string" && typeof value.runnable === "boolean" && Array.isArray(value.args) && value.args.every(isHelpParam) && Array.isArray(value.flags) && value.flags.every(isHelpParam) && availabilityOk;
+}
+function isComposerReply(value) {
+  if (!isRecord(value)) return false;
+  if (value.kind === "help") {
+    const help = value.help;
+    return isRecord(help) && Array.isArray(help.entries) && help.entries.every(isHelpEntry) && (help.unknown === void 0 || typeof help.unknown === "string") && (value.lines === void 0 || isStringArray(value.lines));
+  }
+  if (value.kind !== "text") return false;
+  if (value.tone !== "info" && value.tone !== "error" || !isStringArray(value.lines)) return false;
+  if (value.link !== void 0 && typeof value.link !== "string") return false;
+  if (value.actions === void 0) return true;
+  return Array.isArray(value.actions) && value.actions.every((action) => isRecord(action) && typeof action.label === "string" && typeof action.command === "string");
+}
+function storedComposerReply(stored, liveHelp) {
+  if (isRecord(stored) && stored.kind === "help" && stored.help === void 0 && liveHelp) {
+    const lines = isStringArray(stored.lines) ? stored.lines : void 0;
+    return { kind: "help", help: liveHelp, ...lines ? { lines } : {} };
+  }
+  return isComposerReply(stored) ? stored : null;
+}
+function replyFromContent(content) {
+  return { kind: "text", tone: "info", lines: content.split("\n").filter((line) => line.trim().length > 0) };
+}
+
 // src/composerCommands/dispatch.ts
 var messageOf = (error) => error instanceof Error ? error.message : String(error);
 function actionExecutor(actions) {
@@ -39366,6 +39514,14 @@ function actionExecutor(actions) {
     return run(args);
   };
 }
+var ComposerCommandGoneError = class extends Error {
+  constructor(id) {
+    super(`the "${id}" command is no longer available here`);
+    this.id = id;
+    this.name = "ComposerCommandGoneError";
+  }
+  id;
+};
 var errorReply = (lines) => ({ kind: "text", tone: "error", lines });
 function classifyComposerLine(text2, registry2) {
   const input = parseComposerInput(text2, registry2);
@@ -39397,6 +39553,7 @@ async function replyToComposerLine(input, deps) {
       try {
         return await run(input.args);
       } catch (error) {
+        if (error instanceof ComposerCommandGoneError) return { kind: "help", help: registry2.helpForUnknown(input.id) };
         const mapped = deps.mapError?.(error, input.id);
         if (mapped) return mapped;
         return errorReply([copy.failed(input.id, messageOf(error))]);
@@ -39662,7 +39819,7 @@ function composerCommandActions(deps) {
 // src/composerCommands/contributions.tsx
 var import_react2 = require("react");
 var import_jsx_runtime2 = require("react/jsx-runtime");
-var EMPTY = { executors: {}, environments: [] };
+var EMPTY = { executors: {}, environments: [], unavailable: {} };
 var ContributionsContext = (0, import_react2.createContext)(EMPTY);
 var RegistrarContext = (0, import_react2.createContext)(null);
 function ComposerCommandsProvider({ children }) {
@@ -39681,11 +39838,13 @@ function ComposerCommandsProvider({ children }) {
   const value = (0, import_react2.useMemo)(() => {
     const executors = {};
     const environments = /* @__PURE__ */ new Map();
+    const unavailable2 = {};
     for (const { contribution: contribution2 } of entries.current) {
       Object.assign(executors, contribution2.executors);
+      Object.assign(unavailable2, contribution2.unavailable);
       for (const choice of contribution2.environments ?? []) environments.set(choice.value, choice);
     }
-    return { executors, environments: [...environments.values()] };
+    return { executors, environments: [...environments.values()], unavailable: unavailable2 };
   }, [version2]);
   return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(RegistrarContext.Provider, { value: register, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ContributionsContext.Provider, { value, children }) });
 }
@@ -39694,7 +39853,8 @@ function useComposerCommandContributions() {
 }
 var signatureOf2 = (contribution2) => JSON.stringify([
   Object.keys(contribution2.executors).sort(),
-  (contribution2.environments ?? []).map((choice) => [choice.value, choice.label ?? null])
+  (contribution2.environments ?? []).map((choice) => [choice.value, choice.label ?? null]),
+  Object.entries(contribution2.unavailable ?? {}).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
 ]);
 function useRegisterComposerCommands(contribution2) {
   const register = (0, import_react2.useContext)(RegistrarContext);
@@ -39711,11 +39871,15 @@ function useRegisterComposerCommands(contribution2) {
     for (const id of Object.keys(first.executors)) {
       executors[id] = (args) => {
         const run = latest.current?.executors[id];
-        if (!run) return Promise.reject(new Error(`the "${id}" command is no longer available here`));
+        if (!run) return Promise.reject(new ComposerCommandGoneError(id));
         return run(args);
       };
     }
-    return register({ executors, ...first.environments ? { environments: first.environments } : {} });
+    return register({
+      executors,
+      ...first.environments ? { environments: first.environments } : {},
+      ...first.unavailable ? { unavailable: first.unavailable } : {}
+    });
   }, [register, signature]);
 }
 
@@ -48409,8 +48573,24 @@ async function runOutgoingGate(run, repo, tool = "git_push", args) {
   if (out.unavailable) {
     return { verdict: { ok: false, reason: `${tool} refused: not verified \u2014 ${out.unavailable}. Commit the change on a branch with an upstream (or name the pull request base) and retry.` }, diffHash, gated: true };
   }
-  if (files2.length === 0 || diff !== void 0 && !diff.trim()) {
-    return { verdict: { ok: true, unavailable: [] }, diffHash, gated: true };
+  if (out.diffFailed) {
+    return { verdict: { ok: false, reason: `${tool} refused: not verified \u2014 the diff could not be computed (${out.diffFailed}) for ${files2.length} outgoing file${files2.length === 1 ? "" : "s"}. Retry once git is healthy.` }, diffHash, gated: true };
+  }
+  if (files2.length > 0 && diff !== void 0 && !diff.trim()) {
+    return {
+      verdict: { ok: true, unavailable: [] },
+      diffHash,
+      gated: true,
+      upToDate: `${tool}: nothing to check \u2014 the ${files2.length} outgoing file${files2.length === 1 ? "" : "s"} cancel out (the net diff is empty), so no checks ran. Do not retry.`
+    };
+  }
+  if (files2.length === 0) {
+    return {
+      verdict: { ok: true, unavailable: [] },
+      diffHash,
+      gated: true,
+      upToDate: `${tool}: nothing to check or push \u2014 no outgoing commits against the comparison ref, so no checks ran. Do not retry.`
+    };
   }
   await verifyPaths(run, files2);
   const verdict = outgoingGate(files2, run.evidence, policyOf(run));
@@ -54231,6 +54411,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   CONSOLIDATION_MARKER_PREFIX,
   CONSOLIDATION_META,
   CommandRuns,
+  ComposerCommandGoneError,
   ComposerCommandsProvider,
   DEFAULT_AGENT_MODEL_SENTINEL,
   DEFAULT_CHAT_ACTIVITY_LABELS,
@@ -54538,6 +54719,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   isCoderReask,
   isCommandLine,
   isComposerCommandMessage,
+  isComposerReply,
   isConnectFailure,
   isConnectedAccountUnused,
   isConsolidationMarker,
@@ -54695,6 +54877,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   recordPublishRefusal,
   recordSilentFailover,
   repeatedFailureAdvisory,
+  replyFromContent,
   replyRowOf,
   replyText,
   replyToComposerLine,
@@ -54759,6 +54942,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   stopRun,
   stoppedBeforeStartRow,
   stoppedTurnMetadata,
+  storedComposerReply,
   streamChatCompletion,
   streamSummaryCompletion,
   stripAskUser,

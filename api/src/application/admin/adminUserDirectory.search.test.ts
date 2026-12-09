@@ -42,3 +42,12 @@ it('carries the stored usage-limit override and the effective verdict (an enforc
   expect(byId.get(id)).toMatchObject({ isSuperadmin: true, usageLimitsExempt: false, limitsExempt: false });
   expect(byId.get('00000000-0000-4000-8000-000000000000')).toMatchObject({ usageLimitsExempt: null, limitsExempt: false });
 });
+
+it('regression: the QA agent service account is absent from the directory (and its total)', async () => {
+  await pg.query(`INSERT INTO users (id, email, username, display_name, is_superadmin, usage_limits_exempt, account_type) VALUES
+    ('11111111-1111-4111-8111-111111111111', 'qa-agent-t1@qa-agent.invalid', 'qaagent', 'QA agent', false, NULL, 'qa_agent')`);
+  const result = await listAdminUsers(db, adminDirectoryPageFrom({}));
+  expect(result.rows.map((row) => row.email)).not.toContain('qa-agent-t1@qa-agent.invalid');
+  expect(result.total).toBe(2);
+  expect((await listAdminUsers(db, adminDirectoryPageFrom({ q: 'qa-agent-t1' }))).total).toBe(0);
+});

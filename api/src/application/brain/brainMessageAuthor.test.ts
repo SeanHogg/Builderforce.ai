@@ -47,8 +47,11 @@ describe('messageAuthorFor', () => {
   it('returns the user id for a human turn', () => {
     expect(messageAuthorFor('user', 'u-1')).toBe('u-1');
   });
-  it.each(['agentHost:5', 'agentHost:mcp', 'embed:key-9'])('is null for the machine subject %s', (sub) => {
+  it.each(['agentHost:5', 'agentHost:mcp'])('is null for the machine subject %s', (sub) => {
     expect(messageAuthorFor('user', sub)).toBeNull();
+  });
+  it('regression: the retired `embed:` prefix is no longer a machine subject (treated as a user id)', () => {
+    expect(messageAuthorFor('user', 'embed:key-9')).toBe('embed:key-9');
   });
   it('is null for non-human roles', () => {
     expect(messageAuthorFor('assistant', 'u-1')).toBeNull();

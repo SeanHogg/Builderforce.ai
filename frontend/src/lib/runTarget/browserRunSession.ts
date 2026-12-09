@@ -8,21 +8,22 @@ import type { PreviewRuntime } from '@seanhogg/builderforce-webcontainers';
  * editor's workspace), the application is disposed and every service reads `stopped`
  * — the surface says so instead of showing a preview that no longer exists.
  */
-import type { ApplicationRuntime, ServiceSnapshot, ServiceState } from '@seanhogg/builderforce-webcontainers/app';
+import {
+  projectEnvironment,
+  serviceStateOf,
+  topologyLayout,
+  type ApplicationRuntime,
+  type ApplicationSpec,
+  type EnvironmentSnapshot,
+  type ServiceSnapshot,
+} from '@seanhogg/builderforce-webcontainers/app';
 import { PHONE_RUNTIMES } from './blueprintToApplicationSpec';
-import type { RunLogLine, RunService, RunServiceState, RunSession } from './runTarget';
+import type { RunLogLine, RunService, RunSession } from './runTarget';
+import { recordedFailure } from '@/lib/reportError';
+import { SERVICE_STATE } from './serviceStateMap';
 
-/** The runtime's lifecycle, as the preview surface states it. */
-export const SERVICE_STATE: Readonly<Record<ServiceState, RunServiceState>> = {
-  discovered: 'starting',
-  preparing: 'starting',
-  starting: 'starting',
-  ready: 'live',
-  running: 'live',
-  stopping: 'stopped',
-  stopped: 'stopped',
-  failed: 'failed',
-};
+/** The marker a failed layout leaves, so it is not recomputed (and recorded) on every runtime event. */
+const NO_LAYOUT = Symbol('no topology layout');
 
 export function toRunService(snapshot: ServiceSnapshot, exposed = true): RunService {
   const previewable = exposed && snapshot.type === 'application' && snapshot.port !== undefined;
@@ -47,15 +48,31 @@ export interface BrowserRunHandle {
   notify(): void;
 }
 
+/** What `environment()` projects the runtime's services against: the application's spec and who it is. */
+export interface BrowserEnvironmentIdentity {
+  spec: ApplicationSpec;
+  name?: string | null;
+  environment?: string | null;
+  tier?: EnvironmentSnapshot['tier'];
+}
+
 export function browserRunSession(
   app: ApplicationRuntime,
   onStop: () => void = () => undefined,
   previewServices?: ReadonlySet<string>,
   host?: Pick<PreviewRuntime, 'security'>,
+  identity?: BrowserEnvironmentIdentity,
 ): BrowserRunHandle {
   const exposed = (id: string) => previewServices === undefined || previewServices.has(id);
   const listeners = new Set<() => void>();
-  const notify = () => listeners.forEach((listener) => listener());
+  /** When the runtime last told us something changed: the projection's `freshness`. */
+  let changedAt = Date.now();
+  /** The spec never changes during a run, so its layout is worked out once — and so is the failure of an invalid graph. */
+  let layout: ReturnType<typeof topologyLayout> | typeof NO_LAYOUT | undefined;
+  const notify = () => {
+    changedAt = Date.now();
+    listeners.forEach((listener) => listener());
+  };
   let disposal: Promise<void> | undefined;
   const offState = app.onStateChange(notify);
   const offError = app.onError(notify);
@@ -93,10 +110,37 @@ export function browserRunSession(
     url: (serviceId) => (disposal || !exposed(serviceId) ? undefined : app.getUrl(serviceId)),
     logs: (serviceId) => app.logs(serviceId).pipeThrough(new TransformStream({
       transform(entry, controller) {
-        controller.enqueue({ serviceId: entry.serviceId, text: entry.text, at: entry.at } satisfies RunLogLine);
+        controller.enqueue({
+          serviceId: entry.serviceId, text: entry.text, at: entry.at,
+          ...(entry.source === 'runtime' ? { source: 'runtime' as const } : {}),
+        } satisfies RunLogLine);
       },
     })),
     restart: (serviceId) => (disposal ? Promise.resolve() : app.restart(serviceId)),
+    environment: () => (disposal || !identity ? undefined : projectEnvironment({
+      id: app.applicationId,
+      name: identity.name ?? null,
+      environment: identity.environment ?? null,
+      tier: identity.tier ?? null,
+      spec: identity.spec,
+      services: app.listServices().map(serviceStateOf),
+      updatedAt: changedAt,
+    }, { ordering: 'given' })),
+    topology() {
+      if (disposal || !identity) return undefined;
+      if (layout === undefined) {
+        try {
+          layout = topologyLayout(identity.spec);
+        } catch (error) {
+          // An invalid graph has no layout (the Services list still shows everything): recorded once, remembered.
+          recordedFailure('Laying out the service topology', undefined)(error);
+          layout = NO_LAYOUT;
+        }
+      }
+      return layout === NO_LAYOUT ? undefined : layout;
+    },
+    stopService: (serviceId) => (disposal ? Promise.resolve() : app.stopService(serviceId)),
+    startService: (serviceId) => (disposal ? Promise.resolve() : app.startService(serviceId)),
     stop: () => dispose(true),
     stopped: () => disposal !== undefined,
     onState(listener) {

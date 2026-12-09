@@ -201,7 +201,7 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
       case "source.read": return `${formatLabel(f.sourceRead, { source: event.sourceId, fresh: number.format(event.fresh) })}${event.fixture ? ` (${labels.fixture})` : ""}`;
       case "source.failed": return formatLabel(f.sourceFailed, { source: event.sourceId, reason: event.reason });
       case "knowledge.updated": return formatLabel(f.knowledge, { agent: event.agentId, title: event.title });
-      case "budget.threshold.reached": return f.budgetReached;
+      case "budget.threshold.reached": return event.cap === "month" ? f.budgetReachedMonth : f.budgetReached;
       case "runtime.recovered": return say(f.recovered, { count: event.redispatched.length });
       default: return undefined;
     }
@@ -251,7 +251,7 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     status.textContent = formatLabel(labels.statusLine, { working: number.format(counts.working), idle: number.format(counts.idle), waiting: number.format(counts.waiting), failed: number.format(counts.failed) });
     const spentText = state.capMc !== undefined ? formatLabel(labels.spentOfCap, { spent: usd(state.spentMc), cap: usd(state.capMc) }) : formatLabel(labels.spent, { spent: usd(state.spentMc) });
     // A total that counts a turn with no known price is an estimate: "≈" and the localized word say so, never a bare figure.
-    spend.textContent = state.spentEstimated ? `≈ ${spentText} (${labels.spentEstimated})` : spentText;
+    spend.textContent = state.spentEstimated ? formatLabel(labels.spentEstimatedLine, { spent: spentText, estimated: labels.spentEstimated }) : spentText;
 
     // Offered until anything ran: after that, work comes from people and events. Never before the grants are accepted.
     startButton.hidden = !activated() || !state.running || state.agents.some((entry) => entry.runs > 0);

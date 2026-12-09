@@ -11,6 +11,7 @@ import { nodeKindLabel } from '@/domains/workflow/domain/stepCatalog';
 import { canvasNodeDimensions } from '../creationCanvasLayout';
 import { addEdge, type Edge, type ReactFlowInstance } from '@xyflow/react';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
+import { isCommandTimelineRow } from '@/lib/canvasCommandRows';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 import type { CreationFlowNode } from '../CreationNode';
 import type { useTranslations } from 'next-intl';
@@ -52,7 +53,7 @@ export function useCanvasObjectPlacement({ canEdit, cardsEditable, connectionKin
     const position = flowRef.current?.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }) ?? { x: 500, y: 300 };
     const node = newNode(kind, position);
     if (kind === 'guidedTour') node.data = { ...node.data, ...localizedTourDefaults() };
-    if (kind === 'chat') node.data = { ...node.data, messages: timeline.map((message) => ({ role: message.messageRole, content: message.body, createdAt: message.createdAt })) };
+    if (kind === 'chat') node.data = { ...node.data, messages: timeline.filter((message) => !isCommandTimelineRow(message)).map((message) => ({ role: message.messageRole, content: message.body, createdAt: message.createdAt })) };
     if (data) node.data = { ...node.data, ...data };
     // A stencil's PROPORTIONS are part of the preset — a hexagon at 190x170 reads as a
     // hexagon and at 190x90 reads as a smudge. Written onto the node's style, which is

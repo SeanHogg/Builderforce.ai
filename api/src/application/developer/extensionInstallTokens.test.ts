@@ -10,6 +10,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { signOpaqueJwt } from '../../infrastructure/auth/JwtService';
 import {
   INSTALL_TOKEN_TTL_SECONDS,
   InstallTokenError,
@@ -203,6 +204,49 @@ describe('resolveInstallToken — the re-read is the revocation', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('regression: AUTH-G023 — the install token is typed and audience-bound', () => {
+  const state = { install: live(), publisherTenantId: 7 };
+  const claimsFor = (over: Record<string, unknown>) => ({
+    typ: 'bf_ext_install',
+    aud: 'extension-install',
+    sub: state.install!.id,
+    pub: 7,
+    pkg: 'pkg-1',
+    scopes: ['tools:call'],
+    iat: Math.floor(Date.now() / 1000),
+    exp: Math.floor(Date.now() / 1000) + 60,
+    ...over,
+  });
+  const header = async (over: Record<string, unknown>) =>
+    `Bearer ${await signOpaqueJwt(claimsFor(over), 'test-secret-for-install-tokens')}`;
+
+  it('a minted token carries the extension-install audience and typ', async () => {
+    const minted = await mintInstallToken(fakeDb(state), env, { publisherTenantId: 7, installId: state.install!.id });
+    const body = JSON.parse(Buffer.from(minted.accessToken.split('.')[1]!, 'base64url').toString('utf8'));
+    expect(body.aud).toBe('extension-install');
+    expect(body.typ).toBe('bf_ext_install');
+  });
+
+  it('the well-formed hand-built token resolves (control for the refusals below)', async () => {
+    await expect(resolveInstallToken(fakeDb(state), env, await header({}))).resolves.toMatchObject({ tenantId: 42 });
+  });
+
+  it('refuses a token without the audience', async () => {
+    await expect(resolveInstallToken(fakeDb(state), env, await header({ aud: undefined })))
+      .rejects.toThrow(/Invalid or expired/);
+  });
+
+  it('refuses a token with a different audience', async () => {
+    await expect(resolveInstallToken(fakeDb(state), env, await header({ aud: 'spawn' })))
+      .rejects.toThrow(/Invalid or expired/);
+  });
+
+  it('refuses a token without the typ', async () => {
+    await expect(resolveInstallToken(fakeDb(state), env, await header({ typ: undefined })))
+      .rejects.toThrow(/Invalid or expired/);
   });
 });
 

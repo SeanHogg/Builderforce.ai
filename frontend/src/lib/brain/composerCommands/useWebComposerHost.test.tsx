@@ -10,7 +10,6 @@ vi.mock('@/lib/reportError', () => ({ reportBackgroundFailure: (input: unknown) 
 const registered: Record<string, (args: Record<string, string | string[]>) => Promise<unknown>> = {};
 vi.mock('@seanhogg/builderforce-brain-embedded', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@seanhogg/builderforce-brain-embedded')>()),
-  useBrainConfig: () => ({ persistence }),
   useComposerCommandContributions: () => ({ executors: registered, environments: [] }),
 }));
 
@@ -27,7 +26,7 @@ describe('useWebComposerHost', () => {
   it('answers a typed command as an acknowledged job and records the reply as the next row of that chat', async () => {
     persistence.sendMessages.mockClear();
     registered['starter-kit'] = async () => ({ kind: 'text', tone: 'info', lines: ['done'] });
-    const { result } = renderHook(() => useWebComposerHost({ registry }));
+    const { result } = renderHook(() => useWebComposerHost({ registry, persistence }));
     const frames: unknown[] = [];
     result.current.onReply((frame) => frames.push(frame));
 
@@ -42,15 +41,25 @@ describe('useWebComposerHost', () => {
     expect(frames[0]).toMatchObject({ jobId: 'job-1', recorded: true });
   });
 
+  it('regression: it records through the persistence it is handed and needs no BrainProvider (the canvas renders without one)', async () => {
+    persistence.sendMessages.mockClear();
+    registered['starter-kit'] = async () => ({ kind: 'text', tone: 'info', lines: ['done'] });
+    // No `BrainProvider` wraps this hook and `useBrainConfig` is the real one: reading it would throw.
+    expect(() => renderHook(() => useWebComposerHost({ registry, persistence }))).not.toThrow();
+    const { result } = renderHook(() => useWebComposerHost({ registry, persistence }));
+    await result.current.input({ text: '/starter-kit react-node', chatId: 3, jobId: 'job-np' });
+    await waitFor(() => expect(persistence.sendMessages).toHaveBeenCalledTimes(1));
+  });
+
   it('says a line that is not a command is not handled, so the chat sends it as usual', async () => {
-    const { result } = renderHook(() => useWebComposerHost({ registry }));
+    const { result } = renderHook(() => useWebComposerHost({ registry, persistence }));
     await expect(result.current.input({ text: 'hello there', chatId: 8 })).resolves.toEqual({ handled: false });
   });
 
   it('a command that throws is answered as an error reply, never swallowed', async () => {
     persistence.sendMessages.mockClear();
     registered['starter-kit'] = async () => { throw new Error('disk full'); };
-    const { result } = renderHook(() => useWebComposerHost({ registry }));
+    const { result } = renderHook(() => useWebComposerHost({ registry, persistence }));
     const frames: Array<{ reply: { tone?: string; lines?: string[] } }> = [];
     result.current.onReply((frame) => frames.push(frame as never));
 
@@ -64,7 +73,7 @@ describe('useWebComposerHost', () => {
   it('a reply that could not be recorded is reported and shown by the surface instead', async () => {
     persistence.sendMessages.mockRejectedValueOnce(new Error('offline'));
     registered['starter-kit'] = async () => ({ kind: 'text', tone: 'info', lines: ['done'] });
-    const { result } = renderHook(() => useWebComposerHost({ registry }));
+    const { result } = renderHook(() => useWebComposerHost({ registry, persistence }));
     const frames: unknown[] = [];
     result.current.onReply((frame) => frames.push(frame));
 

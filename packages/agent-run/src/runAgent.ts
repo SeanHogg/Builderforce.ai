@@ -48,7 +48,7 @@ import { causeOf, completeTurn, dispatchCall, isResumable, offeredSchemas, synth
 import { blocksChildSpawn } from "./policy/subagents/child.js";
 import { nativeOfTurn, toolRow } from "./runRows.js";
 import { settle } from "./runSettle.js";
-import { kernelHooks, readOnlyPort, type KernelRun } from "./kernelHooks.js";
+import { kernelHooks, readOnlyPort, turnSizeOf, type KernelRun } from "./kernelHooks.js";
 import { EMPTY_PACK, buildContextPack, openingRows } from "./turnContext.js";
 import { planWork } from "./workPlan.js";
 import { beginWorkflowStage, measureWorkflow, measureWorkflowSync, workflowScope } from "./telemetry/workflowMetrics.js";
@@ -138,6 +138,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
       && at.stepInCall + 1 < (input.maxSteps ?? Number.POSITIVE_INFINITY),
     turnContent: "",
     stopped: false,
+    turnOpen: false,
     facts: { refused: false },
     cache: input.cacheStreak ?? new CacheServedStreak(state.reads.servedStreak),
     ...(budget ? { budget } : {}),
@@ -173,14 +174,19 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
     kernelDone(loopResult.cancelled || signal?.aborted ? 'cancelled' : loopResult.finished && !loopResult.ok ? 'failed' : 'completed', { steps: loopResult.step - state.step, toolCalls: tally.toolCalls, toolErrors: tally.toolErrors, tokens: tally.tokens });
   } catch (err) {
     kernelDone(signal?.aborted ? 'cancelled' : 'failed');
-    // A turn that errored was never charged: its reservation on a shared ledger goes back.
-    budget?.release();
+    // A turn that errored was never charged: its reservation on a shared ledger goes back. One abandoned by an abort while its
+    // request was OUT may still be billed by the provider: that hold is charged as an estimate instead (`forfeit`), never silently returned.
+    if (signal?.aborted && run.turnOpen) budget?.forfeit();
+    else budget?.release();
     const reason = err instanceof Error ? err.message : String(err);
     return settle(input, hooks, state, transcript, "failed", { reason, ...(signal?.aborted || !isResumable(input, err) ? {} : { cause: err }) });
   }
 
-  // The loop is over: a reservation no turn settled (a cancel, a stop before the model was asked) goes back to the shared ledger.
-  budget?.release();
+  // The loop is over: a reservation no turn settled goes back to the shared ledger (a stop before the model was asked), or is
+  // charged as an estimate when an abort cut off the request it was held for.
+  if (signal?.aborted && run.turnOpen) budget?.forfeit();
+  else budget?.release();
+  run.turnOpen = false;
   state.step = loopResult.step;
   state.messages = transcript;
   state.reads = { ...state.reads, servedStreak: run.cache.state() };
@@ -198,14 +204,27 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
   // A run that ended without an answer — a budget spent, a breaker tripped, a finish
   // with nothing to say — gets the ONE forced no-tools turn before it settles (§6.2).
   if (loopResult.exhausted || (loopResult.finished && loopResult.ok && !loopResult.output.trim())) {
-    let output: string | null;
-    try {
-      // A run the failure breaker stopped says so: the closing prompt names the streak (`StallStyle.failureSynthesis`).
-      output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, loopResult.exhausted && loopResult.exhaustedBy === "failures" ? { failureStreak: loopResult.failureStreak } : {});
-    } catch (err) {
-      // Whatever escaped the synthesis turn settles the run the way any other port exception does: the cause rides only when the
-      // surface says it is resumable (`synthesizeFinal` rethrows only those); anything else fails the run terminal.
-      return settle(input, hooks, state, transcript, "failed", { reason: err instanceof Error ? err.message : String(err), ...(isResumable(input, err) ? { cause: err } : {}) });
+    let output: string | null = null;
+    // The forced turn is a model call like any other: it is held to the cap (and reserved on a shared ledger) first. A refused
+    // one is never made - the run settles on the budget's own words, or on the exhausted reason below.
+    const refused = budget?.beforeTurn(turnSizeOf(transcript, undefined));
+    if (refused?.kind === "contain") {
+      // The same event the main loop emits when it contains a run, so a refused closing turn is as visible as a refused one.
+      await emit(ports.events, { kind: "budget.contained", step: state.step, spentMc: refused.spentMc, capMc: refused.capMc, unpricedCalls: refused.unpricedCalls, text: refused.text, blocker: refused.blocker });
+      if (!loopResult.exhausted) return settle(input, hooks, state, transcript, "finished", { output: refused.text });
+    } else {
+      try {
+        // A run the failure breaker stopped says so: the closing prompt names the streak (`StallStyle.failureSynthesis`).
+        output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, loopResult.exhausted && loopResult.exhaustedBy === "failures" ? { failureStreak: loopResult.failureStreak } : {});
+      } catch (err) {
+        // Whatever escaped the synthesis turn settles the run the way any other port exception does: the cause rides only when the
+        // surface says it is resumable (`synthesizeFinal` rethrows only those); anything else fails the run terminal.
+        if (signal?.aborted) budget?.forfeit();
+        else budget?.release();
+        return settle(input, hooks, state, transcript, "failed", { reason: err instanceof Error ? err.message : String(err), ...(isResumable(input, err) ? { cause: err } : {}) });
+      }
+      // The forced turn is not charged through `afterTurn`: the reservation it held goes back (the ledger charges its usage itself).
+      budget?.release();
     }
     if (output) return settle(input, hooks, state, transcript, "finished", { output });
   }

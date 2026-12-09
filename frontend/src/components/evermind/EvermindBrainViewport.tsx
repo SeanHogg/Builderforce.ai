@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StageViewport } from '@builderforce/stage3d';
+import { StageViewport } from '@builderforce/stage3d/stage';
 import { canRenderWebgl } from '@/lib/canRenderWebgl';
 import { EvermindBrainScene, type EvermindBrainSceneProps } from './EvermindBrainScene';
 

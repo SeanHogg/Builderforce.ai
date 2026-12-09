@@ -2914,6 +2914,8 @@ export const qaExplorations = pgTable('qa_explorations', {
   summary:       text('summary'),
   errorMessage:  text('error_message'),
   createdBy:     varchar('created_by', { length: 36 }),
+  // The web session minted for a self-test run (AUTH-G025); revoked on the terminal PATCH.
+  agentSessionId: uuid('agent_session_id'),
   startedAt:     timestamp('started_at'),
   finishedAt:    timestamp('finished_at'),
   createdAt:     timestamp('created_at').notNull().defaultNow(),

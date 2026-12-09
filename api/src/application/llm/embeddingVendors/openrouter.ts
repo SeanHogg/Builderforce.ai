@@ -25,6 +25,7 @@ const ENDPOINT = 'https://openrouter.ai/api/v1/embeddings';
  */
 export const DEFAULT_EMBEDDING_MODEL = 'nvidia/llama-nemotron-embed-vl-1b-v2:free';
 
+// OpenAI rates: https://developers.openai.com/api/docs/pricing (USD per 1M input tokens) - checked 2026-12-09
 const CATALOG: ReadonlyArray<EmbeddingVendorModelEntry> = [
   { id: DEFAULT_EMBEDDING_MODEL,           label: 'Nemotron Embed VL 1B (Free)', brand: 'NVIDIA', dimensions: 2048, inputUsdPerMillionTokens: 0 },
   { id: 'openai/text-embedding-3-small',   label: 'Text Embedding 3 Small',      brand: 'OpenAI', dimensions: 1536, inputUsdPerMillionTokens: 0.02 },

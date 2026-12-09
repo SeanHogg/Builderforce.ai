@@ -13,6 +13,7 @@
  * per (tenant, project, skills).
  */
 import { and, eq, inArray, notInArray } from 'drizzle-orm';
+import { activePersonMember } from '../tenant/activePersonMember';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
@@ -139,7 +140,7 @@ async function loadCandidates(db: Db, tenantId: number, projectId: number): Prom
     .select({ id: users.id, displayName: users.displayName, username: users.username, email: users.email })
     .from(tenantMembers)
     .innerJoin(users, eq(users.id, tenantMembers.userId))
-    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.isActive, true)));
+    .where(activePersonMember(tenantId));
   return humans.map((h) => ({ memberKind: 'human' as const, memberRef: h.id, memberName: h.displayName || h.username || h.email }));
 }
 

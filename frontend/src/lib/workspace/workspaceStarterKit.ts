@@ -6,7 +6,8 @@
  *
  * One port per RUN (it caches the store's listing for that run), so the executor is made per call.
  */
-import { starterKitExecutor, type ComposerCommandExecutor } from '@builderforce/composer-commands';
+import type { ComposerCommandExecutor } from '@seanhogg/builderforce-brain-embedded';
+import { starterKitExecutor } from '@builderforce/composer-commands';
 import type { WebComposerCommandText } from '@/lib/brain/composerCommands/webComposerCommandText';
 import { createStoreWorkspacePort } from './composerWorkspacePort';
 import type { WorkspaceFileStore } from './workspaceFileStore';

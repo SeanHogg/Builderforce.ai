@@ -1,7 +1,7 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary.
 
 import { useCallback, useContext, useMemo } from 'react';
-import { useRegisterComposerCommands } from '@seanhogg/builderforce-brain-embedded';
+import { useRegisterComposerCommands, type ComposerCommandContribution } from '@seanhogg/builderforce-brain-embedded';
 import { STARTER_KIT_COMMAND_ID } from '@builderforce/composer-commands';
 import { ConfirmContext } from '@/components/confirmContext';
 import { useWebComposerCommandText } from '@/lib/brain/composerCommands/useWebComposerCommandText';
@@ -37,9 +37,15 @@ export function useWorkspaceComposerCommands({ store, name, enabled = true, unav
     async (message: string, approve: string) => (confirmDialog ? confirmDialog({ message, confirmLabel: approve }) : false),
     [confirmDialog],
   );
-  const contribution = useMemo(() => {
-    if (enabled && store) return { executors: { [STARTER_KIT_COMMAND_ID]: workspaceStarterKitExecutor({ store, name, confirm, text }) } };
-    return unavailableReason ? { executors: {}, unavailable: { [STARTER_KIT_COMMAND_ID]: unavailableReason } } : null;
+  const contribution = useMemo((): ComposerCommandContribution | null => {
+    if (enabled && store) {
+      const executors: ComposerCommandContribution['executors'] = { [STARTER_KIT_COMMAND_ID]: workspaceStarterKitExecutor({ store, name, confirm, text }) };
+      return { executors };
+    }
+    if (!unavailableReason) return null;
+    const executors: ComposerCommandContribution['executors'] = {};
+    const unavailable: NonNullable<ComposerCommandContribution['unavailable']> = { [STARTER_KIT_COMMAND_ID]: unavailableReason };
+    return { executors, unavailable };
   }, [enabled, store, name, confirm, text, unavailableReason]);
   useRegisterComposerCommands(contribution);
 }

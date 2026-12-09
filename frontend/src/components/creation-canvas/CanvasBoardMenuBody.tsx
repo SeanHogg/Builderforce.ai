@@ -65,7 +65,7 @@ import { PhaseFocusToggle } from './phase/PhaseFocusToggle';
  */
 
 /** The side panels the board can put up. One at a time, so this is a value, not a set. */
-export type CanvasDockPanel = 'files' | 'miro' | 'social' | 'ads' | 'outline';
+export type CanvasDockPanel = 'files' | 'miro' | 'social' | 'ads' | 'outline' | 'environments';
 
 export interface CanvasBoardMenuBodyProps {
   /**
@@ -142,6 +142,7 @@ export function CanvasBoardMenuBody({
   const tMiro = useTranslations('creationCanvas.miro');
   const tSocial = useTranslations('creationCanvas.social');
   const tAds = useTranslations('canvas.ads');
+  const tEnvironments = useTranslations('environments');
   const threeD = view.threeD;
 
   return <>
@@ -175,6 +176,7 @@ export function CanvasBoardMenuBody({
     <span className={commandBarStyles.moreMenuHeading}>{t('createAndView')}</span>
     <button onClick={() => { create.onTemplates(); onDismiss(); }}><span aria-hidden><Icon source="▦" size="1em" /></span>{t('templates')}</button>
     <button onClick={() => { create.onConversation(); onDismiss(); }}><span aria-hidden><Icon source="◌" size="1em" /></span>{t('conversation')}</button>
+    <button aria-pressed={panels.open === 'environments'} onClick={() => { panels.onToggle('environments'); onDismiss(); }}><span aria-hidden><Icon source="▶" size="1em" /></span>{tEnvironments('title')}</button>
 
     {/* Errands against a connected account, kept off the rail. Each one opens the SAME
         dock panel its rail button used to, drawn with the same glyph, so this is a move

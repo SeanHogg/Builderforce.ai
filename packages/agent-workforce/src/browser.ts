@@ -231,6 +231,10 @@ function gatedByGrants(host: BrowserWorkforceHost, org: WorkforceOrg, workforce:
   });
   const gated: Workforce = {
     ...workforce,
+    // A spread copies a getter's VALUE: the cap is live (`setBudget`), so the gate reads it from the workforce each time.
+    get capMc() {
+      return workforce.capMc;
+    },
     assign: (...args: Parameters<Workforce["assign"]>) => (grants.active() ? workforce.assign(...args) : refusal()),
     kickoff: () => (grants.active() ? workforce.kickoff() : refusal()),
     publish: (...args: Parameters<Workforce["publish"]>) => (grants.active() ? workforce.publish(...args) : refusal()),

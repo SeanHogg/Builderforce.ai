@@ -97,11 +97,16 @@ export function scanExecutor(secrets: vscode.SecretStorage, port: ComposerWorksp
         }
         if ("error" in lint) lines.push(lintFailureMessage(lint.error, root, project));
         else {
-          const messages = lint.files.flatMap(f => f.messages.map(m => {
-            const detail = `${path.relative(root, f.filePath)}:${m.line ?? 1} · ${m.ruleId ?? "ESLint"} · ${m.message}`;
-            return m.fix ? vscode.l10n.t("Fix available · {0}", detail) : detail;
-          }));
-          lines.push(vscode.l10n.t("ESLint findings: {0}. Showing {1}.", messages.length, Math.min(messages.length, limit)), ...messages.slice(0, limit));
+          const details: string[] = [];
+          let count = 0;
+          for (const file of lint.files) {
+            count += file.messages.length;
+            for (const m of file.messages.slice(0, limit - details.length)) {
+              const detail = `${path.relative(root, file.filePath)}:${m.line ?? 1} · ${m.ruleId ?? "ESLint"} · ${m.message}`;
+              details.push(m.fix ? vscode.l10n.t("Fix available · {0}", detail) : detail);
+            }
+          }
+          lines.push(vscode.l10n.t("ESLint findings: {0}. Showing {1}.", count, details.length), ...details);
         }
       }
       try {

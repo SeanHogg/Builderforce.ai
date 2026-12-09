@@ -50,6 +50,16 @@ it("regression: /scan-fix verifies edits with a separate read-only check", async
   expect(state.lint.mock.calls.map(call => call[1])).toEqual([false, true, false]);
 });
 
+it("counts all lint findings and offers fixes beyond the displayed rows", async () => {
+  const messages = Array.from({ length: 81 }, (_, i) => ({ message: `issue ${i}`, fix: i === 80 }));
+  state.lint.mockResolvedValue({ files: [{ filePath: "/repo/example.ts", messages }] });
+  const reply = await run(false);
+  expect(reply).toMatchObject({ actions: [{ command: "/scan-fix" }], lines: expect.arrayContaining([
+    "ESLint findings: 81. Showing 80.",
+  ]) });
+  expect(reply.lines?.some(line => line.endsWith("issue 80"))).toBe(false);
+});
+
 it("regression: /scan does not lint .builderforce/cache", async () => {
   state.lint.mockResolvedValue(clean);
   await run(false);

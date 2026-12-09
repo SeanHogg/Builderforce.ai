@@ -16,6 +16,7 @@
  * task-only scorecard misses entirely).
  */
 import { and, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
+import { activePersonMember } from '../tenant/activePersonMember';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
@@ -95,7 +96,7 @@ export async function computeTenantEngagement(db: Db, tenantId: number, days: nu
     .select({ userId: tenantMembers.userId, role: tenantMembers.role, displayName: users.displayName, email: users.email })
     .from(tenantMembers)
     .innerJoin(users, eq(users.id, tenantMembers.userId))
-    .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.isActive, true)));
+    .where(activePersonMember(tenantId));
   if (members.length === 0) return [];
 
   // The four per-user aggregates are independent of one another; one round-trip of

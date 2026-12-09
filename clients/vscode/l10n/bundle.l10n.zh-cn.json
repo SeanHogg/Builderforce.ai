@@ -1920,6 +1920,8 @@
   "{source} could not be read: {reason}": "无法读取 {source}：{reason}",
   "{agent} recorded: {title}": "{agent} 已记录：{title}",
   "The daily budget was reached": "已达到每日预算",
+  "The monthly budget was reached": "已达到每月预算",
+  "≈ {spent} ({estimated})": "≈ {spent}（{estimated}）",
   "Recovered from a checkpoint; {count} tasks resumed": "已从检查点恢复；继续了 {count} 个任务",
   "Recovered from a checkpoint; {count} task resumed": "已从检查点恢复；继续了 {count} 个任务",
   "{count} knowledge record": "{count} 条知识记录",

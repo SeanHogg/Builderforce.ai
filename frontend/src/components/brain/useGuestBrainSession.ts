@@ -17,7 +17,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { routingModeForSelection, type ChatModelSelection } from '@seanhogg/builderforce-brain-embedded';
+import { isComposerCommandMessage, routingModeForSelection, type ChatModelSelection } from '@seanhogg/builderforce-brain-embedded';
 import { newBrainRunRef } from '@builderforce/agent-run';
 import { useInferenceModeGate } from '@seanhogg/builderforce-brain-ui';
 import { usePolledResource } from '@/hooks/usePolledResource';
@@ -254,7 +254,8 @@ export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPro
     const carried = conv.messages
       .filter((m) => !isStepMessage(m))
       .map((m) => ({ role: m.role, content: m.content, metadata: m.metadata ?? null }));
-    const state = await createGuestRoom(name, carried.find((m) => m.role === 'user')?.content?.slice(0, 80));
+    // The room is titled by the first thing the person SAID: a `/help` line is the host's conversation, not a topic.
+    const state = await createGuestRoom(name, carried.find((m) => m.role === 'user' && !isComposerCommandMessage(m))?.content?.slice(0, 80));
     if (typeof state === 'string') {
       setRoomError(state === 'unavailable' ? tRoom('errorUnavailable') : tRoom('errorGone'));
       setJoining(false);

@@ -25,6 +25,7 @@ import { tenantMembers, users } from '../../infrastructure/database/schema';
 import { TenantRole, ROLE_ORDER } from '../../domain/shared/types';
 import { jwtMembershipHash, resolveKeyCached } from '../../infrastructure/auth/keyResolutionCache';
 import { usageLimitsExemptSql } from '../../infrastructure/database/usageLimitsExemptSql';
+import { isServiceAccount } from '../../domain/tenant/serviceAccount';
 
 /** A member's standing in a tenant, as the membership resolver answers it. */
 export interface ResolvedMembership {
@@ -35,6 +36,8 @@ export interface ResolvedMembership {
   limitsExempt: boolean;
   /** The member's CURRENT role in this tenant — a value the vocabulary knows, or null. */
   role: TenantRole | null;
+  /** A platform service account (the QA agent, AUTH-G025): exempt from the person-only gates (terms). */
+  isService?: true;
 }
 
 const knownRole = (value: unknown): TenantRole | null =>
@@ -55,6 +58,7 @@ export async function resolveTenantMembership(
       .select({
         userId: tenantMembers.userId,
         role: tenantMembers.role,
+        seatKind: tenantMembers.seatKind,
         isSuperadmin: users.isSuperadmin,
         limitsExempt: usageLimitsExemptSql(),
       })
@@ -73,17 +77,19 @@ export async function resolveTenantMembership(
         isSuperadmin: membership.isSuperadmin === true,
         limitsExempt: membership.limitsExempt === true,
         role: knownRole(membership.role),
+        isService: isServiceAccount({ seatKind: membership.seatKind }),
       },
     };
   });
   if (!resolved.ok) return null;
-  const payload = resolved.payload as { isSuperadmin?: unknown; limitsExempt?: unknown; role?: unknown };
+  const payload = resolved.payload as { isSuperadmin?: unknown; limitsExempt?: unknown; role?: unknown; isService?: unknown };
   const isSuperadmin = payload.isSuperadmin === true;
   // An entry cached before `limitsExempt` existed carries no such field: it reads as the
   // default rule (exempt iff superadmin) — the same answer the gates gave when it was cached.
   // The token gate re-reads the acting user fresh anyway, so a stale `false` never walls anyone.
   const limitsExempt = typeof payload.limitsExempt === 'boolean' ? payload.limitsExempt : isSuperadmin;
-  return { isSuperadmin, limitsExempt, role: knownRole(payload.role) };
+  // Present only for a service account; an entry cached before `isService` existed reads as a person, as it always was.
+  return { isSuperadmin, limitsExempt, role: knownRole(payload.role), ...(payload.isService === true ? { isService: true as const } : {}) };
 }
 
 /**

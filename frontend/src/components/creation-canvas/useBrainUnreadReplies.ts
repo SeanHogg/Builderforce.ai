@@ -3,7 +3,7 @@
  * boundary — the same reasoning `useChromeSpace` states in its own header.
  */
 import { useState } from 'react';
-import type { BrainMessage } from '@seanhogg/builderforce-brain-embedded';
+import { isComposerCommandMessage, type BrainMessage } from '@seanhogg/builderforce-brain-embedded';
 
 /**
  * HOW MANY REPLIES LANDED WHILE YOU WERE NOT LOOKING.
@@ -43,7 +43,8 @@ import type { BrainMessage } from '@seanhogg/builderforce-brain-embedded';
  * composer does for the same reason.
  */
 export function useBrainUnreadReplies(messages: readonly BrainMessage[], open: boolean): number {
-  const replies = messages.reduce((total, message) => total + (message.role === 'assistant' ? 1 : 0), 0);
+  // A `/` command's answer is the HOST talking, not Brain: it is never an unread reply.
+  const replies = messages.reduce((total, message) => total + (message.role === 'assistant' && !isComposerCommandMessage(message) ? 1 : 0), 0);
   const [seen, setSeen] = useState(replies);
   // Open: you are reading it, so everything on screen is seen and stays seen as it
   // arrives. Closed: the mark stands still and the difference is the count — except

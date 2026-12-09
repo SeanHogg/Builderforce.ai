@@ -22,7 +22,7 @@ const dockProps = {
   showExecutionSteps: false,
   onModeChange: vi.fn(), onSideChange: vi.fn(), onSizeChange: vi.fn(), onWidthChange: vi.fn(),
   onShowExecutionStepsChange: vi.fn(), onClose: vi.fn(),
-  node: null, nodes: [], edges: [], trace: [],
+  node: null, nodes: [], edges: [], trace: [], running: false,
 };
 
 const commandMessage = {

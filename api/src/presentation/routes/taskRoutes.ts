@@ -1,6 +1,7 @@
 import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
 import { Hono, type Context } from 'hono';
 import { and, count, eq, inArray } from 'drizzle-orm';
+import { activePersonMember } from '../../application/tenant/activePersonMember';
 import { TaskService } from '../../application/task/TaskService';
 import { TaskStatus, TaskType } from '../../domain/shared/types';
 import { ConflictError, NotFoundError } from '../../domain/shared/errors';
@@ -296,7 +297,7 @@ export function createTaskRoutes(taskService: TaskService, db: Db, runtimeServic
           })
           .from(tenantMembers)
           .innerJoin(users, eq(users.id, tenantMembers.userId))
-          .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.isActive, true)));
+          .where(activePersonMember(tenantId));
         return rows.map((r) => ({
           id: r.id,
           name: r.displayName || r.username || r.email,

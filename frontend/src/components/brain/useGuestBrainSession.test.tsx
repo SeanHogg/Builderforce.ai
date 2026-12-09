@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   mintGuestSession: vi.fn(async () => ({ remaining: 5, limit: 5, enabled: true, roomsEnabled: false })),
   getGuestUsage: vi.fn(async () => ({ remaining: 5, limit: 5, enabled: true, roomsEnabled: false })),
   ensureGuestToken: vi.fn(async () => 'bfguest_token'),
+  createGuestRoom: vi.fn(async (..._args: unknown[]) => 'unavailable'),
 }));
 
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
@@ -20,7 +21,7 @@ vi.mock('@/lib/guestLimit', () => ({ onGuestLimit: () => () => undefined }));
 vi.mock('@/lib/guestChatApi', () => ({ mintGuestSession: mocks.mintGuestSession, getGuestUsage: mocks.getGuestUsage }));
 vi.mock('@/lib/guestRoomApi', () => ({
   ensureGuestToken: mocks.ensureGuestToken,
-  createGuestRoom: vi.fn(),
+  createGuestRoom: mocks.createGuestRoom,
   leaveGuestRoom: vi.fn(),
   appendGuestRoomMessages: vi.fn(),
   refreshGuestCredentials: vi.fn(),
@@ -54,6 +55,24 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   window.localStorage.clear();
+});
+
+describe('useGuestBrainSession — room title', () => {
+  it('regression: a room is titled by the first thing the guest SAID, never by a `/` command line', async () => {
+    const row = (role: string, content: string, metadata: string | null) => ({ id: 1, role, content, metadata });
+    (conv as { messages: unknown[] }).messages = [
+      row('user', '/help', JSON.stringify({ composerCommand: 'input', jobId: 'j1' })),
+      row('assistant', 'Commands', JSON.stringify({ composerCommand: 'reply', jobId: 'j1' })),
+      row('user', 'Plan my launch week', null),
+    ];
+    try {
+      const { result } = renderHook(() => useGuestBrainSession({}));
+      await act(async () => { await result.current.startRoom(); });
+      expect(mocks.createGuestRoom).toHaveBeenCalledWith(expect.any(String), 'Plan my launch week');
+    } finally {
+      (conv as { messages: unknown[] }).messages = [];
+    }
+  });
 });
 
 describe('useGuestBrainSession — anonymous first', () => {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VendorFatalError, VendorRetryableError } from '../vendors/types';
 import { clampVideoDuration } from './types';
 import { pollinationsVideoModule, pollinationsVideoUrl } from './pollinations';
-import { buildVeoBody, classifyVeoOperation, googleVideoModule } from './googleai';
+import { buildOmniBody, classifyOmniInteraction, googleVideoModule } from './googleai';
 import { maxVideoSecondsFor, videoChainConfigured, videoModelChainForPlan, videoSecondsFor } from './registry';
 
 const originalFetch = globalThis.fetch;
@@ -30,7 +30,7 @@ describe('plan chains', () => {
     expect(videoModelChainForPlan(false)).toEqual(['pollinations/alibaba/wan-2.2-fast']);
     const paid = videoModelChainForPlan(true);
     expect(paid[0]).toBe('pollinations/bytedance/seedance-1-pro-fast');
-    expect(paid).toContain('googleai/veo-3.1-fast-generate-preview');
+    expect(paid).toContain('googleai/gemini-omni-1.2-flash');
     expect(paid[paid.length - 1]).toBe('pollinations/alibaba/wan-2.2-fast');
   });
 
@@ -75,30 +75,74 @@ describe('pollinations video', () => {
   });
 });
 
-describe('google veo', () => {
-  it('asks for landscape when a square clip is requested', () => {
-    const body = buildVeoBody({ apiKey: 'k', model: 'm', prompt: 'p', durationSeconds: 6, aspectRatio: '1:1' }, null);
-    expect(body).toMatchObject({ parameters: { aspectRatio: '16:9', durationSeconds: 6 } });
+describe('google omni video', () => {
+  it('asks for landscape when a square clip is requested, and for the priced 720p', () => {
+    const body = buildOmniBody({ apiKey: 'k', model: 'm', prompt: 'p', durationSeconds: 6, aspectRatio: '1:1' }, null);
+    expect(body).toMatchObject({ model: 'm', input: [{ type: 'text', text: 'p' }], response_format: { type: 'video', aspect_ratio: '16:9', resolution: '720p', duration: '6s' } });
   });
 
-  it('reads operation states', () => {
-    expect(classifyVeoOperation('m', { done: false })).toEqual({ kind: 'pending' });
-    expect(classifyVeoOperation('m', { done: true, response: { generateVideoResponse: { generatedSamples: [{ video: { uri: 'https://v/1' } }] } } })).toEqual({ kind: 'ready', uri: 'https://v/1' });
-    expect(() => classifyVeoOperation('m', { done: true, response: { generateVideoResponse: { raiMediaFilteredReasons: ['person'] } } })).toThrow(/filtered: person/);
+  it('puts the first frame ahead of the prompt', () => {
+    const body = buildOmniBody({ apiKey: 'k', model: 'm', prompt: 'p', durationSeconds: 4, aspectRatio: '9:16' }, { data: 'QQ==', mimeType: 'image/png' });
+    expect(body).toMatchObject({ input: [{ type: 'image', data: 'QQ==', mime_type: 'image/png' }, { type: 'text' }] });
   });
 
-  it('starts a long-running operation with the key header, then polls and downloads', async () => {
-    const fetchFn = mockFetch((url) => {
-      if (url.endsWith(':predictLongRunning')) return Response.json({ name: 'models/veo/operations/42' });
-      if (url.endsWith('/models/veo/operations/42')) return Response.json({ done: true, response: { generateVideoResponse: { generatedSamples: [{ video: { uri: 'https://files/v.mp4' } }] } } });
-      return new Response(MP4, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
-    });
-    const started = await googleVideoModule.start({ apiKey: 'gk', model: 'veo-3.1-fast-generate-preview', prompt: 'p', durationSeconds: 8, aspectRatio: '16:9' });
-    expect(started).toMatchObject({ kind: 'pending', handle: 'models/veo/operations/42' });
+  it('reads the clip out of the model_output step, inline or by uri', () => {
+    const inline = classifyOmniInteraction('m', { steps: [{ type: 'thought' }, { type: 'model_output', content: [{ type: 'video', mime_type: 'video/mp4', data: 'QUJD' }] }] });
+    expect(inline).toMatchObject({ kind: 'inline', mimeType: 'video/mp4' });
+    expect(classifyOmniInteraction('m', { steps: [{ type: 'model_output', content: [{ type: 'video', uri: 'https://v/1' }] }] })).toEqual({ kind: 'uri', uri: 'https://v/1' });
+    expect(() => classifyOmniInteraction('m', { steps: [{ type: 'model_output', content: [] }] })).toThrow(/no video/);
+  });
+
+  it('regression: renders synchronously through /interactions with the key header (no predictLongRunning)', async () => {
+    const fetchFn = mockFetch(() => Response.json({ steps: [{ type: 'model_output', content: [{ type: 'video', mime_type: 'video/mp4', data: 'QUJD' }] }] }));
+    const started = await googleVideoModule.start({ apiKey: 'gk', model: 'gemini-omni-1.2-flash', prompt: 'p', durationSeconds: 8, aspectRatio: '16:9' });
+    expect(started.kind).toBe('done');
+    expect(String(fetchFn.mock.calls[0]![0])).toMatch(/\/v1beta\/interactions$/);
     const headers = fetchFn.mock.calls[0]![1]!.headers as Record<string, string>;
     expect(headers['x-goog-api-key']).toBe('gk');
     expect(headers.Authorization).toBeUndefined();
-    const done = await googleVideoModule.poll({ apiKey: 'gk', model: 'veo-3.1-fast-generate-preview', handle: 'models/veo/operations/42' });
-    expect(done.kind).toBe('done');
+  });
+});
+
+describe('google omni hosted (uri) clips', () => {
+  const FILE = 'https://generativelanguage.googleapis.com/v1beta/files/abc123:download?alt=media';
+  const uriInteraction = (uri: string) => Response.json({ steps: [{ type: 'model_output', content: [{ type: 'video', uri }] }] });
+  const params = { apiKey: 'gk', model: 'gemini-omni-1.2-flash', prompt: 'p', durationSeconds: 8, aspectRatio: '16:9' as const };
+
+  it('regression: offers the 4/6/8s lengths the billing was built on', () => {
+    expect(googleVideoModule.catalog[0]!.durations).toEqual([4, 6, 8]);
+  });
+
+  it('regression: a non-Google uri host is refused without any request carrying the key', async () => {
+    const fetchFn = mockFetch(() => uriInteraction('https://evil.example.com/files/abc123'));
+    await expect(googleVideoModule.start(params)).rejects.toBeInstanceOf(VendorFatalError);
+    await expect(googleVideoModule.start(params)).rejects.toThrow(/evil\.example\.com/);
+    // only the interactions POST went out; nothing followed the uri
+    for (const call of fetchFn.mock.calls) expect(String(call[0])).toMatch(/generativelanguage\.googleapis\.com\/v1beta\/interactions$/);
+  });
+
+  it('regression: a look-alike host (notgoogleapis.com) is refused', async () => {
+    mockFetch(() => uriInteraction('https://notgoogleapis.com/v1beta/files/abc123'));
+    await expect(googleVideoModule.start(params)).rejects.toBeInstanceOf(VendorFatalError);
+  });
+
+  it('parks a not-yet-ACTIVE file as pending with the uri as handle, and poll downloads once ACTIVE', async () => {
+    let state = 'PROCESSING';
+    mockFetch((url) => {
+      if (url.endsWith('/interactions')) return uriInteraction(FILE);
+      if (url.endsWith('/files/abc123')) return Response.json({ state });
+      return new Response(MP4, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
+    });
+    const started = await googleVideoModule.start(params);
+    expect(started).toEqual({ kind: 'pending', handle: FILE, retryAfterMs: 5_000 });
+    expect(await googleVideoModule.poll({ apiKey: 'gk', model: params.model, handle: FILE })).toMatchObject({ kind: 'pending' });
+    state = 'ACTIVE';
+    const done = await googleVideoModule.poll({ apiKey: 'gk', model: params.model, handle: FILE });
+    expect(done).toMatchObject({ kind: 'done', mimeType: 'video/mp4' });
+  });
+
+  it('a FAILED file is retryable so the cascade moves on', async () => {
+    mockFetch((url) => (url.endsWith('/files/abc123') ? Response.json({ state: 'FAILED' }) : uriInteraction(FILE)));
+    await expect(googleVideoModule.start(params)).rejects.toBeInstanceOf(VendorRetryableError);
   });
 });

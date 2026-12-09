@@ -91,6 +91,8 @@ export interface WorldLabels {
   budgetReachedMonthEstimated: string;
   /** Beside the running total when it counts a turn that had no known price: the figure is an estimate. The view prefixes it with "≈". */
   spentEstimated: string;
+  /** `{spent} {estimated}`: the running total's line when it is an estimate; `{spent}` is the whole formatted line, `{estimated}` the `spentEstimated` word. */
+  spentEstimatedLine: string;
   fixtureNotice: string;
   stopped: string;
   /** The button that hands the executive its opening task. */
@@ -172,6 +174,7 @@ export interface WorldLabels {
     /** `{agent} {title}` */
     knowledge: string;
     budgetReached: string;
+    budgetReachedMonth: string;
     /** `{count}` */
     recovered: Label;
   };
@@ -190,6 +193,7 @@ export const DEFAULT_WORLD_LABELS: WorldLabels = {
   budgetReachedMonth: "The monthly budget is spent: no new work starts this month.",
   budgetReachedMonthEstimated: "The monthly budget is spent (estimated: a model had no known price): no new work starts this month.",
   spentEstimated: "estimated",
+  spentEstimatedLine: "≈ {spent} ({estimated})",
   fixtureNotice: "Fixture data: the sources in this launch are test fixtures, not live feeds.",
   stopped: "Stopped",
   start: "Start the workforce",
@@ -281,6 +285,7 @@ export const DEFAULT_WORLD_LABELS: WorldLabels = {
     sourceFailed: "{source} could not be read: {reason}",
     knowledge: "{agent} recorded: {title}",
     budgetReached: "The daily budget was reached",
+    budgetReachedMonth: "The monthly budget was reached",
     recovered: { one: "Recovered from a checkpoint; {count} task resumed", other: "Recovered from a checkpoint; {count} tasks resumed" },
   },
 };

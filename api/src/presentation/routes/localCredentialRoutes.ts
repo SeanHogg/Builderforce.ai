@@ -15,7 +15,7 @@
  * and us should ever cache or prefetch a credential. `no-store` says the same to anything
  * that would.
  *
- * Members only. An agent-host or embed token has no person behind it, and this hands out
+ * Members only. An agent-host token has no person behind it, and this hands out
  * a personal credential — those callers already reach the provider through the relay,
  * where the token never leaves the request.
  */

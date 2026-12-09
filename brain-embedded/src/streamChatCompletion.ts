@@ -7,8 +7,8 @@
  *
  * Unlike the in-app original, auth and error mapping are injected via a
  * `BrainTransport` (baseUrl + getToken + onUnauthorized + mapError) so the same
- * client works for the web app (tenant JWT) and the other BuilderForce surfaces (a
- * short-lived relay token) without importing any app code.
+ * client works for the web app and the other first-party BuilderForce surfaces (the
+ * user's own session token) without importing any app code.
  *
  * Tool names are kept flat snake_case by convention (no dots), so the gateway's
  * tool-name sanitizer is a no-op and streamed `tool_calls` names round-trip
@@ -37,7 +37,7 @@ export { RepetitionLoopError, StreamInterruptedError, TransportError } from './s
 export interface BrainTransport {
   /** Gateway base URL, e.g. https://api.builderforce.ai (no trailing slash). */
   baseUrl: string;
-  /** Returns the current bearer token (tenant JWT or embed relay token), or null. */
+  /** Returns the current bearer token (the user's session token), or null. */
   getToken: () => string | null;
   /** Called on a 401 so the host can clear the session / redirect. */
   onUnauthorized?: (res: Response, hadToken: boolean) => void;

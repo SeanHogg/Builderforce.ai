@@ -65,8 +65,18 @@ const TOKEN_TTL_SECONDS = 300;
 /** The `typ` claim. Its whole job is to make one token type unusable as another. */
 const TOKEN_TYPE = 'bf_ext_install';
 
+/**
+ * The `aud` claim (AUTH-G023). The token is handed to a VENDOR, so it must never be
+ * mistakable for a session: every session-accepting verifier (`verifyJwt`, the worker's
+ * `requireAuth`) refuses an audience-bound token by default (SEC-G017), and `authMiddleware`
+ * only admits an audience that names the route — this one names none. Only
+ * {@link resolveInstallToken} opts in, and it requires exactly this value.
+ */
+export const INSTALL_TOKEN_AUDIENCE = 'extension-install';
+
 interface InstallTokenClaims {
   typ: typeof TOKEN_TYPE;
+  aud: typeof INSTALL_TOKEN_AUDIENCE;
   /** The install. The subject, and the only identity that reaches the vendor. */
   sub: string;
   /** The PUBLISHER's workspace — checked against the calling key's tenant. */
@@ -210,6 +220,7 @@ export async function mintInstallToken(
   const now = Math.floor(Date.now() / 1000);
   const claims: InstallTokenClaims = {
     typ: TOKEN_TYPE,
+    aud: INSTALL_TOKEN_AUDIENCE,
     sub: install.installId,
     pub: install.publisherTenantId,
     pkg: install.packageId,
@@ -251,13 +262,13 @@ export async function resolveInstallToken(
   }
   let claims: InstallTokenClaims;
   try {
-    claims = await verifyOpaqueJwt<InstallTokenClaims>(authorizationHeader.slice(7).trim(), env.JWT_SECRET);
+    claims = await verifyOpaqueJwt<InstallTokenClaims>(authorizationHeader.slice(7).trim(), env.JWT_SECRET, { allowAudience: true });
   } catch {
     // One message for forged, expired and malformed — the same reason
     // `requirePublicApiKey` gives: a distinguishing error is a probe.
     throw new InstallTokenError('Invalid or expired install token', 401);
   }
-  if (claims.typ !== TOKEN_TYPE) throw new InstallTokenError('Invalid or expired install token', 401);
+  if (claims.typ !== TOKEN_TYPE || claims.aud !== INSTALL_TOKEN_AUDIENCE) throw new InstallTokenError('Invalid or expired install token', 401);
 
   const install = await loadInstallForPublisher(db, claims.sub, claims.pub);
   if (!install || install.packageId !== claims.pkg) {

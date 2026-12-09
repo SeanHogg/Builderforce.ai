@@ -15,6 +15,7 @@ import { promisify } from "node:util";
 import { caTrustCheckCommand, caTrustCommand, createLocalLauncher } from "@seanhogg/builderforce-webcontainers/launcher/server";
 import { admitLaunchManifest } from "./admitLaunchManifest";
 import { launcherSourceOptions } from "./launcherAgents/sourceFetch";
+import { launcherLogSinks } from "./launcherDiagnostics";
 import { vsixForwardAi } from "./aiRelay";
 import { watchComposerHelp } from "./helpRefresh";
 import { ensureLauncherTrust, trustCommandRunner, type CaTrustDecision, type LauncherTrustDeps } from "./launcherTrust";
@@ -22,7 +23,8 @@ import { logLine } from "../diagnostics/errorReporter";
 import { detectWorkspaceManifest, writeRefusedMapper, LAUNCH_COMMAND_ID, LOC_COMMAND_ID, SCAN_COMMAND_ID, SCAN_FIX_COMMAND_ID, MANIFEST_COMMAND_ID, MANIFEST_INIT_ACTION, MANIFEST_MOVE_ACTION, STARTER_KIT_COMMAND_ID, locExecutor, manifestInitExecutor, type ReadFolderFiles, MANIFEST_READ_ORDER, manifestMoveExecutor, starterKitExecutor } from "@builderforce/composer-commands";
 import { actionExecutor, classifyComposerLine, replyToComposerLine, type ComposerCommandExecutor, type ComposerCommandsInit, type ComposerOutcome, type ComposerStarted } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 import { FolderLaunchers } from "./folderLaunchers";
-import { composerCommandText, type ComposerCommandText } from "./labels";
+import type { ComposerCommandText } from "@builderforce/composer-commands";
+import { composerCommandText } from "./labels";
 import { launchExecutor } from "./launch";
 import { nodeCodeSizePort } from "../runDelta/codeSizeNodePort";
 import { measureCodeSize } from "@builderforce/agent-tools";
@@ -185,7 +187,7 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
       start: async (request) => {
         const admitted = await admitLaunchManifest(request, text);
         // Live sources (Hacker News) are read by this host, only from the manifest's own enabled sources' hosts.
-        return createLocalLauncher({ ...admitted, distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(), forwardAi: vsixForwardAi(ctx.secrets), ...launcherSourceOptions(admitted), plugins: launcherPlugins(distDir, logLine) });
+        return createLocalLauncher({ ...admitted, distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(), forwardAi: vsixForwardAi(ctx.secrets), ...launcherSourceOptions(admitted), ...launcherLogSinks(logLine), plugins: launcherPlugins(distDir, logLine) });
       },
       trust: (ca, force) => ensureLauncherTrust(ca, launcherTrustDeps(ctx, text), force),
       openExternal: openUrlVerbatim((target) => vscode.env.openExternal(target)),

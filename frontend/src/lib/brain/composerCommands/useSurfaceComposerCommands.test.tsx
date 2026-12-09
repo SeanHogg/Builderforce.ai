@@ -21,7 +21,7 @@ vi.mock('./useWebComposerHost', () => ({
   useWebComposerHost: (args: Record<string, unknown>) => { hostCalls.args.push(args); return host; },
 }));
 vi.mock('./useWebComposerRegistry', () => ({ useWebComposerRegistry: () => { registryHook.calls += 1; return registry; } }));
-vi.mock('@/components/chat-input/useBrainComposerLabels', () => ({ useBrainComposerLabels: () => ({ options: { actionsTab: 'Actions' } }) }));
+vi.mock('@/lib/brain/useBrainComposerLabels', () => ({ useBrainComposerLabels: () => ({ options: { actionsTab: 'Actions' } }) }));
 
 import { useSurfaceComposerCommands } from './useSurfaceComposerCommands';
 

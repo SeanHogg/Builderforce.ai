@@ -100,11 +100,12 @@ describe("usageOf: a gateway-reported cost", () => {
     expect(usage).toMatchObject({ inputTokens: 1000, outputTokens: 500, pricedMc: usdToMillicents(0.0123) });
   });
 
-  it("regression: the gateway's actual cost wins over the book's computed price for the same turn", () => {
-    const withCost = usageOf({ model: "acme/model", usage: { prompt_tokens: 1000, completion_tokens: 500, cost: 0.5 } }, book);
-    const without = usageOf({ model: "acme/model", usage: { prompt_tokens: 1000, completion_tokens: 500 } }, book);
-    expect(withCost?.pricedMc).toBe(50_000);
-    expect(without?.pricedMc).not.toBe(50_000);
+  it("regression: with both a gateway cost and a book price, the dearer is charged (a BYOK cost can be only the router's fee)", () => {
+    const usage = { prompt_tokens: 1000, completion_tokens: 500 };
+    const bookMc = usageOf({ model: "acme/model", usage }, book)!.pricedMc!;
+    expect(usageOf({ model: "acme/model", usage: { ...usage, cost: 0.5 } }, book)?.pricedMc).toBe(Math.max(50_000, bookMc));
+    // A gateway cost below the book price (a fee-only BYOK figure) does not undercount the turn.
+    expect(usageOf({ model: "acme/model", usage: { ...usage, cost: 0 } }, book)?.pricedMc).toBe(bookMc);
   });
 
   it("an unknown-price model with no gateway cost stays unpriced", () => {

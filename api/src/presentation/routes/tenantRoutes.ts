@@ -28,6 +28,7 @@ import { authMiddleware, requireRole } from '../middleware/authMiddleware';
 import { requirePermission } from '../middleware/requirePermission';
 import { PERMISSIONS } from '../../domain/permissions/permissionRegistry';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { isServiceAccount } from '../../domain/tenant/serviceAccount';
 import { buildPlanLimitsGuard } from '../middleware/planLimitsGuard';
 import { planLimitRefusal } from '../middleware/planLimitRefusal';
 import { resolveCanvasCapabilities } from '../middleware/featureGate';
@@ -257,6 +258,8 @@ export function createTenantRoutes(tenantService: TenantService, db: Db): Hono<H
       const tenant = await tenantService.getTenant(id);
       return {
         ...tenant.toPlain(),
+        // A platform service account (the QA agent, AUTH-G025) is never a teammate.
+        members: tenant.members.filter((m) => !isServiceAccount({ seatKind: m.seatKind })),
         effectivePlan: tenant.effectivePlan(),
         trialDaysRemaining: trialDaysRemaining(tenant.billingStatus, tenant.trialEndsAt),
       };

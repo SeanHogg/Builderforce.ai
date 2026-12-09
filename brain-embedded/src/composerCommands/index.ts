@@ -23,6 +23,7 @@ export type {
   ComposerReply,
   ComposerReplyAction,
 } from './reply';
+export { isComposerReply, replyFromContent, storedComposerReply } from './reply';
 export { actionExecutor, ComposerCommandGoneError, classifyComposerLine, handleComposerInput, replyToComposerLine } from './dispatch';
 export type {
   ComposerCommandExecutor,

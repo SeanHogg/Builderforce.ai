@@ -9,7 +9,7 @@ import { createRelayModelTransport, type EnvironmentToolPort } from "@builderfor
 import { usdToMillicents } from "@builderforce/spend-contract";
 import { createEventLog, type WorkforceEvent } from "./events.js";
 import { readWorkforce } from "./org.js";
-import { EXPECTED_TURN_INPUT_TOKENS, EXPECTED_TURN_OUTPUT_TOKENS, MONTHLY_BUDGET_REACHED, RECENT_TURNS, budgetSpentMessage, createSpend } from "./spend.js";
+import { DAILY_BUDGET_REACHED, EXPECTED_TURN_INPUT_TOKENS, EXPECTED_TURN_OUTPUT_TOKENS, MONTHLY_BUDGET_REACHED, RECENT_TURNS, budgetSpentMessage, createSpend } from "./spend.js";
 import type { WorkforceAgent } from "./org.js";
 import { MC_PER_USD, unknownTurnMc, type PriceLookup } from "./pricing.js";
 import { workforceStatus } from "./status.js";
@@ -281,5 +281,126 @@ describe("a turn whose model has no known price", () => {
     await workforce.idle();
     expect(workforce.spentMc()).toBe(unknownTurnMc({ inputTokens: 1_000, outputTokens: 500 }));
     expect(events.filter((event) => event.type === "budget.updated").at(-1)).toMatchObject({ estimated: true });
+  });
+});
+
+describe("the hold follows what a run's turns really cost", () => {
+  function setup(usdPerDay: number) {
+    const log = createEventLog();
+    const events: WorkforceEvent[] = [];
+    log.subscribe((event) => events.push(event));
+    const reasons: string[] = [];
+    const spend = createSpend({ log, now: () => Date.UTC(2026, 11, 8), usdPerDay, onSuspend: (reason) => reasons.push(reason) });
+    return { spend, events, reasons };
+  }
+
+  it("regression: a run whose real turns cost more than the estimate holds its last real cost, so heavy concurrent runs stop within that bound", () => {
+    const { spend } = setup(1);
+    const heavyA = spend.runMeter(agent, "A");
+    const heavyB = spend.runMeter(agent, "B");
+    // Real turns of 60000 mc, well above the 37500 mc estimate for a 4k/1k turn.
+    heavyA.add(60_000, { pricedMc: 60_000 });
+    heavyB.add(60_000, { pricedMc: 60_000 });
+    expect(heavyA.reserve!()).toEqual({ ok: true });
+    // A holds its last real cost, not the estimate: 40000 of the $1 day is left, below B's 60000.
+    expect(spend.remainingMc()).toBe(MC_PER_USD - 60_000);
+    expect(heavyB.reserve!()).toMatchObject({ ok: false, remainingMc: MC_PER_USD - 60_000, neededMc: 60_000 });
+  });
+});
+
+describe("a ledger with less left than one turn's hold stops, and says so", () => {
+  function setup(options: { usdPerDay?: number; usdPerMonth?: number; at?: () => number }) {
+    const log = createEventLog();
+    const events: WorkforceEvent[] = [];
+    log.subscribe((event) => events.push(event));
+    const reasons: string[] = [];
+    const spend = createSpend({ log, now: options.at ?? (() => Date.UTC(2026, 11, 8)), usdPerDay: options.usdPerDay, usdPerMonth: options.usdPerMonth, onSuspend: (reason) => reasons.push(reason) });
+    return { spend, events, reasons };
+  }
+  const thresholds = (events: readonly WorkforceEvent[]) => events.filter((event) => event.type === "budget.threshold.reached");
+
+  it("regression: admit refuses, raises the threshold event and suspends when the remainder cannot pay a turn", () => {
+    const { spend, events, reasons } = setup({ usdPerDay: 1 });
+    spend.charge({ mc: 99_000, estimated: false }); // 1000 mc left; the next turn is expected to cost the average, 99000
+    expect(spend.overBudget()).toBe(false);
+    expect(spend.admit(agent)).toBe(false);
+    expect(thresholds(events)).toHaveLength(1);
+    expect(thresholds(events)[0]).toMatchObject({ capMc: 100_000, spentMc: 99_000 });
+    expect(reasons).toEqual([DAILY_BUDGET_REACHED]);
+    expect(spend.stoppedBy()).toBe("day");
+    expect(spend.admit(agent)).toBe(false);
+    expect(thresholds(events)).toHaveLength(1);
+  });
+
+  it("regression: a run's reserve on such a ledger surfaces the stop instead of only containing that run", () => {
+    const { spend, events, reasons } = setup({ usdPerDay: 1 });
+    spend.charge({ mc: 99_000, estimated: false });
+    expect(spend.runMeter(agent, "r").reserve!()).toMatchObject({ ok: false });
+    expect(thresholds(events)).toHaveLength(1);
+    expect(reasons).toHaveLength(1);
+  });
+
+  it("regression: a workforce refuses new work once what is left cannot pay a turn, and raises the stop", async () => {
+    const model: ModelTransport = { async complete() { return priced(600); } };
+    const { workforce, events } = workforceOf({ usdPerDay: 0.01 }, model);
+    await workforce.start();
+    workforce.assign("a", "First.");
+    await workforce.idle();
+    // 400 mc are left; the next turn is expected to cost the 600 mc the last one did.
+    expect(events.filter((event) => event.type === "budget.threshold.reached")).toHaveLength(0);
+    expect(workforce.assign("b", "Second.")).toMatchObject({ ok: false, error: expect.stringContaining("budget") });
+    expect(events.filter((event) => event.type === "budget.threshold.reached")).toHaveLength(1);
+  });
+
+  it("regression: one charge that reaches both caps is stopped on the MONTH, which a new day does not lift", () => {
+    let at = Date.UTC(2026, 11, 8);
+    const { spend, events, reasons } = setup({ usdPerDay: 0.01, usdPerMonth: 0.01, at: () => at });
+    spend.charge({ mc: 1_000, estimated: false });
+    expect(spend.reached()).toBe("month");
+    expect(thresholds(events)).toHaveLength(1);
+    expect(thresholds(events)[0]).toMatchObject({ cap: "month" });
+    expect(reasons).toEqual([MONTHLY_BUDGET_REACHED]);
+    at = Date.UTC(2026, 11, 9);
+    expect(spend.suspended()).toBe(true);
+    expect(spend.stoppedBy()).toBe("month");
+    expect(thresholds(events)).toHaveLength(1);
+  });
+
+  it("regression: a day stop that the month then overtakes is re-announced as the month's when the day rolls over", () => {
+    let at = Date.UTC(2026, 11, 8);
+    const { spend, events } = setup({ usdPerDay: 0.01, usdPerMonth: 0.03, at: () => at });
+    spend.charge({ mc: 1_000, estimated: false }); // the day's cap: stopped on the day
+    expect(thresholds(events).at(-1)).not.toHaveProperty("cap");
+    spend.charge({ mc: 2_000, estimated: false }); // calls in flight settle: the month is spent too
+    expect(thresholds(events)).toHaveLength(1);
+    at = Date.UTC(2026, 11, 9);
+    expect(spend.suspended()).toBe(true);
+    expect(thresholds(events)).toHaveLength(2);
+    expect(thresholds(events).at(-1)).toMatchObject({ cap: "month" });
+    expect(spend.stoppedBy()).toBe("month");
+  });
+});
+
+describe("workforceStatus.budgetReached clears per cap", () => {
+  const org = readWorkforce({ name: "Capped", agents: { a: { role: "writer", tools: [] } } });
+  const at = (events: WorkforceEvent[]) =>
+    workforceStatus(org, { events: { history: () => events }, assignments: () => [], approvals: () => [], spentMc: () => 0, capMc: undefined }).budgetReached;
+  let seq = 0;
+  const event = (body: Record<string, unknown>) => ({ ...body, seq: ++seq, ts: seq }) as unknown as WorkforceEvent;
+
+  it("regression: a month stop is cleared only by an update showing the MONTH back under its cap, never by the day's bucket", () => {
+    const stop = event({ type: "budget.threshold.reached", spentMc: 3_000, capMc: 3_000, cap: "month" });
+    const dayUnder = event({ type: "budget.updated", spentMc: 10, capMc: 1_000, monthSpentMc: 3_000, monthCapMc: 3_000 });
+    expect(at([stop, dayUnder])).toEqual({ estimated: false, cap: "month" });
+    const monthUnder = event({ type: "budget.updated", spentMc: 10, capMc: 1_000, monthSpentMc: 10, monthCapMc: 3_000 });
+    expect(at([stop, monthUnder])).toBeNull();
+  });
+
+  it("regression: a day stop is cleared by the day's bucket under its cap, but not by a settlement that landed after the stop", () => {
+    const stop = event({ type: "budget.threshold.reached", spentMc: 1_000, capMc: 1_000 });
+    const lateUnder = event({ type: "budget.updated", spentMc: 900, capMc: 1_000, stopped: true });
+    expect(at([stop, lateUnder])).toEqual({ estimated: false, cap: "day" });
+    const nextDay = event({ type: "budget.updated", spentMc: 10, capMc: 1_000 });
+    expect(at([stop, nextDay])).toBeNull();
   });
 });

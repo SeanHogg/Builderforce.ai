@@ -19,14 +19,18 @@ describe('parseMachineSubject', () => {
 
   it('recognises a machine subject that names no specific agent', () => {
     expect(parseMachineSubject('agentHost:mcp')).toEqual({ kind: 'agent_host', agentHostId: null, suffix: 'mcp' });
-    expect(parseMachineSubject('embed:kid-7')).toEqual({ kind: 'embed', agentHostId: null, suffix: 'kid-7' });
+  });
+
+  it('regression: the retired embed prefix is no longer a machine subject', () => {
+    expect(parseMachineSubject('embed:kid-7')).toBeNull();
   });
 
   it('leaves an ordinary user id alone', () => {
     expect(parseMachineSubject('9d1f-user')).toBeNull();
     expect(parseMachineSubject(null)).toBeNull();
     expect(isMachineSubject('9d1f-user')).toBe(false);
-    expect(isMachineSubject('embed:x')).toBe(true);
+    expect(isMachineSubject('agentHost:x')).toBe(true);
+    expect(isMachineSubject('embed:x')).toBe(false); // regression: retired prefix is an ordinary subject
   });
 });
 
@@ -56,8 +60,11 @@ describe('resolveTransitionActor', () => {
   it('falls through to the explicit agent fields for a service subject that names nobody', () => {
     expect(resolveTransitionActor({ actorUserId: 'agentHost:mcp', actorAgentRef: 'ada-1' }))
       .toEqual({ actorKind: 'cloud_agent', actorRef: 'ada-1' });
+  });
+
+  it('regression: an `embed:` subject is no longer a service token; it is treated as a user subject', () => {
     expect(resolveTransitionActor({ actorUserId: 'embed:kid-7' }))
-      .toEqual({ actorKind: 'system', actorRef: null });
+      .toEqual({ actorKind: 'human', actorRef: 'embed:kid-7' });
   });
 
   it('prefers the person when a human PATCH drove an agent-owned ticket', () => {

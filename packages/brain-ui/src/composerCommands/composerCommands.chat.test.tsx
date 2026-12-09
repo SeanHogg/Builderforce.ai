@@ -31,22 +31,21 @@ type Api = ReturnType<typeof useComposerCommands>;
 function setup(opts: { ensureChatId: () => Promise<number | null>; activeChatId?: number | null; labels?: { noChat: string } }) {
   const { host, input } = fakeHost();
   const draftStore = createComposerDraftStore('');
-  const sendMessages = vi.fn(async () => undefined);
+  const sendMessages = vi.fn(async () => []);
   const reloadMessages = vi.fn();
   const current: { api: Api | null } = { api: null };
-  const harness = (activeChatId: number | null | undefined) => {
-    function Harness() {
-      current.api = useComposerCommands({
-        host, help: { entries: [] }, draftStore, submit: vi.fn(), seed: vi.fn(),
-        persistence: { sendMessages },
-        ensureChatId: opts.ensureChatId, reloadMessages, messages: [],
-        ...(activeChatId === undefined ? {} : { activeChatId }),
-        ...(opts.labels ? { labels: opts.labels } : {}),
-      });
-      return null;
-    }
-    return <Harness />;
-  };
+  // ONE component type for the whole test: a rerender with another chat is the SAME surface (its refs survive), not a remount.
+  function Harness({ activeChatId }: { activeChatId: number | null | undefined }) {
+    current.api = useComposerCommands({
+      host, help: { entries: [] }, draftStore, submit: vi.fn(), seed: vi.fn(),
+      persistence: { sendMessages },
+      ensureChatId: opts.ensureChatId, reloadMessages, messages: [],
+      ...(activeChatId === undefined ? {} : { activeChatId }),
+      ...(opts.labels ? { labels: opts.labels } : {}),
+    });
+    return null;
+  }
+  const harness = (activeChatId: number | null | undefined) => <Harness activeChatId={activeChatId} />;
   const view = mount(harness(opts.activeChatId));
   return { api: () => current.api!, view, harness, input, draftStore, sendMessages, reloadMessages };
 }

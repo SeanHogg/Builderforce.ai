@@ -64,3 +64,12 @@ describe('resolveTenantMembership', () => {
     expect(await resolveTenantMembership(env, () => db, 3, 'u')).toBeNull();
   });
 });
+
+describe('regression: the service seat is carried on the membership (AUTH-G025)', () => {
+  it('flags a `service` membership so person-only gates (terms) can exempt it, and only that one', async () => {
+    const { db } = fakeDb(() => [{ userId: 'qa', role: 'viewer', isSuperadmin: false, limitsExempt: false, seatKind: 'service' }]);
+    expect(await resolveTenantMembership(env, () => db, 21, 'qa')).toMatchObject({ role: 'viewer', isService: true });
+    const person = fakeDb(() => [{ userId: 'p', role: 'viewer', isSuperadmin: false, limitsExempt: false, seatKind: 'seat' }]);
+    expect((await resolveTenantMembership(env, () => person.db, 22, 'p'))?.isService).toBeUndefined();
+  });
+});

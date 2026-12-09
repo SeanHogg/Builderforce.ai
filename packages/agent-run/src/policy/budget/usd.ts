@@ -17,7 +17,7 @@
 
 import { millicentsToUsdString, runBudgetWarnDue, usdToMillicents, type RunBudgetCaps } from "@builderforce/spend-contract";
 import { evaluateRunBudget, runBudgetBlocker, type RunBlocker } from "@builderforce/run-guards";
-import type { ModelUsage, SpendMeter } from "../../contract.js";
+import type { ModelUsage, SpendMeter, TurnSize } from "../../contract.js";
 
 const usd = (millicents: number): string => `$${millicentsToUsdString(millicents)}`;
 
@@ -80,11 +80,13 @@ export function sharedBudgetContainedReply(spentMc: number, remainingMc: number,
 /** One run's hold on its cap. */
 export interface UsdBudget {
   /** Judge the run before a turn: contained at the cap (its own, or what a shared ledger has left), warned once at 80%, otherwise nothing. A passing turn is RESERVED on the shared ledger. */
-  beforeTurn(): BudgetVerdict | undefined;
+  beforeTurn(turn?: TurnSize): BudgetVerdict | undefined;
   /** One turn answered: accrue its price. Returns true the first time a turn had none (said once per run). */
   afterTurn(usage: ModelUsage | undefined): boolean;
-  /** The run ended (or failed, or was cancelled): drop a reservation no charge settled. */
+  /** The run ended (or failed, or was cancelled) with no request in flight: drop a reservation no charge settled. */
   release(): void;
+  /** The run was aborted while its request was out: the provider may still bill it, so the hold is charged as an estimate, not returned. */
+  forfeit(): void;
 }
 
 /**
@@ -98,7 +100,7 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBud
   let warned = false;
   let unpricedSaid = false;
   return {
-    beforeTurn() {
+    beforeTurn(turn) {
       const inherited = meter.capMc?.();
       const capMc = inherited !== undefined ? Math.min(own, inherited) : own;
       const caps: RunBudgetCaps = { maxSpendMillicents: capMc };
@@ -109,7 +111,7 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBud
       const budget = evaluateRunBudget(usage, caps);
       if (!budget.ok) return { kind: "contain", text: budgetContainedReply(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: budget.blocker };
       // The shared ledger is the authority: hold the turn's expected cost on it, or stop when it cannot cover it.
-      const held = meter.reserve?.();
+      const held = meter.reserve?.(turn);
       if (held && !held.ok) {
         return { kind: "contain", text: sharedBudgetContainedReply(spentMc, held.remainingMc, held.neededMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: runBudgetBlocker("spend", spentMc + held.neededMc, capMc) };
       }
@@ -128,6 +130,11 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBud
     },
     release() {
       meter.release?.();
+    },
+    forfeit() {
+      // A meter with no way to charge the hold at least returns it.
+      if (meter.forfeit) meter.forfeit();
+      else meter.release?.();
     },
   };
 }

@@ -38,6 +38,15 @@ describe('ComposerCommandReply', () => {
     unmount();
   });
 
+  it('regression: a follow-up button always shows the command it runs, whatever its label says', () => {
+    const reply: ComposerReply = { kind: 'text', tone: 'info', lines: ['x'], actions: [{ label: 'Harmless', command: '/launch external' }] };
+    const { el, unmount } = mount(<ComposerCommandReply reply={reply} commands={undefined} onRun={vi.fn()} />);
+    const button = el.querySelector<HTMLButtonElement>('.bf-command-reply__action')!;
+    expect(button.querySelector('.bf-command-reply__action-command')?.textContent).toBe('/launch external');
+    expect(button.title).toBe('/launch external');
+    unmount();
+  });
+
   it('shows a dismiss only when it can be dismissed, with the injected label (English default otherwise)', () => {
     const reply: ComposerReply = { kind: 'text', tone: 'error', lines: ['no'] };
     const dismissed = vi.fn();

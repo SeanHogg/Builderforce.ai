@@ -1,6 +1,3 @@
-import * as react from 'react';
-import { ReactNode } from 'react';
-
 /**
  * The COMPOSER COMMAND contract — what a person may type after `/` in a composer
  * (`/starter-kit angular-node --with postgres`, `/manifest init`, `/help`).
@@ -214,6 +211,20 @@ type ComposerReply =
     link?: string;
     actions?: ComposerReplyAction[];
 };
+/**
+ * True when `value` has the shape of a {@link ComposerReply} a surface can draw without throwing. A stored reply crosses a
+ * trust boundary (a board's timeline is shared and the server only keeps a reply's allow-listed shape), so every surface that
+ * renders one from storage checks it here — ONE owner of the shape, beside the type.
+ */
+declare function isComposerReply(value: unknown): value is ComposerReply;
+/**
+ * The reply a surface draws for a stored row: the stored reply when it is well formed (a `help` reply that was stored without
+ * its model — the server drops it — is completed from the live registry's `help`), else null so the caller falls back to the
+ * row's `content` ({@link replyFromContent}).
+ */
+declare function storedComposerReply(stored: unknown, liveHelp?: ComposerHelpModel): ComposerReply | null;
+/** A plain-text reply from a row's `content` (its lines): what a malformed or absent stored reply falls back to. */
+declare function replyFromContent(content: string): ComposerReply;
 /** What a composer line comes to once the host has answered it (in the host; never on the wire). */
 type ComposerOutcome = {
     handled: false;
@@ -255,6 +266,15 @@ type ComposerCommandExecutor = (args: Record<string, string | string[]>) => Prom
  * wiring error: it throws, and `handleComposerInput` reports it.
  */
 declare function actionExecutor(actions: Readonly<Record<string, ComposerCommandExecutor>>): ComposerCommandExecutor;
+/**
+ * Thrown by an executor whose owner left between the registry being built and the line running (a page that
+ * registered a command unmounted). It carries no wording of its own: the dispatch answers it like a command this host
+ * does not have, in the host's own language (`helpForUnknown`), so no English literal reaches a person.
+ */
+declare class ComposerCommandGoneError extends Error {
+    readonly id: string;
+    constructor(id: string);
+}
 /** The sentences a dispatch itself words (everything else a command says, it words itself). */
 interface ComposerDispatchText {
     /** `/x` cannot run here, and why. */
@@ -523,26 +543,4 @@ declare function composerCommandActions(deps: CommandActionDeps): {
     queueOr: (queueAfter: () => void) => () => void;
 };
 
-interface ComposerCommandContribution {
-    /** By command id. A later registration of the same id wins. */
-    executors: Readonly<Record<string, ComposerCommandExecutor>>;
-    /** `/launch`'s environment choices this registrant knows. */
-    environments?: readonly ComposerCommandChoice[];
-}
-interface ComposerCommandContributions {
-    executors: Readonly<Record<string, ComposerCommandExecutor>>;
-    environments: readonly ComposerCommandChoice[];
-}
-declare function ComposerCommandsProvider({ children }: {
-    children: ReactNode;
-}): react.JSX.Element;
-/** What every mounted registrant contributed. Outside a provider: nothing. */
-declare function useComposerCommandContributions(): ComposerCommandContributions;
-/**
- * Register commands for as long as the calling component is mounted. `null` registers nothing (a page that cannot
- * run them yet). The object need not be referentially stable: registration is keyed on the declared ids and
- * environments, and the executors are reached through a ref at call time. No provider ⇒ a no-op.
- */
-declare function useRegisterComposerCommands(contribution: ComposerCommandContribution | null): void;
-
-export { type CommandActionDeps, type CommandRow, type CommandRunPorts, type CommandRunResult, type CommandRunStatus, CommandRuns, type CommandRunsState, type ComposerCommand, type ComposerCommandArg, type ComposerCommandAvailability, type ComposerCommandChoice, type ComposerCommandContribution, type ComposerCommandContributions, type ComposerCommandExecutor, type ComposerCommandFlag, type ComposerCommandHostPort, type ComposerCommandInput, type ComposerCommandLabels, type ComposerCommandProblem, type ComposerCommandRegistry, type ComposerCommandsInit, ComposerCommandsProvider, type ComposerDispatchDeps, type ComposerDispatchText, type ComposerHelpEntry, type ComposerHelpModel, type ComposerInput, type ComposerInputResult, type ComposerJobPorts, type ComposerJobReply, type ComposerJobRequest, type ComposerJobStarter, type ComposerLine, type ComposerOutcome, type ComposerReply, type ComposerReplyAction, type ComposerStarted, HELP_COMMAND_ID, type LocalComposerHostOptions, type RefusedRuns, type ReplyRow, actionExecutor, classifyComposerLine, commandRunStatus, composerCommandActions, composerCommandName, createComposerCommandRegistry, createLocalComposerHost, describeComposerProblem, handleComposerInput, isCommandLine, mayBeComposerCommand, parseComposerInput, persistableReply, replyRowOf, replyText, replyToComposerLine, runCommandLine, startComposerJob, useComposerCommandContributions, useRegisterComposerCommands };
+export { type CommandActionDeps, type CommandRow, type CommandRunPorts, type CommandRunResult, type CommandRunStatus, CommandRuns, type CommandRunsState, type ComposerCommand, type ComposerCommandArg, type ComposerCommandAvailability, type ComposerCommandChoice, type ComposerCommandExecutor, type ComposerCommandFlag, ComposerCommandGoneError, type ComposerCommandHostPort, type ComposerCommandInput, type ComposerCommandLabels, type ComposerCommandProblem, type ComposerCommandRegistry, type ComposerCommandsInit, type ComposerDispatchDeps, type ComposerDispatchText, type ComposerHelpEntry, type ComposerHelpModel, type ComposerInput, type ComposerInputResult, type ComposerJobPorts, type ComposerJobReply, type ComposerJobRequest, type ComposerJobStarter, type ComposerLine, type ComposerOutcome, type ComposerReply, type ComposerReplyAction, type ComposerStarted, HELP_COMMAND_ID, type LocalComposerHostOptions, type RefusedRuns, type ReplyRow, actionExecutor, classifyComposerLine, commandRunStatus, composerCommandActions, composerCommandName, createComposerCommandRegistry, createLocalComposerHost, describeComposerProblem, handleComposerInput, isCommandLine, isComposerReply, mayBeComposerCommand, parseComposerInput, persistableReply, replyFromContent, replyRowOf, replyText, replyToComposerLine, runCommandLine, startComposerJob, storedComposerReply };

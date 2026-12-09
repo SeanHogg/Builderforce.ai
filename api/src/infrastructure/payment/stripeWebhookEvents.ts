@@ -337,42 +337,49 @@ function paymentMethodDetached(event: StripeEvent): WebhookEvent | null {
   return { type: 'card.validation_failed', externalCustomerId: customer, externalSubscriptionId: '', raw: event };
 }
 
-export async function stripeWebhookEvent(event: StripeEvent, secretKey: string, fetchCard: CardReader): Promise<WebhookEvent | null> {
+function paymentFailed(event: StripeEvent): WebhookEvent {
   const obj = event.data.object;
-  switch (event.type) {
-    case 'checkout.session.completed':
-      return checkoutCompleted(event, secretKey, fetchCard);
-    case 'customer.subscription.updated':
-      return subscriptionUpdated(event);
-    case 'customer.subscription.deleted':
-      return subscriptionDeleted(event);
-    // A PLAN subscription's paid period — the monthly AI-credit grant. See stripeSubscriptionInvoice.ts.
-    case 'invoice.paid':
-      return stripeSubscriptionInvoicePaid(event);
-    case 'invoice.payment_failed':
-      return {
-        type: 'payment.failed',
-        externalCustomerId: obj['customer'] as string,
-        externalSubscriptionId: obj['subscription'] as string ?? '',
-        raw: event,
-      };
-    case 'payment_method.detached':
-      return paymentMethodDetached(event);
-    case 'setup_intent.setup_failed': {
-      const meta = (obj['metadata'] ?? {}) as Record<string, string>;
-      return {
-        type: 'card.validation_failed',
-        externalCustomerId: obj['customer'] as string,
-        externalSubscriptionId: '',
-        ...signedTenantField(meta, 'tenantId'),
-        raw: event,
-      };
-    }
-    // A FULL refund or a LOST dispute of a pay-once purchase — see stripePurchaseReversal.ts.
-    case 'charge.refunded':
-    case 'charge.dispute.closed':
-      return stripePurchaseReversal(event, secretKey);
-    default:
-      return null; // unhandled event type — not an error
-  }
+  return {
+    type: 'payment.failed',
+    externalCustomerId: obj['customer'] as string,
+    externalSubscriptionId: obj['subscription'] as string ?? '',
+    raw: event,
+  };
+}
+
+function setupFailed(event: StripeEvent): WebhookEvent {
+  const obj = event.data.object;
+  const meta = (obj['metadata'] ?? {}) as Record<string, string>;
+  return {
+    type: 'card.validation_failed',
+    externalCustomerId: obj['customer'] as string,
+    externalSubscriptionId: '',
+    ...signedTenantField(meta, 'tenantId'),
+    raw: event,
+  };
+}
+
+type StripeEventHandler = (event: StripeEvent, secretKey: string, fetchCard: CardReader) => Promise<WebhookEvent | null> | WebhookEvent | null;
+
+/** One handler per Stripe event type. The keys ARE the handled set ({@link STRIPE_HANDLED_EVENT_TYPES}), so the dispatch and the webhook-endpoint registration cannot drift. */
+const STRIPE_EVENT_HANDLERS: Readonly<Record<string, StripeEventHandler>> = {
+  'checkout.session.completed': (event, secretKey, fetchCard) => checkoutCompleted(event, secretKey, fetchCard),
+  'customer.subscription.updated': (event) => subscriptionUpdated(event),
+  'customer.subscription.deleted': (event) => subscriptionDeleted(event),
+  // A PLAN subscription's paid period — the monthly AI-credit grant. See stripeSubscriptionInvoice.ts.
+  'invoice.paid': (event) => stripeSubscriptionInvoicePaid(event),
+  'invoice.payment_failed': (event) => paymentFailed(event),
+  'payment_method.detached': (event) => paymentMethodDetached(event),
+  'setup_intent.setup_failed': (event) => setupFailed(event),
+  // A FULL refund or a LOST dispute of a pay-once purchase — see stripePurchaseReversal.ts.
+  'charge.refunded': (event, secretKey) => stripePurchaseReversal(event, secretKey),
+  'charge.dispute.closed': (event, secretKey) => stripePurchaseReversal(event, secretKey),
+};
+
+/** Every Stripe event type the webhook handler acts on: what the Stripe webhook endpoint must have enabled. */
+export const STRIPE_HANDLED_EVENT_TYPES: readonly string[] = Object.freeze(Object.keys(STRIPE_EVENT_HANDLERS));
+
+export async function stripeWebhookEvent(event: StripeEvent, secretKey: string, fetchCard: CardReader): Promise<WebhookEvent | null> {
+  if (!Object.hasOwn(STRIPE_EVENT_HANDLERS, event.type)) return null; // unhandled event type — not an error
+  return STRIPE_EVENT_HANDLERS[event.type]!(event, secretKey, fetchCard);
 }

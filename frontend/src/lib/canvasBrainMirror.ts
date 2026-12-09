@@ -20,7 +20,9 @@
  */
 
 /** The chat-object fields the live-turn mirror owns. */
-export const BRAIN_MIRROR_FIELDS = ['messages', 'trace', 'brainRunning', 'brainRunStartedAt', 'aiResponse'] as const;
+import { isCommandTimelineRow } from './canvasCommandRows';
+
+export const BRAIN_MIRROR_FIELDS =['messages', 'trace', 'brainRunning', 'brainRunStartedAt', 'aiResponse'] as const;
 
 /**
  * The run state: VOLATILE and per tab, never board content - the run-in-progress flags and the run's
@@ -54,7 +56,7 @@ export function brainMirrorData(input: {
   priorAiResponse: unknown;
 }): Partial<Record<BrainMirrorField, unknown>> {
   // A step is the run's record and a `/` command's row is the host's conversation: neither is what was said to / by the model.
-  const said = input.timeline.filter((message) => !message.metadata?.step && !message.metadata?.composerCommand);
+  const said = input.timeline.filter((message) => !message.metadata?.step && !isCommandTimelineRow(message));
   const messages: BrainMirrorMessage[] = said.map((message) => ({
     role: message.messageRole, content: message.body, createdAt: message.createdAt,
   }));

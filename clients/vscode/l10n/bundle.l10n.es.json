@@ -1920,6 +1920,8 @@
   "{source} could not be read: {reason}": "No se pudo leer {source}: {reason}",
   "{agent} recorded: {title}": "{agent} registró: {title}",
   "The daily budget was reached": "Se alcanzó el presupuesto diario",
+  "The monthly budget was reached": "Se alcanzó el presupuesto mensual",
+  "≈ {spent} ({estimated})": "≈ {spent} ({estimated})",
   "Recovered from a checkpoint; {count} tasks resumed": "Recuperado desde un punto de control; {count} tareas reanudadas",
   "Recovered from a checkpoint; {count} task resumed": "Recuperado desde un punto de control; {count} tarea reanudada",
   "{count} knowledge record": "{count} registro de conocimiento",

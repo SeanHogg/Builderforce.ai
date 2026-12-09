@@ -46,6 +46,9 @@ import { reportCaughtError } from '../../application/observability/caughtErrorRe
 import { Hono } from 'hono';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
+import { containerRunOrSession } from '../middleware/containerRunAuth';
+import { QA_RUNNER_TOKEN_TYPE } from '../../application/auth/containerRunTokens';
+import { authorizeQaRunnerRequest } from '../../application/qa/qaRunnerScope';
 import {
   projects,
   qaCredentials,
@@ -81,6 +84,9 @@ import {
 import { getProjectQualityTrend, QA_QUALITY_VERSION_KEY } from '../../application/qa/QaQualityService';
 import { onTaskLandedInLane } from '../../application/swimlane/laneEntryTrigger';
 import { dispatchQaRunner } from '../../application/qa/dispatchQaRunner';
+import { issueQaSelfTestSession, revokeQaAgentSession } from '../../application/qa/issueQaSelfTestSession';
+import { failQaSelfTestClaim } from '../../application/qa/failQaSelfTestClaim';
+import { toPublicExploration, toPublicFinding } from '../../application/qa/publicExploration';
 import {
   buildExplorationPlan,
   defaultFindingSeverity,
@@ -355,6 +361,10 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
 
     if (events.length === 0) return c.json({ inserted: 0 });
 
+    // The tester's own session is not user behaviour: capturing it would re-rank the heat
+    // map the exploration was planned from (AUTH-G025).
+    if (c.get('serviceAccount')) return c.json({ inserted: 0 });
+
     // The site-under-test this batch was captured on. Absent = the Builderforce
     // app shell itself, which belongs to no customer project — the meaning every
     // pre-0955 row already carries. Heat ranks per project when it is present.
@@ -396,8 +406,10 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
   });
 
   // Every other QA endpoint requires an authenticated tenant too (the route above
-  // carries the gate itself, since it is registered before this blanket use).
-  router.use('*', authMiddleware);
+  // carries the gate itself, since it is registered before this blanket use). The
+  // runner container's own endpoints also admit its run-scoped token, for ITS
+  // exploration only (AUTH-G024); everything else is authMiddleware, unchanged.
+  router.use('*', containerRunOrSession({ typ: QA_RUNNER_TOKEN_TYPE, role: TenantRole.DEVELOPER, authorize: authorizeQaRunnerRequest }));
 
   // ── GET /events ───────────────────────────────────────────────────────────
   router.get('/events', async (c) => {
@@ -826,9 +838,11 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
     const password = await decryptSecretFromStorage(cred.secretEnc, credentialKey(c.env));
     // This endpoint returns a decrypted plaintext site password — the most
     // sensitive read in the system. Record who fetched which credential [1553].
+    // The runner's own token has no user: name the run instead, so the row says WHO read it.
+    const run = c.get('containerRun');
     await writeAdminAudit(db, 'QA_CREDENTIAL_SECRET_VIEWED', userId ?? null, {
       tenantId,
-      metadata:  { credentialId: cred.id },
+      metadata:  run ? { credentialId: cred.id, explorationId: run.rid, actor: 'qa-runner' } : { credentialId: cred.id },
       ipAddress: getClientIp(c),
     });
     return c.json({
@@ -1060,8 +1074,8 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
       .where(scopedToTenant(qaFindings, tenantId, eq(qaFindings.explorationId, exploration.id)))
       .orderBy(desc(qaFindings.heat), desc(qaFindings.createdAt)).limit(LIST_ROW_CAP);
     return c.json({
-      exploration: { ...exploration, plan: parsePlan(exploration.plan), heatZones: parseZones(exploration.heatZones) },
-      findings,
+      exploration: { ...toPublicExploration(exploration), plan: parsePlan(exploration.plan), heatZones: parseZones(exploration.heatZones) },
+      findings: findings.map(toPublicFinding),
     });
   });
 
@@ -1089,7 +1103,9 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
   // exploration (explorationId) or the oldest queued one (optionally for a
   // project), flips it to running, and returns the run bundle. Returns
   // { exploration: null } when there's nothing to do.
-  router.post('/explorations/claim', async (c) => {
+  // The run token carries DEVELOPER (containerRunOrSession above), so this floor admits the
+  // runner for its own run and a developer session — and refuses a viewer, e.g. the QA agent.
+  router.post('/explorations/claim', requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const body = await parseBody(c, ExplorationClaimBody);
 
@@ -1119,14 +1135,27 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
       row = existing;
     }
     if (!row) return c.json({ exploration: null }); // raced — someone else claimed it
-    return c.json(await explorationBundle(tenantId, row));
+    // AUTH-G025: a self-test run signs in as the tenant's QA agent. Minted ONLY for the run's own
+    // token, and only on the queued → running transition (`claimed`) — a re-claim returns null,
+    // so one run never holds two sessions. The browser sees these, never the runner token.
+    let selfTest: Awaited<ReturnType<typeof issueQaSelfTestSession>> = null;
+    if (c.get('containerRun') && claimed) {
+      try {
+        selfTest = await issueQaSelfTestSession(db, c.env as Env, { tenantId, exploration: row });
+      } catch (cause) {
+        // The row already flipped to running: close it as an error rather than strand it.
+        await failQaSelfTestClaim(db, { tenantId, explorationId: row.id, cause });
+        return c.json({ error: 'Could not start the self-test session' }, 500);
+      }
+    }
+    return c.json({ ...(await explorationBundle(tenantId, row)), selfTest });
   });
 
   // ── POST /explorations/:id/screenshot ────────────────────────────────────────
   // The harness uploads the page image it captured at the moment a finding was
   // recorded, and gets back the key to attach to that finding. Raw bytes rather
   // than multipart: the runner has an image buffer, not a form.
-  router.post('/explorations/:id/screenshot', async (c) => {
+  router.post('/explorations/:id/screenshot', requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const [exploration] = await db.select({ id: qaExplorations.id }).from(qaExplorations)
       .where(and(eq(qaExplorations.id, c.req.param('id')), eq(qaExplorations.tenantId, tenantId))).limit(1);
@@ -1163,7 +1192,7 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
   // ── POST /explorations/:id/findings ──────────────────────────────────────────
   // The harness posts a batch of captured runtime errors. Deduped per run by
   // fingerprint; the rolled-up findingsCount is refreshed from the table.
-  router.post('/explorations/:id/findings', async (c) => {
+  router.post('/explorations/:id/findings', requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId  = c.get('tenantId') as number;
     const segmentId = c.get('segmentId') as string | undefined;
     const [exploration] = await db.select().from(qaExplorations)
@@ -1252,7 +1281,7 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
 
   // ── PATCH /explorations/:id ──────────────────────────────────────────────────
   // The harness reports the rolled-up run outcome (running → passed/failed/error).
-  router.patch('/explorations/:id', async (c) => {
+  router.patch('/explorations/:id', requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const [exploration] = await db.select({ id: qaExplorations.id }).from(qaExplorations)
       .where(and(eq(qaExplorations.id, c.req.param('id')), eq(qaExplorations.tenantId, tenantId))).limit(1);
@@ -1278,6 +1307,10 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
     // transition only, so a mid-run progress PATCH cannot spam it.
     if (updated && body.status && ['passed', 'failed', 'error'].includes(body.status)) {
       const env = c.env as Env;
+      // The run is over, so the self-test session it signed in with is too (AUTH-G025).
+      // A failed revoke is reported, not swallowed: the session still expires on its own.
+      await revokeQaAgentSession(db, env, { tenantId, agentSessionId: updated.agentSessionId })
+        .catch((error) => reportCaughtError(error, { source: 'presentation/routes/qaRoutes.ts', operation: 'revokeQaAgentSession' }));
       c.executionCtx.waitUntil(fireEventTriggers(db, {
         tenantId, env,
         eventType: 'qa-exploration-complete',
@@ -1289,7 +1322,7 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
         match: { explorationOutcome: updated.status },
       }).then(() => undefined).catch(() => undefined));
     }
-    return c.json({ exploration: updated });
+    return c.json({ exploration: updated ? toPublicExploration(updated) : updated });
   });
 
   // ── POST /findings/:id/task ──────────────────────────────────────────────────

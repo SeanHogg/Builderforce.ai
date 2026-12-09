@@ -20,10 +20,12 @@
  * writes it, the accept path reads it, and the member row carries it.
  */
 
-/** The two ways a `tenant_members` row can come to exist. */
+/** The ways a `tenant_members` row can come to exist. `service` is a platform-minted
+ *  machine identity (the QA agent, AUTH-G025): never a person, never a seat, never listed. */
 export const SEAT_KIND = {
   SEAT: 'seat',
   COLLABORATOR: 'collaborator',
+  SERVICE: 'service',
 } as const;
 
 export type SeatKind = (typeof SEAT_KIND)[keyof typeof SEAT_KIND];
@@ -32,7 +34,9 @@ export type SeatKind = (typeof SEAT_KIND)[keyof typeof SEAT_KIND];
  *  the safe default, since under-counting seats is the failure that gives a
  *  plan away and over-counting is the one that merely asks someone to upgrade. */
 export function asSeatKind(value: string | null | undefined): SeatKind {
-  return value === SEAT_KIND.COLLABORATOR ? SEAT_KIND.COLLABORATOR : SEAT_KIND.SEAT;
+  if (value === SEAT_KIND.COLLABORATOR) return SEAT_KIND.COLLABORATOR;
+  if (value === SEAT_KIND.SERVICE) return SEAT_KIND.SERVICE;
+  return SEAT_KIND.SEAT;
 }
 
 /** Does this membership (or pending invitation) count against `maxSeats`? */

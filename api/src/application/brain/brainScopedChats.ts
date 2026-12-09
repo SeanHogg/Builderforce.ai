@@ -11,6 +11,7 @@ import { TEAM_ORIGIN, MANAGER_ORIGIN } from './chatAccess';
 import { chatDetailColumns, messageColumns, type TeamChatScope } from './brainChatShapes';
 import { verifyProjectInTenant, verifyTeamInTenant } from './brainChatGuards';
 import { appendRaw } from './brainMessageStore';
+import { withoutComposerCommandRows } from './composerCommandRows';
 import type { Db } from '../../infrastructure/database/connection';
 
 /** Resolve the ONE team chat for a scope, creating it on first access. Scope is
@@ -144,7 +145,8 @@ export async function readTeamChat(db: Db, tenantId: number, scope: TeamChatScop
     limit,
     100,
   );
-  return { chatId: resolved.id, messages: msgs };
+  // Agent-facing: a `/` composer command row is the person talking to the host, never a turn an agent may read.
+  return { chatId: resolved.id, messages: withoutComposerCommandRows(msgs) };
 }
 
 /** Post a message INTO a team chat as an agent (agent-facing — no human userId

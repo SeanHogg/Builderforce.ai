@@ -13895,6 +13895,10 @@
         "title": "Ihren Code als 3D-Bild sehen, mit dem Code daneben",
         "description": "Die Wissensansicht zeigt jetzt den Code und ein 3D-Bild des Systems nebeneinander an einem gemeinsamen Ort. Klicken Sie auf eine Form, um ihren Code zu lesen, auf eine Methode, um hineinzuzoomen, und sehen Sie eine Umstrukturierung in der Vorschau, bevor jemand eine Zeile ändert."
       },
+      "slash-commands-now-work-on-the-web": {
+        "title": "Tippen Sie / im Web. Starten Sie eine App aus einem Kit in einer Zeile.",
+        "description": "Die Slash-Befehle, die bisher nur in der Desktop-App existierten, funktionieren jetzt im Web-Composer: im Brain-Panel, in Studio und auf der Creation Canvas. Tippen Sie /starter-kit react-node, und eine neue App wird sofort erstellt und auf Ihrem Board geöffnet, ohne Modell-Runde."
+      },
       "run-your-app-on-the-canvas": {
         "title": "Führen Sie die App aus, die Ihr Board gerade gebaut hat – ohne das Board zu verlassen",
         "description": "Eine Canvas, die ein Backend, eine Seite und eine Einrichtungsnotiz schreibt, hatte keinen Ort, sie auszuführen. Die App-Oberfläche setzt jede Code-Karte zu einer lauffähigen Anwendung zusammen, in echten Gerätebreiten, auf demselben Board, auf dem Sie sie gebaut haben."
@@ -18300,6 +18304,7 @@
         "stage-sandbox-reap": { "label": "Sandbox-Runs bereinigen", "description": "Stage-Sandbox-Runs beenden, die über ihren Heartbeat hinaus auf running stehen, damit Kapazität frei wird." },
         "stakeholder-digest": { "label": "Stakeholder-Zusammenfassung", "description": "Die Abstimmungs-Zusammenfassung für erforderliche Genehmiger und informierte Parteien erzeugen." },
         "stakeholder-escalations": { "label": "Stakeholder-Eskalationen", "description": "Eskalationserinnerungen nach 24 und 4 Stunden senden und SLA-Verletzungen erfassen." },
+        "stripe-webhook-events": { "label": "Stripe-Webhook-Ereignisse", "description": "Am Stripe-Webhook-Endpunkt jeden Ereignistyp aktivieren, den der Handler verarbeitet (bezahlte Rechnungen, Erstattungen, Streitfall-Ergebnisse), ohne einen zu entfernen." },
         "tenant-storage-usage": { "label": "Workspace-Speichernutzung", "description": "Die gespeicherten Daten jedes Workspace mit dem Kontingent des Tarifs vergleichen und Inhaber per E-Mail informieren, die 80 % und 100 % überschreiten." },
         "validator": { "label": "Prüfung erledigter Elemente", "description": "Die erledigten Elemente jedes Mandanten erneut gegen die Codebasis prüfen; Lücken werden zu Aufgaben." },
         "webhook-retry": { "label": "Webhook-Wiederholung", "description": "Fehlgeschlagene ausgehende Webhooks mit begrenztem exponentiellem Backoff erneut zustellen." },
@@ -31682,6 +31687,163 @@
       "cancelled": "Abgebrochen"
     }
   },
+  "environments": {
+    "title": "Umgebungen",
+    "crumb": "Ausführung",
+    "empty": "Es läuft keine Umgebung.",
+    "emptyHint": "Starte eine App über ihre Vorschau, dann erscheint sie hier. Ein Lauf in einem Browser-Tab endet, wenn der Tab geschlossen wird.",
+    "listLabel": "Laufende Umgebungen",
+    "back": "Alle Umgebungen",
+    "ended": "Diese Umgebung wurde beendet.",
+    "project": "Projekt {id}",
+    "notManaged": "Von hier aus nicht steuerbar",
+    "host": {
+      "browser": "Dieser Browser-Tab",
+      "container": "Cloud-Container"
+    },
+    "tier": {
+      "production": "Produktion",
+      "non-production": "Keine Produktion"
+    },
+    "state": {
+      "running": "Läuft",
+      "ready": "Bereit",
+      "finished": "Abgeschlossen",
+      "stopped": "Gestoppt",
+      "failed": "Fehlgeschlagen",
+      "queued": "In Warteschlange",
+      "starting": "Startet",
+      "stopping": "Stoppt"
+    },
+    "stateCount": "{count} {state, select, running {laufen} ready {bereit} finished {abgeschlossen} stopped {gestoppt} failed {fehlgeschlagen} queued {in Warteschlange} starting {starten} stopping {stoppen} other {{state}}}",
+    "summary": {
+      "up": "{count} laufen",
+      "failed": "{count} fehlgeschlagen"
+    },
+    "kpi": {
+      "label": "Summen",
+      "running": "Laufende Umgebungen",
+      "up": "Aktive Dienste",
+      "failed": "Fehlgeschlagene Dienste"
+    },
+    "listTabs": {
+      "running": "Laufend",
+      "stopped": "Gestoppt"
+    },
+    "noneRunning": "Gerade läuft keine Umgebung.",
+    "noneStopped": "Keine Umgebung ist gestoppt.",
+    "listHint": "Ein Lauf in einem Browser-Tab endet, wenn der Tab geschlossen wird. Cloud-Läufe laufen weiter.",
+    "fresh": {
+      "updated": "Vor {seconds} s aktualisiert",
+      "stale": "Seit {seconds} s keine Aktualisierung · Verbindung wird neu aufgebaut",
+      "staleAnnounce": "Seit über {seconds} Sekunden keine Aktualisierung von der Laufzeit; Verbindung wird neu aufgebaut."
+    },
+    "builds": {
+      "unavailable": "Für diesen Lauf sind keine Builds verfügbar."
+    },
+    "brain": {
+      "fixPrompt": "Der Dienst „{service}“ meiner laufenden Umgebung ist fehlgeschlagen. Finde die Ursache und behebe sie.\n\nLetzter Fehler ({phase}): {message}\n\nLetzte Ausgabe:\n{output}",
+      "noOutput": "(keine Ausgabe)"
+    },
+    "tabs": {
+      "services": "Dienste",
+      "topology": "Topologie",
+      "logs": "Protokolle",
+      "builds": "Builds"
+    },
+    "group": {
+      "task": "Einmalige Aufgaben",
+      "database": "Datenbanken",
+      "service": "Dienste"
+    },
+    "action": {
+      "restartAll": "Alle neu starten",
+      "stopAll": "Alle stoppen",
+      "startAll": "Alle starten",
+      "copyDiagnostics": "Diagnose kopieren",
+      "copied": "Kopiert",
+      "copyFailed": "Kopieren fehlgeschlagen",
+      "restart": "Neu starten",
+      "stop": "Stoppen",
+      "start": "Starten",
+      "rerun": "Erneut ausführen",
+      "logs": "Protokolle",
+      "open": "Öffnen",
+      "fixWithBrain": "Mit dem Brain beheben"
+    },
+    "restarts": "{count, plural, one {# Neustart} other {# Neustarts}}",
+    "port": "Port {port}",
+    "needs": "Benötigt {services}",
+    "waitsFor": "Wartet darauf, dass {services} bereit ist",
+    "failure": "Fehler ({phase}): {message}",
+    "willRestart": "Startet automatisch neu.",
+    "topology": {
+      "unavailable": "Die Topologie ist für diesen Lauf nicht verfügbar.",
+      "graphLabel": "Dienst-Topologie: {services} Dienste in {layers} Startebenen",
+      "first": "Startet zuerst",
+      "layer": "Ebene {n}",
+      "listLabel": "Dienste in Startreihenfolge",
+      "hint": "Pfeile zeigen von dem, was ein Dienst braucht, zum Dienst. Gestrichelt: wartet auf etwas, das noch nicht bereit ist. Wähle einen Dienst, um seine Protokolle zu öffnen.",
+      "nodeLabel": "{service}, {state}",
+      "nodeLabelPort": "{service}, {state}, Port {port}",
+      "edge": "{service} benötigt {dependency}",
+      "edgeWaiting": "{service} benötigt {dependency} (nicht bereit)"
+    },
+    "logs": {
+      "service": "Dienst",
+      "allServices": "Alle Dienste (zusammengeführt)",
+      "source": "Quelle",
+      "source_all": "Gesamte Ausgabe",
+      "source_output": "Dienstausgabe",
+      "source_runtime": "Hinweise der Laufzeit",
+      "search": "Ausgabe durchsuchen",
+      "searchPlaceholder": "Ausgabe durchsuchen…",
+      "label": "Dienstausgabe",
+      "empty": "Noch keine Ausgabe.",
+      "noMatch": "Keine Ausgabe passt.",
+      "visibleCount": "{count, plural, one {# Zeile angezeigt} other {# Zeilen angezeigt}}",
+      "hint": "Kursive Zeilen stammen von der Laufzeit (Neustarts, Beenden, Warteschlange); der Rest ist die Dienstausgabe. Die Ausgabe bleibt über Neustarts hinweg erhalten."
+    },
+    "report": {
+      "target": "Ziel: {target}",
+      "securityTitle": "Sicherheitsentscheidungen ({count})",
+      "securityNone": "(keine)",
+      "previewErrorsTitle": "Vorschaufehler ({count})",
+      "buildFailuresTitle": "Build- und Prüffehler ({count})",
+      "buildEvidenceTitle": "Build-Ausgabe und Vorschau-Sperre",
+      "environmentTitle": "Umgebung",
+      "name": "Name",
+      "environment": "Umgebung",
+      "production": "Produktion",
+      "yes": "ja",
+      "no": "nein",
+      "unknown": "unbekannt",
+      "none": "(keine)",
+      "servicesTitle": "Dienste ({count})",
+      "field": {
+        "runtime": "Laufzeit",
+        "state": "Zustand",
+        "port": "Port",
+        "restarts": "Neustarts",
+        "exit": "Exit",
+        "url": "URL"
+      },
+      "failure": "Fehler ({phase}{exit}{restart}): {message}",
+      "failureExit": ", Exit {code}",
+      "failureWillRestart": ", startet neu",
+      "issuesTitle": "Probleme und Ablehnungen ({count})",
+      "issueDeclined": "abgelehnt",
+      "issueSkipped": "übersprungen {severity}",
+      "issuesMore": "… {count} weitere nicht aufgeführt",
+      "errorsTitle": "Fehler ({count})",
+      "errorLine": "[{phase}] {serviceId}: {message}",
+      "logsTitle": "Protokolle ({count} Zeilen)",
+      "logsTitleCut": "Protokolle ({shown} von {total} Zeilen; {omitted} frühere Zeilen nicht enthalten)",
+      "logsTitleDropped": "Protokolle ({count} Zeilen, {dropped} frühere Zeilen verworfen)",
+      "logRuntimeMark": "[Laufzeit]",
+      "noOutput": "(keine Ausgabe)"
+    }
+  },
   "livePreview": {
     "stateFailed": "Die Änderungen deiner App werden gerade nicht gespeichert ({detail}). Neuer Versuch läuft automatisch.",
     "stateOtherTab": "Dieses Projekt ist in einem anderen Tab geöffnet, der seinen Zustand speichert. Änderungen hier werden nicht gespeichert.",
@@ -42891,6 +43053,7 @@
     "budgetReachedMonth": "Das Monatsbudget ist aufgebraucht: In diesem Monat beginnt keine neue Arbeit.",
     "budgetReachedMonthEstimated": "Das Monatsbudget ist aufgebraucht (geschätzt: ein Modell hatte keinen bekannten Preis): In diesem Monat beginnt keine neue Arbeit.",
     "spentEstimated": "geschätzt",
+    "spentEstimatedLine": "≈ {spent} ({estimated})",
     "fixtureNotice": "Testdaten: Die Quellen dieses Starts sind Test-Fixtures, keine Live-Feeds.",
     "stopped": "Angehalten",
     "start": "Team starten",
@@ -42990,6 +43153,7 @@
       "sourceFailed": "{source} konnte nicht gelesen werden: {reason}",
       "knowledge": "{agent} hat erfasst: {title}",
       "budgetReached": "Das Tagesbudget ist erreicht",
+      "budgetReachedMonth": "Das Monatsbudget ist erreicht",
       "recovered": { "one": "Aus einem Checkpoint wiederhergestellt; {count} Aufgabe fortgesetzt", "other": "Aus einem Checkpoint wiederhergestellt; {count} Aufgaben fortgesetzt" }
     }
   },

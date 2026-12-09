@@ -887,8 +887,8 @@ export interface Vars {
   sessionId?: string;
   tokenJti?: string;
   /**
-   * Set when the caller authenticated with a MACHINE token (`agentHost:*` /
-   * `embed:*`) rather than as a person — see {@link MachineSubject}.
+   * Set when the caller authenticated with a MACHINE token (`agentHost:*`)
+   * rather than as a person — see {@link MachineSubject}.
    *
    * `userId` still carries the raw subject because every tenant-scoped read needs a
    * subject; this is what lets a WRITE that records authorship tell the two apart.
@@ -896,6 +896,19 @@ export interface Vars {
    * user id was the literal string `agentHost:5`.
    */
   machineActor?: MachineSubject;
+  /**
+   * Set (to true) when the caller is a platform SERVICE ACCOUNT — the QA agent a self-test
+   * exploration signs in as (AUTH-G025). Read by person-only behaviour (journey capture);
+   * the auth middleware already exempts it from the terms gate.
+   */
+  serviceAccount?: true;
+  /**
+   * Set by `containerRunOrSession` when the request was authorised by a managed
+   * container's run-scoped token (AUTH-G024) rather than a session: which token type, which
+   * run, which tenant. Absent for every session caller. Lets a handler attribute the action
+   * to the run (the audit actor) and branch on "the runner itself is calling".
+   */
+  containerRun?: { typ: string; rid: string; tenantId: number };
   /**
    * The cloud agent this request acts as (`JwtPayload.agt`) — set when a cloud agent
    * replays a platform route in-process to perform a tool call. Read by

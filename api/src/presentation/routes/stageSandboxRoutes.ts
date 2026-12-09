@@ -1,9 +1,10 @@
 /**
- * The Stage Sandbox container's own two callback routes — `/api/creation-
- * listings/sandbox`. The caller is a machine identity (the run-scoped token
- * `mintStageSandboxToken` mints), never a seller, so this mirrors QA's findings
- * intake (`qaRoutes.ts`): base `authMiddleware` only, no `requireRole` — the
- * token's `tid` is the only authority, and every query is scoped by it.
+ * The Stage Sandbox container's own two callback routes — `/api/stage-sandbox-
+ * runs`. The caller is a machine identity (the run-scoped token
+ * `mintStageSandboxRunToken` mints: a capability token bound to ONE run and its
+ * tenant, AUTH-G024), never a seller. `containerRunOnly` admits ONLY it (no session) on these two
+ * routes only, for its own run; the token's tenant is the only authority and every
+ * query is scoped by it.
  *
  * This is a presentation adapter and holds no data access of its own beyond
  * reading the snapshot payload the claim response hands the container; the run
@@ -13,7 +14,10 @@
 import { Hono } from 'hono';
 import type { HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
-import { authMiddleware } from '../middleware/authMiddleware';
+import { containerRunOnly } from '../middleware/containerRunAuth';
+import { STAGE_SANDBOX_TOKEN_TYPE } from '../../application/auth/containerRunTokens';
+import { authorizeStageSandboxRequest } from '../../application/marketplace/stageSandboxRunnerScope';
+import { TenantRole } from '../../domain/shared/types';
 import { claimStageSandboxRunBundle, completeStageSandboxRun } from '../../application/marketplace/stageSandboxRuns';
 import { parseBody, z } from './requestBody';
 
@@ -32,7 +36,7 @@ const SandboxResultBody = z.object({
 
 export function createStageSandboxRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
-  router.use('*', authMiddleware);
+  router.use('*', containerRunOnly({ typ: STAGE_SANDBOX_TOKEN_TYPE, role: TenantRole.VIEWER, authorize: authorizeStageSandboxRequest }));
 
   /** The container's claim — flips `queued → running` and hands back the exact
    *  payload objects a buyer would receive, so the container drives the SAME

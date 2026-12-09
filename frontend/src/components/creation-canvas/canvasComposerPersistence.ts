@@ -7,6 +7,9 @@ import type { AppendTimeline } from '@/lib/canvasTurnPersistence';
  */
 export const CANVAS_COMMAND_CHAT_ID = 0;
 
+/** The diagnostic code for a row handed to this port that is not a command row (not words a person reads). */
+export const NON_COMMAND_ROW_CODE = 'canvas-composer:only command rows';
+
 /**
  * Where a `/` command's rows are kept on a board (the `persistence` the shared `useComposerCommands` and the web host write
  * through): the canvas SESSION TIMELINE, via the board's one write path (`appendTimeline`) — exactly as a canvas turn's rows are
@@ -24,7 +27,8 @@ export function canvasComposerPersistence(appendTimeline: AppendTimeline): Pick<
       for (const row of rows) {
         const mark = parseComposerCommandRow(row);
         // Only command rows are written here: the timeline's other rows belong to the turn's own persistence.
-        if (!mark) throw new Error('The canvas records only composer command rows through this port.');
+        // A programming error (the shared pipeline only ever sends command rows), so a diagnostic code, never user-facing copy.
+        if (!mark) throw Object.assign(new Error(NON_COMMAND_ROW_CODE), { code: NON_COMMAND_ROW_CODE });
         seq += 1;
         appendTimeline(
           row.role === 'assistant' ? 'assistant' : 'user',

@@ -40,10 +40,10 @@ beforeEach(() => {
 
 describe('GET /v1/media/estimate', () => {
   it('prices an image from the credit rule over its real cost, and returns credits only', async () => {
-    const res = await get('/v1/media/estimate?kind=image&model=gemini-3-pro-image-preview&n=2');
+    const res = await get('/v1/media/estimate?kind=image&model=gemini-3-pro-image&n=2');
     expect(res.status).toBe(200);
     const body = await res.json() as Record<string, unknown>;
-    expect(body.credits).toBe(estimateMediaCredits({ kind: 'image', model: 'gemini-3-pro-image-preview', images: 2 }));
+    expect(body.credits).toBe(estimateMediaCredits({ kind: 'image', model: 'gemini-3-pro-image', images: 2 }));
     expect(body.credits).toBeGreaterThan(0);
     // The vendor's cost is not leaked.
     expect(Object.keys(body)).not.toContain('costMillicents');
@@ -57,9 +57,9 @@ describe('GET /v1/media/estimate', () => {
   });
 
   it('prices video per second and clamps to the model duration', async () => {
-    const res = await get('/v1/media/estimate?kind=video&model=veo-3.1-fast-generate-preview&seconds=6');
+    const res = await get('/v1/media/estimate?kind=video&model=gemini-omni-1.2-flash&seconds=6');
     const body = await res.json() as { credits: number; seconds: number };
-    expect(body.credits).toBe(estimateMediaCredits({ kind: 'video', model: 'veo-3.1-fast-generate-preview', seconds: body.seconds }));
+    expect(body.credits).toBe(estimateMediaCredits({ kind: 'video', model: 'gemini-omni-1.2-flash', seconds: body.seconds }));
     expect(body.credits).toBeGreaterThan(0);
   });
 

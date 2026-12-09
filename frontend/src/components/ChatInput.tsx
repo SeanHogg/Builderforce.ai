@@ -7,7 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useAssistantGate } from '@/lib/academic/useAssistantGate';
 import { AssessmentGateNotice } from './chat-input/ComposerNotices';
 import { useComposerStarters } from './chat-input/useComposerStarters';
-import { useBrainComposerLabels } from './chat-input/useBrainComposerLabels';
+import { useBrainComposerLabels } from '@/lib/brain/useBrainComposerLabels';
 import { useComposerAccount } from './chat-input/useComposerAccount';
 import { useComposerOptions } from './chat-input/useComposerOptions';
 import { useMentionPersonalityDetail } from '@/lib/useMentionPersonalityDetail';

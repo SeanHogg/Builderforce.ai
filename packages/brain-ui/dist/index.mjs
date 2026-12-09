@@ -2103,18 +2103,21 @@ function MessageActions({
   text,
   labels,
   onReplay,
+  onRunCommand,
   onRate,
   rating
 }) {
   if (!text.trim()) return null;
-  if (parseComposerCommandRow(message)?.kind === "reply") return null;
+  const commandRow = parseComposerCommandRow(message);
+  if (commandRow?.kind === "reply") return null;
+  const replay = commandRow?.kind === "input" && onRunCommand ? () => onRunCommand(message.content) : onReplay ? () => onReplay(message, role) : void 0;
   const rate = (next) => (event) => {
     event.stopPropagation();
     onRate?.(message, rating === next ? 0 : next);
   };
   return /* @__PURE__ */ jsxs9(Fragment4, { children: [
     /* @__PURE__ */ jsx11(CopyButton, { text, labels, icon: true }),
-    onReplay && /* @__PURE__ */ jsx11(
+    replay && /* @__PURE__ */ jsx11(
       "button",
       {
         type: "button",
@@ -2123,7 +2126,7 @@ function MessageActions({
         "aria-label": labels.replay,
         onClick: (e) => {
           e.stopPropagation();
-          onReplay(message, role);
+          replay();
         },
         children: /* @__PURE__ */ jsx11("span", { "aria-hidden": true, children: "\u21BB" })
       }
@@ -2190,6 +2193,7 @@ function UserRowInner({
   focusClass,
   renderMsg,
   onReplay,
+  onRunCommand,
   onDownloadAttachment,
   pending = false
 }) {
@@ -2213,7 +2217,7 @@ function UserRowInner({
         }
       ),
       node.text && /* @__PURE__ */ jsx13("div", { className: "bf-tl__bubble bf-tl__bubble--user", children: renderMsg(node.message, "user", node.text) }),
-      !pending && /* @__PURE__ */ jsx13("div", { className: "bf-tl__actions bf-tl__actions--hover", children: /* @__PURE__ */ jsx13(MessageActions, { message: node.message, role: "user", text: node.text, labels, onReplay }) })
+      !pending && /* @__PURE__ */ jsx13("div", { className: "bf-tl__actions bf-tl__actions--hover", children: /* @__PURE__ */ jsx13(MessageActions, { message: node.message, role: "user", text: node.text, labels, onReplay, onRunCommand }) })
     ] })
   ] });
 }
@@ -3035,6 +3039,7 @@ function BrainTimelineInner({
   renderAssistantActions,
   renderAfterMessage,
   onReplayMessage,
+  onRunCommand,
   onRateMessage,
   ratings,
   onInternalLink,
@@ -3120,6 +3125,7 @@ function BrainTimelineInner({
                 focusClass: focusClass(node.message.id),
                 renderMsg,
                 onReplay: onReplayMessage,
+                onRunCommand,
                 onDownloadAttachment
               },
               node.key
@@ -5547,8 +5553,8 @@ function PromptOptionsMenu({
     show();
   }, [openToken, openTab, openSection, show]);
   useEffect13(() => {
-    if (!open) setFocusFailover(false);
-  }, [open]);
+    if (!open && focusFailover) setFocusFailover(false);
+  }, [open, focusFailover]);
   const identity = model?.identity ?? DEFAULT_MODEL_IDENTITY2;
   const items = useMemo10(() => model ? buildModelItems2(model.options, labels, identity) : [], [model, labels, identity]);
   const inUse = useMemo10(
@@ -11902,6 +11908,184 @@ function composerModel(input) {
     ...input.failover ? { failover: input.failover } : {}
   };
 }
+
+// src/composerCommands/useComposerCommands.ts
+import { useCallback as useCallback33, useEffect as useEffect34, useMemo as useMemo23, useRef as useRef31, useState as useState45 } from "react";
+import {
+  CommandRuns,
+  composerCommandActions,
+  runCommandLine
+} from "@seanhogg/builderforce-brain-embedded";
+
+// src/composerCommands/ComposerCommandRows.tsx
+import { useCallback as useCallback32, useRef as useRef30, useSyncExternalStore as useSyncExternalStore5 } from "react";
+import {
+  commandRunStatus,
+  parseComposerCommandRow as parseComposerCommandRow2,
+  replyFromContent,
+  storedComposerReply
+} from "@seanhogg/builderforce-brain-embedded";
+
+// src/composerCommands/ComposerCommandReply.tsx
+import { isComposerReply } from "@seanhogg/builderforce-brain-embedded";
+
+// src/composerCommands/labels.ts
+var DEFAULT_COMPOSER_COMMAND_ROW_LABELS = {
+  running: "Running\u2026",
+  interrupted: "Interrupted \u2014 no reply was recorded.",
+  dismiss: "Dismiss",
+  noChat: "There is no chat to record the command in."
+};
+function composerCommandRowLabels(overrides) {
+  return { ...DEFAULT_COMPOSER_COMMAND_ROW_LABELS, ...overrides };
+}
+
+// src/composerCommands/ComposerCommandReply.tsx
+import { jsx as jsx95, jsxs as jsxs88 } from "react/jsx-runtime";
+function ComposerCommandReply({ reply: given, labels, menuLabels, commands, onRun, onDismiss }) {
+  const text = composerCommandRowLabels(labels);
+  const reply = isComposerReply(given) ? given : { kind: "text", tone: "info", lines: [] };
+  const tone = reply.kind === "text" ? reply.tone : "info";
+  return /* @__PURE__ */ jsxs88("div", { className: `bf-command-reply bf-command-reply--${tone}`, role: tone === "error" ? "alert" : "status", children: [
+    /* @__PURE__ */ jsxs88("div", { className: "bf-command-reply__body", children: [
+      (reply.lines ?? []).map((line2, index) => /* @__PURE__ */ jsx95("p", { className: "bf-command-reply__line", children: line2 }, index)),
+      reply.kind === "help" && /* @__PURE__ */ jsx95("div", { className: "bf-command-reply__list", children: /* @__PURE__ */ jsx95(
+        ActionsPane,
+        {
+          commands: { help: reply.help, onChoose: (id) => {
+            onDismiss?.();
+            commands?.onChoose(id);
+          } },
+          labels: promptOptionsLabels(menuLabels)
+        }
+      ) }),
+      reply.kind === "text" && reply.link && /* @__PURE__ */ jsx95("code", { className: "bf-command-reply__link", children: reply.link }),
+      reply.kind === "text" && reply.actions && reply.actions.length > 0 && /* @__PURE__ */ jsx95("div", { className: "bf-command-reply__actions", children: reply.actions.map((action) => (
+        // A label is free text from the transcript: the exact command the button runs is always shown beside it.
+        /* @__PURE__ */ jsxs88("button", { type: "button", className: "bf-btn bf-command-reply__action", title: action.command, onClick: () => onRun(action.command), children: [
+          /* @__PURE__ */ jsx95("span", { className: "bf-command-reply__action-label", children: action.label }),
+          /* @__PURE__ */ jsx95("code", { className: "bf-command-reply__action-command", children: action.command })
+        ] }, action.command)
+      )) })
+    ] }),
+    onDismiss && /* @__PURE__ */ jsx95("button", { type: "button", className: "bf-btn bf-command-reply__dismiss", "aria-label": text.dismiss, title: text.dismiss, onClick: onDismiss, children: "\xD7" })
+  ] });
+}
+
+// src/composerCommands/ComposerCommandRows.tsx
+import { Fragment as Fragment36, jsx as jsx96, jsxs as jsxs89 } from "react/jsx-runtime";
+function answeredJobIds(messages) {
+  const ids = /* @__PURE__ */ new Set();
+  for (const message of messages) {
+    const row = parseComposerCommandRow2(message);
+    if (row?.kind === "reply" && row.jobId) ids.add(row.jobId);
+  }
+  return ids;
+}
+function CommandInput({ text, runId, ctx }) {
+  const state = useSyncExternalStore5(ctx.runs.subscribe, ctx.runs.snapshot);
+  const status = runId === void 0 ? "done" : commandRunStatus(runId, state, ctx.persistedAnswered);
+  return /* @__PURE__ */ jsxs89(Fragment36, { children: [
+    /* @__PURE__ */ jsx96("span", { className: "bf-command-input", children: text }),
+    status === "running" && /* @__PURE__ */ jsx96("span", { className: "bf-command-running", role: "status", children: ctx.labels.running }),
+    status === "interrupted" && /* @__PURE__ */ jsx96("span", { className: "bf-command-running", role: "status", children: ctx.labels.interrupted })
+  ] });
+}
+function CommandReply({ stored, content, runId, ctx, commands, onRun }) {
+  const state = useSyncExternalStore5(ctx.runs.subscribe, ctx.runs.snapshot);
+  const live = runId === void 0 ? void 0 : state.live.get(runId);
+  const reply = live ?? storedComposerReply(stored, commands?.help) ?? replyFromContent(content);
+  return /* @__PURE__ */ jsx96(ComposerCommandReply, { reply, labels: ctx.labels, menuLabels: ctx.menuLabels, commands, onRun });
+}
+function useCommandRowRenderer(live) {
+  const latest = useRef30(live);
+  latest.current = live;
+  const answered = useRef30({ from: [], ids: /* @__PURE__ */ new Set() });
+  if (answered.current.from !== live.messages) answered.current = { from: live.messages, ids: answeredJobIds(live.messages) };
+  return useCallback32((msg) => {
+    const row = parseComposerCommandRow2(msg);
+    if (!row) return void 0;
+    const { runs, commands, onRun, labels, menuLabels } = latest.current;
+    const ctx = { runs, persistedAnswered: answered.current.ids, labels: composerCommandRowLabels(labels), menuLabels };
+    if (row.kind === "input") return /* @__PURE__ */ jsx96(CommandInput, { text: msg.content, runId: row.jobId, ctx });
+    return /* @__PURE__ */ jsx96(CommandReply, { stored: row.reply, content: msg.content, runId: row.jobId, ctx, commands, onRun });
+  }, []);
+}
+
+// src/composerCommands/useComposerCommands.ts
+function useComposerCommands({
+  host,
+  help,
+  draftStore,
+  submit,
+  seed,
+  persistence,
+  ensureChatId,
+  reloadMessages,
+  activeChatId = null,
+  messages,
+  labels,
+  menuLabels
+}) {
+  const runs = useMemo23(() => new CommandRuns(), []);
+  const refused = useMemo23(() => /* @__PURE__ */ new Map(), []);
+  const [failure, setFailure] = useState45(null);
+  const live = useRef31({ persistence, ensureChatId, reloadMessages });
+  live.current = { persistence, ensureChatId, reloadMessages };
+  const noChat = composerCommandRowLabels(labels).noChat;
+  const noChatRef = useRef31(noChat);
+  noChatRef.current = noChat;
+  const awaitingChat = useRef31(null);
+  useEffect34(() => {
+    if (awaitingChat.current === null || activeChatId !== awaitingChat.current) return;
+    awaitingChat.current = null;
+    live.current.reloadMessages();
+  }, [activeChatId]);
+  useEffect34(() => host.onReply((frame) => {
+    runs.settle(frame.jobId, frame.reply);
+    live.current.reloadMessages();
+    if (!frame.recorded) setFailure(frame.reply);
+  }), [host, runs]);
+  const ask = useCallback33((body) => host.input(body), [host]);
+  const runCommand = useCallback33((line2) => {
+    const record = async (rows) => {
+      const id = await live.current.ensureChatId();
+      if (id == null) throw new Error(noChatRef.current);
+      await live.current.persistence.sendMessages(id, rows);
+      live.current.reloadMessages();
+      awaitingChat.current = id;
+      return id;
+    };
+    return runCommandLine(line2, { record, ask, runs, newRunId: () => crypto.randomUUID() }, refused);
+  }, [ask, runs, refused]);
+  const actions = composerCommandActions({
+    draft: draftStore,
+    submit,
+    seed,
+    runCommand,
+    ask: (line2) => ask({ text: line2 }),
+    showFailure: setFailure
+  });
+  const latest = useRef31(actions);
+  latest.current = actions;
+  const submitLine = useCallback33(() => latest.current.submitLine(), []);
+  const run = useCallback33((line2) => latest.current.run(line2), []);
+  const queueOr = useCallback33((queueAfter) => latest.current.queueOr(queueAfter), []);
+  const commands = useMemo23(() => help ? {
+    help,
+    onChoose: (id) => latest.current.choose(help, id)
+  } : void 0, [help]);
+  const renderMessage = useCommandRowRenderer({
+    runs,
+    messages,
+    commands,
+    onRun: run,
+    ...labels ? { labels } : {},
+    ...menuLabels ? { menuLabels } : {}
+  });
+  const dismissFailure = useCallback33(() => setFailure(null), []);
+  return { submit: submitLine, queueOr, run, commands, renderMessage, failure, dismissFailure };
+}
 export {
   ActionsPane,
   AiSurface,
@@ -11917,6 +12101,7 @@ export {
   ChatHistoryRow,
   ChatTicketStats,
   ChatTicketsPanel,
+  ComposerCommandReply,
   ConnectionsPanel,
   ContextChip,
   CopyButton,
@@ -11925,6 +12110,7 @@ export {
   DEFAULT_CHAT_ERROR_LABELS,
   DEFAULT_CHAT_HISTORY_LABELS,
   DEFAULT_CHAT_TICKETS_LABELS,
+  DEFAULT_COMPOSER_COMMAND_ROW_LABELS,
   DEFAULT_COMPOSER_LABELS,
   DEFAULT_CONNECTIONS_LABELS,
   DEFAULT_EVERMIND_LABELS,
@@ -12015,6 +12201,7 @@ export {
   WorkSpendPanel,
   WorkStatusPanel,
   activeModelKey2 as activeModelKey,
+  answeredJobIds,
   askUserAnchorId,
   attachmentPreviewLabels,
   attachmentPreviewLabelsFrom,
@@ -12040,6 +12227,7 @@ export {
   chipPreviewItem,
   commandOf,
   composerCatalogLoaded,
+  composerCommandRowLabels,
   composerLabels,
   composerLabelsFrom,
   composerModel,
@@ -12133,6 +12321,8 @@ export {
   useChatMemorySwitch,
   useChatParticipants,
   useChatRowActions,
+  useCommandRowRenderer,
+  useComposerCommands,
   useComposerMenuRequest,
   useConsumptionSnapshot,
   useDismissibleNotice,

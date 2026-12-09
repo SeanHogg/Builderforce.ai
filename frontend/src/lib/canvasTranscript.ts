@@ -35,6 +35,7 @@
  * ("Step 1: install the CLI" is content, not a label).
  */
 import { advisoryThreadHistoryAdmitted } from '@builderforce/creation-canvas-contract';
+import { isCommandTimelineRow } from './canvasCommandRows';
 
 const MAX_SPEAKER_LABEL_CHARS = 40;
 const LEADING_SPEAKER_LABEL = /^[ \t]*([\p{L}\p{N} .'’&-]{1,40}):[ \t]+(?=\S)/u;
@@ -121,7 +122,7 @@ export function canvasTranscriptForModel(
     // An execution step (a tool call, a retry) is the run's record, not something anyone said: the model never reads it back.
     if (message.metadata?.step) return [];
     // A `/` command's line and the host's reply are a conversation with the HOST, not something anyone said to the model.
-    if (message.metadata?.composerCommand) return [];
+    if (isCommandTimelineRow(message)) return [];
     const body = message.body.trim();
     if (!body) return [];
     // The same exclusion by CONTENT, for transcripts saved before these were recorded

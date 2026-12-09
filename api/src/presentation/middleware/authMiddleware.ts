@@ -99,7 +99,7 @@ export const authMiddleware: MiddlewareHandler<HonoEnv> = async (c, next) => {
     if (!gate.ok) return c.json({ error: gate.message }, gate.status);
   }
 
-  // Machine tokens (sub `agentHost:<id>` / `embed:<keyId>`) are minted server-to-server
+  // Machine tokens (sub `agentHost:<id>`) are minted server-to-server
   // and intentionally have no `authTokens`/session row — their userId FK would not
   // resolve to a real user. Skip the jti-revocation and terms checks for them; they are
   // already bounded by a short TTL and gated on an active API key. Decoded through the
@@ -150,6 +150,9 @@ export const authMiddleware: MiddlewareHandler<HonoEnv> = async (c, next) => {
   // A demotion bites immediately; a promotion never silently elevates an issued token.
   const role = membership ? effectiveTenantRole(payload.role, membership.role) : payload.role;
 
+  // A platform service account (the QA agent, AUTH-G025) is flagged for person-only behaviour
+  // (journey capture). Its terms exemption lives in `checkTermsAcceptance`, shared with the web gates.
+  if (membership?.isService === true) c.set('serviceAccount', true);
   if (!isMachineToken) {
     const terms = await checkTermsAcceptance(db, payload.sub, c.env);
     if (terms.needsAcceptance) {

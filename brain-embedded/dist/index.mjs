@@ -453,7 +453,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-EKGLF244.mjs";
+} from "./chunk-SN6NYWPR.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -485,7 +485,7 @@ import {
 } from "./chunk-4VGDXZAU.mjs";
 import {
   CommandRuns,
-  ComposerCommandsProvider,
+  ComposerCommandGoneError,
   HELP_COMMAND_ID,
   actionExecutor,
   classifyComposerLine,
@@ -497,17 +497,18 @@ import {
   describeComposerProblem,
   handleComposerInput,
   isCommandLine,
+  isComposerReply,
   mayBeComposerCommand,
   parseComposerInput,
   persistableReply,
+  replyFromContent,
   replyRowOf,
   replyText,
   replyToComposerLine,
   runCommandLine,
   startComposerJob,
-  useComposerCommandContributions,
-  useRegisterComposerCommands
-} from "./chunk-3ZLHIXNO.mjs";
+  storedComposerReply
+} from "./chunk-PM3BP7ZV.mjs";
 import {
   COMPOSER_COMMAND_META_KEY,
   composerCommandMetadata,
@@ -1475,6 +1476,83 @@ function slotKeyedRows(rows, find) {
 function numericChatId(key) {
   return typeof key === "number" ? key : void 0;
 }
+
+// ../packages/creation-canvas-contract/src/roomDesign.ts
+var CANVAS_ROOM_DESIGN_SCHEMA_VERSION = 1;
+var ROOM_FURNITURE_SPECS = {
+  tableRound: { footprint: [2.7, 0.74, 2.7], seats: [], rests: true, round: true, solid: true },
+  tableLong: { footprint: [5.2, 0.74, 1.5], seats: [], rests: true, solid: true },
+  desk: { footprint: [1.6, 0.74, 0.8], seats: [], rests: true, solid: true },
+  counter: { footprint: [2.6, 0.9, 0.7], seats: [], rests: true, solid: true },
+  // A seat's spot is just BEHIND the piece (+Z, the sitter's back): the room's
+  // bodies are standing figures, and one drawn inside a chair reads as a collision.
+  chair: { footprint: [0.55, 0.9, 0.55], seats: [[0, 0.45]], rests: false, solid: false },
+  stool: { footprint: [0.4, 0.7, 0.4], seats: [[0, 0.35]], rests: false, solid: false },
+  sofa: { footprint: [1.9, 0.8, 0.9], seats: [[-0.5, 0.75], [0.5, 0.75]], rests: false, solid: true },
+  partition: { footprint: [1.7, 1.4, 0.06], seats: [], rests: false, solid: true },
+  whiteboard: { footprint: [1.8, 1.2, 0.06], seats: [], rests: false, solid: true, wallMounted: true, color: "#f4f6f8", takesImage: true },
+  screen: { footprint: [2.4, 1.4, 0.08], seats: [], rests: false, solid: true, wallMounted: true, color: "#0f172a", takesImage: true },
+  poster: { footprint: [1, 1.4, 0.04], seats: [], rests: false, solid: false, wallMounted: true, takesImage: true },
+  shelf: { footprint: [1.2, 1.8, 0.35], seats: [], rests: false, solid: true },
+  fridge: { footprint: [0.8, 1.8, 0.75], seats: [], rests: false, solid: true, color: "#d9dee5" },
+  plant: { footprint: [0.5, 1.3, 0.5], seats: [], rests: false, round: true, solid: true, color: "#3f8f4f" },
+  lamp: { footprint: [0.35, 1.6, 0.35], seats: [], rests: false, round: true, solid: false, color: "#f5e6b8" },
+  rug: { footprint: [3, 0.02, 2], seats: [], rests: false, solid: false, color: "#7c6f9c" },
+  model: { footprint: [1, 1, 1], seats: [], rests: false, solid: true, takesModel: true }
+};
+var STANDUP_ROOM = {
+  floorWidth: 14,
+  floorDepth: 10.4,
+  wallHeight: 4.2,
+  tableRadius: 1.35,
+  tableHeight: 0.74
+};
+function piece(id, kind, x, z, yaw = 0, extra = {}) {
+  return { id, kind, position: extra.position ?? [x, 0, z], yaw, scale: extra.scale ?? [1, 1, 1], ...extra.color ? { color: extra.color } : {} };
+}
+function standupRoom() {
+  const diameter = STANDUP_ROOM.tableRadius * 2;
+  const [w, h, d] = ROOM_FURNITURE_SPECS.tableRound.footprint;
+  return {
+    schemaVersion: CANVAS_ROOM_DESIGN_SCHEMA_VERSION,
+    layout: "standup",
+    floor: { width: STANDUP_ROOM.floorWidth, depth: STANDUP_ROOM.floorDepth },
+    wall: { height: STANDUP_ROOM.wallHeight },
+    furniture: [
+      piece("tableRound-1", "tableRound", 0, 0, 0, { scale: [diameter / w, STANDUP_ROOM.tableHeight / h, diameter / d] })
+    ]
+  };
+}
+function defaultCanvasRoomDesign() {
+  return standupRoom();
+}
+function roomDesignGeometry(design) {
+  const rests = design.furniture.flatMap((item) => {
+    const spec = ROOM_FURNITURE_SPECS[item.kind];
+    if (!spec.rests) return [];
+    return [{
+      x: item.position[0],
+      z: item.position[2],
+      halfX: spec.footprint[0] * item.scale[0] / 2,
+      halfZ: spec.footprint[2] * item.scale[2] / 2,
+      yaw: item.yaw,
+      height: item.position[1] + spec.footprint[1] * item.scale[1],
+      round: !!spec.round
+    }];
+  });
+  return {
+    halfWidth: design.floor.width / 2,
+    halfDepth: design.floor.depth / 2,
+    wallZ: -design.floor.depth / 2,
+    wallHeight: design.wall.height,
+    rests
+  };
+}
+
+// ../packages/creation-canvas-contract/src/roomGeometryDefault.ts
+var DEFAULT_ROOM_GEOMETRY = Object.freeze({
+  ...roomDesignGeometry(defaultCanvasRoomDesign())
+});
 
 // ../packages/creation-canvas-contract/src/canvasTools.ts
 var CANVAS_SHELL_TOOLS = {
@@ -9387,30 +9465,97 @@ function buildComposerDirectives(o) {
   return parts.join("\n\n");
 }
 
+// src/composerCommands/contributions.tsx
+import { createContext as createContext2, useCallback, useContext as useContext2, useEffect as useEffect2, useMemo as useMemo2, useRef, useState } from "react";
+import { jsx as jsx2 } from "react/jsx-runtime";
+var EMPTY = { executors: {}, environments: [], unavailable: {} };
+var ContributionsContext = createContext2(EMPTY);
+var RegistrarContext = createContext2(null);
+function ComposerCommandsProvider({ children }) {
+  const entries = useRef([]);
+  const [version2, setVersion] = useState(0);
+  const bump = useCallback(() => setVersion((v) => v + 1), []);
+  const register = useCallback((contribution) => {
+    const token = /* @__PURE__ */ Symbol("composer-command-registration");
+    entries.current = [...entries.current, { contribution, token }];
+    bump();
+    return () => {
+      entries.current = entries.current.filter((entry) => entry.token !== token);
+      bump();
+    };
+  }, [bump]);
+  const value = useMemo2(() => {
+    const executors = {};
+    const environments = /* @__PURE__ */ new Map();
+    const unavailable = {};
+    for (const { contribution } of entries.current) {
+      Object.assign(executors, contribution.executors);
+      Object.assign(unavailable, contribution.unavailable);
+      for (const choice of contribution.environments ?? []) environments.set(choice.value, choice);
+    }
+    return { executors, environments: [...environments.values()], unavailable };
+  }, [version2]);
+  return /* @__PURE__ */ jsx2(RegistrarContext.Provider, { value: register, children: /* @__PURE__ */ jsx2(ContributionsContext.Provider, { value, children }) });
+}
+function useComposerCommandContributions() {
+  return useContext2(ContributionsContext);
+}
+var signatureOf = (contribution) => JSON.stringify([
+  Object.keys(contribution.executors).sort(),
+  (contribution.environments ?? []).map((choice) => [choice.value, choice.label ?? null]),
+  Object.entries(contribution.unavailable ?? {}).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+]);
+function useRegisterComposerCommands(contribution) {
+  const register = useContext2(RegistrarContext);
+  const latest = useRef(contribution);
+  useEffect2(() => {
+    latest.current = contribution;
+  }, [contribution]);
+  const signature = contribution ? signatureOf(contribution) : null;
+  useEffect2(() => {
+    if (!register || signature === null) return;
+    const first = latest.current;
+    if (!first) return;
+    const executors = {};
+    for (const id of Object.keys(first.executors)) {
+      executors[id] = (args) => {
+        const run = latest.current?.executors[id];
+        if (!run) return Promise.reject(new ComposerCommandGoneError(id));
+        return run(args);
+      };
+    }
+    return register({
+      executors,
+      ...first.environments ? { environments: first.environments } : {},
+      ...first.unavailable ? { unavailable: first.unavailable } : {}
+    });
+  }, [register, signature]);
+}
+
 // src/useToolConfirmationGate.ts
-import { useCallback, useEffect as useEffect2, useRef, useState } from "react";
+import { useCallback as useCallback2, useEffect as useEffect3, useRef as useRef2, useState as useState2 } from "react";
 function useToolConfirmationGate(options) {
   const { isMutating, persistence, defaultOn = false } = options;
-  const [autoApprove, setAutoApproveState] = useState(defaultOn);
-  const autoApproveRef = useRef(defaultOn);
-  const persistenceRef = useRef(persistence);
+  const [autoApprove, setAutoApproveState] = useState2(defaultOn);
+  const autoApproveRef = useRef2(defaultOn);
+  const persistenceRef = useRef2(persistence);
   persistenceRef.current = persistence;
-  useEffect2(() => {
+  useEffect3(() => {
     const stored = persistenceRef.current?.read();
     const initial = stored ?? defaultOn;
     autoApproveRef.current = initial;
     setAutoApproveState(initial);
   }, [defaultOn]);
-  const setAutoApprove = useCallback((on) => {
+  const setAutoApprove = useCallback2((on) => {
     autoApproveRef.current = on;
     setAutoApproveState(on);
     persistenceRef.current?.write(on);
   }, []);
-  const needsConfirm = useCallback(
+  const needsConfirm = useCallback2(
     (req) => isMutating(req.name, req.args) && !autoApproveRef.current,
     [isMutating]
   );
-  const answerQuestion = useCallback(
+  const answerQuestion = useCallback2(
     (question) => {
       if (!autoApproveRef.current) return null;
       const options2 = question.options ?? [];
@@ -9616,7 +9761,7 @@ function resetOnDeviceStoresForTests() {
 }
 
 // src/BrainActionsContext.tsx
-import { createContext as createContext2, useCallback as useCallback2, useContext as useContext2, useEffect as useEffect3, useMemo as useMemo2, useRef as useRef2, useState as useState2 } from "react";
+import { createContext as createContext3, useCallback as useCallback3, useContext as useContext3, useEffect as useEffect4, useMemo as useMemo3, useRef as useRef3, useState as useState3 } from "react";
 
 // ../packages/builderforce-mcp/src/tool.ts
 function requiresWriteApproval(tool) {
@@ -9748,14 +9893,14 @@ function toolSpecsFor(actions) {
 }
 
 // src/BrainActionsContext.tsx
-import { jsx as jsx2 } from "react/jsx-runtime";
-var BrainActionsContext = createContext2(null);
-var BrainRegistrarContext = createContext2(null);
+import { jsx as jsx3 } from "react/jsx-runtime";
+var BrainActionsContext = createContext3(null);
+var BrainRegistrarContext = createContext3(null);
 function BrainActionsProvider({ children }) {
-  const registry2 = useRef2(/* @__PURE__ */ new Map());
-  const [version2, setVersion] = useState2(0);
-  const bump = useCallback2(() => setVersion((v) => v + 1), []);
-  const register = useCallback2((actions) => {
+  const registry2 = useRef3(/* @__PURE__ */ new Map());
+  const [version2, setVersion] = useState3(0);
+  const bump = useCallback3(() => setVersion((v) => v + 1), []);
+  const register = useCallback3((actions) => {
     const token = /* @__PURE__ */ Symbol("brain-action-registration");
     for (const action of actions) {
       registry2.current.set(action.name, { action, token });
@@ -9769,7 +9914,7 @@ function BrainActionsProvider({ children }) {
       bump();
     };
   }, [bump]);
-  const runTool = useCallback2(async (name, args) => {
+  const runTool = useCallback3(async (name, args) => {
     const entry = registry2.current.get(name);
     if (!entry) {
       return { error: `Unknown tool: ${name}` };
@@ -9780,25 +9925,25 @@ function BrainActionsProvider({ children }) {
       return { error: e instanceof Error ? e.message : "Tool execution failed" };
     }
   }, []);
-  const isMutating = useCallback2((name, args) => {
+  const isMutating = useCallback3((name, args) => {
     const entry = registry2.current.get(name);
     return entry ? isBrainActionMutating(entry.action, args) : isMutatingTool(name);
   }, []);
-  const { toolSpecs, wireToolNames } = useMemo2(() => {
+  const { toolSpecs, wireToolNames } = useMemo3(() => {
     const actions = [...registry2.current.values()].map(({ action }) => action);
     return {
       toolSpecs: toolSpecsFor(actions),
       wireToolNames: actions.flatMap(({ name, wireName }) => wireName ? [{ name, wireName }] : [])
     };
   }, [version2]);
-  const value = useMemo2(
+  const value = useMemo3(
     () => ({ toolSpecs, wireToolNames, runTool, isMutating, register }),
     [toolSpecs, wireToolNames, runTool, isMutating, register]
   );
-  return /* @__PURE__ */ jsx2(BrainRegistrarContext.Provider, { value: register, children: /* @__PURE__ */ jsx2(BrainActionsContext.Provider, { value, children }) });
+  return /* @__PURE__ */ jsx3(BrainRegistrarContext.Provider, { value: register, children: /* @__PURE__ */ jsx3(BrainActionsContext.Provider, { value, children }) });
 }
 function useBrainActions() {
-  const ctx = useContext2(BrainActionsContext);
+  const ctx = useContext3(BrainActionsContext);
   if (!ctx) {
     throw new Error("useBrainActions must be used within a BrainActionsProvider");
   }
@@ -9837,14 +9982,14 @@ function liveAction(name, latest) {
   };
 }
 function useRegisterBrainActions(actions) {
-  const register = useContext2(BrainRegistrarContext);
-  const latest = useRef2(actions);
-  useEffect3(() => {
+  const register = useContext3(BrainRegistrarContext);
+  const latest = useRef3(actions);
+  useEffect4(() => {
     latest.current = actions;
   }, [actions]);
   const signature = declarationSignature(actions);
   const names = actions.map((a) => a.name).join(",");
-  useEffect3(() => {
+  useEffect4(() => {
     if (!register || names === "") return;
     return register(names.split(",").map((name) => liveAction(name, latest)));
   }, [register, signature]);
@@ -9865,7 +10010,7 @@ function isBrainActionMutating(action, args) {
 }
 
 // src/useMcpExtensions.ts
-import { useEffect as useEffect4, useMemo as useMemo3, useRef as useRef3, useState as useState3 } from "react";
+import { useEffect as useEffect5, useMemo as useMemo4, useRef as useRef4, useState as useState4 } from "react";
 
 // src/mcpToolStatus.ts
 var status = { count: 0, error: null, loading: true };
@@ -9956,16 +10101,16 @@ function mcpActionsFrom(entries, transport, onToolResult, localTools, toolWireNa
 function useMcpExtensions(options) {
   const { transport: modelTransport } = useBrainConfig();
   const transport = options?.transport ?? modelTransport;
-  const [entries, setEntries] = useState3([]);
-  const [loading, setLoading] = useState3(true);
-  const [error, setError] = useState3(null);
+  const [entries, setEntries] = useState4([]);
+  const [loading, setLoading] = useState4(true);
+  const [error, setError] = useState4(null);
   const skipKey = (options?.skipExtensionIds ?? []).join(",");
-  const onToolResultRef = useRef3(options?.onToolResult);
+  const onToolResultRef = useRef4(options?.onToolResult);
   onToolResultRef.current = options?.onToolResult;
-  const localToolsRef = useRef3(options?.localTools);
+  const localToolsRef = useRef4(options?.localTools);
   localToolsRef.current = options?.localTools;
   const toolWireName = options?.toolWireName;
-  useEffect4(() => {
+  useEffect5(() => {
     let cancelled = false;
     fetchMcpToolEntries(transport, skipKey ? skipKey.split(",") : []).then((tools) => {
       if (cancelled) return;
@@ -9982,12 +10127,12 @@ function useMcpExtensions(options) {
       cancelled = true;
     };
   }, [transport, skipKey]);
-  const actions = useMemo3(
+  const actions = useMemo4(
     () => mcpActionsFrom(entries, transport, (info) => onToolResultRef.current?.(info), (entry) => localToolsRef.current?.(entry), toolWireName),
     [entries, transport, toolWireName]
   );
   useRegisterBrainActions(actions);
-  useEffect4(() => {
+  useEffect5(() => {
     setMcpToolStatus({ count: actions.length, error, loading });
   }, [actions.length, error, loading]);
   return { loading, toolCount: actions.length, error };
@@ -10176,8 +10321,8 @@ function modelToolNames(req) {
 }
 
 // src/BrainContext.tsx
-import { createContext as createContext3, useCallback as useCallback3, useContext as useContext3, useEffect as useEffect5, useMemo as useMemo4, useState as useState4 } from "react";
-import { jsx as jsx3 } from "react/jsx-runtime";
+import { createContext as createContext4, useCallback as useCallback4, useContext as useContext4, useEffect as useEffect6, useMemo as useMemo5, useState as useState5 } from "react";
+import { jsx as jsx4 } from "react/jsx-runtime";
 var OPEN_KEY = "brain.drawer.open";
 var CHAT_KEY = "brain.drawer.activeChatId";
 function readSession(key) {
@@ -10203,12 +10348,12 @@ var DEFAULT_CONTEXT = {
   extraSystem: void 0,
   initialChatId: null
 };
-var BrainContext = createContext3(null);
+var BrainContext = createContext4(null);
 function BrainContextProvider({ children }) {
-  const [open2, setOpen] = useState4(false);
-  const [pageContext, setPageContext] = useState4(DEFAULT_CONTEXT);
-  const [activeChatId, setActiveChatId] = useState4(null);
-  useEffect5(() => {
+  const [open2, setOpen] = useState5(false);
+  const [pageContext, setPageContext] = useState5(DEFAULT_CONTEXT);
+  const [activeChatId, setActiveChatId] = useState5(null);
+  useEffect6(() => {
     if (readSession(OPEN_KEY) === "1") setOpen(true);
     const savedChat = readSession(CHAT_KEY);
     if (savedChat != null) {
@@ -10216,13 +10361,13 @@ function BrainContextProvider({ children }) {
       if (Number.isFinite(n2)) setActiveChatId(n2);
     }
   }, []);
-  useEffect5(() => {
+  useEffect6(() => {
     writeSession(OPEN_KEY, open2 ? "1" : "0");
   }, [open2]);
-  useEffect5(() => {
+  useEffect6(() => {
     writeSession(CHAT_KEY, activeChatId == null ? null : String(activeChatId));
   }, [activeChatId]);
-  const setContext = useCallback3((patch) => {
+  const setContext = useCallback4((patch) => {
     setPageContext((prev) => {
       const next = { ...prev, ...patch };
       if (next.projectId === prev.projectId && next.viewingProjectId === prev.viewingProjectId && next.modality === prev.modality && next.extraSystem === prev.extraSystem && next.initialChatId === prev.initialChatId && next.initialPrompt === prev.initialPrompt && next.initialTicket === prev.initialTicket) {
@@ -10231,23 +10376,23 @@ function BrainContextProvider({ children }) {
       return next;
     });
   }, []);
-  const value = useMemo4(
+  const value = useMemo5(
     () => ({ ...pageContext, open: open2, setOpen, setContext, activeChatId, setActiveChatId }),
     [pageContext, open2, setContext, activeChatId]
   );
-  return /* @__PURE__ */ jsx3(BrainContext.Provider, { value, children });
+  return /* @__PURE__ */ jsx4(BrainContext.Provider, { value, children });
 }
 function useBrainContext() {
-  const ctx = useContext3(BrainContext);
+  const ctx = useContext4(BrainContext);
   if (!ctx) throw new Error("useBrainContext must be used within a BrainContextProvider");
   return ctx;
 }
 function useOptionalBrainContext() {
-  return useContext3(BrainContext);
+  return useContext4(BrainContext);
 }
 
 // src/useBrainChats.ts
-import { useCallback as useCallback4, useEffect as useEffect6, useMemo as useMemo5, useRef as useRef4, useState as useState5 } from "react";
+import { useCallback as useCallback5, useEffect as useEffect7, useMemo as useMemo6, useRef as useRef5, useState as useState6 } from "react";
 
 // src/chatMode.ts
 var CHAT_MODES = ["chat", "work"];
@@ -15152,8 +15297,24 @@ async function runOutgoingGate(run, repo, tool = "git_push", args) {
   if (out.unavailable) {
     return { verdict: { ok: false, reason: `${tool} refused: not verified \u2014 ${out.unavailable}. Commit the change on a branch with an upstream (or name the pull request base) and retry.` }, diffHash, gated: true };
   }
-  if (files.length === 0 || diff !== void 0 && !diff.trim()) {
-    return { verdict: { ok: true, unavailable: [] }, diffHash, gated: true };
+  if (out.diffFailed) {
+    return { verdict: { ok: false, reason: `${tool} refused: not verified \u2014 the diff could not be computed (${out.diffFailed}) for ${files.length} outgoing file${files.length === 1 ? "" : "s"}. Retry once git is healthy.` }, diffHash, gated: true };
+  }
+  if (files.length > 0 && diff !== void 0 && !diff.trim()) {
+    return {
+      verdict: { ok: true, unavailable: [] },
+      diffHash,
+      gated: true,
+      upToDate: `${tool}: nothing to check \u2014 the ${files.length} outgoing file${files.length === 1 ? "" : "s"} cancel out (the net diff is empty), so no checks ran. Do not retry.`
+    };
+  }
+  if (files.length === 0) {
+    return {
+      verdict: { ok: true, unavailable: [] },
+      diffHash,
+      gated: true,
+      upToDate: `${tool}: nothing to check or push \u2014 no outgoing commits against the comparison ref, so no checks ran. Do not retry.`
+    };
   }
   await verifyPaths(run, files);
   const verdict = outgoingGate(files, run.evidence, policyOf(run));
@@ -17906,37 +18067,37 @@ function deriveChatTitle(text2) {
 function useBrainChats(options = {}) {
   const { persistence } = useBrainConfig();
   const { filterProjectId, pinnedProjectId, activeChatId: controlledActiveId, onActiveChatChange, placeholderTitles } = options;
-  const placeholdersRef = useRef4(placeholderTitles);
+  const placeholdersRef = useRef5(placeholderTitles);
   placeholdersRef.current = placeholderTitles;
-  const [chats, setChats] = useState5([]);
-  const [archivedChats, setArchivedChats] = useState5([]);
-  const [loading, setLoading] = useState5(true);
-  const [error, setError] = useState5("");
-  const [internalActiveId, setInternalActiveId] = useState5(null);
-  const assigningRef = useRef4(false);
-  const chatsRef = useRef4(chats);
+  const [chats, setChats] = useState6([]);
+  const [archivedChats, setArchivedChats] = useState6([]);
+  const [loading, setLoading] = useState6(true);
+  const [error, setError] = useState6("");
+  const [internalActiveId, setInternalActiveId] = useState6(null);
+  const assigningRef = useRef5(false);
+  const chatsRef = useRef5(chats);
   chatsRef.current = chats;
-  const archivedChatsRef = useRef4(archivedChats);
+  const archivedChatsRef = useRef5(archivedChats);
   archivedChatsRef.current = archivedChats;
-  const autoTitledRef = useRef4(/* @__PURE__ */ new Set());
-  const originalRequestCapturedRef = useRef4(/* @__PURE__ */ new Set());
-  const pendingRequestRef = useRef4(/* @__PURE__ */ new Map());
+  const autoTitledRef = useRef5(/* @__PURE__ */ new Set());
+  const originalRequestCapturedRef = useRef5(/* @__PURE__ */ new Set());
+  const pendingRequestRef = useRef5(/* @__PURE__ */ new Map());
   const isControlled = controlledActiveId !== void 0;
   const activeChatId = isControlled ? controlledActiveId ?? null : internalActiveId;
-  const activeIdRef = useRef4(activeChatId);
+  const activeIdRef = useRef5(activeChatId);
   activeIdRef.current = activeChatId;
-  const setActiveChatId = useCallback4(
+  const setActiveChatId = useCallback5(
     (id) => {
       if (isControlled) onActiveChatChange?.(id);
       else setInternalActiveId(id);
     },
     [isControlled, onActiveChatChange]
   );
-  const defaultProjectId = useCallback4(() => {
+  const defaultProjectId = useCallback5(() => {
     if (pinnedProjectId != null) return pinnedProjectId;
     return filterProjectId && filterProjectId !== "none" ? Number(filterProjectId) : null;
   }, [pinnedProjectId, filterProjectId]);
-  const reload = useCallback4(async () => {
+  const reload = useCallback5(async () => {
     const blocking = chatsRef.current.length === 0 && archivedChatsRef.current.length === 0;
     if (blocking) setLoading(true);
     setError("");
@@ -17958,10 +18119,10 @@ function useBrainChats(options = {}) {
       setLoading(false);
     }
   }, [persistence, filterProjectId, pinnedProjectId]);
-  useEffect6(() => {
+  useEffect7(() => {
     reload();
   }, [reload]);
-  const select = useCallback4(async (id) => {
+  const select = useCallback5(async (id) => {
     setError("");
     if (id === null) {
       setActiveChatId(null);
@@ -17979,7 +18140,7 @@ function useBrainChats(options = {}) {
       return null;
     }
   }, [persistence, chats, setActiveChatId]);
-  const create = useCallback4(async (opts) => {
+  const create = useCallback5(async (opts) => {
     setError("");
     try {
       const projectId = opts?.projectId !== void 0 ? opts.projectId : defaultProjectId();
@@ -17992,7 +18153,7 @@ function useBrainChats(options = {}) {
       return null;
     }
   }, [persistence, defaultProjectId, setActiveChatId]);
-  const setCapability = useCallback4(async (id, capability) => {
+  const setCapability = useCallback5(async (id, capability) => {
     const prevValue = chatsRef.current.find((c) => c.id === id)?.capability ?? null;
     setChats((prev) => prev.map((c) => c.id === id ? { ...c, capability } : c));
     try {
@@ -18003,7 +18164,7 @@ function useBrainChats(options = {}) {
       setError(e instanceof Error ? e.message : "Failed to set capability");
     }
   }, [persistence]);
-  const setMode = useCallback4(async (id, mode) => {
+  const setMode = useCallback5(async (id, mode) => {
     const prevValue = normalizeChatMode(chatsRef.current.find((c) => c.id === id)?.mode);
     setChats((prev) => prev.map((c) => c.id === id ? { ...c, mode } : c));
     try {
@@ -18014,7 +18175,7 @@ function useBrainChats(options = {}) {
       setError(e instanceof Error ? e.message : "Failed to switch mode");
     }
   }, [persistence]);
-  const setMemoryEnabled = useCallback4(async (id, on) => {
+  const setMemoryEnabled = useCallback5(async (id, on) => {
     const prevValue = chatsRef.current.find((c) => c.id === id)?.memoryEnabled ?? true;
     setChats((prev) => prev.map((c) => c.id === id ? { ...c, memoryEnabled: on } : c));
     try {
@@ -18026,7 +18187,7 @@ function useBrainChats(options = {}) {
       throw e;
     }
   }, [persistence]);
-  const rename = useCallback4(async (id, title) => {
+  const rename = useCallback5(async (id, title) => {
     const trimmed = title.trim();
     if (!trimmed) return;
     try {
@@ -18036,7 +18197,7 @@ function useBrainChats(options = {}) {
       setError(e instanceof Error ? e.message : "Rename failed");
     }
   }, [persistence]);
-  const autoTitle = useCallback4(async (id, firstUserText) => {
+  const autoTitle = useCallback5(async (id, firstUserText) => {
     if (autoTitledRef.current.has(id)) return;
     const chat = chatsRef.current.find((c) => c.id === id);
     if (chat && chat.title && chat.title !== DEFAULT_CHAT_TITLE && !placeholdersRef.current?.includes(chat.title)) return;
@@ -18050,7 +18211,7 @@ function useBrainChats(options = {}) {
       autoTitledRef.current.delete(id);
     }
   }, [persistence]);
-  const captureOriginalRequest = useCallback4(async (id, text2) => {
+  const captureOriginalRequest = useCallback5(async (id, text2) => {
     if (originalRequestCapturedRef.current.has(id)) return;
     const request = text2.trim();
     if (!request) return;
@@ -18072,7 +18233,7 @@ function useBrainChats(options = {}) {
       setChats((prev) => prev.map((c) => c.id === id && c.originalRequest === request ? { ...c, originalRequest: before } : c));
     }
   }, [persistence]);
-  const summarize = useCallback4(async (id) => {
+  const summarize = useCallback5(async (id) => {
     setError("");
     try {
       const result = await persistence.summarizeChat(id);
@@ -18085,7 +18246,7 @@ function useBrainChats(options = {}) {
       setError(e instanceof Error ? e.message : "Summarize failed");
     }
   }, [persistence, reload]);
-  const archive = useCallback4(async (id) => {
+  const archive = useCallback5(async (id) => {
     try {
       await persistence.archiveChat(id);
       setChats((prev) => prev.filter((c) => c.id !== id));
@@ -18094,7 +18255,7 @@ function useBrainChats(options = {}) {
       setError(e instanceof Error ? e.message : "Archive failed");
     }
   }, [persistence, setActiveChatId]);
-  const unarchive = useCallback4(async (id) => {
+  const unarchive = useCallback5(async (id) => {
     try {
       await persistence.updateChat(id, { isArchived: false });
       await reload();
@@ -18102,7 +18263,7 @@ function useBrainChats(options = {}) {
       setError(e instanceof Error ? e.message : "Unarchive failed");
     }
   }, [persistence, reload]);
-  const remove = useCallback4(async (id) => {
+  const remove = useCallback5(async (id) => {
     try {
       await persistence.deleteChat(id);
       forgetChatDelivery(id);
@@ -18112,7 +18273,7 @@ function useBrainChats(options = {}) {
       setError(e instanceof Error ? e.message : "Delete failed");
     }
   }, [persistence, setActiveChatId]);
-  const assignToProject = useCallback4(async (id, projectId) => {
+  const assignToProject = useCallback5(async (id, projectId) => {
     if (assigningRef.current) return;
     assigningRef.current = true;
     setError("");
@@ -18125,11 +18286,11 @@ function useBrainChats(options = {}) {
       assigningRef.current = false;
     }
   }, [persistence]);
-  const touch = useCallback4(async (id) => {
+  const touch = useCallback5(async (id) => {
     await reload();
     setActiveChatId(id);
   }, [reload, setActiveChatId]);
-  const activeChat = useMemo5(
+  const activeChat = useMemo6(
     () => chats.find((c) => c.id === activeChatId) ?? null,
     [chats, activeChatId]
   );
@@ -18160,21 +18321,21 @@ function useBrainChats(options = {}) {
 }
 
 // src/useArmedNewChat.ts
-import { useCallback as useCallback5, useRef as useRef5, useState as useState6 } from "react";
+import { useCallback as useCallback6, useRef as useRef6, useState as useState7 } from "react";
 function useArmedNewChat(chats) {
   const { activeChatId, activeChat, create, setMode, setMemoryEnabled } = chats;
-  const [pendingMode, setPendingMode] = useState6(NEW_CHAT_MODE);
-  const pendingModeRef = useRef5(NEW_CHAT_MODE);
-  const pendingMemoryRef = useRef5(true);
-  const selectMode = useCallback5(async (mode) => {
+  const [pendingMode, setPendingMode] = useState7(NEW_CHAT_MODE);
+  const pendingModeRef = useRef6(NEW_CHAT_MODE);
+  const pendingMemoryRef = useRef6(true);
+  const selectMode = useCallback6(async (mode) => {
     pendingModeRef.current = mode;
     setPendingMode(mode);
     if (activeChatId != null) await setMode(activeChatId, mode);
   }, [activeChatId, setMode]);
-  const armMemory = useCallback5((on) => {
+  const armMemory = useCallback6((on) => {
     pendingMemoryRef.current = on;
   }, []);
-  const createArmed = useCallback5(async (opts) => {
+  const createArmed = useCallback6(async (opts) => {
     const created = await create({ ...opts, mode: opts?.mode ?? pendingModeRef.current });
     if (created && !pendingMemoryRef.current) {
       try {
@@ -18190,7 +18351,7 @@ function useArmedNewChat(chats) {
 }
 
 // src/useBrainConversation.ts
-import { useCallback as useCallback14, useMemo as useMemo8, useRef as useRef12, useState as useState12 } from "react";
+import { useCallback as useCallback15, useMemo as useMemo9, useRef as useRef13, useState as useState13 } from "react";
 
 // src/hostTranscriptRuntime.ts
 var noStream = () => Promise.reject(new Error("This conversation has no Brain provider: its host stores the transcript and starts its own turns."));
@@ -18202,7 +18363,7 @@ var HOST_TRANSCRIPT_RUNTIME = {
 };
 
 // src/useRunSnapshot.ts
-import { useCallback as useCallback6, useSyncExternalStore } from "react";
+import { useCallback as useCallback7, useSyncExternalStore } from "react";
 
 // src/runStore/engineRun.ts
 async function startEngineRun(key, engine) {
@@ -18260,7 +18421,7 @@ async function startEngineRun(key, engine) {
 
 // src/useRunSnapshot.ts
 function useRunSnapshot(key) {
-  const subscribe = useCallback6(
+  const subscribe = useCallback7(
     (onChange) => key == null ? () => void 0 : subscribeRun(key, onChange),
     [key]
   );
@@ -18293,7 +18454,7 @@ function parseMetadataJson(text2) {
 }
 
 // src/useChatTranscript.ts
-import { useCallback as useCallback7, useEffect as useEffect7, useRef as useRef6, useState as useState7 } from "react";
+import { useCallback as useCallback8, useEffect as useEffect8, useRef as useRef7, useState as useState8 } from "react";
 
 // src/mergeTranscript.ts
 function mergeTranscript(base, extra) {
@@ -18307,27 +18468,27 @@ function mergeTranscript(base, extra) {
 // src/useChatTranscript.ts
 var NO_MESSAGES = [];
 function useChatTranscript(persistence, chatId, snapshot, callbacks) {
-  const cb = useRef6(callbacks);
+  const cb = useRef7(callbacks);
   cb.current = callbacks;
-  const [held, setHeld] = useState7({ chatId, list: [] });
+  const [held, setHeld] = useState8({ chatId, list: [] });
   const messages = held.chatId === chatId ? held.list : NO_MESSAGES;
-  const updateMessages = useCallback7((forChat, update) => {
+  const updateMessages = useCallback8((forChat, update) => {
     setHeld((cur) => cur.chatId === forChat ? { chatId: forChat, list: update(cur.list) } : cur);
   }, []);
-  const [loadingMessages, setLoadingMessages] = useState7(false);
-  const [reloadNonce, setReloadNonce] = useState7(0);
-  const reloadMessages = useCallback7(() => setReloadNonce((n2) => n2 + 1), []);
-  const loadSeq = useRef6(0);
-  const loading = useRef6(false);
-  const trailing = useRef6(false);
-  const requestReload = useCallback7(() => {
+  const [loadingMessages, setLoadingMessages] = useState8(false);
+  const [reloadNonce, setReloadNonce] = useState8(0);
+  const reloadMessages = useCallback8(() => setReloadNonce((n2) => n2 + 1), []);
+  const loadSeq = useRef7(0);
+  const loading = useRef7(false);
+  const trailing = useRef7(false);
+  const requestReload = useCallback8(() => {
     if (loading.current) {
       trailing.current = true;
       return;
     }
     reloadMessages();
   }, [reloadMessages]);
-  useEffect7(() => {
+  useEffect8(() => {
     let cancelled = false;
     const seq = loadSeq.current += 1;
     trailing.current = false;
@@ -18357,7 +18518,7 @@ function useChatTranscript(persistence, chatId, snapshot, callbacks) {
       cancelled = true;
     };
   }, [persistence, chatId, reloadNonce, reloadMessages]);
-  useEffect7(() => {
+  useEffect8(() => {
     if (typeof chatId !== "number") return;
     let cancelled = false;
     void replayPendingWords(chatId, persistence).then((saved) => {
@@ -18367,12 +18528,12 @@ function useChatTranscript(persistence, chatId, snapshot, callbacks) {
       cancelled = true;
     };
   }, [persistence, chatId, reloadMessages]);
-  useEffect7(() => {
+  useEffect8(() => {
     if (chatId == null || !persistence.subscribeMessages) return;
     return persistence.subscribeMessages(chatId, requestReload);
   }, [persistence, chatId, requestReload]);
-  const lastMarkedRef = useRef6(null);
-  useEffect7(() => {
+  const lastMarkedRef = useRef7(null);
+  useEffect8(() => {
     if (chatId == null || !persistence.markChatRead || messages.length === 0) return;
     let maxSeq = 0;
     for (const m of messages) if (m.seq > maxSeq) maxSeq = m.seq;
@@ -18384,7 +18545,7 @@ function useChatTranscript(persistence, chatId, snapshot, callbacks) {
       if (lastMarkedRef.current?.chatId === chatId) lastMarkedRef.current = prev;
     });
   }, [persistence, chatId, messages]);
-  useEffect7(() => {
+  useEffect8(() => {
     const appended = snapshot.appended;
     if (appended.length === 0) return;
     updateMessages(chatId, (prev) => mergeTranscript(prev, appended));
@@ -18393,7 +18554,7 @@ function useChatTranscript(persistence, chatId, snapshot, callbacks) {
 }
 
 // src/usePendingTurns.ts
-import { useCallback as useCallback8, useMemo as useMemo6, useRef as useRef7, useState as useState8 } from "react";
+import { useCallback as useCallback9, useMemo as useMemo7, useRef as useRef8, useState as useState9 } from "react";
 var NO_SLOTS = /* @__PURE__ */ new Map();
 function pendingTurnShown(slot, messages) {
   if (!slot) return null;
@@ -18402,12 +18563,12 @@ function pendingTurnShown(slot, messages) {
   return { text: slot.text, ...slot.attachments?.length ? { attachments: slot.attachments } : {} };
 }
 function usePendingTurns(chatId, messages, options) {
-  const [slots, setSlots] = useState8(NO_SLOTS);
-  const messagesRef = useRef7(messages);
+  const [slots, setSlots] = useState9(NO_SLOTS);
+  const messagesRef = useRef8(messages);
   messagesRef.current = messages;
-  const currentChatRef = useRef7(options?.currentChat);
+  const currentChatRef = useRef8(options?.currentChat);
   currentChatRef.current = options?.currentChat;
-  const open2 = useCallback8((chat, text2, attachments) => {
+  const open2 = useCallback9((chat, text2, attachments) => {
     setSlots((cur) => {
       const have = cur.get(chat);
       if (have && have.text === text2) return cur;
@@ -18420,7 +18581,7 @@ function usePendingTurns(chatId, messages, options) {
       return next;
     });
   }, []);
-  const close = useCallback8((chat) => {
+  const close = useCallback9((chat) => {
     setSlots((cur) => {
       if (!cur.has(chat)) return cur;
       const next = new Map(cur);
@@ -18428,7 +18589,7 @@ function usePendingTurns(chatId, messages, options) {
       return next;
     });
   }, []);
-  const rekey = useCallback8((from, to) => {
+  const rekey = useCallback9((from, to) => {
     setSlots((cur) => {
       const slot2 = cur.get(from);
       if (!slot2) return cur;
@@ -18438,18 +18599,18 @@ function usePendingTurns(chatId, messages, options) {
       return next;
     });
   }, []);
-  const announceTurn = useCallback8((text2, opts) => {
+  const announceTurn = useCallback9((text2, opts) => {
     const chat = opts && "chat" in opts ? opts.chat ?? null : currentChatRef.current?.() ?? null;
     if (text2 == null) close(chat);
     else open2(chat, text2.trim());
   }, [open2, close]);
   const slot = slots.get(chatId);
-  const pendingTurn = useMemo6(() => pendingTurnShown(slot, messages), [slot, messages]);
+  const pendingTurn = useMemo7(() => pendingTurnShown(slot, messages), [slot, messages]);
   return { pendingTurn, announceTurn, servedBy: options?.servedBy, open: open2, close, rekey };
 }
 
 // src/useAutoReplyTrailingTurn.ts
-import { useEffect as useEffect8 } from "react";
+import { useEffect as useEffect9 } from "react";
 
 // src/userTurnRuns.ts
 import { isConsolidationMarker } from "@seanhogg/builderforce-memory/working";
@@ -18467,7 +18628,7 @@ function unansweredTurnIndex(messages) {
 
 // src/useAutoReplyTrailingTurn.ts
 function useAutoReplyTrailingTurn({ chatId, enabled = true, loadingMessages, localSending, messages, repliedRef, reply }) {
-  useEffect8(() => {
+  useEffect9(() => {
     if (!enabled || chatId == null || loadingMessages || localSending || messages.length === 0) return;
     if (isLive(chatId)) return;
     const last = messages[messages.length - 1];
@@ -18483,7 +18644,7 @@ function useAutoReplyTrailingTurn({ chatId, enabled = true, loadingMessages, loc
 }
 
 // src/useComposerAttachments.ts
-import { useCallback as useCallback9, useEffect as useEffect9, useMemo as useMemo7, useRef as useRef8, useState as useState9 } from "react";
+import { useCallback as useCallback10, useEffect as useEffect10, useMemo as useMemo8, useRef as useRef9, useState as useState10 } from "react";
 function objectUrlOf(file) {
   try {
     return typeof URL !== "undefined" && typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : void 0;
@@ -18501,16 +18662,16 @@ function revoke(url) {
 var isImage = (type) => !!type?.startsWith("image/");
 var stagedSeq = 0;
 function useComposerAttachments(persistence, imagePrep) {
-  const [pending, setPending] = useState9([]);
-  const [staged, setStaged] = useState9([]);
-  const locals = useRef8(/* @__PURE__ */ new Map());
-  const dropped = useRef8(/* @__PURE__ */ new Set());
-  const forgetLocal = useCallback9((key) => {
+  const [pending, setPending] = useState10([]);
+  const [staged, setStaged] = useState10([]);
+  const locals = useRef9(/* @__PURE__ */ new Map());
+  const dropped = useRef9(/* @__PURE__ */ new Set());
+  const forgetLocal = useCallback10((key) => {
     revoke(locals.current.get(key)?.url);
     locals.current.delete(key);
   }, []);
-  const mounted = useRef8(true);
-  useEffect9(() => {
+  const mounted = useRef9(true);
+  useEffect10(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -18518,7 +18679,7 @@ function useComposerAttachments(persistence, imagePrep) {
       locals.current.clear();
     };
   }, []);
-  const attach = useCallback9(async (file) => {
+  const attach = useCallback10(async (file) => {
     stagedSeq += 1;
     const key = `staged-${Date.now().toString(36)}-${stagedSeq}`;
     locals.current.set(key, { url: objectUrlOf(file), type: file.type, size: file.size });
@@ -18545,7 +18706,7 @@ function useComposerAttachments(persistence, imagePrep) {
       setStaged((prev) => prev.map((s) => s.key === key ? { ...s, status: "error", error } : s));
     }
   }, [persistence, imagePrep, forgetLocal]);
-  const remove = useCallback9((key) => {
+  const remove = useCallback10((key) => {
     forgetLocal(key);
     setStaged((prev) => {
       const hit = prev.find((s) => s.key === key);
@@ -18555,13 +18716,13 @@ function useComposerAttachments(persistence, imagePrep) {
     });
     setPending((prev) => prev.filter((a) => a.key !== key));
   }, [forgetLocal]);
-  const take = useCallback9((files) => {
+  const take = useCallback10((files) => {
     if (files.length === 0) return;
     const keys = new Set(files.map((a) => a.key));
     for (const k of keys) forgetLocal(k);
     setPending((prev) => prev.some((a) => keys.has(a.key)) ? prev.filter((a) => !keys.has(a.key)) : prev);
   }, [forgetLocal]);
-  const restore = useCallback9((files) => {
+  const restore = useCallback10((files) => {
     if (files.length === 0) return;
     setPending((prev) => {
       const have = new Set(prev.map((a) => a.key));
@@ -18569,7 +18730,7 @@ function useComposerAttachments(persistence, imagePrep) {
       return back.length > 0 ? [...back, ...prev] : prev;
     });
   }, []);
-  const chips = useMemo7(() => [
+  const chips = useMemo8(() => [
     ...pending.map((a) => {
       const local = locals.current.get(a.key);
       const type = a.type || local?.type;
@@ -18601,19 +18762,19 @@ function useComposerAttachments(persistence, imagePrep) {
 }
 
 // src/useContinuation.ts
-import { useCallback as useCallback10, useEffect as useEffect10, useRef as useRef9 } from "react";
+import { useCallback as useCallback11, useEffect as useEffect11, useRef as useRef10 } from "react";
 function useContinuation(persistence, prepareRun) {
-  const latest = useRef9({ persistence, prepareRun });
+  const latest = useRef10({ persistence, prepareRun });
   latest.current = { persistence, prepareRun };
-  const bound = useRef9(/* @__PURE__ */ new Map());
-  useEffect10(() => {
+  const bound = useRef10(/* @__PURE__ */ new Map());
+  useEffect11(() => {
     const mine = bound.current;
     return () => {
       for (const [chatId, binding] of mine) releaseContinuation(chatId, binding);
       mine.clear();
     };
   }, []);
-  return useCallback10((chatId) => {
+  return useCallback11((chatId) => {
     if (getRunDriver()) return;
     const binding = {
       ports: () => latest.current.persistence,
@@ -18663,29 +18824,29 @@ function contextUsageOf(messages, trace2) {
 }
 
 // src/launchCancel.ts
-import { useCallback as useCallback11, useRef as useRef10 } from "react";
+import { useCallback as useCallback12, useRef as useRef11 } from "react";
 function useLaunchCancel(sendingRef) {
-  const cancelledLaunchRef = useRef10(/* @__PURE__ */ new Set());
-  const launchingRef = useRef10(/* @__PURE__ */ new Set());
-  const draftMadeRef = useRef10(/* @__PURE__ */ new Map());
-  const beginDraftSend = useCallback11((token) => {
+  const cancelledLaunchRef = useRef11(/* @__PURE__ */ new Set());
+  const launchingRef = useRef11(/* @__PURE__ */ new Set());
+  const draftMadeRef = useRef11(/* @__PURE__ */ new Map());
+  const beginDraftSend = useCallback12((token) => {
     const send = { token, chat: null, cancelled: false };
     const sends = draftMadeRef.current.get(token);
     if (sends) sends.add(send);
     else draftMadeRef.current.set(token, /* @__PURE__ */ new Set([send]));
     return send;
   }, []);
-  const endDraftSend = useCallback11((send) => {
+  const endDraftSend = useCallback12((send) => {
     const sends = draftMadeRef.current.get(send.token);
     if (!sends) return;
     sends.delete(send);
     if (sends.size === 0) draftMadeRef.current.delete(send.token);
   }, []);
-  const stopChat = useCallback11((id) => {
+  const stopChat = useCallback12((id) => {
     if ((sendingRef.current.has(id) || launchingRef.current.has(id)) && !isRunning(id)) cancelledLaunchRef.current.add(id);
     stopRun(id);
   }, [sendingRef]);
-  const stopConversation = useCallback11((chatId, draft) => {
+  const stopConversation = useCallback12((chatId, draft) => {
     if (chatId != null) {
       for (const sends of draftMadeRef.current.values()) for (const send of sends) if (send.chat === chatId) send.cancelled = true;
       stopChat(chatId);
@@ -18806,7 +18967,7 @@ async function requestAddressedReplies(opts) {
 }
 
 // src/useConversationRatings.ts
-import { useCallback as useCallback12, useEffect as useEffect11, useRef as useRef11, useState as useState10 } from "react";
+import { useCallback as useCallback13, useEffect as useEffect12, useRef as useRef12, useState as useState11 } from "react";
 
 // src/turnRating.ts
 function ratedTurnTool(messages, messageId) {
@@ -18858,15 +19019,15 @@ function ratingsFromMessages(messages) {
   return map;
 }
 function useConversationRatings(persistence, chatId, messages, onFailure, failureLabel) {
-  const [ratings, setRatings] = useState10({});
-  const messagesRef = useRef11(messages);
+  const [ratings, setRatings] = useState11({});
+  const messagesRef = useRef12(messages);
   messagesRef.current = messages;
-  const ratingsRef = useRef11(ratings);
+  const ratingsRef = useRef12(ratings);
   ratingsRef.current = ratings;
-  useEffect11(() => {
+  useEffect12(() => {
     setRatings(ratingsFromMessages(messages));
   }, [messages]);
-  const rateMessage = useCallback12(async (msg, rating) => {
+  const rateMessage = useCallback13(async (msg, rating) => {
     const before = ratingsRef.current[msg.id] ?? 0;
     setRatings((prev) => withRating(prev, msg.id, rating));
     const revert = () => setRatings((prev) => withRating(prev, msg.id, before));
@@ -18890,16 +19051,16 @@ function useConversationRatings(persistence, chatId, messages, onFailure, failur
 }
 
 // src/useRatingNotice.ts
-import { useCallback as useCallback13, useEffect as useEffect12, useState as useState11 } from "react";
+import { useCallback as useCallback14, useEffect as useEffect13, useState as useState12 } from "react";
 function useRatingNotice(chatId, chatIdRef) {
-  const [ratingNotice, setRatingNotice] = useState11("");
-  useEffect12(() => {
+  const [ratingNotice, setRatingNotice] = useState12("");
+  useEffect13(() => {
     setRatingNotice("");
   }, [chatId]);
-  const reportRatingFailure = useCallback13((message) => {
+  const reportRatingFailure = useCallback14((message) => {
     if (chatIdRef.current === chatId) setRatingNotice(message);
   }, [chatId, chatIdRef]);
-  const clearRatingNotice = useCallback13(() => setRatingNotice(""), []);
+  const clearRatingNotice = useCallback14(() => setRatingNotice(""), []);
   return { ratingNotice, reportRatingFailure, clearRatingNotice };
 }
 
@@ -18941,10 +19102,10 @@ function useBrainConversation(options) {
     prepareRun,
     ratingFailureLabel
   } = options;
-  const sendingRef = useRef12(/* @__PURE__ */ new Set());
-  const [sendingChats, setSendingChats] = useState12(sendingRef.current);
+  const sendingRef = useRef13(/* @__PURE__ */ new Set());
+  const [sendingChats, setSendingChats] = useState13(sendingRef.current);
   const { cancelledLaunchRef, launchingRef, beginDraftSend, endDraftSend, stopConversation } = useLaunchCancel(sendingRef);
-  const markSending = useCallback14((key, on) => {
+  const markSending = useCallback15((key, on) => {
     const next = new Set(sendingRef.current);
     if (on) next.add(key);
     else next.delete(key);
@@ -18952,12 +19113,12 @@ function useBrainConversation(options) {
     setSendingChats(next);
   }, []);
   const localSending = sendingChats.has(chatId);
-  const chatIdRef = useRef12(chatId);
+  const chatIdRef = useRef13(chatId);
   chatIdRef.current = chatId;
-  const [localError, setLocalError] = useState12("");
+  const [localError, setLocalError] = useState13("");
   const composer = useComposerAttachments(persistence, imagePrep);
   const { pending: pendingAttachments, chips: attachmentChips, uploading } = composer;
-  const autoRepliedChatIdRef = useRef12(null);
+  const autoRepliedChatIdRef = useRef13(null);
   const snapshot = useRunSnapshot(chatId);
   const loaded = useChatTranscript(persistence, hostTranscript ? null : chatId, snapshot, {
     onLoadStart: () => setLocalError(""),
@@ -18977,7 +19138,7 @@ function useBrainConversation(options) {
   const fullSystemPrompt = extraSystem ? `${resolvedSystemPrompt}
 ${extraSystem}` : resolvedSystemPrompt;
   const runOnActivity = typeof chatId === "number" ? onActivity : void 0;
-  const requestBase = useMemo8(() => ({
+  const requestBase = useMemo9(() => ({
     entryPoint,
     fullSystemPrompt,
     opening,
@@ -19002,12 +19163,12 @@ ${extraSystem}` : resolvedSystemPrompt;
     chatMode,
     chatRoster
   }), [entryPoint, fullSystemPrompt, opening, toolSpecs, model, modelStrict, routingMode, pickFallbackModel, windowSources, onDeviceTasks, maxTokens, reasoning, runTool, needsConfirm, answerQuestion, stream, persistence, runOnActivity, evermind, augmentSystemPrompt, projectId, chatMode, chatRoster]);
-  const buildRequest = useCallback14(
+  const buildRequest = useCallback15(
     (history, researchFrom, userTurn, userTurnMessageId, turnInjected = false) => buildConversationRequest(requestBase, history, researchFrom, userTurn, userTurnMessageId, turnInjected),
     [requestBase]
   );
   const bindContinuation = useContinuation(persistence, prepareRun);
-  const launch = useCallback14(async (id, request, draftSend = null) => {
+  const launch = useCallback15(async (id, request, draftSend = null) => {
     launchingRef.current.add(id);
     try {
       let extra = null;
@@ -19032,7 +19193,7 @@ ${extraSystem}` : resolvedSystemPrompt;
       cancelledLaunchRef.current.delete(id);
     }
   }, [prepareRun, persistence, updateMessages, bindContinuation, endDraftSend]);
-  const send = useCallback14(
+  const send = useCallback15(
     async (text2, opts) => {
       const trimmed = text2.trim();
       if (!trimmed || sendingRef.current.has(chatId) || isLive(chatId)) return false;
@@ -19115,12 +19276,12 @@ ${extraSystem}` : resolvedSystemPrompt;
     },
     [persistence, chatId, markSending, openPending, closePending, rekeyPending, composer.take, composer.restore, pendingAttachments, messages, ensureChatId, drafts, buildRequest, launch, onActivity, onFirstUserTurn, updateMessages, beginDraftSend, endDraftSend]
   );
-  const replyToTrailingTurn = useCallback14((id, last) => {
+  const replyToTrailingTurn = useCallback15((id, last) => {
     setLocalError("");
     void launch(id, buildRequest(messages.slice(0, -1), messages, userTurnContentOf(last), last.id, isInjectedTurnMetadata(last.metadata)));
   }, [messages, buildRequest, launch]);
   useAutoReplyTrailingTurn({ chatId, enabled: !hostTranscript, loadingMessages, localSending, messages, repliedRef: autoRepliedChatIdRef, reply: replyToTrailingTurn });
-  const retryLastTurn = useCallback14(() => {
+  const retryLastTurn = useCallback15(() => {
     if (chatId == null || sendingRef.current.has(chatId) || isLive(chatId)) return false;
     const index = unansweredTurnIndex(messages);
     if (index < 0) return false;
@@ -19132,15 +19293,15 @@ ${extraSystem}` : resolvedSystemPrompt;
     void launch(chatId, buildRequest(messages.slice(0, index), messages, userTurnContentOf(turn), turn.id, isInjectedTurnMetadata(turn.metadata)));
     return true;
   }, [chatId, messages, buildRequest, launch]);
-  const resolveConfirm = useCallback14((ok) => {
+  const resolveConfirm = useCallback15((ok) => {
     if (chatId != null) resolveRunConfirm(chatId, ok);
   }, [chatId]);
-  const clearError = useCallback14(() => {
+  const clearError = useCallback15(() => {
     setLocalError("");
     clearRunError(chatId);
   }, [chatId]);
-  const stop = useCallback14((draft) => stopConversation(chatId, draft), [chatId, stopConversation]);
-  const buildTriageReport = useCallback14(
+  const stop = useCallback15((draft) => stopConversation(chatId, draft), [chatId, stopConversation]);
+  const buildTriageReport = useCallback15(
     (agentLabel, surface2) => buildBrainTriageReport({
       capturedAt: (/* @__PURE__ */ new Date()).toISOString(),
       events: [...getRunTrace(chatId), ...getRunWorkflow(chatId)],
@@ -19153,7 +19314,7 @@ ${extraSystem}` : resolvedSystemPrompt;
     }),
     [chatId, messages, localError, snapshot.error, model]
   );
-  const contextUsage = useMemo8(() => contextUsageOf(messages, snapshot.trace), [messages, snapshot.trace]);
+  const contextUsage = useMemo9(() => contextUsageOf(messages, snapshot.trace), [messages, snapshot.trace]);
   return {
     messages,
     pendingTurn: pending.pendingTurn,
@@ -19200,15 +19361,15 @@ ${extraSystem}` : resolvedSystemPrompt;
 }
 
 // src/useExecutionStepsPreference.ts
-import { useCallback as useCallback15, useMemo as useMemo9 } from "react";
+import { useCallback as useCallback16, useMemo as useMemo10 } from "react";
 var DEFAULT_SHOW_EXECUTION_STEPS = true;
 function resolveShowExecutionSteps(stored) {
   return typeof stored === "boolean" ? stored : DEFAULT_SHOW_EXECUTION_STEPS;
 }
 function useExecutionStepsPreference(store) {
   const { value, save } = store;
-  const setShowExecutionSteps = useCallback15((show) => save(show), [save]);
-  return useMemo9(
+  const setShowExecutionSteps = useCallback16((show) => save(show), [save]);
+  return useMemo10(
     () => ({ showExecutionSteps: resolveShowExecutionSteps(value), setShowExecutionSteps }),
     [value, setShowExecutionSteps]
   );
@@ -20215,8 +20376,8 @@ function isManagerRole(role) {
 }
 
 // src/ui/PromptInput.tsx
-import { useState as useState13 } from "react";
-import { jsx as jsx4, jsxs } from "react/jsx-runtime";
+import { useState as useState14 } from "react";
+import { jsx as jsx5, jsxs } from "react/jsx-runtime";
 var boxStyle = (active) => ({
   display: "flex",
   flexWrap: "wrap",
@@ -20261,8 +20422,8 @@ var roundButtonStyle = (enabled) => ({
   color: enabled ? "var(--text-on-accent, #fff)" : "var(--text-muted, #6b7280)",
   cursor: enabled ? "pointer" : "not-allowed"
 });
-var ArrowUpGlyph = () => /* @__PURE__ */ jsx4("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ jsx4("path", { d: "M12 19V5M5 12l7-7 7 7" }) });
-var StopGlyph = () => /* @__PURE__ */ jsx4("svg", { width: "12", height: "12", viewBox: "0 0 12 12", "aria-hidden": "true", children: /* @__PURE__ */ jsx4("rect", { width: "12", height: "12", rx: "2", fill: "currentColor" }) });
+var ArrowUpGlyph = () => /* @__PURE__ */ jsx5("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ jsx5("path", { d: "M12 19V5M5 12l7-7 7 7" }) });
+var StopGlyph = () => /* @__PURE__ */ jsx5("svg", { width: "12", height: "12", viewBox: "0 0 12 12", "aria-hidden": "true", children: /* @__PURE__ */ jsx5("rect", { width: "12", height: "12", rx: "2", fill: "currentColor" }) });
 function PromptInput({
   value,
   onChange,
@@ -20280,7 +20441,7 @@ function PromptInput({
   className,
   submitOnEnter = true
 }) {
-  const [focused, setFocused] = useState13(false);
+  const [focused, setFocused] = useState14(false);
   const empty = value.trim().length === 0;
   const canSubmit = !empty && !disabled && !busy;
   const showStop = busy && empty && !!onStop && !!stopLabel;
@@ -20309,11 +20470,11 @@ function PromptInput({
     /* @__PURE__ */ jsxs("div", { style: boxStyle(focused || !empty), onFocus: () => setFocused(true), onBlur: () => setFocused(false), children: [
       leading,
       /* @__PURE__ */ jsxs("div", { style: fieldRowStyle, children: [
-        rows <= 1 ? /* @__PURE__ */ jsx4("input", { type: "text", ...shared }) : /* @__PURE__ */ jsx4("textarea", { rows, ...shared }),
-        showStop ? /* @__PURE__ */ jsx4("button", { type: "button", onClick: onStop, "aria-label": stopLabel, title: stopLabel, style: roundButtonStyle(true), children: /* @__PURE__ */ jsx4(StopGlyph, {}) }) : /* @__PURE__ */ jsx4("button", { type: "submit", disabled: !canSubmit, "aria-label": submitLabel, title: submitLabel, "aria-busy": busy || void 0, style: roundButtonStyle(canSubmit), children: /* @__PURE__ */ jsx4(ArrowUpGlyph, {}) })
+        rows <= 1 ? /* @__PURE__ */ jsx5("input", { type: "text", ...shared }) : /* @__PURE__ */ jsx5("textarea", { rows, ...shared }),
+        showStop ? /* @__PURE__ */ jsx5("button", { type: "button", onClick: onStop, "aria-label": stopLabel, title: stopLabel, style: roundButtonStyle(true), children: /* @__PURE__ */ jsx5(StopGlyph, {}) }) : /* @__PURE__ */ jsx5("button", { type: "submit", disabled: !canSubmit, "aria-label": submitLabel, title: submitLabel, "aria-busy": busy || void 0, style: roundButtonStyle(canSubmit), children: /* @__PURE__ */ jsx5(ArrowUpGlyph, {}) })
       ] })
     ] }),
-    secondaryContent && /* @__PURE__ */ jsx4("div", { style: { fontSize: "0.75rem", color: "var(--text-muted, #666)" }, children: secondaryContent })
+    secondaryContent && /* @__PURE__ */ jsx5("div", { style: { fontSize: "0.75rem", color: "var(--text-muted, #666)" }, children: secondaryContent })
   ] });
 }
 
@@ -20326,22 +20487,22 @@ function withUsageSurface(fetchImpl, surface2) {
 }
 
 // src/useChatTurns.ts
-import { useCallback as useCallback19, useEffect as useEffect15, useRef as useRef16 } from "react";
+import { useCallback as useCallback20, useEffect as useEffect16, useRef as useRef17 } from "react";
 
 // src/doorStop.ts
-import { useCallback as useCallback16, useEffect as useEffect13, useMemo as useMemo10, useRef as useRef13, useState as useState14 } from "react";
+import { useCallback as useCallback17, useEffect as useEffect14, useMemo as useMemo11, useRef as useRef14, useState as useState15 } from "react";
 function useDoorStopMarks(running) {
-  const stoppingRef = useRef13(false);
-  const [, repaint] = useState14(false);
-  const markStopping = useCallback16((on) => {
+  const stoppingRef = useRef14(false);
+  const [, repaint] = useState15(false);
+  const markStopping = useCallback17((on) => {
     stoppingRef.current = on;
     repaint(on);
   }, []);
-  useEffect13(() => {
+  useEffect14(() => {
     if (!running && stoppingRef.current) markStopping(false);
   }, [running, markStopping]);
-  const stopEpochs = useRef13(/* @__PURE__ */ new Map());
-  return useMemo10(() => ({ stoppingRef, markStopping, stopEpochs }), [markStopping]);
+  const stopEpochs = useRef14(/* @__PURE__ */ new Map());
+  return useMemo11(() => ({ stoppingRef, markStopping, stopEpochs }), [markStopping]);
 }
 var stopEpochKey = (runKey, draftToken) => runKey === null && typeof draftToken === "number" ? `draft:${draftToken}` : runKey;
 var sendEpochKey = (ports) => stopEpochKey(ports.runKey, ports.runKey === null ? ports.drafts?.adopt() : void 0);
@@ -20361,10 +20522,10 @@ function stopDoorTurns(ports, marks, clear) {
 }
 
 // src/turnLanding.ts
-import { useCallback as useCallback18, useRef as useRef15 } from "react";
+import { useCallback as useCallback19, useRef as useRef16 } from "react";
 
 // src/useQueuedTurns.ts
-import { useCallback as useCallback17, useEffect as useEffect14, useMemo as useMemo11, useRef as useRef14, useState as useState15, useSyncExternalStore as useSyncExternalStore2 } from "react";
+import { useCallback as useCallback18, useEffect as useEffect15, useMemo as useMemo12, useRef as useRef15, useState as useState16, useSyncExternalStore as useSyncExternalStore2 } from "react";
 
 // src/draftBinding.ts
 function createDraftBinding() {
@@ -20450,31 +20611,31 @@ function turnBody(turn, textOf2) {
   return (typeof turn === "string" ? turn : textOf2?.(turn) ?? "").trim();
 }
 function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFlush, handOff, drafts = NO_DRAFTS, landDraft }) {
-  const [queued, setQueued] = useState15([]);
-  const queueRef = useRef14([]);
-  const update = useCallback17((change) => {
+  const [queued, setQueued] = useState16([]);
+  const queueRef = useRef15([]);
+  const update = useCallback18((change) => {
     const next = change(queueRef.current);
     if (next === queueRef.current) return;
     queueRef.current = next;
     setQueued(next);
   }, []);
-  const nextId = useRef14(0);
-  const sendRef = useRef14(send);
+  const nextId = useRef15(0);
+  const sendRef = useRef15(send);
   sendRef.current = send;
-  const textOfRef = useRef14(textOf2);
+  const textOfRef = useRef15(textOf2);
   textOfRef.current = textOf2;
-  const handOffRef = useRef14(handOff);
+  const handOffRef = useRef15(handOff);
   handOffRef.current = handOff;
-  const mayFlushRef = useRef14(mayFlush);
+  const mayFlushRef = useRef15(mayFlush);
   mayFlushRef.current = mayFlush;
-  const landDraftRef = useRef14(landDraft);
+  const landDraftRef = useRef15(landDraft);
   landDraftRef.current = landDraft;
   const draftOnScreen = useSyncExternalStore2(drafts.subscribe, drafts.current, drafts.current);
   const shown = resetKey === null ? draftOnScreen : null;
-  const shownRef = useRef14(shown);
+  const shownRef = useRef15(shown);
   shownRef.current = shown;
-  const runningRef = useRef14(running);
-  const submit = useCallback17((value, opts) => {
+  const runningRef = useRef15(running);
+  const submit = useCallback18((value, opts) => {
     const text2 = turnBody(value, textOfRef.current);
     if (!text2) return false;
     if (!runningRef.current) return false;
@@ -20488,26 +20649,26 @@ function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFl
     return true;
   }, [update]);
   runningRef.current = running;
-  const remove = useCallback17((id) => update((current) => current.filter((item) => item.id !== id)), [update]);
-  const clear = useCallback17(() => update((current) => {
+  const remove = useCallback18((id) => update((current) => current.filter((item) => item.id !== id)), [update]);
+  const clear = useCallback18(() => update((current) => {
     const own = (item) => !item.draft || item.draft.token === shownRef.current;
     return current.some(own) ? current.filter((item) => !own(item)) : current;
   }), [update]);
-  const requeue2 = useCallback17((value) => update((current) => [{ id: nextId.current += 1, value }, ...current]), [update]);
-  const pushBack = useCallback17((value) => update((current) => [...current, { id: nextId.current += 1, value }]), [update]);
-  const takeFront = useCallback17(() => {
+  const requeue2 = useCallback18((value) => update((current) => [{ id: nextId.current += 1, value }, ...current]), [update]);
+  const pushBack = useCallback18((value) => update((current) => [...current, { id: nextId.current += 1, value }]), [update]);
+  const takeFront = useCallback18(() => {
     const first = queueRef.current.find((item) => !item.draft);
     if (!first) return void 0;
     update((current) => current.filter((item) => item !== first));
     return first.value;
   }, [update]);
-  useEffect14(() => drafts.onOutcome((token, outcome) => {
+  useEffect15(() => drafts.onOutcome((token, outcome) => {
     const mine = queueRef.current.filter((item) => item.draft?.token === token);
     if (mine.length > 0) update((current) => current.filter((item) => item.draft?.token !== token));
     landDraftRef.current?.(mine.map((item) => ({ value: item.value, followUp: item.draft.followUp })), outcome, token);
   }), [drafts, update]);
-  const prev = useRef14({ key: resetKey, running });
-  useEffect14(() => {
+  const prev = useRef15({ key: resetKey, running });
+  useEffect15(() => {
     const was = prev.current;
     prev.current = { key: resetKey, running };
     if (was.key !== resetKey || !was.running || running) return;
@@ -20515,8 +20676,8 @@ function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFl
     const next = takeFront();
     if (next !== void 0) sendRef.current(next);
   }, [running, resetKey, takeFront]);
-  const heldIn = useRef14(resetKey);
-  useEffect14(() => {
+  const heldIn = useRef15(resetKey);
+  useEffect15(() => {
     const from = heldIn.current;
     if (from === resetKey) return;
     heldIn.current = resetKey;
@@ -20525,20 +20686,20 @@ function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFl
     update((current) => current.filter((item) => item.draft));
     handOffRef.current?.(held, from);
   }, [resetKey, update]);
-  const items = useMemo11(() => queued.filter((item) => !item.draft || item.draft.token === shown), [queued, shown]);
+  const items = useMemo12(() => queued.filter((item) => !item.draft || item.draft.token === shown), [queued, shown]);
   return { items, count: items.length, submit, remove, requeue: requeue2, pushBack, takeFront, clear };
 }
 
 // src/turnLanding.ts
 function useTurnLanding(ports) {
-  const flights = useRef15(/* @__PURE__ */ new Map());
-  const giveBackAll = useCallback18((turns) => {
+  const flights = useRef16(/* @__PURE__ */ new Map());
+  const giveBackAll = useCallback19((turns) => {
     const { restore: giveBack, join } = ports.current;
     if (!giveBack || turns.length === 0) return;
     if (join && turns.length > 1) giveBack(join(turns));
     else for (const turn of turns) giveBack(turn);
   }, [ports]);
-  const handOff = useCallback18((held, from) => {
+  const handOff = useCallback19((held, from) => {
     const { textOf: text2, attachmentsOf: attached2, isDirected: directed } = ports.current;
     const back = [];
     const chat = [];
@@ -20549,12 +20710,12 @@ function useTurnLanding(ports) {
     giveBackAll(back);
     if (chat.length > 0 && typeof from === "number") handToChat(from, chat);
   }, [giveBackAll, ports]);
-  const restoreFailed = useCallback18((token, flight) => {
+  const restoreFailed = useCallback19((token, flight) => {
     const turns = [...(flight.owned ?? []).map((send) => send.turn), ...flight.held];
     flights.current.delete(token);
     giveBackAll(turns);
   }, [giveBackAll]);
-  const landDraft = useCallback18((held, outcome, token) => {
+  const landDraft = useCallback19((held, outcome, token) => {
     const flight = flights.current.get(token);
     if (outcome === null) {
       if (!ports.current.restore) return;
@@ -20580,7 +20741,7 @@ function useTurnLanding(ports) {
     if (flight && flight.flying.length > 0) flight.chat = outcome;
     else releaseChat(outcome);
   }, [giveBackAll, ports]);
-  const sendOnce = useCallback18(async (turn) => {
+  const sendOnce = useCallback19(async (turn) => {
     const { send: deliver, runKey: key, drafts: binding } = ports.current;
     if (key !== null || !binding) return deliver(turn);
     const token = binding.begin();
@@ -20640,16 +20801,16 @@ function chatDoorLiveness(conv, extraInFlight = false) {
   return { running: conv.sending || extraInFlight, steerable: conv.runLive };
 }
 function useChatTurns({ running, steerable = running, runKey, drafts, send, steer, stop, restore, join, textOf: textOf2, isDirected, attachmentsOf }) {
-  const ports = useRef16({ send, steer, stop, restore, join, textOf: textOf2, isDirected, attachmentsOf, runKey, running, steerable, drafts });
+  const ports = useRef17({ send, steer, stop, restore, join, textOf: textOf2, isDirected, attachmentsOf, runKey, running, steerable, drafts });
   ports.current = { send, steer, stop, restore, join, textOf: textOf2, isDirected, attachmentsOf, runKey, running, steerable, drafts };
   const marks = useDoorStopMarks(running);
   const { stoppingRef } = marks;
-  const requeueRef = useRef16(() => void 0);
-  const takeFrontRef = useRef16(() => void 0);
-  const flushing = useRef16(/* @__PURE__ */ new Map());
+  const requeueRef = useRef17(() => void 0);
+  const takeFrontRef = useRef17(() => void 0);
+  const flushing = useRef17(/* @__PURE__ */ new Map());
   const flushingIn = (key) => flushing.current.get(key) ?? 0;
   const { handOff, landDraft, sendOnce } = useTurnLanding(ports);
-  const flush = useCallback19(async (first) => {
+  const flush = useCallback20(async (first) => {
     const chat = ports.current.runKey;
     flushing.current.set(chat, flushingIn(chat) + 1);
     try {
@@ -20698,7 +20859,7 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
   });
   const shown = useQueueWithWaiting(queued, runKey);
   const { submit: hold, clear, takeFront, pushBack } = queued;
-  const holdForDraft = useCallback19((turn, followUp) => {
+  const holdForDraft = useCallback20((turn, followUp) => {
     const { runKey: key, drafts: binding, running: live } = ports.current;
     const token = key === null && live ? binding?.current() : null;
     if (token == null || !binding) return false;
@@ -20711,20 +20872,20 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
   }, [hold, landDraft]);
   requeueRef.current = queued.requeue;
   takeFrontRef.current = takeFront;
-  const itemsRef = useRef16(shown.items);
+  const itemsRef = useRef17(shown.items);
   itemsRef.current = shown.items;
-  const carriedIds = useRef16(/* @__PURE__ */ new Set());
-  const wasRunning = useRef16(false);
-  const wasSteerable = useRef16(false);
+  const carriedIds = useRef17(/* @__PURE__ */ new Set());
+  const wasRunning = useRef17(false);
+  const wasSteerable = useRef17(false);
   if (running !== wasRunning.current || steerable !== wasSteerable.current) {
     if (running && !wasRunning.current || steerable && !wasSteerable.current) carriedIds.current = new Set(shown.items.map((item) => item.id));
     wasRunning.current = running;
     wasSteerable.current = steerable;
   }
-  const heldThisRun = useCallback19(() => itemsRef.current.filter((item) => !carriedIds.current.has(item.id)).length, []);
-  const steers = useCallback19((preview) => ports.current.steerable && typeof ports.current.runKey === "number" && !stoppingRef.current && steersByDefault({ ...preview, held: heldThisRun() }), [heldThisRun]);
+  const heldThisRun = useCallback20(() => itemsRef.current.filter((item) => !carriedIds.current.has(item.id)).length, []);
+  const steers = useCallback20((preview) => ports.current.steerable && typeof ports.current.runKey === "number" && !stoppingRef.current && steersByDefault({ ...preview, held: heldThisRun() }), [heldThisRun]);
   const { remove } = queued;
-  useEffect15(() => {
+  useEffect16(() => {
     if (!running || !steerable) return;
     const { steer: route, runKey: key, textOf: text2, isDirected: directed, attachmentsOf: attached2 } = ports.current;
     if (typeof key !== "number" || stoppingRef.current) return;
@@ -20743,8 +20904,8 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
       carriedIds.current = new Set([...carriedIds.current].filter((id) => id !== item.id));
     }
   }, [running, steerable, remove, runKey]);
-  const stopTurns = useCallback19(() => stopDoorTurns(ports.current, marks, clear), [clear, marks]);
-  const submit = useCallback19(async (turn) => {
+  const stopTurns = useCallback20(() => stopDoorTurns(ports.current, marks, clear), [clear, marks]);
+  const submit = useCallback20(async (turn) => {
     const { steer: route, textOf: text2, isDirected: directed, attachmentsOf: attached2, runKey: key, running: live } = ports.current;
     const body = turnBody(turn, text2);
     if (!body) return false;
@@ -20776,7 +20937,7 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
     }
     return await sendOnce(turn) !== false;
   }, [hold, holdForDraft, stopTurns, takeFront, pushBack, flush, steers, sendOnce]);
-  const queueAfter = useCallback19(async (turn) => {
+  const queueAfter = useCallback20(async (turn) => {
     const { textOf: text2 } = ports.current;
     if (!turnBody(turn, text2)) return false;
     if (holdForDraft(turn, false) || hold(turn)) return true;
@@ -20812,14 +20973,14 @@ function restoreTurn(turn, composer) {
 }
 
 // src/useComposerDraft.ts
-import { useMemo as useMemo12, useRef as useRef17 } from "react";
+import { useMemo as useMemo13, useRef as useRef18 } from "react";
 function useComposerDraft(inputOrStore, setInput) {
   const store = typeof inputOrStore === "string" ? null : inputOrStore;
-  const ref = useRef17(typeof inputOrStore === "string" ? inputOrStore : "");
+  const ref = useRef18(typeof inputOrStore === "string" ? inputOrStore : "");
   if (typeof inputOrStore === "string") {
     ref.current = inputOrStore;
   }
-  return useMemo12(() => {
+  return useMemo13(() => {
     if (store) return { draft: store.get, setInput: store.set };
     return {
       draft: () => ref.current,
@@ -20832,7 +20993,7 @@ function useComposerDraft(inputOrStore, setInput) {
 }
 
 // src/composerDraftStore.ts
-import { useState as useState16, useSyncExternalStore as useSyncExternalStore4 } from "react";
+import { useState as useState17, useSyncExternalStore as useSyncExternalStore4 } from "react";
 function createComposerDraftStore(initial = "") {
   let text2 = initial;
   const listeners = /* @__PURE__ */ new Set();
@@ -20853,7 +21014,7 @@ function createComposerDraftStore(initial = "") {
   };
 }
 function useComposerDraftStore(initial = "") {
-  return useState16(() => createComposerDraftStore(initial))[0];
+  return useState17(() => createComposerDraftStore(initial))[0];
 }
 function useDraftSelector(store, select) {
   return useSyncExternalStore4(store.subscribe, () => select(store.get()), () => select(store.get()));
@@ -20867,12 +21028,12 @@ function useDraftIsEmpty(store) {
 }
 
 // src/useRunRefreshTick.ts
-import { useEffect as useEffect16, useRef as useRef18, useState as useState17 } from "react";
+import { useEffect as useEffect17, useRef as useRef19, useState as useState18 } from "react";
 var RUN_REFRESH_MS = 3e4;
 function useRunRefreshTick(running, intervalMs = RUN_REFRESH_MS) {
-  const [tick, setTick] = useState17(0);
-  const wasRunning = useRef18(running);
-  useEffect16(() => {
+  const [tick, setTick] = useState18(0);
+  const wasRunning = useRef19(running);
+  useEffect17(() => {
     if (wasRunning.current && !running) setTick((n2) => n2 + 1);
     wasRunning.current = running;
     if (!running) return;
@@ -20883,32 +21044,32 @@ function useRunRefreshTick(running, intervalMs = RUN_REFRESH_MS) {
 }
 
 // src/useChatCreation.ts
-import { useCallback as useCallback20, useEffect as useEffect17, useRef as useRef19, useState as useState18 } from "react";
+import { useCallback as useCallback21, useEffect as useEffect18, useRef as useRef20, useState as useState19 } from "react";
 function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }) {
-  const chatIdRef = useRef19(chatId);
+  const chatIdRef = useRef20(chatId);
   chatIdRef.current = chatId;
-  const createRef = useRef19(create);
+  const createRef = useRef20(create);
   createRef.current = create;
-  const autoTitleRef = useRef19(autoTitle);
+  const autoTitleRef = useRef20(autoTitle);
   autoTitleRef.current = autoTitle;
-  const captureRef = useRef19(onCaptureOriginalRequest);
+  const captureRef = useRef20(onCaptureOriginalRequest);
   captureRef.current = onCaptureOriginalRequest;
-  const [drafts] = useState18(createDraftBinding);
-  const creations = useRef19(/* @__PURE__ */ new Map());
-  const resolved = useRef19(/* @__PURE__ */ new Set());
-  useEffect17(() => {
+  const [drafts] = useState19(createDraftBinding);
+  const creations = useRef20(/* @__PURE__ */ new Map());
+  const resolved = useRef20(/* @__PURE__ */ new Set());
+  useEffect18(() => {
     if (chatId == null) return;
     for (const token of resolved.current) creations.current.delete(token);
     resolved.current.clear();
     drafts.leave();
   }, [chatId, drafts]);
-  useEffect17(() => onChatDeleted((chat) => {
+  useEffect18(() => onChatDeleted((chat) => {
     for (const token of drafts.forgetChat(chat)) {
       creations.current.delete(token);
       resolved.current.delete(token);
     }
   }), [drafts]);
-  const ensureChatId = useCallback20((draft) => {
+  const ensureChatId = useCallback21((draft) => {
     const answered2 = draft === void 0 ? void 0 : drafts.outcomeOf(draft);
     if (typeof answered2 === "number") return Promise.resolve(answered2);
     const open2 = chatIdRef.current;
@@ -20940,7 +21101,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
     creations.current.set(token, mine);
     return mine;
   }, [drafts]);
-  const onFirstUserTurn = useCallback20(async (id, firstUserText, composedText) => {
+  const onFirstUserTurn = useCallback21(async (id, firstUserText, composedText) => {
     void captureRef.current?.(id, composedText ?? firstUserText);
     await autoTitleRef.current?.(id, firstUserText);
   }, []);
@@ -20982,6 +21143,7 @@ export {
   CONSOLIDATION_MARKER_PREFIX,
   CONSOLIDATION_META,
   CommandRuns,
+  ComposerCommandGoneError,
   ComposerCommandsProvider,
   DEFAULT_AGENT_MODEL_SENTINEL,
   DEFAULT_CHAT_ACTIVITY_LABELS,
@@ -21289,6 +21451,7 @@ export {
   isCoderReask,
   isCommandLine,
   isComposerCommandMessage,
+  isComposerReply,
   isConnectFailure,
   isConnectedAccountUnused,
   isConsolidationMarker2 as isConsolidationMarker,
@@ -21446,6 +21609,7 @@ export {
   recordPublishRefusal,
   recordSilentFailover,
   repeatedFailureAdvisory,
+  replyFromContent,
   replyRowOf,
   replyText,
   replyToComposerLine,
@@ -21510,6 +21674,7 @@ export {
   stopRun,
   stoppedBeforeStartRow,
   stoppedTurnMetadata,
+  storedComposerReply,
   streamChatCompletion,
   streamSummaryCompletion,
   stripAskUser,

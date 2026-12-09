@@ -3,7 +3,6 @@
 import { useMemo, useRef } from 'react';
 import {
   createLocalComposerHost,
-  useBrainConfig,
   useComposerCommandContributions,
   type BrainPersistenceAdapter,
   type ComposerCommandHostPort,
@@ -26,16 +25,14 @@ export type ComposerRowPersistence = Pick<BrainPersistenceAdapter, 'sendMessages
  * reply is recorded as the next row of the chat it was typed in, exactly as the editor's host does.
  *
  * The REGISTRY is the surface's (`useSurfaceComposerCommands` computes it once and hands it here and to the menu), and
- * `persistence` defaults to the app's Brain persistence; the canvas passes its own, which keeps rows on the board's
- * transcript. The registry and the executors are read at call time (a page registers or leaves, the language changes),
+ * `persistence` is the surface's too: the Brain panel passes the app's, the canvas its own (rows on the board's
+ * transcript). It is never read from a `BrainProvider` here — the canvas renders without one. The registry and the executors are read at call time (a page registers or leaves, the language changes),
  * so the host's identity — and the surface's reply subscription — is stable for as long as the persistence is.
  */
-export function useWebComposerHost({ registry, persistence: given }: {
+export function useWebComposerHost({ registry, persistence }: {
   registry: ComposerCommandRegistry;
-  persistence?: ComposerRowPersistence;
+  persistence: ComposerRowPersistence;
 }): ComposerCommandHostPort {
-  const { persistence: app } = useBrainConfig();
-  const persistence = given ?? app;
   const text = useWebComposerCommandText();
   const { executors } = useComposerCommandContributions();
   const live = useRef({ registry, executors });

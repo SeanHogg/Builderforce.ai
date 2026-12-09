@@ -15,6 +15,7 @@ import type { ClientSupplied } from '../llm/clientResult';
 import { recordClientResultUsage } from '../llm/clientResultUsage';
 import { writeProjectFact } from '../knowledge/writeProjectFact';
 import { currentRequestScope } from '../shared/requestScope';
+import { withoutComposerCommandRows } from './composerCommandRows';
 import { canAccessChat, chatOwnedBy, verifyChatOwnership, verifyProjectInTenant } from './brainChatGuards';
 import { agentHostSessionOwnedBy } from './agentHostSessionAuthority';
 import { bumpChatStructure, bumpTeamChats } from './chatCacheVersions';
@@ -203,16 +204,17 @@ export async function summarizeChat(db: Db, chatId: number, tenantId: number, us
     return { error: ADVISORY_THREAD_AI_CONTEXT_ERROR };
   }
 
-  const msgs = await readTimelineTail(
+  // A `/` composer command's rows are the person talking to the host, never conversation a summary may quote.
+  const msgs = withoutComposerCommandRows(await readTimelineTail(
     (rows) => db
-      .select({ role: brainChatMessages.role, content: brainChatMessages.content })
+      .select({ role: brainChatMessages.role, content: brainChatMessages.content, metadata: brainChatMessages.metadata })
       .from(brainChatMessages)
       .where(eq(brainChatMessages.chatId, chatId))
       .orderBy(desc(brainChatMessages.seq))
       .limit(rows),
     500,
     500,
-  );
+  ));
 
   if (msgs.length < 2) {
     return { summary: null, reason: 'Not enough messages to summarize' };

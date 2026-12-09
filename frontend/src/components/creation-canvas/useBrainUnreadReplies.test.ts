@@ -43,6 +43,18 @@ describe('useBrainUnreadReplies', () => {
     expect(result.current).toBe(0);
   });
 
+  it('regression: a `/` command\'s reply row (the host talking) is not an unread Brain reply', () => {
+    const commandReply: BrainMessage = { ...assistant(3), content: 'Commands', metadata: JSON.stringify({ composerCommand: 'reply', jobId: 'j1' }) };
+    const { result, rerender } = renderHook(
+      ({ messages, open }: { messages: BrainMessage[]; open: boolean }) => useBrainUnreadReplies(messages, open),
+      { initialProps: { messages: [user(1)], open: false } },
+    );
+    rerender({ messages: [user(1), commandReply], open: false });
+    expect(result.current).toBe(0);
+    rerender({ messages: [user(1), commandReply, assistant(4)], open: false });
+    expect(result.current).toBe(1);
+  });
+
   it('clamps to zero when a restore shortens the transcript', () => {
     const long = [user(1), assistant(2), assistant(3)];
     const { result, rerender } = renderHook(

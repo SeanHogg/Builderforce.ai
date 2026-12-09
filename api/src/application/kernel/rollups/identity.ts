@@ -20,6 +20,7 @@
 
 import { sql } from 'drizzle-orm';
 import { fact, type DomainRollup } from '../metricRollup';
+import { SEAT_KIND } from '../../../domain/tenant/SeatKind';
 
 const WINDOW_DAYS = 90;
 const since = sql`DATE_TRUNC('day', NOW()) - (${WINDOW_DAYS} * INTERVAL '1 day')`;
@@ -42,6 +43,7 @@ export const IDENTITY_ROLLUP: DomainRollup = {
            WHERE m.tenant_id IS NOT NULL
              AND m.joined_at IS NOT NULL
              AND m.joined_at >= ${since}
+             AND m.seat_kind <> ${SEAT_KIND.SERVICE}
            GROUP BY m.tenant_id, DATE_TRUNC('day', m.joined_at)
         `,
       }),
@@ -63,6 +65,7 @@ export const IDENTITY_ROLLUP: DomainRollup = {
             FROM auth_user_sessions s
             JOIN tenant_members m ON m.user_id = s.user_id AND m.is_active
            WHERE s.last_seen_at IS NOT NULL
+             AND m.seat_kind <> ${SEAT_KIND.SERVICE}
              AND s.revoked_at IS NULL
              AND s.last_seen_at >= ${since}
            GROUP BY m.tenant_id, DATE_TRUNC('day', s.last_seen_at)

@@ -58,11 +58,15 @@ export function mountBoardsAndRepoRoutes(
   app.route('/api/assets',            createAssetRoutes());
   app.route('/api/knowledge-market',  createKnowledgeMarketRoutes(db)); // PUBLIC browse (logged-out)
 
+  // The Stage Sandbox container's callbacks (run token only, AUTH-G024). Its OWN prefix, never under
+  // `/api/creation-listings`: a listing slug is user-chosen, so a `sandbox` slug would otherwise be
+  // shadowed by this router and unreachable for buyers. A regression test pins the separation.
+  app.route('/api/stage-sandbox-runs', createStageSandboxRoutes(db));
+
   // Selling what you built on the canvas. Two mounts because they are two auth
   // models: publishing/earning/paying out needs the workspace token, while browse,
   // detail and LAUNCH are public — a marketplace whose products only run after a
   // sign-up is a catalogue of screenshots.
   app.route('/api/creation-listings', createCreationListingRoutes(db));
   app.route('/api/listings',          createPublicListingRoutes(db)); // PUBLIC browse + launch
-  app.route('/api/creation-listings/sandbox', createStageSandboxRoutes(db)); // Stage Sandbox container callbacks (machine token)
 }

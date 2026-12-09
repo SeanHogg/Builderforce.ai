@@ -14,6 +14,7 @@ import { reportCaughtError } from '../../application/observability/caughtErrorRe
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { and, eq, desc, inArray, sql } from 'drizzle-orm';
+import { activePersonMember } from '../../application/tenant/activePersonMember';
 import { authMiddleware, requireRole, isManager } from '../middleware/authMiddleware';
 import { legacyAliasNotice } from '../middleware/legacyAlias';
 import { getClientIp, getUserAgent } from '../middleware/requestClaims';
@@ -207,7 +208,7 @@ export function createKnowledgeRoutes(db: Db): Hono<HonoEnv> {
       })
       .from(tenantMembers)
       .innerJoin(users, eq(users.id, tenantMembers.userId))
-      .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.isActive, true)));
+      .where(activePersonMember(tenantId));
     return rows.map((r) => ({
       userId: r.userId,
       name: r.displayName?.trim() || r.email,

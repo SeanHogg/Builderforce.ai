@@ -9,23 +9,12 @@
  * queued for an external runner — the sweep never throws on a missing binding.
  */
 
-import { signJwt } from '../../infrastructure/auth/JwtService';
-import { TenantRole } from '../../domain/shared/types';
 import type { Env } from '../../env';
+import { mintQaRunnerToken } from './qaRunnerScope';
 
-/**
- * Mint a short-lived (1h), tenant-scoped JWT the QA runner uses to call the API.
- * The `claw:` subject prefix skips end-user terms enforcement (machine identity);
- * no `jti`/`sv` so it isn't tied to a user session. DEVELOPER role so the runner
- * can read credential secrets + post findings.
- */
-export function mintQaAgentToken(env: Env, tenantId: number): Promise<string> {
-  return signJwt(
-    { sub: 'claw:qa-tester', tid: tenantId, role: TenantRole.DEVELOPER },
-    env.JWT_SECRET,
-    3600,
-  );
-}
+// The runner's token is a capability token (90 min, see QA_RUNNER_TOKEN_TTL_SECONDS) bound to ONE exploration and its tenant
+// (`qaRunnerScope.mintQaRunnerToken`, AUTH-G024) — not a user session. `qaRoutes` accepts
+// it only on the runner's own endpoints, for that exploration.
 
 export interface QaDispatchArgs {
   explorationId: string;
@@ -37,7 +26,7 @@ export async function dispatchQaRunner(env: Env, args: QaDispatchArgs): Promise<
   const ns = env.QA_RUNNER_CONTAINER;
   if (!ns) return false; // binding not provisioned — leave the row queued.
 
-  const agentToken = await mintQaAgentToken(env, args.tenantId);
+  const agentToken = await mintQaRunnerToken(env, { tenantId: args.tenantId, explorationId: args.explorationId });
   // The container reaches the public API over the internet (enableInternet).
   const apiBaseUrl = env.INTERNAL_API_BASE_URL ?? 'https://api.builderforce.ai';
 

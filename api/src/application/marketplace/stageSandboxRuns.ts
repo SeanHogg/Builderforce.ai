@@ -249,6 +249,9 @@ export async function completeStageSandboxRun(
     .where(and(
       eq(stageSandboxRuns.id, input.runId),
       eq(stageSandboxRuns.tenantId, input.tenantId),
+      // Run state is revocation (AUTH-G024): only a `running` row takes a result, so a finished
+      // run's token cannot overwrite its verdict and a never-claimed run cannot be reported.
+      eq(stageSandboxRuns.status, 'running'),
     ))
     .returning({ id: stageSandboxRuns.id });
   return !!row;

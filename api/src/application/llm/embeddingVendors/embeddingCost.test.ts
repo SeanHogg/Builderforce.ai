@@ -13,6 +13,15 @@ describe('embeddingCostMillicents', () => {
       .toBeGreaterThan(embeddingCostMillicents('openai/text-embedding-3-small', 1_000_000)!);
   });
 
+  it('regression: embedding rates are pinned to the published USD per 1M tokens (checked 2026-12-09)', () => {
+    // 1 USD = 100,000 millicents. OpenAI https://developers.openai.com/api/docs/pricing; Voyage https://docs.voyageai.com/docs/pricing
+    expect(embeddingCostMillicents('openai/text-embedding-3-small', 1_000_000)).toBe(2_000); // $0.02
+    expect(embeddingCostMillicents('openai/text-embedding-3-large', 1_000_000)).toBe(13_000); // $0.13
+    expect(embeddingCostMillicents('voyage-3-lite', 1_000_000)).toBe(2_000); // $0.02
+    expect(embeddingCostMillicents('voyage-3', 1_000_000)).toBe(6_000); // $0.06
+    expect(embeddingCostMillicents('voyage-code-3', 1_000_000)).toBe(18_000); // $0.18
+  });
+
   it('scales with the tokens embedded', () => {
     expect(embeddingCostMillicents('voyage-3', 2_000_000)).toBe(embeddingCostMillicents('voyage-3', 1_000_000)! * 2);
   });

@@ -58,6 +58,7 @@ import { createScopedTokenRoute } from './scopedTokenRoute';
 import { assigneeProfilesCacheKey } from '../../application/kanban/assigneeProfiles';
 import { coerceJsonArray } from '../../domain/shared/jsonColumn';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
+import { isReservedMachineEmail } from '../../domain/tenant/serviceAccount';
 import { normalizeEmail } from '../../application/shared/dnsVerification';
 import { parseBody, parseOptionalBody } from './requestBody';
 import {
@@ -425,7 +426,7 @@ export function createAuthRoutes(authService: AuthService, tenantService: Tenant
     const username = (body.username && body.username.trim())
       ? body.username.toLowerCase().trim()
       : email;
-    if (!email.includes('@')) return c.json({ error: 'Invalid email address' }, 400);
+    if (!email.includes('@') || isReservedMachineEmail(email)) return c.json({ error: 'Invalid email address' }, 400);
     if (body.password.length < 8) return c.json({ error: 'Password must be at least 8 characters' }, 400);
 
     const [existingEmail] = await db

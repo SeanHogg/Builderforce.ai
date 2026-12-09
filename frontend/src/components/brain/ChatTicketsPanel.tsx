@@ -29,7 +29,7 @@ import { apiRequest } from '@/lib/apiClient';
 import { onBrainDataChanged } from '@/lib/brain/brainDataEvent';
 import { usePermission } from '@/lib/rbac';
 import { asChatSubagents, runHistoryHasSubagents } from './cloudChatSubagents';
-import { useSpendLabels } from '@/components/chat-input/useSpendLabels';
+import { useSpendLabels } from '@/lib/brain/useSpendLabels';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { useLabelLookup } from '@/i18n/useLabelLookup';
 
