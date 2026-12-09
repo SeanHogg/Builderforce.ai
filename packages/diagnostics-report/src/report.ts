@@ -13,7 +13,7 @@
  */
 import { jsonAppendix } from './jsonAppendix';
 import { environmentLines } from './primitives';
-import type { DiagnosticsContext, DiagnosticsSection } from './types';
+import type { DiagnosticsContext, DiagnosticsSection, TitledDiagnosticsSection } from './types';
 
 /** The payload appended as JSON, with the reduced copy used when the whole report would not fit. */
 export interface DiagnosticsPayload {
@@ -83,6 +83,6 @@ export function diagnosticsSection(
   title: string,
   lines: readonly string[],
   empty: string,
-): DiagnosticsSection {
+): TitledDiagnosticsSection {
   return { id, title, lines: lines.length > 0 ? [...lines] : [empty] };
 }

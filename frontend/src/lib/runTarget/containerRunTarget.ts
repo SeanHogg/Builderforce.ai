@@ -14,7 +14,7 @@
 import { loadLivePreview, type LivePreviewLink } from '@/lib/siteApi';
 import { recordedFailure } from '@/lib/reportError';
 import { containerEnvironment, containerTopology } from './containerEnvironment';
-import { closedLogStream, type RunContext, type RunService, type RunSession, type RunStart, type RunTarget } from './runTarget';
+import { closedLogStream, type RunContext, type RunService, type RunStart, type RunTarget, type TargetRunSession } from './runTarget';
 
 /** A container preview's services: the link's named ones, or its one app. */
 export function containerServices(link: LivePreviewLink | null): RunService[] {
@@ -26,7 +26,7 @@ export function containerServices(link: LivePreviewLink | null): RunService[] {
   return [{ id: 'app', url: link.url, state, previewable: true }];
 }
 
-function containerSession(first: LivePreviewLink, context: RunContext): RunSession {
+function containerSession(first: LivePreviewLink, context: RunContext): TargetRunSession {
   let link: LivePreviewLink | null = first;
   /** When the link last changed: the environment projection's `freshness`. */
   let changedAt = Date.now();

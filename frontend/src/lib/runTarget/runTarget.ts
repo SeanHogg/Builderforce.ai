@@ -12,10 +12,11 @@
  */
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
 import type { BrowserWorkforceHost } from '@builderforce/agent-workforce/browser';
-import type { ManifestListener } from './manifestWatch';
 import type { EnvironmentView, TopologyLayout } from '@seanhogg/builderforce-webcontainers-core/app/view';
 
-export type RunTargetId = 'browser' | 'container';
+/** The run targets' ids — the ONE list `RunTargetId` and `isRunTargetId` both read. */
+export const RUN_TARGET_IDS = ['browser', 'container'] as const;
+export type RunTargetId = (typeof RUN_TARGET_IDS)[number];
 
 /**
  * What a `RunSession` says it runs on: a run target's id, or `launcher` — a run the editor's launcher holds (the
@@ -23,6 +24,14 @@ export type RunTargetId = 'browser' | 'container';
  * `environments` catalog name each.
  */
 export type RunSessionTargetId = RunTargetId | 'launcher';
+
+/** Narrow a session's `targetId` to a run target's id — false for a run the editor's launcher holds. */
+export function isRunTargetId(id: RunSessionTargetId): id is RunTargetId {
+  return (RUN_TARGET_IDS as readonly string[]).includes(id);
+}
+
+/** A session a run target produced (`RunTarget.start`, `startRun`): never a `launcher` run, so its `targetId` is a run target's id. */
+export type TargetRunSession = RunSession & { readonly targetId: RunTargetId };
 
 /**
  * Why a target declined. `code` is a stable key the UI localizes
@@ -187,7 +196,7 @@ export interface RunFiles {
   unreadable: string[];
 }
 
-export type RunStart = { ok: true; session: RunSession } | ({ ok: false } & RunDecline);
+export type RunStart = { ok: true; session: TargetRunSession } | ({ ok: false } & RunDecline);
 
 export interface RunTarget {
   readonly id: RunTargetId;

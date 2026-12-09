@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canvasPaths, collectCanvasNamespaces } from './src/canvas/messageNamespaces';
-import { pinnedInstallVitePlugin, sourcePackageAliases } from '../../../scripts/sourcePackages.mjs';
+import { frontendSourceAlias, pinnedInstallVitePlugin, sourcePackageAliases } from '../../../scripts/sourcePackages.mjs';
 // The SAME hash the extension host stamps (see esbuild.mjs), so the two ids are
 // comparable rather than merely both present.
 import { computeBuildId } from '../buildId.mjs';
@@ -246,7 +246,7 @@ export default defineConfig({
       // package listed for the web and forgotten here fails the release build.
       ...sourcePackageAliases(REPO_ROOT, { installDir: INSTALL_DIR }),
       // The frontend's own path alias, so its modules resolve unchanged.
-      { find: /^@\//, replacement: FRONTEND_SRC + '/' },
+      frontendSourceAlias(REPO_ROOT),
     ],
     // The canvas closure and this package both pull React in; two copies would
     // break hooks. Resolve to this package's single instance.

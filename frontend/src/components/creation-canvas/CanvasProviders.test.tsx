@@ -8,7 +8,10 @@ import { CanvasProviders } from './CanvasProviders';
 import { useCanvasTurnQueue } from './hooks/useCanvasTurnQueue';
 
 // The shared turn door and run store are the brain-embedded package's; only the hold step is faked here.
-vi.mock('@seanhogg/builderforce-brain-embedded', () => ({
+// The rest of the package stays real: the turn queue's import chain reaches `builderforceApi`, which calls
+// `createBrainRestPersistence` at module load.
+vi.mock('@seanhogg/builderforce-brain-embedded', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@seanhogg/builderforce-brain-embedded')>()),
   clearRunError: vi.fn(),
   startsRun: () => true,
   useChatTurns: () => ({ queued: { submit: () => false }, stop: vi.fn() }),

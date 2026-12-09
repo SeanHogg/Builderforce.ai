@@ -52,3 +52,13 @@ export interface DiagnosticsSection {
   /** The group holds something a triager should look at first. Rendering ignores it; a tab may use it. */
   attention?: boolean;
 }
+
+/**
+ * A section that always has a heading (what `diagnosticsSection` builds). The webcontainers package's own
+ * `DiagnosticsSection` (`{ id, title: string, lines }`) requires a title, so a section handed to it — an
+ * `environmentReport` `extra`, `renderDiagnosticsText` — must be a titled one. It extends the one
+ * {@link DiagnosticsSection}, so it is accepted wherever that is.
+ */
+export interface TitledDiagnosticsSection extends DiagnosticsSection {
+  title: string;
+}

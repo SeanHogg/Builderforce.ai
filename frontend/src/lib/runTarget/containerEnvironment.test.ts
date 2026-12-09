@@ -1,8 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { validateSpec } from '@seanhogg/builderforce-webcontainers-core/app';
 import { displayState, serviceActions } from '@/lib/environments/serviceDisplay';
 
 const loadLivePreview = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/siteApi', () => ({ loadLivePreview }));
+const recorded = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/reportError', () => ({ recordedFailure: (what: string) => (error: unknown) => { recorded(what, error); } }));
 
 const { containerEnvironment, containerSpec, containerTopology } = await import('./containerEnvironment');
 const { containerRunTarget } = await import('./containerRunTarget');
@@ -17,7 +20,7 @@ const NAMED = {
   ],
 };
 
-beforeEach(() => { loadLivePreview.mockReset(); });
+beforeEach(() => { loadLivePreview.mockReset(); recorded.mockReset(); });
 
 async function startSession(first = link) {
   loadLivePreview.mockResolvedValue(first);
@@ -52,6 +55,10 @@ describe('containerEnvironment', () => {
     expect(containerSpec(services, '7').services.map((s) => s.id)).toEqual(['web', 'api']);
     expect(containerTopology([], '7')).toBeUndefined();
   });
+
+  it('regression: the spec of a container preview is a valid application spec', () => {
+    expect(validateSpec(containerSpec([{ id: 'web' }, { id: 'api' }], '7'))).toEqual([]);
+  });
 });
 
 describe('container session environment', () => {
@@ -78,6 +85,17 @@ describe('container session environment', () => {
     await session.startService?.('api');
     expect(session.services().find((s) => s.id === 'api')?.state).toBe('live');
     expect(session.url('api')).toBe('https://preview.test/api');
+  });
+
+  it('regression: a service id core rejects (not a letter then letters, digits, _ or -) reports the topology failure instead of throwing', async () => {
+    const session = await startSession({
+      ...link,
+      services: [{ id: '1web', label: 'Web', url: 'https://preview.test/web' }, { id: 'web.api', label: 'API', url: 'https://preview.test/api' }],
+    });
+    expect(session.topology?.()).toBeUndefined();
+    expect(recorded).toHaveBeenCalledWith('Laying out the container service topology', expect.anything());
+    // The environment projection does not depend on the spec being valid: the services still list.
+    expect(session.environment?.()?.services.map((s) => s.id)).toEqual(['1web', 'web.api']);
   });
 
   it('regression: restart of a detached service brings it back', async () => {

@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { chooseRunTarget, RUN_TARGET_ORDER, runTargetsFor, RunPlanLimitError, startRun } from './runTargetRegistry';
 import { CANVAS_APP, HIRED_VIDEO } from './blueprintFixtures';
-import { closedLogStream, type RunContext, type RunSession, type RunStart, type RunTarget } from './runTarget';
+import { closedLogStream, type RunContext, type RunStart, type RunTarget, type TargetRunSession } from './runTarget';
 import { PlanLimitError } from '@/lib/planLimitError';
 
 const context: RunContext = { projectId: '7', loadFiles: async () => ({ files: { 'package.json': '{}' }, unreadable: [] }) };
 
-function fakeSession(targetId: RunSession['targetId']): RunSession {
+function fakeSession(targetId: TargetRunSession['targetId']): TargetRunSession {
   return {
     targetId,
     services: () => [],

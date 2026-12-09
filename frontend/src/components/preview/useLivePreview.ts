@@ -24,7 +24,7 @@ import { RunPlanLimitError, startRun, type TargetDecline } from '@/lib/runTarget
 import { loadProjectRunFiles } from '@/lib/runTarget/projectRunFiles';
 import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
 import { serveRuntimeToolsFromThisTab } from '@/lib/runTarget/runtimeTools/runtimeToolRouter';
-import type { RunService, RunSession, RunTargetId } from '@/lib/runTarget/runTarget';
+import { type RunService, type RunSession, type RunTargetId } from '@/lib/runTarget/runTarget';
 
 export function isExpoPreviewUrl(url: string): boolean {
   return url.startsWith('exp://') || url.startsWith('exps://');

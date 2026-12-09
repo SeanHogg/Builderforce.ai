@@ -4,7 +4,7 @@
  * re-implements a capture — `buildDiagnostics` holds the failures, `canvasBuildEvidenceSection` words the evidence,
  * and `formatBuildFailure` words a failure; this only files them under the report's sections. Pure over its input.
  */
-import { diagnosticsSection, type DiagnosticsSection } from '@builderforce/diagnostics-report';
+import { diagnosticsSection, type TitledDiagnosticsSection } from '@builderforce/diagnostics-report';
 import { formatBuildFailure, type BuildFailure } from '@/lib/buildDiagnostics';
 import type { CanvasBuildEvidence } from '@/lib/canvasBuildEvidence';
 import { canvasBuildEvidenceLines, type BuildEvidenceLabels } from '@/lib/canvasBuildEvidenceSection';
@@ -42,7 +42,7 @@ export interface CaptureSectionsInput {
 
 const failureLines = (failures: readonly BuildFailure[]): string[] => failures.flatMap((failure) => [...formatBuildFailure(failure).split('\n'), '']).slice(0, -1);
 
-export function captureSections({ failures, evidence, titles, evidenceLabels }: CaptureSectionsInput): DiagnosticsSection[] {
+export function captureSections({ failures, evidence, titles, evidenceLabels }: CaptureSectionsInput): TitledDiagnosticsSection[] {
   const runtime = failures.filter((failure) => failure.source === 'runtime');
   const build = failures.filter((failure) => failure.source === 'build');
   // The evidence provider opens with its own heading line; the section's title replaces it.

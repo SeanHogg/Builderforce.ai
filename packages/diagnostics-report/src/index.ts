@@ -1,4 +1,4 @@
-export type { DiagnosticsContext, DiagnosticsHost, DiagnosticsSection } from './types';
+export type { DiagnosticsContext, DiagnosticsHost, DiagnosticsSection, TitledDiagnosticsSection } from './types';
 export {
   MAX_DETAIL_CHARS,
   capText,

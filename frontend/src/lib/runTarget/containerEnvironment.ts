@@ -17,6 +17,9 @@ export function containerSpec(services: readonly Pick<RunService, 'id'>[], proje
       id: service.id,
       type: 'application' as const,
       runtime: 'container',
+      // The container runs the program itself; the spec only needs the non-empty `command` a valid application carries
+      // (without it `topologyLayout` rejects the spec as `missing-command`).
+      command: 'container',
       // No port is known, so the default readiness would make it a one-off task: it is a service that stays up.
       readiness: { kind: 'started' as const },
     })),

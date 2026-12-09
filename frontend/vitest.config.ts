@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { sourcePackageAliases } from '../scripts/sourcePackages.mjs';
+import { frontendSourceAlias, sourcePackageAliases } from '../scripts/sourcePackages.mjs';
 
 export default defineConfig({
   plugins: [react()],
@@ -90,7 +90,7 @@ export default defineConfig({
       ...sourcePackageAliases(path.resolve(__dirname, '..')),
       // Array form, so the anchored package patterns above stay exact: an
       // object alias matches by prefix. `@/` is a prefix alias by design.
-      { find: /^@\//, replacement: path.resolve(__dirname, './src') + '/' },
+      frontendSourceAlias(path.resolve(__dirname, '..')),
     ],
     // The `link:`ed sibling packages (brain-embedded, brain-ui) ship their deps as
     // external peers and import them bare. Vite follows the symlink into the sibling's

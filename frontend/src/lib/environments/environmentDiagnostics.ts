@@ -4,7 +4,7 @@
  * clipboard. The words come from the caller (`reportLabelsFrom` over the `environments.report` catalog);
  * this module holds none.
  */
-import { diagnosticsReport, diagnosticsSection, type DiagnosticsSection } from '@builderforce/diagnostics-report';
+import { diagnosticsReport, diagnosticsSection, type DiagnosticsSection, type TitledDiagnosticsSection } from '@builderforce/diagnostics-report';
 import { redactSecrets } from '@builderforce/secret-redaction';
 import {
   environmentReport,
@@ -69,7 +69,7 @@ export function securitySection(
   events: RunDiagnostics['securityEvents'],
   title: string,
   empty: string,
-): DiagnosticsSection {
+): TitledDiagnosticsSection {
   const lines = events.map((event) =>
     `${new Date(event.occurredAt).toISOString()} ${event.serviceId} ${event.ruleId} ${event.action} ${event.reasonCode}`);
   return diagnosticsSection('security', title, lines, empty);
@@ -84,7 +84,7 @@ export interface EnvironmentDiagnosticsInput {
   /** Log lines that fell off the front of the bounded buffer before the report: the report says so rather than looking complete. */
   droppedLogs?: number;
   /** Sections other surfaces contribute (the Security Shield's), placed after the environment's own. */
-  extra?: readonly DiagnosticsSection[];
+  extra?: readonly TitledDiagnosticsSection[];
 }
 
 /** The report text, every line redacted. */
