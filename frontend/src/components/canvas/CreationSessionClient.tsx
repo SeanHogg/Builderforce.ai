@@ -9,10 +9,8 @@ import { legacyBoardId } from '@/domains/canvas/infrastructure/localFirst/boardR
 import { BOARD_PLAN_LIMIT_CODE } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
 import { bindLocalBoard, rememberLastCanvas } from '@/lib/pendingWork';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
-import { BoardConflictsPanel } from './BoardConflictsPanel';
 import { BoardMediaIssues } from './BoardMediaIssues';
 import { useBoardMediaIssues } from './useBoardMediaIssues';
-import { useBoardConflicts } from './useBoardConflicts';
 import { useBoardSyncOutcome } from './useBoardSyncOutcome';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { readModelComparison } from '@/lib/modelComparisonRequest';
@@ -113,13 +111,11 @@ export default function CreationSessionClient({ sessionId, lens = 'canvas' }: { 
   const dismissPlanWall = useCallback(() => setDismissedFor(sessionId), [sessionId]);
   const { show: showPlanLimit } = usePlanLimitWall({ onClose: dismissPlanWall });
   useEffect(() => { if (planError) showPlanLimit(planError); }, [planError, showPlanLimit]);
-  const { conflicts, resolve } = useBoardConflicts(sessionId, !legacy);
   const { issues: mediaIssues, retry: retryMedia } = useBoardMediaIssues(sessionId, !legacy);
 
   return <>
-    {/* The one notice when two writers touched the same object (where the work stands with the server is the top bar's Saved). */}
+    {/* Two writers touching the same object is a card in the Brain conversation (`BoardConflictsCard`), not a notice here. */}
     <div style={{ position: 'fixed', zIndex: 60, top: 76, right: 12, maxWidth: 'calc(100vw - 24px)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, pointerEvents: 'none' }}>
-      <div style={{ pointerEvents: 'auto' }}><BoardConflictsPanel conflicts={conflicts} resolve={resolve} /></div>
       <div style={{ pointerEvents: 'auto' }}><BoardMediaIssues issues={mediaIssues} retry={retryMedia} /></div>
     </div>
     {/* Theme tokens, not literals: this rides on the guest→sign-in path, which

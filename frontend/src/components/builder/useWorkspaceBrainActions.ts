@@ -64,6 +64,7 @@ export function useWorkspaceBrainActions({ store, application, projectName, moda
     liveRef.current = { targets, modality, projectId, review, previewUrl };
   });
 
+  // No `turnScope` here: no within-step build dedupe and no failure record. Fine, because this workspace is one fixed build (`builds()` is never stale) and `createBuild` always refuses.
   const buildToolActions = useMemo<BrainAction[]>(() => canvasBuildActions({
     builds: () => [{ objectId: String(store.id), title: projectName, modality, store }],
     createBuild: async () => { throw new Error('This workspace is already open — edit its files instead of creating another build.'); },

@@ -244,6 +244,7 @@ export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStart
     runServedBy: runSnapshot.servedBy ?? null,
     pendingRunTurn: runSnapshot.pendingTurn ?? null,
     runKey: canvasRunKey(sessionId),
+    boardId: sessionId,
     messages: brainMessages,
     trace: brainTrace,
     nodes,

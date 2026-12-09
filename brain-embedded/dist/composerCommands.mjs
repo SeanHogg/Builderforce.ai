@@ -1,15 +1,52 @@
 import {
+  CommandRuns,
+  ComposerCommandsProvider,
   HELP_COMMAND_ID,
+  actionExecutor,
+  classifyComposerLine,
+  commandRunStatus,
+  composerCommandActions,
   composerCommandName,
   createComposerCommandRegistry,
+  createLocalComposerHost,
   describeComposerProblem,
-  parseComposerInput
-} from "./chunk-QNSHRHXW.mjs";
+  handleComposerInput,
+  isCommandLine,
+  mayBeComposerCommand,
+  parseComposerInput,
+  persistableReply,
+  replyRowOf,
+  replyText,
+  replyToComposerLine,
+  runCommandLine,
+  startComposerJob,
+  useComposerCommandContributions,
+  useRegisterComposerCommands
+} from "./chunk-3ZLHIXNO.mjs";
+import "./chunk-SUWRSUN7.mjs";
 export {
+  CommandRuns,
+  ComposerCommandsProvider,
   HELP_COMMAND_ID,
+  actionExecutor,
+  classifyComposerLine,
+  commandRunStatus,
+  composerCommandActions,
   composerCommandName,
   createComposerCommandRegistry,
+  createLocalComposerHost,
   describeComposerProblem,
-  parseComposerInput
+  handleComposerInput,
+  isCommandLine,
+  mayBeComposerCommand,
+  parseComposerInput,
+  persistableReply,
+  replyRowOf,
+  replyText,
+  replyToComposerLine,
+  runCommandLine,
+  startComposerJob,
+  useComposerCommandContributions,
+  useRegisterComposerCommands
 };
 //# sourceMappingURL=composerCommands.mjs.map

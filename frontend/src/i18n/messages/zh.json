@@ -23749,18 +23749,40 @@
     },
     "conflicts": {
       "notice": "{count, plural, other {# 项编辑需要你来决定}}",
-      "title": "解决冲突的编辑",
       "hint": "有人修改了与你相同的项目。你的版本仍在画布上。请选择保留哪一个；在你决定之前不会丢失任何内容。",
       "object": "项目",
-      "reasonEdited": "在两个设备或标签页中被编辑。",
+      "reasonTab": "已在另一个标签页中更改。",
+      "reasonDevice": "已在另一台设备上或由协作者更改。",
       "reasonDeleted": "你编辑时，它已在别处被删除。",
+      "showDetails": "显示差异",
+      "hideDetails": "隐藏差异",
+      "origin": "更改来自{who}",
+      "originTab": "另一个标签页",
+      "originDevice": "另一台设备",
+      "originCollaborator": "一位协作者",
+      "expandCard": "显示冲突",
+      "collapseCard": "隐藏冲突",
+      "noFieldDiffers": "没有字段不同；对方的值是同一项目的较新版本。",
+      "yours": "你的",
+      "theirs": "对方的",
+      "empty": "（空）",
+      "fields": {
+        "title": "标题",
+        "body": "文本",
+        "status": "状态",
+        "color": "颜色",
+        "position": "位置",
+        "size": "大小",
+        "label": "标签",
+        "other": "其他详情"
+      },
       "keepMine": "保留我的",
       "keepTheirs": "保留对方的",
       "restoreCopy": "将我的编辑保留为副本"
     },
     "noticeStorageUnavailable": "此浏览器无法在此设备上保存画布，因此这里的内容不会被保留。请在普通窗口中打开 Studio，或允许网站存储。",
     "noticePlanLimitBoard": "已达到你的套餐可保存画布的上限。升级之前，此画布仅保留在此设备上。",
-    "noticeConflictsHeld": "{count, plural, other {# 项编辑与来自其他标签页或设备的更改冲突。请在同步面板中查看。}}",
+    "noticeConflictsHeld": "{count, plural, other {# 项编辑与来自其他标签页或设备的更改冲突。请在 Brain 聊天中查看。}}",
     "costToBuild": "构建成本",
     "costUnderOneCent": "<{amount}",
     "costRunsAndTokens": "{requests} 次运行 · {tokens} 个 token",
@@ -24316,6 +24338,7 @@
     "datasetColumnType_empty": "空",
     "datasetColumnCoverage": "填充率 {coverage}% · {distinct} 个不同值",
     "datasetColumnRange": "最小 {min} · 最大 {max} · 合计 {sum}",
+    "agentStatus": { "needsSetup": "需要设置", "ready": "就绪" },
     "node": {
       "rowsColumns": "{rows} 行 · {columns} 列",
       "dataFallback": "添加或导入数据后，可让 Brain 进行分析或可视化。",
@@ -25466,7 +25489,8 @@
     "diagnosticsBuildFailed": "无法生成诊断报告 — {reason}",
     "brain": "Brain",
     "brainLauncher": {
-      "unread": "{count, plural, other {来自 Brain 的 # 条回复}}"
+      "unread": "{count, plural, other {来自 Brain 的 # 条回复}}",
+      "conflicts": "{count, plural, other {# 项编辑需要你来决定}}"
     },
     "brainDock": "Brain 聊天",
     "brainSheet": {
@@ -25486,6 +25510,7 @@
     },
     "startingPoints": "起点",
     "context": "上下文",
+    "contextBackToConflicts": "{count, plural, other {返回聊天：有 # 处修改需要你决定}}",
     "brainChatHistory": "Brain 聊天记录",
     "brainEmpty": "尚无对话。在下方输入框向 Brain 提问即可开始。",
     "brainContext": "Brain 聊天关联",
@@ -42863,6 +42888,9 @@
     "spentOfCap": "今日已花费 {spent}，上限 {cap}",
     "budgetReached": "今日预算已用完：今天不会开始新的工作。",
     "budgetReachedEstimated": "今日预算已用完（估算：某个模型没有已知价格）：今天不会开始新的工作。",
+    "budgetReachedMonth": "本月预算已用完：本月不会开始新的工作。",
+    "budgetReachedMonthEstimated": "本月预算已用完（估算：某个模型没有已知价格）：本月不会开始新的工作。",
+    "spentEstimated": "估算",
     "fixtureNotice": "测试数据：本次启动的来源是测试夹具，而非实时数据源。",
     "stopped": "已停止",
     "start": "启动团队",
@@ -42971,5 +42999,89 @@
     "hint": "应用自身的智能体，来自其清单。在你给它们分配工作之前，什么都不会运行。",
     "failed": "智能体无法启动：{message}",
     "noModel": "本次启动没有 AI 资源，因此其智能体无法访问模型。请在清单中添加 `ai` 资源。"
+  },
+  "composerCommands": {
+    "describe": {
+      "help": "列出所有命令，或完整显示某一条命令。",
+      "starterKit": "把一个入门应用（前端、后端和附加组件）及其清单 {manifest} 写入此工作区。",
+      "manifest": "检测此应用，并在向你展示差异后写入其清单 {manifest}。/manifest move 会把根目录下的 builderforce.json 移到那里。",
+      "scan": "使用 Visualizer 和已配置的 ESLint 规则扫描此文件夹。",
+      "scanFix": "应用可用的 ESLint 修复，然后再次扫描该文件夹。",
+      "loc": "无需模型即可度量代码：代码行数、测试行数、超过 400 行的文件、最大的文件以及按文件夹汇总的表格。/loc 后接路径可度量单个文件夹。",
+      "launch": "使用本地启动器运行此工作区的应用。/launch external 在你的浏览器中打开；/launch stop 停止运行。"
+    },
+    "problem": {
+      "missingArg": "缺少参数：{name}",
+      "missingFlag": "缺少 --{name}",
+      "missingValue": "--{name} 需要一个值",
+      "badChoice": "“{value}”不是有效的 {name}（可选：{choices}）",
+      "unknownFlag": "未知选项 --{name}",
+      "duplicateFlag": "--{name} 被指定了两次",
+      "extraArg": "意外的“{value}”"
+    },
+    "dispatch": {
+      "unavailable": "/{id} 无法在此运行：{reason}",
+      "invalid": "/{id} 未运行：",
+      "failed": "/{id} 失败：{error}"
+    },
+    "reasons": {
+      "starterKit": "请在 Studio 中打开画布或某个应用，以添加入门套件",
+      "desktop": "目前仅在桌面应用中可用",
+      "cannotEdit": "你无法编辑此看板",
+      "noCodeWorkspace": "此应用没有代码工作区"
+    },
+    "kitIssue": {
+      "unknownKit": "未知的入门套件“{kit}”。请使用 前端-后端 的组合、单独的前端或智能体套件。具名套件：{namedKits}。前端：{frontends}。后端：{backends}。智能体套件：{agentKits}。",
+      "unknownExtra": "未知的附加组件“{extra}”。可用附加组件：{extras}。",
+      "missingRequirement": "“{part}”需要套件中包含一个{kind}部分。",
+      "kind": { "frontend": "前端", "backend": "后端", "extra": "附加组件" },
+      "pathConflict": "文件“{key}”同时来自“{kept}”和“{dropped}”；已保留“{kept}”的版本。",
+      "serviceConflict": "服务“{key}”同时来自“{kept}”和“{dropped}”；已保留“{kept}”的版本。",
+      "resourceConflict": "资源“{key}”同时来自“{kept}”和“{dropped}”；已保留“{kept}”的版本。",
+      "capabilityConflict": "能力“{key}”同时由“{kept}”和“{dropped}”配置；已保留“{kept}”的配置。请在两者中选择一个。",
+      "unknownService": "“{part}”要添加到服务“{service}”，但此套件中没有任何部分声明该服务。",
+      "agentConflict": "项目中已存在内容不同的智能体“{key}”，因此未添加“{dropped}”。"
+    },
+    "kit": {
+      "issues": "无法组合此入门套件，因此未写入任何内容：",
+      "writeRefused": "未写入任何内容：这些路径指向项目之外：{paths}",
+      "writeRefusedReason": "它指向项目之外",
+      "stopped": "写入入门套件在 {file} 处停止：{reason}。已写入的文件：{written}",
+      "none": "无",
+      "pickFolder": "选择此命令所用的项目",
+      "noFolderChosen": "未选择项目，因此什么也没有做。",
+      "nonEmpty": "{folder} 不是空的。要把入门套件的 {count, plural, other {# 个文件}}写入其中吗？不会覆盖任何现有文件。",
+      "conflicts": "{folder} 不是空的。入门套件将写入 {count, plural, other {# 个文件}}，其中这些文件已存在并将被覆盖：{conflicts}",
+      "write": "写入文件",
+      "overwrite": "覆盖并写入",
+      "declined": "未写入入门套件：未批准写入 {folder}。",
+      "written": "已写入 {kit} 入门套件：{count, plural, other {# 个文件}}已写入 {folder}。",
+      "alreadyInstalled": "{kit} 入门套件已安装在 {folder} 中：所有文件均相同，因此未写入任何内容。",
+      "retry": "再次运行以完成",
+      "supersedesLegacy": "项目根目录下的 {file} 将不再被读取：入门套件的 {canonical} 会取代它。套件写入后请删除它。",
+      "replacesServices": "此套件未声明任何服务，因此会替换清单中应用的服务。若要保留它们，请改为让智能体“添加智能体团队”。",
+      "services": "服务：{names}",
+      "resources": "资源：{names}"
+    },
+    "canvas": {
+      "added": "已将 {kit} 入门应用添加到画板。"
+    },
+    "menu": {
+      "actionsTab": "操作",
+      "actionsEmpty": "此处没有可用的命令",
+      "commandUnavailable": "不可用",
+      "noSuchCommand": "没有这个命令：/{name}",
+      "commandValues": "{name} 的可选值：",
+      "commandOpenValue": "或其他值",
+      "commandOpenPath": "或文件或文件夹路径",
+      "manifestMoveChoice": "把根目录下的清单移入 .builderforce/",
+      "launchStopChoice": "停止正在运行的启动器",
+      "launchExternalChoice": "在外部浏览器中打开启动器"
+    },
+    "rows": {
+      "running": "正在运行…",
+      "interrupted": "此命令在完成前被中断。",
+      "noChat": "没有可记录该命令的聊天。"
+    }
   }
 }

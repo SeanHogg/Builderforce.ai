@@ -1,3 +1,4 @@
+import { isComposerCommandMessage } from '@seanhogg/builderforce-brain-embedded';
 import { ChatMessageActions } from '@/components/ChatMessageActions';
 import { RunCredits } from '@/components/RunCredits';
 import { CapabilityArtifactNotice } from '@/components/brain/CapabilityArtifactNotice';
@@ -17,8 +18,10 @@ export function BrainMessageActions({ msg, conv, projectId, capability, chatTitl
   suggestions?: SuggestedAction[];
   onRunSuggestion?: (prompt: string) => void;
 }) {
+  // A `/` command's reply is the HOST talking, not a model answer: no credits line, retry, suggestions or PRD to offer on it.
+  if (isComposerCommandMessage(msg)) return null;
   // Only the newest assistant turn is worth judging/retrying for a missing artifact.
-  const lastAssistantId = [...conv.messages].reverse().find(isModelReply)?.id;
+  const lastAssistantId = [...conv.messages].reverse().find((m) => isModelReply(m) && !isComposerCommandMessage(m))?.id;
   return (
     <>
       <RunCredits credits={msg.creditsCharged} auto={msg.auto} style={{ flexBasis: '100%', fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }} />
@@ -69,7 +72,8 @@ export function BrainMessageActions({ msg, conv, projectId, capability, chatTitl
         capability={capability}
         chatTitle={chatTitle}
         assistantContent={msg.content}
-        conversationMessages={conv.messages.filter((m) => !isStepMessage(m)).map((m) => ({ role: m.role, content: m.content }))}
+        // The PRD is written from what was SAID to the model: a step is the run's record and a command row is the host's.
+        conversationMessages={conv.messages.filter((m) => !isStepMessage(m) && !isComposerCommandMessage(m)).map((m) => ({ role: m.role, content: m.content }))}
       />
     </>
   );

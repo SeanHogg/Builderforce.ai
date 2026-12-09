@@ -7,7 +7,7 @@
  * are framework- and app-agnostic. Everything app-specific (where the gateway
  * lives, how to get an auth token, how chats persist, how a modality maps to a
  * system prompt) is supplied here as config. builderforce.ai wires its tenant
- * JWT + `/api/brain` client; an external embed wires a relay token + its own
+ * JWT + `/api/brain` client; the VS Code extension and Rovr wire their own token +
  * persistence. The core code never changes.
  */
 

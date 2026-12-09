@@ -10,9 +10,8 @@ import { FolderLaunchers, type RunningLauncher } from "./folderLaunchers";
 import { composerCommandText } from "./labels";
 import { launchExecutor, type LaunchRequest } from "./launch";
 import type { TrustOutcome } from "./launcherTrust";
-import type { DetectedManifest } from "./manifestInit";
-import { FS_ROOT, fakeWorkspacePort, folderRef } from "./testWorkspacePort";
-import type { WorkspaceFolderRef } from "./workspacePort";
+import type { DetectedManifest, WorkspaceFolderRef } from "@builderforce/composer-commands";
+import { FS_ROOT, fakeWorkspacePort, folderRef } from "@builderforce/composer-commands/testing";
 
 const app = folderRef("app");
 const at = (...parts: string[]) => path.join(app.path, ...parts);

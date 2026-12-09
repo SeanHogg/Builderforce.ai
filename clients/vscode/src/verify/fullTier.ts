@@ -20,6 +20,7 @@ import type { VerifyCache } from "./cache";
 import { runTypecheckVerify, VERIFY_BUDGET_MS, vsixVerifySandbox, vsixVerifyShell, type VerifyShellLike } from "./typecheck";
 import { targetedTestRecords, TEST_TIMEOUT_MS } from "./targetedTests";
 import { GUARD_TIMEOUT_MS, repoGuardRecord } from "./repoGuards";
+import { DID_NOT_FINISH } from "./execRunner";
 
 export interface FullTierDeps {
   /** The workspace root: where the repo guards are looked for, and the bound of the package walk. */
@@ -60,7 +61,7 @@ function aggregate(kind: CheckKind, records: readonly CheckRecord[]): CheckRecor
   // The refusal quotes WHY a check failed: the aggregated record must carry the worst check's
   // own output tail, not drop it — a failing typecheck/test that reaches the gate with no tail
   // reads as "(no findings recorded)" even though the check said exactly why it failed.
-  return {
+  const merged: CheckRecord = {
     kind,
     name: records.map((r) => r.name).join(" && "),
     outcome: worst.outcome,
@@ -69,11 +70,32 @@ function aggregate(kind: CheckKind, records: readonly CheckRecord[]): CheckRecor
     at: Math.max(...records.map((r) => r.at)),
     ...(worst.outputTail ? { outputTail: worst.outputTail } : {}),
   };
+  if (records.some((r) => THREW.has(r))) THREW.add(merged);
+  return merged;
+}
+
+/** Records built from a check that THREW: reported "unavailable" with the error, and never cached. */
+const THREW = new WeakSet<CheckRecord>();
+
+/** A check that threw is "unavailable" with its error as the finding — never a silent empty set, never a pass. */
+function unavailableRecord(kind: CheckKind, name: string, error: unknown, now: () => number): CheckRecord {
+  const message = error instanceof Error ? error.message : String(error);
+  const record: CheckRecord = {
+    kind,
+    name,
+    outcome: "unavailable",
+    exitCode: DID_NOT_FINISH,
+    findings: [`${name} could not run: ${message}`],
+    at: now(),
+  };
+  THREW.add(record);
+  return record;
 }
 
 /** The diagnostics record narrowed to one file's findings (the fast tier answers for all at once). */
 function diagnosticsFor(record: CheckRecord | null, file: string, root: string): CheckRecord | null {
   if (!record) return null;
+  if (record.outcome === "unavailable") return record;
   const rel = toPosixRel(root, file);
   const findings = record.findings.filter((f) => f.startsWith(`${rel}:`));
   const failed = findings.some((f) => f.split(/\s+/)[1] === "error");
@@ -112,13 +134,13 @@ export async function runFullTier(
   if (!todo.length) return out;
 
   const files = todo.map((t) => t.file);
-  const diagnostics = await deps.diagnostics(files).catch(() => null);
+  const diagnostics = await deps.diagnostics(files).catch((e) => unavailableRecord("diagnostics", "diagnostics", e, now));
   const guard = await repoGuardRecord(
     deps.root,
     { exists: async (p) => (await deps.readText(p)) !== null },
     shellAt(deps.root),
     { timeoutMs: within(GUARD_TIMEOUT_MS) },
-  ).catch(() => null);
+  ).catch((e) => unavailableRecord("guard", "repo guards", e, now));
   const typecheckByPkg = new Map<string, CheckRecord | null>();
   const testFs = {
     readFile: deps.readText,
@@ -130,11 +152,11 @@ export async function runFullTier(
   for (const { file, hash } of todo) {
     const pkg = await owningPackage(file, deps.root, deps.readText);
     if (pkg && !typecheckByPkg.has(pkg)) {
-      const records = await runTypecheckVerify(vsixVerifySandbox(pkg, deps.readText), shellAt(pkg), { budgetMs: within(VERIFY_BUDGET_MS) }).catch(() => []);
+      const records = await runTypecheckVerify(vsixVerifySandbox(pkg, deps.readText), shellAt(pkg), { budgetMs: within(VERIFY_BUDGET_MS) }).catch((e) => [unavailableRecord("typecheck", "typecheck", e, now)]);
       typecheckByPkg.set(pkg, aggregate("typecheck", records));
     }
     const tests = pkg
-      ? aggregate("test", await targetedTestRecords([file], pkg, testFs, shellAt(pkg), { timeoutMs: within(TEST_TIMEOUT_MS) }).catch(() => []))
+      ? aggregate("test", await targetedTestRecords([file], pkg, testFs, shellAt(pkg), { timeoutMs: within(TEST_TIMEOUT_MS) }).catch((e) => [unavailableRecord("test", "tests", e, now)]))
       : null;
     const records = [diagnosticsFor(diagnostics, file, deps.root), pkg ? typecheckByPkg.get(pkg) ?? null : null, tests, guard]
       .filter((r): r is CheckRecord => !!r);
@@ -145,7 +167,8 @@ export async function runFullTier(
     // output (chat #134712: brainTurnMenu.ts "failed typecheck" after the error was gone).
     // Only a pass is reused; a failure is re-checked every time it is asked.
     const unavailable = deadline !== null && records.some((r) => r.outcome === "unavailable");
-    if (!unavailable && !records.some((r) => r.outcome === "fail")) deps.cache.set(file, hash, FULL_TIER, records);
+    // A check that THREW (an environment fault) is never cached either: the next call retries it.
+    if (!unavailable && !records.some((r) => r.outcome === "fail" || THREW.has(r))) deps.cache.set(file, hash, FULL_TIER, records);
     out.set(file, records);
   }
   return out;

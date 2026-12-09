@@ -32,8 +32,7 @@ vi.mock("vscode", async () => {
 
 import * as vscode from "vscode";
 import { vscodeWorkspacePort } from "./vscodeWorkspacePort";
-import { WriteRefusedError } from "./writeContainment";
-import { TargetExistsError } from "./workspacePort";
+import { WriteRefusedError, TargetExistsError } from "@builderforce/composer-commands";
 
 describe("the editor's workspace port: writes stay inside the folder", () => {
   let root: string;

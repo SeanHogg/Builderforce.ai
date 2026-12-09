@@ -22,6 +22,14 @@ const OPTIONS_PATH: Readonly<Record<string, string>> = {
   effortQuick: 'chatInput.effort_quick',
   effortBalanced: 'chatInput.effort_balanced',
   effortThorough: 'chatInput.effort_thorough',
+  // The Actions tab (the composer `/` commands) is worded where the commands are: `composerCommands.menu`.
+  actionsTab: 'composerCommands.menu.actionsTab',
+  actionsEmpty: 'composerCommands.menu.actionsEmpty',
+  commandUnavailable: 'composerCommands.menu.commandUnavailable',
+  noSuchCommand: 'composerCommands.menu.noSuchCommand',
+  commandValues: 'composerCommands.menu.commandValues',
+  commandOpenValue: 'composerCommands.menu.commandOpenValue',
+  commandOpenPath: 'composerCommands.menu.commandOpenPath',
 };
 
 /**

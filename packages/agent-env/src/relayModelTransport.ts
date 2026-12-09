@@ -11,7 +11,7 @@
  */
 import { readOpenAiToolCalls, toOpenAiToolCall } from "@builderforce/agent-loop";
 import { priceForUsage, snapshotPriceBook, tieredPriceOf, type ModelPrice, type PriceBook } from "@builderforce/model-catalog";
-import { computeCostMillicents } from "@builderforce/spend-contract";
+import { computeCostMillicents, usdToMillicents } from "@builderforce/spend-contract";
 import type { ModelCompletion, ModelRequest, ModelTransport, ModelUsage, RunMessage } from "@builderforce/agent-run";
 
 export interface RelayModelTransportDeps {
@@ -44,7 +44,20 @@ export function toWireBody(request: ModelRequest): Record<string, unknown> {
 
 const count = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0);
 
-/** The answer's usage, priced when its model has a known price. */
+/**
+ * The cost the gateway itself reports for the call, in millicents: the OpenRouter-style `usage.cost` (USD) the /llm/v1 proxy
+ * passes through from a vendor that bills per call. Absent when the answer carries none. (The proxy's `x-builderforce-charged`
+ * header is a wallet figure on API-key calls only, and `complete` hands this transport the JSON body, never the headers.)
+ */
+export function gatewayCostMc(usage: Record<string, unknown>): number | undefined {
+  const cost = usage.cost;
+  return typeof cost === "number" && Number.isFinite(cost) && cost >= 0 ? usdToMillicents(cost) : undefined;
+}
+
+/**
+ * The answer's usage. A cost the gateway reports is the turn's actual price and wins; else it is priced from the book when the
+ * model has a known price; else it carries no `pricedMc` (the workforce counts it at a ceiling and flags it estimated).
+ */
 export function usageOf(answer: Record<string, unknown>, book: PriceBook): ModelUsage | undefined {
   const usage = answer.usage as Record<string, unknown> | undefined;
   if (!usage || typeof usage !== "object") return undefined;
@@ -53,7 +66,8 @@ export function usageOf(answer: Record<string, unknown>, book: PriceBook): Model
   const cacheReadTokens = count((usage.prompt_tokens_details as Record<string, unknown> | undefined)?.cached_tokens);
   const model = typeof answer.model === "string" ? answer.model : undefined;
   const price = model ? priceForUsage(book, model, { promptTokens: inputTokens }) : undefined;
-  const pricedMc = price
+  const billedMc = gatewayCostMc(usage);
+  const pricedMc = billedMc !== undefined ? billedMc : price
     ? computeCostMillicents({ prompt: price.input, completion: price.output }, { promptTokens: inputTokens, completionTokens: outputTokens, totalTokens: inputTokens + outputTokens, cacheReadTokens: Math.min(cacheReadTokens, inputTokens) })
     : undefined;
   return { inputTokens, outputTokens, ...(cacheReadTokens > 0 ? { cacheReadTokens } : {}), ...(pricedMc !== undefined ? { pricedMc } : {}) };

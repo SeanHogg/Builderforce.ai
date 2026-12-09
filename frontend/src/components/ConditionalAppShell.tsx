@@ -38,7 +38,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { convertVisitor } from '@/lib/marketingApi';
 import { claimGuestRoomIntoAccount } from '@/lib/guestRoomApi';
-import { useOptionalBrainContext } from '@seanhogg/builderforce-brain-embedded';
+import { ComposerCommandsProvider, useOptionalBrainContext } from '@seanhogg/builderforce-brain-embedded';
 import { startGuestCreationSession } from '@/lib/guestPromptCapture';
 import { LiveSessionProvider } from '@/lib/live/LiveSessionContext';
 import { ActiveCanvasProvider, shellHostsCanvasStage, useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
@@ -312,7 +312,9 @@ function EmbedShell({ children }: { children: React.ReactNode }) {
     <BrainProvider config={brainConfig}>
       <PinsProvider>
         <BrainActionsProvider>
-          <BrainContextProvider>{children}</BrainContextProvider>
+          <ComposerCommandsProvider>
+            <BrainContextProvider>{children}</BrainContextProvider>
+          </ComposerCommandsProvider>
         </BrainActionsProvider>
       </PinsProvider>
     </BrainProvider>
@@ -466,6 +468,7 @@ function AppBrainShell({ children }: { children: React.ReactNode }) {
           <FinancePanelProvider>
           <DevexPanelProvider>
           <BrainActionsProvider>
+          <ComposerCommandsProvider>
             <BrainContextProvider>
               <ReportErrorProvider>
               <WebTranslationProvider><ShellContent>{children}</ShellContent></WebTranslationProvider>
@@ -539,6 +542,7 @@ function AppBrainShell({ children }: { children: React.ReactNode }) {
               {showBrain && <CanvasPanelBrainBridge />}
               </ReportErrorProvider>
             </BrainContextProvider>
+          </ComposerCommandsProvider>
           </BrainActionsProvider>
           </DevexPanelProvider>
           </FinancePanelProvider>

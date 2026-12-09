@@ -296,7 +296,6 @@ export interface WorkRepoContext extends CommitContext {
   store: LocalFirstStore;
   deviceId: string;
   newId(): string;
-  allowServerReferences: boolean;
   /** The destination a new record takes: the explicit call, else the repository default. */
   stampFor(proposed?: EntityDestination | DestinationBinding): EntityDestination;
 }

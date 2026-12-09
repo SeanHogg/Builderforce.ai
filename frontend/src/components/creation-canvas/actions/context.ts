@@ -21,6 +21,7 @@
  * The domain modules beside this file (`executive.ts`, `dataQuery.ts`, …) are pure
  * factories over this context: no React, no closure over component state.
  */
+import type { CanvasTurnScope } from '@/lib/canvasTurnScope';
 import type { RefObject } from 'react';
 import type { useTranslations } from 'next-intl';
 import type { Formatter } from '@/i18n/format';
@@ -72,7 +73,10 @@ export interface CanvasActionStable {
   fmt: Formatter;
   stage: CanvasProposalStage;
   setDockPanel: (panel: CanvasDockPanel | null) => void;
-  promptRef: RefObject<string>;
+  /** The request the in-flight turn is answering; empty between turns. NOT the composer draft, which is cleared when a turn starts. */
+  inFlightRequestRef: RefObject<string>;
+  /** What the tools remember for the in-flight turn only (builds created, tools that failed). */
+  turnScopeRef: RefObject<CanvasTurnScope | null>;
   layoutViewportRef: RefObject<ReturnType<typeof useCanvasLayoutViewport>>;
   /** The executive use case this turn is running, if any — see `measurementGate`. */
   inFlightUseCaseIdRef: RefObject<string | null>;

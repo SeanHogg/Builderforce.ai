@@ -3,11 +3,33 @@
   "version": "2026.11.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./walk": "./src/walk/index.ts",
+    "./walk/controls": "./src/walk/controls.ts"
+  },
   "types": "./src/index.ts",
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "test": "node ../../frontend/node_modules/vitest/vitest.mjs run --config vitest.config.ts"
+  },
   "peerDependencies": {
+    "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "^9.7.0",
+    "@react-three/rapier": "^2.2.0",
     "react": "~19.3.1",
     "three": "^0.185.1"
+  },
+  "peerDependenciesMeta": {
+    "@react-three/rapier": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.2",
+    "jsdom": "^31.0.1",
+    "vitest": "^4.0.18"
   }
 }

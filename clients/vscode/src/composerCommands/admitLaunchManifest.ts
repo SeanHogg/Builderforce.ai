@@ -2,7 +2,7 @@ import { previewNetworkIssue, readChildRoots, readResourceBudget } from "@builde
 import { describeManifestIssue, environmentsOf, parseManifest } from "@seanhogg/builderforce-webcontainers-core/manifest";
 import { locateManifest } from "@seanhogg/builderforce-webcontainers/manifest";
 import { PREVIEW_DEFAULT_EGRESS } from "@seanhogg/builderforce-webcontainers/preview-headers";
-import type { ComposerCommandText } from "./labels";
+import type { ComposerCommandText } from "@builderforce/composer-commands";
 import type { LaunchRequest } from "./launch";
 
 /** The refusals worded in the editor's language (`labels.ts`). */

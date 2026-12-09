@@ -9,11 +9,8 @@ import {
   type ComposerCommandChoice,
   type ComposerCommandRegistry,
 } from "@seanhogg/builderforce-brain-embedded/composerCommands";
-import { buildComposerCommands } from "./entries";
-import type { ComposerCommandText } from "./labels";
-import { findFolderManifest } from "./manifestLocation";
+import { buildComposerCommands, type ComposerCommandText, findFolderManifest, type ComposerWorkspacePort, type WorkspaceFolderRef } from "@builderforce/composer-commands";
 import { messageOf } from "../shared/messageOf";
-import type { ComposerWorkspacePort, WorkspaceFolderRef } from "./workspacePort";
 
 /** Where a failure the registry survives goes (the output channel, `logLine`). */
 export type RegistryReport = (message: string) => void;

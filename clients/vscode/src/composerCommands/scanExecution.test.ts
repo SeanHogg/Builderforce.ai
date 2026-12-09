@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { SecretStorage } from "vscode";
-import type { ComposerCommandText } from "./labels";
-import { fakeWorkspacePort } from "./testWorkspacePort";
+import type { ComposerCommandText } from "@builderforce/composer-commands";
+import { fakeWorkspacePort } from "@builderforce/composer-commands/testing";
 
 const state = vi.hoisted(() => ({
   workspace: { isTrusted: true, textDocuments: [], findFiles: vi.fn(async () => []) },

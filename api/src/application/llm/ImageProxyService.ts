@@ -72,8 +72,8 @@ export const PREMIUM_IMAGE_FALLBACK_MODELS: readonly string[] = [
  * True when a resolved image model is a FUNDED-overflow model — i.e. the
  * always-on premium fallback we append to every cascade and pay for on our own
  * FluxAPI key. Mirrors `isPaidOverflowModel` on the chat side so an image row
- * is flagged `llm_usage_log.paid_overflow` and counts against the tenant's
- * per-tenant `paid_overflow_daily_cap` (migration 0130). A model in the
+ * is flagged `llm_usage_log.paid_overflow` and is metered
+ * from the tenant's AI-credit wallet (the old per-tenant daily cap column is gone). A model in the
  * tenant's own plan pool (Pro's paid FluxAPI tiers) is NOT overflow — only the
  * always-appended fallback is.
  */

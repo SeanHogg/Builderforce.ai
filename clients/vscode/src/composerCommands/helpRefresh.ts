@@ -10,8 +10,8 @@
  * Pure over its event sources: the host wires `vscode.workspace` in (`host.ts`), tests
  * drive fakes.
  */
-import { isFolderManifest } from "./manifestLocation";
-import type { ComposerCommandsInit } from "./reply";
+import { isFolderManifest } from "./folderManifestPath";
+import type { ComposerCommandsInit } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 
 /** A subscription that can be undone (`vscode.Disposable`). */
 export interface HelpRefreshDisposable {

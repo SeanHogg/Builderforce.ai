@@ -9,19 +9,21 @@ import {
   creationSessions,
 } from '../../../infrastructure/database/schema';
 import {
-  boardPayload,
   canvasProjectionScope,
+  reconcileCanvasBoardSetProjection,
+  touchedBoardIds,
+  writeCanvasProjection,
+} from './canvasSyncProjection';
+import {
+  boardPayload,
   desiredBoardRecords,
   edgePayload,
   objectPayload,
   planCanvasProjection,
-  reconcileCanvasBoardSetProjection,
   timelinePayload,
-  touchedBoardIds,
-  writeCanvasProjection,
   type DesiredCanvasRecord,
   type ProjectedCanvasRecord,
-} from './canvasSyncProjection';
+} from './canvasProjectionPlan';
 
 const BOARD = '11111111-1111-4111-8111-111111111111';
 const OBJECT = '22222222-2222-4222-8222-222222222222';

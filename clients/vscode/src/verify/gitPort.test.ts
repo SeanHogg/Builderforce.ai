@@ -3,6 +3,7 @@
  * file, and "unavailable" (never a pass) when nothing can be computed.
  */
 import { describe, expect, it } from "vitest";
+import { createEvidenceLedger, DEFAULT_EVIDENCE_POLICY, outgoingGate } from "@builderforce/run-guards";
 import { createGitPort, type GitRunner } from "./gitPort";
 
 /** A fake git answering by the first argument; `over` replaces any answer. */
@@ -47,6 +48,50 @@ describe("createGitPort", () => {
     expect(a?.unavailable).toMatch(/working tree/);
     expect(test?.unavailable).toBeUndefined();
     expect(test?.imports).toEqual(["/r/src/a.js"]);
+  });
+
+  it("regression: a NEW source file whose HEAD bytes are only re-exports/types is declarationOnly; one with code, or exempt by name, is not read", async () => {
+    const { git, calls } = fakeGit((args) => {
+      const a = args.join(" ");
+      if (a.startsWith("log prbase..HEAD")) return { stdout: "c0ffee0c0ffee0c0ffee0c0ffee0c0ffee0c0ffe\nsrc/shape.ts\nsrc/logic.ts\nsrc/index.ts\n", exitCode: 0 };
+      if (a.startsWith("cat-file -e prbase:")) return { stdout: "", exitCode: 1 };
+      if (a === "diff --name-only HEAD --") return { stdout: "", exitCode: 0 };
+      if (a === "cat-file blob HEAD:src/shape.ts") return { stdout: 'export type A = "{";\nexport interface B { a: A }\n', exitCode: 0 };
+      if (a === "cat-file blob HEAD:src/logic.ts") return { stdout: 'export type A = "{";\nexport function run() { return 1; }\n', exitCode: 0 };
+      return undefined;
+    });
+    const out = await createGitPort(git).outgoing("/r", { pullRequest: {} });
+    const [shape, logic, index] = out.files;
+    expect(shape?.declarationOnly).toBe(true);
+    expect(logic?.declarationOnly).toBeUndefined();
+    expect(index?.declarationOnly).toBeUndefined();
+    expect(calls.some((c) => c.join(" ") === "cat-file blob HEAD:src/index.ts")).toBe(false);
+  });
+
+  it("regression: a failing `git diff` sets diffFailed; a successful empty diff does not", async () => {
+    const failing = fakeGit((args) => (args.join(" ") === "diff --binary prbase..HEAD" ? { stdout: "", exitCode: 129 } : undefined));
+    expect((await createGitPort(failing.git).outgoing("/r", { pullRequest: {} })).diffFailed).toMatch(/129/);
+    const empty = fakeGit((args) => (args.join(" ") === "diff --binary prbase..HEAD" ? { stdout: "", exitCode: 0 } : undefined));
+    expect((await createGitPort(empty.git).outgoing("/r", { pullRequest: {} })).diffFailed).toBeUndefined();
+  });
+
+  it("regression: a failed blob read FAILS CLOSED — required checks and the test requirement still apply, the failure is noted", async () => {
+    const { git } = fakeGit((args) => {
+      const a = args.join(" ");
+      if (a.startsWith("log prbase..HEAD")) return { stdout: "c0ffee0c0ffee0c0ffee0c0ffee0c0ffee0c0ffe\nsrc/shape.ts\n", exitCode: 0 };
+      if (a.startsWith("cat-file -e prbase:")) return { stdout: "", exitCode: 1 };
+      if (a === "diff --name-only HEAD --") return { stdout: "", exitCode: 0 };
+      if (a === "cat-file blob HEAD:src/shape.ts") return { stdout: "", exitCode: 128 };
+      return undefined;
+    });
+    const out = await createGitPort(git).outgoing("/r", { pullRequest: {} });
+    const file = out.files[0]!;
+    expect(file.unavailable).toBeUndefined(); // `unavailable` would DROP the file's required checks
+    expect(file.declarationOnly).toBeUndefined();
+    expect(file.classifyNote).toMatch(/could not read/);
+    // With no evidence recorded the gate still refuses (checks required), never waves the file through.
+    const verdict = outgoingGate(out.files, createEvidenceLedger(), DEFAULT_EVIDENCE_POLICY);
+    expect(verdict.ok).toBe(false);
   });
 
   it("regression: an empty outgoing set (the pushed branch's own upstream) is unavailable, with nothing to review", async () => {

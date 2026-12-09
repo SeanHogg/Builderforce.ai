@@ -1,3 +1,6 @@
+import * as react from 'react';
+import { ReactNode } from 'react';
+
 /**
  * The COMPOSER COMMAND contract — what a person may type after `/` in a composer
  * (`/starter-kit angular-node --with postgres`, `/manifest init`, `/help`).
@@ -182,4 +185,364 @@ declare const HELP_COMMAND_ID = "help";
  */
 declare function createComposerCommandRegistry(entries: ComposerCommand[], labels: ComposerCommandLabels): ComposerCommandRegistry;
 
-export { type ComposerCommand, type ComposerCommandArg, type ComposerCommandAvailability, type ComposerCommandChoice, type ComposerCommandFlag, type ComposerCommandLabels, type ComposerCommandProblem, type ComposerCommandRegistry, type ComposerHelpEntry, type ComposerHelpModel, type ComposerInput, HELP_COMMAND_ID, composerCommandName, createComposerCommandRegistry, describeComposerProblem, parseComposerInput };
+/**
+ * What a composer command answers in the chat (PRD 31 §W11, "Local launch from the VSIX").
+ *
+ * Pure types, no `vscode`: the host (the extension host, or the web page) builds a reply and the surface renders it
+ * as a HOST message beside the transcript — never a model turn. Shared by every host and surface
+ * (VS Code's `bridgeProtocol.ts` carries these shapes across its bridge).
+ */
+
+/** A follow-up the reply offers: running another composer command (e.g. `/launch external` to open the system browser). */
+interface ComposerReplyAction {
+    label: string;
+    /** The command line to run, exactly as if typed (`/launch`). */
+    command: string;
+}
+type ComposerReply = 
+/** `/help`, an unknown command, or a typo's syntax: the registry's help model, rendered as a list. */
+{
+    kind: "help";
+    help: ComposerHelpModel;
+    lines?: string[];
+}
+/** A command's outcome or refusal, already worded in the person's language. */
+ | {
+    kind: "text";
+    tone: "info" | "error";
+    lines: string[];
+    link?: string;
+    actions?: ComposerReplyAction[];
+};
+/** What a composer line comes to once the host has answered it (in the host; never on the wire). */
+type ComposerOutcome = {
+    handled: false;
+    text?: string;
+} | {
+    handled: true;
+    reply: ComposerReply;
+};
+/**
+ * The host's IMMEDIATE answer to `composer.input`: not a command (send it to the chat as usual), or
+ * an acknowledged job whose reply follows as a `ComposerReplyFrame` carrying the same `jobId` — a
+ * command may wait on the person (a trust question, a folder pick), so no request is held open for it.
+ */
+type ComposerInputResult = {
+    handled: false;
+    text?: string;
+} | {
+    handled: true;
+    jobId: string;
+};
+/** The body of the pushed reply for a job (`COMPOSER_REPLY_FRAME`). */
+interface ComposerJobReply {
+    jobId: string;
+    /** The live reply (a launch's link keeps its token here; the stored row never has it). */
+    reply: ComposerReply;
+    /** The host wrote the reply as a row of the chat. False ⇒ the surface must show `reply` itself. */
+    recorded: boolean;
+}
+/** What the webview receives with `init` to draw the `/` menu's Actions tab. */
+interface ComposerCommandsInit {
+    help: ComposerHelpModel;
+}
+
+/** Runs one parsed command. `args` are the parser's canonical values. */
+type ComposerCommandExecutor = (args: Record<string, string | string[]>) => Promise<ComposerReply>;
+/**
+ * One executor per value of a command's `action` argument (`/manifest init | move`). The parser
+ * has already refused any value not in the command's choices, so a missing executor is a host
+ * wiring error: it throws, and `handleComposerInput` reports it.
+ */
+declare function actionExecutor(actions: Readonly<Record<string, ComposerCommandExecutor>>): ComposerCommandExecutor;
+/** The sentences a dispatch itself words (everything else a command says, it words itself). */
+interface ComposerDispatchText {
+    /** `/x` cannot run here, and why. */
+    unavailable(id: string, reason: string): string;
+    /** Heads the problems of a command that did not parse. */
+    invalid(id: string): string;
+    problem(problem: ComposerCommandProblem): string;
+    /** A command threw. */
+    failed(id: string, message: string): string;
+}
+interface ComposerDispatchDeps {
+    registry: ComposerCommandRegistry;
+    text: ComposerDispatchText;
+    /** By command id. A registered command with no executor is a host wiring error, answered as a failure. */
+    executors: Readonly<Record<string, ComposerCommandExecutor>>;
+    /**
+     * Words a throw this host knows (VS Code: a write the containment check refused). Undefined ⇒ the generic
+     * `text.failed` reply.
+     */
+    mapError?: (error: unknown, id: string) => ComposerReply | undefined;
+}
+/** A line the registry says is a command (or a typo of one): everything `parseComposerInput` answers except "not a command". */
+type ComposerCommandInput = Exclude<ComposerInput, {
+    kind: "message" | "escaped";
+}>;
+/** What a line is, before anything runs: ordinary text for the chat (an escaped `//…` with its one slash removed), or a command to answer. */
+type ComposerLine = {
+    handled: false;
+    text?: string;
+} | {
+    handled: true;
+    input: ComposerCommandInput;
+};
+/** The ONE parse step: registry only, no execution. `handleComposerInput` and the host's acknowledged job both start here. */
+declare function classifyComposerLine(text: string, registry: Pick<ComposerCommandRegistry, "get">): ComposerLine;
+/** Answer a classified command: run, refuse or explain it. A throw from an executor is reported in the reply, never swallowed. */
+declare function replyToComposerLine(input: ComposerCommandInput, deps: ComposerDispatchDeps): Promise<ComposerReply>;
+declare function handleComposerInput(text: string, deps: ComposerDispatchDeps): Promise<ComposerOutcome>;
+
+/** The reply as it may be stored: a link loses its fragment (`https://127.0.0.1:1/#token=…` → `https://127.0.0.1:1/`). */
+declare function persistableReply(reply: ComposerReply): ComposerReply;
+/** The reply as plain text — the row's `content`, what a copy, a search, an older build or the account's copy reads. */
+declare function replyText(reply: ComposerReply): string;
+/** A message row as `persistence.sendMessages` takes it. */
+interface ReplyRow {
+    role: "assistant";
+    content: string;
+    metadata: string;
+    eventKey: string;
+}
+/** The row that records `reply` as the answer to job `jobId` — token-free, idempotent under its event key. */
+declare function replyRowOf(jobId: string, reply: ComposerReply): ReplyRow;
+
+/**
+ * A composer command is an ACKNOWLEDGED JOB (PRD 31 §W11): `composer.input` answers at once with
+ * whether the line is a command and, when it is, the job's id; the command then runs for as long as it
+ * needs (a modal trust question, a folder pick, a launcher start). When it settles the HOST records its
+ * reply as a row of the chat the line was typed in (`replyRow.ts`) — so the reply lands in the history
+ * even when the panel that asked has been closed or reloaded — and then pushes a `composer.reply`
+ * frame so a live panel can show it (with the launcher's full link, which the stored row never has).
+ * Nothing waits on the bridge's request timeout.
+ *
+ * Never silent: a command that throws, or a line the registry could not even be read for, is answered
+ * with an error reply, recorded and pushed like any other.
+ */
+
+/** `begin`'s answer: text for the chat, or a command whose reply is still being produced. */
+type ComposerStarted = {
+    handled: false;
+    text?: string;
+} | {
+    handled: true;
+    reply: Promise<ComposerReply>;
+};
+/** What a host answers when asked to begin a composer line (the registry is read here; never a model). */
+interface ComposerJobStarter {
+    begin(text: string): Promise<ComposerStarted>;
+}
+/** What `composer.input` carries: the line, and — from the chat surface — where to record the reply and under which id. */
+interface ComposerJobRequest {
+    line: string;
+    /** The chat the line was recorded in; absent ⇒ the reply is pushed but not recorded (an IDE caller). */
+    chatId?: number;
+    /** The id the surface minted for this run: it links the input row, the reply row and the "running…" state. */
+    jobId?: string;
+}
+interface ComposerJobPorts {
+    host: ComposerJobStarter;
+    /** Push a finished job's reply to the webview that asked. */
+    post: (frame: ComposerJobReply) => void;
+    /** Append the reply row to the chat (the local store). Absent ⇒ replies are pushed only. */
+    record?: (chatId: number, row: ReplyRow) => Promise<unknown>;
+    /** A fresh job id when the request carried none (default: a random UUID). */
+    newJobId?: () => string;
+    /** Where a failure that is not the reply's own is reported (the output channel). */
+    report?: (line: string) => void;
+}
+/** Acknowledge a composer line now; run it, record its reply and push it later. */
+declare function startComposerJob(request: ComposerJobRequest, ports: ComposerJobPorts): Promise<ComposerInputResult>;
+
+/**
+ * The seam between a composer surface (`useComposerCommands` in brain-ui) and whatever runs the commands:
+ * the VS Code extension host over its bridge, or the web page's in-page host (`localHost.ts`). Both answer a
+ * composer line the same way — acknowledge now with a job id, push the reply when the command settles.
+ */
+
+interface ComposerCommandHostPort {
+    /**
+     * Ask the host about a composer line. Resolves with its IMMEDIATE answer (not a command, or an acknowledged job);
+     * rejects when the host refused the request (no host, bridge error).
+     */
+    input(req: {
+        text: string;
+        chatId?: number;
+        jobId?: string;
+    }): Promise<ComposerInputResult>;
+    /** Subscribe to the replies of acknowledged jobs; answers the unsubscribe. */
+    onReply(listener: (frame: ComposerJobReply) => void): () => void;
+}
+
+/**
+ * An IN-PAGE composer command host: the same pipeline the VS Code extension host runs (line → classify → acknowledge
+ * as a job → the command runs → its reply row is recorded → the reply is pushed to listeners), without a process
+ * boundary. The web composer uses it so `/starter-kit`, `/launch`… behave exactly as they do in the editor.
+ *
+ * The registry and the executors are read per line (a workspace opens, a page registers its commands), never captured.
+ */
+
+interface LocalComposerHostOptions {
+    registry: () => ComposerCommandRegistry;
+    executors: () => Readonly<Record<string, ComposerCommandExecutor>>;
+    text: ComposerDispatchText;
+    /** Append the reply row to the chat the line was typed in. */
+    record: (chatId: number, row: ReplyRow) => Promise<unknown>;
+    mapError?: ComposerDispatchDeps['mapError'];
+    newJobId?: () => string;
+    /** Where a failure that is not the reply's own is reported (the console, a diagnostics channel). */
+    report?: (line: string) => void;
+}
+declare function createLocalComposerHost(opts: LocalComposerHostOptions): ComposerCommandHostPort;
+
+/**
+ * What this panel knows about composer command runs IT started (`runLine.ts`); everything that
+ * outlives the panel is a chat row, not this.
+ *
+ * - `pending`: runs the host has not answered — the transcript row shows "running…" for them. A panel
+ *   that reloaded mid-command has no pending runs, so an input row with no reply row after it reads as
+ *   INTERRUPTED rather than running forever.
+ * - `answered` + `live`: runs whose reply frame arrived, and that reply as the host pushed it. The live
+ *   reply keeps the launcher's full link (token included) for this session; the stored row never has it.
+ *
+ * A tiny external store (`subscribe` / `snapshot`) for `useSyncExternalStore`.
+ */
+
+interface CommandRunsState {
+    readonly pending: ReadonlySet<string>;
+    readonly answered: ReadonlySet<string>;
+    readonly live: ReadonlyMap<string, ComposerReply>;
+}
+declare class CommandRuns {
+    private state;
+    private readonly listeners;
+    /** A run was started: its line is being recorded and the host asked. */
+    start(runId: string): void;
+    /** The run will get no reply from this panel's host (refused, or not a command after all). */
+    abandon(runId: string): void;
+    /** The host pushed the run's reply. */
+    settle(runId: string, reply: ComposerReply): void;
+    /** `useSyncExternalStore`'s subscribe. */
+    readonly subscribe: (listener: () => void) => (() => void);
+    /** `useSyncExternalStore`'s snapshot: a new object whenever a run changes. */
+    readonly snapshot: () => CommandRunsState;
+    private set;
+}
+/** What a command's input row shows, from what is known about its run. */
+type CommandRunStatus = 'done' | 'running' | 'interrupted';
+/**
+ * `persistedAnswered` is the job ids that have a reply ROW in the loaded transcript (what a reload sees).
+ * Neither answered nor pending ⇒ the panel that started it, or the host, went away before the reply: interrupted.
+ */
+declare function commandRunStatus(runId: string, state: CommandRunsState, persistedAnswered: ReadonlySet<string>): CommandRunStatus;
+
+/** A message row as `persistence.sendMessages` takes it. */
+interface CommandRow {
+    role: 'user';
+    content: string;
+    metadata: string;
+    eventKey: string;
+}
+interface CommandRunPorts {
+    /** Append rows to the command's chat (creating the chat first when this is a draft); answers that chat's id. */
+    record: (rows: CommandRow[]) => Promise<number>;
+    /** `composer.input`: the host's immediate answer. Rejects when the host refused the request (no host, bridge error). */
+    ask: (request: {
+        text: string;
+        chatId: number;
+        jobId: string;
+    }) => Promise<ComposerInputResult>;
+    runs: Pick<CommandRuns, 'start' | 'abandon'>;
+    /** A fresh id for this run: it links the input row, the reply row and the "running…" state. */
+    newRunId: () => string;
+}
+type CommandRunResult = 
+/** The line is recorded and the host took it: its reply row and frame follow, whenever the command settles. */
+{
+    kind: 'started';
+}
+/** The line could not be recorded in the chat, so the host was not asked. */
+ | {
+    kind: 'unrecorded';
+    error: string;
+}
+/** The host never took the line (no host, bridge error): nothing will answer it. */
+ | {
+    kind: 'refused';
+    error: string;
+}
+/**
+ * The host says it is not a command. The panel decides with the SAME grammar (`composerCommandName`), so this is
+ * only a host that disagrees; the row stays and the caller gives the line back rather than sending a second turn.
+ */
+ | {
+    kind: 'notCommand';
+    text?: string;
+};
+/**
+ * Lines whose request the host refused, by the line: the input row is already in the chat (a message row cannot be
+ * withdrawn through the persistence port), so a RETRY of the same line re-asks the host under that row's id instead
+ * of recording a second row. One per panel.
+ */
+type RefusedRuns = Map<string, {
+    runId: string;
+    chatId: number;
+}>;
+declare function runCommandLine(line: string, ports: CommandRunPorts, refused?: RefusedRuns): Promise<CommandRunResult>;
+
+/**
+ * A line the registry will answer (a command, a typo of one, or `/help`): it is recorded and run, never sent to a
+ * model. Decided by brain-embedded's OWN grammar (`composerCommandName`, the first step of `parseComposerInput` that
+ * the host's `classifyComposerLine` runs), so the panel and the host cannot disagree and no line is recorded as a
+ * command that the host then calls a message.
+ */
+declare function isCommandLine(text: string): boolean;
+/** Only these lines can be commands; anything else goes straight through the turn door. */
+declare function mayBeComposerCommand(text: string): boolean;
+interface CommandActionDeps {
+    draft: {
+        get(): string;
+        set(text: string): void;
+    };
+    /** The turn door's submit: sends what the box holds. */
+    submit: () => void;
+    /** Put text in the box and focus it (an Actions entry that needs arguments). */
+    seed: (text: string) => void;
+    /** Record and run a command line (`runCommandLine`, wired to the chat). */
+    runCommand: (line: string) => Promise<CommandRunResult>;
+    /** Ask the host about a `//` line (not recorded: it is a message). Rejects when the host refused. */
+    ask: (line: string) => Promise<ComposerInputResult>;
+    /** Show a reply or failure that has no transcript row to live in (the chat could not record it, or no host answered). */
+    showFailure: (reply: ComposerReply) => void;
+}
+declare function composerCommandActions(deps: CommandActionDeps): {
+    submitLine: () => void;
+    run: (line: string) => void;
+    choose: (help: ComposerHelpModel, id: string) => void;
+    queueOr: (queueAfter: () => void) => () => void;
+};
+
+interface ComposerCommandContribution {
+    /** By command id. A later registration of the same id wins. */
+    executors: Readonly<Record<string, ComposerCommandExecutor>>;
+    /** `/launch`'s environment choices this registrant knows. */
+    environments?: readonly ComposerCommandChoice[];
+}
+interface ComposerCommandContributions {
+    executors: Readonly<Record<string, ComposerCommandExecutor>>;
+    environments: readonly ComposerCommandChoice[];
+}
+declare function ComposerCommandsProvider({ children }: {
+    children: ReactNode;
+}): react.JSX.Element;
+/** What every mounted registrant contributed. Outside a provider: nothing. */
+declare function useComposerCommandContributions(): ComposerCommandContributions;
+/**
+ * Register commands for as long as the calling component is mounted. `null` registers nothing (a page that cannot
+ * run them yet). The object need not be referentially stable: registration is keyed on the declared ids and
+ * environments, and the executors are reached through a ref at call time. No provider ⇒ a no-op.
+ */
+declare function useRegisterComposerCommands(contribution: ComposerCommandContribution | null): void;
+
+export { type CommandActionDeps, type CommandRow, type CommandRunPorts, type CommandRunResult, type CommandRunStatus, CommandRuns, type CommandRunsState, type ComposerCommand, type ComposerCommandArg, type ComposerCommandAvailability, type ComposerCommandChoice, type ComposerCommandContribution, type ComposerCommandContributions, type ComposerCommandExecutor, type ComposerCommandFlag, type ComposerCommandHostPort, type ComposerCommandInput, type ComposerCommandLabels, type ComposerCommandProblem, type ComposerCommandRegistry, type ComposerCommandsInit, ComposerCommandsProvider, type ComposerDispatchDeps, type ComposerDispatchText, type ComposerHelpEntry, type ComposerHelpModel, type ComposerInput, type ComposerInputResult, type ComposerJobPorts, type ComposerJobReply, type ComposerJobRequest, type ComposerJobStarter, type ComposerLine, type ComposerOutcome, type ComposerReply, type ComposerReplyAction, type ComposerStarted, HELP_COMMAND_ID, type LocalComposerHostOptions, type RefusedRuns, type ReplyRow, actionExecutor, classifyComposerLine, commandRunStatus, composerCommandActions, composerCommandName, createComposerCommandRegistry, createLocalComposerHost, describeComposerProblem, handleComposerInput, isCommandLine, mayBeComposerCommand, parseComposerInput, persistableReply, replyRowOf, replyText, replyToComposerLine, runCommandLine, startComposerJob, useComposerCommandContributions, useRegisterComposerCommands };

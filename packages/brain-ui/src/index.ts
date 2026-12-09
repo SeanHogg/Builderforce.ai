@@ -478,3 +478,14 @@ export type { FailoverLabels, FailoverCandidate, FailoverControlProps, PromptOpt
 
 // Content translation (PRD 42 - Part E): one TranslatableText, one provider per host.
 export * from './translation';
+
+// One `/` composer-command experience on every surface (web, VS Code): the hook over a host port,
+// the reply component, and the transcript rows. The commands themselves run in the host.
+export { useComposerCommands } from './composerCommands/useComposerCommands';
+export type { UseComposerCommandsInput } from './composerCommands/useComposerCommands';
+export { ComposerCommandReply } from './composerCommands/ComposerCommandReply';
+export type { ComposerCommandReplyProps } from './composerCommands/ComposerCommandReply';
+export { useCommandRowRenderer, answeredJobIds } from './composerCommands/ComposerCommandRows';
+export type { CommandRowRendererInput } from './composerCommands/ComposerCommandRows';
+export { DEFAULT_COMPOSER_COMMAND_ROW_LABELS, composerCommandRowLabels } from './composerCommands/labels';
+export type { ComposerCommandRowLabels } from './composerCommands/labels';

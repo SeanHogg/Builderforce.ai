@@ -4,11 +4,13 @@
  * not only inside the dock (which the user may have closed).
  *
  * The fields it writes are `BRAIN_MIRROR_FIELDS`; the history checkpoint ignores a
- * change confined to them, so the mirror never becomes an undo step.
+ * change confined to them, so the mirror never becomes an undo step. A re-render with
+ * the same values leaves the nodes untouched (`applyBrainMirror`), and what is stored
+ * and synced is the mirror as of the last SETTLED turn (`settledBrainMirror`).
  */
 import { type Dispatch, type SetStateAction, useEffect } from 'react';
 import type { BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
-import { brainMirrorData } from '@/lib/canvasBrainMirror';
+import { applyBrainMirror, brainMirrorData } from '@/lib/canvasBrainMirror';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 
@@ -22,8 +24,7 @@ export interface UseBrainObjectMirrorDeps {
 
 export function useBrainObjectMirror({ brainRunStartedAt, brainTrace, setNodes, thinking, timeline }: UseBrainObjectMirrorDeps): void {
   useEffect(() => {
-    setNodes((current) => current.map((node) => node.data.kind === 'chat'
-      ? { ...node, data: { ...node.data, ...brainMirrorData({ timeline, trace: brainTrace, running: thinking, runStartedAt: brainRunStartedAt, priorAiResponse: node.data.aiResponse }) } }
-      : node));
+    setNodes((current) => applyBrainMirror(current, (node) =>
+      brainMirrorData({ timeline, trace: brainTrace, running: thinking, runStartedAt: brainRunStartedAt, priorAiResponse: node.data.aiResponse })));
   }, [brainRunStartedAt, brainTrace, setNodes, thinking, timeline]);
 }

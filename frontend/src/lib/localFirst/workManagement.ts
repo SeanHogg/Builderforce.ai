@@ -7,7 +7,7 @@ import {
 } from '@builderforce/local-first';
 
 export type { LocalProject, LocalWorkTicket as LocalTicket } from '@builderforce/local-first';
-export type LocalWorkManagementOptions = Omit<LocalWorkRepositoryOptions, 'allowServerReferences'>;
+export type LocalWorkManagementOptions = LocalWorkRepositoryOptions;
 
 export class LocalWorkError extends Error {
   constructor(readonly code: string, message: string) {
@@ -29,7 +29,7 @@ async function webWork<T>(mutation: () => Promise<T>): Promise<T> {
 }
 
 export function createLocalWorkManagement(options: LocalWorkManagementOptions) {
-  const repo = createLocalWorkRepository({ ...options, allowServerReferences: false });
+  const repo = createLocalWorkRepository(options);
   return {
     listProjects: repo.listProjects,
     listTickets: repo.listTickets,

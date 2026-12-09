@@ -1,9 +1,10 @@
 # Zero-cost platform: free infrastructure, 70% plan margin, manual operations
 
-> **December 8 review:** Phase 6 contract SQL is present in the working tree (migration 1400). Its verification, ordered deployment and provider actions remain open. The earlier weighted estimate is historical (see [Implementation status](#implementation-status-audit-and-gap-closure-2026-12-07)).
+> **December 8 review:** Phase 6 push 1 (migration 1400) is deployed and push 2a (the Drizzle declarations removed) is coded. Push 2b, the column drops, is held until 2a's Worker is live. The deploy and console steps remain open. The earlier weighted estimate is historical (see [Implementation status](#implementation-status-audit-and-gap-closure-2026-12-07)).
 > - Phases 0a–5, 7 and 8 are coded and tested, and the 21 audit gaps are closed.
 > - Typecheck, focused tests and the guards pass.
-> - Phase 6 (the contract push) and the deploy and console steps remain.
+> - Phase 6 (the contract push) has push 2b, the column drops, still held. The deploy and console steps remain.
+> - The §0.2 line goals were re-baselined by user decision on 2026-12-08 (HOST-G046, in DONE.md).
 > - The design was approved on 2026-12-05.
 >
 > **Operator decisions (2026-12-05):**
@@ -41,11 +42,11 @@
 | 3 Storage caps and retention | Done | **100%** | Usage is measured when an operator runs `tenant-storage-usage` (by design). |
 | 4 Cloudflare | Done | **100%** | *Operator:* whether `basic` fits the image (HOST-G044). |
 | 5 Pricing, terms, grandfathering | Done | **100%** | *Deploy:* publish release note 1397; Stripe and Neon console steps (COM-G035). |
-| 6 Contract push | Push 1 coded; push 2 held | **90%** | *Deploy:* HOST-G043 push 2, the column drops. It applies only once push 1's Worker is live (see "Phase 6" below). |
+| 6 Contract push | Push 2a coded (Drizzle declarations removed); push 2b held | **95%** | *Deploy:* HOST-G043 push 2b, the column drops. It applies once push 2a's Worker is live (see "Phase 6" below). |
 | 7 Builderforce API | Done | **100%** | *Operator:* set `ANTHROPIC_ADMIN_KEY` and `OPENAI_ADMIN_KEY` to reconcile direct vendors. |
 | 8 Compare pages | Done | **100%** | *Operator:* confirm the new capability cells and the two free-allowance figures at the next price review. |
-| §0 Code-health goals | Zero god files in scope; all 76 signals met; line goal not met | **90%** | The −10% line goal (HOST-G046). It needs a decision, because splitting files adds lines (see "Code health 2026-12-08"). |
-| **December 8 estimate** | After both code-health passes and Phase 6 push 1 | **≈ 98%** | Phase 6 push 2, the deploy and console steps, and the line goal. |
+| §0 Code-health goals | Zero god files in scope; all 76 signals met; line goals re-baselined (user, 2026-12-08) | **100%** | — |
+| **December 8 estimate** | After both code-health passes, Phase 6 push 2a and the line re-baseline | **≈ 99%** | Phase 6 push 2b, then the deploy and console steps. |
 
 ### Per-user usage-limit exemption (2026-12-08)
 
@@ -153,14 +154,18 @@ The migrations in `api/migrations` apply **before** the new Worker goes live. Th
     - `isAgentHostOnline` and the directory query read `connected` and `last_seen_at`;
     - `withLiveOnline` is deleted;
     - scopes come from the jsonb column only (`storedScopes`, `scopesOfKeyRow`).
-  - Drizzle keeps the four old columns, marked `@deprecated`, so push 1's schema still matches the database.
+  - Drizzle keeps the four old columns, marked `@deprecated`, in push 1 so its schema still matches the database.
   - Tests:
-    - `zeroCostContractMigration.test.ts` has a `regression:` test that the drops are held;
+    - `zeroCostContractMigration.test.ts` has a `regression:` test that push 1 drops nothing;
     - `onlineStatus.test.ts`;
     - `tenantApiKeyService.scopesJson.test.ts`.
-- **Push 2, held:** the drops of `tenant_api_keys.scopes`, `tenants.paid_overflow_daily_cap`, `premium_daily_cap` and `image_credits_daily_limit`.
-  - The SQL and the Drizzle patch are in `held-migrations/zero_cost_contract_drop.*`, outside the repo. This follows migration 1372's precedent.
-  - Apply them as the next free migration number once push 1's Worker is live, and remove the four Drizzle declarations in the same commit.
+- **Push 2a, coded:** the four Drizzle declarations are removed from `schema/identity.ts`. Push 1 deployed in release run 48188010873.
+  - Why not drop in the same push: argument-less Drizzle `select()` and `.returning()` enumerate every declared column. Push 1 kept the `@deprecated` declarations, so its Worker still selects the four columns. Dropping them before 2a's Worker is live would make those queries fail and block a rollback.
+  - `zeroCostContractMigration.test.ts` has `regression:` tests that the schema no longer declares them and that no migration drops them yet.
+- **Push 2b, held:** the drops of `tenant_api_keys.scopes`, `tenants.paid_overflow_daily_cap`, `premium_daily_cap` and `image_credits_daily_limit`.
+  - The SQL is in `held-migrations/zero_cost_contract_drop.sql`, outside the repo. This follows migration 1372's precedent.
+  - It repeats the `scopes_json` backfill, reports how many keys have non-array text (they stay unrestricted), then drops each column with `IF EXISTS`.
+  - Apply it as the next free migration number once 2a's Worker is live, and flip the held-state test in the same commit.
   - `limits_effective_from` stays nullable: NULL means the current limits apply now.
 
 ### Code health 2026-12-08: the god-file and signal pass
@@ -207,11 +212,11 @@ The second pass (HOST-G047) also counts `api/src/composition/**`, which now hold
   - B12 (`priceForCycle`).
 
   O6 now reads its sweeps through `operations/keysetPages.ts`. O7 is 0: `sequenceRunner`, `demoSeedService`, `validationDispatch` and `replayRollup` each batch with `inArray` or a `row_number` window. D9 is 1: there is one engine, `startPollLoop`, and the `useDomainCheckPoll` wrapper is deleted. P5 now excludes `i18n/format.ts`, the primitive's one home, as D3 does for `json.ts`.
-- **Lines: not met (HOST-G046).** The total is 95,026 against the ≤ 81,380 goal, which is **+2.4% on the baseline instead of −10%**.
+- **Lines: re-baselined (HOST-G046, user decision 2026-12-08).** The total was 95,026 against the original ≤ 81,380 goal, +2.4% on the baseline instead of −10%.
   - Splitting a god file adds per-file headers and imports. `builtinMcpService` alone added about 590 lines, and the second pass added about 1,150.
   - Most of what remains is distinct SQL and business logic, not duplication.
-  - The goal can only be met by removing behaviour or by re-baselining. That is the user's decision, not a refactor.
-- **Whole repository: not met.** The repository is about 1,632k lines against the ≤ 1,539,167 goal, and has 979 god files. Most of the growth comes from other programs (`apps/` alone is about 78.6k lines), which this program does not touch. It needs a re-baseline (HOST-G046).
+  - Meeting the −10% goal would have meant removing behaviour. The user chose to re-baseline instead. The 2026-12-08 measurement is the new baseline, and the goal is no growth from it (see §0.2).
+- **Whole repository: re-baselined.** The repository measured about 1,632k lines and 979 god files against the original ≤ 1,539,167 lines and ≤ 945 god files. Most of the growth comes from other programs (`apps/` alone is about 78.6k lines), which this program does not touch. The same decision applies: the 2026-12-08 measurement is the new baseline.
 
 ### Deliberate deviations (accepted)
 
@@ -230,10 +235,9 @@ The second pass (HOST-G047) also counts `api/src/composition/**`, which now hold
 
 - COM-G035: console steps after deploy.
 - COM-G036: the OpenRouter spend endpoint.
+- HOST-G043: Phase 6 push 2b, the held column drops. *Blocker:* push 2a's Worker (no Drizzle declarations) must be live first.
 - COM-G037: media price calibration.
-- HOST-G043: Phase 6 push 2, the held column drops. *Blocker:* push 1's Worker must be live first.
 - HOST-G044: whether `basic` fits the image.
-- HOST-G046: the −10% line goal and the whole-repository re-baseline. *Blocker:* a user decision, to re-baseline or to cut behaviour.
 
 ## 0. Code-health baseline and reduction goal
 
@@ -294,6 +298,15 @@ Nothing re-implements the count.
 | Whole-repository files over 400 lines | 956 | **≤ 945** | ≤ 935 |
 | Duplicate and anti-pattern signals in §0.3 | 1,055 hits | **≤ 130** (each signal at its target) | every signal at its target |
 | Signals that grow in any phase | | **0** (the ratchet fails the build) | |
+
+**Re-baseline (user decision, 2026-12-08, HOST-G046).** The god-file and signal goals were met. The line goals were not: splitting god files adds headers and imports, and the remaining code is distinct logic, so a further cut would mean removing behaviour. The line and repository god-file rows above are kept as the original record. From 2026-12-08 the goals are measured against the new baseline:
+
+| Goal | New baseline (2026-12-08) | Target |
+|---|---|---|
+| Production lines in the five touched scopes | 95,026 | **No growth.** The per-scope ratchet in `scripts/code-size.baseline.json` fails the build on any increase. |
+| Files over 400 lines in the touched scopes | 0 | **0** |
+| Whole-repository production lines | about 1,632k | No growth from this program. Other programs own their own growth. |
+| Whole-repository files over 400 lines | 979 | No new god files from this program. |
 
 **Why the whole-repository goal is small:** the touched scopes are 5.8% of the codebase, and this program cuts only what it touches. The ratchet in §0.5 stops the rest of the codebase from growing meanwhile.
 

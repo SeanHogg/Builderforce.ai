@@ -23749,18 +23749,40 @@
     },
     "conflicts": {
       "notice": "{count, plural, one {# edición necesita tu decisión} other {# ediciones necesitan tu decisión}}",
-      "title": "Resolver ediciones en conflicto",
       "hint": "Alguien cambió el mismo elemento que tú. Tu versión sigue en el tablero. Elige cuál conservar; no se pierde nada hasta que decidas.",
       "object": "Elemento",
-      "reasonEdited": "Editado en dos dispositivos o pestañas.",
+      "reasonTab": "Cambiado en otra pestaña.",
+      "reasonDevice": "Cambiado en otro dispositivo o por un colaborador.",
       "reasonDeleted": "Eliminado en otro lugar mientras lo editabas.",
+      "showDetails": "Mostrar las diferencias",
+      "hideDetails": "Ocultar las diferencias",
+      "origin": "Cambiado por {who}",
+      "originTab": "otra pestaña",
+      "originDevice": "otro dispositivo",
+      "originCollaborator": "un colaborador",
+      "expandCard": "Mostrar los conflictos",
+      "collapseCard": "Ocultar los conflictos",
+      "noFieldDiffers": "Ningún campo difiere; el otro valor es una versión más reciente del mismo elemento.",
+      "yours": "El tuyo",
+      "theirs": "El otro",
+      "empty": "(vacío)",
+      "fields": {
+        "title": "Título",
+        "body": "Texto",
+        "status": "Estado",
+        "color": "Color",
+        "position": "Posición",
+        "size": "Tamaño",
+        "label": "Etiqueta",
+        "other": "Otros detalles"
+      },
       "keepMine": "Conservar el mío",
       "keepTheirs": "Conservar el otro",
       "restoreCopy": "Conservar mi edición como copia"
     },
     "noticeStorageUnavailable": "Este navegador no puede guardar tableros en este dispositivo, así que nada de lo que hagas aquí se conservaría. Abre Studio en una ventana normal o permite el almacenamiento del sitio.",
     "noticePlanLimitBoard": "Se alcanzó el límite de tableros guardados de tu plan. Este tablero permanece en este dispositivo hasta que mejores el plan.",
-    "noticeConflictsHeld": "{count, plural, one {# edición entra en conflicto con un cambio de otra pestaña o dispositivo. Revísala en el panel de sincronización.} other {# ediciones entran en conflicto con cambios de otra pestaña o dispositivo. Revísalas en el panel de sincronización.}}",
+    "noticeConflictsHeld": "{count, plural, one {# edición entra en conflicto con un cambio de otra pestaña o dispositivo. Revísala en el chat de Brain.} other {# ediciones entran en conflicto con cambios de otra pestaña o dispositivo. Revísalas en el chat de Brain.}}",
     "scopeKind": "Alcance",
     "scopeId": "ID de alcance",
     "scopeWorkspace": "Todo el espacio de trabajo",
@@ -24316,6 +24338,7 @@
     "datasetColumnType_empty": "vacío",
     "datasetColumnCoverage": "{coverage}% con datos · {distinct} valores distintos",
     "datasetColumnRange": "mín. {min} · máx. {max} · total {sum}",
+    "agentStatus": { "needsSetup": "Requiere configuración", "ready": "Listo" },
     "node": {
       "rowsColumns": "{rows} filas · {columns} columnas",
       "dataFallback": "Añade o importa datos y pide a Brain que los analice o los visualice.",
@@ -25466,7 +25489,8 @@
     "diagnosticsBuildFailed": "No se pudieron generar los diagnósticos: {reason}",
     "brain": "Brain",
     "brainLauncher": {
-      "unread": "{count, plural, one {# respuesta de Brain} other {# respuestas de Brain}}"
+      "unread": "{count, plural, one {# respuesta de Brain} other {# respuestas de Brain}}",
+      "conflicts": "{count, plural, one {# edición necesita tu decisión} other {# ediciones necesitan tu decisión}}"
     },
     "brainDock": "Chat de Brain",
     "brainSheet": {
@@ -25486,6 +25510,7 @@
     },
     "startingPoints": "Puntos de partida",
     "context": "Contexto",
+    "contextBackToConflicts": "{count, plural, one {Volver al chat: # edición necesita tu decisión} other {Volver al chat: # ediciones necesitan tu decisión}}",
     "brainChatHistory": "Historial del chat de Brain",
     "brainEmpty": "Aún no hay conversación. Pregunta a Brain en el campo de abajo para empezar.",
     "brainContext": "Asociaciones del chat de Brain",
@@ -42863,6 +42888,9 @@
     "spentOfCap": "Gastado hoy: {spent} de {cap}",
     "budgetReached": "El presupuesto diario se agotó: hoy no empieza ningún trabajo nuevo.",
     "budgetReachedEstimated": "El presupuesto diario se agotó (estimado: un modelo no tenía precio conocido): hoy no empieza ningún trabajo nuevo.",
+    "budgetReachedMonth": "El presupuesto mensual se agotó: este mes no empieza ningún trabajo nuevo.",
+    "budgetReachedMonthEstimated": "El presupuesto mensual se agotó (estimado: un modelo no tenía precio conocido): este mes no empieza ningún trabajo nuevo.",
+    "spentEstimated": "estimado",
     "fixtureNotice": "Datos de prueba: las fuentes de este lanzamiento son datos de prueba, no fuentes en vivo.",
     "stopped": "Detenido",
     "start": "Iniciar el equipo",
@@ -42971,5 +42999,89 @@
     "hint": "Los agentes propios de la app, de su manifiesto. Nada se ejecuta hasta que les des trabajo.",
     "failed": "Los agentes no se pudieron iniciar: {message}",
     "noModel": "Este lanzamiento no tiene un recurso de IA, así que sus agentes no pueden llegar a un modelo. Añade un recurso `ai` al manifiesto."
+  },
+  "composerCommands": {
+    "describe": {
+      "help": "Lista todos los comandos, o uno completo.",
+      "starterKit": "Escribe una app inicial (frontend, backend y extras) y su manifiesto, {manifest}, en este espacio de trabajo.",
+      "manifest": "Detecta esta app y escribe su manifiesto, {manifest}, tras mostrarte las diferencias. /manifest move mueve allí un builderforce.json de la raíz.",
+      "scan": "Analiza esta carpeta con el Visualizer y las reglas de ESLint configuradas.",
+      "scanFix": "Aplica las correcciones de ESLint disponibles y vuelve a analizar la carpeta.",
+      "loc": "Mide el código sin un modelo: líneas de código, líneas de pruebas, archivos de más de 400 líneas, los archivos más grandes y una tabla por carpeta. /loc seguido de una ruta mide una sola carpeta.",
+      "launch": "Ejecuta la app de este espacio de trabajo con el lanzador local. /launch external la abre en tu navegador; /launch stop la detiene."
+    },
+    "problem": {
+      "missingArg": "Falta el argumento: {name}",
+      "missingFlag": "Falta --{name}",
+      "missingValue": "--{name} necesita un valor",
+      "badChoice": "«{value}» no es un {name} válido (uno de: {choices})",
+      "unknownFlag": "Opción desconocida --{name}",
+      "duplicateFlag": "--{name} se indicó dos veces",
+      "extraArg": "Valor inesperado «{value}»"
+    },
+    "dispatch": {
+      "unavailable": "/{id} no se puede ejecutar aquí: {reason}",
+      "invalid": "/{id} no se ejecutó:",
+      "failed": "/{id} falló: {error}"
+    },
+    "reasons": {
+      "starterKit": "Abre el lienzo o una app en Studio para añadir un kit inicial",
+      "desktop": "Por ahora solo está disponible en la app de escritorio",
+      "cannotEdit": "No puedes editar este tablero",
+      "noCodeWorkspace": "Esta app no tiene un espacio de trabajo de código"
+    },
+    "kitIssue": {
+      "unknownKit": "Kit inicial desconocido «{kit}». Usa frontend-backend, un frontend solo o un kit de agentes. Kits con nombre: {namedKits}. Frontends: {frontends}. Backends: {backends}. Kits de agentes: {agentKits}.",
+      "unknownExtra": "Extra desconocido «{extra}». Extras: {extras}.",
+      "missingRequirement": "«{part}» necesita una parte de tipo {kind} en el kit.",
+      "kind": { "frontend": "frontend", "backend": "backend", "extra": "extra" },
+      "pathConflict": "El archivo «{key}» viene tanto de «{kept}» como de «{dropped}»; se conservó el de «{kept}».",
+      "serviceConflict": "El servicio «{key}» viene tanto de «{kept}» como de «{dropped}»; se conservó el de «{kept}».",
+      "resourceConflict": "El recurso «{key}» viene tanto de «{kept}» como de «{dropped}»; se conservó el de «{kept}».",
+      "capabilityConflict": "La capacidad «{key}» está configurada tanto por «{kept}» como por «{dropped}»; se conservó la de «{kept}». Elige una de las dos.",
+      "unknownService": "«{part}» añade al servicio «{service}», que ninguna parte de este kit declara.",
+      "agentConflict": "El agente «{key}» ya existe en el proyecto con contenido distinto, así que no se añadió «{dropped}»."
+    },
+    "kit": {
+      "issues": "No se pudo componer el kit inicial, así que no se escribió nada:",
+      "writeRefused": "No se escribió nada: estas rutas salen del proyecto: {paths}",
+      "writeRefusedReason": "sale del proyecto",
+      "stopped": "La escritura del kit inicial se detuvo en {file}: {reason}. Archivos ya escritos: {written}",
+      "none": "ninguno",
+      "pickFolder": "Elige el proyecto para este comando",
+      "noFolderChosen": "No se eligió ningún proyecto, así que no se hizo nada.",
+      "nonEmpty": "{folder} no está vacío. ¿Escribir en él {count, plural, one {el # archivo} other {los # archivos}} del kit inicial? No se sobrescribe ningún archivo existente.",
+      "conflicts": "{folder} no está vacío. El kit inicial escribe {count, plural, one {# archivo} other {# archivos}}, y estos ya existen y se sobrescribirían: {conflicts}",
+      "write": "Escribir archivos",
+      "overwrite": "Sobrescribir y escribir",
+      "declined": "No se escribió el kit inicial: no se aprobó escribir en {folder}.",
+      "written": "Se escribió el kit inicial {kit}: {count, plural, one {# archivo} other {# archivos}} en {folder}.",
+      "alreadyInstalled": "El kit inicial {kit} ya está instalado en {folder}: todos los archivos son idénticos, así que no se escribió nada.",
+      "retry": "Ejecutar de nuevo para terminar",
+      "supersedesLegacy": "{file} en la raíz del proyecto dejará de leerse: lo reemplaza {canonical} del kit inicial. Elimínalo cuando el kit esté escrito.",
+      "replacesServices": "Este kit no declara servicios, así que reemplaza los servicios de la app en el manifiesto. Para conservarlos, pide al agente que «añada un equipo de agentes».",
+      "services": "Servicios: {names}",
+      "resources": "Recursos: {names}"
+    },
+    "canvas": {
+      "added": "Se añadió la app inicial {kit} al tablero."
+    },
+    "menu": {
+      "actionsTab": "Acciones",
+      "actionsEmpty": "No hay comandos disponibles aquí",
+      "commandUnavailable": "No disponible",
+      "noSuchCommand": "No existe el comando: /{name}",
+      "commandValues": "Valores de {name}:",
+      "commandOpenValue": "u otro valor",
+      "commandOpenPath": "o la ruta de un archivo o carpeta",
+      "manifestMoveChoice": "Mover un manifiesto de la raíz a .builderforce/",
+      "launchStopChoice": "Detener el lanzador en ejecución",
+      "launchExternalChoice": "Abrir el lanzador en tu navegador externo"
+    },
+    "rows": {
+      "running": "Ejecutando…",
+      "interrupted": "Este comando se interrumpió antes de terminar.",
+      "noChat": "No hay ningún chat en el que registrar el comando."
+    }
   }
 }

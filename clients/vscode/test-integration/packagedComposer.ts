@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { get as httpsGet } from 'node:https';
 import { connect } from 'node:net';
 import * as vscode from 'vscode';
-import type { ComposerOutcome, ComposerReply } from '../src/composerCommands/reply';
+import type { ComposerOutcome, ComposerReply } from '@seanhogg/builderforce-brain-embedded/composerCommands';
 import { approveNativeConsent } from './offlineConsent';
 
 function connectToLauncher(port: number): Promise<void> {

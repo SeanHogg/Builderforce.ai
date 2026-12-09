@@ -42,6 +42,7 @@ import type { CreationNodeActions } from './bodies/types';
 import { AuthoredContent } from './bodies/shared';
 import { useAuthoredNodeSize, useSpecDeriveBoard } from './bodies/boardSubscriptions';
 import { useCanvasPhaseFocus } from './phase/CanvasPhaseContext';
+import { useAgentStatusLabel } from './useAgentStatusLabel';
 
 /** The historical name for `CanvasObject`, which the canvas domain now owns.
  *  Aliased rather than re-declared: two structurally identical declarations of
@@ -161,6 +162,7 @@ const CLOCK_BADGE_STROKE = 2.2;
 
 export function CreationNode({ id, data, selected, canRun = true, onRun, onOpenDetails, onOpenBuiltinAgent, onEditData, onExport, onOpenPanel, onInsertFrom, onOpenSurface, onRevealObject, onMoveDeal, onOpenFrame, onDeleteNode }: CreationNodeProps) {
   const t = useTranslations('creationCanvas.node');
+  const statusText = useAgentStatusLabel()(data);
   const specBoard = useSpecDeriveBoard(data.kind);
   // The phase lens (`lib/canvasPhaseLens.ts`): `in` rings the card, `out` dims it; the stylesheet keeps a selected card at full strength.
   const phaseFocus = useCanvasPhaseFocus(data.kind) ?? undefined;
@@ -306,7 +308,7 @@ export function CreationNode({ id, data, selected, canRun = true, onRun, onOpenD
       {deleteButton}
       {affordances}
       {insertButton}
-      <span className={styles.nodeOrbName}><b>{data.title}</b>{data.status && <small>{data.status}</small>}</span>
+      <span className={styles.nodeOrbName}><b>{data.title}</b>{statusText && <small>{statusText}</small>}</span>
       {/* A step that DECIDES draws its continuations along the bottom, one per named
           outlet (see `FlowStepOutletRail`). It gets no right-hand handle at all, because
           it has no unconditional "and then" — offering one would let an author draw an
@@ -325,7 +327,7 @@ export function CreationNode({ id, data, selected, canRun = true, onRun, onOpenD
         {typeof data.pipelineStep === 'number' && <span className={styles.pipelineStepBadge}>{data.pipelineStep}</span>}
         <span className={styles.nodeIcon}><Icon source={typeof data.toolIcon === 'string' ? data.toolIcon : creationObjectDefinition(data.kind).icon} size={18} /></span>
         <strong>{data.title}</strong>
-        {data.status && <span className={styles.status}>{data.status}</span>}
+        {statusText && <span className={styles.status}>{statusText}</span>}
         {affordances}
         {densityToggle}
         {onOpenPanel && <button

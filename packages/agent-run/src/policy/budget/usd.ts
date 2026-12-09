@@ -16,7 +16,7 @@
  */
 
 import { millicentsToUsdString, runBudgetWarnDue, usdToMillicents, type RunBudgetCaps } from "@builderforce/spend-contract";
-import { evaluateRunBudget, type RunBlocker } from "@builderforce/run-guards";
+import { evaluateRunBudget, runBudgetBlocker, type RunBlocker } from "@builderforce/run-guards";
 import type { ModelUsage, SpendMeter } from "../../contract.js";
 
 const usd = (millicents: number): string => `$${millicentsToUsdString(millicents)}`;
@@ -69,32 +69,50 @@ export type BudgetVerdict =
   | { kind: "contain"; text: string; spentMc: number; capMc: number; unpricedCalls: number; blocker: RunBlocker }
   | { kind: "warn"; text: string; spentMc: number; capMc: number; unpricedCalls: number };
 
+/** The reply a run settles with when the ledger it shares cannot cover its next turn: other runs (or the period) spent what was left. */
+export function sharedBudgetContainedReply(spentMc: number, remainingMc: number, neededMc: number, unpricedCalls = 0): string {
+  const note = noPriceNote(unpricedCalls);
+  const spent = note ? `at least ${usd(spentMc)} spent — ${note}` : `${usd(spentMc)} spent`;
+  return `Run stopped: the shared spend budget has ${usd(remainingMc)} left, less than the ${usd(neededMc)} the next turn is expected to cost (${spent}). `
+    + "Nothing was rolled back — the changes made so far are in place. Ask to continue once the budget has room again.";
+}
+
 /** One run's hold on its cap. */
 export interface UsdBudget {
-  /** Judge the run before a turn: contained at the cap, warned once at 80%, otherwise nothing. */
+  /** Judge the run before a turn: contained at the cap (its own, or what a shared ledger has left), warned once at 80%, otherwise nothing. A passing turn is RESERVED on the shared ledger. */
   beforeTurn(): BudgetVerdict | undefined;
   /** One turn answered: accrue its price. Returns true the first time a turn had none (said once per run). */
   afterTurn(usage: ModelUsage | undefined): boolean;
+  /** The run ended (or failed, or was cancelled): drop a reservation no charge settled. */
+  release(): void;
 }
 
-/** The budget for a run, or undefined when it has no cap. A child is held to the tighter of its own cap and its owner's. */
+/**
+ * The budget for a run, or undefined when it has no cap. A child is held to the tighter of its own cap and its owner's.
+ * The tighter cap is read from the meter before EVERY turn (a live view of a shared ledger), never once at start.
+ */
 export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBudget | undefined {
   const own = runBudgetCapMillicents(usdCap);
   if (own == null) return undefined;
-  const inherited = meter.capMc?.();
-  const capMc = inherited !== undefined ? Math.min(own, inherited) : own;
-  const caps: RunBudgetCaps = { maxSpendMillicents: capMc };
   // Each run of the tree is told once - each is a model that must converge.
   let warned = false;
   let unpricedSaid = false;
   return {
     beforeTurn() {
+      const inherited = meter.capMc?.();
+      const capMc = inherited !== undefined ? Math.min(own, inherited) : own;
+      const caps: RunBudgetCaps = { maxSpendMillicents: capMc };
       const spentMc = meter.spentMc();
       const unpricedCalls = meter.unpricedCalls();
       const usage = { spendMillicents: spentMc };
       // The cap is judged by the ONE run budget verdict the cloud cost loop holds a run to (`@builderforce/run-guards`).
       const budget = evaluateRunBudget(usage, caps);
       if (!budget.ok) return { kind: "contain", text: budgetContainedReply(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: budget.blocker };
+      // The shared ledger is the authority: hold the turn's expected cost on it, or stop when it cannot cover it.
+      const held = meter.reserve?.();
+      if (held && !held.ok) {
+        return { kind: "contain", text: sharedBudgetContainedReply(spentMc, held.remainingMc, held.neededMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: runBudgetBlocker("spend", spentMc + held.neededMc, capMc) };
+      }
       if (!warned && runBudgetWarnDue(caps, usage)) {
         warned = true;
         return { kind: "warn", text: budgetWarning(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls };
@@ -107,6 +125,9 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBud
       if (priced !== undefined || unpricedSaid) return false;
       unpricedSaid = true;
       return true;
+    },
+    release() {
+      meter.release?.();
     },
   };
 }

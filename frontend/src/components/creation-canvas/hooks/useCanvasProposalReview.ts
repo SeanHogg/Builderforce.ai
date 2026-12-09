@@ -6,6 +6,7 @@ import type { ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange'
 import { persistCanonicalProjectPrd } from '../canvasProjectSync';
 import { type CanvasObject, canvasPlacementFlags } from '@/domains/canvas/domain/canvasObject';
 import { associateBrainWithArtifacts } from '@/domains/canvas/domain/canvasBoard';
+import { provenanceTargets } from '@/domains/canvas/domain/canvasProvenance';
 import { selectionWithinBoard } from '@/domains/canvas/domain/selection';
 import { leadsToRoom } from '@/lib/canvas/roomCreations';
 import { trackActivity } from '@/lib/activity/tracker';
@@ -209,7 +210,7 @@ export function useCanvasProposalReview({ acceptedProposalIds, autoApplyPending,
         .map((edge) => connectionUpdates.reduce((value, change) => value.id === change.connectionId ? { ...value, ...(change.patch.label != null ? { label: change.patch.label } : {}), data: { ...value.data, ...(change.patch.kind ? { connectionKind: change.patch.kind } : {}) } } : value, edge));
       const brain = nodes.find((node) => node.data.kind === 'chat');
       const changedArtifactIds = [...materializedAdditions.map((change) => change.node.id), ...updates.map((change) => change.objectId), ...layouts.map((change) => change.objectId), ...actions.map((change) => change.objectId)];
-      return brain && changedArtifactIds.length ? associateBrainWithArtifacts(reviewed, brain.id, changedArtifactIds, 'Changed with Brain') : reviewed;
+      return brain && changedArtifactIds.length ? associateBrainWithArtifacts(reviewed, brain.id, provenanceTargets(changedArtifactIds, connectionAdditions.map((change) => change.edge)), 'Changed with Brain') : reviewed;
     });
     // `selectionWithinBoard`, in the same change as the deletion.
     //

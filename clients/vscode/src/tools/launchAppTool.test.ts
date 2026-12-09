@@ -1,7 +1,7 @@
 import * as path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { fakeWorkspacePort, folderRef } from "../composerCommands/testWorkspacePort";
-import type { ComposerOutcome } from "../composerCommands/reply";
+import { fakeWorkspacePort, folderRef } from "@builderforce/composer-commands/testing";
+import type { ComposerOutcome } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 import { GRANT_REVIEW_STEPS, LAUNCH_APP_TOOL, launchAppToolDef } from "./launchAppTool";
 
 const app = folderRef("app");

@@ -151,6 +151,7 @@ export {
   outgoingGate,
   reviewGate,
   shellPublishHint,
+  newSourceNeedsTestFile,
   type EvidencePolicy,
   type GateVerdict,
   type NewSourceTestCoverage,
@@ -158,6 +159,7 @@ export {
   type ReviewVerdict,
 } from "./evidence/gates.js";
 export { gitCommandPattern } from "./evidence/gitCommandPattern.js";
+export { isDeclarationOnlySource } from "./evidence/declarationOnly.js";
 // THE placeholder table + matcher: the Brain's write guard and the cloud's finish scan both call it.
 export { PLACEHOLDER_PATTERNS, detectPlaceholderMarkers, findPlaceholders, placeholderLines, type PlaceholderMatch, type PlaceholderPattern, type PlaceholderScope } from "./placeholders.js";
 export { isScratchScriptPath, SCRATCH_DIR_SEGMENT } from "./scratchScript.js";

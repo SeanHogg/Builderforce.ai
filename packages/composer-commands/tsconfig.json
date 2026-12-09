@@ -1,0 +1,28 @@
+// Source-only, no install of its own: the API's vitest runs its tests (api/vitest.config.ts collects every source-only
+// package), and its consumers (the frontend, the VS Code extension) compile it through their own installs. The `paths`
+// below mirror the hosts': the sibling packages by source, and brain-embedded's `composerCommands` subpath (types only
+// are imported from it) through the frontend's install.
+{
+  "compilerOptions": {
+    "paths": {
+      "@builderforce/app-detect": ["../app-detect/src/index.ts"],
+      "@builderforce/app-detect/manifest": ["../app-detect/src/manifest/manifestShape.ts"],
+      "@builderforce/ide-templates/kits": ["../ide-templates/src/kits/index.ts"],
+      "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
+      "@builderforce/code/measure": ["../code/src/measure/index.ts"],
+      "@builderforce/code/parse": ["../code/src/parse/index.ts"],
+      "@seanhogg/builderforce-brain-embedded/composerCommands": ["../../frontend/node_modules/@seanhogg/builderforce-brain-embedded/dist/composerCommands.d.ts"]
+    },
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "lib": ["ES2022"],
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "noEmit": true
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

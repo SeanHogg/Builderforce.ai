@@ -13,7 +13,11 @@
       "react": ["../../frontend/node_modules/@types/react"],
       "react/*": ["../../frontend/node_modules/@types/react/*"],
       "three": ["../../frontend/node_modules/@types/three"],
-      "@react-three/fiber": ["../../frontend/node_modules/@react-three/fiber"]
+      "@react-three/fiber": ["../../frontend/node_modules/@react-three/fiber"],
+      "@react-three/drei": ["../../frontend/node_modules/@react-three/drei"],
+      "@react-three/rapier": ["../../frontend/node_modules/@react-three/rapier"],
+      "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
+      "@builderforce/stage3d": ["./src/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"]

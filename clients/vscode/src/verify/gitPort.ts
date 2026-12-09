@@ -32,6 +32,7 @@ import { createHash } from "crypto";
 import * as path from "path";
 import type { OutgoingFile } from "./types";
 import { toPosixPath } from "@builderforce/code/walk";
+import { DEFAULT_EVIDENCE_POLICY, isDeclarationOnlySource, newSourceNeedsTestFile } from "@builderforce/run-guards";
 
 export interface GitRunner {
   (args: readonly string[], opts: { cwd: string }): Promise<{ stdout: string; exitCode: number }>;
@@ -51,6 +52,8 @@ export interface OutgoingChange {
   diff: string;
   /** Why nothing could be checked; set ⇒ the gate reports "unavailable" and skips the review. */
   unavailable?: string;
+  /** Set when `git diff` itself FAILED (non-zero exit): the blank `diff` is then an error, not a net-empty change. */
+  diffFailed?: string;
   /** The ref is already contained in the comparison ref (merge-base == its commit): computed, empty,
    *  nothing to push. `unavailable` is set alongside (its "no outgoing commits" reason); the gates
    *  read this first. `ref` is what was computed (`opts.ref`, else "HEAD"); `uncommitted` the
@@ -175,7 +178,9 @@ export function createGitPort(runner: GitRunner) {
         const uncommitted = head === "HEAD" ? (await uncommittedPaths(runner, repo)).map((rel) => toPosixPath(`${repo}/${rel}`)) : [];
         return { ...empty, upToDate: { head: sha, upstream: opts?.pullRequest ? against : upstream, ref: asked, uncommitted } };
       }
-      const diffText = await gitExec(runner, repo, ["diff", "--binary", `${base}..${head}`]);
+      const diffRun = await runner(["diff", "--binary", `${base}..${head}`], { cwd: repo });
+      const diffText = diffRun.exitCode === 0 ? diffRun.stdout : "";
+      const diffFailed = diffRun.exitCode === 0 ? undefined : `git diff exited ${diffRun.exitCode}`;
       const dirty = await dirtyPaths(runner, repo, head);
 
       const files: OutgoingFile[] = [];
@@ -186,6 +191,20 @@ export function createGitPort(runner: GitRunner) {
         if (hash !== null && dirty.has(rel)) {
           file.unavailable = "also modified in the working tree, so the pushed bytes could not be checked (commit or stash the edit)";
         }
+        // Only a new source file the test rule would actually demand a test for is worth reading.
+        // The port does not receive the run's policy, so this pre-filter uses the DEFAULT policy. A run
+        // policy that exempts MORE only costs one extra read; one that exempts LESS is still enforced by
+        // the gate, which re-applies its own policy to `declarationOnly` — fail closed either way.
+        if (hash !== null && newSourceNeedsTestFile(file, DEFAULT_EVIDENCE_POLICY)) {
+          const blob = await runner(["cat-file", "blob", `${head}:${rel}`], { cwd: repo });
+          if (blob.exitCode !== 0) {
+            // FAIL CLOSED: `declarationOnly` stays unset, so the test requirement and every check still
+            // apply (`unavailable` would DROP them). The read failure is reported in the refusal text.
+            file.classifyNote = `could not read the file's bytes at ${head} to classify it (git cat-file exit ${blob.exitCode})`;
+          } else if (isDeclarationOnlySource(blob.stdout)) {
+            file.declarationOnly = true;
+          }
+        }
         if (hash !== null && TEST_FILE.test(rel)) {
           const imports = await testImports(runner, repo, rel, absPath, head);
           if (imports.length) file.imports = imports;
@@ -193,7 +212,7 @@ export function createGitPort(runner: GitRunner) {
         files.push(file);
       }
       // `diff` is the exact text `diffHash` hashes: the reviewer reads it and hashes it the same way.
-      return { files, diffHash: sha256(diffText), baseBranch, diff: diffText };
+      return { files, diffHash: sha256(diffText), baseBranch, diff: diffText, ...(diffFailed ? { diffFailed } : {}) };
     },
     async onBaseBranch(repo: string, paths: readonly string[]): Promise<boolean> {
       // An unborn HEAD (no commits yet) is not on any branch.

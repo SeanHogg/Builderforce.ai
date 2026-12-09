@@ -19,7 +19,7 @@
 import { createHash } from "node:crypto";
 import type { LocalCa, TrustCommand, TrustPlan } from "@seanhogg/builderforce-webcontainers/launcher/server";
 import { messageOf } from "../shared/messageOf";
-import type { ComposerCommandText } from "./labels";
+import type { ComposerCommandText } from "@builderforce/composer-commands";
 
 /** The CA fields the trust step reads (`LocalLauncher.ca`, less its private key). */
 export type LauncherCa = Pick<LocalCa, "certPem" | "certPath" | "derPath">;

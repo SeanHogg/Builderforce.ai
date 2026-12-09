@@ -7,7 +7,7 @@
  *
  * Unlike the in-app original, auth and error mapping are injected via a
  * `BrainTransport` (baseUrl + getToken + onUnauthorized + mapError) so the same
- * client works for builderforce.ai (tenant JWT) and external embeds (a
+ * client works for the web app (tenant JWT) and the other BuilderForce surfaces (a
  * short-lived relay token) without importing any app code.
  *
  * Tool names are kept flat snake_case by convention (no dots), so the gateway's

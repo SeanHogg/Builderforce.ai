@@ -5,7 +5,7 @@
  * awaited by `deactivate`; `context.subscriptions` as the fallback).
  *
  * The chat surface asks it two things: the `/help` model for the `/` menu's Actions tab
- * (`init`), and the start of an answer to a composer line before any run starts (`composer.input`, `composerJobs.ts`).
+ * (`init`), and the start of an answer to a composer line before any run starts (`composer.input`, brain-embedded's `startComposerJob`).
  */
 import * as path from "node:path";
 import { existsSync } from "node:fs";
@@ -19,33 +19,21 @@ import { vsixForwardAi } from "./aiRelay";
 import { watchComposerHelp } from "./helpRefresh";
 import { ensureLauncherTrust, trustCommandRunner, type CaTrustDecision, type LauncherTrustDeps } from "./launcherTrust";
 import { logLine } from "../diagnostics/errorReporter";
-import { detectWorkspaceManifest } from "./detectManifest";
-import { actionExecutor, classifyComposerLine, replyToComposerLine, type ComposerCommandExecutor } from "./dispatch";
-import { LAUNCH_COMMAND_ID, LOC_COMMAND_ID, SCAN_COMMAND_ID, SCAN_FIX_COMMAND_ID, MANIFEST_COMMAND_ID, MANIFEST_INIT_ACTION, MANIFEST_MOVE_ACTION, STARTER_KIT_COMMAND_ID } from "./entries";
+import { detectWorkspaceManifest, writeRefusedMapper, LAUNCH_COMMAND_ID, LOC_COMMAND_ID, SCAN_COMMAND_ID, SCAN_FIX_COMMAND_ID, MANIFEST_COMMAND_ID, MANIFEST_INIT_ACTION, MANIFEST_MOVE_ACTION, STARTER_KIT_COMMAND_ID, locExecutor, manifestInitExecutor, type ReadFolderFiles, MANIFEST_READ_ORDER, manifestMoveExecutor, starterKitExecutor } from "@builderforce/composer-commands";
+import { actionExecutor, classifyComposerLine, replyToComposerLine, type ComposerCommandExecutor, type ComposerCommandsInit, type ComposerOutcome, type ComposerStarted } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 import { FolderLaunchers } from "./folderLaunchers";
 import { composerCommandText, type ComposerCommandText } from "./labels";
 import { launchExecutor } from "./launch";
-import { locExecutor } from "./loc";
 import { nodeCodeSizePort } from "../runDelta/codeSizeNodePort";
 import { measureCodeSize } from "@builderforce/agent-tools";
 import { launcherPageLabels } from "./launcherLabels";
 import { launcherPlugins } from "./launcherAgents/launcherPlugins";
-import { manifestInitExecutor, type ReadFolderFiles } from "./manifestInit";
-import { MANIFEST_READ_ORDER } from "./manifestLocation";
-import { manifestMoveExecutor } from "./manifestMove";
 import { integratedBrowser, openUrlVerbatim } from "./openExternal";
-import type { ComposerCommandsInit, ComposerOutcome, ComposerReply } from "./reply";
 import { folderManifestWatchers } from "./folderManifestWatchers";
 import { messageOf } from "../shared/messageOf";
-import { starterKitExecutor } from "./starterKit";
 import { registerManifestPreview, vscodeWorkspacePort } from "./vscodeWorkspacePort";
 import { readWorkspaceFiles } from "./workspaceFiles";
 import { folderEnvironments, launchEnvironmentChoices, workspaceRegistry } from "./workspaceRegistry";
-
-/** `begin`'s answer: text for the chat, or a command whose reply is still being produced. */
-export type ComposerStarted =
-  | { handled: false; text?: string }
-  | { handled: true; reply: Promise<ComposerReply> };
 
 export interface ComposerCommandHost {
   /** The `/help` model for the `/` menu's Actions tab. */
@@ -220,7 +208,7 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
       const registry = await workspaceRegistry(port, text, logLine);
       const parsed = classifyComposerLine(line, registry);
       if (!parsed.handled) return parsed;
-      const reply = replyToComposerLine(parsed.input, { registry, text, executors: executorsFor(text) }).then((answer) => {
+      const reply = replyToComposerLine(parsed.input, { registry, text, executors: executorsFor(text), mapError: writeRefusedMapper(text) }).then((answer) => {
         // Reported, never only shown: the reply carries the failure to the person, the channel keeps it.
         // (Only the first line — a launch reply's link carries its token and is never logged.)
         if (answer.kind === "text" && answer.tone === "error") {

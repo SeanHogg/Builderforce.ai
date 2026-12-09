@@ -163,9 +163,9 @@ export const PREMIUM_FALLBACK_MODELS: readonly string[] = [
  * tenant's primary cascade is exhausted: the premium fallback chain, the general
  * reliability backstop, and the cheap coding floor (`CHEAPEST_PAID_CODER`). A
  * usage row resolved to one of these is "overflow spend" — metered against a
- * per-tenant daily $ cap so a Free tenant in a tight retry loop can't run up
- * arbitrary spend on our keys (the cap is enforced in the gateway route; see
- * `paid_overflow_daily_cap`).
+ * AI-credit wallet so a Free tenant in a tight retry loop can't run up
+ * arbitrary spend on our keys (the gateway route decides it from the wallet;
+ * no code reads the old per-tenant daily cap column).
  *
  * By-id detection is deliberately conservative here: the *stronger* coding-floor
  * coders (the MiMo and Claude Sonnet coders) are Pro plan-pool

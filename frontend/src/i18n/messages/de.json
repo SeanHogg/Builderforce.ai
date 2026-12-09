@@ -23749,18 +23749,40 @@
     },
     "conflicts": {
       "notice": "{count, plural, one {# Bearbeitung braucht deine Entscheidung} other {# Bearbeitungen brauchen deine Entscheidung}}",
-      "title": "Widersprüchliche Bearbeitungen lösen",
       "hint": "Jemand hat dasselbe Element geändert wie du. Deine Version ist noch auf dem Board. Wähle, welche bleibt; bis du entscheidest, geht nichts verloren.",
       "object": "Element",
-      "reasonEdited": "Auf zwei Geräten oder in zwei Tabs bearbeitet.",
+      "reasonTab": "In einem anderen Tab geändert.",
+      "reasonDevice": "Auf einem anderen Gerät oder von einem Mitwirkenden geändert.",
       "reasonDeleted": "Woanders gelöscht, während du es bearbeitet hast.",
+      "showDetails": "Unterschiede anzeigen",
+      "hideDetails": "Unterschiede ausblenden",
+      "origin": "Geändert von {who}",
+      "originTab": "einem anderen Tab",
+      "originDevice": "einem anderen Gerät",
+      "originCollaborator": "einem Mitwirkenden",
+      "expandCard": "Konflikte anzeigen",
+      "collapseCard": "Konflikte ausblenden",
+      "noFieldDiffers": "Kein Feld unterscheidet sich; der andere Wert ist eine neuere Version desselben Elements.",
+      "yours": "Deine",
+      "theirs": "Die andere",
+      "empty": "(leer)",
+      "fields": {
+        "title": "Titel",
+        "body": "Text",
+        "status": "Status",
+        "color": "Farbe",
+        "position": "Position",
+        "size": "Größe",
+        "label": "Beschriftung",
+        "other": "Weitere Details"
+      },
       "keepMine": "Meine behalten",
       "keepTheirs": "Die andere behalten",
       "restoreCopy": "Meine Bearbeitung als Kopie behalten"
     },
     "noticeStorageUnavailable": "Dieser Browser kann Boards nicht auf diesem Gerät speichern, daher würde hier nichts erhalten bleiben. Öffne Studio in einem normalen Fenster oder erlaube Website-Speicher.",
     "noticePlanLimitBoard": "Das Limit deines Tarifs für gespeicherte Boards ist erreicht. Dieses Board bleibt auf diesem Gerät, bis du upgradest.",
-    "noticeConflictsHeld": "{count, plural, one {# Bearbeitung kollidiert mit einer Änderung aus einem anderen Tab oder Gerät. Prüfe sie im Synchronisierungsbereich.} other {# Bearbeitungen kollidieren mit Änderungen aus einem anderen Tab oder Gerät. Prüfe sie im Synchronisierungsbereich.}}",
+    "noticeConflictsHeld": "{count, plural, one {# Bearbeitung kollidiert mit einer Änderung aus einem anderen Tab oder Gerät. Prüfe sie im Brain-Chat.} other {# Bearbeitungen kollidieren mit Änderungen aus einem anderen Tab oder Gerät. Prüfe sie im Brain-Chat.}}",
     "scopeKind": "Geltungsbereich",
     "scopeId": "Bereichs-ID",
     "scopeWorkspace": "Gesamter Workspace",
@@ -24316,6 +24338,7 @@
     "datasetColumnType_empty": "leer",
     "datasetColumnCoverage": "{coverage} % befüllt · {distinct} verschiedene Werte",
     "datasetColumnRange": "Min. {min} · Max. {max} · Summe {sum}",
+    "agentStatus": { "needsSetup": "Einrichtung nötig", "ready": "Bereit" },
     "node": {
       "rowsColumns": "{rows} Zeilen · {columns} Spalten",
       "dataFallback": "Füge Daten hinzu oder importiere sie und lass Brain sie auswerten oder visualisieren.",
@@ -25466,7 +25489,8 @@
     "diagnosticsBuildFailed": "Diagnosedaten konnten nicht erstellt werden — {reason}",
     "brain": "Brain",
     "brainLauncher": {
-      "unread": "{count, plural, one {# Antwort von Brain} other {# Antworten von Brain}}"
+      "unread": "{count, plural, one {# Antwort von Brain} other {# Antworten von Brain}}",
+      "conflicts": "{count, plural, one {# Bearbeitung braucht deine Entscheidung} other {# Bearbeitungen brauchen deine Entscheidung}}"
     },
     "brainDock": "Brain-Chat",
     "brainSheet": {
@@ -25486,6 +25510,7 @@
     },
     "startingPoints": "Ausgangspunkte",
     "context": "Kontext",
+    "contextBackToConflicts": "{count, plural, one {Zurück zum Chat: # Änderung braucht Ihre Entscheidung} other {Zurück zum Chat: # Änderungen brauchen Ihre Entscheidung}}",
     "brainChatHistory": "Brain-Chatverlauf",
     "brainEmpty": "Noch kein Gespräch. Fragen Sie Brain unten, um zu beginnen.",
     "brainContext": "Verknüpfungen des Brain-Chats",
@@ -42863,6 +42888,9 @@
     "spentOfCap": "Heute {spent} von {cap} ausgegeben",
     "budgetReached": "Das Tagesbudget ist aufgebraucht: Heute beginnt keine neue Arbeit.",
     "budgetReachedEstimated": "Das Tagesbudget ist aufgebraucht (geschätzt: ein Modell hatte keinen bekannten Preis): Heute beginnt keine neue Arbeit.",
+    "budgetReachedMonth": "Das Monatsbudget ist aufgebraucht: In diesem Monat beginnt keine neue Arbeit.",
+    "budgetReachedMonthEstimated": "Das Monatsbudget ist aufgebraucht (geschätzt: ein Modell hatte keinen bekannten Preis): In diesem Monat beginnt keine neue Arbeit.",
+    "spentEstimated": "geschätzt",
     "fixtureNotice": "Testdaten: Die Quellen dieses Starts sind Test-Fixtures, keine Live-Feeds.",
     "stopped": "Angehalten",
     "start": "Team starten",
@@ -42971,5 +42999,89 @@
     "hint": "Die eigenen Agenten der App aus ihrem Manifest. Nichts läuft, bis Sie ihnen Arbeit geben.",
     "failed": "Die Agenten konnten nicht starten: {message}",
     "noModel": "Dieser Start hat keine KI-Ressource, daher erreichen seine Agenten kein Modell. Füge dem Manifest eine `ai`-Ressource hinzu."
+  },
+  "composerCommands": {
+    "describe": {
+      "help": "Listet alle Befehle auf oder zeigt einen Befehl ausführlich.",
+      "starterKit": "Schreibt eine Starter-App (Frontend, Backend und Extras) samt Manifest {manifest} in diesen Arbeitsbereich.",
+      "manifest": "Erkennt diese App und schreibt ihr Manifest {manifest}, nachdem Ihnen der Unterschied gezeigt wurde. /manifest move verschiebt eine builderforce.json aus dem Stammverzeichnis dorthin.",
+      "scan": "Durchsucht diesen Ordner mit dem Visualizer und den konfigurierten ESLint-Regeln.",
+      "scanFix": "Wendet verfügbare ESLint-Korrekturen an und durchsucht den Ordner erneut.",
+      "loc": "Misst den Code ohne Modell: Codezeilen, Testzeilen, Dateien über 400 Zeilen, die größten Dateien und eine Tabelle nach Ordnern. /loc mit einem Pfad misst einen einzelnen Ordner.",
+      "launch": "Führt die App dieses Arbeitsbereichs mit dem lokalen Launcher aus. /launch external öffnet sie in Ihrem Browser; /launch stop beendet sie."
+    },
+    "problem": {
+      "missingArg": "Fehlendes Argument: {name}",
+      "missingFlag": "--{name} fehlt",
+      "missingValue": "--{name} braucht einen Wert",
+      "badChoice": "„{value}“ ist kein gültiger Wert für {name} (möglich: {choices})",
+      "unknownFlag": "Unbekannte Option --{name}",
+      "duplicateFlag": "--{name} wurde zweimal angegeben",
+      "extraArg": "Unerwartet: „{value}“"
+    },
+    "dispatch": {
+      "unavailable": "/{id} kann hier nicht ausgeführt werden: {reason}",
+      "invalid": "/{id} wurde nicht ausgeführt:",
+      "failed": "/{id} ist fehlgeschlagen: {error}"
+    },
+    "reasons": {
+      "starterKit": "Öffnen Sie die Canvas oder eine App in Studio, um ein Starter-Kit hinzuzufügen",
+      "desktop": "Vorerst nur in der Desktop-App verfügbar",
+      "cannotEdit": "Sie können dieses Board nicht bearbeiten",
+      "noCodeWorkspace": "Diese App hat keinen Code-Arbeitsbereich"
+    },
+    "kitIssue": {
+      "unknownKit": "Unbekanntes Starter-Kit „{kit}“. Verwenden Sie Frontend-Backend, ein einzelnes Frontend oder ein Agenten-Kit. Benannte Kits: {namedKits}. Frontends: {frontends}. Backends: {backends}. Agenten-Kits: {agentKits}.",
+      "unknownExtra": "Unbekanntes Extra „{extra}“. Extras: {extras}.",
+      "missingRequirement": "„{part}“ benötigt einen {kind}-Teil im Kit.",
+      "kind": { "frontend": "Frontend", "backend": "Backend", "extra": "Extra" },
+      "pathConflict": "Die Datei „{key}“ stammt sowohl aus „{kept}“ als auch aus „{dropped}“; die aus „{kept}“ wurde behalten.",
+      "serviceConflict": "Der Dienst „{key}“ stammt sowohl aus „{kept}“ als auch aus „{dropped}“; der aus „{kept}“ wurde behalten.",
+      "resourceConflict": "Die Ressource „{key}“ stammt sowohl aus „{kept}“ als auch aus „{dropped}“; die aus „{kept}“ wurde behalten.",
+      "capabilityConflict": "Die Fähigkeit „{key}“ wird sowohl von „{kept}“ als auch von „{dropped}“ konfiguriert; die von „{kept}“ wurde behalten. Wählen Sie eine von beiden.",
+      "unknownService": "„{part}“ ergänzt den Dienst „{service}“, den kein Teil dieses Kits deklariert.",
+      "agentConflict": "Der Agent „{key}“ existiert im Projekt bereits mit anderem Inhalt, daher wurde „{dropped}“ nicht hinzugefügt."
+    },
+    "kit": {
+      "issues": "Das Starter-Kit konnte nicht zusammengestellt werden, daher wurde nichts geschrieben:",
+      "writeRefused": "Es wurde nichts geschrieben: Diese Pfade führen aus dem Projekt heraus: {paths}",
+      "writeRefusedReason": "er führt aus dem Projekt heraus",
+      "stopped": "Das Schreiben des Starter-Kits wurde bei {file} angehalten: {reason}. Bereits geschriebene Dateien: {written}",
+      "none": "keine",
+      "pickFolder": "Wählen Sie das Projekt für diesen Befehl",
+      "noFolderChosen": "Es wurde kein Projekt gewählt, daher wurde nichts getan.",
+      "nonEmpty": "{folder} ist nicht leer. {count, plural, one {Die # Datei} other {Die # Dateien}} des Starter-Kits hineinschreiben? Keine vorhandene Datei wird überschrieben.",
+      "conflicts": "{folder} ist nicht leer. Das Starter-Kit schreibt {count, plural, one {# Datei} other {# Dateien}}, und diese existieren bereits und würden überschrieben: {conflicts}",
+      "write": "Dateien schreiben",
+      "overwrite": "Überschreiben und schreiben",
+      "declined": "Das Starter-Kit wurde nicht geschrieben: Das Schreiben in {folder} wurde nicht bestätigt.",
+      "written": "Starter-Kit {kit} geschrieben: {count, plural, one {# Datei} other {# Dateien}} in {folder}.",
+      "alreadyInstalled": "Das Starter-Kit {kit} ist bereits in {folder} installiert: Alle Dateien sind identisch, daher wurde nichts geschrieben.",
+      "retry": "Erneut ausführen, um abzuschließen",
+      "supersedesLegacy": "{file} im Projektstamm wird nicht mehr gelesen: {canonical} des Starter-Kits ersetzt sie. Löschen Sie sie, sobald das Kit geschrieben ist.",
+      "replacesServices": "Dieses Kit deklariert keine Dienste und ersetzt daher die Dienste der App im Manifest. Um sie zu behalten, bitten Sie stattdessen den Agenten, „ein Agententeam hinzuzufügen“.",
+      "services": "Dienste: {names}",
+      "resources": "Ressourcen: {names}"
+    },
+    "canvas": {
+      "added": "Die Starter-App {kit} wurde zum Board hinzugefügt."
+    },
+    "menu": {
+      "actionsTab": "Aktionen",
+      "actionsEmpty": "Hier sind keine Befehle verfügbar",
+      "commandUnavailable": "Nicht verfügbar",
+      "noSuchCommand": "Unbekannter Befehl: /{name}",
+      "commandValues": "Werte für {name}:",
+      "commandOpenValue": "oder ein anderer Wert",
+      "commandOpenPath": "oder ein Datei- oder Ordnerpfad",
+      "manifestMoveChoice": "Ein Manifest aus dem Stammverzeichnis nach .builderforce/ verschieben",
+      "launchStopChoice": "Den laufenden Launcher beenden",
+      "launchExternalChoice": "Den Launcher in Ihrem externen Browser öffnen"
+    },
+    "rows": {
+      "running": "Wird ausgeführt…",
+      "interrupted": "Dieser Befehl wurde vor dem Abschluss unterbrochen.",
+      "noChat": "Es gibt keinen Chat, in dem der Befehl aufgezeichnet werden kann."
+    }
   }
 }

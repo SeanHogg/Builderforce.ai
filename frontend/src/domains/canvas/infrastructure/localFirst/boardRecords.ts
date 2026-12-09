@@ -14,6 +14,7 @@
 
 import { stableEntityId, isLocalId, type LocalRecord } from '@builderforce/local-first';
 import { normalizeChatMode, type ChatMode } from '@/lib/brain';
+import { authorOf, type RecordAuthor } from './boardAuthors';
 import { DOCX_RELATIONSHIP_PARAM, withDocxRelationship } from '@/lib/office/docx';
 import type {
   PersistableCanvasConnection,
@@ -115,6 +116,8 @@ export interface ServerBoardSnapshot {
   timeline: ReadonlyArray<Omit<TimelinePayload, 'boardId'>>;
   /** Per-record server versions, when the source knows them; the revision stands in otherwise. */
   versions?: Readonly<Record<string, number>>;
+  /** Who last wrote each record and when, when the source knows (`actorId` is absent for a platform write). */
+  authors?: Readonly<Record<string, RecordAuthor>>;
 }
 
 /** The journal's logical-write name, `<entityType>:<id>:v<version>` (the work-management convention). */
@@ -225,12 +228,13 @@ export function snapshotsFromPulledRecords(records: readonly LocalRecord[]): Ser
     connections: PersistableCanvasConnection[];
     timeline: Array<Omit<TimelinePayload, 'boardId'>>;
     versions: Record<string, number>;
+    authors: Record<string, RecordAuthor>;
   }
   const drafts = new Map<string, Draft>();
   const draftOf = (boardId: string): Draft => {
     let draft = drafts.get(boardId);
     if (!draft) {
-      draft = { objects: [], connections: [], timeline: [], versions: {} };
+      draft = { objects: [], connections: [], timeline: [], versions: {}, authors: {} };
       drafts.set(boardId, draft);
     }
     return draft;
@@ -249,10 +253,12 @@ export function snapshotsFromPulledRecords(records: readonly LocalRecord[]): Ser
       const draft = draftOf(boardId);
       draft.objects.push(persistedObjectOf(record.id, record.payload as ObjectPayload));
       draft.versions[record.id] = record.version;
+      draft.authors[record.id] = authorOf(record);
     } else if (record.entityType === CANVAS_EDGE) {
       const draft = draftOf(boardId);
       draft.connections.push(persistedConnectionOf(record.id, edgePayloadFromWire(record.payload as EdgePayload)));
       draft.versions[record.id] = record.version;
+      draft.authors[record.id] = authorOf(record);
     } else if (record.entityType === CANVAS_TIMELINE) {
       // A device-pushed message keeps only its canonical fields: its record's time stands in for `createdAt`.
       const draft = draftOf(boardId);
@@ -275,6 +281,7 @@ export function snapshotsFromPulledRecords(records: readonly LocalRecord[]): Ser
       graph: { objects: draft.objects, connections: draft.connections },
       timeline: draft.timeline.sort(byCreatedAt),
       versions: draft.versions,
+      authors: draft.authors,
     });
   }
   return snapshots;

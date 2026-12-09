@@ -24,7 +24,9 @@ import { persistedGraphFromBoard, type CanvasBoard } from '../../domain/canvasBo
 import { privateUploadUrl } from '@/lib/canvasMediaStore';
 import { writeRecord, type JournalContext } from './boardJournal';
 import { recordTabConflict } from './boardConflicts';
+import { withWriter, writtenByTab } from './boardWriter';
 import { childRecordsOf } from './boardReplica';
+import { mergeFields } from './boardFieldMerge';
 import {
   CANVAS_BOARD,
   CANVAS_EDGE,
@@ -67,6 +69,11 @@ export interface BoardCommitResult {
   conflicts: string[];
   /** The version of every row this commit wrote: the caller's `baseVersions` for its next commit. */
   versions: Record<string, number>;
+  /**
+   * The rows another writer had changed that this commit MERGED its own fields into (no conflict), by id,
+   * with the merged payload now stored. The caller's board does not have the other writer's fields yet.
+   */
+  merged: Record<string, unknown>;
 }
 
 const EMPTY_BOARD: CanvasBoard = { nodes: [], edges: [] };
@@ -98,12 +105,16 @@ async function writeHeader(
 }
 
 /**
- * Whether ANOTHER tab changed the stored record since this tab last read it: its version is not the
- * one this tab holds (`baseVersion`), and it is not already what this tab proposes. A tab that
- * passes no version for a row (it added the row, or does not track versions) never conflicts.
+ * Whether SOMEONE ELSE changed the stored record since this tab last read it: its version is not the
+ * one this tab holds (`baseVersion`), it was not written by this very tab (its own commit or echo
+ * is rebased silently), and it is not already what this tab proposes. Another tab, and a server
+ * read-in of a collaborator's edit, both qualify; whether the stored value is only this tab's own
+ * echo (equal to what the session last committed) is decided by the caller against its base.
+ * A tab that passes no version for a row (it added the row, or does not track versions) never conflicts.
  */
-function editedByAnotherTab(existing: LocalRecord, baseVersion: number | undefined, proposed: unknown): boolean {
-  return baseVersion !== undefined && existing.version !== baseVersion && !existing.deletedAt && !samePayload(existing.payload, proposed);
+function editedByAnotherWriter(existing: LocalRecord, baseVersion: number | undefined, proposed: unknown, tabId: string | undefined): boolean {
+  return baseVersion !== undefined && existing.version !== baseVersion && !existing.deletedAt
+    && !writtenByTab(existing, tabId) && !samePayload(existing.payload, proposed);
 }
 
 export interface CommitOptions {
@@ -113,6 +124,11 @@ export interface CommitOptions {
    * conflict instead of being overwritten.
    */
   baseVersions?: Readonly<Record<string, number>>;
+  /**
+   * Rows an earlier commit of this tab merged another writer's fields into, which the caller's board does
+   * not show yet: the stored value is NOT this tab's own echo, so it is merged again, never overwritten.
+   */
+  mergeIds?: ReadonlySet<string>;
 }
 
 /** A stale tab may still carry the local URL for an upload that already completed. */
@@ -140,27 +156,47 @@ async function writeGraphDiff(
   const prior = persistedGraphFromBoard(prev);
   const diff = diffGraphs(prior, persistedGraphFromBoard(next));
   const priorObjects = new Map(prior.objects.map((object) => [object.id, object]));
-  const result: BoardCommitResult = { written: 0, deleted: 0, conflicts: [], versions: {} };
+  const priorEdges = new Map(prior.connections.map((connection) => [connection.id, connection]));
+  const result: BoardCommitResult = { written: 0, deleted: 0, conflicts: [], versions: {}, merged: {} };
   /** One upsert: written, or kept as a conflict when another tab got there first. */
   const upsert = async <T>(entityType: typeof CANVAS_OBJECT | typeof CANVAS_EDGE, id: string, draft: T): Promise<void> => {
-    const proposed = await rewriteUploadedMedia(tx, boardId, draft);
+    let proposed: T = await rewriteUploadedMedia(tx, boardId, draft);
     const existing = await tx.get<T>(entityType, id);
     if (existing && !existing.deletedAt && samePayload(existing.payload, proposed)) {
       result.versions[id] = existing.version;
       return;
     }
-    if (existing && editedByAnotherTab(existing, options.baseVersions?.[id], proposed) && sameExceptMediaUrls(existing.payload, proposed)) {
+    const another = existing !== undefined && (editedByAnotherWriter(existing, options.baseVersions?.[id], proposed, ctx.tabId)
+      || (options.mergeIds?.has(id) === true && !existing.deletedAt && !samePayload(existing.payload, proposed)));
+    if (existing && another && sameExceptMediaUrls(existing.payload, proposed)) {
       // The upload queue moved this object's media to its uploaded url: take that, write nothing.
       result.versions[id] = existing.version;
       return;
     }
-    if (existing && editedByAnotherTab(existing, options.baseVersions?.[id], proposed)) {
-      const base = entityType === CANVAS_OBJECT ? priorObjects.get(id) : undefined;
-      const rewrittenBase = base && await rewriteUploadedMedia(tx, boardId, objectPayloadOf(boardId, base));
-      if (!rewrittenBase || !samePayload(existing.payload, rewrittenBase)) {
+    if (existing && another) {
+      const basePayload = entityType === CANVAS_OBJECT
+        ? (priorObjects.has(id) ? objectPayloadOf(boardId, priorObjects.get(id)!) : undefined)
+        : (priorEdges.has(id) ? edgePayloadOf(boardId, priorEdges.get(id)!) : undefined);
+      const rewrittenBase = basePayload && await rewriteUploadedMedia(tx, boardId, basePayload);
+      if (!rewrittenBase) {
         await recordTabConflict(tx, ctx, existing, proposed);
         result.conflicts.push(id);
         return;
+      }
+      if (!samePayload(existing.payload, rewrittenBase)) {
+        // The stored value moved on from what this tab held: a conflict only where both changed the SAME field.
+        const merge = mergeFields<unknown>(rewrittenBase, proposed, existing.payload);
+        if (merge.conflict) {
+          await recordTabConflict(tx, ctx, existing, proposed);
+          result.conflicts.push(id);
+          return;
+        }
+        proposed = merge.payload as T;
+        result.merged[id] = proposed;
+        if (samePayload(existing.payload, proposed)) {
+          result.versions[id] = existing.version;
+          return;
+        }
       }
     }
     const written = await writeRecord(tx, ctx, existing, { entityType, id, payload: proposed, destination: header.destination, boardId });
@@ -224,25 +260,25 @@ export async function writeNewBoard(tx: LocalFirstTransaction, ctx: JournalConte
 
 /** Create a board on this device — always local first, then synced. */
 export function createBoard(ctx: BoardWriteContext, input: NewBoardInput): Promise<BoardCommitResult> {
-  return ctx.store.transact((tx) => writeNewBoard(tx, ctx, input));
+  return ctx.store.transact((tx) => writeNewBoard(tx, withWriter(ctx), input));
 }
 
 /** The autosave: ONE transaction writing exactly what changed between `prev` and `next`. */
 export function commitBoardDiff(ctx: BoardWriteContext, boardId: string, prev: CanvasBoard, next: CanvasBoard, options: CommitOptions = {}): Promise<BoardCommitResult> {
-  return ctx.store.transact(async (tx) => writeGraphDiff(tx, ctx, await liveHeader(tx, boardId), prev, next, options));
+  return ctx.store.transact(async (tx) => writeGraphDiff(tx, withWriter(ctx), await liveHeader(tx, boardId), prev, next, options));
 }
 
 /** Rename, file, or change the mode of a board — and carry this device's viewport, which is never journaled. */
 export function updateBoardHeader(ctx: BoardWriteContext, boardId: string, patch: Partial<BoardPayload>): Promise<LocalRecord<BoardPayload>> {
   return ctx.store.transact(async (tx) => {
     const header = await liveHeader(tx, boardId);
-    return writeHeader(tx, ctx, header, boardId, { ...header.payload, ...patch }, header.destination);
+    return writeHeader(tx, withWriter(ctx), header, boardId, { ...header.payload, ...patch }, header.destination);
   });
 }
 
 /** Append one transcript message (immutable, keyed by `clientMessageId`). Returns whether it was new. */
 export function appendTimelineMessage(ctx: BoardWriteContext, boardId: string, message: Omit<TimelinePayload, 'boardId'>): Promise<boolean> {
-  return ctx.store.transact(async (tx) => writeTimelineMessage(tx, ctx, await liveHeader(tx, boardId), message));
+  return ctx.store.transact(async (tx) => writeTimelineMessage(tx, withWriter(ctx), await liveHeader(tx, boardId), message));
 }
 
 /** Delete a board: its header is tombstoned with an event; its children go with it locally. */

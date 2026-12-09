@@ -1491,6 +1491,10 @@ var BFI_STATUS = {
   context_exceeded: 413,
   invalid_request: 400
 };
+var GPU_LOAD_OOM = /^load_failed:.*(gpu allocation failed|out of memory)/i;
+function isGpuLoadOutOfMemory(e) {
+  return GPU_LOAD_OOM.test(errorMessage(e));
+}
 function bfiError(e) {
   if (e instanceof PageEngineError) return e;
   const message2 = errorMessage(e);
@@ -1725,6 +1729,7 @@ function createBfiEngine(options) {
   let resident;
   const queue = createEngineQueue();
   const served = /* @__PURE__ */ new Map();
+  const gpuRefused = /* @__PURE__ */ new Set();
   const trapped = (error) => {
     if (!isWasmTrap(error)) return false;
     if (poisoned) return true;
@@ -1746,17 +1751,26 @@ function createBfiEngine(options) {
     options.onTrap?.(error);
     return true;
   };
-  const gpuGone = (error) => {
-    if (!errorMessage(error).startsWith("webgpu_unavailable")) return;
+  const dropGpuEngine = () => {
     const gpu = engines.get("webgpu");
     engines.delete("webgpu");
     if (resident?.backend === "webgpu") resident = void 0;
     try {
-      gpu?.dispose?.();
+      if (gpu?.dispose) gpu.dispose();
+      else gpu?.unload();
     } catch (e) {
       reportPageEngineFailure("bfi", "unload", e);
     }
     prober.invalidate();
+  };
+  const mapError = (e) => {
+    if (trapped(e)) return crashError(e);
+    if (errorMessage(e).startsWith("webgpu_unavailable")) dropGpuEngine();
+    return bfiError(e);
+  };
+  const toEngineError = (e) => {
+    const mapped = mapError(e);
+    return mapped instanceof PageEngineError ? mapped : new PageEngineError(503, "bfi_engine_unavailable", errorMessage(e));
   };
   const withDeviceMemory = (s) => {
     const cpu = s.backends?.cpu;
@@ -1837,31 +1851,36 @@ function createBfiEngine(options) {
     if (!row) throw new PageEngineError(404, "model_not_found");
     if (await options.store.status(row.ref) !== "ready") throw new PageEngineError(503, "model_not_downloaded");
     if (signal?.aborted) throw abortReason(signal);
-    const device = await servable();
-    const { fit, observe } = await advisor.place(
-      row,
-      device,
-      body,
-      async (backend) => predictedContext((await bfi()).BfiEngine, row, device, backend)
-    );
-    if (!fit.fits) throw new PageEngineError(503, "model_unfit", fit.reason);
+    const all = await servable();
     const release = await queue.acquire(signal);
-    let live;
     try {
-      live = await residentEngine(row, fit.backend, device);
+      const device = gpuRefused.has(row.ref) ? restrictBackends(all, ["cpu"]) : all;
+      const { fit, observe } = await advisor.place(
+        row,
+        device,
+        body,
+        async (backend) => predictedContext((await bfi()).BfiEngine, row, device, backend)
+      );
+      if (!fit.fits) throw new PageEngineError(503, "model_unfit", fit.reason);
+      let usedCpuFallback = false;
+      const live = await residentEngine(row, fit.backend, device).catch(async (e) => {
+        if (fit.backend !== "webgpu" || !isGpuLoadOutOfMemory(e)) throw toEngineError(e);
+        gpuRefused.add(row.ref);
+        dropGpuEngine();
+        const cpu = restrictBackends(device, ["cpu"]);
+        if (!localModelFit(row, cpu).fits) throw toEngineError(e);
+        reportPageEngineFailure("bfi", "load", e);
+        usedCpuFallback = true;
+        return residentEngine(row, "cpu", cpu).catch((retry) => {
+          throw toEngineError(retry);
+        });
+      });
+      const chunks = bfiChunks(live, JSON.stringify({ ...body, stream: true }), signal, mapError, crashes);
+      return releasing(usedCpuFallback ? chunks : observe(chunks), release);
     } catch (e) {
       release();
-      if (trapped(e)) throw crashError(e);
-      gpuGone(e);
-      const mapped = bfiError(e);
-      throw mapped instanceof PageEngineError ? mapped : new PageEngineError(503, "bfi_engine_unavailable", errorMessage(e));
+      throw e;
     }
-    const mapError = (e) => {
-      if (trapped(e)) return crashError(e);
-      gpuGone(e);
-      return bfiError(e);
-    };
-    return releasing(observe(bfiChunks(live, JSON.stringify({ ...body, stream: true }), signal, mapError, crashes)), release);
   }
   return { runtime: "bfi", baseUrl: BFI_ENGINE_BASE_URL, ...prober, support, chatCompletions };
 }

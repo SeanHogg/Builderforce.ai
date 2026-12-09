@@ -29,9 +29,10 @@ export type WorkforceEventBody =
   | { type: "source.read"; sourceId: string; connector: string; items: number; fresh: number; fixture: boolean; agentId?: string }
   | { type: "source.failed"; sourceId: string; reason: string; /** The host has no fetch path to this live source (as opposed to the source failing). */ unavailable?: true; agentId?: string }
   | { type: "knowledge.updated"; recordId: string; agentId: string; kind: string; title: string; sources: number }
-  | { type: "budget.updated"; spentMc: number; capMc?: number }
-  /** `estimated`: a turn counted toward the stop had no known price, so the stop came from an estimate. */
-  | { type: "budget.threshold.reached"; spentMc: number; capMc: number; estimated?: true }
+  /** The running total (the day's). `estimated`: a turn counted in it had no known price, so the total is an estimate. The month fields ride only under a monthly cap. */
+  | { type: "budget.updated"; spentMc: number; capMc?: number; estimated?: true; monthSpentMc?: number; monthCapMc?: number }
+  /** `estimated`: a turn counted toward the stop had no known price, so the stop came from an estimate. `cap`: which cap stopped it (absent ⇒ the day's); for the month, `spentMc`/`capMc` are the month's. */
+  | { type: "budget.threshold.reached"; spentMc: number; capMc: number; estimated?: true; cap?: "month" }
   | { type: "runtime.checkpointed"; runs: number; events: number }
   | { type: "runtime.recovered"; runs: number; redispatched: string[] };
 

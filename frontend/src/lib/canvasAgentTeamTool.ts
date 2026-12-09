@@ -4,8 +4,10 @@
  * The workforce runtime tools (`runtime.workforce_launch|status|assign|stop`) only run agents
  * the app's manifest already declares, and no other tool declares them. This one merges an
  * agent part from the shared kit registry (`addKitPart`, in `@builderforce/ide-templates`)
- * into the build's EXISTING manifest and files. It refuses rather than clobbers, and the same
- * team applied twice is a no-op.
+ * into the build's manifest and files. It refuses rather than clobbers, and the same
+ * team applied twice is a no-op. On a board with NO build it first creates one from the team's
+ * kit (`createBuildFromArgs`, the path `canvas_create_build` runs), reusing a build an earlier
+ * call of the same step made but the board has not committed yet (`uncommittedBuilds`).
  *
  * Every file goes through the same provider and content guard as `canvas_write_build_file`
  * (`canvasProvider`), and every file is checked BEFORE the first is written, so a refusal
@@ -18,7 +20,8 @@ import { MANIFEST_PATH, MANIFEST_READ_PATHS } from '@builderforce/app-detect/man
 import { applyAgentTeam, listAgentTeamParts } from '@builderforce/ide-templates/kits';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
 import { resolveCanvasBuild } from '@/lib/canvasBuildContext';
-import type { BuildWorkspaceHelpers, CanvasBuildToolsContext } from '@/lib/canvasBuildContext';
+import { createBuildFromArgs, isCreatedBuild, kitForTeam, uncommittedBuilds } from '@/lib/canvasCreateBuild';
+import type { BoundCanvasBuild, BuildWorkspaceHelpers, CanvasBuildToolsContext } from '@/lib/canvasBuildContext';
 import { canvasProvider } from '@/lib/canvasBuildFileActions';
 import { activeRunFor } from '@/lib/runTarget/activeRun';
 import { restartRunForAgents, type RunRestartOutcome } from '@/lib/runTarget/runRestarts';
@@ -26,6 +29,12 @@ import { runDeclaresAgents } from '@/lib/workforce/browserWorkforces';
 import { LAUNCH_TEAM_NEXT } from '@/lib/workforce/workforceFlow';
 
 const teamIds = listAgentTeamParts().map((part) => part.id);
+
+/** The tool's name, shared with the redirect that points at it. */
+export const AGENT_TEAM_TOOL = 'canvas_add_agent_team';
+
+/** The app's name when the model gives none and the board has no build yet. */
+const DEFAULT_WORKFORCE_TITLE = 'Agent workforce';
 
 /** What the run did about the team, and the model's next step from there. */
 const RUN_NEXT: Record<RunRestartOutcome | 'current', string> = {
@@ -55,25 +64,52 @@ async function detectedManifest(files: Record<string, string>): Promise<Record<s
   return detected.recognised ? detected.manifest as unknown as Record<string, unknown> : undefined;
 }
 
+/** The tool, plus a note on the turn when it fails: the workforce redirect steps aside for a tool that cannot do the job (`workforceToolRedirect`). */
 export function canvasAgentTeamAction(ctx: CanvasBuildToolsContext, helpers: BuildWorkspaceHelpers): BrainAction {
+  const action = agentTeamAction(ctx, helpers);
   return {
-    name: 'canvas_add_agent_team',
-    description: "THE tool to create an agent team, an AI workforce, or agents inside the app's container: it declares the team's agents in the app's manifest and writes their instruction files into the build's workspace. Use it whenever the user asks for an agent team, a workforce, or agents for an app that already exists. If the board has no build yet, call canvas_create_build with kitId set to the team instead. It restarts the app's running run so the run declares the team. After it returns, start the team with runtime.workforce_launch (start: true); a person must then accept the grants before anything runs.",
+    ...action,
+    run: async (raw: unknown) => {
+      const result = await action.run(raw as never);
+      const error = result && typeof result === 'object' ? (result as { error?: unknown }).error : undefined;
+      if (typeof error === 'string') ctx.turnScope?.()?.failedTools.set(AGENT_TEAM_TOOL, error);
+      return result;
+    },
+  };
+}
+
+function agentTeamAction(ctx: CanvasBuildToolsContext, helpers: BuildWorkspaceHelpers): BrainAction {
+  return {
+    name: AGENT_TEAM_TOOL,
+    description: "THE tool to create an agent team, an AI workforce, or agents, in ONE call: it declares the team's agents in the app's manifest and writes their instruction files into the build's workspace. Use it whenever the user asks for an agent workforce, AI workforce, agent team, team of agents, or agents (never hand-build agent cards). The board needs NO build first: with none, this creates the app from the team's starter kit itself (title optional) and returns the created build and the agents in one result. It restarts the app's running run so the run declares the team. After it returns, start the team with runtime.workforce_launch (start: true); a person must then accept the grants before anything runs.",
     mutates: true,
     parameters: {
       type: 'object', required: ['team'], additionalProperties: false,
       properties: {
         team: { type: 'string', enum: teamIds, description: 'Which agent team to add.' },
-        objectId: { type: 'string', description: 'Builder object id. Omit when the board has one.' },
+        objectId: { type: 'string', description: 'Builder object id. Omit when the board has one or none.' },
+        title: { type: 'string', description: 'Name for the app created when the board has no build yet, e.g. "Growth workforce". Ignored when a build exists.' },
       },
     },
     run: async (raw: unknown) => {
-      const args = raw as { team?: unknown; objectId?: unknown };
+      const args = raw as { team?: unknown; objectId?: unknown; title?: unknown };
       const team = typeof args.team === 'string' ? args.team : '';
       if (!teamIds.includes(team)) return { error: 'Choose a team from the team options.' };
-      const resolved = resolveCanvasBuild(ctx.builds(), args.objectId);
-      if ('error' in resolved) return resolved;
-      const { build } = resolved;
+      // No build yet: create it with the team's kit (the path `canvas_create_build` runs), then add the team to it.
+      let created: Record<string, unknown> | undefined;
+      let build: BoundCanvasBuild;
+      const boardBuilds = [...ctx.builds(), ...await uncommittedBuilds(ctx)];
+      if (!boardBuilds.length && !(typeof args.objectId === 'string' && args.objectId.trim())) {
+        const title = typeof args.title === 'string' && args.title.trim() ? args.title : DEFAULT_WORKFORCE_TITLE;
+        const outcome = await createBuildFromArgs(ctx, helpers, { title, modality: 'designer', ...kitForTeam(team) }, { byTitle: false });
+        if (!isCreatedBuild(outcome)) return outcome;
+        ({ build, result: created } = outcome);
+      } else {
+        const resolved = resolveCanvasBuild(boardBuilds, args.objectId);
+        if ('error' in resolved) return resolved;
+        build = resolved.build;
+      }
+      const createdPart = created ? { createdBuild: { object: created.object, files: created.files } } : {};
       try {
         const { files } = await helpers.workspaceFiles(build.store);
         const existingFiles: Record<string, string> = Object.fromEntries(files.map((file) => [file.path, file.content]));
@@ -94,7 +130,7 @@ export function canvasAgentTeamAction(ctx: CanvasBuildToolsContext, helpers: Bui
         const { agents, unchanged } = result;
         const projectId = build.store.id;
         if (unchanged) {
-          return { ok: true, applied: false, team, agents, written: [], unchanged: true, projectId, ...await runForTeam(String(projectId), false) };
+          return { ok: true, applied: false, team, agents, written: [], unchanged: true, projectId, ...createdPart, ...await runForTeam(String(projectId), false) };
         }
 
         const toWrite: Array<[string, string]> = [...Object.entries(result.writes), ...(result.manifestText !== undefined ? [[path, result.manifestText] as [string, string]] : [])];
@@ -110,9 +146,9 @@ export function canvasAgentTeamAction(ctx: CanvasBuildToolsContext, helpers: Bui
           written.push(filePath);
           await helpers.committed(build, filePath, content);
         }
-        return { ok: true, applied: true, team, agents, written, unchanged: false, projectId, ...await runForTeam(String(projectId), result.manifestText !== undefined) };
+        return { ok: true, applied: true, team, agents, written, unchanged: false, projectId, ...createdPart, ...await runForTeam(String(projectId), result.manifestText !== undefined) };
       } catch (error) {
-        return { error: toolErrorMessage(error, 'The agent team could not be added.') };
+        return { error: toolErrorMessage(error, 'The agent team could not be added.'), ...createdPart };
       }
     },
   };

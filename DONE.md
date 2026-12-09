@@ -1,3 +1,20 @@
+## ✅ RESOLVED 2026-12-08: Canvas agent-workforce tools and sync conflicts (round 3)
+
+Source: operator report 2026-12-08. Asking the canvas Brain to "create an agent workforce" mis-scoped the turn and lost fields. Edits from another tab or device raised false conflicts, and a conflict was settled silently.
+
+**Workforce tools**
+- `canvas_create_build` is one shared outcome (`canvasCreateBuild`, guarded by `isCreatedBuild`).
+- A turn's scope is pinned to the request it answers (`canvasTurnScope`, `inFlightRequestRef`), not to the cleared composer draft.
+- Field aliases normalise what the model writes (`creationObjectFieldAliases`), and agent status reads from one hook (`useAgentStatusLabel`).
+
+**Sync**
+- **Three-way merge:** a field-level three-way merge (`boardFieldMerge`) settles concurrent edits that do not overlap. A merged item the user has not seen is held (`unshown`, `mergeIds`), so nothing is overwritten after a silent merge.
+- **Store follow:** the store-follow path re-checks idleness after every await (`showIfIdle`).
+- **False conflicts:** a jsonb key reorder no longer reads as a conflict (`canonicalJson`, `withoutReorderOnlyUpdates`).
+- **Attribution:** attribution uses `updatedBy` only, and system writers set it to `null`.
+- **Projection:** split into `canvasProjectionPlan` and `canvasSyncProjection`.
+- **Conflicts card:** a card in the Brain conversation (`BoardConflictsCard`), with an inline "Yours / Theirs" diff and who changed it, replaces the old panel.
+
 ## ✅ RESOLVED 2026-12-08: Per-user plan usage-limit exemption (superadmin Free-plan wall)
 
 Source: operator report 2026-12-08. The superadmin got the 402 "Daily burst limit reached" wall on a Free workspace's canvas.
@@ -118,8 +135,8 @@ The canvas preview rendered AI-written sites unstyled. It had no way to see why.
   - Both Worker graph guards now also forbid `composition/`, so the gateway and sites Workers cannot pull in the API's composition root.
   - A guest room with an unreadable `createdAt` counts as expired again, as it did before the split (regression test added).
 - **Still open:**
-  - HOST-G043 push 2 (needs push 1 live in production);
-  - HOST-G046, the line goal (a user decision).
+  - HOST-G043 push 2b, the column drops (needs push 2a's Worker live in production; see the gap register).
+- **✅ RESOLVED 2026-12-08 — HOST-G046, the zero-cost §0.2 line goal (re-baselined by user decision).** The five touched scopes measured 95,026 production lines against the original ≤ 81,380 goal (+2.4% on the 92,759 baseline). The repository measured about 1,632k lines and 979 god files. The god-file goal (0 in scope) and all 76 signals were met. A further line cut would have meant removing behaviour, so the user chose to re-baseline. The 2026-12-08 measurement is the new baseline and the goal is no growth from it, held by the per-scope ratchet in `scripts/code-size.baseline.json`. [zero-cost-platform §0.2](./docs/specs/zero-cost-platform.md#02-goals)
 
 ## Engineering program entries, December 8 2026
 

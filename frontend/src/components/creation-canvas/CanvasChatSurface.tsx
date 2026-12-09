@@ -74,7 +74,7 @@ export function CanvasChatSurface({
   const t = useTranslations('creationCanvas');
 
   return (
-    <BrainSurfaceViewProvider>
+    <BrainSurfaceViewProvider boardId={body.boardId}>
     <BrainSurface
       {...body}
       className={styles.chatSurface}

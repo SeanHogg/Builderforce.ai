@@ -37,22 +37,15 @@
 import * as os from "node:os";
 import * as path from "node:path";
 import { emitStaticSiteManifest } from "@builderforce/app-detect";
-import type { ComposerCommandExecutor } from "./dispatch";
-import type { ComposerCommandText } from "./labels";
-import { LAUNCH_COMMAND_ID, LAUNCH_EXTERNAL, LAUNCH_STOP, LAUNCH_SUBCOMMANDS, LAUNCH_TRUST } from "./entries";
+import type { ComposerCommandExecutor, ComposerReply, ComposerReplyAction } from "@seanhogg/builderforce-brain-embedded/composerCommands";
+import { type ComposerCommandText, LAUNCH_COMMAND_ID, LAUNCH_EXTERNAL, LAUNCH_STOP, LAUNCH_SUBCOMMANDS, LAUNCH_TRUST, type DetectedManifest, type DetectManifest, type ReadFolderFiles, findFolderManifest, MANIFEST_PATH, legacyManifestAction, staleSchemaAction, APP_MANIFEST_SCHEMA_URL, hasStaleSchema, chooseFolder, type ComposerWorkspacePort, type WorkspaceFolderRef } from "@builderforce/composer-commands";
 import { NO_TRUST_STEP, type LauncherCa, type TrustOutcome } from "./launcherTrust";
 import type { FolderLaunchers, HeldLauncher, RunningLauncher } from "./folderLaunchers";
 import { launchScope } from "./launchScope";
 import { pageFile, quoteCommandArg, resolveLaunchTarget, typedCandidates, type PathTarget } from "./launchTarget";
-import type { DetectedManifest, DetectManifest, ReadFolderFiles } from "./manifestInit";
-import { findFolderManifest, MANIFEST_PATH } from "./manifestLocation";
-import { legacyManifestAction, staleSchemaAction } from "./manifestMove";
-import { APP_MANIFEST_SCHEMA_URL, hasStaleSchema } from "./manifestSchema";
 import { messageOf } from "../shared/messageOf";
 import { withinMsOrThrow } from "@builderforce/prefetch";
-import { chooseFolder, type ComposerWorkspacePort, type WorkspaceFolderRef } from "./workspacePort";
 import type { EditorBrowser } from "./openExternal";
-import type { ComposerReply, ComposerReplyAction } from "./reply";
 
 /** What `createLocalLauncher` is called with (its options, less what tests override). */
 export interface LaunchRequest {

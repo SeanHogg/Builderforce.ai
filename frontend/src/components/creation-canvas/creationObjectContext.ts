@@ -34,6 +34,7 @@ import { EMPTY_SPEC_BOARD, isSpecObjectKind, specDerivedValues, specFieldNames, 
 // resolve to. Depending on somebody else having imported the sets first is the accident
 // `specObjectSets.ts` exists to end.
 import '@/lib/specObjectSets';
+import { resolveAgentStatus } from './agentStatus';
 
 /** The hand-declared half of the snapshot's read list — every non-spec field Brain may see. */
 const DECLARED_CONTEXT_FIELDS = [
@@ -418,7 +419,8 @@ export function creationObjectAiContext(
    * stored values, never over them: a stale total somebody once wrote onto an object must
    * not survive a recomputation, and a computed field is not authorable anyway.
    */
-  const resolved = { ...data, ...specDerivedValues(data.kind, data, board) };
+  // An agent's status is derived from what it holds (`resolveAgentStatus`), so the model never reads a stale stored "Needs setup" for a configured agent.
+  const resolved: Record<string, unknown> = { ...data, ...specDerivedValues(data.kind, data, board), ...(data.kind === 'agent' ? { status: resolveAgentStatus(data) } : {}) };
   return Object.fromEntries(contextFieldsFor(data.kind).flatMap((field) => {
     // The snapshot boundary, enforced once — see NEVER_IN_CONTEXT.
     if (NEVER_IN_CONTEXT.has(field)) return [];

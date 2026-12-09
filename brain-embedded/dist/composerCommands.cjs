@@ -20,11 +20,29 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // src/composerCommands/index.ts
 var composerCommands_exports = {};
 __export(composerCommands_exports, {
+  CommandRuns: () => CommandRuns,
+  ComposerCommandsProvider: () => ComposerCommandsProvider,
   HELP_COMMAND_ID: () => HELP_COMMAND_ID,
+  actionExecutor: () => actionExecutor,
+  classifyComposerLine: () => classifyComposerLine,
+  commandRunStatus: () => commandRunStatus,
+  composerCommandActions: () => composerCommandActions,
   composerCommandName: () => composerCommandName,
   createComposerCommandRegistry: () => createComposerCommandRegistry,
+  createLocalComposerHost: () => createLocalComposerHost,
   describeComposerProblem: () => describeComposerProblem,
-  parseComposerInput: () => parseComposerInput
+  handleComposerInput: () => handleComposerInput,
+  isCommandLine: () => isCommandLine,
+  mayBeComposerCommand: () => mayBeComposerCommand,
+  parseComposerInput: () => parseComposerInput,
+  persistableReply: () => persistableReply,
+  replyRowOf: () => replyRowOf,
+  replyText: () => replyText,
+  replyToComposerLine: () => replyToComposerLine,
+  runCommandLine: () => runCommandLine,
+  startComposerJob: () => startComposerJob,
+  useComposerCommandContributions: () => useComposerCommandContributions,
+  useRegisterComposerCommands: () => useRegisterComposerCommands
 });
 module.exports = __toCommonJS(composerCommands_exports);
 
@@ -201,12 +219,403 @@ function createComposerCommandRegistry(entries, labels) {
     helpForUnknown
   };
 }
+
+// src/composerCommands/dispatch.ts
+var messageOf = (error) => error instanceof Error ? error.message : String(error);
+function actionExecutor(actions) {
+  return async (args) => {
+    const action = String(args.action);
+    const run = actions[action];
+    if (!run) throw new Error(`no executor for the "${action}" action`);
+    return run(args);
+  };
+}
+var errorReply = (lines) => ({ kind: "text", tone: "error", lines });
+function classifyComposerLine(text, registry) {
+  const input = parseComposerInput(text, registry);
+  switch (input.kind) {
+    case "message":
+      return { handled: false };
+    case "escaped":
+      return { handled: false, text: input.text };
+    default:
+      return { handled: true, input };
+  }
+}
+async function replyToComposerLine(input, deps) {
+  const { registry, text: copy, executors } = deps;
+  switch (input.kind) {
+    case "unknown":
+      return { kind: "help", help: registry.helpForUnknown(input.name) };
+    case "unavailable":
+      return errorReply([copy.unavailable(input.id, input.reason)]);
+    case "invalid":
+      return { kind: "help", help: registry.help(input.id), lines: [copy.invalid(input.id), ...input.problems.map((problem) => copy.problem(problem))] };
+    case "command": {
+      if (input.id === HELP_COMMAND_ID) {
+        const about = input.args.command;
+        return { kind: "help", help: registry.help(typeof about === "string" ? about : void 0) };
+      }
+      const run = executors[input.id];
+      if (!run) return { kind: "help", help: registry.helpForUnknown(input.id) };
+      try {
+        return await run(input.args);
+      } catch (error) {
+        const mapped = deps.mapError?.(error, input.id);
+        if (mapped) return mapped;
+        return errorReply([copy.failed(input.id, messageOf(error))]);
+      }
+    }
+  }
+}
+async function handleComposerInput(text, deps) {
+  const line = classifyComposerLine(text, deps.registry);
+  return line.handled ? { handled: true, reply: await replyToComposerLine(line.input, deps) } : line;
+}
+
+// src/composerCommandRows.ts
+var COMPOSER_COMMAND_META_KEY = "composerCommand";
+function composerCommandMetadata(row) {
+  return JSON.stringify({
+    [COMPOSER_COMMAND_META_KEY]: row.kind,
+    ...row.jobId ? { jobId: row.jobId } : {},
+    ...row.reply !== void 0 ? { reply: row.reply } : {}
+  });
+}
+
+// src/composerCommands/replyRow.ts
+function persistableReply(reply) {
+  if (reply.kind !== "text" || !reply.link) return reply;
+  const hash = reply.link.indexOf("#");
+  return hash < 0 ? reply : { ...reply, link: reply.link.slice(0, hash) };
+}
+function replyText(reply) {
+  if (reply.kind === "text") return [...reply.lines, ...reply.link ? [reply.link] : []].join("\n");
+  return [...reply.lines ?? [], ...reply.help.entries.map((entry) => `${entry.syntax} \u2014 ${entry.description}`)].join("\n");
+}
+function replyRowOf(jobId, reply) {
+  const stored = persistableReply(reply);
+  return {
+    role: "assistant",
+    content: replyText(stored),
+    metadata: composerCommandMetadata({ kind: "reply", jobId, reply: stored }),
+    eventKey: `composer:${jobId}:reply`
+  };
+}
+
+// src/composerCommands/jobs.ts
+var messageOf2 = (error) => error instanceof Error ? error.message : String(error);
+var errorReply2 = (message) => ({ kind: "text", tone: "error", lines: [message] });
+var SAFE_JOB_ID = /^[\w-]{1,64}$/;
+async function startComposerJob(request, ports) {
+  const { line } = request;
+  const name = line.trim().split(/\s+/)[0] ?? "";
+  let started;
+  try {
+    started = await ports.host.begin(line);
+  } catch (error) {
+    started = { handled: true, reply: Promise.reject(error) };
+  }
+  if (!started.handled) return started.text === void 0 ? { handled: false } : { handled: false, text: started.text };
+  const jobId = request.jobId !== void 0 && SAFE_JOB_ID.test(request.jobId) ? request.jobId : (ports.newJobId ?? (() => crypto.randomUUID()))();
+  void (async () => {
+    const reply = await started.reply.catch((error) => {
+      ports.report?.(`[composer] ${name}: ${messageOf2(error)}`);
+      return errorReply2(messageOf2(error));
+    });
+    let recorded = false;
+    if (request.chatId !== void 0 && ports.record) {
+      try {
+        await ports.record(request.chatId, replyRowOf(jobId, reply));
+        recorded = true;
+      } catch (error) {
+        ports.report?.(`[composer] ${name}: the reply could not be recorded in chat ${request.chatId}: ${messageOf2(error)}`);
+      }
+    }
+    try {
+      ports.post({ jobId, reply, recorded });
+    } catch (error) {
+      ports.report?.(`[composer] ${name}: the reply could not be pushed to its panel: ${messageOf2(error)}`);
+    }
+  })();
+  return { handled: true, jobId };
+}
+
+// src/composerCommands/localHost.ts
+function createLocalComposerHost(opts) {
+  const listeners = /* @__PURE__ */ new Set();
+  const begin = async (line) => {
+    const registry = opts.registry();
+    const parsed = classifyComposerLine(line, registry);
+    if (!parsed.handled) return parsed;
+    const reply = replyToComposerLine(parsed.input, {
+      registry,
+      text: opts.text,
+      executors: opts.executors(),
+      ...opts.mapError ? { mapError: opts.mapError } : {}
+    });
+    return { handled: true, reply };
+  };
+  const post = (frame) => {
+    for (const listener of [...listeners]) {
+      try {
+        listener(frame);
+      } catch (error) {
+        opts.report?.(`[composer] a reply listener failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+  };
+  return {
+    input: (req) => startComposerJob(
+      {
+        line: req.text,
+        ...req.chatId === void 0 ? {} : { chatId: req.chatId },
+        ...req.jobId === void 0 ? {} : { jobId: req.jobId }
+      },
+      {
+        host: { begin },
+        post,
+        record: opts.record,
+        ...opts.newJobId ? { newJobId: opts.newJobId } : {},
+        ...opts.report ? { report: opts.report } : {}
+      }
+    ),
+    onReply: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    }
+  };
+}
+
+// src/composerCommands/runStore.ts
+var CommandRuns = class {
+  state = { pending: /* @__PURE__ */ new Set(), answered: /* @__PURE__ */ new Set(), live: /* @__PURE__ */ new Map() };
+  listeners = /* @__PURE__ */ new Set();
+  /** A run was started: its line is being recorded and the host asked. */
+  start(runId) {
+    this.set({ ...this.state, pending: new Set(this.state.pending).add(runId) });
+  }
+  /** The run will get no reply from this panel's host (refused, or not a command after all). */
+  abandon(runId) {
+    if (!this.state.pending.has(runId)) return;
+    const pending = new Set(this.state.pending);
+    pending.delete(runId);
+    this.set({ ...this.state, pending });
+  }
+  /** The host pushed the run's reply. */
+  settle(runId, reply) {
+    const pending = new Set(this.state.pending);
+    pending.delete(runId);
+    this.set({
+      pending,
+      answered: new Set(this.state.answered).add(runId),
+      live: new Map(this.state.live).set(runId, reply)
+    });
+  }
+  /** `useSyncExternalStore`'s subscribe. */
+  subscribe = (listener) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+  /** `useSyncExternalStore`'s snapshot: a new object whenever a run changes. */
+  snapshot = () => this.state;
+  set(next) {
+    this.state = next;
+    for (const listener of [...this.listeners]) listener();
+  }
+};
+function commandRunStatus(runId, state, persistedAnswered) {
+  if (persistedAnswered.has(runId) || state.answered.has(runId)) return "done";
+  return state.pending.has(runId) ? "running" : "interrupted";
+}
+
+// src/composerCommands/runLine.ts
+var messageOf3 = (error) => error instanceof Error ? error.message : String(error);
+async function runCommandLine(line, ports, refused = /* @__PURE__ */ new Map()) {
+  const again = refused.get(line);
+  const runId = again?.runId ?? ports.newRunId();
+  ports.runs.start(runId);
+  let chatId;
+  if (again) {
+    chatId = again.chatId;
+  } else {
+    try {
+      chatId = await ports.record([{
+        role: "user",
+        content: line,
+        metadata: composerCommandMetadata({ kind: "input", jobId: runId }),
+        eventKey: `composer:${runId}:input`
+      }]);
+    } catch (error) {
+      ports.runs.abandon(runId);
+      return { kind: "unrecorded", error: messageOf3(error) };
+    }
+  }
+  try {
+    const ack = await ports.ask({ text: line, chatId, jobId: runId });
+    refused.delete(line);
+    if (ack.handled) return { kind: "started" };
+    ports.runs.abandon(runId);
+    return { kind: "notCommand", ...ack.text === void 0 ? {} : { text: ack.text } };
+  } catch (error) {
+    ports.runs.abandon(runId);
+    refused.set(line, { runId, chatId });
+    return { kind: "refused", error: messageOf3(error) };
+  }
+}
+
+// src/composerCommands/actions.ts
+var ESCAPED_LINE = /^\s*\/\//;
+function isCommandLine(text) {
+  return composerCommandName(text) !== void 0;
+}
+function mayBeComposerCommand(text) {
+  return isCommandLine(text) || ESCAPED_LINE.test(text);
+}
+var errorReply3 = (message) => ({ kind: "text", tone: "error", lines: [message] });
+var messageOf4 = (error) => error instanceof Error ? error.message : String(error);
+function composerCommandActions(deps) {
+  const { draft, submit, seed, runCommand, ask, showFailure } = deps;
+  const settle = (result, typed) => {
+    switch (result.kind) {
+      case "started":
+        return;
+      // the host owns it from here: its reply row and frame follow
+      case "unrecorded":
+      case "refused":
+        if (typed !== void 0) draft.set(typed);
+        showFailure(errorReply3(result.error));
+        return;
+      case "notCommand":
+        if (typed !== void 0) draft.set(result.text ?? typed);
+        return;
+    }
+  };
+  const run = (line) => {
+    void runCommand(line).then((result) => settle(result));
+  };
+  const submitLine = () => {
+    const text = draft.get().trim();
+    if (!mayBeComposerCommand(text)) {
+      submit();
+      return;
+    }
+    draft.set("");
+    if (isCommandLine(text)) {
+      void runCommand(text).then((result) => settle(result, text));
+      return;
+    }
+    void ask(text).then(
+      (result) => {
+        draft.set(result.handled ? text : result.text ?? text);
+        if (!result.handled) submit();
+      },
+      (error) => {
+        draft.set(text);
+        showFailure(errorReply3(messageOf4(error)));
+      }
+    );
+  };
+  const choose = (help, id) => {
+    const entry = help.entries.find((candidate) => candidate.id === id);
+    if (!entry) return;
+    if (entry.runnable) run(`/${entry.id}`);
+    else seed(entry.insertText);
+  };
+  const queueOr = (queueAfter) => () => {
+    if (mayBeComposerCommand(draft.get().trim())) submitLine();
+    else queueAfter();
+  };
+  return { submitLine, run, choose, queueOr };
+}
+
+// src/composerCommands/contributions.tsx
+var import_react = require("react");
+var import_jsx_runtime = require("react/jsx-runtime");
+var EMPTY = { executors: {}, environments: [] };
+var ContributionsContext = (0, import_react.createContext)(EMPTY);
+var RegistrarContext = (0, import_react.createContext)(null);
+function ComposerCommandsProvider({ children }) {
+  const entries = (0, import_react.useRef)([]);
+  const [version, setVersion] = (0, import_react.useState)(0);
+  const bump = (0, import_react.useCallback)(() => setVersion((v) => v + 1), []);
+  const register = (0, import_react.useCallback)((contribution) => {
+    const token = /* @__PURE__ */ Symbol("composer-command-registration");
+    entries.current = [...entries.current, { contribution, token }];
+    bump();
+    return () => {
+      entries.current = entries.current.filter((entry) => entry.token !== token);
+      bump();
+    };
+  }, [bump]);
+  const value = (0, import_react.useMemo)(() => {
+    const executors = {};
+    const environments = /* @__PURE__ */ new Map();
+    for (const { contribution } of entries.current) {
+      Object.assign(executors, contribution.executors);
+      for (const choice of contribution.environments ?? []) environments.set(choice.value, choice);
+    }
+    return { executors, environments: [...environments.values()] };
+  }, [version]);
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RegistrarContext.Provider, { value: register, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ContributionsContext.Provider, { value, children }) });
+}
+function useComposerCommandContributions() {
+  return (0, import_react.useContext)(ContributionsContext);
+}
+var signatureOf = (contribution) => JSON.stringify([
+  Object.keys(contribution.executors).sort(),
+  (contribution.environments ?? []).map((choice) => [choice.value, choice.label ?? null])
+]);
+function useRegisterComposerCommands(contribution) {
+  const register = (0, import_react.useContext)(RegistrarContext);
+  const latest = (0, import_react.useRef)(contribution);
+  (0, import_react.useEffect)(() => {
+    latest.current = contribution;
+  }, [contribution]);
+  const signature = contribution ? signatureOf(contribution) : null;
+  (0, import_react.useEffect)(() => {
+    if (!register || signature === null) return;
+    const first = latest.current;
+    if (!first) return;
+    const executors = {};
+    for (const id of Object.keys(first.executors)) {
+      executors[id] = (args) => {
+        const run = latest.current?.executors[id];
+        if (!run) return Promise.reject(new Error(`the "${id}" command is no longer available here`));
+        return run(args);
+      };
+    }
+    return register({ executors, ...first.environments ? { environments: first.environments } : {} });
+  }, [register, signature]);
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  CommandRuns,
+  ComposerCommandsProvider,
   HELP_COMMAND_ID,
+  actionExecutor,
+  classifyComposerLine,
+  commandRunStatus,
+  composerCommandActions,
   composerCommandName,
   createComposerCommandRegistry,
+  createLocalComposerHost,
   describeComposerProblem,
-  parseComposerInput
+  handleComposerInput,
+  isCommandLine,
+  mayBeComposerCommand,
+  parseComposerInput,
+  persistableReply,
+  replyRowOf,
+  replyText,
+  replyToComposerLine,
+  runCommandLine,
+  startComposerJob,
+  useComposerCommandContributions,
+  useRegisterComposerCommands
 });
 //# sourceMappingURL=composerCommands.cjs.map

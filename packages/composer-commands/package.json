@@ -1,0 +1,22 @@
+{
+  "name": "@builderforce/composer-commands",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The composer `/` command CATALOGUE (`/starter-kit`, `/manifest`, `/launch`, `/scan`, `/loc`) and the executors whose core is host-agnostic, written over the ComposerWorkspacePort so the VS Code extension and the web page run the SAME code: starter kits, manifest init/move, code size. Pure TypeScript — no `vscode`, no `node:*`; the editor's file-system and prompt adapters stay in their hosts. The registry, parser, dispatch and in-page host live in brain-embedded's `composerCommands` (types only are imported here). Source-only: every consumer aliases the bare specifier straight at src/index.ts; the in-memory workspace port tests share is the ./testing subpath.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "types": "./src/index.ts",
+  "sideEffects": false,
+  "scripts": {
+    "test": "vitest run --passWithNoTests"
+  },
+  "peerDependencies": {
+    "@seanhogg/builderforce-brain-embedded": "^2026.10.99"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.12"
+  }
+}

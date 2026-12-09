@@ -5,10 +5,8 @@ vi.mock("vscode", () => ({
   l10n: { t: (message: string, ...args: unknown[]) => message.replace(/\{(\d+)\}/g, (_, index: string) => String(args[Number(index)])) },
 }));
 
-import { buildComposerCommands, LOC_COMMAND_ID } from "./entries";
+import { buildComposerCommands, LOC_COMMAND_ID, locExecutor, type ComposerWorkspacePort } from "@builderforce/composer-commands";
 import { composerCommandText } from "./labels";
-import { locExecutor } from "./loc";
-import type { ComposerWorkspacePort } from "./workspacePort";
 
 const summary = {
   files: 3, physicalLines: 0, codeLines: 1_000, testCodeLines: 400, godFiles: 2,

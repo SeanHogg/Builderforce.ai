@@ -70,7 +70,7 @@ import {
   ucb1,
   variance,
   webGpuSupport
-} from "./chunk-NQ5IODBS.mjs";
+} from "./chunk-KTNJCFBP.mjs";
 import {
   PREFLIGHT_PROBE_MS,
   bounded,
@@ -86,7 +86,7 @@ import {
   settledWithin,
   steerMetadata,
   within
-} from "./chunk-PT2NLUOJ.mjs";
+} from "./chunk-GWKISFYU.mjs";
 import {
   BrainRequestError,
   FAILOVER_DISABLED,
@@ -99,7 +99,7 @@ import {
   brainRequestError,
   chatErrorAction,
   markFailoverDisabled
-} from "./chunk-U744YQHL.mjs";
+} from "./chunk-DBJ3HAA6.mjs";
 import {
   PageEngineError,
   abortReason,
@@ -107,7 +107,7 @@ import {
   hasTools,
   memoizedProbe,
   reportPageEngineFailure
-} from "./chunk-P5XMMFIK.mjs";
+} from "./chunk-DQNLWD4K.mjs";
 import {
   ANTHROPIC_RELEASES,
   BACK_TO_BACK_AT,
@@ -117,7 +117,6 @@ import {
   CHAT_STAMPED_CREATE_TOOLS,
   CHAT_TICKET_LIST_TOOL,
   CODE_CHANGE_TOOLS,
-  COMPOSER_COMMAND_META_KEY,
   CacheServedStreak,
   DECLINE_STATUS,
   DEFAULT_CHAT_ACTIVITY_LABELS,
@@ -216,7 +215,6 @@ import {
   codeChangeTicketTitle,
   codeChangesOf,
   combineSpendSavings,
-  composerCommandMetadata,
   computeBrainDiagnostics,
   computeCostMillicents,
   computeRunProgress,
@@ -276,7 +274,6 @@ import {
   isChildReportText,
   isCodeChangeTool,
   isCoderReask,
-  isComposerCommandMessage,
   isConnectedAccountUnused,
   isContinuationDirective,
   isCostLeverOn,
@@ -356,7 +353,6 @@ import {
   outgoingGate,
   parseByoUnresolved,
   parseChatActivity,
-  parseComposerCommandRow,
   parseGitShortStatus,
   parseMessageProvenance,
   parseRoleGateRefusal,
@@ -386,6 +382,7 @@ import {
   renderTaskState,
   repeatedFailureAdvisory,
   repeatedWriteNote,
+  replacementAntiPatternNote,
   requestedReadWindow,
   requeueRunSteering,
   resolveAdvertisedToolName,
@@ -456,7 +453,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-5FGM6PAF.mjs";
+} from "./chunk-EKGLF244.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -485,14 +482,38 @@ import {
   stripAskUser,
   stripReasoningTagsFromText,
   thoughtTextOf
-} from "./chunk-Q5FQLY4T.mjs";
+} from "./chunk-4VGDXZAU.mjs";
 import {
+  CommandRuns,
+  ComposerCommandsProvider,
   HELP_COMMAND_ID,
+  actionExecutor,
+  classifyComposerLine,
+  commandRunStatus,
+  composerCommandActions,
   composerCommandName,
   createComposerCommandRegistry,
+  createLocalComposerHost,
   describeComposerProblem,
-  parseComposerInput
-} from "./chunk-QNSHRHXW.mjs";
+  handleComposerInput,
+  isCommandLine,
+  mayBeComposerCommand,
+  parseComposerInput,
+  persistableReply,
+  replyRowOf,
+  replyText,
+  replyToComposerLine,
+  runCommandLine,
+  startComposerJob,
+  useComposerCommandContributions,
+  useRegisterComposerCommands
+} from "./chunk-3ZLHIXNO.mjs";
+import {
+  COMPOSER_COMMAND_META_KEY,
+  composerCommandMetadata,
+  isComposerCommandMessage,
+  parseComposerCommandRow
+} from "./chunk-SUWRSUN7.mjs";
 
 // src/config.tsx
 import { createContext, useContext, useEffect, useMemo } from "react";
@@ -10594,9 +10615,12 @@ async function stopBeforeStart(runKey, chatId, persistence, still = () => true, 
     }
     return row;
   } catch (error) {
-    console.warn(`BuilderForce run store: the stopped-before-start row was not saved (${errorMessage(error)})`);
+    reportStoppedRowFailure(error);
     return void 0;
   }
+}
+function reportStoppedRowFailure(error) {
+  console.warn(`BuilderForce run store: the stopped-before-start row was not saved (${errorMessage(error)})`);
 }
 function dropWaitingWords(chatId) {
   if (typeof chatId !== "number") return;
@@ -15675,7 +15699,10 @@ function bracketBalanceNote(call2) {
 ${lines.join("\n")}`;
 }
 async function postEditNotes(call2, verifier) {
-  const notes2 = [bracketBalanceNote(call2), await postEditDiagnostics(call2, verifier)].filter((n2) => !!n2);
+  const notes2 = [
+    bracketBalanceNote(call2),
+    ...await Promise.all([postEditDiagnostics(call2, verifier), replacementAntiPatternNote(call2)])
+  ].filter((note) => !!note);
   return notes2.length ? notes2.join("\n\n") : null;
 }
 
@@ -18445,6 +18472,7 @@ function useAutoReplyTrailingTurn({ chatId, enabled = true, loadingMessages, loc
     if (isLive(chatId)) return;
     const last = messages[messages.length - 1];
     if (last.role !== "user") return;
+    if (isComposerCommandMessage(last)) return;
     if (isDirectedToParticipant(last)) return;
     if (isMidTurnMetadata(last.metadata)) return;
     if (!startsRun(last.content)) return;
@@ -19191,7 +19219,7 @@ function readStoredExecutionSteps(storage) {
     const raw = storage?.getItem(EXECUTION_STEPS_STORAGE_KEY);
     return raw === "true" ? true : raw === "false" ? false : void 0;
   } catch (error) {
-    console.warn(`BuilderForce execution-steps preference: the stored choice could not be read (${errorMessage(error)})`);
+    reportPreferenceFailure("the stored choice could not be read", error);
     return void 0;
   }
 }
@@ -19199,8 +19227,11 @@ function writeStoredExecutionSteps(storage, show) {
   try {
     storage?.setItem(EXECUTION_STEPS_STORAGE_KEY, String(show));
   } catch (error) {
-    console.warn(`BuilderForce execution-steps preference: the choice could not be saved (${errorMessage(error)})`);
+    reportPreferenceFailure("the choice could not be saved", error);
   }
+}
+function reportPreferenceFailure(what, error) {
+  console.warn(`BuilderForce execution-steps preference: ${what} (${errorMessage(error)})`);
 }
 
 // src/chatMessageSubscription.ts
@@ -20950,6 +20981,8 @@ export {
   CONNECT_RETRY_DELAYS_MS,
   CONSOLIDATION_MARKER_PREFIX,
   CONSOLIDATION_META,
+  CommandRuns,
+  ComposerCommandsProvider,
   DEFAULT_AGENT_MODEL_SENTINEL,
   DEFAULT_CHAT_ACTIVITY_LABELS,
   DEFAULT_CHAT_TITLE,
@@ -21059,6 +21092,7 @@ export {
   WORKSPACE_MAP_INTRO,
   XmlToolCallFilter,
   accountUsedInTrace,
+  actionExecutor,
   activeHashtagToken,
   activeMentionToken,
   activeModelKey,
@@ -21117,17 +21151,20 @@ export {
   childTaskBrief,
   chunkedSummary,
   claimsMissingToolData,
+  classifyComposerLine,
   classifyModelFunding,
   clearPendingWords,
   clearRunError,
   codeChangeFile,
   codeChangesOf,
   coerceAskUserPayload,
+  commandRunStatus,
   compatibilityEquals,
   completeLocal,
   completeLocalFirst,
   completionOnDeviceTasks,
   composeEvermindHooks,
+  composerCommandActions,
   composerCommandMetadata,
   composerCommandName,
   computeBrainDiagnostics,
@@ -21156,6 +21193,7 @@ export {
   createLinkedToChat,
   createLocalBrainPersistence,
   createLocalChatIdentity,
+  createLocalComposerHost,
   createLocalFirstStream,
   createLocalStream,
   createLocalSuccessFederation,
@@ -21233,6 +21271,7 @@ export {
   getRunDriver,
   getRunSnapshot,
   getRunTrace,
+  handleComposerInput,
   handleRouterCall,
   hasEditIntent,
   hasPromptApi,
@@ -21248,6 +21287,7 @@ export {
   isChatMode,
   isCodeChangeTool,
   isCoderReask,
+  isCommandLine,
   isComposerCommandMessage,
   isConnectFailure,
   isConnectedAccountUnused,
@@ -21309,6 +21349,7 @@ export {
   localStorageConfirmationPersistence,
   localToolsIn,
   localTransport,
+  mayBeComposerCommand,
   mcpActionsFrom,
   mentionRecipient,
   midRunNotice,
@@ -21360,6 +21401,7 @@ export {
   parseSubagentOrigin,
   payloadPriority,
   perMillionUsd,
+  persistableReply,
   personaAgentOf,
   personaModalityOf,
   personaModel,
@@ -21404,6 +21446,9 @@ export {
   recordPublishRefusal,
   recordSilentFailover,
   repeatedFailureAdvisory,
+  replyRowOf,
+  replyText,
+  replyToComposerLine,
   requeueRunSteering2 as requeueRunSteering,
   resetApiVersionCache,
   resetBrainRunStore,
@@ -21425,6 +21470,7 @@ export {
   routingQueryForTurn,
   runAbortSignal,
   startRun as runBrainLoop,
+  runCommandLine,
   runOutcomesSince,
   runProgressVerdict,
   savePendingPrompt,
@@ -21451,6 +21497,7 @@ export {
   stallRecoveriesInTrace,
   stallUnrecoveredInTrace,
   stampRunChat,
+  startComposerJob,
   startEngineRun,
   startRun,
   startsRun,
@@ -21505,6 +21552,7 @@ export {
   useBrainConversation,
   useChatCreation,
   useChatTurns,
+  useComposerCommandContributions,
   useComposerDraft,
   useComposerDraftStore,
   useDraftIsEmpty,
@@ -21515,6 +21563,7 @@ export {
   useOptionalBrainContext,
   useQueuedTurns,
   useRegisterBrainActions,
+  useRegisterComposerCommands,
   useRunRefreshTick,
   useRunSnapshot,
   useToolConfirmationGate,

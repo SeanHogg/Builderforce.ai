@@ -48,11 +48,12 @@ export interface FoldResult {
 
 /** Fold `rows` to the budget `options` name, summarising the dropped middle through `summarize`. */
 export async function foldRows(
-  rows: readonly RunMessage[],
+  rows: readonly (RunMessage | PackMessage)[],
   options: CompactOptions,
   summarize?: CompactionSummarizer,
 ): Promise<FoldResult> {
-  const packed = rows.map(toPackRow);
+  // A caller may hand rows already in the pack's own shape (`content: unknown`): `toPackRow` reads only the fields both shapes share.
+  const packed = rows.map((row) => toPackRow(row as RunMessage));
   const result = await compactMessages(packed as unknown as Array<Record<string, unknown>>, options, summarize);
   const fold = result.droppedMessages > 0 ? foldOf(packed, result.messages as unknown as PackMessage[]) : undefined;
   return { result, messages: result.messages.map(toRunRow), ...(fold ? { fold } : {}) };

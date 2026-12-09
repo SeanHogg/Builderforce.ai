@@ -10,7 +10,7 @@ import { buildWorkspaceInit, type WorkspaceEntrySurface } from "./workspaceInit"
 import { createLateRepushLimit } from "./initBudget";
 import { LocalFetchProxy } from "../tools/localFetchProxy";
 import { hostAttachmentIngress } from "../host/hostIngress";
-import type { ComposerCommandsInit } from "../composerCommands/reply";
+import type { ComposerCommandsInit } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 import { COMPOSER_COMMANDS_FRAME, type ComposerCommandsFrame } from "../panels/bridgeProtocol";
 import { messageOf } from "../shared/messageOf";
 import { openAgentSettings } from "../agents/openAgentSettings";

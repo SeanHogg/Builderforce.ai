@@ -1,4 +1,6 @@
 import * as vscode from "vscode";
+import { composerCommandName, persistableReply, replyText } from "@seanhogg/builderforce-brain-embedded/composerCommands";
+import { SCAN_COMMAND_ID, SCAN_FIX_COMMAND_ID } from "@builderforce/composer-commands";
 import type { BrainRunHost } from "../brain/brainRunHost";
 import { sessionUpdateWriter } from "../acp/acpTurnMapping";
 import { chatPromptBlocks } from "../acp/chatPromptBlocks";
@@ -32,6 +34,17 @@ export function createBuilderForceHandler(ctx: vscode.ExtensionContext, runHost:
   return async (request, context, stream, token) => {
     const cancel = signalOfToken(token);
     try {
+      const name = composerCommandName(request.prompt);
+      if (name === SCAN_COMMAND_ID || name === SCAN_FIX_COMMAND_ID) {
+        if (cancel.signal.aborted) return {};
+        const { composerCommandHost } = await import("../composerCommands/host");
+        const result = await composerCommandHost(ctx).handle(request.prompt);
+        if (result.handled) {
+          const text = replyText(persistableReply(result.reply));
+          stream.markdown(new vscode.MarkdownString().appendText(text));
+          return {};
+        }
+      }
       return await strategies[agentRuntimeTransport()]()(request, context.history, stream, cancel.signal);
     } finally {
       cancel.dispose();

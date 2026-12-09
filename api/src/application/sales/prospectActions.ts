@@ -94,7 +94,8 @@ async function patchCard(
     : {};
   const nextRevision = sql`${creationSessions.canvasRevision} + 1`;
   await db.update(creationSessionObjects)
-    .set({ content: { ...content, ...patch }, updatedAt: new Date() })
+    // A system action's patch: not attributed to whoever last edited the card.
+    .set({ content: { ...content, ...patch }, updatedAt: new Date(), updatedBy: null })
     .where(eq(creationSessionObjects.id, target.id));
   await db.update(creationSessions)
     .set({ canvasRevision: nextRevision, lastActivityAt: new Date(), updatedAt: new Date() })

@@ -19,7 +19,7 @@ import { hostCostLeverOn } from "../host/hostCostLevers";
 import { outlineFirstReadsOn } from "./outlineFirstReads";
 import { resolveLocalSemantic } from "./localSemantic";
 import { editorResearchCapability } from "../localResearch/researchCapability";
-import { isFolderManifest } from "../composerCommands/manifestLocation";
+import { isFolderManifest } from "../composerCommands/folderManifestPath";
 import { manifestRefusal } from "../composerCommands/manifestGate";
 import { publishGateFor } from "../git/publishGate";
 import { knowledgeToolCaps } from "../knowledge/dossier/agentCaps";

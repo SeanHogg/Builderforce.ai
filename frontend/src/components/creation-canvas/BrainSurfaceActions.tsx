@@ -53,17 +53,34 @@ export interface BrainSurfaceActionsProps {
  */
 export function BrainSurfaceActions({ onClose, onHistory, ...menu }: BrainSurfaceActionsProps) {
   const t = useTranslations('creationCanvas');
-  const { view, setView } = useBrainSurfaceView();
+  const { view, setView, hiddenConflictCount } = useBrainSurfaceView();
+  // The Chat view is where the conflicts card is: while Context shows, the way back carries the count of what waits there.
+  const toggleLabel = hiddenConflictCount > 0 ? t('contextBackToConflicts', { count: hiddenConflictCount }) : t('context');
 
   return (
     <div className={styles.brainDockActions}>
       <button
         type="button"
         aria-pressed={view === 'context'}
-        aria-label={t('context')}
-        title={t('context')}
+        aria-label={toggleLabel}
+        title={toggleLabel}
+        data-testid="brain-view-toggle"
+        style={hiddenConflictCount > 0 ? { position: 'relative' } : undefined}
         onClick={() => setView(view === 'context' ? 'chat' : 'context')}
-      ><Icon name="info" size={15} /></button>
+      >
+        <Icon name="info" size={15} />
+        {hiddenConflictCount > 0 && (
+          <span
+            data-testid="brain-chat-conflict-badge"
+            aria-hidden
+            className="ui-text-small"
+            style={{
+              position: 'absolute', top: -4, insetInlineEnd: -4, minWidth: 16, height: 16, padding: '0 var(--space-1)', borderRadius: 'var(--radius-md)',
+              background: 'var(--warning)', color: 'var(--text-on-accent)', lineHeight: '16px', textAlign: 'center',
+            }}
+          >{hiddenConflictCount}</span>
+        )}
+      </button>
       {/* The canvas's diagnostics report — in every placement of this header, on every
           surface, including the ones that hide the board. */}
       <CopyCanvasDiagnosticsButton />

@@ -6,11 +6,9 @@
 import { lstat, stat } from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import type { ShowManifest } from "./manifestInit";
-import { MANIFEST_FILE } from "./manifestLocation";
+import { type ShowManifest, MANIFEST_FILE, TargetExistsError, WriteRefusedError, type ComposerWorkspacePort, type WorkspaceFolderRef } from "@builderforce/composer-commands";
 import { realPathOrSelf } from "./realPath";
-import { isMissingPath, refusedWrites, WriteRefusedError } from "./writeContainment";
-import { TargetExistsError, type ComposerWorkspacePort, type WorkspaceFolderRef } from "./workspacePort";
+import { isMissingPath, refusedWrites } from "./writeContainmentFs";
 
 const refOf = (folder: vscode.WorkspaceFolder): WorkspaceFolderRef => ({ name: folder.name, path: folder.uri.fsPath });
 

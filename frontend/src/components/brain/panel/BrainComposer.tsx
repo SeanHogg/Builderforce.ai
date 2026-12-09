@@ -48,9 +48,9 @@ export function BrainComposer() {
     chats,
     conv,
     draftStore,
-    handleSend,
     handleQueueAfter,
     sendSteers,
+    composerCommands,
     recipient,
     chooseRecipient,
     participants,
@@ -78,6 +78,9 @@ export function BrainComposer() {
     ctxProjectId,
   } = useBrainPanel();
   const tBrain = useTranslations('brain');
+  // One function per change, not per render: the composer is memoized on it.
+  const queueOr = composerCommands.queueOr;
+  const onQueue = useMemo(() => queueOr(handleQueueAfter), [queueOr, handleQueueAfter]);
   // The box's text is read HERE only: the panel above does not re-render per key.
   const input = useDraftText(draftStore);
   // The elements picked in a preview ride the turn's context (`useWorkspaceBrainContext`);
@@ -102,9 +105,12 @@ export function BrainComposer() {
     <ChatInput
       value={input}
       onChange={draftStore.set}
-      onSubmit={handleSend}
-      // A message typed mid-run steers the run; this is the explicit way to hold it for after.
-      onQueue={handleQueueAfter}
+      // A line that is a `/` command is recorded and run in-page; anything else is the turn door's Send.
+      onSubmit={composerCommands.submit}
+      // A message typed mid-run steers the run; this is the explicit way to hold it for after (a command never waits behind a run).
+      onQueue={onQueue}
+      // The `/` typeahead and the menu's Actions tab: the same commands the editor offers.
+      commands={composerCommands.commands}
       // Send's verb is read from the predicate the door decides with, so it never promises a steer
       // the turn will not get (a participant, a turn behind held ones, a file the run cannot read,
       // a run being stopped).

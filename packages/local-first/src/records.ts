@@ -159,6 +159,12 @@ export interface LocalRecord<T = unknown> {
   provenance?: {
     actorId?: string;
     deviceId: string;
+    /**
+     * The TAB (one open store handle of a device) that wrote this version. Several tabs share one
+     * `deviceId`; this is what tells "another tab edited it" from "this tab, or a server read-in,
+     * moved the version". Absent on records written before it existed and on server read-ins.
+     */
+    tabId?: string;
     source: 'local' | 'imported';
     /**
      * Trust label. `client-reported` is what a client claimed; `server-observed`

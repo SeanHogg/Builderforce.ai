@@ -383,7 +383,8 @@ async function resolveBoard(
     if (existing.cohortObjectId) {
       await db
         .update(creationSessionObjects)
-        .set({ content: cohortContent(context), updatedAt: new Date() })
+        // The LMS launch re-stamped it: not the last person who edited the card (the sync projection attributes by `updatedBy`).
+        .set({ content: cohortContent(context), updatedAt: new Date(), updatedBy: null })
         .where(and(
           eq(creationSessionObjects.id, existing.cohortObjectId),
           eq(creationSessionObjects.sessionId, existing.sessionId),
@@ -479,7 +480,7 @@ async function resolveAssignment(
       };
       await db
         .update(creationSessionObjects)
-        .set({ content: merged, updatedAt: new Date() })
+        .set({ content: merged, updatedAt: new Date(), updatedBy: null })
         .where(and(eq(creationSessionObjects.id, existing.assignmentObjectId), eq(creationSessionObjects.sessionId, sessionId)));
     }
     return;

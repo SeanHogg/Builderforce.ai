@@ -54,6 +54,8 @@ export interface GitPort {
     diffHash: string;
     baseBranch: boolean;
     diff?: string;
+    /** Set when `git diff` itself failed: a blank `diff` with files is then an error, not a net-empty change. */
+    diffFailed?: string;
     /** Why the outgoing change could not be computed (no upstream, empty set): reported "unavailable", never a pass, never reviewed. */
     unavailable?: string;
     /**

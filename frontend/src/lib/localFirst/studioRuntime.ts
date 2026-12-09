@@ -22,6 +22,7 @@
 
 import { createBlobStore, type BlobStore } from '@/domains/canvas/infrastructure/localFirst/blobStore';
 import type { BoardWriteContext } from '@/domains/canvas/infrastructure/localFirst/boardCommit';
+import { pageTabId } from '@/domains/canvas/infrastructure/localFirst/boardWriter';
 import { importLegacyBoards } from '@/domains/canvas/infrastructure/localFirst/legacyBoardImport';
 import { createMediaUploadQueue, type MediaUploadQueue } from '@/domains/canvas/infrastructure/localFirst/mediaUploadQueue';
 import { reportLocalFirstFailure } from './reportLocalFirstFailure';
@@ -68,7 +69,8 @@ async function boot(): Promise<StudioRuntime | undefined> {
     return undefined;
   }
   const blobs = createBlobStore({ indexedDB: globalThis.indexedDB });
-  const ctx: BoardWriteContext = { store, deviceId: handle.deviceId };
+  // The page's writer id, not the store handle's: a runtime re-created in this tab is the same tab.
+  const ctx: BoardWriteContext = { store, deviceId: handle.deviceId, tabId: pageTabId() };
   try {
     // Reports each failed board itself and leaves its legacy key in place; only a total failure lands here.
     await importLegacyBoards({ store, blobs, deviceId: handle.deviceId, destination: studioDestination() });

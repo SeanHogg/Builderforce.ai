@@ -33,6 +33,7 @@ export function MessageActions({
   text,
   labels,
   onReplay,
+  onRunCommand,
   onRate,
   rating,
 }: {
@@ -41,13 +42,22 @@ export function MessageActions({
   text: string;
   labels: BrainTimelineLabels;
   onReplay?: (msg: BrainMessage, role: 'user' | 'assistant') => void;
+  /**
+   * Run a composer command line again. A typed command's row is replayed THROUGH this (so the re-run is recorded as a
+   * command), never as a model turn through `onReplay`; absent, a host that only has `onReplay` keeps its own behaviour.
+   */
+  onRunCommand?: (line: string) => void;
   onRate?: (msg: BrainMessage, rating: MessageRating) => void;
   rating?: MessageRating;
 }) {
   if (!text.trim()) return null;
+  const commandRow = parseComposerCommandRow(message);
   // A composer command's reply is the HOST talking, not a model: nothing to rate, copy as a model answer or regenerate
   // (the ONE place these actions are decided — every surface mounts this).
-  if (parseComposerCommandRow(message)?.kind === 'reply') return null;
+  if (commandRow?.kind === 'reply') return null;
+  const replay = commandRow?.kind === 'input' && onRunCommand
+    ? () => onRunCommand(message.content)
+    : onReplay ? () => onReplay(message, role) : undefined;
   // Pressing the thumb you already gave clears it — "no opinion" is the absence of
   // a rating, so it deletes the row rather than storing a third state.
   const rate = (next: 1 | -1) => (event: React.MouseEvent) => {
@@ -57,13 +67,13 @@ export function MessageActions({
   return (
     <>
       <CopyButton text={text} labels={labels} icon />
-      {onReplay && (
+      {replay && (
         <button
           type="button"
           className="bf-tl__act"
           title={labels.replay}
           aria-label={labels.replay}
-          onClick={(e) => { e.stopPropagation(); onReplay(message, role); }}
+          onClick={(e) => { e.stopPropagation(); replay(); }}
         >
           <span aria-hidden>↻</span>
         </button>

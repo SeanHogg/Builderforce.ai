@@ -9,15 +9,13 @@
  *   team already there is `unchanged`) and refuses rather than overwrites (a different agent, capability,
  *   resource or file is an `issue`; nothing is written). This file keeps only the I/O.
  *
- * The folder, containment and write path are `/starter-kit`'s own (`composerCommands/kitFiles.ts`,
+ * The folder, containment and write path are `/starter-kit`'s own (`@builderforce/composer-commands` `kitFiles`,
  * `workspacePort.ts`), not a second copy. The tool mutates, so it asks for approval like any other
  * mutating tool (`toolMutating`).
  */
 import { agentTeamFiles, applyAgentTeam, listAgentTeamParts, type KitIssue } from "@builderforce/ide-templates/kits";
 import { messageOf } from "../shared/messageOf";
-import { checkKitWrites, readKitFile, writeKitFiles } from "../composerCommands/kitFiles";
-import { findFolderManifest, MANIFEST_PATH } from "../composerCommands/manifestLocation";
-import type { ComposerWorkspacePort } from "../composerCommands/workspacePort";
+import { checkKitWrites, readKitFile, writeKitFiles, findFolderManifest, MANIFEST_PATH, type ComposerWorkspacePort } from "@builderforce/composer-commands";
 import type { ToolDef } from "./fileTools";
 import { toolMutating } from "./toolMutating";
 import { editorWorkspacePort, pickToolFolder } from "./toolFolder";

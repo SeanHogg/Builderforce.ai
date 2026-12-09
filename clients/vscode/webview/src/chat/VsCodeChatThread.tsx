@@ -26,6 +26,8 @@ export interface VsCodeChatThreadProps {
   modelIdentity: TimelineProps['modelIdentity'];
   onAnswerQuestion: TimelineProps['onAnswerQuestion'];
   onReplayMessage: TimelineProps['onReplayMessage'];
+  /** A typed command's "send again" re-runs it as a command (`useComposerCommands().run`), never as a model turn. */
+  onRunCommand: TimelineProps['onRunCommand'];
   revealMessage: TimelineProps['revealMessage'];
   prefetch: TimelineProps['prefetch'];
   /**
@@ -34,11 +36,11 @@ export interface VsCodeChatThreadProps {
    * The user reviews and sends; never auto-sends (PRD 41 "Fix with agent").
    */
   onResolveDelta: (text: string) => void;
-  /** Draws a composer command's rows (the typed line, the host's reply); `undefined` for any other message (`ComposerCommandRows.tsx`). */
+  /** Draws a composer command's rows (the typed line, the host's reply); `undefined` for any other message (brain-ui `ComposerCommandRows`). */
   renderMessage: TimelineProps['renderMessage'];
 }
 
-export function VsCodeChatThread({ init, conv, chatId, showExecutionSteps, labels, modelIdentity, onAnswerQuestion, onReplayMessage, revealMessage, prefetch, onResolveDelta, renderMessage }: VsCodeChatThreadProps) {
+export function VsCodeChatThread({ init, conv, chatId, showExecutionSteps, labels, modelIdentity, onAnswerQuestion, onReplayMessage, onRunCommand, revealMessage, prefetch, onResolveDelta, renderMessage }: VsCodeChatThreadProps) {
   // The signed-in user (the token's subject) is the viewer: a teammate's message is offered for translation, the viewer's own never.
   const viewerId = useViewerId();
   const isOwnMessage = useMemo(() => ownMessageOf(viewerId), [viewerId]);
@@ -60,6 +62,7 @@ export function VsCodeChatThread({ init, conv, chatId, showExecutionSteps, label
         modelIdentity={modelIdentity}
         onAnswerQuestion={onAnswerQuestion}
         onReplayMessage={onReplayMessage}
+        onRunCommand={onRunCommand}
         onRateMessage={conv.rateMessage}
         ratings={conv.ratings}
         revealMessage={revealMessage}

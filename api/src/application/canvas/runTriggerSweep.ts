@@ -229,7 +229,8 @@ export async function runTriggerSweep(env: Env, db: Db, opts: { batchSize?: numb
   await db.execute(sql`
     UPDATE creation_session_objects AS o
        SET content = COALESCE(o.content, '{}'::jsonb) || v.patch,
-           updated_at = NOW()
+           updated_at = NOW(),
+           updated_by = NULL
       FROM (VALUES ${sql.join(
         writes.map((write) => sql`(${write.id}::uuid, ${JSON.stringify({ state: write.state, lastEvaluatedAt: evaluatedAt })}::jsonb)`),
         sql`, `,

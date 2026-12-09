@@ -27,8 +27,8 @@ vi.mock("../composerCommands/vscodeWorkspacePort", () => ({
     writeText: async (f: string, text: string) => void files.set(f, text),
   }),
 }));
-vi.mock("../composerCommands/workspacePort", async (importActual) => ({
-  ...(await importActual<typeof import("../composerCommands/workspacePort")>()),
+vi.mock("@builderforce/composer-commands", async (importActual) => ({
+  ...(await importActual<typeof import("@builderforce/composer-commands")>()),
   chooseFolder: async () => folder,
 }));
 vi.mock("./createProjectInteractive", () => ({ createProjectInteractive: (...a: unknown[]) => createProjectInteractive(...a) }));

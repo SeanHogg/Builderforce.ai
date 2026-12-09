@@ -1,6 +1,6 @@
 import type { ChatModeVocabulary } from '@/lib/brain/useChatModeCopy';
 import type { ReactNode } from 'react';
-import type { ChatModelOptions, ChatModelSelection, ComposerAttachment, ComposerSuggestion, InferenceModeGate, ModelIdentityContext, PromptOptionsFailover, QueuedTurns } from '@seanhogg/builderforce-brain-ui';
+import type { ChatModelOptions, ChatModelSelection, ComposerAttachment, ComposerOptions, ComposerSuggestion, InferenceModeGate, ModelIdentityContext, PromptOptionsFailover, QueuedTurns } from '@seanhogg/builderforce-brain-ui';
 import type { ContextUsage, DirectedRecipient, TicketTag } from '@seanhogg/builderforce-brain-embedded';
 import type { BrainEffort, ChatMode } from '@/lib/brain';
 import type { TemplateEntry } from '@/lib/templates/contract';
@@ -161,6 +161,11 @@ export interface ChatInputProps {
   /** When set, the `/` options menu toggles auto-approval of tool actions. */
   autoMode?: boolean;
   onAutoModeChange?: (on: boolean) => void;
+  /**
+   * The composer `/` commands (`/starter-kit`, `/help` …): the `/` typeahead and the menu's Actions tab.
+   * Absent ⇒ none: only the Brain panel gives them (a line starting with `/` is then an ordinary message).
+   */
+  commands?: ComposerOptions['commands'];
   /** Show brain storm (ideation) icon — link to /brainstorm or callback. */
   showBrainIcon?: boolean;
   /** Show voice (dictate) button. Uses browser Speech Recognition when available. */

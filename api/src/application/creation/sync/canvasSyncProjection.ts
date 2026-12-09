@@ -27,7 +27,7 @@
  */
 
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
-import { canvasTimelineRecordId, destinationKey, isLocalId, type EntityDestination } from '@builderforce/local-first';
+import { destinationKey, isLocalId, type EntityDestination } from '@builderforce/local-first';
 import type { Db } from '../../../infrastructure/database/connection';
 import { inTransaction } from '../../../infrastructure/database/connection';
 import {
@@ -39,19 +39,24 @@ import {
 } from '../../../infrastructure/database/schema';
 import { syncChanges, syncRecords } from '../../../infrastructure/database/schema/sync';
 import { scopedToTenant } from '../../../infrastructure/database/tenantScope';
-import { CLIENT_REPORTED_EVIDENCE } from '../../../domain/sync/occurredAtGate';
 import { hashSyncPayload } from '../../../domain/sync/syncProtocol';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
+import {
+  desiredBoardRecords,
+  planCanvasProjection,
+  provenanceOf,
+  SERVER_CANVAS_DEVICE_ID,
+  withoutReorderOnlyUpdates,
+  type CanvasProjectionChange,
+  type ProjectedCanvasRecord,
+  type ProjectedCanvasType,
+  type SessionRow,
+} from './canvasProjectionPlan';
 
-/** The device id a server-originated Canvas record is attributed to (no client pushed it). */
-export const SERVER_CANVAS_DEVICE_ID = 'server-canvas';
 /** The Canvas record contract's schema version (the one the importers and the device write). */
 export const CANVAS_PROJECTION_SCHEMA_VERSION = 1;
 
-export type ProjectedCanvasType = 'canvas-board' | 'canvas-object' | 'canvas-edge' | 'canvas-timeline';
 const BOARD_CHILD_TYPES: readonly ProjectedCanvasType[] = ['canvas-object', 'canvas-edge', 'canvas-timeline'];
-/** The append-only type: projected once, never rewritten, never tombstoned. */
-const APPEND_ONLY_TYPE: ProjectedCanvasType = 'canvas-timeline';
 
 export interface CanvasProjectionScope {
   tenantId: number;
@@ -62,40 +67,6 @@ export interface CanvasProjectionScope {
 export function canvasProjectionScope(tenantId: number): CanvasProjectionScope {
   return { tenantId, destination: { kind: 'bound', tenantId: String(tenantId) } };
 }
-
-/** One record the board's rows say should exist. A `deleted` one is a tombstone. */
-export interface DesiredCanvasRecord {
-  entityType: ProjectedCanvasType;
-  clientEntityId: string;
-  payload: Record<string, unknown>;
-  occurredAt: Date;
-  deleted: boolean;
-}
-
-/** What `sync_records` already holds for one of those records. */
-export interface ProjectedCanvasRecord {
-  entityType: string;
-  clientEntityId: string;
-  version: number;
-  destinationKey: string;
-  payloadHash: string;
-  payload: unknown;
-  deletedAt: Date | null;
-}
-
-export interface CanvasProjectionChange extends DesiredCanvasRecord {
-  operation: 'create' | 'update' | 'delete';
-  version: number;
-}
-
-type SessionRow = Pick<typeof creationSessions.$inferSelect, 'id' | 'title' | 'mode' | 'status' | 'updatedAt'> & {
-  canvasRevision?: number | null;
-  folder?: string | null;
-  branchParentId?: string | null;
-};
-type ObjectRow = typeof creationSessionObjects.$inferSelect;
-type EdgeRow = typeof creationSessionConnections.$inferSelect;
-type TimelineRow = Pick<typeof creationSessionTimeline.$inferSelect, 'id' | 'sessionId' | 'clientMessageId' | 'messageRole' | 'body' | 'metadata' | 'createdAt'>;
 
 /** The board columns a projection reads (the backfill and the reconciler select the same ones). */
 export const PROJECTED_SESSION_COLUMNS = {
@@ -109,139 +80,6 @@ export const PROJECTED_SESSION_COLUMNS = {
     WHERE ${creationSessionFolders.id} = ${creationSessions.folderId} AND ${creationSessionFolders.tenantId} = ${creationSessions.tenantId})`,
   branchParentId: creationSessions.branchParentSessionId,
 };
-
-// The mappers produce exactly the canonical payloads the push importers store (importSyncedCanvas*),
-// so a record a device pushed and one projected from the same row hash identically.
-
-/** The board record. `canvasRevision` is server-owned: the push importer reads only `title` and `mode`. */
-export function boardPayload(row: Pick<SessionRow, 'title' | 'mode' | 'canvasRevision' | 'folder' | 'branchParentId'>): Record<string, unknown> {
-  return {
-    title: row.title, mode: row.mode, canvasRevision: Number(row.canvasRevision ?? 1),
-    ...(row.folder !== undefined ? { folder: row.folder } : {}),
-    ...(row.branchParentId !== undefined ? { branchParentId: row.branchParentId } : {}),
-  };
-}
-
-export function objectPayload(row: ObjectRow): Record<string, unknown> {
-  return {
-    boardId: row.sessionId,
-    kind: row.kind,
-    resourceType: row.resourceType ?? null,
-    resourceId: row.resourceId ?? null,
-    resourceRevision: row.resourceRevision ?? null,
-    canvasData: row.canvasData,
-    content: row.content ?? null,
-  };
-}
-
-export function edgePayload(row: EdgeRow): Record<string, unknown> {
-  return {
-    boardId: row.sessionId,
-    source: row.sourceObjectId,
-    target: row.targetObjectId,
-    kind: row.kind,
-    label: row.label ?? null,
-    metadata: row.metadata ?? null,
-  };
-}
-
-const timelineMessageIdOf = (row: Pick<TimelineRow, 'id' | 'clientMessageId'>): string => row.clientMessageId || `server:${row.id}`;
-
-/**
- * One transcript message, in the shape the device writes (`importSyncedCanvasTimeline.ts` documents it).
- * A row with no client message id gets the stable `server:<rowId>`.
- */
-export function timelinePayload(boardId: string, row: TimelineRow): Record<string, unknown> {
-  const metadata = row.metadata && typeof row.metadata === 'object' && Object.keys(row.metadata).length > 0 ? row.metadata : undefined;
-  return {
-    boardId,
-    clientMessageId: timelineMessageIdOf(row),
-    role: row.messageRole,
-    body: row.body,
-    ...(metadata ? { metadata } : {}),
-    createdAt: row.createdAt.toISOString(),
-  };
-}
-
-/** The records a board's current rows should project to. A deleted board is a tombstone; its objects and edges go with it (its transcript never does). */
-export function desiredBoardRecords(
-  session: SessionRow,
-  objects: readonly ObjectRow[],
-  edges: readonly EdgeRow[],
-  timeline: readonly TimelineRow[] = [],
-): DesiredCanvasRecord[] {
-  const gone = session.status === 'deleted';
-  const board: DesiredCanvasRecord = {
-    entityType: 'canvas-board', clientEntityId: session.id, payload: boardPayload(session), occurredAt: session.updatedAt, deleted: gone,
-  };
-  if (gone) return [board];
-  return [
-    board,
-    ...objects.map((row): DesiredCanvasRecord => ({ entityType: 'canvas-object', clientEntityId: row.id, payload: objectPayload(row), occurredAt: row.updatedAt, deleted: false })),
-    ...edges.map((row): DesiredCanvasRecord => ({ entityType: 'canvas-edge', clientEntityId: row.id, payload: edgePayload(row), occurredAt: row.createdAt, deleted: false })),
-    ...timeline.map((row): DesiredCanvasRecord => ({
-      entityType: 'canvas-timeline',
-      clientEntityId: canvasTimelineRecordId(session.id, timelineMessageIdOf(row)),
-      payload: timelinePayload(session.id, row),
-      occurredAt: row.createdAt,
-      deleted: false,
-    })),
-  ];
-}
-
-const recordKey = (entityType: string, clientEntityId: string) => `${entityType}:${clientEntityId}`;
-
-/**
- * Pure: the writes that bring the projection in line with the board. A record already projected
- * under ANOTHER destination is left to that destination (its owner keeps writing it). A transcript
- * message is append-only: created when missing, never updated (a device-pushed message keeps the
- * payload its push stored, so it is not written twice) and never tombstoned.
- */
-export function planCanvasProjection(
-  desired: readonly DesiredCanvasRecord[],
-  existing: readonly ProjectedCanvasRecord[],
-  scopeKey: string,
-  now: Date,
-): CanvasProjectionChange[] {
-  const stored = new Map(existing.map((row) => [recordKey(row.entityType, row.clientEntityId), row]));
-  const changes: CanvasProjectionChange[] = [];
-  const wanted = new Set<string>();
-  for (const record of desired) {
-    const key = recordKey(record.entityType, record.clientEntityId);
-    wanted.add(key);
-    const current = stored.get(key);
-    if (!current) {
-      if (!record.deleted) changes.push({ ...record, operation: 'create', version: 1 });
-      continue;
-    }
-    if (current.destinationKey !== scopeKey || record.entityType === APPEND_ONLY_TYPE) continue;
-    const dead = current.deletedAt !== null;
-    if (record.deleted ? dead : !dead && current.payloadHash === hashSyncPayload(record.payload)) continue;
-    changes.push({ ...record, operation: record.deleted ? 'delete' : 'update', version: current.version + 1 });
-  }
-  for (const current of existing) {
-    const key = recordKey(current.entityType, current.clientEntityId);
-    if (wanted.has(key) || current.deletedAt !== null || current.destinationKey !== scopeKey || current.entityType === APPEND_ONLY_TYPE) continue;
-    // A row the board no longer has: tombstone it, keeping its last payload (pull's boardId gate reads it).
-    changes.push({
-      entityType: current.entityType as ProjectedCanvasType,
-      clientEntityId: current.clientEntityId,
-      payload: (current.payload ?? {}) as Record<string, unknown>,
-      occurredAt: now,
-      deleted: true,
-      operation: 'delete',
-      version: current.version + 1,
-    });
-  }
-  return changes;
-}
-
-const SERVER_PROVENANCE = {
-  actorId: 'platform',
-  deviceId: SERVER_CANVAS_DEVICE_ID,
-  source: 'platform',
-  evidence: CLIENT_REPORTED_EVIDENCE,
-} as const;
 
 /** Two multi-row inserts (records, then change rows) for any number of changes — never one write per row. */
 export async function writeCanvasProjection(
@@ -266,7 +104,7 @@ export async function writeCanvasProjection(
       updatedAt: now,
       deletedAt: change.deleted ? now : null,
       payload: change.payload,
-      provenance: SERVER_PROVENANCE as unknown as Record<string, unknown>,
+      provenance: provenanceOf(change) as unknown as Record<string, unknown>,
       payloadHash: hashSyncPayload(change.payload),
     }))).onConflictDoUpdate({
       target: [syncRecords.tenantId, syncRecords.entityType, syncRecords.clientEntityId],
@@ -300,7 +138,7 @@ export async function writeCanvasProjection(
         occurredAt: change.occurredAt.toISOString(),
         updatedAt: now.toISOString(),
         payload: change.payload,
-        provenance: SERVER_PROVENANCE,
+        provenance: provenanceOf(change),
         ...(change.deleted ? { deletedAt: now.toISOString() } : {}),
       } as Record<string, unknown>,
       occurredAt: change.occurredAt,
@@ -386,7 +224,7 @@ export async function planBoardSetProjection(
     edgesOf.get(board.id) ?? [],
     timelineOf.get(board.id) ?? [],
   ));
-  return planCanvasProjection(desired, existing, destinationKey(scope.destination), now);
+  return withoutReorderOnlyUpdates(planCanvasProjection(desired, existing, destinationKey(scope.destination), now), existing);
 }
 
 function groupBySession<R extends { sessionId: string }>(rows: readonly R[]): Map<string, R[]> {

@@ -1,4 +1,6 @@
 /** One Brain turn on the board — compose the request, run it, stage its proposals. */
+import { beginCanvasTurn, endCanvasTurn } from './canvasTurnLifecycle';
+import type { CanvasTurnScope } from '@/lib/canvasTurnScope';
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useRef } from 'react';
 import { getStoredTenantToken } from '@/lib/auth';
 import { cSuiteCanvasWorkflow, executiveUseCaseFromPrompt } from '@/lib/templates/promptUseCases';
@@ -45,6 +47,8 @@ export interface UseCanvasBrainTurnDeps {
   edges: Edge[];
   effectiveSelectedIds: string[];
   evermindProjectId: number | null;
+  inFlightRequestRef: RefObject<string>;
+  turnScopeRef: RefObject<CanvasTurnScope | null>;
   inFlightUseCaseIdRef: RefObject<string | null>;
   initialPromptSubmittedRef: RefObject<boolean>;
   journalRef: RefObject<CanvasJournal>;
@@ -93,7 +97,7 @@ export interface UseCanvasBrainTurnDeps {
   turnToolCallsRef: RefObject<Set<string>>;
 }
 
-export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions, canvasNotices, currentUserId, describeTurnError, edges, effectiveSelectedIds, evermindProjectId, inFlightUseCaseIdRef, initialPromptSubmittedRef, journalRef, members, memoryEnabled, modeGate, modelSelection, runShaping, pickFallbackModel, windowSources, nodes, persistence, prompt, requireAccount, resolvedScopeMode, scopedNodeIds, scopedNodes, sessionId, sessionMode, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setNodes, setNotice, setPrompt, setProposedChanges, setSelectedId, setSelectedIds, stage, t, timeline, title, turnToolCallsRef }: UseCanvasBrainTurnDeps) {
+export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions, canvasNotices, currentUserId, describeTurnError, edges, effectiveSelectedIds, evermindProjectId, inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, initialPromptSubmittedRef, journalRef, members, memoryEnabled, modeGate, modelSelection, runShaping, pickFallbackModel, windowSources, nodes, persistence, prompt, requireAccount, resolvedScopeMode, scopedNodeIds, scopedNodes, sessionId, sessionMode, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setNodes, setNotice, setPrompt, setProposedChanges, setSelectedId, setSelectedIds, stage, t, timeline, title, turnToolCallsRef }: UseCanvasBrainTurnDeps) {
   // The session's run cell is claimed by the first shared run of a turn; this covers the stretch before it (the canonical group turn).
   const turnInFlightRef = useRef(false);
   const runTurn = useCallback((promptOverride?: string) => {
@@ -129,6 +133,7 @@ export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions
     const executiveUseCase = executiveUseCaseFromPrompt(requestText);
     // Published for the duration of the turn so the tool can fall back to it.
     inFlightUseCaseIdRef.current = executiveUseCase?.id ?? null;
+    const turnScope = beginCanvasTurn({ inFlightRequestRef, turnScopeRef }, requestText);
     const executiveWorkflow = executiveUseCase ? cSuiteCanvasWorkflow(executiveUseCase) : null;
     trackActivity('creation_prompt_submitted', { sessionId, metadata: { clientSurface: canvasSurface(), scope: resolvedScopeMode, objectKinds: [...new Set(scopedNodes.map((node) => node.data.kind))], ...(executiveUseCase ? { useCaseId: executiveUseCase.id } : {}) } });
     // THE turn: a sequence of shared runs (`startRun`, PRD 51) on the session's key - single-flight,
@@ -220,12 +225,13 @@ export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions
         // part-way, so no turn is ever left reading "never completed".
         (settle as CanvasTurnSettleContext | null)?.turnDone({ ok: false, detail: 'ended without settling' });
         turnInFlightRef.current = false;
+        endCanvasTurn({ inFlightRequestRef, turnScopeRef }, turnScope);
         // The run's start (`beginRun`) closes the optimistic bubble; a Stop or a throw BEFORE the run started never reaches it,
         // and "thinking" would stay up for a turn that was given back.
         setPendingRunTurn(runKey, null);
       }
     })();
-  }, [prompt, persistence, inFlightUseCaseIdRef, sessionId, resolvedScopeMode, scopedNodes, setNotice, t, initialPromptSubmittedRef, timeline, members, appendTimeline, scopedNodeIds, currentUserId, nodes, setSelectedId, setSelectedIds, stage, turnToolCallsRef, setNodes, setProposedChanges, edges, effectiveSelectedIds, setActiveAgentIds, journalRef, autoApplyRef, describeTurnError, setAcceptedProposalIds, setAutoApplyPending, setEdges, setGuestLimit, canvasActions, canvasNotices, evermindProjectId, memoryEnabled, modelSelection, runShaping, sessionMode, title, requireAccount, setPrompt, setModelRefusal, windowSources, pickFallbackModel]);
+  }, [prompt, persistence, inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, sessionId, resolvedScopeMode, scopedNodes, setNotice, t, initialPromptSubmittedRef, timeline, members, appendTimeline, scopedNodeIds, currentUserId, nodes, setSelectedId, setSelectedIds, stage, turnToolCallsRef, setNodes, setProposedChanges, edges, effectiveSelectedIds, setActiveAgentIds, journalRef, autoApplyRef, describeTurnError, setAcceptedProposalIds, setAutoApplyPending, setEdges, setGuestLimit, canvasActions, canvasNotices, evermindProjectId, memoryEnabled, modelSelection, runShaping, sessionMode, title, requireAccount, setPrompt, setModelRefusal, windowSources, pickFallbackModel]);
   /**
    * THE canvas turn entry: through the first-run gate, then the turn. Let through at once,
    * it is exactly the turn it always was (this render's `runTurn`). HELD, it runs the

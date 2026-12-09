@@ -173,10 +173,14 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
     kernelDone(loopResult.cancelled || signal?.aborted ? 'cancelled' : loopResult.finished && !loopResult.ok ? 'failed' : 'completed', { steps: loopResult.step - state.step, toolCalls: tally.toolCalls, toolErrors: tally.toolErrors, tokens: tally.tokens });
   } catch (err) {
     kernelDone(signal?.aborted ? 'cancelled' : 'failed');
+    // A turn that errored was never charged: its reservation on a shared ledger goes back.
+    budget?.release();
     const reason = err instanceof Error ? err.message : String(err);
     return settle(input, hooks, state, transcript, "failed", { reason, ...(signal?.aborted || !isResumable(input, err) ? {} : { cause: err }) });
   }
 
+  // The loop is over: a reservation no turn settled (a cancel, a stop before the model was asked) goes back to the shared ledger.
+  budget?.release();
   state.step = loopResult.step;
   state.messages = transcript;
   state.reads = { ...state.reads, servedStreak: run.cache.state() };

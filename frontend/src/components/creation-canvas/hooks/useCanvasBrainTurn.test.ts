@@ -27,6 +27,8 @@ function deps(overrides: Partial<UseCanvasBrainTurnDeps> = {}) {
     edges: [],
     effectiveSelectedIds: [],
     evermindProjectId: null,
+    inFlightRequestRef: { current: '' },
+    turnScopeRef: { current: null },
     inFlightUseCaseIdRef: { current: null },
     initialPromptSubmittedRef: { current: false },
     journalRef: { current: { begin: vi.fn(() => vi.fn()), record } },

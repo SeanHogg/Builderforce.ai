@@ -95,7 +95,7 @@ export function createTicketRepository(ctx: WorkRepoContext) {
         // A decimal project id is a server reference: no local project to look up or
         // snap a destination from, so the ticket takes the repository's (or the call's).
         const projectRef = input.projectId.trim();
-        const project = ctx.allowServerReferences && isServerReference(projectRef) ? undefined : await projectFor(tx, projectRef);
+        const project = isServerReference(projectRef) ? undefined : await projectFor(tx, projectRef);
         // The destination is the PROJECT's, snapped now. Never re-read at sync time,
         // and never taken from a caller's own account argument.
         if (input.destination !== undefined && project) {
@@ -137,7 +137,7 @@ export function createTicketRepository(ctx: WorkRepoContext) {
           if (key && !dependsOn.includes(key)) dependsOn.push(key);
         };
         if (project) await waitOn("project", project.id);
-        if (parentRef && !(ctx.allowServerReferences && isServerReference(parentRef))) {
+        if (parentRef && !isServerReference(parentRef)) {
           const parent = await ticketFor(tx, parentRef);
           if (parent.payload.projectId !== payload.projectId) {
             throw new LocalWorkRepositoryError(

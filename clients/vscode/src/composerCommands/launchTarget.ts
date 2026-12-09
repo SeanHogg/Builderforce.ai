@@ -15,10 +15,8 @@
  * again by it. Pure over the workspace port. A launcher's KEY is not decided here (`FolderLaunchers`).
  */
 import * as path from "node:path";
-import { LAUNCH_SUBCOMMANDS } from "./entries";
-import { findFolderManifest } from "./manifestLocation";
+import { LAUNCH_SUBCOMMANDS, findFolderManifest, type ComposerWorkspacePort, type WorkspaceFolderRef } from "@builderforce/composer-commands";
 import { canonicalKey } from "./realPath";
-import type { ComposerWorkspacePort, WorkspaceFolderRef } from "./workspacePort";
 
 /** The page files a folder launches when it has no manifest, in order of preference. */
 export const INDEX_PAGE_NAMES: readonly string[] = ["index.html", "index.htm"];

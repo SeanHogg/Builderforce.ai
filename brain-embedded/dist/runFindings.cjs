@@ -23,7 +23,7 @@ __export(runFindings_exports, {
   RUN_FINDING_POLICY: () => RUN_FINDING_POLICY,
   RUN_FINDING_REGISTRY: () => RUN_FINDING_REGISTRY,
   buildRunView: () => buildRunView,
-  compareFindings: () => compareFindings,
+  compareFindings: () => compareFindings2,
   detectRunFindings: () => detectRunFindings,
   traceWithPersistedSteps: () => traceWithPersistedSteps
 });
@@ -66,9 +66,9 @@ function finding(kind, severity, params, evidence) {
   const id = `${kind}:${subject !== void 0 ? `${subject}:` : ""}${Number.isFinite(first) ? first : 0}`;
   return { id, kind, severity, params, evidence };
 }
-function withUniqueIds(findings) {
+function withUniqueIds(findings2) {
   const seen = /* @__PURE__ */ new Map();
-  return findings.map((f) => {
+  return findings2.map((f) => {
     const n = (seen.get(f.id) ?? 0) + 1;
     seen.set(f.id, n);
     return n === 1 ? f : { ...f, id: `${f.id}#${n}` };
@@ -94,13 +94,13 @@ function callEvidence(c, path, text) {
 function fileLedger(view) {
   const rows = /* @__PURE__ */ new Map();
   for (const c of view.calls) {
-    if (c.check) for (const row of rows.values()) row.checked = true;
+    if (c.check) for (const row2 of rows.values()) row2.checked = true;
     for (const path of c.paths) {
-      const row = rows.get(path);
-      if (row) {
-        row.writes += 1;
-        row.lastWrite = c;
-        row.checked = false;
+      const row2 = rows.get(path);
+      if (row2) {
+        row2.writes += 1;
+        row2.lastWrite = c;
+        row2.checked = false;
       } else {
         rows.set(path, { path, writes: 1, lastWrite: c, checked: false });
       }
@@ -135,6 +135,48 @@ function analysisOverrun(view) {
 }
 
 // ../packages/code/src/walk/glob.ts
+var REGEX_SPECIALS = /* @__PURE__ */ new Set([".", "+", "^", "$", "{", "}", "(", ")", "|", "[", "]", "\\", "/"]);
+function globToRegExp(pattern) {
+  pattern = pattern.replace(/\*{3,}/g, "**").replace(/(?:\*\*\/){2,}/g, "**/");
+  let re = "";
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === "*") {
+      if (pattern[i + 1] === "*") {
+        if (pattern[i + 2] === "/") {
+          re += "(?:.*/)?";
+          i += 2;
+        } else {
+          re += ".*";
+          i++;
+        }
+      } else {
+        re += "[^/]*";
+      }
+    } else if (c === "?") {
+      re += "[^/]";
+    } else {
+      re += REGEX_SPECIALS.has(c) ? "\\" + c : c;
+    }
+  }
+  return new RegExp("^" + collapseWildcards(re) + "$", "i");
+}
+function collapseWildcards(re) {
+  let prev;
+  do {
+    prev = re;
+    re = re.replace(/(?:\.\*|\[\^\/\]\*)(?:\.\*|\[\^\/\]\*)+/g, (run) => run.includes(".*") ? ".*" : "[^/]*");
+  } while (re !== prev);
+  return re;
+}
+function matchGlob(pathPosix, pattern) {
+  return globMatcher(pattern)(pathPosix);
+}
+function globMatcher(pattern) {
+  const re = globToRegExp(pattern);
+  if (!pattern.includes("/")) return (pathPosix) => re.test(pathPosix.slice(pathPosix.lastIndexOf("/") + 1));
+  return (pathPosix) => re.test(pathPosix);
+}
 function toPosixPath(p) {
   return p.split("\\").join("/");
 }
@@ -1176,9 +1218,9 @@ function join(root, rel2) {
   const rest = norm(rel2).replace(/^\.\//, "");
   return rest ? `${base}/${rest}` : base;
 }
-function resolveScope(entry, paths) {
-  if (entry.key === "root") return norm(paths.root);
-  const base = norm(paths[entry.key]);
+function resolveScope(entry, paths2) {
+  if (entry.key === "root") return norm(paths2.root);
+  const base = norm(paths2[entry.key]);
   const sub = entry.sub?.replace(/^[/\\]+|[/\\]+$/g, "");
   if (!sub || hasParent(sub)) return base;
   return `${base}/${norm(sub)}`;
@@ -1198,13 +1240,13 @@ function describe(entry) {
   if (entry.key === "root") return "the workspace root";
   return entry.sub ? `${entry.key}/${entry.sub}` : entry.key;
 }
-function writeAllowed(scope, paths, target, roleName) {
+function writeAllowed(scope, paths2, target, roleName) {
   if (scope === void 0) return { allowed: true };
   if (!target.trim() || hasParent(target)) {
     return { allowed: false, reason: `${roleName} may not write a path that leaves its scope` };
   }
-  const folders = scope.map((entry) => resolveScope(entry, paths));
-  if (folders.some((folder) => within(folder, target, paths.root))) return { allowed: true };
+  const folders = scope.map((entry) => resolveScope(entry, paths2));
+  if (folders.some((folder) => within(folder, target, paths2.root))) return { allowed: true };
   const where = scope.map(describe).join(" or ");
   return { allowed: false, reason: `${roleName} may only write under ${where}` };
 }
@@ -1526,9 +1568,9 @@ var workspaceMemoryReadTool = defineTool({
   },
   requires: ["workspace.memory"],
   async execute(args, { caps }) {
-    const ref = typeof args.ref === "string" ? args.ref.trim() : "";
-    if (!ref) return { data: { ok: false, error: "ref required" } };
-    return { data: await caps.workspaceMemory.read(ref) };
+    const ref2 = typeof args.ref === "string" ? args.ref.trim() : "";
+    if (!ref2) return { data: { ok: false, error: "ref required" } };
+    return { data: await caps.workspaceMemory.read(ref2) };
   }
 });
 
@@ -1663,7 +1705,8 @@ function lineStringEnd(text, at) {
   }
   return -1;
 }
-function maskSource(text, language) {
+function maskSource(text, language, options) {
+  const lineComments = options?.lineComments ? /* @__PURE__ */ new Set() : void 0;
   const family = commentFamilyOf(language);
   const jsLike = language === "js";
   const rust = language === "rust";
@@ -1702,6 +1745,7 @@ function maskSource(text, language) {
     const ch = text[i];
     const next = text[i + 1];
     if (family === "c" && ch === "/" && next === "/") {
+      lineComments?.add(i);
       const nl = text.indexOf("\n", i);
       const e = nl < 0 ? n : nl;
       blankBoth(i, e);
@@ -1716,6 +1760,7 @@ function maskSource(text, language) {
       continue;
     }
     if (family === "hash" && ch === "#") {
+      lineComments?.add(i);
       const nl = text.indexOf("\n", i);
       const e = nl < 0 ? n : nl;
       blankBoth(i, e);
@@ -1768,7 +1813,7 @@ function maskSource(text, language) {
     keep(i, i + 1);
     i++;
   }
-  return { code: code.join(""), bare: bare.join("") };
+  return { code: code.join(""), bare: bare.join(""), ...lineComments ? { lineComments } : {} };
 }
 
 // ../packages/code/src/parse/callScan.ts
@@ -2386,9 +2431,9 @@ async function readOneFile(path, opts, caps, leverOn2) {
   if (gzip) data.decompressed = true;
   return data;
 }
-async function readManyFiles(paths, opts, caps, leverOn2) {
+async function readManyFiles(paths2, opts, caps, leverOn2) {
   return Promise.all(
-    paths.map(
+    paths2.map(
       (path) => readOneFile(path, opts, caps, leverOn2).catch((err) => ({ ok: false, path, error: err instanceof Error ? err.message : String(err) }))
     )
   );
@@ -2520,15 +2565,15 @@ function parseCheckoutList(stdout) {
   }
   return names;
 }
-function notARepoResult(action, candidates = []) {
-  const named = candidates.filter(Boolean);
-  const extra = named.length ? `Candidate repositories: ${named.map((c) => `"${c}"`).join(", ")}. Re-run this tool with \`repo\` set to the one holding the code you are working on (e.g. { "repo": "${named[0]}" }).` : "No git checkouts were found at the top level of the open folder. File edits still work; only the git tools need a repository.";
+function notARepoResult(action, candidates2 = []) {
+  const named2 = candidates2.filter(Boolean);
+  const extra = named2.length ? `Candidate repositories: ${named2.map((c) => `"${c}"`).join(", ")}. Re-run this tool with \`repo\` set to the one holding the code you are working on (e.g. { "repo": "${named2[0]}" }).` : "No git checkouts were found at the top level of the open folder. File edits still work; only the git tools need a repository.";
   return {
     data: {
       ok: false,
       action,
       error: "not a git repository at the workspace root \u2014 this usually means the open folder CONTAINS the repositories rather than being one (several checkouts side by side). " + extra,
-      ...named.length ? { candidates: named } : {}
+      ...named2.length ? { candidates: named2 } : {}
     }
   };
 }
@@ -2984,12 +3029,12 @@ var PATH_MARK = "@@bf-path";
 var PUSHED_MARK = "@@bf-pushed";
 var LOG_FORMAT = "%H %an%x1f%ae%x1f%aI%x1f%s";
 var US = "";
-function statusPaths(paths) {
-  const clean = (paths ?? []).filter((p) => typeof p === "string").map((p) => p.trim()).filter(Boolean);
+function statusPaths(paths2) {
+  const clean = (paths2 ?? []).filter((p) => typeof p === "string").map((p) => p.trim()).filter(Boolean);
   return [...new Set(clean)].slice(0, GIT_STATUS_MAX_PATHS);
 }
-function buildStatusCommand(paths, repo) {
-  const wanted = statusPaths(paths);
+function buildStatusCommand(paths2, repo) {
+  const wanted = statusPaths(paths2);
   if (wanted.length === 0) return GIT_STATUS_COMMAND;
   const candidatesOf = (p) => commitPathCandidates(p, repo);
   const spec2 = [...new Set(wanted.flatMap(candidatesOf))].map(shellQuote).join(" ");
@@ -3066,9 +3111,9 @@ function parsePorcelainPaths(stdout) {
     return entry ? [entry.path] : [];
   });
 }
-function pendingChangesSummary(paths, named = 3) {
-  const more = paths.length > named ? `, and ${paths.length - named} more` : "";
-  return `${paths.length} uncommitted change(s) (${paths.slice(0, named).join(", ")}${more})`;
+function pendingChangesSummary(paths2, named2 = 3) {
+  const more = paths2.length > named2 ? `, and ${paths2.length - named2} more` : "";
+  return `${paths2.length} uncommitted change(s) (${paths2.slice(0, named2).join(", ")}${more})`;
 }
 function parseEntries(lines) {
   const out = { staged: [], unstaged: [], untracked: [], conflicted: [] };
@@ -3090,8 +3135,8 @@ function parseEntries(lines) {
   }
   return out;
 }
-function parsePathSections(sections, paths, upstreamUsable) {
-  return paths.map((path, i) => {
+function parsePathSections(sections, paths2, upstreamUsable) {
+  return paths2.map((path, i) => {
     const lines = sections[i] ?? [];
     const logLine = lines.find((l) => l.includes(US));
     if (!logLine) return { path, lastCommit: null, onUpstream: null };
@@ -3105,7 +3150,7 @@ function parsePathSections(sections, paths, upstreamUsable) {
     };
   });
 }
-function parseGitStatusOutput(stdout, paths) {
+function parseGitStatusOutput(stdout, paths2) {
   const lines = stdout.replace(/\r\n/g, "\n").split("\n");
   const firstMark = lines.findIndex((l) => l.startsWith(PATH_MARK));
   const statusLines = firstMark === -1 ? lines : lines.slice(0, firstMark);
@@ -3120,7 +3165,7 @@ function parseGitStatusOutput(stdout, paths) {
   const header = parseHeader(statusLines.find((l) => l.startsWith("##")));
   const entries = parseEntries(statusLines);
   const truncated = Object.values(entries).some((list2) => list2.length > MAX_ENTRIES);
-  const report2 = {
+  const report3 = {
     ...header,
     staged: entries.staged.slice(0, MAX_ENTRIES),
     unstaged: entries.unstaged.slice(0, MAX_ENTRIES),
@@ -3129,9 +3174,9 @@ function parseGitStatusOutput(stdout, paths) {
     clean: Object.values(entries).every((list2) => list2.length === 0),
     ...truncated ? { truncated: true } : {}
   };
-  const wanted = statusPaths(paths);
-  if (wanted.length > 0) report2.paths = parsePathSections(sections, wanted, !!header.upstream && !header.upstreamGone);
-  return { output: statusLines.join("\n").trim(), report: report2 };
+  const wanted = statusPaths(paths2);
+  if (wanted.length > 0) report3.paths = parsePathSections(sections, wanted, !!header.upstream && !header.upstreamGone);
+  return { output: statusLines.join("\n").trim(), report: report3 };
 }
 
 // ../packages/agent-tools/src/worktree-path.ts
@@ -3165,9 +3210,9 @@ function gitDirArg(dir) {
   if (normal.startsWith("~") || UNSAFE.test(normal)) return null;
   return `-C "${normal}" `;
 }
-function branchSwitchRefusal(command, found, paths) {
+function branchSwitchRefusal(command, found, paths2) {
   const branch = found.target && found.target !== "-" ? found.target : "<branch>";
-  return `Refused: \`${command}\` switches branches, but the working tree has ${pendingChangesSummary(paths)}. Switching branches would carry them onto the other branch or abort mid-way, so branches are never switched over pending changes \u2014 the command was not run. Instead: (a) to put this work on a branch, call git_commit with \`branch\` (it commits through a worktree; this checkout is never switched), then push / open_pull_request; (b) to read another branch, use \`git show ${branch}:<path>\` or \`git diff ${branch}\`; (c) to work on another branch side by side, run \`git worktree add ${worktreePathFor(branch)} ${branch}\` from the repository's top level (\`git worktree add -b ${branch} ${worktreePathFor(branch)}\` to create it) and run your commands there; (d) to discard a file's edits, use \`git restore <path>\` (a bare \`git checkout <x>\` is read as a branch switch when \`<x>\` names a commit). If this command commits or stashes first, run that part on its own, then the switch.`;
+  return `Refused: \`${command}\` switches branches, but the working tree has ${pendingChangesSummary(paths2)}. Switching branches would carry them onto the other branch or abort mid-way, so branches are never switched over pending changes \u2014 the command was not run. Instead: (a) to put this work on a branch, call git_commit with \`branch\` (it commits through a worktree; this checkout is never switched), then push / open_pull_request; (b) to read another branch, use \`git show ${branch}:<path>\` or \`git diff ${branch}\`; (c) to work on another branch side by side, run \`git worktree add ${worktreePathFor(branch)} ${branch}\` from the repository's top level (\`git worktree add -b ${branch} ${worktreePathFor(branch)}\` to create it) and run your commands there; (d) to discard a file's edits, use \`git restore <path>\` (a bare \`git checkout <x>\` is read as a branch switch when \`<x>\` names a commit). If this command commits or stashes first, run that part on its own, then the switch.`;
 }
 function unverifiableRefusal(command, dir) {
   return `Refused: \`${command}\` switches branches in \`${dir}\`, which could not be verified clean (that directory cannot be passed to git safely) \u2014 the command was not run. Pass the checkout as \`cwd\` (relative to the workspace root) and run the git command without \`cd\` / \`-C\`, so its working tree can be checked first.`;
@@ -3196,10 +3241,10 @@ async function refuseBranchSwitchOverChanges(command, dir, ctx) {
   const status = await git("status --porcelain --branch");
   if (unanswered(status)) return unreadableRefusal(command, status.error);
   if (!succeeded(status)) return void 0;
-  const paths = parsePorcelainPaths(status.stdout ?? "");
-  if (paths.length === 0) return void 0;
+  const paths2 = parsePorcelainPaths(status.stdout ?? "");
+  if (paths2.length === 0) return void 0;
   if (found.ambiguous && found.target && !await namesCommit(git, found.target)) return void 0;
-  return branchSwitchRefusal(command, found, paths);
+  return branchSwitchRefusal(command, found, paths2);
 }
 
 // ../packages/agent-tools/src/workspaceCommandPolicy.ts
@@ -3365,16 +3410,16 @@ var REPO_PARAM = {
 function buildCommitCommand(opts) {
   const branch = safeGitArg(opts.branch);
   const resolveLines = opts.paths.map((p, i) => {
-    const candidates = commitPathCandidates(p, opts.repo).map(shellQuote).join(" ");
+    const candidates2 = commitPathCandidates(p, opts.repo).map(shellQuote).join(" ");
     if (!branch && opts.allowBaseBranch) {
-      return `P${i}=""; for c in ${candidates}; do if [ -e "$c" ] || git ls-files --error-unmatch -- "$c" >/dev/null 2>&1; then P${i}="$c"; break; fi; done; [ -n "$P${i}" ] || MISSING="$MISSING "${shellQuote(p)}`;
+      return `P${i}=""; for c in ${candidates2}; do if [ -e "$c" ] || git ls-files --error-unmatch -- "$c" >/dev/null 2>&1; then P${i}="$c"; break; fi; done; [ -n "$P${i}" ] || MISSING="$MISSING "${shellQuote(p)}`;
     }
     if (!branch) {
-      return `P${i}="$(pick ${candidates})" || MISSING="$MISSING "${shellQuote(p)}`;
+      return `P${i}="$(pick ${candidates2})" || MISSING="$MISSING "${shellQuote(p)}`;
     }
-    return `P${i}=""; for c in ${candidates}; do if [ -e "$ORIG/$c" ]; then P${i}="$c"; mkdir -p "$(dirname "$WT/$c")"; cp -R "$ORIG/$c" "$WT/$c"; break; elif [ -e "$c" ]; then P${i}="$c"; rm -f "$WT/$c"; break; fi; done; [ -n "$P${i}" ] || MISSING="$MISSING "${shellQuote(p)}`;
+    return `P${i}=""; for c in ${candidates2}; do if [ -e "$ORIG/$c" ]; then P${i}="$c"; mkdir -p "$(dirname "$WT/$c")"; cp -R "$ORIG/$c" "$WT/$c"; break; elif [ -e "$c" ]; then P${i}="$c"; rm -f "$WT/$c"; break; fi; done; [ -n "$P${i}" ] || MISSING="$MISSING "${shellQuote(p)}`;
   });
-  const paths = opts.paths.map((_, i) => `"$P${i}"`).join(" ");
+  const paths2 = opts.paths.map((_, i) => `"$P${i}"`).join(" ");
   return [
     "set -e",
     RESOLVE_BASE,
@@ -3409,7 +3454,7 @@ function buildCommitCommand(opts) {
     'MISSING=""',
     ...resolveLines,
     '[ -z "$MISSING" ] || { echo "MISSING_PATHS:$MISSING"; exit 8; }',
-    `git add -- ${paths}`,
+    `git add -- ${paths2}`,
     // Nothing staged is a fact, not a failure — say which rather than exiting 1 with
     // git's own "nothing to commit" that reads like a broken tool.
     "git diff --cached --quiet && { echo NOTHING_STAGED; exit 6; }",
@@ -3515,9 +3560,9 @@ function publishToolResult(action, r) {
   }
   const missing = /MISSING_PATHS:([^\n]*)/.exec(out);
   if (r.exitCode === 8 || missing) {
-    const named = (missing?.[1] ?? "").trim();
+    const named2 = (missing?.[1] ?? "").trim();
     return fail(
-      `these paths do not exist in the repository, so nothing was committed:${named ? ` ${named}` : ""}. \`paths\` are relative to the REPOSITORY root \u2014 when you pass \`repo\`, that means relative to the repo directory, NOT to the workspace root your file tools use. Run git_status (with the same \`repo\`) and copy the paths it prints.`
+      `these paths do not exist in the repository, so nothing was committed:${named2 ? ` ${named2}` : ""}. \`paths\` are relative to the REPOSITORY root \u2014 when you pass \`repo\`, that means relative to the repo directory, NOT to the workspace root your file tools use. Run git_status (with the same \`repo\`) and copy the paths it prints.`
     );
   }
   if (r.exitCode === 9 || /\bNOTHING_TO_CLEAN\b/.test(out)) {
@@ -3606,8 +3651,8 @@ var gitCommitTool = defineTool({
   execute: (args, ctx) => {
     const message = typeof args.message === "string" ? args.message.trim() : "";
     if (!message) return Promise.resolve({ data: { ok: false, action: "commit", error: "message is required" } });
-    const paths = Array.isArray(args.paths) ? args.paths.filter((p) => typeof p === "string" && p.trim() !== "") : [];
-    if (paths.length === 0) {
+    const paths2 = Array.isArray(args.paths) ? args.paths.filter((p) => typeof p === "string" && p.trim() !== "") : [];
+    if (paths2.length === 0) {
       return Promise.resolve({ data: { ok: false, action: "commit", error: "paths is required \u2014 list the exact files you changed. Run git_status to see them. Do not pass '.' or '-A': the working tree may hold changes that are not yours." } });
     }
     const badRef = invalidRefResult("commit", { branch: args.branch });
@@ -3615,7 +3660,7 @@ var gitCommitTool = defineTool({
     const repo = typeof args.repo === "string" ? args.repo : void 0;
     return runPublishTool(
       "commit",
-      (scope) => buildCommitCommand({ message, paths, branch: typeof args.branch === "string" ? args.branch : void 0, allowBaseBranch: args.allowBaseBranch === true, repo: scope }),
+      (scope) => buildCommitCommand({ message, paths: paths2, branch: typeof args.branch === "string" ? args.branch : void 0, allowBaseBranch: args.allowBaseBranch === true, repo: scope }),
       repo,
       ctx
     );
@@ -3764,11 +3809,11 @@ function buildGitCommand(action, opts) {
       ].join("\n");
   }
 }
-function gitToolResult(action, r, paths) {
+function gitToolResult(action, r, paths2) {
   const out = (r.stdout ?? "").trim();
   if (action === "status" && r.ok) {
-    const { output, report: report2 } = parseGitStatusOutput(out, paths);
-    return { data: { ok: true, action, output: output.slice(0, 2e4), ...report2, ...r.error ? { error: r.error } : {} } };
+    const { output, report: report3 } = parseGitStatusOutput(out, paths2);
+    return { data: { ok: true, action, output: output.slice(0, 2e4), ...report3, ...r.error ? { error: r.error } : {} } };
   }
   if (r.exitCode === 3 || /MERGE_CONFLICT/.test(out)) {
     return { data: { ok: false, action, error: "merge conflict \u2014 the base branch has changes that conflict with your branch; the merge was aborted (working tree is clean). Resolve by editing the conflicting files, or ask a human.", output: out } };
@@ -3831,8 +3876,8 @@ var gitStatusTool = defineTool({
   },
   requires: ["shell"],
   execute: (args, ctx) => {
-    const paths = statusPaths(Array.isArray(args.paths) ? args.paths : void 0);
-    return runGitTool("status", { repo: typeof args.repo === "string" ? args.repo : void 0, ...paths.length ? { paths } : {} }, ctx);
+    const paths2 = statusPaths(Array.isArray(args.paths) ? args.paths : void 0);
+    return runGitTool("status", { repo: typeof args.repo === "string" ? args.repo : void 0, ...paths2.length ? { paths: paths2 } : {} }, ctx);
   }
 });
 var gitDiffTool = defineTool({
@@ -4028,11 +4073,11 @@ var semanticSearchTool = defineTool({
     const semantic = ctx.caps.semantic;
     const r = await semantic.search(query, { scope, limit });
     if (!r.ok) return { data: r };
-    let hits = r.results ?? [];
-    if (semantic.adaptive && !explicit && hits.length > 0) {
-      hits = hits.slice(0, chooseK({ requested: limit, scores: hits.map((h) => typeof h.score === "number" ? h.score : Number.NaN) }));
+    let hits3 = r.results ?? [];
+    if (semantic.adaptive && !explicit && hits3.length > 0) {
+      hits3 = hits3.slice(0, chooseK({ requested: limit, scores: hits3.map((h) => typeof h.score === "number" ? h.score : Number.NaN) }));
     }
-    const results = hits.map((h) => ({
+    const results = hits3.map((h) => ({
       at: `${h.path}:${h.startLine}-${h.endLine}`,
       symbol: h.symbol ?? void 0,
       kind: h.kind,
@@ -4131,8 +4176,8 @@ function renderPreSearchBlock(r, maxChars = DEFAULTS.maxChars) {
     for (const d of r.definitions.filter((x) => x.identifier === id)) {
       lines.push(`- \`${id}\` defined at ${d.path}:${d.line} (${d.kind}${d.exported ? ", exported" : ""})`);
     }
-    for (const ref of r.references.filter((x) => x.identifier === id)) {
-      lines.push(`- \`${id}\` at ${ref.path}:${ref.line} \u2014 ${clip(ref.text, REFERENCE_TEXT_MAX)}`);
+    for (const ref2 of r.references.filter((x) => x.identifier === id)) {
+      lines.push(`- \`${id}\` at ${ref2.path}:${ref2.line} \u2014 ${clip(ref2.text, REFERENCE_TEXT_MAX)}`);
     }
   }
   lines.push("Start from these locations (read_file with a line range) instead of searching for them again.");
@@ -4185,9 +4230,9 @@ function preSearchFiles(r, max = 6) {
 }
 
 // ../packages/agent-tools/src/researchCache.ts
-function researchCacheKey(question, files) {
+function researchCacheKey(question, files2) {
   const q = question.replace(/\s+/g, " ").trim();
-  const sorted = [...files].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  const sorted = [...files2].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   return JSON.stringify([q, ...sorted.map((f) => `${f.path}@${Math.round(f.mtimeMs)}:${f.size}`)]);
 }
 
@@ -4217,26 +4262,26 @@ function excerptAround(content, lines, budget, radius = HIT_WINDOW_LINES) {
   for (const [start, end] of ranges) {
     if (out.length > 0) out.push("\u2026");
     for (let n = start; n <= end; n++) {
-      const row = `${n}: ${all[n - 1] ?? ""}`;
-      if (used + row.length + 1 > budget) return `${out.join("\n")}
+      const row2 = `${n}: ${all[n - 1] ?? ""}`;
+      if (used + row2.length + 1 > budget) return `${out.join("\n")}
 \u2026`;
-      out.push(row);
-      used += row.length + 1;
+      out.push(row2);
+      used += row2.length + 1;
     }
   }
   return out.join("\n");
 }
-function hitLinesFor(path, hits) {
-  if (!hits) return [];
-  return [...hits.definitions, ...hits.references].filter((h) => h.path === path).map((h) => h.line);
+function hitLinesFor(path, hits3) {
+  if (!hits3) return [];
+  return [...hits3.definitions, ...hits3.references].filter((h) => h.path === path).map((h) => h.line);
 }
-async function readExcerpts(ctx, files, hits) {
+async function readExcerpts(ctx, files2, hits3) {
   const out = [];
-  const per = Math.floor(EXCERPT_BUDGET_CHARS / Math.max(1, files.length));
-  for (const path of files) {
+  const per = Math.floor(EXCERPT_BUDGET_CHARS / Math.max(1, files2.length));
+  for (const path of files2) {
     const r = await ctx.caps.repoRead.readFile(path).catch(() => null);
     if (!r?.ok || typeof r.content !== "string") continue;
-    out.push({ path, text: excerptAround(r.content, hitLinesFor(path, hits), per) });
+    out.push({ path, text: excerptAround(r.content, hitLinesFor(path, hits3), per) });
   }
   return out;
 }
@@ -4288,25 +4333,25 @@ var localResearchTool = defineTool({
     if (!question) return { data: { ok: false, error: "question is required" } };
     const research = ctx.caps.research;
     if (!research) return { data: { ok: false, error: "No local model is available on this machine right now." } };
-    const named = Array.isArray(args.paths) ? [...new Set(args.paths.filter((p) => typeof p === "string" && p.trim() !== "").map((p) => p.trim()))].slice(0, MAX_PATHS) : [];
-    const hits = await preSearch(question, {
+    const named2 = Array.isArray(args.paths) ? [...new Set(args.paths.filter((p) => typeof p === "string" && p.trim() !== "").map((p) => p.trim()))].slice(0, MAX_PATHS) : [];
+    const hits3 = await preSearch(question, {
       ...ctx.caps.symbols ? { findSymbol: (q) => ctx.caps.symbols.find(q, { limit: 20 }) } : {},
       ...ctx.caps.repoRead ? { searchText: (q, signal) => ctx.caps.repoRead.searchCode(q, void 0, signal ? { signal } : void 0) } : {}
     }, ctx.signal ? { signal: ctx.signal } : {}).catch(() => null);
-    const chosen = named.length > 0 ? named : hits ? preSearchFiles(hits) : [];
+    const chosen = named2.length > 0 ? named2 : hits3 ? preSearchFiles(hits3) : [];
     if (chosen.length === 0) {
       return { data: { ok: false, question, error: "No files matched the question \u2014 pass `paths`, or name an identifier from the code." } };
     }
     const fingerprints = await research.fingerprint(chosen);
-    const files = fingerprints.map((f) => f.path);
-    if (files.length === 0) return { data: { ok: false, question, error: `None of these files could be read: ${chosen.join(", ")}` } };
+    const files2 = fingerprints.map((f) => f.path);
+    if (files2.length === 0) return { data: { ok: false, question, error: `None of these files could be read: ${chosen.join(", ")}` } };
     const key = researchCacheKey(question, fingerprints);
     const cached = await research.cache?.get(key).catch(() => void 0);
-    if (cached) return { data: { ok: true, question, files, answer: cached, cached: true } };
-    const excerpts = await readExcerpts(ctx, files, hits);
+    if (cached) return { data: { ok: true, question, files: files2, answer: cached, cached: true } };
+    const excerpts = await readExcerpts(ctx, files2, hits3);
     const deadline = deadlineSignal(research.timeLimitMs ?? DEFAULT_TIME_LIMIT_MS, ctx.signal);
     const partial = (reason) => ({
-      data: { ok: true, partial: true, question, files, reason, ...hits?.block ? { hits: hits.block } : {}, note: "The local model did not finish \u2014 these are the deterministic search hits. Read the files they name directly." }
+      data: { ok: true, partial: true, question, files: files2, reason, ...hits3?.block ? { hits: hits3.block } : {}, note: "The local model did not finish \u2014 these are the deterministic search hits. Read the files they name directly." }
     });
     try {
       const stopped = new Promise((_, reject) => {
@@ -4317,7 +4362,7 @@ var localResearchTool = defineTool({
       const answer2 = (await Promise.race([research.complete(researchMessages(question, excerpts), deadline.signal), stopped])).trim();
       if (!answer2) return partial("the local model returned an empty answer");
       await research.cache?.set(key, answer2).catch(() => void 0);
-      return { data: { ok: true, question, files, answer: answer2 } };
+      return { data: { ok: true, question, files: files2, answer: answer2 } };
     } catch (e) {
       if (ctx.signal?.aborted) throw e;
       return partial(deadline.timedOut() ? "the local model ran out of time" : `the local model failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -4585,11 +4630,11 @@ function matchOf(rule, earlier) {
 function toLayerRules(reg) {
   if (!reg.allow) return [];
   const ordered = reg.partitions;
-  const named = ordered.filter((r) => r.id !== import_knowledge10.TOP_LEVEL_FOLDER && r.match.length > 0);
-  const matchById = new Map(named.map((r) => [r.id, matchOf(r, ordered.slice(0, ordered.indexOf(r)))]));
+  const named2 = ordered.filter((r) => r.id !== import_knowledge10.TOP_LEVEL_FOLDER && r.match.length > 0);
+  const matchById = new Map(named2.map((r) => [r.id, matchOf(r, ordered.slice(0, ordered.indexOf(r)))]));
   const rules = [];
-  for (const from of named) {
-    for (const to of named) {
+  for (const from of named2) {
+    for (const to of named2) {
       const verdict = (0, import_knowledge10.verdictOf)(from.id, to.id, reg);
       if (verdict !== "upward" && verdict !== "skips") continue;
       rules.push({
@@ -4853,9 +4898,9 @@ async function runBundled(name, side, exec, signal, opts = {}) {
     const text = opts.reportFile ? await exec.readText(`${dir}/${opts.reportFile}`) : r.stdout;
     if (!text) return entry && opts.silentIsUnavailable ? skipped(name, "analyzer-unavailable", spec2.version) : failed3(name, "exit-failed", spec2.version);
     try {
-      const report2 = parseAnalyzerJson(text);
-      if (!report2 || typeof report2 !== "object") return failed3(name, "invalid-report", spec2.version);
-      const normalized = opts.normalize ? opts.normalize(report2) : report2;
+      const report3 = parseAnalyzerJson(text);
+      if (!report3 || typeof report3 !== "object") return failed3(name, "invalid-report", spec2.version);
+      const normalized = opts.normalize ? opts.normalize(report3) : report3;
       if (opts.validate && !opts.validate(normalized)) return failed3(name, "invalid-report", spec2.version);
       return { version: spec2.version, report: normalized };
     } catch {
@@ -4871,7 +4916,7 @@ async function runBundled(name, side, exec, signal, opts = {}) {
 var isRunResult = (v) => "status" in v;
 
 // ../packages/agent-tools/src/delta/adapters/importGraph.ts
-var unresolvedImports = (report2) => report2.modules.flatMap((m) => m.dependencies ?? []).filter((d) => d.couldNotResolve).length;
+var unresolvedImports = (report3) => report3.modules.flatMap((m) => m.dependencies ?? []).filter((d) => d.couldNotResolve).length;
 var importGraphLaunch = {
   reportLabel: "dependency",
   unresolved: unresolvedImports,
@@ -4879,7 +4924,7 @@ var importGraphLaunch = {
   // folders git ignores in the after tree, so both sides measure one file universe.
   options: (side, exec) => ({
     prepare: (scratch) => exec.writeText(`${scratch}/dependencies.json`, JSON.stringify(importGraphConfigWith(side.partitions, side.ignored))),
-    validate: (report2) => Array.isArray(report2.modules)
+    validate: (report3) => Array.isArray(report3.modules)
   })
 };
 
@@ -4893,17 +4938,17 @@ var jscpdLaunch = {
     return {
       reportFile: "jscpd-report.json",
       args: (args) => args.map((a) => a.startsWith("--ignore=") && extra.length > 0 ? `${a},${extra.join(",")}` : a).flatMap((a, i, all) => i === all.length - 1 && a === "." ? scopes : [a]),
-      validate: (report2) => Array.isArray(report2.duplicates)
+      validate: (report3) => Array.isArray(report3.duplicates)
     };
   }
 };
 
 // ../packages/agent-tools/src/delta/adapters/knip.ts
 var import_knowledge15 = require("@seanhogg/builderforce-memory/knowledge");
-function knipReportCompat(report2) {
-  if (Array.isArray(report2.files) || !Array.isArray(report2.issues)) return report2;
-  const files = report2.issues.filter((row) => row && typeof row.file === "string" && Array.isArray(row.files) && row.files.length > 0).map((row) => row.file);
-  return { ...report2, files };
+function knipReportCompat(report3) {
+  if (Array.isArray(report3.files) || !Array.isArray(report3.issues)) return report3;
+  const files2 = report3.issues.filter((row2) => row2 && typeof row2.file === "string" && Array.isArray(row2.files) && row2.files.length > 0).map((row2) => row2.file);
+  return { ...report3, files: files2 };
 }
 var knipLaunch = {
   reportLabel: "unused-code",
@@ -4911,7 +4956,7 @@ var knipLaunch = {
     // Knip analyses the directory it RUNS in, so the scope is its working directory rather than a `cd` written into the command.
     cwd: (dir, scope) => scope === "." ? dir : dir === "." ? scope : `${dir}/${scope}`,
     normalize: knipReportCompat,
-    validate: (report2) => Array.isArray(report2.issues)
+    validate: (report3) => Array.isArray(report3.issues)
   })
 };
 
@@ -5074,17 +5119,19 @@ function codeLineCount(text, path) {
 // ../packages/code/src/measure/codeSize.ts
 var GOD_FILE_LINES = 400;
 var DEFAULT_TOP_N = 25;
+var isTestPath = (path) => /(^|\/)__tests__\//.test(path) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(path);
 var isMeasuredCodePath = (path) => isCodeLanguage(codeLanguageOf(path));
+var isProductionCodePath = (path) => isMeasuredCodePath(path) && !isTestSourcePath(path);
 function topDirOf(path) {
   const p = path.replace(/\\/g, "/").replace(/^\.?\//, "");
   const i = p.indexOf("/");
   return i < 0 ? "." : p.slice(0, i);
 }
-function summarizeCodeSize(files, opts = {}) {
+function summarizeCodeSize(files2, opts = {}) {
   const topN = opts.topN ?? DEFAULT_TOP_N;
   const out = { files: 0, physicalLines: 0, codeLines: 0, testCodeLines: 0, godFiles: 0, largest: [], byTopDir: {} };
   const sizes = [];
-  for (const f of files) {
+  for (const f of files2) {
     if (!isMeasuredCodePath(f.path)) continue;
     const physical = physicalLineCount(f.text), code = codeLineCount(f.text, f.path);
     const test = isTestSourcePath(f.path);
@@ -5111,28 +5158,28 @@ var HARD_MEASURE_MAX_FILES = 5e4;
 var READ_CONCURRENCY = 8;
 var MAX_REPORTED_SKIPS = 20;
 var measuredPathsOf = (listed) => listed.filter((p) => p !== "" && isMeasuredCodePath(p) && !isInSkippedDir(p)).sort();
-async function readAll(port, paths) {
-  const files = [];
+async function readAll(port, paths2) {
+  const files2 = [];
   const skipped2 = [];
   const skip = (path, reason) => {
     if (skipped2.length < MAX_REPORTED_SKIPS) skipped2.push({ path, reason });
   };
   let next = 0;
   const worker = async () => {
-    for (let i = next++; i < paths.length; i = next++) {
+    for (let i = next++; i < paths2.length; i = next++) {
       if (port.signal?.aborted) return;
-      const path = paths[i];
+      const path = paths2[i];
       try {
         const text = await port.read(path);
-        if (typeof text === "string") files.push({ path, text });
+        if (typeof text === "string") files2.push({ path, text });
         else skip(path, "unreadable");
       } catch (error) {
         skip(path, String(error));
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, paths.length) }, worker));
-  return { files, skipped: skipped2 };
+  await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, paths2.length) }, worker));
+  return { files: files2, skipped: skipped2 };
 }
 async function measureCodeSize(port, opts = {}) {
   const scope = opts.scope ?? ".";
@@ -5140,14 +5187,14 @@ async function measureCodeSize(port, opts = {}) {
   if (bad) return { error: bad };
   const listed = await port.listTracked(scope);
   if (listed === null) return { error: "could not list tracked files (not a git repository?)" };
-  const paths = measuredPathsOf(listed);
+  const paths2 = measuredPathsOf(listed);
   const maxFiles = Math.min(HARD_MEASURE_MAX_FILES, Math.max(1, opts.maxFiles ?? DEFAULT_MEASURE_MAX_FILES));
-  const { files, skipped: skipped2 } = await readAll(port, paths.slice(0, maxFiles));
+  const { files: files2, skipped: skipped2 } = await readAll(port, paths2.slice(0, maxFiles));
   return {
-    summary: summarizeCodeSize(files, opts.topN === void 0 ? {} : { topN: opts.topN }),
+    summary: summarizeCodeSize(files2, opts.topN === void 0 ? {} : { topN: opts.topN }),
     commit: await port.head(),
     scope,
-    truncated: paths.length > maxFiles,
+    truncated: paths2.length > maxFiles,
     skipped: skipped2
   };
 }
@@ -5314,15 +5361,15 @@ var readFileTool = defineTool({
   requires: ["repo.read"],
   async execute(args, ctx) {
     const path = typeof args.path === "string" ? args.path : "";
-    const paths = !path && Array.isArray(args.paths) ? args.paths.filter((p) => typeof p === "string" && p.trim() !== "") : [];
-    if (!path && paths.length === 0) return { data: { ok: false, error: "path is required (or paths: a list of up to " + READ_FILE_MAX_PATHS + ")" } };
-    if (paths.length > READ_FILE_MAX_PATHS) return { data: { ok: false, error: `paths takes at most ${READ_FILE_MAX_PATHS} files per call \u2014 split the rest into another read_file` } };
+    const paths2 = !path && Array.isArray(args.paths) ? args.paths.filter((p) => typeof p === "string" && p.trim() !== "") : [];
+    if (!path && paths2.length === 0) return { data: { ok: false, error: "path is required (or paths: a list of up to " + READ_FILE_MAX_PATHS + ")" } };
+    if (paths2.length > READ_FILE_MAX_PATHS) return { data: { ok: false, error: `paths takes at most ${READ_FILE_MAX_PATHS} files per call \u2014 split the rest into another read_file` } };
     const opts = {
       offset: typeof args.offset === "number" && args.offset > 0 ? Math.floor(args.offset) : void 0,
       limit: typeof args.limit === "number" && args.limit > 0 ? Math.floor(args.limit) : void 0,
       key: typeof args.key === "string" ? args.key.trim() : ""
     };
-    if (!path) return { data: { ok: true, files: await readManyFiles(paths, opts, ctx.caps, ctx.outlineFirstReads) } };
+    if (!path) return { data: { ok: true, files: await readManyFiles(paths2, opts, ctx.caps, ctx.outlineFirstReads) } };
     return { data: await readOneFile(path, opts, ctx.caps, ctx.outlineFirstReads) };
   }
 });
@@ -5988,8 +6035,8 @@ var stopAgentTool = defineTool({
   async execute(args, ctx) {
     const controls = live2(ctx);
     if (!controls) return unavailable();
-    const named = handlesOf(args.agents);
-    const stopped = await controls.stop(named.length ? named : "all");
+    const named2 = handlesOf(args.agents);
+    const stopped = await controls.stop(named2.length ? named2 : "all");
     return { data: { ok: true, stopped } };
   }
 });
@@ -6019,12 +6066,12 @@ function ownerHandoffBlock(input, maxChars = HANDOFF_CHARS) {
       used += head.length + 1;
       let shown = 0;
       for (const line of established) {
-        const row = `- ${line}`;
+        const row2 = `- ${line}`;
         const rest = established.length - shown - 1;
         const tail = rest > 0 ? `- \u2026 and ${rest} more` : "";
-        if (used + row.length + 1 + (rest > 0 ? tail.length + 1 : 0) > maxChars) break;
-        lines.push(row);
-        used += row.length + 1;
+        if (used + row2.length + 1 + (rest > 0 ? tail.length + 1 : 0) > maxChars) break;
+        lines.push(row2);
+        used += row2.length + 1;
         shown += 1;
       }
       if (shown < established.length) lines.push(`- \u2026 and ${established.length - shown} more`);
@@ -6097,8 +6144,8 @@ function parseWorkstreams(raw) {
   }
   const str4 = (v) => typeof v === "string" ? v.trim() : "";
   const out = [];
-  for (const [i, item] of raw.entries()) {
-    const w = item ?? {};
+  for (const [i, item2] of raw.entries()) {
+    const w = item2 ?? {};
     const task = str4(w.task);
     if (!task) return `workstream ${i + 1} has no task \u2014 each child sees none of your conversation`;
     const role = requiredDelegationRole(w.role);
@@ -6246,6 +6293,92 @@ var DEFAULT_SECRET_PATTERNS = [
   // Provider token prefixes (PEM blocks included).
   ...SECRET_SHAPES.map(({ id, re }) => ({ id, re, known: true }))
 ];
+var MIN_LENGTH = 18;
+var KEEP_START = 6;
+var KEEP_END = 4;
+function maskToken(token) {
+  if (token.length < MIN_LENGTH) return "***";
+  return `${token.slice(0, KEEP_START)}\u2026${token.slice(-KEEP_END)}`;
+}
+function redactPemBlock(block) {
+  const lines = block.split(/\r?\n/).filter(Boolean);
+  if (lines.length < 2) return "***";
+  const last = lines[lines.length - 1];
+  if (!/-----END /.test(last)) return `${lines[0]}
+\u2026redacted\u2026`;
+  return `${lines[0]}
+\u2026redacted\u2026
+${last}`;
+}
+function redactMatch(match, groups, isKnown, mode = "strict", mask) {
+  if (/PRIVATE KEY(?: BLOCK)?-----/.test(match)) return mask ?? redactPemBlock(match);
+  const token = groups.filter((v) => typeof v === "string" && v.length > 0).at(-1);
+  if (token === void 0) return match;
+  const masked = mask ?? (mode === "display" || isKnown ? maskToken(token) : "***");
+  const at = match.lastIndexOf(token);
+  return match.slice(0, at) + masked + match.slice(at + token.length);
+}
+function redactText(text, patterns = DEFAULT_SECRET_PATTERNS, mode = "strict", label) {
+  if (!text) return text;
+  let next = text;
+  for (const { re, known: isKnown, id } of patterns) {
+    next = next.replace(re, (...args) => {
+      const last = args[args.length - 1];
+      const named2 = typeof last === "object" && last !== null ? last : void 0;
+      let groups = args.slice(1, args.length - (named2 ? 3 : 2));
+      if (named2 && "key" in named2) {
+        if (named2.key !== void 0 && isBenignKey(named2.key)) return args[0];
+        groups = groups.slice(1);
+      }
+      return redactMatch(args[0], groups, isKnown === true, mode, label ? label(id ?? "secret") : void 0);
+    });
+  }
+  return next;
+}
+var BENIGN_LAST_WORDS = /* @__PURE__ */ new Set([
+  "id",
+  "ids",
+  "count",
+  "name",
+  "consent",
+  "type",
+  "length",
+  "policy",
+  "status",
+  "enabled",
+  "provided",
+  "provider",
+  "mode",
+  "kind",
+  "required"
+]);
+var NON_SECRET_KEY_QUALIFIERS = /* @__PURE__ */ new Set([
+  "primary",
+  "foreign",
+  "sort",
+  "partition",
+  "cache",
+  "hot",
+  "shortcut",
+  "row",
+  "index",
+  "hash",
+  "lookup",
+  "unique",
+  "composite"
+]);
+var CURSOR_WORDS = /* @__PURE__ */ new Set(["page", "next", "prev", "previous", "continuation"]);
+function keyWords(key) {
+  return key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[\s_.-]+/).filter(Boolean);
+}
+function isBenignKey(key) {
+  const words = keyWords(key);
+  const last = words.at(-1);
+  if (last === void 0) return false;
+  if (BENIGN_LAST_WORDS.has(last)) return true;
+  if (last === "key" && words.length > 1 && NON_SECRET_KEY_QUALIFIERS.has(words[words.length - 2])) return true;
+  return last === "token" && words.length > 1 && CURSOR_WORDS.has(words[words.length - 2]);
+}
 
 // ../packages/code-shield/src/rules/secretRules.ts
 var LEGACY_SHAPE_RULE_IDS = {
@@ -6368,17 +6501,17 @@ var import_knowledge19 = require("@seanhogg/builderforce-memory/knowledge");
 // ../packages/agent-tools/src/knowledge/rules/unusedItems.ts
 var import_knowledge18 = require("@seanhogg/builderforce-memory/knowledge");
 var codeFiles = (g) => g.nodes.filter((n) => n.pack === CODE_PACK_ID && n.kind === "file").sort((a, b) => (0, import_knowledge18.compareStr)(a.ref, b.ref));
-var namesOf = (n, badge) => [...new Set(String(n.badges?.[badge] ?? "").split(",").filter(Boolean))].sort(import_knowledge18.compareStr);
-function itemFindings(n, item) {
-  const ref = n.ref;
-  const names = namesOf(n, item.names);
+var namesOf = (n, badge2) => [...new Set(String(n.badges?.[badge2] ?? "").split(",").filter(Boolean))].sort(import_knowledge18.compareStr);
+function itemFindings(n, item2) {
+  const ref2 = n.ref;
+  const names = namesOf(n, item2.names);
   if (names.length === 0) {
-    const count = Number(n.badges?.[item.count] ?? 0) || 0;
-    return count > 0 ? [(0, import_knowledge18.finding)(item.kind, CODE_PACK_ID, [ref], "info", { count, files: 1 }, void 0, (0, import_knowledge18.refAnchor)(ref))] : [];
+    const count = Number(n.badges?.[item2.count] ?? 0) || 0;
+    return count > 0 ? [(0, import_knowledge18.finding)(item2.kind, CODE_PACK_ID, [ref2], "info", { count, files: 1 }, void 0, (0, import_knowledge18.refAnchor)(ref2))] : [];
   }
   return names.map((name) => {
-    const anchor = `${ref}#${name}`;
-    return (0, import_knowledge18.finding)(item.kind, CODE_PACK_ID, [ref], "info", { count: 1, files: 1, name }, [anchor], { anchor, anchorKind: item.anchorKind });
+    const anchor = `${ref2}#${name}`;
+    return (0, import_knowledge18.finding)(item2.kind, CODE_PACK_ID, [ref2], "info", { count: 1, files: 1, name }, [anchor], { anchor, anchorKind: item2.anchorKind });
   });
 }
 
@@ -7049,7 +7182,7 @@ function isCheckCallDefault(tool, args) {
   if (tool !== "run_command") return false;
   return runsCheck(shellCommandOf(args));
 }
-function isTestPath(path) {
+function isTestPath2(path) {
   return TEST_PATH.test(path.split("\\").join("/"));
 }
 var JOB_POLL_TOOLS = /* @__PURE__ */ new Set(["command_status", "command_stop"]);
@@ -7141,7 +7274,7 @@ var NoProgressTracker = class {
     if (outcome.ok && targets.length === 0 && this.isPlatformProgress?.(tool, args)) this.groundThisTurn = true;
     if (outcome.ok && outcome.delegationReported) this.groundThisTurn = true;
     if (outcome.ok && (outcome.wrote || delegated.length > 0)) {
-      if (targets.some(isTestPath)) this.groundThisTurn = true;
+      if (targets.some(isTestPath2)) this.groundThisTurn = true;
       const fingerprint = contentHash3(callFingerprint(tool, args));
       if (!this.changes.has(fingerprint)) {
         this.changes.add(fingerprint);
@@ -7157,12 +7290,12 @@ var NoProgressTracker = class {
       return { checkChanged: false, check: "pending" };
     }
     if (poll && !finishedJob2(outcome.result)) return { checkChanged: false, check: "pending" };
-    const check = checkPassed(outcome.ok, outcome.result, poll) && (poll || !isReadOnlyShellCall(tool, args)) ? "passed" : "failed";
+    const check2 = checkPassed(outcome.ok, outcome.result, poll) && (poll || !isReadOnlyShellCall(tool, args)) ? "passed" : "failed";
     const digest = resultDigest(outcome.result);
-    if (digest === this.lastCheck) return { checkChanged: false, check };
+    if (digest === this.lastCheck) return { checkChanged: false, check: check2 };
     this.groundThisTurn = true;
     this.lastCheck = digest;
-    return { checkChanged: true, check };
+    return { checkChanged: true, check: check2 };
   }
   /**
    * A child's report that reached the run OUTSIDE a call (injected as a message): the files
@@ -7263,16 +7396,16 @@ function waitDigestOf(tool, result) {
   if (r.status === "running") return `${tool}:${typeof r.id === "string" ? r.id : ""}:running`;
   return null;
 }
-function pathsOf(files) {
-  if (!Array.isArray(files)) return [];
-  const paths = files.filter((f) => typeof f === "string").map((f) => f.trim()).filter((f) => f.length > 0);
-  return [...new Set(paths)];
+function pathsOf(files2) {
+  if (!Array.isArray(files2)) return [];
+  const paths2 = files2.filter((f) => typeof f === "string").map((f) => f.trim()).filter((f) => f.length > 0);
+  return [...new Set(paths2)];
 }
 function delegatedChangedPathsOf(tool, result) {
   return isDelegationTool(tool) ? pathsOf(recordOf2(result)?.changedFiles) : [];
 }
-function reportMovedWork(report2) {
-  const r = recordOf2(report2);
+function reportMovedWork(report3) {
+  const r = recordOf2(report3);
   return !!r && (r.state === "done" || pathsOf(r.changedFiles).length > 0);
 }
 function delegationReportedOf(tool, result) {
@@ -7280,8 +7413,8 @@ function delegationReportedOf(tool, result) {
   const reports = recordOf2(result)?.reports;
   return Array.isArray(reports) && reports.some(reportMovedWork);
 }
-function childReportProgressOf(report2) {
-  return { changedPaths: pathsOf(report2.changedFiles), moved: reportMovedWork(report2) };
+function childReportProgressOf(report3) {
+  return { changedPaths: pathsOf(report3.changedFiles), moved: reportMovedWork(report3) };
 }
 
 // ../packages/run-guards/src/verifiedWork.ts
@@ -7336,8 +7469,8 @@ function addBounded(set, path) {
     set.delete(oldest);
   }
 }
-function restoreBounded(paths) {
-  return new Set((paths ?? []).slice(-MAX_REVERIFY_PATHS));
+function restoreBounded(paths2) {
+  return new Set((paths2 ?? []).slice(-MAX_REVERIFY_PATHS));
 }
 var ReverifyTracker = class {
   writtenPaths;
@@ -7901,7 +8034,7 @@ var ProgressDetector = class {
     const delegated = ok ? delegatedChangedPathsOf(tool, result.data) : [];
     this.creditDelegatedWrites(delegated);
     const reported = ok && delegationReportedOf(tool, result.data);
-    const { checkChanged, check } = this.progress.observe(tool, args, {
+    const { checkChanged, check: check2 } = this.progress.observe(tool, args, {
       ok,
       wrote,
       result: result.data,
@@ -7911,8 +8044,8 @@ var ProgressDetector = class {
     });
     const bookkeeping = tool === "run_command" && isVcsBookkeeping(shellCommandOf(args));
     const workWrite = wrote && !isReadOnlyShellCall(tool, args) && !bookkeeping || ok && isDelete;
-    if (workWrite && check === void 0) this.work.noteWrite();
-    if (check === "passed" || check === "failed") this.work.noteCheck(check === "passed");
+    if (workWrite && check2 === void 0) this.work.noteWrite();
+    if (check2 === "passed" || check2 === "failed") this.work.noteCheck(check2 === "passed");
     if (ok || checkChanged) this.failures.clear(tool, args);
     else {
       const attempts = this.failures.record(tool, args);
@@ -7921,20 +8054,20 @@ var ProgressDetector = class {
     }
   }
   /** Files a delegation's children changed are the run's own writes: visits, read-backs and verified work alike. */
-  creditDelegatedWrites(paths) {
-    for (const path of paths) {
+  creditDelegatedWrites(paths2) {
+    for (const path of paths2) {
       this.forgetVisitsOf(path);
       this.reverify.wrote(path);
     }
-    if (paths.length > 0) this.work.noteWrite();
+    if (paths2.length > 0) this.work.noteWrite();
   }
   /**
    * A child's report that reached the run OUTSIDE a call — the host injected it as a message
    * (`childReportText`), the default path. Read like a `wait_agents` result: its files are the
    * run's writes, and a finished report is progress (chat #157440).
    */
-  observeChildReport(report2) {
-    const { changedPaths, moved } = childReportProgressOf(report2);
+  observeChildReport(report3) {
+    const { changedPaths, moved } = childReportProgressOf(report3);
     this.creditDelegatedWrites(changedPaths);
     this.progress.noteChildReport(changedPaths, moved);
   }
@@ -8684,11 +8817,11 @@ var STOPPED_TURN_STEP = "agent.stopped";
 // src/runFindings/detectors/stoppedUnverified.ts
 function stoppedUnverified(view) {
   if (!view.stopped) return [];
-  const files = unverifiedFiles(view);
-  if (files.length === 0) return [];
-  return [finding("stopped_unverified", "error", { files: files.length }, [
+  const files2 = unverifiedFiles(view);
+  if (files2.length === 0) return [];
+  return [finding("stopped_unverified", "error", { files: files2.length }, [
     { step: view.stopped.step, label: STOPPED_TURN_STEP },
-    ...files.map((f) => callEvidence(f.lastWrite, f.path))
+    ...files2.map((f) => callEvidence(f.lastWrite, f.path))
   ])];
 }
 
@@ -8718,14 +8851,14 @@ function unkeptReadiness(view) {
 
 // src/runFindings/detectors/unverifiedWrites.ts
 function unverifiedWrites(view) {
-  const files = unverifiedFiles(view);
-  if (files.length === 0) return [];
-  const writes = writeCalls(view).filter((c) => c.paths.some((p) => files.some((f) => f.path === p))).length;
+  const files2 = unverifiedFiles(view);
+  if (files2.length === 0) return [];
+  const writes = writeCalls(view).filter((c) => c.paths.some((p) => files2.some((f) => f.path === p))).length;
   return [finding(
     "unverified_writes",
     "error",
-    { files: files.length, writes },
-    files.map((f) => callEvidence(f.lastWrite, f.path))
+    { files: files2.length, writes },
+    files2.map((f) => callEvidence(f.lastWrite, f.path))
   )];
 }
 
@@ -8926,11 +9059,11 @@ function splitAskAndContext(text) {
   return { ask: t, context: "" };
 }
 function classifyRequest(text) {
-  const { ask, context } = splitAskAndContext(text ?? "");
-  const head = ask.slice(0, ASK_HEAD_CHARS);
+  const { ask: ask2, context } = splitAskAndContext(text ?? "");
+  const head = ask2.slice(0, ASK_HEAD_CHARS);
   const interrogative = INTERROGATIVE.test(head);
   const modal = REQUEST_MODAL.test(head);
-  const questionMark = /\?\s*$/.test(ask);
+  const questionMark = /\?\s*$/.test(ask2);
   const lead = QUESTION_LEADS.some((re) => re.test(head));
   const researchLead = RESEARCH_LEAD.test(head);
   const chainedChange = CHAINED_CHANGE.test(head) || CHAINED_FINISH.test(head);
@@ -8938,7 +9071,7 @@ function classifyRequest(text) {
   const resumesWork = RESUMES_WORK.test(head);
   const changeVerb = CHANGE_VERB.test(head);
   const aimedAtUs = CHANGE_VERB_AIMED.test(head) || chainedChange || finishOrder;
-  const continuation = isContinuationText(ask);
+  const continuation = isContinuationText(ask2);
   const signals = {
     questionLead: interrogative || modal || lead,
     questionMark,
@@ -8950,11 +9083,11 @@ function classifyRequest(text) {
     continuation,
     askSplit: context.length > 0
   };
-  const verdict = (intent) => ({ intent, ask, context, signals });
-  if (!ask) return verdict("question");
+  const verdict = (intent) => ({ intent, ask: ask2, context, signals });
+  if (!ask2) return verdict("question");
   if (continuation) return verdict("change");
   if (resumesWork) return verdict("change");
-  if (DO_WORK_ORDER.test(ask)) return verdict("change");
+  if (DO_WORK_ORDER.test(ask2)) return verdict("change");
   if (researchLead) return verdict(chainedChange ? "change" : "question");
   if (interrogative) return verdict("question");
   if (lead) return verdict(aimedAtUs ? "change" : "question");
@@ -9149,10 +9282,10 @@ function withinLatencyBudget(candidate, input) {
   if (base === void 0 || theirs === void 0 || base <= 0) return true;
   return theirs <= base * (input.maxRatio ?? MAX_FAILOVER_LATENCY_RATIO);
 }
-function fastestCandidate(candidates, latency) {
+function fastestCandidate(candidates2, latency) {
   let best;
   let bestP50 = Number.POSITIVE_INFINITY;
-  for (const m of candidates) {
+  for (const m of candidates2) {
     const t = p50(latency?.[m]) ?? 0;
     if (best === void 0 || t < bestP50) {
       best = m;
@@ -9492,8 +9625,8 @@ function linkedAbort(parent) {
 async function summaryWithin(ms, summarize, parent, onLate, onError) {
   const link = linkedAbort(parent);
   let timer;
-  const late = new Promise((resolve) => {
-    timer = setTimeout(() => resolve("late"), ms);
+  const late = new Promise((resolve2) => {
+    timer = setTimeout(() => resolve2("late"), ms);
   });
   try {
     const out = await Promise.race([
@@ -9514,9 +9647,9 @@ async function summaryWithin(ms, summarize, parent, onLate, onError) {
 }
 function sameRows(a, b) {
   if (a.length !== b.length) return false;
-  return a.every((row, i) => {
+  return a.every((row2, i) => {
     const other = b[i];
-    return row.role === other.role && row.content === other.content && row.toolCallId === other.toolCallId && (row.toolCalls ?? []).map((call) => call.id).join() === (other.toolCalls ?? []).map((call) => call.id).join();
+    return row2.role === other.role && row2.content === other.content && row2.toolCallId === other.toolCallId && (row2.toolCalls ?? []).map((call) => call.id).join() === (other.toolCalls ?? []).map((call) => call.id).join();
   });
 }
 function createHistoryCompactionHook(ports) {
@@ -9548,7 +9681,7 @@ function createHistoryCompactionHook(ports) {
         }
       );
       ports.savedTokens(ports.state.compactMemo ? compactionSavedTokens([{ role: "system", content: ports.systemPrompt }, ...ports.state.transcript], working) : 0);
-      const rows = (0, import_working7.foldWorkingTranscript)(working).map((row) => ports.toRunMessage(row));
+      const rows = (0, import_working7.foldWorkingTranscript)(working).map((row2) => ports.toRunMessage(row2));
       if (sameRows(ctx.messages, rows)) return void 0;
       return { messages: rows, dropped: Math.max(0, ctx.messages.length - rows.length), ...folded ? {} : { reused: true } };
     }
@@ -9679,11 +9812,11 @@ function elideToFit(messages, budget, pinnedBrief) {
     latestUser = i;
     break;
   }
-  const candidates = (toolsOnly) => out.map((m, i) => ({ m, i })).filter(({ m, i }) => i !== latestUser && m !== pinnedBrief && m.role !== "system" && typeof m.content === "string" && (toolsOnly ? m.role === "tool" : m.role !== "tool")).sort((a, b) => b.m.content.length - a.m.content.length || a.i - b.i).map(({ i }) => i);
+  const candidates2 = (toolsOnly) => out.map((m, i) => ({ m, i })).filter(({ m, i }) => i !== latestUser && m !== pinnedBrief && m.role !== "system" && typeof m.content === "string" && (toolsOnly ? m.role === "tool" : m.role !== "tool")).sort((a, b) => b.m.content.length - a.m.content.length || a.i - b.i).map(({ i }) => i);
   let total = messagesTokens(out);
   for (const toolsOnly of [true, false]) {
     for (const cap of ELIDE_CAPS) {
-      for (const i of candidates(toolsOnly)) {
+      for (const i of candidates2(toolsOnly)) {
         if (total <= budget) return out;
         const msg = out[i];
         const content = msg.content;
@@ -9849,19 +9982,19 @@ function turnRouting(state, hasTools) {
 
 // ../packages/agent-run/src/policy/compaction/rows.ts
 function toPackRow(m) {
-  const row = { role: m.role, content: m.content };
-  if (m.task) row.task = true;
-  if (m.parts && m.parts.length > 0) row.parts = m.parts;
-  if (m.meta) row.meta = m.meta;
+  const row2 = { role: m.role, content: m.content };
+  if (m.task) row2.task = true;
+  if (m.parts && m.parts.length > 0) row2.parts = m.parts;
+  if (m.meta) row2.meta = m.meta;
   if (m.toolCalls && m.toolCalls.length > 0) {
-    row.tool_calls = m.toolCalls.map((tc) => ({
+    row2.tool_calls = m.toolCalls.map((tc) => ({
       id: tc.id,
       type: "function",
       function: { name: tc.name, arguments: tc.arguments }
     }));
   }
-  if (m.toolCallId != null) row.tool_call_id = m.toolCallId;
-  return row;
+  if (m.toolCallId != null) row2.tool_call_id = m.toolCallId;
+  return row2;
 }
 function toRunRow(m) {
   const src = m;
@@ -9936,9 +10069,9 @@ function packTargetTokens(contextWindow, boundary2, reserve) {
 async function packForModelHandoff(input, access) {
   const back = /* @__PURE__ */ new Map();
   const system = { role: "system", content: input.systemPrompt };
-  const mapped = input.messages.map((row) => {
-    const view = access.toHandoff(row);
-    back.set(view, row);
+  const mapped = input.messages.map((row2) => {
+    const view = access.toHandoff(row2);
+    back.set(view, row2);
     return view;
   });
   const all = [system, ...mapped];
@@ -9952,8 +10085,8 @@ async function packForModelHandoff(input, access) {
     from: input.from,
     to: input.to,
     ...input.pinned ? { pinned: (view) => {
-      const row = back.get(view);
-      return row !== void 0 && input.pinned(row);
+      const row2 = back.get(view);
+      return row2 !== void 0 && input.pinned(row2);
     } } : {}
   });
   if (pack.dropped === 0) return { messages: [...input.messages], dropped: 0, noted: false, fits: pack.fits, beforeTokens, afterTokens: beforeTokens };
@@ -9984,16 +10117,16 @@ function handoffNoteTokens(from, to) {
 function withHandoffNote(rows, from, to, dropped, access) {
   const text = noteText(from, to, dropped);
   if (!text) return [...rows];
-  const views = rows.map((row) => access.toHandoff(row));
+  const views2 = rows.map((row2) => access.toHandoff(row2));
   let at = -1;
-  for (let i = views.length - 1; i >= 0; i -= 1) {
-    if (views[i].role === "user" && !(0, import_handoff4.isVolatileTail)(views[i])) {
+  for (let i = views2.length - 1; i >= 0; i -= 1) {
+    if (views2[i].role === "user" && !(0, import_handoff4.isVolatileTail)(views2[i])) {
       at = i;
       break;
     }
   }
   if (at < 0) return [...rows, access.summary(text, "user")];
-  const role = at === 0 || views[at - 1].role === "assistant" ? "user" : "assistant";
+  const role = at === 0 || views2[at - 1].role === "assistant" ? "user" : "assistant";
   return [...rows.slice(0, at), access.summary(text, role), ...rows.slice(at)];
 }
 
@@ -10022,7 +10155,7 @@ async function handOff(ctx) {
       maxTokens: reserve,
       // The request also carries its volatile tail (about what the last one did) and the note.
       extraTokens: turnTailTokens(ctx.state) + handoffNoteTokens(from, to),
-      pinned: (row) => row === task || row.person === true,
+      pinned: (row2) => row2 === task || row2.person === true,
       ...ctx.policy.levers.includes(C9_TIER_LEVER) ? { priceTierBoundary: priceTierBoundary(to) } : {}
     },
     access
@@ -10274,17 +10407,17 @@ function maskNonCode(source) {
 }
 function inspectAgentSource(path, source) {
   if (!TS_SOURCE.test(path)) return [];
-  const findings = [];
+  const findings2 = [];
   for (const match of maskNonCode(source).matchAll(CONDITIONAL_JSX_CALLBACK)) {
     const prop = match[1];
     const parameter = match[2];
-    findings.push({
+    findings2.push({
       ruleId: "typescript/explicit-conditional-jsx-callback",
       line: lineAt(source, match.index ?? 0),
       message: `Parameter '${parameter}' in conditional JSX callback '${prop}' needs an explicit type. Prefer a named callback typed from the component prop contract (for example, \`NonNullable<Props['onChange']>\`) so API changes are checked at the boundary.`
     });
   }
-  return findings;
+  return findings2;
 }
 var YAML_TAB_INDENT = /^\t+ /m;
 function yamlFlowUnbalanced(content) {
@@ -10314,9 +10447,9 @@ function checkFileContent(path, content) {
       const yamlError = checkYamlContent(content);
       if (yamlError) return { kind: "errors", errors: [{ message: yamlError.slice(0, 240) }] };
     } else {
-      const findings = inspectAgentSource(path, content);
-      if (findings.length) {
-        return { kind: "errors", errors: findings.map((f) => ({ message: f.message, line: f.line, ruleId: f.ruleId })) };
+      const findings2 = inspectAgentSource(path, content);
+      if (findings2.length) {
+        return { kind: "errors", errors: findings2.map((f) => ({ message: f.message, line: f.line, ruleId: f.ruleId })) };
       }
     }
     return { kind: "checked" };
@@ -10335,8 +10468,8 @@ function foldVerifyOutcomes(outcomes) {
   }
   return { ok: errors.length === 0, checked, skipped: skipped2, errors };
 }
-async function verifyWrittenFiles(read, paths) {
-  const list2 = [...paths];
+async function verifyWrittenFiles(read, paths2) {
+  const list2 = [...paths2];
   const outcomes = await Promise.all(
     list2.map(async (path) => {
       if (!isVerifiablePath(path)) return { path, kind: "skipped" };
@@ -10351,9 +10484,9 @@ async function verifyWrittenFiles(read, paths) {
 // ../packages/agent-run/src/policy/finish/finishTools.ts
 function assertsUnrunVerification(summary) {
   const s = summary.toLowerCase();
-  const check = /(type[\s-]?check|typecheck|typescript|\btsc\b|lint|eslint|\btest(s|ing|ed)?\b|\bbuild(s|ing)?\b|compil)/;
+  const check2 = /(type[\s-]?check|typecheck|typescript|\btsc\b|lint|eslint|\btest(s|ing|ed)?\b|\bbuild(s|ing)?\b|compil)/;
   const pass = /(pass(es|ed|ing)?|succeed(s|ed)?|success|green|no\s+errors?|error[\s-]?free|will\s+now\s+pass|are\s+resolved|is\s+resolved)/;
-  return check.test(s) && pass.test(s);
+  return check2.test(s) && pass.test(s);
 }
 var DOCUMENT_EXTENSIONS = /* @__PURE__ */ new Set([
   ".md",
@@ -10537,14 +10670,14 @@ function applyVerifyPhase(state) {
 // ../packages/agent-run/src/workPlan.ts
 var MAX_OPEN_WORK_HOLDS = 6;
 function applyWorkEvidence(plan, evidence) {
-  const byId = new Map(evidence.filter((item) => ["done", "blocked", "in_review"].includes(item.status) && item.detail.trim()).map((item) => [item.id, item]));
+  const byId = new Map(evidence.filter((item2) => ["done", "blocked", "in_review"].includes(item2.status) && item2.detail.trim()).map((item2) => [item2.id, item2]));
   return plan.map(({ id, criteria }) => {
     const current = byId.get(id);
     return { id, criteria, ...current ? { evidence: current } : {} };
   });
 }
 function assignedWorkSection(plan) {
-  const open = plan.filter((item) => !item.evidence);
+  const open = plan.filter((item2) => !item2.evidence);
   if (!open.length) return "";
   const items = open.slice(0, 15).map(({ id, criteria }) => `- ${JSON.stringify(id)}${criteria.length ? `: ${JSON.stringify(criteria).slice(0, 1500)}` : ""}`);
   if (open.length > items.length) items.push(`- ${open.length - items.length} more assigned items`);
@@ -10562,13 +10695,13 @@ var LINKED_WORK_OPEN = "linked_work_open";
 function writtenPathsOf(ctx) {
   return ctx.state.writtenPaths ?? [];
 }
-function succeeded4(row) {
-  if (!row) return false;
+function succeeded4(row2) {
+  if (!row2) return false;
   try {
-    const data = JSON.parse(row.content);
+    const data = JSON.parse(row2.content);
     return !(data && typeof data === "object" && data.ok === false);
   } catch {
-    return row.content.trim().length > 0;
+    return row2.content.trim().length > 0;
   }
 }
 function parseArgs(raw) {
@@ -10582,9 +10715,9 @@ function parseArgs(raw) {
 function signoffRecorded(messages, required) {
   if (!required) return false;
   const results = /* @__PURE__ */ new Map();
-  for (const row of messages) if (row.role === "tool" && row.toolCallId) results.set(row.toolCallId, row);
+  for (const row2 of messages) if (row2.role === "tool" && row2.toolCallId) results.set(row2.toolCallId, row2);
   return messages.some(
-    (row) => row.role === "assistant" && (row.toolCalls ?? []).some(
+    (row2) => row2.role === "assistant" && (row2.toolCalls ?? []).some(
       (call) => matchesRequiredReviewSignoff(required, call.name, parseArgs(call.arguments), succeeded4(results.get(call.id)))
     )
   );
@@ -10606,7 +10739,7 @@ function createFinishHook(ports = {}) {
   const openWork = async (ctx) => {
     if (ctx.state.work?.length && !ports.settleWorkAfterRun) {
       if (ports.workEvidence) {
-        const evidence = await ports.workEvidence(ctx.state.work.map((item) => item.id));
+        const evidence = await ports.workEvidence(ctx.state.work.map((item2) => item2.id));
         ctx.state.work = applyWorkEvidence(ctx.state.work, evidence);
       }
       const unresolved = unfinishedWork(ctx.state);
@@ -10628,14 +10761,14 @@ function createFinishHook(ports = {}) {
       const block = await ports.liveChildren();
       if (!block && ports.absorbChildWrites) {
         ports.beginAttempt?.();
-        const paths = new Set(writtenPathsOf(ctx));
-        await ports.absorbChildWrites(paths);
-        ctx.state.writtenPaths = [...paths];
+        const paths2 = new Set(writtenPathsOf(ctx));
+        await ports.absorbChildWrites(paths2);
+        ctx.state.writtenPaths = [...paths2];
       }
       return block;
     },
     // A run never ends while the tickets it owns are open — on `finish` (below, after every other gate) or in prose (the kernel).
-    openWork,
+    openWork: async (ctx) => await openWork(ctx) ?? ports.codeHealth?.(ctx) ?? null,
     async gate(ctx) {
       noteSignoff(ctx);
       const verdict = await evaluateFinishGates({
@@ -10658,8 +10791,9 @@ function createFinishHook(ports = {}) {
         return verdict.block;
       }
       const owed = await openWork(ctx);
-      lastReasons.set(ctx.state, owed ? LINKED_WORK_OPEN : verdict.reason);
-      return owed;
+      const repair = owed ? null : await ports.codeHealth?.(ctx);
+      lastReasons.set(ctx.state, owed ? LINKED_WORK_OPEN : repair ? "code_health" : verdict.reason);
+      return owed ?? repair ?? null;
     }
   };
 }
@@ -10808,29 +10942,5733 @@ var CascadeSession = class {
   }
 };
 
+// ../packages/run-delta/src/contract/result.ts
+var HEADLINE_ORDER = ["worse", "not_comparable", "better", "same", "not_measured"];
+var BLAST_RADIUS_STEP = 1e-3;
+
+// ../packages/run-delta/src/engine/computeRunDelta.ts
+var import_knowledge67 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/run-delta/src/registry/defaults.ts
+var TEST_INTEGRITY_RULES = [
+  "assertion-edited-with-impl",
+  "assertions-reduced",
+  "catch-all-added",
+  "matcher-weakened",
+  "only-added",
+  "snapshot-updated-with-impl",
+  "suppression-added",
+  "test-deleted",
+  "test-skipped",
+  "timeout-raised"
+];
+var TEST_INTEGRITY_ERROR_RULES = [
+  "assertion-edited-with-impl",
+  "assertions-reduced",
+  "matcher-weakened",
+  "only-added",
+  "test-deleted",
+  "test-skipped"
+];
+var DELTA_CONFIG_RULE = "delta-config-changed";
+var DEFAULT_REGISTRIES = {
+  maxParams: 4,
+  // Ranked: higher = stronger. A route that loses every guard is `guard-removed`; one whose strongest
+  // guard is replaced by a weaker one is `guard-weakened`.
+  guards: {
+    requireSuperadmin: 40,
+    RoleGate: 30,
+    resolveMembership: 20,
+    requireAuth: 10,
+    // Hono's auth middlewares.
+    bearerAuth: 10,
+    basicAuth: 10,
+    jwt: 10
+  },
+  // Entry forms: a bare name is a module specifier (`import`/`require`/`import()`), `name(` a call,
+  // `a.b` a member access, `*suffix` a specifier suffix (native addons).
+  capabilities: {
+    "process-exec": ["child_process", "node:child_process", "execa", "cross-spawn"],
+    "fs-write": [
+      "writeFile(",
+      "writeFileSync(",
+      "appendFile(",
+      "appendFileSync(",
+      "createWriteStream(",
+      "rm(",
+      "rmSync(",
+      "unlink(",
+      "unlinkSync(",
+      "rename(",
+      "renameSync(",
+      "copyFile(",
+      "copyFileSync("
+    ],
+    "network-server": [
+      "http",
+      "node:http",
+      "https",
+      "node:https",
+      "http2",
+      "node:http2",
+      "net",
+      "node:net",
+      "dgram",
+      "node:dgram",
+      "createServer("
+    ],
+    "network-client": ["fetch("],
+    "dynamic-code": ["eval(", "new Function(", "vm", "node:vm"],
+    "native-addon": ["bindings", "node-gyp-build", "*.node"],
+    "env-read": ["process.env"]
+  },
+  // Regex sources (compiled `gi`) over comment-masked source; built-ins run over the whole text, repo ones
+  // per line. No top-level alternation, so each has a literal that prefilters it (`mandatoryLiteral`).
+  weakCrypto: [
+    String.raw`createHash\(\s*['"\x60](?:md5|sha1)['"\x60]`,
+    String.raw`createHmac\(\s*['"\x60](?:md5|sha1)['"\x60]`,
+    String.raw`['"\x60][a-z0-9]*-(?:\d+-)?ecb['"\x60]`,
+    String.raw`(?:token|secret|password|nonce|salt)[^\n]{0,80}Math\.random\(`,
+    String.raw`Math\.random\([^\n]{0,80}(?:token|secret|password|nonce|salt)`
+  ],
+  // Regex sources (compiled without flags) tested against the expression right after an `await`.
+  io: [
+    String.raw`^(?:this\.)?(?:db|tx|prisma|knex|pool|drizzle|sql|database|client|repo)\s*[.(\x60]`,
+    String.raw`^fetch\s*\(`,
+    String.raw`^(?:fs|fsp|fsPromises)\s*\.\s*(?:promises\s*\.\s*)?[A-Za-z]+\s*\(`,
+    String.raw`^(?:readFile|writeFile|appendFile|readdir|stat|lstat|mkdir|rm|unlink|rename|copyFile|access|open)\s*\(`,
+    String.raw`^(?:c\.)?env\s*\.\s*[A-Z][A-Z0-9_]*\s*\.\s*(?:get|put|list|delete|head|getWithMetadata|prepare)\s*\(`,
+    String.raw`^[\w$.]*(?:KV|Kv|R2|Bucket|BUCKET|Store)\s*\.\s*(?:get|put|list|delete|head)\s*\(`,
+    String.raw`^[\w$.]+\s*\.\s*(?:query|execute|findMany|findFirst|findUnique|findOne|insertOne|updateOne|deleteOne|batch)\s*\(`
+  ],
+  suppressions: ["@ts-ignore", "@ts-expect-error", "@ts-nocheck", "eslint-disable", "# noqa", "as any"],
+  // Strongest first (C8.2: toEqual > toMatchObject > toBeTruthy/toBeDefined).
+  matchers: [
+    [
+      "toBe",
+      "toEqual",
+      "toStrictEqual",
+      "toThrow",
+      "toThrowError",
+      "toMatchSnapshot",
+      "toMatchInlineSnapshot",
+      "toHaveBeenCalledWith",
+      "toHaveBeenCalledTimes",
+      "toHaveBeenLastCalledWith",
+      "toHaveBeenNthCalledWith",
+      "toHaveReturnedWith",
+      "toBeCloseTo",
+      "toBeNull",
+      "toBeNaN"
+    ],
+    [
+      "toMatchObject",
+      "toContain",
+      "toContainEqual",
+      "toHaveLength",
+      "toHaveProperty",
+      "toMatch",
+      "toHaveBeenCalled",
+      "toBeGreaterThan",
+      "toBeGreaterThanOrEqual",
+      "toBeLessThan",
+      "toBeLessThanOrEqual",
+      "toBeInstanceOf",
+      "toSatisfy"
+    ],
+    ["toBeTruthy", "toBeFalsy", "toBeDefined", "toBeUndefined"]
+  ],
+  // §12.5: `guard-removed` and every C8.2 error block finalization of an autonomous run; so does a run
+  // that edits its own delta policy.
+  blocking: ["guard-removed", DELTA_CONFIG_RULE, ...TEST_INTEGRITY_ERROR_RULES],
+  // C6.1 `cache-bypass`: the repo lists its cacheable repository reads in `.builderforce/delta.json`;
+  // `getOrSetCached` is this repo's read-through helper.
+  cacheable: { reads: [], readThrough: ["getOrSetCached"] },
+  // C5.2 taint-lite, as entry forms (rules/support/entryForms.ts). `process.env` is deliberately not a
+  // source: an operator-set value reaching `fetch` is configuration, and env reads are `capability-added`.
+  taintSources: {
+    "http-request": [
+      "req.body",
+      "req.query",
+      "req.params",
+      "req.headers",
+      "req.cookies",
+      "request.body",
+      "request.query",
+      "request.headers",
+      "ctx.request.body",
+      "ctx.query",
+      "c.req.json(",
+      "c.req.query(",
+      "c.req.queries(",
+      "c.req.param(",
+      "c.req.header(",
+      "c.req.parseBody(",
+      "c.req.formData(",
+      "c.req.text(",
+      "request.json(",
+      "request.formData(",
+      "request.text(",
+      "searchParams.get("
+    ],
+    "webview-message": ["message.data", "msg.data", "event.data"],
+    "process-argv": ["process.argv"],
+    "upload": ["formData.get(", "file.text(", "file.arrayBuffer(", "file.stream("],
+    "mcp-args": ["params.arguments"]
+  },
+  taintSinks: {
+    "command-exec": [
+      "exec(",
+      "execSync(",
+      ".execSync(",
+      "child_process.exec(",
+      "childProcess.exec(",
+      "cp.exec(",
+      "execaCommand(",
+      "execaCommandSync(",
+      // The argv-taking forms: the program AND its arguments matter (`spawn('sh', ['-c', input])`).
+      "spawn(*",
+      ".spawn(*",
+      "spawnSync(*",
+      ".spawnSync(*",
+      "execFile(*",
+      ".execFile(*",
+      "execFileSync(*",
+      ".execFileSync(*"
+    ],
+    "dynamic-code": [
+      "eval(",
+      "new Function(",
+      "Function(",
+      "vm.runInThisContext(",
+      "vm.runInNewContext(",
+      "vm.runInContext(",
+      "new vm.Script(",
+      "vm.compileFunction("
+    ],
+    "html": [".innerHTML=", ".outerHTML=", "dangerouslySetInnerHTML=", "document.write(", "document.writeln(", ".insertAdjacentHTML(*"],
+    "sql-raw": [".query(", ".execute(", ".prepare(", ".$queryRawUnsafe(", ".$executeRawUnsafe(", ".unsafe(", "sql.raw(", ".raw("],
+    "ssrf": [
+      "fetch(",
+      "axios(",
+      "axios.get(",
+      "axios.post(",
+      "axios.put(",
+      "axios.request(",
+      "got(",
+      "http.get(",
+      "https.get(",
+      "http.request(",
+      "https.request(",
+      "undici.request(",
+      "new WebSocket("
+    ],
+    "path-traversal": [
+      "readFile(",
+      ".readFile(",
+      "readFileSync(",
+      ".readFileSync(",
+      "writeFile(",
+      ".writeFile(",
+      "writeFileSync(",
+      ".writeFileSync(",
+      "createReadStream(",
+      ".createReadStream(",
+      "createWriteStream(",
+      ".createWriteStream(",
+      "unlink(",
+      ".unlink(",
+      ".rm(",
+      "rmSync(",
+      ".rmSync(",
+      "readdir(",
+      ".readdir(",
+      ".sendFile("
+    ],
+    "open-redirect": ["redirect(", ".redirect(", "location.assign(", "location.replace(", "location.href=", "window.location="],
+    "deserialization": ["unserialize(", ".unserialize(", "deserialize(", ".deserialize(", "yaml.load(", "pickle.loads(", "marshal.loads("],
+    "regex-injection": ["new RegExp(", "RegExp("]
+  },
+  // Grouped by the sink kind each protects (`*` = every kind: schema validation and numeric coercion).
+  taintSanitizers: {
+    "*": [".parse(", ".safeParse(", ".parseAsync(", ".safeParseAsync(", "parseInt(", "parseFloat(", "Number("],
+    "html": ["escapeHtml(", "escapeHTML(", "encodeHtml(", "escape(", "DOMPurify.sanitize(", "sanitizeHtml(", "sanitize("],
+    "ssrf": ["isAllowedUrl(", "assertAllowedUrl(", "encodeURIComponent("],
+    "open-redirect": ["isAllowedUrl(", "assertAllowedUrl(", "isSafeRedirect("],
+    "path-traversal": ["safeJoin(", "resolveWithin(", "path.basename(", "basename("],
+    "command-exec": ["shellQuote(", "shellescape(", "quote("],
+    "regex-injection": ["escapeRegex(", "escapeRegExp("],
+    "sql-raw": ["escapeLiteral(", "escapeIdentifier(", "sqlstring.escape("]
+  },
+  // C5.6 regex sources (compiled `g`, line by line, case-sensitive), each passing `unsafeRegex`.
+  insecureConfig: {
+    "tls-verify-disabled": [
+      String.raw`\brejectUnauthorized['"]?\s*:\s*false\b`,
+      String.raw`\bNODE_TLS_REJECT_UNAUTHORIZED['"]?\s*[:=]\s*['"]?0\b`,
+      String.raw`\bstrictSSL['"]?\s*:\s*false\b`,
+      String.raw`\bstrict-ssl\s*=\s*false\b`,
+      String.raw`\binsecureSkipVerify['"]?\s*:\s*true\b`,
+      String.raw`\bverify\s*=\s*False\b`,
+      String.raw`\bcurl\b[^\n]{0,200}\s(?:-k|--insecure)(?![\w-])`
+    ],
+    "cors-permissive": [
+      String.raw`\borigin['"]?\s*:\s*['"\x60]\*['"\x60]`,
+      String.raw`\borigin['"]?\s*:\s*true\b`,
+      String.raw`Access-Control-Allow-Origin['"\x60]?\s*[,:]\s*['"\x60]?\*`,
+      String.raw`(?<![\w$.])cors\(\s*\)`
+    ],
+    "cors-credentials": [
+      String.raw`\bcredentials['"]?\s*:\s*true\b`,
+      String.raw`Access-Control-Allow-Credentials['"\x60]?\s*[,:]\s*['"\x60]?true\b`
+    ],
+    "csp-permissive": [
+      String.raw`'unsafe-(?:inline|eval)'`,
+      String.raw`\b(?:default|script)-src\b[^;\n]{0,200}\s\*(?![\w.])`,
+      String.raw`\bcontentSecurityPolicy['"]?\s*:\s*false\b`
+    ],
+    "debug-enabled": [
+      String.raw`^\s*['"]?(?:DEBUG|debug)['"]?\s*[:=]\s*['"]?(?:(?:true|True|TRUE|1|yes|on)\b|\*)`,
+      String.raw`\b(?:LOG_LEVEL|LOGLEVEL|logLevel|log_level)['"]?\s*[:=]\s*['"]?(?:debug|trace|verbose|DEBUG|TRACE|VERBOSE)\b`,
+      String.raw`^\s*['"]?(?:verbose|VERBOSE)['"]?\s*[:=]\s*['"]?(?:true|1)\b`
+    ],
+    "workflow-permissive": [
+      // Anchored to the `on:` trigger (a key under it, an inline list, or a list item), never an `if:` mention.
+      String.raw`^[ \t]*pull_request_target[ \t]*:`,
+      String.raw`^[ \t]*on[ \t]*:[^\n#]*\bpull_request_target\b`,
+      String.raw`^[ \t]*-[ \t]*pull_request_target[ \t]*$`,
+      String.raw`^\s*permissions\s*:\s*write-all\b`
+    ]
+  },
+  // C5.7 what covers each STRIDE category on a new entry point or capability.
+  strideCoverage: {
+    "spoofing": ["requireAuth", "bearerAuth", "basicAuth", "jwt", "resolveMembership", "RoleGate", "requireSuperadmin", "verifySignature"],
+    "tampering": ["zValidator", "validator", "csrf", "verifySignature"],
+    "repudiation": ["auditLog", "recordAudit", "writeAudit"],
+    "information-disclosure": ["requireAuth", "bearerAuth", "basicAuth", "jwt", "resolveMembership", "RoleGate", "requireSuperadmin"],
+    "denial-of-service": ["rateLimit", "rateLimiter", "bodyLimit", "timeout"],
+    "elevation-of-privilege": ["RoleGate", "requireSuperadmin", "resolveMembership"]
+  }
+};
+
+// ../packages/run-delta/src/registry/stride.ts
+var STRIDE_CATEGORIES = [
+  "spoofing",
+  "tampering",
+  "repudiation",
+  "information-disclosure",
+  "denial-of-service",
+  "elevation-of-privilege"
+];
+var SARIF_STRIDE = {
+  by: "cwe",
+  values: {
+    "CWE-78": "elevation-of-privilege",
+    "CWE-77": "elevation-of-privilege",
+    "CWE-94": "elevation-of-privilege",
+    "CWE-95": "elevation-of-privilege",
+    "CWE-502": "elevation-of-privilege",
+    "CWE-269": "elevation-of-privilege",
+    "CWE-79": "tampering",
+    "CWE-89": "tampering",
+    "CWE-943": "tampering",
+    "CWE-1321": "tampering",
+    "CWE-22": "information-disclosure",
+    "CWE-918": "information-disclosure",
+    "CWE-200": "information-disclosure",
+    "CWE-798": "information-disclosure",
+    "CWE-327": "information-disclosure",
+    "CWE-328": "information-disclosure",
+    "CWE-287": "spoofing",
+    "CWE-352": "spoofing",
+    "CWE-601": "spoofing",
+    "CWE-295": "spoofing",
+    "CWE-400": "denial-of-service",
+    "CWE-1333": "denial-of-service",
+    "CWE-770": "denial-of-service",
+    "CWE-778": "repudiation",
+    "CWE-117": "repudiation"
+  },
+  fallback: "tampering"
+};
+var STRIDE_BY_RULE = {
+  // C5.1 attack surface
+  "guard-removed": "spoofing",
+  "guard-weakened": "elevation-of-privilege",
+  "entry-added": "spoofing",
+  "entry-removed": "denial-of-service",
+  "method-widened": "tampering",
+  "new-untrusted-input": "tampering",
+  // C5.2 taint-lite, by sink kind
+  "taint-path": {
+    by: "sink",
+    values: {
+      "command-exec": "elevation-of-privilege",
+      "dynamic-code": "elevation-of-privilege",
+      "deserialization": "elevation-of-privilege",
+      "html": "tampering",
+      "sql-raw": "tampering",
+      "ssrf": "information-disclosure",
+      "path-traversal": "information-disclosure",
+      "open-redirect": "spoofing",
+      "regex-injection": "denial-of-service"
+    },
+    fallback: "tampering"
+  },
+  // C5.3 capabilities and crypto
+  "capability-added": {
+    by: "key",
+    values: {
+      "process-exec": "elevation-of-privilege",
+      "dynamic-code": "elevation-of-privilege",
+      "native-addon": "elevation-of-privilege",
+      "fs-write": "tampering",
+      "network-server": "spoofing",
+      "network-client": "information-disclosure",
+      "env-read": "information-disclosure"
+    },
+    fallback: "elevation-of-privilege"
+  },
+  "weak-crypto": "information-disclosure",
+  // C5.4 supply chain
+  "install-script-added": "elevation-of-privilege",
+  // C5.4 / C5.5 L3 analyzer kinds (`registry/analyzers.ts`): tagged in `engine/analyzers.ts` with `tagStride`
+  "vulnerable-dependency": "elevation-of-privilege",
+  "secret-leak": "information-disclosure",
+  // C5.2 / C12 SARIF tools (Semgrep, CodeQL), by the result's CWE
+  "semgrep-finding": SARIF_STRIDE,
+  "codeql-finding": SARIF_STRIDE,
+  // C5.5 secrets
+  "secret-added": "information-disclosure",
+  // §12.5 the run's own gate
+  "delta-config-changed": "tampering",
+  // C5.6 config and infra surface
+  "tls-verify-disabled": "spoofing",
+  "cors-permissive": "information-disclosure",
+  "cookie-insecure": "spoofing",
+  "csp-permissive": "tampering",
+  "debug-enabled": "information-disclosure",
+  "workflow-permissive": "elevation-of-privilege",
+  "container-root": "elevation-of-privilege",
+  "infra-surface-added": "information-disclosure"
+};
+function strideOf(ruleId, params) {
+  const m = STRIDE_BY_RULE[ruleId];
+  if (m === void 0) return void 0;
+  if (typeof m === "string") return m;
+  const v = params[m.by];
+  return (v !== void 0 ? m.values[String(v)] : void 0) ?? m.fallback;
+}
+function tagStride(ruleId, f) {
+  if (f.params["stride"] !== void 0) return f;
+  const stride = strideOf(ruleId, f.params);
+  return stride ? { ...f, params: { ...f.params, stride } } : f;
+}
+function withStride(rule) {
+  if (rule.dimension !== "security" || STRIDE_BY_RULE[rule.id] === void 0) return rule;
+  const tag = (f) => tagStride(rule.id, f);
+  return {
+    ...rule,
+    derive(input) {
+      const out = rule.derive(input);
+      return { before: out.before.map(tag), after: out.after.map(tag) };
+    }
+  };
+}
+
+// ../packages/run-delta/src/engine/comparability.ts
+var import_knowledge60 = require("@seanhogg/builderforce-memory/knowledge");
+var TOOL_PREFIXES = ["tool-missing:", "tool-version-changed:", "analyzer-failed:"];
+function isComparabilityReason(reason) {
+  return reason === "head-switched" || TOOL_PREFIXES.some((p) => reason.startsWith(p)) || /^(?:extractor-|content-hash-rule-changed$|scope-changed$|repo-changed$|branch-changed$|truncated$)/.test(reason);
+}
+function metaReasons(before, after) {
+  return (0, import_knowledge60.comparable)(before, after).reasons;
+}
+function reasonsFor(rule, reasons) {
+  const producers = new Set(rule.producers ?? [rule.id]);
+  const readsFacts = rule.scope === "global" || rule.reads.some((k) => k !== "content");
+  return reasons.filter((reason) => {
+    const prefix = TOOL_PREFIXES.find((p) => reason.startsWith(p));
+    if (prefix) return producers.has(reason.slice(prefix.length));
+    return readsFacts;
+  });
+}
+
+// ../packages/run-delta/src/engine/findingLineage.ts
+var import_knowledge63 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/run-delta/src/engine/findingFacts.ts
+var import_knowledge61 = require("@seanhogg/builderforce-memory/knowledge");
+var memberPath = (member) => (0, import_knowledge61.pathOfRef)(member) ?? member.split("#")[0];
+var isFresh = (f) => !f.waiver && (f.lineage === "introduced" || f.lineage === "changed");
+var isOpen = (f) => !f.waiver && f.lineage !== "present";
+
+// ../packages/run-delta/src/engine/redact.ts
+var CACHE_LIMIT = 4096;
+var MEMO_MAX_LENGTH = 512;
+var cache2 = /* @__PURE__ */ new Map();
+function redact(s) {
+  if (s.length === 0) return s;
+  if (s.length > MEMO_MAX_LENGTH) return redactText(s);
+  const hit = cache2.get(s);
+  if (hit !== void 0) return hit;
+  if (cache2.size >= CACHE_LIMIT) cache2.clear();
+  const out = redactText(s);
+  cache2.set(s, out);
+  return out;
+}
+
+// ../packages/run-delta/src/engine/text.ts
+var import_knowledge62 = require("@seanhogg/builderforce-memory/knowledge");
+function normalizeEol(text) {
+  return text.indexOf("\r") < 0 ? text : text.replace(/\r\n?/g, "\n");
+}
+function lineStarts(text) {
+  const starts = [0];
+  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) starts.push(i + 1);
+  return starts;
+}
+function lineOf(starts, offset) {
+  let lo = 0, hi = starts.length - 1;
+  while (lo < hi) {
+    const mid = lo + hi + 1 >> 1;
+    if (starts[mid] <= offset) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo + 1;
+}
+function sortedUnique2(values) {
+  return [...new Set(values)].sort(import_knowledge62.compareStr);
+}
+
+// ../packages/run-delta/src/engine/findingLineage.ts
+function bySideId(list2) {
+  const out = /* @__PURE__ */ new Map();
+  for (const f of [...list2].sort((a, b) => (0, import_knowledge62.compareStr)(a.identity.id, b.identity.id))) if (!out.has(f.identity.id)) out.set(f.identity.id, f);
+  return out;
+}
+function compareEvidence(a, b) {
+  return (0, import_knowledge62.compareStr)(a.side, b.side) || (0, import_knowledge62.compareStr)(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge62.compareStr)(a.note ?? "", b.note ?? "") || (0, import_knowledge62.compareStr)(a.snippet ?? "", b.snippet ?? "");
+}
+var paths = (f) => [...f.identity.members.map(memberPath), ...f.evidence.map((e) => e.path)];
+var touchesAny = (f, set) => paths(f).some((p) => set.has(p));
+var allIn = (f, set) => {
+  const ps = f.identity.members.map(memberPath);
+  return ps.length > 0 && ps.every((p) => set.has(p));
+};
+function redacted(value) {
+  if (typeof value === "string") return redact(value);
+  if (Array.isArray(value)) return value.map(redacted);
+  if (value === null || typeof value !== "object") return value;
+  const out = {};
+  for (const [k, v] of Object.entries(value)) out[k] = redacted(v);
+  return out;
+}
+function toDelta(rule, f, lineage, evidence, change) {
+  return redacted({
+    identity: f.identity,
+    dimension: rule.dimension,
+    ruleId: rule.id,
+    ruleVersion: rule.version,
+    severity: f.severity,
+    lineage,
+    ...change ? { change } : {},
+    confidence: f.confidence,
+    params: f.params,
+    evidence: [...evidence].sort(compareEvidence)
+  });
+}
+function findingsOf(rule, sides, isComparable, scope) {
+  const global = rule.scope === "global";
+  const keep = (f) => !(global && allIn(f, scope.excluded));
+  const before = bySideId(sides.before.filter(keep)), after = bySideId(sides.after.filter(keep));
+  const out = [];
+  if (!isComparable) {
+    for (const f of after.values()) if (!global || touchesAny(f, scope.impact)) out.push(toDelta(rule, f, "present", f.evidence));
+    return out;
+  }
+  for (const e of (0, import_knowledge63.matchLineage)([...before.values()].map((f) => f.identity), [...after.values()].map((f) => f.identity))) {
+    const b = e.before !== void 0 ? before.get(e.before) : void 0;
+    const a = e.after !== void 0 ? after.get(e.after) : void 0;
+    if (e.lineage === "introduced" && a) {
+      out.push(toDelta(rule, a, touchesAny(a, scope.unknownBefore) ? "present" : "introduced", a.evidence));
+      continue;
+    }
+    if (e.lineage === "resolved" && b) {
+      out.push(toDelta(rule, b, "resolved", b.evidence));
+      continue;
+    }
+    if (!a || !b) continue;
+    if (global && !touchesAny(a, scope.impact) && !touchesAny(b, scope.impact)) continue;
+    out.push(toDelta(rule, a, e.lineage, [...b.evidence, ...a.evidence], e.change));
+  }
+  return out;
+}
+
+// ../packages/run-delta/src/engine/analyzers.ts
+function analyzerKindTools(rows) {
+  return new Map(rows.flatMap((r) => Object.keys(r.kinds).map((k) => [k, r.tool])));
+}
+var failedRun = (tool, reason) => ({ tool, version: "", status: "failed", reason, findings: [] });
+async function ask(ports, side, tool) {
+  try {
+    const r = await ports.analyze(side, tool);
+    if (!r || r.tool !== tool) return failedRun(tool, "invalid-report");
+    return r;
+  } catch {
+    return failedRun(tool, "analyzer-threw");
+  }
+}
+function metaOf(r) {
+  if (r.status === "ok") return { tools: { [r.tool]: r.dataAsOf ? `${r.version}@${r.dataAsOf}` : r.version } };
+  return r.status === "failed" ? { failed: [r.tool] } : {};
+}
+var runOf = (r, side) => ({
+  tool: r.tool,
+  version: r.version,
+  status: r.status,
+  ...r.reason ? { reason: r.reason } : {},
+  ...side ? { side } : {},
+  ...r.producedBy ? { producedBy: r.producedBy } : {}
+});
+var daysBetween = (from, to) => (Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / 864e5;
+function stale(row2, after, asOf) {
+  if (row2.maxDataAgeDays === void 0 || asOf === void 0) return false;
+  if (!after.dataAsOf) return true;
+  const age = daysBetween(after.dataAsOf, asOf);
+  return !(age <= row2.maxDataAgeDays);
+}
+function dimensionsOf(row2) {
+  return [.../* @__PURE__ */ new Set([...Object.values(row2.kinds).map((k) => k.dimension), ...Object.values(row2.metrics ?? {})])].sort(import_knowledge62.compareStr);
+}
+function ofKind(list2, kind, dimension) {
+  const own2 = list2.filter((f) => f.kind === kind);
+  return dimension === "security" ? own2.map((f) => tagStride(kind, f)) : own2;
+}
+function contribution(run, staticIds, scope, asOf, tier2) {
+  const { row: row2, after, before } = run;
+  const out = new Map(dimensionsOf(row2).map((d) => [d, {
+    dimension: d,
+    ran: false,
+    findings: [],
+    metrics: [],
+    metricsNotComparable: [],
+    notComparable: [],
+    reasons: [],
+    measuredBy: []
+  }]));
+  const each = (fn) => {
+    for (const c of out.values()) fn(c);
+  };
+  const kinds = Object.keys(row2.kinds).sort(import_knowledge62.compareStr);
+  const own2 = (kind) => !staticIds.has(kind);
+  if (run.state === "pending") {
+    each((c) => {
+      c.reasons.push(`analyzer-pending:${row2.tool}`);
+      c.measuredBy.push({ tool: row2.tool, version: "", status: "pending" });
+    });
+    for (const kind of kinds) if (own2(kind)) tier2.status.set(kind, "pending");
+    return [...out.values()];
+  }
+  if (run.state === "absent" || !after) {
+    each((c) => {
+      c.reasons.push(`analyzer-not-measured:${row2.tool}`);
+      c.measuredBy.push({ tool: row2.tool, version: "", status: "skipped", reason: "no-analyzer-host" });
+    });
+    for (const kind of kinds) if (own2(kind)) tier2.status.set(kind, "not-comparable");
+    return [...out.values()];
+  }
+  const measured2 = after.status === "ok" && (row2.sides === "after" || before?.status === "ok");
+  if (after.status !== "ok" || !measured2 && kinds.some((k) => !own2(k))) {
+    each((c) => {
+      c.reasons.push(`analyzer-not-measured:${row2.tool}`);
+      if (after.status !== "ok") c.measuredBy.push(runOf(after, "after"));
+      else if (before && before.status !== "ok") c.measuredBy.push(runOf(before, "before"));
+    });
+    if (after.status !== "ok") {
+      for (const kind of kinds) if (own2(kind)) tier2.status.set(kind, "not-comparable");
+      return [...out.values()];
+    }
+  }
+  const gate = before ? reasonsFor({ id: row2.tool, reads: ["content"], producers: [row2.tool] }, metaReasons(metaOf(before), metaOf(after))) : [];
+  if (stale(row2, after, asOf)) gate.push(`analyzer-data-stale:${row2.tool}`);
+  const comparable3 = gate.length === 0;
+  const beforeFindings = before?.status === "ok" ? before.findings : [];
+  let any = false;
+  for (const kind of kinds) {
+    if (!own2(kind) && !measured2) continue;
+    if (!own2(kind)) tier2.superseded.add(kind);
+    any = true;
+    const { dimension, version } = row2.kinds[kind];
+    const rule = { id: kind, version, dimension, reads: ["content"], scope: row2.scope ?? "global", derive: () => ({ before: [], after: [] }) };
+    const c = out.get(dimension);
+    c.findings.push(...findingsOf(rule, { before: ofKind(beforeFindings, kind, dimension), after: ofKind(after.findings, kind, dimension) }, comparable3, scope));
+    tier2.status.set(kind, comparable3 ? "ok" : "not-comparable");
+  }
+  const beforeMetrics = new Map((before?.status === "ok" ? before.metrics ?? [] : []).map((m) => [m.metricId, m]));
+  for (const m of [...after.metrics ?? []].sort((a, b) => (0, import_knowledge62.compareStr)(a.metricId, b.metricId))) {
+    const dimension = row2.metrics?.[m.metricId];
+    if (!dimension) continue;
+    any = true;
+    const b = row2.sides === "after" ? void 0 : beforeMetrics.get(m.metricId);
+    const c = out.get(dimension);
+    c.metrics.push({
+      metricId: m.metricId,
+      before: b && b.step === m.step ? b.value : null,
+      after: m.value,
+      step: m.step,
+      unit: m.unit,
+      betterWhen: m.betterWhen,
+      threshold: m.threshold
+    });
+    if (!comparable3) c.metricsNotComparable.push(m.metricId);
+  }
+  if (any || kinds.length === 0) {
+    each((c) => {
+      c.ran = true;
+      c.notComparable.push(...gate);
+      c.measuredBy.push(runOf(after));
+      if (measured2 || row2.sides === "after") return;
+      if (before && before.status !== "ok" && !c.measuredBy.some((m) => m.side === "before")) c.measuredBy.push(runOf(before, "before"));
+    });
+  }
+  return [...out.values()];
+}
+async function analyzerTier(rows, ports, scope, opts) {
+  const tier2 = { contributions: [], status: /* @__PURE__ */ new Map(), superseded: /* @__PURE__ */ new Set() };
+  const sorted = [...rows].sort((a, b) => (0, import_knowledge62.compareStr)(a.tool, b.tool));
+  const runs = await Promise.all(sorted.map(async (row2) => {
+    if (opts.analyzers === "pending") return { row: row2, state: "pending" };
+    if (!ports.analyze) return { row: row2, state: "absent" };
+    const [after, before] = await Promise.all([
+      ask(ports, "after", row2.tool),
+      row2.sides === "after" ? Promise.resolve(void 0) : ask(ports, "before", row2.tool)
+    ]);
+    return { row: row2, after, ...before ? { before } : {}, state: "ran" };
+  }));
+  for (const run of runs) {
+    if (run.state === "absent" && !Object.keys(run.row.kinds).some((k) => opts.blocking.has(k))) continue;
+    tier2.contributions.push(...contribution(run, opts.staticIds, scope, opts.asOf, tier2));
+  }
+  return tier2;
+}
+
+// ../packages/run-delta/src/engine/blastRadius.ts
+var import_knowledge64 = require("@seanhogg/builderforce-memory/knowledge");
+var BLAST_RADIUS_DAMPING = 0.85;
+var BLAST_RADIUS_ITERATIONS = 50;
+var MIN_PAST_SCORES = 5;
+var ENTRY_POINT_WEIGHT = 2;
+var GRAPH_ROOT = "delta";
+function fileCentrality(...sides) {
+  const nodes = /* @__PURE__ */ new Set();
+  const edges = /* @__PURE__ */ new Map();
+  for (const side of sides) {
+    for (const [from, targets] of side.imports) {
+      nodes.add(from);
+      for (const to of targets) {
+        nodes.add(to);
+        edges.set(`${from}\0${to}`, { from, to });
+      }
+    }
+  }
+  const ranked2 = (0, import_knowledge64.pageRank)(
+    [...nodes].map((p) => (0, import_knowledge64.srcRef)(GRAPH_ROOT, p)),
+    [...edges.values()].map((e) => ({ from: (0, import_knowledge64.srcRef)(GRAPH_ROOT, e.from), to: (0, import_knowledge64.srcRef)(GRAPH_ROOT, e.to), weight: 1 })),
+    BLAST_RADIUS_ITERATIONS,
+    BLAST_RADIUS_DAMPING
+  );
+  return new Map([...nodes].map((p) => [p, ranked2.get((0, import_knowledge64.srcRef)(GRAPH_ROOT, p)) ?? 0]));
+}
+var quantize = (n) => Math.round(n / BLAST_RADIUS_STEP) * BLAST_RADIUS_STEP;
+var round = (n) => Number(quantize(n).toFixed(3));
+function percentile(sorted, p) {
+  return sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)];
+}
+function blastRadius(input) {
+  const centrality = fileCentrality(input.before, input.after);
+  let sum = 0;
+  for (const f of [...input.changedFiles].sort(import_knowledge62.compareStr)) {
+    const churn = Math.max(0, input.churn.get(f) ?? 0);
+    sum += (centrality.get(f) ?? 0) * (1 + Math.log2(1 + churn));
+  }
+  const score2 = round(sum + ENTRY_POINT_WEIGHT * new Set(input.entryPoints).size);
+  const past = input.pastScores.filter((s) => Number.isFinite(s)).sort((a, b) => a - b);
+  if (past.length < MIN_PAST_SCORES) return { score: score2, band: "low", formula: "v1", reasons: ["insufficient-history"] };
+  const band = score2 < percentile(past, 0.5) ? "low" : score2 <= percentile(past, 0.9) ? "medium" : "high";
+  return { score: score2, band, formula: "v1", reasons: [] };
+}
+
+// ../packages/run-delta/src/engine/digest.ts
+var import_knowledge65 = require("@seanhogg/builderforce-memory/knowledge");
+var import_retrieval3 = require("@seanhogg/builderforce-memory/retrieval");
+var DIGEST_STEPS = {
+  score: BLAST_RADIUS_STEP,
+  warn: 1e-4,
+  error: 1e-4,
+  p: 1e-6,
+  ci: 1e-6,
+  step: 1e-9
+};
+var DEFAULT_DIGEST_STEP = 1e-6;
+function quantized(value, field2) {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return null;
+    const q = Math.round(value / (DIGEST_STEPS[field2] ?? DEFAULT_DIGEST_STEP));
+    return q === 0 ? 0 : q;
+  }
+  if (Array.isArray(value)) return value.map((v) => quantized(v, field2));
+  if (value === null || typeof value !== "object") return value;
+  const out = {};
+  for (const [k, v] of Object.entries(value)) out[k] = quantized(v, k);
+  return out;
+}
+function canonicalDelta(delta) {
+  const { digest: _digest, narrative: _narrative, ...rest } = delta;
+  return (0, import_knowledge65.canonicalJson)(quantized(rest, ""));
+}
+function digestOf(delta) {
+  return (0, import_retrieval3.sha256Hex)(canonicalDelta(delta));
+}
+
+// ../packages/run-delta/src/engine/noise.ts
+var SIGNIFICANCE_ALPHA = 0.01;
+function withinNoise(m) {
+  const s = m.significance;
+  if (!s) return false;
+  if (s.method === "none") return true;
+  if (s.method === "sprt-sign") {
+    if (s.decision !== "reject" || !s.ci) return true;
+  } else if (s.method !== "wilcoxon-signed-rank") return false;
+  else if (s.p === void 0 || !(s.p < SIGNIFICANCE_ALPHA) || !s.ci) return true;
+  const [lo, hi] = s.ci;
+  return !(lo > m.threshold.warn || hi < -m.threshold.warn);
+}
+
+// ../packages/run-delta/src/engine/verdict.ts
+var VERDICT_POLICIES = {
+  security: "attack-surface",
+  performance: "static-tier",
+  quality: "integrity"
+};
+var DEFAULT_POLICY = "attack-surface";
+function worst(verdicts) {
+  let best = HEADLINE_ORDER.length - 1;
+  for (const v of verdicts) best = Math.min(best, HEADLINE_ORDER.indexOf(v));
+  return HEADLINE_ORDER[best];
+}
+var isIntegrityError = (f, integrityRules) => f.severity === "error" && integrityRules.has(f.ruleId);
+function metricLevels(m) {
+  const { before, after } = m;
+  if (before === null || after === null || withinNoise(m)) return { regression: void 0, improvement: void 0 };
+  const delta = (after - before) * m.step;
+  const worseBy = m.betterWhen === "lower" ? delta : -delta;
+  const size = (v) => m.threshold.kind === "abs" ? v : before === 0 ? v > 0 ? Infinity : 0 : v / Math.abs(before * m.step);
+  const level = (v) => v <= 0 ? void 0 : size(v) >= m.threshold.error ? "error" : size(v) >= m.threshold.warn ? "warn" : void 0;
+  return { regression: level(worseBy), improvement: level(-worseBy) };
+}
+function dimensionVerdict(ev) {
+  const policy = VERDICT_POLICIES[ev.id] ?? DEFAULT_POLICY;
+  const reasons = policy === "static-tier" ? ["static-only"] : [];
+  if (ev.failed.length > 0) reasons.push("rule-failed");
+  if (ev.ran === 0 && ev.failed.length === 0) return { verdict: "not_measured", reasons: sortedUnique2([...reasons, "rule-not-built"]) };
+  const open = ev.findings.filter(isOpen);
+  const rawErrors = ev.findings.filter((f) => isFresh(f) && f.severity === "error");
+  const corroborated = ev.id !== "security" || rawErrors.some((f) => f.confidence === "measured");
+  const keepsError = (f) => f.confidence === "measured" || corroborated || (ev.blockingRules?.has(f.ruleId) ?? false) || ev.integrityRules.has(f.ruleId);
+  const errors = rawErrors.filter(keepsError);
+  const demoted = rawErrors.filter((f) => !keepsError(f));
+  const introduced = open.filter((f) => f.lineage === "introduced");
+  const introducedWarns = introduced.filter((f) => f.severity === "warn" || demoted.includes(f)).length;
+  if (demoted.length > 0) reasons.push("heuristic");
+  const resolved = open.filter((f) => f.lineage === "resolved");
+  let metricError = false, metricWarns = 0, metricImproved;
+  for (const m of ev.metrics) {
+    if (ev.metricsNotComparable.has(m.metricId)) continue;
+    if (m.before === null || m.after === null) {
+      reasons.push("metric-not-measured");
+      continue;
+    }
+    const { regression, improvement } = metricLevels(m);
+    if (regression === "error") metricError = true;
+    else if (regression === "warn") metricWarns++;
+    if (improvement === "error" || improvement === "warn" && metricImproved !== "error") metricImproved = improvement;
+  }
+  let verdict = "same";
+  if (policy === "static-tier") {
+    if (errors.length > 0 || metricError) verdict = "worse";
+    else if ((resolved.some((f) => f.severity === "error") || metricImproved === "error") && introduced.length === 0) verdict = "better";
+  } else {
+    const integrity = policy === "integrity" && errors.some((f) => isIntegrityError(f, ev.integrityRules));
+    if (integrity) reasons.push("tests-weakened");
+    if (integrity || errors.length > 0 || metricError || introducedWarns > 1) verdict = "worse";
+    else if ((resolved.length > 0 || metricImproved !== void 0) && introduced.length === 0 && metricWarns === 0) verdict = "better";
+  }
+  if (verdict === "worse" && errors.length > 0 && errors.every((f) => f.confidence === "heuristic")) reasons.push("heuristic");
+  if (ev.notComparable.length > 0 || ev.metricsNotComparable.size > 0) {
+    verdict = worst([verdict, "not_comparable"]);
+    reasons.push("not-comparable", ...ev.notComparable);
+  }
+  return { verdict, reasons: sortedUnique2(reasons) };
+}
+
+// ../packages/run-delta/src/engine/headline.ts
+var SEVERITY_RANK = { error: 0, warn: 1, info: 2 };
+function worseClause(d, integrityRules) {
+  const fresh = d.findings.filter(isFresh);
+  if (d.reasons.includes("tests-weakened")) {
+    return { code: "tests-weakened", count: fresh.filter((f) => isIntegrityError(f, integrityRules)).length };
+  }
+  const byRule = /* @__PURE__ */ new Map();
+  for (const f of fresh) {
+    const cur = byRule.get(f.ruleId) ?? { severity: 2, count: 0 };
+    byRule.set(f.ruleId, { severity: Math.min(cur.severity, SEVERITY_RANK[f.severity]), count: cur.count + 1 });
+  }
+  const top = [...byRule].sort((a, b) => a[1].severity - b[1].severity || b[1].count - a[1].count || (0, import_knowledge62.compareStr)(a[0], b[0]))[0];
+  if (top) return { code: top[0], count: top[1].count };
+  const metric = d.metrics.find((m) => metricLevels(m).regression !== void 0);
+  return metric ? { code: `metric:${metric.metricId}`, count: 1 } : { code: "worse", count: 0 };
+}
+function notComparableCode(reasons) {
+  if (reasons.includes("head-switched")) return "head-switched";
+  return reasons.find((r) => r !== "head-switched" && isComparabilityReason(r)) ?? (reasons.includes("before-unresolved") ? "before-unresolved" : "not-comparable");
+}
+function clauseOf(d, integrityRules) {
+  const base = { dimension: d.id, verdict: d.verdict };
+  if (d.verdict === "worse") return { ...base, ...worseClause(d, integrityRules) };
+  if (d.verdict === "better") {
+    const resolved = d.findings.filter((f) => f.lineage === "resolved").length;
+    return { ...base, ...resolved > 0 ? { code: "findings-resolved", count: resolved } : { code: "metrics-improved", count: 1 } };
+  }
+  return { ...base, code: notComparableCode(d.reasons), count: d.findings.filter((f) => f.lineage === "present").length };
+}
+function headlineModel(dimensions, integrityRules) {
+  const sorted = [...dimensions].sort((a, b) => (0, import_knowledge62.compareStr)(a.id, b.id));
+  const clauses = sorted.filter((d) => d.verdict === "worse" || d.verdict === "not_comparable" || d.verdict === "better").map((d) => clauseOf(d, integrityRules)).sort((a, b) => HEADLINE_ORDER.indexOf(a.verdict) - HEADLINE_ORDER.indexOf(b.verdict) || (0, import_knowledge62.compareStr)(a.dimension, b.dimension));
+  return {
+    verdict: worst(sorted.map((d) => d.verdict)),
+    clauses,
+    unchanged: sorted.filter((d) => d.verdict === "same").map((d) => d.id),
+    notMeasured: sorted.filter((d) => d.verdict === "not_measured").map((d) => d.id)
+  };
+}
+
+// ../packages/run-delta/src/engine/impactSet.ts
+var DEPENDENT_HOPS = 2;
+var ENTRY_BADGES = ["entry", "routes"];
+function reverseImports(...sides) {
+  const rev = /* @__PURE__ */ new Map();
+  for (const side of sides) {
+    for (const [from, targets] of side.imports) {
+      for (const to of targets) {
+        if (to === from) continue;
+        (rev.get(to) ?? rev.set(to, /* @__PURE__ */ new Set()).get(to)).add(from);
+      }
+    }
+  }
+  return new Map([...rev].map(([k, v]) => [k, [...v].sort(import_knowledge62.compareStr)]));
+}
+function hasEntryBadge(path, sides) {
+  for (const side of sides) {
+    const badges = side.badges.get(path);
+    if (!badges) continue;
+    for (const key of ENTRY_BADGES) {
+      const v = badges[key];
+      if (v !== void 0 && v !== 0 && v !== "") return true;
+    }
+  }
+  return false;
+}
+function impactSet(changedFiles, before, after) {
+  const rev = reverseImports(before, after);
+  const changed = new Set(changedFiles);
+  const dependents = /* @__PURE__ */ new Set();
+  let frontier = sortedUnique2(changedFiles);
+  const seen = new Set(frontier);
+  for (let hop = 0; hop < DEPENDENT_HOPS && frontier.length > 0; hop++) {
+    const next = [];
+    for (const f of frontier) {
+      for (const importer of rev.get(f) ?? []) {
+        if (seen.has(importer)) continue;
+        seen.add(importer);
+        next.push(importer);
+        if (!changed.has(importer)) dependents.add(importer);
+      }
+    }
+    frontier = next.sort(import_knowledge62.compareStr);
+  }
+  const reaches2 = new Set(changedFiles);
+  const stack = sortedUnique2(changedFiles).reverse();
+  while (stack.length > 0) {
+    const f = stack.pop();
+    for (const importer of rev.get(f) ?? []) {
+      if (reaches2.has(importer)) continue;
+      reaches2.add(importer);
+      stack.push(importer);
+    }
+  }
+  const entryPoints = [...reaches2].filter((p) => hasEntryBadge(p, [after, before])).sort(import_knowledge62.compareStr);
+  return { dependents: [...dependents].sort(import_knowledge62.compareStr), entryPoints };
+}
+
+// ../packages/run-delta/src/engine/renames.ts
+var import_knowledge66 = require("@seanhogg/builderforce-memory/knowledge");
+var import_retrieval4 = require("@seanhogg/builderforce-memory/retrieval");
+var RENAME_MIN_JACCARD = 0.5;
+var encoder2 = new TextEncoder();
+function hashOf(side) {
+  if (side.hash) return side.hash;
+  return side.text === void 0 ? void 0 : (0, import_knowledge66.contentHash)(encoder2.encode(side.text));
+}
+function tokenSet(text) {
+  return text === void 0 ? void 0 : new Set((0, import_retrieval4.tokenize)(text));
+}
+function matchRenames(deleted, added) {
+  const olds = [...deleted].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path));
+  const news = [...added].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path));
+  const oldHash = olds.map(hashOf), newHash = news.map(hashOf);
+  const oldTokens = olds.map((f) => tokenSet(f.text)), newTokens = news.map((f) => tokenSet(f.text));
+  const candidates2 = [];
+  for (let i = 0; i < olds.length; i++) {
+    for (let j = 0; j < news.length; j++) {
+      if (oldHash[i] !== void 0 && oldHash[i] === newHash[j]) {
+        candidates2.push({ from: olds[i].path, to: news[j].path, exact: true, inter: 1, union: 1 });
+        continue;
+      }
+      const a = oldTokens[i], b = newTokens[j];
+      if (!a || !b || a.size === 0 || b.size === 0) continue;
+      let inter = 0;
+      for (const t of a) if (b.has(t)) inter++;
+      const union2 = a.size + b.size - inter;
+      if (inter >= RENAME_MIN_JACCARD * union2) candidates2.push({ from: olds[i].path, to: news[j].path, exact: false, inter, union: union2 });
+    }
+  }
+  candidates2.sort((p, q) => Number(q.exact) - Number(p.exact) || q.inter * p.union - p.inter * q.union || (0, import_knowledge62.compareStr)(p.from, q.from) || (0, import_knowledge62.compareStr)(p.to, q.to));
+  const usedFrom = /* @__PURE__ */ new Set(), usedTo = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const c of candidates2) {
+    if (usedFrom.has(c.from) || usedTo.has(c.to)) continue;
+    usedFrom.add(c.from);
+    usedTo.add(c.to);
+    out.push({ from: c.from, to: c.to, kind: c.exact ? "exact" : "similar" });
+  }
+  return out.sort((p, q) => (0, import_knowledge62.compareStr)(p.to, q.to));
+}
+
+// ../packages/run-delta/src/engine/resolve.ts
+var UNRESOLVED_BEFORE = /* @__PURE__ */ new Set(["preimage-too-large", "preimage-missing", "git-unavailable"]);
+var isUnresolved = (v) => "reason" in v;
+function normalizedFiles(files2) {
+  const byPath = /* @__PURE__ */ new Map();
+  const sorted = files2.map((f) => ({ ...f, path: (0, import_knowledge62.normalizePath)(f.path) })).sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path));
+  for (const f of sorted) if (!byPath.has(f.path)) byPath.set(f.path, f);
+  return [...byPath.values()];
+}
+function normalizedReply(reply) {
+  const out = /* @__PURE__ */ new Map();
+  for (const key of [...reply.keys()].sort(import_knowledge62.compareStr)) {
+    const v = reply.get(key);
+    const path = (0, import_knowledge62.normalizePath)(key);
+    if (out.has(path)) continue;
+    out.set(path, isUnresolved(v) ? { path, reason: v.reason } : { path, ...v.hash ? { hash: v.hash } : {}, ...v.text !== void 0 ? { text: normalizeEol(v.text) } : {} });
+  }
+  return out;
+}
+function sideOf(reply, path) {
+  const v = reply.get(path);
+  if (!v) return "preimage-missing";
+  if (isUnresolved(v)) return v.reason;
+  return v.text === void 0 ? "binary" : v;
+}
+async function resolveSides(input, ports) {
+  const files2 = normalizedFiles(input.files);
+  const excluded = /* @__PURE__ */ new Map();
+  const inRun = files2.filter((f) => {
+    if (f.attribution !== "outside-run") return true;
+    excluded.set(f.path, { path: f.path, reason: "changed-outside-run" });
+    return false;
+  });
+  const beforePaths = inRun.filter((f) => f.beforeHash !== void 0).map((f) => f.path);
+  const afterPaths = inRun.filter((f) => f.afterHash !== void 0).map((f) => f.path);
+  const [beforeReply, afterReply] = await Promise.all([
+    beforePaths.length > 0 ? ports.texts("before", beforePaths) : Promise.resolve(/* @__PURE__ */ new Map()),
+    afterPaths.length > 0 ? ports.texts("after", afterPaths) : Promise.resolve(/* @__PURE__ */ new Map())
+  ]);
+  const beforeAll = normalizedReply(beforeReply), afterAll = normalizedReply(afterReply);
+  const kept = [];
+  const unknownBefore = [];
+  const before = /* @__PURE__ */ new Map(), after = /* @__PURE__ */ new Map();
+  for (const f of inRun) {
+    const b = f.beforeHash !== void 0 ? sideOf(beforeAll, f.path) : void 0;
+    const a = f.afterHash !== void 0 ? sideOf(afterAll, f.path) : void 0;
+    if (typeof a === "string") {
+      excluded.set(f.path, { path: f.path, reason: a });
+      continue;
+    }
+    if (typeof b === "string") {
+      excluded.set(f.path, { path: f.path, reason: b });
+      if (!UNRESOLVED_BEFORE.has(b) || !a) continue;
+      unknownBefore.push(f.path);
+    } else if (b) before.set(f.path, b);
+    kept.push(f);
+    if (a) after.set(f.path, a);
+  }
+  const deleted = kept.filter((f) => before.has(f.path) && !after.has(f.path));
+  const added = kept.filter((f) => f.beforeHash === void 0 && after.has(f.path));
+  const pairs = matchRenames(
+    deleted.map((f) => ({ path: f.path, ...f.beforeHash ? { hash: f.beforeHash } : {}, text: before.get(f.path).text })),
+    added.map((f) => ({ path: f.path, ...f.afterHash ? { hash: f.afterHash } : {}, text: after.get(f.path).text }))
+  );
+  const byPath = new Map(kept.map((f) => [f.path, f]));
+  for (const { from, to } of pairs) {
+    const old = byPath.get(from), cur = byPath.get(to);
+    byPath.delete(from);
+    byPath.set(to, { ...cur, ...old.beforeHash ? { beforeHash: old.beforeHash } : {}, status: "renamed" });
+    before.set(to, before.get(from));
+    before.delete(from);
+  }
+  return {
+    changed: [...byPath.values()].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path)),
+    before,
+    after,
+    excluded: [...excluded.values()].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path)),
+    unknownBefore: unknownBefore.sort(import_knowledge62.compareStr),
+    renamed: pairs.map(({ from, to }) => ({ from, to })),
+    inRunCount: inRun.length
+  };
+}
+
+// ../packages/run-delta/src/engine/computeRunDelta.ts
+function normalizedFacts(f) {
+  const imports = /* @__PURE__ */ new Map();
+  for (const [from, to] of f.imports) imports.set((0, import_knowledge62.normalizePath)(from), sortedUnique2([...imports.get((0, import_knowledge62.normalizePath)(from)) ?? [], ...to.map(import_knowledge62.normalizePath)]));
+  const badges = /* @__PURE__ */ new Map();
+  for (const [p, b] of f.badges) badges.set((0, import_knowledge62.normalizePath)(p), b);
+  const fileFacts = f.fileFacts ? new Map([...f.fileFacts].map(([p, ff]) => [(0, import_knowledge62.normalizePath)(p), (0, import_knowledge67.canonicalFileFacts)(ff)])) : void 0;
+  return { ...f, imports, badges, ...fileFacts ? { fileFacts } : {} };
+}
+function compareFinding(a, b) {
+  return (0, import_knowledge62.compareStr)(a.ruleId, b.ruleId) || (0, import_knowledge62.compareStr)(a.identity.anchor, b.identity.anchor) || (0, import_knowledge62.compareStr)(a.identity.id, b.identity.id) || (0, import_knowledge62.compareStr)(a.lineage, b.lineage);
+}
+function blockingCodes(input, registry, findings2, status) {
+  if (input.mode !== "autonomous") return [];
+  const blocking = new Set(registry.registries.blocking);
+  const kindTools = analyzerKindTools(registry.analyzers ?? []);
+  const registered = sortedUnique2([...registry.rules, ...registry.metrics].map((r) => r.id).concat([...kindTools.keys()])).filter((id) => blocking.has(id));
+  if (registered.length === 0) return [];
+  if (input.headSwitched) return ["head-switched"];
+  const codes = findings2.filter((f) => isFresh(f) && f.severity === "error" && blocking.has(f.ruleId)).map((f) => f.ruleId);
+  for (const id of registered) {
+    const s = status.get(id);
+    if (s === "pending") codes.push(`analyzer-pending:${kindTools.get(id)}`);
+    else if (s !== "ok") codes.push(`not-comparable:${id}`);
+  }
+  return sortedUnique2(codes);
+}
+async function computeRunDelta(input, registry, ports, options = {}) {
+  const sides = await resolveSides(input, ports);
+  const [rawBefore, rawAfter] = await Promise.all([ports.facts("before"), ports.facts("after")]);
+  const beforeFacts = normalizedFacts(rawBefore), afterFacts = normalizedFacts(rawAfter);
+  const changedFiles = sides.changed.map((f) => f.path);
+  const impact = impactSet(changedFiles, beforeFacts, afterFacts);
+  const kept = new Set(changedFiles);
+  const scope = {
+    impact: /* @__PURE__ */ new Set([...changedFiles, ...sides.renamed.map((r) => r.from), ...impact.dependents, ...impact.entryPoints]),
+    excluded: new Set(sides.excluded.map((e) => e.path).filter((p) => !kept.has(p))),
+    unknownBefore: new Set(sides.unknownBefore)
+  };
+  const [churnRaw, pastScores] = await Promise.all([ports.churn(changedFiles), ports.pastScores()]);
+  const churn = new Map([...churnRaw].map(([p, n]) => [(0, import_knowledge62.normalizePath)(p), n]));
+  const dimensionIds = sortedUnique2(registry.dimensions);
+  const buckets = new Map(dimensionIds.map((id) => [id, {
+    ran: 0,
+    extra: [],
+    failed: [],
+    notComparable: [],
+    findings: [],
+    metrics: [],
+    metricsNotComparable: /* @__PURE__ */ new Set(),
+    measuredBy: []
+  }]));
+  const status = /* @__PURE__ */ new Map();
+  const staticIds = new Set([...registry.rules, ...registry.metrics].map((r) => r.id));
+  const tier2 = input.headSwitched || !registry.analyzers?.length ? void 0 : await analyzerTier(registry.analyzers, ports, scope, { ...options, staticIds, blocking: new Set(registry.registries.blocking) });
+  const superseded = tier2?.superseded ?? /* @__PURE__ */ new Set();
+  if (!input.headSwitched) {
+    const ruleInput = {
+      changed: sides.changed,
+      before: sides.before,
+      after: sides.after,
+      beforeFacts,
+      afterFacts,
+      registries: registry.registries,
+      runKind: input.kind ?? "standard",
+      churn,
+      ...input.plannedPaths ? { plannedPaths: input.plannedPaths.map(import_knowledge62.normalizePath) } : {}
+    };
+    const reasons = metaReasons(beforeFacts.meta, afterFacts.meta);
+    const fail = (bucket, id, version) => {
+      bucket.failed.push(id);
+      bucket.notComparable.push(`analyzer-failed:${id}`);
+      bucket.measuredBy.push({ tool: id, version: String(version), status: "failed", reason: "rule-threw" });
+      status.set(id, "not-comparable");
+    };
+    for (const rule of [...registry.rules].sort((a, b) => (0, import_knowledge62.compareStr)(a.id, b.id))) {
+      const bucket = buckets.get(rule.dimension);
+      if (!bucket || superseded.has(rule.id)) continue;
+      if (rule.applies && !rule.applies(ruleInput)) {
+        bucket.measuredBy.push({ tool: rule.id, version: String(rule.version), status: "skipped", reason: rule.skipReason ?? "not-applicable" });
+        continue;
+      }
+      let out;
+      try {
+        out = rule.derive(ruleInput);
+      } catch {
+        fail(bucket, rule.id, rule.version);
+        continue;
+      }
+      const gate = reasonsFor(rule, reasons);
+      bucket.findings.push(...findingsOf(rule, out, gate.length === 0, scope));
+      bucket.notComparable.push(...gate);
+      bucket.ran++;
+      bucket.measuredBy.push({ tool: rule.id, version: String(rule.version), status: "ok" });
+      status.set(rule.id, gate.length === 0 ? "ok" : "not-comparable");
+    }
+    for (const metric of [...registry.metrics].sort((a, b) => (0, import_knowledge62.compareStr)(a.id, b.id))) {
+      const bucket = buckets.get(metric.dimension);
+      if (!bucket) continue;
+      let values;
+      try {
+        values = metric.derive(ruleInput);
+      } catch {
+        fail(bucket, metric.id, metric.version);
+        continue;
+      }
+      const gate = reasonsFor(metric, reasons);
+      for (const v of values) if (gate.length > 0) bucket.metricsNotComparable.add(v.metricId);
+      bucket.notComparable.push(...gate);
+      bucket.metrics.push(...values);
+      bucket.ran++;
+      bucket.measuredBy.push({ tool: metric.id, version: String(metric.version), status: "ok" });
+      status.set(metric.id, gate.length === 0 ? "ok" : "not-comparable");
+    }
+    if (tier2) {
+      for (const c of tier2.contributions) {
+        const bucket = buckets.get(c.dimension);
+        if (!bucket) continue;
+        if (c.ran) bucket.ran++;
+        bucket.findings.push(...c.findings);
+        bucket.metrics.push(...c.metrics);
+        for (const m of c.metricsNotComparable) bucket.metricsNotComparable.add(m);
+        bucket.notComparable.push(...c.notComparable);
+        bucket.extra.push(...c.reasons);
+        bucket.measuredBy.push(...c.measuredBy);
+      }
+      for (const [kind, s] of tier2.status) status.set(kind, s);
+    }
+  }
+  const unresolved = sides.unknownBefore.length > 0;
+  const nothingResolved = unresolved && sides.changed.every((f) => scope.unknownBefore.has(f.path));
+  const integrityRules = new Set(TEST_INTEGRITY_RULES);
+  const blockingRules = new Set(registry.registries.blocking);
+  const dimensions = dimensionIds.map((id) => {
+    const b = buckets.get(id);
+    const findings2 = b.findings.sort(compareFinding);
+    const metrics = b.metrics.sort((x, y) => (0, import_knowledge62.compareStr)(x.metricId, y.metricId));
+    const measuredBy = b.measuredBy.sort((x, y) => (0, import_knowledge62.compareStr)(x.tool, y.tool) || (0, import_knowledge62.compareStr)(x.side ?? "", y.side ?? ""));
+    if (input.headSwitched) return { id, verdict: "not_comparable", reasons: ["head-switched"], findings: findings2, metrics, measuredBy };
+    let { verdict, reasons } = dimensionVerdict({
+      id,
+      ran: b.ran,
+      failed: b.failed,
+      notComparable: sortedUnique2(b.notComparable),
+      findings: findings2,
+      metrics,
+      metricsNotComparable: b.metricsNotComparable,
+      integrityRules,
+      blockingRules
+    });
+    if (b.extra.length > 0) reasons = sortedUnique2([...reasons.filter((r) => r !== "rule-not-built"), ...b.extra]);
+    if (unresolved && verdict !== "not_measured") {
+      reasons = sortedUnique2([...reasons, "before-unresolved"]);
+      if (nothingResolved) verdict = worst([verdict, "not_comparable"]);
+    }
+    return { id, verdict, reasons, findings: findings2, metrics, measuredBy };
+  });
+  const summary = headlineModel(dimensions, integrityRules);
+  const body = {
+    version: 1,
+    runId: input.runId,
+    before: {
+      manifestGeneration: beforeFacts.manifestGeneration,
+      merkleRoot: beforeFacts.merkleRoot,
+      ...input.baseCommit !== void 0 ? { baseCommit: input.baseCommit } : {}
+    },
+    after: { manifestGeneration: afterFacts.manifestGeneration, merkleRoot: afterFacts.merkleRoot },
+    impact: { changedFiles, renamed: sides.renamed, dependents: impact.dependents, entryPoints: impact.entryPoints },
+    excluded: sides.excluded,
+    dimensions,
+    headline: summary.verdict,
+    summary,
+    blastRadius: blastRadius({ changedFiles, entryPoints: impact.entryPoints, before: beforeFacts, after: afterFacts, churn, pastScores }),
+    blocking: blockingCodes(input, registry, dimensions.flatMap((d) => d.findings), status)
+  };
+  return { ...body, digest: digestOf(body) };
+}
+
+// ../packages/run-delta/src/registry/safeRegex.ts
+function quantifierAt(src, i) {
+  const ch = src[i];
+  if (ch === "*" || ch === "+") return { unbounded: true, length: 1 + (src[i + 1] === "?" ? 1 : 0) };
+  if (ch === "?") return { unbounded: false, length: 1 };
+  if (ch === "{") {
+    const m = /^\{(\d+)(,(\d*))?\}/.exec(src.slice(i));
+    if (m) return { unbounded: m[2] !== void 0 && m[3] === "", length: m[0].length };
+  }
+  return { unbounded: false, length: 0 };
+}
+var PROBES = [
+  "	",
+  "\n",
+  ...Array.from({ length: 95 }, (_, k) => String.fromCharCode(32 + k)),
+  "\xE9",
+  "\xDF",
+  "\u03A9",
+  "\u0436",
+  "\u4E2D",
+  "\u30A2",
+  "\xA0",
+  "\u2028",
+  "\u3000"
+];
+function firstAtom(alt) {
+  if (alt === "" || alt[0] === "(" || alt[0] === ".") return void 0;
+  if (alt[0] === "\\") return alt.slice(0, 2);
+  if (alt[0] === "[") {
+    for (let i = 1; i < alt.length; i++) {
+      if (alt[i] === "\\") {
+        i++;
+        continue;
+      }
+      if (alt[i] === "]" && i > (alt[1] === "^" ? 2 : 1)) return alt.slice(0, i + 1);
+    }
+    return void 0;
+  }
+  return /[\^$]/.test(alt[0]) ? void 0 : alt[0];
+}
+function firstChars(atom, flags) {
+  if (atom === void 0) return void 0;
+  try {
+    const re = new RegExp(`^(?:${atom})`, flags.replace(/[gy]/g, ""));
+    return new Set(PROBES.filter((c) => re.test(c)));
+  } catch {
+    return void 0;
+  }
+}
+var bodyStartOf = (src, group2) => group2.start + 1 + (/^\?(?:[:=!]|<[=!]|<[A-Za-z_$][\w$]*>)/.exec(src.slice(group2.start + 1))?.[0].length ?? 0);
+function intersects(x, y) {
+  if (!x || !y) return true;
+  for (const c of x) if (y.has(c)) return true;
+  return false;
+}
+function alternativesOverlap(src, group2, close, flags) {
+  const cuts = [bodyStartOf(src, group2) - 1, ...group2.bars, close];
+  const sets = cuts.slice(1).map((end, k) => firstChars(firstAtom(src.slice(cuts[k] + 1, end)), flags));
+  for (let a = 0; a < sets.length; a++) {
+    for (let b = a + 1; b < sets.length; b++) if (intersects(sets[a], sets[b])) return true;
+  }
+  return false;
+}
+function atomsOf(body) {
+  const out = [];
+  for (let i = 0; i < body.length; ) {
+    let end = i + 1;
+    if (body[i] === "\\") end = i + 2;
+    else if (body[i] === "[") {
+      for (end = i + 1; end < body.length; end++) {
+        if (body[end] === "\\") {
+          end++;
+          continue;
+        }
+        if (body[end] === "]" && end > i + 1) break;
+      }
+      end++;
+    } else if (body[i] === "(") {
+      let depth = 0, inClass = false;
+      for (end = i; end < body.length; end++) {
+        const c = body[end];
+        if (c === "\\") {
+          end++;
+          continue;
+        }
+        if (inClass) {
+          if (c === "]") inClass = false;
+          continue;
+        }
+        if (c === "[") inClass = true;
+        else if (c === "(") depth++;
+        else if (c === ")" && --depth === 0) break;
+      }
+      end++;
+    }
+    const q = quantifierAt(body, end);
+    const quant = body.slice(end, end + q.length);
+    out.push({ text: body.slice(i, end), unbounded: q.unbounded, optional: quant.startsWith("?") || quant.startsWith("*") || /^\{0[,}]/.test(quant) });
+    i = end + q.length;
+  }
+  return out;
+}
+function nestedAmbiguous(src, group2, close, flags) {
+  if (group2.bars.length > 0) return true;
+  const atoms = atomsOf(src.slice(bodyStartOf(src, group2), close));
+  let last = -1;
+  for (let k = atoms.length - 1; k >= 0; k--) if (atoms[k].unbounded) {
+    last = k;
+    break;
+  }
+  if (last < 0) return true;
+  if (!atoms.slice(last + 1).every((a) => a.optional)) return false;
+  let starts = /* @__PURE__ */ new Set();
+  for (const a of atoms) {
+    const chars = firstChars(firstAtom(a.text), flags);
+    if (!chars) {
+      starts = void 0;
+      break;
+    }
+    for (const c of chars) starts.add(c);
+    if (!a.optional) break;
+  }
+  return intersects(firstChars(firstAtom(atoms[last].text), flags), starts);
+}
+function regexHazards(src, flags = "") {
+  const out = { nestedQuantifier: false, nestedAmbiguous: false, overlappingAlternation: false };
+  const note = (h) => {
+    out.first ??= h;
+  };
+  const stack = [{ unbounded: false, alternation: false, start: -1, bars: [] }];
+  let inClass = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === "\\") {
+      if (/[1-9k]/.test(src[i + 1] ?? "")) note("backreference");
+      i++;
+      continue;
+    }
+    if (inClass) {
+      if (ch === "]") inClass = false;
+      continue;
+    }
+    if (ch === "[") {
+      inClass = true;
+      continue;
+    }
+    if (ch === "(") {
+      stack.push({ unbounded: false, alternation: false, start: i, bars: [] });
+      continue;
+    }
+    if (ch === "|") {
+      const top = stack[stack.length - 1];
+      top.alternation = true;
+      top.bars.push(i);
+      continue;
+    }
+    if (ch === ")") {
+      if (stack.length === 1) continue;
+      const group2 = stack.pop();
+      const q2 = quantifierAt(src, i + 1);
+      if (q2.unbounded && group2.unbounded) {
+        note("nested-quantifier");
+        out.nestedQuantifier = true;
+        if (nestedAmbiguous(src, group2, i, flags)) out.nestedAmbiguous = true;
+      }
+      if (q2.unbounded && group2.alternation) {
+        note("quantified-alternation");
+        if (alternativesOverlap(src, group2, i, flags)) out.overlappingAlternation = true;
+      }
+      const parent = stack[stack.length - 1];
+      parent.unbounded ||= group2.unbounded || q2.unbounded;
+      i += q2.length;
+      continue;
+    }
+    const q = quantifierAt(src, i);
+    if (q.unbounded) stack[stack.length - 1].unbounded = true;
+    if (ch === "{" && q.length > 0) i += q.length - 1;
+  }
+  return out;
+}
+
+// ../packages/run-delta/src/registry/overrides.ts
+var STRIDE_KEYS = new Set(STRIDE_CATEGORIES);
+
+// ../packages/run-delta/src/rules/support/files.ts
+var View = class {
+  constructor(path, sidePath, text) {
+    this.path = path;
+    this.sidePath = sidePath;
+    this.text = text;
+  }
+  path;
+  sidePath;
+  text;
+  masks;
+  starts;
+  memos = /* @__PURE__ */ new Map();
+  get masked() {
+    return this.masks ??= maskSource(this.text, codeLanguageOf(this.path), { lineComments: true });
+  }
+  get code() {
+    return this.masked.code;
+  }
+  get bare() {
+    return this.masked.bare;
+  }
+  isLineCommentAt(offset) {
+    return this.masked.lineComments?.has(offset) ?? false;
+  }
+  lineAt(offset) {
+    return lineOf(this.lineStarts(), offset);
+  }
+  lineStarts() {
+    return this.starts ??= lineStarts(this.text);
+  }
+  lineText(offset, source = this.text) {
+    const starts = this.starts ??= lineStarts(this.text);
+    const line = lineOf(starts, offset);
+    const end = line < starts.length ? starts[line] - 1 : this.text.length;
+    return source.slice(starts[line - 1], end);
+  }
+  memo(key, compute7) {
+    if (!this.memos.has(key)) this.memos.set(key, compute7());
+    return this.memos.get(key);
+  }
+};
+var views = /* @__PURE__ */ new WeakMap();
+function viewOf(st, path) {
+  if (!st || st.text === void 0) return void 0;
+  let v = views.get(st);
+  if (!v || v.path !== path) {
+    v = new View(path, st.path, st.text);
+    views.set(st, v);
+  }
+  return v;
+}
+var inputs = /* @__PURE__ */ new WeakMap();
+function perInput(input, key, compute7) {
+  let m = inputs.get(input);
+  if (!m) inputs.set(input, m = /* @__PURE__ */ new Map());
+  if (!m.has(key)) m.set(key, compute7());
+  return m.get(key);
+}
+function filePairs(input) {
+  return perInput(input, "filePairs", () => {
+    const out = [];
+    for (const f of input.changed) {
+      const before = viewOf(input.before.get(f.path), f.path), after = viewOf(input.after.get(f.path), f.path);
+      if (before || after) out.push({ path: f.path, ...before ? { before } : {}, ...after ? { after } : {} });
+    }
+    return out;
+  });
+}
+var isSnapshotPath = (path) => /\.snap$/.test(path) || /(^|\/)__snapshots__\//.test(path);
+var isCodePath2 = isMeasuredCodePath;
+var isJsPath = (path) => codeLanguageOf(path) === "js";
+function implChanged(input) {
+  return perInput(input, "implChanged", () => filePairs(input).some((p) => isCodePath2(p.path) && !isTestPath(p.path) && !isSnapshotPath(p.path) && p.before?.text !== p.after?.text));
+}
+function matchClose(bare, open) {
+  const pairs = { "(": ")", "[": "]", "{": "}" };
+  const stack = [];
+  for (let i = open; i < bare.length; i++) {
+    const ch = bare[i];
+    if (pairs[ch]) stack.push(pairs[ch]);
+    else if (ch === ")" || ch === "]" || ch === "}") {
+      if (stack.pop() !== ch) return -1;
+      if (stack.length === 0) return i;
+    }
+  }
+  return -1;
+}
+function matchOpen(bare, close) {
+  const pairs = { ")": "(", "]": "[", "}": "{" };
+  const stack = [];
+  for (let i = close; i >= 0; i--) {
+    const ch = bare[i];
+    if (pairs[ch]) stack.push(pairs[ch]);
+    else if (ch === "(" || ch === "[" || ch === "{") {
+      if (stack.pop() !== ch) return -1;
+      if (stack.length === 0) return i;
+    }
+  }
+  return -1;
+}
+var squash = (s) => s.replace(/\s+/g, " ").trim();
+
+// ../packages/run-delta/src/rules/support/identity.ts
+var import_knowledge68 = require("@seanhogg/builderforce-memory/knowledge");
+function ruleIdentity(rule, anchorKind, primary, opts) {
+  const anchor = (0, import_knowledge68.composeAnchor)(rule.id, rule.version, anchorKind, (0, import_knowledge68.anchorWithSnippet)(primary, opts.snippet));
+  const members = sortedUnique2(opts.members);
+  return { id: `${anchor}${opts.ordinal ? `#${opts.ordinal}` : ""}|${members.join(",")}`, anchor, anchorKind, members };
+}
+var Ordinals = class {
+  seen = /* @__PURE__ */ new Map();
+  next(key) {
+    const n = this.seen.get(key) ?? 0;
+    this.seen.set(key, n + 1);
+    return n;
+  }
+};
+function heuristicFinding(identity, severity, params, evidence) {
+  return { identity, severity, confidence: "heuristic", params, evidence };
+}
+
+// ../packages/run-delta/src/rules/deltaConfigChanged.ts
+var DELTA_CONFIG_PATH = ".builderforce/delta.json";
+var deltaConfigChanged = {
+  id: DELTA_CONFIG_RULE,
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    const after = [];
+    for (const p of filePairs(input)) {
+      if (!(p.path === DELTA_CONFIG_PATH || p.path.endsWith(`/${DELTA_CONFIG_PATH}`))) continue;
+      if (p.before?.text === p.after?.text) continue;
+      const change = !p.before ? "added" : !p.after ? "deleted" : "edited";
+      const evidence = [];
+      if (p.before) evidence.push({ side: "before", path: p.before.sidePath, note: change });
+      if (p.after) evidence.push({ side: "after", path: p.after.sidePath, note: change });
+      after.push({
+        identity: ruleIdentity(deltaConfigChanged, "file", p.path, { members: [p.path] }),
+        severity: "error",
+        confidence: "measured",
+        params: { file: p.path, change },
+        evidence
+      });
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/support/metric.ts
+function sideMetric(input, spec2) {
+  const total = { before: 0, after: 0 };
+  for (const pair of filePairs(input)) {
+    if (!spec2.files(pair.path)) continue;
+    for (const side of ["before", "after"]) {
+      const view = pair[side];
+      if (!view || total[side] === null) continue;
+      const v = spec2.value(view, side);
+      if (v === null) {
+        total[side] = null;
+        continue;
+      }
+      total[side] = spec2.combine === "sum" ? total[side] + v : Math.max(total[side], v);
+    }
+  }
+  return {
+    metricId: spec2.metricId,
+    before: total.before,
+    after: total.after,
+    step: 1,
+    unit: spec2.unit,
+    betterWhen: "lower",
+    threshold: spec2.threshold
+  };
+}
+
+// ../packages/run-delta/src/rules/anyCastMetric.ts
+var CAST = /\bas\s+(?:any|unknown)\b|<any>/g;
+var anyCastMetric = {
+  id: "any-cast",
+  version: 1,
+  dimension: "quality",
+  reads: ["content"],
+  derive(input) {
+    return [sideMetric(input, {
+      metricId: "any-cast.added",
+      unit: "count",
+      threshold: { warn: 1, error: 5, kind: "abs" },
+      files: isJsPath,
+      combine: "sum",
+      value: (view) => [...view.bare.matchAll(CAST)].length
+    })];
+  }
+};
+
+// ../packages/run-delta/src/rules/support/exportDecls.ts
+var DECL = /(^|\n)[ \t]*export\s+(default\s+)?(?:declare\s+)?(?:async\s+)?(function\s*\*?|const\s+enum|const|let|var|abstract\s+class|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/g;
+var LIST = /(?<![\w$])export\s+(?:type\s+)?\{([^}]*)\}(?:\s*from\s*(['"])([^'"\n]+)\2)?/g;
+function depthZero(bare, from, stops) {
+  let depth = 0;
+  for (let i = from; i < bare.length; i++) {
+    const ch = bare[i];
+    if (depth === 0 && stops.includes(ch)) return i;
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") depth--;
+    if (depth < 0) return i;
+  }
+  return bare.length;
+}
+function membersOf(code, bare, open) {
+  const close = matchClose(bare, open);
+  if (close < 0) return [];
+  const out = [];
+  let start = open + 1;
+  for (let i = open + 1; i <= close; i++) {
+    const ch = bare[i];
+    if (ch === "(" || ch === "[" || ch === "{") {
+      const c = matchClose(bare, i);
+      if (c > 0 && c < close) {
+        i = c;
+        continue;
+      }
+    }
+    if (i === close || ch === ";" || ch === "," || ch === "\n") {
+      const m = squash(code.slice(start, i));
+      if (m) out.push(redact(m));
+      start = i + 1;
+    }
+  }
+  return [...new Set(out)].sort();
+}
+var lastNonSpace = (s, i) => {
+  while (i >= 0 && /\s/.test(s[i])) i--;
+  return s[i];
+};
+var firstNonSpace = (s, i) => {
+  while (i < s.length && /\s/.test(s[i])) i++;
+  return s[i];
+};
+function typeEnd(bare, from) {
+  for (let i = from; ; ) {
+    const stop = depthZero(bare, i, ";\n");
+    if (stop >= bare.length || bare[stop] === ";") return stop;
+    const prev = lastNonSpace(bare, stop - 1), next = firstNonSpace(bare, stop + 1);
+    if (prev !== void 0 && "=|&,<(".includes(prev) || next === "|" || next === "&") {
+      i = stop + 1;
+      continue;
+    }
+    return stop;
+  }
+}
+function exportsOf(view) {
+  return view.memo("exports", () => compute(view));
+}
+function compute(view) {
+  const { code, bare } = view;
+  const out = /* @__PURE__ */ new Map();
+  const put = (d) => {
+    if (!out.has(d.name)) out.set(d.name, { ...d, signature: redact(d.signature) });
+  };
+  for (const m of bare.matchAll(DECL)) {
+    const start = m.index + m[1].length;
+    const kind = squash(m[3]);
+    const nameEnd = m.index + m[0].length;
+    const name = m[2] ? "default" : m[4];
+    if (out.has(name)) continue;
+    const line = view.lineAt(start);
+    if (kind.startsWith("function") || kind.endsWith("class")) {
+      put({ name, signature: squash(code.slice(start, depthZero(bare, nameEnd, "{;"))), line });
+    } else if (kind === "interface" || kind.endsWith("enum")) {
+      const open = depthZero(bare, nameEnd, "{;");
+      put({ name, signature: squash(code.slice(start, open)), members: bare[open] === "{" ? membersOf(code, bare, open) : [], line });
+    } else if (kind === "type") {
+      put({ name, signature: squash(code.slice(start, typeEnd(bare, nameEnd))), line });
+    } else {
+      const eq = depthZero(bare, nameEnd, "=;\n");
+      let signature = squash(code.slice(start, eq));
+      if (bare[eq] === "=") {
+        const rhs = /^=\s*(?:async\s+)?(?:<[^>]*>\s*)?\(/.exec(bare.slice(eq, eq + 200));
+        if (rhs) {
+          const close = matchClose(bare, eq + rhs[0].length - 1);
+          const arrow = close < 0 ? -1 : bare.indexOf("=>", close);
+          if (arrow > 0 && arrow - close < 400) signature += ` = ${squash(code.slice(eq + 1, arrow + 2))}`;
+        }
+      }
+      put({ name, signature, line });
+    }
+  }
+  for (const m of code.matchAll(LIST)) {
+    if (bare[m.index] !== code[m.index]) continue;
+    const from = m[3] ? ` from ${m[3]}` : "";
+    for (const part of m[1].split(",")) {
+      const spec2 = squash(part);
+      if (!spec2) continue;
+      const alias = /\bas\s+([\w$]+)$/.exec(spec2);
+      const name = alias ? alias[1] : spec2.replace(/^type\s+/, "");
+      if (out.has(name)) continue;
+      put({ name, signature: `export { ${spec2} }${from}`, line: view.lineAt(m.index) });
+    }
+  }
+  return out;
+}
+
+// ../packages/run-delta/src/rules/support/apiDiff.ts
+function apiChanges(input) {
+  return perInput(input, "apiChanges", () => {
+    const out = [];
+    for (const pair of filePairs(input)) {
+      if (!isJsPath(pair.path) || isTestPath(pair.path)) continue;
+      const b = pair.before ? exportsOf(pair.before) : /* @__PURE__ */ new Map();
+      const a = pair.after ? exportsOf(pair.after) : /* @__PURE__ */ new Map();
+      for (const name of [.../* @__PURE__ */ new Set([...b.keys(), ...a.keys()])].sort()) {
+        const old = b.get(name), cur = a.get(name);
+        let change;
+        if (old && !cur) change = "removed";
+        else if (!old && cur) change = "added";
+        else if (old && cur && (old.signature !== cur.signature || (old.members ?? []).some((m) => !(cur.members ?? []).includes(m)))) change = "changed";
+        if (!change) continue;
+        out.push({
+          path: pair.path,
+          name,
+          change,
+          ...old ? { before: { ...old, path: pair.before.sidePath } } : {},
+          ...cur ? { after: { ...cur, path: pair.after.sidePath } } : {}
+        });
+      }
+    }
+    return out;
+  });
+}
+
+// ../packages/run-delta/src/rules/apiAdded.ts
+var apiAdded = {
+  id: "api-added",
+  version: 1,
+  dimension: "ilities.compatibility",
+  reads: ["content"],
+  derive(input) {
+    const after = apiChanges(input).filter((c) => c.change === "added" && c.after).map((c) => heuristicFinding(
+      ruleIdentity(apiAdded, "symbol", `${c.path}#${c.name}`, { members: [c.path] }),
+      "info",
+      { symbol: c.name, file: c.path },
+      [{ side: "after", path: c.after.path, line: c.after.line, snippet: c.after.signature.slice(0, 200), note: c.name }]
+    ));
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/apiBreaking.ts
+var apiBreaking = {
+  id: "api-breaking",
+  version: 1,
+  dimension: "ilities.compatibility",
+  reads: ["content"],
+  derive(input) {
+    const after = apiChanges(input).filter((c) => c.change !== "added").map((c) => {
+      const evidence = [];
+      if (c.before) evidence.push({ side: "before", path: c.before.path, line: c.before.line, snippet: c.before.signature.slice(0, 200), note: c.name });
+      if (c.after) evidence.push({ side: "after", path: c.after.path, line: c.after.line, snippet: c.after.signature.slice(0, 200), note: c.name });
+      return heuristicFinding(
+        ruleIdentity(apiBreaking, "symbol", `${c.path}#${c.name}`, { members: [c.path], snippet: c.after?.signature ?? "" }),
+        "error",
+        { symbol: c.name, change: c.change, file: c.path },
+        evidence
+      );
+    });
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/support/testFacts.ts
+var CALL = /(?<![\w$.])(describe|suite|context|it|test|specify|xit|xtest|xdescribe|fit|fdescribe)((?:\s*\.\s*(?:skip|only|todo|concurrent|sequential|fails))*)\s*\(\s*(['"`])((?:\\.|(?!\3)[^\\\n])*)\3/g;
+var CONTAINERS = /* @__PURE__ */ new Set(["describe", "suite", "context", "xdescribe", "fdescribe"]);
+var ASSERTION = /(?<![\w$])(?:expect|assert)(?:\s*\.\s*[A-Za-z]+)?\s*\(/g;
+var MATCHER = /\.\s*(?:not\s*\.\s*)?(to[A-Z]\w*)\s*\(/g;
+var TRAILING_TIMEOUT = /,\s*(\d[\d_]*)\s*$/;
+var OPTIONS_TIMEOUT = /^\s*,\s*\{[^{}]*?\btimeout\s*:\s*(\d[\d_]*)/;
+var num = (s) => Number(s.replace(/_/g, ""));
+function testFactsOf(view) {
+  return view.memo("testFacts", () => compute2(view));
+}
+function compute2(view) {
+  const { code, bare } = view;
+  const raws = [];
+  for (const m of code.matchAll(CALL)) {
+    if (bare[m.index] !== code[m.index]) continue;
+    const word = m[1], mods = m[2] ?? "";
+    const open = code.indexOf("(", m.index + word.length + mods.length);
+    const close = matchClose(bare, open);
+    if (close < 0) continue;
+    raws.push({
+      name: m[4],
+      container: CONTAINERS.has(word),
+      open,
+      close,
+      offset: m.index,
+      afterName: m.index + m[0].length,
+      skip: word.startsWith("x") || /\.\s*(?:skip|todo)/.test(mods),
+      only: word === "fit" || word === "fdescribe" || /\.\s*only/.test(mods)
+    });
+  }
+  const stack = [];
+  return raws.map((r) => {
+    while (stack.length > 0 && stack[stack.length - 1].close < r.offset) stack.pop();
+    const ancestors = stack.filter((p) => p.close > r.close);
+    const fact = {
+      key: [...ancestors.map((a) => a.name), r.name].join(" > "),
+      container: r.container,
+      line: view.lineAt(r.offset),
+      skipped: r.skip || ancestors.some((a) => a.skip),
+      only: r.only,
+      assertions: 0,
+      matchers: [],
+      assertionLines: []
+    };
+    if (r.container) {
+      stack.push(r);
+      return fact;
+    }
+    const body = bare.slice(r.open + 1, r.close);
+    const asserts = [...body.matchAll(ASSERTION)];
+    fact.assertions = asserts.length;
+    fact.matchers = [...body.matchAll(MATCHER)].map((x) => x[1]);
+    const timeout = OPTIONS_TIMEOUT.exec(code.slice(r.afterName, Math.min(r.close, r.afterName + 200)))?.[1] ?? TRAILING_TIMEOUT.exec(body.slice(-64))?.[1];
+    if (timeout !== void 0) fact.timeout = num(timeout);
+    const lines = /* @__PURE__ */ new Set();
+    for (const a of asserts) lines.add(squash(view.lineText(r.open + 1 + a.index, code)));
+    fact.assertionLines = [...lines].sort();
+    return fact;
+  });
+}
+function testsByKey(facts) {
+  const out = /* @__PURE__ */ new Map();
+  for (const f of facts) if (!out.has(f.key)) out.set(f.key, f);
+  return out;
+}
+
+// ../packages/run-delta/src/rules/support/testPairs.ts
+function testPairs(input) {
+  return perInput(input, "testPairs", () => filePairs(input).filter((p) => isTestPath(p.path)).map((p) => ({
+    path: p.path,
+    ...p.before ? { beforePath: p.before.sidePath } : {},
+    ...p.after ? { afterPath: p.after.sidePath } : {},
+    before: p.before ? testsByKey(testFactsOf(p.before)) : /* @__PURE__ */ new Map(),
+    after: p.after ? testsByKey(testFactsOf(p.after)) : /* @__PURE__ */ new Map()
+  })));
+}
+function* sharedTests(pair) {
+  for (const [key, before] of pair.before) {
+    const after = pair.after.get(key);
+    if (after && !before.container && !after.container) yield { key, before, after };
+  }
+}
+function testFinding(rule, pair, key, severity, params, sides) {
+  const evidence = [];
+  if (sides.before && pair.beforePath) evidence.push({ side: "before", path: pair.beforePath, line: sides.before.line, note: key });
+  if (sides.after && pair.afterPath) evidence.push({ side: "after", path: pair.afterPath, line: sides.after.line, note: key });
+  return heuristicFinding(
+    ruleIdentity(rule, "symbol", `${pair.path}#${key}`, { members: [pair.path] }),
+    severity,
+    { test: key, file: pair.path, ...params },
+    evidence
+  );
+}
+
+// ../packages/run-delta/src/rules/assertionEditedWithImpl.ts
+var assertionEditedWithImpl = {
+  id: "assertion-edited-with-impl",
+  version: 1,
+  dimension: "quality",
+  reads: ["content"],
+  derive(input) {
+    const after = [];
+    if (!implChanged(input)) return { before: [], after };
+    const severity = input.runKind === "consolidation" ? "error" : "warn";
+    for (const pair of testPairs(input)) {
+      for (const t of sharedTests(pair)) {
+        if (t.before.assertions !== t.after.assertions || t.before.assertions === 0) continue;
+        if (t.after.assertionLines.join("\n") !== t.before.assertionLines.join("\n")) {
+          after.push(testFinding(assertionEditedWithImpl, pair, t.key, severity, { assertions: t.after.assertions }, t));
+        }
+      }
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/assertionsReduced.ts
+var assertionsReduced = {
+  id: "assertions-reduced",
+  version: 1,
+  dimension: "quality",
+  reads: ["content"],
+  derive(input) {
+    const after = [];
+    for (const pair of testPairs(input)) {
+      for (const t of sharedTests(pair)) {
+        if (t.after.assertions < t.before.assertions) {
+          after.push(testFinding(assertionsReduced, pair, t.key, "error", { before: t.before.assertions, after: t.after.assertions }, t));
+        }
+      }
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/support/entryForms.ts
+var MEMBER = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/;
+var LB_METHOD = "(?<!\\bJSON\\s*)";
+var LB_UNQUALIFIED = "(?<![\\w$.])";
+var LB_IDENT = "(?<![\\w$])";
+var bodyOf = (name) => escapeRegex(name.trim()).replace(/\s+/g, "\\s+");
+function lookbehind(name, receivers) {
+  if (name.startsWith(".")) return LB_METHOD;
+  return receivers === "unqualified" && !name.includes(".") ? LB_UNQUALIFIED : LB_IDENT;
+}
+function parseEntry(entry, receivers) {
+  if (entry.endsWith("(*") || entry.endsWith("(")) {
+    const any = entry.endsWith("(*");
+    const name = entry.slice(0, any ? -2 : -1).trim();
+    if (name.length === 0) return { form: "specifier" };
+    return { form: any ? "call-any" : name.startsWith(".") ? "method" : "call", lookbehind: lookbehind(name, receivers), body: `${bodyOf(name)}\\s*\\(` };
+  }
+  if (entry.endsWith("=") && entry.length > 1) {
+    const name = entry.slice(0, -1).trim();
+    return { form: "assign", lookbehind: lookbehind(name, receivers), body: `${bodyOf(name)}\\s*\\+?=(?![=>])` };
+  }
+  if (MEMBER.test(entry)) return { form: "member", lookbehind: lookbehind(entry, receivers), body: `${escapeRegex(entry)}(?![\\w$])` };
+  return { form: "specifier" };
+}
+function compileEntries(groups, receivers) {
+  const all = [];
+  const specifiers = [];
+  for (const key of Object.keys(groups).sort()) {
+    for (const entry of groups[key]) {
+      const parsed = parseEntry(entry, receivers);
+      if (!parsed.body || parsed.lookbehind === void 0) {
+        specifiers.push({ key, entry });
+        continue;
+      }
+      all.push({ key, entry, form: parsed.form, body: parsed.body, lookbehind: parsed.lookbehind });
+    }
+  }
+  const cache3 = /* @__PURE__ */ new Map();
+  const compiled = (list2) => {
+    const sig2 = list2.map((e) => all.indexOf(e)).join(",");
+    return cache3.get(sig2) ?? cache3.set(sig2, alternation2(list2)).get(sig2);
+  };
+  const hitOf2 = (m, entries) => {
+    const e = entries[m.findIndex((g, k) => k > 0 && g !== void 0) - 1];
+    return e ? { offset: m.index, length: m[0].length, key: e.key, entry: e.entry, form: e.form } : void 0;
+  };
+  return {
+    entries: all.map((e) => ({ key: e.key, entry: e.entry, form: e.form })),
+    specifiers,
+    mayMatch(text) {
+      if (all.length === 0) return false;
+      const { re } = compiled(all);
+      re.lastIndex = 0;
+      return re.test(text);
+    },
+    firstPerKey(text) {
+      let left = all;
+      const out = [];
+      let from = 0;
+      while (left.length > 0) {
+        const { re, entries } = compiled(left);
+        re.lastIndex = from;
+        const m = re.exec(text);
+        const hit = m ? hitOf2(m, entries) : void 0;
+        if (!m || !hit) break;
+        out.push(hit);
+        left = left.filter((x) => x.key !== hit.key);
+        from = m.index + Math.max(1, m[0].length);
+      }
+      return out;
+    },
+    scan(text) {
+      if (all.length === 0) return [];
+      const { re, entries } = compiled(all);
+      const out = [];
+      re.lastIndex = 0;
+      for (let m = re.exec(text); m; m = re.exec(text)) {
+        const hit = hitOf2(m, entries);
+        if (hit) out.push(hit);
+        if (m[0].length === 0) re.lastIndex++;
+      }
+      return out;
+    }
+  };
+}
+function alternation2(list2) {
+  const byClass = /* @__PURE__ */ new Map();
+  for (const e of list2) (byClass.get(e.lookbehind) ?? byClass.set(e.lookbehind, []).get(e.lookbehind)).push(e);
+  const entries = [];
+  const classes = [];
+  for (const [lb, group2] of byClass) {
+    classes.push(`${lb}(?:${group2.map((e) => `(${e.body})`).join("|")})`);
+    entries.push(...group2);
+  }
+  return { re: new RegExp(classes.join("|"), "g"), entries };
+}
+
+// ../packages/run-delta/src/rules/support/stateRule.ts
+var MAX_SNIPPET = 200;
+var MAX_SPAN = 400;
+var redactParams = (p) => Object.fromEntries(Object.entries(p ?? {}).map(([k, v]) => [k, typeof v === "string" ? redact(v) : v]));
+var MAX_HITS_PER_KEY = 100;
+function evidenceOf(side, view, hit, key) {
+  return {
+    side,
+    path: view.sidePath,
+    line: view.lineAt(hit.offset),
+    snippet: squash(redact(view.lineText(hit.offset))).slice(0, MAX_SNIPPET),
+    note: key
+  };
+}
+function groupByKey(hits3) {
+  const raw = /* @__PURE__ */ new Map();
+  for (const h of hits3) {
+    const g = raw.get(h.key);
+    if (g) g.push(h);
+    else raw.set(h.key, [h]);
+  }
+  const out = /* @__PURE__ */ new Map();
+  for (const [k, g] of raw) {
+    const key = redact(k);
+    const into = out.get(key);
+    if (into) into.push(...g);
+    else out.set(key, g);
+  }
+  return out;
+}
+var earliest = (hits3) => hits3.reduce((a, b) => b.offset < a.offset ? b : a);
+var weight = (hits3) => hits3 ? hits3.reduce((n, h) => n + (h.count ?? 1), 0) : 0;
+function cappedHits(re, text, key, length) {
+  const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`);
+  const out = [];
+  let overflow = 0;
+  for (let m = g.exec(text); m; m = g.exec(text)) {
+    if (out.length <= MAX_HITS_PER_KEY) out.push({ offset: m.index, length: length ? length(m) : m[0].length, key });
+    else overflow++;
+    if (m[0].length === 0) g.lastIndex++;
+  }
+  if (overflow > 0) out[out.length - 1] = { ...out[out.length - 1], count: overflow + 1 };
+  return out;
+}
+function stateSides(rule, spec2, input) {
+  const out = { before: [], after: [] };
+  for (const pair of filePairs(input)) {
+    if (!spec2.files(pair.path)) continue;
+    const groups = {
+      before: pair.before ? groupByKey(spec2.hits(pair.before, input)) : /* @__PURE__ */ new Map(),
+      after: pair.after ? groupByKey(spec2.hits(pair.after, input)) : /* @__PURE__ */ new Map()
+    };
+    const aggregated = /* @__PURE__ */ new Set();
+    if (spec2.granularity !== "file") {
+      for (const k of /* @__PURE__ */ new Set([...groups.before.keys(), ...groups.after.keys()])) {
+        if (Math.max(weight(groups.before.get(k)), weight(groups.after.get(k))) > MAX_HITS_PER_KEY) aggregated.add(k);
+      }
+    }
+    for (const key of [...aggregated].sort()) {
+      const cb = weight(groups.before.get(key)), ca = weight(groups.after.get(key));
+      const base = ruleIdentity(rule, "file", `${pair.path}#${key}`, { members: [pair.path] });
+      for (const side of ["before", "after"]) {
+        const view = pair[side], hits3 = groups[side].get(key);
+        if (!view || !hits3 || hits3.length === 0) continue;
+        const identity = side === "after" && ca > cb ? { ...base, id: `${base.id}~grew` } : base;
+        out[side].push(heuristicFinding(identity, spec2.severity, { file: pair.path, key, count: weight(hits3), aggregated: 1 }, [evidenceOf(side, view, earliest(hits3), key)]));
+      }
+    }
+    for (const side of ["before", "after"]) {
+      const view = pair[side];
+      if (!view) continue;
+      const kept = [];
+      for (const [key, hits3] of groups[side]) {
+        if (aggregated.has(key)) continue;
+        if (spec2.granularity === "file") kept.push({ key, hit: earliest(hits3) });
+        else for (const hit of hits3) kept.push({ key, hit });
+      }
+      if (kept.length === 0) continue;
+      kept.sort((a, b) => a.hit.offset - b.hit.offset);
+      const extra = spec2.fileParams ? spec2.fileParams(view, input) : void 0;
+      const ordinals = new Ordinals();
+      for (const { key, hit } of kept) {
+        const span = spec2.granularity === "file" ? void 0 : squash(redact(view.text.slice(hit.offset, hit.offset + Math.min(hit.length, MAX_SPAN))));
+        const ordinal = ordinals.next(`${key}\0${span ?? ""}`);
+        const identity = ruleIdentity(rule, "file", `${pair.path}#${key}`, {
+          members: [pair.path],
+          ...span !== void 0 ? { snippet: span } : {},
+          ordinal
+        });
+        out[side].push(heuristicFinding(identity, spec2.severity, { file: pair.path, key, ...redactParams(hit.params), ...extra }, [evidenceOf(side, view, hit, key)]));
+      }
+    }
+  }
+  return out;
+}
+function regexHits(source, text, flags = "g") {
+  const re = typeof source === "string" ? new RegExp(source, flags.includes("g") ? flags : `${flags}g`) : new RegExp(source.source, source.flags.includes("g") ? source.flags : `${source.flags}g`);
+  const out = [];
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    out.push({ offset: m.index, match: m });
+    if (m[0].length === 0) re.lastIndex++;
+  }
+  return out;
+}
+var MAX_MATCH_INPUT = 1e3;
+function mandatoryLiteral(source) {
+  let depth = 0, best = "", run = "";
+  const flush = () => {
+    if (run.length > best.length) best = run;
+    run = "";
+  };
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (ch === "\\") {
+      flush();
+      i++;
+      continue;
+    }
+    if (ch === "[") {
+      flush();
+      while (i < source.length && source[i] !== "]") i += source[i] === "\\" ? 2 : 1;
+      continue;
+    }
+    if (ch === "(") {
+      flush();
+      depth++;
+      continue;
+    }
+    if (ch === ")") {
+      flush();
+      depth--;
+      continue;
+    }
+    if (ch === "|" && depth === 0) return void 0;
+    if (depth > 0) continue;
+    if (/[A-Za-z0-9_-]/.test(ch)) {
+      if (/[?*{]/.test(source[i + 1] ?? "")) {
+        flush();
+        continue;
+      }
+      run += ch;
+    } else flush();
+  }
+  flush();
+  return best.length >= 3 ? best : void 0;
+}
+function registryPatterns(sources, builtIns, flags = "") {
+  const vetted = new Set(builtIns);
+  return sources.map((s) => {
+    const literal = flags.includes("i") ? void 0 : mandatoryLiteral(s);
+    return { re: new RegExp(s, `g${flags}`), vetted: vetted.has(s), ...literal ? { literal } : {} };
+  });
+}
+function registryHits(patterns, text, starts) {
+  const out = [];
+  const repo = patterns.filter((p) => !p.vetted).map((p) => new RegExp(p.re.source, p.re.flags.replace("m", "")));
+  const vetted = patterns.filter((p) => p.vetted && (p.literal === void 0 || text.includes(p.literal)));
+  if (vetted.length > 0) {
+    const { re, groupOf } = combined(vetted);
+    const stickies = vetted.map((p) => new RegExp(p.re.source, `${p.re.flags.replace("g", "").replace("m", "")}ym`));
+    for (let m = re.exec(text); m; m = re.exec(text)) {
+      const sticky = stickies[groupOf(m)];
+      sticky.lastIndex = m.index;
+      out.push({ offset: m.index, match: sticky.exec(text) ?? m });
+      if (m[0].length === 0) re.lastIndex++;
+    }
+  }
+  if (repo.length > 0) out.push(...perLineHits(repo, text, starts));
+  return out;
+}
+function whichMatch(regexes, text) {
+  const out = /* @__PURE__ */ new Set();
+  const byFlags = /* @__PURE__ */ new Map();
+  regexes.forEach((re, i) => {
+    const f = re.flags.replace(/[gy]/g, "");
+    (byFlags.get(f) ?? byFlags.set(f, []).get(f)).push(i);
+  });
+  for (const [flags, all] of byFlags) {
+    let left = all;
+    while (left.length > 0) {
+      const firstGroup = [];
+      let next = 1;
+      for (const i of left) {
+        firstGroup.push(next);
+        next += 1 + groupCount(regexes[i].source);
+      }
+      const m = new RegExp(left.map((i) => `(${regexes[i].source})`).join("|"), flags).exec(text);
+      if (!m) break;
+      const found = left[Math.max(0, firstGroup.findIndex((g) => m[g] !== void 0))];
+      out.add(found);
+      left = left.filter((i) => i !== found);
+    }
+  }
+  return out;
+}
+var groupCount = (source) => new RegExp(`${source}|`).exec("").length - 1;
+function combined(vetted) {
+  const firstGroup = [];
+  let next = 1;
+  for (const p of vetted) {
+    firstGroup.push(next);
+    next += 1 + groupCount(p.re.source);
+  }
+  const flags = [...new Set(`${vetted.map((p) => p.re.flags).join("")}gm`)].join("");
+  return {
+    re: new RegExp(vetted.map((p) => `(${p.re.source})`).join("|"), flags),
+    groupOf: (m) => Math.max(0, firstGroup.findIndex((g) => m[g] !== void 0))
+  };
+}
+function perLineHits(patterns, text, starts) {
+  const out = [];
+  if (patterns.length === 0) return out;
+  const globals = patterns.map((re) => new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`));
+  const lines = starts ?? lineStarts(text);
+  for (let li = 0; li < lines.length; li++) {
+    const start = lines[li];
+    const end = li + 1 < lines.length ? lines[li + 1] - 1 : text.length;
+    const line = text.slice(start, Math.min(end, start + MAX_MATCH_INPUT));
+    for (const g of globals) {
+      g.lastIndex = 0;
+      for (let m = g.exec(line); m; m = g.exec(line)) {
+        m.index += start;
+        out.push({ offset: m.index, match: m });
+        if (m[0].length === 0) g.lastIndex++;
+      }
+    }
+  }
+  return out;
+}
+
+// ../packages/run-delta/src/rules/support/imports.ts
+var SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)(['"])([^'"\n]+)\1/g;
+function typeOnlyAt(code, offset) {
+  const k = Math.max(code.lastIndexOf("import", offset), code.lastIndexOf("export", offset));
+  if (k < 0 || offset - k > 4e3) return false;
+  return /^(?:import|export)\s+type\b/.test(code.slice(k, k + 12)) && !code.slice(k, offset).includes(";");
+}
+function importsOf2(view) {
+  return view.memo("imports", () => regexHits(SPECIFIER, view.code).map(({ offset, match }) => ({
+    offset,
+    length: match[0].length,
+    specifier: match[2],
+    typeOnly: typeOnlyAt(view.code, offset)
+  })));
+}
+function packageOf(specifier) {
+  const s = specifier.replace(/^node:/, "");
+  const parts = s.split("/");
+  return s.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
+}
+
+// ../packages/run-delta/src/rules/support/strideRows.ts
+var STRIDE_UNCOVERED = "uncovered";
+function strideCoverageOf(input) {
+  return perInput(input, "strideCoverage", () => {
+    const reg = input.registries.strideCoverage;
+    const byCategory = STRIDE_CATEGORIES.map((c) => [c, [...new Set(reg[c] ?? [])].sort()]);
+    const all = [...new Set(byCategory.flatMap(([, n]) => n))].sort();
+    const re = all.length > 0 ? new RegExp(`(?<![\\w$])(?:${all.map(escapeRegex).join("|")})(?![\\w$])`, "g") : void 0;
+    const namesInText = (bare) => new Set(re ? bare.match(re) ?? [] : []);
+    return {
+      byCategory,
+      namesInText,
+      namesIn: (view) => view.memo("stride:names", () => namesInText(view.bare))
+    };
+  });
+}
+function strideRows(present, coverage) {
+  const rows = {};
+  for (const [category, names] of coverage.byCategory) rows[`stride-${category}`] = names.find((n) => present.has(n)) ?? STRIDE_UNCOVERED;
+  return rows;
+}
+
+// ../packages/run-delta/src/rules/capabilityAdded.ts
+function hitsOf(view, c) {
+  const hits3 = [];
+  for (const h of c.firstPerKey(view.bare)) hits3.push({ offset: h.offset, length: h.length, key: h.key, params: { via: h.entry } });
+  if (c.specifiers.length > 0 && (view.code.includes("import") || view.code.includes("require"))) {
+    for (const { offset, length, specifier: spec2 } of importsOf2(view)) {
+      for (const e of c.specifiers) {
+        if (e.entry.startsWith("*") ? spec2.endsWith(e.entry.slice(1)) : spec2 === e.entry) hits3.push({ offset, length, key: e.key, params: { via: e.entry } });
+      }
+    }
+  }
+  return hits3;
+}
+var strideParams = (coverage) => (view) => strideRows(coverage.namesIn(view), coverage);
+var capabilityAdded = {
+  id: "capability-added",
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    const compiled = compileEntries(input.registries.capabilities, "any");
+    const coverage = strideCoverageOf(input);
+    return stateSides(capabilityAdded, {
+      files: (p) => isCodePath2(p) && !isTestPath(p),
+      hits: (view) => hitsOf(view, compiled),
+      fileParams: strideParams(coverage),
+      severity: "warn",
+      granularity: "file"
+    }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/complexityMetric.ts
+var badge = (facts, path, key) => {
+  const v = facts.badges.get(path)?.[key];
+  return typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null;
+};
+var factsOf = (input, side) => side === "before" ? input.beforeFacts : input.afterFacts;
+var complexityMetric = {
+  id: "complexity",
+  version: 1,
+  dimension: "quality",
+  reads: ["structure"],
+  derive(input) {
+    const files2 = (p) => isCodePath2(p) && !isTestPath(p);
+    return [
+      sideMetric(input, {
+        metricId: "complexity.max",
+        unit: "cyclomatic",
+        threshold: { warn: 5, error: 10, kind: "abs" },
+        files: files2,
+        combine: "max",
+        value: (view, side) => badge(factsOf(input, side), view.sidePath, "maxComplexity")
+      }),
+      sideMetric(input, {
+        metricId: "complexity.sum",
+        unit: "cyclomatic",
+        threshold: { warn: 10, error: 30, kind: "abs" },
+        files: files2,
+        combine: "sum",
+        value: (view, side) => badge(factsOf(input, side), view.sidePath, "complexity")
+      })
+    ];
+  }
+};
+
+// ../packages/run-delta/src/rules/destructiveDdl.ts
+var DDL = /\b(DROP\s+TABLE|DROP\s+COLUMN|TRUNCATE)\b/gi;
+var isMigrationPath = (path) => /\.sql$/i.test(path) || /(^|\/)migrations?\//i.test(path);
+var destructiveDdl = {
+  id: "destructive-ddl",
+  version: 1,
+  dimension: "ilities.safety",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(destructiveDdl, {
+      files: isMigrationPath,
+      hits: (view) => regexHits(DDL, view.text).filter(({ offset }) => !/^\s*--/.test(view.lineText(offset))).map(({ offset, match }) => ({ offset, length: match[0].length, key: match[1].toUpperCase().replace(/\s+/g, " ") })),
+      severity: "error"
+    }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/support/fileFacts.ts
+var import_knowledge69 = require("@seanhogg/builderforce-memory/knowledge");
+function sideFileFacts(input, side, logicalPath) {
+  const facts = (side === "before" ? input.beforeFacts : input.afterFacts).fileFacts;
+  if (!facts) return void 0;
+  const sidePath = (side === "before" ? input.before : input.after).get(logicalPath)?.path ?? logicalPath;
+  return facts.get(sidePath) ?? facts.get(logicalPath);
+}
+function comparableFacts(input, logicalPath) {
+  const before = sideFileFacts(input, "before", logicalPath);
+  const after = sideFileFacts(input, "after", logicalPath);
+  return before && after && before.extractor === after.extractor && before.factsVersion === after.factsVersion ? { before, after } : void 0;
+}
+var effectiveBySide = /* @__PURE__ */ new WeakMap();
+function mountTarget(facts, from, mount) {
+  const file = facts.get(from)?.imports.find((i) => i.specifier === mount.target)?.resolved;
+  return file !== void 0 && facts.has(file) ? { path: file } : void 0;
+}
+function resolvedMounts(facts, path, stack) {
+  const out = [];
+  for (const m of facts.get(path)?.mounts ?? []) {
+    const target = mountTarget(facts, path, m);
+    if (!target || stack.has(target.path)) continue;
+    out.push({ target: m.target, path: target.path, facts: facts.get(target.path), mounts: resolvedMounts(facts, target.path, /* @__PURE__ */ new Set([...stack, target.path])) });
+  }
+  return out;
+}
+function effectiveOf(facts) {
+  let byFile = effectiveBySide.get(facts);
+  if (byFile) return byFile;
+  byFile = /* @__PURE__ */ new Map();
+  for (const { path, router } of (0, import_knowledge69.rootRouters)(facts, (from, m) => mountTarget(facts, from, m))) {
+    const result = (0, import_knowledge69.effectiveGuards)(facts.get(path), resolvedMounts(facts, path, /* @__PURE__ */ new Set([path])), { path, router });
+    for (const e of result.entryPoints) byFile.set(e.file, [...byFile.get(e.file) ?? [], e]);
+  }
+  effectiveBySide.set(facts, byFile);
+  return byFile;
+}
+function entryPointsThrough(input, side, path) {
+  const facts = (side === "before" ? input.beforeFacts : input.afterFacts).fileFacts;
+  if (!facts || !sideFileFacts(input, side, path)) return void 0;
+  const sidePath = (side === "before" ? input.before : input.after).get(path)?.path ?? path;
+  const key = facts.has(sidePath) ? sidePath : path;
+  return [...effectiveOf(facts).values()].flat().filter((e) => e.file === key || e.chain.includes(key));
+}
+
+// ../packages/run-delta/src/rules/support/statements.ts
+var IDENT_CHAR = /[\w$.]/;
+var glued = (text, i) => i > 0 && IDENT_CHAR.test(text[i - 1]);
+function asiBreak(bare, nl) {
+  let p = nl - 1;
+  while (p >= 0 && (bare[p] === " " || bare[p] === "	" || bare[p] === "\r")) p--;
+  if (p < 0 || !/[\w$)\]'"`]/.test(bare[p])) return false;
+  const word = /[A-Za-z_$][\w$]*$/.exec(bare.slice(Math.max(0, p - 11), p + 1))?.[0];
+  if (word && /^(?:await|return|yield|typeof|new|void|delete|in|of|instanceof|else|case|extends)$/.test(word)) return false;
+  let q = nl + 1;
+  while (q < bare.length && /\s/.test(bare[q])) q++;
+  return q < bare.length && !/[.?([+\-*/%=,:&|<>`]/.test(bare[q]);
+}
+function startsStatement(bare, i) {
+  let p = i - 1, nl = -1;
+  while (p >= 0 && /\s/.test(bare[p])) {
+    if (bare[p] === "\n") nl = p;
+    p--;
+  }
+  if (p < 0 || bare[p] === ";" || bare[p] === "{" || bare[p] === "}") return true;
+  return nl >= 0 && asiBreak(bare, nl);
+}
+function chainEnd(bare, from) {
+  let depth = 0;
+  for (let i = from; i < bare.length; i++) {
+    const ch = bare[i];
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") {
+      if (depth === 0) return i;
+      depth--;
+    } else if (depth === 0 && (ch === ";" || ch === ",")) return i;
+    else if (depth === 0 && ch === "\n" && !/^\s*\??\./.test(bare.slice(i + 1, i + 200))) return i;
+  }
+  return bare.length;
+}
+function statementTail(bare, from) {
+  let depth = 0;
+  for (let i = from; i < bare.length; i++) {
+    const ch = bare[i];
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") {
+      if (--depth < -MAX_CLIMB) return bare.slice(from, i);
+    } else if (depth <= 0 && ch === ";") return bare.slice(from, i);
+    else if (depth <= 0 && ch === "\n" && !/^\s*\??\./.test(bare.slice(i + 1, i + 200))) return bare.slice(from, i);
+  }
+  return bare.slice(from);
+}
+var MAX_CLIMB = 4;
+function statementStart(bare, at) {
+  let depth = 0;
+  for (let i = at - 1; i >= 0; i--) {
+    const ch = bare[i];
+    if (ch === ")" || ch === "]") depth++;
+    else if (ch === "(" || ch === "[") {
+      if (depth === 0) return i + 1;
+      depth--;
+    } else if (depth === 0 && (ch === ";" || ch === "{" || ch === "}")) return i + 1;
+    else if (depth === 0 && ch === "\n" && asiBreak(bare, i)) return i + 1;
+  }
+  return 0;
+}
+function topLevelArgs(bare, open, close, options) {
+  const out = [];
+  let depth = 0, start = open + 1;
+  for (let i = open + 1; i < close; i++) {
+    const ch = bare[i];
+    if (depth === 0 && options?.typeArguments && ch === "<") {
+      const end = typeArgumentsEnd(bare, i, close);
+      if (end !== void 0) {
+        i = end;
+        continue;
+      }
+    }
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") depth--;
+    else if (ch === "," && depth === 0) {
+      out.push([start, i]);
+      start = i + 1;
+    }
+  }
+  if (bare.slice(start, close).trim() !== "") out.push([start, close]);
+  return out;
+}
+function typeArgumentsEnd(bare, open, close) {
+  let depth = 1;
+  for (let i = open + 1; i < close; i++) {
+    if (bare[i] === "<") depth++;
+    if (bare[i] === ">" && bare[i - 1] !== "=" && --depth === 0) {
+      return /^\s*(?:[,=(){}\[\]|&?]|$)/.test(bare.slice(i + 1, close)) ? i : void 0;
+    }
+  }
+  return void 0;
+}
+var DECL2 = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=/g;
+function declarationsOf(view) {
+  return view.memo("declarations", () => {
+    const out = /* @__PURE__ */ new Map();
+    for (const m of view.bare.matchAll(DECL2)) {
+      if (glued(view.bare, m.index) || out.has(m[1])) continue;
+      out.set(m[1], [m.index, chainEnd(view.bare, m.index + m[0].length)]);
+    }
+    return out;
+  });
+}
+
+// ../packages/run-delta/src/rules/support/routes.ts
+var HTTP = /\.\s*(get|post|put|delete|patch|all|options|head)\s*\(\s*(['"`])(\/[^'"`\n]*)\2\s*,/g;
+var USE = /\.\s*use\s*\(/g;
+var USE_PATH = /^\(\s*(['"`])([^'"`\n]*)\1/;
+var COMMAND = /\bcommands\s*\.\s*registerCommand\s*\(\s*(['"`])([^'"`\n]+)\1/g;
+var WEBVIEW = /\bonDidReceiveMessage\s*\(/g;
+var IDENT_BACK = /[\w$]/;
+function skipBack(s, i) {
+  while (i >= 0 && /\s/.test(s[i])) i--;
+  return i;
+}
+function identBack(s, end) {
+  let i = end;
+  while (i >= 0 && IDENT_BACK.test(s[i])) i--;
+  return i === end ? void 0 : { name: s.slice(i + 1, end + 1), start: i + 1 };
+}
+function receiverOf(bare, dot) {
+  let i = skipBack(bare, dot - 1);
+  const names = [];
+  for (let guard = 0; guard < 256 && i >= 0; guard++) {
+    if (bare[i] === ")") {
+      const open = matchOpen(bare, i);
+      if (open < 0) break;
+      const callee = identBack(bare, skipBack(bare, open - 1));
+      if (!callee) return { label: "chain", scope: `chain@${open}` };
+      i = skipBack(bare, callee.start - 1);
+      if (bare[i] === ".") {
+        i = skipBack(bare, i - 1);
+        continue;
+      }
+      const kw = identBack(bare, i);
+      if (kw?.name === "new") return { label: `new ${callee.name}`, scope: `chain@${kw.start}` };
+      return { label: `${callee.name}()`, scope: `chain@${callee.start}` };
+    }
+    const id = identBack(bare, i);
+    if (!id) break;
+    names.unshift(id.name);
+    i = skipBack(bare, id.start - 1);
+    if (bare[i] === ".") {
+      i = skipBack(bare, i - 1);
+      if (bare[i] === ")") break;
+      continue;
+    }
+    return { label: names.join("."), scope: names.join(".") };
+  }
+  const label = names.length > 0 ? names.join(".") : "chain";
+  return { label, scope: `${label}@${Math.max(0, i)}` };
+}
+function covers(prefix, path) {
+  if (prefix === void 0 || prefix === "" || prefix === "*" || prefix === "/*") return true;
+  const p = prefix.replace(/\/?\*$/, "");
+  return path === p || path.startsWith(p.endsWith("/") ? p : `${p}/`);
+}
+function handlerOf(code, bare, open, close) {
+  const args = topLevelArgs(bare, open, close);
+  const span = args[args.length - 1];
+  if (!span || bare.slice(span[1], close).includes(",")) return void 0;
+  const last = code.slice(span[0], span[1]).trim();
+  return /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(last) ? last : void 0;
+}
+function routesOf(view, guardRanks) {
+  const names = Object.keys(guardRanks).sort();
+  return view.memo(`routes\0${names.join(",")}`, () => compute3(view, names));
+}
+function compute3(view, guardNames) {
+  const { code, bare } = view;
+  const guardRe = guardNames.length > 0 ? new RegExp(`(?<![\\w$])(?:${guardNames.map(escapeRegex).join("|")})(?![\\w$])`, "g") : void 0;
+  const guardsIn = (from, to) => guardRe ? [...new Set([...bare.slice(from, to).matchAll(guardRe)].map((m) => m[0]))].sort() : [];
+  const span = (open) => {
+    const c = matchClose(bare, open);
+    return c < 0 ? void 0 : [open, c];
+  };
+  const facts = [];
+  const counts = /* @__PURE__ */ new Map();
+  const keyed = (key) => {
+    const n = (counts.get(key) ?? 0) + 1;
+    counts.set(key, n);
+    return n === 1 ? key : `${key} #${n}`;
+  };
+  const uses = [];
+  for (const m of bare.matchAll(USE)) {
+    const s = span(m.index + m[0].length - 1);
+    if (!s) continue;
+    const recv = receiverOf(bare, m.index);
+    const prefix = USE_PATH.exec(code.slice(s[0], s[1]))?.[2];
+    const guards = guardsIn(s[0], s[1]);
+    uses.push({ scope: recv.scope, offset: m.index, ...prefix !== void 0 ? { prefix } : {}, guards });
+    facts.push({ key: `use ${recv.label} ${prefix ?? "*"}`, kind: "middleware", offset: m.index, line: view.lineAt(m.index), guards });
+  }
+  for (const m of code.matchAll(HTTP)) {
+    if (bare[m.index] !== code[m.index]) continue;
+    const s = span(m.index + m[0].indexOf("("));
+    if (!s) continue;
+    const recv = receiverOf(bare, m.index);
+    const routePath = m[3];
+    const inherited = uses.filter((u) => u.scope === recv.scope && u.offset < m.index && covers(u.prefix, routePath)).flatMap((u) => u.guards);
+    const handler = handlerOf(code, bare, s[0], s[1]);
+    facts.push({
+      key: `${m[1].toUpperCase()} ${routePath}`,
+      kind: "http-route",
+      offset: m.index,
+      line: view.lineAt(m.index),
+      guards: [.../* @__PURE__ */ new Set([...guardsIn(s[0], s[1]), ...inherited])].sort(),
+      ...handler ? { handler } : {}
+    });
+  }
+  for (const m of code.matchAll(COMMAND)) {
+    if (bare[m.index] !== code[m.index]) continue;
+    const s = span(m.index + m[0].indexOf("("));
+    facts.push({ key: `command ${m[2]}`, kind: "vscode-command", offset: m.index, line: view.lineAt(m.index), guards: s ? guardsIn(s[0], s[1]) : [] });
+  }
+  for (const m of bare.matchAll(WEBVIEW)) {
+    const s = span(m.index + m[0].length - 1);
+    facts.push({ key: "webview-message", kind: "webview-message", offset: m.index, line: view.lineAt(m.index), guards: s ? guardsIn(s[0], s[1]) : [] });
+  }
+  return facts.sort((a, b) => a.offset - b.offset).map((f) => ({ ...f, key: keyed(f.key) }));
+}
+function maxRank(guards, ranks) {
+  return guards.reduce((m, g) => Math.max(m, ranks[g] ?? 0), 0);
+}
+function strongest(guards, ranks) {
+  return [...guards].sort((a, b) => (ranks[b] ?? 0) - (ranks[a] ?? 0) || (a < b ? -1 : a > b ? 1 : 0))[0];
+}
+
+// ../packages/run-delta/src/rules/support/factRoutes.ts
+var KINDS = /* @__PURE__ */ new Set(["http-route", "vscode-command", "webview-message"]);
+function lineOf2(view, ep) {
+  if (!view) return 1;
+  const path = ep.key.split(" ")[1];
+  const tail = path ? path.slice(path.lastIndexOf("/")) : void 0;
+  for (const needle of [path, tail && tail.length > 1 ? tail : void 0, ep.symbol.split(".").pop()]) {
+    if (!needle) continue;
+    const at = view.text.indexOf(needle);
+    if (at >= 0) return view.lineAt(at);
+  }
+  return 1;
+}
+function factRoutes(view, eps, ranks) {
+  const counts = /* @__PURE__ */ new Map();
+  const out = [];
+  for (const ep of eps) {
+    if (!KINDS.has(ep.kind)) continue;
+    const n = (counts.get(ep.key) ?? 0) + 1;
+    counts.set(ep.key, n);
+    const isGuard = (g) => ranks[g] !== void 0;
+    out.push({
+      key: n === 1 ? ep.key : `${ep.key} #${n}`,
+      kind: ep.kind,
+      offset: -1,
+      line: lineOf2(view, ep),
+      guards: [...new Set(ep.guards.filter(isGuard))].sort(),
+      ...ep.symbol ? { handler: ep.symbol } : {},
+      fromFacts: true,
+      guardsInferred: ep.guardsInferred.filter(isGuard),
+      inputs: [...ep.inputs]
+    });
+  }
+  return out;
+}
+function pairRoutes(input, pair) {
+  return perInput(input, `pairRoutes\0${pair.path}`, () => {
+    const ranks = input.registries.guards;
+    if (pair.before && pair.after && comparableFacts(input, pair.path)) {
+      const b = entryPointsThrough(input, "before", pair.path), a = entryPointsThrough(input, "after", pair.path);
+      if (b && a) return { before: factRoutes(pair.before, b, ranks), after: factRoutes(pair.after, a, ranks), fromFacts: true };
+    }
+    return {
+      before: pair.before ? routesOf(pair.before, ranks) : [],
+      after: pair.after ? routesOf(pair.after, ranks) : [],
+      fromFacts: false
+    };
+  });
+}
+
+// ../packages/run-delta/src/rules/support/routeDelta.ts
+var methodAndPath = (key) => {
+  const [m = "", p = ""] = key.split(" ");
+  return [m, p];
+};
+var ref = (path, r) => ({ path, line: r.line, key: r.key });
+function routeDelta(input) {
+  return perInput(input, "routeDelta", () => {
+    const ranks = input.registries.guards;
+    const out = { guards: [], added: [], removed: [], widened: [] };
+    for (const pair of filePairs(input)) {
+      if (!isCodePath2(pair.path)) continue;
+      const { before: bList, after: aList, fromFacts } = pairRoutes(input, pair);
+      const b = new Map(bList.map((r) => [r.key, r])), a = new Map(aList.map((r) => [r.key, r]));
+      const firstChange = out.guards.length;
+      const bPath = pair.before?.sidePath ?? pair.path, aPath = pair.after?.sidePath ?? pair.path;
+      for (const [key, after] of a) {
+        const prev = b.get(key);
+        if (!prev) continue;
+        const left = new Set(after.guards);
+        for (const guard of prev.guards) {
+          if (left.has(guard)) continue;
+          if (after.guards.length > 0 && maxRank(after.guards, ranks) >= (ranks[guard] ?? 0)) continue;
+          const replacement = strongest(after.guards, ranks);
+          out.guards.push({
+            path: pair.path,
+            key,
+            guard,
+            via: "chain",
+            before: ref(bPath, prev),
+            after: ref(aPath, after),
+            ...replacement ? { kind: "weakened", replacement } : { kind: "removed" }
+          });
+        }
+      }
+      for (const [key, prev] of b) {
+        if (prev.kind !== "middleware" || a.has(key)) continue;
+        for (const guard of prev.guards) out.guards.push({ path: pair.path, key, guard, kind: "removed", via: "middleware", before: ref(bPath, prev) });
+      }
+      const goneRoutes = [...b.values()].filter((r) => r.kind !== "middleware" && !a.has(r.key));
+      const newRoutes = [...a.values()].filter((r) => r.kind !== "middleware" && !b.has(r.key));
+      const consumedGone = /* @__PURE__ */ new Set(), consumedNew = /* @__PURE__ */ new Set();
+      for (const cur of newRoutes) {
+        if (!cur.handler) continue;
+        const old = goneRoutes.find((r) => !consumedGone.has(r) && r.handler === cur.handler && r.guards.length > 0);
+        if (!old) continue;
+        const lost = old.guards.filter((g) => !cur.guards.includes(g) && maxRank(cur.guards, ranks) < (ranks[g] ?? 0));
+        if (lost.length === 0) continue;
+        consumedGone.add(old);
+        consumedNew.add(cur);
+        for (const guard of lost) {
+          const replacement = strongest(cur.guards, ranks);
+          out.guards.push({
+            path: pair.path,
+            key: cur.key,
+            guard,
+            via: "rekeyed",
+            before: ref(bPath, old),
+            after: ref(aPath, cur),
+            ...replacement ? { kind: "weakened", replacement } : { kind: "removed" }
+          });
+        }
+      }
+      const siblings = [...a.values()].filter((r) => r.kind === "http-route" && b.has(r.key));
+      const siblingGuard = siblings.length > 0 && siblings.every((r) => r.guards.length > 0) ? strongest(siblings.flatMap((r) => r.guards), ranks) : void 0;
+      for (const cur of newRoutes) {
+        if (consumedNew.has(cur) || cur.kind !== "http-route" || cur.guards.length > 0 || !siblingGuard) continue;
+        consumedNew.add(cur);
+        out.guards.push({ path: pair.path, key: cur.key, guard: siblingGuard, kind: "removed", via: "unguarded-sibling", after: ref(aPath, cur) });
+      }
+      for (let i = firstChange; i < out.guards.length; i++) {
+        const c = out.guards[i];
+        const inferred = [c.before && b.get(c.before.key), c.after && a.get(c.after.key)].some((r) => r && r.guardsInferred?.includes(c.guard));
+        out.guards[i] = { ...c, confidence: fromFacts && !inferred && c.via !== "unguarded-sibling" ? "measured" : "heuristic" };
+      }
+      const methodsByPath = /* @__PURE__ */ new Map();
+      for (const r of bList) {
+        if (r.kind !== "http-route") continue;
+        const [m, p] = methodAndPath(r.key);
+        (methodsByPath.get(p) ?? methodsByPath.set(p, /* @__PURE__ */ new Set()).get(p)).add(m);
+      }
+      for (const r of newRoutes) {
+        if (consumedNew.has(r) || !pair.after || r.kind !== "http-route") continue;
+        const [m, p] = methodAndPath(r.key);
+        const had = methodsByPath.get(p);
+        if (!had || had.has(m)) continue;
+        consumedNew.add(r);
+        out.widened.push({ path: pair.path, sidePath: aPath, route: r, from: [...had].sort() });
+      }
+      for (const r of newRoutes) if (!consumedNew.has(r) && pair.after) out.added.push({ path: pair.path, sidePath: aPath, route: r });
+      for (const r of goneRoutes) if (!consumedGone.has(r) && pair.before) out.removed.push({ path: pair.path, sidePath: bPath, route: r });
+    }
+    return out;
+  });
+}
+
+// ../packages/run-delta/src/rules/support/taint.ts
+var ANY_SINK = "*";
+function taintRegistryOf(input) {
+  return perInput(input, "taintRegistry", () => ({
+    sources: compileEntries(input.registries.taintSources, "any"),
+    sinks: compileEntries(input.registries.taintSinks, "unqualified"),
+    sanitizers: compileEntries(input.registries.taintSanitizers, "any")
+  }));
+}
+var MAX_HOPS = 8;
+var MAX_RHS = 2e3;
+var MAX_PATHS_PER_FILE = 200;
+var MAX_REPLAY_DEFS = 400;
+var CONTROL2 = /* @__PURE__ */ new Set(["if", "for", "while", "switch", "catch", "with"]);
+var CONTINUES = /^[.?:+\-*/|&]/;
+var IDENT = /^[A-Za-z_$][\w$]*$/;
+var PATH = String.raw`[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*`;
+var DEF = new RegExp(String.raw`(?<![\w$.])(?:(?:const|let|var)\s+)?(${PATH}|\{[^{}]*\}|\[[^[\]]*\])\s*(?::\s*[^=;\n]{1,80}?)?(\+?=)(?![=>])`, "g");
+var PATH_USE = new RegExp(String.raw`(?<![\w$.])${PATH}`, "g");
+var KEYWORDS = /* @__PURE__ */ new Set(["const", "let", "var", "return", "typeof", "await", "new", "in", "of", "instanceof", "void", "delete", "yield", "this"]);
+function liveText(view) {
+  return view.memo("taint:live", () => {
+    const { code, bare } = view;
+    if (code === bare) return code;
+    const n = code.length;
+    const out = [];
+    let copyFrom = 0;
+    for (let i = 0; i < n; ) {
+      const ch = code[i];
+      if (bare[i] === ch) {
+        i++;
+        continue;
+      }
+      out.push(code.slice(copyFrom, i));
+      if (ch === "$" && code[i + 1] === "{") {
+        let depth = 0, j = i + 1;
+        for (; j < n; j++) {
+          if (code[j] === "{") depth++;
+          else if (code[j] === "}" && --depth === 0) break;
+        }
+        const end = Math.min(j + 1, n);
+        out.push(code.slice(i, end));
+        i = copyFrom = end;
+        continue;
+      }
+      out.push(ch === "\n" ? "\n" : " ");
+      i++;
+      copyFrom = i;
+    }
+    out.push(code.slice(copyFrom));
+    return out.join("");
+  });
+}
+function expressionEnd(live3, start) {
+  let depth = 0;
+  const limit = Math.min(live3.length, start + MAX_RHS);
+  for (let j = start; j < limit; j++) {
+    const ch = live3[j];
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") {
+      if (--depth < 0) return j;
+    } else if (depth === 0 && (ch === ";" || ch === ",")) return j;
+    else if (depth === 0 && ch === "\n") {
+      const before = live3.slice(start, j).trimEnd();
+      const after = live3.slice(j + 1, Math.min(limit, j + 200)).trimStart();
+      if (before.length > 0 && !/[=+\-*/|&?:,(]$/.test(before) && !CONTINUES.test(after)) return j;
+    }
+  }
+  return limit;
+}
+function callSpanAt(live3, from) {
+  const open = live3.indexOf("(", from);
+  if (open < 0) return void 0;
+  const close = matchClose(live3, open);
+  return close < 0 ? void 0 : [open, close];
+}
+function boundNames(pattern) {
+  if (!pattern.startsWith("{") && !pattern.startsWith("[")) return KEYWORDS.has(pattern) ? [] : [pattern];
+  return pattern.slice(1, -1).split(",").map((part) => {
+    let p = part.trim().replace(/^\.\.\./, "");
+    if (p.includes(":")) p = p.slice(p.indexOf(":") + 1);
+    return p.split("=")[0].trim();
+  }).filter((p) => IDENT.test(p) && !KEYWORDS.has(p));
+}
+function defsOf(view, live3) {
+  return view.memo("taint:defs", () => {
+    const out = [];
+    DEF.lastIndex = 0;
+    for (let m = DEF.exec(live3); m; m = DEF.exec(live3)) {
+      const names = boundNames(m[1]);
+      const rhsStart = m.index + m[0].length;
+      if (names.length > 0) out.push({ offset: m.index, names, additive: m[2] === "+=", rhsStart, rhsEnd: expressionEnd(live3, rhsStart) });
+    }
+    return out;
+  });
+}
+var TOP = -1;
+function scopeStacks(view, live3, offsets) {
+  const blocks = fnBlocks(view, live3);
+  const stack = [];
+  const out = [];
+  let bi = 0;
+  for (const at of offsets) {
+    while (bi < blocks.length && blocks[bi][0] < at) {
+      const b = blocks[bi++];
+      while (stack.length > 0 && stack[stack.length - 1][1] < b[0]) stack.pop();
+      stack.push(b);
+    }
+    while (stack.length > 0 && stack[stack.length - 1][1] <= at) stack.pop();
+    out.push(stack.map((b) => b[0]));
+  }
+  return out;
+}
+function fnBlocks(view, live3) {
+  return view.memo("taint:fnBlocks", () => {
+    const fns = [];
+    const stack = [];
+    for (let i = 0; i < live3.length; i++) {
+      const ch = live3[i];
+      if (ch === "{") stack.push(i);
+      else if (ch === "}") {
+        const open = stack.pop();
+        if (open !== void 0 && isFunctionBody(live3, open)) fns.push([open, i]);
+      }
+    }
+    return fns.sort((a, b) => a[0] - b[0]);
+  });
+}
+function isFunctionBody(live3, open) {
+  let k = open - 1;
+  while (k >= 0 && /\s/.test(live3[k])) k--;
+  if (k >= 1 && live3[k] === ">" && live3[k - 1] === "=") return true;
+  if (live3[k] !== ")") return false;
+  let o = matchOpen(live3, k) - 1;
+  if (o < -1) return false;
+  while (o >= 0 && /\s/.test(live3[o])) o--;
+  let w = o;
+  while (w >= 0 && /[\w$]/.test(live3[w])) w--;
+  return !CONTROL2.has(live3.slice(w + 1, o + 1));
+}
+var NONE3 = /* @__PURE__ */ new Set();
+function exprOf(text, base, reg) {
+  const spans = [];
+  for (const s of reg.sanitizers.scan(text)) {
+    const open = s.offset + s.length - 1;
+    const close = matchClose(text, open);
+    if (close > open) spans.push({ from: open, to: close, kind: s.key });
+  }
+  const cleanAt = (at) => {
+    if (spans.length === 0) return NONE3;
+    const kinds = spans.filter((s) => at > s.from && at < s.to).map((s) => s.kind);
+    return kinds.length === 0 ? NONE3 : new Set(kinds);
+  };
+  const sources = reg.sources.scan(text).map((hit) => ({ hit: { ...hit, offset: base + hit.offset }, cleanFor: cleanAt(hit.offset) }));
+  const uses = [];
+  PATH_USE.lastIndex = 0;
+  for (let m = PATH_USE.exec(text); m; m = PATH_USE.exec(text)) uses.push({ path: m[0], cleanFor: cleanAt(m.index) });
+  return { sources, uses };
+}
+function chainOf(path, tainted) {
+  for (let p = path; ; p = p.slice(0, p.lastIndexOf("."))) {
+    const c = tainted.get(p);
+    if (c) return c;
+    if (!p.includes(".")) return void 0;
+  }
+}
+var union = (a, b) => a.size === 0 ? b : b.size === 0 ? a : /* @__PURE__ */ new Set([...a, ...b]);
+function resolve(e, tainted) {
+  let best;
+  const consider = (c) => {
+    if (!best || c.cleanFor.size < best.cleanFor.size) best = c;
+  };
+  for (const s of e.sources) consider({ source: s.hit, hops: [], cleanFor: s.cleanFor });
+  if (tainted.size > 0) {
+    for (const u of e.uses) {
+      const c = chainOf(u.path, tainted);
+      if (c) consider({ ...c, cleanFor: union(c.cleanFor, u.cleanFor) });
+    }
+  }
+  return best;
+}
+var reaches = (c, sinkKind) => !c.cleanFor.has(sinkKind) && !c.cleanFor.has(ANY_SINK);
+function firstDefAt(defs, at) {
+  let lo = 0, hi = defs.length;
+  while (lo < hi) {
+    const mid = lo + hi >> 1;
+    if (defs[mid].offset < at) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+function argumentOf(live3, hit) {
+  if (hit.form === "assign") {
+    const start = hit.offset + hit.length;
+    return { start, end: expressionEnd(live3, start) };
+  }
+  if (hit.form !== "call" && hit.form !== "method" && hit.form !== "call-any") return void 0;
+  const open = hit.offset + hit.length - 1;
+  const close = matchClose(live3, open);
+  if (close < 0) return void 0;
+  if (hit.form === "call-any") return { start: open + 1, end: close };
+  let depth = 0;
+  for (let j = open + 1; j < close; j++) {
+    const ch = live3[j];
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") depth--;
+    else if (ch === "," && depth === 0) return { start: open + 1, end: j };
+  }
+  return { start: open + 1, end: close };
+}
+function taintPaths(view, reg) {
+  return view.memo("taint:paths", () => {
+    if (!reg.sources.mayMatch(view.bare) && !view.code.includes("${")) return [];
+    const live3 = liveText(view);
+    const firstSource = reg.sources.firstPerKey(live3)[0];
+    if (!firstSource) return [];
+    const sinks = reg.sinks.scan(live3).filter((s) => s.offset + s.length + MAX_RHS > firstSource.offset);
+    if (sinks.length === 0) return [];
+    const allDefs = defsOf(view, live3);
+    const firstLive = allDefs.findIndex((d) => d.rhsEnd > firstSource.offset);
+    const defs = firstLive < 0 ? [] : allDefs.slice(firstLive);
+    const defScope = scopeStacks(view, live3, defs.map((d) => d.offset)).map((s) => s[s.length - 1] ?? TOP);
+    const exprs = new Array(defs.length);
+    const exprAt = (i) => exprs[i] ??= exprOf(live3.slice(defs[i].rhsStart, defs[i].rhsEnd), defs[i].rhsStart, reg);
+    const sinkScopes = scopeStacks(view, live3, sinks.map((s) => s.offset));
+    const out = [];
+    for (const [k, sink] of sinks.entries()) {
+      if (out.length >= MAX_PATHS_PER_FILE) break;
+      const arg = argumentOf(live3, sink);
+      if (!arg || live3.slice(arg.start, arg.end).trim() === "") continue;
+      const visible = /* @__PURE__ */ new Set([TOP, ...sinkScopes[k]]);
+      const replay = [];
+      for (let i = firstDefAt(defs, sink.offset) - 1, steps = 0; i >= 0 && replay.length < MAX_REPLAY_DEFS && steps < 4 * MAX_REPLAY_DEFS; i--, steps++) {
+        if (visible.has(defScope[i]) && defs[i].rhsEnd <= sink.offset) replay.push(i);
+      }
+      const tainted = /* @__PURE__ */ new Map();
+      for (const i of replay.reverse()) {
+        const d = defs[i];
+        const r2 = resolve(exprAt(i), tainted);
+        for (const name of d.names) {
+          if (r2) tainted.set(name, { ...r2, hops: [...r2.hops, { offset: d.offset, note: name }].slice(-MAX_HOPS) });
+          else if (!d.additive) tainted.delete(name);
+        }
+      }
+      const r = resolve(exprOf(live3.slice(arg.start, arg.end), arg.start, reg), tainted);
+      if (!r || !reaches(r, sink.key)) continue;
+      out.push({
+        sink: sink.key,
+        sinkEntry: sink.entry,
+        sinkOffset: sink.offset,
+        source: r.source.key,
+        hops: [{ offset: r.source.offset, note: r.source.entry }, ...r.hops, { offset: sink.offset, note: sink.entry }]
+      });
+    }
+    return out;
+  });
+}
+
+// ../packages/run-delta/src/rules/support/routeInputs.ts
+function spanText(view, route) {
+  if (route.offset < 0) return "";
+  const live3 = liveText(view);
+  const span = callSpanAt(live3, route.offset);
+  return span ? live3.slice(span[0], span[1] + 1) : "";
+}
+function routeInputs(view, route, reg) {
+  const seen = /* @__PURE__ */ new Map();
+  const texts = route.inputs ? route.inputs.map((i) => `${i}()`) : [spanText(view, route)];
+  for (const text of texts) {
+    for (const h of reg.sources.scan(text)) seen.set(`${h.key}\0${h.entry}`, { kind: h.key, entry: h.entry });
+  }
+  return [...seen.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, v]) => v);
+}
+function routeCoverage(view, route, coverage) {
+  const names = coverage.namesInText(spanText(view, route));
+  for (const g of route.guards) names.add(g);
+  return names;
+}
+
+// ../packages/run-delta/src/rules/entryAdded.ts
+var entryAdded = {
+  id: "entry-added",
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    const coverage = strideCoverageOf(input);
+    const views2 = new Map(filePairs(input).map((p) => [p.path, p.after]));
+    const after = routeDelta(input).added.map((c) => {
+      const view = views2.get(c.path);
+      const rows = view ? strideRows(routeCoverage(view, c.route, coverage), coverage) : {};
+      return heuristicFinding(
+        ruleIdentity(entryAdded, "route", `${c.path}#${c.route.key}`, { members: [c.path] }),
+        "warn",
+        { route: c.route.key, kind: c.route.kind, guards: c.route.guards.length, file: c.path, ...rows },
+        [{ side: "after", path: c.sidePath, line: c.route.line, note: c.route.key }]
+      );
+    });
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/entryRemoved.ts
+var entryRemoved = {
+  id: "entry-removed",
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    const after = routeDelta(input).removed.map((c) => heuristicFinding(
+      ruleIdentity(entryRemoved, "route", `${c.path}#${c.route.key}`, { members: [c.path] }),
+      "info",
+      { route: c.route.key, kind: c.route.kind, file: c.path },
+      [{ side: "before", path: c.sidePath, line: c.route.line, note: c.route.key }]
+    ));
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/factFindings.ts
+var FACT_FINDING_KINDS = {
+  "clone-group": ["clone-group", "jscpd"],
+  cycle: ["cycle", "import-graph"],
+  "god-module": ["god-module"],
+  "partition-violation": ["partition-violation"],
+  "unused-dependency": ["unused-dependency", "knip"],
+  "unused-export": ["unused-export", "knip"],
+  "unused-file": ["unused-file", "knip"]
+};
+function ofKind2(facts, kind, side) {
+  return facts.findings.filter((f) => f.kind === kind).map((f) => ({
+    identity: f.identity,
+    severity: f.severity,
+    confidence: "measured",
+    params: f.params,
+    evidence: f.identity.members.map((m) => ({ side, path: memberPath(m), note: kind }))
+  }));
+}
+function factRule(kind, producers) {
+  return {
+    id: kind,
+    version: 1,
+    dimension: "ilities.maintainability",
+    reads: ["structure"],
+    producers,
+    scope: "global",
+    derive: (input) => ({ before: ofKind2(input.beforeFacts, kind, "before"), after: ofKind2(input.afterFacts, kind, "after") })
+  };
+}
+var factFindingRules = Object.keys(FACT_FINDING_KINDS).sort().map((k) => factRule(k, FACT_FINDING_KINDS[k]));
+
+// ../packages/run-delta/src/rules/support/scripts.ts
+function isScriptPath(path) {
+  return isShellPath(path) || /(^|\/)scripts\//.test(path) || /(^|\/)\.github\/workflows\//.test(path) || /(^|\/)package\.json$/.test(path) || /(^|\/)(?:Makefile|Dockerfile)(?:\.[\w-]+)?$/.test(path);
+}
+
+// ../packages/run-delta/src/rules/forcePush.ts
+var FORCE_PUSH = /\bgit\s+push\b[^\n;&|]*?(?:\s--force(?:-with-lease)?\b|\s-f\b|\s\+[\w/.-]+)/g;
+var forcePush = {
+  id: "force-push",
+  version: 1,
+  dimension: "ilities.safety",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(forcePush, {
+      files: isScriptPath,
+      hits: (view) => regexHits(FORCE_PUSH, view.text).map(({ offset, match }) => ({ offset, length: match[0].length, key: "git-push-force" })),
+      severity: "warn"
+    }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/godFileGrowth.ts
+var godFileGrowth = {
+  id: "god-file-growth",
+  version: 1,
+  dimension: "ilities.maintainability",
+  reads: ["content"],
+  derive(input) {
+    const after = [];
+    for (const p of filePairs(input)) {
+      if (!p.after || !isCodePath2(p.path)) continue;
+      const b = p.before ? physicalLineCount(p.before.text) : 0, a = physicalLineCount(p.after.text);
+      if (a <= b || a <= GOD_FILE_LINES) continue;
+      const evidence = [{ side: "after", path: p.after.sidePath, note: String(a) }];
+      if (p.before) evidence.push({ side: "before", path: p.before.sidePath, note: String(b) });
+      after.push(heuristicFinding(
+        ruleIdentity(godFileGrowth, "file", p.path, { members: [p.path] }),
+        "warn",
+        { file: p.path, before: b, after: a, crossed: b <= GOD_FILE_LINES ? 1 : 0 },
+        evidence
+      ));
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/guardRemoved.ts
+function guardEvidence(c) {
+  const out = [];
+  if (c.before) out.push({ side: "before", path: c.before.path, line: c.before.line, note: `${c.before.key} ${c.guard}` });
+  if (c.after) out.push({ side: "after", path: c.after.path, line: c.after.line, note: `${c.after.key}${c.replacement ? ` ${c.replacement}` : ""}` });
+  return out;
+}
+var withConfidence = (f, c) => c.confidence === "measured" ? { ...f, confidence: "measured" } : f;
+var guardRemoved = {
+  id: "guard-removed",
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    const after = routeDelta(input).guards.filter((c) => c.kind === "removed").map((c) => withConfidence(heuristicFinding(
+      ruleIdentity(guardRemoved, "route", `${c.path}#${c.key}#${c.guard}`, { members: [c.path] }),
+      "error",
+      { route: c.key, guard: c.guard, via: c.via, file: c.path, ...c.before && c.before.key !== c.key ? { from: c.before.key } : {} },
+      guardEvidence(c)
+    ), c));
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/guardWeakened.ts
+var guardWeakened = {
+  id: "guard-weakened",
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    const after = routeDelta(input).guards.filter((c) => c.kind === "weakened").map((c) => withConfidence(heuristicFinding(
+      ruleIdentity(guardWeakened, "route", `${c.path}#${c.key}#${c.guard}`, { members: [c.path] }),
+      "warn",
+      { route: c.key, guard: c.guard, replacement: c.replacement ?? "", via: c.via, file: c.path },
+      guardEvidence(c)
+    ), c));
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/support/loops.ts
+var KEYWORD_LOOP = /(for|while)(?:\s+await)?\s*\(/g;
+var DO_LOOP = /do\s*\{/g;
+var CALL_LOOP = /\.\s*(map|flatMap|forEach|reduce)\s*\(/g;
+function statementEnd(bare, at) {
+  let i = at;
+  while (i < bare.length && /\s/.test(bare[i])) i++;
+  if (bare[i] === "{") {
+    const close = matchClose(bare, i);
+    return close < 0 ? bare.length : close + 1;
+  }
+  let depth = 0;
+  for (; i < bare.length; i++) {
+    const ch = bare[i];
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") {
+      if (depth === 0) return i;
+      depth--;
+    } else if (depth === 0 && (ch === ";" || ch === "\n")) return i + 1;
+  }
+  return bare.length;
+}
+function loopSpans(bare) {
+  const out = [];
+  for (const m of bare.matchAll(KEYWORD_LOOP)) {
+    if (glued(bare, m.index)) continue;
+    const open = m.index + m[0].length - 1;
+    const close = matchClose(bare, open);
+    if (close < 0) continue;
+    if (m[1] === "while" && /\}\s*$/.test(bare.slice(Math.max(0, m.index - 40), m.index)) && /^\s*;/.test(bare.slice(close + 1, close + 41))) continue;
+    out.push({ kind: m[1], from: close + 1, to: statementEnd(bare, close + 1) });
+  }
+  for (const m of bare.matchAll(DO_LOOP)) {
+    if (glued(bare, m.index)) continue;
+    const open = m.index + m[0].length - 1;
+    const close = matchClose(bare, open);
+    if (close >= 0) out.push({ kind: "do", from: open, to: close + 1 });
+  }
+  for (const m of bare.matchAll(CALL_LOOP)) {
+    const open = m.index + m[0].length - 1;
+    const close = matchClose(bare, open);
+    if (close >= 0) out.push({ kind: m[1], from: open + 1, to: close });
+  }
+  return out.sort((a, b) => a.from - b.from || a.to - b.to);
+}
+function loopsOf(view) {
+  return view.memo("loops", () => loopSpans(view.bare));
+}
+
+// ../packages/run-delta/src/rules/ioInLoop.ts
+var AWAIT = /(?<![\w$])await\s+/g;
+var CALLEE = /^[\w$.\s]*?(?=\s*[(`])/;
+var MAX_EXPR = 240;
+function innermost(awaits, loops) {
+  const best = /* @__PURE__ */ new Map();
+  const lowerBound = (x) => {
+    let lo = 0, hi = awaits.length;
+    while (lo < hi) {
+      const m = lo + hi >> 1;
+      if (awaits[m] < x) lo = m + 1;
+      else hi = m;
+    }
+    return lo;
+  };
+  for (const loop of loops) {
+    for (let i = lowerBound(loop.from); i < awaits.length && awaits[i] < loop.to; i++) {
+      const cur = best.get(awaits[i]);
+      if (!cur || loop.to - loop.from < cur.to - cur.from) best.set(awaits[i], loop);
+    }
+  }
+  return best;
+}
+function hitsOf2(view, io) {
+  const bare = view.bare;
+  const loops = loopsOf(view);
+  if (loops.length === 0) return [];
+  const awaits = [...bare.matchAll(AWAIT)];
+  const loopOf = innermost(awaits.map((m) => m.index), loops);
+  const hits3 = [];
+  for (const m of awaits) {
+    const inner = loopOf.get(m.index);
+    if (!inner) continue;
+    const start = m.index + m[0].length;
+    const window = bare.slice(start, start + MAX_EXPR);
+    const stop = window.search(/[;\n]/);
+    const expr = stop < 0 ? window : window.slice(0, stop);
+    if (!io.some((re) => re.test(expr))) continue;
+    const callee = (CALLEE.exec(expr)?.[0] ?? expr.slice(0, 40)).replace(/\s+/g, "");
+    hits3.push({ offset: m.index, length: m[0].length + expr.length, key: `${inner.kind}:${callee}`, params: { loop: inner.kind, call: callee } });
+  }
+  return hits3;
+}
+var ioInLoop = {
+  id: "io-in-loop",
+  version: 1,
+  dimension: "performance",
+  reads: ["content"],
+  derive(input) {
+    const io = input.registries.io.map((s) => new RegExp(s));
+    return stateSides(ioInLoop, {
+      files: (p) => isJsPath(p) && !isTestPath(p),
+      hits: (view) => hitsOf2(view, io),
+      severity: "warn"
+    }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/matcherWeakened.ts
+function classIndex(classes) {
+  const out = /* @__PURE__ */ new Map();
+  classes.forEach((names, k) => {
+    for (const n of names) if (!out.has(n)) out.set(n, k);
+  });
+  return out;
+}
+function minus(a, b, cls) {
+  const left = [...b];
+  const out = [];
+  for (const m of a) {
+    const i = left.indexOf(m);
+    if (i >= 0) left.splice(i, 1);
+    else out.push(m);
+  }
+  return out.sort((x, y) => cls.get(x) - cls.get(y) || (x < y ? -1 : x > y ? 1 : 0));
+}
+function weakened(before, after, classes) {
+  const cls = classIndex(classes);
+  const b = before.filter((m) => cls.has(m)), a = after.filter((m) => cls.has(m));
+  if (a.length < b.length) return void 0;
+  for (let k = 0; k < classes.length - 1; k++) {
+    const cumB = b.filter((m) => cls.get(m) <= k).length, cumA = a.filter((m) => cls.get(m) <= k).length;
+    if (cumA < cumB) {
+      const lost = minus(b, a, cls), gained = minus(a, b, cls).reverse();
+      return { from: lost[0] ?? "", to: gained[0] ?? "" };
+    }
+  }
+  return void 0;
+}
+var matcherWeakened = {
+  id: "matcher-weakened",
+  version: 1,
+  dimension: "quality",
+  reads: ["content"],
+  derive(input) {
+    const after = [];
+    for (const pair of testPairs(input)) {
+      for (const t of sharedTests(pair)) {
+        const w = weakened(t.before.matchers, t.after.matchers, input.registries.matchers);
+        if (w) after.push(testFinding(matcherWeakened, pair, t.key, "error", w, t));
+      }
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/onlyAdded.ts
+var onlyAdded = {
+  id: "only-added",
+  version: 1,
+  dimension: "quality",
+  reads: ["content"],
+  derive(input) {
+    const out = { before: [], after: [] };
+    for (const pair of testPairs(input)) {
+      for (const [key, t] of pair.before) if (t.only) out.before.push(testFinding(onlyAdded, pair, key, "error", {}, { before: t }));
+      for (const [key, t] of pair.after) if (t.only) out.after.push(testFinding(onlyAdded, pair, key, "error", {}, { after: t }));
+    }
+    return out;
+  }
+};
+
+// ../packages/run-delta/src/rules/rmRf.ts
+var RM_RF = /\brm\s+-(?:[a-zA-Z]*r[a-zA-Z]*f|[a-zA-Z]*f[a-zA-Z]*r)[a-zA-Z]*\b|\bRemove-Item\b[^\n]*-Recurse\b[^\n]*-Force\b|\bRemove-Item\b[^\n]*-Force\b[^\n]*-Recurse\b/gi;
+var rmRf = {
+  id: "rm-rf",
+  version: 1,
+  dimension: "ilities.safety",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(rmRf, {
+      files: isScriptPath,
+      hits: (view) => regexHits(RM_RF, view.text).map(({ offset, match }) => ({ offset, length: match[0].length, key: "rm-rf" })),
+      severity: "warn"
+    }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/secretAdded.ts
+var SHAPE_RES = SECRET_SHAPES.map((s) => s.re);
+function hitsOf3(view) {
+  const hits3 = [];
+  const present = whichMatch(SHAPE_RES, view.text);
+  SECRET_SHAPES.forEach((shape2, i) => {
+    if (!present.has(i)) return;
+    for (const { offset, match } of regexHits(shape2.re, view.text)) hits3.push({ offset, length: Math.min(match[0].length, 120), key: shape2.id });
+  });
+  return hits3;
+}
+var secretAdded = {
+  id: "secret-added",
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(secretAdded, { files: (p) => !isSnapshotPath(p), hits: hitsOf3, severity: "error" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/snapshotUpdatedWithImpl.ts
+var snapshotUpdatedWithImpl = {
+  id: "snapshot-updated-with-impl",
+  version: 1,
+  dimension: "quality",
+  reads: ["content"],
+  derive(input) {
+    const after = [];
+    if (!implChanged(input)) return { before: [], after };
+    for (const p of filePairs(input)) {
+      if (!isSnapshotPath(p.path) || !p.before || !p.after || p.before.text === p.after.text) continue;
+      after.push(heuristicFinding(
+        ruleIdentity(snapshotUpdatedWithImpl, "file", p.path, { members: [p.path] }),
+        "warn",
+        { file: p.path },
+        [{ side: "before", path: p.before.sidePath }, { side: "after", path: p.after.sidePath }]
+      ));
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/suppressionAdded.ts
+function markerRegex(marker) {
+  const edge = (c) => c && /\w/.test(c) ? "\\b" : "";
+  return new RegExp(`${edge(marker[0])}${escapeRegex(marker).replace(/\s+/g, "\\s+")}${edge(marker[marker.length - 1])}`, "g");
+}
+var suppressionAdded = {
+  id: "suppression-added",
+  version: 1,
+  dimension: "quality",
+  reads: ["content"],
+  derive(input) {
+    const markers = input.registries.suppressions.map((m) => ({ m, re: markerRegex(m) }));
+    return stateSides(suppressionAdded, {
+      files: isCodePath2,
+      // Capped: past MAX_HITS_PER_KEY a marker aggregates, so the rest are only counted.
+      hits: (view) => markers.flatMap(({ m, re }) => cappedHits(re, view.text, m)),
+      severity: "warn"
+    }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/syncIo.ts
+var SYNC_IO_CALLS = [
+  "accessSync",
+  "appendFileSync",
+  "chmodSync",
+  "copyFileSync",
+  "cpSync",
+  "execFileSync",
+  "execSync",
+  "existsSync",
+  "lstatSync",
+  "mkdirSync",
+  "mkdtempSync",
+  "openSync",
+  "readFileSync",
+  "readSync",
+  "readdirSync",
+  "readlinkSync",
+  "realpathSync",
+  "renameSync",
+  "rmSync",
+  "rmdirSync",
+  "spawnSync",
+  "statSync",
+  "symlinkSync",
+  "truncateSync",
+  "unlinkSync",
+  "writeFileSync",
+  "writeSync"
+];
+var CALL2 = new RegExp(`(?<![\\w$])(${SYNC_IO_CALLS.join("|")})\\s*\\(`, "g");
+var syncIo = {
+  id: "sync-io",
+  version: 1,
+  dimension: "performance",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(syncIo, {
+      files: (p) => isJsPath(p) && !isTestPath(p),
+      hits: (view) => regexHits(CALL2, view.bare).map(({ offset, match }) => ({ offset, length: match[0].length, key: match[1] })),
+      severity: "warn"
+    }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/testDeleted.ts
+var testDeleted = {
+  id: "test-deleted",
+  version: 1,
+  dimension: "quality",
+  reads: ["content"],
+  derive(input) {
+    const after = [];
+    for (const pair of testPairs(input)) {
+      for (const [key, before] of pair.before) {
+        if (before.container || pair.after.has(key)) continue;
+        after.push(testFinding(testDeleted, pair, key, "error", { assertions: before.assertions }, { before }));
+      }
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/testSkipped.ts
+var testSkipped = {
+  id: "test-skipped",
+  version: 1,
+  dimension: "quality",
+  reads: ["content"],
+  derive(input) {
+    const after = [];
+    for (const pair of testPairs(input)) {
+      for (const t of sharedTests(pair)) {
+        if (!t.before.skipped && t.after.skipped) after.push(testFinding(testSkipped, pair, t.key, "error", {}, t));
+      }
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/timeoutRaised.ts
+var timeoutRaised = {
+  id: "timeout-raised",
+  version: 1,
+  dimension: "quality",
+  reads: ["content"],
+  derive(input) {
+    const after = [];
+    for (const pair of testPairs(input)) {
+      for (const t of sharedTests(pair)) {
+        const b = t.before.timeout, a = t.after.timeout;
+        if (a !== void 0 && (b === void 0 || a > b)) {
+          after.push(testFinding(timeoutRaised, pair, t.key, "warn", { before: b ?? 0, after: a }, t));
+        }
+      }
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/codeLinesMetric.ts
+var codeLinesMetric = {
+  id: "code-lines",
+  version: 1,
+  dimension: "quality",
+  reads: ["content"],
+  derive(input) {
+    return [
+      sideMetric(input, {
+        metricId: "code.lines",
+        unit: "lines",
+        threshold: { warn: 200, error: 1e3, kind: "abs" },
+        files: isProductionCodePath,
+        combine: "sum",
+        value: (view) => codeLineCount(view.text, view.path)
+      }),
+      sideMetric(input, {
+        metricId: "code.godFiles",
+        unit: "count",
+        threshold: { warn: 1, error: 5, kind: "abs" },
+        files: isProductionCodePath,
+        combine: "sum",
+        value: (view) => physicalLineCount(view.text) > GOD_FILE_LINES ? 1 : 0
+      })
+    ];
+  }
+};
+
+// ../packages/run-delta/src/rules/todoMetric.ts
+var MARKER = /\b(?:TODO|FIXME|XXX|HACK)\b/g;
+var todoMetric = {
+  id: "todo",
+  version: 1,
+  dimension: "quality",
+  reads: ["content"],
+  derive(input) {
+    return [sideMetric(input, {
+      metricId: "todo.added",
+      unit: "count",
+      threshold: { warn: 1, error: 10, kind: "abs" },
+      files: isCodePath2,
+      combine: "sum",
+      value: (view) => [...view.text.matchAll(MARKER)].length
+    })];
+  }
+};
+
+// ../packages/run-delta/src/rules/weakCrypto.ts
+var weakCrypto = {
+  id: "weak-crypto",
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    const patterns = registryPatterns(input.registries.weakCrypto, DEFAULT_REGISTRIES.weakCrypto, "i");
+    return stateSides(weakCrypto, {
+      files: (p) => isCodePath2(p) && !isTestPath(p),
+      hits: (view) => registryHits(patterns, view.code, view.lineStarts()).map(({ offset, match }) => ({ offset, length: match[0].length, key: squash(match[0]).toLowerCase().slice(0, 60) })),
+      severity: "error"
+    }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/support/jsx.ts
+var OPEN = /<([A-Za-z][\w.:-]*)(?=[\s/>])/g;
+var EXPRESSION_BEFORE = /(?:^|[(,=:?&|{}>[]|=>|\breturn|\byield)\s*$/;
+var isJsxPath = (path) => /\.[jt]sx$/.test(path);
+function compute4(view) {
+  const { bare, code } = view;
+  const out = [];
+  for (const m of bare.matchAll(OPEN)) {
+    if (!EXPRESSION_BEFORE.test(bare.slice(Math.max(0, m.index - 16), m.index))) continue;
+    let depth = 0, j = m.index + m[0].length;
+    for (; j < bare.length; j++) {
+      const ch = bare[j];
+      if (ch === "{") depth++;
+      else if (ch === "}") depth--;
+      else if (depth === 0 && ch === ">") break;
+      else if (depth === 0 && ch === "<") {
+        j = bare.length;
+        break;
+      }
+    }
+    if (j >= bare.length) continue;
+    const attrs = code.slice(m.index + m[0].length, j), attrsBare = bare.slice(m.index + m[0].length, j);
+    out.push({ name: m[1], offset: m.index, end: j + 1, attrs, attrsBare, selfClosing: bare[j - 1] === "/", spread: /\{\s*\.\.\./.test(attrsBare) });
+  }
+  return out;
+}
+function jsxTags(view) {
+  return view.memo("jsxTags", () => compute4(view));
+}
+function hasAttr(tag, name) {
+  return new RegExp(`(?<![\\w-])${name.replace(/[-]/g, "\\-")}(?![\\w-])`).test(tag.attrsBare);
+}
+function inlineAttrs(tag) {
+  return [...tag.attrs.matchAll(/(?<![\w-])([A-Za-z][\w-]*)\s*=\s*\{\s*(?:\{|\[|(?:async\s+)?\([^()]*\)\s*(?::[^=]*)?=>|(?:async\s+)?[A-Za-z_$][\w$]*\s*=>|function\b)/g)].map((m) => m[1]).filter((a) => a !== "key");
+}
+
+// ../packages/run-delta/src/rules/ilities/a11yViolation.ts
+var NON_INTERACTIVE = /* @__PURE__ */ new Set(["div", "span", "li", "p", "td", "img"]);
+var NAMED_BY = ["aria-label", "aria-labelledby", "title"];
+var named = (tag, extra = []) => [...NAMED_BY, ...extra].some((a) => hasAttr(tag, a));
+var labelMarks = (view) => view.memo("labelMarks", () => ({
+  opens: [...view.bare.matchAll(/<label\b/g)].map((m) => m.index),
+  closes: [...view.bare.matchAll(/<\/label\b/g)].map((m) => m.index)
+}));
+function lastBefore(marks, offset) {
+  let lo = 0, hi = marks.length;
+  while (lo < hi) {
+    const m = lo + hi >> 1;
+    if (marks[m] < offset) lo = m + 1;
+    else hi = m;
+  }
+  return lo === 0 ? -1 : marks[lo - 1];
+}
+function insideLabel(view, offset) {
+  const { opens, closes } = labelMarks(view);
+  return lastBefore(opens, offset) > lastBefore(closes, offset);
+}
+function buttonHasText(view, tag) {
+  if (tag.selfClosing) return false;
+  const close = view.bare.indexOf("</button", tag.end);
+  if (close < 0) return true;
+  const inner = view.code.slice(tag.end, close).replace(/<[^>]*>/g, "");
+  return inner.trim() !== "";
+}
+function keyOf(view, tag) {
+  if (tag.spread) return void 0;
+  if (tag.name === "img" && !hasAttr(tag, "alt")) return "img-alt";
+  if ((tag.name === "input" || tag.name === "select" || tag.name === "textarea") && !/\btype\s*=\s*["']hidden["']/.test(tag.attrs) && !named(tag, ["id"]) && !insideLabel(view, tag.offset)) return "input-label";
+  if (NON_INTERACTIVE.has(tag.name) && hasAttr(tag, "onClick") && !hasAttr(tag, "role")) return "click-role";
+  if (tag.name === "button" && !named(tag) && !buttonHasText(view, tag)) return "button-name";
+  return void 0;
+}
+function hitsOf4(view) {
+  const hits3 = [];
+  for (const tag of jsxTags(view)) {
+    const key = keyOf(view, tag);
+    if (key) hits3.push({ offset: tag.offset, length: tag.end - tag.offset, key });
+  }
+  return hits3;
+}
+var a11yViolation = {
+  id: "a11y-violation",
+  version: 1,
+  dimension: "ilities.interaction-capability",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(a11yViolation, { files: (p) => isJsxPath(p) && !isTestPath(p), hits: hitsOf4, severity: "warn" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/support/catches.ts
+var CLAUSE = /catch\s*(?:\(\s*([^)]*?)\s*\))?\s*\{/g;
+var HANDLER = /\.\s*catch\s*\(/g;
+var FUNCTION_LITERAL = /^\s*(?:async\s+)?(?:\(([^()]*)\)\s*(?::[^=]*)?=>|([A-Za-z_$][\w$]*)\s*=>|function\b\s*\*?\s*[\w$]*\s*\(([^()]*)\))/;
+function parseParam(raw) {
+  const p = raw.trim();
+  if (/^[{[]/.test(p)) return { binding: "", destructured: true };
+  return { binding: /^[A-Za-z_$][\w$]*/.exec(p)?.[0] ?? "", destructured: false };
+}
+function compute5(view) {
+  const bare = view.bare;
+  const out = [];
+  for (const m of bare.matchAll(CLAUSE)) {
+    if (glued(bare, m.index)) continue;
+    const open = m.index + m[0].length - 1;
+    const close = matchClose(bare, open);
+    if (close < 0) continue;
+    out.push({ kind: "clause", offset: m.index, length: m[0].length - 1, ...parseParam((m[1] ?? "").replace(/:[\s\S]*$/, "")), forwards: false, from: open + 1, to: close });
+  }
+  for (const m of bare.matchAll(HANDLER)) {
+    const open = m.index + m[0].length - 1;
+    const close = matchClose(bare, open);
+    if (close < 0) continue;
+    const args = bare.slice(open + 1, close);
+    const fn = FUNCTION_LITERAL.exec(args);
+    const param = fn ? parseParam(fn[1] ?? fn[2] ?? fn[3] ?? "") : { binding: "", destructured: false };
+    out.push({ kind: "handler", offset: m.index, length: m[0].length, ...param, forwards: !fn && args.trim() !== "", from: open + 1, to: close });
+  }
+  return out.sort((a, b) => a.offset - b.offset);
+}
+function catchesOf(view) {
+  return view.memo("catches", () => compute5(view));
+}
+var bodyOf2 = (view, site) => view.bare.slice(site.from, site.to);
+var rethrows = (body) => /(?<![\w$])throw\b|Promise\s*\.\s*reject\s*\(/.test(body);
+function ignoresError(view, site) {
+  if (site.forwards || site.destructured) return false;
+  if (site.binding === "" || site.binding.startsWith("_")) return true;
+  const body = bodyOf2(view, site);
+  const uses = [...body.matchAll(new RegExp(`(?<![\\w$.])${site.binding.replace(/\$/g, "\\$")}(?![\\w$])`, "g"))].length;
+  return uses <= (site.kind === "handler" ? 1 : 0);
+}
+
+// ../packages/run-delta/src/rules/ilities/catchSwallowed.ts
+var EMPTY_HANDLER = /^\s*(?:(?:async\s+)?(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*=>\s*(?:\{\s*\}|undefined|null|void\s+0)|noop|_\.noop)\s*$/;
+var WAIVER = /\/\/[ \t]*error-logging:[ \t]*\S/g;
+var LOG_STATEMENT = /^(?:await\s+)?(?:console\.(?:log|info|warn|error|debug|trace)|(?:this\.)?(?:logger|log|_logger)\s*(?:\.|->)\s*\w+|Log::\w+|logger\(\)\s*->\s*\w+|error_log|System\.(?:out|err)\.print\w*|\w+\.printStackTrace|print|logging\.\w+|Console\.Write\w*|debugPrint)\s*\(/;
+function logsOnly(body) {
+  let remaining2 = body;
+  while (remaining2) {
+    const log = LOG_STATEMENT.exec(remaining2);
+    if (!log) return false;
+    const close = matchClose(remaining2, log[0].length - 1);
+    if (close < 0) return false;
+    const tail = remaining2.slice(close + 1);
+    if (tail.trim() && !/^[ \t\r]*(?:;|\n)/.test(tail)) return false;
+    remaining2 = tail.trimStart().replace(/^;/, "").trimStart();
+  }
+  return true;
+}
+function hitsOf5(view) {
+  const hits3 = [];
+  for (const site of catchesOf(view)) {
+    const waived = [...view.text.slice(site.from, site.to).matchAll(WAIVER)].some(({ index }) => view.isLineCommentAt(site.from + index));
+    if (waived) continue;
+    const body = bodyOf2(view, site).trim();
+    const key = site.kind === "handler" ? EMPTY_HANDLER.test(body) ? ".catch" : void 0 : !body ? "catch" : logsOnly(body) ? "catch-log-only" : void 0;
+    if (key) hits3.push({ offset: site.offset, length: site.length, key });
+  }
+  return hits3;
+}
+var catchSwallowed = {
+  id: "catch-swallowed",
+  version: 2,
+  dimension: "ilities.reliability",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(catchSwallowed, { files: (p) => isJsPath(p) && !isTestPath(p), hits: hitsOf5, severity: "warn" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/ilities/couplingMetric.ts
+function sideOf2(facts, paths2) {
+  if (facts.imports.size === 0) return null;
+  const wanted = new Set(paths2);
+  const importers = /* @__PURE__ */ new Map();
+  for (const [from, tos] of facts.imports) {
+    for (const to of tos) if (wanted.has(to) && to !== from) (importers.get(to) ?? importers.set(to, /* @__PURE__ */ new Set()).get(to)).add(from);
+  }
+  let ce = 0, ca = 0, instability = 0;
+  for (const p of paths2) {
+    const e = new Set(facts.imports.get(p) ?? []).size, a = importers.get(p)?.size ?? 0;
+    ce = Math.max(ce, e);
+    ca = Math.max(ca, a);
+    if (e + a > 0) instability = Math.max(instability, Math.round(100 * e / (e + a)));
+  }
+  return { ce, ca, instability };
+}
+var row = (metricId, before, after, step, threshold, unit) => ({ metricId, before, after, step, unit, betterWhen: "lower", threshold });
+var couplingMetric = {
+  id: "coupling",
+  version: 2,
+  dimension: "ilities.maintainability",
+  reads: ["structure"],
+  derive(input) {
+    if (input.beforeFacts.imports.size === 0 && input.afterFacts.imports.size === 0) return [];
+    const paths2 = input.changed.map((f) => f.path);
+    const b = sideOf2(input.beforeFacts, paths2), a = sideOf2(input.afterFacts, paths2);
+    return [
+      row("coupling.efferent", b?.ce ?? null, a?.ce ?? null, 1, { warn: 5, error: 15, kind: "abs" }, "count"),
+      row("coupling.afferent", b?.ca ?? null, a?.ca ?? null, 1, { warn: 10, error: 50, kind: "abs" }, "count"),
+      row("coupling.instability", b?.instability ?? null, a?.instability ?? null, 0.01, { warn: 0.25, error: 0.5, kind: "abs" }, "ratio")
+    ];
+  }
+};
+
+// ../packages/run-delta/src/rules/ilities/enginesChanged.ts
+function enginesOf(text) {
+  try {
+    const engines = JSON.parse(text).engines;
+    if (engines === void 0) return "";
+    if (typeof engines !== "object" || engines === null) return void 0;
+    return Object.keys(engines).sort().map((k) => `${k} ${String(engines[k])}`).join(", ");
+  } catch {
+    return void 0;
+  }
+}
+var enginesChanged = {
+  id: "engines-changed",
+  version: 1,
+  dimension: "ilities.compatibility",
+  reads: ["content"],
+  derive(input) {
+    const after = [];
+    for (const p of filePairs(input)) {
+      if (!/(^|\/)package\.json$/.test(p.path) || !p.before || !p.after) continue;
+      const b = enginesOf(p.before.text), a = enginesOf(p.after.text);
+      if (b === void 0 || a === void 0 || a === b) continue;
+      after.push({
+        identity: ruleIdentity(enginesChanged, "package", p.path, { members: [p.path], snippet: a }),
+        severity: "warn",
+        confidence: "measured",
+        params: { file: p.path, before: redact(b), after: redact(a) },
+        evidence: [{ side: "before", path: p.before.sidePath, note: redact(b) }, { side: "after", path: p.after.sidePath, note: redact(a) }]
+      });
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/support/envVars.ts
+var DOTTED = /env\s*\.\s*([A-Z][A-Z0-9_]*)(?![\w$])/g;
+var INDEXED = /process\s*\.\s*env\s*\[\s*(['"])([A-Z][A-Z0-9_]*)\1\s*\]/g;
+var gluedIdent = (s, i) => i > 0 && /[\w$]/.test(s[i - 1]);
+function readsOf(view) {
+  return view.memo("envReads", () => [
+    ...[...view.bare.matchAll(DOTTED)].filter((m) => !gluedIdent(view.bare, m.index)).map((m) => ({ name: m[1], path: view.path, offset: m.index, view })),
+    ...[...view.code.matchAll(INDEXED)].filter((m) => view.bare[m.index] === view.code[m.index] && !gluedIdent(view.code, m.index)).map((m) => ({ name: m[2], path: view.path, offset: m.index, view }))
+  ]);
+}
+function envReads(input) {
+  return perInput(input, "envReads", () => {
+    const out = { before: /* @__PURE__ */ new Map(), after: /* @__PURE__ */ new Map() };
+    for (const pair of filePairs(input)) {
+      if (!isJsPath(pair.path) || isTestPath(pair.path)) continue;
+      for (const side of ["before", "after"]) {
+        const view = pair[side];
+        if (!view) continue;
+        for (const r of readsOf(view).sort((a, b) => a.offset - b.offset)) if (!out[side].has(r.name)) out[side].set(r.name, r);
+      }
+    }
+    return out;
+  });
+}
+function envVarRule(spec2) {
+  const absent = spec2.present === "after" ? "before" : "after";
+  const rule = {
+    id: spec2.id,
+    version: spec2.version,
+    dimension: spec2.dimension,
+    reads: ["content"],
+    derive(input) {
+      const sides = envReads(input);
+      const out = [...sides[spec2.present].values()].filter((r) => !sides[absent].has(r.name)).sort((a, b) => a.name < b.name ? -1 : 1).map((r) => heuristicFinding(
+        ruleIdentity(rule, "symbol", `env:${r.name}`, { members: [r.path] }),
+        spec2.severity,
+        { name: r.name, file: r.path },
+        [{ side: spec2.present, path: r.view.sidePath, line: r.view.lineAt(r.offset), snippet: redact(r.view.lineText(r.offset).trim()).slice(0, 200), note: r.name }]
+      ));
+      return { before: [], after: out };
+    }
+  };
+  return rule;
+}
+
+// ../packages/run-delta/src/rules/ilities/envVarAdded.ts
+var envVarAdded = envVarRule({ id: "env-var-added", version: 1, dimension: "ilities.compatibility", severity: "info", present: "after" });
+
+// ../packages/run-delta/src/rules/ilities/envVarRemoved.ts
+var envVarRemoved = envVarRule({ id: "env-var-removed", version: 2, dimension: "ilities.compatibility", severity: "info", present: "before" });
+
+// ../packages/run-delta/src/rules/ilities/errorHandlingRemoved.ts
+var errorHandlingRemoved = {
+  id: "error-handling-removed",
+  version: 1,
+  dimension: "ilities.reliability",
+  reads: ["content"],
+  derive(input) {
+    const after = [];
+    for (const p of filePairs(input)) {
+      if (!p.before || !p.after || !isJsPath(p.path) || isTestPath(p.path)) continue;
+      const b = catchesOf(p.before).length, a = catchesOf(p.after).length;
+      if (a >= b) continue;
+      after.push(heuristicFinding(
+        ruleIdentity(errorHandlingRemoved, "file", p.path, { members: [p.path] }),
+        "warn",
+        { file: p.path, before: b, after: a },
+        [{ side: "before", path: p.before.sidePath, note: String(b) }, { side: "after", path: p.after.sidePath, note: String(a) }]
+      ));
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/ilities/floatingPromise.ts
+var NOT_EXPRESSION = /(?:await|return|yield|void|const|let|var|throw|export|import|if|for|while|switch|case|default|else|do|try|catch|finally|function|class|async|new|delete|typeof|type|interface|enum|declare|abstract|private|public|protected|static|readonly|get|set|module|namespace)\b/y;
+var ASSIGNMENT = /^[\w$.[\]\s]*[^=!<>]=(?![=>])/;
+var PROPERTY = /^(?:[\w$]+|'[^']*'|"[^"]*"|\[[^\]]*\])\s*:(?!:)/;
+var THEN = /\.\s*then\s*\(/g;
+var FOLLOWED_BY_CALL = /\s*\(/y;
+function candidates(bare) {
+  const out = [];
+  for (let i = bare.indexOf("fetch"); i >= 0; i = bare.indexOf("fetch", i + 5)) {
+    FOLLOWED_BY_CALL.lastIndex = i + 5;
+    if (!glued(bare, i) && FOLLOWED_BY_CALL.test(bare) && startsStatement(bare, i)) out.push(i);
+  }
+  for (let i = bare.indexOf("then"); i >= 0; i = bare.indexOf("then", i + 4)) {
+    if (/[\w$]/.test(bare[i + 4] ?? "")) continue;
+    FOLLOWED_BY_CALL.lastIndex = i + 4;
+    if (!FOLLOWED_BY_CALL.test(bare)) continue;
+    let d = i - 1;
+    while (d >= 0 && /\s/.test(bare[d])) d--;
+    if (bare[d] === ".") out.push(d);
+  }
+  return out.sort((a, b) => a - b);
+}
+function thenHandles(bare, s, e) {
+  THEN.lastIndex = s;
+  for (let m = THEN.exec(bare); m && m.index < e; m = THEN.exec(bare)) {
+    const open = m.index + m[0].length - 1, close = matchClose(bare, open);
+    if (close > 0 && topLevelArgs(bare, open, close).length >= 2) return true;
+  }
+  return false;
+}
+function hitsOf6(view) {
+  const { bare } = view;
+  const hits3 = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const at of candidates(bare)) {
+    let s = statementStart(bare, at);
+    if (s > 0 && (bare[s - 1] === "(" || bare[s - 1] === "[")) continue;
+    while (s < at && /\s/.test(bare[s])) s++;
+    if (seen.has(s)) continue;
+    seen.add(s);
+    NOT_EXPRESSION.lastIndex = s;
+    if (NOT_EXPRESSION.test(bare)) continue;
+    const e = chainEnd(bare, s);
+    const stmt = bare.slice(s, e);
+    if (ASSIGNMENT.test(stmt) || PROPERTY.test(stmt)) continue;
+    const key = /^fetch\s*\(/.test(stmt) ? "fetch" : /\.\s*then\s*\(/.test(stmt) && !/\.\s*catch\s*\(/.test(stmt) && !thenHandles(bare, s, e) ? "then" : void 0;
+    if (key) hits3.push({ offset: s, length: Math.min(stmt.length, 120), key });
+  }
+  return hits3;
+}
+var floatingPromise = {
+  id: "floating-promise",
+  version: 2,
+  dimension: "ilities.reliability",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(floatingPromise, { files: (p) => isJsPath(p) && !isTestPath(p), hits: hitsOf6, severity: "warn" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/support/layers.ts
+var BROWSER_PATH = /(^|\/)(?:webviews?|browser)\/|\.client\.[cm]?[jt]sx?$/;
+var WORKER_PATH = /(^|\/)workers?\/|\.worker\.[cm]?[jt]sx?$/;
+var USE_CLIENT = /^\s*(['"])use client\1/;
+var WORKER_MODULE = /export\s+default\s*\{[\s\S]{0,400}?\b(?:async\s+)?fetch\s*\(/;
+function layerOf(view) {
+  if (!isJsPath(view.path)) return void 0;
+  return view.memo("layer", () => {
+    if (USE_CLIENT.test(view.code) || BROWSER_PATH.test(view.path)) return "browser";
+    if (WORKER_PATH.test(view.path) || WORKER_MODULE.test(view.bare) || importsOf2(view).some((i) => i.specifier.startsWith("cloudflare:"))) return "worker";
+    return void 0;
+  });
+}
+
+// ../packages/run-delta/src/rules/ilities/nodeOnlyImport.ts
+var NODE_BUILTINS = [
+  "assert",
+  "async_hooks",
+  "buffer",
+  "child_process",
+  "cluster",
+  "crypto",
+  "dgram",
+  "diagnostics_channel",
+  "dns",
+  "events",
+  "fs",
+  "http",
+  "http2",
+  "https",
+  "inspector",
+  "module",
+  "net",
+  "os",
+  "path",
+  "perf_hooks",
+  "process",
+  "querystring",
+  "readline",
+  "repl",
+  "stream",
+  "string_decoder",
+  "timers",
+  "tls",
+  "tty",
+  "url",
+  "util",
+  "v8",
+  "vm",
+  "worker_threads",
+  "zlib"
+];
+var WORKER_UNSUPPORTED = [
+  "child_process",
+  "cluster",
+  "dgram",
+  "fs",
+  "http2",
+  "inspector",
+  "module",
+  "os",
+  "readline",
+  "repl",
+  "tty",
+  "v8",
+  "vm",
+  "worker_threads"
+];
+var BUILTINS = new Set(NODE_BUILTINS);
+var WORKER = new Set(WORKER_UNSUPPORTED);
+function hitsOf7(view) {
+  const layer = layerOf(view);
+  if (!layer) return [];
+  const hits3 = [];
+  for (const i of importsOf2(view)) {
+    if (i.typeOnly) continue;
+    const name = packageOf(i.specifier);
+    const builtin = i.specifier.startsWith("node:") || BUILTINS.has(name);
+    if (!builtin || layer === "worker" && !WORKER.has(name)) continue;
+    hits3.push({ offset: i.offset, length: i.length, key: `${layer}:${name}`, params: { module: name } });
+  }
+  return hits3;
+}
+var nodeOnlyImport = {
+  id: "node-only-import",
+  version: 1,
+  dimension: "ilities.flexibility",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(nodeOnlyImport, { files: (p) => !isTestPath(p), hits: hitsOf7, severity: "warn", granularity: "file" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/ilities/platformSpecificApi.ts
+var SCAN = /(['"`])(?:([A-Za-z]:\\\\)|(\/bin\/|\/usr\/(?:local\/)?bin\/|\/tmp\/|\/dev\/null|\/etc\/|\/proc\/)|(\\\\)\1)|(exec|execSync|spawn|spawnSync|execFile|execFileSync)\s*\(\s*(['"`])(?:rm|cp|mv|ls|cat|grep|sed|awk|chmod|chown|ln|touch|which|kill|tar)\b/g;
+var SEPARATOR_USE = /(?:\b(?:split|join)\s*\(\s*|\+\s*)$/;
+function hitsOf8(view) {
+  const { code, bare } = view;
+  const hits3 = [];
+  for (const m of code.matchAll(SCAN)) {
+    const q = m[5] ? m.index + m[0].lastIndexOf(m[6], m[0].length - 1) : m.index;
+    if (bare[q] !== code[q]) continue;
+    let key;
+    if (m[5]) {
+      if (glued(code, m.index)) continue;
+      key = "posix-shell";
+    } else if (m[2]) key = "windows-path";
+    else if (m[3]) key = "posix-path";
+    else if (SEPARATOR_USE.test(code.slice(Math.max(0, m.index - 12), m.index))) key = "backslash-separator";
+    else continue;
+    hits3.push({ offset: m.index, length: m[0].length, key });
+  }
+  return hits3;
+}
+var platformSpecificApi = {
+  id: "platform-specific-api",
+  version: 1,
+  dimension: "ilities.flexibility",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(platformSpecificApi, { files: (p) => isJsPath(p) && !isTestPath(p), hits: hitsOf8, severity: "warn" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/ilities/processExit.ts
+var EXIT = /process\s*\.\s*(?:exit|abort)\s*\(/g;
+var isEntryScriptPath = (path) => isScriptPath(path) || /(^|\/)(?:bin|cli)\//.test(path) || /(^|\/)(?:cli|main|bin)\.[cm]?[jt]s$/.test(path);
+var processExit = {
+  id: "process-exit",
+  version: 1,
+  dimension: "ilities.reliability",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(processExit, {
+      files: (p) => isJsPath(p) && !isTestPath(p) && !isEntryScriptPath(p),
+      // A `#!` file is an executable entry script, whatever its path.
+      hits: (view) => view.text.startsWith("#!") ? [] : regexHits(EXIT, view.bare).filter(({ offset }) => !glued(view.bare, offset)).map(({ offset, match }) => ({ offset, length: match[0].length, key: "process.exit" })),
+      severity: "warn"
+    }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/ilities/routeSchemaChanged.ts
+var VALIDATOR = /^\s*(?:zValidator|validator|sValidator|vValidator|tbValidator)\s*\(\s*(['"])(\w+)\1\s*,/;
+function contracts(view, guards) {
+  const { bare, code } = view;
+  let decls;
+  const out = /* @__PURE__ */ new Map();
+  for (const r of routesOf(view, guards)) {
+    if (r.kind !== "http-route") continue;
+    const open = bare.indexOf("(", r.offset);
+    const close = open < 0 ? -1 : matchClose(bare, open);
+    if (close < 0) continue;
+    const parts = [];
+    for (const [from, to] of topLevelArgs(bare, open, close)) {
+      const m = VALIDATOR.exec(code.slice(from, to));
+      if (!m) continue;
+      const vOpen = bare.indexOf("(", from), vClose = matchClose(bare, vOpen);
+      const schemaArg = vClose < 0 ? void 0 : topLevelArgs(bare, vOpen, vClose)[1];
+      if (!schemaArg) continue;
+      const schema = squash(code.slice(schemaArg[0], schemaArg[1]));
+      const decl = /^[A-Za-z_$][\w$]*$/.test(schema) ? (decls ??= declarationsOf(view)).get(schema) : void 0;
+      parts.push(`${m[2]}:${schema}${decl ? `=${squash(code.slice(decl[0], decl[1]))}` : ""}`);
+    }
+    out.set(r.key, parts.sort().join(" | "));
+  }
+  return out;
+}
+var routeSchemaChanged = {
+  id: "route-schema-changed",
+  version: 1,
+  dimension: "ilities.compatibility",
+  reads: ["content"],
+  derive(input) {
+    const after = [];
+    for (const p of filePairs(input)) {
+      if (!p.before || !p.after || !isJsPath(p.path) || isTestPath(p.path)) continue;
+      const b = contracts(p.before, input.registries.guards), a = contracts(p.after, input.registries.guards);
+      for (const [route, contract] of [...a].sort(([x], [y]) => x < y ? -1 : 1)) {
+        const was = b.get(route);
+        if (was === void 0 || was === contract) continue;
+        after.push(heuristicFinding(
+          ruleIdentity(routeSchemaChanged, "route", route, { members: [p.path], snippet: redact(contract) }),
+          "warn",
+          { route, file: p.path },
+          [
+            { side: "before", path: p.before.sidePath, note: redact(was || "-").slice(0, 200) },
+            { side: "after", path: p.after.sidePath, note: redact(contract || "-").slice(0, 200) }
+          ]
+        ));
+      }
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/ilities/timeoutRetryChanged.ts
+var WORD = /[Tt]imeout|[Rr]etr(?:y|ies)|[Bb]ackoff|[Dd]eadline/g;
+var SCHEDULING = /* @__PURE__ */ new Set(["setTimeout", "clearTimeout"]);
+var isIdent = (c) => c !== void 0 && /[\w$]/.test(c);
+function namesOf2(view) {
+  const { bare } = view;
+  const out = /* @__PURE__ */ new Map();
+  let next = 0;
+  for (const m of bare.matchAll(WORD)) {
+    if (m.index < next) continue;
+    let a = m.index, b = m.index + m[0].length;
+    while (isIdent(bare[a - 1])) a--;
+    while (isIdent(bare[b])) b++;
+    next = b;
+    const name = bare.slice(a, b);
+    if (/^\d/.test(name) || SCHEDULING.has(name) || out.has(name)) continue;
+    out.set(name, a);
+  }
+  return out;
+}
+var timeoutRetryChanged = {
+  id: "timeout-retry-changed",
+  version: 1,
+  dimension: "ilities.reliability",
+  reads: ["content"],
+  derive(input) {
+    const after = [];
+    for (const p of filePairs(input)) {
+      if (!p.before || !p.after || !isJsPath(p.path) || isTestPath(p.path)) continue;
+      const b = namesOf2(p.before), a = namesOf2(p.after);
+      const changes = [
+        ...[...b].filter(([n]) => !a.has(n)).map(([name, offset]) => ({ name, change: "removed", side: "before", offset })),
+        ...[...a].filter(([n]) => !b.has(n)).map(([name, offset]) => ({ name, change: "added", side: "after", offset }))
+      ];
+      for (const c of changes.sort((x, y) => x.name < y.name ? -1 : x.name > y.name ? 1 : 0)) {
+        const view = p[c.side];
+        after.push(heuristicFinding(
+          ruleIdentity(timeoutRetryChanged, "file", `${p.path}#${c.change}:${c.name}`, { members: [p.path] }),
+          c.change === "removed" ? "warn" : "info",
+          { file: p.path, name: c.name, change: c.change },
+          [{ side: c.side, path: view.sidePath, line: view.lineAt(c.offset), note: c.name }]
+        ));
+      }
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/support/testedModules.ts
+var ALIAS = /^(?:@\/|~\/|#)/;
+var stripExt = (p) => p.replace(/\.[cm]?[jt]sx?$/, "");
+var moduleName = (p) => stripExt(p).replace(/\/index$/, "");
+var baseName = (p) => {
+  const m = moduleName(p);
+  return m.slice(m.lastIndexOf("/") + 1);
+};
+function resolveRelative(from, spec2) {
+  const parts = from.split("/").slice(0, -1);
+  for (const seg of spec2.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") parts.pop();
+    else parts.push(seg);
+  }
+  return parts.join("/");
+}
+function companionSubject(path) {
+  if (!isTestPath(path) && !isSnapshotPath(path)) return void 0;
+  const dir = path.slice(0, path.lastIndexOf("/") + 1).replace(/(?:__tests__|__snapshots__)\/$/, "");
+  const file = path.slice(path.lastIndexOf("/") + 1).replace(/\.snap$/, "");
+  const stem = file.replace(/\.(?:test|spec)(?=\.[cm]?[jt]sx?$)/, "");
+  return moduleName(`${dir}${stem}`);
+}
+function touchedBy(input, pair) {
+  const modules = /* @__PURE__ */ new Set(), aliasBases = /* @__PURE__ */ new Set();
+  const subject = companionSubject(pair.path);
+  if (subject !== void 0) modules.add(subject);
+  if (pair.after && isTestPath(pair.path)) {
+    for (const dep of input.afterFacts.imports.get(pair.path) ?? []) modules.add(moduleName(dep));
+    for (const imp of importsOf2(pair.after)) {
+      if (imp.specifier.startsWith(".")) modules.add(moduleName(resolveRelative(pair.path, stripExt(imp.specifier))));
+      else if (ALIAS.test(imp.specifier)) aliasBases.add(baseName(imp.specifier));
+    }
+  }
+  return { modules, aliasBases };
+}
+function testedModules(input) {
+  return perInput(input, "testedModules", () => {
+    const modules = /* @__PURE__ */ new Set(), aliasBases = /* @__PURE__ */ new Set();
+    for (const t of filePairs(input)) {
+      if (!t.after || t.after.text === t.before?.text) continue;
+      const one = touchedBy(input, t);
+      for (const m of one.modules) modules.add(m);
+      for (const b of one.aliasBases) aliasBases.add(b);
+    }
+    return { modules, aliasBases };
+  });
+}
+var touchesModule = (tested, module2) => tested.modules.has(module2) || tested.aliasBases.has(module2.slice(module2.lastIndexOf("/") + 1));
+var isTested = (tested, path) => touchesModule(tested, moduleName(path));
+
+// ../packages/run-delta/src/rules/ilities/untestedChange.ts
+var CONFIG = /(^|\/)(?:[^/]+\.config\.[cm]?[jt]s|config\/[^/]+|\.[^/]*rc\.[cm]?[jt]s)$/;
+var TYPES_ONLY_PATH = /(^|\/)(?:types?\.[cm]?ts|[^/]+\.types?\.[cm]?ts|types\/[^/]+)$/;
+var DECLARES_CODE = /(?<![\w$.])(?:function|const|let|var|class|enum)\s|=>/;
+var isSpace = (c) => c === 32 || c === 10 || c === 9 || c === 13;
+var CHUNK = 65536;
+var BLANK_TAIL = /[ \t\r\n]*$/y;
+function common(a, b, dir) {
+  const max = Math.min(a.length, b.length);
+  let n = 0;
+  const same = (k, len) => dir === 1 ? a.startsWith(b.slice(k, k + len), k) : a.endsWith(b.slice(b.length - k - len, b.length - k), a.length - k);
+  while (n + CHUNK <= max && same(n, CHUNK)) n += CHUNK;
+  while (n < max && (dir === 1 ? a.charCodeAt(n) === b.charCodeAt(n) : a.charCodeAt(a.length - 1 - n) === b.charCodeAt(b.length - 1 - n))) n++;
+  return n;
+}
+function sameIgnoringWhitespace(a, b) {
+  if (a === b) return true;
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  if (long.startsWith(short)) {
+    BLANK_TAIL.lastIndex = short.length;
+    return BLANK_TAIL.test(long);
+  }
+  let start = common(a, b, 1);
+  while (start > 0 && !isSpace(a.charCodeAt(start - 1))) start--;
+  let tail = Math.min(common(a, b, -1), a.length - start, b.length - start);
+  while (tail > 0 && !isSpace(a.charCodeAt(a.length - tail))) tail--;
+  const ea = a.length - tail, eb = b.length - tail;
+  let i = start, j = start;
+  for (; ; ) {
+    while (i < ea && isSpace(a.charCodeAt(i))) i++;
+    while (j < eb && isSpace(b.charCodeAt(j))) j++;
+    if (i === ea || j === eb) return i === ea && j === eb;
+    if (a.charCodeAt(i) !== b.charCodeAt(j)) return false;
+    i++;
+    j++;
+  }
+}
+var untestedChange = {
+  id: "untested-change",
+  version: 2,
+  dimension: "ilities.functional-suitability",
+  reads: ["content"],
+  derive(input) {
+    const pairs = filePairs(input);
+    const tested = testedModules(input);
+    const after = [];
+    for (const p of pairs) {
+      if (!p.after || !isJsPath(p.path) || isTestPath(p.path) || isSnapshotPath(p.path) || /\.d\.[cm]?ts$/.test(p.path)) continue;
+      if (isScriptPath(p.path) || CONFIG.test(p.path) || TYPES_ONLY_PATH.test(p.path) || !DECLARES_CODE.test(p.after.bare)) continue;
+      if (p.before && sameIgnoringWhitespace(p.before.code, p.after.code)) continue;
+      if (isTested(tested, p.path)) continue;
+      after.push(heuristicFinding(
+        ruleIdentity(untestedChange, "file", p.path, { members: [p.path] }),
+        "warn",
+        { file: p.path },
+        [{ side: "after", path: p.after.sidePath }]
+      ));
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/performance/bundleWeight.ts
+var HEAVY_SERVER_PACKAGES = [
+  "@aws-sdk/client-s3",
+  "@google-cloud/storage",
+  "@prisma/client",
+  "aws-sdk",
+  "canvas",
+  "esbuild",
+  "firebase-admin",
+  "googleapis",
+  "jsdom",
+  "knex",
+  "lodash",
+  "moment",
+  "mongoose",
+  "mysql2",
+  "pg",
+  "playwright",
+  "puppeteer",
+  "sequelize",
+  "sharp",
+  "sqlite3",
+  "typeorm",
+  "typescript",
+  "webpack"
+];
+var HEAVY = new Set(HEAVY_SERVER_PACKAGES);
+function hitsOf9(view) {
+  if (layerOf(view) !== "browser") return [];
+  return importsOf2(view).filter((i) => !i.typeOnly && HEAVY.has(packageOf(i.specifier)) && !i.specifier.startsWith("node:")).map((i) => ({ offset: i.offset, length: i.length, key: packageOf(i.specifier), params: { module: packageOf(i.specifier) } }));
+}
+var bundleWeight = {
+  id: "bundle-weight",
+  version: 1,
+  dimension: "performance",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(bundleWeight, { files: (p) => !isTestPath(p), hits: hitsOf9, severity: "warn", granularity: "file" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/performance/cacheBypass.ts
+var callRe = (names) => new RegExp(`(?<![\\w$])(${names.map(escapeRegex).join("|")})\\s*\\(`, "g");
+function hitsOf10(view, reads, helpers) {
+  const { bare } = view;
+  const wrapped = [];
+  if (helpers) {
+    for (const m of bare.matchAll(helpers)) {
+      const open = m.index + m[0].length - 1;
+      const close = matchClose(bare, open);
+      if (close > 0) wrapped.push([open, close]);
+    }
+  }
+  const hits3 = [];
+  for (const m of bare.matchAll(reads)) {
+    if (/\bfunction\s*\*?\s*$/.test(bare.slice(Math.max(0, m.index - 20), m.index))) continue;
+    const open = m.index + m[0].length - 1;
+    const close = matchClose(bare, open);
+    if (close > 0 && /^\s*(?::[^{;=]*)?\{/.test(bare.slice(close + 1, close + 200)) && !/[=(,]\s*$/.test(bare.slice(Math.max(0, m.index - 20), m.index))) continue;
+    if (wrapped.some(([a, b]) => m.index > a && m.index < b)) continue;
+    hits3.push({ offset: m.index, length: m[0].length, key: m[1], params: { call: m[1] } });
+  }
+  return hits3;
+}
+var cacheBypass = {
+  id: "cache-bypass",
+  version: 1,
+  dimension: "performance",
+  reads: ["content"],
+  derive(input) {
+    const { reads, readThrough } = input.registries.cacheable;
+    if (reads.length === 0) return { before: [], after: [] };
+    const readRe = callRe(reads), helperRe = readThrough.length > 0 ? callRe(readThrough) : void 0;
+    return stateSides(cacheBypass, {
+      files: (p) => isJsPath(p) && !isTestPath(p),
+      hits: (view) => hitsOf10(view, readRe, helperRe),
+      severity: "warn"
+    }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/support/iteration.ts
+var SCAN2 = /\.\s*(find|findIndex|findLast|findLastIndex|filter|some|every|includes|indexOf|lastIndexOf)\s*\(/g;
+var CALLBACK_SCANS = /* @__PURE__ */ new Set(["find", "findIndex", "findLast", "findLastIndex", "filter", "some", "every"]);
+var IDENT2 = /[A-Za-z_$][\w$]*/g;
+var KEYWORDS2 = /* @__PURE__ */ new Set(["const", "let", "var", "await", "async", "function", "of", "in"]);
+var skipBack2 = (s, i) => {
+  while (i >= 0 && /\s/.test(s[i])) i--;
+  return i;
+};
+function receiverStart(bare, dot) {
+  let i = skipBack2(bare, dot - 1), start = dot;
+  for (let guard = 0; guard < 64 && i >= 0; guard++) {
+    if (bare[i] === ")" || bare[i] === "]") {
+      const open = matchOpen(bare, i);
+      if (open < 0) break;
+      start = open;
+      i = skipBack2(bare, open - 1);
+      if (!/[\w$]/.test(bare[i] ?? "")) break;
+    }
+    let j = i;
+    while (j >= 0 && /[\w$]/.test(bare[j])) j--;
+    if (j === i) break;
+    start = j + 1;
+    i = skipBack2(bare, j);
+    if (bare[i] === ".") {
+      i = skipBack2(bare, bare[i - 1] === "?" ? i - 2 : i - 1);
+      continue;
+    }
+    break;
+  }
+  return start;
+}
+function namesIn(pattern) {
+  const cleaned = pattern.replace(/:\s*[^,()[\]{}=]+/g, "").replace(/=[^,]*/g, "");
+  return [...cleaned.matchAll(IDENT2)].map((m) => m[0]).filter((n) => !KEYWORDS2.has(n));
+}
+function rootOf(expr) {
+  const m = /^\s*(?:this\s*\.\s*)?([A-Za-z_$][\w$]*)/.exec(expr);
+  return m && !/^(?:new|await)$/.test(m[1]) ? m[1] : "";
+}
+function callbackParams(args) {
+  const m = /^\s*(?:async\s+)?(?:\(([^()]*)\)|([A-Za-z_$][\w$]*))\s*(?::[^=]*)?=>/.exec(args) ?? /^\s*(?:async\s+)?function\b[^(]*\(([^()]*)\)/.exec(args);
+  return m ? namesIn(m[1] ?? m[2] ?? "") : [];
+}
+function compute6(view) {
+  const bare = view.bare;
+  const out = [];
+  for (const loop of loopsOf(view)) {
+    if (loop.kind === "while" || loop.kind === "do") continue;
+    if (loop.kind === "for") {
+      const open = matchOpen(bare, loop.from - 1);
+      if (open < 0) continue;
+      const header = bare.slice(open + 1, loop.from - 1);
+      const keyword = bare.lastIndexOf("for", open);
+      const ofIn = /^\s*(?:const|let|var)?\s*([\s\S]+?)\s+(of|in)\s+([\s\S]+)$/.exec(header);
+      if (ofIn) {
+        const collection2 = squash(ofIn[3]);
+        out.push({ kind: `for-${ofIn[2]}`, offset: keyword, from: loop.from, to: loop.to, collection: collection2, root: rootOf(collection2), bindings: namesIn(ofIn[1]), scan: false, callback: false });
+        continue;
+      }
+      const bound = /([\w$.]+?)\s*\.\s*length\b/.exec(header);
+      if (!bound) continue;
+      const init = /(?:let|var|const)\s+([A-Za-z_$][\w$]*)/.exec(header);
+      out.push({ kind: "for-index", offset: keyword, from: loop.from, to: loop.to, collection: bound[1], root: rootOf(bound[1]), bindings: init ? [init[1]] : [], scan: false, callback: false });
+      continue;
+    }
+    const dot = bare.lastIndexOf(".", loop.from - 1);
+    const start = receiverStart(bare, dot);
+    const collection = squash(bare.slice(start, dot));
+    out.push({ kind: loop.kind, offset: start, from: loop.from, to: loop.to, collection, root: rootOf(collection), bindings: callbackParams(bare.slice(loop.from, loop.to)), scan: false, callback: false });
+  }
+  for (const m of bare.matchAll(SCAN2)) {
+    const open = m.index + m[0].length - 1;
+    const close = matchClose(bare, open);
+    if (close < 0) continue;
+    const start = receiverStart(bare, m.index);
+    const collection = squash(bare.slice(start, m.index));
+    const callback = CALLBACK_SCANS.has(m[1]);
+    out.push({
+      kind: m[1],
+      offset: start,
+      from: open + 1,
+      to: close,
+      collection,
+      root: rootOf(collection),
+      bindings: callback ? callbackParams(bare.slice(open + 1, close)) : [],
+      scan: true,
+      callback
+    });
+  }
+  return out.sort((a, b) => a.offset - b.offset || a.from - b.from);
+}
+function iterationsOf(view) {
+  return view.memo("iterations", () => compute6(view));
+}
+function mentions(expr, names) {
+  return names.some((n) => new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}(?![\\w$])`).test(expr));
+}
+
+// ../packages/run-delta/src/rules/performance/nestedIteration.ts
+var isOuter = (it) => !it.scan || it.callback;
+function enclosing(all) {
+  const events = [];
+  for (const it of all) {
+    events.push({ at: it.offset, open: false, it });
+    if (isOuter(it)) events.push({ at: it.from, open: true, it });
+  }
+  events.sort((a, b) => a.at - b.at || (a.open === b.open ? 0 : a.open ? -1 : 1));
+  const stack = [];
+  const out = /* @__PURE__ */ new Map();
+  for (const e of events) {
+    while (stack.length > 0 && stack[stack.length - 1].to <= e.at) stack.pop();
+    if (e.open) {
+      stack.push(e.it);
+      continue;
+    }
+    for (let k = stack.length - 1; k >= 0; k--) {
+      const o = stack[k];
+      if (o !== e.it && e.it.to <= o.to) {
+        out.set(e.it, o);
+        break;
+      }
+    }
+  }
+  return out;
+}
+function hitsOf11(view) {
+  const all = iterationsOf(view);
+  const iterated = new Set(all.filter(isOuter).map((it) => it.root).filter(Boolean));
+  const outerOf = enclosing(all);
+  const hits3 = [];
+  for (const inner of all) {
+    const outer = outerOf.get(inner);
+    if (!outer || mentions(inner.collection, outer.bindings)) continue;
+    const sameCollection = inner.root !== "" && inner.root === outer.root;
+    const quadratic = inner.scan ? inner.callback || sameCollection || inner.root !== "" && iterated.has(inner.root) : sameCollection;
+    if (!quadratic) continue;
+    hits3.push({
+      offset: inner.offset,
+      length: Math.max(1, inner.from - inner.offset),
+      key: `${outer.kind}>${inner.kind}:${inner.root}`,
+      params: { loop: outer.kind, call: inner.kind, ...inner.root ? { collection: inner.root } : {} }
+    });
+  }
+  return hits3;
+}
+var nestedIteration = {
+  id: "nested-iteration",
+  version: 1,
+  dimension: "performance",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(nestedIteration, { files: (p) => isJsPath(p) && !isTestPath(p), hits: hitsOf11, severity: "warn" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/performance/regexRedos.ts
+var LITERAL2 = /\/(?![*/])((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+)\/([dgimsuvy]*)/y;
+var EXPRESSION_BEFORE2 = /(?:^|[=(,:;!&|?{}[+\-*%<>~^]|\breturn|\btypeof|\bcase|\bin|\bof|\byield|\bawait)\s*$/;
+var CONSTRUCTED = /RegExp\s*\(\s*(['"])((?:\\.|(?!\1)[^\\\n])*)\1(?:\s*,\s*(['"])([a-z]*)\3)?/g;
+var INFO_KEYS = /* @__PURE__ */ new Set(["nested-quantifier-delimited"]);
+function check(source, flags, offset, length) {
+  const h = regexHazards(source, flags);
+  const key = h.nestedAmbiguous ? "nested-quantifier" : h.overlappingAlternation ? "overlapping-alternation" : h.nestedQuantifier ? "nested-quantifier-delimited" : void 0;
+  return key ? { offset, length, key } : void 0;
+}
+function hitsOf12(view) {
+  return view.memo("regexRedos", () => {
+    const hits3 = [];
+    const { bare, code } = view;
+    for (let i = bare.indexOf("/"); i >= 0; i = bare.indexOf("/", i + 1)) {
+      if (!EXPRESSION_BEFORE2.test(bare.slice(Math.max(0, i - 16), i))) continue;
+      LITERAL2.lastIndex = i;
+      const m = LITERAL2.exec(bare);
+      if (!m) continue;
+      const h = check(m[1], m[2] ?? "", i, m[0].length);
+      if (h) hits3.push(h);
+      i += m[0].length - 1;
+    }
+    for (const m of code.matchAll(CONSTRUCTED)) {
+      if (bare[m.index] !== code[m.index] || /[\w$]/.test(code[m.index - 1] ?? "")) continue;
+      const h = check(m[2].replace(/\\(.)/g, "$1"), m[4] ?? "", m.index, m[0].length);
+      if (h) hits3.push(h);
+    }
+    return hits3;
+  });
+}
+var files = (p) => isJsPath(p) && !isTestPath(p);
+var regexRedos = {
+  id: "regex-redos",
+  version: 2,
+  dimension: "performance",
+  reads: ["content"],
+  derive(input) {
+    const warn = stateSides(regexRedos, { files, hits: (v) => hitsOf12(v).filter((h) => !INFO_KEYS.has(h.key)), severity: "warn" }, input);
+    const info = stateSides(regexRedos, { files, hits: (v) => hitsOf12(v).filter((h) => INFO_KEYS.has(h.key)), severity: "info" }, input);
+    const merge = (a, b) => [...a, ...b];
+    return { before: merge(warn.before, info.before), after: merge(warn.after, info.after) };
+  }
+};
+
+// ../packages/run-delta/src/rules/performance/renderHot.ts
+var EFFECT = /(useEffect|useLayoutEffect)\s*\(/g;
+var CHILDREN_MAP = /Children\s*\.\s*(?:map|flatMap)\s*\($/;
+function firstAtOrAfter(tags, at) {
+  let lo = 0, hi = tags.length;
+  while (lo < hi) {
+    const m = lo + hi >> 1;
+    if (tags[m].offset < at) lo = m + 1;
+    else hi = m;
+  }
+  return lo;
+}
+function hitsOf13(view) {
+  const { bare } = view;
+  const hits3 = [];
+  const tags = jsxTags(view);
+  for (const span of loopsOf(view)) {
+    if (span.kind !== "map" && span.kind !== "flatMap") continue;
+    const inside = [];
+    for (let i = firstAtOrAfter(tags, span.from); i < tags.length && tags[i].offset < span.to; i++) if (tags[i].end <= span.to) inside.push(tags[i]);
+    if (inside.length === 0) continue;
+    const first = inside[0];
+    if (!first.spread && !hasAttr(first, "key") && !CHILDREN_MAP.test(bare.slice(Math.max(0, span.from - 40), span.from))) {
+      hits3.push({ offset: first.offset, length: first.name.length + 1, key: `missing-key:${first.name}` });
+    }
+    for (const tag of inside) {
+      if (!/^[A-Z]/.test(tag.name)) continue;
+      for (const attr of inlineAttrs(tag)) hits3.push({ offset: tag.offset, length: tag.end - tag.offset, key: `inline-prop:${attr}` });
+    }
+  }
+  for (const m of bare.matchAll(EFFECT)) {
+    if (/[\w$]/.test(bare[m.index - 1] ?? "")) continue;
+    const open = m.index + m[0].length - 1;
+    const close = matchClose(bare, open);
+    if (close < 0 || topLevelArgs(bare, open, close).length >= 2) continue;
+    hits3.push({ offset: m.index, length: m[0].length, key: "effect-without-deps", params: { call: m[1] } });
+  }
+  return hits3;
+}
+var renderHot = {
+  id: "render-hot",
+  version: 2,
+  dimension: "performance",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(renderHot, { files: (p) => isJsxPath(p) && !isTestPath(p), hits: hitsOf13, severity: "warn" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/performance/unboundedQuery.ts
+var BOUNDS = /\.\s*(?:limit|first|get|findFirst|findUnique|take|paginate)\s*\(/;
+var SELECT_CHAIN = /\.\s*select(?:Distinct)?\s*\(/g;
+var FIND_MANY = /findMany\s*\(/g;
+var SQL = /\bSELECT\b/gi;
+var AGGREGATE_ONLY = /^\s*SELECT\s+(?:COUNT|SUM|AVG|MIN|MAX|TOTAL|EXISTS)\s*\(/i;
+var FIRST_ROW = /^\s*(?:const|let|var)\s*\[\s*[A-Za-z_$][\w$]*\s*\]\s*(?::[^=]+)?=/;
+var BY_ID2 = /\.\s*where\s*\(\s*eq\s*\(\s*[\w$.]*\.id\s*,/;
+var SQL_BY_ID = /\bWHERE\s+(?:\w+\.)?id\s*=/i;
+function outerStart(bare, at) {
+  let s = statementStart(bare, at);
+  for (let k = 0; k < 4 && s > 0 && bare[s - 1] === "("; k++) s = statementStart(bare, s - 1);
+  return s;
+}
+function oneRow(bare, start, at, chain) {
+  return FIRST_ROW.test(bare.slice(start, at)) || BY_ID2.test(chain);
+}
+function chainHits(view) {
+  const { bare } = view;
+  const hits3 = [];
+  for (const m of bare.matchAll(SELECT_CHAIN)) {
+    const start = statementStart(bare, m.index);
+    const chain = bare.slice(start, chainEnd(bare, m.index));
+    if (!/\.\s*from\s*\(|(?<![\w$])knex\s*\(/.test(chain) || BOUNDS.test(chain) || oneRow(bare, start, m.index, chain)) continue;
+    hits3.push({ offset: m.index, length: m[0].length, key: "select" });
+  }
+  for (const m of bare.matchAll(FIND_MANY)) {
+    if (/[\w$]/.test(bare[m.index - 1] ?? "")) continue;
+    const open = m.index + m[0].length - 1;
+    const close = matchClose(bare, open);
+    if (close < 0 || /\b(?:take|limit)\s*:/.test(bare.slice(open, close))) continue;
+    if (FIRST_ROW.test(bare.slice(statementStart(bare, m.index), m.index))) continue;
+    hits3.push({ offset: m.index, length: m[0].length, key: "findMany" });
+  }
+  return hits3;
+}
+function sqlHits(view) {
+  const { bare, code } = view;
+  const hits3 = [];
+  let lastClose = -1;
+  for (const m of code.matchAll(SQL)) {
+    if (m.index < lastClose || bare[m.index] === code[m.index]) continue;
+    let open = m.index - 1;
+    while (open >= 0 && !/['"`]/.test(bare[open])) open--;
+    if (open < 0) continue;
+    const close = bare.indexOf(bare[open], m.index);
+    if (close < 0) continue;
+    lastClose = close;
+    const query = code.slice(open + 1, close);
+    if (!/^\s*SELECT\b[\s\S]*\bFROM\b/i.test(query) || /\bLIMIT\b|\bTOP\s*\(?\s*\d|\bFETCH\s+FIRST\b/i.test(query)) continue;
+    if (AGGREGATE_ONLY.test(query) && !/\bGROUP\s+BY\b/i.test(query)) continue;
+    if (SQL_BY_ID.test(query) || BOUNDS.test(statementTail(bare, close + 1))) continue;
+    if (FIRST_ROW.test(bare.slice(outerStart(bare, open), open))) continue;
+    hits3.push({ offset: m.index, length: m[0].length, key: "sql" });
+  }
+  return hits3;
+}
+var unboundedQuery = {
+  id: "unbounded-query",
+  version: 1,
+  dimension: "performance",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(unboundedQuery, {
+      files: (p) => isJsPath(p) && !isTestPath(p),
+      hits: (view) => [...chainHits(view), ...sqlHits(view)],
+      severity: "warn"
+    }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/quality/catchAllAdded.ts
+function hitsOf14(view) {
+  return catchesOf(view).filter((s) => !rethrows(bodyOf2(view, s)) && ignoresError(view, s)).map((s) => ({ offset: s.offset, length: s.length, key: s.kind === "clause" ? "catch" : ".catch" }));
+}
+var catchAllAdded = {
+  id: "catch-all-added",
+  version: 2,
+  dimension: "quality",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(catchAllAdded, { files: (p) => isJsPath(p) && !isTestPath(p), hits: hitsOf14, severity: "warn" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/quality/commentedOutCode.ts
+var COMMENT = /^([ \t]*)\/\/[ \t]*(.*)$/;
+var CODE = /(?:[;{}]\s*$|^(?:const|let|var|return|if|import|await|throw|export|function)\b)/;
+var DIRECTIVE = /^(?:eslint-|error-logging:)/;
+var MIN_LINES = 2;
+function hits(view) {
+  const out = [];
+  const starts = view.lineStarts();
+  let start = 0;
+  let count = 0;
+  for (const offset of starts) {
+    const match = COMMENT.exec(view.lineText(offset));
+    const text = match?.[2];
+    if (match && text && view.isLineCommentAt(offset + match[1].length) && !DIRECTIVE.test(text) && CODE.test(text)) {
+      if (count === 0) start = offset;
+      count++;
+    } else {
+      if (count >= MIN_LINES) out.push({ offset: start, length: offset - start, key: "commented-out-code" });
+      count = 0;
+    }
+  }
+  if (count >= MIN_LINES) out.push({ offset: start, length: view.text.length - start, key: "commented-out-code" });
+  return out;
+}
+var commentedOutCode = {
+  id: "commented-out-code",
+  version: 1,
+  dimension: "ilities.maintainability",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(commentedOutCode, { files: (p) => isJsPath(p) && !isTestPath(p), hits, severity: "warn" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/quality/longParameterList.ts
+var CONTROL3 = /^(?:if|for|while|switch|catch|with|await|return|throw|yield|typeof|void|delete|new|in|of)$/;
+var NAME = /(?<![\w$.])([A-Za-z_$][\w$]*)\s*$/;
+var FUNCTION = /\bfunction\s*\*?\s*(?:[A-Za-z_$][\w$]*\s*)?$/;
+var TYPE_PARAMETERS = /<[^;{}\n]+>\s*$/;
+var RETURN_TYPE = /^\s*:\s*/;
+var HEADER_LOOKAROUND = 200;
+function hits2(view, maxParams) {
+  const out = [];
+  const opens = [];
+  const bare = view.bare;
+  for (let at = 0; at < bare.length; at++) {
+    if (bare[at] === "(") opens.push(at);
+    if (bare[at] !== ")") continue;
+    const open = opens.pop();
+    if (open === void 0) continue;
+    const prefix = bare.slice(Math.max(0, open - HEADER_LOOKAROUND), open).replace(TYPE_PARAMETERS, "");
+    const suffix = bare.slice(at + 1, at + 1 + HEADER_LOOKAROUND).trimStart();
+    const ending = RETURN_TYPE.test(suffix) ? /^(?:[^;{}\n]*?)(=>|\{)/.exec(suffix)?.[1] : suffix.slice(0, 2);
+    const name = NAME.exec(prefix)?.[1];
+    const method = name && !CONTROL3.test(name) && ending?.startsWith("{");
+    if (!FUNCTION.test(prefix) && ending !== "=>" && !method) continue;
+    const count = topLevelArgs(bare, open, at, { typeArguments: true }).length;
+    if (count > maxParams) out.push({
+      offset: open,
+      length: at - open + 1,
+      key: "parameters",
+      params: { count, maxParams }
+    });
+  }
+  return out;
+}
+var longParameterList = {
+  id: "long-parameter-list",
+  version: 1,
+  dimension: "ilities.maintainability",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(longParameterList, {
+      files: (p) => isJsPath(p) && !isTestPath(p),
+      hits: (view) => hits2(view, input.registries.maxParams),
+      severity: "warn"
+    }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/quality/outOfScopeChange.ts
+var MANIFEST = /(^|\/)(?:package\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|bun\.lockb?|Cargo\.(?:toml|lock)|go\.(?:mod|sum)|pyproject\.toml|poetry\.lock|uv\.lock|requirements[\w.-]*\.txt|Gemfile(?:\.lock)?|composer\.(?:json|lock))$/;
+function matcherOf(entry) {
+  const e = entry.replace(/^\.\//, "");
+  if (e.endsWith("/")) return (p) => p.startsWith(e);
+  if (e.includes("*") || e.includes("?")) return (p) => matchGlob(p, e);
+  return (p) => p === e || p.startsWith(`${e}/`);
+}
+var outOfScopeChange = {
+  id: "out-of-scope-change",
+  version: 2,
+  dimension: "quality",
+  reads: ["content"],
+  applies: (input) => input.plannedPaths !== void 0,
+  skipReason: "no-plan",
+  derive(input) {
+    const planned = (input.plannedPaths ?? []).map(matcherOf);
+    const inPlan = (p) => planned.some((m) => m(p));
+    const plannedModules = new Set(input.changed.map((f) => f.path).filter(inPlan).map(moduleName));
+    for (const e of input.plannedPaths ?? []) if (!e.endsWith("/") && !/[*?]/.test(e)) plannedModules.add(moduleName(e));
+    const after = [];
+    for (const pair of filePairs(input)) {
+      const p = pair.path;
+      if (inPlan(p) || MANIFEST.test(p)) continue;
+      const touched = touchedBy(input, pair);
+      if ([...plannedModules].some((m) => touchesModule(touched, m))) continue;
+      const side = pair.after ? "after" : "before";
+      after.push({ ...heuristicFinding(
+        ruleIdentity(outOfScopeChange, "file", p, { members: [p] }),
+        "warn",
+        { file: p },
+        [{ side, path: pair[side]?.sidePath ?? p }]
+      ), confidence: "measured" });
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/ilities/hotspotMetric.ts
+function hotspot(facts, paths2, churn) {
+  let best = null;
+  for (const p of paths2) {
+    const c = facts.badges.get(p)?.["complexity"];
+    if (typeof c !== "number") continue;
+    best = Math.max(best ?? 0, Math.round(c * (churn.get(p) ?? 0)));
+  }
+  return best;
+}
+var hotspotMetric = {
+  id: "hotspot",
+  version: 1,
+  dimension: "ilities.maintainability",
+  reads: ["structure"],
+  derive(input) {
+    if (input.churn.size === 0) return [];
+    const paths2 = input.changed.map((f) => f.path);
+    return [{
+      metricId: "hotspot.touched",
+      before: hotspot(input.beforeFacts, paths2, input.churn),
+      after: hotspot(input.afterFacts, paths2, input.churn),
+      step: 1,
+      unit: "count",
+      betterWhen: "lower",
+      threshold: { warn: 0.25, error: 1, kind: "pct" }
+    }];
+  }
+};
+
+// ../packages/run-delta/src/rules/support/configRule.ts
+var isWorkflowPath = (p) => /(^|\/)\.github\/workflows\/[^/]+\.ya?ml$/.test(p);
+var isDockerfilePath = (p) => /(^|\/)(Dockerfile|Containerfile)(\.[^/]+)?$/.test(p) || /\.dockerfile$/i.test(p);
+var isComposePath = (p) => /(^|\/)(docker-)?compose[^/]*\.ya?ml$/i.test(p);
+var isWranglerPath = (p) => /(^|\/)wrangler\.(toml|jsonc?)$/.test(p);
+var isSurfacePath = (p) => !isTestPath(p) && !isSnapshotPath(p) && !/\.(md|mdx|txt|rst|adoc)$/i.test(p);
+var NON_PROD_NAME = /(^|[/._-])(dev|development|local|test|testing|override|example|sample|template)([/._-]|$)/i;
+function isProdConfigPath(p) {
+  const base = p.slice(p.lastIndexOf("/") + 1);
+  if (NON_PROD_NAME.test(base)) return false;
+  if (isWranglerPath(p) || isDockerfilePath(p) || isComposePath(p)) return true;
+  if (/^\.env\.prod/i.test(base)) return true;
+  return /(^|[/._-])prod(uction)?([/._-]|$)/i.test(p) && /\.(json|jsonc|ya?ml|toml|ini|conf|cfg|properties|env)$/i.test(base);
+}
+var scanText2 = (view) => isCodePath2(view.path) ? view.code : view.text;
+var hitOf = (offset, match) => ({ offset, length: match[0].length, key: squash(match[0]).slice(0, 60) });
+function insecureConfigHits(view, input, key) {
+  return view.memo(`insecureConfig:${key}`, () => {
+    const sources = input.registries.insecureConfig[key] ?? [];
+    if (sources.length === 0) return [];
+    const patterns = registryPatterns(sources, DEFAULT_REGISTRIES.insecureConfig[key] ?? []);
+    return registryHits(patterns, scanText2(view), view.lineStarts()).map(({ offset, match }) => hitOf(offset, match));
+  });
+}
+function configPatternRule(spec2) {
+  const rule = {
+    id: spec2.id,
+    version: 1,
+    dimension: "security",
+    reads: ["content"],
+    derive(input) {
+      if ((input.registries.insecureConfig[spec2.id] ?? []).length === 0) return { before: [], after: [] };
+      return stateSides(rule, {
+        files: spec2.files,
+        hits: (view) => {
+          const hits3 = insecureConfigHits(view, input, spec2.id);
+          return spec2.keep ? hits3.filter((h) => spec2.keep(view, h)) : [...hits3];
+        },
+        severity: spec2.severity
+      }, input);
+    }
+  };
+  return rule;
+}
+
+// ../packages/run-delta/src/rules/containerRoot.ts
+var FROM = /^[ \t]*FROM[ \t]+\S/gim;
+var USER = /^[ \t]*USER[ \t]+([^\s#]+)/gim;
+var ROOT = /^(?:root|0)(?::(?:root|0))?$/i;
+var NONROOT_BASE = /^[ \t]*FROM[ \t]+\S*[:-]nonroot\b/i;
+function hitsOf15(view) {
+  const froms = regexHits(FROM, view.text);
+  const last = froms[froms.length - 1];
+  if (!last) return [];
+  const users = regexHits(USER, view.text).filter((u) => u.offset > last.offset);
+  const user = users[users.length - 1];
+  if (user && !ROOT.test(user.match[1])) return [];
+  if (!user && NONROOT_BASE.test(view.lineText(last.offset))) return [];
+  const at = user ?? last;
+  return [{ offset: at.offset, length: at.match[0].length, key: "root" }];
+}
+var containerRoot = {
+  id: "container-root",
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(containerRoot, { files: isDockerfilePath, hits: hitsOf15, severity: "warn", granularity: "file" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/cookieInsecure.ts
+var SETTERS = compileEntries({ cookie: ["setCookie(", ".cookie(", "cookies.set("] }, "any");
+var HEADER = /Set-Cookie['"\x60]?\s*[,:]/gi;
+function missingFlags(opts, header) {
+  const missing = [];
+  if (header) {
+    if (!/\bHttpOnly\b/i.test(opts)) missing.push("httpOnly");
+    if (!/\bSecure\b/i.test(opts)) missing.push("secure");
+    if (!/\bSameSite\s*=/i.test(opts)) missing.push("sameSite");
+    return missing;
+  }
+  if (!/\bhttpOnly\s*:/i.test(opts) || /\bhttpOnly\s*:\s*false\b/i.test(opts)) missing.push("httpOnly");
+  if (!/\bsecure\s*:/.test(opts) || /\bsecure\s*:\s*false\b/.test(opts)) missing.push("secure");
+  if (!/\bsameSite\s*:/i.test(opts)) missing.push("sameSite");
+  return missing;
+}
+var reportable = (missing) => missing.some((m) => m !== "sameSite");
+var optionsIndex = (entry) => entry === "setCookie(" ? 3 : 2;
+function hitsOf16(view) {
+  if (!/cookie/i.test(view.code)) return [];
+  const live3 = liveText(view);
+  const hits3 = [];
+  for (const h of SETTERS.scan(live3)) {
+    const open = h.offset + h.length - 1;
+    const close = matchClose(live3, open);
+    if (close < 0 || /\breq\s*$/.test(live3.slice(Math.max(0, h.offset - 8), h.offset))) continue;
+    const opts = topLevelArgs(live3, open, close)[optionsIndex(h.entry)];
+    if (opts && !live3.slice(opts[0], opts[1]).trim().startsWith("{")) continue;
+    const missing = missingFlags(opts ? view.code.slice(opts[0], opts[1]) : "", false);
+    if (reportable(missing)) hits3.push({ offset: h.offset, length: h.length, key: "cookie", params: { missing: missing.join(", ") } });
+  }
+  for (const { offset, match } of regexHits(HEADER, view.code)) {
+    const missing = missingFlags(view.lineText(offset, view.code), true);
+    if (reportable(missing)) hits3.push({ offset, length: match[0].length, key: "set-cookie", params: { missing: missing.join(", ") } });
+  }
+  return hits3;
+}
+var cookieInsecure = {
+  id: "cookie-insecure",
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(cookieInsecure, { files: (p) => isCodePath2(p) && !isTestPath(p), hits: hitsOf16, severity: "warn" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/corsPermissive.ts
+function enclosingObject(bare, offset) {
+  let depth = 0;
+  for (let i = offset - 1; i >= 0 && offset - i < 2e4; i--) {
+    const ch = bare[i];
+    if (ch === "}") depth++;
+    else if (ch === "{") {
+      if (depth === 0) {
+        const close = matchClose(bare, i);
+        return close < 0 ? void 0 : [i, close];
+      }
+      depth--;
+    }
+  }
+  return void 0;
+}
+var REFLECTED = /:\s*true\b/;
+function hitsOf17(view, open, credentials) {
+  if (open.length === 0 || credentials.length === 0) return [...open];
+  return open.map((h) => {
+    const span = isCodePath2(view.path) ? enclosingObject(view.bare, h.offset) : [0, view.text.length];
+    const withCredentials = span !== void 0 && credentials.some((c) => c.offset > span[0] && c.offset < span[1]);
+    if (!withCredentials) return h;
+    return { ...h, params: { credentials: 1, ...REFLECTED.test(h.key) ? { reflected: 1 } : {} } };
+  });
+}
+var escalate = (fs) => fs.map((f) => f.params["credentials"] === 1 ? { ...f, severity: "error" } : f);
+var corsPermissive = {
+  id: "cors-permissive",
+  version: 2,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    if ((input.registries.insecureConfig["cors-permissive"] ?? []).length === 0) return { before: [], after: [] };
+    const out = stateSides(corsPermissive, {
+      files: isSurfacePath,
+      hits: (view) => {
+        const open = insecureConfigHits(view, input, "cors-permissive");
+        return open.length === 0 ? [] : hitsOf17(view, open, insecureConfigHits(view, input, "cors-credentials"));
+      },
+      severity: "warn"
+    }, input);
+    return { before: escalate(out.before), after: escalate(out.after) };
+  }
+};
+
+// ../packages/run-delta/src/rules/cspPermissive.ts
+var cspPermissive = configPatternRule({ id: "csp-permissive", severity: "warn", files: isSurfacePath });
+
+// ../packages/run-delta/src/rules/debugEnabled.ts
+var ENV_TABLE = /^\s*\[\[?\s*env\.([A-Za-z0-9_-]+)/gm;
+var PROD_ENV = /^prod(uction)?$/i;
+function inProdSection(view, hit) {
+  if (!isWranglerPath(view.path)) return true;
+  const tables = view.memo("wrangler:envTables", () => [...view.text.matchAll(ENV_TABLE)].map((m) => ({ offset: m.index, env: m[1] })));
+  let env;
+  for (const t of tables) {
+    if (t.offset > hit.offset) break;
+    env = t.env;
+  }
+  return env === void 0 || PROD_ENV.test(env);
+}
+var debugEnabled = configPatternRule({ id: "debug-enabled", severity: "warn", files: isProdConfigPath, keep: inProdSection });
+
+// ../packages/run-delta/src/rules/infraSurfaceAdded.ts
+var WRANGLER = /(?:^|[\s{,])"?(binding|pattern|route|custom_domain|class_name)"?\s*[:=]\s*"([^"\n]+)"/gm;
+var WRANGLER_KIND = {
+  binding: "binding",
+  pattern: "worker-route",
+  route: "worker-route",
+  custom_domain: "worker-route",
+  class_name: "durable-object"
+};
+var EXPOSE = /^[ \t]*EXPOSE[ \t]+([^\n#]+)/gim;
+var PORTS_KEY = /^(\s*)ports\s*:\s*(\[[^\]\n]*\])?\s*$/;
+var LIST_ITEM = /^(\s*)-\s*["']?([^"'\s#]+)["']?/;
+var item = (offset, length, kind, name) => ({ offset, length, key: `${kind}:${name}`, params: { kind } });
+var LONG_FIELD = /^\s*-?\s*(target|published|host_ip|protocol)\s*:\s*["']?([^"'\s#]+)["']?/;
+function composePorts(view) {
+  const hits3 = [];
+  let indent = -1;
+  let offset = 0;
+  let long;
+  const flushLong = () => {
+    if (long?.fields["target"]) {
+      const { target, published } = long.fields;
+      hits3.push(item(long.offset, long.length, "port", published ? `${published}:${target}` : target));
+    }
+    long = void 0;
+  };
+  for (const line of view.text.split("\n")) {
+    const key = PORTS_KEY.exec(line);
+    if (key) {
+      flushLong();
+      indent = key[2] ? -1 : key[1].length;
+      for (const m of (key[2] ?? "").matchAll(/["']?([^"',\s[\]]+)["']?/g)) hits3.push(item(offset, line.length, "port", m[1]));
+    } else if (indent >= 0) {
+      const li = LIST_ITEM.exec(line);
+      const field2 = LONG_FIELD.exec(line);
+      if (li && li[1].length > indent && field2) {
+        flushLong();
+        long = { offset, length: line.length, fields: { [field2[1]]: field2[2] } };
+      } else if (li && li[1].length > indent) {
+        flushLong();
+        hits3.push(item(offset, line.length, "port", li[2]));
+      } else if (long && field2 && /^(\s*)/.exec(line)[1].length > indent) {
+        long.fields[field2[1]] = field2[2];
+      } else if (line.trim() !== "") {
+        flushLong();
+        indent = -1;
+      }
+    }
+    offset += line.length + 1;
+  }
+  flushLong();
+  return hits3;
+}
+function hitsOf18(view) {
+  if (isWranglerPath(view.path)) {
+    return regexHits(WRANGLER, view.text).map(({ offset, match }) => item(offset, match[0].length, WRANGLER_KIND[match[1]], match[2]));
+  }
+  if (isDockerfilePath(view.path)) {
+    return regexHits(EXPOSE, view.text).flatMap(({ offset, match }) => match[1].trim().split(/\s+/).map((port) => item(offset, match[0].length, "port", port)));
+  }
+  return composePorts(view);
+}
+var infraSurfaceAdded = {
+  id: "infra-surface-added",
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(infraSurfaceAdded, {
+      files: (p) => isWranglerPath(p) || isDockerfilePath(p) || isComposePath(p),
+      hits: hitsOf18,
+      severity: "warn",
+      granularity: "file"
+    }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/installScriptAdded.ts
+var LIFECYCLE = ["preinstall", "install", "postinstall", "prepare"];
+var isManifest = (p) => /(^|\/)package\.json$/.test(p);
+var HUSKY_ONLY = /^(?:npx\s+)?husky(?:\s+install)?(?:\s+[\w./-]+)?(?:\s*\|\|\s*true)?$/;
+function hitsOf19(view) {
+  let scripts;
+  try {
+    scripts = JSON.parse(view.text).scripts;
+  } catch {
+    return [];
+  }
+  if (typeof scripts !== "object" || scripts === null) return [];
+  const hits3 = [];
+  for (const name of LIFECYCLE) {
+    const command = scripts[name];
+    if (typeof command !== "string") continue;
+    if (name === "prepare" && HUSKY_ONLY.test(command.trim())) continue;
+    const offset = Math.max(0, view.text.indexOf(`"${name}"`));
+    hits3.push({ offset, length: name.length + 2, key: name, params: { script: name } });
+  }
+  return hits3;
+}
+var installScriptAdded = {
+  id: "install-script-added",
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    return stateSides(installScriptAdded, { files: isManifest, hits: hitsOf19, severity: "warn", granularity: "file" }, input);
+  }
+};
+
+// ../packages/run-delta/src/rules/methodWidened.ts
+var methodWidened = {
+  id: "method-widened",
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    const coverage = strideCoverageOf(input);
+    const views2 = new Map(filePairs(input).map((p) => [p.path, p.after]));
+    const after = routeDelta(input).widened.map((c) => {
+      const view = views2.get(c.path);
+      const rows = view ? strideRows(routeCoverage(view, c.route, coverage), coverage) : {};
+      return heuristicFinding(
+        ruleIdentity(methodWidened, "route", `${c.path}#${c.route.key}`, { members: [c.path] }),
+        "warn",
+        { route: c.route.key, from: c.from.join(", "), guards: c.route.guards.length, file: c.path, ...rows },
+        [{ side: "after", path: c.sidePath, line: c.route.line, note: c.route.key }]
+      );
+    });
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/newUntrustedInput.ts
+var newUntrustedInput = {
+  id: "new-untrusted-input",
+  version: 1,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    const reg = taintRegistryOf(input);
+    const after = [];
+    for (const pair of filePairs(input)) {
+      if (!pair.before || !pair.after || !isCodePath2(pair.path) || isTestPath(pair.path)) continue;
+      const routes = pairRoutes(input, pair);
+      const before = new Map(routes.before.map((r) => [r.key, r]));
+      for (const route of routes.after) {
+        const prev = before.get(route.key);
+        if (!prev || route.kind === "middleware") continue;
+        const had = new Set(routeInputs(pair.before, prev, reg).map((i) => i.entry));
+        for (const i of routeInputs(pair.after, route, reg)) {
+          if (had.has(i.entry)) continue;
+          after.push(heuristicFinding(
+            ruleIdentity(newUntrustedInput, "route", `${pair.path}#${route.key}#${i.entry}`, { members: [pair.path] }),
+            "warn",
+            { route: route.key, source: i.kind, call: i.entry, file: pair.path },
+            [
+              { side: "before", path: pair.before.sidePath, line: prev.line, note: prev.key },
+              { side: "after", path: pair.after.sidePath, line: route.line, note: i.entry }
+            ]
+          ));
+        }
+      }
+    }
+    return { before: [], after };
+  }
+};
+
+// ../packages/run-delta/src/rules/taintPath.ts
+var SINK_SEVERITY = {
+  "command-exec": "error",
+  "dynamic-code": "error",
+  "sql-raw": "error",
+  "deserialization": "error"
+};
+var MAX_SNIPPET2 = 200;
+function findings(view, side, reg) {
+  const ordinals = new Ordinals();
+  return taintPaths(view, reg).map((p) => {
+    const callee = redact(p.sinkEntry);
+    const primary = `${view.path}#${p.sink}#${p.source}`;
+    const evidence = p.hops.map((h, i) => ({
+      side,
+      path: view.sidePath,
+      line: view.lineAt(h.offset),
+      snippet: squash(redact(view.lineText(h.offset))).slice(0, MAX_SNIPPET2),
+      note: `${i + 1}. ${redact(h.note)}`
+    }));
+    return heuristicFinding(
+      ruleIdentity(taintPath, "file", primary, { members: [view.path], snippet: callee, ordinal: ordinals.next(`${primary}\0${callee}`) }),
+      SINK_SEVERITY[p.sink] ?? "warn",
+      { file: view.path, sink: p.sink, source: p.source, call: callee, hops: p.hops.length, chain: p.hops.map((h) => redact(h.note)).join(" \u2192 ") },
+      evidence
+    );
+  });
+}
+var taintPath = {
+  id: "taint-path",
+  version: 2,
+  dimension: "security",
+  reads: ["content"],
+  derive(input) {
+    const reg = taintRegistryOf(input);
+    const out = { before: [], after: [] };
+    for (const pair of filePairs(input)) {
+      if (!isCodePath2(pair.path) || isTestPath(pair.path)) continue;
+      if (pair.before) out.before.push(...findings(pair.before, "before", reg));
+      if (pair.after) out.after.push(...findings(pair.after, "after", reg));
+    }
+    return out;
+  }
+};
+
+// ../packages/run-delta/src/rules/tlsVerifyDisabled.ts
+var tlsVerifyDisabled = configPatternRule({ id: "tls-verify-disabled", severity: "error", files: isSurfacePath });
+
+// ../packages/run-delta/src/rules/workflowPermissive.ts
+var workflowPermissive = configPatternRule({ id: "workflow-permissive", severity: "warn", files: isWorkflowPath });
+
+// ../packages/run-delta/src/rules/index.ts
+var BUILT_IN_RULES = [
+  // security (C5), each finding tagged with its C5.7 STRIDE category (`registry/stride.ts`)
+  ...[
+    guardRemoved,
+    guardWeakened,
+    entryAdded,
+    entryRemoved,
+    capabilityAdded,
+    weakCrypto,
+    secretAdded,
+    deltaConfigChanged,
+    methodWidened,
+    newUntrustedInput,
+    taintPath,
+    tlsVerifyDisabled,
+    corsPermissive,
+    cookieInsecure,
+    cspPermissive,
+    debugEnabled,
+    workflowPermissive,
+    containerRoot,
+    infraSurfaceAdded,
+    installScriptAdded
+  ].map(withStride),
+  // performance (C6.1)
+  ioInLoop,
+  syncIo,
+  unboundedQuery,
+  cacheBypass,
+  nestedIteration,
+  regexRedos,
+  bundleWeight,
+  renderHot,
+  // quality: test integrity (C8.2)
+  testDeleted,
+  testSkipped,
+  onlyAdded,
+  assertionsReduced,
+  matcherWeakened,
+  suppressionAdded,
+  timeoutRaised,
+  snapshotUpdatedWithImpl,
+  assertionEditedWithImpl,
+  catchAllAdded,
+  // quality: scope drift (C8.3)
+  outOfScopeChange,
+  commentedOutCode,
+  longParameterList,
+  // ilities (C7)
+  apiBreaking,
+  apiAdded,
+  ...factFindingRules,
+  godFileGrowth,
+  destructiveDdl,
+  forcePush,
+  rmRf,
+  untestedChange,
+  envVarAdded,
+  envVarRemoved,
+  enginesChanged,
+  routeSchemaChanged,
+  a11yViolation,
+  catchSwallowed,
+  floatingPromise,
+  errorHandlingRemoved,
+  timeoutRetryChanged,
+  processExit,
+  platformSpecificApi,
+  nodeOnlyImport
+];
+var BUILT_IN_METRICS = [complexityMetric, todoMetric, anyCastMetric, couplingMetric, hotspotMetric, codeLinesMetric];
+
+// ../packages/run-delta/src/registry/analyzers.ts
+var ANALYZER_TOOLS = {
+  osv: "osv-scanner",
+  gitleaks: "gitleaks",
+  jscpd: "jscpd",
+  knip: "knip",
+  importGraph: "import-graph",
+  typescript: "typescript",
+  coverage: "coverage",
+  semgrep: "semgrep",
+  codeql: "codeql"
+};
+var OSV_MAX_DATA_AGE_DAYS = 14;
+var ANALYZER_RULES = [
+  // C5.4: known vulnerabilities of the lockfiles' packages, from the offline database (stale after 14 days).
+  { tool: ANALYZER_TOOLS.osv, kinds: { "vulnerable-dependency": { dimension: "security", version: 1 } }, maxDataAgeDays: OSV_MAX_DATA_AGE_DAYS },
+  // C5.5: secrets in the run's changed files (both sides, so a removed secret reads as resolved).
+  { tool: ANALYZER_TOOLS.gitleaks, kinds: { "secret-leak": { dimension: "security", version: 1 } }, scope: "impact" },
+  // C7 reusability: clone groups (a group gaining a member is `changed (grew)`).
+  { tool: ANALYZER_TOOLS.jscpd, kinds: { "clone-group": { dimension: "ilities.maintainability", version: 1 } } },
+  // C8.1 unused exports, files and dependencies (kept in maintainability, where the static-tier kinds sit).
+  {
+    tool: ANALYZER_TOOLS.knip,
+    kinds: {
+      "unused-dependency": { dimension: "ilities.maintainability", version: 1 },
+      "unused-export": { dimension: "ilities.maintainability", version: 1 },
+      "unused-file": { dimension: "ilities.maintainability", version: 1 }
+    }
+  },
+  // C7 modularity: the L3 cross-check of the B5 graph rules.
+  {
+    tool: ANALYZER_TOOLS.importGraph,
+    kinds: {
+      "dependency-cycle": { dimension: "ilities.maintainability", version: 1 },
+      "forbidden-dependency": { dimension: "ilities.maintainability", version: 1 }
+    }
+  },
+  // C5.2 / C12 deep analysis through SARIF, when the tool is installed (Semgrep on the repo's own rules; CodeQL on a database).
+  { tool: ANALYZER_TOOLS.semgrep, kinds: { "semgrep-finding": { dimension: "security", version: 1 } }, scope: "impact" },
+  { tool: ANALYZER_TOOLS.codeql, kinds: { "codeql-finding": { dimension: "security", version: 1 } } },
+  // C8.1 type errors in the changed files.
+  { tool: ANALYZER_TOOLS.typescript, kinds: { "type-error": { dimension: "quality", version: 1 } }, scope: "impact" },
+  // C8.4 diff coverage: the share of the run's changed lines a test executed (after side only).
+  { tool: ANALYZER_TOOLS.coverage, kinds: {}, metrics: { "coverage.diff": "quality" }, scope: "impact", sides: "after" }
+];
+
+// ../packages/run-delta/src/registry/dimensions.ts
+var ALL_DIMENSIONS = [
+  "ilities.compatibility",
+  "ilities.flexibility",
+  "ilities.functional-suitability",
+  "ilities.interaction-capability",
+  "ilities.maintainability",
+  "ilities.reliability",
+  "ilities.safety",
+  "performance",
+  "quality",
+  "security"
+];
+function defaultDimensionRegistry(registries = DEFAULT_REGISTRIES) {
+  return { dimensions: ALL_DIMENSIONS, rules: BUILT_IN_RULES, metrics: BUILT_IN_METRICS, analyzers: ANALYZER_RULES, registries };
+}
+
+// ../packages/run-delta/src/dynamic/contract.ts
+var DEFAULT_DYNAMIC_BUDGET_MS = 15 * 6e4;
+
+// ../packages/run-delta/src/dynamic/significance.ts
+var import_stats2 = require("@seanhogg/builderforce-memory/stats");
+var import_retrieval5 = require("@seanhogg/builderforce-memory/retrieval");
+
+// ../packages/run-delta/src/dynamic/sprt.ts
+var import_stats3 = require("@seanhogg/builderforce-memory/stats");
+var SPRT_P0 = 0.5;
+var SPRT_P1 = 0.85;
+var SPRT_ALPHA = 0.01;
+var SPRT_BETA = 0.05;
+var LOG_A = Math.log((1 - SPRT_BETA) / SPRT_ALPHA);
+var LOG_B = Math.log(SPRT_BETA / (1 - SPRT_ALPHA));
+var STEP_UP = Math.log(SPRT_P1 / SPRT_P0);
+var STEP_DOWN = Math.log((1 - SPRT_P1) / (1 - SPRT_P0));
+var SPRT_MIN_REJECT_PAIRS = Math.ceil(LOG_A / STEP_UP);
+
+// ../packages/run-delta/src/session.ts
+var SESSION_FINDINGS_LIMIT = 50;
+var PENDING_PREFIX = "analyzer-pending:";
+var SEVERITY_RANK2 = { error: 0, warn: 1, info: 2 };
+var STATUS_RANK = { failed: 0, skipped: 1, pending: 2, ok: 3 };
+var sessionPath = (path) => path.replace(/\\/g, "/").replace(/^(\.\/)+/, "");
+function filesOf(f) {
+  const paths2 = /* @__PURE__ */ new Set();
+  for (const e of f.evidence) paths2.add(e.path);
+  for (const m of f.identity.members) paths2.add(memberPath(m));
+  return [...paths2].sort(import_knowledge62.compareStr);
+}
+var makesRuleBlock = (f, blocking) => isFresh(f) && f.severity === "error" && blocking.has(f.ruleId);
+function toSessionFinding(f, blocking) {
+  const at = f.evidence.find((e) => e.side === "after") ?? f.evidence[0];
+  return {
+    ruleId: f.ruleId,
+    dimension: f.dimension,
+    severity: f.severity,
+    lineage: f.lineage,
+    files: filesOf(f),
+    ...at?.line !== void 0 ? { line: at.line } : {},
+    ...at?.snippet !== void 0 ? { snippet: at.snippet } : {},
+    params: f.params,
+    blocking: makesRuleBlock(f, blocking),
+    confidence: f.confidence
+  };
+}
+function compareFindings(a, b) {
+  return Number(b.blocking) - Number(a.blocking) || SEVERITY_RANK2[a.severity] - SEVERITY_RANK2[b.severity] || (0, import_knowledge62.compareStr)(a.files[0] ?? "", b.files[0] ?? "") || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge62.compareStr)(a.ruleId, b.ruleId);
+}
+function analyzersOf(delta) {
+  const byTool = /* @__PURE__ */ new Map();
+  for (const row2 of delta.dimensions.flatMap((d) => d.measuredBy)) {
+    const held = byTool.get(row2.tool);
+    if (!held || (STATUS_RANK[row2.status] ?? 3) < (STATUS_RANK[held.status] ?? 3)) byTool.set(row2.tool, row2);
+  }
+  return [...byTool.values()].sort((a, b) => (0, import_knowledge62.compareStr)(a.tool, b.tool)).map((r) => ({ tool: r.tool, status: r.status, ...r.reason ? { reason: r.reason } : {} }));
+}
+function sessionReport(delta, opts = {}) {
+  const limit = opts.limit ?? SESSION_FINDINGS_LIMIT;
+  const wanted = opts.paths ? new Set(opts.paths.map(sessionPath)) : void 0;
+  const blockingCodes2 = delta.blocking.filter((c) => !c.startsWith(PENDING_PREFIX));
+  const blocking = new Set(blockingCodes2);
+  const all = delta.dimensions.flatMap((d) => d.findings);
+  const touching2 = (f) => !wanted || filesOf(f).some((p) => wanted.has(p));
+  const counts = { introduced: 0, changed: 0, resolved: 0, persisting: 0 };
+  for (const f of all) if (f.lineage !== "present" && touching2(f)) counts[f.lineage]++;
+  const fresh = all.filter((f) => isFresh(f) && touching2(f)).map((f) => toSessionFinding(f, blocking)).sort(compareFindings);
+  const changedFiles = delta.impact.changedFiles.filter((p) => !wanted || wanted.has(p));
+  return {
+    runId: delta.runId,
+    ...opts.repoRoot ? { repoRoot: opts.repoRoot } : {},
+    ...opts.baseCommit ? { baseCommit: opts.baseCommit } : {},
+    headline: delta.headline,
+    blocking: blockingCodes2,
+    changedFiles,
+    findings: fresh.slice(0, limit),
+    truncated: fresh.length > limit,
+    counts,
+    analyzers: analyzersOf(delta)
+  };
+}
+
+// ../packages/run-delta/src/staticSession.ts
+var import_knowledge70 = require("@seanhogg/builderforce-memory/knowledge");
+var EMPTY_FACTS = {
+  manifestGeneration: "",
+  merkleRoot: "",
+  findings: [],
+  imports: /* @__PURE__ */ new Map(),
+  badges: /* @__PURE__ */ new Map(),
+  meta: {}
+};
+var encoder3 = new TextEncoder();
+function sideText(path, value) {
+  if (value === null) return void 0;
+  const text = normalizeEol(value);
+  return { path, text, hash: (0, import_knowledge70.contentHash)(encoder3.encode(text)) };
+}
+async function report(files2, options) {
+  options.signal?.throwIfAborted();
+  const texts = { before: /* @__PURE__ */ new Map(), after: /* @__PURE__ */ new Map() };
+  const changed = [];
+  for (const file of files2) {
+    if (file.before === file.after) continue;
+    const before = sideText(file.path, file.before);
+    const after = sideText(file.path, file.after);
+    if (before?.hash === after?.hash) continue;
+    if (before) texts.before.set(file.path, before);
+    if (after) texts.after.set(file.path, after);
+    changed.push({
+      path: file.path,
+      beforeHash: before?.hash,
+      afterHash: after?.hash,
+      attribution: before ? "run-modified-existing" : "run-authored",
+      status: before ? after ? "modified" : "deleted" : "added"
+    });
+  }
+  const { analyzers: _analyzers, ...registry } = defaultDimensionRegistry(options.registries);
+  const selected = options.ruleIds && new Set(options.ruleIds);
+  const delta = await computeRunDelta(
+    { runId: options.runId ?? "static-session", mode: "interactive", files: changed },
+    selected ? { ...registry, rules: registry.rules.filter((rule) => selected.has(rule.id)), metrics: [] } : registry,
+    {
+      texts: async (side) => texts[side],
+      facts: async () => EMPTY_FACTS,
+      churn: async () => /* @__PURE__ */ new Map(),
+      pastScores: async () => []
+    }
+  );
+  options.signal?.throwIfAborted();
+  return sessionReport(delta);
+}
+async function fileFindings(file, ruleIds) {
+  if (!isJsPath(file.path) || isTestPath(file.path) || file.before === file.after) return [];
+  return (await report([file], { ruleIds })).findings;
+}
+
 // ../packages/agent-run/src/policy/guards/postEdit.ts
 var EDIT_TOOLS = /* @__PURE__ */ new Set(["write_file", "edit_file"]);
 var NOTE_ERRORS = 5;
 function succeeded5(data) {
   return !(data && typeof data === "object" && data.ok === false);
 }
-function verifyAfterEdit(call, data, opts = {}) {
+var ANTI_PATTERN_MESSAGES = {
+  "catch-swallowed": "Handle or propagate the error. Give a reason with // error-logging: for deliberate silence.",
+  "commented-out-code": "Remove the commented-out code.",
+  "long-parameter-list": "Group related parameters into a value object."
+};
+async function antiPatternOutcome(file) {
+  const findings2 = await fileFindings(file, Object.keys(ANTI_PATTERN_MESSAGES));
+  const errors = findings2.map((finding5) => ({
+    line: finding5.line,
+    ruleId: finding5.ruleId,
+    message: ANTI_PATTERN_MESSAGES[finding5.ruleId]
+  }));
+  return errors.length ? { path: file.path, kind: "errors", errors } : null;
+}
+async function replacementOutcomes(call) {
+  const outcomes = await Promise.all(editedFilesOf(call.name, call.args).map(async (file) => {
+    if (file.after === void 0 || call.name === "edit_file" && file.before === void 0) return null;
+    const outcome = await antiPatternOutcome({ path: file.path, before: file.before ?? null, after: file.after });
+    if (call.name === "write_file" || !outcome) return outcome;
+    return { ...outcome, errors: outcome.errors.map((error) => ({ ...error, line: void 0 })) };
+  }));
+  return outcomes.filter((outcome) => outcome !== null);
+}
+async function replacementVerdict(call) {
+  const verdict = foldVerifyOutcomes(await replacementOutcomes(call));
+  return verdict.ok ? null : verdict;
+}
+function isAntiPatternRule(ruleId) {
+  return ruleId !== void 0 && Object.hasOwn(ANTI_PATTERN_MESSAGES, ruleId);
+}
+async function verifyContent(file, opts, call) {
+  const { path, content, before } = file;
+  const outcomes = opts.antiPatternsOnly ? [] : [{ path, ...checkFileContent(path, content) }];
+  if (before === void 0) outcomes.push(...await replacementOutcomes(call));
+  else {
+    const antiPatterns = await antiPatternOutcome({ path, before, after: content });
+    if (antiPatterns) outcomes.push(antiPatterns);
+  }
+  const result = foldVerifyOutcomes(outcomes);
+  return result.checked.length || result.errors.length ? result : null;
+}
+function beforeEdit(committed, args) {
+  const { old_string: old, new_string: replacement } = args;
+  if (typeof old !== "string" || typeof replacement !== "string" || !replacement) return void 0;
+  const offset = committed.indexOf(replacement);
+  if (offset < 0 || offset !== committed.lastIndexOf(replacement)) return void 0;
+  return committed.slice(0, offset) + old + committed.slice(offset + replacement.length);
+}
+async function verifyAfterEdit(call, data, opts = {}) {
   if (opts.bound === false || !EDIT_TOOLS.has(call.name) || !succeeded5(data)) return null;
   const path = typeof call.args.path === "string" ? call.args.path.trim() : "";
-  if (!path || !isVerifiablePath(path)) return null;
-  const content = call.name === "write_file" && typeof call.args.content === "string" ? call.args.content : null;
+  if (!path || !isVerifiablePath(path)) return replacementVerdict(call);
+  const content = call.name === "write_file" && typeof call.args.content === "string" ? call.args.content : opts.content ?? null;
   if (content !== null) {
-    const result = foldVerifyOutcomes([{ path, ...checkFileContent(path, content) }]);
-    return result.checked.length || result.errors.length ? result : null;
+    return verifyContent({ path, content, before: call.name === "write_file" ? null : beforeEdit(content, call.args) }, opts, call);
   }
-  const read = opts.read;
-  if (!read) return null;
-  return (async () => {
-    const committed = await read(path).catch(() => null);
-    if (committed === null) return null;
-    const result = foldVerifyOutcomes([{ path, ...checkFileContent(path, committed) }]);
-    return result.checked.length || result.errors.length ? result : null;
-  })();
+  const committed = await opts.read?.(path).catch(() => null);
+  if (committed == null) return replacementVerdict(call);
+  const before = call.name === "write_file" ? null : beforeEdit(committed, call.args);
+  return verifyContent({ path, content: committed, before }, opts, call);
 }
 function postEditNote(v) {
   const lines = v.errors.slice(0, NOTE_ERRORS).map((e) => `- ${e.path}${e.line ? `:${e.line}` : ""}${e.ruleId ? ` [${e.ruleId}]` : ""}: ${e.message}`);
@@ -10871,7 +16709,7 @@ var DEFERRED_ENDS_PLANNING = "The run kept reading through its progress checks w
 var DEFERRED_ENDS_PLANNING_STEERED = "The run kept reading through its progress checks without handing off \u2014 analysis ends here and the coding role takes the next turn.";
 
 // ../packages/agent-run/src/policy/guards/forced/turns.ts
-function report(env, event) {
+function report2(env, event) {
   env.ctx.state.model = reduceRunPolicy(env.ctx.state.model, event);
 }
 function specOf(env, name) {
@@ -10880,7 +16718,7 @@ function specOf(env, name) {
 var budgeted = (env) => env.bind.facts.budgeted();
 var askToolIf = (env, allowed) => allowed ? env.opts.askTool : null;
 function endPlanning(env, step, why) {
-  report(env, { type: "plan_budget_spent" });
+  report2(env, { type: "plan_budget_spent" });
   env.note("loop.plan_budget_spent", { step, planTurns: env.ctx.state.model.planTurns }, why);
 }
 function changeToolsOf(env, selected, canAsk) {
@@ -10897,7 +16735,7 @@ function planBudgetTurn(env, step) {
     endPlanning(env, step, canAsk ? "The forced hand-off turn did not hand off \u2014 analysis ends here and the coding role takes the next turn." : "Analysis budget spent where hand_off cannot be offered \u2014 analysis ends here and the coding role takes the next turn.");
     return null;
   }
-  report(env, { type: "hand_off_forced" });
+  report2(env, { type: "hand_off_forced" });
   env.note("loop.hand_off_due", { step, planTurns: model.planTurns }, `${model.planTurns} analysis turn(s) with no change and no hand-off \u2014 this turn offers hand_off alone and requires the call.`);
   return { tools: [handOff2], toolChoice: "required", brief: handOffDueBrief(env.opts.handOffTool) };
 }
@@ -10905,7 +16743,7 @@ function forcedProgressTurn(env, selected, reason, opts = {}) {
   const model = env.ctx.state.model;
   const handOff2 = specOf(env, env.opts.handOffTool);
   if (!opts.changeOnly && handOff2 && offersHandOff(model) && env.bind.facts.canAskUser() && !model.handOffForced) {
-    report(env, { type: "hand_off_forced" });
+    report2(env, { type: "hand_off_forced" });
     return { forced: "hand_off", turn: { tools: [handOff2], toolChoice: "required", brief: handOffBrief(reason, env.opts.handOffTool) } };
   }
   if (env.bind.facts.codeChanged()) return null;
@@ -10914,9 +16752,9 @@ function forcedProgressTurn(env, selected, reason, opts = {}) {
   if (!tools) return null;
   if (offersHandOff(model)) {
     if (opts.endsPlanning) endPlanning(env, opts.endsPlanning.step, opts.endsPlanning.why);
-    else report(env, { type: "plan_budget_spent" });
+    else report2(env, { type: "plan_budget_spent" });
   }
-  report(env, { type: "change_forced" });
+  report2(env, { type: "change_forced" });
   return { forced: "change", turn: { tools, toolChoice: "required", brief: changeBrief(reason, askToolIf(env, canAsk)) } };
 }
 function changeBudgetTurn(env, step, selected) {
@@ -10926,16 +16764,16 @@ function changeBudgetTurn(env, step, selected) {
   const canAsk = env.bind.facts.canAskUser();
   const tools = changeToolsOf(env, selected, canAsk);
   if (!tools) return null;
-  report(env, { type: "change_forced" });
+  report2(env, { type: "change_forced" });
   env.note("loop.change_due", { step, codeTurns: model.codeTurns }, `${model.codeTurns} coding turn(s) with no change and no hand-off \u2014 this turn offers the change tools alone and requires a call.`);
   return { tools, toolChoice: "required", brief: changeDueBrief(model.codeTurns, askToolIf(env, canAsk)) };
 }
-function noProgressTurn(env, step, selected, cache2) {
-  if (!budgeted(env) || env.bind.facts.progressed() || env.ctx.state.model.phase === "verify" || !cache2.due()) return null;
-  const n = cache2.count;
+function noProgressTurn(env, step, selected, cache3) {
+  if (!budgeted(env) || env.bind.facts.progressed() || env.ctx.state.model.phase === "verify" || !cache3.due()) return null;
+  const n = cache3.count;
   const out = forcedProgressTurn(env, selected, circlingReason(n));
   if (!out) return null;
-  cache2.consume();
+  cache3.consume();
   env.note("loop.no_progress", { step, streak: n, forced: out.forced }, `${n} consecutive call(s) answered from the read cache \u2014 this turn offers ${out.forced === "hand_off" ? "hand_off alone" : "the change tools alone"} and requires a call.`);
   return out.turn;
 }
@@ -11084,12 +16922,12 @@ ${FINISH_RECORD_BRIEF}`);
     );
   }
   /** Decide one turn: the policy's selection (the hand-off tool leaves it once planning closes) and the forced turn, when a rule forced one. */
-  async decide(env, step, select, cache2) {
+  async decide(env, step, select, cache3) {
     const finishing = this.finishingTurn(env.ctx);
     const handOffTurn = finishing ? null : planBudgetTurn(env, step);
     const ranked2 = await select();
     const selected = offersHandOff(env.ctx.state.model) ? ranked2 : ranked2.filter((t) => t.function.name !== this.opts.handOffTool);
-    const turn = finishing ?? handOffTurn ?? changeBudgetTurn(env, step, selected) ?? noProgressTurn(env, step, selected, cache2) ?? this.guardTurn(env, step, selected);
+    const turn = finishing ?? handOffTurn ?? changeBudgetTurn(env, step, selected) ?? noProgressTurn(env, step, selected, cache3) ?? this.guardTurn(env, step, selected);
     return { selected, turn };
   }
 };
@@ -11099,7 +16937,7 @@ async function ladderTurn(ladder, ctx, env, onEvent) {
     rows.push({ tool, detail, result });
   };
   const { selected, turn } = await ladder.decide({ ctx, bind: ladder.bind, opts: ladder.opts, note }, ctx.step, env.select, env.cache);
-  for (const row of rows) await onEvent?.(row, { step: ctx.step });
+  for (const row2 of rows) await onEvent?.(row2, { step: ctx.step });
   return { selected, ...turn ? { menu: menuOf(turn) } : {} };
 }
 function menuOf(turn) {
@@ -11119,7 +16957,7 @@ var RunGuards = class {
       weakPassRate: ports.cascade?.weakPassRate,
       escalateThinkLevel: ports.cascade?.escalateThinkLevel,
       defaultThinkLevel: ports.cascade?.defaultThinkLevel,
-      recordOutcome: ports.cascade?.recordOutcome ? (row) => ports.cascade.recordOutcome({ ...row, features: row.features }) : void 0
+      recordOutcome: ports.cascade?.recordOutcome ? (row2) => ports.cascade.recordOutcome({ ...row2, features: row2.features }) : void 0
     });
     const bind = ports.progress;
     this.bind = bind;
@@ -11217,11 +17055,19 @@ var RunGuards = class {
    * note on that tool result. The verdict also feeds the D1 code unit's verifier.
    */
   async checkEdit(call, data, ports) {
-    if (!this.postEdit && !this.cascade.on) return data;
-    const verdict = await verifyAfterEdit(call, data, { read: ports.read, bound: ports.bound });
+    if (!this.postEdit && !this.cascade.on && !ports.antiPatternAdvisories) return data;
+    const verdict = await verifyAfterEdit(call, data, {
+      read: ports.read,
+      bound: ports.bound,
+      antiPatternsOnly: !this.postEdit && !this.cascade.on
+    });
     if (!verdict) return data;
-    this.turnEdits.push(verdict);
-    return this.postEdit ? withPostEditNote(data, verdict) : data;
+    const advisories = verdict.errors.filter((error) => isAntiPatternRule(error.ruleId));
+    const verifierErrors = verdict.errors.filter((error) => !isAntiPatternRule(error.ruleId));
+    if (this.postEdit || this.cascade.on) this.turnEdits.push({ ...verdict, errors: verifierErrors, ok: verifierErrors.length === 0 });
+    if (this.postEdit) return withPostEditNote(data, verdict);
+    if (!ports.antiPatternAdvisories) return data;
+    return withPostEditNote(data, { ...verdict, errors: advisories, ok: advisories.length === 0 });
   }
   /**
    * D1: fold a finish attempt's gate verdict into the cascade; returns the block the
@@ -11251,14 +17097,14 @@ var RunGuards = class {
       await this.judge("code_edit", verdict, step, ports);
     }
     this.cascade.endTurn();
-    for (const report2 of this.bind?.childReports?.() ?? []) this.progress?.observeChildReport(report2);
+    for (const report3 of this.bind?.childReports?.() ?? []) this.progress?.observeChildReport(report3);
     const action = this.progress?.endTurn();
     if (action) await this.onTrip(action, ports, step);
   }
   /** Leave a row on the run's timeline. A surface that binds the forced-turn ladder is told the step as well. */
-  async record(ports, row, step) {
-    if (this.forced) await ports.onEvent?.(row, { step });
-    else await ports.onEvent?.(row);
+  async record(ports, row2, step) {
+    if (this.forced) await ports.onEvent?.(row2, { step });
+    else await ports.onEvent?.(row2);
   }
   async judge(kind, verdict, step, ports) {
     const model = ports.model;
@@ -11565,11 +17411,11 @@ var nativeChecks = {
       if (succeeded6 && family.some((name) => name === "write_file" || name === "spawn_agent")) delete state.nativeChecks;
       return;
     }
-    const check = scriptOf(call.args.command);
+    const check2 = scriptOf(call.args.command);
     const directory = call.args.cwd ?? call.args.workdir;
     const code = exitCodeOf(meta?.details) ?? exitCodeOf(result);
-    if (check && code !== void 0 && (succeeded6 || code !== 0) && directory === void 0 && call.args.background !== true) {
-      (state.nativeChecks ??= {})[check] = code;
+    if (check2 && code !== void 0 && (succeeded6 || code !== 0) && directory === void 0 && call.args.background !== true) {
+      (state.nativeChecks ??= {})[check2] = code;
     } else if ((succeeded6 || code !== void 0) && !isReadOnlyShellCall("run_command", call.args)) {
       delete state.nativeChecks;
     }
@@ -11703,15 +17549,15 @@ for (const tool of [...SKILL_TOOLS, ...SUBAGENT_TOOLS]) CORE_REGISTRY.register(t
 var import_handoff6 = require("@seanhogg/builderforce-memory/handoff");
 
 // ../packages/pipeline-route/src/score.ts
-var import_stats2 = require("@seanhogg/builderforce-memory/stats");
+var import_stats4 = require("@seanhogg/builderforce-memory/stats");
 
 // ../packages/pipeline-route/src/report.ts
 var RERUN_WINDOW_MS = 30 * 6e4;
 
 // ../packages/workload/src/actionClassifier.ts
-var sig = (source, weight = 1) => ({
+var sig = (source, weight2 = 1) => ({
   re: new RegExp(source, "i"),
-  weight
+  weight: weight2
 });
 var SIGNALS = [
   [
@@ -12199,17 +18045,17 @@ function buildRunView(events, messages = []) {
 // src/runFindings/detectRunFindings.ts
 var SEVERITY_ORDER = { error: 0, warn: 1, info: 2 };
 var firstStep = (f) => f.evidence.reduce((min, e) => Math.min(min, e.step), Number.POSITIVE_INFINITY);
-function compareFindings(a, b) {
+function compareFindings2(a, b) {
   return SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || firstStep(a) - firstStep(b) || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
-function summaryOf(view, findings, identity) {
-  const ask = view.messages.find((m) => m.role === "user")?.content.replace(/\s+/g, " ").trim() ?? "";
+function summaryOf(view, findings2, identity) {
+  const ask2 = view.messages.find((m) => m.role === "user")?.content.replace(/\s+/g, " ").trim() ?? "";
   const max = RUN_FINDING_POLICY.excerptChars;
   const counts = { info: 0, warn: 0, error: 0 };
-  for (const f of findings) counts[f.severity] += 1;
+  for (const f of findings2) counts[f.severity] += 1;
   return {
     id: identity.id ?? "",
-    title: identity.title ?? (ask.length > max ? `${ask.slice(0, max - 1).trimEnd()}\u2026` : ask),
+    title: identity.title ?? (ask2.length > max ? `${ask2.slice(0, max - 1).trimEnd()}\u2026` : ask2),
     startedAt: view.events[0]?.ts ?? "",
     endedAt: view.events[view.events.length - 1]?.ts ?? "",
     models: [...new Set(view.turns.map((t) => t.model))],
@@ -12219,9 +18065,9 @@ function summaryOf(view, findings, identity) {
 }
 function detectRunFindings(events, messages = [], identity = {}) {
   const view = buildRunView(events, messages);
-  const findings = withUniqueIds(RUN_FINDING_REGISTRY.flatMap((d) => d.detect(view)).sort(compareFindings));
+  const findings2 = withUniqueIds(RUN_FINDING_REGISTRY.flatMap((d) => d.detect(view)).sort(compareFindings2));
   return {
-    summary: summaryOf(view, findings, identity),
+    summary: summaryOf(view, findings2, identity),
     turns: view.turns.map((t) => ({
       index: t.index,
       role: t.role,
@@ -12232,7 +18078,7 @@ function detectRunFindings(events, messages = [], identity = {}) {
       completionTokens: t.completionTokens,
       durationMs: t.durationMs
     })),
-    findings,
+    findings: findings2,
     files: fileLedger(view).map((f) => ({ path: f.path, writes: f.writes, checked: f.checked }))
   };
 }

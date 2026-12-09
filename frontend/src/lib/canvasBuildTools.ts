@@ -42,15 +42,13 @@
  */
 
 import { MODALITIES } from '@/lib/modality';
-import { listAgentTeamParts, listKitOptions, listStarterKits } from '@builderforce/ide-templates/kits';
-import { LAUNCH_TEAM_NEXT } from '@/lib/workforce/workforceFlow';
+import { createBuildFromArgs, starterKitIds, extraIds } from '@/lib/canvasCreateBuild';
 import { canvasAgentTeamAction } from '@/lib/canvasAgentTeamTool';
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { canvasBuildCommandActions } from '@/lib/canvasBuildCommandAction';
 import { canvasReadBuildFileAction } from '@/lib/canvasBuildReads';
 import { canvasReadPreviewConsoleAction } from '@/lib/canvasPreviewConsoleAction';
-import { toolErrorMessage } from '@/lib/toolErrorMessage';
-import { BUILDABLE_MODALITIES, appModalityFor, hasCodeWorkspace, workspacePathArg, resolveCanvasBuild, buildWorkspaceHelpers } from '@/lib/canvasBuildContext';
+import { BUILDABLE_MODALITIES, workspacePathArg, resolveCanvasBuild, buildWorkspaceHelpers } from '@/lib/canvasBuildContext';
 import type { CanvasBuildToolsContext } from '@/lib/canvasBuildContext';
 import { canvasBuildFileActions } from '@/lib/canvasBuildFileActions';
 import { canvasBuildHistoryActions } from '@/lib/canvasBuildHistoryActions';
@@ -66,13 +64,6 @@ export {
   CANVAS_BUILD_FILE_WRITE_TOOLS, CANVAS_BUILD_TOOLS, CANVAS_BUILD_TOOL_NAMES, CANVAS_BUILD_WORKSPACE_WRITE_TOOLS,
 } from '@/lib/canvasBuildToolNames';
 
-const starterKitIds = listStarterKits().map(kit => kit.value);
-const extraIds = listKitOptions().extras.map(extra => extra.id);
-const agentTeamIds = new Set(listAgentTeamParts().map(part => part.id));
-
-/** A build with an agent team: once its run is up, the model launches the team. */
-const AGENT_BUILD_NEXT = `The app declares an agent team. Its run starts when the App surface is open and the preview runs; then: ${LAUNCH_TEAM_NEXT}`;
-
 /**
  * The canvas's build actions.
  *
@@ -82,12 +73,11 @@ const AGENT_BUILD_NEXT = `The app declares an agent team. Its run starts when th
  */
 export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] {
   const helpers = buildWorkspaceHelpers(ctx);
-  const { workspacePaths } = helpers;
   const files = canvasBuildFileActions(ctx, helpers);
 
   const create: BrainAction = {
     name: 'canvas_create_build',
-    description: 'Create a Builder object and its project on this board. Account boards also support Evermind, fine-tuning and voice studios. Use this the moment the user asks for a website, a web app, or a mobile app — it provisions a seeded starter project (Vite + React for a website, React Native for mobile) that runs in the browser preview and can be published to a real URL. For an AI agent team / workforce app use kitId "growth-workforce" (or add a team to an existing build with canvas_add_agent_team). After it returns, author the app with canvas_write_build_file / canvas_edit_build_file. Do NOT describe an app in a document object when the user asked for a working one.',
+    description: 'Create a Builder object and its project on this board. Account boards also support Evermind, fine-tuning and voice studios. Use this the moment the user asks for a website, a web app, or a mobile app — it provisions a seeded starter project (Vite + React for a website, React Native for mobile) that runs in the browser preview and can be published to a real URL. For an agent team or the growth-workforce kit, use canvas_add_agent_team instead (one call, no build needed). After it returns, author the app with canvas_write_build_file / canvas_edit_build_file. Do NOT describe an app in a document object when the user asked for a working one.',
     mutates: true,
     parameters: {
       type: 'object', required: ['title', 'modality'], additionalProperties: false,
@@ -109,38 +99,8 @@ export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] 
       },
     },
     run: async (raw: unknown) => {
-      const args = raw as { title?: unknown; modality?: unknown; kitId?: unknown; extras?: unknown };
-      const title = typeof args.title === 'string' ? args.title.trim() : '';
-      if (!title) return { error: 'A title is required.' };
-      const modality = appModalityFor(args.modality, true);
-      const code = hasCodeWorkspace(modality);
-      if (!code && !ctx.durableProjects) return { requiresAccount: true, error: 'Save this board to an account to create a studio project.' };
-      const { kitId, extras } = args;
-      if (kitId !== undefined && (typeof kitId !== 'string' || !starterKitIds.includes(kitId))) {
-        return { error: 'Choose a starter kit from the kitId options.' };
-      }
-      if (extras !== undefined && (!Array.isArray(extras) || extras.some(extra => typeof extra !== 'string' || !extraIds.includes(extra)))) {
-        return { error: 'Choose extras from the extras options.' };
-      }
-      const extraList = (extras as string[] | undefined) ?? [];
-      if (extraList.length && !kitId) return { error: 'extras are added to a starter kit: pass kitId too (kitId "growth-workforce" alone creates an AI agent team).' };
-      if ((kitId || extraList.length) && args.modality !== 'designer') return { error: 'Starter kits require the designer modality.' };
-      try {
-        const build = await ctx.createBuild({ title, modality, ...(kitId ? { kitId } : {}), ...(extraList.length ? { extras: extraList } : {}) });
-        const paths = code ? await workspacePaths(build.store).catch((): string[] => []) : [];
-        return {
-          ok: true,
-          applied: true,
-          object: { id: build.objectId, kind: 'build', title: build.title },
-          modality,
-          files: paths,
-          next: !code ? 'Open the Builder object to use its studio.'
-            : [kitId as string | undefined, ...extraList].some(id => id !== undefined && agentTeamIds.has(id)) ? AGENT_BUILD_NEXT
-              : 'The workspace is seeded and runnable. Edit the starter files with canvas_edit_build_file (or canvas_write_build_file for a new file) to build what the user asked for.',
-        };
-      } catch (error) {
-        return { error: toolErrorMessage(error, 'The workspace could not be created.') };
-      }
+      const outcome = await createBuildFromArgs(ctx, helpers, raw);
+      return 'build' in outcome ? outcome.result : outcome;
     },
   };
 

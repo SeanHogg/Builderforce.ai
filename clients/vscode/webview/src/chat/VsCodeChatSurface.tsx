@@ -60,7 +60,7 @@ import {
   type BrainMessage,
   type ChatRosterAgent,
 } from '@seanhogg/builderforce-brain-embedded';
-import { AiSurface, PendingQuestionBanner, SurfaceFooter, ToolConfirmBar } from '@seanhogg/builderforce-brain-ui';
+import { AiSurface, ComposerCommandReply, PendingQuestionBanner, SurfaceFooter, ToolConfirmBar } from '@seanhogg/builderforce-brain-ui';
 import { usePendingQuestion } from './usePendingQuestion';
 import { usePrefetchChips } from './usePrefetchChips';
 import { authedFetch } from '../bridge/authedFetch';
@@ -90,7 +90,6 @@ import { VsCodeChatNotices } from './VsCodeChatNotices';
 import { railHasContent, VsCodeChatRail } from './VsCodeChatRail';
 import { VsCodeChatThread } from './VsCodeChatThread';
 import { VsCodeComposer } from './VsCodeComposer';
-import { ComposerCommandReply } from './ComposerCommandReply';
 import { useComposerCommands } from './useComposerCommands';
 
 const HISTORY_ID = 'bf-chat-history';
@@ -360,6 +359,7 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
           modelIdentity={composerModels?.identity}
           onAnswerQuestion={answerQuestion}
           onReplayMessage={replayAny}
+          onRunCommand={composerCommands.run}
           revealMessage={reveal}
           prefetch={prefetchChips}
           onResolveDelta={pickStarter}
@@ -369,7 +369,7 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
       notices={(
         <>
           {composerCommands.failure && (
-            <ComposerCommandReply reply={composerCommands.failure} init={init} commands={composerCommands.commands} onRun={composerCommands.run} onDismiss={composerCommands.dismissFailure} />
+            <ComposerCommandReply reply={composerCommands.failure} labels={composerCommands.labels} menuLabels={composerCommands.menuLabels} commands={composerCommands.commands} onRun={composerCommands.run} onDismiss={composerCommands.dismissFailure} />
           )}
           <VsCodeChatNotices conv={conv} chatsError={vsChats.error} onDismissChatsError={vsChats.clearError} bundle={init.labels} init={init} composerId={composerId} />
         </>

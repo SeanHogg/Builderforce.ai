@@ -12,11 +12,9 @@
  * - The launch reply's link carries the launch token and is never put in the result.
  */
 import * as path from "node:path";
-import { LAUNCH_COMMAND_ID } from "../composerCommands/entries";
+import { LAUNCH_COMMAND_ID, findFolderManifest, type ComposerWorkspacePort, type WorkspaceFolderRef } from "@builderforce/composer-commands";
 import { quoteCommandArg } from "../composerCommands/launchTarget";
-import { findFolderManifest } from "../composerCommands/manifestLocation";
-import type { ComposerOutcome } from "../composerCommands/reply";
-import type { ComposerWorkspacePort, WorkspaceFolderRef } from "../composerCommands/workspacePort";
+import type { ComposerOutcome } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 import { messageOf } from "../shared/messageOf";
 import { ADD_AGENT_TEAM_TOOL, LAUNCH_APP_TOOL } from "./agentTeamToolNames";
 import type { ToolDef } from "./fileTools";

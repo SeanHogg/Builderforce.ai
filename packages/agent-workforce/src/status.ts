@@ -33,17 +33,26 @@ export interface WorkforceStatus {
   /** At least one turn's model had no known price and was counted at the conservative fallback: the spend is an estimate. */
   priceUnknown: boolean;
   /** The daily budget stopped the workforce (the latest stop was the budget's); `estimated` when an unpriced turn counted toward it. Null while it has not. */
-  budgetReached: { estimated: boolean } | null;
+  budgetReached: { estimated: boolean; cap: "day" | "month" } | null;
 }
 
 const LIFECYCLE: ReadonlySet<string> = new Set(["workforce.started", "workforce.stopped", "runtime.recovered"]);
 
-/** The latest budget stop, when no later `budget.updated` shows spend below its cap again (a new day resets the ledger). */
-function budgetStop(history: readonly WorkforceEvent[]): { estimated: boolean } | null {
+/**
+ * The latest budget stop (which cap, and whether an estimate counted toward it), when no later `budget.updated` shows that
+ * cap's spend below it again (a new day or month resets its bucket).
+ */
+function budgetStop(history: readonly WorkforceEvent[]): { estimated: boolean; cap: "day" | "month" } | null {
+  let latest: Extract<WorkforceEvent, { type: "budget.updated" }> | undefined;
   for (let index = history.length - 1; index >= 0; index -= 1) {
     const event = history[index]!;
-    if (event.type === "budget.threshold.reached") return { estimated: event.estimated === true };
-    if (event.type === "budget.updated" && event.capMc !== undefined && event.spentMc < event.capMc) return null;
+    if (event.type === "budget.updated" && !latest) latest = event;
+    if (event.type !== "budget.threshold.reached") continue;
+    const cap = event.cap === "month" ? "month" : "day";
+    const cleared = latest !== undefined && (cap === "month"
+      ? latest.monthCapMc !== undefined && (latest.monthSpentMc ?? 0) < latest.monthCapMc
+      : latest.capMc !== undefined && latest.spentMc < latest.capMc);
+    return cleared ? null : { estimated: event.estimated === true, cap };
   }
   return null;
 }

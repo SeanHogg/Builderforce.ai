@@ -42,6 +42,7 @@ export function useCanvasConversationProps({ brain, trace, nodes, edges, joinedC
     pendingTurn: brainSurface.pendingRunTurn,
     servedBy: brainSurface.runServedBy ?? undefined,
     runKey: brainSurface.runKey,
+    ...(brainSurface.boardId ? { boardId: brainSurface.boardId } : {}),
     node: brainNode,
     nodes,
     edges,
@@ -54,5 +55,5 @@ export function useCanvasConversationProps({ brain, trace, nodes, edges, joinedC
     guestSignup: guestSignupPrompt,
     refusal,
     composerId: brainSurface.composerId,
-  }), [refusal, brainSurface.composerId, brainSurface.showExecutionSteps, brainSurface.onShowExecutionStepsChange, brainCollaborators, brainMessages, brainNode, brainReveal, brainRunShownStartedAt, brainRunning, brainSurface.onRateMessage, brainSurface.pendingRunTurn, brainSurface.ratings, brainSurface.runKey, brainSurface.runServedBy, edges, guestSignupPrompt, joinedCollaborator, nodes, replayBrainMessage, answerBrainQuestion, trace]);
+  }), [refusal, brainSurface.composerId, brainSurface.showExecutionSteps, brainSurface.onShowExecutionStepsChange, brainCollaborators, brainMessages, brainNode, brainReveal, brainRunShownStartedAt, brainRunning, brainSurface.onRateMessage, brainSurface.pendingRunTurn, brainSurface.ratings, brainSurface.runKey, brainSurface.boardId, brainSurface.runServedBy, edges, guestSignupPrompt, joinedCollaborator, nodes, replayBrainMessage, answerBrainQuestion, trace]);
 }

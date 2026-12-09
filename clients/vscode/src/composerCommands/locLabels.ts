@@ -1,18 +1,5 @@
 import * as vscode from "vscode";
-
-/** Every sentence `/loc` shows (`loc.ts`), in the editor's language. Numbers arrive already formatted. */
-export interface LocLabels {
-  /** The `/help` description of `/loc`. */
-  locDescription: string;
-  locFailed(error: string): string;
-  locTotals(code: string, tests: string, godFiles: string, files: string): string;
-  locTruncated(files: string): string;
-  locSkipped(count: string): string;
-  locLargest: string;
-  locByFolder: string;
-  locBaseline(measuredAt: string, commit: string): string;
-  locDelta(code: string, percent: string, tests: string, godFiles: string): string;
-}
+import type { LocLabels } from "@builderforce/composer-commands";
 
 export function locLabels(): LocLabels {
   const t = vscode.l10n.t;

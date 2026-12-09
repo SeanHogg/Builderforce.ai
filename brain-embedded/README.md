@@ -1,13 +1,17 @@
 # @seanhogg/builderforce-brain-embedded
 
-Embeddable AI assistant — **"Brain"** — for React. A headless, tool-capable
-streaming chat core with an **MCP-style action registry**. The same core powers
-[builderforce.ai](https://builderforce.ai) and external embeds; everything
-app-specific (auth, persistence, system prompts) is **injected**, so the package
-itself ships no app coupling.
+The **headless core of the Brain**. There is ONE Brain, and every BuilderForce
+surface mounts this core: the web Brain panel, Canvas, Studio, the VS Code
+extension and Rovr (the Chrome side panel). It is not a widget for third-party
+or external websites. The core covers the conversation and run hooks, the
+**MCP-style action registry**, persistence ports, model routing and the `/`
+composer-command pipeline. [`@seanhogg/builderforce-brain-ui`](../packages/brain-ui)
+is its presentation layer. Everything surface-specific (auth, persistence, system
+prompts) is **injected** by the surface that mounts it, so the package itself
+ships no app coupling.
 
 ## Where this fits
-Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([definitions](../docs/specs/README.md)). This package serves **Idea** and **Make**: embeds the Brain assistant that turns a question into a plan and then into action.
+Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([definitions](../docs/specs/README.md)). This package serves **Idea** and **Make**: it is the core of the Brain assistant that turns a question into a plan and then into action.
 
 ```bash
 npm install @seanhogg/builderforce-brain-embedded
@@ -17,8 +21,8 @@ Peer deps: `react >=18`, `react-dom >=18`.
 
 ## Quick start
 
-Mount one `<BrainProvider config={...}>` high in your tree, wrap pages in the
-action + context providers, then drive the conversation with the hooks.
+A surface mounts one `<BrainProvider config={...}>` high in its tree, wraps pages
+in the action + context providers, then drives the conversation with the hooks.
 
 ```tsx
 import {
@@ -30,8 +34,8 @@ import {
 const config: BrainConfig = {
   transport: {
     baseUrl: 'https://api.builderforce.ai',
-    // Return the current bearer token. For browser embeds this is a SHORT-LIVED
-    // relay token fetched from YOUR backend — never your bfk_* secret. See below.
+    // Return the current bearer token. In a browser this is a SHORT-LIVED
+    // relay token fetched from the backend — never a bfk_* secret. See below.
     getToken: () => sessionStore.token,
     onUnauthorized: () => refreshToken(),
   },
@@ -91,8 +95,8 @@ Registrations are last-writer-wins by `name` and auto-unregister on unmount.
 ## Server-to-server auth (don't leak your API key)
 
 Builderforce `bfk_*` keys are **server-only by default** (the gateway rejects a
-browser `Origin` unless you explicitly allowlist it). So for browser embeds, keep
-the secret on **your** backend and hand the browser a short-lived relay token:
+browser `Origin` unless explicitly allowlisted). So for a browser surface, keep
+the secret on the backend and hand the browser a short-lived relay token:
 
 ```
 Browser  ──►  Your backend (holds bfk_*)  ──►  api.builderforce.ai/llm/v1/embed-session
@@ -121,8 +125,9 @@ Wire `config.transport.getToken` to fetch/refresh from `/brain/token`.
 `config.persistence` must implement `BrainPersistenceAdapter`
 (`listChats`, `getChat`, `createChat`, `updateChat`, `deleteChat`,
 `summarizeChat`, `getMessages`, `sendMessages`, `setMessageFeedback`, `upload`,
-`uploadUrl`). The Builderforce `/api/brain` client matches it as-is; bring your
-own backend by conforming to the same signatures.
+`uploadUrl`). The Builderforce `/api/brain` client matches it as-is; a surface
+with a different store (local-first, extension host) conforms to the same
+signatures.
 
 ## License
 

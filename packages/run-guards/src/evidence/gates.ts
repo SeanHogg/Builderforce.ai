@@ -118,6 +118,18 @@ export interface OutgoingFile {
    */
   unavailable?: string;
   /**
+   * Set by the host from the file's bytes at HEAD when it is a barrel (only re-exports) or a
+   * type-only module (see `isDeclarationOnlySource`): no behaviour to test, so the
+   * new-source-needs-a-test rule exempts it whatever its name.
+   */
+  declarationOnly?: boolean;
+  /**
+   * Why the host could not classify the file as declaration-only (e.g. its bytes could not be
+   * read). Informational and FAIL-CLOSED: it never drops a required check or the test
+   * requirement (unlike `unavailable`); it is only appended to a missing-test refusal.
+   */
+  classifyNote?: string;
+  /**
    * For a test file: the paths its relative imports resolve to (same key space as
    * `absPath`, extension optional). Read by the host from the pushed bytes.
    */
@@ -164,15 +176,22 @@ function isExemptFromTestRule(path: string, policy: EvidencePolicy): boolean {
 }
 
 /** Does the policy's new-source rule demand a test for this file? (A new test file IS its own test.) */
-function needsTest(file: Pick<OutgoingFile, "absPath" | "isNew">, policy: EvidencePolicy): boolean {
+function needsTest(file: Pick<OutgoingFile, "absPath" | "isNew" | "declarationOnly">, policy: EvidencePolicy): boolean {
   return (
     !!policy.newSourceNeedsTest &&
     file.isNew &&
+    !file.declarationOnly &&
     isSourceFile(file.absPath) &&
     !isTestPath(file.absPath) &&
     !isExemptFromTestRule(file.absPath, policy)
   );
 }
+
+/**
+ * The host's pre-filter: only a file for which this holds is worth reading to classify it
+ * as declaration-only — a name-exempt, test or non-source file never needs the read.
+ */
+export const newSourceNeedsTestFile = needsTest;
 
 /** Does `test` (a test file in the push) count as `file`'s test under the policy? */
 function covers(test: OutgoingFile, file: OutgoingFile, policy: EvidencePolicy): boolean {
@@ -213,7 +232,7 @@ function refuse(reason: string): GateVerdict {
  * CLEAR rather than unverifiable, because the identical files pass this same rule with zero
  * checks once an upstream exists (a docs-only ticket can close on a branchless checkout).
  */
-export function fileIsUnchecked(file: Pick<OutgoingFile, "absPath" | "isNew"> & { deleted?: boolean }, policy: EvidencePolicy): boolean {
+export function fileIsUnchecked(file: Pick<OutgoingFile, "absPath" | "isNew" | "declarationOnly"> & { deleted?: boolean }, policy: EvidencePolicy): boolean {
   if (file.deleted) return true;
   if ((policy.required[extOf(file.absPath)] ?? []).length > 0) return false;
   return !needsTest(file, policy);
@@ -287,7 +306,8 @@ export function outgoingGate(
       if (!hasTest) {
         return refuse(
           `git_push refused: ${file.absPath} is new and has no test in this push. ` +
-            `Add ${stem}.test.ts covering it, commit, and push again — the host runs the checks.`,
+            `Add ${stem}.test.ts covering it, commit, and push again — the host runs the checks.` +
+            (file.classifyNote ? ` (${file.classifyNote})` : ""),
         );
       }
     }

@@ -4,6 +4,7 @@
  * the workspace helpers a committed change reports through. Split out of `canvasBuildTools.ts`.
  */
 
+import type { CanvasTurnScope } from '@/lib/canvasTurnScope';
 import { exportedSymbols } from '@builderforce/code/parse';
 import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 import { memoryWorkspaceFs } from '@builderforce/agent-tools/memory-workspace-fs';
@@ -59,6 +60,11 @@ export interface CanvasBuildToolsContext {
    */
   onBuildWritten?: (objectId: string) => void;
   confirmShellCommand?: (command: string) => Promise<boolean>;
+  /**
+   * What this turn remembers (`CanvasTurnScope`): builds already created, tools that failed. Absent
+   * where there is no turn (the workspace panel), in which case nothing is deduplicated.
+   */
+  turnScope?: () => CanvasTurnScope | null;
 }
 
 /**

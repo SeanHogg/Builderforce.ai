@@ -5,7 +5,7 @@
  * the model's tool result).
  */
 import * as path from "node:path";
-import type { ComposerWorkspacePort, WorkspaceFolderRef } from "../composerCommands/workspacePort";
+import type { ComposerWorkspacePort, WorkspaceFolderRef } from "@builderforce/composer-commands";
 
 const samePath = (a: string, b: string): boolean => {
   const norm = (p: string) => path.resolve(p).replace(/[\\/]+$/, "");

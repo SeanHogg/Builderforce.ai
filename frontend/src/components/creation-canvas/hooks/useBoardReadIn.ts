@@ -1,0 +1,217 @@
+/**
+ * Putting a reconcile's board on screen — the read-in half of `useBoardOpen`.
+ *
+ * What a server read-in brings is shown only when nothing of this tab is in flight (`screenIdle`), the
+ * session is rebased onto it, and the announced server revision is committed only once that board is
+ * shown or known to be current. The refresh gate (`refreshGate`) holds a refresh back while the tab is
+ * busy and keeps one that was refused after it passed. The open itself, the follow-the-store effect and
+ * the session lifecycle stay in `useBoardOpen`; this module only owns the "apply a reconcile" sequence.
+ */
+import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo } from 'react';
+import type { useTranslations } from 'next-intl';
+import { normalizeChatMode } from '@/lib/brain';
+import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
+import { getStudioRuntime, studioDestination, type StudioRuntime } from '@/lib/localFirst/studioRuntime';
+import { hydrateBoardMedia } from '@/domains/canvas/infrastructure/localFirst/boardMediaUrls';
+import { captureBoardConflicts, listBoardConflicts } from '@/domains/canvas/infrastructure/localFirst/boardConflicts';
+import { reconcileBoard, type BoardOpenOptions, type ReconcileOutcome } from '@/domains/canvas/infrastructure/localFirst/boardOpen';
+import { readBoard, type BoardReplica } from '@/domains/canvas/infrastructure/localFirst/boardReplica';
+import { isBoardAccepted } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
+import type { BoardSession } from '@/domains/canvas/infrastructure/localFirst/boardSession';
+import { BOARD_NOT_READABLE, createPullBoardSource } from '@/domains/canvas/infrastructure/localFirst/pullBoardSource';
+import { storedTimelineOf } from '@/domains/canvas/infrastructure/localFirst/studioBoards';
+import { boardSignature } from '@/domains/canvas/application/PersistCanvas';
+import { withoutBrainMirror } from '@/lib/canvasBrainMirror';
+import { updateLocalCreationSession } from '@/lib/pendingWork';
+import type { CanvasBoard } from '@/domains/canvas/domain/canvasBoard';
+import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
+import type { CreationSessionCollaboration } from '@/lib/creationSessionCollaborationApi';
+import type { CanvasTimelineMessage } from '../canvasBoardTypes';
+import { rejectedObjectKinds } from '../canvasBoardLoad';
+import { timelineFromLocal } from '../localTimeline';
+import { mergeTimelineTail } from './canvasTimelineTail';
+import { createRefreshGate, isScreenIdle, REFRESH_REFUSED, type RefreshResult } from './refreshGate';
+import { useLatestRef } from './useLatestRef';
+import type { Edge } from '@xyflow/react';
+
+/**
+ * Whether two board signatures (`JSON.stringify({ nodes, edges })`) are the same board once the Brain
+ * object's live-turn mirror is set aside: the mirror moves on every tool call and is not an edit.
+ */
+function sameBoardIgnoringMirror(a: string, b: string): boolean {
+  if (a === b) return true;
+  try {
+    return JSON.stringify(withoutBrainMirror(JSON.parse(a) as { nodes: { id: string; data?: object }[] })) === JSON.stringify(withoutBrainMirror(JSON.parse(b) as { nodes: { id: string; data?: object }[] }));
+  } catch (error) {
+    reportLocalFirstFailure('useBoardOpen.sameBoard', error);
+    return false;
+  }
+}
+
+/** What applying a reconcile did: put a board on screen, was refused for a write in flight (to be asked again), or had nothing to show. */
+export type ApplyResult = 'shown' | typeof REFRESH_REFUSED | 'skipped';
+
+export interface UseBoardReadInDeps {
+  canEdit: boolean;
+  commitRevision: (revision: number) => void;
+  currentGraphRef: RefObject<string>;
+  lastSavedGraphRef: RefObject<string>;
+  persistence: 'local' | 'server';
+  sessionId: string;
+  boardSessionRef: RefObject<BoardSession | null>;
+  /** The server revision a detail read announced, committed only once its board is shown (or found current). */
+  pendingRevisionRef: RefObject<number | null>;
+  applyServerDetailRef: RefObject<(detail: CreationSessionCollaboration, objectIds: Set<string>, placeViewport: boolean) => void>;
+  setServerReady: Dispatch<SetStateAction<boolean>>;
+  setSessionRole: Dispatch<SetStateAction<'viewer' | 'commenter' | 'editor' | 'runner' | 'owner'>>;
+  setTitle: Dispatch<SetStateAction<string>>;
+  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
+  setEdges: Dispatch<SetStateAction<Edge[]>>;
+  setTimeline: Dispatch<SetStateAction<CanvasTimelineMessage[]>>;
+  setSessionMode_: Dispatch<SetStateAction<'chat' | 'work'>>;
+  setBranchParentId: Dispatch<SetStateAction<string | null>>;
+  setNotice: (text: string) => void;
+  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
+}
+
+export function useBoardReadIn({
+  canEdit, commitRevision, currentGraphRef, lastSavedGraphRef, persistence, sessionId, boardSessionRef, pendingRevisionRef, applyServerDetailRef,
+  setServerReady, setSessionRole, setTitle, setNodes, setEdges, setTimeline, setSessionMode_, setBranchParentId, setNotice, t,
+}: UseBoardReadInDeps) {
+  /** The page's own copy of a board: `media:<id>` → the object URL of its bytes. */
+  const renderable = useCallback((runtime: StudioRuntime, replica: BoardReplica, board = replica.board): Promise<CanvasBoard> =>
+    hydrateBoardMedia(runtime.blobs, board, replica.media), []);
+
+  /** The server, when this board has one and it is reachable — a board the server has never heard of has nothing to reconcile with. */
+  const reconcileOptions = useCallback(async (runtime: StudioRuntime, replica: BoardReplica | undefined, placeViewport: boolean): Promise<BoardOpenOptions> => {
+    const destination = studioDestination();
+    const serverBacked = persistence === 'server' && (!replica || (destination.kind === 'bound' && await isBoardAccepted(runtime.store, sessionId, destination)));
+    setServerReady(serverBacked);
+    return {
+      store: runtime.store,
+      destination,
+      ...(serverBacked ? { source: createPullBoardSource({
+        transport: runtime.transport,
+        destination,
+        onDetail: (detail, ids) => applyServerDetailRef.current(detail, ids, placeViewport),
+        onSnapshot: (snapshot) => captureBoardConflicts(runtime.store, snapshot),
+      }) } : {}),
+      isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+      // The read-in is a write of this board: it queues behind this tab's own commits, never beside them.
+      exclusive: (work) => boardSessionRef.current?.exclusive(work) ?? work(),
+    };
+  }, [applyServerDetailRef, boardSessionRef, persistence, sessionId, setServerReady]);
+
+  /**
+   * Nothing of this tab is in flight: no commit running or queued, and the screen is what was last saved.
+   * A server board may only be put on screen (and the session rebased onto it) when this holds - an
+   * older board must never replace what the person, or the Brain, just changed.
+   */
+  const screenIdle = useCallback((): boolean => isScreenIdle({
+    busy: boardSessionRef.current?.busy() === true,
+    canEdit,
+    screenIsSaved: () => sameBoardIgnoringMirror(currentGraphRef.current, lastSavedGraphRef.current),
+  }), [boardSessionRef, canEdit, currentGraphRef, lastSavedGraphRef]);
+
+  /** Record the revision the last detail read announced - only once its board is shown, or known to be what is shown. */
+  const flushRevision = useCallback((): void => {
+    const revision = pendingRevisionRef.current;
+    pendingRevisionRef.current = null;
+    if (revision !== null) commitRevision(revision);
+  }, [commitRevision, pendingRevisionRef]);
+
+  /** Put a replica's board on screen — the whole of it, title and mode and transcript included. */
+  const showReplica = useCallback((replica: BoardReplica, board: CanvasBoard): CanvasBoard => {
+    const header = replica.header.payload;
+    setTitle(header.title);
+    setNodes(board.nodes);
+    setEdges(board.edges);
+    setTimeline((current) => mergeTimelineTail(current, timelineFromLocal(storedTimelineOf(replica))));
+    // The mode a person armed (a guest in the homepage composer) rides on the board itself.
+    setSessionMode_(normalizeChatMode(header.mode));
+    if (header.role) setSessionRole(header.role);
+    if (header.branchParentId !== undefined) setBranchParentId(header.branchParentId);
+    if (replica.rejected.length) setNotice(t('objectsRejected', { count: replica.rejected.length, kinds: rejectedObjectKinds(replica.rejected) }));
+    if (replica.serverRevision !== undefined) commitRevision(replica.serverRevision);
+    lastSavedGraphRef.current = boardSignature(board);
+    currentGraphRef.current = lastSavedGraphRef.current;
+    return board;
+  }, [commitRevision, currentGraphRef, lastSavedGraphRef, setBranchParentId, setEdges, setNodes, setNotice, setSessionMode_, setSessionRole, setTimeline, setTitle, t]);
+
+  /**
+   * The ONE place a store/server board replaces the screen: re-checked idle with nothing awaited between
+   * the check and the replacement, so an edit or commit that started during the caller's reads wins.
+   * Refused ⇒ nothing was rebased or shown; the store-follow path (or the gate) tries again once idle.
+   */
+  const showIfIdle = useCallback((replica: BoardReplica, board: CanvasBoard): CanvasBoard | typeof REFRESH_REFUSED => {
+    if (!screenIdle()) return REFRESH_REFUSED;
+    boardSessionRef.current?.rebase(replica);
+    return showReplica(replica, board);
+  }, [boardSessionRef, screenIdle, showReplica]);
+
+  /** What a reconcile brought: the server's board (this device's unsent edits laid over it) replaces what is shown. */
+  const applyOutcome = useCallback(async (runtime: StudioRuntime, outcome: ReconcileOutcome, notice: string | null): Promise<ApplyResult> => {
+    if (outcome.kind === 'offline' && outcome.error === BOARD_NOT_READABLE) {
+      setServerReady(false);
+      setSessionRole('viewer');
+      await updateLocalCreationSession(sessionId, { role: 'viewer' });
+    }
+    if (outcome.kind === 'offline') {
+      pendingRevisionRef.current = null;
+      return 'skipped';
+    }
+    if (outcome.kind === 'current') {
+      flushRevision();
+      return 'skipped';
+    }
+    // Two writers touched the same object: the person's own value stays on screen until they choose
+    // (the store holds the server's board; the follow path shows it once they have).
+    if ((await listBoardConflicts(runtime.store, sessionId)).length > 0) {
+      flushRevision();
+      return 'skipped';
+    }
+    // Refused while this tab has writes in flight: the revision is NOT advanced, so the poll asks again.
+    if (!screenIdle()) return REFRESH_REFUSED;
+    const shown = await renderable(runtime, outcome.replica, outcome.rebased);
+    const stored = await renderable(runtime, outcome.replica);
+    // Re-checked after the reads above, with nothing awaited between it and the replacement: a commit or an edit
+    // that started meanwhile wins, and the store-follow path puts the newer board up once the tab is idle.
+    // The session diffs from what the STORE holds; the screen shows `shown`, and the next autosave writes any difference.
+    if (showIfIdle(outcome.replica, shown) === REFRESH_REFUSED) return REFRESH_REFUSED;
+    lastSavedGraphRef.current = boardSignature(stored);
+    flushRevision();
+    if (notice && outcome.rejected.length === 0) setNotice(notice);
+    return 'shown';
+  }, [boardSessionRef, flushRevision, lastSavedGraphRef, pendingRevisionRef, renderable, screenIdle, sessionId, setNotice, setServerReady, setSessionRole, showIfIdle]);
+
+  /**
+   * The server has a newer board than the one on screen (the presence poll or the live room said
+   * so): reconcile the replica with it and show the result. A refusal is silent on purpose — "your
+   * unsent edits kept a newer board out" is not something to interrupt someone with: unsent edits are
+   * rebased over the server's board, never refused. It is REPORTED to the gate, though, which keeps it.
+   */
+  const readInFromServer = useCallback(async (notice: string): Promise<RefreshResult> => {
+    const runtime = await getStudioRuntime();
+    if (!runtime) return undefined;
+    const replica = await readBoard(runtime.store, sessionId);
+    if (!replica) return undefined;
+    const outcome = await reconcileBoard(await reconcileOptions(runtime, replica, false), sessionId, replica);
+    const applied = await applyOutcome(runtime, outcome, notice);
+    return applied === REFRESH_REFUSED ? REFRESH_REFUSED : undefined;
+  }, [applyOutcome, reconcileOptions, sessionId]);
+  const readInRef = useLatestRef(readInFromServer);
+  const screenIdleRef = useLatestRef(screenIdle);
+  // OWN ECHO: every push this tab makes raises the server revision and the room announces it back. While
+  // this tab has a commit running or queued, or an unsaved screen, the board on screen is newer than any
+  // snapshot, so the refresh waits (`refreshGate`). Deferred, not dropped: the store-follow effect runs it
+  // once the tab is idle, and the presence poll asks again because the revision was not advanced.
+  // Unsent or HELD journal events never make it wait.
+  const refreshGate = useMemo(() => createRefreshGate({
+    isIdle: () => screenIdleRef.current(),
+    run: (notice) => readInRef.current(notice),
+    onError: (error) => reportLocalFirstFailure('useBoardOpen.deferredRefresh', error),
+  }), [readInRef, screenIdleRef]);
+  const refreshFromServer = useCallback(async (notice: string): Promise<void> => { await refreshGate.request(notice); }, [refreshGate]);
+
+  return { applyOutcome, flushRevision, reconcileOptions, refreshFromServer, refreshGate, renderable, screenIdleRef, showIfIdle, showReplica };
+}

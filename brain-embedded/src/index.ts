@@ -1,14 +1,16 @@
 /**
  * @seanhogg/builderforce-brain-embedded
  *
- * Embeddable AI assistant ("Brain") for React — a headless, tool-capable
- * streaming chat core with an MCP-style action registry.
+ * The Brain's headless core — conversation and run hooks, the action registry,
+ * persistence ports, model routing and the `/` composer-command pipeline. Every
+ * BuilderForce surface (web Brain panel, Canvas, Studio, the VS Code extension,
+ * Rovr) mounts it; @seanhogg/builderforce-brain-ui is its presentation layer.
  *
- * Mount one <BrainProvider config={...}> high in your tree (inject auth,
- * persistence, and a system-prompt resolver), wrap pages in
- * <BrainActionsProvider>/<BrainContextProvider>, register tools the assistant
- * can call with useRegisterBrainActions, and drive the conversation with
- * useBrainChats + useBrainConversation. Render the UI however you like.
+ * A surface mounts one <BrainProvider config={...}> high in its tree (injecting
+ * auth, persistence, and a system-prompt resolver), wraps pages in
+ * <BrainActionsProvider>/<BrainContextProvider>, registers tools the assistant
+ * can call with useRegisterBrainActions, and drives the conversation with
+ * useBrainChats + useBrainConversation.
  */
 
 // Injection seam
@@ -161,6 +163,10 @@ export type { ComposerDirectiveOptions } from './composerDirectives';
 // not the model's "actions" in BrainActionsContext): the registry, the parser and the `/help`
 // model. Pure TS; hosts inject the entries and the localized descriptions.
 export * from './composerCommands';
+// The registration seam a page uses to contribute executors (the web). React, so the root only: the `composerCommands`
+// subpath stays React-free.
+export { ComposerCommandsProvider, useComposerCommandContributions, useRegisterComposerCommands } from './composerCommands/contributions';
+export type { ComposerCommandContribution, ComposerCommandContributions } from './composerCommands/contributions';
 
 // The human-in-the-loop approval gate. Shared because its central invariant — the
 // auto-approve flag must be read through a REF so an in-flight run honours a mid-run
@@ -844,7 +850,7 @@ export {
 } from './artifactRoute';
 // Which workspace roles may manage project settings (the Evermind console's write gate).
 export { isManagerRole } from './workspaceRoles';
-// UI (PRD 14 §136) — the embeddable one-line composer. Host-translated, router-free.
+// UI (PRD 14 §136) — the shared one-line composer. Host-translated, router-free.
 export { PromptInput, type PromptInputProps } from './ui/PromptInput';
 export type { SavingsBreakdown, SavingsBySource, SavingsSourceKey, SpendBreakdown, SpendSavingsSummary } from './spendSavings';
 export { USAGE_SURFACE_HEADER, USAGE_SURFACES, isUsageSurface, withUsageSurface, type UsageSurface } from './usageSurface';

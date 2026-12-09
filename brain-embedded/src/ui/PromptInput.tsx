@@ -1,12 +1,12 @@
 import { useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 
 /**
- * PromptInput — the embeddable ONE-LINE composer: one filled box holding the field
+ * PromptInput — the shared ONE-LINE composer: one filled box holding the field
  * and a round trailing button (Send, or Stop while a turn streams).
  *
  * ── WHY IT LIVES IN THE PACKAGE ──────────────────────────────────────────────
- * PRD 14 §136 moves the Brain's UI out of the web app so an external embed and
- * builderforce.ai draw the same composer. This is the small one — the full chat
+ * PRD 14 §136 moves the Brain's UI out of the web app so every BuilderForce
+ * surface draws the same composer. This is the small one — the full chat
  * composer (attachments, model menu, modes) is `ChatInput`; this is the "ask the
  * agent something" row a host drops beside other controls.
  *

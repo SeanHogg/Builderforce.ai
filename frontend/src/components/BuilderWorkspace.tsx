@@ -15,6 +15,8 @@ import { WorkspaceSidePanels } from '@/components/builder/WorkspaceSidePanels';
 import { WorkspaceOverlays } from '@/components/builder/WorkspaceOverlays';
 import { useBuilderWorkspace } from '@/components/builder/useBuilderWorkspace';
 import { useArtifactReviews } from '@/components/builder/useArtifactReviews';
+import { useWorkspaceComposerCommands } from '@/components/builder/useWorkspaceComposerCommands';
+import { hasCodeWorkspace } from '@/lib/canvasBuildContext';
 import { useWorkspaceBrainActions } from '@/components/builder/useWorkspaceBrainActions';
 import { useWorkspaceBrainContext } from '@/components/builder/useWorkspaceBrainContext';
 import styles from '@/components/builder/workspaceChrome.module.css';
@@ -54,6 +56,9 @@ export function BuilderWorkspace({ project, initialFiles, onProjectUpdate, onOpe
   const { modalityDef, modality, modalityCopy, livePreview, narrow, narrowPane, editor, voice } = ws;
   const hasDockedBrain = modalityDef.dockBrain;
   const [projectsPanelOpen, setProjectsPanelOpen] = useState(false);
+
+  // The Brain's `/starter-kit` writes into this project while it is open (a project with no code workspace has no kit to take).
+  useWorkspaceComposerCommands({ store, name: project.name, enabled: hasCodeWorkspace(modality) });
 
   const reviews = useArtifactReviews(project.id);
   const { setNarrowPane } = ws;

@@ -3,7 +3,7 @@
 /**
  * Chat list + CRUD for the Brain.
  *
- * Persistence is injected through BrainProvider's `persistence` adapter, so both the in-app Brain and external embeds share
+ * Persistence is injected through BrainProvider's `persistence` adapter, so every BuilderForce surface shares
  * this one implementation. The chat's title (`chatTitle.ts`) is derived from its first message; a chat that is deleted is also
  * forgotten by everything keyed by it (`forgetChatDelivery`: what waited for its run, the draft tokens that resolved to it).
  */

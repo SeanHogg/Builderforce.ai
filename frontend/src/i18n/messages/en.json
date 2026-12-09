@@ -23724,18 +23724,40 @@
     },
     "conflicts": {
       "notice": "{count, plural, one {# edit needs your decision} other {# edits need your decision}}",
-      "title": "Resolve conflicting edits",
       "hint": "Someone else changed the same item you did. Your version is still on the board. Choose which to keep; nothing is lost until you decide.",
       "object": "Item",
-      "reasonEdited": "Edited on two devices or tabs.",
+      "reasonTab": "Changed in another tab.",
+      "reasonDevice": "Changed on another device or by a collaborator.",
       "reasonDeleted": "Deleted elsewhere while you edited it.",
+      "showDetails": "Show what differs",
+      "hideDetails": "Hide what differs",
+      "origin": "Changed by {who}",
+      "originTab": "another tab",
+      "originDevice": "another device",
+      "originCollaborator": "a collaborator",
+      "expandCard": "Show the conflicts",
+      "collapseCard": "Hide the conflicts",
+      "noFieldDiffers": "No field differs; the other value is a newer version of the same item.",
+      "yours": "Yours",
+      "theirs": "Theirs",
+      "empty": "(empty)",
+      "fields": {
+        "title": "Title",
+        "body": "Text",
+        "status": "Status",
+        "color": "Color",
+        "position": "Position",
+        "size": "Size",
+        "label": "Label",
+        "other": "Other details"
+      },
       "keepMine": "Keep mine",
       "keepTheirs": "Keep theirs",
       "restoreCopy": "Keep my edit as a copy"
     },
     "noticeStorageUnavailable": "This browser cannot save boards on this device, so nothing here would be kept. Open Studio in a regular window or allow site storage.",
     "noticePlanLimitBoard": "Your plan's limit for saved boards is reached. This board stays on this device until you upgrade.",
-    "noticeConflictsHeld": "{count, plural, one {# edit conflicts with a change from another tab or device. Review it in the sync panel.} other {# edits conflict with changes from another tab or device. Review them in the sync panel.}}",
+    "noticeConflictsHeld": "{count, plural, one {# edit conflicts with a change from another tab or device. Review it in the Brain chat.} other {# edits conflict with changes from another tab or device. Review them in the Brain chat.}}",
     "scopeKind": "Scope",
     "scopeId": "Scope ID",
     "scopeWorkspace": "Whole workspace",
@@ -24291,6 +24313,7 @@
     "datasetColumnType_empty": "empty",
     "datasetColumnCoverage": "{coverage}% filled · {distinct} distinct",
     "datasetColumnRange": "min {min} · max {max} · total {sum}",
+    "agentStatus": { "needsSetup": "Needs setup", "ready": "Ready" },
     "node": {
       "rowsColumns": "{rows} rows · {columns} columns",
       "dataFallback": "Add or import data, then ask Brain to analyze or visualize it.",
@@ -25441,7 +25464,8 @@
     "diagnosticsBuildFailed": "Diagnostics could not be assembled — {reason}",
     "brain": "Brain",
     "brainLauncher": {
-      "unread": "{count, plural, one {# reply from Brain} other {# replies from Brain}}"
+      "unread": "{count, plural, one {# reply from Brain} other {# replies from Brain}}",
+      "conflicts": "{count, plural, one {# edit needs your decision} other {# edits need your decision}}"
     },
     "brainDock": "Brain chat",
     "brainSheet": {
@@ -25461,6 +25485,7 @@
     },
     "startingPoints": "Starting points",
     "context": "Context",
+    "contextBackToConflicts": "{count, plural, one {Back to the chat: # edit needs your decision} other {Back to the chat: # edits need your decision}}",
     "brainChatHistory": "Brain chat history",
     "brainEmpty": "No conversation yet. Ask Brain from the prompt below to begin.",
     "brainContext": "Brain chat associations",
@@ -41918,6 +41943,9 @@
     "spentOfCap": "Spent {spent} of {cap} today",
     "budgetReached": "The daily budget is spent: no new work starts today.",
     "budgetReachedEstimated": "The daily budget is spent (estimated: a model had no known price): no new work starts today.",
+    "budgetReachedMonth": "The monthly budget is spent: no new work starts this month.",
+    "budgetReachedMonthEstimated": "The monthly budget is spent (estimated: a model had no known price): no new work starts this month.",
+    "spentEstimated": "estimated",
     "fixtureNotice": "Fixture data: the sources in this launch are test fixtures, not live feeds.",
     "stopped": "Stopped",
     "start": "Start the workforce",
@@ -42026,5 +42054,89 @@
     "hint": "The app's own agents, from its manifest. Nothing runs until you give them work.",
     "failed": "The agents could not start: {message}",
     "noModel": "This launch has no AI resource, so its agents cannot reach a model. Add an `ai` resource to the manifest."
+  },
+  "composerCommands": {
+    "describe": {
+      "help": "List every command, or one command in full.",
+      "starterKit": "Write a starter app (frontend, backend and extras) and its manifest, {manifest}, into this workspace.",
+      "manifest": "Detect this app and write its manifest, {manifest}, after showing you the diff. /manifest move moves a root builderforce.json there.",
+      "scan": "Scan this folder with the Visualizer and configured ESLint rules.",
+      "scanFix": "Apply available ESLint fixes and scan the folder again.",
+      "loc": "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc followed by a path measures one folder.",
+      "launch": "Run this workspace's app with the local launcher. /launch external opens it in your browser; /launch stop stops it."
+    },
+    "problem": {
+      "missingArg": "Missing argument: {name}",
+      "missingFlag": "Missing --{name}",
+      "missingValue": "--{name} needs a value",
+      "badChoice": "\"{value}\" is not a valid {name} (one of: {choices})",
+      "unknownFlag": "Unknown option --{name}",
+      "duplicateFlag": "--{name} was given twice",
+      "extraArg": "Unexpected \"{value}\""
+    },
+    "dispatch": {
+      "unavailable": "/{id} cannot run here: {reason}",
+      "invalid": "/{id} was not run:",
+      "failed": "/{id} failed: {error}"
+    },
+    "reasons": {
+      "starterKit": "Open the canvas or an app in Studio to add a starter kit",
+      "desktop": "Available in the desktop app for now",
+      "cannotEdit": "You can't edit this board",
+      "noCodeWorkspace": "This app has no code workspace"
+    },
+    "kitIssue": {
+      "unknownKit": "Unknown starter kit \"{kit}\". Use frontend-backend, a frontend alone, or an agent kit. Named kits: {namedKits}. Frontends: {frontends}. Backends: {backends}. Agent kits: {agentKits}.",
+      "unknownExtra": "Unknown extra \"{extra}\". Extras: {extras}.",
+      "missingRequirement": "\"{part}\" needs a {kind} part in the kit.",
+      "kind": { "frontend": "frontend", "backend": "backend", "extra": "extra" },
+      "pathConflict": "File \"{key}\" comes from both \"{kept}\" and \"{dropped}\"; kept \"{kept}\"'s.",
+      "serviceConflict": "Service \"{key}\" comes from both \"{kept}\" and \"{dropped}\"; kept \"{kept}\"'s.",
+      "resourceConflict": "Resource \"{key}\" comes from both \"{kept}\" and \"{dropped}\"; kept \"{kept}\"'s.",
+      "capabilityConflict": "Capability \"{key}\" is configured by both \"{kept}\" and \"{dropped}\"; kept \"{kept}\"'s. Choose one of them.",
+      "unknownService": "\"{part}\" adds to service \"{service}\", which no part in this kit declares.",
+      "agentConflict": "Agent \"{key}\" already exists in the project with different content, so \"{dropped}\" was not added."
+    },
+    "kit": {
+      "issues": "The starter kit could not be composed, so nothing was written:",
+      "writeRefused": "Nothing was written: these paths lead outside the project: {paths}",
+      "writeRefusedReason": "it leads outside the project",
+      "stopped": "Writing the starter kit stopped at {file}: {reason}. Files already written: {written}",
+      "none": "none",
+      "pickFolder": "Choose the project for this command",
+      "noFolderChosen": "No project was chosen, so nothing was done.",
+      "nonEmpty": "{folder} is not empty. Write the starter kit's {count, plural, one {# file} other {# files}} into it? No existing file is overwritten.",
+      "conflicts": "{folder} is not empty. The starter kit writes {count, plural, one {# file} other {# files}}, and these already exist and would be overwritten: {conflicts}",
+      "write": "Write files",
+      "overwrite": "Overwrite and write",
+      "declined": "The starter kit was not written: writing into {folder} was not approved.",
+      "written": "Wrote the {kit} starter kit: {count, plural, one {# file} other {# files}} into {folder}.",
+      "alreadyInstalled": "The {kit} starter kit is already installed in {folder}: every file is identical, so nothing was written.",
+      "retry": "Run again to finish",
+      "supersedesLegacy": "{file} at the project root will no longer be read: the starter kit's {canonical} supersedes it. Delete it once the kit is written.",
+      "replacesServices": "This kit declares no services, so it replaces the app's services in the manifest. To keep them, ask the agent to \"add an agent team\" instead.",
+      "services": "Services: {names}",
+      "resources": "Resources: {names}"
+    },
+    "canvas": {
+      "added": "Added the {kit} starter app to the board."
+    },
+    "menu": {
+      "actionsTab": "Actions",
+      "actionsEmpty": "No commands are available here",
+      "commandUnavailable": "Unavailable",
+      "noSuchCommand": "No such command: /{name}",
+      "commandValues": "{name} values:",
+      "commandOpenValue": "or another value",
+      "commandOpenPath": "or a file or folder path",
+      "manifestMoveChoice": "Move a root manifest into .builderforce/",
+      "launchStopChoice": "Stop the running launcher",
+      "launchExternalChoice": "Open the launcher in your external browser"
+    },
+    "rows": {
+      "running": "Running…",
+      "interrupted": "This command was interrupted before it finished.",
+      "noChat": "There is no chat to record the command in."
+    }
   }
 }

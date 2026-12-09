@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { PROJECT_TYPES, projectTypeById, type ProjectTypeEntry } from "@builderforce/ide-templates/project-types";
 import { getWebBaseUrl } from "../gateway/gateway";
 import { vscodeWorkspacePort } from "../composerCommands/vscodeWorkspacePort";
-import { chooseFolder, type WorkspaceFolderRef } from "../composerCommands/workspacePort";
+import { chooseFolder, type WorkspaceFolderRef } from "@builderforce/composer-commands";
 import { createProjectInteractive } from "./createProjectInteractive";
 import { linkProject, readProjectLink } from "./projectLink";
 import { runProjectTypeActions } from "./projectTypeActions";

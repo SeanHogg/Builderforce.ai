@@ -5,14 +5,14 @@
  * validate with zero issues. Asserts zero issues only — never a manifest's shape.
  */
 import { describe, expect, it } from "vitest";
-import { parseManifest, validateManifest } from "@seanhogg/builderforce-webcontainers-core/manifest";
+import { APP_MANIFEST_SCHEMA_URL as RUNTIME_SCHEMA_URL, parseManifest, validateManifest } from "@seanhogg/builderforce-webcontainers-core/manifest";
+import { LEGACY_MANIFEST_FILES, MANIFEST_FILE, WORKSPACE_DIR } from "@seanhogg/builderforce-webcontainers/manifest";
 import { composeKit, listStarterKits } from "@builderforce/ide-templates/kits";
 import {
   LEGACY_MANIFEST_PATHS, MANIFEST_DIR, MANIFEST_FILE_NAME, MANIFEST_PATH as KIT_MANIFEST_PATH, MANIFEST_READ_PATHS,
 } from "@builderforce/app-detect/manifest";
 import { emitStaticSiteManifest, STATIC_SITE_COMMAND } from "@builderforce/app-detect";
-import { detectWorkspaceManifest } from "./detectManifest";
-import { LEGACY_MANIFEST_FILES, MANIFEST_FILE, MANIFEST_PATH, MANIFEST_READ_ORDER, WORKSPACE_DIR } from "./manifestLocation";
+import { APP_MANIFEST_SCHEMA_URL, detectWorkspaceManifest, MANIFEST_PATH, MANIFEST_READ_ORDER } from "@builderforce/composer-commands";
 
 const starterKitIds = listStarterKits().map(({ value }) => value);
 

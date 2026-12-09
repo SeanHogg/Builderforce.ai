@@ -68,6 +68,8 @@ afterEach(() => {
 
 const NO_MESSAGES: never[] = [];
 const noop = () => undefined;
+// The panel's `/` commands, inert: the composer sends as usual and no row is a command row.
+const NO_COMMANDS = { submit: noop, queueOr: (queueAfter: () => void) => queueAfter, commands: undefined, renderMessage: noop, failure: null };
 
 describe('typing in the web panel composer', () => {
   it('re-renders the box, not the conversation column or its transcript, for 20 keystrokes', () => {
@@ -93,6 +95,7 @@ describe('typing in the web panel composer', () => {
       capabilitySurface: 'chat',
       capabilityId: null,
       chatMode: 'chat',
+      composerCommands: NO_COMMANDS,
     } as unknown as BrainPanelController;
 
     render(<BrainPanelContext.Provider value={panel}><BrainConversation /></BrainPanelContext.Provider>);
@@ -133,6 +136,7 @@ describe('the web panel transcript after a send', () => {
       capabilitySurface: 'chat',
       capabilityId: null,
       chatMode: 'chat',
+      composerCommands: NO_COMMANDS,
     } as unknown as BrainPanelController;
 
     render(<BrainPanelContext.Provider value={panel}><BrainConversation /></BrainPanelContext.Provider>);

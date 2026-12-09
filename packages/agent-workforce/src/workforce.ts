@@ -22,7 +22,7 @@ import { BUILTIN_CONNECTORS, createSourceRegistry, type ConnectorContext, type S
 import { createKnowledgeStore, type KnowledgeRecord } from "./knowledge.js";
 import { subscribersOf, type WorkforceAgent, type WorkforceOrg } from "./org.js";
 import { MC_PER_USD, type PriceLookup } from "./pricing.js";
-import { createSpend, type SpendLedger } from "./spend.js";
+import { budgetSpentMessage, createSpend, type SpendLedger } from "./spend.js";
 import { workforceExtension, workforceToolBrief } from "./tools.js";
 
 export type AssignmentStatus = "queued" | "running" | "finished" | "failed" | "cancelled";
@@ -122,9 +122,9 @@ function organisationBrief(org: WorkforceOrg, agent: WorkforceAgent): string {
   ].filter(Boolean).join("\n");
 }
 
-/** An agent's run budget; under a daily budget, a USD cap it can never exceed. */
+/** An agent's run budget; under a daily (else monthly) budget, a USD cap it can never exceed, so the kernel consults the run's meter. */
 function runBudget(org: WorkforceOrg, agent: WorkforceAgent): { budget?: EnvAgentDeclaration["budget"] } {
-  const usd = agent.budget?.usd ?? org.budget.usdPerDay;
+  const usd = agent.budget?.usd ?? org.budget.usdPerDay ?? org.budget.usdPerMonth;
   const budget = { ...agent.budget, ...(usd !== undefined ? { usd } : {}) };
   return Object.keys(budget).length > 0 ? { budget } : {};
 }
@@ -155,16 +155,22 @@ export function createWorkforce(deps: WorkforceDeps) {
   let running = 0;
   let stopped = false;
 
-  // ── Spend: one ledger and the runs' meters (`spend.ts`); the cap reached cancels the queue and the running runs ──
+  // ── Spend: one ledger and the runs' meters (`spend.ts`); a cap reached (the day's or the month's) cancels the queue and the running runs ──
   const spend = createSpend({
     log,
     now,
     usdPerDay: org.budget.usdPerDay,
+    usdPerMonth: org.budget.usdPerMonth,
     priceBook: deps.priceBook,
     allowedModels: deps.allowedModels,
     onSuspend: (reason) => {
       for (const assignment of queue.splice(0)) settleAssignment(assignment, "cancelled", undefined, reason);
-      for (const assignment of assignments) if (assignment.status === "running" && assignment.runId) void cancelRun(assignment, reason);
+      for (const assignment of assignments) {
+        if (assignment.status !== "running") continue;
+        // A run still starting has no run id yet: it is marked, and `startRun` cancels it the moment it has one.
+        cancelled.set(assignment.id, reason);
+        if (assignment.runId) void cancelRun(assignment, reason);
+      }
     },
   });
   const { spentMc, capMc } = spend;
@@ -217,7 +223,7 @@ export function createWorkforce(deps: WorkforceDeps) {
     },
     events: { emit: (event) => onRunEvent(event) },
     gates: (declaration) => autonomyGates(org, agents.get(declaration.id)!),
-    spend: (declaration) => spend.runMeter(agents.get(declaration.id)!),
+    spend: (declaration, runId) => spend.runMeter(agents.get(declaration.id)!, runId),
     extensions: (declaration, runId) => workforceExtension({ agent: agents.get(declaration.id)!, runId }, { log, knowledge, sources, audit, publish: (from, event, summary, payload, fromRunId) => publishFrom(from.id, event, summary, payload, fromRunId) }),
   });
 
@@ -236,7 +242,8 @@ export function createWorkforce(deps: WorkforceDeps) {
     const usage = "usage" in event ? event.usage : undefined;
     // A turn whose model has no known price is charged at the role's ceiling (else the fallback rate) and flagged, never counted as $0.
     const turn = event.kind === "model.completed" ? spend.priceTurn(agents.get(assignment.agentId)!, usage) : undefined;
-    if (turn) spend.charge(turn);
+    // The turn's real cost settles the reservation its run held for it; a call in flight at a suspension is still charged.
+    if (turn) spend.charge(turn, assignment.runId);
     const chargedMc = turn?.mc;
     const priceUnknown = turn?.estimated === true;
     log.emit({
@@ -278,6 +285,12 @@ export function createWorkforce(deps: WorkforceDeps) {
     running += 1;
     assignment.status = "running";
     try {
+      // No run starts once the ledger is spent or suspended: the queue was drained at the stop, so this is the last check before the kernel.
+      if (spend.overBudget() || spend.suspended()) {
+        cancelled.set(assignment.id, budgetSpentMessage(spend.reached() ?? "day"));
+        settleAssignment(assignment, "cancelled", undefined, cancelled.get(assignment.id));
+        return;
+      }
       const declaration = declarations.get(assignment.agentId);
       const { runId } = await host.start(assignment.agentId, {
         task: [declaration?.instructions, taskText(assignment)].filter(Boolean).join("\n\n"),
@@ -285,6 +298,8 @@ export function createWorkforce(deps: WorkforceDeps) {
       });
       assignment.runId = runId;
       log.emit({ type: "task.assigned", agentId: assignment.agentId, runId, task: clip(assignment.task), by: assignment.by, ...(assignment.eventId ? { eventId: assignment.eventId } : {}) });
+      // A stop that came while the run was starting could not cancel it (no run id yet): it is cancelled now, before its first turn.
+      if (cancelled.has(assignment.id)) void cancelRun(assignment, cancelled.get(assignment.id)!);
       const outcome = await host.settled(runId);
       if (outcome.kind === "finished") settleAssignment(assignment, "finished", outcome.output);
       else if (cancelled.has(assignment.id)) settleAssignment(assignment, "cancelled", undefined, cancelled.get(assignment.id));
@@ -293,6 +308,8 @@ export function createWorkforce(deps: WorkforceDeps) {
       settleAssignment(assignment, "failed", undefined, error instanceof Error ? error.message : String(error));
     } finally {
       running -= 1;
+      // A turn that was never charged (the run failed or was cancelled first) must not keep holding part of the budget.
+      if (assignment.runId) spend.releaseRun(assignment.runId);
       await checkpoint().catch(() => undefined);
       pump();
       notifyIdle();
@@ -307,7 +324,7 @@ export function createWorkforce(deps: WorkforceDeps) {
     const agent = agents.get(agentId);
     if (!agent) return { ok: false, error: `No agent "${agentId}" in this workforce.` };
     if (stopped) return { ok: false, error: "The workforce is stopped." };
-    if (spend.overBudget() || spend.suspended()) return { ok: false, error: "The daily budget is spent; work resumes tomorrow (UTC) or when the budget is raised." };
+    if (spend.overBudget() || spend.suspended()) return { ok: false, error: budgetSpentMessage(spend.reached() ?? "day") };
     if (assignments.length >= limits.assignments) return { ok: false, error: `This session reached its limit of ${limits.assignments} assignments.` };
     const assignment: Assignment = { id: nextId("task"), agentId, task: task.trim(), by, depth: options.depth ?? 0, status: "queued", ...(options.eventId ? { eventId: options.eventId } : {}) };
     assignments.push(assignment);

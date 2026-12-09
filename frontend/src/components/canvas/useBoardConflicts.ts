@@ -6,6 +6,8 @@ import { listBoardConflicts, resolveBoardConflict, type ConflictChoice } from '@
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import { getStudioRuntime } from '@/lib/localFirst/studioRuntime';
 
+const NONE: SyncConflict[] = [];
+
 /**
  * The unresolved conflicts of one board — two writers touched the same object — and the three ways a
  * person settles them (`boardConflicts`). The list follows the store (another tab, a sync round) and a
@@ -15,7 +17,11 @@ export function useBoardConflicts(boardId: string, enabled: boolean): { conflict
   const [conflicts, setConflicts] = useState<SyncConflict[]>([]);
 
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!enabled) {
+      // Not read while disabled: a count from the last time it was on is stale, never shown.
+      setConflicts((held) => (held.length > 0 ? [] : held));
+      return undefined;
+    }
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
     let timer: number | undefined;
@@ -47,5 +53,5 @@ export function useBoardConflicts(boardId: string, enabled: boolean): { conflict
     }
   }, []);
 
-  return { conflicts, resolve };
+  return { conflicts: enabled ? conflicts : NONE, resolve };
 }

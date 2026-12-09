@@ -229,8 +229,27 @@ export async function runOutgoingGate(
   if (out.unavailable) {
     return { verdict: { ok: false, reason: `${tool} refused: not verified — ${out.unavailable}. Commit the change on a branch with an upstream (or name the pull request base) and retry.` }, diffHash, gated: true };
   }
-  if (files.length === 0 || (diff !== undefined && !diff.trim())) {
-    return { verdict: { ok: true, unavailable: [] }, diffHash, gated: true };
+  if (out.diffFailed) {
+    // `git diff` itself failed (non-zero exit): the diff is unknown, never a pass.
+    return { verdict: { ok: false, reason: `${tool} refused: not verified — the diff could not be computed (${out.diffFailed}) for ${files.length} outgoing file${files.length === 1 ? '' : 's'}. Retry once git is healthy.` }, diffHash, gated: true };
+  }
+  if (files.length > 0 && diff !== undefined && !diff.trim()) {
+    // Commits exist but their net diff is empty (a commit and its revert): nothing to check or review.
+    return {
+      verdict: { ok: true, unavailable: [] },
+      diffHash,
+      gated: true,
+      upToDate: `${tool}: nothing to check — the ${files.length} outgoing file${files.length === 1 ? '' : 's'} cancel out (the net diff is empty), so no checks ran. Do not retry.`,
+    };
+  }
+  if (files.length === 0) {
+    // Nothing was checked, so never report "checks passed": say there is nothing to check or push.
+    return {
+      verdict: { ok: true, unavailable: [] },
+      diffHash,
+      gated: true,
+      upToDate: `${tool}: nothing to check or push — no outgoing commits against the comparison ref, so no checks ran. Do not retry.`,
+    };
   }
   // Full tier for exactly the files whose bytes changed under it since the last check.
   await verifyPaths(run, files);

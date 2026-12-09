@@ -8,8 +8,7 @@
  * Writes MERGE into any existing file (other members are kept), a leading BOM is ignored, and
  * a file that is not a JSON object is never overwritten.
  */
-import { WORKSPACE_DIR } from "../composerCommands/manifestLocation";
-import { inFolder, type ComposerWorkspacePort, type WorkspaceFolderRef } from "../composerCommands/workspacePort";
+import { WORKSPACE_DIR, inFolder, type ComposerWorkspacePort, type WorkspaceFolderRef } from "@builderforce/composer-commands";
 
 /** The link file's folder-relative POSIX path. */
 export const PROJECT_LINK_PATH = `${WORKSPACE_DIR}/project.json`;

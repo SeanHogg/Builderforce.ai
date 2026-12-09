@@ -3093,3 +3093,72 @@
   cursor: pointer;
 }
 .bf-tr__link:focus-visible { outline: 2px solid var(--bf-accent, var(--accent, #9085e9)); outline-offset: 2px; }
+
+/* A composer `/` command's answer (`ComposerCommandReply`): a host message, not a model turn.
+   Theme tokens only, so it reads in light and dark; it wraps and scrolls inside a narrow panel. */
+.bf-command-reply {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 10px 6px;
+  padding: 6px 9px;
+  font-size: 12px;
+  border-radius: 6px;
+  color: var(--bf-text);
+  background: var(--bf-surface-2, var(--bf-surface));
+  border: 1px solid var(--bf-border);
+  max-height: 45vh;
+  overflow-y: auto;
+}
+.bf-command-reply--error {
+  color: var(--bf-error-text, var(--bf-text));
+  background: var(--bf-error-bg, var(--bf-surface-2, var(--bf-surface)));
+  border-color: var(--bf-error, var(--bf-border));
+}
+.bf-command-reply__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bf-command-reply__line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bf-command-reply__list {
+  display: flex;
+  flex-direction: column;
+}
+.bf-command-reply__link {
+  font-family: var(--bf-font-mono, monospace);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+/* The reply's follow-up commands (`/launch`, `/launch external`): one row, wrapping when narrow. */
+.bf-command-reply__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bf-command-reply__dismiss {
+  flex: 0 0 auto;
+}
+/* In the transcript the reply sits in the message's own bubble: no outer margin, no inner scroll. */
+.bf-tl__bubble .bf-command-reply {
+  margin: 0;
+  max-height: none;
+  overflow-y: visible;
+}
+/* A command's typed line is the person's message; "running…" sits under it until the reply row lands. */
+.bf-command-input {
+  font-family: var(--bf-font-mono, monospace);
+  overflow-wrap: anywhere;
+}
+.bf-command-running {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--bf-text-muted, var(--bf-text));
+}

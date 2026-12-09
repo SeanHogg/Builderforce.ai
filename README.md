@@ -2,7 +2,7 @@
 
 > **A human-in-the-loop, fully agentic cloud** — train your own AI agents and use them inside your own agent, manage your whole workforce on a Kanban board, and review and approve every action without ever leaving VS Code.
 
-[![Deploy Status](https://img.shields.io/badge/deploy-Cloudflare%20Pages-orange)](https://builderforce.ai)
+[![Deploy Status](https://img.shields.io/badge/deploy-Cloudflare%20Workers%20(OpenNext)-orange)](https://builderforce.ai)
 [![Worker](https://img.shields.io/badge/api-Cloudflare%20Workers-blue)](https://workers.cloudflare.com)
 [![DB](https://img.shields.io/badge/db-Neon%20Postgres-green)](https://neon.tech)
 
@@ -22,7 +22,21 @@ The product strategy follows **Idea → Make → Run → Measure → Reach**. Pl
 | Measure | Is it working? |
 | Reach | Sell it, be found, grow it. |
 
-The engineering roadmap groups the work into ten programs and records how many entries have met their acceptance criteria. [Engineering priorities](./docs/roadmap/00-STRATEGY.md) · [Current completion by program](./ROADMAP.md#programs) · [Documentation index](./docs/README.md)
+The engineering roadmap groups the work into ten programs and records how many entries have met their acceptance criteria.
+
+**Status on 2026-12-08**
+
+| Measure | Value | Source |
+|---|---|---|
+| Program entries accepted | **18.8%** (29 of 154). Of the 125 open entries, 50 are in progress, 21 blocked and 54 planned | [ROADMAP › Programs](./ROADMAP.md#programs) |
+| WebContainers program | 85% (17 of 20). The three open entries need deployed SEC-03 enforcement evidence | [01-WEBCONTAINERS](./docs/roadmap/01-WEBCONTAINERS.md) |
+| Idea → Deploy readiness (six modalities) | 55% (46% on 2026-12-02) | [ROADMAP › Idea → Deploy](./ROADMAP.md#idea--deploy-assessment-recorded-2026-12-02) |
+| Zero-cost platform program | ≈ 99% coded. Phase 6 push 2a (schema) is coded; push 2b (the column drops) waits for 2a to be live. The code-size goal was re-baselined on 2026-12-08. Console steps and vendor calibration remain | [zero-cost-platform.md](./docs/specs/zero-cost-platform.md) |
+| Growth Workforce brief | Phase 1 plan 18 of 18 (100%). Whole brief 62% (21 areas, partial counted as half). AVR-16 and AVR-17 not yet accepted | [Workforce assessment §7](./docs/roadmap/WORKFORCE-ASSESSMENT-2026-12-07.md#7-reported-issues-and-completion-status-2026-12-08) |
+
+These measures count different things. Only the first one is program acceptance. The others report implementation coverage.
+
+[Engineering priorities](./docs/roadmap/00-STRATEGY.md) · [Current completion by program](./ROADMAP.md#programs) · [Documentation index](./docs/README.md)
 
 ### Capability guides
 
@@ -36,6 +50,12 @@ The engineering roadmap groups the work into ten programs and records how many e
 
 ## What's New
 
+- **2026-12-08: agent teams from any chat.** A starter kit (`/starter-kit growth-workforce`, `/starter-kit agents`) or a chat request adds an agent team to the app manifest, in the Creation Canvas, Studio, the web Brain and VS Code. The team appears in the Agent World and the Studio's 3D room. Nothing runs until a person accepts its grants. VS Code can launch the team from chat after approval (`workspace_launch_app`). Shipped in VSIX 2026.11.256–257 with WebContainers 2026.11.55. Acceptance runs for AVR-16 and AVR-17 are still open.
+- **2026-12-08: one Brain host (PRD 51).** The web Canvas runs the shared Brain driver used by the VS Code extension. Provider failover follows how a turn is funded, runs report execution steps, and the kernel retries truncated or malformed model output.
+- **2026-12-08: per-user plan-limit exemption.** Super Admins can set any user to Default, Exempt or Enforced (`PUT /api/admin/users/:id/usage-limits`, audited). Every plan-limit gate reads the setting.
+- **2026-12-08: VS Code 2026.11.258–259.** `/scan` runs without starting a model turn. A local model that runs out of GPU memory retries on the CPU. Coding runs follow a workspace's `.builderforce/standards.md`, and post-edit advisories flag swallowed catches, commented-out code and long parameter lists.
+- **2026-12-07: zero-cost platform.** Phases 0a–5, 7 and 8 are coded and tested, the 21 audit gaps are closed, and no god files remain in the program's scopes (HOST-G047). On 2026-12-08 push 1 of the Phase 6 contract went live, and push 2a removed the old columns from the schema. The column drops (push 2b) follow once 2a is live, and the operator console steps remain.
+- **2026-12-06–08: runtime and preview.** The frontend deploys through OpenNext on Cloudflare Workers (it no longer uses next-on-pages). WebContainers 2026.11.53–55 adds the `/launch` page, preview CDN files, failed-load reporting, open-in-new-tab and a host relay for live data sources. The preview service worker now carries its CSP in its script, so an older installed worker is replaced (HOST-G034).
 - **2026-10-12 — Sequential batching in the local inference runtime.** `Engine::generate_batch` in [builderforce-inference](https://github.com/SeanHogg/builderforce-inference) runs multiple prompts on one loaded model without a reload (`e4c07ee`). Concurrent token mixing / paged attention is not in this drop. Changelog: [DONE.md](./DONE.md).
 
 ---
@@ -688,7 +708,8 @@ here when it has.
 
 ```bash
 cd api && npm run secrets:from-env && npm run deploy
-# Frontend: CI/CD via .github/workflows/deploy-frontend.yml
+# Frontend: the deploy-frontend job in .github/workflows/release.yml
+# (OpenNext build, then `pnpm run cf-deploy` in frontend/)
 ```
 
 **Required secrets:** `CF_API_TOKEN`, `CF_ACCOUNT_ID`, `NEON_DATABASE_URL`, `JWT_SECRET`, `OPENROUTER_API_KEY`. (SDK publishing uses npm Trusted Publishing OIDC — no `NPM_TOKEN` secret needed; see below.)

@@ -14,6 +14,8 @@ import { BRAND_BINDING_FIELD, canvasGameToolRedirect, canvasImageToolRedirect, c
 import { canvasSocialToolRedirect } from '@/lib/canvasSocial';
 import { authoredWebsiteProblem } from '../websiteWysiwyg';
 import { salvageUnrecognizedContent } from '../unrecognizedContentSalvage';
+import { acceptedFieldsGuidance, droppedFieldsReport } from '../creationPatchReport';
+import { CANVAS_AGENT_TEAM_TOOL, workforceToolRedirect } from './workforceRedirect';
 import { roomToolNote } from '@/lib/canvas/roomCreations';
 import { roomAuthorshipProblem } from '@/lib/canvas/roomAuthorship';
 import { arrangeCanvasNodes, type CanvasArrangement, canvasArrangementTargets } from '../creationCanvasLayout';
@@ -27,17 +29,17 @@ import type { Edge } from '@xyflow/react';
 import type { CanvasActionContext } from './context';
 
 export function canvasObjectActions(ctx: CanvasActionContext): BrainAction[] {
-  const { canEdit, convertObjectToDiagram, layoutViewportRef, localizedTourDefaults, measurementGate, persistence, promptRef, requireAccount, stage, t } = ctx;
+  const { canEdit, convertObjectToDiagram, layoutViewportRef, localizedTourDefaults, measurementGate, persistence, inFlightRequestRef, turnScopeRef, requireAccount, stage, t } = ctx;
   return [  {
     name: 'canvas_add_object',
-    description: `Create a fully authored visual object. For an actual image, NEVER use this tool; use canvas_add_image so pixels are found or generated and attached immediately. Put type-specific content in fields; supported fields depend on kind and are listed in the current canvas snapshot. Never send placeholder or schema-probe fields. For kind="course", author the curriculum in the FIRST call as fields.course = ${COURSE_AUTHORING_CONTRACT}. Never author rows or chart values by hand from an imported dataset — use canvas_query_dataset so the artifact holds real computed values. For kind="spreadsheet", a derived column is a FORMULA and never a column of typed numbers: ${sheetFormulaGuidance(FORMULA_FUNCTIONS)} ${approvalGuidance()}`,
+    description: `Create a fully authored visual object. For an actual image, NEVER use this tool; use canvas_add_image so pixels are found or generated and attached immediately. For an agent team, AI workforce or several agents NEVER use this tool: call ${CANVAS_AGENT_TEAM_TOOL} once (it needs no existing app). Put type-specific content in fields; a field a kind does not accept is NOT saved and is reported back as droppedFields. Accepted fields: ${acceptedFieldsGuidance(['agent', 'team'])}; other kinds list theirs in the canvas snapshot and in this tool's result as mutableFields. Never send placeholder or schema-probe fields. For kind="course", author the curriculum in the FIRST call as fields.course = ${COURSE_AUTHORING_CONTRACT}. Never author rows or chart values by hand from an imported dataset — use canvas_query_dataset so the artifact holds real computed values. For kind="spreadsheet", a derived column is a FORMULA and never a column of typed numbers: ${sheetFormulaGuidance(FORMULA_FUNCTIONS)} ${approvalGuidance()}`,
     parameters: {
       type: 'object', required: ['kind'], additionalProperties: false,
       properties: {
         kind: { type: 'string', enum: CREATION_OBJECT_REGISTRY.map((definition) => definition.kind) },
         title: { type: 'string' }, subtitle: { type: 'string' }, status: { type: 'string' },
         allowDuplicateTitle: { type: 'boolean', description: 'Only when the user genuinely wants a SECOND object of this kind with the same name. Never set this to recover from a rejected duplicate — update the existing object instead.' },
-        fields: { type: 'object', description: 'Type-specific authored content. Unknown or sensitive fields are rejected. Website and prototype objects require complete WYSIWYG pages and an authored theme; never create a titled shell. For courses, course must match the declared nested schema. For guidedTour objects, author the complete reusable onboarding contract in tour.', properties: { course: COURSE_AUTHORING_SCHEMA, tour: GUIDED_TOUR_AUTHORING_SCHEMA, pages: WEBSITE_PAGES_SCHEMA, websiteTheme: WEBSITE_THEME_SCHEMA }, additionalProperties: true },
+        fields: { type: 'object', description: 'Type-specific authored content. Unknown or sensitive fields are NOT saved; the result names them in droppedFields with the kind\'s acceptedFields. Website and prototype objects require complete WYSIWYG pages and an authored theme; never create a titled shell. For courses, course must match the declared nested schema. For guidedTour objects, author the complete reusable onboarding contract in tour.', properties: { course: COURSE_AUTHORING_SCHEMA, tour: GUIDED_TOUR_AUTHORING_SCHEMA, pages: WEBSITE_PAGES_SCHEMA, websiteTheme: WEBSITE_THEME_SCHEMA }, additionalProperties: true },
         x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' },
       },
     },
@@ -47,9 +49,12 @@ export function canvasObjectActions(ctx: CanvasActionContext): BrainAction[] {
       const args = raw as { kind?: CreationObjectKind; title?: string; subtitle?: string; status?: string; fields?: unknown; x?: number; y?: number; width?: number; height?: number; allowDuplicateTitle?: boolean };
       const allowed = new Set(CREATION_OBJECT_REGISTRY.map((definition) => definition.kind));
       if (!args.kind || !allowed.has(args.kind)) return { error: 'Unsupported canvas object kind' };
+      // A workforce request routed here is a misroute (see `workforceToolRedirect`).
+      const routing = workforceToolRedirect(args.kind, args.fields, inFlightRequestRef.current, turnScopeRef.current?.failedTools.get(CANVAS_AGENT_TEAM_TOOL));
+      if (routing.redirect) return { error: routing.redirect };
       const unmeasured = measurementGate(args.kind);
       if (unmeasured) return unmeasured;
-      const updateTarget = duplicateAddUpdateTarget(promptRef.current, args.kind, ctx.nodes(), ctx.effectiveSelectedIds());
+      const updateTarget = duplicateAddUpdateTarget(inFlightRequestRef.current, args.kind, ctx.nodes(), ctx.effectiveSelectedIds());
       if (updateTarget) return { error: `This is a correction to selected ${args.kind} ${updateTarget.id}. Call canvas_update_object for that object instead of creating a duplicate.` };
       // THE BOARD REMEMBERS WHAT THE MODEL NO LONGER CAN. A turn whose completion
       // was cut off at the length limit re-authors objects it already made — the
@@ -125,7 +130,7 @@ export function canvasObjectActions(ctx: CanvasActionContext): BrainAction[] {
       const width = Number(args.width); const height = Number(args.height);
       if (Number.isFinite(width) || Number.isFinite(height)) node.style = { width: Number.isFinite(width) ? Math.max(240, Math.min(width, 2_400)) : undefined, height: Number.isFinite(height) ? Math.max(130, Math.min(height, 1_800)) : undefined };
       stage.addObject(`Add ${node.data.kind} “${node.data.title}”`, node);
-      return { ok: true, proposed: true, object: { id: node.id, kind: node.data.kind, title: node.data.title }, mutableFields: creationObjectDefinition(args.kind).mutableFields, ...(foldedFields.length ? { note: `${args.kind} does not declare ${foldedFields.join(', ')}; that content was kept in content. Use the mutableFields names when updating this object.` } : {}), ...(roomToolNote(args.kind) ? { instruction: roomToolNote(args.kind) } : {}) };
+      return { ok: true, proposed: true, object: { id: node.id, kind: node.data.kind, title: node.data.title }, mutableFields: creationObjectDefinition(args.kind).mutableFields, ...(routing.warning ? { workforceWarning: routing.warning } : {}), ...droppedFieldsReport(args.kind, args.fields), ...(foldedFields.length ? { note: `${args.kind} does not declare ${foldedFields.join(', ')}; that content was kept in content. Use the mutableFields names when updating this object.` } : {}), ...(roomToolNote(args.kind) ? { instruction: roomToolNote(args.kind) } : {}) };
     },
   },   {
     name: 'canvas_update_object',
@@ -157,7 +162,7 @@ export function canvasObjectActions(ctx: CanvasActionContext): BrainAction[] {
         if (roomProblem) return { error: roomProblem };
       }
       stage.updateObject(`Update ${args.objectId}`, args.objectId, patch);
-      return { ok: true, proposed: true, objectId: args.objectId, updatedFields: Object.keys(patch) };
+      return { ok: true, proposed: true, objectId: args.objectId, updatedFields: Object.keys(patch), ...droppedFieldsReport(target.data.kind, args.fields) };
     },
   },   {
     name: 'canvas_delete_object',

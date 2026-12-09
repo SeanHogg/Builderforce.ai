@@ -18,7 +18,7 @@ export { EvermindRecallItem, EvermindRecallResult, countReconciledMemories, form
 import { JudgementRequest } from '@seanhogg/builderforce-memory/knowledge';
 import { ChatErrorAction } from './chatError.js';
 export { BrainRequestError, ChatErrorActionKind, FAILOVER_DISABLED, LOCAL_ENGINE_FAILURE_CODES, LocalEngineFailureCode, NOT_SIGNED_IN, NO_LOCAL_MODEL, NO_SPECIFIC_MODEL, PlatformRefusedCapability, TOOLS_UNSUPPORTED, brainRequestError, chatErrorAction } from './chatError.js';
-export { ComposerCommand, ComposerCommandArg, ComposerCommandAvailability, ComposerCommandChoice, ComposerCommandFlag, ComposerCommandLabels, ComposerCommandProblem, ComposerCommandRegistry, ComposerHelpEntry, ComposerHelpModel, ComposerInput, HELP_COMMAND_ID, composerCommandName, createComposerCommandRegistry, describeComposerProblem, parseComposerInput } from './composerCommands.js';
+export { CommandActionDeps, CommandRow, CommandRunPorts, CommandRunResult, CommandRunStatus, CommandRuns, CommandRunsState, ComposerCommand, ComposerCommandArg, ComposerCommandAvailability, ComposerCommandChoice, ComposerCommandContribution, ComposerCommandContributions, ComposerCommandExecutor, ComposerCommandFlag, ComposerCommandHostPort, ComposerCommandInput, ComposerCommandLabels, ComposerCommandProblem, ComposerCommandRegistry, ComposerCommandsInit, ComposerCommandsProvider, ComposerDispatchDeps, ComposerDispatchText, ComposerHelpEntry, ComposerHelpModel, ComposerInput, ComposerInputResult, ComposerJobPorts, ComposerJobReply, ComposerJobRequest, ComposerJobStarter, ComposerLine, ComposerOutcome, ComposerReply, ComposerReplyAction, ComposerStarted, HELP_COMMAND_ID, LocalComposerHostOptions, RefusedRuns, ReplyRow, actionExecutor, classifyComposerLine, commandRunStatus, composerCommandActions, composerCommandName, createComposerCommandRegistry, createLocalComposerHost, describeComposerProblem, handleComposerInput, isCommandLine, mayBeComposerCommand, parseComposerInput, persistableReply, replyRowOf, replyText, replyToComposerLine, runCommandLine, startComposerJob, useComposerCommandContributions, useRegisterComposerCommands } from './composerCommands.js';
 import { l as RoutingByRole, S as StaffingSummary, c as RunFindingKind } from './persistedSteps-WJgTda_m.js';
 export { D as DispatchRefusal, P as PersistedStep, m as PersonaSubagent, n as formatDispatchRefusals, o as formatStaffingSummary, p as isDispatchTool, q as parseStepMessage, s as staffingSummaryInTrace, r as stepSig, t as traceWithPersistedSteps, w as workFiledNotStaffedVerdict } from './persistedSteps-WJgTda_m.js';
 
@@ -98,6 +98,12 @@ interface LocalRecord<T = unknown> {
     provenance?: {
         actorId?: string;
         deviceId: string;
+        /**
+         * The TAB (one open store handle of a device) that wrote this version. Several tabs share one
+         * `deviceId`; this is what tells "another tab edited it" from "this tab, or a server read-in,
+         * moved the version". Absent on records written before it existed and on server read-ins.
+         */
+        tabId?: string;
         source: 'local' | 'imported';
         /**
          * Trust label. `client-reported` is what a client claimed; `server-observed`

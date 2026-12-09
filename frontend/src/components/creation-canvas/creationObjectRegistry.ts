@@ -58,6 +58,7 @@ import { defaultCanvasTourDesign } from '@/lib/onboarding/canvasTourDesign';
 export type { CreationObjectGroup } from './types';
 import type { CreationObjectGroup } from './types';
 import { BASE_MUTABLE_FIELDS, DEFAULT_MUTATION_ARRAY_CAP, MUTATION_ARRAY_CAPS } from './creationObjectMutableFields';
+import { applyFieldAliases } from './creationObjectFieldAliases';
 
 export interface CreationObjectDefinition {
   kind: CreationObjectKind;
@@ -531,7 +532,7 @@ export function creationObjectContentFields(kind: CreationObjectKind): readonly 
 export function sanitizeCreationObjectPatch(kind: CreationObjectKind, value: unknown): Partial<CreationNodeData> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const allowed = new Set(creationObjectMutableFields(kind));
-  return Object.fromEntries(Object.entries(value as Record<string, unknown>).flatMap(([key, item]) => {
+  return Object.fromEntries(Object.entries(applyFieldAliases(kind, value as Record<string, unknown>).fields).flatMap(([key, item]) => {
     if (!allowed.has(key) || SENSITIVE_MUTATION_KEY.test(key)) return [];
     const safe = sanitizeMutationValue(item, 0, key);
     return safe === undefined ? [] : [[key, safe]];

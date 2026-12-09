@@ -310,11 +310,22 @@ export interface SpendMeter {
   spentMc(): number;
   /** Calls that had no known price, so the spend is a floor. */
   unpricedCalls(): number;
-  /** The tightest cap any run on the meter was started with, when one is tighter than this run's own. */
+  /** The tightest cap this run may be held to right now, when one is tighter than its own. Read before EVERY turn: a live view of a shared ledger, never a snapshot taken when the run started. */
   capMc?(): number | undefined;
   /** One turn answered: its price, or undefined when it has none. */
   add(pricedMc: number | undefined, usage?: ModelUsage): void;
+  /**
+   * Hold what the NEXT turn is expected to cost against a ledger shared with other runs. Synchronous on purpose: the check
+   * and the hold are one step, so two concurrent turns can never both pass on the same remainder. The hold is settled by
+   * the ledger when the turn is charged, and dropped by `release`. Absent ⇒ no ledger is shared; only the run's own cap applies.
+   */
+  reserve?(): SpendReservation;
+  /** Drop a hold that was never settled (the turn errored, or the run ended or was cancelled before it was charged). */
+  release?(): void;
 }
+
+/** What a shared ledger answers a reservation with: held, or refused with what is left and what the turn was expected to need. */
+export type SpendReservation = { ok: true } | { ok: false; remainingMc: number; neededMc: number };
 
 /** The live run, handed to the surface once (`RunPorts.attach`): the one place it reads the model policy and advances it. */
 export interface RunView {

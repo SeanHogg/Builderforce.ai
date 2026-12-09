@@ -1,7 +1,7 @@
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { findIndexPage, INDEX_PAGE_NAMES, pageFile, quoteCommandArg, resolveLaunchTarget } from "./launchTarget";
-import { fakeWorkspacePort, folderRef } from "./testWorkspacePort";
+import { fakeWorkspacePort, folderRef } from "@builderforce/composer-commands/testing";
 
 const app = folderRef("app");
 const at = (...parts: string[]) => path.join(app.path, ...parts);

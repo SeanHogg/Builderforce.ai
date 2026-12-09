@@ -14,7 +14,7 @@ import type { AttachmentIngressRequest } from "../attachments/attachmentIngress"
 import { testAccountFromEditor } from "../auth/localAccountTest";
 import { handleRunDeltaRequest } from "../runDelta/runDeltaSurface";
 import { emitProductEvent } from "../telemetry/productEvents";
-import { startComposerJob } from "../composerCommands/composerJobs";
+import { startComposerJob } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 import { composerCommandHost } from "../composerCommands/host";
 import { COMPOSER_REPLY_FRAME, type ComposerReplyFrame } from "../panels/bridgeProtocol";
 import { localBrainApplication } from "../localFirst/localFirstStore";
@@ -110,7 +110,7 @@ export async function handleRequestMessage(msg: BrainInbound, env: SurfaceHandle
     // A composer line that may be a `/` command, BEFORE any run starts: run here, never by a model (PRD 31 §W11).
     case "composer.input":
       await answer(msg, env, () =>
-        // Acknowledged now; the command's reply is pushed when it finishes (`composerJobs.ts`).
+        // Acknowledged now; the command's reply is pushed when it finishes (`startComposerJob`).
         startComposerJob({
           line: typeof msg.text === "string" ? msg.text : "",
           ...(typeof msg.chatId === "number" ? { chatId: msg.chatId } : {}),

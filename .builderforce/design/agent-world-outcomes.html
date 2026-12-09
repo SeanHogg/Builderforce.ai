@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent World — outcomes, objectives, conversation, cost, connections (end-state design)</title>
+<meta name="claude:search" content="A product design mockup of an agent workforce dashboard. It shows objective progress, results with a record reader, a conversation timeline, cost by agent and model, and external connections and model routing. Dense dark and light layouts with tabs, tables and an isometric office map.">
+<style>
+/* Theme: the same --bf-* tokens the launcher, VS Code webview and web app feed into agent-world's --bfw-* variables. */
+:root[data-theme="dark"] { --bf-bg:#0f1216; --bf-surface:#171b21; --bf-text:#e6e9ee; --bf-muted:#8b95a3; --bf-border:#2a313a; --bf-accent:#4c8dff; --bf-accent-text:#fff; --bf-ok:#3fb950; --bf-warn:#d29922; --bf-error:#f85149; }
+:root[data-theme="light"] { --bf-bg:#f6f7f9; --bf-surface:#fff; --bf-text:#1b1f24; --bf-muted:#5b6470; --bf-border:#d8dde3; --bf-accent:#1f5fd6; --bf-accent-text:#fff; --bf-ok:#1a7f37; --bf-warn:#9a6700; --bf-error:#c62828; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bf-bg); color:var(--bf-text); font:13px/1.45 system-ui, sans-serif; }
+.doc { max-width:1400px; margin:0 auto; padding:16px; display:grid; gap:20px; }
+.doc > header h1 { font-size:18px; margin:0 0 4px; }
+.doc > header p { margin:0; color:var(--bf-muted); max-width:90ch; }
+.toggle { position:fixed; inset-block-start:10px; inset-inline-end:10px; z-index:9; }
+button, .btn { min-height:30px; padding:0 10px; border-radius:6px; border:1px solid var(--bf-border); background:var(--bf-surface); color:var(--bf-text); font:inherit; cursor:pointer; }
+.btn-primary { background:var(--bf-accent); border-color:var(--bf-accent); color:var(--bf-accent-text); }
+.muted { color:var(--bf-muted); }
+.num { font-variant-numeric:tabular-nums; text-align:end; }
+.mono { font-family:ui-monospace, monospace; font-size:12px; }
+h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--bf-muted); margin:0 0 8px; }
+h3 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--bf-muted); margin:0 0 6px; }
+.card { background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; padding:10px 12px; min-width:0; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:start; padding:5px 8px; border-bottom:1px solid var(--bf-border); vertical-align:top; }
+thead th { color:var(--bf-muted); font-weight:600; font-size:12px; }
+.tag { display:inline-block; border:1px solid var(--bf-border); border-radius:4px; padding:0 5px; font-size:11px; color:var(--bf-muted); }
+.tag-sim { border-color:var(--bf-warn); color:var(--bf-warn); }
+.tag-live { border-color:var(--bf-ok); color:var(--bf-ok); }
+.tag-est { border-color:var(--bf-muted); }
+.dot { inline-size:8px; block-size:8px; border-radius:50%; display:inline-block; margin-inline-end:6px; vertical-align:middle; }
+
+/* ---------- The launcher frame (VS Code webview / web Studio share it) ---------- */
+.frame { border:1px solid var(--bf-border); border-radius:10px; overflow:hidden; background:var(--bf-bg); }
+.frame-bar { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--bf-border); background:var(--bf-surface); }
+.frame-tabs { display:flex; gap:2px; }
+.frame-tab { padding:6px 10px; border-radius:6px 6px 0 0; color:var(--bf-muted); }
+.frame-tab[aria-selected="true"] { color:var(--bf-text); box-shadow:inset 0 -2px 0 var(--bf-accent); }
+.frame-body { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:12px; padding:12px; }
+.frame-body.no-side { grid-template-columns:minmax(0,1fr); }
+@media (max-width:980px) { .frame-body { grid-template-columns:1fr; } }
+
+/* ---------- Agent World ---------- */
+.aw { display:grid; gap:10px; min-width:0; }
+.aw-head { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; }
+.aw-head .title { font-size:15px; font-weight:600; margin:0; }
+.badge { border:1px solid var(--bf-warn); border-radius:999px; padding:1px 8px; font-size:11px; }
+.spend { margin-inline-start:auto; display:flex; gap:10px; align-items:center; font-variant-numeric:tabular-nums; }
+.meter { inline-size:120px; block-size:6px; border-radius:3px; background:var(--bf-border); overflow:hidden; }
+.meter > i { display:block; block-size:100%; background:var(--bf-accent); }
+.meter.over > i { background:var(--bf-error); }
+
+/* Objectives strip (Q2) + value tiles (Q3 value) */
+.kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px; }
+.kpi { background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; padding:8px 10px; display:grid; gap:4px; min-width:0; }
+.kpi .k { font-size:11px; color:var(--bf-muted); display:flex; justify-content:space-between; gap:6px; }
+.kpi .v { font-size:18px; font-weight:600; font-variant-numeric:tabular-nums; }
+.kpi .v small { font-size:12px; font-weight:400; color:var(--bf-muted); }
+.bar { block-size:4px; border-radius:2px; background:var(--bf-border); overflow:hidden; }
+.bar > i { display:block; block-size:100%; background:var(--bf-ok); }
+.bar.behind > i { background:var(--bf-warn); }
+.spark { block-size:22px; inline-size:100%; }
+.spark path { fill:none; stroke:var(--bf-accent); stroke-width:1.5; }
+
+/* Sub-tabs inside the Agents tab */
+.subtabs { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--bf-border); }
+.subtab { padding:6px 10px; border:0; background:none; color:var(--bf-muted); border-radius:0; min-height:32px; }
+.subtab[aria-selected="true"] { color:var(--bf-text); box-shadow:inset 0 -2px 0 var(--bf-accent); }
+.subtab .n { color:var(--bf-muted); font-size:11px; margin-inline-start:4px; }
+
+.pane { display:none; }
+.pane.on { display:grid; gap:10px; }
+.split { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:10px; }
+@media (max-width:760px) { .split { grid-template-columns:1fr; } }
+
+/* Office (existing isometric view, shown simplified) */
+.office svg { inline-size:100%; block-size:auto; max-block-size:300px; display:block; }
+.office .floor { fill:color-mix(in srgb, var(--bf-surface) 82%, var(--bf-accent) 18%); stroke:var(--bf-border); }
+.office .lbl { fill:var(--bf-muted); font-size:11px; font-weight:600; }
+.office .ag { stroke:var(--bf-surface); stroke-width:1.5; }
+.office .nm { fill:var(--bf-text); font-size:10px; font-weight:600; }
+.office .arc { fill:none; stroke:var(--bf-accent); stroke-width:2; stroke-dasharray:5 5; opacity:.85; }
+.office .arc.host { stroke:var(--bf-warn); }
+.office .door { fill:var(--bf-warn); }
+
+/* Results (Q1) */
+.filters { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.chip { border:1px solid var(--bf-border); border-radius:4px; padding:2px 8px; font-size:12px; background:var(--bf-surface); color:var(--bf-text); min-height:26px; }
+.chip[aria-pressed="true"] { border-color:var(--bf-accent); color:var(--bf-accent); }
+.reader { display:grid; gap:8px; }
+.reader h4 { margin:0; font-size:14px; }
+.reader .meta { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; font-size:12px; }
+.reader .meta dt { color:var(--bf-muted); }
+.reader .meta dd { margin:0; overflow-wrap:anywhere; }
+.reader .body { border-inline-start:2px solid var(--bf-border); padding-inline-start:10px; white-space:pre-wrap; }
+.actions { display:flex; flex-wrap:wrap; gap:6px; }
+
+/* Conversation (Q3) */
+.thread { display:grid; gap:0; }
+.step { display:grid; grid-template-columns:52px 16px minmax(0,1fr); gap:0 8px; }
+.step .t { color:var(--bf-muted); font-variant-numeric:tabular-nums; font-size:12px; padding-block-start:2px; }
+.step .rail { position:relative; }
+.step .rail::before { content:""; position:absolute; inset-block:0; inset-inline-start:7px; border-inline-start:1px solid var(--bf-border); }
+.step .rail i { position:absolute; inset-block-start:5px; inset-inline-start:3px; inline-size:9px; block-size:9px; border-radius:50%; background:var(--bf-accent); }
+.step.k-assign .rail i { background:var(--bf-muted); }
+.step.k-out .rail i { background:var(--bf-ok); }
+.step.k-gate .rail i { background:var(--bf-warn); }
+.step .c { padding-block-end:8px; overflow-wrap:anywhere; }
+.step .c.indent { padding-inline-start:16px; }
+.chain-head { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:6px 0; border-top:1px solid var(--bf-border); }
+
+/* Cost (Q3 spend) */
+.hbar { display:grid; grid-template-columns:110px minmax(0,1fr) 70px; gap:6px; align-items:center; font-size:12px; }
+.hbar .b { block-size:8px; border-radius:2px; background:var(--bf-accent); }
+.hbar .b.est { background:repeating-linear-gradient(90deg, var(--bf-accent) 0 4px, transparent 4px 7px); border:1px solid var(--bf-accent); }
+
+/* Configure: save bar + manifest diff */
+.savebar { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; padding:8px 10px; border:1px solid var(--bf-accent); border-radius:8px; background:color-mix(in srgb, var(--bf-accent) 8%, var(--bf-surface)); }
+.diff { margin:0; padding:8px 10px; border:1px solid var(--bf-border); border-radius:8px; background:var(--bf-surface); overflow-x:auto; line-height:1.5; }
+.diff .add { color:var(--bf-ok); } .diff .del { color:var(--bf-error); } .diff .ctx { color:var(--bf-muted); }
+.sel { min-height:28px; max-width:100%; border:1px solid var(--bf-border); border-radius:6px; background:var(--bf-bg); color:var(--bf-text); font:inherit; padding:0 6px; }
+
+/* Side column (contextual) */
+.side { display:grid; gap:10px; align-content:start; min-width:0; }
+.svc { display:flex; justify-content:space-between; gap:6px; padding:4px 0; border-bottom:1px solid var(--bf-border); }
+
+/* Design notes */
+.notes { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:12px; }
+.notes ul, .notes ol { margin:0; padding-inline-start:18px; }
+.notes li { margin:2px 0; }
+.q { color:var(--bf-accent); font-weight:600; }
+.variant-label { font-size:12px; color:var(--bf-muted); margin:0 0 6px; }
+</style>
+</head>
+<body>
+<button class="toggle" id="theme" type="button">Light / Dark</button>
+<div class="doc">
+
+<header>
+  <h1>Agent World: what the workforce did, why, how they talked, what it cost and earned, and how to get it out</h1>
+  <p>End-state design for <span class="mono">@builderforce/agent-world</span>. One component stack, mounted by <span class="mono">mountAgentWorld</span> in the VS Code launcher's Agents tab, in the web Studio and on the canvas. Each region below is labelled with the question it answers (Q1–Q5) and the data it reads. Example run: the <span class="mono">growth-workforce</span> starter kit after 3 hours.</p>
+</header>
+
+<!-- ===================================================== VARIANT A: workforce-only manifest ===================================================== -->
+<section>
+  <p class="variant-label">A. Workforce-only manifest (agents + ai, no services). The side column carries Approvals and Issues only. There is no "Services: none" row.</p>
+  <div class="frame">
+    <div class="frame-bar">
+      <strong>growth-workforce</strong>
+      <div class="frame-tabs" role="tablist">
+        <span class="frame-tab" aria-selected="false">Preview</span>
+        <span class="frame-tab" aria-selected="true">Agents</span>
+        <span class="frame-tab" aria-selected="false">Logs</span>
+      </div>
+      <span class="muted" style="margin-inline-start:auto">browser · local</span>
+    </div>
+    <div class="frame-body">
+      <div class="aw">
+        <!-- Header: spend is always marked as an estimate when any turn was estimated -->
+        <div class="aw-head">
+          <h2 class="title" style="text-transform:none;letter-spacing:0;color:var(--bf-text)">Growth Workforce</h2>
+          <span class="badge">Supervised</span>
+          <span class="muted">6 agents · 2 working · 1 waiting on you</span>
+          <span class="spend" title="3 of 41 turns used a model with no published price; those are estimated at the allowed ceiling rate.">
+            <span>≈ $1.62 of $2.00 today</span>
+            <span class="meter"><i style="inline-size:81%"></i></span>
+            <span class="tag tag-est">estimated</span>
+          </span>
+        </div>
+
+        <!-- Q2 objectives + Q3 value: one strip -->
+        <div class="kpis" aria-label="Objectives and value">
+          <div class="kpi">
+            <div class="k"><span>Qualified leads · objective</span><span>this week</span></div>
+            <div class="v">4 <small>/ 10</small></div>
+            <div class="bar behind"><i style="inline-size:40%"></i></div>
+            <div class="muted" style="font-size:11px">behind pace · day 2 of 7</div>
+          </div>
+          <div class="kpi">
+            <div class="k"><span>Content published · objective</span><span>this week</span></div>
+            <div class="v">2 <small>/ 3</small></div>
+            <div class="bar"><i style="inline-size:67%"></i></div>
+            <div class="muted" style="font-size:11px">1 draft awaiting approval</div>
+          </div>
+          <div class="kpi">
+            <div class="k"><span>Cost per qualified lead</span></div>
+            <div class="v">≈ $0.41</div>
+            <svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none"><path d="M0 18 L20 14 L40 15 L60 9 L80 8 L100 6"/></svg>
+          </div>
+          <div class="kpi">
+            <div class="k"><span>Pipeline value</span><span class="tag tag-sim">simulated CRM</span></div>
+            <div class="v">— </div>
+            <div class="muted" style="font-size:11px">Connect a CRM to count real deal value. <a href="#connections" style="color:var(--bf-accent)">Connect</a></div>
+          </div>
+        </div>
+
+        <div class="subtabs" role="tablist">
+          <button class="subtab" role="tab" aria-selected="true" data-pane="office">Office</button>
+          <button class="subtab" role="tab" aria-selected="false" data-pane="results">Results<span class="n">23</span></button>
+          <button class="subtab" role="tab" aria-selected="false" data-pane="conversation">Conversation<span class="n">58</span></button>
+          <button class="subtab" role="tab" aria-selected="false" data-pane="cost">Cost</button>
+          <button class="subtab" role="tab" aria-selected="false" data-pane="connections">Configure</button>
+        </div>
+
+        <!-- OFFICE (existing view, kept) + per-agent table gains Cost and Output columns -->
+        <div class="pane on" id="pane-office">
+          <div class="split">
+            <div class="card office">
+              <svg viewBox="0 0 520 280" role="img" aria-label="Office: three rooms, six agents; the latest handoffs are drawn as arcs">
+                <polygon class="floor" points="20,140 170,60 320,140 170,220"/>
+                <polygon class="floor" points="200,190 350,110 500,190 350,270"/>
+                <polygon class="floor" points="250,70 360,15 470,70 360,125"/>
+                <text class="lbl" x="120" y="75">Growth</text><text class="lbl" x="360" y="125">Content</text><text class="lbl" x="335" y="30">Sales</text>
+                <rect class="door" x="6" y="132" width="10" height="18" rx="2"/><text class="lbl" x="2" y="165">You</text>
+                <path class="arc host" d="M16 140 Q60 100 110 120"/>
+                <path class="arc" d="M110 120 Q230 60 330 70"/>
+                <path class="arc" d="M110 120 Q230 200 300 190"/>
+                <circle class="ag" cx="110" cy="120" r="9" fill="var(--bf-accent)"/><text class="nm" x="88" y="142">Strategist</text>
+                <circle class="ag" cx="190" cy="150" r="9" fill="var(--bf-muted)"/><text class="nm" x="168" y="172">Analyst</text>
+                <circle class="ag" cx="300" cy="190" r="9" fill="var(--bf-ok)"/><text class="nm" x="278" y="212">Copywriter</text>
+                <circle class="ag" cx="400" cy="200" r="9" fill="var(--bf-warn)"/><text class="nm" x="380" y="222">Publisher</text>
+                <circle class="ag" cx="330" cy="70" r="9" fill="var(--bf-ok)"/><text class="nm" x="312" y="92">SDR</text>
+                <circle class="ag" cx="400" cy="55" r="9" fill="var(--bf-muted)"/><text class="nm" x="378" y="45">Researcher</text>
+              </svg>
+            </div>
+            <div class="card">
+              <h3>Latest outcomes</h3>
+              <table>
+                <tbody>
+                  <tr><td><span class="tag">lead</span></td><td>Acme Logistics — ops lead, 200+ trucks</td><td class="muted num">2m</td></tr>
+                  <tr><td><span class="tag">draft</span></td><td>"Fleet idle time costs more than fuel"</td><td class="muted num">9m</td></tr>
+                  <tr><td><span class="tag">published</span></td><td>LinkedIn post · 3 sources <span class="tag tag-sim">simulated</span></td><td class="muted num">31m</td></tr>
+                  <tr><td><span class="tag">decision</span></td><td>Target mid-market fleets first</td><td class="muted num">1h</td></tr>
+                </tbody>
+              </table>
+              <p class="muted" style="margin:6px 0 0">All 23 in <strong>Results</strong>.</p>
+            </div>
+          </div>
+          <div class="card" style="overflow-x:auto">
+            <table>
+              <thead><tr><th>Agent</th><th>Role · dept</th><th>State</th><th>Working on</th><th class="num">Outputs</th><th class="num">Runs</th><th class="num">Tokens</th><th class="num">Cost</th><th>Model (served)</th></tr></thead>
+              <tbody>
+                <tr><td><span class="dot" style="background:var(--bf-accent)"></span>Strategist</td><td class="muted">lead · Growth</td><td>thinking</td><td>Weekly plan v2</td><td class="num">3</td><td class="num">9</td><td class="num">48.2k</td><td class="num">$0.52</td><td class="mono">claude-sonnet-5-5 <span class="tag">BYO</span></td></tr>
+                <tr><td><span class="dot" style="background:var(--bf-ok)"></span>SDR</td><td class="muted">outreach · Sales</td><td>executing</td><td>Qualify Acme Logistics</td><td class="num">6</td><td class="num">11</td><td class="num">31.0k</td><td class="num">$0.28</td><td class="mono">gpt-5.4-mini</td></tr>
+                <tr><td><span class="dot" style="background:var(--bf-warn)"></span>Publisher</td><td class="muted">publish · Content</td><td>waiting</td><td>Approval: LinkedIn post</td><td class="num">2</td><td class="num">4</td><td class="num">6.1k</td><td class="num">$0.03</td><td class="mono">gpt-5.4-mini</td></tr>
+                <tr><td><span class="dot" style="background:var(--bf-ok)"></span>Copywriter</td><td class="muted">writer · Content</td><td>executing</td><td>Draft: idle-time post</td><td class="num">5</td><td class="num">8</td><td class="num">39.7k</td><td class="num">≈ $0.47</td><td class="mono">nemotron-3 <span class="tag tag-est">no price</span></td></tr>
+                <tr><td><span class="dot" style="background:var(--bf-muted)"></span>Researcher</td><td class="muted">research · Sales</td><td>idle</td><td class="muted">—</td><td class="num">5</td><td class="num">6</td><td class="num">22.4k</td><td class="num">$0.21</td><td class="mono">gpt-5.4-mini</td></tr>
+                <tr><td><span class="dot" style="background:var(--bf-muted)"></span>Analyst</td><td class="muted">analyst · Growth</td><td>idle</td><td class="muted">—</td><td class="num">2</td><td class="num">3</td><td class="num">8.8k</td><td class="num">$0.11</td><td class="mono">claude-sonnet-5-5 <span class="tag">BYO</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Q1 RESULTS -->
+        <div class="pane" id="pane-results">
+          <div class="filters">
+            <button class="chip" aria-pressed="true">All 23</button><button class="chip" aria-pressed="false">Leads 6</button><button class="chip" aria-pressed="false">Drafts 5</button><button class="chip" aria-pressed="false">Published 2</button><button class="chip" aria-pressed="false">Opportunities 3</button><button class="chip" aria-pressed="false">Decisions 2</button><button class="chip" aria-pressed="false">Findings 5</button>
+            <span style="margin-inline-start:auto" class="actions">
+              <button>Download ▾</button>
+              <button class="btn-primary">Save to project</button>
+            </span>
+          </div>
+          <div class="split">
+            <div class="card" style="overflow-x:auto">
+              <table>
+                <thead><tr><th>Kind</th><th>Title</th><th>By</th><th class="num">Conf.</th><th>Where it went</th><th class="num">When</th></tr></thead>
+                <tbody>
+                  <tr style="background:color-mix(in srgb, var(--bf-accent) 10%, transparent)"><td><span class="tag">lead</span></td><td>Acme Logistics — ops lead, 200+ trucks</td><td>SDR</td><td class="num">0.82</td><td><span class="tag tag-sim">CRM · simulated</span></td><td class="num muted">2m</td></tr>
+                  <tr><td><span class="tag">draft</span></td><td>"Fleet idle time costs more than fuel"</td><td>Copywriter</td><td class="num">—</td><td class="muted">awaiting approval</td><td class="num muted">9m</td></tr>
+                  <tr><td><span class="tag">published</span></td><td>LinkedIn: 3 signs your fleet is over-idling</td><td>Publisher</td><td class="num">—</td><td><span class="tag tag-sim">LinkedIn · simulated</span></td><td class="num muted">31m</td></tr>
+                  <tr><td><span class="tag">opportunity</span></td><td>Regional carriers lack idle-time reporting</td><td>Researcher</td><td class="num">0.67</td><td class="muted">kept in workforce</td><td class="num muted">48m</td></tr>
+                  <tr><td><span class="tag">decision</span></td><td>Target mid-market fleets first</td><td>Strategist</td><td class="num">—</td><td class="muted">kept in workforce</td><td class="num muted">1h</td></tr>
+                  <tr><td colspan="6" class="muted">… 18 more · paginated, newest first</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card reader" aria-label="Record reader">
+              <div style="display:flex;justify-content:space-between;gap:8px"><h4>Acme Logistics — ops lead, 200+ trucks</h4><span class="tag">lead</span></div>
+              <dl class="meta">
+                <dt>Author</dt><dd>SDR · run 11 · from task "Qualify inbound list" assigned by Strategist</dd>
+                <dt>Confidence</dt><dd>0.82</dd>
+                <dt>Sources</dt><dd><span class="mono">acmelogistics.com/about</span> · <span class="mono">linkedin.com/in/…</span> · finding "Regional carriers…"</dd>
+                <dt>Sent to</dt><dd><span class="tag tag-sim">CRM · simulated</span> args recorded in the audit trail; nothing left the browser</dd>
+              </dl>
+              <div class="body">Maria Chen, VP Operations. 220 Class-8 trucks across 4 depots. Posted twice in Oct about idle-time fuel waste. Fits the mid-market target (decision #2). Suggested opener: their own Oct post.</div>
+              <div class="actions"><button>Copy</button><button>Open in canvas</button><button>Send to CRM…</button></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Q3 CONVERSATION -->
+        <div class="pane" id="pane-conversation">
+          <div class="filters"><button class="chip" aria-pressed="true">Chains</button><button class="chip" aria-pressed="false">All messages</button><span class="muted" style="margin-inline-start:auto">An event wakes subscribers → each gets a task → each task ends in an outcome. Depth limit 4.</span></div>
+          <div class="card">
+            <div class="chain-head"><strong>Chain: "lead.found" · depth 3 · 4 agents · $0.19</strong><span class="muted">started by Researcher · 14:02</span></div>
+            <div class="thread">
+              <div class="step k-msg"><span class="t">14:02</span><span class="rail"><i></i></span><div class="c"><strong>Researcher</strong> published <span class="mono">lead.found</span> → woke <strong>SDR</strong>, <strong>Strategist</strong></div></div>
+              <div class="step k-assign"><span class="t">14:02</span><span class="rail"><i></i></span><div class="c indent">SDR assigned "Qualify Acme Logistics" (by event)</div></div>
+              <div class="step k-out"><span class="t">14:05</span><span class="rail"><i></i></span><div class="c indent">SDR produced <span class="tag">lead</span> Acme Logistics — ops lead · 0.82</div></div>
+              <div class="step k-gate"><span class="t">14:05</span><span class="rail"><i></i></span><div class="c indent">SDR asked to <span class="mono">external.crm.lead</span> → <strong>you approved</strong> 14:07 <span class="tag tag-sim">simulated</span></div></div>
+              <div class="step k-msg"><span class="t">14:07</span><span class="rail"><i></i></span><div class="c indent">SDR published <span class="mono">lead.qualified</span> → woke <strong>Copywriter</strong></div></div>
+              <div class="step k-out"><span class="t">14:11</span><span class="rail"><i></i></span><div class="c indent" style="padding-inline-start:32px">Copywriter produced <span class="tag">draft</span> personalised opener</div></div>
+            </div>
+            <div class="chain-head"><strong>Chain: "you → kickoff" · depth 2 · 6 agents · $0.44</strong><span class="muted">started by You · 11:00</span></div>
+            <p class="muted" style="margin:0">Collapsed · 14 steps</p>
+          </div>
+        </div>
+
+        <!-- Q3 COST -->
+        <div class="pane" id="pane-cost">
+          <div class="split">
+            <div class="card" style="display:grid;gap:6px">
+              <h3>By agent · today</h3>
+              <div class="hbar"><span>Strategist</span><span class="b" style="inline-size:100%"></span><span class="num">$0.52</span></div>
+              <div class="hbar"><span>Copywriter</span><span class="b est" style="inline-size:90%"></span><span class="num">≈ $0.47</span></div>
+              <div class="hbar"><span>SDR</span><span class="b" style="inline-size:54%"></span><span class="num">$0.28</span></div>
+              <div class="hbar"><span>Researcher</span><span class="b" style="inline-size:40%"></span><span class="num">$0.21</span></div>
+              <div class="hbar"><span>Analyst</span><span class="b" style="inline-size:21%"></span><span class="num">$0.11</span></div>
+              <div class="hbar"><span>Publisher</span><span class="b" style="inline-size:6%"></span><span class="num">$0.03</span></div>
+              <p class="muted" style="margin:4px 0 0">Hatched bars are estimates: the model reported no price, so the turn is charged at the allowed ceiling until the gateway reports the real cost.</p>
+            </div>
+            <div class="card">
+              <h3>By model</h3>
+              <table>
+                <thead><tr><th>Model</th><th>Via</th><th class="num">Turns</th><th class="num">Tokens</th><th class="num">Cost</th></tr></thead>
+                <tbody>
+                  <tr><td class="mono">claude-sonnet-5-5</td><td><span class="tag">BYO · Anthropic</span></td><td class="num">12</td><td class="num">57.0k</td><td class="num">$0.63</td></tr>
+                  <tr><td class="mono">gpt-5.4-mini</td><td><span class="tag">platform</span></td><td class="num">26</td><td class="num">59.5k</td><td class="num">$0.52</td></tr>
+                  <tr><td class="mono">nemotron-3</td><td><span class="tag">platform · free tier</span></td><td class="num">3</td><td class="num">39.7k</td><td class="num">≈ $0.47</td></tr>
+                </tbody>
+              </table>
+              <h3 style="margin-top:10px">Budget</h3>
+              <table><tbody>
+                <tr><td>Today</td><td class="num">≈ $1.62 / $2.00</td><td class="muted">stops new turns before the cap; reserves each turn's estimate first</td></tr>
+                <tr><td>This month</td><td class="num">≈ $9.80 / $40.00</td><td class="muted">enforced too</td></tr>
+                <tr><td>BYO turns</td><td class="num">$0.63</td><td class="muted">billed by your provider, counted here so the cap holds</td></tr>
+              </tbody></table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Q4 + Q5 CONFIGURE: every control edits builderforce.json; one save bar writes it -->
+        <div class="pane" id="pane-connections">
+          <div class="savebar">
+            <span><strong>3 changes</strong> to <span class="mono">.builderforce/builderforce.json</span></span>
+            <span class="muted">Budget and approvals apply now · models and connections apply to the next turn · objectives on the next launch</span>
+            <span class="actions" style="margin-inline-start:auto"><button>Review diff</button><button>Discard</button><button class="btn-primary">Save to project</button></span>
+          </div>
+          <pre class="diff mono"><span class="ctx">  "agents": {</span>
+<span class="ctx">    "strategist": { "role": "lead", "department": "growth",</span>
+<span class="add">+     "model": { "connection": "byo:anthropic", "id": "claude-sonnet-5-5" }</span>
+<span class="ctx">    },</span>
+<span class="ctx">  "resources": { "crm": {</span>
+<span class="del">-     "type": "connection" }</span>
+<span class="add">+     "type": "connection", "account": "acct_hubspot_7f2c" }</span>
+<span class="ctx">  "budget": {</span>
+<span class="del">-   "usdPerDay": 2</span>
+<span class="add">+   "usdPerDay": 3, "usdPerMonth": 40</span></pre>
+          <div class="split">
+            <div class="card">
+              <h3>Models · per agent</h3>
+              <table>
+                <thead><tr><th>Agent</th><th>Model</th><th>Served last turn</th></tr></thead>
+                <tbody>
+                  <tr><td>Strategist</td><td><select class="sel"><option>claude-sonnet-5-5 · BYO Anthropic</option><option>Role default (plan)</option><option>Auto</option></select> <span class="tag">changed</span></td><td class="mono">claude-sonnet-5-5</td></tr>
+                  <tr><td>Analyst</td><td><select class="sel"><option>Role default (plan)</option></select></td><td class="mono">claude-sonnet-5-5</td></tr>
+                  <tr><td>Copywriter</td><td><select class="sel"><option>Auto</option></select></td><td class="mono">nemotron-3 <span class="tag tag-est">no price</span></td></tr>
+                  <tr><td>SDR · Researcher · Publisher</td><td><select class="sel"><option>Role default (cheapest capable)</option></select></td><td class="mono">gpt-5.4-mini</td></tr>
+                </tbody>
+              </table>
+              <h3 style="margin-top:10px">Role defaults · this workforce</h3>
+              <table><tbody>
+                <tr><td>plan / lead</td><td><select class="sel"><option>claude-sonnet-5-5 · BYO Anthropic</option></select></td></tr>
+                <tr><td>write</td><td><select class="sel"><option>Auto (router)</option></select></td></tr>
+                <tr><td>everything else</td><td><select class="sel"><option>Auto (cheapest capable)</option></select></td></tr>
+              </tbody></table>
+              <p class="muted" style="margin:6px 0 0">The lists offer only models that your connected accounts and plan can reach. When a pinned model fails, the run falls back to the role default and says so in Conversation.</p>
+            </div>
+            <div class="card">
+              <h3>Budget · approvals · objectives</h3>
+              <table><tbody>
+                <tr><td>Daily cap</td><td><input class="sel" value="$3.00" size="7"> <span class="tag">changed</span></td></tr>
+                <tr><td>Monthly cap</td><td><input class="sel" value="$40.00" size="7"> <span class="tag">changed</span></td></tr>
+                <tr><td>Approvals</td><td><select class="sel"><option>Supervised: approve each external action</option><option>Advisory</option><option>Autonomous</option></select></td></tr>
+                <tr><td>Qualified leads</td><td><input class="sel" value="10" size="3"> per <select class="sel"><option>week</option></select></td></tr>
+                <tr><td>Content published</td><td><input class="sel" value="3" size="3"> per <select class="sel"><option>week</option></select></td></tr>
+              </tbody></table>
+            </div>
+          </div>
+          <div class="split">
+            <div class="card" id="connections">
+              <h3>Where results go · external systems</h3>
+              <table>
+                <thead><tr><th>Action</th><th>Now</th><th>Connected account</th><th>Gate</th><th></th></tr></thead>
+                <tbody>
+                  <tr><td class="mono">external.crm.lead</td><td><span class="tag tag-sim">simulated</span></td><td class="muted">none</td><td>you approve each</td><td><button>Connect HubSpot / Salesforce…</button></td></tr>
+                  <tr><td class="mono">external.publish</td><td><span class="tag tag-live">live</span></td><td>LinkedIn · Acme Marketing</td><td>you approve each</td><td><button>Change</button></td></tr>
+                  <tr><td class="mono">external.email</td><td><span class="tag tag-sim">simulated</span></td><td class="muted">none</td><td>you approve each</td><td><button>Connect mailbox…</button></td></tr>
+                </tbody>
+              </table>
+              <p class="muted" style="margin:6px 0 0">Live actions run through your workspace's Connected Accounts. Credentials stay sealed on the server and never reach the page. Every call is recorded in Results with its arguments and your approval.</p>
+            </div>
+            <div class="card">
+              <h3>Where the change is saved</h3>
+              <table><tbody>
+                <tr><td>VS Code</td><td>Writes <span class="mono">.builderforce/builderforce.json</span> in the workspace. Git shows the diff and you commit it like any file.</td></tr>
+                <tr><td>Web Studio / canvas</td><td>Writes the project's file in the workspace store. On a GitHub-linked project, <strong>Save to project</strong> commits it to the branch you choose.</td></tr>
+                <tr><td>Secrets</td><td>Never written. The manifest holds account references only; credentials stay sealed on the server.</td></tr>
+              </tbody></table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Contextual side column: workforce-only manifest -->
+      <aside class="side">
+        <div class="card">
+          <h3>Waiting on you · 1</h3>
+          <p style="margin:0 0 6px"><strong>Publisher</strong> wants to <span class="mono">external.publish</span> "3 signs your fleet is over-idling" to LinkedIn.</p>
+          <div class="actions"><button class="btn-primary">Approve</button><button>Decline</button><button>View draft</button></div>
+        </div>
+        <div class="card">
+          <h3>Issues · 0</h3>
+          <p class="muted" style="margin:0">No problems with this launch.</p>
+          <p class="muted" style="margin:6px 0 0;font-size:12px">Promoting to <span class="mono">prod</span> (Cloudflare) will need an app token for <span class="mono">ai</span>.</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== VARIANT B: app + infra manifest ===================================================== -->
+<section>
+  <p class="variant-label">B. Manifest with App/Infrastructure (web + api + postgres) plus agents. The app's services become a machine room in the office, and an agent working on a service is drawn there. Code, infrastructure and migration work appear as <strong>Changes</strong> in Results. The side column also lists Services.</p>
+  <div class="frame">
+    <div class="frame-bar"><strong>fleet-portal</strong><div class="frame-tabs"><span class="frame-tab">Preview</span><span class="frame-tab" aria-selected="true">Agents</span><span class="frame-tab">Logs</span></div></div>
+    <div class="frame-body">
+      <div class="aw">
+        <div class="split">
+          <div class="card office">
+            <svg viewBox="0 0 520 240" role="img" aria-label="Office with a machine room: the Builder works at the api service while the Ops agent adds postgres">
+              <polygon class="floor" points="20,120 150,55 280,120 150,185"/>
+              <text class="lbl" x="110" y="70">Team</text>
+              <polygon class="floor" points="270,140 390,80 510,140 390,200" style="fill:color-mix(in srgb, var(--bf-surface) 80%, var(--bf-muted) 20%)"/>
+              <text class="lbl" x="360" y="95">Machine room</text>
+              <rect x="320" y="120" width="34" height="24" rx="3" fill="var(--bf-ok)" opacity=".85"/><text class="nm" x="326" y="158">web</text>
+              <rect x="372" y="140" width="34" height="24" rx="3" fill="var(--bf-ok)" opacity=".85"/><text class="nm" x="380" y="178">api</text>
+              <rect x="424" y="120" width="34" height="24" rx="3" fill="var(--bf-warn)" opacity=".85"/><text class="nm" x="420" y="158">postgres</text>
+              <circle class="ag" cx="360" cy="150" r="9" fill="var(--bf-ok)"/><text class="nm" x="320" y="200">Builder → api</text>
+              <circle class="ag" cx="440" cy="110" r="9" fill="var(--bf-warn)"/><text class="nm" x="430" y="100">Ops</text>
+              <circle class="ag" cx="110" cy="120" r="9" fill="var(--bf-accent)"/><text class="nm" x="88" y="142">Lead</text>
+              <path class="arc" d="M110 120 Q240 60 360 150"/>
+            </svg>
+          </div>
+          <div class="card">
+            <h3>Changes · today</h3>
+            <table><tbody>
+              <tr><td><span class="tag">code</span></td><td>api: add <span class="mono">/leads</span> endpoint · 4 files</td><td>Builder</td><td class="muted num">3m</td></tr>
+              <tr><td><span class="tag">infra</span></td><td>Add <span class="mono">postgres</span> to builderforce.json</td><td>Ops</td><td><span class="tag tag-sim">awaiting you</span></td></tr>
+              <tr><td><span class="tag">migration</span></td><td><span class="mono">0003_leads.sql</span></td><td>Builder</td><td class="muted num">12m</td></tr>
+            </tbody></table>
+            <p class="muted" style="margin:6px 0 0">Each change opens to its diff and its chain. Infrastructure edits go through the same manifest writer and approval as Configure. Deploying is a separate gate.</p>
+          </div>
+        </div>
+      </div>
+      <aside class="side">
+        <div class="card">
+          <h3>Services · 3</h3>
+          <div class="svc"><span><span class="dot" style="background:var(--bf-ok)"></span>web</span><span class="muted mono">:3000</span></div>
+          <div class="svc"><span><span class="dot" style="background:var(--bf-ok)"></span>api</span><span class="muted mono">:8787</span></div>
+          <div class="svc"><span><span class="dot" style="background:var(--bf-warn)"></span>postgres</span><span class="muted">starting</span></div>
+        </div>
+        <div class="card"><h3>Waiting on you · 0</h3></div>
+        <div class="card"><h3>Issues · 1</h3><p style="margin:0">api: <span class="mono">DATABASE_URL</span> not set yet</p></div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== DESIGN NOTES ===================================================== -->
+<section class="notes">
+  <div class="card">
+    <h2>How each question is answered</h2>
+    <ol>
+      <li><span class="q">Q1 What did they complete?</span> The <strong>Results</strong> tab lists every knowledge record (leads, drafts, opportunities, decisions, findings) and every external action, with a full-text reader that shows sources, author, chain and destination. The Office tab adds "Latest outcomes" and an Outputs column.</li>
+      <li><span class="q">Q2 Objectives?</span> The objectives strip shows each manifest objective with its progress, target, period and pace. Progress comes from a <em>metric registry</em> (data, not code): <span class="mono">leads.qualified</span> = lead records ≥ 0.7 confidence sent to CRM, <span class="mono">content.published</span> = approved publish actions. An unmapped metric says "not measured".</li>
+      <li><span class="q">Q3 Communication · spend · value?</span> The <strong>Conversation</strong> tab rebuilds causal chains (event → woken agents → tasks → outcomes → approvals) from <span class="mono">message.sent</span> and <span class="mono">task.assigned.eventId</span>, each with its cost. A message you send comes from the "You" door. The <strong>Cost</strong> tab breaks spend down by agent and by model, marks estimates, and shows the day and month caps. Value tiles show cost per lead and, once a CRM is connected, pipeline value. No money figure is ever invented.</li>
+      <li><span class="q">Q3 How do I get the results?</span> In Results, <strong>Download</strong> gives Markdown, CSV or JSON, and <strong>Save to project</strong> writes <span class="mono">.builderforce/results/&lt;workforce&gt;/&lt;date&gt;.md</span> plus JSON through the host. A record can also go to the canvas or be copied.</li>
+      <li><span class="q">Q4 External systems?</span> In <strong>Connections</strong>, each external tool is shown as simulated or live. Connect binds it to a workspace Connected Account. Live calls go host → API <span class="mono">executeConnectorAction</span>, gated by autonomy (supervised means you approve each one), and are audited.</li>
+      <li><span class="q">Q5 BYO model?</span> In <strong>Configure</strong>, each agent gets a model: a specific model on a connected BYO account, its role default, or Auto. Role defaults are set once for the workforce. The manifest now allows <span class="mono">agents.&lt;id&gt;.model</span> and role defaults, so the choice lives in <span class="mono">builderforce.json</span>. Both relays forward it, and the gateway honours it, falling back to the role default with a visible note. The agent table shows which model actually answered.</li>
+      <li><span class="q">Configuration</span> Every setting (models, connections, budget, approvals, objectives) is a manifest field. The UI edits it through one manifest-writer port: validate, show the diff, then <strong>Save to project</strong> writes <span class="mono">.builderforce/builderforce.json</span>. VS Code writes it to disk; the web Studio writes it to the workspace and commits when the project is linked to GitHub. Budget and approvals apply live; the rest apply on the next turn or launch.</li>
+    </ol>
+  </div>
+  <div class="card" style="overflow-x:auto">
+    <h2>Impact · what changes where</h2>
+    <table>
+      <thead><tr><th>Region</th><th>Owner module (new ⊕ / changed ∆)</th><th>Data</th></tr></thead>
+      <tbody>
+        <tr><td>Header spend</td><td>∆ agent-world header · ∆ agent-workforce spend ledger</td><td>budget.updated + estimated</td></tr>
+        <tr><td>Objectives strip</td><td>⊕ agent-world objectives.ts · ⊕ agent-workforce metrics.ts (registry)</td><td>org objectives + events</td></tr>
+        <tr><td>Office table</td><td>∆ view table: Outputs, Cost, Model</td><td>WorldAgent.spentMc, model</td></tr>
+        <tr><td>Results + reader</td><td>⊕ results.ts · ⊕ resultsExport.ts</td><td>knowledge.all(), audit.all()</td></tr>
+        <tr><td>Conversation</td><td>⊕ conversation.ts (chain builder + view)</td><td>message.sent, task.assigned, run.settled</td></tr>
+        <tr><td>Cost</td><td>⊕ cost.ts</td><td>run.event pricedMc / model</td></tr>
+        <tr><td>Configure</td><td>⊕ configure.ts · ⊕ manifest-writer port (core: edit + validate + diff; hosts: write file / commit) · ∆ core validator allows agent model + role defaults + connection account refs · ⊕ WorkforceToolDeps.connectors port · ∆ relays forward model · ∆ gateway honours a pinned model</td><td>builderforce.json, Connected Accounts, BYO pool</td></tr>
+        <tr><td>Machine room + Changes</td><td>⊕ agent-world machineRoom.ts (services as office objects; agent placement by target service) · ⊕ change outcome kind (code / infra / migration) · infra edits → manifest writer + approval queue</td><td>launcher service status, agent tool calls, manifest diffs</td></tr>
+        <tr><td>Side column</td><td>∆ webcontainers sideColumnPolicy (in progress)</td><td>manifest services × active tab</td></tr>
+        <tr><td>Hosts</td><td>∆ VSIX launcherAgents · ∆ web AgentWorldView: labels only</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <p class="muted" style="margin:6px 0 0">view.ts (393 lines) only composes. Each tab is its own module with the shape <span class="mono">mount(el, store, labels)</span>, so VS Code, Studio and canvas get it with no host code.</p>
+  </div>
+  <div class="card">
+    <h2>Choices made (say if you want otherwise)</h2>
+    <ul>
+      <li><strong>Live external actions:</strong> live only after you connect an account, and approval-gated under Supervised. Until then they stay simulated and are labelled that way everywhere.</li>
+      <li><strong>Money generated:</strong> shown only from a connected system (CRM deal value). Until then, cost per lead and counts.</li>
+      <li><strong>Configuration lives in the manifest</strong> (your direction): per-agent model, role defaults, connection bindings by account reference, budget, approvals and objectives. The UI writes the file; there is no separate settings store.</li>
+      <li><strong>Saved results:</strong> written into the project folder so they are versioned with the app.</li>
+    </ul>
+  </div>
+</section>
+</div>
+<script>
+document.getElementById('theme').addEventListener('click', () => {
+  const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark';
+});
+const params = new URLSearchParams(location.search);
+if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+function show(id) {
+  document.querySelectorAll('.subtab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.pane === id)));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + id));
+}
+document.querySelectorAll('.subtab').forEach(b => b.addEventListener('click', () => show(b.dataset.pane)));
+if (params.get('pane')) show(params.get('pane'));
+</script>
+</body>
+</html>

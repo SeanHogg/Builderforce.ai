@@ -1,15 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { createComposerCommandRegistry } from "@seanhogg/builderforce-brain-embedded/composerCommands";
+import { createComposerCommandRegistry, classifyComposerLine, handleComposerInput, type ComposerCommandExecutor, type ComposerReply } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 
 vi.mock("vscode", () => ({
   l10n: { t: (message: string, ...args: unknown[]) => message.replace(/\{(\d+)\}/g, (_, index: string) => String(args[Number(index)])) },
 }));
 
-import { classifyComposerLine, handleComposerInput, type ComposerCommandExecutor } from "./dispatch";
-import { buildComposerCommands } from "./entries";
+import { buildComposerCommands, WriteRefusedError, writeRefusedMapper } from "@builderforce/composer-commands";
 import { composerCommandText } from "./labels";
-import type { ComposerReply } from "./reply";
-import { WriteRefusedError } from "./writeContainment";
 
 const done: ComposerReply = { kind: "text", tone: "info", lines: ["done"] };
 
@@ -25,7 +22,7 @@ function setup(hasWorkspace = true) {
     launch: vi.fn<ComposerCommandExecutor>(async () => done),
   };
   const ranAny = () => Object.values(executors).some((executor) => executor.mock.calls.length > 0);
-  return { deps: { registry, text, executors }, executors, ranAny };
+  return { deps: { registry, text, executors, mapError: writeRefusedMapper(text) }, executors, ranAny };
 }
 
 describe("classifyComposerLine", () => {

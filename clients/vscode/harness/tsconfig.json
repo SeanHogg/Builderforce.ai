@@ -41,6 +41,8 @@
       "@builderforce/ide-templates/kits": ["../../../packages/ide-templates/src/kits/index.ts"],
       "@builderforce/app-detect": ["../../../packages/app-detect/src/index.ts"],
       "@builderforce/app-detect/manifest": ["../../../packages/app-detect/src/manifest/manifestShape.ts"],
+      "@builderforce/composer-commands": ["../../../packages/composer-commands/src/index.ts"],
+      "@seanhogg/builderforce-brain-embedded/composerCommands": ["../node_modules/@seanhogg/builderforce-brain-embedded/dist/composerCommands.d.ts"],
       "@builderforce/cost-levers": ["../../../packages/cost-levers/src/index.ts"],
       "@builderforce/kimi-oauth": ["../../../packages/kimi-oauth/src/index.ts"],
       "@builderforce/learned-routing": ["../../../packages/learned-routing/src/index.ts"],

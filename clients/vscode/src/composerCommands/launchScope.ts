@@ -9,7 +9,7 @@
 import * as path from "node:path";
 import { isPathInside } from "@builderforce/agent-tools/node-path";
 import { sameDirectory } from "./launchTarget";
-import type { ComposerWorkspacePort } from "./workspacePort";
+import type { ComposerWorkspacePort } from "@builderforce/composer-commands";
 
 export interface LaunchScope {
   scope: "inside" | "outside" | "root" | "home";

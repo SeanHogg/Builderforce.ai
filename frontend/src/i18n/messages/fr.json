@@ -23749,18 +23749,40 @@
     },
     "conflicts": {
       "notice": "{count, plural, one {# modification demande votre décision} other {# modifications demandent votre décision}}",
-      "title": "Résoudre les modifications en conflit",
       "hint": "Quelqu'un a modifié le même élément que vous. Votre version est toujours sur le tableau. Choisissez laquelle conserver ; rien n'est perdu tant que vous n'avez pas décidé.",
       "object": "Élément",
-      "reasonEdited": "Modifié sur deux appareils ou onglets.",
+      "reasonTab": "Modifié dans un autre onglet.",
+      "reasonDevice": "Modifié sur un autre appareil ou par un collaborateur.",
       "reasonDeleted": "Supprimé ailleurs pendant que vous le modifiiez.",
+      "showDetails": "Afficher les différences",
+      "hideDetails": "Masquer les différences",
+      "origin": "Modifié par {who}",
+      "originTab": "un autre onglet",
+      "originDevice": "un autre appareil",
+      "originCollaborator": "un collaborateur",
+      "expandCard": "Afficher les conflits",
+      "collapseCard": "Masquer les conflits",
+      "noFieldDiffers": "Aucun champ ne diffère ; l'autre valeur est une version plus récente du même élément.",
+      "yours": "Le vôtre",
+      "theirs": "L'autre",
+      "empty": "(vide)",
+      "fields": {
+        "title": "Titre",
+        "body": "Texte",
+        "status": "Statut",
+        "color": "Couleur",
+        "position": "Position",
+        "size": "Taille",
+        "label": "Libellé",
+        "other": "Autres détails"
+      },
       "keepMine": "Garder le mien",
       "keepTheirs": "Garder l'autre",
       "restoreCopy": "Garder ma modification comme copie"
     },
     "noticeStorageUnavailable": "Ce navigateur ne peut pas enregistrer de tableaux sur cet appareil : rien de ce que vous faites ici ne serait conservé. Ouvrez Studio dans une fenêtre normale ou autorisez le stockage du site.",
     "noticePlanLimitBoard": "La limite de tableaux enregistrés de votre offre est atteinte. Ce tableau reste sur cet appareil jusqu'à ce que vous passiez à une offre supérieure.",
-    "noticeConflictsHeld": "{count, plural, one {# modification est en conflit avec un changement d'un autre onglet ou appareil. Consultez-la dans le panneau de synchronisation.} other {# modifications sont en conflit avec des changements d'un autre onglet ou appareil. Consultez-les dans le panneau de synchronisation.}}",
+    "noticeConflictsHeld": "{count, plural, one {# modification est en conflit avec un changement d'un autre onglet ou appareil. Consultez-la dans le chat Brain.} other {# modifications sont en conflit avec des changements d'un autre onglet ou appareil. Consultez-les dans le chat Brain.}}",
     "scopeKind": "Portée",
     "scopeId": "ID de portée",
     "scopeWorkspace": "Tout l'espace de travail",
@@ -24316,6 +24338,7 @@
     "datasetColumnType_empty": "vide",
     "datasetColumnCoverage": "{coverage} % remplis · {distinct} valeurs distinctes",
     "datasetColumnRange": "min {min} · max {max} · total {sum}",
+    "agentStatus": { "needsSetup": "À configurer", "ready": "Prêt" },
     "node": {
       "rowsColumns": "{rows} lignes · {columns} colonnes",
       "dataFallback": "Ajoutez ou importez des données, puis demandez à Brain de les analyser ou de les visualiser.",
@@ -25466,7 +25489,8 @@
     "diagnosticsBuildFailed": "Impossible de générer les diagnostics — {reason}",
     "brain": "Brain",
     "brainLauncher": {
-      "unread": "{count, plural, one {# réponse de Brain} other {# réponses de Brain}}"
+      "unread": "{count, plural, one {# réponse de Brain} other {# réponses de Brain}}",
+      "conflicts": "{count, plural, one {# modification demande votre décision} other {# modifications demandent votre décision}}"
     },
     "brainDock": "Chat Brain",
     "brainSheet": {
@@ -25486,6 +25510,7 @@
     },
     "startingPoints": "Points de départ",
     "context": "Contexte",
+    "contextBackToConflicts": "{count, plural, one {Retour au chat : # modification attend votre décision} other {Retour au chat : # modifications attendent votre décision}}",
     "brainChatHistory": "Historique du chat Brain",
     "brainEmpty": "Pas encore de conversation. Posez une question à Brain ci-dessous pour commencer.",
     "brainContext": "Associations du chat Brain",
@@ -42863,6 +42888,9 @@
     "spentOfCap": "Dépensé aujourd’hui : {spent} sur {cap}",
     "budgetReached": "Le budget du jour est épuisé : aucun nouveau travail ne démarre aujourd’hui.",
     "budgetReachedEstimated": "Le budget du jour est épuisé (estimation : un modèle n’avait pas de prix connu) : aucun nouveau travail ne démarre aujourd’hui.",
+    "budgetReachedMonth": "Le budget du mois est épuisé : aucun nouveau travail ne démarre ce mois-ci.",
+    "budgetReachedMonthEstimated": "Le budget du mois est épuisé (estimation : un modèle n’avait pas de prix connu) : aucun nouveau travail ne démarre ce mois-ci.",
+    "spentEstimated": "estimé",
     "fixtureNotice": "Données de test : les sources de ce lancement sont des jeux de test, pas des flux en direct.",
     "stopped": "Arrêté",
     "start": "Démarrer l’équipe",
@@ -42971,5 +42999,89 @@
     "hint": "Les agents de l'application, issus de son manifeste. Rien ne s'exécute tant que vous ne leur confiez pas de travail.",
     "failed": "Les agents n’ont pas pu démarrer : {message}",
     "noModel": "Ce lancement n’a pas de ressource d’IA : ses agents ne peuvent pas joindre de modèle. Ajoutez une ressource `ai` au manifeste."
+  },
+  "composerCommands": {
+    "describe": {
+      "help": "Liste toutes les commandes, ou une commande en détail.",
+      "starterKit": "Écrit une application de départ (frontend, backend et extras) et son manifeste, {manifest}, dans cet espace de travail.",
+      "manifest": "Détecte cette application et écrit son manifeste, {manifest}, après vous avoir montré les différences. /manifest move y déplace un builderforce.json situé à la racine.",
+      "scan": "Analyse ce dossier avec le Visualizer et les règles ESLint configurées.",
+      "scanFix": "Applique les corrections ESLint disponibles et analyse à nouveau le dossier.",
+      "loc": "Mesure le code sans modèle : lignes de code, lignes de tests, fichiers de plus de 400 lignes, plus gros fichiers et tableau par dossier. /loc suivi d’un chemin mesure un seul dossier.",
+      "launch": "Exécute l’application de cet espace de travail avec le lanceur local. /launch external l’ouvre dans votre navigateur ; /launch stop l’arrête."
+    },
+    "problem": {
+      "missingArg": "Argument manquant : {name}",
+      "missingFlag": "--{name} manquant",
+      "missingValue": "--{name} requiert une valeur",
+      "badChoice": "« {value} » n’est pas un {name} valide (parmi : {choices})",
+      "unknownFlag": "Option inconnue --{name}",
+      "duplicateFlag": "--{name} a été indiqué deux fois",
+      "extraArg": "Valeur inattendue « {value} »"
+    },
+    "dispatch": {
+      "unavailable": "/{id} ne peut pas s’exécuter ici : {reason}",
+      "invalid": "/{id} n’a pas été exécutée :",
+      "failed": "/{id} a échoué : {error}"
+    },
+    "reasons": {
+      "starterKit": "Ouvrez le canevas ou une application dans Studio pour ajouter un kit de démarrage",
+      "desktop": "Pour l’instant, disponible uniquement dans l’application de bureau",
+      "cannotEdit": "Vous ne pouvez pas modifier ce tableau",
+      "noCodeWorkspace": "Cette application n’a pas d’espace de travail de code"
+    },
+    "kitIssue": {
+      "unknownKit": "Kit de démarrage inconnu « {kit} ». Utilisez frontend-backend, un frontend seul ou un kit d’agents. Kits nommés : {namedKits}. Frontends : {frontends}. Backends : {backends}. Kits d’agents : {agentKits}.",
+      "unknownExtra": "Extra inconnu « {extra} ». Extras : {extras}.",
+      "missingRequirement": "« {part} » a besoin d’un élément {kind} dans le kit.",
+      "kind": { "frontend": "frontend", "backend": "backend", "extra": "extra" },
+      "pathConflict": "Le fichier « {key} » provient à la fois de « {kept} » et de « {dropped} » ; celui de « {kept} » a été conservé.",
+      "serviceConflict": "Le service « {key} » provient à la fois de « {kept} » et de « {dropped} » ; celui de « {kept} » a été conservé.",
+      "resourceConflict": "La ressource « {key} » provient à la fois de « {kept} » et de « {dropped} » ; celle de « {kept} » a été conservée.",
+      "capabilityConflict": "La capacité « {key} » est configurée à la fois par « {kept} » et par « {dropped} » ; celle de « {kept} » a été conservée. Choisissez l’une des deux.",
+      "unknownService": "« {part} » s’ajoute au service « {service} », qu’aucun élément de ce kit ne déclare.",
+      "agentConflict": "L’agent « {key} » existe déjà dans le projet avec un contenu différent, donc « {dropped} » n’a pas été ajouté."
+    },
+    "kit": {
+      "issues": "Le kit de démarrage n’a pas pu être composé, donc rien n’a été écrit :",
+      "writeRefused": "Rien n’a été écrit : ces chemins sortent du projet : {paths}",
+      "writeRefusedReason": "il sort du projet",
+      "stopped": "L’écriture du kit de démarrage s’est arrêtée à {file} : {reason}. Fichiers déjà écrits : {written}",
+      "none": "aucun",
+      "pickFolder": "Choisissez le projet pour cette commande",
+      "noFolderChosen": "Aucun projet n’a été choisi, donc rien n’a été fait.",
+      "nonEmpty": "{folder} n’est pas vide. Écrire dedans {count, plural, one {le # fichier} other {les # fichiers}} du kit de démarrage ? Aucun fichier existant n’est écrasé.",
+      "conflicts": "{folder} n’est pas vide. Le kit de démarrage écrit {count, plural, one {# fichier} other {# fichiers}}, et ceux-ci existent déjà et seraient écrasés : {conflicts}",
+      "write": "Écrire les fichiers",
+      "overwrite": "Écraser et écrire",
+      "declined": "Le kit de démarrage n’a pas été écrit : l’écriture dans {folder} n’a pas été approuvée.",
+      "written": "Kit de démarrage {kit} écrit : {count, plural, one {# fichier} other {# fichiers}} dans {folder}.",
+      "alreadyInstalled": "Le kit de démarrage {kit} est déjà installé dans {folder} : tous les fichiers sont identiques, donc rien n’a été écrit.",
+      "retry": "Relancer pour terminer",
+      "supersedesLegacy": "{file} à la racine du projet ne sera plus lu : {canonical} du kit de démarrage le remplace. Supprimez-le une fois le kit écrit.",
+      "replacesServices": "Ce kit ne déclare aucun service, donc il remplace les services de l’application dans le manifeste. Pour les conserver, demandez plutôt à l’agent d’« ajouter une équipe d’agents ».",
+      "services": "Services : {names}",
+      "resources": "Ressources : {names}"
+    },
+    "canvas": {
+      "added": "L’application de démarrage {kit} a été ajoutée au tableau."
+    },
+    "menu": {
+      "actionsTab": "Actions",
+      "actionsEmpty": "Aucune commande n’est disponible ici",
+      "commandUnavailable": "Indisponible",
+      "noSuchCommand": "Commande inconnue : /{name}",
+      "commandValues": "Valeurs de {name} :",
+      "commandOpenValue": "ou une autre valeur",
+      "commandOpenPath": "ou un chemin de fichier ou de dossier",
+      "manifestMoveChoice": "Déplacer un manifeste de la racine dans .builderforce/",
+      "launchStopChoice": "Arrêter le lanceur en cours d’exécution",
+      "launchExternalChoice": "Ouvrir le lanceur dans votre navigateur externe"
+    },
+    "rows": {
+      "running": "Exécution…",
+      "interrupted": "Cette commande a été interrompue avant de se terminer.",
+      "noChat": "Il n’y a aucune conversation où enregistrer la commande."
+    }
   }
 }

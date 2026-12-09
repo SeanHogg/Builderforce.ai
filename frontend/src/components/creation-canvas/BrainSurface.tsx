@@ -18,7 +18,9 @@ import type { CreationFlowNode } from './CreationNode';
 import { useCanvasRunActivity } from './CanvasRunActivity';
 import type { BrainSurfaceCollaborator } from './brainSurfaceContext';
 import { useBrainSurfaceView } from './brainSurfaceView';
+import { BoardConflictsCard } from '@/components/canvas/BoardConflictsCard';
 import { webAttachmentDownload } from '@/lib/brain/webAttachmentDownload';
+import { useAgentStatusLabel } from './useAgentStatusLabel';
 
 /**
  * THE Brain surface on the Canvas — one body for all three placements: the edge dock
@@ -55,6 +57,8 @@ export interface BrainSurfaceBodyProps {
   runStartedAt?: number | null;
   /** The session's run (`canvasRunKey`) — its pending tool approval shows in the footer. */
   runKey?: string;
+  /** The board this conversation is on - its edit conflicts render as ONE card in the conversation's notices. */
+  boardId?: string;
   /** The Brain Object this surface is bound to, when the canvas has one yet. */
   node: CreationFlowNode | null;
   nodes: CreationFlowNode[];
@@ -116,7 +120,7 @@ export interface BrainSurfaceProps extends BrainSurfaceBodyProps {
 
 export function BrainSurface({
   header, composer, footnote, className, footerClassName, label, dataAttrs,
-  showExecutionSteps, messages, trace, running, pendingTurn = null, servedBy, runStartedAt = null, runKey,
+  showExecutionSteps, messages, trace, running, pendingTurn = null, servedBy, runStartedAt = null, runKey, boardId,
   node, nodes, edges, collaborators = [], joinedCollaborator = null, onReplayMessage, onAnswerQuestion,
   onRateMessage, ratings,
   guestSignup = null,
@@ -126,7 +130,7 @@ export function BrainSurface({
 }: BrainSurfaceProps) {
   const t = useTranslations('creationCanvas');
   // Shared with the header's Context toggle — see `brainSurfaceView`.
-  const { view: tab, setView: setTab } = useBrainSurfaceView();
+  const { view: tab, setView: setTab, conflicts, resolveConflict } = useBrainSurfaceView();
   // Read straight from the shared source rather than accepting it as a prop: the canvas
   // surface renders in three placements and inside a guest session, and each of those
   // would otherwise have to remember to thread the same fact through.
@@ -219,9 +223,11 @@ export function BrainSurface({
       // transcript; this is the button that sentence was asking for. A notice, OUTSIDE
       // the scroller, so a blocked guest cannot scroll away from the only thing they can
       // still do.
-      notices={tab === 'chat' && (guestSignup || refusal) ? <>
+      // Two writers touching one object is a card HERE, in the conversation, and nowhere else.
+      notices={tab === 'chat' && (guestSignup || refusal || boardId) ? <>
         {refusal && <BrainErrorBanner error={refusal.error} action={refusal.action} onDismiss={refusal.onDismiss} onRetry={refusal.onRetry} composerId={refusal.composerId} />}
         {guestSignup && <GuestSignupCta prompt={guestSignup} />}
+        {boardId && <BoardConflictsCard conflicts={conflicts} resolve={resolveConflict} members={collaborators} />}
       </> : undefined}
       // No activity strip above the prompt: the transcript's live node already says what
       // Brain is doing right now, and a strip here reported the same moment twice.
@@ -245,6 +251,7 @@ export function BrainSurface({
  */
 function BrainContextPanel({ node, nodes, edges, transcript }: { node: CreationFlowNode | null; nodes: CreationFlowNode[]; edges: Edge[]; transcript?: BrainMessage[] }) {
   const t = useTranslations('creationCanvas');
+  const agentStatusLabel = useAgentStatusLabel();
   if (!node) return <p className={styles.brainEmpty}>{t('brainContextEmpty')}</p>;
   const connectedIds = new Set(edges.flatMap((edge) => edge.source === node.id ? [edge.target] : edge.target === node.id ? [edge.source] : []));
   const connected = nodes.filter((candidate) => candidate.id !== node.id && connectedIds.has(candidate.id));
@@ -261,7 +268,7 @@ function BrainContextPanel({ node, nodes, edges, transcript }: { node: CreationF
   const roster = (items: CreationFlowNode[], empty: string) => items.length
     ? <div className={styles.brainAssociationList}>{items.map((item) => <div key={item.id}>
       <span aria-hidden><Icon source={creationObjectDefinition(item.data.kind).icon} size={18} /></span>
-      <p><b>{creationObjectName(item.data)}</b><small>{item.data.status || creationObjectDefinition(item.data.kind).label}</small></p>
+      <p><b>{creationObjectName(item.data)}</b><small>{agentStatusLabel(item.data) || creationObjectDefinition(item.data.kind).label}</small></p>
     </div>)}</div>
     : <p className={styles.brainEmpty}>{empty}</p>;
 

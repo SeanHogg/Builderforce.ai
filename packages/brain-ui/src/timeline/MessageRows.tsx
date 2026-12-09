@@ -35,6 +35,7 @@ function UserRowInner({
   focusClass,
   renderMsg,
   onReplay,
+  onRunCommand,
   onDownloadAttachment,
   pending = false,
 }: {
@@ -43,6 +44,8 @@ function UserRowInner({
   focusClass: string;
   renderMsg: RenderMessageText;
   onReplay?: (msg: BrainMessage, role: 'user' | 'assistant') => void;
+  /** Run a typed composer command again (its "Send again" re-runs the line as a command, never as a model turn). */
+  onRunCommand?: (line: string) => void;
   /** Saves an attachment's original (the host's port; the browser's download when omitted). */
   onDownloadAttachment?: AttachmentDownload;
   /** Sent, not saved yet: drawn exactly like the saved row it is about to become, with nothing to act on. */
@@ -73,7 +76,7 @@ function UserRowInner({
         {node.text && <div className="bf-tl__bubble bf-tl__bubble--user">{renderMsg(node.message, 'user', node.text)}</div>}
         {!pending && (
           <div className="bf-tl__actions bf-tl__actions--hover">
-            <MessageActions message={node.message} role="user" text={node.text} labels={labels} onReplay={onReplay} />
+            <MessageActions message={node.message} role="user" text={node.text} labels={labels} onReplay={onReplay} onRunCommand={onRunCommand} />
           </div>
         )}
       </div>

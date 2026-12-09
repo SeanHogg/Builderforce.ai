@@ -6,8 +6,8 @@ vi.mock("vscode", () => ({
 }));
 
 import { composerCommandText } from "./labels";
-import { manifestMoveExecutor } from "./manifestMove";
-import { fakeWorkspacePort, folderRef } from "./testWorkspacePort";
+import { manifestMoveExecutor } from "@builderforce/composer-commands";
+import { fakeWorkspacePort, folderRef } from "@builderforce/composer-commands/testing";
 
 const app = folderRef("app");
 const canonical = path.join(app.path, ".builderforce", "builderforce.json");

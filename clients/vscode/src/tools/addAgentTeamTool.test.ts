@@ -2,7 +2,7 @@ import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { composeKit, KIT_PARTS } from "@builderforce/ide-templates/kits";
 import { ideSystemPromptBase } from "@seanhogg/builderforce-brain-embedded";
-import { fakeWorkspacePort, folderRef } from "../composerCommands/testWorkspacePort";
+import { fakeWorkspacePort, folderRef } from "@builderforce/composer-commands/testing";
 import { ADD_AGENT_TEAM_NEXT_STEP, ADD_AGENT_TEAM_TOOL, addAgentTeamToolDef } from "./addAgentTeamTool";
 import { LAUNCH_APP_TOOL } from "./launchAppTool";
 

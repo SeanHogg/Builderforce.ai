@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { priceBookFromPrices } from "@builderforce/model-catalog";
-import { bundledTieredPrices, createRelayModelTransport, toWireBody, usageOf } from "./relayModelTransport.js";
+import { usdToMillicents } from "@builderforce/spend-contract";
+import { bundledTieredPrices, createRelayModelTransport, gatewayCostMc, toWireBody, usageOf } from "./relayModelTransport.js";
 
 const book = priceBookFromPrices([["acme/model", { input: 0.000001, output: 0.000002 }]]);
 
@@ -79,5 +80,34 @@ describe("bundledTieredPrices", () => {
 
   it("an unknown model is unpriced, never free", () => {
     expect(bundledTieredPrices().tieredPriceOf("nobody/no-such-model")).toBeUndefined();
+  });
+});
+
+describe("gatewayCostMc", () => {
+  it("reads the OpenRouter-style usage.cost (USD) as millicents, and nothing else", () => {
+    expect(gatewayCostMc({ cost: 0.5 })).toBe(50_000);
+    expect(gatewayCostMc({ cost: 0 })).toBe(0);
+    expect(gatewayCostMc({})).toBeUndefined();
+    expect(gatewayCostMc({ cost: "0.5" })).toBeUndefined();
+    expect(gatewayCostMc({ cost: -1 })).toBeUndefined();
+    expect(gatewayCostMc({ cost: Number.NaN })).toBeUndefined();
+  });
+});
+
+describe("usageOf: a gateway-reported cost", () => {
+  it("regression: an unknown-price model with a gateway cost is priced at that cost, not left unpriced", () => {
+    const usage = usageOf({ model: "nobody/no-such-model", usage: { prompt_tokens: 1000, completion_tokens: 500, cost: 0.0123 } }, book);
+    expect(usage).toMatchObject({ inputTokens: 1000, outputTokens: 500, pricedMc: usdToMillicents(0.0123) });
+  });
+
+  it("regression: the gateway's actual cost wins over the book's computed price for the same turn", () => {
+    const withCost = usageOf({ model: "acme/model", usage: { prompt_tokens: 1000, completion_tokens: 500, cost: 0.5 } }, book);
+    const without = usageOf({ model: "acme/model", usage: { prompt_tokens: 1000, completion_tokens: 500 } }, book);
+    expect(withCost?.pricedMc).toBe(50_000);
+    expect(without?.pricedMc).not.toBe(50_000);
+  });
+
+  it("an unknown-price model with no gateway cost stays unpriced", () => {
+    expect(usageOf({ model: "nobody/no-such-model", usage: { prompt_tokens: 10, completion_tokens: 5 } }, book)).not.toHaveProperty("pricedMc");
   });
 });

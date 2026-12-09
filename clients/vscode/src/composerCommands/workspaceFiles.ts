@@ -9,7 +9,7 @@
 import { lstat, readdir, readFile } from "node:fs/promises";
 import * as path from "node:path";
 import { EXCLUDED_DIRECTORIES, PROJECT_LIMITS } from "@seanhogg/builderforce-webcontainers/launcher/server";
-import { MANIFEST_PATH, WORKSPACE_DIR } from "./manifestLocation";
+import { MANIFEST_PATH, WORKSPACE_DIR } from "@builderforce/composer-commands";
 
 export interface WorkspaceFileLimits {
   maxFiles: number;

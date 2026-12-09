@@ -1,7 +1,7 @@
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { launchScope } from "./launchScope";
-import type { ComposerWorkspacePort } from "./workspacePort";
+import type { ComposerWorkspacePort } from "@builderforce/composer-commands";
 
 const BASE = path.resolve(path.parse(process.cwd()).root, "bf-launch-scope");
 const ROOT = path.join(BASE, "b");

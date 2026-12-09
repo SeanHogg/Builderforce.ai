@@ -14,6 +14,7 @@
  */
 
 import { boardSignature } from '../../application/PersistCanvas';
+import { settledBrainMirror } from '@/lib/canvasBrainMirror';
 import type { CanvasBoard } from '../../domain/canvasBoard';
 import type { LocalCreationSnapshot } from '../../domain/boardSnapshot';
 import { appendTimelineMessage, commitBoardDiff, updateBoardHeader, type BoardCommitResult, type BoardWriteContext } from './boardCommit';
@@ -40,6 +41,8 @@ export interface BoardSession {
   rebase(replica: BoardReplica): void;
   /** Whether the store holds a record this tab did not write (another tab's edit, a seed). */
   changedExternally(replica: BoardReplica): boolean;
+  /** Run `work` behind every earlier write of this board from this tab (a server read-in is such a write), and before any later one. */
+  exclusive<T>(work: () => Promise<T>): Promise<T>;
   /** Whether a commit is in flight or queued. */
   busy(): boolean;
   dispose(): void;
@@ -63,17 +66,27 @@ export function activeBoardSession(boardId: string): BoardSession | undefined {
   return openSessions.get(boardId);
 }
 
+/**
+ * The board as it is KEPT. The Brain object's run-state flags are volatile and never stored or
+ * synced; its authored mirror (transcript, trace, last answer) is kept as of the last SETTLED turn
+ * (`settledBrainMirror`, against `held`, the board last kept) - the mirror rewriting it on every tool
+ * call of a run is not fourteen edits, the settled turn is one.
+ */
+const keptBoard = (board: CanvasBoard, held?: CanvasBoard): CanvasBoard => settledBrainMirror(board, held);
+
 const sameViewport = (a: BoardViewport | undefined, b: BoardViewport): boolean => a !== undefined && a.x === b.x && a.y === b.y && a.zoom === b.zoom;
 
 export function openBoardSession(ctx: BoardWriteContext, replica: BoardReplica): BoardSession {
   const boardId = replica.boardId;
-  let prev = replica.board;
+  let prev = keptBoard(replica.board);
   let prevSignature = boardSignature(prev);
   let versions: Record<string, number> = { ...replica.versions };
   const written = new Set(replica.timeline.map((message) => message.clientMessageId));
   let viewport = replica.header.payload.viewport;
   let tail: Promise<unknown> = Promise.resolve();
   let queued = 0;
+  /** Rows the store holds merged values of that the screen has not been rebased onto yet. */
+  const unshown = new Set<string>();
 
   const writeMessages = async (messages: StoredTimeline): Promise<void> => {
     for (const message of messages) {
@@ -99,12 +112,16 @@ export function openBoardSession(ctx: BoardWriteContext, replica: BoardReplica):
   const session: BoardSession = {
     boardId,
     commit: (state) => serial(async () => {
-      const result: BoardCommitResult = { written: 0, deleted: 0, conflicts: [], versions: {} };
+      const result: BoardCommitResult = { written: 0, deleted: 0, conflicts: [], versions: {}, merged: {} };
       // The store holds `media:<id>`, never the object URL the page renders the bytes with.
-      const board = dehydrateBoardMedia(state.board);
+      const board = keptBoard(dehydrateBoardMedia(state.board), prev);
       const signature = boardSignature(board);
       if (signature !== prevSignature) {
-        const committed = await commitBoardDiff(ctx, boardId, prev, board, { baseVersions: versions });
+        const committed = await commitBoardDiff(ctx, boardId, prev, board, { baseVersions: versions, mergeIds: unshown });
+        // A row this commit merged another writer's fields into: the screen does not have them yet, so the
+        // session says the store moved on (`changedExternally`) until the screen has followed it, and the
+        // next commit of that row merges again instead of writing the screen's older value over them.
+        for (const id of Object.keys(committed.merged)) unshown.add(id);
         const kept = new Set([...board.nodes.map((node) => node.id), ...board.edges.map((edge) => edge.id)]);
         versions = Object.fromEntries(Object.entries({ ...versions, ...committed.versions }).filter(([id]) => kept.has(id)));
         prev = board;
@@ -120,14 +137,17 @@ export function openBoardSession(ctx: BoardWriteContext, replica: BoardReplica):
       return result;
     }),
     appendMessages: (messages) => serial(() => writeMessages(messages)),
+    exclusive: (work) => serial(work),
     rebase(next) {
-      prev = next.board;
+      prev = keptBoard(next.board);
       prevSignature = boardSignature(prev);
       versions = { ...next.versions };
       for (const message of next.timeline) written.add(message.clientMessageId);
       viewport = next.header.payload.viewport;
+      unshown.clear();
     },
     changedExternally(next) {
+      if (unshown.size > 0) return true;
       const ours = Object.keys(versions);
       const theirs = Object.keys(next.versions);
       return ours.length !== theirs.length || theirs.some((id) => versions[id] !== next.versions[id]);

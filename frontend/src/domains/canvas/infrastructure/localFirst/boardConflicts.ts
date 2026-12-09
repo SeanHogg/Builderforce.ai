@@ -25,6 +25,7 @@ import {
   type SyncConflict,
 } from '@builderforce/local-first';
 import { appendRecordEvent, writeRecord, type JournalContext } from './boardJournal';
+import { localProvenance, serverProvenance, withWriter } from './boardWriter';
 import {
   CANVAS_BOARD,
   CANVAS_EDGE,
@@ -40,29 +41,34 @@ import {
 
 export type ConflictChoice = 'mine' | 'theirs' | 'restore-copy';
 
-const SERVER_OBSERVED = { deviceId: 'server', source: 'imported', evidence: 'server-observed' } as const;
 const canvasTypes: ReadonlySet<string> = new Set(CANVAS_ENTITY_TYPES);
 
-const conflictIdOf = (event: Pick<JournalEvent, 'eventId'>): string => `canvas:${event.eventId}`;
+/** One conflict per OBJECT: however many of its events are held, the person decides once. */
+const conflictIdOf = (event: Pick<JournalEvent, 'entityType' | 'clientEntityId'>): string => `canvas:${event.entityType}:${event.clientEntityId}`;
 
 const isHeldConflict = (event: Readonly<JournalEvent>): boolean =>
   !event.deadLetter && event.holdKind === 'conflict' && canvasTypes.has(event.entityType);
 
-/** The record the server holds for an entity, rebuilt from its snapshot; a tombstone when the snapshot omits it. */
+/**
+ * The record the server holds for an entity, rebuilt from its snapshot; a tombstone when the snapshot omits it.
+ * It carries who wrote that value and when (`snapshot.authors`), else the time it was captured.
+ */
 function remoteRecordOf(snapshot: ServerBoardSnapshot, local: LocalRecord, at: string): LocalRecord {
   const version = snapshot.versions?.[local.id] ?? snapshot.revision;
-  const base = { id: local.id, entityType: local.entityType, schemaVersion: local.schemaVersion, version, destination: local.destination, occurredAt: at, updatedAt: at, provenance: { ...SERVER_OBSERVED } };
+  const author = snapshot.authors?.[local.id];
+  const when = author?.updatedAt ?? at;
+  const base = { id: local.id, entityType: local.entityType, schemaVersion: local.schemaVersion, version, destination: local.destination, occurredAt: when, updatedAt: when, provenance: serverProvenance(author) };
   if (local.entityType === CANVAS_OBJECT) {
     const object = snapshot.graph.objects.find((row) => row.id === local.id);
     return object
       ? { ...base, payload: objectPayloadOf(snapshot.id, { ...object, canvasData: object.canvasData ?? {}, content: object.content ?? {} }) }
-      : { ...base, payload: local.payload, deletedAt: at };
+      : { ...base, occurredAt: at, updatedAt: at, payload: local.payload, deletedAt: at };
   }
   if (local.entityType === CANVAS_EDGE) {
     const connection = snapshot.graph.connections.find((row) => row.id === local.id);
     return connection
       ? { ...base, payload: edgePayloadOf(snapshot.id, { ...connection, metadata: connection.metadata ?? {} }) }
-      : { ...base, payload: local.payload, deletedAt: at };
+      : { ...base, occurredAt: at, updatedAt: at, payload: local.payload, deletedAt: at };
   }
   return { ...base, payload: { title: snapshot.title } };
 }
@@ -78,7 +84,8 @@ export async function captureBoardConflicts(
 ): Promise<number> {
   const at = (options.now?.() ?? new Date()).toISOString();
   return store.transact(async (tx) => {
-    const known = new Set((await tx.conflicts()).map((conflict) => conflict.id));
+    // Only OPEN conflicts count: a settled one must not hide the object's next conflict.
+    const known = new Set((await tx.conflicts()).filter((conflict) => !conflict.resolvedAt).map((conflict) => conflict.id));
     const held: JournalEvent[] = [];
     await tx.scanPending((event) => { if (isHeldConflict(event)) held.push(event as JournalEvent); });
     let recorded = 0;
@@ -90,6 +97,7 @@ export async function captureBoardConflicts(
       const owner = event.entityType === CANVAS_BOARD ? event.clientEntityId : (event.payload as { boardId?: string } | null)?.boardId;
       if (owner !== remote.id) continue;
       const theirs = remoteRecordOf(remote, local, at);
+      known.add(id);
       await tx.putConflict({
         id,
         clientEntityId: local.id,
@@ -105,13 +113,17 @@ export async function captureBoardConflicts(
   });
 }
 
-const TAB_REASON = 'concurrent_tab_edit';
+export const TAB_REASON = 'concurrent_tab_edit';
+
+/** One conflict per OBJECT: a later bump of the same object updates its conflict, never adds another. */
+const tabConflictId = (existing: Pick<LocalRecord, 'entityType' | 'id'>): string => `tab:${existing.entityType}:${existing.id}`;
 
 /**
  * Two tabs of one browser edited the SAME object. The store serialises their commits, so the second
  * tab would silently overwrite the first; instead its proposed value is kept beside the stored one
  * as a conflict (`local` = this tab's proposal, `remote` = what the other tab committed) and the
- * stored value stays. Same side panel, same three settlements, as a conflict with the server.
+ * stored value stays. The conflict is keyed on the object, so however many times the other tab
+ * bumps it, the person sees ONE conflict for it.
  */
 export async function recordTabConflict(
   tx: LocalFirstTransaction,
@@ -120,14 +132,16 @@ export async function recordTabConflict(
   proposed: unknown,
 ): Promise<void> {
   const at = (ctx.now?.() ?? new Date()).toISOString();
+  const id = tabConflictId(existing);
+  const open = (await tx.conflicts()).find((conflict) => conflict.id === id && !conflict.resolvedAt);
   await tx.putConflict({
-    id: `tab:${existing.entityType}:${existing.id}:${existing.version}`,
+    id,
     clientEntityId: existing.id,
     entityType: existing.entityType,
-    local: { ...existing, version: existing.version + 1, baseVersion: existing.version, updatedAt: at, payload: proposed },
+    local: { ...existing, version: existing.version + 1, baseVersion: existing.version, updatedAt: at, payload: proposed, provenance: localProvenance(ctx) },
     remote: existing,
     reason: TAB_REASON,
-    createdAt: at,
+    createdAt: open?.createdAt ?? at,
   });
 }
 
@@ -149,7 +163,8 @@ export interface ConflictResolveContext extends JournalContext {
 }
 
 /** Settle one conflict. Throws when the conflict is unknown or already settled. */
-export async function resolveBoardConflict(ctx: ConflictResolveContext, conflictId: string, choice: ConflictChoice): Promise<void> {
+export async function resolveBoardConflict(plain: ConflictResolveContext, conflictId: string, choice: ConflictChoice): Promise<void> {
+  const ctx = withWriter(plain);
   const stamp = (ctx.now?.() ?? new Date()).toISOString();
   await ctx.store.transact(async (tx) => {
     const conflict = (await tx.conflicts()).find((row) => row.id === conflictId);
@@ -181,7 +196,7 @@ export async function resolveBoardConflict(ctx: ConflictResolveContext, conflict
     const remoteDeleted = Boolean(remote.deletedAt);
 
     if (choice === 'theirs') {
-      await tx.put({ ...current, version: current.version + 1, baseVersion: current.version, updatedAt: stamp, payload: remote.payload, ...(remoteDeleted ? { deletedAt: stamp } : { deletedAt: undefined }), provenance: { ...SERVER_OBSERVED } }, current.version);
+      await tx.put({ ...current, version: current.version + 1, baseVersion: current.version, updatedAt: stamp, payload: remote.payload, ...(remoteDeleted ? { deletedAt: stamp } : { deletedAt: undefined }), provenance: serverProvenance(remote.provenance) }, current.version);
       await tx.putMapping({ destination: current.destination, entityType: current.entityType, clientEntityId: current.id, serverId: current.id, serverVersion: remote.version });
     } else if (choice === 'mine' && !remoteDeleted) {
       // The server's version is the new base, so the re-sent write is the NEXT one, not a second conflict.
@@ -199,7 +214,7 @@ export async function resolveBoardConflict(ctx: ConflictResolveContext, conflict
       // restore-copy (and `mine` against a delete, which can only mean this): the edit lives on under a new id.
       const copyId = (ctx.newId ?? (() => crypto.randomUUID()))();
       const boardId = (current.payload as { boardId: string }).boardId;
-      await tx.put({ ...current, version: current.version + 1, baseVersion: current.version, updatedAt: stamp, deletedAt: stamp, provenance: { ...SERVER_OBSERVED } }, current.version);
+      await tx.put({ ...current, version: current.version + 1, baseVersion: current.version, updatedAt: stamp, deletedAt: stamp, provenance: serverProvenance() }, current.version);
       await writeRecord<ObjectPayload | EdgePayload>(tx, ctx, undefined, {
         entityType: current.entityType,
         id: copyId,

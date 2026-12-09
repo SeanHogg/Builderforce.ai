@@ -391,7 +391,8 @@ export async function runSequenceSweep(
     await db.update(creationSessionObjects)
       // Content and its due stamp together, so the 1234 trigger keeps the stamp. A step
       // left unsent (retryable failure, per-tick send cap) keeps it due — retried next tick.
-      .set({ content: nextContent, nextDueAt: nextDueStamp(nextContent), updatedAt: now })
+      // The runner wrote this step's outcome: not attributed to whoever last edited the card.
+      .set({ content: nextContent, nextDueAt: nextDueStamp(nextContent), updatedAt: now, updatedBy: null })
       .where(eq(creationSessionObjects.id, row.id));
     await db.update(creationSessions)
       .set({ canvasRevision: sql`${creationSessions.canvasRevision} + 1`, lastActivityAt: now })

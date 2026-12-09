@@ -37,7 +37,7 @@ function repository(store: LocalFirstStore, input: { id?: string; deviceId: stri
   const deviceId = input.deviceId.trim();
   if (!deviceId) throw new Error('device_id_required');
   if (input.id !== undefined && !input.id.trim()) throw new Error('client_entity_id_must_be_stable_uuid');
-  return createLocalWorkRepository({ store, deviceId, allowServerReferences: false });
+  return createLocalWorkRepository({ store, deviceId });
 }
 
 async function write<T>(mutation: () => Promise<T>): Promise<T> {

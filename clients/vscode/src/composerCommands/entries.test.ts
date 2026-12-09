@@ -7,7 +7,7 @@ vi.mock("vscode", () => ({
   l10n: { t: (message: string, ...args: unknown[]) => message.replace(/\{(\d+)\}/g, (_, index: string) => String(args[Number(index)])) },
 }));
 
-import { buildComposerCommands, starterKitChoices, starterKitExtraChoices } from "./entries";
+import { buildComposerCommands, starterKitChoices, starterKitExtraChoices } from "@builderforce/composer-commands";
 import { composerCommandText } from "./labels";
 import { quoteCommandArg } from "./launchTarget";
 

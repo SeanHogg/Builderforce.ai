@@ -1,6 +1,6 @@
 /** The real path of a file or directory (links followed), or the path as given when nothing is there. The ONE place a composer path is made canonical. */
 import { realpath } from "node:fs/promises";
-import { isMissingPath } from "./writeContainment";
+import { isMissingPath } from "./writeContainmentFs";
 
 export async function realPathOrSelf(file: string): Promise<string> {
   try {

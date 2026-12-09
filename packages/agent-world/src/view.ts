@@ -8,6 +8,7 @@
  * as markup — summaries rest on untrusted source content. Styles are `WORLD_CSS`, which the host links (`styles.ts`).
  */
 import { millicentsToUsd } from "@builderforce/spend-contract";
+import { budgetNotice } from "./budgetNotice.js";
 import { makeDom, type Children } from "./dom.js";
 import { arcPath, layoutOffice, pointsAttr, type Point } from "./geometry.js";
 import { createGrantReview, type GrantReviewPort } from "./grantReview.js";
@@ -248,7 +249,9 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     autonomy.textContent = state.running ? autonomyLabel(state.autonomy) : `${autonomyLabel(state.autonomy)} · ${labels.stopped}`;
     autonomy.className = `bfw-badge bfw-autonomy-${state.autonomy}`;
     status.textContent = formatLabel(labels.statusLine, { working: number.format(counts.working), idle: number.format(counts.idle), waiting: number.format(counts.waiting), failed: number.format(counts.failed) });
-    spend.textContent = state.capMc !== undefined ? formatLabel(labels.spentOfCap, { spent: usd(state.spentMc), cap: usd(state.capMc) }) : formatLabel(labels.spent, { spent: usd(state.spentMc) });
+    const spentText = state.capMc !== undefined ? formatLabel(labels.spentOfCap, { spent: usd(state.spentMc), cap: usd(state.capMc) }) : formatLabel(labels.spent, { spent: usd(state.spentMc) });
+    // A total that counts a turn with no known price is an estimate: "≈" and the localized word say so, never a bare figure.
+    spend.textContent = state.spentEstimated ? `≈ ${spentText} (${labels.spentEstimated})` : spentText;
 
     // Offered until anything ran: after that, work comes from people and events. Never before the grants are accepted.
     startButton.hidden = !activated() || !state.running || state.agents.some((entry) => entry.runs > 0);
@@ -259,7 +262,7 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
 
     replace(notices, [
       state.fixture && el("p", "bfw-notice bfw-notice-fixture", [labels.fixtureNotice]),
-      state.budgetReached && el("p", "bfw-notice bfw-notice-warn", [state.budgetEstimated ? labels.budgetReachedEstimated : labels.budgetReached], { role: "alert" }),
+      state.budgetReached && el("p", "bfw-notice bfw-notice-warn", [budgetNotice(state, labels)], { role: "alert" }),
     ]);
 
     replace(office, [drawOffice(state)]);

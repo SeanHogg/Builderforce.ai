@@ -5,7 +5,7 @@
  */
 import { readResourceBudget, readChildRoots } from "@builderforce/app-detect/manifest";
 import { describeManifestIssue, manifestHasErrors, parseManifest } from "@seanhogg/builderforce-webcontainers-core/manifest";
-import { MANIFEST_READ_ORDER } from "./manifestLocation";
+import { MANIFEST_READ_ORDER } from "@builderforce/composer-commands";
 import { toPosixPath } from "@builderforce/code/walk";
 
 /** A refusal naming every issue, or null when `text` is a manifest the runtime accepts (a legacy file is the host's to read). */

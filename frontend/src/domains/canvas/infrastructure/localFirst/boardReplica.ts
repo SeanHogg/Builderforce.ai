@@ -48,6 +48,8 @@ import {
   type ServerBoardSnapshot,
   type TimelinePayload,
 } from './boardRecords';
+import type { RecordAuthor } from './boardAuthors';
+import { serverProvenance } from './boardWriter';
 
 const OBJECTS_BY_BOARD = defineRecordIndex<ObjectPayload>(CANVAS_OBJECT, 'by-board', (row) => row.payload.boardId);
 const EDGES_BY_BOARD = defineRecordIndex<EdgePayload>(CANVAS_EDGE, 'by-board', (row) => row.payload.boardId);
@@ -184,8 +186,23 @@ export interface IngestResult {
   removed: number;
 }
 
-const SERVER_OBSERVED = { deviceId: 'server', source: 'imported', evidence: 'server-observed' } as const;
 const key = (entityType: string, id: string): string => `${entityType}\u0000${id}`;
+
+/**
+ * The board's rows (objects and connections) the server ALREADY held when this is read. Taken BEFORE
+ * a snapshot is requested and handed to `ingestFromServer`, so a row whose create was accepted while
+ * the snapshot was in flight is never mistaken for one the server deleted.
+ */
+export function mappedKeysOf(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<Set<string>> {
+  return store.read(async (tx) => {
+    const children = await childRecordsOf(tx, boardId);
+    const mapped = new Set<string>();
+    for (const row of [...children.objects, ...children.edges]) {
+      if (await tx.mapping(row.entityType, row.id, destination)) mapped.add(key(row.entityType, row.id));
+    }
+    return mapped;
+  });
+}
 
 /**
  * Write the server's board into the store (no journal events). `replaceMissing` is for a COMPLETE
@@ -195,7 +212,7 @@ export async function ingestFromServer(
   store: LocalFirstStore,
   snapshot: ServerBoardSnapshot,
   destination: EntityDestination,
-  options: { replaceMissing?: boolean; now?: () => Date } = {},
+  options: { replaceMissing?: boolean; now?: () => Date; mappedBefore?: ReadonlySet<string> } = {},
 ): Promise<IngestResult> {
   const stamp = (options.now?.() ?? new Date()).toISOString();
   const boardId = snapshot.id;
@@ -208,17 +225,27 @@ export async function ingestFromServer(
     const versionOf = (id: string): number => snapshot.versions?.[id] ?? snapshot.revision;
 
     /** One server row → one record, unless the device has an unsynced edit of it or deleted it. */
-    const ingest = async <T>(entityType: LocalRecord['entityType'], id: string, payload: T, version: number): Promise<void> => {
+    const ingest = async <T>(entityType: LocalRecord['entityType'], id: string, payload: T, version: number, author?: RecordAuthor): Promise<void> => {
       if (hasPending.has(key(entityType, id))) {
         result.skippedPending += 1;
         return;
       }
       const existing = await tx.get<T>(entityType, id);
       if (existing?.deletedAt) return;
-      await tx.putMapping({ destination, entityType, clientEntityId: id, serverId: id, serverVersion: version });
+      const mapping = await tx.mapping(entityType, id, destination);
+      const known = mapping?.serverVersion ?? 0;
+      // MONOTONIC: a snapshot read before this device's own push was accepted names an OLDER version of
+      // the row than the one the device already holds. It never overwrites the newer local value, and it
+      // never lowers what the mapping says the server holds (a lowered mapping is a false
+      // `base_version_conflict` on the next push).
+      // STRICTLY ahead: a mapping can also reach the snapshot's version through a conflict or refusal
+      // receipt, and an EQUAL version with a different payload and no pending event is a diverged row that
+      // must be ingested (an equal payload returns just below).
+      if (existing && snapshot.versions?.[id] !== undefined && known > version) return;
+      await tx.putMapping({ destination, entityType, clientEntityId: id, serverId: id, serverVersion: Math.max(version, known) });
       if (existing && samePayload(existing.payload, payload)) return;
       const record: LocalRecord<T> = existing
-        ? { ...existing, version: existing.version + 1, baseVersion: existing.version, updatedAt: stamp, payload }
+        ? { ...existing, version: existing.version + 1, baseVersion: existing.version, updatedAt: stamp, payload, provenance: serverProvenance(author) }
         : {
           id,
           entityType,
@@ -228,7 +255,7 @@ export async function ingestFromServer(
           occurredAt: stamp,
           updatedAt: stamp,
           payload,
-          provenance: { ...SERVER_OBSERVED },
+          provenance: serverProvenance(author),
         };
       await tx.put(record, existing?.version);
       result.written += 1;
@@ -243,7 +270,8 @@ export async function ingestFromServer(
       ...(snapshot.branchParentId !== undefined ? { branchParentId: snapshot.branchParentId } : {}),
       ...(snapshot.role !== undefined ? { role: snapshot.role } : {}),
       ...(snapshot.mode !== undefined ? { mode: snapshot.mode } : {}),
-      serverRevision: snapshot.revision,
+      // Never backwards: a stale snapshot must not make a newer reconcile look unreconciled.
+      serverRevision: Math.max(snapshot.revision, local?.serverRevision ?? 0),
     }, versionOf(boardId));
 
     const live = new Set<string>();
@@ -251,11 +279,11 @@ export async function ingestFromServer(
       live.add(key(CANVAS_OBJECT, object.id));
       await ingest(CANVAS_OBJECT, object.id, objectPayloadOf(boardId, {
         ...object, canvasData: object.canvasData ?? {}, content: object.content ?? {},
-      }), versionOf(object.id));
+      }), versionOf(object.id), snapshot.authors?.[object.id]);
     }
     for (const connection of snapshot.graph.connections) {
       live.add(key(CANVAS_EDGE, connection.id));
-      await ingest(CANVAS_EDGE, connection.id, edgePayloadOf(boardId, { ...connection, metadata: connection.metadata ?? {} }), versionOf(connection.id));
+      await ingest(CANVAS_EDGE, connection.id, edgePayloadOf(boardId, { ...connection, metadata: connection.metadata ?? {} }), versionOf(connection.id), snapshot.authors?.[connection.id]);
     }
     for (const message of snapshot.timeline) {
       const id = timelineRecordId(boardId, message.clientMessageId);
@@ -270,7 +298,10 @@ export async function ingestFromServer(
         if (listed || hasPending.has(key(row.entityType, row.id))) continue;
         // Never held by the server (an unsynced local row) is not a server deletion.
         if (!(await tx.mapping(row.entityType, row.id, destination))) continue;
-        await tx.put<ObjectPayload | EdgePayload>({ ...row, version: row.version + 1, baseVersion: row.version, updatedAt: stamp, deletedAt: stamp, provenance: { ...SERVER_OBSERVED } }, row.version);
+        // A row the server only accepted AFTER this snapshot was read is missing from it because the
+        // snapshot is older, not because the server deleted it.
+        if (options.mappedBefore && !options.mappedBefore.has(key(row.entityType, row.id))) continue;
+        await tx.put<ObjectPayload | EdgePayload>({ ...row, version: row.version + 1, baseVersion: row.version, updatedAt: stamp, deletedAt: stamp, provenance: serverProvenance() }, row.version);
         result.removed += 1;
       }
     }

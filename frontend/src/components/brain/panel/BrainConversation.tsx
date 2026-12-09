@@ -1,6 +1,7 @@
+import { useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import { BrainConversationView, StarterGroup, StarterTile, SurfaceEmptyState, TranslationPickerScope, requestComposerMenu } from '@seanhogg/builderforce-brain-ui';
+import { BrainConversationView, ComposerCommandReply, StarterGroup, StarterTile, SurfaceEmptyState, TranslationPickerScope, requestComposerMenu } from '@seanhogg/builderforce-brain-ui';
 import { WebAiSurface } from '@/components/ai-surface/WebAiSurface';
 import { ThemeSelect } from '@/components/ThemeSelect';
 import { Icon } from '@/components/ui/Icon';
@@ -61,6 +62,7 @@ export function BrainConversation() {
     repoContext,
     approveAll,
     composerId,
+    composerCommands,
   } = useBrainPanel();
   const tBrain = useTranslations('brain');
   const tCommon = useTranslations('common');
@@ -152,6 +154,13 @@ export function BrainConversation() {
   // The translator hint under a message opens THIS panel's model menu.
   const openModelMenu = () => requestComposerMenu(composerId, 'model');
   const isOwnMessage = useOwnMessage();
+  // A `/` command's line and its reply are host rows of the chat, drawn before the timeline's own rows (never model turns).
+  const { renderMessage: renderCommandRow } = composerCommands;
+  const { renderTimelineMessage } = timeline;
+  const renderMessage = useCallback<typeof renderTimelineMessage>(
+    (message, ...rest) => renderCommandRow(message) ?? renderTimelineMessage(message, ...rest),
+    [renderCommandRow, renderTimelineMessage],
+  );
 
   return (
     <>
@@ -178,10 +187,12 @@ export function BrainConversation() {
               onAnswerQuestion={timeline.onAnswerTimelineQuestion}
               // Reuse the web's rich markdown (mermaid, router links, code-apply) so
               // no feature is lost; the model-authored "next step" JSON is lifted out.
-              renderMessage={timeline.renderTimelineMessage}
+              renderMessage={renderMessage}
               renderStreaming={timeline.renderTimelineStreaming}
               renderAssistantActions={renderBrainAssistantActions}
               onReplayMessage={timeline.onReplayTimelineMessage}
+              // A typed command's "send again" re-runs it AS A COMMAND (recorded), never as a model turn.
+              onRunCommand={composerCommands.run}
               // Thumbs live in the shared action row now; the press files a durable
               // rating against the model + MCP tool that served the turn.
               onRateMessage={conv.rateMessage}
@@ -200,6 +211,17 @@ export function BrainConversation() {
           <>
             <BrainErrorBanner error={error} action={conv.error ? conv.errorAction : null} onDismiss={dismissError} composerId={composerId} onRetry={conv.retryLastTurn} />
             <AllowanceBanner />
+            {/* A command's answer that no chat row could hold (nothing recorded it): shown here, dismissible. */}
+            {composerCommands.failure && (
+              <ComposerCommandReply
+                reply={composerCommands.failure}
+                labels={composerCommands.labels}
+                menuLabels={composerCommands.menuLabels}
+                commands={composerCommands.commands}
+                onRun={composerCommands.run}
+                onDismiss={composerCommands.dismissFailure}
+              />
+            )}
             {showProviderCapBanner && <BrainProviderCapBanner providers={conv.providerCap} onDismiss={dismissProviderCap} />}
           </>
         )}

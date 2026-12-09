@@ -83,6 +83,10 @@ export interface WorldState {
   budgetReached: boolean;
   /** The budget stop counted an unpriced turn at an estimate (`budget.threshold.reached.estimated`). */
   budgetEstimated: boolean;
+  /** Which cap the budget stop was (`budget.threshold.reached.cap`; the day's unless it says the month's). */
+  budgetCap: "day" | "month";
+  /** The running total counts a turn that had no known price (`budget.updated.estimated`): it is an estimate, not a measured spend. */
+  spentEstimated: boolean;
   /** Whether any data the workforce read is a fixture: the view says so wherever it shows it. */
   fixture: boolean;
   /** The events a feed lists, newest last. */
@@ -159,6 +163,8 @@ export function initialWorld(org?: Pick<WorkforceOrg, "name" | "autonomy" | "age
     ...(org?.budget.usdPerDay !== undefined ? { capMc: usdToMillicents(org.budget.usdPerDay) } : {}),
     budgetReached: false,
     budgetEstimated: false,
+    budgetCap: "day",
+    spentEstimated: false,
     fixture: false,
     feed: [],
     seq: 0,
@@ -242,9 +248,12 @@ export function reduceWorld(previous: WorldState, event: WorkforceEvent, scope?:
     case "knowledge.updated":
       return { ...state, knowledge: state.knowledge + 1 };
     case "budget.updated":
-      return { ...state, spentMc: event.spentMc, ...(event.capMc !== undefined ? { capMc: event.capMc } : {}) };
+      return { ...state, spentMc: event.spentMc, ...(event.capMc !== undefined ? { capMc: event.capMc } : {}), spentEstimated: event.estimated === true };
     case "budget.threshold.reached":
-      return { ...state, spentMc: event.spentMc, capMc: event.capMc, budgetReached: true, budgetEstimated: event.estimated === true };
+      // The header is the day's running total: a month stop keeps it as the last `budget.updated` set it (its figures are the month's).
+      return event.cap === "month"
+        ? { ...state, budgetReached: true, budgetEstimated: event.estimated === true, budgetCap: "month" }
+        : { ...state, spentMc: event.spentMc, capMc: event.capMc, budgetReached: true, budgetEstimated: event.estimated === true, budgetCap: "day" };
     default:
       return state;
   }

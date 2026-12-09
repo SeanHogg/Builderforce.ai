@@ -167,7 +167,8 @@ export async function enrolFollowUp(
     .map((c) => ({ contactRef: c.email, name: c.name, enrolledAtISO: nowISO, stepsSent: 0, lastSentAtISO: '', repliedAtISO: '', stoppedAtISO: '' }));
   if (added.length === 0) return 0;
   await db.update(creationSessionObjects)
-    .set({ content: { ...content, enrolments: [...current, ...added] }, updatedAt: input.now })
+    // Enrolled by the follow-up job, not by whoever last edited the sequence card.
+    .set({ content: { ...content, enrolments: [...current, ...added] }, updatedAt: input.now, updatedBy: null })
     .where(eq(creationSessionObjects.id, sequence.id));
   await db.update(creationSessions)
     .set({ canvasRevision: sql`${creationSessions.canvasRevision} + 1`, lastActivityAt: input.now })

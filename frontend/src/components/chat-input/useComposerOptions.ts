@@ -12,7 +12,7 @@ export type ComposerOptionProps = Pick<ChatInputProps,
   | 'modelSelection' | 'modelOptions' | 'onModelSelectionChange' | 'effectiveModel' | 'modelIdentity' | 'composerId' | 'failover'
   | 'chatMode' | 'onChatModeChange' | 'memoryEnabled' | 'onMemoryChange' | 'memoryUnavailableReason'
   | 'canConsolidate' | 'consolidating' | 'forking' | 'onConsolidate' | 'onFork'
-  | 'autoMode' | 'onAutoModeChange'
+  | 'autoMode' | 'onAutoModeChange' | 'commands'
 >;
 
 /**
@@ -26,7 +26,7 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
     modelSelection, modelOptions, onModelSelectionChange, effectiveModel, modelIdentity, composerId, failover,
     chatMode, onChatModeChange, memoryEnabled, onMemoryChange, memoryUnavailableReason,
     canConsolidate = false, consolidating = false, forking = false, onConsolidate, onFork,
-    autoMode, onAutoModeChange,
+    autoMode, onAutoModeChange, commands,
   } = p;
   // Where models run (Hybrid · Local only · Specific) rides the Model tab, so it is offered
   // wherever a model is: the surfaces that run Brain turns. Signed in and never asked,
@@ -70,11 +70,12 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
       : {}),
     ...(onAutoModeChange ? { autoMode: { enabled: !!autoMode, onChange: onAutoModeChange } } : {}),
     ...(onConsolidate && onFork ? { session: { canConsolidate, consolidating, forking, onConsolidate, onFork } } : {}),
+    ...(commands ? { commands } : {}),
   }), [
     effort, onEffortChange, effortMinAnswerTokens, thinking, onThinkingChange, executionSteps, onExecutionStepsChange,
     modelSelection, modelOptions, onModelSelectionChange, effectiveModel, modelIdentity, failover,
     chatMode, onChatModeChange, memoryEnabled, onMemoryChange, memoryUnavailableReason,
     canConsolidate, consolidating, forking, onConsolidate, onFork, autoMode, onAutoModeChange,
-    offersModel, inference, openMenu,
+    offersModel, inference, openMenu, commands,
   ]);
 }

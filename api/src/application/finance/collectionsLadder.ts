@@ -418,6 +418,8 @@ async function refreshInvoiceCards(db: Db, now: Date): Promise<number> {
       .set({
         content: sql`coalesce(${creationSessionObjects.content}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`,
         updatedAt: now,
+        // The sweep wrote this: not the last person who edited the card (the sync projection attributes by `updatedBy`).
+        updatedBy: null,
       })
       .where(eq(creationSessionObjects.id, card.id));
     written += 1;

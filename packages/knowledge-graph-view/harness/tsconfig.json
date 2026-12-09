@@ -8,6 +8,7 @@
     // directory deeper (`../../` reaches `packages/`, `../../../` the repo root). `scripts/check-source-package-graph.mjs` holds both in step.
     "paths": {
       "@builderforce/stage3d": ["../../stage3d/src/index.ts"],
+      "@builderforce/creation-canvas-contract": ["../../creation-canvas-contract/src/index.ts"],
       "@seanhogg/builderforce-memory/*": ["../../../frontend/node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       "react": ["../../../frontend/node_modules/@types/react"],
       "react/*": ["../../../frontend/node_modules/@types/react/*"],

@@ -47,8 +47,6 @@ export interface LocalWorkRepositoryOptions {
    * omit it and every new record is stamped `UNBOUND_DESTINATION`.
    */
   destination?: EntityDestination | DestinationBinding;
-  /** Permit decimal ids from a previously selected platform project or parent ticket. */
-  allowServerReferences?: boolean;
   newId?: () => string;
   now?: () => Date;
 }
@@ -62,7 +60,6 @@ export function createLocalWorkRepository(options: LocalWorkRepositoryOptions) {
     deviceId: options.deviceId,
     newId: options.newId ?? (() => crypto.randomUUID()),
     now: options.now ?? (() => new Date()),
-    allowServerReferences: options.allowServerReferences ?? true,
     stampFor: (proposed) => (proposed === undefined ? destination : creationDestination(proposed)),
   };
   return {

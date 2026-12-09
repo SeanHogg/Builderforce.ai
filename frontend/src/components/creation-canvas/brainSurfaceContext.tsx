@@ -54,6 +54,8 @@ export interface BrainSurfaceContextValue {
   pendingRunTurn: PendingTurn | null;
   /** The session's run key (`canvasRunKey`) — Stop and tool approvals answer it. */
   runKey: string;
+  /** The board this conversation belongs to — whose conflicts the conversation shows as a card. */
+  boardId?: string;
   messages: BrainMessage[];
   trace: BrainTraceEvent[];
   nodes: CreationFlowNode[];

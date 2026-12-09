@@ -22,7 +22,7 @@ import { adoptRemoteBoard } from '../../application/AdoptRemoteBoard';
 import { boardSignature, type CanvasSessionPort } from '../../application/PersistCanvas';
 import { mergeCollaboratorBoards, type CanvasBoard, type RejectedCanvasObject } from '../../domain/canvasBoard';
 import { reportLocalFirstFailure, type LocalFirstFailureSink } from '@/lib/localFirst/reportLocalFirstFailure';
-import { ingestFromServer, pendingIdsOf, readBoard, seedFromServer, type BoardReplica } from './boardReplica';
+import { ingestFromServer, mappedKeysOf, pendingIdsOf, readBoard, seedFromServer, type BoardReplica } from './boardReplica';
 import type { ServerBoardSnapshot } from './boardRecords';
 
 /** How a board's server copy is read (`createPullBoardSource`; tests pass a fake). */
@@ -37,6 +37,8 @@ export interface BoardOpenOptions {
   /** Absent for a board that only exists here (a guest's). */
   source?: BoardReconcileSource;
   isOnline?: () => boolean;
+  /** Runs a board WRITE behind this tab's other writes of the board (`BoardSession.exclusive`). */
+  exclusive?: <T>(work: () => Promise<T>) => Promise<T>;
   report?: LocalFirstFailureSink;
   now?: () => Date;
 }
@@ -111,12 +113,21 @@ export async function reconcileBoard(options: BoardOpenOptions, boardId: string,
     }
     // Unsent edits are not "unsaved": the journal holds them, so they never block adoption — they rebase.
     const signature = boardSignature(replica.board);
+    // Before the snapshot is requested: what the server already held, so a create accepted while it is in flight is not read as a deletion.
+    const mappedBefore = await mappedKeysOf(options.store, boardId, options.destination);
     const decision = await adoptRemoteBoard(boardId, { saving: false, signature, savedSignature: signature, revision: replica.serverRevision ?? -1 }, port,
       () => captured.snapshot !== undefined && changedAtCurrentRevision(captured.snapshot, replica));
     if (!decision.adopt || !captured.snapshot) return { kind: 'current' };
-    const pending = await pendingIdsOf(options.store, boardId);
-    await ingestFromServer(options.store, captured.snapshot, options.destination, { replaceMissing: true, now: options.now });
-    const fresh = await readBoard(options.store, boardId);
+    const snapshot = captured.snapshot;
+    // The read-in is a WRITE of this board: it takes its turn behind the session's own commits (and they behind it),
+    // so it never lands between a commit's read and its write.
+    const exclusive = options.exclusive ?? (<T>(work: () => Promise<T>) => work());
+    const applied = await exclusive(async () => {
+      const unsentIds = await pendingIdsOf(options.store, boardId);
+      await ingestFromServer(options.store, snapshot, options.destination, { replaceMissing: true, mappedBefore, ...(options.now ? { now: options.now } : {}) });
+      return { pending: unsentIds, fresh: await readBoard(options.store, boardId) };
+    });
+    const { pending, fresh } = applied;
     if (!fresh) return { kind: 'offline', error: 'replica_lost' };
     if (pending.size === 0) return { kind: 'replaced', replica: fresh, rejected: decision.rejected };
     // The rebase: the server's board, with this device's UNSENT objects laid over it (local last).

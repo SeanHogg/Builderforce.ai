@@ -99,6 +99,25 @@ describe('shipGatePreflight', () => {
     expect('refusal' in gate && gate.refusal.error).toMatch(/no independently approved review/);
   });
 
+  it('regression: an empty computed outgoing set says nothing to check or push, never "checks passed"', async () => {
+    const run = runWith({ git: git({ files: [], diff: '' }), verifier: verifier('pass'), reviewer: approving() });
+    const gate = await shipGatePreflight(run, 'git_push', PUSH);
+    expect('evidence' in gate && gate.evidence).toMatch(/nothing to check or push/);
+    expect('evidence' in gate && gate.evidence).not.toMatch(/checks passed/);
+  });
+
+  it('regression: a FAILED git diff (diffFailed) refuses, never "nothing to check"', async () => {
+    const run = runWith({ git: git({ diff: '', diffFailed: 'git diff exited 128' }), verifier: verifier('pass'), reviewer: approving() });
+    const gate = await shipGatePreflight(run, 'git_push', PUSH);
+    expect('refusal' in gate && gate.refusal.error).toMatch(/diff could not be computed/);
+  });
+
+  it('regression: outgoing files whose net diff is empty (a commit and its revert) pass with a "cancel out" note, no checks', async () => {
+    const run = runWith({ git: git({ diff: '' }), verifier: verifier('fail'), reviewer: approving() });
+    const gate = await shipGatePreflight(run, 'git_push', PUSH);
+    expect('evidence' in gate && gate.evidence).toMatch(/cancel out/);
+  });
+
   it('regression: a model cannot mark the run\'s OWN delta ticket done with no review / no verification (#6537)', async () => {
     // `builtin_tasks_update {status:"done"}` succeeded right after the review was refused.
     // The delta ticket holds the SAME evidence rule the host close-out uses.

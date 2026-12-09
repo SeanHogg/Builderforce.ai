@@ -2195,9 +2195,9 @@ export const llmUsageLog = pgTable('llm_usage_log', {
   traceId:          varchar('trace_id', { length: 48 }),
   /** True when this call resolved via the funded paid-overflow path (premium
    *  fallback / reliability backstop on Builderforce's own key, not a plan-pool
-   *  model) — migration 0130. Summed (by cost) against the tenant's
-   *  `paid_overflow_daily_cap` so a Free tenant can't run up arbitrary spend on
-   *  our keys via a tight retry loop. */
+   *  model) — migration 0130. Metered from the tenant's
+   *  AI-credit wallet so a Free tenant can't run up arbitrary spend on
+   *  our keys via a tight retry loop (no code reads the old daily cap column). */
   paidOverflow:     boolean('paid_overflow').notNull().default(false),
   /** Did this row run on a PREMIUM model — an any-paid-OpenRouter id the tenant
    *  pinned explicitly, billed at vendor cost plus the flat request surcharge (0952)?

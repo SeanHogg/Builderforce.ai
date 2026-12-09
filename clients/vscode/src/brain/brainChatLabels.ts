@@ -312,6 +312,7 @@ export function brainChatLabels(): Record<string, string> {
     "app.ratingSaveFailed": t("Could not save your rating: {reason}"),
     "app.commandRunning": t("Running…"),
     "app.commandInterrupted": t("Interrupted — no reply was recorded."),
+    "app.commandNoChat": t("There is no chat to record the command in."),
     "app.reconnect": t("Reconnect"),
     "app.byoUnused": t("Your connected {provider} account couldn’t be used this run (its token looks expired or revoked), so it ran on the shared model pool instead of your own model. Reconnect it in the web app under Settings ▸ API Keys."),
     "app.byoOtherWorkspace": t("Your {provider} account is connected in a DIFFERENT workspace, so this run used the shared model pool instead of your own model. Switch to that workspace, or connect it in this one under Settings ▸ API Keys."),

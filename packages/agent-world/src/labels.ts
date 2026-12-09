@@ -86,6 +86,11 @@ export interface WorldLabels {
   budgetReached: string;
   /** The stop came from an estimate: a model had no known price, so the turn was counted at the role's ceiling. */
   budgetReachedEstimated: string;
+  /** The MONTHLY cap stopped the workforce (the stop banner names which cap was hit). */
+  budgetReachedMonth: string;
+  budgetReachedMonthEstimated: string;
+  /** Beside the running total when it counts a turn that had no known price: the figure is an estimate. The view prefixes it with "≈". */
+  spentEstimated: string;
   fixtureNotice: string;
   stopped: string;
   /** The button that hands the executive its opening task. */
@@ -182,6 +187,9 @@ export const DEFAULT_WORLD_LABELS: WorldLabels = {
   spentOfCap: "Spent {spent} of {cap} today",
   budgetReached: "The daily budget is spent: no new work starts today.",
   budgetReachedEstimated: "The daily budget is spent (estimated: a model had no known price): no new work starts today.",
+  budgetReachedMonth: "The monthly budget is spent: no new work starts this month.",
+  budgetReachedMonthEstimated: "The monthly budget is spent (estimated: a model had no known price): no new work starts this month.",
+  spentEstimated: "estimated",
   fixtureNotice: "Fixture data: the sources in this launch are test fixtures, not live feeds.",
   stopped: "Stopped",
   start: "Start the workforce",

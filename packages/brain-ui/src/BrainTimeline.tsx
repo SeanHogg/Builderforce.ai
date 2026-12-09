@@ -95,6 +95,11 @@ export interface BrainTimelineProps {
    *  hides itself, so a read-only transcript offers only copy. */
   onReplayMessage?: (msg: BrainMessage, role: 'user' | 'assistant') => void;
   /**
+   * Run a composer command line again (`useComposerCommands().run`). A typed command's "send again" goes through this —
+   * the re-run is recorded as a command — and never through `onReplayMessage`, which would send the line to the model.
+   */
+  onRunCommand?: (line: string) => void;
+  /**
    * Rate an assistant reply. Wiring it renders the thumbs; omitting it hides them,
    * so a read-only transcript (or a surface with no signed-in rater) offers none.
    * The host is responsible for filing the rating against the model that served the
@@ -171,6 +176,7 @@ function BrainTimelineInner({
   renderAssistantActions,
   renderAfterMessage,
   onReplayMessage,
+  onRunCommand,
   onRateMessage,
   ratings,
   onInternalLink,
@@ -285,6 +291,7 @@ function BrainTimelineInner({
                   focusClass={focusClass(node.message.id)}
                   renderMsg={renderMsg}
                   onReplay={onReplayMessage}
+                  onRunCommand={onRunCommand}
                   onDownloadAttachment={onDownloadAttachment}
                 />
               );

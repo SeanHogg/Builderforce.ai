@@ -41,7 +41,7 @@ import { useBrainCaptureExecution } from '@/lib/brain/hooks/useBrainCaptureExecu
 import { useBrainPanelBanners } from '@/lib/brain/hooks/useBrainPanelBanners';
 import { useBrainPanelModels } from '@/lib/brain/hooks/useBrainPanelModels';
 import { useBrainPanelParticipants } from '@/lib/brain/hooks/useBrainPanelParticipants';
-import { useBrainPanelTurns } from '@/lib/brain/hooks/useBrainPanelTurns';
+import { useBrainPanelComposer } from '@/lib/brain/hooks/useBrainPanelComposer';
 import { routingModeForSelection } from '@seanhogg/builderforce-brain-embedded';
 import { useBrainPanelRunPreparation } from '@/lib/brain/hooks/useBrainPanelRunPreparation';
 import { useRatingFailureLabel } from '@/lib/brain/hooks/useRatingFailureLabel';
@@ -146,6 +146,7 @@ export function useBrainPanelController({
   const {
     draftStore,
     composerFocusToken,
+    focusComposer,
     startNewChat,
     ensureChatId,
     onFirstUserTurn,
@@ -280,10 +281,10 @@ export function useBrainPanelController({
 
   const rows = useBrainChatRowActions({ chats, isPage, showChatTab });
   const newProject = useBrainNewProject({ chats, setProjects });
-  // THE ONE turn door (shared with every composer host), the exam gate, and text a
-  // neighbouring surface hands the page's chat (docked, no close).
-  const { queued, submitTurn, stopTurn, handleSend, handleQueueAfter, sendSteers } = useBrainPanelTurns({
-    conv, chats, drafts, recipient, chooseRecipient, draftStore, showChatTab, acceptsHandover: !isPage && !onClose,
+  // THE ONE turn door (shared with every composer host), the exam gate, text a neighbouring surface hands the page's chat
+  // (docked, no close), and the composer's `/` commands in front of that door.
+  const { queued, submitTurn, stopTurn, handleSend, handleQueueAfter, sendSteers, composerCommands } = useBrainPanelComposer({
+    conv, chats, drafts, recipient, chooseRecipient, draftStore, showChatTab, acceptsHandover: !isPage && !onClose, focusComposer, ensureChatId,
   });
   // After the door: an answered question or a replay is a turn like a typed one, and
   // queues behind a running turn the same way.
@@ -348,6 +349,8 @@ export function useBrainPanelController({
     handleSend,
     handleQueueAfter,
     sendSteers,
+    /** The `/` commands (`useSurfaceComposerCommands`): the composer's Send and menu, the conversation's rows. */
+    composerCommands,
     composerFocusToken,
     composerId,
     modeGate,

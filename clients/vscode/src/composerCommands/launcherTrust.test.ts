@@ -23,7 +23,7 @@ import {
 import { FolderLaunchers } from "./folderLaunchers";
 import { launchExecutor } from "./launch";
 import type { TrustOutcome } from "./launcherTrust";
-import { fakeWorkspacePort, folderRef } from "./testWorkspacePort";
+import { fakeWorkspacePort, folderRef } from "@builderforce/composer-commands/testing";
 
 const text = composerCommandText();
 /** The CA store directory — the ONLY cwd a trust command may run in (never the workspace). */

@@ -77,6 +77,7 @@
       "@builderforce/prefetch": ["../../../packages/prefetch/src/index.ts"],
       "@builderforce/knowledge-graph-view": ["../../../packages/knowledge-graph-view/src/index.ts"],
       "@builderforce/stage3d": ["../../../packages/stage3d/src/index.ts"],
+      "@builderforce/creation-canvas-contract": ["../../../packages/creation-canvas-contract/src/index.ts"],
       "@builderforce/knowledge-graph-view/testing": ["../../../packages/knowledge-graph-view/src/testing.ts"],
       "@builderforce/knowledge-graph-view/tokens.css": ["../../../packages/knowledge-graph-view/src/tokens.css"],
       // The run delta: the host protocol names `RunDelta` (`brainRunHostProtocol.ts`), and the chat

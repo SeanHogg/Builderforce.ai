@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { askUserAnchorId, selectPendingAskUser, type AskUserMessageLike, type BrainTimelineLabels } from '@seanhogg/builderforce-brain-ui';
+import { isComposerCommandMessage } from '@seanhogg/builderforce-brain-embedded';
 
 /**
  * THE ONE REPLY PATH out of a transcript — "send again" on a message and the answer to
@@ -20,7 +21,12 @@ export function useTranscriptReplies(send: (text: string) => void) {
     sendRef.current = send;
   });
   const onAnswerQuestion = useCallback((answer: string) => sendRef.current(answer), []);
-  const onReplayMessage = useCallback((message: { content: string }) => sendRef.current(message.content), []);
+  const onReplayMessage = useCallback((message: { content: string; metadata?: string | null }) => {
+    // A typed `/` command's row is the HOST's conversation, never a model turn: its "send again" is routed through the
+    // surface's command runner (`onRunCommand`, so the re-run is recorded as a command), and must not reach the model here.
+    if (isComposerCommandMessage(message)) return;
+    sendRef.current(message.content);
+  }, []);
   return { onAnswerQuestion, onReplayMessage };
 }
 

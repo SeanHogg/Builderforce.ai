@@ -36,9 +36,12 @@ import {
   mediaIdsIn,
   type MediaPayload,
 } from './boardRecords';
+import { localProvenance } from './boardWriter';
 
 export interface JournalContext {
   deviceId: string;
+  /** The writer id of this tab (`boardWriter.withWriter`), stamped on every record it writes. */
+  tabId?: string;
   now?: () => Date;
 }
 
@@ -128,18 +131,23 @@ export async function writeRecord<T>(
       baseVersion: existing.version,
       updatedAt: stamp,
       payload: write.payload,
+      // This write's author: the next tab to commit over it can tell its own bump from another tab's.
+      provenance: localProvenance(ctx),
       ...(write.deleted ? { deletedAt: stamp } : {}),
     };
   } else {
-    record = newLocalRecord<T>({
-      id: write.id,
-      entityType: write.entityType,
-      payload: write.payload,
-      deviceId: ctx.deviceId,
-      destination: write.destination,
-      occurredAt: stamp,
-      schemaVersion: CANVAS_RECORD_SCHEMA_VERSION,
-    });
+    record = {
+      ...newLocalRecord<T>({
+        id: write.id,
+        entityType: write.entityType,
+        payload: write.payload,
+        deviceId: ctx.deviceId,
+        destination: write.destination,
+        occurredAt: stamp,
+        schemaVersion: CANVAS_RECORD_SCHEMA_VERSION,
+      }),
+      provenance: localProvenance(ctx),
+    };
   }
   await tx.put(record, existing?.version);
   if (write.journal === false || record.destination.kind !== 'bound') return record;

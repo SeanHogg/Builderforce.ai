@@ -52,7 +52,7 @@ vi.mock("vscode", () => ({
 }));
 
 import { folderManifestWatchers } from "./folderManifestWatchers";
-import { MANIFEST_READ_ORDER } from "./manifestLocation";
+import { MANIFEST_READ_ORDER } from "@builderforce/composer-commands";
 
 const folder = (name: string) => ({ name, uri: { fsPath: `/work/${name}` } });
 

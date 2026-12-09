@@ -1,4 +1,5 @@
 /** The Brain's tool vocabulary for this board — the inline actions plus every tool-module family, built once per session/role/locale. */
+import type { CanvasTurnScope } from '@/lib/canvasTurnScope';
 import { type Dispatch, type RefObject, type SetStateAction, useMemo } from 'react';
 import { canvasBuildActions, type BoundCanvasBuild } from '@/lib/canvasBuildTools';
 import { useConfirmShellCommand } from '@/hooks/useConfirmShellCommand';
@@ -49,7 +50,8 @@ export interface UseCanvasBrainVocabularyDeps {
   nodesRef: RefObject<CanvasObject[]>;
   openAccountGate: (tool: string, action: string, title: string, description: string, reason: string) => { requiresAccount: true; tool: string; error: string; };
   persistence: 'local' | 'server';
-  promptRef: RefObject<string>;
+  inFlightRequestRef: RefObject<string>;
+  turnScopeRef: RefObject<CanvasTurnScope | null>;
   recentJournalEvidence: (limit?: number) => { durationMs?: number | undefined; ok?: boolean | undefined; detail?: string | undefined; at: string; kind: CanvasActionKind; label: string; }[];
   requireAccount: (action: string, title: string, description: string) => void;
   resolvedScopeMode: 'frame' | 'selection' | 'canvas' | 'connected';
@@ -73,11 +75,13 @@ function buildActionsFor(
   appWritten: CanvasSessionAppActions['appWritten'],
   confirmShellCommand: (command: string) => Promise<boolean>,
   durableProjects: boolean,
+  turnScope: () => CanvasTurnScope | null,
 ): BrainAction[] {
   return canvasBuildActions({
     builds: () => buildsRef.current ?? [],
     createBuild: createApp,
     durableProjects,
+    turnScope,
     onFilesChanged: notifyWorkspaceFilesChanged,
     onBuildWritten: appWritten,
     confirmShellCommand,
@@ -117,7 +121,7 @@ function createCanvasOpsContext({ sessionId, persistence, canEdit, canvasText, s
   };
 }
 
-export function useCanvasBrainVocabulary({ buildsRef, createApp, appWritten, buildSocialFeedNode, canEdit, canvasText, convertObjectToDiagram, effectiveSelectedIds, fmt, inFlightUseCaseIdRef, layoutViewportRef, localizedTourDefaults, nodes, nodesRef, openAccountGate, persistence, promptRef, recentJournalEvidence, requireAccount, resolvedScopeMode, scopedNodeIds, sessionId, setDockPanel, socialAccountGate, stage, t, tSocial, turnToolCallsRef }: UseCanvasBrainVocabularyDeps) {
+export function useCanvasBrainVocabulary({ buildsRef, createApp, appWritten, buildSocialFeedNode, canEdit, canvasText, convertObjectToDiagram, effectiveSelectedIds, fmt, inFlightUseCaseIdRef, layoutViewportRef, localizedTourDefaults, nodes, nodesRef, openAccountGate, persistence, inFlightRequestRef, turnScopeRef, recentJournalEvidence, requireAccount, resolvedScopeMode, scopedNodeIds, sessionId, setDockPanel, socialAccountGate, stage, t, tSocial, turnToolCallsRef }: UseCanvasBrainVocabularyDeps) {
   /**
    * The BUILD vocabulary — creating and editing the code behind a Builder object.
    *
@@ -127,8 +131,8 @@ export function useCanvasBrainVocabulary({ buildsRef, createApp, appWritten, bui
    */
   const confirmShellCommand = useConfirmShellCommand();
   const canvasBuildActionList = useMemo<BrainAction[]>(() =>
-    buildActionsFor(buildsRef, createApp, appWritten, confirmShellCommand, persistence === 'server'),
-  [appWritten, buildsRef, confirmShellCommand, createApp, persistence]);
+    buildActionsFor(buildsRef, createApp, appWritten, confirmShellCommand, persistence === 'server', () => turnScopeRef.current),
+  [appWritten, buildsRef, confirmShellCommand, createApp, persistence, turnScopeRef]);
 
   /**
    * The context every board-mutation AI tool GROUP shares — founder-ops, legal
@@ -195,8 +199,8 @@ export function useCanvasBrainVocabulary({ buildsRef, createApp, appWritten, bui
     requireAccount, openAccountGate, socialAccountGate, buildSocialFeedNode, convertObjectToDiagram, localizedTourDefaults, recentJournalEvidence,
   });
   const actionContext = useMemo(() => createCanvasActionContext({
-    sessionId, persistence, canEdit, t, tSocial, fmt, stage, setDockPanel, promptRef, layoutViewportRef, inFlightUseCaseIdRef, turnToolCallsRef,
-  }, actionLiveRef), [actionLiveRef, canEdit, fmt, inFlightUseCaseIdRef, layoutViewportRef, persistence, promptRef, sessionId, setDockPanel, stage, t, tSocial, turnToolCallsRef]);
+    sessionId, persistence, canEdit, t, tSocial, fmt, stage, setDockPanel, inFlightRequestRef, turnScopeRef, layoutViewportRef, inFlightUseCaseIdRef, turnToolCallsRef,
+  }, actionLiveRef), [actionLiveRef, canEdit, fmt, inFlightUseCaseIdRef, layoutViewportRef, persistence, inFlightRequestRef, turnScopeRef, sessionId, setDockPanel, stage, t, tSocial, turnToolCallsRef]);
   const canvasActions = useMemo<BrainAction[]>(() => ([...canvasInlineActions(actionContext), ...canvasBuildActionList, ...canvasFounderOpsActionList, ...canvasEquityActionList, ...canvasHiringPostingActionList, ...canvasDataRoomActionList, ...canvasDocumentTemplateActionList, ...canvasLegalDocumentActionList, ...canvasLegalRecordActionList, ...canvasSignatureActionList, ...canvasSellMotionActionList, ...canvasPromptLibraryActionList].filter((action) => persistence === 'server' || !canvasToolRequiresAccount(action.name))),
   [actionContext, canvasBuildActionList, canvasFounderOpsActionList, canvasEquityActionList, canvasHiringPostingActionList, canvasDataRoomActionList, canvasDocumentTemplateActionList, canvasLegalDocumentActionList, canvasLegalRecordActionList, canvasSignatureActionList, canvasSellMotionActionList, canvasPromptLibraryActionList, persistence]);
   return { canvasActions };

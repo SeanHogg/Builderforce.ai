@@ -9,36 +9,30 @@
  */
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
 import { useLatestRef } from './useLatestRef';
-import { normalizeChatMode } from '@/lib/brain';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
 import { creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
 import type { CreationSessionCollaboration } from '@/lib/creationSessionCollaborationApi';
-import { rejectedObjectKinds } from '../canvasBoardLoad';
 import { faultText } from '@/lib/apiClient';
-import { boardSignature } from '@/domains/canvas/application/PersistCanvas';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
-import type { CanvasBoard } from '@/domains/canvas/domain/canvasBoard';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { Edge, ReactFlowInstance } from '@xyflow/react';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
-import { timelineFromLocal } from '../localTimeline';
 import { drainSessionBoardWrites } from '../sessionBoardWriters';
-import { mergeTimelineTail } from './canvasTimelineTail';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
-import { getStudioRuntime, studioDestination, type StudioRuntime } from '@/lib/localFirst/studioRuntime';
-import { hydrateBoardMedia } from '@/domains/canvas/infrastructure/localFirst/boardMediaUrls';
-import { captureBoardConflicts, listBoardConflicts } from '@/domains/canvas/infrastructure/localFirst/boardConflicts';
-import { reconcileBoard, type BoardOpenOptions, type ReconcileOutcome } from '@/domains/canvas/infrastructure/localFirst/boardOpen';
-import { readBoard, type BoardReplica } from '@/domains/canvas/infrastructure/localFirst/boardReplica';
+import { getStudioRuntime, studioDestination } from '@/lib/localFirst/studioRuntime';
+import { listBoardConflicts } from '@/domains/canvas/infrastructure/localFirst/boardConflicts';
+import { reconcileBoard } from '@/domains/canvas/infrastructure/localFirst/boardOpen';
+import { readBoard } from '@/domains/canvas/infrastructure/localFirst/boardReplica';
 import { isBoardAccepted } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
 import { openBoardSession, setOnScreenBoard, onScreenBoardId, type BoardSession, type BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
-import { BOARD_NOT_READABLE, createPullBoardSource } from '@/domains/canvas/infrastructure/localFirst/pullBoardSource';
-import { storedTimelineOf } from '@/domains/canvas/infrastructure/localFirst/studioBoards';
 import { awaitBoardCreated, updateLocalCreationSession, writeLocalCreationSession } from '@/lib/pendingWork';
 import type { useTranslations } from 'next-intl';
+import { useBoardReadIn } from './useBoardReadIn';
 
 export interface UseBoardOpenDeps {
+  /** Whether this person's edits are saved at all: a viewer's screen is never "unsaved". */
+  canEdit: boolean;
   commitRevision: (revision: number) => void;
   currentGraphRef: RefObject<string>;
   flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
@@ -71,7 +65,7 @@ export interface UseBoardOpenDeps {
   viewportRef: RefObject<{ x: number; y: number; zoom: number; }>;
 }
 
-export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydratedRef, lastSavedGraphRef, noteSaveState, onBoardLoaded, pendingViewportRef, persistence, sessionId, sessionOpenCorrelationRef, setAllMembers, setBranchParentId, setCurrentUserId, setEdges, setLoadingSession, setMembers, setNodes, setNotice, setPersistedObjectIds, setSelectedId, setSelectedIds, setSessionMode_, setSessionRole, setTimeline, setTitle, t, viewportRef }: UseBoardOpenDeps) {
+export function useBoardOpen({ canEdit, commitRevision, currentGraphRef, flowRef, hydratedRef, lastSavedGraphRef, noteSaveState, onBoardLoaded, pendingViewportRef, persistence, sessionId, sessionOpenCorrelationRef, setAllMembers, setBranchParentId, setCurrentUserId, setEdges, setLoadingSession, setMembers, setNodes, setNotice, setPersistedObjectIds, setSelectedId, setSelectedIds, setSessionMode_, setSessionRole, setTimeline, setTitle, t, viewportRef }: UseBoardOpenDeps) {
   /**
    * The board AS LOADED is on screen — STATE, not `hydratedRef`, because something has to
    * re-render on it: the entry app (`useCanvasEntryApp`) may only decide "this board has no
@@ -83,6 +77,11 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
   const [serverReady, setServerReady] = useState(false);
   /** This tab's open board (`boardSession`): what autosave commits through. */
   const boardSessionRef = useRef<BoardSession | null>(null);
+  /**
+   * The server revision a detail read announced, committed only once that board is actually SHOWN (or
+   * found current): a refused read-in must leave the revision behind so the poll asks again.
+   */
+  const pendingRevisionRef = useRef<number | null>(null);
   /**
    * A turn that outlived an earlier instance of this board wrote while no board was on
    * screen (`sessionBoardWriters`). Replayed only once the load has COMMITTED, so it lands
@@ -119,69 +118,15 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
       pendingViewportRef.current = restored;
       void flowRef.current?.setViewport(restored);
     }
-    commitRevision(detail.session.canvasRevision ?? 1);
-  }, [commitRevision, flowRef, pendingViewportRef, setAllMembers, setBranchParentId, setCurrentUserId, setMembers, setPersistedObjectIds, setSelectedId, setSelectedIds, setSessionRole, sessionId, viewportRef]);
+    pendingRevisionRef.current = detail.session.canvasRevision ?? 1;
+  }, [flowRef, pendingViewportRef, setAllMembers, setBranchParentId, setCurrentUserId, setMembers, setPersistedObjectIds, setSelectedId, setSelectedIds, setSessionRole, sessionId, viewportRef]);
   const applyServerDetailRef = useLatestRef(applyServerDetail);
 
-  /** The page's own copy of a board: `media:<id>` → the object URL of its bytes. */
-  const renderable = useCallback((runtime: StudioRuntime, replica: BoardReplica, board = replica.board): Promise<CanvasBoard> =>
-    hydrateBoardMedia(runtime.blobs, board, replica.media), []);
-
-  /** The server, when this board has one and it is reachable — a board the server has never heard of has nothing to reconcile with. */
-  const reconcileOptions = useCallback(async (runtime: StudioRuntime, replica: BoardReplica | undefined, placeViewport: boolean): Promise<BoardOpenOptions> => {
-    const destination = studioDestination();
-    const serverBacked = persistence === 'server' && (!replica || (destination.kind === 'bound' && await isBoardAccepted(runtime.store, sessionId, destination)));
-    setServerReady(serverBacked);
-    return {
-      store: runtime.store,
-      destination,
-      ...(serverBacked ? { source: createPullBoardSource({
-        transport: runtime.transport,
-        destination,
-        onDetail: (detail, ids) => applyServerDetailRef.current(detail, ids, placeViewport),
-        onSnapshot: (snapshot) => captureBoardConflicts(runtime.store, snapshot),
-      }) } : {}),
-      isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
-    };
-  }, [applyServerDetailRef, persistence, sessionId]);
-
-  /** Put a replica's board on screen — the whole of it, title and mode and transcript included. */
-  const showReplica = useCallback((replica: BoardReplica, board: CanvasBoard): CanvasBoard => {
-    const header = replica.header.payload;
-    setTitle(header.title);
-    setNodes(board.nodes);
-    setEdges(board.edges);
-    setTimeline((current) => mergeTimelineTail(current, timelineFromLocal(storedTimelineOf(replica))));
-    // The mode a person armed (a guest in the homepage composer) rides on the board itself.
-    setSessionMode_(normalizeChatMode(header.mode));
-    if (header.role) setSessionRole(header.role);
-    if (header.branchParentId !== undefined) setBranchParentId(header.branchParentId);
-    if (replica.rejected.length) setNotice(t('objectsRejected', { count: replica.rejected.length, kinds: rejectedObjectKinds(replica.rejected) }));
-    if (replica.serverRevision !== undefined) commitRevision(replica.serverRevision);
-    lastSavedGraphRef.current = boardSignature(board);
-    currentGraphRef.current = lastSavedGraphRef.current;
-    return board;
-  }, [commitRevision, currentGraphRef, lastSavedGraphRef, setBranchParentId, setEdges, setNodes, setNotice, setSessionMode_, setSessionRole, setTimeline, setTitle, t]);
-
-  /** What a reconcile brought: the server's board (this device's unsent edits laid over it) replaces what is shown. */
-  const applyOutcome = useCallback(async (runtime: StudioRuntime, outcome: ReconcileOutcome, notice: string | null): Promise<boolean> => {
-    if (outcome.kind === 'offline' && outcome.error === BOARD_NOT_READABLE) {
-      setServerReady(false);
-      setSessionRole('viewer');
-      await updateLocalCreationSession(sessionId, { role: 'viewer' });
-    }
-    if (outcome.kind === 'offline' || outcome.kind === 'current') return false;
-    // Two writers touched the same object: the person's own value stays on screen until they choose.
-    if ((await listBoardConflicts(runtime.store, sessionId)).length > 0) return false;
-    const shown = await renderable(runtime, outcome.replica, outcome.rebased);
-    // The session diffs from what the STORE holds; the screen shows `shown`, and the next autosave writes any difference.
-    boardSessionRef.current?.rebase(outcome.replica);
-    const stored = await renderable(runtime, outcome.replica);
-    showReplica(outcome.replica, shown);
-    lastSavedGraphRef.current = boardSignature(stored);
-    if (notice && outcome.rejected.length === 0) setNotice(notice);
-    return true;
-  }, [lastSavedGraphRef, renderable, sessionId, setNotice, setSessionRole, showReplica]);
+  // Putting a reconcile's board on screen, and the gate that holds a refresh back while this tab is busy.
+  const { applyOutcome, flushRevision, reconcileOptions, refreshFromServer, refreshGate, renderable, screenIdleRef, showIfIdle, showReplica } = useBoardReadIn({
+    canEdit, commitRevision, currentGraphRef, lastSavedGraphRef, persistence, sessionId, boardSessionRef, pendingRevisionRef, applyServerDetailRef,
+    setServerReady, setSessionRole, setTitle, setNodes, setEdges, setTimeline, setSessionMode_, setBranchParentId, setNotice, t,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -233,6 +178,7 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
         const seeded = await readBoard(runtime.store, sessionId);
         if (cancelled || !seeded) return;
         const board = showReplica(seeded, await renderable(runtime, seeded));
+        flushRevision();
         boardSessionRef.current?.dispose();
         boardSessionRef.current = openBoardSession(runtime.ctx, seeded);
         onBoardLoaded(board.nodes);
@@ -264,21 +210,6 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
   }, [sessionId]);
 
   /**
-   * The server has a newer board than the one on screen (the presence poll or the live room said
-   * so): reconcile the replica with it and show the result. A refusal is silent on purpose — "your
-   * unsent edits kept a newer board out" is not something to interrupt someone with: unsent edits are
-   * rebased over the server's board, never refused.
-   */
-  const refreshFromServer = useCallback(async (notice: string): Promise<void> => {
-    const runtime = await getStudioRuntime();
-    if (!runtime) return;
-    const replica = await readBoard(runtime.store, sessionId);
-    if (!replica) return;
-    const outcome = await reconcileBoard(await reconcileOptions(runtime, replica, false), sessionId, replica);
-    await applyOutcome(runtime, outcome, notice);
-  }, [applyOutcome, reconcileOptions, sessionId]);
-
-  /**
    * Another TAB of this browser changed this board (or the upload queue rewrote a url): the store is
    * the truth, so what is on screen follows it — but never over edits this tab has not written yet.
    */
@@ -298,18 +229,22 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
               .catch((error: unknown) => reportLocalFirstFailure('useBoardOpen.accepted', error));
           }
           const session = boardSessionRef.current;
-          if (!session || session.busy() || currentGraphRef.current !== lastSavedGraphRef.current) return;
+          if (!session || !screenIdleRef.current()) return;
+          // The tab went idle (a push was acknowledged, an edit saved): the refresh that was held back runs now.
+          if (refreshGate.flushIfIdle()) return;
           void readBoard(runtime.store, sessionId).then(async (replica) => {
             if (cancelled || !replica || !session.changedExternally(replica)) return;
             if ((await listBoardConflicts(runtime.store, sessionId)).length > 0) return;
-            session.rebase(replica);
-            showReplica(replica, await renderable(runtime, replica));
+            const board = await renderable(runtime, replica);
+            // Idle is re-checked AFTER the awaits, with none between it and the replacement; refused ⇒ the
+            // next store event (the edit's save / the push ack) re-runs this follow, since the store still differs.
+            showIfIdle(replica, board);
           }).catch((error: unknown) => reportLocalFirstFailure('useCanvasSession.follow', error));
         }, 150);
       });
     });
     return () => { cancelled = true; window.clearTimeout(timer); unsubscribe?.(); };
-  }, [currentGraphRef, lastSavedGraphRef, persistence, renderable, sessionId, showReplica]);
+  }, [persistence, refreshGate, renderable, screenIdleRef, sessionId, showIfIdle]);
 
   /**
    * The board this tab has open but the device does not hold yet — a create that failed, a room joiner's

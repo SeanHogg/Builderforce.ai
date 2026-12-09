@@ -109,6 +109,7 @@ export function BrainObjectBody({ id: nodeId, data }: CreationBodyProps) {
         pendingTurn={surface.pendingRunTurn}
         servedBy={surface.runServedBy ?? undefined}
         runKey={surface.runKey}
+        // No boardId: the conflicts card renders in the dock / chat lens only (one reader, one subscription).
         node={surface.nodes.find((candidate) => candidate.id === nodeId) ?? null}
         nodes={surface.nodes}
         edges={surface.edges}

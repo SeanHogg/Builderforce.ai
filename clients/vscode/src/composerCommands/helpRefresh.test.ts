@@ -1,8 +1,8 @@
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { watchComposerHelp } from "./helpRefresh";
-import { isFolderManifest } from "./manifestLocation";
-import type { ComposerCommandsInit } from "./reply";
+import { isFolderManifest } from "./folderManifestPath";
+import type { ComposerCommandsInit } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 
 /** One event source: `fire` reaches every listener; `dispose` unsubscribes. */
 function emitter<T>() {

@@ -51,6 +51,12 @@ export const LEGACY_MANIFEST_PATHS = [MANIFEST_FILE_NAME, 'bfwc.app.json'] as co
 /** Every path a reader tries, canonical first. */
 export const MANIFEST_READ_PATHS: readonly string[] = [MANIFEST_PATH, ...LEGACY_MANIFEST_PATHS];
 
+/**
+ * The URL older versions wrote as the manifest's `"$schema"` (`/manifest move` removes it). Stated here for the pure
+ * consumers, like the paths above; the extension's manifest contract test pins it to the runtime's `APP_MANIFEST_SCHEMA_URL`.
+ */
+export const APP_MANIFEST_SCHEMA_URL = 'https://builderforce.ai/schema/app.v1.json';
+
 /** The ingress path the one HTTP backend is served under (`emitManifest`'s ingress, the kits' backend parts). */
 export const BACKEND_INGRESS_PATH = '/api';
 

@@ -6,6 +6,7 @@ import chromeStyles from './styles/chrome.module.css';
 import { CanvasPanelFilters } from './CanvasPanelFilters';
 import { filterOutlineNodes, outlineKindCounts } from '@/lib/canvasOutline';
 import { creationObjectName } from './creationObjectRegistry';
+import { useAgentStatusLabel } from './useAgentStatusLabel';
 import type { CreationFlowNode } from './CreationNode';
 
 interface SavedOutlineView { id: string; name: string; search: string; kind: string }
@@ -69,6 +70,7 @@ export function CanvasOutlinePanel({
   onVisibleChange?: (ids: ReadonlySet<string> | null) => void;
 }) {
   const t = useTranslations('creationCanvas');
+  const agentStatusLabel = useAgentStatusLabel();
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState('all');
   const [savedViews, setSavedViews] = useState<SavedOutlineView[]>(() => loadSavedViews());
@@ -149,7 +151,7 @@ export function CanvasOutlinePanel({
               {/* Named through the shared rule, so a blank-by-design object (a new
                   sticky note) is still a control with a name rather than "Focus ". */}
               <button type="button" aria-label={t('focusObject', { title: creationObjectName(node.data) })} onClick={(event) => onFocus(node.id, event.currentTarget.getBoundingClientRect())}>{creationObjectName(node.data)} ({node.data.kind})</button>
-              <span>{String(node.data.status || t('canvasObject'))}{node.data.placementLocked === true ? ` · ${t('placementLocked')}` : ''}</span>
+              <span>{String(agentStatusLabel(node.data) || t('canvasObject'))}{node.data.placementLocked === true ? ` · ${t('placementLocked')}` : ''}</span>
               <ul>{edges.filter((edge) => edge.source === node.id).map((edge) => <li key={edge.id}>
                 {t('outlineConnection', {
                   kind: String(edge.data?.connectionKind || 'reference'),

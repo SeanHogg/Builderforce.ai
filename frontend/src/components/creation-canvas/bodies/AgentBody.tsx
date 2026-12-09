@@ -6,10 +6,12 @@ import { Icon } from '@/components/ui/Icon';
 import type { CreationBodyProps } from './types';
 import { useCreationNodeActions } from './nodeActions';
 import { optionLabel, textValue } from './shared';
+import { useAgentStatusLabel } from '../useAgentStatusLabel';
 
 export function AgentBody({ data }: CreationBodyProps) {
   const { openDetails: onOpen, openBuiltinAgent: onOpenBuiltin } = useCreationNodeActions();
   const t = useTranslations('creationCanvas.node');
+  const agentStatusLabel = useAgentStatusLabel();
   const tools = Array.isArray(data.tools) ? data.tools.map(String) : ['Audience Analyzer', 'Copy Optimizer'];
   const autonomy = optionLabel(data.autonomy, { low: t('lowAutonomy'), medium: t('mediumAutonomy'), high: t('highAutonomy') }, t('mediumAutonomy'));
   const existing = typeof data.resourceId === 'string' && data.resourceId.startsWith('agent:');
@@ -20,7 +22,7 @@ export function AgentBody({ data }: CreationBodyProps) {
   return <>
     <div className={styles.agentIdentity}>
       <Avatar name={data.title} kind="agent" size={34} />
-      <span><b>{existing || builtin ? t('configuredAgent') : t('newAgent')}</b><small>{textValue(data.role, data.status || t('online'))}</small></span>
+      <span><b>{existing || builtin ? t('configuredAgent') : t('newAgent')}</b><small>{textValue(data.role, agentStatusLabel(data) || t('online'))}</small></span>
       <em>{data.model === 'auto' || !data.model ? t('autoModel') : data.model}</em>
     </div>
     {thinking && <div className={brainStyles.agentThinking} role="status"><i aria-hidden><Icon source="✦" size="1em" /></i><b>{data.testStatus === 'Running' ? t('testing') : t('thinking')}</b><span>{t('contributing')}</span></div>}

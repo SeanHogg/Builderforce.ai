@@ -3,10 +3,23 @@ import { useTranslations } from 'next-intl';
 import type { BrainDockPreferences, BrainDockSide } from '../brainDockPreferences';
 import styles from '../styles/brain.module.css';
 import { SurfaceLauncher } from '@seanhogg/builderforce-brain-ui';
+import { useBoardConflicts } from '@/components/canvas/useBoardConflicts';
 
 export interface CanvasBrainLauncherProps {
   /** Nothing else is drawn over the board, Brain is closed and has no other way back. */
   visible: boolean;
+  /**
+   * No Brain surface is drawn to show the conflicts card (the dock is shut or only inline, the canvas is
+   * presenting): the only state in which a waiting decision cannot be seen, so the launcher announces it.
+   * Where a surface IS drawn (the docked panel, a lens whose surface is the Brain) that surface's own
+   * provider is the one reader and its Chat-view toggle carries the count.
+   */
+  closedHere: boolean;
+  /** The canvas is presenting: opening the Brain leaves the presentation first. */
+  presenting?: boolean;
+  leavePresent?: () => void;
+  /** The board whose edit conflicts the launcher announces. */
+  boardId: string;
   side: BrainDockSide;
   thinking: boolean;
   unreadReplies: number;
@@ -23,21 +36,31 @@ export interface CanvasBrainLauncherProps {
  * want it" means "open it every thirty seconds in case". It WINS the label when
  * there is one — "Show Brain chat" beside a badge names itself twice.
  */
-export const CanvasBrainLauncher = memo(function CanvasBrainLauncher({ visible, side, thinking, unreadReplies, updateBrainDock }: CanvasBrainLauncherProps) {
+export const CanvasBrainLauncher = memo(function CanvasBrainLauncher({ visible, closedHere, presenting = false, leavePresent, boardId, side, thinking, unreadReplies, updateBrainDock }: CanvasBrainLauncherProps) {
   const t = useTranslations('creationCanvas');
-  if (!visible) return null;
-  const label = unreadReplies > 0
-    ? t('brainLauncher.unread', { count: unreadReplies })
+  // The open conflicts of this board are read ONLY while the dock is shut: with it open the card in the
+  // conversation is the one reader, so there is one store subscription either way.
+  const { conflicts } = useBoardConflicts(boardId, closedHere);
+  const decisions = conflicts.length;
+  if (!visible && decisions === 0) return null;
+  // A decision waiting WINS the label: it is the one thing that cannot be seen from a shut Brain.
+  const unread = decisions > 0 ? t('brainLauncher.conflicts', { count: decisions }) : t('brainLauncher.unread', { count: unreadReplies });
+  const label = decisions > 0 || unreadReplies > 0
+    ? unread
     : thinking ? t('openBrainDockBusy') : t('openBrainDock');
   return (
     <SurfaceLauncher
       className={styles.brainDockLauncher}
-      dataAttrs={{ 'data-testid': 'canvas-brain-launcher', 'data-side': side, 'data-state': thinking ? 'running' : unreadReplies > 0 ? 'unread' : 'idle' }}
-      onOpen={() => updateBrainDock({ open: true })}
+      dataAttrs={{ 'data-testid': 'canvas-brain-launcher', 'data-side': side, 'data-state': decisions > 0 ? 'conflicts' : thinking ? 'running' : unreadReplies > 0 ? 'unread' : 'idle' }}
+      // The conflicts card lives in the DOCKED conversation, so that is where this opens.
+      onOpen={() => {
+        if (presenting) leavePresent?.();
+        updateBrainDock({ open: true, ...(decisions > 0 ? { mode: 'docked' as const } : {}) });
+      }}
       running={thinking}
       label={label}
       markSize={14}
-      text={unreadReplies > 0 ? t('brainLauncher.unread', { count: unreadReplies }) : t('brain')}
+      text={decisions > 0 || unreadReplies > 0 ? unread : t('brain')}
     />
   );
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildComposerCommands, starterKitChoices } from "./entries";
+import { buildComposerCommands, starterKitChoices } from "@builderforce/composer-commands";
 
 describe("/starter-kit entry — agent kits", () => {
   it("regression: lists the standalone agent kits first, so completion and /help offer them", () => {

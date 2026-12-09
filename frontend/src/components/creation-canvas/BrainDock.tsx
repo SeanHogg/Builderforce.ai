@@ -107,7 +107,7 @@ export function BrainDock({
   });
 
   return (
-    <BrainSurfaceViewProvider>
+    <BrainSurfaceViewProvider boardId={conversation.boardId}>
       {/* THE VEIL, and its limits. On a phone this panel is a SHEET over the surface, so
           something has to say the surface behind it is not the live thing — and tapping
           away has to dismiss, which is the gesture a bottom sheet already teaches.

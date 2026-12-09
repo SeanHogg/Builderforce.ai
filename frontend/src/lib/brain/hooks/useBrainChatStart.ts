@@ -102,9 +102,13 @@ export function useBrainChatStart({ chats, isPage, setDockedTab }: {
     setComposerFocusToken((n) => n + 1);
   }, [startNewChat, tBrain, draftStore]);
 
+  /** Pull focus into the composer (after something seeded it). */
+  const focusComposer = useCallback(() => setComposerFocusToken((n) => n + 1), []);
+
   return {
     draftStore,
     composerFocusToken,
+    focusComposer,
     startNewChat,
     ensureChatId,
     onFirstUserTurn,

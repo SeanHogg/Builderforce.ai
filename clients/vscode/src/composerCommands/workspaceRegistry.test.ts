@@ -7,7 +7,7 @@ vi.mock("vscode", () => ({
 }));
 
 import { composerCommandText } from "./labels";
-import { fakeWorkspacePort, folderRef } from "./testWorkspacePort";
+import { fakeWorkspacePort, folderRef } from "@builderforce/composer-commands/testing";
 import { launchEnvironmentChoices, workspaceRegistry } from "./workspaceRegistry";
 
 const text = composerCommandText();
