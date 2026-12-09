@@ -39,21 +39,20 @@ const tenantIdOf = (c: Context<HonoEnv>): number | null => {
 
 const NOT_FOUND = { error: 'Workspace not found' } as const;
 
+/** A read of one workspace's view: 404 for a malformed id or a workspace the loader does not find. */
+const tenantView = <T extends object>(load: (env: Env, db: ReturnType<typeof requestDb>, tenantId: number) => Promise<T | null>) =>
+  async (c: Context<HonoEnv>) => {
+    const tenantId = tenantIdOf(c);
+    const view = tenantId ? await load(c.env as Env, requestDb(c), tenantId) : null;
+    return view ? c.json(view) : c.json(NOT_FOUND, 404);
+  };
+
 export function createTenantDetailRoutes(): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
   router.use('*', superAdminMiddleware);
 
-  router.get('/overview', async (c) => {
-    const tenantId = tenantIdOf(c);
-    const overview = tenantId ? await loadTenantOverview(c.env as Env, requestDb(c), tenantId) : null;
-    return overview ? c.json(overview) : c.json(NOT_FOUND, 404);
-  });
-
-  router.get('/billing/history', async (c) => {
-    const tenantId = tenantIdOf(c);
-    const history = tenantId ? await loadBillingHistory(c.env as Env, requestDb(c), tenantId) : null;
-    return history ? c.json(history) : c.json(NOT_FOUND, 404);
-  });
+  router.get('/overview', tenantView(loadTenantOverview));
+  router.get('/billing/history', tenantView(loadBillingHistory));
 
   router.get('/margin', async (c) => {
     const tenantId = tenantIdOf(c);
