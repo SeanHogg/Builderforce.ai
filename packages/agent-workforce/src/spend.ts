@@ -230,7 +230,7 @@ export function createSpend(deps: SpendDeps) {
    */
   const charge = (turn: TurnCharge, runId?: string): void => book(turn, runId, true);
 
-  /** Drop a hold no charge settled: the run ended or errored before it asked its model, so nothing was spent. */
+  /** The run is over: drop a hold no charge settled (it ended or errored before it asked its model, so nothing was spent) and forget its refusal. */
   const release = (key: string) => {
     holds.delete(key);
     refused.delete(key);
@@ -290,7 +290,9 @@ export function createSpend(deps: SpendDeps) {
         holds.set(key, needed);
         return { ok: true };
       },
-      release: () => release(key),
+      // The kernel returns an unsettled hold when its loop ends, BEFORE the workforce reads how the run ended: the refusal is kept
+      // (`wasRefused`) until the run itself is released (`releaseRun`), so a run the ledger contained is never reported as finished.
+      release: () => void holds.delete(key),
       forfeit: () => forfeit(key),
     };
   }
