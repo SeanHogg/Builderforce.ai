@@ -336,13 +336,13 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
 - `COM-G011` **Freelance:** avatars are served full-size.
 - `COM-G012` **[integrations] Canvas packs and prompts can't be listed.** *Blocker: decide what a purchased pack becomes.*
 - `COM-G013` **[integrations] Developer Portal:** hyperscaler listings need seller accounts.
-- `COM-G035` **Zero-cost rollout: the remaining console steps (found 2026-12-06).** The cutover date is set to 2026-12-06, Stripe Tax is on and the Stripe prices match (operator, 2026-12-06). Still to do:
-  - enable `invoice.paid`, `charge.refunded` and `charge.dispute.closed` on the Stripe webhook endpoint;
+- `COM-G035` **Zero-cost rollout: the remaining console steps (found 2026-12-06).** The cutover date is set to 2026-12-06, Stripe Tax is on and the Stripe prices match (operator, 2026-12-06). The webhook step is now one operation (2026-12-09). Still to do:
+  - run the `stripe-webhook-events` operation once (Operations → Billing). It adds `invoice.paid`, `charge.refunded` and `charge.dispute.closed` to the endpoint and verifies the saved set;
   - verify the Cloudflare Email Sending domain; Neon core Launch → Free at 0.25 CU on all three projects;
   - run the `plan-change-notice` operation after deploy.
   *Blocker: Stripe, Cloudflare and Neon console access, and the deploy.* [zero-cost-platform §5](../specs/zero-cost-platform.md#5-rollout)
-- `COM-G036` **`billing-reconcile` calls an OpenRouter activity endpoint recalled from memory (found 2026-12-06)** (`application/billing/apiWallet/openRouterSpend.ts`); it has not been called against the real API. *Blocker: `OPENROUTER_MANAGEMENT_KEY` and one live call.*
-- `COM-G037` **`mediaCost` and the embedding prices are estimates (found 2026-12-06)** (`application/credits/mediaCost.ts`), so image, video, voice and embedding credit debits may drift from what vendors bill. `billing-reconcile` reports the drift. *Blocker: one month of vendor invoices to calibrate against.*
+- `COM-G036` **`billing-reconcile` has no OpenRouter management key (found 2026-12-06, narrowed 2026-12-09).** The spend read now follows the documented `GET /api/v1/activity` contract (`application/billing/apiWallet/openRouterSpend.ts`, completed UTC days only, via `reconcilePeriod.ts`). Without `OPENROUTER_MANAGEMENT_KEY` the OpenRouter line reports "not configured". *Blocker: the operator sets the `OPENROUTER_MANAGEMENT_KEY` Worker secret.*
+- `COM-G037` **`mediaCost` and the embedding prices are list prices, not invoice-calibrated (found 2026-12-06, narrowed 2026-12-09)** (`application/credits/mediaCost.ts`). As of 2026-12-09 they match the vendors' published prices, so image, video, voice and embedding debits may still drift from what vendors actually bill; `billing-reconcile` reports that drift. *Blocker: one month of vendor invoices to calibrate against.*
 
 ### Marketing and campaigns `[growth]`
 
