@@ -15,8 +15,10 @@
  */
 
 import type { Env } from '../../env';
-import type { Db } from '../../infrastructure/database/connection';
+import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { signOpaqueJwt, verifyOpaqueJwt } from '../../infrastructure/auth/JwtService';
+import { resolveSegment } from '../../infrastructure/auth/segmentResolver';
+import { updateRequestScope } from '../shared/requestScope';
 
 const TOKEN_TTL_SECONDS = 60 * 60;
 
@@ -90,4 +92,41 @@ export async function readContainerRunToken(
   const claims = await readTypedOpaqueToken<ContainerRunClaims>(env, authorization, typ);
   if (!claims || !Number.isInteger(claims.xt) || typeof claims.rid !== 'string' || !claims.rid) return null;
   return claims;
+}
+
+/** What {@link admitContainerRun} decided about one request to a run-token gate. */
+export type ContainerRunAdmission =
+  | { kind: 'no_token' }
+  | { kind: 'forbidden' }
+  | { kind: 'admitted'; claims: ContainerRunClaims; db: Db; segmentId: string };
+
+/**
+ * The run-token gate's decision for one request, so the middleware
+ * (`presentation/middleware/containerRunAuth.ts`) never touches the database itself:
+ *
+ *   - `no_token`: the header is not a `typ` run token — the caller decides (session or 401);
+ *   - `forbidden`: it is one, but `authorize` says the request does not name its run;
+ *   - `admitted`: the request is scoped to the token's tenant, with its db and Segment.
+ */
+export async function admitContainerRun(
+  env: Env,
+  input: {
+    typ: string;
+    authorization: string | undefined;
+    method: string;
+    path: string;
+    readJson: () => Promise<unknown>;
+    authorize: (req: ContainerRunRequest) => Promise<boolean>;
+  },
+): Promise<ContainerRunAdmission> {
+  const claims = await readContainerRunToken(env, input.authorization, input.typ);
+  if (!claims) return { kind: 'no_token' };
+
+  const db = buildDatabase(env);
+  const allowed = await input.authorize({ method: input.method, path: input.path, claims, db, readJson: input.readJson });
+  if (!allowed) return { kind: 'forbidden' };
+
+  updateRequestScope({ tenantId: claims.xt });
+  const segmentId = await resolveSegment(db, claims.xt, {}, env);
+  return { kind: 'admitted', claims, db, segmentId };
 }
