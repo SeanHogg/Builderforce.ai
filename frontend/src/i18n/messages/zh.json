@@ -31683,6 +31683,163 @@
       "cancelled": "已取消"
     }
   },
+  "environments": {
+    "title": "环境",
+    "crumb": "运行",
+    "empty": "当前没有正在运行的环境。",
+    "emptyHint": "在应用预览中运行应用后，它会显示在这里。在浏览器标签页中运行的应用会在标签页关闭时结束。",
+    "listLabel": "正在运行的环境",
+    "back": "所有环境",
+    "ended": "此环境已停止。",
+    "project": "项目 {id}",
+    "notManaged": "无法在此处控制",
+    "host": {
+      "browser": "此浏览器标签页",
+      "container": "云容器"
+    },
+    "tier": {
+      "production": "生产",
+      "non-production": "非生产"
+    },
+    "state": {
+      "running": "运行中",
+      "ready": "就绪",
+      "finished": "已完成",
+      "stopped": "已停止",
+      "failed": "失败",
+      "queued": "排队中",
+      "starting": "启动中",
+      "stopping": "停止中"
+    },
+    "stateCount": "{count} 个{state, select, running {运行中} ready {就绪} finished {已完成} stopped {已停止} failed {失败} queued {排队中} starting {启动中} stopping {停止中} other {{state}}}",
+    "summary": {
+      "up": "{count} 个运行中",
+      "failed": "{count} 个失败"
+    },
+    "kpi": {
+      "label": "汇总",
+      "running": "运行中的环境",
+      "up": "运行中的服务",
+      "failed": "失败的服务"
+    },
+    "listTabs": {
+      "running": "运行中",
+      "stopped": "已停止"
+    },
+    "noneRunning": "当前没有正在运行的环境。",
+    "noneStopped": "没有已停止的环境。",
+    "listHint": "在浏览器标签页中运行的应用会在标签页关闭时结束。云端运行会持续进行。",
+    "fresh": {
+      "updated": "{seconds} 秒前更新",
+      "stale": "已 {seconds} 秒无更新 · 正在重新连接",
+      "staleAnnounce": "运行时已超过 {seconds} 秒没有更新；正在重新连接。"
+    },
+    "builds": {
+      "unavailable": "此次运行没有可用的构建信息。"
+    },
+    "brain": {
+      "fixPrompt": "我正在运行的环境中的服务“{service}”失败了。请找出原因并修复。\n\n最近一次错误（{phase}）：{message}\n\n最近的输出：\n{output}",
+      "noOutput": "（无输出）"
+    },
+    "tabs": {
+      "services": "服务",
+      "topology": "拓扑",
+      "logs": "日志",
+      "builds": "构建"
+    },
+    "group": {
+      "task": "一次性任务",
+      "database": "数据库",
+      "service": "服务"
+    },
+    "action": {
+      "restartAll": "全部重启",
+      "stopAll": "全部停止",
+      "startAll": "全部启动",
+      "copyDiagnostics": "复制诊断信息",
+      "copied": "已复制",
+      "copyFailed": "复制失败",
+      "restart": "重启",
+      "stop": "停止",
+      "start": "启动",
+      "rerun": "再次运行",
+      "logs": "日志",
+      "open": "打开",
+      "fixWithBrain": "用 Brain 修复"
+    },
+    "restarts": "{count, plural, other {# 次重启}}",
+    "port": "端口 {port}",
+    "needs": "依赖 {services}",
+    "waitsFor": "正在等待 {services} 就绪",
+    "failure": "失败（{phase}）：{message}",
+    "willRestart": "将自动重启。",
+    "topology": {
+      "unavailable": "此次运行没有可用的拓扑。",
+      "graphLabel": "服务拓扑：{layers} 个启动层中共有 {services} 个服务",
+      "first": "最先启动",
+      "layer": "第 {n} 层",
+      "listLabel": "按启动顺序排列的服务",
+      "hint": "箭头从服务所依赖的对象指向该服务。虚线：正在等待尚未就绪的对象。选择一个服务可打开其日志。",
+      "nodeLabel": "{service}，{state}",
+      "nodeLabelPort": "{service}，{state}，端口 {port}",
+      "edge": "{service} 依赖 {dependency}",
+      "edgeWaiting": "{service} 依赖 {dependency}（尚未就绪）"
+    },
+    "logs": {
+      "service": "服务",
+      "allServices": "所有服务（合并）",
+      "source": "来源",
+      "source_all": "全部输出",
+      "source_output": "服务输出",
+      "source_runtime": "运行时备注",
+      "search": "搜索输出",
+      "searchPlaceholder": "搜索输出…",
+      "label": "服务输出",
+      "empty": "暂无输出。",
+      "noMatch": "没有匹配的输出。",
+      "visibleCount": "{count, plural, other {显示 # 行}}",
+      "hint": "斜体行来自运行时（重启、退出、排队）；其余为服务自身的输出。输出会在重启后保留。"
+    },
+    "report": {
+      "target": "目标：{target}",
+      "securityTitle": "安全决策（{count}）",
+      "securityNone": "（无）",
+      "previewErrorsTitle": "预览错误（{count}）",
+      "buildFailuresTitle": "构建与检查失败（{count}）",
+      "buildEvidenceTitle": "构建输出与预览闸门",
+      "environmentTitle": "环境",
+      "name": "名称",
+      "environment": "环境",
+      "production": "生产",
+      "yes": "是",
+      "no": "否",
+      "unknown": "未知",
+      "none": "（无）",
+      "servicesTitle": "服务（{count}）",
+      "field": {
+        "runtime": "运行时",
+        "state": "状态",
+        "port": "端口",
+        "restarts": "重启次数",
+        "exit": "退出码",
+        "url": "网址"
+      },
+      "failure": "失败（{phase}{exit}{restart}）：{message}",
+      "failureExit": "，退出码 {code}",
+      "failureWillRestart": "，将重启",
+      "issuesTitle": "问题与拒绝（{count}）",
+      "issueDeclined": "已拒绝",
+      "issueSkipped": "已跳过 {severity}",
+      "issuesMore": "… 另有 {count} 项未列出",
+      "errorsTitle": "错误（{count}）",
+      "errorLine": "[{phase}] {serviceId}：{message}",
+      "logsTitle": "日志（{count} 行）",
+      "logsTitleCut": "日志（共 {total} 行，显示 {shown} 行；未包含更早的 {omitted} 行）",
+      "logsTitleDropped": "日志（{count} 行，已丢弃更早的 {dropped} 行）",
+      "logRuntimeMark": "[运行时]",
+      "noOutput": "（无输出）"
+    }
+  },
   "livePreview": {
     "stateFailed": "应用的更改目前未能保存（{detail}）。正在自动重试。",
     "stateOtherTab": "此项目已在另一个标签页中打开，由该标签页保存其状态。在此处所做的更改不会被保存。",

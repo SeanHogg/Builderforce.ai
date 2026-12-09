@@ -31683,6 +31683,163 @@
       "cancelled": "Annulé"
     }
   },
+  "environments": {
+    "title": "Environnements",
+    "crumb": "Exécution",
+    "empty": "Aucun environnement n’est en cours d’exécution.",
+    "emptyHint": "Lancez une application depuis son aperçu et elle apparaît ici. Une exécution dans un onglet du navigateur s’arrête à la fermeture de l’onglet.",
+    "listLabel": "Environnements en cours d’exécution",
+    "back": "Tous les environnements",
+    "ended": "Cet environnement est arrêté.",
+    "project": "Projet {id}",
+    "notManaged": "Ne peut pas être piloté d’ici",
+    "host": {
+      "browser": "Cet onglet du navigateur",
+      "container": "Conteneur cloud"
+    },
+    "tier": {
+      "production": "Production",
+      "non-production": "Hors production"
+    },
+    "state": {
+      "running": "En cours",
+      "ready": "Prêt",
+      "finished": "Terminé",
+      "stopped": "Arrêté",
+      "failed": "En échec",
+      "queued": "En attente",
+      "starting": "Démarrage",
+      "stopping": "Arrêt en cours"
+    },
+    "stateCount": "{count} {state, select, running {en cours} ready {prêts} finished {terminés} stopped {arrêtés} failed {en échec} queued {en attente} starting {en démarrage} stopping {en arrêt} other {{state}}}",
+    "summary": {
+      "up": "{count} en cours",
+      "failed": "{count} en échec"
+    },
+    "kpi": {
+      "label": "Totaux",
+      "running": "Environnements en cours",
+      "up": "Services actifs",
+      "failed": "Services en échec"
+    },
+    "listTabs": {
+      "running": "En cours",
+      "stopped": "Arrêtés"
+    },
+    "noneRunning": "Aucun environnement n’est en cours d’exécution.",
+    "noneStopped": "Aucun environnement n’est arrêté.",
+    "listHint": "Une exécution dans un onglet du navigateur s’arrête à la fermeture de l’onglet. Les exécutions dans le cloud continuent.",
+    "fresh": {
+      "updated": "Mis à jour il y a {seconds} s",
+      "stale": "Aucune mise à jour depuis {seconds} s · reconnexion",
+      "staleAnnounce": "Aucune mise à jour du runtime depuis plus de {seconds} secondes ; reconnexion en cours."
+    },
+    "builds": {
+      "unavailable": "Les builds ne sont pas disponibles pour cette exécution."
+    },
+    "brain": {
+      "fixPrompt": "Le service « {service} » de mon environnement en cours a échoué. Trouve la cause et corrige-la.\n\nDernière erreur ({phase}) : {message}\n\nSortie récente :\n{output}",
+      "noOutput": "(aucune sortie)"
+    },
+    "tabs": {
+      "services": "Services",
+      "topology": "Topologie",
+      "logs": "Journaux",
+      "builds": "Builds"
+    },
+    "group": {
+      "task": "Tâches ponctuelles",
+      "database": "Bases de données",
+      "service": "Services"
+    },
+    "action": {
+      "restartAll": "Tout redémarrer",
+      "stopAll": "Tout arrêter",
+      "startAll": "Tout démarrer",
+      "copyDiagnostics": "Copier le diagnostic",
+      "copied": "Copié",
+      "copyFailed": "Échec de la copie",
+      "restart": "Redémarrer",
+      "stop": "Arrêter",
+      "start": "Démarrer",
+      "rerun": "Relancer",
+      "logs": "Journaux",
+      "open": "Ouvrir",
+      "fixWithBrain": "Corriger avec le Brain"
+    },
+    "restarts": "{count, plural, one {# redémarrage} other {# redémarrages}}",
+    "port": "Port {port}",
+    "needs": "Nécessite {services}",
+    "waitsFor": "Attend que {services} soit prêt",
+    "failure": "Échec ({phase}) : {message}",
+    "willRestart": "Redémarrage automatique.",
+    "topology": {
+      "unavailable": "La topologie n’est pas disponible pour cette exécution.",
+      "graphLabel": "Topologie des services : {services} services en {layers} couches de démarrage",
+      "first": "Démarre en premier",
+      "layer": "Couche {n}",
+      "listLabel": "Services par ordre de démarrage",
+      "hint": "Les flèches vont de ce dont un service a besoin vers le service. Pointillés : attend quelque chose qui n’est pas prêt. Sélectionnez un service pour ouvrir ses journaux.",
+      "nodeLabel": "{service}, {state}",
+      "nodeLabelPort": "{service}, {state}, port {port}",
+      "edge": "{service} nécessite {dependency}",
+      "edgeWaiting": "{service} nécessite {dependency} (pas prêt)"
+    },
+    "logs": {
+      "service": "Service",
+      "allServices": "Tous les services (fusionnés)",
+      "source": "Source",
+      "source_all": "Toute la sortie",
+      "source_output": "Sortie du service",
+      "source_runtime": "Notes de l’environnement d’exécution",
+      "search": "Rechercher dans la sortie",
+      "searchPlaceholder": "Rechercher dans la sortie…",
+      "label": "Sortie du service",
+      "empty": "Aucune sortie pour l’instant.",
+      "noMatch": "Aucune sortie ne correspond.",
+      "visibleCount": "{count, plural, one {# ligne affichée} other {# lignes affichées}}",
+      "hint": "Les lignes en italique viennent de l’environnement d’exécution (redémarrages, arrêts, mise en attente) ; le reste est la sortie du service. La sortie est conservée d’un redémarrage à l’autre."
+    },
+    "report": {
+      "target": "Cible : {target}",
+      "securityTitle": "Décisions de sécurité ({count})",
+      "securityNone": "(aucune)",
+      "previewErrorsTitle": "Erreurs de l’aperçu ({count})",
+      "buildFailuresTitle": "Échecs de build et de vérifications ({count})",
+      "buildEvidenceTitle": "Sortie du build et verrou de l’aperçu",
+      "environmentTitle": "Environnement",
+      "name": "Nom",
+      "environment": "Environnement",
+      "production": "Production",
+      "yes": "oui",
+      "no": "non",
+      "unknown": "inconnu",
+      "none": "(aucun)",
+      "servicesTitle": "Services ({count})",
+      "field": {
+        "runtime": "environnement d’exécution",
+        "state": "état",
+        "port": "port",
+        "restarts": "redémarrages",
+        "exit": "sortie",
+        "url": "url"
+      },
+      "failure": "échec ({phase}{exit}{restart}) : {message}",
+      "failureExit": ", sortie {code}",
+      "failureWillRestart": ", redémarrera",
+      "issuesTitle": "Problèmes et refus ({count})",
+      "issueDeclined": "refusé",
+      "issueSkipped": "ignoré {severity}",
+      "issuesMore": "… {count} de plus non listés",
+      "errorsTitle": "Erreurs ({count})",
+      "errorLine": "[{phase}] {serviceId} : {message}",
+      "logsTitle": "Journaux ({count} lignes)",
+      "logsTitleCut": "Journaux ({shown} sur {total} lignes ; {omitted} lignes antérieures non incluses)",
+      "logsTitleDropped": "Journaux ({count} lignes, {dropped} lignes antérieures supprimées)",
+      "logRuntimeMark": "[exécution]",
+      "noOutput": "(aucune sortie)"
+    }
+  },
   "livePreview": {
     "stateFailed": "Les modifications de votre app ne sont pas enregistrées pour le moment ({detail}). Nouvel essai automatique.",
     "stateOtherTab": "Ce projet est ouvert dans un autre onglet, qui conserve son état. Les modifications faites ici ne seront pas enregistrées.",

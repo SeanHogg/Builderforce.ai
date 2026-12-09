@@ -1,0 +1,212 @@
+/*
+ * The Environments console. Theme tokens only (both themes); every row wraps so nothing overflows at 360px.
+ * Motion is limited to the state dot's pulse and is turned off under prefers-reduced-motion.
+ */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  color: var(--text-primary);
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: var(--font-size-small);
+  margin: 0;
+}
+
+.mono {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  overflow-wrap: anywhere;
+}
+
+/* ---- state dot ---- */
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--text-muted);
+}
+.dot_ok { background: var(--success); }
+.dot_bad { background: var(--danger); }
+.dot_warn { background: var(--warning); }
+.dot_off { background: var(--text-muted); opacity: 0.6; }
+.dot_run { background: var(--cyan-bright, var(--coral-bright)); animation: pulse 1.2s ease-in-out infinite; }
+
+@keyframes pulse { 50% { opacity: 0.35; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dot_run { animation: none; }
+}
+
+/* ---- buttons ---- */
+.btn {
+  padding: 6px 10px;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+.btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:focus-visible, .rowTitle:focus-visible, .node:focus-visible { outline: 2px solid var(--coral-bright); outline-offset: 2px; }
+.btnFix { border-color: var(--coral-bright); color: var(--coral-bright); }
+
+/* ---- KPI strip ---- */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; }
+.kpi { padding: 8px 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-elevated); min-width: 0; }
+.kpiLabel { color: var(--text-muted); font-size: var(--font-size-small); overflow-wrap: anywhere; }
+.kpiValue { font-size: var(--font-size-card-title); font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpiBad { color: var(--danger); }
+
+/* ---- freshness ---- */
+.fresh { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: var(--font-size-small); }
+.freshStale { color: var(--warning); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- builds ---- */
+.builds { min-height: 120px; min-width: 0; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+
+/* ---- environment list ---- */
+.list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  color: inherit;
+}
+.rowTitle {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0;
+  padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.rowTitle:disabled { cursor: default; }
+.rowActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.rowError { grid-column: 1 / -1; }
+/* At phone width the actions drop under the title instead of squeezing it. */
+@media (max-width: 480px) {
+  .row { grid-template-columns: auto minmax(0, 1fr); }
+  .rowActions { grid-column: 2; justify-content: flex-start; }
+}
+.rowMeta { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--text-muted); font-size: var(--font-size-small); }
+.chip { display: inline-flex; align-items: center; gap: 4px; }
+
+.tag {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}
+
+/* ---- detail ---- */
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.headTitle { margin: 0; font-size: var(--font-size-card-title); overflow-wrap: anywhere; }
+
+.alert {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+/* ---- service cards ---- */
+.group { margin: 8px 0 4px; font-size: var(--font-size-eyebrow); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+
+.card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 10px;
+  align-items: center;
+  padding: 10px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+.cardFailed { border-color: var(--danger); }
+.cardName { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; }
+.cardBody { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--text-muted); font-size: var(--font-size-small); min-width: 0; }
+.wait { color: var(--warning); font-size: var(--font-size-small); margin: 0; }
+.error {
+  margin: 0;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-deep);
+  color: var(--danger);
+  font-size: var(--font-size-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---- topology ---- */
+.topoScroll { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-deep); }
+.topoSvg { display: block; }
+.lane { fill: var(--text-muted); font-size: 11px; }
+.edge { fill: none; stroke: var(--text-muted); stroke-width: 1.4; }
+.edgeWait { stroke: var(--warning); stroke-dasharray: 4 3; }
+.node { cursor: pointer; }
+.node rect { fill: var(--bg-elevated); stroke: var(--border-default); stroke-width: 1; }
+.nodeFailed rect { stroke: var(--danger); }
+.nodeSelected rect { stroke: var(--coral-bright); stroke-width: 2; }
+.nodeText { fill: var(--text-primary); font-size: 12px; font-weight: 600; }
+.nodeSub { fill: var(--text-muted); font-size: 11px; }
+.nodeDot_ok { fill: var(--success); }
+.nodeDot_bad { fill: var(--danger); }
+.nodeDot_warn { fill: var(--warning); }
+.nodeDot_off { fill: var(--text-muted); }
+.nodeDot_run { fill: var(--cyan-bright, var(--coral-bright)); }
+
+.layers { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.layerName { margin: 0 0 4px; font-size: var(--font-size-small); color: var(--text-muted); }
+.layerItems { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.layerItem { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---- logs ---- */
+.logTools { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.logTools select, .logTools input {
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: var(--font-size-small);
+}
+.logTools input { flex: 1 1 140px; }
+/* A native option list is painted by the OS and inherits nothing from the select: it states its own opaque pair. */
+.logTools select option { background: var(--bg-elevated, Canvas); color: var(--text-primary, CanvasText); }
+.logView {
+  max-height: 55vh;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-deep);
+  padding: 6px;
+  font-size: var(--font-size-small);
+}
+.logLine { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px; padding: 1px 0; }
+.logTime { color: var(--text-muted); }
+.logService { color: var(--cyan-bright, var(--coral-bright)); max-width: 10ch; overflow: hidden; text-overflow: ellipsis; }
+.logText { white-space: pre-wrap; overflow-wrap: anywhere; }
+.logRuntime .logText { font-style: italic; color: var(--text-secondary); }
+.mark { background: var(--surface-coral-soft); color: inherit; border-radius: 2px; }

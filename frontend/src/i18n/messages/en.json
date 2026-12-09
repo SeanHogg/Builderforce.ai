@@ -30941,6 +30941,163 @@
       "cancelled": "Cancelled"
     }
   },
+  "environments": {
+    "title": "Environments",
+    "crumb": "Run",
+    "empty": "No environment is running.",
+    "emptyHint": "Run an app from its preview and it appears here. A run in a browser tab ends when the tab closes.",
+    "listLabel": "Running environments",
+    "back": "All environments",
+    "ended": "This environment has stopped.",
+    "project": "Project {id}",
+    "notManaged": "Cannot be controlled from here",
+    "host": {
+      "browser": "This browser tab",
+      "container": "Cloud container"
+    },
+    "tier": {
+      "production": "Production",
+      "non-production": "Non-production"
+    },
+    "state": {
+      "running": "Running",
+      "ready": "Ready",
+      "finished": "Finished",
+      "stopped": "Stopped",
+      "failed": "Failed",
+      "queued": "Queued",
+      "starting": "Starting",
+      "stopping": "Stopping"
+    },
+    "stateCount": "{count} {state, select, running {running} ready {ready} finished {finished} stopped {stopped} failed {failed} queued {queued} starting {starting} stopping {stopping} other {{state}}}",
+    "summary": {
+      "up": "{count} running",
+      "failed": "{count} failed"
+    },
+    "kpi": {
+      "label": "Totals",
+      "running": "Environments running",
+      "up": "Services up",
+      "failed": "Services failed"
+    },
+    "listTabs": {
+      "running": "Running",
+      "stopped": "Stopped"
+    },
+    "noneRunning": "No environment is running right now.",
+    "noneStopped": "No environment is stopped.",
+    "listHint": "Runs in a browser tab end when the tab closes. Cloud runs keep going.",
+    "fresh": {
+      "updated": "Updated {seconds}s ago",
+      "stale": "No update for {seconds}s · reconnecting",
+      "staleAnnounce": "No update from the runtime for over {seconds} seconds; reconnecting."
+    },
+    "builds": {
+      "unavailable": "Builds are not available for this run."
+    },
+    "brain": {
+      "fixPrompt": "The service \"{service}\" of my running environment failed. Find the cause and fix it.\n\nLast error ({phase}): {message}\n\nRecent output:\n{output}",
+      "noOutput": "(no output)"
+    },
+    "tabs": {
+      "services": "Services",
+      "topology": "Topology",
+      "logs": "Logs",
+      "builds": "Builds"
+    },
+    "group": {
+      "task": "One-off tasks",
+      "database": "Databases",
+      "service": "Services"
+    },
+    "action": {
+      "restartAll": "Restart all",
+      "stopAll": "Stop all",
+      "startAll": "Start all",
+      "copyDiagnostics": "Copy diagnostics",
+      "copied": "Copied",
+      "copyFailed": "Copy failed",
+      "restart": "Restart",
+      "stop": "Stop",
+      "start": "Start",
+      "rerun": "Run again",
+      "logs": "Logs",
+      "open": "Open",
+      "fixWithBrain": "Fix with the Brain"
+    },
+    "restarts": "{count, plural, one {# restart} other {# restarts}}",
+    "port": "Port {port}",
+    "needs": "Needs {services}",
+    "waitsFor": "Waits for {services} to be ready",
+    "failure": "Failure ({phase}): {message}",
+    "willRestart": "Restarting automatically.",
+    "topology": {
+      "unavailable": "The topology is not available for this run.",
+      "graphLabel": "Service topology: {services} services in {layers} start layers",
+      "first": "Starts first",
+      "layer": "Layer {n}",
+      "listLabel": "Services by start order",
+      "hint": "Arrows point from what a service needs to the service. Dashed: waiting on something that is not ready. Select a service to open its logs.",
+      "nodeLabel": "{service}, {state}",
+      "nodeLabelPort": "{service}, {state}, port {port}",
+      "edge": "{service} needs {dependency}",
+      "edgeWaiting": "{service} needs {dependency} (not ready)"
+    },
+    "logs": {
+      "service": "Service",
+      "allServices": "All services (merged)",
+      "source": "Source",
+      "source_all": "All output",
+      "source_output": "Service output",
+      "source_runtime": "Runtime notes",
+      "search": "Search output",
+      "searchPlaceholder": "Search output…",
+      "label": "Service output",
+      "empty": "No output yet.",
+      "noMatch": "No output matches.",
+      "visibleCount": "{count, plural, one {# line shown} other {# lines shown}}",
+      "hint": "Italic lines come from the runtime (restarts, exits, queueing); the rest is the service output. Output is kept across restarts."
+    },
+    "report": {
+      "target": "Target: {target}",
+      "securityTitle": "Security decisions ({count})",
+      "securityNone": "(none)",
+      "previewErrorsTitle": "Preview errors ({count})",
+      "buildFailuresTitle": "Build and check failures ({count})",
+      "buildEvidenceTitle": "Build output and preview gate",
+      "environmentTitle": "Environment",
+      "name": "Name",
+      "environment": "Environment",
+      "production": "Production",
+      "yes": "yes",
+      "no": "no",
+      "unknown": "unknown",
+      "none": "(none)",
+      "servicesTitle": "Services ({count})",
+      "field": {
+        "runtime": "runtime",
+        "state": "state",
+        "port": "port",
+        "restarts": "restarts",
+        "exit": "exit",
+        "url": "url"
+      },
+      "failure": "failure ({phase}{exit}{restart}): {message}",
+      "failureExit": ", exit {code}",
+      "failureWillRestart": ", will restart",
+      "issuesTitle": "Issues and declines ({count})",
+      "issueDeclined": "declined",
+      "issueSkipped": "skipped {severity}",
+      "issuesMore": "… {count} more not listed",
+      "errorsTitle": "Errors ({count})",
+      "errorLine": "[{phase}] {serviceId}: {message}",
+      "logsTitle": "Logs ({count} lines)",
+      "logsTitleCut": "Logs ({shown} of {total} lines; {omitted} earlier lines not included)",
+      "logsTitleDropped": "Logs ({count} lines, {dropped} earlier lines dropped)",
+      "logRuntimeMark": "[runtime]",
+      "noOutput": "(no output)"
+    }
+  },
   "livePreview": {
     "stateFailed": "Your app's changes aren't being saved right now ({detail}). Retrying automatically.",
     "stateOtherTab": "This project is open in another tab, which keeps its state. Changes made here won't be saved.",

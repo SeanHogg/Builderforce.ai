@@ -37,11 +37,11 @@ importers:
         specifier: ^2026.10.67
         version: 2026.10.67
       '@seanhogg/builderforce-webcontainers':
-        specifier: 2026.11.58
-        version: 2026.11.58(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(@typescript/typescript6@6.0.2)(gel@2.2.0)
+        specifier: 2026.11.60
+        version: 2026.11.60(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(@typescript/typescript6@6.0.2)(gel@2.2.0)
       '@seanhogg/builderforce-webcontainers-core':
-        specifier: 2026.11.58
-        version: 2026.11.58(@typescript/typescript6@6.0.2)
+        specifier: 2026.11.60
+        version: 2026.11.60(@typescript/typescript6@6.0.2)
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(gel@2.2.0)
@@ -662,8 +662,8 @@ packages:
     peerDependencies:
       '@seanhogg/builderforce-memory-engine': ^2026.10.68
 
-  '@seanhogg/builderforce-webcontainers-core@2026.11.58':
-    resolution: {integrity: sha512-cFOKNsWT7KpY+Yk/00e0AfdLQbqUNnVVLhpXjFpLpcn3PsOP1Lzw6llWdd+dkjr19mcTuFTMBJ1hGc5mPtf5BQ==}
+  '@seanhogg/builderforce-webcontainers-core@2026.11.60':
+    resolution: {integrity: sha512-AHkfm7DVV2/2+UDjbVg8LymPLxgcy1UEuI8SOekedPPy2J2jkj2h3/XP+qLZVuBM/a2a7860AVicPdbrC9IWsg==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       typescript: '>=5.0.0 <7'
@@ -671,8 +671,8 @@ packages:
       typescript:
         optional: true
 
-  '@seanhogg/builderforce-webcontainers@2026.11.58':
-    resolution: {integrity: sha512-stEtKHgG//RZ6NXdpR5I686vC0YpfcPBy1izOW+Y9pLIpjJZ627udbgz292/hdSWGbB9Y5RYeWTZr9owfytXIw==}
+  '@seanhogg/builderforce-webcontainers@2026.11.60':
+    resolution: {integrity: sha512-/sIvBttMnDFxuIUhmJqzG6E2njCzja5Dd6QGAf2vPJ+Wx0XCAwsQqySpISIJb8roBSWFbRt2jP8C5Z4mkUwtrg==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -2247,7 +2247,7 @@ snapshots:
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 
-  '@seanhogg/builderforce-webcontainers-core@2026.11.58(@typescript/typescript6@6.0.2)':
+  '@seanhogg/builderforce-webcontainers-core@2026.11.60(@typescript/typescript6@6.0.2)':
     dependencies:
       acorn: 8.18.0
       es-module-lexer: 1.7.0
@@ -2257,12 +2257,12 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@seanhogg/builderforce-webcontainers@2026.11.58(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(@typescript/typescript6@6.0.2)(gel@2.2.0)':
+  '@seanhogg/builderforce-webcontainers@2026.11.60(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(@typescript/typescript6@6.0.2)(gel@2.2.0)':
     dependencies:
       '@seanhogg/builderforce-local-inference': 2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory': 2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
-      '@seanhogg/builderforce-webcontainers-core': 2026.11.58(@typescript/typescript6@6.0.2)
+      '@seanhogg/builderforce-webcontainers-core': 2026.11.60(@typescript/typescript6@6.0.2)
       drizzle-orm: 0.45.4(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(gel@2.2.0)
       esbuild-wasm: 0.24.2
       ignore: 7.0.17

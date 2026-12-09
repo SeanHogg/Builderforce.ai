@@ -31683,6 +31683,163 @@
       "cancelled": "Abgebrochen"
     }
   },
+  "environments": {
+    "title": "Umgebungen",
+    "crumb": "Ausführung",
+    "empty": "Es läuft keine Umgebung.",
+    "emptyHint": "Starte eine App über ihre Vorschau, dann erscheint sie hier. Ein Lauf in einem Browser-Tab endet, wenn der Tab geschlossen wird.",
+    "listLabel": "Laufende Umgebungen",
+    "back": "Alle Umgebungen",
+    "ended": "Diese Umgebung wurde beendet.",
+    "project": "Projekt {id}",
+    "notManaged": "Von hier aus nicht steuerbar",
+    "host": {
+      "browser": "Dieser Browser-Tab",
+      "container": "Cloud-Container"
+    },
+    "tier": {
+      "production": "Produktion",
+      "non-production": "Keine Produktion"
+    },
+    "state": {
+      "running": "Läuft",
+      "ready": "Bereit",
+      "finished": "Abgeschlossen",
+      "stopped": "Gestoppt",
+      "failed": "Fehlgeschlagen",
+      "queued": "In Warteschlange",
+      "starting": "Startet",
+      "stopping": "Stoppt"
+    },
+    "stateCount": "{count} {state, select, running {laufen} ready {bereit} finished {abgeschlossen} stopped {gestoppt} failed {fehlgeschlagen} queued {in Warteschlange} starting {starten} stopping {stoppen} other {{state}}}",
+    "summary": {
+      "up": "{count} laufen",
+      "failed": "{count} fehlgeschlagen"
+    },
+    "kpi": {
+      "label": "Summen",
+      "running": "Laufende Umgebungen",
+      "up": "Aktive Dienste",
+      "failed": "Fehlgeschlagene Dienste"
+    },
+    "listTabs": {
+      "running": "Laufend",
+      "stopped": "Gestoppt"
+    },
+    "noneRunning": "Gerade läuft keine Umgebung.",
+    "noneStopped": "Keine Umgebung ist gestoppt.",
+    "listHint": "Ein Lauf in einem Browser-Tab endet, wenn der Tab geschlossen wird. Cloud-Läufe laufen weiter.",
+    "fresh": {
+      "updated": "Vor {seconds} s aktualisiert",
+      "stale": "Seit {seconds} s keine Aktualisierung · Verbindung wird neu aufgebaut",
+      "staleAnnounce": "Seit über {seconds} Sekunden keine Aktualisierung von der Laufzeit; Verbindung wird neu aufgebaut."
+    },
+    "builds": {
+      "unavailable": "Für diesen Lauf sind keine Builds verfügbar."
+    },
+    "brain": {
+      "fixPrompt": "Der Dienst „{service}“ meiner laufenden Umgebung ist fehlgeschlagen. Finde die Ursache und behebe sie.\n\nLetzter Fehler ({phase}): {message}\n\nLetzte Ausgabe:\n{output}",
+      "noOutput": "(keine Ausgabe)"
+    },
+    "tabs": {
+      "services": "Dienste",
+      "topology": "Topologie",
+      "logs": "Protokolle",
+      "builds": "Builds"
+    },
+    "group": {
+      "task": "Einmalige Aufgaben",
+      "database": "Datenbanken",
+      "service": "Dienste"
+    },
+    "action": {
+      "restartAll": "Alle neu starten",
+      "stopAll": "Alle stoppen",
+      "startAll": "Alle starten",
+      "copyDiagnostics": "Diagnose kopieren",
+      "copied": "Kopiert",
+      "copyFailed": "Kopieren fehlgeschlagen",
+      "restart": "Neu starten",
+      "stop": "Stoppen",
+      "start": "Starten",
+      "rerun": "Erneut ausführen",
+      "logs": "Protokolle",
+      "open": "Öffnen",
+      "fixWithBrain": "Mit dem Brain beheben"
+    },
+    "restarts": "{count, plural, one {# Neustart} other {# Neustarts}}",
+    "port": "Port {port}",
+    "needs": "Benötigt {services}",
+    "waitsFor": "Wartet darauf, dass {services} bereit ist",
+    "failure": "Fehler ({phase}): {message}",
+    "willRestart": "Startet automatisch neu.",
+    "topology": {
+      "unavailable": "Die Topologie ist für diesen Lauf nicht verfügbar.",
+      "graphLabel": "Dienst-Topologie: {services} Dienste in {layers} Startebenen",
+      "first": "Startet zuerst",
+      "layer": "Ebene {n}",
+      "listLabel": "Dienste in Startreihenfolge",
+      "hint": "Pfeile zeigen von dem, was ein Dienst braucht, zum Dienst. Gestrichelt: wartet auf etwas, das noch nicht bereit ist. Wähle einen Dienst, um seine Protokolle zu öffnen.",
+      "nodeLabel": "{service}, {state}",
+      "nodeLabelPort": "{service}, {state}, Port {port}",
+      "edge": "{service} benötigt {dependency}",
+      "edgeWaiting": "{service} benötigt {dependency} (nicht bereit)"
+    },
+    "logs": {
+      "service": "Dienst",
+      "allServices": "Alle Dienste (zusammengeführt)",
+      "source": "Quelle",
+      "source_all": "Gesamte Ausgabe",
+      "source_output": "Dienstausgabe",
+      "source_runtime": "Hinweise der Laufzeit",
+      "search": "Ausgabe durchsuchen",
+      "searchPlaceholder": "Ausgabe durchsuchen…",
+      "label": "Dienstausgabe",
+      "empty": "Noch keine Ausgabe.",
+      "noMatch": "Keine Ausgabe passt.",
+      "visibleCount": "{count, plural, one {# Zeile angezeigt} other {# Zeilen angezeigt}}",
+      "hint": "Kursive Zeilen stammen von der Laufzeit (Neustarts, Beenden, Warteschlange); der Rest ist die Dienstausgabe. Die Ausgabe bleibt über Neustarts hinweg erhalten."
+    },
+    "report": {
+      "target": "Ziel: {target}",
+      "securityTitle": "Sicherheitsentscheidungen ({count})",
+      "securityNone": "(keine)",
+      "previewErrorsTitle": "Vorschaufehler ({count})",
+      "buildFailuresTitle": "Build- und Prüffehler ({count})",
+      "buildEvidenceTitle": "Build-Ausgabe und Vorschau-Sperre",
+      "environmentTitle": "Umgebung",
+      "name": "Name",
+      "environment": "Umgebung",
+      "production": "Produktion",
+      "yes": "ja",
+      "no": "nein",
+      "unknown": "unbekannt",
+      "none": "(keine)",
+      "servicesTitle": "Dienste ({count})",
+      "field": {
+        "runtime": "Laufzeit",
+        "state": "Zustand",
+        "port": "Port",
+        "restarts": "Neustarts",
+        "exit": "Exit",
+        "url": "URL"
+      },
+      "failure": "Fehler ({phase}{exit}{restart}): {message}",
+      "failureExit": ", Exit {code}",
+      "failureWillRestart": ", startet neu",
+      "issuesTitle": "Probleme und Ablehnungen ({count})",
+      "issueDeclined": "abgelehnt",
+      "issueSkipped": "übersprungen {severity}",
+      "issuesMore": "… {count} weitere nicht aufgeführt",
+      "errorsTitle": "Fehler ({count})",
+      "errorLine": "[{phase}] {serviceId}: {message}",
+      "logsTitle": "Protokolle ({count} Zeilen)",
+      "logsTitleCut": "Protokolle ({shown} von {total} Zeilen; {omitted} frühere Zeilen nicht enthalten)",
+      "logsTitleDropped": "Protokolle ({count} Zeilen, {dropped} frühere Zeilen verworfen)",
+      "logRuntimeMark": "[Laufzeit]",
+      "noOutput": "(keine Ausgabe)"
+    }
+  },
   "livePreview": {
     "stateFailed": "Die Änderungen deiner App werden gerade nicht gespeichert ({detail}). Neuer Versuch läuft automatisch.",
     "stateOtherTab": "Dieses Projekt ist in einem anderen Tab geöffnet, der seinen Zustand speichert. Änderungen hier werden nicht gespeichert.",

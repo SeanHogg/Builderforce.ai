@@ -71,6 +71,10 @@ export type BrowserAcceptance =
       state?: import('./previewState').PreviewStatePolicy;
       schedule?: { jobs: import('./browserJobs').BrowserJobs; environment: string };
       previewServices?: ReadonlySet<string>;
+      /** The application's own name (the manifest's `name`), when it declares one. */
+      name?: string;
+      /** The manifest environment this run is (name and tier), when a manifest chose one. */
+      environment?: { name: string; tier: 'production' | 'non-production' };
       /** The browser environment's manifest when it declares agents: what a workforce is provisioned from. */
       agents?: { manifest: import('@builderforce/agent-workforce/browser').BrowserWorkforceHost['manifest']; environment: string; durable: boolean };
     }

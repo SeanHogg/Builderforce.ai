@@ -8,9 +8,10 @@ import { CanvasSocialPanel } from '../CanvasSocialPanel';
 import { CanvasAdsPanel } from '../CanvasAdsPanel';
 import { CanvasOutlinePanel } from '../CanvasOutlinePanel';
 import type { CanvasDockPanel } from '../CanvasBoardMenuBody';
-import { CanvasGamePanel, CanvasPublishPanel, CanvasReleasesPanel } from '../canvasLazyPanels';
+import { CanvasGamePanel, CanvasPublishPanel, CanvasReleasesPanel, EnvironmentsPanel } from '../canvasLazyPanels';
 import type { CreationFlowNode } from '../CreationNode';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useCanvasPhase } from '../phase/CanvasPhaseContext';
 import type { useCanvasFiles } from '../hooks/useCanvasFiles';
 import type { useCanvasConnectedSources } from '../hooks/useCanvasConnectedSources';
 import type { useCanvasPublishing } from '../hooks/useCanvasPublishing';
@@ -56,6 +57,8 @@ export function CanvasSidePanels({
   setReleaseFocus, nodes, edges, setSelectedId, setSelectedIds, openNodePanel, setOutlineHighlightIds,
 }: CanvasSidePanelsProps) {
   const { sessionId, notify, boardPath } = useCanvasSessionFacts();
+  // The canvas's one Brain turn door, for "Fix with the Brain" on a failed service; null outside a canvas.
+  const phase = useCanvasPhase();
   return <>
         {dockPanel === 'files' && <CanvasFilesPanel
           files={files.sessionFiles}
@@ -115,6 +118,7 @@ export function CanvasSidePanels({
           onClose={closeDockPanel}
         />}
         {dockPanel === 'ads' && <CanvasAdsPanel onClose={closeDockPanel} />}
+        {dockPanel === 'environments' && <EnvironmentsPanel onClose={closeDockPanel} onAskBrain={phase?.askBrain} />}
         {dockPanel === 'outline' && <CanvasOutlinePanel
           nodes={nodes}
           edges={edges}

@@ -31683,6 +31683,163 @@
       "cancelled": "Cancelada"
     }
   },
+  "environments": {
+    "title": "Entornos",
+    "crumb": "Ejecución",
+    "empty": "No hay ningún entorno en ejecución.",
+    "emptyHint": "Ejecuta una aplicación desde su vista previa y aparecerá aquí. Una ejecución en una pestaña del navegador termina al cerrar la pestaña.",
+    "listLabel": "Entornos en ejecución",
+    "back": "Todos los entornos",
+    "ended": "Este entorno se ha detenido.",
+    "project": "Proyecto {id}",
+    "notManaged": "No se puede controlar desde aquí",
+    "host": {
+      "browser": "Esta pestaña del navegador",
+      "container": "Contenedor en la nube"
+    },
+    "tier": {
+      "production": "Producción",
+      "non-production": "No producción"
+    },
+    "state": {
+      "running": "En ejecución",
+      "ready": "Listo",
+      "finished": "Terminado",
+      "stopped": "Detenido",
+      "failed": "Con error",
+      "queued": "En cola",
+      "starting": "Iniciando",
+      "stopping": "Deteniendo"
+    },
+    "stateCount": "{count} {state, select, running {en ejecución} ready {listos} finished {terminados} stopped {detenidos} failed {con error} queued {en cola} starting {iniciando} stopping {deteniéndose} other {{state}}}",
+    "summary": {
+      "up": "{count} en ejecución",
+      "failed": "{count} con error"
+    },
+    "kpi": {
+      "label": "Totales",
+      "running": "Entornos en ejecución",
+      "up": "Servicios activos",
+      "failed": "Servicios con error"
+    },
+    "listTabs": {
+      "running": "En ejecución",
+      "stopped": "Detenidos"
+    },
+    "noneRunning": "Ningún entorno está en ejecución ahora mismo.",
+    "noneStopped": "Ningún entorno está detenido.",
+    "listHint": "Una ejecución en una pestaña del navegador termina al cerrar la pestaña. Las ejecuciones en la nube siguen activas.",
+    "fresh": {
+      "updated": "Actualizado hace {seconds} s",
+      "stale": "Sin actualizaciones desde hace {seconds} s · reconectando",
+      "staleAnnounce": "El entorno de ejecución no envía actualizaciones desde hace más de {seconds} segundos; reconectando."
+    },
+    "builds": {
+      "unavailable": "Las compilaciones no están disponibles para esta ejecución."
+    },
+    "brain": {
+      "fixPrompt": "El servicio «{service}» de mi entorno en ejecución falló. Encuentra la causa y corrígela.\n\nÚltimo error ({phase}): {message}\n\nSalida reciente:\n{output}",
+      "noOutput": "(sin salida)"
+    },
+    "tabs": {
+      "services": "Servicios",
+      "topology": "Topología",
+      "logs": "Registros",
+      "builds": "Compilaciones"
+    },
+    "group": {
+      "task": "Tareas puntuales",
+      "database": "Bases de datos",
+      "service": "Servicios"
+    },
+    "action": {
+      "restartAll": "Reiniciar todo",
+      "stopAll": "Detener todo",
+      "startAll": "Iniciar todo",
+      "copyDiagnostics": "Copiar diagnóstico",
+      "copied": "Copiado",
+      "copyFailed": "No se pudo copiar",
+      "restart": "Reiniciar",
+      "stop": "Detener",
+      "start": "Iniciar",
+      "rerun": "Ejecutar de nuevo",
+      "logs": "Registros",
+      "open": "Abrir",
+      "fixWithBrain": "Corregir con el Brain"
+    },
+    "restarts": "{count, plural, one {# reinicio} other {# reinicios}}",
+    "port": "Puerto {port}",
+    "needs": "Necesita {services}",
+    "waitsFor": "Espera a que {services} esté listo",
+    "failure": "Error ({phase}): {message}",
+    "willRestart": "Se reiniciará automáticamente.",
+    "topology": {
+      "unavailable": "La topología no está disponible para esta ejecución.",
+      "graphLabel": "Topología de servicios: {services} servicios en {layers} capas de inicio",
+      "first": "Se inicia primero",
+      "layer": "Capa {n}",
+      "listLabel": "Servicios por orden de inicio",
+      "hint": "Las flechas van de lo que un servicio necesita al servicio. Línea discontinua: espera algo que aún no está listo. Selecciona un servicio para abrir sus registros.",
+      "nodeLabel": "{service}, {state}",
+      "nodeLabelPort": "{service}, {state}, puerto {port}",
+      "edge": "{service} necesita {dependency}",
+      "edgeWaiting": "{service} necesita {dependency} (no está listo)"
+    },
+    "logs": {
+      "service": "Servicio",
+      "allServices": "Todos los servicios (combinados)",
+      "source": "Origen",
+      "source_all": "Toda la salida",
+      "source_output": "Salida del servicio",
+      "source_runtime": "Notas del entorno de ejecución",
+      "search": "Buscar en la salida",
+      "searchPlaceholder": "Buscar en la salida…",
+      "label": "Salida del servicio",
+      "empty": "Aún no hay salida.",
+      "noMatch": "Ninguna salida coincide.",
+      "visibleCount": "{count, plural, one {# línea mostrada} other {# líneas mostradas}}",
+      "hint": "Las líneas en cursiva provienen del entorno de ejecución (reinicios, salidas, cola); el resto es la salida del servicio. La salida se conserva entre reinicios."
+    },
+    "report": {
+      "target": "Destino: {target}",
+      "securityTitle": "Decisiones de seguridad ({count})",
+      "securityNone": "(ninguna)",
+      "previewErrorsTitle": "Errores de la vista previa ({count})",
+      "buildFailuresTitle": "Fallos de compilación y comprobaciones ({count})",
+      "buildEvidenceTitle": "Salida de la compilación y puerta de la vista previa",
+      "environmentTitle": "Entorno",
+      "name": "Nombre",
+      "environment": "Entorno",
+      "production": "Producción",
+      "yes": "sí",
+      "no": "no",
+      "unknown": "desconocido",
+      "none": "(ninguno)",
+      "servicesTitle": "Servicios ({count})",
+      "field": {
+        "runtime": "entorno de ejecución",
+        "state": "estado",
+        "port": "puerto",
+        "restarts": "reinicios",
+        "exit": "salida",
+        "url": "url"
+      },
+      "failure": "error ({phase}{exit}{restart}): {message}",
+      "failureExit": ", salida {code}",
+      "failureWillRestart": ", se reiniciará",
+      "issuesTitle": "Problemas y rechazos ({count})",
+      "issueDeclined": "rechazado",
+      "issueSkipped": "omitido {severity}",
+      "issuesMore": "… {count} más sin listar",
+      "errorsTitle": "Errores ({count})",
+      "errorLine": "[{phase}] {serviceId}: {message}",
+      "logsTitle": "Registros ({count} líneas)",
+      "logsTitleCut": "Registros ({shown} de {total} líneas; {omitted} líneas anteriores no incluidas)",
+      "logsTitleDropped": "Registros ({count} líneas, {dropped} líneas anteriores descartadas)",
+      "logRuntimeMark": "[entorno de ejecución]",
+      "noOutput": "(sin salida)"
+    }
+  },
   "livePreview": {
     "stateFailed": "Los cambios de tu app no se están guardando ahora mismo ({detail}). Se reintentará automáticamente.",
     "stateOtherTab": "Este proyecto está abierto en otra pestaña, que guarda su estado. Los cambios hechos aquí no se guardarán.",

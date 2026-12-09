@@ -46,6 +46,7 @@ UX-07 keeps `packages/agent-world` as the single workforce projection: the Canva
 | Wave | Entries | Why this order |
 |---|---|---|
 | W1 | UX-01, UX-03, UX-04 | WebContainers is 85% accepted; the environment view is what HOST-02 and AE-06 need to show. |
+| W1c | UX-01, UX-04 remainder | VSIX launcher runs (`folderLaunchers`) in the Environments list; `LivePreviewPanel` renders `EnvironmentView` instead of `toRunService`/`SERVICE_STATE`; container runs controllable; the merged filterable log view in the launcher page; the other report builders (`lib/diagnosticsReport.ts` users, brain-embedded `chatDiagnostics*`, knowledge-graph `runDiagnostics`) become section providers of the one builder; build-evidence report lines localized; Builds tab "Fix with the Brain" inside the canvas (needs a docked-Brain provider there). |
 | W2 | UX-02, UX-05 | One timeline + one control set unlocks the intervention flow AE needs. |
 | W3 | UX-06 | Replay renders the W2 timeline from persisted events. |
 | W4 | UX-07 | Freshness, workspace reset and the inspector link reuse W2. |
@@ -71,7 +72,7 @@ A hi-fi design of the Environment panel (services, topology, logs) and the run i
 id: UX-01
 program: execution-experience
 priority: P0
-status: planned
+status: in-progress
 arc: measure
 source: PRD-21
 dependencies: []
@@ -112,7 +113,7 @@ blocker: null
 id: UX-03
 program: execution-experience
 priority: P0
-status: planned
+status: in-progress
 arc: measure
 source: PRD-21
 dependencies: []
@@ -132,7 +133,7 @@ blocker: null
 id: UX-04
 program: execution-experience
 priority: P0
-status: planned
+status: in-progress
 arc: measure
 source: PRD-21
 dependencies: []
