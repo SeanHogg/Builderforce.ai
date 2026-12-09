@@ -226,9 +226,11 @@ __export(src_exports, {
   changedPreferences: () => changedPreferences,
   chatActivityText: () => chatActivityText,
   chatConversationDirective: () => chatConversationDirective,
+  chatDiagnosticsSection: () => chatDiagnosticsSection,
   chatDoorLiveness: () => chatDoorLiveness,
   chatErrorAction: () => chatErrorAction,
   chatModeDirective: () => chatModeDirective,
+  chatReportJsonSection: () => chatReportJsonSection,
   chatRosterFromParticipants: () => chatRosterFromParticipants,
   chatWorkDirective: () => chatWorkDirective,
   chatWorkLinkingDirective: () => chatWorkLinkingDirective,
@@ -1574,16 +1576,16 @@ var PROSE_CONTINUATION = /^\s{2,}\S/;
 var PROSE_CHOICE_CUE = /\b(?:options?|choices?|choose|pick|which|prefer|approach|alternatives?)\b|\bwhat (?:would|do|should) (?:you|we) (?:like to )?(?:do|want)\b|\bhow (?:would|do) you (?:like|want)\b/i;
 var PROSE_MAX_LABEL = 80;
 var PROSE_MAX_OPTIONS = 6;
-var plainLine = (line) => line.replace(/\*\*|__|`/g, "").trim();
-function proseItemKind(line) {
-  if (PROSE_LIST_ITEM.test(line)) return "marked";
-  const bold = line.match(PROSE_BOLD_LEAD);
+var plainLine = (line2) => line2.replace(/\*\*|__|`/g, "").trim();
+function proseItemKind(line2) {
+  if (PROSE_LIST_ITEM.test(line2)) return "marked";
+  const bold = line2.match(PROSE_BOLD_LEAD);
   if (!bold) return null;
-  return !(bold[2] ?? "").trim() && plainLine(line).endsWith(":") ? null : "bold";
+  return !(bold[2] ?? "").trim() && plainLine(line2).endsWith(":") ? null : "bold";
 }
-var isProseItem = (line) => proseItemKind(line) !== null;
-function proseOption(line) {
-  const body = line.match(PROSE_LIST_ITEM)?.[1] ?? line.trim();
+var isProseItem = (line2) => proseItemKind(line2) !== null;
+function proseOption(line2) {
+  const body = line2.match(PROSE_LIST_ITEM)?.[1] ?? line2.trim();
   const bold = body.match(PROSE_BOLD_LEAD);
   let label;
   let rest;
@@ -1602,17 +1604,17 @@ function proseOption(line) {
 }
 function proseOptions(lines) {
   const options = [];
-  for (const line of lines) {
-    if (!line.trim()) continue;
-    if (isProseItem(line)) {
-      const option = proseOption(line);
+  for (const line2 of lines) {
+    if (!line2.trim()) continue;
+    if (isProseItem(line2)) {
+      const option = proseOption(line2);
       if (!option) return null;
       options.push(option);
       continue;
     }
     const last = options[options.length - 1];
-    if (!last || !PROSE_CONTINUATION.test(line)) return null;
-    const more = plainLine(line);
+    if (!last || !PROSE_CONTINUATION.test(line2)) return null;
+    const more = plainLine(line2);
     last.description = last.description ? `${last.description} ${more}` : more;
   }
   return options.length >= 2 && options.length <= PROSE_MAX_OPTIONS ? options : null;
@@ -1621,13 +1623,13 @@ function itemBlockStart(lines, end) {
   let kind = null;
   let i = end;
   while (i >= 0) {
-    const line = lines[i] ?? "";
-    const k = proseItemKind(line);
+    const line2 = lines[i] ?? "";
+    const k = proseItemKind(line2);
     if (k) {
       if (kind && k !== kind) break;
       kind = k;
       i--;
-    } else if (!line.trim() || PROSE_CONTINUATION.test(line)) i--;
+    } else if (!line2.trim() || PROSE_CONTINUATION.test(line2)) i--;
     else break;
   }
   let start = i + 1;
@@ -1639,8 +1641,8 @@ function lineAbove(lines, index) {
   while (i >= 0 && !(lines[i] ?? "").trim()) i--;
   return i;
 }
-var isQuestionLine = (line) => !!line && !isProseItem(line) && plainLine(line).endsWith("?");
-var isHeaderLine = (line) => !!line && !isProseItem(line) && plainLine(line).endsWith(":") && plainLine(line).length <= 60;
+var isQuestionLine = (line2) => !!line2 && !isProseItem(line2) && plainLine(line2).endsWith("?");
+var isHeaderLine = (line2) => !!line2 && !isProseItem(line2) && plainLine(line2).endsWith(":") && plainLine(line2).length <= 60;
 function liftProseAskUser(text2) {
   if (!text2 || ASK_USER_FENCE.test(text2)) return text2;
   const lines = text2.replace(/\r\n/g, "\n").split("\n");
@@ -2751,8 +2753,8 @@ async function runStreamChatCompletion(opts, handlers, request) {
     buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split("\n");
     buffer = lines.pop() ?? "";
-    for (const line of lines) {
-      const trimmed = line.trim();
+    for (const line2 of lines) {
+      const trimmed = line2.trim();
       if (!trimmed.startsWith("data: ")) continue;
       const payload = trimmed.slice(6).trim();
       if (payload === "[DONE]") {
@@ -4424,8 +4426,10 @@ function roomDesignGeometry(design) {
 }
 
 // ../packages/creation-canvas-contract/src/roomGeometryDefault.ts
+var geometry = roomDesignGeometry(defaultCanvasRoomDesign());
 var DEFAULT_ROOM_GEOMETRY = Object.freeze({
-  ...roomDesignGeometry(defaultCanvasRoomDesign())
+  ...geometry,
+  rests: Object.freeze(geometry.rests.map((rest) => Object.freeze({ ...rest })))
 });
 
 // ../packages/creation-canvas-contract/src/canvasTools.ts
@@ -10904,8 +10908,8 @@ var PATCH_MARKERS = {
   update: "*** Update File: ",
   move: "*** Move to: "
 };
-function parsePatchHeader(line) {
-  const text2 = line.trim();
+function parsePatchHeader(line2) {
+  const text2 = line2.trim();
   for (const kind of ["add", "delete", "update", "move"]) {
     const marker = PATCH_MARKERS[kind];
     if (text2.startsWith(marker)) return { kind, path: text2.slice(marker.length) };
@@ -10915,8 +10919,8 @@ function parsePatchHeader(line) {
 function patchHeaderPaths(input) {
   if (typeof input !== "string" || !input.includes(PATCH_MARKERS.begin)) return [];
   const out = [];
-  for (const line of input.split(/\r?\n/)) {
-    const header = parsePatchHeader(line);
+  for (const line2 of input.split(/\r?\n/)) {
+    const header = parsePatchHeader(line2);
     if (header && header.path.trim()) out.push(header.path.trim());
   }
   return out;
@@ -11512,28 +11516,28 @@ var NOT_OWNERS = /* @__PURE__ */ new Set([
   "typeof",
   "yield"
 ]);
-function owningOpen(line, at2) {
+function owningOpen(line2, at2) {
   const open2 = [];
   for (let i = 0; i < at2; i += 1) {
-    const c = line[i];
+    const c = line2[i];
     if (c === '"' || c === "'" || c === "`") {
-      for (i += 1; i < at2 && line[i] !== c; i += 1) if (line[i] === "\\") i += 1;
+      for (i += 1; i < at2 && line2[i] !== c; i += 1) if (line2[i] === "\\") i += 1;
     } else if (c === "(") open2.push(i);
     else if (c === ")") open2.pop();
   }
   return open2.length ? open2[open2.length - 1] : -1;
 }
-function callbackOwnerName(line) {
-  if (line.length > MAX_SCANNED_LINE) return void 0;
-  const st = STATEMENT.exec(line);
-  const cb = st ? CALLBACK_AT_END.exec(line) : null;
+function callbackOwnerName(line2) {
+  if (line2.length > MAX_SCANNED_LINE) return void 0;
+  const st = STATEMENT.exec(line2);
+  const cb = st ? CALLBACK_AT_END.exec(line2) : null;
   if (!st || !cb) return void 0;
   const lead = st[2].replace(/\?/g, "");
   const root = lead.split(".")[0];
   if (NOT_OWNERS.has(root)) return void 0;
-  let open2 = owningOpen(line, cb.index);
+  let open2 = owningOpen(line2, cb.index);
   if (open2 < 0) return void 0;
-  const before = line.slice(0, open2).trimEnd();
+  const before = line2.slice(0, open2).trimEnd();
   const member = /(?:^|[^\w$])([A-Za-z_$][\w$]*)$/.exec(before)?.[1];
   let callee;
   if (open2 === st[0].length - 1) callee = lead;
@@ -11543,7 +11547,7 @@ function callbackOwnerName(line) {
     open2 = st[0].length - 1;
   }
   if (member && NOT_OWNERS.has(member) && callee !== lead) return void 0;
-  const first = /^\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/.exec(line.slice(open2 + 1));
+  const first = /^\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/.exec(line2.slice(open2 + 1));
   const literal = first && !first[2].includes("${") ? first[2].slice(0, MAX_OWNER_LITERAL) : void 0;
   return literal !== void 0 ? `${callee} "${literal}"` : callee;
 }
@@ -11558,28 +11562,28 @@ var CallbackOwnerScan = class {
     this.enabled = !isTestSourcePath(path);
   }
   /** True while the line is inside an owner's body (no definition is read there). Call for EVERY line, in order. */
-  inBody(line) {
+  inBody(line2) {
     if (this.inside === void 0) return false;
-    const rest = line.startsWith(this.inside) ? line.slice(this.inside.length) : void 0;
+    const rest = line2.startsWith(this.inside) ? line2.slice(this.inside.length) : void 0;
     if (rest !== void 0 && /^[})]/.test(rest)) {
       this.inside = void 0;
       return true;
     }
-    if (!/^\S/.test(line) || /^[})\]`]/.test(line)) return true;
+    if (!/^\S/.test(line2) || /^[})\]`]/.test(line2)) return true;
     this.inside = void 0;
     return false;
   }
   /** Tracks the column-0 blocks; call for every line outside an owner's body, before the definitions are read. */
-  track(line) {
-    if (/^\S/.test(line)) this.topBlock = TOP_BLOCK.test(line) ? "" : void 0;
-    else if (this.topBlock === "" && line.trim()) this.topBlock = /^[ \t]*/.exec(line)[0];
+  track(line2) {
+    if (/^\S/.test(line2)) this.topBlock = TOP_BLOCK.test(line2) ? "" : void 0;
+    else if (this.topBlock === "" && line2.trim()) this.topBlock = /^[ \t]*/.exec(line2)[0];
   }
   /** The owner a line outside any class declares, if any. */
-  ownerAt(line, lineNo) {
+  ownerAt(line2, lineNo) {
     if (!this.enabled) return void 0;
-    const indent = /^[ \t]*/.exec(line)[0];
+    const indent = /^[ \t]*/.exec(line2)[0];
     if (indent !== "" && indent !== this.topBlock) return void 0;
-    const base = callbackOwnerName(line);
+    const base = callbackOwnerName(line2);
     if (!base) return void 0;
     const n2 = (this.named.get(base) ?? 0) + 1;
     this.named.set(base, n2);
@@ -11662,8 +11666,8 @@ var MAX_SIGNATURE_LINES = 40;
 var JS_KEYWORDS = /* @__PURE__ */ new Set(["if", "for", "while", "switch", "catch", "return", "function", "with", "do", "else", "try"]);
 function closesWithBody(lines, at2) {
   for (let i = at2 + 1; i < Math.min(lines.length, at2 + MAX_SIGNATURE_LINES); i += 1) {
-    const line = lines[i] ?? "";
-    if (/^\s*\)/.test(line)) return JS_SIGNATURE_CLOSE.test(line);
+    const line2 = lines[i] ?? "";
+    if (/^\s*\)/.test(line2)) return JS_SIGNATURE_CLOSE.test(line2);
   }
   return false;
 }
@@ -11672,43 +11676,43 @@ function extractJs(lines, out, path = "") {
   let isInterface = false;
   let memberIndent;
   const owners = new CallbackOwnerScan(path);
-  eachLine(lines, out, (line, lineNo) => {
-    if (/^\}/.test(line)) {
+  eachLine(lines, out, (line2, lineNo) => {
+    if (/^\}/.test(line2)) {
       cls = void 0;
       isInterface = false;
     }
-    if (owners.inBody(line)) return;
-    owners.track(line);
+    if (owners.inBody(line2)) return;
+    owners.track(line2);
     for (const rule of JS_RULES) {
-      const m = rule.re.exec(line);
+      const m = rule.re.exec(line2);
       if (!m) continue;
       const exported = !!m[1];
-      if (!exported && /^\s/.test(line)) continue;
+      if (!exported && /^\s/.test(line2)) continue;
       const name2 = group(m, 2).replace(/^["']|["']$/g, "");
       out.push({ name: name2, kind: rule.kind, line: lineNo, exported });
       if (rule.kind === "class" || rule.kind === "interface") {
-        cls = /\}\s*;?\s*$/.test(line) ? void 0 : name2;
+        cls = /\}\s*;?\s*$/.test(line2) ? void 0 : name2;
         isInterface = rule.kind === "interface";
         memberIndent = void 0;
       }
       return;
     }
     if (cls === void 0) {
-      const owner2 = owners.ownerAt(line, lineNo);
+      const owner2 = owners.ownerAt(line2, lineNo);
       if (owner2) out.push(owner2);
       return;
     }
-    if (/^\s*$/.test(line)) return;
-    const indent = /^\s*/.exec(line)?.[0] ?? "";
+    if (/^\s*$/.test(line2)) return;
+    const indent = /^\s*/.exec(line2)?.[0] ?? "";
     memberIndent ??= indent;
     if (indent !== memberIndent) return;
-    const open2 = JS_METHOD_OPEN.exec(line);
-    const method = isInterface ? JS_INTERFACE_METHOD.exec(line) : JS_METHOD.exec(line) ?? JS_ABSTRACT_METHOD.exec(line) ?? (open2 && closesWithBody(lines, lineNo - 1) ? open2 : null);
+    const open2 = JS_METHOD_OPEN.exec(line2);
+    const method = isInterface ? JS_INTERFACE_METHOD.exec(line2) : JS_METHOD.exec(line2) ?? JS_ABSTRACT_METHOD.exec(line2) ?? (open2 && closesWithBody(lines, lineNo - 1) ? open2 : null);
     const name = method ? group(method, 1) : "";
     if (name && !JS_KEYWORDS.has(name)) {
       out.push({ name, kind: "method", line: lineNo, exported: false, container: cls });
     } else {
-      const field2 = JS_FIELD.exec(line);
+      const field2 = JS_FIELD.exec(line2);
       if (field2 && !JS_KEYWORDS.has(group(field2, 1))) {
         out.push({ name: group(field2, 1), kind: "field", line: lineNo, exported: false, container: cls });
       }
@@ -11718,10 +11722,10 @@ function extractJs(lines, out, path = "") {
 function extractPython(lines, out) {
   let cls;
   let memberIndent;
-  eachLine(lines, out, (line, lineNo) => {
-    const m = /^(\s*)(?:async\s+)?(def|class)\s+([A-Za-z_]\w*)/.exec(line);
-    const indent = m ? group(m, 1) : /^(\s*)\S/.exec(line)?.[1] ?? "";
-    if (indent === "" && /^[^\s@#)\]}]/.test(line) && !(m && group(m, 2) === "class")) {
+  eachLine(lines, out, (line2, lineNo) => {
+    const m = /^(\s*)(?:async\s+)?(def|class)\s+([A-Za-z_]\w*)/.exec(line2);
+    const indent = m ? group(m, 1) : /^(\s*)\S/.exec(line2)?.[1] ?? "";
+    if (indent === "" && /^[^\s@#)\]}]/.test(line2) && !(m && group(m, 2) === "class")) {
       cls = void 0;
       memberIndent = void 0;
     }
@@ -11751,15 +11755,15 @@ function extractPython(lines, out) {
 }
 var goReceiver = (receiver) => /\(\s*(?:[A-Za-z_]\w*\s+)?\*?\s*([A-Za-z_]\w*)/.exec(receiver)?.[1];
 function extractGo(lines, out) {
-  eachLine(lines, out, (line, lineNo) => {
-    const fn = /^func\s+(\([^)]*\)\s*)?([A-Za-z_]\w*)/.exec(line);
+  eachLine(lines, out, (line2, lineNo) => {
+    const fn = /^func\s+(\([^)]*\)\s*)?([A-Za-z_]\w*)/.exec(line2);
     if (fn) {
       const name2 = group(fn, 2);
       const container = fn[1] ? goReceiver(fn[1]) : void 0;
       out.push({ name: name2, kind: fn[1] ? "method" : "function", line: lineNo, exported: /^[A-Z]/.test(name2), ...container ? { container } : {} });
       return;
     }
-    const ty = /^type\s+([A-Za-z_]\w*)\s+(struct|interface)?/.exec(line);
+    const ty = /^type\s+([A-Za-z_]\w*)\s+(struct|interface)?/.exec(line2);
     if (!ty) return;
     const name = group(ty, 1);
     const word = group(ty, 2);
@@ -11767,8 +11771,8 @@ function extractGo(lines, out) {
     out.push({ name, kind, line: lineNo, exported: /^[A-Z]/.test(name) });
   });
 }
-function rustImplTarget(line) {
-  const m = /^\s*(?:unsafe\s+)?impl\b(?:\s*<[^>]*>)?\s+([^{]*)/.exec(line);
+function rustImplTarget(line2) {
+  const m = /^\s*(?:unsafe\s+)?impl\b(?:\s*<[^>]*>)?\s+([^{]*)/.exec(line2);
   if (!m) return void 0;
   const text2 = group(m, 1).replace(/\bwhere\b.*$/, "");
   const target2 = text2.includes(" for ") ? text2.slice(text2.indexOf(" for ") + 5) : text2;
@@ -11776,14 +11780,14 @@ function rustImplTarget(line) {
 }
 function extractRust(lines, out) {
   let block;
-  eachLine(lines, out, (line, lineNo) => {
-    if (/^\}/.test(line)) block = void 0;
-    const target2 = rustImplTarget(line);
+  eachLine(lines, out, (line2, lineNo) => {
+    if (/^\}/.test(line2)) block = void 0;
+    const target2 = rustImplTarget(line2);
     if (target2) {
       block = target2;
       return;
     }
-    const m = /^(\s*)(pub(?:\([^)]*\))?\s+)?(?:(?:async|unsafe|const|extern(?:\s+"[^"]*")?)\s+)*(fn|struct|enum|trait|mod|type)\s+([A-Za-z_]\w*)/.exec(line);
+    const m = /^(\s*)(pub(?:\([^)]*\))?\s+)?(?:(?:async|unsafe|const|extern(?:\s+"[^"]*")?)\s+)*(fn|struct|enum|trait|mod|type)\s+([A-Za-z_]\w*)/.exec(line2);
     if (!m) return;
     const word = group(m, 3);
     const indented = group(m, 1).length > 0;
@@ -11797,34 +11801,34 @@ function extractRust(lines, out) {
 var OO_TYPE = /^\s*(?:(?:public|private|protected|internal|static|final|abstract|sealed|open|data|partial|export|inline|value)\s+)*(class|interface|enum|record|object|struct|protocol|trait)\s+([A-Za-z_]\w*)/;
 var OO_FUNC = /^\s*(?:(?:public|private|protected|internal|static|final|override|open|suspend|inline|abstract)\s+)*(?:fun|func|function)\s+([A-Za-z_]\w*)/;
 function extractOo(lines, out) {
-  eachLine(lines, out, (line, lineNo) => {
-    const exported = !/\bprivate\b/.test(line);
-    const ty = OO_TYPE.exec(line);
+  eachLine(lines, out, (line2, lineNo) => {
+    const exported = !/\bprivate\b/.test(line2);
+    const ty = OO_TYPE.exec(line2);
     if (ty) {
       const word = group(ty, 1);
       const kind = word === "interface" || word === "protocol" ? "interface" : word === "enum" ? "enum" : word === "struct" ? "struct" : word === "trait" ? "trait" : "class";
       out.push({ name: group(ty, 2), kind, line: lineNo, exported });
       return;
     }
-    const fn = OO_FUNC.exec(line);
-    if (fn) out.push({ name: group(fn, 1), kind: /^\s/.test(line) ? "method" : "function", line: lineNo, exported });
+    const fn = OO_FUNC.exec(line2);
+    if (fn) out.push({ name: group(fn, 1), kind: /^\s/.test(line2) ? "method" : "function", line: lineNo, exported });
   });
 }
 function extractRuby(lines, out) {
-  eachLine(lines, out, (line, lineNo) => {
-    const ty = /^\s*(class|module)\s+([A-Z]\w*(?:::\w+)*)/.exec(line);
+  eachLine(lines, out, (line2, lineNo) => {
+    const ty = /^\s*(class|module)\s+([A-Z]\w*(?:::\w+)*)/.exec(line2);
     if (ty) {
       out.push({ name: group(ty, 2), kind: group(ty, 1) === "module" ? "module" : "class", line: lineNo, exported: true });
       return;
     }
-    const fn = /^(\s*)def\s+(?:self\.)?([A-Za-z_]\w*[?!=]?)/.exec(line);
+    const fn = /^(\s*)def\s+(?:self\.)?([A-Za-z_]\w*[?!=]?)/.exec(line2);
     if (fn) out.push({ name: group(fn, 2), kind: group(fn, 1).length > 0 ? "method" : "function", line: lineNo, exported: true });
   });
 }
 var SQL_CREATE = /^\s*create\s+(?:or\s+replace\s+)?(?:unique\s+)?(table|view|materialized\s+view|function|procedure|index|type|trigger)\s+(?:concurrently\s+)?(?:if\s+not\s+exists\s+)?([\w."]+)/i;
 function extractSql(lines, out) {
-  eachLine(lines, out, (line, lineNo) => {
-    const m = SQL_CREATE.exec(line);
+  eachLine(lines, out, (line2, lineNo) => {
+    const m = SQL_CREATE.exec(line2);
     if (!m) return;
     const word = group(m, 1).toLowerCase();
     const kind = word === "function" || word === "procedure" || word === "trigger" ? "function" : word === "index" || word === "type" ? "type" : "table";
@@ -11833,13 +11837,13 @@ function extractSql(lines, out) {
 }
 function extractMarkdown(lines, out) {
   let fenced2 = false;
-  eachLine(lines, out, (line, lineNo) => {
-    if (/^\s*(```|~~~)/.test(line)) {
+  eachLine(lines, out, (line2, lineNo) => {
+    if (/^\s*(```|~~~)/.test(line2)) {
       fenced2 = !fenced2;
       return;
     }
     if (fenced2) return;
-    const m = /^(#{1,4})\s+(.+?)\s*#*\s*$/.exec(line);
+    const m = /^(#{1,4})\s+(.+?)\s*#*\s*$/.exec(line2);
     if (m) out.push({ name: `${group(m, 1)} ${group(m, 2).slice(0, 120)}`, kind: "heading", line: lineNo, exported: true });
   });
 }
@@ -12144,8 +12148,8 @@ async function readManyFiles(paths2, opts, caps, leverOn2) {
 var DEFAULT_COMPRESS_MIN_CHARS = 4e3;
 var DEFAULT_COMPRESS_RATE = 0.5;
 var FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
-function fenceRun(line) {
-  return FENCE_OPEN.exec(line)?.[1] ?? null;
+function fenceRun(line2) {
+  return FENCE_OPEN.exec(line2)?.[1] ?? null;
 }
 function splitFences(text2) {
   const out = [];
@@ -12156,18 +12160,18 @@ function splitFences(text2) {
     if (buf) out.push({ kind, text: buf });
     buf = "";
   };
-  for (const line of lines) {
-    const bare = line.replace(/\r?\n$/, "");
+  for (const line2 of lines) {
+    const bare = line2.replace(/\r?\n$/, "");
     if (!fence) {
       const run2 = fenceRun(bare);
       if (run2) {
         flush("prose");
         fence = { ch: run2.charAt(0), len: run2.length };
       }
-      buf += line;
+      buf += line2;
       continue;
     }
-    buf += line;
+    buf += line2;
     const run = fenceRun(bare);
     const open2 = fence;
     if (run && run.charAt(0) === open2.ch && run.length >= open2.len && [...bare.trim()].every((c) => c === open2.ch)) {
@@ -12258,8 +12262,8 @@ function buildListCheckoutsCommand() {
 function parseCheckoutList(stdout) {
   if (!stdout) return [];
   const names = [];
-  for (const line of stdout.split(/\r?\n/)) {
-    const name = line.trim().replace(/\/+$/, "");
+  for (const line2 of stdout.split(/\r?\n/)) {
+    const name = line2.trim().replace(/\/+$/, "");
     if (!name || name === "*" || name === "." || name === "..") continue;
     const safe = safeRepoArg(name);
     if (safe) names.push(safe);
@@ -12555,15 +12559,15 @@ var FAILING_TEST = [
   /^---\s+FAIL:\s+(\S+)/
   // go
 ];
-function isNoise(line) {
-  return NOISE.some((re) => re.test(line));
+function isNoise(line2) {
+  return NOISE.some((re) => re.test(line2));
 }
-function isErrorLine(line) {
-  return ERROR_LINE.some((re) => re.test(line));
+function isErrorLine(line2) {
+  return ERROR_LINE.some((re) => re.test(line2));
 }
-function failingTestName(line) {
+function failingTestName(line2) {
   for (const re of FAILING_TEST) {
-    const m = re.exec(line);
+    const m = re.exec(line2);
     if (m && m[1]) return m[1].trim();
   }
   return null;
@@ -12585,35 +12589,35 @@ function summarizeShellOutput(raw, opts) {
   let droppedNoise = 0;
   let diffLeft = 0;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const name = failingTestName(line);
+    const line2 = lines[i];
+    const name = failingTestName(line2);
     if (name && !seenFailing.has(name)) {
       seenFailing.add(name);
       failing.push(name);
     }
     if (i >= tailFrom) continue;
-    if (DIFF_HEADER.test(line)) {
+    if (DIFF_HEADER.test(line2)) {
       diffLeft = MAX_DIFF_LINES;
-      kept.push(line);
+      kept.push(line2);
       continue;
     }
     if (diffLeft > 0) {
-      if (DIFF_BODY.test(line) && !isNoise(line)) {
-        kept.push(line);
+      if (DIFF_BODY.test(line2) && !isNoise(line2)) {
+        kept.push(line2);
         diffLeft--;
         continue;
       }
       diffLeft = 0;
     }
-    if (isNoise(line)) {
+    if (isNoise(line2)) {
       droppedNoise++;
       continue;
     }
-    if (isErrorLine(line)) {
-      const key = line.trim();
+    if (isErrorLine(line2)) {
+      const key = line2.trim();
       if (seenKept.has(key)) continue;
       seenKept.add(key);
-      kept.push(line);
+      kept.push(line2);
     }
   }
   const header = `[output summarised${runner === "unknown" ? "" : ` (${runner})`}: ${lines.length.toLocaleString("en-US")} lines / ${raw.length.toLocaleString("en-US")} chars \u2192 failing tests, error lines, assertion diffs and the last ${tail.length} lines; ${droppedNoise.toLocaleString("en-US")} passing/progress lines dropped. Re-run a narrower command (one test file, grep) for more.]`;
@@ -12919,15 +12923,15 @@ function lineCount(v) {
 function matcher(grep, ignoreCase) {
   try {
     const re = new RegExp(grep, ignoreCase ? "i" : "");
-    return (line) => re.test(line);
+    return (line2) => re.test(line2);
   } catch {
     const needle = ignoreCase ? grep.toLowerCase() : grep;
-    return (line) => (ignoreCase ? line.toLowerCase() : line).includes(needle);
+    return (line2) => (ignoreCase ? line2.toLowerCase() : line2).includes(needle);
   }
 }
 function filterShellOutput(text2, filter) {
   const all = text2.split("\n");
-  const numbered2 = all.map((line, i) => ({ n: i + 1, line }));
+  const numbered2 = all.map((line2, i) => ({ n: i + 1, line: line2 }));
   const test = filter.grep ? matcher(filter.grep, filter.ignoreCase === true) : void 0;
   const matched = test ? numbered2.filter((l) => test(l.line)) : numbered2;
   let head = lineCount(filter.head);
@@ -12942,7 +12946,7 @@ function filterShellOutput(text2, filter) {
     const last = tail ? matched.slice(Math.max(first.length, matched.length - tail)) : [];
     kept = [...first, ...last];
   }
-  const cut = (line) => line.length > MAX_LINE_CHARS ? `${line.slice(0, MAX_LINE_CHARS)}\u2026` : line;
+  const cut = (line2) => line2.length > MAX_LINE_CHARS ? `${line2.slice(0, MAX_LINE_CHARS)}\u2026` : line2;
   const output = kept.map((l) => test ? `${l.n}: ${cut(l.line)}` : cut(l.line)).join("\n");
   return { totalLines: all.length, matchedLines: matched.length, output, truncated: kept.length < matched.length };
 }
@@ -13263,10 +13267,10 @@ function unquoteGitPath(s) {
   }
   return new TextDecoder().decode(new Uint8Array(bytes));
 }
-function parseHeader(line) {
+function parseHeader(line2) {
   const header = { branch: null, upstream: null, ahead: 0, behind: 0 };
-  if (!line) return header;
-  const text2 = line.replace(/^##\s*/, "");
+  if (!line2) return header;
+  const text2 = line2.replace(/^##\s*/, "");
   const initial = /^(?:No commits yet on|Initial commit on) (.+)$/.exec(text2);
   if (initial) return { ...header, branch: initial[1].trim(), noCommits: true };
   if (/^HEAD \(no branch\)/.test(text2)) return { ...header, detached: true };
@@ -13280,10 +13284,10 @@ function parseHeader(line) {
   return header;
 }
 var CONFLICT = /* @__PURE__ */ new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
-function porcelainEntry(line) {
-  if (line.startsWith("##")) return void 0;
-  const full = /^(..) (.+)$/.exec(line);
-  const trimmed = full ? null : /^([MADRCUT]) (.+)$/.exec(line);
+function porcelainEntry(line2) {
+  if (line2.startsWith("##")) return void 0;
+  const full = /^(..) (.+)$/.exec(line2);
+  const trimmed = full ? null : /^([MADRCUT]) (.+)$/.exec(line2);
   const xy = full ? full[1] ?? "" : trimmed ? ` ${trimmed[1]}` : void 0;
   const rest = (full ?? trimmed)?.[2] ?? "";
   if (xy === void 0 || xy === "!!") return void 0;
@@ -13294,8 +13298,8 @@ function porcelainEntry(line) {
 var NO_OUTPUT2 = "(no output)";
 function parsePorcelainPaths(stdout) {
   if (stdout.trim() === NO_OUTPUT2) return [];
-  return stdout.split(/\r?\n/).flatMap((line) => {
-    const entry = porcelainEntry(line);
+  return stdout.split(/\r?\n/).flatMap((line2) => {
+    const entry = porcelainEntry(line2);
     return entry ? [entry.path] : [];
   });
 }
@@ -13305,8 +13309,8 @@ function pendingChangesSummary(paths2, named2 = 3) {
 }
 function parseEntries(lines) {
   const out = { staged: [], unstaged: [], untracked: [], conflicted: [] };
-  for (const line of lines) {
-    const entry = line.length < 4 ? void 0 : porcelainEntry(line);
+  for (const line2 of lines) {
+    const entry = line2.length < 4 ? void 0 : porcelainEntry(line2);
     if (!entry) continue;
     const { xy, path, from } = entry;
     if (xy === "??") {
@@ -13344,10 +13348,10 @@ function parseGitStatusOutput(stdout, paths2) {
   const statusLines = firstMark === -1 ? lines : lines.slice(0, firstMark);
   const sections = [];
   if (firstMark !== -1) {
-    for (const line of lines.slice(firstMark)) {
-      const mark = new RegExp(`^${PATH_MARK} (\\d+)$`).exec(line);
+    for (const line2 of lines.slice(firstMark)) {
+      const mark = new RegExp(`^${PATH_MARK} (\\d+)$`).exec(line2);
       if (mark) sections[Number(mark[1])] = [];
-      else sections[sections.length - 1]?.push(line);
+      else sections[sections.length - 1]?.push(line2);
     }
   }
   const header = parseHeader(statusLines.find((l) => l.startsWith("##")));
@@ -14397,9 +14401,9 @@ async function preSearch(request, ports, options = {}) {
     const references2 = [];
     for (const m of refs.ok ? refs.matches ?? [] : []) {
       if (references2.length >= o.referencesPerIdentifier) break;
-      const line = typeof m.line === "number" ? m.line : Number(m.line);
-      if (!Number.isFinite(line) || defined.has(`${m.path}:${line}`)) continue;
-      references2.push({ identifier, path: m.path, line, text: typeof m.text === "string" ? m.text : "" });
+      const line2 = typeof m.line === "number" ? m.line : Number(m.line);
+      if (!Number.isFinite(line2) || defined.has(`${m.path}:${line2}`)) continue;
+      references2.push({ identifier, path: m.path, line: line2, text: typeof m.text === "string" ? m.text : "" });
     }
     return { definitions: definitions2, references: references2 };
   }));
@@ -14438,9 +14442,9 @@ function excerptAround(content, lines, budget2, radius = HIT_WINDOW_LINES) {
   const all = content.split(/\r?\n/);
   const ranges = [];
   const anchors = lines.length > 0 ? [...lines].sort((a, b) => a - b) : [1];
-  for (const line of anchors) {
-    const start = Math.max(1, lines.length > 0 ? line - radius : 1);
-    const end = Math.min(all.length, lines.length > 0 ? line + radius : radius * 4);
+  for (const line2 of anchors) {
+    const start = Math.max(1, lines.length > 0 ? line2 - radius : 1);
+    const end = Math.min(all.length, lines.length > 0 ? line2 + radius : radius * 4);
     const last = ranges[ranges.length - 1];
     if (last && start <= last[1] + 1) last[1] = Math.max(last[1], end);
     else ranges.push([start, end]);
@@ -15016,7 +15020,7 @@ async function gitText(ctx, command) {
     return null;
   }
 }
-var pathOfStatusLine = (line) => line.slice(3).replace(/^"|"$/g, "");
+var pathOfStatusLine = (line2) => line2.slice(3).replace(/^"|"$/g, "");
 var OBJECT_ID = /^[0-9a-f]{40,64}$/;
 var WORKING_TREE_SCRIPT = [
   "set -e",
@@ -15043,7 +15047,7 @@ async function readFingerprint(ctx) {
   const branch = (await gitText(ctx, `${GIT} branch --show-current`))?.trim() ?? null;
   const status2 = await gitText(ctx, `${GIT} status --porcelain --untracked-files=all`);
   if (status2 === null) return { commit, branch, dirty: null, prefix };
-  const changes = status2.split("\n").filter((line) => line.trim() && !isBuilderforceState(pathOfStatusLine(line)));
+  const changes = status2.split("\n").filter((line2) => line2.trim() && !isBuilderforceState(pathOfStatusLine(line2)));
   if (changes.length === 0) return { commit, branch, dirty: false, prefix };
   const tree = await workingTreeId(ctx);
   return { commit, branch, dirty: true, prefix, ...tree ? { dirtyHash: (0, import_ingest2.hashText)(tree).slice(0, 16) } : {} };
@@ -15300,7 +15304,7 @@ function physicalLineCount(text2) {
 function codeLineCount(text2, path) {
   const masked = maskSource(text2, codeLanguageOf(path)).code;
   let n2 = 0;
-  for (const line of masked.split("\n")) if (line.trim() !== "") n2++;
+  for (const line2 of masked.split("\n")) if (line2.trim() !== "") n2++;
   return n2;
 }
 
@@ -15534,7 +15538,7 @@ function fileLines(content) {
   }
   return out;
 }
-var indentOf = (line) => /^[ \t]*/.exec(line)[0];
+var indentOf = (line2) => /^[ \t]*/.exec(line2)[0];
 var isWord = (ch) => ch !== void 0 && /\w/.test(ch);
 var boundary = (a, b) => !isWord(a) || !isWord(b);
 function fitLine(file, old, k, n2, lastMustBeFull) {
@@ -15566,14 +15570,14 @@ function indentMap(lines, i, old, fits) {
   }
   return map;
 }
-function reindent(line, map) {
-  if (line.trim() === "") return "";
-  const ind = indentOf(line);
+function reindent(line2, map) {
+  if (line2.trim() === "") return "";
+  const ind = indentOf(line2);
   let best;
   for (const pair of map) {
     if (ind.startsWith(pair[0]) && (!best || pair[0].length > best[0].length)) best = pair;
   }
-  return best ? best[1] + line.slice(best[0].length) : line;
+  return best ? best[1] + line2.slice(best[0].length) : line2;
 }
 function whitespaceSplices(content, oldString, newString, all, eol) {
   const oldLF = toLF(oldString);
@@ -16868,8 +16872,8 @@ var RunKnowledgeRecorder = class _RunKnowledgeRecorder {
     const base = this.memory.brief({ observations: this.tools.length });
     if (this.savedFacts.size === 0) return base;
     const lines = [...this.savedFacts].slice(-BRIEF_FACTS_MAX).map(([key, content]) => {
-      const line = content.replace(/\s+/g, " ");
-      return `- ${key}: ${line.length > BRIEF_FACT_CHARS ? `${line.slice(0, BRIEF_FACT_CHARS - 1)}\u2026` : line}`;
+      const line2 = content.replace(/\s+/g, " ");
+      return `- ${key}: ${line2.length > BRIEF_FACT_CHARS ? `${line2.slice(0, BRIEF_FACT_CHARS - 1)}\u2026` : line2}`;
     });
     const section = `Facts you saved this run:
 ${lines.join("\n")}`;
@@ -17060,8 +17064,8 @@ function ownerHandoffBlock(input, maxChars = HANDOFF_CHARS) {
       lines.push(head);
       used += head.length + 1;
       let shown = 0;
-      for (const line of established) {
-        const row2 = `- ${line}`;
+      for (const line2 of established) {
+        const row2 = `- ${line2}`;
         const rest = established.length - shown - 1;
         const tail = rest > 0 ? `- \u2026 and ${rest} more` : "";
         if (used + row2.length + 1 + (rest > 0 ? tail.length + 1 : 0) > maxChars) break;
@@ -18168,44 +18172,44 @@ function parseGapRegister(markdown) {
     open2 = null;
   };
   for (let i = start + 1; i < lines.length; i++) {
-    const line = lines[i];
-    const fence = FENCE.test(line);
+    const line2 = lines[i];
+    const fence = FENCE.test(line2);
     if (fence) inFence = !inFence;
     if (fence || inFence) {
-      if (open2) open2.rest.push(line);
+      if (open2) open2.rest.push(line2);
       continue;
     }
-    if (/^##\s/.test(line)) {
+    if (/^##\s/.test(line2)) {
       close();
-      stage = stageOf(line);
+      stage = stageOf(line2);
       group2 = null;
       groupTags = [];
       continue;
     }
-    if (/^###\s/.test(line)) {
+    if (/^###\s/.test(line2)) {
       close();
-      const text2 = line.replace(/^###\s+/, "");
+      const text2 = line2.replace(/^###\s+/, "");
       groupTags = tagsIn(text2.match(/`[^`]*`/g)?.join(" ") ?? "");
       group2 = text2.replace(/`\[[^\]]*\]`/g, "").replace(/\s+/g, " ").trim() || null;
       continue;
     }
-    if (/^#{4,}\s/.test(line) || /^(-{3,}|\*{3,})\s*$/.test(line)) {
+    if (/^#{4,}\s/.test(line2) || /^(-{3,}|\*{3,})\s*$/.test(line2)) {
       close();
       continue;
     }
-    if (line.trim() === "") {
+    if (line2.trim() === "") {
       afterBlank = true;
       continue;
     }
-    const bullet = line.match(/^[-*+]\s+(.*)$/);
+    const bullet = line2.match(/^[-*+]\s+(.*)$/);
     if (bullet && stage) {
       close();
       open2 = { line: i + 1, head: bullet[1].trim(), rest: [], stage, group: group2, groupTags };
       afterBlank = false;
       continue;
     }
-    if (open2 && (/^\s/.test(line) || !afterBlank)) {
-      open2.rest.push(line.trim());
+    if (open2 && (/^\s/.test(line2) || !afterBlank)) {
+      open2.rest.push(line2.trim());
     } else {
       close();
     }
@@ -18391,13 +18395,13 @@ function parseSpecOpenItems(markdown) {
   let inFence = false;
   let inGap = false;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (FENCE2.test(line)) {
+    const line2 = lines[i];
+    if (FENCE2.test(line2)) {
       inFence = !inFence;
       continue;
     }
     if (inFence) continue;
-    const heading = line.match(HEADING);
+    const heading = line2.match(HEADING);
     if (heading) {
       section = plain2(heading[1]).replace(/`/g, "");
       inGap = false;
@@ -18407,9 +18411,9 @@ function parseSpecOpenItems(markdown) {
       inGap = true;
       continue;
     }
-    if (/^\S/.test(line)) inGap = false;
-    if (TABLE_ROW.test(line) && TABLE_SEPARATOR.test(lines[i + 1] ?? "")) {
-      const columns = statusTableColumns(cellsOf(line));
+    if (/^\S/.test(line2)) inGap = false;
+    if (TABLE_ROW.test(line2) && TABLE_SEPARATOR.test(lines[i + 1] ?? "")) {
+      const columns = statusTableColumns(cellsOf(line2));
       let j = i + 2;
       for (; j < lines.length && TABLE_ROW.test(lines[j]); j++) {
         if (!columns) continue;
@@ -18428,7 +18432,7 @@ function parseSpecOpenItems(markdown) {
       i = j - 1;
       continue;
     }
-    const check2 = line.match(CHECKLIST);
+    const check2 = line2.match(CHECKLIST);
     if (check2 && !inGap) {
       const text2 = plain2(check2[2]);
       const stated = statedBlocker(text2);
@@ -21503,7 +21507,7 @@ var LIST_ITEM = /^\s*(?:[-*+•]|\d+[.)])\s+/;
 var DEFERRED = /\b(?:follow[- ]?up|later|afterwards|in\s+(?:a|the)\s+(?:separate|next|future|another|subsequent)\s+(?:pr|pull\s+request|ticket|issue|change|commit|task|step)|next\s+(?:pr|pull\s+request|ticket|sprint|iteration)|future\s+(?:pr|work|change))\b/;
 function announcesDeliverable(text2) {
   if (!text2 || !text2.trim()) return false;
-  const prose = ownWords(text2).toLowerCase().split(/\n+/).filter((line) => !LIST_ITEM.test(line)).join("\n").trim();
+  const prose = ownWords(text2).toLowerCase().split(/\n+/).filter((line2) => !LIST_ITEM.test(line2)).join("\n").trim();
   if (!prose || prose.length > ANNOUNCEMENT_MAX_CHARS) return false;
   const sentences = prose.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
   if (sentences.length > ANNOUNCEMENT_MAX_SENTENCES) return false;
@@ -22568,11 +22572,11 @@ var GLOBAL = PLACEHOLDER_PATTERNS.map((pattern) => ({
   pattern,
   re: new RegExp(pattern.re.source, pattern.re.flags.includes("g") ? pattern.re.flags : `${pattern.re.flags}g`)
 }));
-function commentOf(line) {
-  const t = line.trim();
+function commentOf(line2) {
+  const t = line2.trim();
   if (t.startsWith("//") || t.startsWith("#") || t.startsWith("*") || t.startsWith("/*")) return t;
-  const slash2 = line.indexOf("//");
-  if (slash2 > 0 && line[slash2 - 1] !== ":") return line.slice(slash2);
+  const slash2 = line2.indexOf("//");
+  if (slash2 > 0 && line2[slash2 - 1] !== ":") return line2.slice(slash2);
   return null;
 }
 function lineAt(text2, index) {
@@ -22583,11 +22587,11 @@ function lineAt(text2, index) {
 function findPlaceholders(text2) {
   const found = [];
   const seen = /* @__PURE__ */ new Set();
-  const add = (label, line, at2) => {
-    const key = `${label}\0${line}`;
+  const add = (label, line2, at2) => {
+    const key = `${label}\0${line2}`;
     if (seen.has(key)) return;
     seen.add(key);
-    found.push({ label, line, at: at2 });
+    found.push({ label, line: line2, at: at2 });
   };
   let offset = 0;
   for (const raw of text2.split("\n")) {
@@ -22606,7 +22610,7 @@ function findPlaceholders(text2) {
     re.lastIndex = 0;
     for (const m of text2.matchAll(re)) add(pattern.label, lineAt(text2, m.index ?? 0), m.index ?? 0);
   }
-  return found.sort((a, b) => a.at - b.at).map(({ label, line }) => ({ label, line }));
+  return found.sort((a, b) => a.at - b.at).map(({ label, line: line2 }) => ({ label, line: line2 }));
 }
 function placeholderLines(text2) {
   return [...new Set(findPlaceholders(text2).map((m) => m.line))];
@@ -23093,10 +23097,10 @@ function renderForSummary2(middle) {
     const role = typeof m.role === "string" ? m.role : "unknown";
     let body = typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "");
     if (Array.isArray(m.tool_calls)) body += ` [called: ${m.tool_calls.map((t) => t.function?.name ?? "?").join(", ")}]`;
-    const line = `${role}: ${body.slice(0, PER_MSG)}`;
-    if (total + line.length > TOTAL) break;
-    parts.push(line);
-    total += line.length;
+    const line2 = `${role}: ${body.slice(0, PER_MSG)}`;
+    if (total + line2.length > TOTAL) break;
+    parts.push(line2);
+    total += line2.length;
   }
   return parts.join("\n");
 }
@@ -23515,6 +23519,9 @@ function createModelHook(options = {}) {
 function transcriptTokens2(rows) {
   return (0, import_handoff8.tokensOf)(rows.map(toPackRow), import_handoff8.defaultEstimateTokens);
 }
+function turnSizeOf(transcript, reserveTokens) {
+  return { inputTokens: transcriptTokens2(transcript), ...reserveTokens !== void 0 && reserveTokens > 0 ? { maxOutputTokens: reserveTokens } : {} };
+}
 function toPackRow(m) {
   const row2 = { role: m.role, content: m.content };
   if (m.task) row2.task = true;
@@ -23692,8 +23699,8 @@ async function packForModelHandoff(input, access) {
 }
 var WIDEST_DROPPED = 99999;
 function noteText(from, to, dropped) {
-  const line = (0, import_handoff9.handoffLine)(from, to);
-  return line ? `${line}
+  const line2 = (0, import_handoff9.handoffLine)(from, to);
+  return line2 ? `${line2}
 ${dropped > 0 ? (0, import_handoff9.elisionMarker)(dropped) : "Nothing was dropped."}` : "";
 }
 function handoffNoteTokens(from, to) {
@@ -24287,9 +24294,9 @@ function isVerifiablePath(path) {
 var TS_SOURCE = /\.[cm]?[jt]sx?$/i;
 var CONDITIONAL_JSX_CALLBACK = /\b(on[A-Z][A-Za-z0-9_$]*)\s*=\s*\{[^{}]{0,300}\?\s*(?:async\s*)?\(\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\)\s*=>/g;
 function lineAt2(source, offset) {
-  let line = 1;
-  for (let i = 0; i < offset; i += 1) if (source.charCodeAt(i) === 10) line += 1;
-  return line;
+  let line2 = 1;
+  for (let i = 0; i < offset; i += 1) if (source.charCodeAt(i) === 10) line2 += 1;
+  return line2;
 }
 function maskNonCode(source) {
   const chars = [...source];
@@ -26414,9 +26421,9 @@ var View = class {
   }
   lineText(offset, source = this.text) {
     const starts = this.starts ??= lineStarts(this.text);
-    const line = lineOf(starts, offset);
-    const end = line < starts.length ? starts[line] - 1 : this.text.length;
-    return source.slice(starts[line - 1], end);
+    const line2 = lineOf(starts, offset);
+    const end = line2 < starts.length ? starts[line2] - 1 : this.text.length;
+    return source.slice(starts[line2 - 1], end);
   }
   memo(key, compute7) {
     if (!this.memos.has(key)) this.memos.set(key, compute7());
@@ -26648,14 +26655,14 @@ function compute(view) {
     const nameEnd = m.index + m[0].length;
     const name = m[2] ? "default" : m[4];
     if (out.has(name)) continue;
-    const line = view.lineAt(start);
+    const line2 = view.lineAt(start);
     if (kind.startsWith("function") || kind.endsWith("class")) {
-      put({ name, signature: squash(code.slice(start, depthZero(bare, nameEnd, "{;"))), line });
+      put({ name, signature: squash(code.slice(start, depthZero(bare, nameEnd, "{;"))), line: line2 });
     } else if (kind === "interface" || kind.endsWith("enum")) {
       const open2 = depthZero(bare, nameEnd, "{;");
-      put({ name, signature: squash(code.slice(start, open2)), members: bare[open2] === "{" ? membersOf(code, bare, open2) : [], line });
+      put({ name, signature: squash(code.slice(start, open2)), members: bare[open2] === "{" ? membersOf(code, bare, open2) : [], line: line2 });
     } else if (kind === "type") {
-      put({ name, signature: squash(code.slice(start, typeEnd(bare, nameEnd))), line });
+      put({ name, signature: squash(code.slice(start, typeEnd(bare, nameEnd))), line: line2 });
     } else {
       const eq = depthZero(bare, nameEnd, "=;\n");
       let signature = squash(code.slice(start, eq));
@@ -26667,7 +26674,7 @@ function compute(view) {
           if (arrow > 0 && arrow - close < 400) signature += ` = ${squash(code.slice(eq + 1, arrow + 2))}`;
         }
       }
-      put({ name, signature, line });
+      put({ name, signature, line: line2 });
     }
   }
   for (const m of code.matchAll(LIST)) {
@@ -27202,10 +27209,10 @@ function perLineHits(patterns, text2, starts) {
   for (let li = 0; li < lines.length; li++) {
     const start = lines[li];
     const end = li + 1 < lines.length ? lines[li + 1] - 1 : text2.length;
-    const line = text2.slice(start, Math.min(end, start + MAX_MATCH_INPUT));
+    const line2 = text2.slice(start, Math.min(end, start + MAX_MATCH_INPUT));
     for (const g of globals) {
       g.lastIndex = 0;
-      for (let m = g.exec(line); m; m = g.exec(line)) {
+      for (let m = g.exec(line2); m; m = g.exec(line2)) {
         m.index += start;
         out.push({ offset: m.index, match: m });
         if (m[0].length === 0) g.lastIndex++;
@@ -30118,29 +30125,29 @@ function composePorts(view) {
     }
     long = void 0;
   };
-  for (const line of view.text.split("\n")) {
-    const key = PORTS_KEY.exec(line);
+  for (const line2 of view.text.split("\n")) {
+    const key = PORTS_KEY.exec(line2);
     if (key) {
       flushLong();
       indent = key[2] ? -1 : key[1].length;
-      for (const m of (key[2] ?? "").matchAll(/["']?([^"',\s[\]]+)["']?/g)) hits3.push(item(offset, line.length, "port", m[1]));
+      for (const m of (key[2] ?? "").matchAll(/["']?([^"',\s[\]]+)["']?/g)) hits3.push(item(offset, line2.length, "port", m[1]));
     } else if (indent >= 0) {
-      const li = LIST_ITEM2.exec(line);
-      const field2 = LONG_FIELD.exec(line);
+      const li = LIST_ITEM2.exec(line2);
+      const field2 = LONG_FIELD.exec(line2);
       if (li && li[1].length > indent && field2) {
         flushLong();
-        long = { offset, length: line.length, fields: { [field2[1]]: field2[2] } };
+        long = { offset, length: line2.length, fields: { [field2[1]]: field2[2] } };
       } else if (li && li[1].length > indent) {
         flushLong();
-        hits3.push(item(offset, line.length, "port", li[2]));
-      } else if (long && field2 && /^(\s*)/.exec(line)[1].length > indent) {
+        hits3.push(item(offset, line2.length, "port", li[2]));
+      } else if (long && field2 && /^(\s*)/.exec(line2)[1].length > indent) {
         long.fields[field2[1]] = field2[2];
-      } else if (line.trim() !== "") {
+      } else if (line2.trim() !== "") {
         flushLong();
         indent = -1;
       }
     }
-    offset += line.length + 1;
+    offset += line2.length + 1;
   }
   flushLong();
   return hits3;
@@ -33525,9 +33532,6 @@ function isMutationCall(name, args) {
   return !isReadOnlyShellCall(name, args);
 }
 var ASK_TOOLS = /* @__PURE__ */ new Set(["ask_human", "ask_user"]);
-function turnSizeOf(transcript, reserveTokens) {
-  return { inputTokens: transcriptTokens2(transcript), ...reserveTokens !== void 0 && reserveTokens > 0 ? { maxOutputTokens: reserveTokens } : {} };
-}
 function asLoopControl(control) {
   return control;
 }
@@ -33557,6 +33561,7 @@ function kernelHooks(run) {
   const { takeSteers, takeJoined, lateSteerNote, takeFollowUps, flushFinishDirections } = steeringTakers(run, contextAt);
   return {
     beforeTurn: async (ctx) => {
+      run.turnOpen = false;
       const verdict = run.budget?.beforeTurn(turnSizeOf(transcript, policy.budgets.reserveTokens));
       if (verdict?.kind === "contain") {
         append({ role: "assistant", content: verdict.text });
@@ -33610,9 +33615,11 @@ function kernelHooks(run) {
       run.facts.model = void 0;
       run.facts.interruption = void 0;
       await emit(ports.events, { kind: "turn.started", step: ctx.step });
+      run.turnOpen = true;
       return void 0;
     },
     afterTurn: async (ctx, turn) => {
+      run.turnOpen = false;
       run.turnContent = turn.content ?? "";
       run.turnNative = nativeOfTurn(turn.meta);
       const meta = turn.meta && typeof turn.meta === "object" ? turn.meta : void 0;
@@ -33998,6 +34005,7 @@ async function runAgent(input) {
     hasStepAfter: (at2) => at2.step + 1 < (policy.budgets.steps ?? Number.POSITIVE_INFINITY) && at2.stepInCall + 1 < (input.maxSteps ?? Number.POSITIVE_INFINITY),
     turnContent: "",
     stopped: false,
+    turnOpen: false,
     facts: { refused: false },
     cache: input.cacheStreak ?? new CacheServedStreak(state.reads.servedStreak),
     ...budget2 ? { budget: budget2 } : {}
@@ -34032,13 +34040,14 @@ async function runAgent(input) {
     kernelDone(loopResult.cancelled || signal?.aborted ? "cancelled" : loopResult.finished && !loopResult.ok ? "failed" : "completed", { steps: loopResult.step - state.step, toolCalls: tally.toolCalls, toolErrors: tally.toolErrors, tokens: tally.tokens });
   } catch (err) {
     kernelDone(signal?.aborted ? "cancelled" : "failed");
-    if (signal?.aborted) budget2?.forfeit();
+    if (signal?.aborted && run.turnOpen) budget2?.forfeit();
     else budget2?.release();
     const reason = err instanceof Error ? err.message : String(err);
     return settle(input, hooks, state, transcript, "failed", { reason, ...signal?.aborted || !isResumable(input, err) ? {} : { cause: err } });
   }
-  if (signal?.aborted) budget2?.forfeit();
+  if (signal?.aborted && run.turnOpen) budget2?.forfeit();
   else budget2?.release();
+  run.turnOpen = false;
   state.step = loopResult.step;
   state.messages = transcript;
   state.reads = { ...state.reads, servedStreak: run.cache.state() };
@@ -34065,7 +34074,8 @@ async function runAgent(input) {
         else budget2?.release();
         return settle(input, hooks, state, transcript, "failed", { reason: err instanceof Error ? err.message : String(err), ...isResumable(input, err) ? { cause: err } : {} });
       }
-      budget2?.release();
+      if (signal?.aborted) budget2?.forfeit();
+      else budget2?.release();
     }
     if (output) return settle(input, hooks, state, transcript, "finished", { output });
   }
@@ -34828,6 +34838,9 @@ function diagnosticsSignals(d) {
 
 // src/chatDiagnostics.ts
 var MAX_LISTED_LINKED_TICKETS = 10;
+function chatDiagnosticsSection(d) {
+  return { id: "chat-diagnostics", lines: formatChatDiagnostics(d) };
+}
 function formatChatDiagnostics(d) {
   const lines = ["## Chat diagnostics"];
   if (d.surface) lines.push(`- Surface: ${d.surface} (where this CONVERSATION runs; where each dispatched RUN ran is under Execution history)`);
@@ -39501,7 +39514,7 @@ function storedComposerReply(stored, liveHelp) {
   return isComposerReply(stored) ? stored : null;
 }
 function replyFromContent(content) {
-  return { kind: "text", tone: "info", lines: content.split("\n").filter((line) => line.trim().length > 0) };
+  return { kind: "text", tone: "info", lines: content.split("\n").filter((line2) => line2.trim().length > 0) };
 }
 
 // src/composerCommands/dispatch.ts
@@ -39562,8 +39575,8 @@ async function replyToComposerLine(input, deps) {
   }
 }
 async function handleComposerInput(text2, deps) {
-  const line = classifyComposerLine(text2, deps.registry);
-  return line.handled ? { handled: true, reply: await replyToComposerLine(line.input, deps) } : line;
+  const line2 = classifyComposerLine(text2, deps.registry);
+  return line2.handled ? { handled: true, reply: await replyToComposerLine(line2.input, deps) } : line2;
 }
 
 // src/composerCommands/replyRow.ts
@@ -39591,11 +39604,11 @@ var messageOf2 = (error) => error instanceof Error ? error.message : String(erro
 var errorReply2 = (message2) => ({ kind: "text", tone: "error", lines: [message2] });
 var SAFE_JOB_ID = /^[\w-]{1,64}$/;
 async function startComposerJob(request, ports) {
-  const { line } = request;
-  const name = line.trim().split(/\s+/)[0] ?? "";
+  const { line: line2 } = request;
+  const name = line2.trim().split(/\s+/)[0] ?? "";
   let started;
   try {
-    started = await ports.host.begin(line);
+    started = await ports.host.begin(line2);
   } catch (error) {
     started = { handled: true, reply: Promise.reject(error) };
   }
@@ -39627,9 +39640,9 @@ async function startComposerJob(request, ports) {
 // src/composerCommands/localHost.ts
 function createLocalComposerHost(opts) {
   const listeners = /* @__PURE__ */ new Set();
-  const begin = async (line) => {
+  const begin = async (line2) => {
     const registry2 = opts.registry();
-    const parsed = classifyComposerLine(line, registry2);
+    const parsed = classifyComposerLine(line2, registry2);
     if (!parsed.handled) return parsed;
     const reply = replyToComposerLine(parsed.input, {
       registry: registry2,
@@ -39718,8 +39731,8 @@ function commandRunStatus(runId, state, persistedAnswered) {
 
 // src/composerCommands/runLine.ts
 var messageOf3 = (error) => error instanceof Error ? error.message : String(error);
-async function runCommandLine(line, ports, refused = /* @__PURE__ */ new Map()) {
-  const again = refused.get(line);
+async function runCommandLine(line2, ports, refused = /* @__PURE__ */ new Map()) {
+  const again = refused.get(line2);
   const runId = again?.runId ?? ports.newRunId();
   ports.runs.start(runId);
   let chatId;
@@ -39729,7 +39742,7 @@ async function runCommandLine(line, ports, refused = /* @__PURE__ */ new Map()) 
     try {
       chatId = await ports.record([{
         role: "user",
-        content: line,
+        content: line2,
         metadata: composerCommandMetadata({ kind: "input", jobId: runId }),
         eventKey: `composer:${runId}:input`
       }]);
@@ -39739,14 +39752,14 @@ async function runCommandLine(line, ports, refused = /* @__PURE__ */ new Map()) 
     }
   }
   try {
-    const ack = await ports.ask({ text: line, chatId, jobId: runId });
-    refused.delete(line);
+    const ack = await ports.ask({ text: line2, chatId, jobId: runId });
+    refused.delete(line2);
     if (ack.handled) return { kind: "started" };
     ports.runs.abandon(runId);
     return { kind: "notCommand", ...ack.text === void 0 ? {} : { text: ack.text } };
   } catch (error) {
     ports.runs.abandon(runId);
-    refused.set(line, { runId, chatId });
+    refused.set(line2, { runId, chatId });
     return { kind: "refused", error: messageOf3(error) };
   }
 }
@@ -39778,8 +39791,8 @@ function composerCommandActions(deps) {
         return;
     }
   };
-  const run = (line) => {
-    void runCommand(line).then((result) => settle2(result));
+  const run = (line2) => {
+    void runCommand(line2).then((result) => settle2(result));
   };
   const submitLine = () => {
     const text2 = draft.get().trim();
@@ -43040,9 +43053,9 @@ function isPush(ev) {
 function dirtyPathsOf(output) {
   const out = [];
   for (const raw of output.split("\n")) {
-    const line = raw.replace(/\r$/, "");
-    if (line.length < 4 || line.startsWith("##")) continue;
-    let path = line.slice(3);
+    const line2 = raw.replace(/\r$/, "");
+    if (line2.length < 4 || line2.startsWith("##")) continue;
+    let path = line2.slice(3);
     const arrow = path.indexOf(" -> ");
     if (arrow >= 0) path = path.slice(arrow + 4);
     path = path.trim().replace(/^"(.*)"$/, "$1");
@@ -47514,7 +47527,7 @@ function declinesShipping(text2) {
   return DECLINES_SHIPPING.test(unquotedText(text2));
 }
 function unquotedText(text2) {
-  return (text2 ?? "").split(/\r?\n/).filter((line) => !/^\s*>/.test(line)).join("\n");
+  return (text2 ?? "").split(/\r?\n/).filter((line2) => !/^\s*>/.test(line2)).join("\n");
 }
 function leftChangeUnshipped(input) {
   return input.codeChanged && canShipHere(input.toolNames) && asksForChange(input.requestText) && shipNudge(input.policy) != null && !attemptedPublish(input.events);
@@ -53450,6 +53463,42 @@ async function gatherChatDiagnostics(src) {
   };
 }
 
+// ../packages/diagnostics-report/src/jsonAppendix.ts
+function withoutPath(value, path) {
+  const [head, ...rest] = path.split(".");
+  if (head === void 0 || !(head in value)) return null;
+  const record5 = value;
+  if (rest.length === 0) {
+    const { [head]: _dropped, ...kept } = record5;
+    return kept;
+  }
+  const child = record5[head];
+  if (!child || typeof child !== "object") return null;
+  const next = withoutPath(child, rest.join("."));
+  return next ? { ...record5, [head]: next } : null;
+}
+function fitJson(payload, opts) {
+  let json = JSON.stringify(payload);
+  if (json.length <= opts.maxChars) return json;
+  let current = payload;
+  const elided = [];
+  for (const path of opts.elisionOrder) {
+    const next = withoutPath(current, path);
+    if (!next) continue;
+    current = next;
+    elided.push(path);
+    json = JSON.stringify({ ...current, _elided: elided });
+    if (json.length <= opts.maxChars) return json;
+  }
+  const fallbacks = opts.fallbacks ?? [];
+  let last = json;
+  for (const build of fallbacks) {
+    last = JSON.stringify(build());
+    if (last.length <= opts.maxChars) return last;
+  }
+  return fallbacks.length ? last : json;
+}
+
 // src/chatDiagnosticsReport.ts
 var CHAT_DIAGNOSTICS_SCHEMA_VERSION = 3;
 function buildChatDiagnosticsReport(input) {
@@ -53484,44 +53533,23 @@ var JSON_ELISION_ORDER = [
   "run.memoryAnswers",
   "run.streamRetries"
 ];
-function withoutPath(report4, path) {
-  const [outer, inner] = path.split(".");
-  const parent = report4[outer];
-  if (!parent || typeof parent !== "object" || !(inner in parent)) return null;
-  const copy = { ...parent };
-  delete copy[inner];
-  return { ...report4, [outer]: copy };
-}
 function compactReportJson(report4, maxChars = REPORT_JSON_MAX_CHARS) {
-  let json = JSON.stringify(report4);
-  if (json.length <= maxChars) return json;
-  let current = report4;
-  const elided = [];
-  for (const path of JSON_ELISION_ORDER) {
-    const next = withoutPath(current, path);
-    if (!next) continue;
-    current = next;
-    elided.push(path);
-    json = JSON.stringify({ ...current, _elided: elided });
-    if (json.length <= maxChars) return json;
-  }
   const { schemaVersion, capturedAt, surface: surface2, likelyCause, running } = report4;
-  if (report4.run?.workflow) {
-    const workflowOnly = JSON.stringify({
-      schemaVersion,
-      capturedAt,
-      surface: surface2,
-      likelyCause,
-      running,
-      run: { workflow: report4.run.workflow },
-      _elided: ["except run.workflow"]
-    });
-    if (workflowOnly.length <= maxChars) return workflowOnly;
-  }
-  return JSON.stringify({ schemaVersion, capturedAt, surface: surface2, likelyCause, running, _elided: ["*"] });
+  const workflow = report4.run?.workflow;
+  return fitJson(report4, {
+    maxChars,
+    elisionOrder: JSON_ELISION_ORDER,
+    fallbacks: [
+      ...workflow ? [() => ({ schemaVersion, capturedAt, surface: surface2, likelyCause, running, run: { workflow }, _elided: ["except run.workflow"] })] : [],
+      () => ({ schemaVersion, capturedAt, surface: surface2, likelyCause, running, _elided: ["*"] })
+    ]
+  });
 }
 function formatChatDiagnosticsReportJson(report4) {
   return ["## Diagnostics (JSON)", "```json", compactReportJson(report4), "```"];
+}
+function chatReportJsonSection(report4) {
+  return { id: "json", lines: formatChatDiagnosticsReportJson(report4) };
 }
 
 // src/gatewayModels.ts
@@ -54572,9 +54600,11 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   changedPreferences,
   chatActivityText,
   chatConversationDirective,
+  chatDiagnosticsSection,
   chatDoorLiveness,
   chatErrorAction,
   chatModeDirective,
+  chatReportJsonSection,
   chatRosterFromParticipants,
   chatWorkDirective,
   chatWorkLinkingDirective,

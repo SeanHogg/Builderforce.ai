@@ -1,6 +1,6 @@
 import {
   composerCommandMetadata
-} from "./chunk-SUWRSUN7.mjs";
+} from "./chunk-5MTMDOZC.mjs";
 
 // src/composerCommands/parse.ts
 var COMMAND = /^\/([a-z][a-z-]*)(?:\s|$)/;
@@ -552,4 +552,4 @@ export {
   mayBeComposerCommand,
   composerCommandActions
 };
-//# sourceMappingURL=chunk-PM3BP7ZV.mjs.map
+//# sourceMappingURL=chunk-MJUHY3XC.mjs.map

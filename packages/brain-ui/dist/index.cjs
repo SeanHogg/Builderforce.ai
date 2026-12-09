@@ -1230,8 +1230,8 @@ function modelMoveLine(move, labels) {
     return labels.modelMoveVerbatim.replace("{models}", models).replace("{tokens}", String(move.tokens));
   }
   const how = move.how === "summarized" ? labels.modelMoveHowSummarized : move.how === "recalled" ? labels.modelMoveHowRecalled : labels.modelMoveHowElided;
-  const line2 = labels.modelMovePacked.replace("{models}", models).replace("{dropped}", String(move.dropped)).replace("{how}", how).replace("{tokens}", String(move.tokens));
-  return move.fits ? line2 : `${line2}. ${labels.modelMoveOverWindow}`;
+  const line3 = labels.modelMovePacked.replace("{models}", models).replace("{dropped}", String(move.dropped)).replace("{how}", how).replace("{tokens}", String(move.tokens));
+  return move.fits ? line3 : `${line3}. ${labels.modelMoveOverWindow}`;
 }
 
 // src/timeline/retryStep.ts
@@ -1320,8 +1320,8 @@ function attachmentsOf(message) {
 var ATTACHED_LINE = /^\[Attached:\s*(.+?)\]\((.*)\)\s*$/;
 function attachedLinks(text) {
   const links = [];
-  for (const line2 of text.split("\n")) {
-    const m = line2.match(ATTACHED_LINE);
+  for (const line3 of text.split("\n")) {
+    const m = line3.match(ATTACHED_LINE);
     const href = m ? safeAttachmentUrl(m[2]) : void 0;
     if (m && href) links.push({ name: m[1].trim(), href });
   }
@@ -1344,8 +1344,8 @@ function linkFor(a, links, claimed) {
 }
 function stripAttachmentRefs(text, names) {
   if (names.size === 0) return text;
-  return text.split("\n").filter((line2) => {
-    const m = line2.match(ATTACHED_LINE);
+  return text.split("\n").filter((line3) => {
+    const m = line3.match(ATTACHED_LINE);
     return !(m && names.has(m[1].trim()));
   }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
@@ -3050,9 +3050,9 @@ function IoPanel({
 }
 function DiffLines({ text, sign }) {
   const cls = sign === "+" ? "bf-tl__diff-add" : "bf-tl__diff-del";
-  return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(import_jsx_runtime17.Fragment, { children: text.split("\n").map((line2, i) => /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: `bf-tl__diff-line ${cls}`, children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(import_jsx_runtime17.Fragment, { children: text.split("\n").map((line3, i) => /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: `bf-tl__diff-line ${cls}`, children: [
     /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "bf-tl__diff-sign", "aria-hidden": true, children: sign }),
-    /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "bf-tl__diff-text", children: line2 || " " })
+    /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: "bf-tl__diff-text", children: line3 || " " })
   ] }, i)) });
 }
 function ChangePreview({ preview, labels }) {
@@ -8911,6 +8911,54 @@ function CodingGateNote({ gate, t }) {
   return /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { style: { margin: 0, fontSize: "0.72rem", lineHeight: 1.5 }, role: "note", "data-testid": "evermind-coding-gate", children: /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("span", { style: verdictTag(message.tone), children: message.text }) });
 }
 
+// ../diagnostics-report/src/primitives.ts
+function line2(label, value) {
+  const v = value === null || value === void 0 || value === "" ? "(none)" : typeof value === "boolean" ? value ? "yes" : "no" : String(value);
+  return `${label}: ${v}`;
+}
+function environmentLines(ctx, extra = []) {
+  return [
+    "-- Environment --",
+    line2("capturedAt", ctx.capturedAt),
+    line2("uiVersion", ctx.uiVersion),
+    line2("apiVersion", ctx.apiVersion),
+    line2("host", ctx.host),
+    line2("hostVersion", ctx.hostVersion),
+    line2("engine", ctx.engine),
+    line2("brainVersion", ctx.brainVersion),
+    line2("runtimeVersion", ctx.runtimeVersion),
+    line2("sourceUrl", ctx.sourceUrl),
+    ...extra.map(([label, value]) => line2(label, value))
+  ];
+}
+
+// ../diagnostics-report/src/jsonAppendix.ts
+var REPORT_BUDGET_CHARS = 45e3;
+function jsonAppendix(bodyChars, payload, opts) {
+  const full = JSON.stringify(payload, null, 2);
+  if (bodyChars + full.length <= REPORT_BUDGET_CHARS) return ["-- Raw payload (JSON) --", full];
+  return ["-- Raw payload (JSON) --", opts.note, JSON.stringify(opts.compact(), null, 2)];
+}
+
+// ../diagnostics-report/src/report.ts
+var markdownHeading = (title) => ["", `## ${title}`];
+function sectionLines(section, heading = markdownHeading) {
+  return section.title ? [...heading(section.title), ...section.lines] : [...section.lines];
+}
+function diagnosticsReport(context, sections, options = {}) {
+  const lines = [];
+  if (options.banner !== void 0) lines.push(options.banner, "");
+  if (context) lines.push(...environmentLines(context, options.environment ?? []), "");
+  for (const section of sections) lines.push(...sectionLines(section, options.heading));
+  if (options.payload) {
+    const body = lines.join("\n");
+    const appendix = jsonAppendix(body.length, options.payload.data, options.payload);
+    lines.push(...options.blankBeforePayload ? ["", ...appendix] : appendix);
+  }
+  const rendered = options.redact ? lines.map(options.redact) : lines;
+  return `${rendered.join("\n")}${options.trailingNewline ? "\n" : ""}`;
+}
+
 // src/evermind/diagnosticsReport.ts
 var MAX_OUTPUT_CHARS = 1200;
 var MAX_EXCERPT_CHARS = 400;
@@ -9127,22 +9175,27 @@ function pathToServeSection(d, probe) {
   return lines;
 }
 function buildEvermindDiagnostics(input) {
+  return diagnosticsReport(null, evermindDiagnosticsSections(input));
+}
+function evermindDiagnosticsSections(input) {
   const { data, projectName, host, targets, probe, analysis, error, now } = input;
-  const lines = [
+  const sections = [];
+  const add = (id, lines) => {
+    sections.push({ id, lines });
+  };
+  add("header", [
     `# Evermind diagnostics${projectName ? ` \u2014 ${projectName}` : ""}`,
     "",
     `- Generated: ${new Date(now).toISOString()}`,
     `- Surface: ${SURFACE[host]}`,
     ""
-  ];
-  if (error) {
-    lines.push("## Last error", "", error, "");
-  }
+  ]);
+  if (error) add("last-error", ["## Last error", "", error, ""]);
   if (!data) {
-    lines.push("## Model state", "", "The console could not load this project\u2019s Evermind \u2014 no head state is available.", "");
-    return lines.join("\n");
+    add("model-state", ["## Model state", "", "The console could not load this project\u2019s Evermind \u2014 no head state is available.", ""]);
+    return sections;
   }
-  lines.push(...headSection(data), "");
+  add("model-state", [...headSection(data), ""]);
   const next = evermindNextAction({
     seeded: data.seeded,
     inferenceEnabled: data.inferenceEnabled,
@@ -9154,16 +9207,16 @@ function buildEvermindDiagnostics(input) {
     eval: data.eval,
     probe
   });
-  lines.push("## Recommended next action", "", `- ${next.title}`, `- Why: ${next.detail}`, `- Go to: ${next.destination}`, "");
-  lines.push(...pathToServeSection(data, probe));
-  lines.push(...codingGateSection(data));
-  lines.push(...learnQualitySection(data));
-  if (targets && targets.length > 0) lines.push(...targetsSection(targets));
-  if (probe) lines.push(...probeSection(probe));
-  else lines.push("## Test bench", "", "_Not run in this session \u2014 run readiness (Test \u2192 Readiness check) before exporting so the report includes verbatim model output._", "");
-  if (analysis) lines.push(...analysisSection(analysis));
-  lines.push(...recentSection(data));
-  return lines.join("\n");
+  add("next-action", ["## Recommended next action", "", `- ${next.title}`, `- Why: ${next.detail}`, `- Go to: ${next.destination}`, ""]);
+  add("path-to-serve", pathToServeSection(data, probe));
+  add("coding-gate", codingGateSection(data));
+  add("learn-quality", learnQualitySection(data));
+  if (targets && targets.length > 0) add("targets", targetsSection(targets));
+  if (probe) add("test-bench", probeSection(probe));
+  else add("test-bench", ["## Test bench", "", "_Not run in this session \u2014 run readiness (Test \u2192 Readiness check) before exporting so the report includes verbatim model output._", ""]);
+  if (analysis) add("knowledge-audit", analysisSection(analysis));
+  add("recent", recentSection(data));
+  return sections;
 }
 
 // src/evermind/EvermindConsole.tsx
@@ -11571,8 +11624,8 @@ function commandPickEdit(entry, token, text) {
 }
 function commandDisabledEnterEdit(entry, token, text) {
   const before = text.slice(0, token.start).trimStart();
-  const line2 = `/${entry.id}`;
-  return { text: before + line2 + text.slice(token.end), caret: before.length + line2.length };
+  const line3 = `/${entry.id}`;
+  return { text: before + line3 + text.slice(token.end), caret: before.length + line3.length };
 }
 var NO_ENTRIES = [];
 var commandKey = (e) => e.id;
@@ -12151,7 +12204,7 @@ function ComposerCommandReply({ reply: given, labels, menuLabels, commands, onRu
   const tone = reply.kind === "text" ? reply.tone : "info";
   return /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: `bf-command-reply bf-command-reply--${tone}`, role: tone === "error" ? "alert" : "status", children: [
     /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: "bf-command-reply__body", children: [
-      (reply.lines ?? []).map((line2, index) => /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("p", { className: "bf-command-reply__line", children: line2 }, index)),
+      (reply.lines ?? []).map((line3, index) => /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("p", { className: "bf-command-reply__line", children: line3 }, index)),
       reply.kind === "help" && /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("div", { className: "bf-command-reply__list", children: /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
         ActionsPane,
         {
@@ -12250,7 +12303,7 @@ function useComposerCommands({
     if (!frame.recorded) setFailure(frame.reply);
   }), [host, runs]);
   const ask = (0, import_react79.useCallback)((body) => host.input(body), [host]);
-  const runCommand = (0, import_react79.useCallback)((line2) => {
+  const runCommand = (0, import_react79.useCallback)((line3) => {
     const record = async (rows) => {
       const id = await live.current.ensureChatId();
       if (id == null) throw new Error(noChatRef.current);
@@ -12259,20 +12312,20 @@ function useComposerCommands({
       awaitingChat.current = id;
       return id;
     };
-    return (0, import_builderforce_brain_embedded35.runCommandLine)(line2, { record, ask, runs, newRunId: () => crypto.randomUUID() }, refused);
+    return (0, import_builderforce_brain_embedded35.runCommandLine)(line3, { record, ask, runs, newRunId: () => crypto.randomUUID() }, refused);
   }, [ask, runs, refused]);
   const actions = (0, import_builderforce_brain_embedded35.composerCommandActions)({
     draft: draftStore,
     submit,
     seed,
     runCommand,
-    ask: (line2) => ask({ text: line2 }),
+    ask: (line3) => ask({ text: line3 }),
     showFailure: setFailure
   });
   const latest = (0, import_react79.useRef)(actions);
   latest.current = actions;
   const submitLine = (0, import_react79.useCallback)(() => latest.current.submitLine(), []);
-  const run = (0, import_react79.useCallback)((line2) => latest.current.run(line2), []);
+  const run = (0, import_react79.useCallback)((line3) => latest.current.run(line3), []);
   const queueOr = (0, import_react79.useCallback)((queueAfter) => latest.current.queueOr(queueAfter), []);
   const commands = (0, import_react79.useMemo)(() => help ? {
     help,

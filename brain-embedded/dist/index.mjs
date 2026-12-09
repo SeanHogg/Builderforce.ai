@@ -70,7 +70,7 @@ import {
   ucb1,
   variance,
   webGpuSupport
-} from "./chunk-KTNJCFBP.mjs";
+} from "./chunk-NQ5IODBS.mjs";
 import {
   PREFLIGHT_PROBE_MS,
   bounded,
@@ -86,7 +86,7 @@ import {
   settledWithin,
   steerMetadata,
   within
-} from "./chunk-GWKISFYU.mjs";
+} from "./chunk-PT2NLUOJ.mjs";
 import {
   BrainRequestError,
   FAILOVER_DISABLED,
@@ -99,7 +99,7 @@ import {
   brainRequestError,
   chatErrorAction,
   markFailoverDisabled
-} from "./chunk-DBJ3HAA6.mjs";
+} from "./chunk-U744YQHL.mjs";
 import {
   PageEngineError,
   abortReason,
@@ -107,7 +107,7 @@ import {
   hasTools,
   memoizedProbe,
   reportPageEngineFailure
-} from "./chunk-DQNLWD4K.mjs";
+} from "./chunk-P5XMMFIK.mjs";
 import {
   ANTHROPIC_RELEASES,
   BACK_TO_BACK_AT,
@@ -453,7 +453,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-SN6NYWPR.mjs";
+} from "./chunk-UWZUSG7Y.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -482,7 +482,7 @@ import {
   stripAskUser,
   stripReasoningTagsFromText,
   thoughtTextOf
-} from "./chunk-4VGDXZAU.mjs";
+} from "./chunk-Q5FQLY4T.mjs";
 import {
   CommandRuns,
   ComposerCommandGoneError,
@@ -508,13 +508,13 @@ import {
   runCommandLine,
   startComposerJob,
   storedComposerReply
-} from "./chunk-PM3BP7ZV.mjs";
+} from "./chunk-MJUHY3XC.mjs";
 import {
   COMPOSER_COMMAND_META_KEY,
   composerCommandMetadata,
   isComposerCommandMessage,
   parseComposerCommandRow
-} from "./chunk-SUWRSUN7.mjs";
+} from "./chunk-5MTMDOZC.mjs";
 
 // src/config.tsx
 import { createContext, useContext, useEffect, useMemo } from "react";
@@ -1349,8 +1349,8 @@ async function runStreamChatCompletion(opts, handlers, request) {
     buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split("\n");
     buffer = lines.pop() ?? "";
-    for (const line of lines) {
-      const trimmed = line.trim();
+    for (const line2 of lines) {
+      const trimmed = line2.trim();
       if (!trimmed.startsWith("data: ")) continue;
       const payload = trimmed.slice(6).trim();
       if (payload === "[DONE]") {
@@ -1550,8 +1550,10 @@ function roomDesignGeometry(design) {
 }
 
 // ../packages/creation-canvas-contract/src/roomGeometryDefault.ts
+var geometry = roomDesignGeometry(defaultCanvasRoomDesign());
 var DEFAULT_ROOM_GEOMETRY = Object.freeze({
-  ...roomDesignGeometry(defaultCanvasRoomDesign())
+  ...geometry,
+  rests: Object.freeze(geometry.rests.map((rest) => Object.freeze({ ...rest })))
 });
 
 // ../packages/creation-canvas-contract/src/canvasTools.ts
@@ -7186,6 +7188,9 @@ function diagnosticsSignals(d) {
 
 // src/chatDiagnostics.ts
 var MAX_LISTED_LINKED_TICKETS = 10;
+function chatDiagnosticsSection(d) {
+  return { id: "chat-diagnostics", lines: formatChatDiagnostics(d) };
+}
 function formatChatDiagnostics(d) {
   const lines = ["## Chat diagnostics"];
   if (d.surface) lines.push(`- Surface: ${d.surface} (where this CONVERSATION runs; where each dispatched RUN ran is under Execution history)`);
@@ -14238,7 +14243,7 @@ function declinesShipping(text2) {
   return DECLINES_SHIPPING.test(unquotedText(text2));
 }
 function unquotedText(text2) {
-  return (text2 ?? "").split(/\r?\n/).filter((line) => !/^\s*>/.test(line)).join("\n");
+  return (text2 ?? "").split(/\r?\n/).filter((line2) => !/^\s*>/.test(line2)).join("\n");
 }
 function leftChangeUnshipped(input) {
   return input.codeChanged && canShipHere(input.toolNames) && asksForChange(input.requestText) && shipNudge(input.policy) != null && !attemptedPublish(input.events);
@@ -20183,6 +20188,42 @@ async function gatherChatDiagnostics(src) {
   };
 }
 
+// ../packages/diagnostics-report/src/jsonAppendix.ts
+function withoutPath(value, path) {
+  const [head, ...rest] = path.split(".");
+  if (head === void 0 || !(head in value)) return null;
+  const record = value;
+  if (rest.length === 0) {
+    const { [head]: _dropped, ...kept } = record;
+    return kept;
+  }
+  const child = record[head];
+  if (!child || typeof child !== "object") return null;
+  const next = withoutPath(child, rest.join("."));
+  return next ? { ...record, [head]: next } : null;
+}
+function fitJson(payload, opts) {
+  let json = JSON.stringify(payload);
+  if (json.length <= opts.maxChars) return json;
+  let current = payload;
+  const elided = [];
+  for (const path of opts.elisionOrder) {
+    const next = withoutPath(current, path);
+    if (!next) continue;
+    current = next;
+    elided.push(path);
+    json = JSON.stringify({ ...current, _elided: elided });
+    if (json.length <= opts.maxChars) return json;
+  }
+  const fallbacks = opts.fallbacks ?? [];
+  let last = json;
+  for (const build of fallbacks) {
+    last = JSON.stringify(build());
+    if (last.length <= opts.maxChars) return last;
+  }
+  return fallbacks.length ? last : json;
+}
+
 // src/chatDiagnosticsReport.ts
 var CHAT_DIAGNOSTICS_SCHEMA_VERSION = 3;
 function buildChatDiagnosticsReport(input) {
@@ -20217,44 +20258,23 @@ var JSON_ELISION_ORDER = [
   "run.memoryAnswers",
   "run.streamRetries"
 ];
-function withoutPath(report, path) {
-  const [outer, inner] = path.split(".");
-  const parent = report[outer];
-  if (!parent || typeof parent !== "object" || !(inner in parent)) return null;
-  const copy = { ...parent };
-  delete copy[inner];
-  return { ...report, [outer]: copy };
-}
 function compactReportJson(report, maxChars = REPORT_JSON_MAX_CHARS) {
-  let json = JSON.stringify(report);
-  if (json.length <= maxChars) return json;
-  let current = report;
-  const elided = [];
-  for (const path of JSON_ELISION_ORDER) {
-    const next = withoutPath(current, path);
-    if (!next) continue;
-    current = next;
-    elided.push(path);
-    json = JSON.stringify({ ...current, _elided: elided });
-    if (json.length <= maxChars) return json;
-  }
   const { schemaVersion, capturedAt, surface: surface2, likelyCause, running } = report;
-  if (report.run?.workflow) {
-    const workflowOnly = JSON.stringify({
-      schemaVersion,
-      capturedAt,
-      surface: surface2,
-      likelyCause,
-      running,
-      run: { workflow: report.run.workflow },
-      _elided: ["except run.workflow"]
-    });
-    if (workflowOnly.length <= maxChars) return workflowOnly;
-  }
-  return JSON.stringify({ schemaVersion, capturedAt, surface: surface2, likelyCause, running, _elided: ["*"] });
+  const workflow = report.run?.workflow;
+  return fitJson(report, {
+    maxChars,
+    elisionOrder: JSON_ELISION_ORDER,
+    fallbacks: [
+      ...workflow ? [() => ({ schemaVersion, capturedAt, surface: surface2, likelyCause, running, run: { workflow }, _elided: ["except run.workflow"] })] : [],
+      () => ({ schemaVersion, capturedAt, surface: surface2, likelyCause, running, _elided: ["*"] })
+    ]
+  });
 }
 function formatChatDiagnosticsReportJson(report) {
   return ["## Diagnostics (JSON)", "```json", compactReportJson(report), "```"];
+}
+function chatReportJsonSection(report) {
+  return { id: "json", lines: formatChatDiagnosticsReportJson(report) };
 }
 
 // src/gatewayModels.ts
@@ -21304,9 +21324,11 @@ export {
   changedPreferences,
   chatActivityText,
   chatConversationDirective,
+  chatDiagnosticsSection,
   chatDoorLiveness,
   chatErrorAction,
   chatModeDirective,
+  chatReportJsonSection,
   chatRosterFromParticipants,
   chatWorkDirective,
   chatWorkLinkingDirective,

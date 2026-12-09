@@ -4,10 +4,10 @@ import {
   malformedCallOutcome,
   runAgentLoop,
   trimRepetitionLoop
-} from "./chunk-4VGDXZAU.mjs";
+} from "./chunk-Q5FQLY4T.mjs";
 import {
   isComposerCommandMessage
-} from "./chunk-SUWRSUN7.mjs";
+} from "./chunk-5MTMDOZC.mjs";
 
 // src/streamFailureDetail.ts
 function hostOf(url) {
@@ -14714,6 +14714,9 @@ function createModelHook(options = {}) {
 function transcriptTokens2(rows) {
   return tokensOf2(rows.map(toPackRow), defaultEstimateTokens);
 }
+function turnSizeOf(transcript, reserveTokens) {
+  return { inputTokens: transcriptTokens2(transcript), ...reserveTokens !== void 0 && reserveTokens > 0 ? { maxOutputTokens: reserveTokens } : {} };
+}
 function toPackRow(m) {
   const row2 = { role: m.role, content: m.content };
   if (m.task) row2.task = true;
@@ -24751,9 +24754,6 @@ function isMutationCall(name, args) {
   return !isReadOnlyShellCall(name, args);
 }
 var ASK_TOOLS = /* @__PURE__ */ new Set(["ask_human", "ask_user"]);
-function turnSizeOf(transcript, reserveTokens) {
-  return { inputTokens: transcriptTokens2(transcript), ...reserveTokens !== void 0 && reserveTokens > 0 ? { maxOutputTokens: reserveTokens } : {} };
-}
 function asLoopControl(control) {
   return control;
 }
@@ -24783,6 +24783,7 @@ function kernelHooks(run) {
   const { takeSteers, takeJoined, lateSteerNote, takeFollowUps, flushFinishDirections } = steeringTakers(run, contextAt);
   return {
     beforeTurn: async (ctx) => {
+      run.turnOpen = false;
       const verdict = run.budget?.beforeTurn(turnSizeOf(transcript, policy.budgets.reserveTokens));
       if (verdict?.kind === "contain") {
         append({ role: "assistant", content: verdict.text });
@@ -24836,9 +24837,11 @@ function kernelHooks(run) {
       run.facts.model = void 0;
       run.facts.interruption = void 0;
       await emit(ports.events, { kind: "turn.started", step: ctx.step });
+      run.turnOpen = true;
       return void 0;
     },
     afterTurn: async (ctx, turn) => {
+      run.turnOpen = false;
       run.turnContent = turn.content ?? "";
       run.turnNative = nativeOfTurn(turn.meta);
       const meta = turn.meta && typeof turn.meta === "object" ? turn.meta : void 0;
@@ -25224,6 +25227,7 @@ async function runAgent(input) {
     hasStepAfter: (at2) => at2.step + 1 < (policy.budgets.steps ?? Number.POSITIVE_INFINITY) && at2.stepInCall + 1 < (input.maxSteps ?? Number.POSITIVE_INFINITY),
     turnContent: "",
     stopped: false,
+    turnOpen: false,
     facts: { refused: false },
     cache: input.cacheStreak ?? new CacheServedStreak(state.reads.servedStreak),
     ...budget ? { budget } : {}
@@ -25258,13 +25262,14 @@ async function runAgent(input) {
     kernelDone(loopResult.cancelled || signal?.aborted ? "cancelled" : loopResult.finished && !loopResult.ok ? "failed" : "completed", { steps: loopResult.step - state.step, toolCalls: tally.toolCalls, toolErrors: tally.toolErrors, tokens: tally.tokens });
   } catch (err) {
     kernelDone(signal?.aborted ? "cancelled" : "failed");
-    if (signal?.aborted) budget?.forfeit();
+    if (signal?.aborted && run.turnOpen) budget?.forfeit();
     else budget?.release();
     const reason = err instanceof Error ? err.message : String(err);
     return settle(input, hooks, state, transcript, "failed", { reason, ...signal?.aborted || !isResumable(input, err) ? {} : { cause: err } });
   }
-  if (signal?.aborted) budget?.forfeit();
+  if (signal?.aborted && run.turnOpen) budget?.forfeit();
   else budget?.release();
+  run.turnOpen = false;
   state.step = loopResult.step;
   state.messages = transcript;
   state.reads = { ...state.reads, servedStreak: run.cache.state() };
@@ -25291,7 +25296,8 @@ async function runAgent(input) {
         else budget?.release();
         return settle(input, hooks, state, transcript, "failed", { reason: err instanceof Error ? err.message : String(err), ...isResumable(input, err) ? { cause: err } : {} });
       }
-      budget?.release();
+      if (signal?.aborted) budget?.forfeit();
+      else budget?.release();
     }
     if (output) return settle(input, hooks, state, transcript, "finished", { output });
   }
@@ -29076,4 +29082,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-SN6NYWPR.mjs.map
+//# sourceMappingURL=chunk-UWZUSG7Y.mjs.map
