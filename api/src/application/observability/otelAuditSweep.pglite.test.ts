@@ -56,7 +56,7 @@ beforeAll(async () => {
   await pg.exec(`CREATE TABLE tenant_api_keys (
     id uuid PRIMARY KEY, tenant_id integer NOT NULL, name varchar(255) NOT NULL,
     key_hash varchar(64) NOT NULL, created_by_user_id varchar(36), allowed_origins jsonb,
-    scopes text, scopes_json jsonb, last_used_at timestamptz, client varchar(32),
+    scopes_json jsonb, last_used_at timestamptz, client varchar(32),
     default_baseline varchar(200), monthly_budget_cents integer, rpm integer,
     expires_at timestamptz, key_prefix varchar(16),
     revoked_at timestamptz, created_at timestamptz NOT NULL DEFAULT now())`);

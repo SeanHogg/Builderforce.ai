@@ -282,10 +282,8 @@ export const tenantApiKeys = pgTable('tenant_api_keys', {
   /** JSON array of endpoint scopes (e.g. ["ingest:feedback"]). NULL / empty =
    *  unrestricted full-tenant key (legacy LLM-gateway keys); non-empty = the key
    *  is limited to exactly these scopes. See migrations 0070 (added as text), 1399 (jsonb);
-   *  the text column is dropped by the held zero-cost contract migration (push 2). */
+   *  the text column is no longer declared; the held push-2b migration drops it. */
   scopesJson:       jsonb('scopes_json'),
-  /** @deprecated No code reads or writes it; dropped by the held zero-cost contract migration (HOST-G043, push 2). */
-  scopes:           text('scopes'),
   lastUsedAt:       timestamp('last_used_at', { withTimezone: true }),
   revokedAt:        timestamp('revoked_at', { withTimezone: true }),
   /** The device-flow app the key was minted for (`DEVICE_CLIENTS`: vscode, synapse,
@@ -423,12 +421,6 @@ export const tenants = pgTable('tenants', {
    * by the `plan-change-notice` operation from the subscription's `current_period_end`.
    */
   limitsEffectiveFrom: timestamp('limits_effective_from', { withTimezone: true }),
-  /** @deprecated No code reads or writes it; dropped by the held zero-cost contract migration (HOST-G043, push 2). */
-  paidOverflowDailyCap:   integer('paid_overflow_daily_cap'),
-  /** @deprecated No code reads or writes it; dropped by the held zero-cost contract migration (HOST-G043, push 2). */
-  premiumDailyCap:        integer('premium_daily_cap'),
-  /** @deprecated No code reads or writes it; dropped by the held zero-cost contract migration (HOST-G043, push 2). */
-  imageCreditsDailyLimit: integer('image_credits_daily_limit'),
   /** When the owners were mailed the plan-change notice (migration 1389); one notice per tenant. */
   planChangeNotifiedAt: timestamp('plan_change_notified_at', { withTimezone: true }),
   /** When the subscription item was moved to the new price (migration 1389); the migration runs once per tenant. */

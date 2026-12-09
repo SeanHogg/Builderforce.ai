@@ -17,8 +17,11 @@ const identitySchema = readFileSync(
 const HELD_TENANT_COLUMNS = ['paid_overflow_daily_cap', 'premium_daily_cap', 'image_credits_daily_limit'];
 
 /**
- * 1400 is push 1 of the zero-cost Phase 6 contract (HOST-G043). The drops are HELD until the new
- * Worker is live (expand/contract), so the schema keeps declaring the columns, marked @deprecated.
+ * Zero-cost Phase 6 contract (HOST-G043), expand/contract across pushes:
+ *  - 1400 = push 1: prepares (backfill, NOT NULL) and drops nothing.
+ *  - push 2a = the Drizzle schema stops declaring the four retired columns (identity.ts).
+ *  - push 2b = the drop SQL, HELD outside api/migrations until 2a's Release has deployed, because the
+ *    deploy runs migrations before the new Worker goes live and the old Worker's select() would fail.
  */
 describe('1400 — zero-cost contract migration (push 1: prepare)', () => {
   it('is the only 1400 migration', () => {
@@ -27,26 +30,29 @@ describe('1400 — zero-cost contract migration (push 1: prepare)', () => {
 
   it('regression: contract drops are held until the new Worker is live', () => {
     expect(contract).not.toMatch(/DROP\s+COLUMN/i);
-    const tenantNames = Object.values(getTableColumns(tenants)).map((c) => c.name);
+    for (const column of HELD_TENANT_COLUMNS) expect(contract).not.toContain(column);
+    // No migration in api/migrations drops any of the four columns (push 2b is held outside the repo).
+    const all = readdirSync(migrations)
+      .filter((f) => f.endsWith('.sql'))
+      .map((f) => readFileSync(resolve(migrations, f), 'utf8').replace(/--[^\n]*/g, ''))
+      .join('\n');
     for (const column of HELD_TENANT_COLUMNS) {
-      expect(contract).not.toContain(column);
-      expect(tenantNames).toContain(column);
+      expect(all).not.toMatch(new RegExp(`DROP\\s+(COLUMN\\s+)?(IF\\s+EXISTS\\s+)?${column}\\b`, 'i'));
     }
-    const keyNames = Object.values(getTableColumns(tenantApiKeys)).map((c) => c.name);
-    expect(keyNames).toContain('scopes');
-    expect(keyNames).toContain('scopes_json');
+    // `scopes` as a whole word: `scopes_json` is a different identifier and `\b` does not split on `_`.
+    expect(all).not.toMatch(/DROP\s+(COLUMN\s+)?(IF\s+EXISTS\s+)?scopes\b/i);
   });
 
-  it.each([
-    "paid_overflow_daily_cap'",
-    "premium_daily_cap'",
-    "image_credits_daily_limit'",
-    "text('scopes')",
-  ])('keeps the %s Drizzle declaration, marked @deprecated', (needle) => {
-    const at = identitySchema.indexOf(needle);
-    expect(at).toBeGreaterThan(-1);
-    const precedingLine = identitySchema.slice(0, at).split('\n').slice(-2)[0] ?? '';
-    expect(precedingLine).toMatch(/@deprecated/);
+  it('regression: the Drizzle schema no longer declares the retired columns (push 2a)', () => {
+    const tenantNames = Object.values(getTableColumns(tenants)).map((c) => c.name);
+    for (const column of HELD_TENANT_COLUMNS) {
+      expect(tenantNames).not.toContain(column);
+      expect(identitySchema).not.toContain(`'${column}'`);
+    }
+    const keyNames = Object.values(getTableColumns(tenantApiKeys)).map((c) => c.name);
+    expect(keyNames).not.toContain('scopes');
+    expect(identitySchema).not.toContain("text('scopes')");
+    expect(keyNames).toContain('scopes_json');
   });
 
   it('regression: text scope lists are carried into scopes_json and the text column is not dropped', () => {
