@@ -1,5 +1,4 @@
-import dynamic from 'next/dynamic';
-import { useMemo } from 'react';
+import { Suspense, lazy, useMemo, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
 import { robloxLevelFromUrl } from '@/lib/gameTargets';
 import type { RoomCreation } from '@/lib/canvas/roomCreations';
@@ -7,19 +6,25 @@ import { loadWorldViewport } from '../world3d/LazyWorldViewport';
 import { LoadFailureBoundary } from './LoadFailureBoundary';
 import styles from './room.module.css';
 
-/**
- * Shown while the level's chunk loads. `next/dynamic` owns the Suspense, so the wait is
- * announced from here. Some runtimes of `dynamic` hand a FAILED load to `loading` as `error`
- * instead of throwing it; re-throwing makes both runtimes reach `LoadFailureBoundary`.
- */
-function LevelLoading({ error }: { error?: Error | null }) {
+/** Shown while the level's chunk loads. */
+function LevelLoading() {
   const t = useTranslations('common');
-  if (error) throw error;
   return <p className={styles.levelEmpty} role="status" aria-busy="true">{t('loading')}</p>;
 }
 
-/** The same chunk the play surface loads, with the room's own loading status. */
-const LevelViewport = dynamic(loadWorldViewport, { ssr: false, loading: LevelLoading });
+/**
+ * The same chunk the play surface loads. A `React.lazy` load that FAILS is thrown while
+ * rendering, on every runtime, so it always reaches `LoadFailureBoundary` — whereas
+ * `next/dynamic` hands a failed load to its `loading` component on some runtimes and throws it
+ * on others. Nothing here runs on the server (`useIsClient`): WebGL has no server render.
+ */
+const LevelViewport = lazy(() => loadWorldViewport().then((component) => ({ default: component })));
+
+const subscribeNever = () => () => {};
+/** False while rendering on the server (and hydrating), true on the client. */
+function useIsClient(): boolean {
+  return useSyncExternalStore(subscribeNever, () => true, () => false);
+}
 
 /**
  * A ROBLOX PLACE, PLAYED INSIDE THE ROOM.
@@ -42,6 +47,7 @@ export function RoomLevelStage({ creation, title, onBack, onOpenFull }: {
 }) {
   const t = useTranslations('creationCanvas.surface.room.level');
   const tPlay = useTranslations('creationCanvas.surface.play');
+  const isClient = useIsClient();
   const level = useMemo(() => (creation.placeUrl ? robloxLevelFromUrl(creation.placeUrl) : null), [creation.placeUrl]);
 
   return (
@@ -60,7 +66,9 @@ export function RoomLevelStage({ creation, title, onBack, onOpenFull }: {
         ? (
           <div className={styles.levelViewport}>
             <LoadFailureBoundary boundary="RoomLevelStage" onFail={onBack}>
-              <LevelViewport scene={level.scene} mode="walk" spaceId={creation.id} />
+              <Suspense fallback={<LevelLoading />}>
+                {isClient ? <LevelViewport scene={level.scene} mode="walk" spaceId={creation.id} /> : <LevelLoading />}
+              </Suspense>
             </LoadFailureBoundary>
           </div>
         )

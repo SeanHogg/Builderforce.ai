@@ -8,6 +8,14 @@ import { loadTypeScript, parseModuleSpecifiers } from './lib/moduleImports.mjs';
 
 const EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
 const ASSET = /\.(css|json|svg|png|jpe?g|webp|gif)$/;
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** The TypeScript compiler API, loaded on first use. */
+let typescript;
+
+/** True for a specifier naming a non-code asset (css, json, image): never followed. */
+export function isAssetSpecifier(specifier) {
+  return ASSET.test(specifier);
+}
 
 /**
  * Specifiers a file imports or re-exports STATICALLY, read from the TypeScript AST by the
