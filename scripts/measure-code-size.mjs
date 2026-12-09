@@ -8,11 +8,13 @@
  *   node scripts/measure-code-size.mjs                    whole-repo summary, delta vs scripts/code-size.baseline.json, and each named scope
  *   node scripts/measure-code-size.mjs --scope 'api/**'   a subset (repeatable; `@builderforce/code/walk` globs)
  *   node scripts/measure-code-size.mjs --scopes           ONLY the named scopes, each against its baseline (no whole-repo walk)
- *   node scripts/measure-code-size.mjs --check            --scopes, and exit 1 when a scope's production lines or god files rose
+ *   node scripts/measure-code-size.mjs --check            --scopes, and exit 1 when a scope's production lines or god files rose, or a line budget is breached
  *   node scripts/measure-code-size.mjs --update           lower the baseline with this measurement; it NEVER raises a held number
  *   node scripts/measure-code-size.mjs --update --rebaseline   ONE-TIME seeding: store this measurement, up or down
  *
- * Named scopes live in the baseline file as data (`codeSizeScopes.ts`). `--check` is the guard (registered in
+ * Named scopes live in the baseline file as data (`codeSizeScopes.ts`); so do combined ceilings over several scopes, as
+ * `lineBudgets` (checked by `codeSizeLineBudget.ts`: `--check` also exits 1 on a ceiling exceeded, a scope it names that
+ * was not measured, or a malformed entry). `--update` carries `lineBudgets` through unchanged. `--check` is the guard (registered in
  * `api/scripts/checks.manifest.mjs`): it skips the whole-repository total, which is too slow for a guard. A plain run and
  * `--scopes` are REPORTS and exit 0. `--update` exits 1 when it refused to raise a number. Excluded as bundled or vendored
  * output: `packages/bfi-web/**`, `clients/vscode/media/webview/**`, and any `node_modules` / `dist` / `build` / `.next` /
@@ -30,7 +32,7 @@ rerunWithTsx(import.meta.url);
 const source = (path) => new URL(path, import.meta.url).href;
 const {
   summarizeCodeSize, diffCodeSize, isMeasuredCodePath, parseCodeSizeBaseline, CODE_SIZE_BASELINE_PATH,
-  scopeMatcher, pathsInAnyScope, compareScopes, lowerScopes, parseCodeSizeLineBudgets, checkLineBudgets,
+  scopeMatcher, pathsInAnyScope, compareScopes, lowerScopes, parseCodeSizeLineBudgets, checkLineBudgets, droppedLineBudgetCount,
 } = await import(source('../packages/code/src/measure/index.ts'));
 const { filterByGlob, isInSkippedDir } = await import(source('../packages/code/src/walk/index.ts'));
 
@@ -83,6 +85,12 @@ const lineBudgets = parseCodeSizeLineBudgets(rawLineBudgets);
 if (values.check && scopes.length === 0) {
   // A guard with nothing to hold would pass vacuously: that is a failure, not a pass.
   process.stderr.write(`measure-code-size: --check found no named scopes in ${CODE_SIZE_BASELINE_PATH}\n`);
+  process.exit(1);
+}
+
+if (values.check && droppedLineBudgetCount(rawLineBudgets) > 0) {
+  // A budget the parser dropped would never be checked: fail closed, like the zero-scopes guard above.
+  process.stderr.write(`measure-code-size: --check found a malformed lineBudgets entry in ${CODE_SIZE_BASELINE_PATH}\n`);
   process.exit(1);
 }
 
@@ -151,7 +159,7 @@ if (scopeOnly) {
   const rises = compareScopes(scopes, measured);
   const breaches = checkLineBudgets(lineBudgets, measured);
   if (rises.length === 0 && breaches.length === 0) {
-    console.log('\ncheck:code-size OK: no named scope rose above its baseline, and every line budget holds');
+    console.log(`\ncheck:code-size OK: no named scope rose above its baseline${lineBudgets.length > 0 ? ' and every line budget holds' : ''}`);
     process.exit(0);
   }
   if (rises.length > 0) {
@@ -211,7 +219,11 @@ if (baseline && values.scope.length === 0) {
   console.log(`  test lines  ${signed(d.testCodeLines)}`);
   console.log(`  god files   ${signed(d.godFiles)}`);
   console.log(`  files       ${signed(d.files)}`);
-  if (scopes.length > 0) printScopes(measureScopes());
+  if (scopes.length > 0) {
+    const measured = measureScopes();
+    printScopes(measured);
+    printBudgets(measured);
+  }
 } else if (baseline) {
   console.log('\n(a --scope run is not compared with the whole-repo baseline)');
 }

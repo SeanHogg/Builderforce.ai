@@ -5,6 +5,7 @@
  */
 
 import type { ScopeMeasurement } from './codeSizeScopeRatchet.js';
+import { isCount, isGlobList } from './countGuards.js';
 
 export interface CodeSizeLineBudget {
   name: string;
@@ -28,12 +29,19 @@ export function parseCodeSizeLineBudgets(raw: unknown): CodeSizeLineBudget[] {
   for (const entry of raw as Array<Record<string, unknown> | null>) {
     if (!entry || typeof entry.name !== 'string' || !entry.name || seen.has(entry.name)) continue;
     const { scopes, maxProductionLines } = entry;
-    if (!Array.isArray(scopes) || scopes.length === 0 || !scopes.every((s) => typeof s === 'string' && s.length > 0)) continue;
-    if (typeof maxProductionLines !== 'number' || !Number.isFinite(maxProductionLines) || maxProductionLines < 0) continue;
+    if (!isGlobList(scopes) || scopes.length === 0 || new Set(scopes).size !== scopes.length) continue;
+    if (!isCount(maxProductionLines)) continue;
     seen.add(entry.name);
-    out.push({ name: entry.name, scopes: scopes as string[], maxProductionLines });
+    out.push({ name: entry.name, scopes, maxProductionLines });
   }
   return out;
+}
+
+/** How many entries of the raw `lineBudgets` value the parser dropped (a guard fails closed on any: a dropped budget would pass silently). */
+export function droppedLineBudgetCount(raw: unknown): number {
+  if (raw === undefined) return 0;
+  if (!Array.isArray(raw)) return 1;
+  return raw.length - parseCodeSizeLineBudgets(raw).length;
 }
 
 /** Every budget that is over its ceiling or names an unmeasured scope, in budget order. */

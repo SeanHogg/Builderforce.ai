@@ -61,7 +61,7 @@ export default [
   ['check:code-signals', 'check-code-signals.mjs'],
   ['check:code-signals-scan', 'lib/codeSignals.test.mjs'],
   // Spec 0.1/0.5: production lines and god files of each named scope (scripts/code-size.baseline.json) never rise. Scopes
-  // only: the whole-repository total is too slow for a guard. It re-runs itself under tsx (agent-runtime's install).
+  // only: the whole-repository total is too slow for a guard. Also holds the combined `lineBudgets` ceilings (zero-cost platform: 100,000). It re-runs itself under tsx (agent-runtime's install).
   ['check:code-size', '../../scripts/measure-code-size.mjs', '--check', '--scopes'],
   ['check:rerun-with-tsx', '../../scripts/lib/rerunWithTsx.test.mjs'],
   // Zero-cost-platform §3.2: a Durable Object accepts WebSockets hibernatably (HibernatingRoom), never with a raw
