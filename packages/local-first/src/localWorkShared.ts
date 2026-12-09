@@ -59,6 +59,7 @@ export type LocalWorkErrorCode =
   | "invalid_status"
   | "ticket_archived"
   | "ticket_has_children"
+  | "local_id_is_server_reference"
   | "cross_destination"
   | "destination_required"
   | "destination_account_mismatch"
