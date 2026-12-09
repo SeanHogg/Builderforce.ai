@@ -25943,7 +25943,7 @@
     "agentStepTestNeeded": "4 · Test requis",
     "personality": "Personnalité",
     "personalityPlaceholder": "Chaleureux, curieux, franc et concis",
-    "modelAuto": "Automatique · choisir le meilleur modèle",
+    "modelAuto": "Modèle par défaut de l'espace de travail",
     "agentDirection": "Direction",
     "agentDirectionPlaceholder": "Que doit prendre en charge cet agent, que doit-il optimiser et que doit-il rendre à l’équipe ?",
     "showBrainInObject": "Afficher la conversation dans l’objet Brain",

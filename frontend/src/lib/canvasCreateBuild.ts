@@ -18,7 +18,7 @@ export const extraIds = listKitOptions().extras.map(extra => extra.id);
 const agentTeamIds = new Set(listAgentTeamParts().map(part => part.id));
 
 /** A build with an agent team: once its run is up, the model launches the team. */
-const AGENT_BUILD_NEXT = `The app declares an agent team. Its run starts when the App surface is open and the preview runs; then: ${LAUNCH_TEAM_NEXT}`;
+export const AGENT_BUILD_NEXT = `The app declares an agent team. Its run starts when the App surface is open and the preview runs; then: ${LAUNCH_TEAM_NEXT}`;
 
 /** The kit (and extras) that give a new app the named agent team. */
 export function kitForTeam(team: string): { kitId: string; extras: string[] } {

@@ -2,6 +2,7 @@
 import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
 import { boardFlowFromDefinition, type UnpackedFlow } from '@/domains/workflow/domain/boardFlowFromDefinition';
 import { newNode } from '../canvasNodeHelpers';
+import { agentBaseModel } from '../agentStatus';
 import type { CreationNodeData } from '../types';
 import { creationSessionsApi, workflowDefinitions } from '@/lib/builderforceApi';
 import { flowStepsFromCanvasSteps } from '@/domains/workflow/domain/flowStepsFromCanvasSteps';
@@ -272,7 +273,7 @@ export function useCanvasWorkflowRun({ buildFlowFromFrame, canRun, connectionKin
     const personality = typeof selectedNode.data.personality === 'string' ? selectedNode.data.personality.trim() : '';
     const direction = typeof selectedNode.data.instructions === 'string' ? selectedNode.data.instructions.trim() : selectedNode.data.subtitle || '';
     const bio = [personality, direction].filter(Boolean).join('\n\n');
-    const baseModel = selectedNode.data.model && selectedNode.data.model !== 'auto' ? String(selectedNode.data.model) : undefined;
+    const baseModel = agentBaseModel(selectedNode.data.model);
     const input = { name: selectedNode.data.title, title: selectedNode.data.role || selectedNode.data.title, bio, skills: Array.isArray(selectedNode.data.tools) ? selectedNode.data.tools.map(String) : undefined, baseModel };
     setNotice(ref ? t('savingAgentSettings') : t('creatingWorkforceAgent'));
     void (ref ? updateAgent(ref, input) : createCloudAgent(input))

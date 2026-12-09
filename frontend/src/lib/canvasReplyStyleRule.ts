@@ -13,6 +13,21 @@ export const REPLY_STYLE_RULE =
   + 'Never state which AI model an agent uses unless the board\'s agent card or a tool result says so. An agent whose model reads "default" uses the workspace\'s default model: say exactly that. Never name a model from memory.';
 
 /**
+ * What an agent with no model of its own is called in the Brain's context: the truth, never an invented model
+ * name. Lives with `REPLY_STYLE_RULE`, whose "default" wording it must match.
+ */
+export const AGENT_DEFAULT_MODEL = "default (the workspace's default model)";
+
+/** What a tenant's own `tenant_model:<slug>` ref reads as when its display name is not reachable without a fetch. */
+export const AGENT_TENANT_MODEL = 'a workspace-configured model';
+
+/**
+ * Ends every `next` field that names an internal step (a tool or runtime call) the model must make: the
+ * identifier stays, because it is an instruction to the model, but the reply never repeats it.
+ */
+export const INTERNAL_STEP_SUFFIX = '(Internal step: do it silently; describe it to the user in plain words, never name it.)';
+
+/**
  * What a created agent team's tool result says about models. The kits declare NO per-agent model, so each agent
  * runs on the workspace's default; the result states that so the reply does not guess one.
  */

@@ -75,7 +75,7 @@ export const MODEL_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     actions: [],
     seed: { model: 'gpt-4o' },
     fields: [
-      { name: 'model', render: 'stat', label: 'model', hint: 'The exact model slug this design calls, e.g. "claude-sonnet-5" or "gpt-4o-mini". Name the version — "the fast one" cannot be priced and cannot be reproduced.' },
+      { name: 'model', render: 'stat', label: 'model', hint: 'The exact model slug this design calls, e.g. "claude-sonnet-5". Take it from the model catalog; never guess one. Name the version — "the fast one" cannot be priced and cannot be reproduced.' },
       { name: 'instructions', render: 'text', label: 'instructions', hint: 'The system prompt this design sends. Write the real one, not a description of it: its length is an input to the cost below.' },
       {
         name: 'parameters',

@@ -1,4 +1,5 @@
 import { useTranslations } from 'next-intl';
+import { isAutoModel } from '../agentStatus';
 import { Avatar } from '@seanhogg/builderforce-brain-ui';
 import styles from '../styles/bodies.module.css';
 import brainStyles from '../styles/brain.module.css';
@@ -23,7 +24,7 @@ export function AgentBody({ data }: CreationBodyProps) {
     <div className={styles.agentIdentity}>
       <Avatar name={data.title} kind="agent" size={34} />
       <span><b>{existing || builtin ? t('configuredAgent') : t('newAgent')}</b><small>{textValue(data.role, agentStatusLabel(data) || t('online'))}</small></span>
-      <em>{data.model === 'auto' || !data.model ? t('autoModel') : data.model}</em>
+      <em>{isAutoModel(data.model) ? t('autoModel') : data.model}</em>
     </div>
     {thinking && <div className={brainStyles.agentThinking} role="status"><i aria-hidden><Icon source="✦" size="1em" /></i><b>{data.testStatus === 'Running' ? t('testing') : t('thinking')}</b><span>{t('contributing')}</span></div>}
     {!thinking && latestReply && <div className={styles.agentLatestReply}><small>{t('latestResponse')}</small><p>{latestReply}</p></div>}

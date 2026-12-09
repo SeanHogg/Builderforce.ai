@@ -25943,7 +25943,7 @@
     "agentStepTestNeeded": "4 · Test nötig",
     "personality": "Persönlichkeit",
     "personalityPlaceholder": "Herzlich, neugierig, offen und knapp",
-    "modelAuto": "Automatisch · bestes Modell wählen",
+    "modelAuto": "Standard des Arbeitsbereichs",
     "agentDirection": "Richtung",
     "agentDirectionPlaceholder": "Wofür soll dieser Agent zuständig sein, worauf soll er optimieren und was gibt er ans Team zurück?",
     "showBrainInObject": "Chat im Brain-Objekt anzeigen",

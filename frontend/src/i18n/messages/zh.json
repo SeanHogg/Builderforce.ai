@@ -25943,7 +25943,7 @@
     "agentStepTestNeeded": "4 · 需要测试",
     "personality": "性格",
     "personalityPlaceholder": "亲切、好奇、坦率且简洁",
-    "modelAuto": "自动 · 选择最合适的模型",
+    "modelAuto": "工作区默认",
     "agentDirection": "方向",
     "agentDirectionPlaceholder": "这个智能体应负责什么、优化什么，并向团队交付什么？",
     "showBrainInObject": "在“大脑”对象中显示对话",

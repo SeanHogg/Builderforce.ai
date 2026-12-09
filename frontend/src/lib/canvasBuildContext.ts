@@ -15,6 +15,11 @@ import { readStoreFiles } from '@/lib/workspace/readStoreFiles';
 import { isGeneratedPath } from '@/lib/workspace/generatedPaths';
 import { type WorkspaceId } from '@/lib/workspace/workspaceId';
 import { undeclaredDependencies } from '@/lib/undeclaredDependencies';
+import { INTERNAL_STEP_SUFFIX } from '@/lib/canvasReplyStyleRule';
+
+/** The model-facing next step for imports the manifest does not declare; ends with the silent-step suffix. */
+export const undeclaredDependenciesNext = (missing: readonly string[]): string =>
+  `Add ${missing.join(', ')} to package.json "dependencies" with canvas_edit_build_file — the preview installs only what package.json declares, so these imports cannot resolve until you do. ${INTERNAL_STEP_SUFFIX}`;
 
 /** A Builder object on the board that has a workspace behind it. */
 export interface BoundCanvasBuild {
@@ -213,7 +218,7 @@ export function buildWorkspaceHelpers(ctx: CanvasBuildToolsContext) {
     const manifest = await build.store.read('package.json').catch(() => null);
     const missing = undeclaredDependencies(path, content, manifest);
     return missing.length
-      ? { undeclaredDependencies: missing, next: `Add ${missing.join(', ')} to package.json "dependencies" with canvas_edit_build_file — the preview installs only what package.json declares, so these imports cannot resolve until you do.` }
+      ? { undeclaredDependencies: missing, next: undeclaredDependenciesNext(missing) }
       : {};
   };
   return { workspacePaths, workspaceFiles, committed };

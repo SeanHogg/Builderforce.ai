@@ -1,5 +1,9 @@
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { READ_FILE_MAX_CHARS, windowReadFiles } from '@builderforce/tool-output-policy';
+import { INTERNAL_STEP_SUFFIX } from '@/lib/canvasReplyStyleRule';
+
+/** The model-facing next step when a read names paths that do not exist; ends with the silent-step suffix. */
+export const MISSING_PATHS_NEXT = `Some paths do not exist. Call canvas_list_build_files to see what is there, and canvas_write_build_file to create a file an import expects. ${INTERNAL_STEP_SUFFIX}`;
 
 /**
  * `canvas_read_build_file` — read files from a Builder object's workspace.
@@ -94,7 +98,7 @@ export function canvasReadBuildFileAction<B extends { store: { read(path: string
       return {
         ok: missing < files.length,
         files,
-        ...(missing ? { next: 'Some paths do not exist. Call canvas_list_build_files to see what is there, and canvas_write_build_file to create a file an import expects.' } : {}),
+        ...(missing ? { next: MISSING_PATHS_NEXT } : {}),
       };
     },
   };

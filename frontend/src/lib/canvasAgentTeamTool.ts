@@ -12,6 +12,12 @@
  * Every file goes through the same provider and content guard as `canvas_write_build_file`
  * (`canvasProvider`), and every file is checked BEFORE the first is written, so a refusal
  * leaves the workspace untouched.
+ *
+ * WHAT THE MODEL READS BACK, AND WHAT IT MAY REPEAT. The result's `next` field (`RUN_NEXT`) is an instruction to
+ * the model and keeps its internal identifiers (`runtime.workforce_launch`, `workspace_application_*`); it ends with
+ * `INTERNAL_STEP_SUFFIX`, which tells the model to do the step silently and never name it to the user. Everything
+ * the reply may repeat (`error`, `agentModels`) carries no tool identifier: `agentModels` says the agents have no
+ * model of their own and use the workspace's default (`AGENT_TEAM_MODEL_NOTE`), so no model is ever invented.
  */
 
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
@@ -38,7 +44,7 @@ export const AGENT_TEAM_TOOL = 'canvas_add_agent_team';
 const DEFAULT_WORKFORCE_TITLE = 'Agent workforce';
 
 /** What the run did about the team, and the model's next step from there. */
-const RUN_NEXT: Record<RunRestartOutcome | 'current', string> = {
+export const RUN_NEXT: Record<RunRestartOutcome | 'current', string> = {
   current: LAUNCH_TEAM_NEXT,
   restarted: `The app's run was restarted so it declares the team. ${LAUNCH_TEAM_NEXT}`,
   'not-running': `The app's run starts when its App surface is open and the preview runs. Then: ${LAUNCH_TEAM_NEXT}`,

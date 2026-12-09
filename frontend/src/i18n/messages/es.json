@@ -25943,7 +25943,7 @@
     "agentStepTestNeeded": "4 · Falta la prueba",
     "personality": "Personalidad",
     "personalityPlaceholder": "Cercano, curioso, franco y conciso",
-    "modelAuto": "Automático · elegir el mejor modelo",
+    "modelAuto": "Predeterminado del espacio de trabajo",
     "agentDirection": "Dirección",
     "agentDirectionPlaceholder": "¿De qué debe encargarse este agente, qué debe optimizar y qué debe devolver al equipo?",
     "showBrainInObject": "Mostrar el chat en el objeto Brain",

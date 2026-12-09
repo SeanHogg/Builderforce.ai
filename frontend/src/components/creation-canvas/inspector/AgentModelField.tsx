@@ -1,8 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { ModelSelect } from '@/components/llm/ModelSelect';
-
-/** The stored value for "no model of its own": the agent uses the workspace's default. */
-export const AGENT_MODEL_AUTO = 'auto';
+import { AGENT_MODEL_AUTO, isAutoModel } from '../agentStatus';
 
 /**
  * An agent card's model picker. The options are the app's real model catalog (`ModelSelect`, the same
@@ -11,14 +9,15 @@ export const AGENT_MODEL_AUTO = 'auto';
  */
 export function AgentModelField({ value, onChange }: { value: unknown; onChange: (model: string) => void }) {
   const t = useTranslations('creationCanvas');
-  const stored = typeof value === 'string' && value.trim() !== '' ? value : AGENT_MODEL_AUTO;
+  const auto = isAutoModel(value);
+  const stored = auto ? AGENT_MODEL_AUTO : String(value).trim();
   return (
     <label>{t('agentModel')}
       <ModelSelect
-        value={stored === AGENT_MODEL_AUTO ? '' : stored}
+        value={auto ? '' : stored}
         onChange={(model) => onChange(model === '' ? AGENT_MODEL_AUTO : model)}
         defaultLabel={t('modelAuto')}
-        preserveValue={stored === AGENT_MODEL_AUTO ? undefined : stored}
+        preserveValue={auto ? undefined : stored}
       />
     </label>
   );

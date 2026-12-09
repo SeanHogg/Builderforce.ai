@@ -25918,7 +25918,7 @@
     "agentStepTestNeeded": "4 · Test needed",
     "personality": "Personality",
     "personalityPlaceholder": "Warm, curious, candid, and concise",
-    "modelAuto": "Auto · choose the best model",
+    "modelAuto": "Workspace default",
     "agentDirection": "Direction",
     "agentDirectionPlaceholder": "What should this agent own, optimize for, and hand back to the team?",
     "showBrainInObject": "Show the chat in the Brain object",
