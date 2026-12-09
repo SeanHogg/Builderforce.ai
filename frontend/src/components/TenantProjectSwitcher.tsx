@@ -40,7 +40,7 @@ function Chevron() {
  * Outside the authenticated app shell (public/marketing shell, embed) there is
  * no ProjectScopeProvider, so it degrades to the plain workspace chip.
  */
-export function TenantProjectSwitcher() {
+export function TenantProjectSwitcher({ align = 'end' }: { align?: 'start' | 'end' } = {}) {
   const t = useTranslations('projectScope');
   const tPolicy = useTranslations('scopePolicy');
   const { tenant, isAuthenticated } = useAuth();
@@ -117,7 +117,7 @@ export function TenantProjectSwitcher() {
       </button>
 
       {open && (
-        <MenuSurface label={t('selectAria')}>
+        <MenuSurface label={t('selectAria')} align={align}>
           <MenuSectionLabel>{t('projectLabel')}</MenuSectionLabel>
           <MenuScroll>
             <button

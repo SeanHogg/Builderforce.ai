@@ -1,7 +1,7 @@
 // No 'use client' directive: imported only from inside the `CreationCanvas` client boundary,
 // like every other piece of canvas chrome.
 
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import { canvasChromeShows } from '@/lib/canvasChrome';
@@ -17,6 +17,7 @@ export interface WorkspaceViewBarProps {
   /** The chrome is folded away: the view's status survives, its controls do not (`canvasChromeShows`). */
   collapsed: boolean;
   includeRunControl?: boolean;
+  surfaceNavigation?: ReactNode;
 }
 
 /**
@@ -37,7 +38,7 @@ export interface WorkspaceViewBarProps {
  * A tab whose reading this app cannot show (a browser-held app has no Data) is disabled rather
  * than hidden, so the six tabs are always the same six.
  */
-export function WorkspaceViewBar({ surface, setSurface, collapsed, includeRunControl = false }: WorkspaceViewBarProps) {
+export function WorkspaceViewBar({ surface, setSurface, collapsed, includeRunControl = false, surfaceNavigation }: WorkspaceViewBarProps) {
   const t = useTranslations('creationCanvas.workspaceViews');
   const active = useActiveWorkspaceView(surface);
   const select = useSelectWorkspaceView(setSurface);
@@ -64,26 +65,29 @@ export function WorkspaceViewBar({ surface, setSurface, collapsed, includeRunCon
 
   return (
     <div className={styles.viewBar} data-testid="workspace-view-bar">
-      <div role="tablist" aria-label={t('barLabel')} className={styles.tabs} onKeyDown={onKeyDown}>
-        {WORKSPACE_VIEWS.map((def) => {
-          const name = t(`tabs.${def.id}` as 'tabs.board');
-          return (
-            <button
-              key={def.id}
-              type="button"
-              role="tab"
-              className={styles.tab}
-              aria-selected={active === def.id}
-              tabIndex={active === def.id || (active === null && def.id === 'board') ? 0 : -1}
-              disabled={unavailable(def.id)}
-              title={name}
-              onClick={() => select(def.id)}
-            >
-              <Icon name={def.icon} size={15} />
-              <span className={styles.tabLabel}>{name}</span>
-            </button>
-          );
-        })}
+      <div className={styles.navigation}>
+        <div role="tablist" aria-label={t('barLabel')} className={styles.tabs} onKeyDown={onKeyDown}>
+          {WORKSPACE_VIEWS.map((def) => {
+            const name = t(`tabs.${def.id}` as 'tabs.board');
+            return (
+              <button
+                key={def.id}
+                type="button"
+                role="tab"
+                className={styles.tab}
+                aria-selected={active === def.id}
+                tabIndex={active === def.id || (active === null && def.id === 'board') ? 0 : -1}
+                disabled={unavailable(def.id)}
+                title={name}
+                onClick={() => select(def.id)}
+              >
+                <Icon name={def.icon} size={15} />
+                <span className={styles.tabLabel}>{name}</span>
+              </button>
+            );
+          })}
+        </div>
+        {surfaceNavigation}
       </div>
       {(controls || status || (includeRunControl && runControl)) && (
         <div className={styles.tools} aria-label={t('toolsLabel')} role="group">

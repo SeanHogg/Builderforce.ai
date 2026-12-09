@@ -40,7 +40,12 @@ const paths = () => screen.queryAllByTestId('canvas-phase-path');
 it('puts the workspace picker and the stage stepper in the same desktop header', () => {
   renderWithPhase(chrome('graph', false, <button type="button">Workspace picker</button>), { phase: 'idea', signals: {} });
   const header = within(screen.getByTestId('studio-header'));
-  expect(header.getByRole('button', { name: 'Workspace picker' })).toBeInTheDocument();
+  const breadcrumb = within(header.getByRole('navigation'));
+  expect(breadcrumb.getByRole('button', { name: 'Workspace picker' })).toBeInTheDocument();
+  expect(breadcrumb.getByText('Session')).toHaveAttribute('aria-current', 'page');
+  const views = within(header.getByTestId('workspace-view-bar'));
+  expect(views.getByRole('tab', { name: 'Board' })).toBeInTheDocument();
+  expect(views.getByRole('button', { name: 'Ideas' })).toBeInTheDocument();
   expect(header.getByRole('tab', { name: /^Idea,/ })).toHaveAttribute('aria-selected', 'true');
 });
 

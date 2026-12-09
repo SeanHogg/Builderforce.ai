@@ -10,14 +10,14 @@ import type { CSSProperties, ReactNode } from 'react';
  * cannot push it off a narrow viewport.
  */
 
-export function MenuSurface({ children, label }: { children: ReactNode; label: string }) {
+export function MenuSurface({ children, label, align = 'end' }: { children: ReactNode; label: string; align?: 'start' | 'end' }) {
   return (
     <div
       role="menu"
       aria-label={label}
       style={{
         position: 'absolute',
-        right: 0,
+        ...(align === 'start' ? { left: 0 } : { right: 0 }),
         top: 'calc(100% + 6px)',
         minWidth: 220,
         // Never wider than the viewport it drops into — a 360px phone still gets
