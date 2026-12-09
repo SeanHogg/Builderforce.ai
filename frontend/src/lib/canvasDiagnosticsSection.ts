@@ -1,7 +1,7 @@
-import { capText, line, windowRows } from './diagnosticsReport';
+import { capText, line, windowRows } from '@builderforce/diagnostics-report';
 import { journalGaps, summarizeTimings, type CanvasAction } from './canvasActionJournal';
 import type { CanvasBuildEvidence } from './canvasBuildEvidence';
-import { canvasBuildEvidenceLines } from './canvasBuildEvidenceSection';
+import { canvasBuildEvidenceLines, type BuildEvidenceLabels } from './canvasBuildEvidenceSection';
 import {
   canvasDeliverableLines,
   canvasObjectKindSummary,
@@ -17,7 +17,7 @@ import {
  * this appends the facts only the canvas knows: the board's objects and the action journal. Model completions,
  * finish reasons and truncations come from the run trace in the shared triage. It is NOT a second report format and derives no verdict.
  *
- * PURE. Bodies are deliberately locale-independent, like the shared report.
+ * PURE. The body is English except the build-evidence block, whose labels the caller supplies.
  */
 
 export interface CanvasDiagnosticsSectionInput {
@@ -47,6 +47,8 @@ export interface CanvasDiagnosticsSectionInput {
   scopedObjectCount?: number;
   /** Build failures (output tail + Problems) and preview-gate decisions (`canvasBuildEvidence`). */
   buildEvidence?: CanvasBuildEvidence;
+  /** The words of the build-evidence block, read from the catalog by the caller; absent ⇒ English. */
+  buildEvidenceLabels?: BuildEvidenceLabels;
 }
 
 const ACTION_HEAD = 6;
@@ -111,7 +113,7 @@ export function canvasDiagnosticsSection(input: CanvasDiagnosticsSectionInput): 
       ? windowRows(actionRows, { head: ACTION_HEAD, tail: ACTION_TAIL, note: (elided) => [`… ${elided} earlier actions elided …`] })
       : ['  (none recorded)']),
     '',
-    ...canvasBuildEvidenceLines(input.buildEvidence),
+    ...canvasBuildEvidenceLines(input.buildEvidence, input.buildEvidenceLabels),
     '',
     '-- Canvas Brain --',
     line('scope', input.brain.scope),

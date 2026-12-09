@@ -1,7 +1,7 @@
 import {
-  capText, environmentLines, jsonAppendix, line, windowRows,
-  type DiagnosticsContext,
-} from './diagnosticsReport';
+  capText, diagnosticsReport, line, windowRows,
+  type DiagnosticsContext, type DiagnosticsSection,
+} from '@builderforce/diagnostics-report';
 import type { ProofJourney, ProofJourneyAttempt, ProofJourneyEvent } from './builderforceApi';
 
 /**
@@ -65,6 +65,22 @@ export function buildProofJourneyDiagnosticsReport(
   context: DiagnosticsContext,
 ): string {
   const { verdict, attempts, events } = journey;
+  return diagnosticsReport(context, proofJourneyDiagnosticsSections(journey), {
+    banner: `# Proof journey diagnostics — session ${journey.sessionId}`,
+    environment: [['sessionId', journey.sessionId]],
+    // Added after the appendix is sized, so the budget measures the body alone.
+    blankBeforePayload: true,
+    payload: {
+      data: { attempts, events, verdict },
+      compact: () => ({ attempts, verdict }),
+      note: '(raw events omitted to stay within the paste budget — rendered above)',
+    },
+  });
+}
+
+/** The proof-journey report as SECTIONS: verdict → recommendations → attempts → raw events. */
+export function proofJourneyDiagnosticsSections(journey: ProofJourney): DiagnosticsSection[] {
+  const { verdict, attempts, events } = journey;
   const stallLine = verdict.stalledAt
     ? `Stalled: ${STALL_TEXT[verdict.stalledAt]}`
     : verdict.attemptCount > 0
@@ -86,11 +102,7 @@ export function buildProofJourneyDiagnosticsReport(
 
   const eventRows = events.map(formatEvent);
 
-  const body = [
-    `# Proof journey diagnostics — session ${journey.sessionId}`,
-    '',
-    ...environmentLines(context, [['sessionId', journey.sessionId]]),
-    '',
+  const lines = [
     // ANSWER FIRST: whether the north-star loop closed, and where it did not.
     '-- Verdict --',
     line('reachedGradedProof', verdict.reachedGradedProof),
@@ -110,14 +122,5 @@ export function buildProofJourneyDiagnosticsReport(
       ? windowRows(eventRows, { head: EVENT_HEAD, tail: EVENT_TAIL, note: (elided) => [`… ${elided} earlier events elided …`] })
       : ['  (none)']),
   ];
-
-  const text = body.join('\n');
-  return [
-    text,
-    '',
-    ...jsonAppendix(text.length, { attempts, events, verdict }, {
-      compact: () => ({ attempts, verdict }),
-      note: '(raw events omitted to stay within the paste budget — rendered above)',
-    }),
-  ].join('\n');
+  return [{ id: 'proof-journey', lines }];
 }

@@ -1977,5 +1977,10 @@
   "Response hit the output limit — retrying in smaller steps ({attempt} of {max})": "La respuesta alcanzó el límite de salida — reintentando en pasos más pequeños ({attempt} de {max})",
   "Unreadable tool call — asking again ({attempt} of {max})": "Llamada a herramienta ilegible — volviendo a pedirla ({attempt} de {max})",
   "Show execution steps": "Mostrar los pasos de ejecución",
-  "Could not save your rating: {reason}": "No se pudo guardar tu valoración: {reason}"
+  "Could not save your rating: {reason}": "No se pudo guardar tu valoración: {reason}",
+  "The launcher environment \"{0}\" is no longer running.": "El entorno del lanzador «{0}» ya no se está ejecutando.",
+  "The launcher environment \"{0}\" has no service \"{1}\".": "El entorno del lanzador «{0}» no tiene el servicio «{1}».",
+  "\"{0}\" needs a service.": "«{0}» necesita un servicio.",
+  "Trust this workspace before restarting or starting a launcher service.": "Confía en este espacio de trabajo antes de reiniciar o iniciar un servicio del lanzador.",
+  "Not an environment command.": "No es un comando de entorno."
 }

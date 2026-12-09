@@ -12,6 +12,7 @@ import {
   securitySection,
 } from '@/lib/environments/environmentDiagnostics';
 import { captureSections, evidenceOfWorkspace, workspaceIdOf } from '@/lib/environments/environmentCaptureSections';
+import { buildEvidenceLabelsFrom } from '@/lib/canvasBuildEvidenceSection';
 
 /**
  * "Copy diagnostics" for one environment: builds the redacted report on the click, with the catalog's words.
@@ -25,6 +26,7 @@ export function useCopyEnvironmentDiagnostics(
   logs: LogBuffer,
 ): { state: CopyState; copy: () => Promise<boolean> } {
   const t = useTranslations('environments');
+  const evidenceText = useTranslations('buildEvidenceReport');
   const { state, copy } = useCopyToClipboard();
   const build = useCallback(() => {
     if (!view || !session) return '';
@@ -35,6 +37,7 @@ export function useCopyEnvironmentDiagnostics(
     const captures = captureSections({
       failures: workspace === null ? [] : readBuildFailures(workspace),
       evidence: evidenceOfWorkspace(readCanvasBuildEvidence(), projectId),
+      evidenceLabels: buildEvidenceLabelsFrom((key) => String(evidenceText.raw(key))),
       titles: {
         previewErrors: (count) => t('report.previewErrorsTitle', { count }),
         buildFailures: (count) => t('report.buildFailuresTitle', { count }),
@@ -54,6 +57,6 @@ export function useCopyEnvironmentDiagnostics(
       targetLine: t('report.target', { target: t(`host.${session.targetId}`) }),
       extra,
     });
-  }, [session, view, projectId, logs, t]);
+  }, [session, view, projectId, logs, t, evidenceText]);
   return { state, copy: useCallback(() => copy(build), [copy, build]) };
 }

@@ -37,6 +37,7 @@
       "@builderforce/document-contract/mediaTypes": ["../document-contract/src/mediaTypes.ts"],
       "@builderforce/run-delta/contract": ["../run-delta/src/contract.ts"],
       "@builderforce/run-delta/predict": ["../run-delta/src/predict/index.ts"],
+      "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/code/parse": ["../code/src/parse/index.ts"],
       "@builderforce/code/measure": ["../code/src/measure/index.ts"],

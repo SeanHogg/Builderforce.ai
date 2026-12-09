@@ -12,9 +12,17 @@
  */
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
 import type { BrowserWorkforceHost } from '@builderforce/agent-workforce/browser';
+import type { ManifestListener } from './manifestWatch';
 import type { EnvironmentView, TopologyLayout } from '@seanhogg/builderforce-webcontainers-core/app/view';
 
 export type RunTargetId = 'browser' | 'container';
+
+/**
+ * What a `RunSession` says it runs on: a run target's id, or `launcher` — a run the editor's launcher holds (the
+ * Environments panel lists it beside the targets' runs; no `RunTarget` produces it). The `host.<id>` words of the
+ * `environments` catalog name each.
+ */
+export type RunSessionTargetId = RunTargetId | 'launcher';
 
 /**
  * Why a target declined. `code` is a stable key the UI localizes
@@ -111,8 +119,19 @@ export interface RunPersistence {
 /** What a run hands the workforce: the host minus what the workforce's owner (`lib/workforce`) supplies. */
 export type WorkforceHostPorts = Omit<BrowserWorkforceHost, 'report' | 'indexedDB'>;
 
+/**
+ * What "stop" really does to one service of a session. `stop` ends it. `detach` only lets go of it
+ * in this view: the thing it runs on (a cloud container) keeps going, so the UI must say Detach /
+ * Reattach and never claim it stopped. Absent = `stop`.
+ */
+export type StopKind = 'stop' | 'detach';
+
 export interface RunSession {
-  readonly targetId: RunTargetId;
+  readonly targetId: RunSessionTargetId;
+  /** What `stopService` does (see {@link StopKind}). Data, so no component branches on `targetId` for it. */
+  readonly stopKind?: StopKind;
+  /** `false` when the session has no output channel to show (a container preview). Absent = it has logs. */
+  readonly hasLogs?: boolean;
   /** Every service, in start order. */
   services(): RunService[];
   /** Working directory mounted for this service by the run target. */

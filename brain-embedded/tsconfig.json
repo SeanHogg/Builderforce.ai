@@ -34,6 +34,7 @@
       "@builderforce/asset-limits": ["../packages/asset-limits/src/index.ts"],
       "@seanhogg/builderforce-mcp": ["../packages/builderforce-mcp/src/index.ts"],
       "@builderforce/code-shield": ["../packages/code-shield/src/index.ts"],
+      "@builderforce/diagnostics-report": ["../packages/diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../packages/secret-redaction/src/index.ts"],
       "@builderforce/sarif": ["../packages/sarif/src/index.ts"],
       "@builderforce/document-contract/mediaTypes": ["../packages/document-contract/src/mediaTypes.ts"],

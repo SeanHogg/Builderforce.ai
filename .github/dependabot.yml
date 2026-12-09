@@ -108,6 +108,7 @@ updates:
       - /packages/sarif
       - /packages/operations-contract
       - /packages/compare-pricing
+      - /packages/diagnostics-report
       - /packages/score-math
       - /packages/secret-redaction
       - /packages/session-introspection

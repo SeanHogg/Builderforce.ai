@@ -97,6 +97,7 @@
       "three": ["../node_modules/@types/three/index.d.ts"],
       "@react-three/fiber": ["../../../frontend/node_modules/@react-three/fiber/dist/react-three-fiber.cjs.d.ts"],
       "react/*": ["../node_modules/@types/react/*"],
+      "@builderforce/diagnostics-report": ["../../../packages/diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../../../packages/secret-redaction/src/index.ts"],
       "@builderforce/spend-contract": ["../../../packages/spend-contract/src/index.ts"],
       "@builderforce/consumption-contract": ["../../../packages/consumption-contract/src/index.ts"],
@@ -125,5 +126,5 @@
   // against `frontend/tsconfig.json`'s options, and checking them here reported this
   // project's lint preferences as errors in files this package does not own.
   "include": ["src"],
-  "exclude": ["src/canvas", "src/shims", "src/WorkspaceApp.tsx", "src/screens/VoiceMarketplaceScreen.tsx", "src/main.tsx", "src/knowledgeGraph"]
+  "exclude": ["src/canvas", "src/shims", "src/WorkspaceApp.tsx", "src/screens/VoiceMarketplaceScreen.tsx", "src/main.tsx", "src/knowledgeGraph", "src/environments"]
 }

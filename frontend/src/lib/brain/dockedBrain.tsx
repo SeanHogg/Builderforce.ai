@@ -37,20 +37,28 @@ export interface DockedComposer {
 
 const DockedBrainContext = createContext<DockedBrain | null>(null);
 
-export function DockedBrainProvider({ reveal, children }: { reveal: () => void; children: ReactNode }) {
+/**
+ * `send` is for a surface whose Brain has its own send path rather than a docked
+ * composer that registers itself (the creation canvas: its ask path IS the board
+ * turn). When given, `ask` sends through it instead of the registered composer.
+ *
+ * `seed` is the same idea for `seedComposer`: where a surface whose composer is not a registered
+ * docked one (the creation canvas's prompt) puts the text. Used only when no composer is registered.
+ */
+export function DockedBrainProvider({ reveal, send, seed, children }: { reveal: () => void; send?: (text: string) => void; seed?: (text: string) => void; children: ReactNode }) {
   const composer = useRef<DockedComposer | null>(null);
   const registerComposer = useCallback((next: DockedComposer) => {
     composer.current = next;
     return () => { if (composer.current === next) composer.current = null; };
   }, []);
   const seedComposer = useCallback((text: string) => {
-    composer.current?.seed(text);
+    if (composer.current) composer.current.seed(text); else seed?.(text);
     reveal();
-  }, [reveal]);
+  }, [reveal, seed]);
   const ask = useCallback((text: string) => {
-    composer.current?.send(text);
+    if (send) send(text); else composer.current?.send(text);
     reveal();
-  }, [reveal]);
+  }, [reveal, send]);
   const value = useMemo<DockedBrain>(() => ({ reveal, seedComposer, ask, registerComposer }), [reveal, seedComposer, ask, registerComposer]);
   return <DockedBrainContext.Provider value={value}>{children}</DockedBrainContext.Provider>;
 }

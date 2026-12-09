@@ -26,6 +26,10 @@ import { RunLogsView } from './RunLogsView';
 import { AgentsView } from '@/components/workforce/AgentsView';
 import { useLaunchedWorkforce } from '@/components/workforce/useLaunchedWorkforce';
 import { runDeclaresAgents } from '@/lib/workforce/browserWorkforces';
+import { ServiceCard } from '@/components/environments/ServiceCard';
+import { useEnvironmentView } from '@/components/environments/useEnvironmentView';
+import { useServiceControls } from '@/components/environments/useServiceControls';
+import { allServicesStopped, overlayEnvironmentState } from '@/lib/runTarget/environmentState';
 import styles from './LivePreviewPanel.module.css';
 
 export function LivePreviewPanel({
@@ -54,7 +58,13 @@ export function LivePreviewPanel({
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [showLogs, setShowLogs] = useState(false);
 
-  const tabs = useMemo(() => preview.services.filter((s) => s.previewable), [preview.services]);
+  // The shared environment projection (browser run or container preview): its services, controllable like Environments.
+  const { view: environment } = useEnvironmentView(preview.session);
+  // ONE state model: when the session has an environment, every service's state and error read from the
+  // EnvironmentView. `preview.services` (session.services()) is read ONLY for preview-only metadata the view
+  // does not carry — previewable, formFactor, label, the url a tab frames, and the exposed (previewable) filter.
+  const services = useMemo(() => overlayEnvironmentState(preview.services, environment), [preview.services, environment]);
+  const tabs = useMemo(() => services.filter((s) => s.previewable), [services]);
   const active = tabs.find((s) => s.id === serviceId) ?? tabs[0];
   const expo = active?.url ? isExpoPreviewUrl(active.url) : false;
   // A phone app opens in the phone frame once per service; the viewer can still switch.
@@ -64,13 +74,41 @@ export function LivePreviewPanel({
     setFramedServiceId(phoneServiceId);
     if (phoneServiceId) setViewport('mobile');
   }
-  // The browser runtime streams each service's output; a container preview has no log channel yet.
-  const hasLogs = preview.session?.targetId === 'browser';
-  const allStopped = preview.services.length > 0 && preview.services.every((s) => s.state === 'stopped');
+  // The session says whether it has output to show (the browser runtime streams it; a container preview has no log channel yet).
+  const hasLogs = !!preview.session && preview.session.hasLogs !== false;
+  const allStopped = allServicesStopped(preview.services, environment);
   // State is kept by default (opt-out); say so only when it is NOT being kept as the user expects.
   const persistence = preview.session?.persistence?.();
+  const stopKind = preview.session?.stopKind;
+  const controls = useServiceControls(preview.session, environment);
+  const [showServices, setShowServices] = useState(false);
 
   if (!enabled) return null;
+
+  const openServiceLogs = (id: string) => {
+    if (tabs.some((s) => s.id === id)) setServiceId(id);
+    if (hasLogs) setShowLogs(true);
+  };
+  const servicesList = environment && showServices ? (
+    <div className={styles.serviceList}>
+      {controls.error && <p className={styles.failure} role="alert">{controls.error}</p>}
+      {environment.services.map((service) => (
+        <ServiceCard
+          key={service.id}
+          service={service}
+          busy={controls.busy.has(service.id)}
+          onCommand={(action, id) => void controls.serviceCommand(action, id)}
+          {...(hasLogs ? { onOpenLogs: openServiceLogs } : {})}
+          {...(stopKind ? { stopKind } : {})}
+        />
+      ))}
+    </div>
+  ) : null;
+  const servicesToggle = environment ? (
+    <button type="button" className={styles.action} aria-pressed={showServices} onClick={() => setShowServices((v) => !v)}>
+      {t('services')}
+    </button>
+  ) : null;
 
   const gate = preview.planError ? (
     <UpgradeGate error={preview.planError} fallback={<p className={styles.empty}>{t('unavailable')}</p>} />
@@ -112,7 +150,7 @@ export function LivePreviewPanel({
     );
   }
 
-  const failures = preview.services.filter((s) => s.state === 'failed').map((s) => (
+  const failures = services.filter((s) => s.state === 'failed').map((s) => (
     <p key={s.id} className={styles.failure} role="alert">
       {t('serviceFailed', { service: s.label ?? t('serviceApp') })}
       {s.error && <span className={styles.declineDetail}>{s.error}</span>}
@@ -144,7 +182,10 @@ export function LivePreviewPanel({
   if (allStopped) {
     return (
       <div className={styles.root}>
-        <p className={styles.empty}>{t('stopped')}</p>
+        <p className={styles.empty}>{stopKind === 'detach' ? t('detached') : t('stopped')}</p>
+        {servicesToggle}
+        {servicesList}
+        {showLogs && hasLogs && <RunLogsView key={active.id} session={preview.session} serviceId={active.id} />}
         {hasLogs && runCta}
         <RunTargetNote run={preview.run} />
       </div>
@@ -179,6 +220,7 @@ export function LivePreviewPanel({
               {showLogs ? t('hideLogs') : t('logs')}
             </button>
           )}
+          {servicesToggle}
           {active.url && <a className={styles.action} href={active.url} target="_blank" rel="noreferrer">{t('open')}</a>}
           {hasAgents && (
             <button type="button" className={styles.action} aria-pressed={showAgents} onClick={() => setShowAgents((v) => !v)}>
@@ -195,6 +237,7 @@ export function LivePreviewPanel({
       {persistence?.status === 'other-tab' && <p className={styles.hint}>{t('stateOtherTab')}</p>}
       {persistence?.status === 'unavailable' && <p className={styles.hint}>{t('stateUnavailable')}</p>}
       {failures}
+      {servicesList}
       {showLogs && hasLogs && <RunLogsView key={active.id} session={preview.session} serviceId={active.id} />}
       {showAgents && hasAgents && preview.session && projectKey ? (
         <AgentsView projectId={projectKey} session={preview.session} />

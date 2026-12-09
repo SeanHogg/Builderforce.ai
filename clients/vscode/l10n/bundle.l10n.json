@@ -1977,5 +1977,10 @@
   "Response hit the output limit — retrying in smaller steps ({attempt} of {max})": "Response hit the output limit — retrying in smaller steps ({attempt} of {max})",
   "Unreadable tool call — asking again ({attempt} of {max})": "Unreadable tool call — asking again ({attempt} of {max})",
   "Show execution steps": "Show execution steps",
-  "Could not save your rating: {reason}": "Could not save your rating: {reason}"
+  "Could not save your rating: {reason}": "Could not save your rating: {reason}",
+  "The launcher environment \"{0}\" is no longer running.": "The launcher environment \"{0}\" is no longer running.",
+  "The launcher environment \"{0}\" has no service \"{1}\".": "The launcher environment \"{0}\" has no service \"{1}\".",
+  "\"{0}\" needs a service.": "\"{0}\" needs a service.",
+  "Trust this workspace before restarting or starting a launcher service.": "Trust this workspace before restarting or starting a launcher service.",
+  "Not an environment command.": "Not an environment command."
 }

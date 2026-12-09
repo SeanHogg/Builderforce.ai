@@ -1,15 +1,13 @@
 /**
  * "Copy diagnostics" for an environment: ONE report from the package's `environmentReport`, rendered by
- * `renderDiagnosticsText`, with every line passed through the shared secret redactor before it can reach the
+ * the one `diagnosticsReport` builder, with every line passed through the shared secret redactor before it can reach the
  * clipboard. The words come from the caller (`reportLabelsFrom` over the `environments.report` catalog);
  * this module holds none.
  */
+import { diagnosticsReport, diagnosticsSection, type DiagnosticsSection } from '@builderforce/diagnostics-report';
 import { redactSecrets } from '@builderforce/secret-redaction';
 import {
-  diagnosticsSection,
   environmentReport,
-  renderDiagnosticsText,
-  type DiagnosticsSection,
   type EnvironmentReportLabels,
   type EnvironmentView,
   type ReportError,
@@ -98,5 +96,7 @@ export function buildEnvironmentDiagnostics(input: EnvironmentDiagnosticsInput):
     afterEnvironment: [input.targetLine],
     ...(input.extra ? { extra: input.extra } : {}),
   }, input.labels);
-  return renderDiagnosticsText(sections, { redact: redactSecrets });
+  // The package's sections are `{ id, title, lines }` — the shared section type, so they render as they are.
+  const rendered: DiagnosticsSection[] = sections;
+  return diagnosticsReport(null, rendered, { redact: redactSecrets, trailingNewline: true });
 }

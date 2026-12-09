@@ -19,6 +19,9 @@ import { handleFailoverMessage } from "./workspaceFailoverHandlers";
 import { handlePreferenceMessage } from "./workspacePreferenceHandlers";
 import { handleOpenMessage } from "./workspaceOpenHandlers";
 import { handleRequestMessage } from "./workspaceRequestHandlers";
+import { handleEnvironmentMessage, launcherEnvironmentsFrame } from "./workspaceEnvironmentHandlers";
+import { registerLauncherEnvironments } from "../composerCommands/launcherEnvironments";
+import { launcherEnvironmentText } from "../composerCommands/launcherEnvironmentText";
 import type {
   BrainInbound,
   BrainIntent,
@@ -33,6 +36,7 @@ const live = new Set<WorkspaceSurface>();
 /** Wire host callbacks once (from `activate`) so every surface can refresh the trees. */
 export function configureWorkspaceSurfaces(next: WorkspaceSurfaceHooks): void {
   hooks = next;
+  registerSurfaceLauncherEnvironments();
 }
 
 /** Re-push init (token/grounding/model/labels) to every live surface — e.g. after sign-in. */
@@ -49,6 +53,22 @@ export function notifyChatDeleted(chatId: number): void {
 export function notifyComposerCommands(composerCommands: ComposerCommandsInit): void {
   const frame: ComposerCommandsFrame = { type: COMPOSER_COMMANDS_FRAME, composerCommands };
   for (const surface of live) surface.post(frame);
+}
+
+/** A launcher environment appeared, left or changed: every live surface replaces the list its Environments panel shows. */
+export function notifyLauncherEnvironments(): void {
+  const frame = launcherEnvironmentsFrame();
+  for (const surface of live) surface.post(frame);
+}
+
+/** What the last `configureWorkspaceSurfaces` registered for the launcher environments (released when it is configured again). */
+let launcherEnvironmentRegistration: Array<{ dispose(): unknown }> = [];
+
+/** The launcher environments push to every live surface, judged by this window's workspace trust, worded in the editor's language. */
+function registerSurfaceLauncherEnvironments(): void {
+  launcherEnvironmentRegistration.forEach((registration) => registration.dispose());
+  launcherEnvironmentRegistration = [];
+  registerLauncherEnvironments({ subscriptions: launcherEnvironmentRegistration }, { notify: notifyLauncherEnvironments, trusted: () => vscode.workspace.isTrusted, text: launcherEnvironmentText() });
 }
 
 /**
@@ -268,6 +288,7 @@ export class WorkspaceSurface implements vscode.Disposable {
         const env = this.handlerEnv();
         if (await handleOpenMessage(msg, env)) break;
         if (await handleRequestMessage(msg, env)) break;
+        if (await handleEnvironmentMessage(msg, env)) break;
         if (await handleFailoverMessage(msg, env)) break;
         await handlePreferenceMessage(msg, env);
       }

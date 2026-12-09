@@ -10,6 +10,7 @@
  * is found again by the path that was typed even after the file it names was deleted or a folder gained
  * an `index.html` (`held`).
  */
+import type { LauncherEnvironmentControl } from "@seanhogg/builderforce-webcontainers/launcher/server";
 import type { LauncherCa } from "./launcherTrust";
 import { canonicalKey, realPathOrSelf } from "./realPath";
 
@@ -19,6 +20,8 @@ export interface RunningLauncher {
   readonly port?: number;
   /** The local CA the launcher's HTTPS certificate chains to (`LocalLauncher.ca`); null/absent without TLS. */
   readonly ca?: LauncherCa | null;
+  /** The running application's environment (`LocalLauncher.environment`): what the canvas Environments panel lists and drives. Absent: it is not listed. */
+  readonly environment?: LauncherEnvironmentControl;
   close(): Promise<void>;
 }
 

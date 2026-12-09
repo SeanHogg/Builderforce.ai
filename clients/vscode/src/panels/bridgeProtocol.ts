@@ -271,6 +271,10 @@ export const CANVAS_HOST_MESSAGES = [
   // A project picked on the canvas (`projectId`, or null for all projects). The editor
   // owns the selection, so the pick is applied by the host and comes back in `init`.
   'project.select',
+  // The canvas Environments panel's launcher runs (`composerCommands/launcherEnvironments.ts`): `environments.sync`
+  // asks for the current `environments.frame`; `environments.command` (request) restarts / stops / starts a service or stops a whole environment.
+  'environments.sync',
+  'environments.command',
 ] as const;
 
 /** The Visualization panel's Knowledge view (`knowledge/knowledgeProtocol.ts`): one typed call. */
@@ -323,6 +327,40 @@ export const COMPOSER_REPLY_FRAME = 'composer.reply' as const;
 
 export interface ComposerReplyFrame extends ComposerJobReply {
   type: typeof COMPOSER_REPLY_FRAME;
+}
+
+/** One launcher output line, as the Environments panel's log view reads it (same shape as the canvas `RunLogLine`). */
+export interface LauncherEnvironmentLogLine {
+  serviceId: string;
+  text: string;
+  at: number;
+  source?: 'runtime';
+}
+
+/** One running launcher's environment: its id, the runtime's own projection (`projectEnvironment`; plain JSON) and its recent output. */
+export interface LauncherEnvironmentEntry {
+  id: string;
+  view: import('@seanhogg/builderforce-webcontainers-core/app/view').EnvironmentView;
+  logs?: LauncherEnvironmentLogLine[];
+}
+
+/**
+ * HOST → WEBVIEW: every running launcher's environment, whole, re-posted (coalesced) whenever one changes or one
+ * appears or leaves — and in answer to `environments.sync`. The Environments panel's launcher source replaces its list.
+ */
+export const LAUNCHER_ENVIRONMENTS_FRAME = 'environments.frame' as const;
+
+export interface LauncherEnvironmentsFrame {
+  type: typeof LAUNCHER_ENVIRONMENTS_FRAME;
+  environments: LauncherEnvironmentEntry[];
+}
+
+/** What the panel may ask of a launcher's runtime (`environments.command`). */
+export const LAUNCHER_ENVIRONMENT_COMMANDS = ['restart', 'stopService', 'startService', 'stopEnvironment'] as const;
+export type LauncherEnvironmentCommand = (typeof LAUNCHER_ENVIRONMENT_COMMANDS)[number];
+
+export function isLauncherEnvironmentCommand(value: unknown): value is LauncherEnvironmentCommand {
+  return typeof value === 'string' && (LAUNCHER_ENVIRONMENT_COMMANDS as readonly string[]).includes(value);
 }
 
 /**

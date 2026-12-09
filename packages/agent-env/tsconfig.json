@@ -23,6 +23,7 @@
       "@seanhogg/builderforce-mcp/server": ["../builderforce-mcp/src/server.ts"],
       "@builderforce/agent-run": ["../agent-run/src/index.ts"],
       "@builderforce/run-delta": ["../run-delta/src/index.ts"],
+      "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/code-shield": ["../code-shield/src/index.ts"],
       "@builderforce/sarif": ["../sarif/src/index.ts"],

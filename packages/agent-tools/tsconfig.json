@@ -23,6 +23,7 @@
       "@builderforce/code/walk": ["../code/src/walk/index.ts"],
       "@builderforce/model-catalog": ["../model-catalog/src/index.ts"],
       "@builderforce/code-shield": ["../code-shield/src/index.ts"],
+      "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/sarif": ["../sarif/src/index.ts"],
       "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],

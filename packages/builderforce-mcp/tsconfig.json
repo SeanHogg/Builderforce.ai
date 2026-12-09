@@ -11,6 +11,7 @@
     "rootDir": "..",
     "outDir": "dist/types",
     "paths": {
+      "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/tool-output-policy": ["../tool-output-policy/src/index.ts"]
     }

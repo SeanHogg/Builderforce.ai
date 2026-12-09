@@ -16,6 +16,7 @@ import {
   type ChatDiagnosticsData,
   type ChatDiagnosticsReport,
 } from '@seanhogg/builderforce-brain-embedded';
+import { diagnosticsReport } from '@builderforce/diagnostics-report';
 import { reportBackgroundFailure } from '@/lib/reportError';
 
 export interface CaptureDiagnosticsInput {
@@ -65,5 +66,5 @@ export function captureDiagnosticsBlock(input: CaptureDiagnosticsInput): string 
       });
     });
   }
-  return formatChatDiagnosticsReportJson(report).join('\n');
+  return diagnosticsReport(null, [{ id: 'chat-diagnostics-report', lines: formatChatDiagnosticsReportJson(report) }]);
 }
