@@ -57,8 +57,13 @@ export function useSurfaceComposerCommands({
     host, help, draftStore, submit, seed, persistence, ensureChatId, reloadMessages, messages, labels, menuLabels,
     ...(activeChatId === undefined ? {} : { activeChatId }),
   });
-  // The conversation draws a reply outside the transcript with the same labels the rows use.
-  return { ...surface, labels, menuLabels };
+  // The conversation draws a reply outside the transcript with the same labels the rows use. Memoized on its parts (every
+  // callback is stable): a surface that publishes this in a context (the canvas's) must not re-render its readers per render.
+  const { submit: submitLine, queueOr, run, commands, renderMessage, failure, dismissFailure } = surface;
+  return useMemo(
+    () => ({ submit: submitLine, queueOr, run, commands, renderMessage, failure, dismissFailure, labels, menuLabels }),
+    [submitLine, queueOr, run, commands, renderMessage, failure, dismissFailure, labels, menuLabels],
+  );
 }
 
 export type SurfaceComposerCommands = ReturnType<typeof useSurfaceComposerCommands>;

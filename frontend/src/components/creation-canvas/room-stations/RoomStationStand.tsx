@@ -3,13 +3,13 @@
  * `dynamic(..., { ssr: false })` import, since WebGL has no server-side render.
  */
 import { useMemo } from 'react';
-import type { RoomPalette } from '@/lib/canvas/roomSeating';
+import {
+  RoomItemCaption, SurfacePanel, useRoomGeometry,
+  type RoomItemOpen, type RoomPalette,
+} from '@builderforce/stage3d';
 import { defaultRoomStationSpot, placeStationInRoom } from '@/lib/canvas/roomStations';
 import { roomSpotKey } from '@/lib/canvas/roomSpots';
 import { useRoomSpot } from '@/lib/canvas/useRoomSpot';
-import { RoomItemCaption, type RoomItemOpen } from '../world3d/RoomItemCaption';
-import { SurfacePanel } from '../world3d/SurfacePanel';
-import { useRoomGeometry } from '../world3d/roomGeometryContext';
 import { useRoomItemDrag } from '../world3d/useRoomItemDrag';
 import { ROOM_STATION_BODY_BOX, type RoomStationLook } from './types';
 

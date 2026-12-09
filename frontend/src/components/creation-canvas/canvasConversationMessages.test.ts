@@ -5,7 +5,7 @@ const { recorded, recordedFailure } = vi.hoisted(() => {
   return { recorded, recordedFailure: vi.fn((what: string, fallback: unknown) => (caught: unknown) => { recorded(what, caught); return fallback; }) };
 });
 vi.mock('@/lib/reportError', () => ({ recordedFailure }));
-import { isStepMessage, parseStepMessage } from '@seanhogg/builderforce-brain-embedded';
+import { isComposerCommandMessage, isStepMessage, parseComposerCommandRow, parseStepMessage } from '@seanhogg/builderforce-brain-embedded';
 import { canvasRowMetadata, canvasTimelineAsBrainMessages } from './canvasConversationMessages';
 
 describe('canvasTimelineAsBrainMessages', () => {
@@ -30,6 +30,17 @@ describe('canvasTimelineAsBrainMessages', () => {
     const shifted = canvasTimelineAsBrainMessages([{ clientMessageId: 'x', messageRole: 'system' as const, body: 'n', createdAt: 't' }, ...rows], { r1: 'down' });
     expect(shifted[2]!.id).toBe(3);
     expect(canvasRowMetadata(shifted[2])?.clientMessageId).toBe('r1');
+  });
+
+  it('regression: a persisted `/` command row becomes the shared command message (the one renderer draws it, and isComposerCommandMessage keeps it from a model)', () => {
+    const out = canvasTimelineAsBrainMessages([
+      { clientMessageId: 'a', messageRole: 'user', body: '/help', createdAt: 't', metadata: { composerCommand: { kind: 'input', jobId: 'j1' } } },
+      { clientMessageId: 'b', messageRole: 'assistant', body: 'Commands', createdAt: 't', metadata: { composerCommand: { kind: 'reply', jobId: 'j1', reply: { kind: 'text', lines: ['Commands'] } } } },
+    ]);
+    expect(out.map((m) => m.role)).toEqual(['user', 'assistant']);
+    expect(parseComposerCommandRow(out[0]!)).toEqual({ kind: 'input', jobId: 'j1' });
+    expect(parseComposerCommandRow(out[1]!)).toMatchObject({ kind: 'reply', jobId: 'j1', reply: { kind: 'text' } });
+    expect(isComposerCommandMessage(out[0]!)).toBe(true);
   });
 
   it('canvasRowMetadata reads nothing from a row without metadata, or from unreadable metadata (reported, not thrown)', () => {

@@ -138,6 +138,7 @@ function importContext(
     now: deps.now,
     resolveProjectId: (reference) => resolveReference(tx, deps.stores, tenantId, 'project', reference),
     resolveTaskId: (reference) => resolveReference(tx, deps.stores, tenantId, 'ticket', reference),
+    resolveTaskProjectId: (taskServerId) => deps.stores.references.taskProjectInTenant(tenantId, taskServerId),
     isTenantMember: (userId) => deps.stores.references.tenantMember(tenantId, userId),
     resolveOwnChatId: async (chatId) => ((await ownsChat(deps, batch, chatId)) ? chatId : null),
     afterCommit,

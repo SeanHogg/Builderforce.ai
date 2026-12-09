@@ -39,7 +39,7 @@ export function initialNodes(t: CanvasTextTranslator): CreationFlowNode[] {
     { id: SEED.chat, type: 'creation', position: { x: 80, y: 380 }, data: { kind: 'chat', title: 'Brain' } },
     { id: SEED.sarah, type: 'creation', position: { x: 520, y: 455 }, data: { kind: 'staff', title: 'Sarah', role: s('marketing'), focus: s('sarahFocus'), accent: 'var(--canvas-obj-evermind)' } },
     { id: SEED.jordan, type: 'creation', position: { x: 800, y: 455 }, data: { kind: 'staff', title: 'Jordan', role: s('design'), focus: s('jordanFocus'), accent: 'var(--canvas-obj-staff)' } },
-    { id: SEED.agent, type: 'creation', position: { x: 1080, y: 455 }, data: { kind: 'agent', title: s('strategist'), status: s('draft'), model: 'gpt-4o', subtitle: s('strategistSubtitle') } },
+    { id: SEED.agent, type: 'creation', position: { x: 1080, y: 455 }, data: { kind: 'agent', title: s('strategist'), status: s('draft'), subtitle: s('strategistSubtitle') } },
   ];
 }
 

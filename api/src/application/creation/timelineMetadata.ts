@@ -68,6 +68,31 @@ function stepEntry(raw: unknown): { step?: Record<string, unknown> } {
   return step ? { step } : {};
 }
 
+/** The `metadata.composerCommand` mark's size cap on the structured reply a reply row carries. */
+const COMMAND_REPLY_JSON_CAP = 8192;
+const COMMAND_JOB_ID_CAP = 64;
+
+/**
+ * A `/` composer command's row mark (`composerCommandMetadata` in brain-embedded): the typed line (`input`, a person's
+ * message) or the host's answer (`reply`, with its structured reply), joined by the job id. Allow-listed key by key and size
+ * capped like a step, so a board keeps its command rows without storing arbitrary client JSON. Kept for the roles that write
+ * them — `user` for the line, `assistant` for the reply — and dropped otherwise.
+ */
+export function sanitizeComposerCommand(raw: unknown, role: TimelineRole): { composerCommand?: Record<string, unknown> } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const mark = raw as Record<string, unknown>;
+  const kind = mark.kind;
+  if (!((kind === 'input' && role === 'user') || (kind === 'reply' && role === 'assistant'))) return {};
+  const reply = kind === 'reply' ? boundedJson(mark.reply, COMMAND_REPLY_JSON_CAP) : undefined;
+  return {
+    composerCommand: {
+      kind,
+      ...(typeof mark.jobId === 'string' ? { jobId: mark.jobId.slice(0, COMMAND_JOB_ID_CAP) } : {}),
+      ...(reply !== undefined ? { reply } : {}),
+    },
+  };
+}
+
 export function sanitizeTimelineMetadata(
   raw: unknown,
   role: TimelineRole,
@@ -85,6 +110,7 @@ export function sanitizeTimelineMetadata(
     ...(typeof meta.model === 'string' ? { model: meta.model.slice(0, 120) } : {}),
     ...(typeof meta.error === 'boolean' ? { error: meta.error } : {}),
     ...(role === 'system' ? stepEntry(meta.step) : {}),
+    ...sanitizeComposerCommand(meta.composerCommand, role),
     ...(role === 'user'
       ? { authoredBy: { kind: 'human', ref: human.userId, name: human.name || 'Collaborator' } }
       : author

@@ -75,6 +75,22 @@ describe('useCanvasComposerStarterKit', () => {
     expect(Object.keys(viewer.view.result.current.executors)).toEqual([]);
   });
 
+  it('regression: a disabled /starter-kit says WHY: a viewer cannot edit; an app with no code workspace has nowhere to take a kit; an editable empty board is not disabled', async () => {
+    const viewer = mount({ app: null, canEdit: false });
+    await waitFor(() => expect(Object.keys(viewer.view.result.current.unavailable)).toEqual(['starter-kit']));
+    const viewerReason = viewer.view.result.current.unavailable['starter-kit'];
+    expect(viewerReason).toEqual(expect.any(String));
+    expect(viewerReason).not.toBe('');
+
+    const noCode = mount({ app: { ...app, modality: 'document' } as unknown as SessionApp, canEdit: true });
+    await waitFor(() => expect(Object.keys(noCode.view.result.current.unavailable)).toEqual(['starter-kit']));
+    expect(noCode.view.result.current.unavailable['starter-kit']).not.toBe(viewerReason);
+
+    const empty = mount({ app: null, canEdit: true });
+    await waitFor(() => expect(Object.keys(empty.view.result.current.executors)).toEqual(['starter-kit']));
+    expect(empty.view.result.current.unavailable).toEqual({});
+  });
+
   it('regression: the empty board creates the app; once it has one the kit is written into it instead (never a second app)', async () => {
     const { view, createApp } = mount({ app: null, canEdit: true });
     createApp.mockResolvedValue({ objectId: 'n2' });

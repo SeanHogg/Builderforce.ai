@@ -1,12 +1,13 @@
 // No 'use client' directive: rendered only by `CreationCanvas`, which already declares
 // the boundary — the same reason `CanvasCommandBar` and `CanvasSessionActions` each
 // state at the top of themselves.
-import type { CSSProperties } from 'react';
+import { useEffect, useMemo, type CSSProperties, type MutableRefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChatInput, type ChatInputProps } from '@/components/ChatInput';
 import { PreviewPickChips } from '@/components/builder/PreviewPickChip';
 import { Icon } from '@/components/ui/Icon';
 import { mergeRefs } from '@/lib/mergeRefs';
+import type { SurfaceComposerCommands } from '@/lib/brain/composerCommands/useSurfaceComposerCommands';
 import { canvasComposerIntent, type CanvasComposerClarifierOutcome } from '@/lib/canvasComposerIntents';
 import type { CanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
 import { canvasSurfaceDefinition, type CanvasSurfaceId } from '@/lib/canvasSurfaces';
@@ -106,13 +107,18 @@ export interface CanvasComposerProps {
   applyTemplate: (template: CreationTemplate) => void;
   /** The Brain conversation has turns, so next-step chips are offered above an empty box. */
   conversationStarted: boolean;
+  /**
+   * The board's `/` commands (`useCanvasComposerCommands`). Enter and Send go through them: a typed command runs in-page and is
+   * recorded in the transcript; any other line falls through to this composer's own submit, published as `modelSubmitRef`.
+   */
+  composerCommands: { surface: SurfaceComposerCommands; modelSubmitRef: MutableRefObject<() => void> };
   input: CanvasComposerInputProps;
 }
 
 export function CanvasComposer({
   docked, surface, editable, preferAsk, onAsk, onCaptureIdea, appAgents, hostRef, actions, runStartedAt, brainIsSurface,
   promptPlacement, setPromptPlacement, brainDockDrawn, updateBrainDock, scope, memoryProjectId, memoryLoading = false,
-  onTwilioJourney, applyTemplate, conversationStarted, input,
+  onTwilioJourney, applyTemplate, conversationStarted, composerCommands, input,
 }: CanvasComposerProps) {
   const t = useTranslations('creationCanvas');
   const { persistence, sessionId } = useCanvasSessionFacts();
@@ -146,6 +152,10 @@ export function CanvasComposer({
     if (!text) return;
     (choice ? outcomes[choice.outcome] : compose)(text);
   };
+  // What a line that is not a `/` command does: the one branch above, read at call time so it is never a render behind.
+  const { surface: commands, modelSubmitRef } = composerCommands;
+  useEffect(() => { modelSubmitRef.current = submit; });
+  const onQueue = useMemo(() => commands.queueOr(() => modelSubmitRef.current()), [commands, modelSubmitRef]);
   const toggleDock = () => {
     // Docking puts the prompt in the Brain panel, so it OPENS that panel: a control whose
     // effect is invisible until you find the launcher reads as one that did nothing.
@@ -215,7 +225,12 @@ export function CanvasComposer({
           <ChatInput
             {...input}
             className={styles.composer}
-            onSubmit={submit}
+            onSubmit={commands.submit}
+            // A command typed while Brain works runs at once; any other line queues exactly as Send does (`sendSteers` unchanged).
+            onQueue={onQueue}
+            sendSteers={false}
+            // The `/` typeahead and the menu's Actions tab: the same commands the editor offers.
+            commands={commands.commands}
             // The active verb names the box AND its button — two strings from one registry row.
             placeholder={t(activeDef.placeholderKey as 'share')}
             submitLabel={t(activeDef.submitLabelKey as 'share')}

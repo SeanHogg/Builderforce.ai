@@ -5,10 +5,8 @@
 import { useMemo } from 'react';
 import { DoubleSide } from 'three';
 import type { Canvas3DScene } from '@/lib/canvas/canvas3d';
-import type { RoomPalette } from '@/lib/canvas/roomSeating';
+import { RoomItemCaption, SurfacePanel, type RoomPalette } from '@builderforce/stage3d';
 import { roomSessionDiorama, type RoomSessionPlacement, type RoomSessionSpot } from '@/lib/canvas/roomSession';
-import { RoomItemCaption } from './RoomItemCaption';
-import { SurfacePanel } from './SurfacePanel';
 import { useRoomItemDrag } from './useRoomItemDrag';
 
 /**

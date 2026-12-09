@@ -49,7 +49,7 @@ function budgetStop(history: readonly WorkforceEvent[]): { estimated: boolean; c
     if (event.type === "budget.updated" && !latest) latest = event;
     if (event.type !== "budget.threshold.reached") continue;
     const cap = event.cap === "month" ? "month" : "day";
-    const cleared = latest !== undefined && (cap === "month"
+    const cleared = latest !== undefined && latest.stopped !== true && (cap === "month"
       ? latest.monthCapMc !== undefined && (latest.monthSpentMc ?? 0) < latest.monthCapMc
       : latest.capMc !== undefined && latest.spentMc < latest.capMc);
     return cleared ? null : { estimated: event.estimated === true, cap };

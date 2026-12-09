@@ -5,6 +5,7 @@
  */
 
 import { globMatcher } from '../walk/index.js';
+import { isCount, isGlobList } from './countGuards.js';
 
 /** A named scope as the baseline stores it. */
 export interface CodeSizeScope {
@@ -20,9 +21,6 @@ export interface CodeSizeScope {
   /** Production files over the god-file threshold the scope is held to. */
   godFiles: number;
 }
-
-const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-const isGlobList = (v: unknown): v is string[] => Array.isArray(v) && v.every((g) => typeof g === 'string' && g.length > 0);
 
 /** The scopes of a parsed baseline's `scopes` array; a malformed entry is dropped, never repaired. Undefined input → none. */
 export function parseCodeSizeScopes(raw: unknown): CodeSizeScope[] {

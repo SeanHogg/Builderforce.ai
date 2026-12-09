@@ -22,6 +22,7 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { resolveEvermindTargets, resolveEffectiveEvermindProjectId, isLiveLearnTarget, dispatchProjectEvermindLearnText, provisionDefaultProjectEvermind } from '../llm/projectEvermind';
 import { isMidTurnMetadata, stripReasoningScratchpad, stripRunNarration } from '@builderforce/agent-loop';
 import { isConsolidationMarker } from '@seanhogg/builderforce-memory/working';
+import { isComposerCommandMetadata } from './composerCommandRows';
 import { EVERMIND_MIN_TEACH_CHARS } from '@seanhogg/builderforce-memory/evermind';
 
 /** A persisted turn row; `metadata` is the stored JSON string (mid-turn rows carry `midTurn`). */
@@ -284,7 +285,7 @@ export async function learnFromPersistedTurns(
   // a consolidation marker — a "Consolidate" summary or a run's auto-compaction note is
   // a compressed transcript, not something the model answered. A batch of only those
   // reads as `too-short`, which no surface renders.
-  const teachable = inserted.filter((m) => !isMidTurnMetadata(m.metadata) && !isConsolidationMarker(m));
+  const teachable = inserted.filter((m) => !isMidTurnMetadata(m.metadata) && !isConsolidationMarker(m) && !isComposerCommandMetadata(m.metadata));
   const gate: BrainLearnGate = await evaluateBrainLearnGate(env, db, chatId, tenantId, teachable, deps).catch(
     () => ({ outcome: { learned: false, version: 0, reason: null }, projectId: null, contributedProjectIds: [], assistant: null }),
   );

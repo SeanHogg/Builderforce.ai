@@ -18,6 +18,7 @@ vi.mock('../../application/observability/caughtErrorReporter', () => ({ reportCa
 const references: SyncReferenceReader = {
   projectInTenant: async () => true,
   taskInTenant: async () => true,
+  taskProjectInTenant: async () => null,
   tenantMember: async () => true,
   chatOwnedBy: async () => true,
 };

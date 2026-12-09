@@ -87,6 +87,8 @@ export interface CanvasTranscriptMessage {
     error?: boolean;
     /** An execution step the shared run saved: never a message the model reads again. */
     step?: Record<string, unknown>;
+    /** A `/` composer command's row (the typed line, the host's reply): the host's conversation, never model input. */
+    composerCommand?: { kind: 'input' | 'reply'; jobId?: string; reply?: unknown };
     authoredBy?: { kind: 'agent' | 'brain' | 'human'; ref: string; name: string };
     /** Advisory-thread marker, copied at import so this loader can ask `boundaryAdmits`. */
     marker?: string;
@@ -118,6 +120,8 @@ export function canvasTranscriptForModel(
     if (message.metadata?.error === true) return [];
     // An execution step (a tool call, a retry) is the run's record, not something anyone said: the model never reads it back.
     if (message.metadata?.step) return [];
+    // A `/` command's line and the host's reply are a conversation with the HOST, not something anyone said to the model.
+    if (message.metadata?.composerCommand) return [];
     const body = message.body.trim();
     if (!body) return [];
     // The same exclusion by CONTENT, for transcripts saved before these were recorded

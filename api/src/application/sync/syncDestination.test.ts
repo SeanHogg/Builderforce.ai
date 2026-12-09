@@ -9,6 +9,7 @@ function stores(options: { mapped?: string[]; owned?: number[] } = {}): Pick<Syn
   const references: SyncReferenceReader = {
     projectInTenant: async (tenantId, id) => tenantId === 7 && (options.owned ?? []).includes(id),
     taskInTenant: async () => false,
+    taskProjectInTenant: async () => null,
     tenantMember: async () => false,
     chatOwnedBy: async () => false,
   };

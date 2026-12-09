@@ -10,10 +10,12 @@ import {
   type TicketValue,
 } from "./records.js";
 import { newLocalRecord } from "./store.js";
+import { isIntegerIdText } from "./entityId.js";
 import {
   commitRecord,
   eventId,
   live,
+  LocalWorkRepositoryError,
   projectFor,
   requireText,
   type LocalProject,
@@ -45,6 +47,10 @@ export function createProjectRepository(ctx: WorkRepoContext) {
       const name = requireText(input.name, "project_name_required", "A project needs a name.");
       const key = input.key?.trim();
       const status = input.status?.trim();
+      // A decimal id is a SERVER reference everywhere a ticket names its project; a local project may never take one.
+      if (input.id !== undefined && isIntegerIdText(input.id.trim())) {
+        throw new LocalWorkRepositoryError("local_id_is_server_reference", "A local project id cannot be a decimal number: that is a server project reference.");
+      }
       return ctx.store.transact(async (tx) => {
         const stamp = input.occurredAt ?? ctx.now().toISOString();
         const created: LocalProject = newLocalRecord<ProjectValue>({

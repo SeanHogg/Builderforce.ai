@@ -4,7 +4,7 @@ import {
   ROOM_SEAT_RADIUS,
   assignRoomSeats, seatPlacement,
   type RoomOccupant,
-} from './roomSeating';
+} from '@builderforce/stage3d/pure';
 
 /**
  * The room's geometry is arithmetic, which is the whole reason it lives outside

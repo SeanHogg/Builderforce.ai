@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, type ReactN
 import { useTranslations } from 'next-intl';
 import type { CanvasPresencePlay, CanvasPresenceState } from '@builderforce/creation-canvas-contract';
 import { peerPlayCollected, peerPlayWon, spatialPeers, type LivePresenceMap } from '@/lib/canvas/livePresence';
-import { ROOM_PALETTES, bodyColor } from '@/lib/canvas/roomSeating';
+import { ROOM_PALETTES, bodyColor } from '@builderforce/stage3d/pure';
 import { useTheme } from '@/lib/useTheme';
 import { useBodyAnnouncer } from './room/useBodyAnnouncer';
 

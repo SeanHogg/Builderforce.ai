@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import { BrainConversationView, ComposerCommandReply, StarterGroup, StarterTile, SurfaceEmptyState, TranslationPickerScope, requestComposerMenu } from '@seanhogg/builderforce-brain-ui';
+import { BrainConversationView, StarterGroup, StarterTile, SurfaceEmptyState, TranslationPickerScope, requestComposerMenu } from '@seanhogg/builderforce-brain-ui';
 import { WebAiSurface } from '@/components/ai-surface/WebAiSurface';
 import { ThemeSelect } from '@/components/ThemeSelect';
 import { Icon } from '@/components/ui/Icon';
@@ -9,6 +9,7 @@ import { ChatTicketsPanel } from '@/components/brain/ChatTicketsPanel';
 import { BrainCapabilityPicker } from '@/components/brain/BrainCapabilityPicker';
 import { WorkOptionsPicker } from '@/components/brain/WorkOptionsPicker';
 import { AllowanceBanner } from '@/components/brain/AllowanceBanner';
+import { ComposerCommandFailure } from '@/components/brain/ComposerCommandFailure';
 import { REPLAY_MASK } from '@/lib/replaySensitive';
 import { AiDisclosure } from '../AiDisclosure';
 import { BrainErrorBanner } from '../BrainErrorBanner';
@@ -212,16 +213,7 @@ export function BrainConversation() {
             <BrainErrorBanner error={error} action={conv.error ? conv.errorAction : null} onDismiss={dismissError} composerId={composerId} onRetry={conv.retryLastTurn} />
             <AllowanceBanner />
             {/* A command's answer that no chat row could hold (nothing recorded it): shown here, dismissible. */}
-            {composerCommands.failure && (
-              <ComposerCommandReply
-                reply={composerCommands.failure}
-                labels={composerCommands.labels}
-                menuLabels={composerCommands.menuLabels}
-                commands={composerCommands.commands}
-                onRun={composerCommands.run}
-                onDismiss={composerCommands.dismissFailure}
-              />
-            )}
+            <ComposerCommandFailure commands={composerCommands} />
             {showProviderCapBanner && <BrainProviderCapBanner providers={conv.providerCap} onDismiss={dismissProviderCap} />}
           </>
         )}

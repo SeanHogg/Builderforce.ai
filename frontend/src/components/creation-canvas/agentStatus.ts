@@ -20,6 +20,18 @@ export function agentIsConfigured(data: { instructions?: unknown; personality?: 
   return hasText(data.instructions) || hasText(data.personality);
 }
 
+/** What the model is told when an agent has no model of its own: the truth, never an invented model name. */
+export const AGENT_DEFAULT_MODEL = "default (the workspace's default model)";
+
+/**
+ * The model an agent is CONFIGURED with, as the model-facing snapshot reads it. An agent with no model (or the
+ * "auto" choice) uses the workspace's default, so that is what it is told; a chosen model passes through.
+ */
+export function resolveAgentModel(data: { model?: unknown }): string {
+  const model = typeof data.model === 'string' ? data.model.trim() : '';
+  return model === '' || model.toLowerCase() === 'auto' ? AGENT_DEFAULT_MODEL : model;
+}
+
 /** The status to show or store for `data`; non-agents and chosen statuses come back as they are. */
 export function resolveAgentStatus(data: { kind?: unknown; status?: unknown; instructions?: unknown; personality?: unknown }): string | undefined {
   const status = typeof data.status === 'string' ? data.status : undefined;

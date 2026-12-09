@@ -7,7 +7,7 @@ import { useMemo } from 'react';
 import { BallCollider, CuboidCollider, RigidBody, type IntersectionEnterPayload } from '@react-three/rapier';
 import type { ThreeEvent } from '@react-three/fiber';
 import { propTakesSurface, type CanvasWorldPhysicsKind, type CanvasWorldProp, type CanvasWorldPropKind, type CanvasWorldPropSurface } from '@builderforce/creation-canvas-contract';
-import { SurfacePanel } from './SurfacePanel';
+import { SurfacePanel } from '@builderforce/stage3d';
 
 /**
  * PropMesh — renders one `CanvasWorldProp` as the right Three.js mesh + the

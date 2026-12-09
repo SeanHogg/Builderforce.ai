@@ -88,6 +88,16 @@ describe('learnFromPersistedTurns (consolidated learn-on-persist path)', () => {
     await Promise.allSettled(scheduled);
   });
 
+  it('regression: a composer command reply row is never taught to the Evermind (only its command rows in the batch: too-short)', async () => {
+    const db = gateDb([[{ projectId: 42 }], [], [head({ version: 5 })]]);
+    const outcome = await learnFromPersistedTurns(env, db, 55, 7, [
+      { role: 'user', content: '/starter-kit', metadata: JSON.stringify({ composerCommand: { kind: 'input' } }) },
+      { role: 'assistant', content: teachable, metadata: JSON.stringify({ composerCommand: { kind: 'reply' } }) },
+    ], () => {});
+    expect(outcome.learned).toBe(false);
+    expect(outcome.reason).toBe('too-short');
+  });
+
   it('reports not-attached when the chat has no project', async () => {
     const scheduled: Promise<unknown>[] = [];
     const db = gateDb([[{ projectId: null }]]);

@@ -26,6 +26,7 @@ import { CanvasEmailComposer } from '../CanvasEmailComposer';
 import { EvermindInspector } from './EvermindInspector';
 import { PitchInspector } from './PitchInspector';
 import { TaskDescriptionField } from './TaskDescriptionField';
+import { AgentModelField } from './AgentModelField';
 
 /**
  * Everything a kind's wide-panel `custom.component` section might need. One shape
@@ -147,7 +148,7 @@ export function AgentInspectorSection({
       {!isExistingAgent && <div className={styles.agentSetupSteps}><span data-done={!!String(data.personality || '').trim()}>{t('agentStepPersonality')}</span><span data-done={connectedAgentKnowledge.length > 0}>{connectedAgentKnowledge.length ? t('agentStepTrainingAdded') : t('agentStepTrainingNeeded')}</span><span data-done={!!String(data.instructions || '').trim()}>{t('agentStepDirection')}</span><span data-done={!!data.testResponse}>{data.testResponse ? t('agentStepTestRun') : t('agentStepTestNeeded')}</span></div>}
     </section>
     {!isExistingAgent && <label>{t('personality')}<textarea aria-label={t('personality')} value={typeof data.personality === 'string' ? data.personality : ''} onChange={(event) => onChange({ personality: event.target.value })} rows={3} placeholder={t('personalityPlaceholder')} /></label>}
-    <label>{t('agentModel')}<select value={String(data.model || 'auto')} onChange={(event) => onChange({ model: event.target.value })}><option value="auto">{t('modelAuto')}</option><option value="gpt-4o">gpt-4o</option><option value="claude-3.5-sonnet">claude-3.5-sonnet</option><option value="Evermind">Evermind</option></select></label>
+    <AgentModelField value={data.model} onChange={(model) => onChange({ model })} />
     <label>{isExistingAgent ? t('instructions') : t('agentDirection')}<textarea aria-label={t('instructions')} value={typeof data.instructions === 'string' ? data.instructions : String(data.subtitle || '')} onChange={(event) => onChange({ instructions: event.target.value, subtitle: event.target.value })} rows={5} placeholder={isExistingAgent ? undefined : t('agentDirectionPlaceholder')} /></label>
     <label>{t('tools')}<div className={styles.inspectorPills}>{agentTools.map((tool) => <button type="button" key={tool} aria-label={t('removeTool', { tool })} onClick={() => onChange({ tools: agentTools.filter((candidate) => candidate !== tool) })}>{tool} ×</button>)}<button type="button" disabled={availableAgentTools.every((tool) => agentTools.includes(tool))} onClick={() => { const next = availableAgentTools.find((tool) => !agentTools.includes(tool)); if (next) onChange({ tools: [...agentTools, next] }); }}>{t('addTool')}</button></div></label>
     <label>{t('autonomy')}<select value={typeof data.autonomy === 'string' ? data.autonomy : 'medium'} onChange={(event) => onChange({ autonomy: event.target.value })}><option value="medium">{t('autonomyMedium')}</option><option value="low">{t('autonomyLow')}</option><option value="high">{t('autonomyHigh')}</option></select></label>

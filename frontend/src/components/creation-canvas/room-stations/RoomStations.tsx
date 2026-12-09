@@ -5,7 +5,7 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
-import type { RoomPalette } from '@/lib/canvas/roomSeating';
+import type { RoomPalette } from '@builderforce/stage3d/pure';
 import { litStationsFirst, roomStationInstances, type RoomStationInstance } from '@/lib/canvas/roomStations';
 import { useCanvasBoardBridge } from '../canvasBoardBridge';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';

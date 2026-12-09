@@ -88,19 +88,38 @@ export function createSpend(deps: SpendDeps) {
   /** What the last settled turns cost, newest last: the per-turn average a rate-less agent reserves. */
   const recent: number[] = [];
 
-  /** The cap the buckets say is reached, the day's before the month's. */
+  /** Which cap stopped the workforce (set when it suspends; the month's wins when one charge reached both). */
+  let stopCap: BudgetCap | undefined;
+
+  /** The cap the buckets say is reached; the MONTH's before the day's, because a new day lifts the day's stop but never the month's. */
   const reached = (): BudgetCap | undefined => {
-    if (capMc !== undefined && day.spentMc >= capMc) return "day";
     if (monthCapMc !== undefined && month.spentMc >= monthCapMc) return "month";
+    if (capMc !== undefined && day.spentMc >= capMc) return "day";
     return undefined;
+  };
+
+  const announce = (cap: BudgetCap) => {
+    const bucket = cap === "month" ? month : day;
+    log.emit({ type: "budget.threshold.reached", spentMc: bucket.spentMc, capMc: (cap === "month" ? monthCapMc : capMc)!, ...(cap === "month" ? { cap } : {}), ...(bucket.estimated ? { estimated: true as const } : {}) });
   };
 
   const rollDay = () => {
     const at = now();
-    if (day.key !== dayOf(at)) day = { key: dayOf(at), spentMc: 0, estimated: false };
-    if (month.key !== monthOf(at)) month = { key: monthOf(at), spentMc: 0, estimated: false };
-    // A new day lifts a daily stop, but a month still at its cap keeps the workforce stopped.
-    if (suspended && reached() === undefined) suspended = false;
+    const dayRolled = day.key !== dayOf(at);
+    const monthRolled = month.key !== monthOf(at);
+    if (dayRolled) day = { key: dayOf(at), spentMc: 0, estimated: false };
+    if (monthRolled) month = { key: monthOf(at), spentMc: 0, estimated: false };
+    if (!suspended || (!dayRolled && !monthRolled)) return;
+    const hit = reached();
+    // A new day lifts a daily stop; a month still at its cap (or stopped and not yet rolled) keeps the workforce stopped.
+    if (hit === undefined && !(stopCap === "month" && !monthRolled)) {
+      suspended = false;
+      stopCap = undefined;
+    } else if (hit === "month" && stopCap !== "month") {
+      // The day's stop is over but the month is spent: say so, so the banner stops claiming "today".
+      stopCap = "month";
+      announce("month");
+    }
   };
   const spentMc = () => (rollDay(), day.spentMc);
 
@@ -135,14 +154,23 @@ export function createSpend(deps: SpendDeps) {
     const guess = rate
       ? (EXPECTED_TURN_INPUT_TOKENS * rate.input + EXPECTED_TURN_OUTPUT_TOKENS * rate.output) * MC_PER_USD
       : average ?? unknownTurnMc({ inputTokens: EXPECTED_TURN_INPUT_TOKENS, outputTokens: EXPECTED_TURN_OUTPUT_TOKENS });
-    const ceiling = Math.min(...[capMc, monthCapMc].filter((value): value is number => value !== undefined));
-    return Math.max(1, Math.min(Math.ceil(guess), Number.isFinite(ceiling) ? ceiling : Number.POSITIVE_INFINITY));
+    return holdFor(guess);
   }
+
+  /** A hold, clamped: never above the tighter cap (a fresh ledger must admit one turn), never below one millicent. */
+  function holdFor(mc: number): number {
+    const ceiling = Math.min(...[capMc, monthCapMc].filter((value): value is number => value !== undefined));
+    return Math.max(1, Math.min(Math.ceil(mc), Number.isFinite(ceiling) ? ceiling : Number.POSITIVE_INFINITY));
+  }
+
+  /** The cap with the least left of settled spend: the one an exhausted ledger is stopped on. */
+  const leastLeftCap = (): BudgetCap => (monthCapMc !== undefined && (capMc === undefined || monthCapMc - month.spentMc <= capMc - day.spentMc) ? "month" : "day");
 
   function suspend(cap: BudgetCap): void {
     suspended = true;
+    stopCap = cap;
     const bucket = cap === "month" ? month : day;
-    log.emit({ type: "budget.threshold.reached", spentMc: bucket.spentMc, capMc: (cap === "month" ? monthCapMc : capMc)!, ...(cap === "month" ? { cap } : {}), ...(bucket.estimated ? { estimated: true as const } : {}) });
+    announce(cap);
     const monthly = cap === "month";
     deps.onSuspend(bucket.estimated ? (monthly ? MONTHLY_BUDGET_REACHED_ESTIMATED : DAILY_BUDGET_REACHED_ESTIMATED) : (monthly ? MONTHLY_BUDGET_REACHED : DAILY_BUDGET_REACHED));
   }
@@ -168,6 +196,8 @@ export function createSpend(deps: SpendDeps) {
       ...(capMc !== undefined ? { capMc } : {}),
       ...(day.estimated ? { estimated: true as const } : {}),
       ...(monthCapMc !== undefined ? { monthSpentMc: month.spentMc, monthCapMc } : {}),
+      // A settlement that lands after the stop (a call in flight) must not read as the budget having room again.
+      ...(suspended ? { stopped: true as const } : {}),
     });
     const cap = reached();
     if (cap && !suspended) suspend(cap);
@@ -185,6 +215,8 @@ export function createSpend(deps: SpendDeps) {
     const key = runId ?? `meter-${++anonymous}`;
     let own = 0;
     let unpriced = 0;
+    /** What this run's last turn really cost: a turn grows with its transcript, so the next hold is never below it. */
+    let lastOwnMc = 0;
     return {
       spentMc: () => own,
       unpricedCalls: () => unpriced,
@@ -197,12 +229,16 @@ export function createSpend(deps: SpendDeps) {
         const turn = priceTurn(agent, { ...usage, ...(pricedMc !== undefined ? { pricedMc } : {}) });
         if (turn.estimated) unpriced += 1;
         own += turn.mc;
+        lastOwnMc = turn.mc;
       },
       // No await between the check and the hold: JS runs this to the end before any other run's turn is checked.
       reserve: (): SpendReservation => {
         const left = remainingMc(key);
         if (left === undefined) return { ok: true };
-        const needed = expectedTurnMc(agent);
+        const needed = holdFor(Math.max(expectedTurnMc(agent), lastOwnMc));
+        // What is left of SETTLED spend cannot pay one more turn: that is the stop, surfaced as one (not just this run contained).
+        const settled = settledLeftMc()!;
+        if (!suspended && settled < needed) suspend(leastLeftCap());
         if (suspended || left < needed) {
           holds.delete(key);
           return { ok: false, remainingMc: left, neededMc: needed };
@@ -224,8 +260,24 @@ export function createSpend(deps: SpendDeps) {
     remainingMc: () => remainingMc(),
     /** Drop a run's unsettled hold (its run ended before its turn was charged). */
     releaseRun: release,
-    /** The cap that is reached now, if any: the day's or the month's. */
+    /** The cap that is reached now, if any (the month's before the day's). */
     reached: (): BudgetCap | undefined => (rollDay(), reached()),
+    /** The cap the workforce is stopped on (what stopped it, even before its bucket reads as full), else the one reached. */
+    stoppedBy: (): BudgetCap | undefined => (rollDay(), suspended ? stopCap ?? reached() : reached()),
+    /**
+     * May a new assignment or run start for this agent? No when suspended, and no when what is left of settled spend cannot pay
+     * one turn's hold: then the ledger is stopped on the cap with the least left (a threshold event, a suspension), instead
+     * of accepting work that every run would refuse on its first turn.
+     */
+    admit(agent: WorkforceAgent): boolean {
+      rollDay();
+      if (suspended) return false;
+      const left = settledLeftMc();
+      if (left === undefined) return true;
+      if (left >= expectedTurnMc(agent)) return true;
+      suspend(leastLeftCap());
+      return false;
+    },
     overBudget: () => (rollDay(), reached() !== undefined),
     suspended: () => (rollDay(), suspended),
     ledger: (): SpendLedger => ({

@@ -1,4 +1,4 @@
-import type { RoomOccupant } from './roomSeating';
+import type { RoomOccupant } from '@builderforce/stage3d/pure';
 
 /**
  * WHICH TEAMMATES ARE ON THIS BOARD — read off the board's own agent cards.

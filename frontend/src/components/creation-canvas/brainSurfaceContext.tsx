@@ -80,6 +80,8 @@ export interface BrainSurfaceContextValue {
   refusal?: BrainSurfaceBodyProps['refusal'];
   /** THE canvas prompt's id - where the transcript's translator hint opens the model menu. */
   composerId?: string;
+  /** The canvas's `/` commands, so the inline Brain Object draws the same command rows as the dock and the chat lens. */
+  composerCommands?: BrainSurfaceBodyProps['composerCommands'];
   /** Select the Brain Object and reveal the conversation, wherever it lives. */
   onOpen: (nodeId: string) => void;
   onModeChange: (mode: BrainDockMode) => void;

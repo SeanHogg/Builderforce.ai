@@ -11,6 +11,14 @@ import {
 const message = (over: Partial<CanvasTranscriptMessage> & Pick<CanvasTranscriptMessage, 'messageRole' | 'body'>): CanvasTranscriptMessage => over;
 
 describe('canvasTranscriptForModel', () => {
+  it('regression: a `/` command line and the host reply are never model input', () => {
+    expect(canvasTranscriptForModel([
+      message({ messageRole: 'user', body: 'improve my website' }),
+      message({ messageRole: 'user', body: '/starter-kit react-node', metadata: { composerCommand: { kind: 'input', jobId: 'j1' } } }),
+      message({ messageRole: 'assistant', body: 'Added the React starter app.', metadata: { composerCommand: { kind: 'reply', jobId: 'j1' } } }),
+    ])).toEqual([{ role: 'user', content: 'improve my website' }]);
+  });
+
   it('never labels the human or Brain — the role already says which is which', () => {
     expect(canvasTranscriptForModel([
       message({ messageRole: 'user', body: 'improve my website', metadata: { authoredBy: { kind: 'human', ref: 'u1', name: 'You' } } }),

@@ -9,7 +9,7 @@ import { resolveStandupProject } from '@/lib/canvas/standupProject';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { MAX_ADDRESSED_AGENTS, mentionTokens } from '@/lib/canvas/agentMentions';
 import { uniqueBoardAgents, type BoardAgent } from '@/lib/canvas/boardAgents';
-import type { RoomOccupant } from '@/lib/canvas/roomSeating';
+import type { RoomOccupant } from '@builderforce/stage3d/pure';
 import type { CanvasSessionActionHandler } from './CanvasSessionActions';
 import { useRoomStandup, type RoomStandupParticipant } from './useRoomStandup';
 

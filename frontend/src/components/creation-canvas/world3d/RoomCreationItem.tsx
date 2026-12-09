@@ -4,17 +4,17 @@
  */
 import { useMemo, type ReactNode } from 'react';
 import { robloxLevelFromUrl } from '@/lib/gameTargets';
-import type { RoomPalette } from '@/lib/canvas/roomSeating';
+import {
+  RoomItemCaption, SurfacePanel, useRoomGeometry,
+  type RoomItemOpen, type RoomPalette,
+} from '@builderforce/stage3d';
 import {
   ROOM_MODEL_SIZE, defaultRoomCreationSpot, placeCreationInRoom, type RoomCreation,
 } from '@/lib/canvas/roomCreations';
 import { roomSpotKey } from '@/lib/canvas/roomSpots';
 import { useRoomSpot } from '@/lib/canvas/useRoomSpot';
-import { RoomItemCaption, type RoomItemOpen } from './RoomItemCaption';
 import { RoomLevelMiniature } from './RoomLevelMiniature';
 import { RoomMeshModel } from './RoomMeshModel';
-import { SurfacePanel } from './SurfacePanel';
-import { useRoomGeometry } from './roomGeometryContext';
 import { useRoomItemDrag } from './useRoomItemDrag';
 
 /**

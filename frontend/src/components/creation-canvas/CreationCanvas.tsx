@@ -163,6 +163,7 @@ import { useSessionBoardState, useSessionEdgesState, useSessionNodesState } from
 import { CanvasBrainLauncher } from './stage/CanvasBrainLauncher';
 import { useCanvasSessionApp, useOpenCanvasApp } from './hooks/useCanvasSessionApp';
 import { useCanvasComposerStarterKit } from './hooks/useCanvasComposerStarterKit';
+import { useCanvasComposerCommands } from './hooks/useCanvasComposerCommands';
 import { sessionHasApp } from '@/lib/canvasSessionApp';
 import { useCanvasConversationProps } from './stage/useCanvasConversationProps';
 import { useCanvasTranslators } from './hooks/useCanvasTranslators';
@@ -519,6 +520,8 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
   const sessionApp = useCanvasSessionApp({ nodes, nodesRef, setNodes, stage, placeAppendedRef, persistence });
   // The Brain's `/starter-kit`: the board's first app on an empty board, else a write into the app's workspace.
   useCanvasComposerStarterKit({ app: sessionApp.app, createApp: sessionApp.createApp, selectApp: sessionApp.selectApp, canEdit });
+  // The `/` commands the Brain panel runs, on this board's prompt: a command's rows are written to the session timeline.
+  const { commands: composerCommands, modelSubmitRef: composerModelSubmitRef } = useCanvasComposerCommands({ prompt, setPrompt, appendTimeline, messages: canvasConversation.messages });
   // The app the lens expects, made once the loaded board is on screen — before the first turn.
   const entryApp = useCanvasEntryApp({ boardLoaded, nodes, modality: lensDef.appModality, canEdit, appTitle: title.trim() || t('surface.app.defaultAppTitle'), createApp: sessionApp.createApp });
 
@@ -653,7 +656,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
     [canvasNodeTypes],
   );
   const { openOutcomeMetrics, openDiagnostics, buildDiagnostics, buildProofJourneyDiagnostics } = useCanvasDiagnostics({ allMembers, canvasActions, conv: canvasConversation, currentGraphRef, edges, effectiveSelectedIds, failoverPolicy, modelSurface: canvasModelSurface, journalRef, lastSavedGraphRef, nodes, pendingInvitations, persistence, proposedChanges, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes, sessionId, sessionMode, sessionRole, setDiagnosticsOpen, setHistoryOpen, setOutcomeMetrics, setOutcomeMetricsError, setOutcomeMetricsLoading, setOutcomeMetricsOpen, t, thinking, title, toast, undoStackRef });
-  const { brainSurfaceOpen, brainPlacement, rosterMembers, seatedAgents, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage } = useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainMessages: canvasConversation.messages, brainRatings: canvasConversation.ratings, rateBrainMessage: canvasConversation.rateMessage, showExecutionSteps: runShapingControls.showExecutionSteps, setShowExecutionSteps: runShapingControls.setShowExecutionSteps, brainTrace, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath: lensState.boardPath, refusal: { modelRefusal, setModelRefusal, composerId: canvasComposerId }, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData });
+  const { brainSurfaceOpen, brainPlacement, rosterMembers, seatedAgents, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage } = useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainMessages: canvasConversation.messages, brainRatings: canvasConversation.ratings, rateBrainMessage: canvasConversation.rateMessage, composerCommands, showExecutionSteps: runShapingControls.showExecutionSteps, setShowExecutionSteps: runShapingControls.setShowExecutionSteps, brainTrace, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath: lensState.boardPath, refusal: { modelRefusal, setModelRefusal, composerId: canvasComposerId }, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData });
 
   /* The prompt sits bottom-centre, where every chat product people already use puts it,
      and is deliberately NOT part of the Brain surface: it stays reachable whether Brain
@@ -671,6 +674,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
     promptPlacement={promptPlacement} setPromptPlacement={setPromptPlacement} brainDockDrawn={brainDockDrawn} updateBrainDock={updateBrainDock}
     scope={{ mode: scopeMode, setMode: setScopeMode, autoLabel: scopeLabel, selectionCount: effectiveSelectedIds.length, frameSelected: selectedNode?.data.kind === 'frame' }}
     memoryProjectId={evermindProjectId} memoryLoading={memoryLoading} onTwilioJourney={setTwilioPromptSelected} applyTemplate={applyTemplate} conversationStarted={brainMessages.length > 0}
+    composerCommands={{ surface: composerCommands, modelSubmitRef: composerModelSubmitRef }}
     input={{
       // NEVER disabled while Brain works: an empty composer offers Stop, typing queues the next turn.
       value: prompt, onChange: setPrompt, focusToken: composerSeedFocus, running: thinking, onStop: stopCanvasRun, queued: queuedTurns, modeGate, composerId: canvasComposerId,

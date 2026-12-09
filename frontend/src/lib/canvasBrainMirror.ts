@@ -47,16 +47,18 @@ export interface BrainMirrorMessage {
  * produces its own.
  */
 export function brainMirrorData(input: {
-  timeline: ReadonlyArray<{ messageRole: string; body: string; createdAt: string; metadata?: { step?: unknown } }>;
+  timeline: ReadonlyArray<{ messageRole: string; body: string; createdAt: string; metadata?: { step?: unknown; composerCommand?: unknown } }>;
   trace: readonly unknown[];
   running: boolean;
   runStartedAt: number | null;
   priorAiResponse: unknown;
 }): Partial<Record<BrainMirrorField, unknown>> {
-  const messages: BrainMirrorMessage[] = input.timeline.filter((message) => !message.metadata?.step).map((message) => ({
+  // A step is the run's record and a `/` command's row is the host's conversation: neither is what was said to / by the model.
+  const said = input.timeline.filter((message) => !message.metadata?.step && !message.metadata?.composerCommand);
+  const messages: BrainMirrorMessage[] = said.map((message) => ({
     role: message.messageRole, content: message.body, createdAt: message.createdAt,
   }));
-  const lastAnswer = [...input.timeline].reverse().find((message) => message.messageRole === 'assistant')?.body;
+  const lastAnswer = [...said].reverse().find((message) => message.messageRole === 'assistant')?.body;
   return {
     messages,
     ...(input.trace.length ? { trace: input.trace } : {}),

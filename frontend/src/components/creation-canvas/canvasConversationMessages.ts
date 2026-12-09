@@ -6,13 +6,15 @@
  *   step message, which the one timeline draws inside the turn's collapsed executions group - and hides with the
  *   "Show execution steps" preference like every other step.
  * - A failed turn is an error step, so every surface draws it as the error card, never as a "Brain" reply bubble.
+ * - A `/` command's row (`metadata.composerCommand`: the typed line, the host's reply) keeps the shared command-row
+ *   metadata, so the one transcript draws it as a command row and every action skips it.
  * - Every other row is a message; a reply keeps who authored it.
  *
  * A row's id is its position (`index + 1`), which a reveal names - but a RATING is never keyed on it: every row's metadata carries its
  * stable `clientMessageId` (plus the model and tools a reply was served by, and this viewer's `feedback` on it), so a thumb survives an
  * insert or a reorder and is filed against the row it was pressed on (`canvasRatingPersistence`).
  */
-import { STEP_MESSAGE_ROLE, stepRow, type BrainMessage } from '@seanhogg/builderforce-brain-embedded';
+import { composerCommandMetadata, STEP_MESSAGE_ROLE, stepRow, type BrainMessage } from '@seanhogg/builderforce-brain-embedded';
 import { recordedFailure } from '@/lib/reportError';
 import type { CanvasTimelineMessage } from './canvasBoardTypes';
 
@@ -46,6 +48,9 @@ export function canvasTimelineAsBrainMessages(timeline: readonly CanvasTimelineM
     if (message.metadata?.error) {
       return { ...base, ...stepRow({ category: 'error', label: 'canvas.turn', result: message.body, isError: true, ts: message.createdAt }) };
     }
+    // A `/` command's row (the typed line, the host's reply): drawn by the command rows, never rated or sent to a model.
+    const command = message.metadata?.composerCommand;
+    if (command) return { ...base, role: message.messageRole, content: message.body, metadata: composerCommandMetadata(command) };
     const thumb = feedback[message.clientMessageId];
     return {
       ...base,

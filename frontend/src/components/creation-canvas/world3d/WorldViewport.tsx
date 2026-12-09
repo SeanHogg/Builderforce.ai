@@ -12,10 +12,9 @@ import { isTypingTarget } from '@/lib/keyboardTarget';
 import styles from '../styles/world.module.css';
 import { useSpacePresence } from '../canvasSpacePresence';
 import Scene3D from './Scene3D';
-import { DEFAULT_WALKER_COLOR } from './PlayerController';
-import { useDragLook } from './useDragLook';
+import { DEFAULT_WALKER_COLOR, WalkerTouchControls, useDragLook } from '@builderforce/stage3d/walk/controls';
+import { useWalkerTouchLabels } from './useWalkerTouchLabels';
 import { useWorldPlay } from './useWorldPlay';
-import { WalkerTouchControls } from './WalkerTouchControls';
 
 /**
  * The 3D runtime itself — the `<Canvas>`, the scene in it, and the chrome that
@@ -76,6 +75,7 @@ export function WorldViewport({
   spaceId,
 }: WorldViewportProps) {
   const t = useTranslations('creationCanvas.surface.world');
+  const touchLabels = useWalkerTouchLabels();
   const [cameraView, setCameraView] = useState<'first' | 'third'>('first');
   const [manualRespawn, setManualRespawn] = useState(0);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -158,7 +158,7 @@ export function WorldViewport({
         >
           {cameraView === 'first' ? t('cameraThird') : t('cameraFirst')}
         </button>
-        <WalkerTouchControls />
+        <WalkerTouchControls labels={touchLabels} />
       </>}
 
       {/* The scoreboard is a live region: a pickup is a thing that HAPPENED, and

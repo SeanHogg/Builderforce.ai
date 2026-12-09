@@ -10,6 +10,20 @@
     "largest": [],
     "byTopDir": {}
   },
+  "lineBudgets": [
+    {
+      "name": "zeroCostPlatform",
+      "scopes": [
+        "billing",
+        "scheduled",
+        "gateway",
+        "durableObjects",
+        "pricingUi"
+      ],
+      "maxProductionLines": 100000,
+      "decided": "2026-12-09 (HOST-G046, user decision)"
+    }
+  ],
   "scopes": [
     {
       "name": "billing",

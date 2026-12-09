@@ -1,5 +1,15 @@
+/**
+ * What this covers: the package's `executeDomainTool` (the domain-tool path, through
+ * `createLocalWork`) writes the SAME ticket record, create event, dependencies and chat link as a
+ * `createLocalWorkRepository({ store, deviceId })` — the exact construction the editor
+ * (`clients/vscode/src/localWork/localWorkRepository.ts` re-exports it) and the web factory
+ * (`frontend/src/lib/localFirst/workManagement.ts`, covered by its own parity test in the frontend)
+ * use, with no host-specific option. A decimal project id (a server reference) behaves the same
+ * everywhere; before the `allowServerReferences` option was removed these diverged.
+ */
 import { describe, expect, it } from 'vitest';
 import { executeDomainTool } from './localTools.js';
+import { createLocalWork } from './localWork.js';
 import { createLocalWorkRepository } from './localWorkRepository.js';
 import { createMemoryLocalFirstStore, newLocalRecord } from './store.js';
 
@@ -23,18 +33,8 @@ async function shapeOf(store: Store) {
 }
 
 async function seed(store: Store): Promise<void> {
-  const repo = createLocalWorkRepository({ store, deviceId: DEVICE });
-  await repo.createProject({ id: 'project-1', name: 'Board', occurredAt: AT });
-  await store.transact(async (tx) => {
-    await tx.put(newLocalRecord({
-      id: 'chat-1',
-      entityType: 'chat',
-      payload: { title: 'c' },
-      deviceId: DEVICE,
-      destination: { kind: 'unbound' },
-      occurredAt: AT,
-    } as never));
-  });
+  await createLocalWorkRepository({ store, deviceId: DEVICE }).createProject({ id: 'project-1', name: 'Board', occurredAt: AT });
+  await store.transact((tx) => tx.put(newLocalRecord({ id: 'chat-1', entityType: 'chat', payload: {}, deviceId: DEVICE, occurredAt: AT })));
 }
 
 const fields = (projectId: string) => ({
@@ -48,43 +48,42 @@ const fields = (projectId: string) => ({
   occurredAt: AT,
 });
 
+async function viaTool(store: Store, projectId: string): Promise<void> {
+  await executeDomainTool({ capability: 'ticket-create', policyAllows: false, store, deviceId: DEVICE, ...fields(projectId) });
+}
+
+async function viaRepository(store: Store, projectId: string): Promise<void> {
+  await createLocalWorkRepository({ store, deviceId: DEVICE }).createTicket({ ...fields(projectId), status: 'backlog' });
+}
+
 describe('one local ticket writer', () => {
-  it('regression: the domain tool and the repository the web and editor hosts construct write the same ticket', async () => {
-    // Web (`createLocalWorkManagement`) and the editor (`clients/vscode/src/localWork/localWorkRepository`)
-    // both build `createLocalWorkRepository` with ONLY store/device/destination — no host-specific flags.
-    const web = createMemoryLocalFirstStore();
-    await seed(web);
-    await createLocalWorkRepository({ store: web, deviceId: DEVICE }).createTicket({ ...fields('project-1'), status: 'backlog' });
-
+  it('regression: the domain tool and the shared repository write the same ticket, event, dependencies and chat link', async () => {
     const tool = createMemoryLocalFirstStore();
+    const repo = createMemoryLocalFirstStore();
     await seed(tool);
-    await executeDomainTool({
-      capability: 'ticket-create',
-      policyAllows: false,
-      store: tool,
-      deviceId: DEVICE,
-      ...fields('project-1'),
-    } as never);
-
-    const [a, b] = [await shapeOf(web), await shapeOf(tool)];
+    await seed(repo);
+    await viaTool(tool, 'project-1');
+    await viaRepository(repo, 'project-1');
+    const [a, b] = [await shapeOf(repo), await shapeOf(tool)];
     expect(b).toEqual(a);
     expect(a.payload).toMatchObject({ chatClientId: 'chat-1', taskType: 'epic', status: 'backlog' });
-    expect(a.operation).toBe('create');
+    expect(a.linked).toBe(true);
   });
 
-  it('regression: a decimal (server) project id behaves identically on every host', async () => {
-    const web = createMemoryLocalFirstStore();
-    await createLocalWorkRepository({ store: web, deviceId: DEVICE }).createTicket({ ...fields('42'), status: 'backlog' });
+  it('regression: a decimal (server) project id behaves identically on the domain tool and the repository', async () => {
     const tool = createMemoryLocalFirstStore();
-    await executeDomainTool({
-      capability: 'ticket-create',
-      policyAllows: false,
-      store: tool,
-      deviceId: DEVICE,
-      ...fields('42'),
-    } as never);
-    const [a, b] = [await shapeOf(web), await shapeOf(tool)];
+    const repo = createMemoryLocalFirstStore();
+    await viaTool(tool, '42');
+    await viaRepository(repo, '42');
+    const [a, b] = [await shapeOf(repo), await shapeOf(tool)];
     expect(b).toEqual(a);
     expect(a.payload).toMatchObject({ projectId: '42' });
+  });
+
+  it('regression: a local project may not take a decimal id (it would read as a server project reference)', async () => {
+    const store = createMemoryLocalFirstStore();
+    await expect(createLocalWork(store).createProject({ id: '42', name: 'Board', deviceId: DEVICE })).rejects.toThrow('local_id_is_server_reference');
+    await expect(createLocalWorkRepository({ store, deviceId: DEVICE }).createProject({ id: '7', name: 'Board' })).rejects.toThrow();
+    expect((await store.export()).records).toEqual([]);
   });
 });

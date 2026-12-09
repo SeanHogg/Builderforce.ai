@@ -12,7 +12,8 @@ import { mountAgentWorld } from "./view.js";
 
 const ORG = { name: "Capped", autonomy: "supervised" as const, budget: { usdPerDay: 2 }, departments: [], agents: [{ id: "writer", role: "writer", tools: [], triggers: [], lead: false, executive: false }] };
 
-const body = (event: WorkforceEventBody): WorkforceEvent => ({ ...event, seq: 1, ts: 1 }) as WorkforceEvent;
+/** `seq` must rise across events folded into ONE state: the reducer ignores an event at or before the last seq (a replay). */
+const body = (event: WorkforceEventBody, seq = 1): WorkforceEvent => ({ ...event, seq, ts: seq }) as WorkforceEvent;
 
 function mount(labels = {}) {
   let seq = 0;

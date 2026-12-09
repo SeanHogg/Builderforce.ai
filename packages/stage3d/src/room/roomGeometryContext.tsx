@@ -7,9 +7,10 @@ import { defaultCanvasRoomDesign, roomDesignGeometry, type RoomGeometry } from '
 
 /**
  * The standup room's geometry — what every placement meant before rooms could be
- * designed. The one definition: the host's placement arithmetic reads it from here.
+ * designed. Derived from the same contract function the host's placement arithmetic
+ * (`lib/canvas/roomSession.ts`) uses, so the two cannot differ.
  */
-export const DEFAULT_ROOM_GEOMETRY: RoomGeometry = roomDesignGeometry(defaultCanvasRoomDesign());
+const DEFAULT_ROOM_GEOMETRY: RoomGeometry = roomDesignGeometry(defaultCanvasRoomDesign());
 
 /**
  * THE ROOM'S GEOMETRY, for whatever stands in it.

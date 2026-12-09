@@ -1,5 +1,5 @@
 import { useTranslations } from 'next-intl';
-import type { RoomPalette, RoomSeat } from '@/lib/canvas/roomSeating';
+import type { RoomPalette, RoomSeat } from '@builderforce/stage3d/pure';
 import type { RoomCreation } from '@/lib/canvas/roomCreations';
 import { RoomSeatMark } from './RoomSeatMark';
 import { useCreationLabels } from './useCreationLabels';

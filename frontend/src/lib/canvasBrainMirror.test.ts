@@ -15,6 +15,17 @@ describe('the Brain object live-turn mirror', () => {
       .not.toHaveProperty('trace');
   });
 
+  it('regression: a `/` command row is neither a mirrored message nor the last answer', () => {
+    const withCommand = [
+      ...timeline,
+      { messageRole: 'user', body: '/starter-kit react-node', createdAt: '2026-10-12T05:08:00.000Z', metadata: { composerCommand: { kind: 'input' } } },
+      { messageRole: 'assistant', body: 'Added the React starter app.', createdAt: '2026-10-12T05:08:01.000Z', metadata: { composerCommand: { kind: 'reply' } } },
+    ];
+    const data = brainMirrorData({ timeline: withCommand, trace: [], running: false, runStartedAt: null, priorAiResponse: '' });
+    expect(data.aiResponse).toBe('Fixed.');
+    expect((data.messages as unknown[])).toHaveLength(2);
+  });
+
   it('makes a mirror-only change invisible to the history checkpoint (session local-148925cf: undo depth 21 of Brain trace)', () => {
     const board = (trace: unknown[], title = 'Brain') => ({
       nodes: [

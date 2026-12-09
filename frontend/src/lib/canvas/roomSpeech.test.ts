@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ROOM_SPEECH_MAX_CHARS, roomSpeech, speechExcerpt } from './roomSpeech';
+import { ROOM_SPEECH_MAX_CHARS, speechExcerpt } from '@builderforce/stage3d/pure';
+import { roomSpeech } from './roomSpeech';
 import type { BoardAgent } from './boardAgents';
 
 const cfo: BoardAgent = { objectId: 'card-cfo', ref: 'cfo-t2', name: 'CFO', seat: 'CFO' };

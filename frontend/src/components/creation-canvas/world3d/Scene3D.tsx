@@ -3,9 +3,11 @@ import { CuboidCollider, Physics, RigidBody } from '@react-three/rapier';
 import type { ThreeEvent } from '@react-three/fiber';
 import type { CanvasWorldProp, CanvasWorldScene } from '@builderforce/creation-canvas-contract';
 import type { WorldPeer } from '../canvasSpacePresence';
-import { PeerAvatar } from './PeerAvatar';
+import { PeerAvatar } from '@builderforce/stage3d';
+import { PlayerController } from '@builderforce/stage3d/walk';
+import { isTypingTarget } from '@/lib/keyboardTarget';
+import { renderPeerFace } from '../room/renderPeerFace';
 import PropMesh from './PropMesh';
-import PlayerController from './PlayerController';
 
 /**
  * Scene3D — the R3F `<Canvas>` contents. Mounts lights, sky, ground, every
@@ -102,13 +104,14 @@ export default function Scene3D({ scene, mode, selectedPropId, onSelectProp, res
             cameraView={cameraView}
             walkerColor={walkerColor}
             faceUrl={walkerFaceUrl}
+            isTypingTarget={isTypingTarget}
             {...(onMove ? { onMove } : {})}
           />
         )}
       </Physics>
 
       {mode === 'walk' && peers.map((peer) => (
-        <PeerAvatar key={peer.userId} position={peer.position} yaw={peer.yaw} color={peer.color} label={peer.label} avatarUrl={peer.avatarUrl} live />
+        <PeerAvatar key={peer.userId} position={peer.position} yaw={peer.yaw} color={peer.color} label={peer.label} avatarUrl={peer.avatarUrl} live renderFace={renderPeerFace} />
       ))}
 
       {mode === 'edit' && (

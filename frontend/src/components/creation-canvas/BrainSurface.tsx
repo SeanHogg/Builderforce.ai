@@ -9,6 +9,8 @@ import { useRunSnapshot, type BrainMessage, type BrainTraceEvent, type ChatError
 import { ChatTicketsPanel } from '@/components/brain/ChatTicketsPanel';
 import { GuestSignupCta, type GuestSignupPrompt } from '@/components/GuestSignupCta';
 import { BrainErrorBanner } from '@/components/brain/BrainErrorBanner';
+import { ComposerCommandFailure } from '@/components/brain/ComposerCommandFailure';
+import type { SurfaceComposerCommands } from '@/lib/brain/composerCommands/useSurfaceComposerCommands';
 import { useModelIdentity } from '@/lib/useLlmModels';
 import { Icon } from '@/components/ui/Icon';
 import type { Edge } from '@xyflow/react';
@@ -100,6 +102,11 @@ export interface BrainSurfaceBodyProps {
   revealMessage?: { id: number; nonce: number } | null;
   /** The id of THE canvas prompt: a translated message's "download a model" hint opens that composer's model menu. */
   composerId?: string;
+  /**
+   * The canvas's `/` commands (`useCanvasComposerCommands`): their rows are drawn as command rows, "send again" re-runs a
+   * command AS a command, and an answer no row could hold shows in the notices. Absent ⇒ the transcript has no command rows.
+   */
+  composerCommands?: SurfaceComposerCommands;
 }
 
 /** What a placement adds around the shared conversation. */
@@ -127,6 +134,7 @@ export function BrainSurface({
   refusal = null,
   revealMessage = null,
   composerId,
+  composerCommands,
 }: BrainSurfaceProps) {
   const t = useTranslations('creationCanvas');
   // Shared with the header's Context toggle — see `brainSurfaceView`.
@@ -213,6 +221,7 @@ export function BrainSurface({
             onRateMessage={onRateMessage}
             ratings={ratings}
             revealMessage={revealMessage}
+            {...(composerCommands ? { renderMessage: composerCommands.renderMessage, onRunCommand: composerCommands.run } : {})}
           />
           </TranslationPickerScope>
         </div>
@@ -224,8 +233,9 @@ export function BrainSurface({
       // the scroller, so a blocked guest cannot scroll away from the only thing they can
       // still do.
       // Two writers touching one object is a card HERE, in the conversation, and nowhere else.
-      notices={tab === 'chat' && (guestSignup || refusal || boardId) ? <>
+      notices={tab === 'chat' && (guestSignup || refusal || boardId || composerCommands?.failure) ? <>
         {refusal && <BrainErrorBanner error={refusal.error} action={refusal.action} onDismiss={refusal.onDismiss} onRetry={refusal.onRetry} composerId={refusal.composerId} />}
+        {composerCommands && <ComposerCommandFailure commands={composerCommands} />}
         {guestSignup && <GuestSignupCta prompt={guestSignup} />}
         {boardId && <BoardConflictsCard conflicts={conflicts} resolve={resolveConflict} members={collaborators} />}
       </> : undefined}

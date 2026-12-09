@@ -49,4 +49,17 @@ describe('sanitizeTimelineMetadata', () => {
   it('does not let a person message carry a step', () => {
     expect(sanitizeTimelineMetadata({ step: { label: 'x' } }, 'user', human).step).toBeUndefined();
   });
+
+  it('regression: a canvas command line and its reply keep their composerCommand mark on the server board', () => {
+    const input = sanitizeTimelineMetadata({ composerCommand: { kind: 'input', jobId: 'j1', junk: 1 } }, 'user', human);
+    expect(input.composerCommand).toEqual({ kind: 'input', jobId: 'j1' });
+    const reply = sanitizeTimelineMetadata({ composerCommand: { kind: 'reply', jobId: 'j1', reply: { ok: true } } }, 'assistant', human);
+    expect(reply.composerCommand).toEqual({ kind: 'reply', jobId: 'j1', reply: { ok: true } });
+  });
+
+  it('drops a composerCommand mark on the wrong role or with an unknown kind', () => {
+    expect(sanitizeTimelineMetadata({ composerCommand: { kind: 'reply' } }, 'user', human).composerCommand).toBeUndefined();
+    expect(sanitizeTimelineMetadata({ composerCommand: { kind: 'evil' } }, 'user', human).composerCommand).toBeUndefined();
+    expect(sanitizeTimelineMetadata({ composerCommand: 'x' }, 'user', human).composerCommand).toBeUndefined();
+  });
 });

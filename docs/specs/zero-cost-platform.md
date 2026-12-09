@@ -215,7 +215,7 @@ The second pass (HOST-G047) also counts `api/src/composition/**`, which now hold
 - **Lines: re-baselined (HOST-G046, user decision 2026-12-08).** The total was 95,026 against the original ≤ 81,380 goal, +2.4% on the baseline instead of −10%.
   - Splitting a god file adds per-file headers and imports. `builtinMcpService` alone added about 590 lines, and the second pass added about 1,150.
   - Most of what remains is distinct SQL and business logic, not duplication.
-  - Meeting the −10% goal would have meant removing behaviour. The user chose to re-baseline instead. The 2026-12-08 measurement is the new baseline, and the goal is no growth from it (see §0.2).
+  - Meeting the −10% goal would have meant removing behaviour. The user chose to re-baseline instead. The 2026-12-08 measurement is the new baseline. Later on 2026-12-08 the user set the goal to ≤ 100,000 combined lines for the five scopes, enforced as a line budget in `check:code-size` (see §0.2). **Met:** 95,026.
 - **Whole repository: re-baselined.** The repository measured about 1,632k lines and 979 god files against the original ≤ 1,539,167 lines and ≤ 945 god files. Most of the growth comes from other programs (`apps/` alone is about 78.6k lines), which this program does not touch. The same decision applies: the 2026-12-08 measurement is the new baseline.
 
 ### Deliberate deviations (accepted)
@@ -303,7 +303,7 @@ Nothing re-implements the count.
 
 | Goal | New baseline (2026-12-08) | Target |
 |---|---|---|
-| Production lines in the five touched scopes | 95,026 | **No growth.** The per-scope ratchet in `scripts/code-size.baseline.json` fails the build on any increase. |
+| Production lines in the five touched scopes | 95,026 | **≤ 100,000 combined** (user decision 2026-12-08). The `zeroCostPlatform` line budget in `scripts/code-size.baseline.json` fails `check:code-size` above it, and the per-scope ratchet there still fails the build on any per-scope increase. |
 | Files over 400 lines in the touched scopes | 0 | **0** |
 | Whole-repository production lines | about 1,632k | No growth from this program. Other programs own their own growth. |
 | Whole-repository files over 400 lines | 979 | No new god files from this program. |

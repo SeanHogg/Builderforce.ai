@@ -34,7 +34,14 @@ type Props = React.ComponentProps<typeof CanvasComposer>;
  * board (`graph`) offers Ask alone.
  */
 function renderComposer(overrides: Partial<Props> = {}) {
+  // The shared command surface, reduced to what a line that is NOT a command does: it falls through to the composer's own submit.
+  const modelSubmitRef = { current: () => undefined as void };
+  const surface = {
+    submit: () => modelSubmitRef.current(), queueOr: (queueAfter: () => void) => queueAfter, run: vi.fn(), commands: undefined,
+    renderMessage: () => undefined, failure: null, dismissFailure: vi.fn(), labels: {}, menuLabels: {},
+  } as unknown as Props['composerCommands']['surface'];
   const props: Props = {
+    composerCommands: { surface, modelSubmitRef },
     docked: false,
     surface: 'ideas',
     editable: true,
@@ -111,6 +118,37 @@ describe('the one composer', () => {
   it('routes the send button the same way it routes Enter', () => {
     const { onCaptureIdea } = renderComposer();
     fireEvent.click(screen.getByRole('button', { name: 'Capture' }));
+    expect(onCaptureIdea).toHaveBeenCalledWith('Dog walking for towers');
+  });
+
+  it('regression: Enter goes through the `/` command surface first; a line that is a command never reaches the verb', () => {
+    const modelSubmitRef = { current: () => undefined as void };
+    const runCommand = vi.fn();
+    // A command surface that recognises "/starter-kit" and passes everything else to the composer's own submit.
+    const surface = {
+      submit: vi.fn(() => { if ((field() as HTMLTextAreaElement).value.startsWith('/')) runCommand(); else modelSubmitRef.current(); }),
+      queueOr: (queueAfter: () => void) => queueAfter, run: vi.fn(), commands: undefined,
+      renderMessage: () => undefined, failure: null, dismissFailure: vi.fn(), labels: {}, menuLabels: {},
+    } as unknown as Props['composerCommands']['surface'];
+    const { onCaptureIdea, onAsk } = renderComposer({
+      composerCommands: { surface, modelSubmitRef },
+      input: { value: '/starter-kit', onChange: vi.fn() },
+    });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(surface.submit).toHaveBeenCalledTimes(1);
+    expect(runCommand).toHaveBeenCalledTimes(1);
+    expect(onCaptureIdea).not.toHaveBeenCalled();
+    expect(onAsk).not.toHaveBeenCalled();
+  });
+
+  it('regression: a line that is not a command falls through to the armed verb (the canvas turn is unchanged)', () => {
+    const modelSubmitRef = { current: () => undefined as void };
+    const surface = {
+      submit: () => modelSubmitRef.current(), queueOr: (queueAfter: () => void) => queueAfter, run: vi.fn(), commands: undefined,
+      renderMessage: () => undefined, failure: null, dismissFailure: vi.fn(), labels: {}, menuLabels: {},
+    } as unknown as Props['composerCommands']['surface'];
+    const { onCaptureIdea } = renderComposer({ composerCommands: { surface, modelSubmitRef } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
     expect(onCaptureIdea).toHaveBeenCalledWith('Dog walking for towers');
   });
 

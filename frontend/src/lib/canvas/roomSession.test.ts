@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { Canvas3DScene } from '@/lib/canvas/canvas3d';
 import { CANVAS_3D_LAYER_GAP } from '@/lib/canvas/canvas3d';
-import { ROOM_FLOOR_SIZE, ROOM_TABLE_HEIGHT, ROOM_TABLE_RADIUS, ROOM_WALL_Z } from './roomSeating';
+import { ROOM_FLOOR_SIZE, ROOM_TABLE_HEIGHT, ROOM_TABLE_RADIUS, ROOM_WALL_Z } from '@builderforce/stage3d/pure';
 import {
   DEFAULT_ROOM_SESSION_SPOT, ROOM_SESSION_FOOTPRINT, ROOM_SESSION_LAYER_STEP,
   ROOM_SESSION_PREVIEW_CAPACITY, ROOM_SESSION_WALL_HEIGHT,

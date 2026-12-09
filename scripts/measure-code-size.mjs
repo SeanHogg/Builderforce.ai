@@ -30,7 +30,7 @@ rerunWithTsx(import.meta.url);
 const source = (path) => new URL(path, import.meta.url).href;
 const {
   summarizeCodeSize, diffCodeSize, isMeasuredCodePath, parseCodeSizeBaseline, CODE_SIZE_BASELINE_PATH,
-  scopeMatcher, pathsInAnyScope, compareScopes, lowerScopes,
+  scopeMatcher, pathsInAnyScope, compareScopes, lowerScopes, parseCodeSizeLineBudgets, checkLineBudgets,
 } = await import(source('../packages/code/src/measure/index.ts'));
 const { filterByGlob, isInSkippedDir } = await import(source('../packages/code/src/walk/index.ts'));
 
@@ -68,13 +68,17 @@ const excluded = (path) => BUNDLED_PREFIXES.some((p) => path.startsWith(p)) || i
 
 const baselinePath = join(REPO, CODE_SIZE_BASELINE_PATH);
 let baseline = null;
+let rawLineBudgets; // carried through `--update` exactly as stored: a budget is only ever changed by a decision, never by a measurement
 try {
-  baseline = parseCodeSizeBaseline(await readFile(baselinePath, 'utf8'));
+  const baselineText = await readFile(baselinePath, 'utf8');
+  baseline = parseCodeSizeBaseline(baselineText);
+  try { rawLineBudgets = JSON.parse(baselineText).lineBudgets; } catch { /* not JSON: parseCodeSizeBaseline already reported it */ }
   if (!baseline) process.stderr.write(`measure-code-size: ${CODE_SIZE_BASELINE_PATH} is not a baseline file\n`);
 } catch (error) {
   process.stderr.write(`measure-code-size: no baseline to compare with (${error.message}); run with --update\n`);
 }
 const scopes = baseline?.scopes ?? [];
+const lineBudgets = parseCodeSizeLineBudgets(rawLineBudgets);
 
 if (values.check && scopes.length === 0) {
   // A guard with nothing to hold would pass vacuously: that is a failure, not a pass.
@@ -118,6 +122,21 @@ const printScopes = (measured) => {
   }
 };
 
+const budgetMeasured = (budget, measured) => budget.scopes.reduce((n, s) => n + (measured.find((x) => x.name === s)?.productionLines ?? 0), 0);
+
+const printBudgets = (measured) => {
+  if (lineBudgets.length === 0) return;
+  console.log('\nline budgets (production lines across scopes / ceiling)');
+  for (const b of lineBudgets) console.log(`  ${b.name.padEnd(16)} ${fmt(budgetMeasured(b, measured))} / ${fmt(b.maxProductionLines)}`);
+};
+
+const printBreaches = (breaches) => {
+  for (const b of breaches) {
+    const missing = b.missingScopes.length > 0 ? ` (no measurement for scope(s): ${b.missingScopes.join(', ')})` : '';
+    process.stderr.write(`  ${b.name}: production lines ${fmt(b.measured)} / ${fmt(b.max)}${b.measured > b.max ? ` (${signed(b.measured - b.max)} over)` : ''}${missing}\n`);
+  }
+};
+
 const printRises = (rises, verb) => {
   for (const r of rises) {
     process.stderr.write(`  ${r.name}: ${r.metric === 'productionLines' ? 'production lines' : 'god files'} ${verb} ${fmt(r.baseline)} -> ${fmt(r.measured)} (${signed(r.measured - r.baseline)})\n`);
@@ -127,14 +146,22 @@ const printRises = (rises, verb) => {
 if (scopeOnly) {
   const measured = measureScopes();
   printScopes(measured);
+  printBudgets(measured);
   if (!values.check) process.exit(0);
   const rises = compareScopes(scopes, measured);
-  if (rises.length === 0) {
-    console.log('\ncheck:code-size OK: no named scope rose above its baseline');
+  const breaches = checkLineBudgets(lineBudgets, measured);
+  if (rises.length === 0 && breaches.length === 0) {
+    console.log('\ncheck:code-size OK: no named scope rose above its baseline, and every line budget holds');
     process.exit(0);
   }
-  process.stderr.write(`\ncheck:code-size: ${rises.length} number(s) rose above ${CODE_SIZE_BASELINE_PATH}. Make the change smaller, or delete code in the same scope.\n`);
-  printRises(rises, 'rose from');
+  if (rises.length > 0) {
+    process.stderr.write(`\ncheck:code-size: ${rises.length} number(s) rose above ${CODE_SIZE_BASELINE_PATH}. Make the change smaller, or delete code in the same scope.\n`);
+    printRises(rises, 'rose from');
+  }
+  if (breaches.length > 0) {
+    process.stderr.write(`\ncheck:code-size: ${breaches.length} line budget(s) in ${CODE_SIZE_BASELINE_PATH} breached. Delete code in the budgeted scopes.\n`);
+    printBreaches(breaches);
+  }
   process.exit(1);
 }
 
@@ -162,6 +189,7 @@ if (values.update) {
     summary: wholeRose ? stored : {
       files: summary.files, codeLines: summary.codeLines, testCodeLines: summary.testCodeLines, godFiles: summary.godFiles,
     },
+    ...(Array.isArray(rawLineBudgets) && rawLineBudgets.length > 0 ? { lineBudgets: rawLineBudgets } : {}),
     ...(nextScopes.length > 0 ? { scopes: nextScopes } : {}),
   };
   await writeFile(baselinePath, `${JSON.stringify(next, null, 2)}\n`);

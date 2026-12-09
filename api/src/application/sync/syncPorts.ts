@@ -227,6 +227,8 @@ export interface CanvasPullProjector {
 export interface SyncReferenceReader {
   projectInTenant(tenantId: number, projectId: number): Promise<boolean>;
   taskInTenant(tenantId: number, taskId: number): Promise<boolean>;
+  /** The server project of a ticket the tenant owns, else null. */
+  taskProjectInTenant(tenantId: number, taskId: number): Promise<number | null>;
   /** A real ticket visible to this caller. Ticket memory cannot use the tenant-only membership gate. */
   ticketMemoryAccessible?(auth: SyncAuthContext, ticketId: number): Promise<boolean>;
   /** An ACTIVE membership of `userId` in the tenant. */
@@ -252,6 +254,8 @@ export interface SyncImportContext {
   resolveProjectId(reference: string): Promise<number | null>;
   /** Same for a ticket reference (parent ticket links). */
   resolveTaskId(reference: string): Promise<number | null>;
+  /** The server project a tenant-owned ticket belongs to (a subticket must share its parent's project). */
+  resolveTaskProjectId(taskServerId: number): Promise<number | null>;
   /** Whether `userId` is an active member of the caller's tenant (assignees). */
   isTenantMember(userId: string): Promise<boolean>;
   /**

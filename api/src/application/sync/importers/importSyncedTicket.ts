@@ -178,6 +178,9 @@ async function resolveRefs(
   if (payload.parentTicketId === undefined) return { projectServerId, parentServerId: null, assigneeDropped };
   const parentServerId = await ctx.resolveTaskId(payload.parentTicketId);
   if (parentServerId === null) return unresolved(event, ctx, payload.parentTicketId, 'parent_ticket');
+  // A tenant-owned parent in ANOTHER project is still not a valid parent: a subticket belongs to its
+  // parent's project (the local repository enforces it for local parents; this is the server's check).
+  if ((await ctx.resolveTaskProjectId(parentServerId)) !== projectServerId) return rejected('parent_ticket_cross_project');
   return { projectServerId, parentServerId, assigneeDropped };
 }
 

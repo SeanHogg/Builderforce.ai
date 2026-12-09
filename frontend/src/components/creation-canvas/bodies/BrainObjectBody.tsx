@@ -122,6 +122,7 @@ export function BrainObjectBody({ id: nodeId, data }: CreationBodyProps) {
         guestSignup={surface.guestSignup}
         refusal={surface.refusal ?? null}
         composerId={surface.composerId}
+        {...(surface.composerCommands ? { composerCommands: surface.composerCommands } : {})}
       />
     </section>
     </BrainSurfaceViewProvider>

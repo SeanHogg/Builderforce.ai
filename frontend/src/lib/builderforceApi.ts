@@ -8298,6 +8298,11 @@ export interface CreationTimelineMessage {
     error?: boolean;
     authoredBy?: { kind: 'agent' | 'brain' | 'human'; ref: string; name: string };
     step?: Record<string, unknown>; // An execution STEP of a turn (tool call, recall, retry), never a message: the model transcript and thread skip it.
+    /**
+     * A `/` composer command's row: the line the person typed (`input`) or the host's answer (`reply`, with its structured
+     * reply), joined by the job id. A conversation with the HOST, never with a model: the model transcript skips it.
+     */
+    composerCommand?: { kind: 'input' | 'reply'; jobId?: string; reply?: unknown };
   };
   createdBy: string | null;
   createdAt: string;

@@ -1,5 +1,5 @@
 import { AvatarFace } from '@/components/Avatar';
-import { bodyColor, type RoomPalette, type RoomSeat } from '@/lib/canvas/roomSeating';
+import { bodyColor, type RoomPalette, type RoomSeat } from '@builderforce/stage3d/pure';
 import surfaceStyles from '../CanvasRoomSurface.module.css';
 
 /**

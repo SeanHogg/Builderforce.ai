@@ -1,5 +1,4 @@
-export * from './roomSeating';
-export { ROOM_SPEECH_MAX_CHARS, speechExcerpt, type RoomSpeech } from './speechExcerpt';
+export * from './pure';
 export { PeerAvatar, type PeerAvatarProps, type PeerFaceArgs, type RenderPeerFace } from './PeerAvatar';
 export { AvatarFigure } from './PlayerAvatar';
 export { PeerSpeechBubble, type PeerSpeechBubbleProps } from './PeerSpeechBubble';
@@ -14,6 +13,6 @@ export {
 } from './RoomFurnitureLayer';
 export { SurfacePanel, type SurfacePanelProps } from './SurfacePanel';
 export { RoomItemCaption, type RoomItemCaptionProps, type RoomItemOpen } from './RoomItemCaption';
-export { DEFAULT_ROOM_GEOMETRY, RoomGeometryProvider, useRoomGeometry } from './roomGeometryContext';
+export { RoomGeometryProvider, useRoomGeometry } from './roomGeometryContext';
 export { useFaceTexture } from './useFaceTexture';
 export { useImageTexture } from './useImageTexture';

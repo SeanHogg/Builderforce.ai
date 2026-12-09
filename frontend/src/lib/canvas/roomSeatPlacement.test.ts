@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { RoomSeatSpot } from '@builderforce/creation-canvas-contract';
-import { ROOM_STANDING_RADIUS, roomSeatPlacement, seatPlacement } from './roomSeating';
+import { ROOM_STANDING_RADIUS, roomSeatPlacement, seatPlacement } from '@builderforce/stage3d/pure';
 
 /**
  * Where the Nth person goes in a DESIGNED room: in its chairs while there are

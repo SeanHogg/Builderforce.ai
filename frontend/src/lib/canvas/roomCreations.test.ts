@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Creation spots are kept in `localStorage`, which the `lib` project's node environment lacks.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ROOM_SEAT_RADIUS, ROOM_WALL_Z } from './roomSeating';
+import { ROOM_SEAT_RADIUS, ROOM_WALL_Z } from '@builderforce/stage3d/pure';
 import { ROOM_SESSION_WALL_REACH, placeSessionInRoom } from './roomSession';
 import {
   ROOM_CREATION_ROW_CAPACITY, ROOM_CREATION_SPACING, ROOM_MODEL_SIZE,

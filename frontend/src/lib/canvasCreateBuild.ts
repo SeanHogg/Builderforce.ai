@@ -9,6 +9,7 @@
 import { listAgentTeamParts, listKitOptions, listStarterKits } from '@builderforce/ide-templates/kits';
 import { LAUNCH_TEAM_NEXT } from '@/lib/workforce/workforceFlow';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
+import { STARTER_FILES_NEXT } from '@/lib/canvasReplyStyleRule';
 import { appModalityFor, hasCodeWorkspace } from '@/lib/canvasBuildContext';
 import type { BoundCanvasBuild, BuildWorkspaceHelpers, CanvasBuildToolsContext } from '@/lib/canvasBuildContext';
 
@@ -87,7 +88,7 @@ export async function createBuildFromArgs(
           files: paths,
           next: !code ? 'Open the Builder object to use its studio.'
             : [kitId as string | undefined, ...extraList].some(id => id !== undefined && agentTeamIds.has(id)) ? AGENT_BUILD_NEXT
-              : 'The workspace is seeded and runnable. Edit the starter files with canvas_edit_build_file (or canvas_write_build_file for a new file) to build what the user asked for.',
+              : STARTER_FILES_NEXT,
         },
       };
     } catch (error) {

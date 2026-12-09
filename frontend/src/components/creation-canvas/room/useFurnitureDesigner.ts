@@ -5,7 +5,12 @@ import {
 } from '@builderforce/creation-canvas-contract';
 import { isTypingTarget } from '@/lib/keyboardTarget';
 import type { RoomSpot } from '@/lib/canvas/roomSpots';
-import type { RoomFurnitureDesigning } from '../world3d/RoomFurnitureLayer';
+import type { FurnitureDragPort } from './FurnitureGrip';
+
+/** What the room's furniture layer needs from the designer: which piece is picked, and what a drag does. */
+export interface FurnitureDesigning extends FurnitureDragPort {
+  selectedId: string | null;
+}
 
 /** One press of the rotate key or button. */
 export const ROTATE_STEP = Math.PI / 12;
@@ -15,8 +20,8 @@ export interface FurnitureDesigner {
   shown: CanvasRoomDesign;
   selected: RoomFurniture | null;
   select: (id: string | null) => void;
-  /** Handed to `RoomFurnitureLayer`. */
-  designing: RoomFurnitureDesigning;
+  /** Its selection goes to `RoomFurnitureLayer`; its drag callbacks to `FurnitureDragProvider`. */
+  designing: FurnitureDesigning;
   add: (kind: RoomFurnitureKind, extra?: { imageUrl?: string; model?: RoomFurnitureModel }) => void;
   patchSelected: (patch: Partial<Omit<RoomFurniture, 'id' | 'kind'>>) => void;
   rotateSelected: (delta: number) => void;
@@ -50,7 +55,7 @@ export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: Ca
   const shown = (enabled ? preview : null) ?? design;
   const selected = useMemo(() => shown.furniture.find((item) => item.id === activeId) ?? null, [shown, activeId]);
 
-  const designing = useMemo<RoomFurnitureDesigning>(() => ({
+  const designing = useMemo<FurnitureDesigning>(() => ({
     selectedId: activeId,
     onMove: (id: string, spot: RoomSpot) => {
       const next = moveRoomFurniture(previewRef.current ?? designRef.current, id, spot.x, spot.z);

@@ -5,7 +5,7 @@ import { useRegisterComposerCommands, type ComposerCommandExecutor } from '@sean
 import { STARTER_KIT_COMMAND_ID } from '@builderforce/composer-commands';
 import { composeKit, listStarterKits } from '@builderforce/ide-templates/kits';
 import { useWorkspaceComposerCommands } from '@/components/builder/useWorkspaceComposerCommands';
-import { useComposerTranslate, useWebComposerCommandText } from '@/lib/brain/composerCommands/useWebComposerCommandText';
+import { useComposerTranslate, useWebComposerCommandText, useWebStarterKitReasons } from '@/lib/brain/composerCommands/useWebComposerCommandText';
 import type { WebComposerCommandText } from '@/lib/brain/composerCommands/webComposerCommandText';
 import { hasCodeWorkspace } from '@/lib/canvasBuildContext';
 import type { SessionApp } from '@/lib/canvasSessionApp';
@@ -47,7 +47,7 @@ export function canvasStarterKitExecutor({ text, createApp, selectApp, added }: 
  *  - NO app yet (the empty board): the kit becomes the board's first app (`canvasStarterKitExecutor`).
  *  - an app with a code workspace: the kit is written into THAT app's workspace, like in Studio (`useWorkspaceComposerCommands`),
  *    whether or not the App surface is the one on screen.
- * `canEdit` false (a viewer) registers nothing, so the command shows disabled.
+ * `canEdit` false (a viewer), or an app with no code workspace, registers no executor and says why (`unavailableReason`).
  */
 export function useCanvasComposerStarterKit({ app, createApp, selectApp, canEdit }: {
   app: SessionApp | null;
@@ -57,10 +57,16 @@ export function useCanvasComposerStarterKit({ app, createApp, selectApp, canEdit
 }): void {
   const text = useWebComposerCommandText();
   const t = useComposerTranslate();
+  const reasons = useWebStarterKitReasons();
+  const codeWorkspace = app != null && hasCodeWorkspace(app.modality);
+  // Why the command is disabled, when it is: a viewer may not write; an app with no code workspace has nowhere to take a kit.
+  // An empty board that may be edited is NOT disabled — the first-app executor below owns that state.
+  const unavailableReason = !canEdit ? reasons.cannotEdit : app != null && !codeWorkspace ? reasons.noCodeWorkspace : undefined;
   useWorkspaceComposerCommands({
     store: app?.store ?? null,
     name: app?.title ?? '',
-    enabled: canEdit && app != null && hasCodeWorkspace(app.modality),
+    enabled: canEdit && codeWorkspace,
+    ...(unavailableReason ? { unavailableReason } : {}),
   });
   const contribution = useMemo(() => (canEdit && app == null
     ? { executors: { [STARTER_KIT_COMMAND_ID]: canvasStarterKitExecutor({ text, createApp, selectApp, added: (kit) => t('canvas.added', { kit }) }) } }

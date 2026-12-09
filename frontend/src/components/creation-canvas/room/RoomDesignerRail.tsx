@@ -7,7 +7,7 @@ import {
 import { uploadCanvasFile } from '@/lib/canvasMediaStore';
 import { meshFormatFromHint } from '@/lib/creativeGeometry';
 import { downloadJson } from '@/lib/download';
-import type { RoomPalette } from '@/lib/canvas/roomSeating';
+import type { RoomPalette } from '@builderforce/stage3d/pure';
 import { RoomPieceInspector } from './RoomPieceInspector';
 import type { FurnitureDesigner } from './useFurnitureDesigner';
 import type { RoomDesignState } from './useRoomDesign';

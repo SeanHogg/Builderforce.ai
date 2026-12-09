@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import type { RoomPalette, RoomSeat } from '@/lib/canvas/roomSeating';
+import type { RoomPalette, RoomSeat } from '@builderforce/stage3d/pure';
 import type { RoomStationInstance } from '@/lib/canvas/roomStations';
 import { RoomStationList } from '../room-stations/RoomStations';
 import { RoomSeatMark } from './RoomSeatMark';

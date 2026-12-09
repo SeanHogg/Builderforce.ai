@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { ROOM_PALETTES, type RoomSeat } from '@/lib/canvas/roomSeating';
+import { ROOM_PALETTES, type RoomSeat } from '@builderforce/stage3d/pure';
 import { ROOM_ROSTER_STORAGE_KEY } from './roomRosterPreferences';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')).realCatalogIntlMock(

@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { CanvasObject, CanvasObjectData, CreationObjectKind } from '@/domains/canvas/domain/canvasObject';
-import type { RoomOccupant } from '@/lib/canvas/roomSeating';
+import type { RoomOccupant } from '@builderforce/stage3d/pure';
 import type { CardActBoardBinding } from './cardActRunner';
 
 /**

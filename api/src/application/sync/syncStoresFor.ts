@@ -17,7 +17,7 @@ import { syncStepStore } from './syncStepStore';
 import { syncRunOutcomeStore } from '../runOutcomes/importSyncedRunOutcome';
 import { runDeltaEvidenceStore } from '../runDelta/runDeltaEvidence';
 import { bumpRunDeltaReads } from '../runDelta/runDeltaReads';
-import { scopedToTenant, taskInTenant } from '../../infrastructure/database/tenantScope';
+import { scopedToTenant, taskInTenant, taskProjectIfInTenant } from '../../infrastructure/database/tenantScope';
 import { eq } from 'drizzle-orm';
 import { tasks } from '../../infrastructure/database/schema';
 import { TaskType } from '../../domain/shared/types';
@@ -38,6 +38,7 @@ export function syncReferenceReader(db: Db, env?: Env): SyncReferenceReader {
   return {
     projectInTenant: (tenantId, projectId) => projectInTenant(db, tenantId, projectId),
     taskInTenant: (tenantId, taskId) => taskInTenant(db, taskId, tenantId),
+    taskProjectInTenant: (tenantId, taskId) => taskProjectIfInTenant(db, taskId, tenantId),
     async ticketMemoryAccessible(auth, ticketId) {
       const [ticket] = await db.select({ taskType: tasks.taskType, segmentId: tasks.segmentId }).from(tasks)
         .where(scopedToTenant(tasks, auth.tenantId, eq(tasks.id, ticketId))).limit(1);

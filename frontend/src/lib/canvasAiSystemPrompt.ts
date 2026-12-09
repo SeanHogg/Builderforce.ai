@@ -3,6 +3,7 @@ import { isVisualDesignRequest, isWebsiteRedesignRequest } from '@/lib/canvasTur
 import { founderCanvasSystemPrompt } from '@/lib/founderCanvasPrompt';
 import { canvasModeDirective } from '@/lib/canvasModeDirective';
 import { AGENT_TEAM_FLOW } from '@/lib/workforce/workforceFlow';
+import { REPLY_STYLE_RULE } from '@/lib/canvasReplyStyleRule';
 
 /**
  * THE CANVAS SYSTEM PROMPT — every instruction a Canvas turn sends ahead of the
@@ -158,6 +159,8 @@ export function canvasSystemMessages(options: CanvasPromptInput): ChatCompletion
     // Content lives in `founderCanvasPrompt.ts`, which explains itself and composes its
     // field contract from the object registry.
     { role: 'system', content: founderCanvasSystemPrompt() },
+    // HOW THE BRAIN TALKS ABOUT ITS OWN WORK: no tool identifiers, no invented agent models.
+    { role: 'system', content: REPLY_STYLE_RULE },
     // ANONYMOUS CANVAS. The blocks above describe the full product, including tools
     // that only exist for a signed-in tenant (`canvas_read_project_prds`,
     // `canvas_create_project_prd`, a connected mailbox). On a guest board those are

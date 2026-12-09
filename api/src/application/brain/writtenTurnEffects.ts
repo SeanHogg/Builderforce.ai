@@ -16,6 +16,7 @@ import { recordActivity, type ActorIdentity } from '../activity/activityLog';
 import { notify } from '../notifications/notify';
 import { consumeDispatchBudget } from '../ratelimit/tenantBuckets';
 import type { BrainService } from './BrainService';
+import { isComposerCommandMetadata } from './composerCommandRows';
 import { learnFromPersistedTurns, NOTHING_LEARNED, type BrainLearnOutcome } from './brainEvermindLearning';
 
 const SOURCE = 'application/brain/writtenTurnEffects.ts';
@@ -52,7 +53,7 @@ export async function runWrittenTurnEffects(
 
   // A human posting into a chat that's linked to a ticket IS a comment on that ticket - surface it on the unified
   // activity/audit log (verb `comment.added`), fanned to each linked ticket. Off the response path; best-effort.
-  const userText = written.filter((m) => m.role === 'user' && typeof m.content === 'string' && m.content.trim());
+  const userText = written.filter((m) => m.role === 'user' && typeof m.content === 'string' && m.content.trim() && !isComposerCommandMetadata(m.metadata));
   if (userText.length > 0) {
     ctx.waitUntil((async () => {
       let links: Array<{ kind: string; ref: string }> = [];

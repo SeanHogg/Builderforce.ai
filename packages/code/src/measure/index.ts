@@ -10,3 +10,4 @@ export * from "./codeSizeDelta.js";
 export * from "./codeSizeBaseline.js";
 export * from "./codeSizeScopes.js";
 export * from "./codeSizeScopeRatchet.js";
+export * from "./codeSizeLineBudget.js";

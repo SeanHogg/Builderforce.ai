@@ -172,6 +172,13 @@ export function initialWorld(org?: Pick<WorkforceOrg, "name" | "autonomy" | "age
   };
 }
 
+/** Does this update show the bucket of the cap that stopped the workforce back under its cap? (The day's header figures, or the month's.) */
+function underStoppedCap(cap: "day" | "month", event: Extract<WorkforceEvent, { type: "budget.updated" }>): boolean {
+  return cap === "month"
+    ? event.monthCapMc !== undefined && (event.monthSpentMc ?? 0) < event.monthCapMc
+    : event.capMc !== undefined && event.spentMc < event.capMc;
+}
+
 function withAgent(state: WorldState, id: string, change: (agent: WorldAgent) => WorldAgent): WorldState {
   if (!state.agents.some((agent) => agent.id === id)) return state;
   return { ...state, agents: state.agents.map((agent) => (agent.id === id ? change(agent) : agent)) };
@@ -248,7 +255,14 @@ export function reduceWorld(previous: WorldState, event: WorkforceEvent, scope?:
     case "knowledge.updated":
       return { ...state, knowledge: state.knowledge + 1 };
     case "budget.updated":
-      return { ...state, spentMc: event.spentMc, ...(event.capMc !== undefined ? { capMc: event.capMc } : {}), spentEstimated: event.estimated === true };
+      return {
+        ...state,
+        spentMc: event.spentMc,
+        ...(event.capMc !== undefined ? { capMc: event.capMc } : {}),
+        spentEstimated: event.estimated === true,
+        // A stop is over when a later update shows THAT cap's bucket back under it (a new day or month), never on a settlement that landed after the stop.
+        ...(state.budgetReached && event.stopped !== true && underStoppedCap(state.budgetCap, event) ? { budgetReached: false, budgetEstimated: false } : {}),
+      };
     case "budget.threshold.reached":
       // The header is the day's running total: a month stop keeps it as the last `budget.updated` set it (its figures are the month's).
       return event.cap === "month"

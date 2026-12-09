@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ROOM_FURNITURE_SPECS, type RoomFurniture } from '@builderforce/creation-canvas-contract';
 import { uploadCanvasFile } from '@/lib/canvasMediaStore';
-import type { RoomPalette } from '@/lib/canvas/roomSeating';
+import type { RoomPalette } from '@builderforce/stage3d/pure';
 import { ROTATE_STEP, type FurnitureDesigner } from './useFurnitureDesigner';
 import styles from './room.module.css';
 

@@ -22,6 +22,7 @@ export function ctx(overrides: Partial<SyncImportContext> = {}): SyncImportConte
     now,
     resolveProjectId: async () => 3,
     resolveTaskId: async () => null,
+    resolveTaskProjectId: async () => 3,
     isTenantMember: async () => true,
     resolveOwnChatId: async (chatId) => chatId,
     afterCommit: () => undefined,

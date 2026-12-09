@@ -3,9 +3,14 @@
  * already declares the boundary — the same reason `CanvasAppSurface` and
  * `CanvasInsightsSurface` state in their own headers.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { StageViewport } from '@builderforce/stage3d';
+import {
+  ROOM_EYE_HEIGHT, ROOM_PALETTES, RoomFurnitureLayer, RoomGeometryProvider, RoomScene, StageViewport,
+  assignRoomSeats, roomSeatPlacement,
+  type RoomOccupant, type RoomSpeech,
+} from '@builderforce/stage3d';
+import { WalkerTouchControls, useDragLook } from '@builderforce/stage3d/walk/controls';
 import { OrbitControls } from '@react-three/drei';
 import {
   roomDesignGeometry, roomDesignSeats,
@@ -16,10 +21,8 @@ import { isTypingTarget } from '@/lib/keyboardTarget';
 import { canRenderWebgl } from '@/lib/canRenderWebgl';
 import { useTheme } from '@/lib/useTheme';
 import { spatialPeers, type LivePresenceMap } from '@/lib/canvas/livePresence';
-import { ROOM_EYE_HEIGHT, ROOM_PALETTES, assignRoomSeats, roomSeatPlacement, type RoomOccupant } from '@/lib/canvas/roomSeating';
 import { DEFAULT_ROOM_SESSION_SPOT, placeSessionInRoom } from '@/lib/canvas/roomSession';
 import type { RoomCreation } from '@/lib/canvas/roomCreations';
-import type { RoomSpeech } from '@/lib/canvas/roomSpeech';
 import { roomSpotKey } from '@/lib/canvas/roomSpots';
 import { useRoomSpot } from '@/lib/canvas/useRoomSpot';
 import { CanvasBarGroup } from './CanvasBarGroup';
@@ -34,16 +37,21 @@ import { useBodyAnnouncer } from './room/useBodyAnnouncer';
 import { useCreationLabels } from './room/useCreationLabels';
 import { useFurnitureDesigner } from './room/useFurnitureDesigner';
 import { useRoomDesign } from './room/useRoomDesign';
+import { FurnitureDragProvider, FurnitureGrip } from './room/FurnitureGrip';
+import { renderPeerFace } from './room/renderPeerFace';
+import { renderRoomModel } from './room/renderRoomModel';
 import { RoomCreationItem } from './world3d/RoomCreationItem';
-import { RoomFurnitureLayer } from './world3d/RoomFurnitureLayer';
-import { RoomGeometryProvider } from './world3d/roomGeometryContext';
-import { RoomScene } from './world3d/RoomScene';
 import { RoomSessionDiorama } from './world3d/RoomSessionDiorama';
-import { RoomWalk } from './world3d/RoomWalk';
-import { useDragLook } from './world3d/useDragLook';
-import { WalkerTouchControls } from './world3d/WalkerTouchControls';
+import { useWalkerTouchLabels } from './world3d/useWalkerTouchLabels';
 import { RoomStationPanel, RoomStationStands, useRoomStationInstances } from './room-stations/RoomStations';
 import styles from './CanvasRoomSurface.module.css';
+
+/**
+ * Walking is its own chunk: the walker, the colliders and the physics engine behind them
+ * (`@react-three/rapier`) load only when the reader first chooses Walk, so Look and Design
+ * never download rapier.
+ */
+const RoomWalk = lazy(() => import('@builderforce/stage3d/walk').then((module) => ({ default: module.RoomWalk })));
 
 const roomCamera = { position: [0, 3.4, 6.4] as [number, number, number], fov: 55, near: 0.1, far: 160 };
 
@@ -140,6 +148,7 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
   onExit,
 }: CanvasRoomSurfaceProps<T>) {
   const t = useTranslations('creationCanvas.surface.room');
+  const touchLabels = useWalkerTouchLabels();
   const { theme } = useTheme();
   const palette = ROOM_PALETTES[theme === 'light' ? 'light' : 'dark'];
   // Safe during the first render: this surface is only reached through a `ssr: false`
@@ -306,8 +315,16 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
                     thinkingLabel={t('thinking')}
                     onSelectSpeech={onSelectSpeech}
                     selectSpeechLabel={t('showReplyInChat')}
+                    renderFace={renderPeerFace}
                   >
-                    <RoomFurnitureLayer design={design} palette={palette} designing={designing ? designer.designing : undefined} />
+                    <FurnitureDragProvider port={designer.designing}>
+                      <RoomFurnitureLayer
+                        design={design}
+                        palette={palette}
+                        designing={designing ? { selectedId: designer.designing.selectedId, Grip: FurnitureGrip } : undefined}
+                        renderModel={renderRoomModel}
+                      />
+                    </FurnitureDragProvider>
                     {scene && <RoomSessionDiorama
                       scene={scene}
                       placement={placement}
@@ -348,13 +365,17 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
                       onOpen={setStationKey}
                       onDragChange={setDragging}
                     />
-                    {walking && <RoomWalk design={design} cameraView={cameraView} walkerColor={palette.self} walkerFaceUrl={seats.find((seat) => seat.isSelf)?.avatarUrl ?? null} respawnNonce={respawnNonce} onMove={walkMove} />}
+                    {walking && (
+                      <Suspense fallback={null}>
+                        <RoomWalk design={design} cameraView={cameraView} walkerColor={palette.self} walkerFaceUrl={seats.find((seat) => seat.isSelf)?.avatarUrl ?? null} respawnNonce={respawnNonce} isTypingTarget={isTypingTarget} onMove={walkMove} />
+                      </Suspense>
+                    )}
                   </RoomScene>
                 </RoomGeometryProvider>
               </StageViewport>
               <RoomModeBar mode={mode} onMode={setMode} walk={{ cameraView, onToggleCamera: toggleCamera, onRespawn: toDoor }} />
               <p className={styles.hint}>{t(walking ? 'walkHint' : designing ? 'design.hint' : 'navigateHint')}</p>
-              {walking && <WalkerTouchControls />}
+              {walking && <WalkerTouchControls labels={touchLabels} />}
             </>
           )}
         </div>

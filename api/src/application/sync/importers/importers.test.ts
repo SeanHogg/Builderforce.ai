@@ -266,6 +266,18 @@ describe('importSyncedTicket', () => {
     expect(decimalParent).toEqual({ status: 'rejected', detail: 'parent_ticket_unresolved' });
   });
 
+  it('regression: a tenant-owned parent in ANOTHER project is permanently rejected (parent_ticket_cross_project)', async () => {
+    const db = dbOf();
+    const outcome = await importSyncedTicket(
+      event({ entityType: 'ticket', operation: 'create', payload: { ...payload, parentTicketId: '55' } }),
+      ctx({ resolveTaskId: async () => 55, resolveTaskProjectId: async () => 99 }),
+      stores(),
+      db,
+    );
+    expect(outcome).toEqual({ status: 'rejected', detail: 'parent_ticket_cross_project' });
+    expect(db.calls).toHaveLength(0);
+  });
+
   it('rejects when a parent ticket reference does not resolve', async () => {
     const db = dbOf();
     const outcome = await importSyncedTicket(

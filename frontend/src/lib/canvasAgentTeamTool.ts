@@ -19,6 +19,7 @@ import { validateFileContentForPath } from '@builderforce/ide-file-contract';
 import { MANIFEST_PATH, MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { applyAgentTeam, listAgentTeamParts } from '@builderforce/ide-templates/kits';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
+import { AGENT_TEAM_MODEL_NOTE, manifestInvalidError } from '@/lib/canvasReplyStyleRule';
 import { resolveCanvasBuild } from '@/lib/canvasBuildContext';
 import { createBuildFromArgs, isCreatedBuild, kitForTeam, uncommittedBuilds } from '@/lib/canvasCreateBuild';
 import type { BoundCanvasBuild, BuildWorkspaceHelpers, CanvasBuildToolsContext } from '@/lib/canvasBuildContext';
@@ -124,13 +125,13 @@ function agentTeamAction(ctx: CanvasBuildToolsContext, helpers: BuildWorkspaceHe
           team,
         });
         const path = manifestPath ?? MANIFEST_PATH;
-        if (result.invalidManifest) return { error: `${path} is not a valid JSON object. Fix it with canvas_edit_build_file first.` };
+        if (result.invalidManifest) return { error: manifestInvalidError(path) };
         if (result.issues.length) return { error: `The ${team} team conflicts with this app.`, issues: result.issues };
 
         const { agents, unchanged } = result;
         const projectId = build.store.id;
         if (unchanged) {
-          return { ok: true, applied: false, team, agents, written: [], unchanged: true, projectId, ...createdPart, ...await runForTeam(String(projectId), false) };
+          return { ok: true, applied: false, team, agents, agentModels: AGENT_TEAM_MODEL_NOTE, written: [], unchanged: true, projectId, ...createdPart, ...await runForTeam(String(projectId), false) };
         }
 
         const toWrite: Array<[string, string]> = [...Object.entries(result.writes), ...(result.manifestText !== undefined ? [[path, result.manifestText] as [string, string]] : [])];
@@ -146,7 +147,7 @@ function agentTeamAction(ctx: CanvasBuildToolsContext, helpers: BuildWorkspaceHe
           written.push(filePath);
           await helpers.committed(build, filePath, content);
         }
-        return { ok: true, applied: true, team, agents, written, unchanged: false, projectId, ...createdPart, ...await runForTeam(String(projectId), result.manifestText !== undefined) };
+        return { ok: true, applied: true, team, agents, agentModels: AGENT_TEAM_MODEL_NOTE, written, unchanged: false, projectId, ...createdPart, ...await runForTeam(String(projectId), result.manifestText !== undefined) };
       } catch (error) {
         return { error: toolErrorMessage(error, 'The agent team could not be added.'), ...createdPart };
       }
