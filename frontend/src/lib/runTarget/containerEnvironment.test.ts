@@ -22,7 +22,7 @@ const NAMED = {
 
 beforeEach(() => { loadLivePreview.mockReset(); recorded.mockReset(); });
 
-async function startSession(first = link) {
+async function startSession(first: typeof link | typeof NAMED = link) {
   loadLivePreview.mockResolvedValue(first);
   const started = await containerRunTarget.start(null, context);
   if (!started.ok) throw new Error('expected a session');
