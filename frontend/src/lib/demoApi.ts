@@ -11,7 +11,7 @@
  *    `visitorJourney`.
  *  - `submitSalesLead` posts a "book a demo" / exit-intent lead.
  */
-import { apiRequestStream } from './apiClient';
+import { apiRequest, apiRequestStream } from './apiClient';
 import { AUTH_API_URL, persistSession } from './auth';
 import type { AuthUser, Tenant } from './types';
 import { getVisitorId } from './visitor';
@@ -35,20 +35,20 @@ interface DemoSessionResponse {
  * Sign in to the persona's demo account and return where it opens.
  *
  * The caller does a full-page navigation to `entryPath` so the AuthProvider
- * rehydrates the stored session, the same way the OAuth return does. Throws
- * with the server's error code (`demo_limit_reached`, `demo_disabled`, …).
+ * rehydrates the stored session, the same way the OAuth return does. Throws an
+ * ApiRequestError with the server's code (`demo_limit_reached`, `demo_disabled`, …).
  */
 export async function startDemoSession(persona: DemoPersona): Promise<{ entryPath: string }> {
-  const res = await fetch(`${AUTH_API_URL}/api/demo/session`, {
+  // The visitor holds no credential yet; the statuses below are the door's own
+  // error state (DemoShowcase), not a support toast. The thrown ApiRequestError
+  // carries the server's code (`demo_limit_reached`, `demo_disabled`, …).
+  const data = await apiRequest<DemoSessionResponse>('/api/demo/session', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    auth: 'none',
+    baseUrl: AUTH_API_URL,
     body: JSON.stringify({ persona, visitorId: getVisitorId() }),
+    expectedErrors: [400, 429, 503],
   });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
-    throw new Error(body.code ?? body.error ?? `demo_session_failed_${res.status}`);
-  }
-  const data = (await res.json()) as DemoSessionResponse;
   const user: AuthUser = {
     id: String(data.user.id),
     email: data.user.email,
