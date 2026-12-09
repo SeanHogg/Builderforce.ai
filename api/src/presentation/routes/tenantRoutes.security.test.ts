@@ -26,6 +26,8 @@ function makeTenantService() {
       billingStatus: 'trialing',
       trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
       effectivePlan: () => 'pro',
+      // GET /:id drops platform service accounts from the member list (AUTH-G025).
+      members: [],
     })),
   };
 }

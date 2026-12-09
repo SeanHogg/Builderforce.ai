@@ -30,7 +30,7 @@ describe('authenticated preview resource routes', () => {
       await sql.exec(`
         CREATE TABLE projects(id bigint primary key, tenant_id integer, segment_id text);
         CREATE TABLE users(id text primary key, is_superadmin boolean, usage_limits_exempt boolean);
-        CREATE TABLE tenant_members(user_id text, tenant_id integer, role text, is_active boolean);
+        CREATE TABLE tenant_members(user_id text, tenant_id integer, role text, is_active boolean, seat_kind varchar(16) NOT NULL DEFAULT 'seat');
         INSERT INTO projects VALUES (41,1,'alpha'),(42,2,'bravo'),(43,1,'other');
         INSERT INTO users VALUES ('u1',false),('u2',false);
         INSERT INTO tenant_members VALUES ('u1',1,'developer',true),('u2',2,'developer',true);
