@@ -235,7 +235,6 @@ export function createMemorySyncStores(options: MemorySyncStoresOptions): Memory
   const committed = () => storeSet(state, now, '0');
   const references: SyncReferenceReader = {
     projectInTenant: async () => false,
-    taskInTenant: async () => false,
     taskProjectInTenant: async () => null,
     tenantMember: async () => false,
     chatOwnedBy: async () => false,

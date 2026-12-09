@@ -226,8 +226,7 @@ export interface CanvasPullProjector {
  */
 export interface SyncReferenceReader {
   projectInTenant(tenantId: number, projectId: number): Promise<boolean>;
-  taskInTenant(tenantId: number, taskId: number): Promise<boolean>;
-  /** The server project of a ticket the tenant owns, else null. */
+  /** The server project of a ticket the tenant owns, else null — ownership and project from ONE row. */
   taskProjectInTenant(tenantId: number, taskId: number): Promise<number | null>;
   /** A real ticket visible to this caller. Ticket memory cannot use the tenant-only membership gate. */
   ticketMemoryAccessible?(auth: SyncAuthContext, ticketId: number): Promise<boolean>;

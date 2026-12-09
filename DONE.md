@@ -1,3 +1,28 @@
+## ✅ RESOLVED 2026-12-09: One local ticket writer, and the ship and verify gates (WC-G005, WC-G006)
+
+Reviewed by Opus over seven rounds. Not compiled or run in this pass.
+
+- **`WC-G005` One local ticket writer.**
+  - The web writer (`frontend/src/lib/localFirst/workManagement.ts`), `createLocalWork` (`packages/local-first/src/localWork.ts`, used by `executeDomainTool`) and the VSIX all go through the one `createLocalWorkRepository` in `packages/local-first`. So a chat-created ticket links on every local host.
+  - A decimal local project or ticket id is refused with `local_id_is_server_reference`, so it cannot be read as a server id.
+  - Sync import refuses a parent ticket in another project with `parent_ticket_cross_project`. A parent's ownership and project are read on the batch transaction, once per event, so a parent created or moved earlier in the same chunk is seen. `SyncReferenceReader.taskInTenant` became dead and was removed from the port and every implementer.
+  - Regression tests: `localTicketWriterParity.test.ts`, `workManagementParity.test.ts`, `handleSyncPush.batchTransaction.test.ts` (UUID parent, decimal parent, two events in one chunk) and `importers.test.ts`.
+- **`WC-G006` Ship and verify gates.**
+  - **New source files without a test.** `newSourceNeedsTest` no longer refuses type-only new files. `isDeclarationOnlySource` (`packages/run-guards/src/evidence/declarationOnly.ts`) fails closed against every bypass the review built:
+    - statements after `}`, a leading `.`, `[`, or `|`/`&`/`=` after an interface;
+    - `${}` holding runtime code;
+    - `type` used as an identifier;
+    - a bare CR, U+2028 or U+2029, which are normalised before scanning.
+  - **Generic and template types.** Type-only shapes are accepted: generics with object types, conditional types, and template literal types in aliases and interfaces.
+  - **Failed blob reads.** A failed blob read sets `classifyNote` and fails closed.
+  - **Outgoing changes.** `open_pull_request` and push tell three cases apart: a failed diff (refused), a net-empty diff (passes with a note) and no commits.
+  - **Hashing.** Gates hash the HEAD blob, not the working tree (`gitPort.test.ts`).
+  - **Marking a ticket done.** It is refused before it runs, only for the run's own failing outgoing files, and fails closed on git or verifier errors (`shipGates.preflight.test.ts`).
+  - **Thrown full-tier checks.** A full-tier check that throws becomes an `unavailable` record that is never cached (`fullTier.test.ts`).
+  - **Shell strings.** Verify commands spawn without shell strings (`execRunner.test.ts`, 2026-12-02).
+  - **`bracketDelta`.** Regex and JSX false positives are fixed (`postEditStructure.test.ts`).
+  - **Layout metrics.** The 3D layout-metrics item is obsolete. `baseline.gate.json` was re-recorded in f1260b232a, and Graph2D is no longer rendered.
+
 ## ✅ RESOLVED 2026-12-08: Canvas agent-workforce tools and sync conflicts (round 3)
 
 Source: operator report 2026-12-08. Asking the canvas Brain to "create an agent workforce" mis-scoped the turn and lost fields. Edits from another tab or device raised false conflicts, and a conflict was settled silently.

@@ -252,4 +252,63 @@ describe('handleSyncPush — one transaction per batch', () => {
     await handleSyncPush(batch([event(1)]), { auth: AUTH, now: NOW, stores });
     expect(resolved).toEqual([41]);
   });
+
+  it('regression: a parent created earlier in the batch resolves its project on the BATCH transaction, so its child is not rejected as cross-project', async () => {
+    const projects: Array<number | null> = [];
+    const stores = createMemorySyncStores({
+      importers: {
+        importSyncedTicket: async (_ev: unknown, ctx: SyncImportContext) => {
+          projects.push(await ctx.resolveTaskProjectId(55));
+          return { status: 'rejected', detail: 'unused' };
+        },
+      } as never,
+      // The parent ticket exists only inside the batch transaction; the committed reader cannot see it.
+      references: { taskProjectInTenant: async () => null },
+      referencesInTx: { taskProjectInTenant: async () => 3 },
+      now: () => NOW,
+    });
+    await handleSyncPush(batch([event(1, 'ticket')]), { auth: AUTH, now: NOW, stores });
+    expect(projects).toEqual([3]);
+  });
+
+  it('regression: a DECIMAL parent resolves ownership and project on the BATCH transaction, so a move earlier in the chunk is seen (not the committed project)', async () => {
+    const seen: Array<{ id: number | null; project: number | null }> = [];
+    const committedReads: number[] = [];
+    const stores = createMemorySyncStores({
+      importers: {
+        importSyncedTicket: async (_ev: unknown, ctx: SyncImportContext) => {
+          const id = await ctx.resolveTaskId('55');
+          seen.push({ id, project: id === null ? null : await ctx.resolveTaskProjectId(id) });
+          return { status: 'rejected', detail: 'unused' };
+        },
+      } as never,
+      // Committed: ticket 55 is still in project 3. In the batch tx an earlier update moved it to project 4.
+      references: { taskProjectInTenant: async (_tenant: number, id: number) => { committedReads.push(id); return 3; } },
+      referencesInTx: { taskProjectInTenant: async () => 4 },
+      now: () => NOW,
+    });
+    await handleSyncPush(batch([event(1, 'ticket')]), { auth: AUTH, now: NOW, stores });
+    expect(seen).toEqual([{ id: 55, project: 4 }]);
+    expect(committedReads).toEqual([]);
+  });
+
+  it('regression: two events of ONE chunk naming the same decimal parent each read its project afresh (an earlier event may move it)', async () => {
+    const projects: Array<number | null> = [];
+    let reads = 0;
+    const stores = createMemorySyncStores({
+      importers: {
+        importSyncedTicket: async (_ev: unknown, ctx: SyncImportContext) => {
+          const id = await ctx.resolveTaskId('55');
+          projects.push(id === null ? null : await ctx.resolveTaskProjectId(id));
+          return { status: 'rejected', detail: 'unused' };
+        },
+      } as never,
+      // The first event reads project 3; by the second event the chunk has moved ticket 55 to project 4.
+      referencesInTx: { taskProjectInTenant: async () => { reads += 1; return reads === 1 ? 3 : 4; } },
+      now: () => NOW,
+    });
+    await handleSyncPush(batch([event(1, 'ticket'), event(2, 'ticket')]), { auth: AUTH, now: NOW, stores });
+    expect(projects).toEqual([3, 4]);
+    expect(reads).toBe(2); // one read per event: ownership and project share it
+  });
 });

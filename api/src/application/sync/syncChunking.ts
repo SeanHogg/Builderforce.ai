@@ -63,7 +63,6 @@ export function lazyChunk(stores: SyncStores): LazyChunk {
   return {
     references: {
       projectInTenant: through('projectInTenant'),
-      taskInTenant: through('taskInTenant'),
       taskProjectInTenant: through('taskProjectInTenant'),
       tenantMember: through('tenantMember'),
       chatOwnedBy: through('chatOwnedBy'),

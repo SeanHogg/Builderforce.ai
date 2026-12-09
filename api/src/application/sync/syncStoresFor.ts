@@ -5,7 +5,7 @@
  * with the importer factory (bound per transaction) and the cross-context
  * reference reader, which reuses each context's own tenant gate rather than a
  * sync-local copy: project ownership (`projectOwnership.projectInTenant`), task
- * ownership (`tenantScope.taskInTenant`), and active membership
+ * ownership (`tenantScope.taskProjectIfInTenant`), and active membership
  * (`tenantRoles.isActiveTenantMember`), and chat ownership (`brainChatGuards.chatOwnedBy`). The usage importer writes through the
  * usage ledger port (`syncUsageLedger`), which needs `env` for its own database.
  */
@@ -17,7 +17,7 @@ import { syncStepStore } from './syncStepStore';
 import { syncRunOutcomeStore } from '../runOutcomes/importSyncedRunOutcome';
 import { runDeltaEvidenceStore } from '../runDelta/runDeltaEvidence';
 import { bumpRunDeltaReads } from '../runDelta/runDeltaReads';
-import { scopedToTenant, taskInTenant, taskProjectIfInTenant } from '../../infrastructure/database/tenantScope';
+import { scopedToTenant, taskProjectIfInTenant } from '../../infrastructure/database/tenantScope';
 import { eq } from 'drizzle-orm';
 import { tasks } from '../../infrastructure/database/schema';
 import { TaskType } from '../../domain/shared/types';
@@ -37,7 +37,6 @@ import type { SyncReferenceReader, SyncStores } from './syncPorts';
 export function syncReferenceReader(db: Db, env?: Env): SyncReferenceReader {
   return {
     projectInTenant: (tenantId, projectId) => projectInTenant(db, tenantId, projectId),
-    taskInTenant: (tenantId, taskId) => taskInTenant(db, taskId, tenantId),
     taskProjectInTenant: (tenantId, taskId) => taskProjectIfInTenant(db, taskId, tenantId),
     async ticketMemoryAccessible(auth, ticketId) {
       const [ticket] = await db.select({ taskType: tasks.taskType, segmentId: tasks.segmentId }).from(tasks)

@@ -76,9 +76,10 @@ export type SyncPushResponse =
   | { ok: true; status: 200; receipts: SyncReceipt[] };
 
 /**
- * A project/ticket reference → a server id OWNED by this tenant: a client UUID
- * this tenant already mapped (read inside the unit of work, so a project
- * imported earlier in the batch resolves), or a decimal id the tenant owns.
+ * A client UUID reference → the server id this tenant already mapped (read inside the unit of work, so a
+ * project or ticket imported earlier in the batch resolves), or — for a PROJECT only — a decimal id the
+ * tenant owns. A decimal TICKET id is answered by `importContext` on the batch transaction instead
+ * (ownership and project from one row), so it is never resolved here.
  */
 async function resolveReference(
   tx: SyncStoreSet,
@@ -91,10 +92,8 @@ async function resolveReference(
   if (ref === '') return null;
   const id = parseSyncId(ref);
   if (id !== null) {
-    const owned = entityType === 'project'
-      ? await stores.references.projectInTenant(tenantId, id)
-      : await stores.references.taskInTenant(tenantId, id);
-    return owned ? id : null;
+    // A decimal TICKET id is answered by `importContext` (ownership + project in ONE read); only projects here.
+    return entityType === 'project' && (await stores.references.projectInTenant(tenantId, id)) ? id : null;
   }
   // Only a client UUID can be a mapped reference (the column is a uuid).
   if (!isJournalEventId(ref)) return null;
@@ -130,6 +129,20 @@ function importContext(
   afterCommit: (effect: () => Promise<unknown>) => void,
 ): SyncImportContext {
   const tenantId = deps.auth.tenantId;
+  /**
+   * Tickets read by THIS event's import on the batch transaction: ownership and project come from the same
+   * row, so one query serves `resolveTaskId` and `resolveTaskProjectId`. The map lives for one event (this
+   * context is built per event), so an earlier event of the chunk that MOVED the ticket is never shadowed.
+   */
+  const taskProjects = new Map<number, number | null>();
+  const taskProject = (taskServerId: number): Promise<number | null> => {
+    const known = taskProjects.get(taskServerId);
+    if (known !== undefined) return Promise.resolve(known);
+    return batch.references.taskProjectInTenant(tenantId, taskServerId).then((project) => {
+      taskProjects.set(taskServerId, project);
+      return project;
+    });
+  };
   return {
     auth: deps.auth,
     deviceId: scope.deviceId,
@@ -137,8 +150,14 @@ function importContext(
     destinationKey: bound.key,
     now: deps.now,
     resolveProjectId: (reference) => resolveReference(tx, deps.stores, tenantId, 'project', reference),
-    resolveTaskId: (reference) => resolveReference(tx, deps.stores, tenantId, 'ticket', reference),
-    resolveTaskProjectId: (taskServerId) => deps.stores.references.taskProjectInTenant(tenantId, taskServerId),
+    resolveTaskId: async (reference) => {
+      const decimal = parseSyncId(reference.trim());
+      if (decimal === null) return resolveReference(tx, deps.stores, tenantId, 'ticket', reference);
+      // On the BATCH transaction (as `ownsChat` does), never the committed connection: an earlier event of the
+      // chunk may have created the ticket or moved it to another project, and only the batch tx sees that.
+      return (await taskProject(decimal)) === null ? null : decimal;
+    },
+    resolveTaskProjectId: taskProject,
     isTenantMember: (userId) => deps.stores.references.tenantMember(tenantId, userId),
     resolveOwnChatId: async (chatId) => ((await ownsChat(deps, batch, chatId)) ? chatId : null),
     afterCommit,

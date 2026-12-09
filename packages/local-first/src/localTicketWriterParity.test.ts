@@ -86,4 +86,13 @@ describe('one local ticket writer', () => {
     await expect(createLocalWorkRepository({ store, deviceId: DEVICE }).createProject({ id: '7', name: 'Board' })).rejects.toThrow();
     expect((await store.export()).records).toEqual([]);
   });
+
+  it('regression: a local ticket may not take a decimal id (it would read as a server ticket reference)', async () => {
+    const store = createMemoryLocalFirstStore();
+    await seed(store);
+    await expect(executeDomainTool({
+      capability: 'ticket-create', policyAllows: false, store, deviceId: DEVICE, ...fields('project-1'), id: '77',
+    })).rejects.toThrow('local_id_is_server_reference');
+    expect((await shapeOf(store)).payload).toBeUndefined();
+  });
 });

@@ -25,6 +25,7 @@ import {
 import { linkChatTicketInTx } from "./chatTicketLink.js";
 import { resolveCreateDestination } from "./creationDestination.js";
 import { newLocalRecord } from "./store.js";
+import { isIntegerIdText } from "./entityId.js";
 import {
   DEFAULT_TICKET_STATUS,
   LocalWorkRepositoryError,
@@ -91,6 +92,10 @@ export function createTicketRepository(ctx: WorkRepoContext) {
       const status = input.status ?? DEFAULT_TICKET_STATUS;
       assertStatus(status);
       const priority = input.priority?.trim();
+      // A decimal id is a SERVER reference wherever a ticket or subticket names a parent; a local ticket may never take one.
+      if (input.id !== undefined && isIntegerIdText(input.id.trim())) {
+        throw new LocalWorkRepositoryError("local_id_is_server_reference", "A local ticket id cannot be a decimal number: that is a server ticket reference.");
+      }
       return ctx.store.transact(async (tx) => {
         // A decimal project id is a server reference: no local project to look up or
         // snap a destination from, so the ticket takes the repository's (or the call's).

@@ -8,7 +8,6 @@ const AUTH = { tenantId: 7, userId: 'user-7', role: 'developer' };
 function stores(options: { mapped?: string[]; owned?: number[] } = {}): Pick<SyncStores, 'findMapping' | 'references'> {
   const references: SyncReferenceReader = {
     projectInTenant: async (tenantId, id) => tenantId === 7 && (options.owned ?? []).includes(id),
-    taskInTenant: async () => false,
     taskProjectInTenant: async () => null,
     tenantMember: async () => false,
     chatOwnedBy: async () => false,
