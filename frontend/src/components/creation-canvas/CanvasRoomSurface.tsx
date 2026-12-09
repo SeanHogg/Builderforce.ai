@@ -29,6 +29,7 @@ import { CanvasBarGroup } from './CanvasBarGroup';
 import { useCanvasSurfaceActions } from './canvasSurfaceActions';
 import { CanvasRoomMedia } from './room/CanvasRoomMedia';
 import { RoomDesignerRail } from './room/RoomDesignerRail';
+import { LoadFailureBoundary } from './room/LoadFailureBoundary';
 import { RoomFallback } from './room/RoomFallback';
 import { RoomLevelStage } from './room/RoomLevelStage';
 import { RoomModeBar, type RoomMode } from './room/RoomModeBar';
@@ -48,8 +49,10 @@ import styles from './CanvasRoomSurface.module.css';
 
 /**
  * Walking is its own chunk: the walker, the colliders and the physics engine behind them
- * (`@react-three/rapier`) load only when the reader first chooses Walk, so Look and Design
- * never download rapier.
+ * (`@react-three/rapier`) load only when the reader first chooses Walk. A played level
+ * (`RoomLevelStage` → `WorldViewport`) is lazy for the same reason. So nothing STATICALLY
+ * imported from this file reaches rapier — `CanvasRoomSurface.rapierFree.test.ts` walks the
+ * import graph to keep it that way.
  */
 const RoomWalk = lazy(() => import('@builderforce/stage3d/walk').then((module) => ({ default: module.RoomWalk })));
 
@@ -229,6 +232,8 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
   // Roblox's look: right-drag, a finger, and the wheel for distance. The left button
   // stays free for the room's own buttons and drags.
   useDragLook(stageRef, { buttons: 'touchAndSecondary', enabled: walking });
+  // A walk chunk that will not load puts the reader back in Look (see `LoadFailureBoundary`).
+  const backToLook = useCallback(() => setMode('look'), []);
   const toggleCamera = useCallback(() => setCameraView((view) => (view === 'first' ? 'third' : 'first')), []);
   const toDoor = useCallback(() => setRespawnNonce((value) => value + 1), []);
   useEffect(() => {
@@ -366,9 +371,11 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
                       onDragChange={setDragging}
                     />
                     {walking && (
-                      <Suspense fallback={null}>
-                        <RoomWalk design={design} cameraView={cameraView} walkerColor={palette.self} walkerFaceUrl={seats.find((seat) => seat.isSelf)?.avatarUrl ?? null} respawnNonce={respawnNonce} isTypingTarget={isTypingTarget} onMove={walkMove} />
-                      </Suspense>
+                      <LoadFailureBoundary boundary="RoomWalk" onFail={backToLook} fallback={null}>
+                        <Suspense fallback={null}>
+                          <RoomWalk design={design} cameraView={cameraView} walkerColor={palette.self} walkerFaceUrl={seats.find((seat) => seat.isSelf)?.avatarUrl ?? null} respawnNonce={respawnNonce} isTypingTarget={isTypingTarget} onMove={walkMove} />
+                        </Suspense>
+                      </LoadFailureBoundary>
                     )}
                   </RoomScene>
                 </RoomGeometryProvider>

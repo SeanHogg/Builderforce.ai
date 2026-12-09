@@ -3,14 +3,7 @@
  * `dynamic(..., { ssr: false })` import, since WebGL has no server-side render.
  */
 import { createContext, useContext, type ReactNode } from 'react';
-import { defaultCanvasRoomDesign, roomDesignGeometry, type RoomGeometry } from '@builderforce/creation-canvas-contract';
-
-/**
- * The standup room's geometry — what every placement meant before rooms could be
- * designed. Derived from the same contract function the host's placement arithmetic
- * (`lib/canvas/roomSession.ts`) uses, so the two cannot differ.
- */
-const DEFAULT_ROOM_GEOMETRY: RoomGeometry = roomDesignGeometry(defaultCanvasRoomDesign());
+import { DEFAULT_ROOM_GEOMETRY, type RoomGeometry } from '@builderforce/creation-canvas-contract';
 
 /**
  * THE ROOM'S GEOMETRY, for whatever stands in it.

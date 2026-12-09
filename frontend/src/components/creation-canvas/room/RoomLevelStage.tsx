@@ -1,9 +1,25 @@
+import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { robloxLevelFromUrl } from '@/lib/gameTargets';
 import type { RoomCreation } from '@/lib/canvas/roomCreations';
-import { WorldViewport } from '../world3d/WorldViewport';
+import { loadWorldViewport } from '../world3d/LazyWorldViewport';
+import { LoadFailureBoundary } from './LoadFailureBoundary';
 import styles from './room.module.css';
+
+/**
+ * Shown while the level's chunk loads. `next/dynamic` owns the Suspense, so the wait is
+ * announced from here. Some runtimes of `dynamic` hand a FAILED load to `loading` as `error`
+ * instead of throwing it; re-throwing makes both runtimes reach `LoadFailureBoundary`.
+ */
+function LevelLoading({ error }: { error?: Error | null }) {
+  const t = useTranslations('common');
+  if (error) throw error;
+  return <p className={styles.levelEmpty} role="status" aria-busy="true">{t('loading')}</p>;
+}
+
+/** The same chunk the play surface loads, with the room's own loading status. */
+const LevelViewport = dynamic(loadWorldViewport, { ssr: false, loading: LevelLoading });
 
 /**
  * A ROBLOX PLACE, PLAYED INSIDE THE ROOM.
@@ -41,7 +57,13 @@ export function RoomLevelStage({ creation, title, onBack, onOpenFull }: {
         </button>
       </div>
       {level
-        ? <div className={styles.levelViewport}><WorldViewport scene={level.scene} mode="walk" spaceId={creation.id} /></div>
+        ? (
+          <div className={styles.levelViewport}>
+            <LoadFailureBoundary boundary="RoomLevelStage" onFail={onBack}>
+              <LevelViewport scene={level.scene} mode="walk" spaceId={creation.id} />
+            </LoadFailureBoundary>
+          </div>
+        )
         : <p className={styles.levelEmpty} role="status">{t('empty')}</p>}
     </div>
   );

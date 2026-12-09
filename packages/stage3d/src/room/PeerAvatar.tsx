@@ -49,8 +49,23 @@ export interface PeerFaceArgs {
 /** Draw a person's face beside their name. The host owns what that looks like. */
 export type RenderPeerFace = (args: PeerFaceArgs) => ReactNode;
 
-/** The package's own face when the host gave none: the name's first letter on the figure's colour. */
-function InitialFace({ name, color, size }: PeerFaceArgs) {
+/**
+ * The package's own face when the host gave none: their picture as a round image when
+ * they have one, else the name's first letter on the figure's colour.
+ */
+function DefaultFace({ name, avatarUrl, color, size }: PeerFaceArgs) {
+  if (avatarUrl) {
+    return (
+      <img
+        data-testid="peer-face-image"
+        src={avatarUrl}
+        alt=""
+        width={size}
+        height={size}
+        style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', display: 'block' }}
+      />
+    );
+  }
   return (
     <span
       data-testid="peer-face-initial"
@@ -134,7 +149,7 @@ export function PeerAvatar({ position, yaw, color, label, avatarUrl, live, speec
         >
           {/* An `<img>` needs no CORS, so the plate shows the picture even where the
               face texture could not load — and from behind, where the face is not. */}
-          {avatarUrl && (renderFace ? renderFace(faceArgs) : <InitialFace {...faceArgs} />)}
+          {renderFace ? (avatarUrl ? renderFace(faceArgs) : null) : <DefaultFace {...faceArgs} />}
           {label}
         </span>
       </Html>

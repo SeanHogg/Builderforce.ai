@@ -5,7 +5,7 @@
  *
  * ── WHY THIS IS IN THE CONTRACT ────────────────────────────────────────────
  * Same reason `world.ts` is: the canvas draws this shape as a real WebGL room
- * (`world3d/RoomScene` under `components/creation-canvas`), Brain edits the SAME
+ * (`RoomScene` in `@builderforce/stage3d`), Brain edits the SAME
  * field through `MUTABLE_FIELDS['room']`, the marketplace snapshots it as a
  * listing, and the API's Stage harness reads it back to say whether it is
  * sellable. Four readers of one document, so the document is declared once,
@@ -46,7 +46,7 @@ export const CANVAS_ROOM_DESIGN_SCHEMA_VERSION = 1;
 
 /**
  * The furniture a room can hold. Each kind picks a mesh and a collider in
- * `world3d/RoomFurnitureMesh.tsx`; what it MEANS to the room is declared here in
+ * `RoomFurnitureMesh.tsx` in `@builderforce/stage3d`; what it MEANS to the room is declared here in
  * `ROOM_FURNITURE_SPECS` — whether people sit on it, whether things rest on it,
  * whether a walker bumps into it.
  */
@@ -162,7 +162,7 @@ export interface CanvasRoomDesign {
 /**
  * THE STANDUP ROOM — the room that existed before anybody could design one.
  *
- * These numbers are the ones `lib/canvas/roomSeating.ts` has always drawn: a
+ * These numbers are the ones `roomSeating.ts` in `@builderforce/stage3d` has always drawn: a
  * round table of this radius at this height, a floor this wide, a back wall this
  * far behind the ring. Declared HERE so the frontend's constants and the default
  * preset are one set of numbers rather than two that a test keeps honest.

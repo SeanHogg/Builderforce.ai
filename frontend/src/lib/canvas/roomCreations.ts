@@ -1,8 +1,8 @@
-import type { RoomGeometry } from '@builderforce/creation-canvas-contract';
+import { DEFAULT_ROOM_GEOMETRY, type RoomGeometry } from '@builderforce/creation-canvas-contract';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import type { MeshFormat } from '@/lib/creativeGeometry';
 import type { CreationObjectKind } from '@/domains/canvas/domain/canvasObject';
-import { DEFAULT_ROOM_GEOMETRY, placeSessionInRoom, type RoomSessionPlacement } from './roomSession';
+import { placeSessionInRoom, type RoomSessionPlacement } from './roomSession';
 import type { RoomSpot } from './roomSpots';
 
 /**

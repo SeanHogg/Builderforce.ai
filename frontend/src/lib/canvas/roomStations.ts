@@ -1,4 +1,4 @@
-import { resourceIdOfType, type RoomGeometry } from '@builderforce/creation-canvas-contract';
+import { DEFAULT_ROOM_GEOMETRY, resourceIdOfType, type RoomGeometry } from '@builderforce/creation-canvas-contract';
 import { CANVAS_WIDGET_RESOURCE_TYPE } from '@builderforce/canvas-widget-protocol';
 import { auditsKind } from '@/lib/academic/accessibility';
 import { boardMetricDefinitions } from './boardMetrics';
@@ -9,7 +9,7 @@ import { sessionHasApp } from '../canvasSessionApp';
 import type { CanvasPhase } from '../canvasPhases';
 import type { CanvasPhaseReadiness } from '../canvasPhaseReadiness';
 import { placeCreationInRoom } from './roomCreations';
-import { DEFAULT_ROOM_GEOMETRY, type RoomSessionPlacement } from './roomSession';
+import type { RoomSessionPlacement } from './roomSession';
 import type { RoomSpot } from './roomSpots';
 
 /**

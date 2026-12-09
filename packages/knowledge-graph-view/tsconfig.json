@@ -25,6 +25,7 @@
       "@react-three/fiber": ["../../frontend/node_modules/@react-three/fiber"],
       "@react-three/drei": ["../../frontend/node_modules/@react-three/drei"],
       "@builderforce/stage3d": ["../stage3d/src/index.ts"],
+      "@builderforce/stage3d/stage": ["../stage3d/src/stage.ts"],
       "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
       "@testing-library/react": ["../../frontend/node_modules/@testing-library/react"],
       "vitest": ["../../frontend/node_modules/vitest"],

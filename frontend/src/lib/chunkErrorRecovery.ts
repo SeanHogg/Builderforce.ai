@@ -27,7 +27,7 @@
  */
 
 import { readSession, writeSession } from './storage';
-import { recordedFailure } from './reportError';
+import { recordedFailure, reportRenderCrash } from './reportError';
 
 const RELOAD_AT_KEY = 'bf-chunk-reload-at';
 /** How long a just-happened auto-reload suppresses another one (loop guard). */
@@ -111,6 +111,23 @@ function withinBound(work: Promise<void>, ms: number): Promise<void> {
       resolve();
     });
   });
+}
+
+/**
+ * What a React boundary does with a caught error: if it is a chunk-load failure, REPORT it
+ * (a self-healing crash is otherwise invisible) and start the loop-guarded recovery, and
+ * answer true; if it is anything else answer false so the boundary can re-throw it to the
+ * generic boundary above. Shared by `ChunkErrorBoundary` and `LoadFailureBoundary`.
+ */
+export function reportAndRecoverFromChunkCrash(
+  error: Error,
+  boundary: string,
+  componentStack: string | null | undefined,
+): boolean {
+  if (!isChunkLoadError(error)) return false;
+  reportRenderCrash(error, { boundary, componentStack: componentStack ?? null });
+  void recoverFromChunkError();
+  return true;
 }
 
 /**

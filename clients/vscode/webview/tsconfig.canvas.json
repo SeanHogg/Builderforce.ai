@@ -155,6 +155,7 @@
       "three": ["../../../frontend/node_modules/@types/three"],
       "@react-three/fiber": ["../../../frontend/node_modules/@react-three/fiber"],
       "@react-three/drei": ["../../../frontend/node_modules/@react-three/drei"],
+      "@react-three/rapier": ["../../../frontend/node_modules/@react-three/rapier"],
       "@seanhogg/builderforce-webcontainers/source-guard": ["../node_modules/@seanhogg/builderforce-webcontainers/dist/sourceGuard.d.ts"],
       "@seanhogg/builderforce-memory/idb": ["../node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["../node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],

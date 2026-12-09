@@ -1,4 +1,4 @@
-import { defaultCanvasRoomDesign, restSurfaceAt, roomDesignGeometry, type RoomGeometry } from '@builderforce/creation-canvas-contract';
+import { DEFAULT_ROOM_GEOMETRY, restSurfaceAt, type RoomGeometry } from '@builderforce/creation-canvas-contract';
 import type { Canvas3DScene } from '@/lib/canvas/canvas3d';
 import { CANVAS_3D_LAYER_GAP } from '@/lib/canvas/canvas3d';
 import type { RoomSpot } from './roomSpots';
@@ -26,13 +26,6 @@ import type { RoomSpot } from './roomSpots';
 
 /** `table` is any surface the design says things REST on — a desk, a counter, an island. */
 export type RoomSessionAnchor = 'table' | 'floor' | 'wall';
-
-/**
- * The standup room's geometry — what every placement reads when the session has
- * no designed room. Built once from the contract's default design, so the fallback
- * IS the default room and not a second description of it.
- */
-export const DEFAULT_ROOM_GEOMETRY: RoomGeometry = roomDesignGeometry(defaultCanvasRoomDesign());
 
 /** Widest edge of the diorama, in metres, whichever anchor it sits on. */
 export const ROOM_SESSION_FOOTPRINT = 1.6;

@@ -1,4 +1,6 @@
-export * from './pure';
+// The pure half, minus the typing gate: that is reached from `/pure` and `/walk/controls`, not the stage.
+export * from './roomSeating';
+export { ROOM_SPEECH_MAX_CHARS, speechExcerpt, type RoomSpeech } from './speechExcerpt';
 export { PeerAvatar, type PeerAvatarProps, type PeerFaceArgs, type RenderPeerFace } from './PeerAvatar';
 export { AvatarFigure } from './PlayerAvatar';
 export { PeerSpeechBubble, type PeerSpeechBubbleProps } from './PeerSpeechBubble';

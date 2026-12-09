@@ -12,10 +12,4 @@
  * One gate, so a shortcut that stands down stands down everywhere, and a field that
  * gets added is protected everywhere at once.
  */
-export function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  return target instanceof HTMLInputElement
-    || target instanceof HTMLTextAreaElement
-    || target instanceof HTMLSelectElement;
-}
+export { defaultIsTypingTarget as isTypingTarget } from '@builderforce/stage3d/pure';

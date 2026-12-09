@@ -4,4 +4,6 @@
  * `@builderforce/stage3d/pure` without loading a renderer.
  */
 export * from './roomSeating';
+// DOM-only and React-free, so lib code can share the walker's typing gate without a renderer.
+export { defaultIsTypingTarget } from '../dom/isTypingTarget';
 export { ROOM_SPEECH_MAX_CHARS, speechExcerpt, type RoomSpeech } from './speechExcerpt';

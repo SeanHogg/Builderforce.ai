@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./stage": "./src/stage.ts",
     "./pure": "./src/room/pure.ts",
     "./walk": "./src/walk/index.ts",
     "./walk/controls": "./src/walk/controls.ts"

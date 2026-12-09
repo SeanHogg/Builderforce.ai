@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
+import { LazyWorldViewport } from './world3d/LazyWorldViewport';
 import { GAME_FRAME_SANDBOX, gameDocumentFrom, gameRuntimeFor, gameWorldFrom } from '@/lib/gameTargets';
 import { controlLabels, readGameControls } from '@/lib/gamePoster';
 import styles from './styles/surfaces.module.css';
@@ -47,15 +47,6 @@ import type { CanvasRosterMember, CreationNodeData } from './types';
  * retyped. The document goes in through `srcDoc` for the same reason a blob URL would not
  * do — a blob inherits this page's origin and would quietly undo the isolation.
  */
-
-/**
- * WebGL has no server-side render, and a board full of web games must not pay for
- * Three.js to look at one. Loaded when a place is what is being played, never before.
- */
-const WorldViewport = dynamic(
-  () => import('./world3d/WorldViewport').then((module) => module.WorldViewport),
-  { ssr: false },
-);
 
 export interface CanvasPlaySurfaceProps {
   data: CreationNodeData;
@@ -105,7 +96,7 @@ export function CanvasPlaySurface({ data, onExit, onShip, players = [], onInvite
               // Walk mode from the first frame: this surface was entered by pressing
               // Play, so dropping the player into Build mode would answer a different
               // question than the one they asked.
-              ? <div className={styles.playWorld}><WorldViewport scene={world.scene} mode="walk" {...(objectId ? { spaceId: objectId } : {})} /></div>
+              ? <div className={styles.playWorld}><LazyWorldViewport scene={world.scene} mode="walk" {...(objectId ? { spaceId: objectId } : {})} /></div>
               : <iframe
                 className={styles.playFrame}
                 title={tNode('gamePlayingAlt', { title: String(data.title ?? '') })}

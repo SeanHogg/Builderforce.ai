@@ -162,27 +162,31 @@ function scriptKindFor(ts, file) {
  * @param {import('typescript')} ts
  * @param {string} file
  * @param {string} text
- * @returns {{ specifier: string, pos: number }[]}
+ * Each carries `dynamic` (an `import()` / `require()` call: not an edge of the STATIC graph)
+ * and `typeOnly` (`import type`, `export type`, `import('x')` in a type: erased at build time).
+ *
+ * @returns {{ specifier: string, pos: number, dynamic: boolean, typeOnly: boolean }[]}
  */
 export function parseModuleSpecifiers(ts, file, text) {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, scriptKindFor(ts, file));
-  /** @type {{ specifier: string, pos: number }[]} */
+  /** @type {{ specifier: string, pos: number, dynamic: boolean, typeOnly: boolean }[]} */
   const found = [];
 
-  const take = (node) => {
-    if (node && ts.isStringLiteralLike(node)) found.push({ specifier: node.text, pos: node.pos });
+  const take = (node, dynamic = false, typeOnly = false) => {
+    if (node && ts.isStringLiteralLike(node)) found.push({ specifier: node.text, pos: node.pos, dynamic, typeOnly });
   };
 
   const visit = (node) => {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) take(node.moduleSpecifier);
+    if (ts.isImportDeclaration(node)) take(node.moduleSpecifier, false, !!node.importClause?.isTypeOnly);
+    else if (ts.isExportDeclaration(node)) take(node.moduleSpecifier, false, !!node.isTypeOnly);
     else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
       take(node.moduleReference.expression);
-    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) take(node.argument.literal);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) take(node.argument.literal, true, true);
     else if (ts.isCallExpression(node)) {
       const callee = node.expression;
       const isDynamicImport = callee.kind === ts.SyntaxKind.ImportKeyword;
       const isRequire = ts.isIdentifier(callee) && callee.text === 'require';
-      if (isDynamicImport || isRequire) take(node.arguments[0]);
+      if (isDynamicImport || isRequire) take(node.arguments[0], true);
     }
     ts.forEachChild(node, visit);
   };

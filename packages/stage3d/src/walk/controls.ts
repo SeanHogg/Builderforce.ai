@@ -7,5 +7,5 @@
 export * from './walkerInput';
 export { useDragLook, type DragLookOptions } from './useDragLook';
 export { WalkerTouchControls, type WalkerTouchLabels } from './WalkerTouchControls';
-export { defaultIsTypingTarget } from './isTypingTarget';
+export { defaultIsTypingTarget } from '../dom/isTypingTarget';
 export { DEFAULT_WALKER_COLOR } from './defaults';

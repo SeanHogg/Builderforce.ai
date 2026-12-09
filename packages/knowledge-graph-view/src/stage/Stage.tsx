@@ -15,7 +15,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
-import { StageViewport } from '@builderforce/stage3d';
+import { StageViewport } from '@builderforce/stage3d/stage';
 import { PerspectiveCamera, type OrthographicCamera } from 'three';
 import type { ThemeColors } from '../scene/themeColors';
 import { CameraProjector } from './projector';

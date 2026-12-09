@@ -7,7 +7,7 @@ import type { CanvasWorldTransform } from '@builderforce/creation-canvas-contrac
 import { useStageWalker, type StageCameraPose, type WalkerPort } from '../StageCameraRig';
 import { AvatarFigure } from '../room/PlayerAvatar';
 import { DEFAULT_WALKER_COLOR } from './defaults';
-import { defaultIsTypingTarget } from './isTypingTarget';
+import { defaultIsTypingTarget } from '../dom/isTypingTarget';
 import {
   MOVEMENT_KEYS, clearKeys, movementIntent, pressKey, releaseKey, takeLook, walkerZoom,
 } from './walkerInput';

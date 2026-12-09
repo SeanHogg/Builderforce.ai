@@ -14,34 +14,37 @@ import { SRGBColorSpace, TextureLoader, type Texture } from 'three';
  * because an `<img>` needs no CORS.
  */
 export function useFaceTexture(url: string | null | undefined): Texture | null {
-  const [texture, setTexture] = useState<Texture | null>(null);
+  // The state remembers which URL its texture is for, so a stale picture is
+  // unrepresentable and nothing is cleared synchronously from inside the effect
+  // (the same shape as `useImageTexture`).
+  const [loaded, setLoaded] = useState<{ url: string; texture: Texture } | null>(null);
 
   useEffect(() => {
-    if (!url) {
-      setTexture(null);
-      return undefined;
-    }
+    if (!url) return undefined;
     let cancelled = false;
-    let loaded: Texture | null = null;
+    let owned: Texture | null = null;
     const loader = new TextureLoader();
     loader.setCrossOrigin('anonymous');
     loader.load(
       url,
       (next) => {
         next.colorSpace = SRGBColorSpace;
-        loaded = next;
+        owned = next;
         if (cancelled) next.dispose();
-        else setTexture(next);
+        else setLoaded({ url, texture: next });
       },
       undefined,
-      () => { if (!cancelled) setTexture(null); },
+      () => { if (!cancelled) setLoaded(null); },
     );
     return () => {
       cancelled = true;
-      loaded?.dispose();
-      setTexture(null);
+      // The texture is disposed below, so the state must stop holding it: coming back to the
+      // same URL (A → none → A) would otherwise return a disposed texture until the reload lands.
+      const gone = owned;
+      gone?.dispose();
+      setLoaded((prev) => (gone && prev?.texture === gone ? null : prev));
     };
   }, [url]);
 
-  return texture;
+  return url && loaded && loaded.url === url ? loaded.texture : null;
 }

@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { defaultIsTypingTarget } from './isTypingTarget';
 
 describe('defaultIsTypingTarget', () => {
-  it('is true for an input, a textarea and a contenteditable element', () => {
+  it('is true for an input, a textarea, a select and a contenteditable element', () => {
     expect(defaultIsTypingTarget(document.createElement('input'))).toBe(true);
+    expect(defaultIsTypingTarget(document.createElement('select'))).toBe(true);
     expect(defaultIsTypingTarget(document.createElement('textarea'))).toBe(true);
     const editable = document.createElement('div');
     // jsdom does not implement `isContentEditable`, so state what the browser would report.
