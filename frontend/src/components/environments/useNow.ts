@@ -1,12 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useClock } from '@/lib/useClock';
 
-/** The clock, re-read every `intervalMs` while mounted — the ONE interval the Environments console ticks on. */
+/** The clock, re-read every `intervalMs` while mounted: the shared `useClock`, named for the Environments console. */
 export function useNow(intervalMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(timer);
-  }, [intervalMs]);
-  return now;
+  return useClock(intervalMs);
 }

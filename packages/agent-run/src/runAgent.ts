@@ -48,7 +48,8 @@ import { causeOf, completeTurn, dispatchCall, isResumable, offeredSchemas, synth
 import { blocksChildSpawn } from "./policy/subagents/child.js";
 import { nativeOfTurn, toolRow } from "./runRows.js";
 import { settle } from "./runSettle.js";
-import { kernelHooks, readOnlyPort, turnSizeOf, type KernelRun } from "./kernelHooks.js";
+import { kernelHooks, readOnlyPort, type KernelRun } from "./kernelHooks.js";
+import { turnSizeOf } from "./policy/compaction/rows.js";
 import { EMPTY_PACK, buildContextPack, openingRows } from "./turnContext.js";
 import { planWork } from "./workPlan.js";
 import { beginWorkflowStage, measureWorkflow, measureWorkflowSync, workflowScope } from "./telemetry/workflowMetrics.js";
@@ -223,8 +224,10 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
         else budget?.release();
         return settle(input, hooks, state, transcript, "failed", { reason: err instanceof Error ? err.message : String(err), ...(isResumable(input, err) ? { cause: err } : {}) });
       }
-      // The forced turn is not charged through `afterTurn`: the reservation it held goes back (the ledger charges its usage itself).
-      budget?.release();
+      // The forced turn is not charged through `afterTurn`: the reservation it held goes back (the ledger charges its usage itself),
+      // unless an abort cut its request off mid-flight (`synthesizeFinal` answers null for that): then the provider may bill it.
+      if (signal?.aborted) budget?.forfeit();
+      else budget?.release();
     }
     if (output) return settle(input, hooks, state, transcript, "finished", { output });
   }

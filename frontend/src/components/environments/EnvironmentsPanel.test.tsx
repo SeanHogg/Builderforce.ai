@@ -206,7 +206,7 @@ describe('EnvironmentsPanel', () => {
   });
 
   it('copies one redacted report', async () => {
-    const writeText = vi.fn(async () => undefined);
+    const writeText = vi.fn(async (_text: string) => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const h = harness(fixtureView([...UP.slice(0, 3), { ...FAILED_WEB, lastError: { phase: 'exit', message: 'token sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAA', willRestart: false } }]));
     await openDetail(h);

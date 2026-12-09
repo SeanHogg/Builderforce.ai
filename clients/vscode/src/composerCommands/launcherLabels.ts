@@ -47,6 +47,8 @@ export function launcherPageLabels(): LauncherLabels {
     port: template("Port {port}", "port"),
     restarts: template("Restarts: {count}", "count"),
     restart: t("Restart"),
+    stop: t("Stop"),
+    start: t("Start"),
     showLogs: t("Logs"),
     logs: t("Logs"),
     logsAll: t("All services"),

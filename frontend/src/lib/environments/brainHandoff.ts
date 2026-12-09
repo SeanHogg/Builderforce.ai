@@ -18,12 +18,13 @@ export function recentServiceOutput(lines: readonly RunLogLine[], serviceId: str
     .join('\n');
 }
 
-export interface FixPromptValues {
+/** A type alias, not an interface: it is passed as translation values, which need an implicit index signature. */
+export type FixPromptValues = {
   service: string;
   phase: string;
   message: string;
   output: string;
-}
+};
 
 /** The values the fix prompt names, or null when the service has nothing recorded to fix. */
 export function fixPromptValues(service: Pick<ServiceView, 'id' | 'lastError'>, lines: readonly RunLogLine[], noOutput: string): FixPromptValues | null {

@@ -7,13 +7,18 @@
  * look like it fits just because its text does.
  */
 
-import type { RunMessage } from "../../contract.js";
+import type { RunMessage, TurnSize } from "../../contract.js";
 import type { HandoffAccessor } from "./handoff.js";
 import { defaultEstimateTokens, tokensOf, type PackMessage } from "./pack.js";
 
 /** What a transcript costs as a request's input, by the compaction's OWN estimate (`compact.ts` counts rows the same way), never a second estimator. */
 export function transcriptTokens(rows: readonly RunMessage[]): number {
   return tokensOf(rows.map(toPackRow), defaultEstimateTokens);
+}
+
+/** How big the turn about to be asked is: the transcript's input tokens and the reply it may run to (`RunPolicy.budgets.reserveTokens`). */
+export function turnSizeOf(transcript: readonly RunMessage[], reserveTokens: number | undefined): TurnSize {
+  return { inputTokens: transcriptTokens(transcript), ...(reserveTokens !== undefined && reserveTokens > 0 ? { maxOutputTokens: reserveTokens } : {}) };
 }
 
 /** Map a RunMessage row to the packer's OpenAI shape. Its `content` is the row's TEXT: a row's parts ride along but are not counted. */

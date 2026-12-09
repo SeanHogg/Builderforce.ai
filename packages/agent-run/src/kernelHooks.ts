@@ -9,8 +9,8 @@
 import { nextRetry } from "./runRetry.js";
 import type { LoopControl, LoopDispatchResult, LoopHooks, ParsedToolCall } from "@builderforce/agent-loop";
 
-import { RUN_CANCELLED_REASON, type ModelUsage, type RunMessage, type RunState, type TurnSize } from "./contract.js";
-import { transcriptTokens } from "./policy/compaction/rows.js";
+import { RUN_CANCELLED_REASON, type ModelUsage, type RunMessage, type RunState } from "./contract.js";
+import { turnSizeOf } from "./policy/compaction/rows.js";
 import type { GuardControl, PolicyContext, PolicyHooks } from "./policy/index.js";
 import { steerSkip, type InterruptWatch } from "./policy/steering/index.js";
 import { steeringTakers } from "./kernelSteering.js";
@@ -73,11 +73,6 @@ export interface KernelRun {
   budget?: UsdBudget;
   /** A turn was begun (`turn.started`) and its answer has not come back: the model request is out, so an abort leaves it possibly billed. */
   turnOpen: boolean;
-}
-
-/** How big the turn about to be asked is: the transcript's input tokens and the reply it may run to (`RunPolicy.budgets.reserveTokens`). */
-export function turnSizeOf(transcript: readonly RunMessage[], reserveTokens: number | undefined): TurnSize {
-  return { inputTokens: transcriptTokens(transcript), ...(reserveTokens !== undefined && reserveTokens > 0 ? { maxOutputTokens: reserveTokens } : {}) };
 }
 
 /** A guard's control as the kernel's control: the options ride along for the ask hook. */
