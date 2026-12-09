@@ -1,16 +1,21 @@
 /**
- * Google AI (Gemini API) Veo video vendor.
+ * Google AI (Gemini API) video vendor: Gemini Omni Flash.
  *
- *   start → POST /v1beta/models/<model>:predictLongRunning   → { name: "<operation>" }
- *   poll  → GET  /v1beta/<operation>                          → { done, response | error }
- *   done  → GET  <generatedSamples[0].video.uri>              → video/mp4 bytes
+ * Google shut the Veo 3.1 preview models down on 2026-10-22 and points to
+ * `gemini-omni-1.2-flash` (https://aistudio.google.com/docs/deprecations, /docs/video). Omni is
+ * served by the Interactions API and renders SYNCHRONOUSLY, so there is no operation to poll:
  *
- * Every call authenticates with `x-goog-api-key` (Google rejects the key as a
- * Bearer token). Reuses the platform `GOOGLE_API_KEY`, which is billed, so Veo
- * sits only in the PREMIUM tier of the paid-plan pool.
+ *   start → POST /v1beta/interactions   → { steps: [..., { type: 'model_output', content: [{ type: 'video', data | uri }] }] }
+ *
+ * The clip comes back as base64 `data` (or a Google-hosted `uri` for large outputs: only a Google host is
+ * followed, the file is polled until ACTIVE, then downloaded with the same key).
+ * Every call authenticates with `x-goog-api-key` (Google rejects the key as a Bearer token). Reuses the
+ * platform `GOOGLE_API_KEY`, which is billed, so Omni sits only in the PREMIUM tier of the paid-plan pool.
  */
 
 import {
+  DEFAULT_VIDEO_VENDOR_CALL_TIMEOUT_MS,
+  VendorFatalError,
   VendorRetryableError,
   classifyVideoFailure,
   fetchVideoBytes,
@@ -21,68 +26,111 @@ import {
 } from './types';
 import { catalogById } from '../catalogIndex';
 import { fetchWithVendorTimeout } from '../vendors/types';
-import { bytesToBase64 } from '../../../domain/shared/bytes';
+import { base64ToBytes, bytesToBase64 } from '../../../domain/shared/bytes';
 import type { ModelTier } from '@builderforce/model-catalog';
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
+/** The one spelling of the Google video model id (the cost table and the examples import it). */
+export const GOOGLE_VIDEO_MODEL_ID = 'gemini-omni-1.2-flash';
+
 const CATALOG: ReadonlyArray<VideoModelEntry> = [
-  { id: 'veo-3.1-fast-generate-preview', tier: 'PREMIUM', label: 'Veo 3.1 Fast (Google)', brand: 'Google', durations: [4, 6, 8] },
+  // Omni accepts whole seconds 3-15; we keep the 4/6/8s lengths the billing and cost table were built on.
+  { id: GOOGLE_VIDEO_MODEL_ID, tier: 'PREMIUM', label: 'Gemini Omni Flash (Google)', brand: 'Google', durations: [4, 6, 8] },
 ];
 
 const CATALOG_BY_ID = catalogById(CATALOG);
 
-/** How long to wait between operation polls. Veo clips take ~1–3 minutes. */
-const POLL_INTERVAL_MS = 15_000;
+/** The default 720p: the price the cost table carries. */
+const OMNI_RESOLUTION = '720p';
 
-/** Veo renders 16:9 and 9:16 only; a square request becomes landscape. */
-function veoAspectRatio(aspect: VideoStartParams['aspectRatio']): '16:9' | '9:16' {
+/** Omni renders 16:9 and 9:16 here; a square request becomes landscape. */
+function omniAspectRatio(aspect: VideoStartParams['aspectRatio']): '16:9' | '9:16' {
   return aspect === '9:16' ? '9:16' : '16:9';
 }
 
-/** Veo takes a first frame as inline base64, not a URL. */
-async function inlineImage(params: VideoStartParams): Promise<{ bytesBase64Encoded: string; mimeType: string } | null> {
+type OmniImage = { data: string; mimeType: string };
+
+/** Omni takes a first frame as inline base64, not a URL. */
+async function inlineImage(params: VideoStartParams): Promise<OmniImage | null> {
   if (!params.imageUrl) return null;
   const resp = await fetchWithVendorTimeout('googleai', params.model, params.imageUrl, { method: 'GET' }, 30_000);
   if (!resp.ok) throw new VendorRetryableError('googleai', params.model, 502, `first-frame image fetch failed (${resp.status})`);
   const mimeType = (resp.headers.get('Content-Type') ?? 'image/png').split(';')[0]!.trim();
-  return { bytesBase64Encoded: bytesToBase64(await resp.arrayBuffer()), mimeType };
+  return { data: bytesToBase64(await resp.arrayBuffer()), mimeType };
 }
 
-export function buildVeoBody(params: VideoStartParams, image: { bytesBase64Encoded: string; mimeType: string } | null): Record<string, unknown> {
+export function buildOmniBody(params: VideoStartParams, image: OmniImage | null): Record<string, unknown> {
+  const text = { type: 'text', text: params.prompt };
   return {
-    instances: [{ prompt: params.prompt, ...(image ? { image } : {}) }],
-    parameters: {
-      aspectRatio: veoAspectRatio(params.aspectRatio),
-      durationSeconds: params.durationSeconds,
-      ...(params.seed !== undefined ? { seed: params.seed } : {}),
+    model: params.model,
+    input: image ? [{ type: 'image', data: image.data, mime_type: image.mimeType }, text] : [text],
+    response_format: {
+      type: 'video',
+      aspect_ratio: omniAspectRatio(params.aspectRatio),
+      resolution: OMNI_RESOLUTION,
+      duration: `${Math.round(params.durationSeconds)}s`,
     },
   };
 }
 
-interface VeoOperation {
-  name?: string;
-  done?: boolean;
+interface OmniInteraction {
+  status?: string;
   error?: { message?: string; code?: number };
-  response?: { generateVideoResponse?: { generatedSamples?: Array<{ video?: { uri?: string } }>; raiMediaFilteredReasons?: string[] } };
+  steps?: Array<{ type?: string; content?: Array<{ type?: string; mime_type?: string; data?: string; uri?: string }> }>;
 }
 
-/** Read a finished (or still-running) operation into the next step. */
-export function classifyVeoOperation(model: string, op: VeoOperation): { kind: 'pending' } | { kind: 'ready'; uri: string } {
-  if (!op.done) return { kind: 'pending' };
-  if (op.error) throw new VendorRetryableError('googleai', model, 502, `veo operation failed: ${op.error.message ?? op.error.code ?? 'unknown'}`);
-  const response = op.response?.generateVideoResponse;
-  const uri = response?.generatedSamples?.[0]?.video?.uri;
-  if (!uri) {
-    const filtered = response?.raiMediaFilteredReasons?.join('; ');
-    throw new VendorRetryableError('googleai', model, 502, `embedded:empty: veo returned no video${filtered ? ` (filtered: ${filtered})` : ''}`);
+/** Find the generated clip in a finished interaction. */
+export function classifyOmniInteraction(
+  model: string,
+  body: OmniInteraction,
+): { kind: 'inline'; bytes: Uint8Array; mimeType: string } | { kind: 'uri'; uri: string } {
+  if (body.error) throw new VendorRetryableError('googleai', model, 502, `omni interaction failed: ${body.error.message ?? body.error.code ?? 'unknown'}`);
+  for (const step of body.steps ?? []) {
+    if (step.type !== 'model_output') continue;
+    for (const item of step.content ?? []) {
+      if (item.type !== 'video') continue;
+      if (item.data) return { kind: 'inline', bytes: base64ToBytes(item.data), mimeType: item.mime_type ?? 'video/mp4' };
+      if (item.uri) return { kind: 'uri', uri: item.uri };
+    }
   }
-  return { kind: 'ready', uri };
+  throw new VendorRetryableError('googleai', model, 502, 'embedded:empty: omni returned no video');
 }
 
-async function readJson(model: string, resp: Response): Promise<VeoOperation> {
-  if (!resp.ok) throw classifyVideoFailure('googleai', model, resp.status, (await resp.text()).slice(0, 300));
-  return (await resp.json()) as VeoOperation;
+/** Hosts the API key may be sent to when following a returned uri. */
+export function isGoogleHost(uri: string): boolean {
+  try {
+    const url = new URL(uri);
+    return url.protocol === 'https:' && (url.hostname.endsWith('.googleapis.com') || url.hostname.endsWith('.google.com'));
+  } catch {
+    return false;
+  }
+}
+
+const FILE_POLL_MS = 5_000;
+
+/**
+ * A large clip is hosted as a Gemini file (https://aistudio.google.com/docs/omni: "poll until the video is
+ * `ACTIVE` before downloading"): GET /v1beta/files/{id} → `state`, then download the uri. A uri on any other
+ * host is refused BEFORE a request, so the key never leaves Google.
+ */
+async function advanceHostedFile(uri: string, apiKey: string, model: string): Promise<VideoStepResult> {
+  if (!isGoogleHost(uri)) {
+    let host = 'invalid-uri';
+    try { host = new URL(uri).host; } catch { /* keep the placeholder */ }
+    throw new VendorFatalError('googleai', 400, `refusing to follow a video uri on non-Google host ${host}`);
+  }
+  const headers = { 'x-goog-api-key': apiKey };
+  const fileId = /\/files\/([^/:?]+)/.exec(new URL(uri).pathname)?.[1];
+  if (fileId) {
+    const resp = await fetchWithVendorTimeout('googleai', model, `${API_BASE}/files/${fileId}`, { method: 'GET', headers }, 30_000);
+    if (!resp.ok) throw classifyVideoFailure('googleai', model, resp.status, (await resp.text()).slice(0, 300));
+    const state = ((await resp.json()) as { state?: string }).state;
+    if (state === 'FAILED') throw new VendorRetryableError('googleai', model, 502, 'omni hosted video failed to process');
+    if (state !== 'ACTIVE') return { kind: 'pending', handle: uri, retryAfterMs: FILE_POLL_MS };
+  }
+  const fetched = await fetchVideoBytes({ vendorId: 'googleai', model, url: uri, init: { method: 'GET', headers } });
+  return { kind: 'done', bytes: fetched.bytes, mimeType: fetched.mimeType };
 }
 
 export const googleVideoModule: VideoVendorModule = {
@@ -91,27 +139,24 @@ export const googleVideoModule: VideoVendorModule = {
   tierFor: (modelId: string): ModelTier => CATALOG_BY_ID.get(modelId)?.tier ?? 'PREMIUM',
   apiKeyFrom(env) { return env.GOOGLE_API_KEY ?? null; },
   async start(params: VideoStartParams): Promise<VideoStepResult> {
-    const body = buildVeoBody(params, await inlineImage(params));
-    const resp = await fetchWithVendorTimeout('googleai', params.model, `${API_BASE}/models/${encodeURIComponent(params.model)}:predictLongRunning`, {
+    const body = buildOmniBody(params, await inlineImage(params));
+    const headers = { 'x-goog-api-key': params.apiKey, 'Content-Type': 'application/json' };
+    const resp = await fetchWithVendorTimeout('googleai', params.model, `${API_BASE}/interactions`, {
       method: 'POST',
-      headers: { 'x-goog-api-key': params.apiKey, 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(body),
-    }, params.timeoutMs ?? 60_000);
-    const op = await readJson(params.model, resp);
-    if (!op.name) throw new VendorRetryableError('googleai', params.model, 502, 'veo returned no operation name');
-    return { kind: 'pending', handle: op.name, retryAfterMs: POLL_INTERVAL_MS };
+    }, params.timeoutMs ?? DEFAULT_VIDEO_VENDOR_CALL_TIMEOUT_MS);
+    if (!resp.ok) throw classifyVideoFailure('googleai', params.model, resp.status, (await resp.text()).slice(0, 300));
+    const found = classifyOmniInteraction(params.model, (await resp.json()) as OmniInteraction);
+    if (found.kind === 'inline') {
+      const { bytes, mimeType } = found;
+      const exact = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength;
+      return { kind: 'done', bytes: (exact ? bytes.buffer : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) as ArrayBuffer, mimeType };
+    }
+    return advanceHostedFile(found.uri, params.apiKey, params.model);
   },
-  async poll({ apiKey, model, handle, timeoutMs }): Promise<VideoStepResult> {
-    const resp = await fetchWithVendorTimeout('googleai', model, `${API_BASE}/${handle}`, {
-      method: 'GET',
-      headers: { 'x-goog-api-key': apiKey },
-    }, timeoutMs ?? 30_000);
-    const state = classifyVeoOperation(model, await readJson(model, resp));
-    if (state.kind === 'pending') return { kind: 'pending', handle, retryAfterMs: POLL_INTERVAL_MS };
-    const { bytes, mimeType } = await fetchVideoBytes({
-      vendorId: 'googleai', model, url: state.uri,
-      init: { method: 'GET', headers: { 'x-goog-api-key': apiKey } },
-    });
-    return { kind: 'done', bytes, mimeType };
+  /** The handle is the hosted clip's uri: poll its file state and download once ACTIVE. */
+  async poll({ apiKey, model, handle }): Promise<VideoStepResult> {
+    return advanceHostedFile(handle, apiKey, model);
   },
 };

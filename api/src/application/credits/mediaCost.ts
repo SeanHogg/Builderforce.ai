@@ -17,27 +17,41 @@ import { usdToMillicents } from '@builderforce/spend-contract';
 import { nativeModelId } from '@builderforce/model-catalog';
 import { tierForImageModel } from '../llm/imageVendors/registry';
 import { VIDEO_REGISTRY } from '../llm/videoVendors/registry';
+import { GOOGLE_PRO_IMAGE_MODEL_ID } from '../llm/imageVendors/googleai';
+import { GOOGLE_VIDEO_MODEL_ID } from '../llm/videoVendors/googleai';
 import { creditsForVendorCostMillicents } from '../pricing/apiPriceCard';
 
 export type MediaKind = 'image' | 'video' | 'voice';
 
 /** Vendor USD for one returned image, by tier. */
+// unverified: a tier fallback, not one vendor's price. STANDARD serves Cloudflare Lucid Origin / Phoenix, which
+// Workers AI bills per 512px tile + per step (https://developers.cloudflare.com/workers-ai/platform/pricing/, checked
+// 2026-12-09), so the per-image figure depends on size and steps; PREMIUM/ULTRA have no single published price.
 const IMAGE_USD_BY_TIER: Readonly<Record<ModelTier, number>> = { FREE: 0, STANDARD: 0.04, PREMIUM: 0.08, ULTRA: 0.12 };
 /** Vendor USD per generated second of video, by tier. */
+// unverified: tier fallback; Pollinations (Seedance, Veo relay) publishes no per-second USD price. checked 2026-12-09
 const VIDEO_USD_BY_TIER: Readonly<Record<ModelTier, number>> = { FREE: 0, STANDARD: 0.05, PREMIUM: 0.15, ULTRA: 0.4 };
 
 /** Models whose vendor publishes a price that differs from their tier's. */
 const IMAGE_USD_BY_MODEL: Readonly<Record<string, number>> = {
+  // https://aistudio.google.com/docs/pricing (Gemini API, per image up to 1024px) - checked 2026-12-09
   'gemini-2.5-flash-image': 0.039,
-  'gemini-3-pro-image-preview': 0.134,
+  // source: https://aistudio.google.com/docs/pricing (gemini-3-pro-image; 1K/2K $0.134, 4K $0.24) checked 2026-12-09
+  [GOOGLE_PRO_IMAGE_MODEL_ID]: 0.134,
+  // https://help.bfl.ai/articles/7986977817-what-are-the-costs-associated-with-using-your-models (4 credits, 1 credit = $0.01) - checked 2026-12-09
   'flux-kontext-pro': 0.04,
+  // same BFL page (8 credits) - checked 2026-12-09
   'flux-kontext-max': 0.08,
 };
 const VIDEO_USD_BY_MODEL: Readonly<Record<string, number>> = {
-  'veo-3.1-fast-generate-preview': 0.15,
+  // source: https://aistudio.google.com/docs/pricing (gemini-omni-1.2-flash video output $12/1M tokens; ~$0.07/s at 720p,
+  // native audio included, no separate audio line; 360p $0.023/s, 1080p $0.104/s, 4K $0.209/s) checked 2026-12-09
+  [GOOGLE_VIDEO_MODEL_ID]: 0.07,
 };
 
 /** Voice synthesis: millicents per generated second, unless the deployment overrides it. */
+// unverified: voice runs on the deployment's own self-hosted TTS server (provider 'tts-server'), so there is no vendor
+// price list; the operator sets VOICE_CLONE_COST_MC_PER_SEC to their real hosting cost. checked 2026-12-09
 export const DEFAULT_VOICE_MILLICENTS_PER_SECOND = 5;
 
 const priceFor = (table: Readonly<Record<string, number>>, model: string): number | undefined =>

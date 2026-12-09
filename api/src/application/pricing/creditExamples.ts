@@ -11,6 +11,7 @@ import type { Env } from '../../env';
 import { CHEAPEST_PAID_CODER } from '../llm/modelPoolFallbacks';
 import { pricingOfCall } from '../llm/callPricing';
 import { imageCostMillicents, videoCostMillicents } from '../credits/mediaCost';
+import { GOOGLE_VIDEO_MODEL_ID } from '../llm/videoVendors/googleai';
 import { chargeFor, creditsOf } from './chargeFor';
 
 export interface CreditExamples {
@@ -24,7 +25,7 @@ export const EXAMPLE_CHAT_MODEL = CHEAPEST_PAID_CODER;
 /** The paid image model a "one image" example is priced on. */
 export const EXAMPLE_IMAGE_MODEL = 'gemini-2.5-flash-image';
 /** The paid video model a "one second of video" example is priced on. */
-export const EXAMPLE_VIDEO_MODEL = 'veo-3.1-fast-generate-preview';
+export const EXAMPLE_VIDEO_MODEL = GOOGLE_VIDEO_MODEL_ID;
 /** A representative chat turn: the prompt (history plus the message) and the reply, in tokens. */
 export const TYPICAL_CHAT_TURN_TOKENS = { promptTokens: 2_000, completionTokens: 500 } as const;
 

@@ -18285,6 +18285,7 @@
         "stage-sandbox-reap": { "label": "Sandbox run cleanup", "description": "Retire stage-sandbox runs left running past their heartbeat so capacity is released." },
         "stakeholder-digest": { "label": "Stakeholder digest", "description": "Generate the alignment digest for required approvers and informed parties." },
         "stakeholder-escalations": { "label": "Stakeholder escalations", "description": "Send 24-hour and 4-hour escalation reminders and record SLA breaches." },
+        "stripe-webhook-events": { "label": "Stripe webhook events", "description": "Enable on the Stripe webhook endpoint every event type the handler acts on (paid invoices, refunds, dispute outcomes) without removing any." },
         "tenant-storage-usage": { "label": "Workspace storage usage", "description": "Measure each workspace's stored data against its plan allowance and mail owners who cross 80% and 100%." },
         "validator": { "label": "Done-item validator", "description": "Re-review each tenant's Done items against the codebase; gaps become tasks." },
         "webhook-retry": { "label": "Webhook retry", "description": "Redeliver failed outbound webhooks with capped exponential backoff." },

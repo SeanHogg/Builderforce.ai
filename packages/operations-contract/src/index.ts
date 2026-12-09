@@ -33,7 +33,7 @@ export const OPERATION_KEYS: readonly string[] = [
   'publisher-domains', 'qa-sweep', 'release-digest', 'replay-page-captures', 'replay-prescriptions', 'replay-rollup',
   'repo-activity', 'repo-delivery', 'reports', 'retention', 'run-anomaly-alerts', 'run-outcome-labels', 'security',
   'sequence-cadence', 'signature-reminders', 'social-publish', 'spawn-trial-reminders', 'specialist-evals',
-  'sso-domains', 'stage-sandbox-reap', 'stakeholder-digest', 'stakeholder-escalations', 'tenant-storage-usage',
+  'sso-domains', 'stage-sandbox-reap', 'stakeholder-digest', 'stakeholder-escalations', 'stripe-webhook-events', 'tenant-storage-usage',
   'validator', 'webhook-retry', 'webscan', 'wf-gate', 'wf-triggers', 'youtube-upload',
 ];
 

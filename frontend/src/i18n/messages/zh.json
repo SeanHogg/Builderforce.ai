@@ -18300,6 +18300,7 @@
         "stage-sandbox-reap": { "label": "沙盒运行清理", "description": "回收心跳超时仍处于 running 的 stage-sandbox 运行，以释放容量。" },
         "stakeholder-digest": { "label": "干系人摘要", "description": "为必需的审批人和知情方生成对齐摘要。" },
         "stakeholder-escalations": { "label": "干系人升级", "description": "发送 24 小时和 4 小时升级提醒，并记录 SLA 违约。" },
+        "stripe-webhook-events": { "label": "Stripe Webhook 事件", "description": "在 Stripe Webhook 端点上启用处理程序所处理的每种事件类型（已付发票、退款、争议结果），且不移除任何事件。" },
         "tenant-storage-usage": { "label": "工作区存储用量", "description": "按套餐额度测量每个工作区已存储的数据，并向超过 80% 和 100% 的所有者发送邮件。" },
         "validator": { "label": "已完成项复核", "description": "对照代码库重新评审每个租户的已完成项；发现的缺口会成为任务。" },
         "webhook-retry": { "label": "Webhook 重试", "description": "以有上限的指数退避重新投递失败的出站 Webhook。" },

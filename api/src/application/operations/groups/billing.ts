@@ -11,8 +11,9 @@ import { describeAllowanceGrant, runPhoneAllowanceSweep } from '../../phone/gran
 import { runExtensionBillingSweep } from '../../developer/extensionBilling';
 import { runPendingRedemptionSweep } from '../../points/redeemPoints';
 import { MINUTE_MS } from '../../../domain/shared/time';
-import { describeReconciliation, reconcileApiBilling } from '../../billing/apiWallet/reconcileApiBilling';
-import { utcMonthStart } from '../../llm/tokenUsage';
+import { reconcileApiBilling } from '../../billing/apiWallet/reconcileApiBilling';
+import { describeReconcileRun, reconcilePeriod } from '../../billing/apiWallet/reconcilePeriod';
+import { describeStripeWebhookEvents, ensureStripeWebhookEvents } from '../../billing/paymentWebhook/ensureStripeWebhookEvents';
 
 export const BILLING_OPERATIONS: readonly OperationDef[] = [
   {
@@ -44,7 +45,23 @@ export const BILLING_OPERATIONS: readonly OperationDef[] = [
     description: "Compare this month's API ledger debits with what the vendors billed, flag any provider drifting more than 2%, and list API usage rows that have no debit.",
     run: async ({ env, db }) => {
       const now = new Date();
-      return described(describeReconciliation(await reconcileApiBilling(env, db, { from: utcMonthStart(now), to: now })));
+      const period = reconcilePeriod(now);
+      return described(describeReconcileRun(await reconcileApiBilling(env, db, period), period, now));
+    },
+  },
+  {
+    key: 'stripe-webhook-events', group: 'billing', mode: 'manual',
+    // Replaces the Stripe-console step. Only ever ADDS event types to the one endpoint that points at
+    // this API's payment webhook; with zero or several matches it changes nothing and fails the run so
+    // the operator sees why. A Stripe write, so the operator confirms before running it.
+    description: "Enable on this API's Stripe webhook endpoint every event type the webhook handler acts on (invoice.paid, charge.refunded, charge.dispute.closed, ...), without removing any.",
+    dispatches: true,
+    available: (env) => Boolean(env.STRIPE_SECRET_KEY),
+    run: async ({ env }) => {
+      const outcome = await ensureStripeWebhookEvents(env);
+      const summary = describeStripeWebhookEvents(outcome);
+      if (outcome.status === 'no-endpoint' || outcome.status === 'ambiguous' || outcome.status === 'disabled') throw new Error(summary ?? outcome.status);
+      return { summary: summary ?? 'every handled event type is already enabled', detail: outcome };
     },
   },
   {

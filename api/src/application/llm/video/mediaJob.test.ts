@@ -59,26 +59,27 @@ describe('advanceMediaJob — clips', () => {
 
   it('fails the job on a fatal refusal instead of trying every vendor', async () => {
     vi.spyOn(pollinationsVideoModule, 'start').mockRejectedValue(new VendorFatalError('pollinations', 400, 'prompt refused'));
-    const step = await advanceMediaJob(clipJob(['pollinations/alibaba/wan-2.2-fast', 'googleai/veo-3.1-fast-generate-preview']), deps());
+    const step = await advanceMediaJob(clipJob(['pollinations/alibaba/wan-2.2-fast', 'googleai/gemini-omni-1.2-flash']), deps());
     expect(step.state.status).toBe('failed');
     expect(step.state.error).toMatch(/refused/);
   });
 
-  it('parks an async operation and finishes it on a later poll', async () => {
-    vi.spyOn(googleVideoModule, 'start').mockResolvedValue({ kind: 'pending', handle: 'models/veo/operations/1', retryAfterMs: 15_000 });
+  it('job engine: parks a pending vendor step and finishes it on a later poll', async () => {
+    const handle = 'https://generativelanguage.googleapis.com/v1beta/files/abc123:download?alt=media';
+    vi.spyOn(googleVideoModule, 'start').mockResolvedValue({ kind: 'pending', handle, retryAfterMs: 15_000 });
     const poll = vi.spyOn(googleVideoModule, 'poll')
-      .mockResolvedValueOnce({ kind: 'pending', handle: 'models/veo/operations/1', retryAfterMs: 15_000 })
+      .mockResolvedValueOnce({ kind: 'pending', handle, retryAfterMs: 15_000 })
       .mockResolvedValueOnce({ kind: 'done', bytes: MP4, mimeType: 'video/mp4' });
     const d = deps();
-    const started = await advanceMediaJob(clipJob(['googleai/veo-3.1-fast-generate-preview'], 6), d);
+    const started = await advanceMediaJob(clipJob(['googleai/gemini-omni-1.2-flash'], 6), d);
     expect(started.nextStepInMs).toBe(15_000);
-    expect(started.state.clip?.pending?.handle).toBe('models/veo/operations/1');
+    expect(started.state.clip?.pending?.handle).toBe(handle);
     const stillRunning = await advanceMediaJob(started.state, d);
     expect(stillRunning.nextStepInMs).toBe(15_000);
     const done = await advanceMediaJob(stillRunning.state, d);
     expect(done.state.status).toBe('succeeded');
     expect(poll).toHaveBeenCalledTimes(2);
-    expect(d.billed).toEqual([['googleai/veo-3.1-fast-generate-preview', 6]]);
+    expect(d.billed).toEqual([['googleai/gemini-omni-1.2-flash', 6]]);
   });
 
   it('skips vendors without a key and cooled models', async () => {
@@ -87,7 +88,7 @@ describe('advanceMediaJob — clips', () => {
       vendorEnv: { POLLINATIONS_API_KEY: 'sk_test' }, // no Google key
       cooledModels: async () => new Set(['pollinations/bytedance/seedance-1-pro-fast']),
     });
-    const step = await advanceMediaJob(clipJob(['googleai/veo-3.1-fast-generate-preview', 'pollinations/bytedance/seedance-1-pro-fast', 'pollinations/alibaba/wan-2.2-fast']), d);
+    const step = await advanceMediaJob(clipJob(['googleai/gemini-omni-1.2-flash', 'pollinations/bytedance/seedance-1-pro-fast', 'pollinations/alibaba/wan-2.2-fast']), d);
     expect(step.state.result?.model).toBe('pollinations/alibaba/wan-2.2-fast');
     expect(start).toHaveBeenCalledTimes(1);
   });
@@ -133,7 +134,7 @@ describe('advanceMediaJob — renders', () => {
 
 describe('mediaJobView', () => {
   it('never exposes the tenant, the chain or a vendor handle', () => {
-    const view = mediaJobView(clipJob(['googleai/veo-3.1-fast-generate-preview']));
+    const view = mediaJobView(clipJob(['googleai/gemini-omni-1.2-flash']));
     expect(view).not.toHaveProperty('tenantId');
     expect(view).not.toHaveProperty('clip');
     expect(view.status).toBe('queued');

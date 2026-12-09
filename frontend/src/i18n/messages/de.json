@@ -18300,6 +18300,7 @@
         "stage-sandbox-reap": { "label": "Sandbox-Runs bereinigen", "description": "Stage-Sandbox-Runs beenden, die über ihren Heartbeat hinaus auf running stehen, damit Kapazität frei wird." },
         "stakeholder-digest": { "label": "Stakeholder-Zusammenfassung", "description": "Die Abstimmungs-Zusammenfassung für erforderliche Genehmiger und informierte Parteien erzeugen." },
         "stakeholder-escalations": { "label": "Stakeholder-Eskalationen", "description": "Eskalationserinnerungen nach 24 und 4 Stunden senden und SLA-Verletzungen erfassen." },
+        "stripe-webhook-events": { "label": "Stripe-Webhook-Ereignisse", "description": "Am Stripe-Webhook-Endpunkt jeden Ereignistyp aktivieren, den der Handler verarbeitet (bezahlte Rechnungen, Erstattungen, Streitfall-Ergebnisse), ohne einen zu entfernen." },
         "tenant-storage-usage": { "label": "Workspace-Speichernutzung", "description": "Die gespeicherten Daten jedes Workspace mit dem Kontingent des Tarifs vergleichen und Inhaber per E-Mail informieren, die 80 % und 100 % überschreiten." },
         "validator": { "label": "Prüfung erledigter Elemente", "description": "Die erledigten Elemente jedes Mandanten erneut gegen die Codebasis prüfen; Lücken werden zu Aufgaben." },
         "webhook-retry": { "label": "Webhook-Wiederholung", "description": "Fehlgeschlagene ausgehende Webhooks mit begrenztem exponentiellem Backoff erneut zustellen." },

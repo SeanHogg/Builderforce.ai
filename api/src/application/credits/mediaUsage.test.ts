@@ -4,16 +4,16 @@ import { imageCostMillicents, videoCostMillicents } from './mediaCost';
 
 describe('mediaUsage', () => {
   it('regression: media rows record real cost_usd_millicents, not placeholder tokens (image)', () => {
-    const fields = imageUsageFields('gemini-3-pro-image-preview', 2);
+    const fields = imageUsageFields('gemini-3-pro-image', 2);
     expect(fields.usage).toEqual({ promptTokens: 0, completionTokens: 0, totalTokens: 0 });
-    expect(fields.costUsdMillicentsOverride).toBe(imageCostMillicents('gemini-3-pro-image-preview', 2));
+    expect(fields.costUsdMillicentsOverride).toBe(imageCostMillicents('gemini-3-pro-image', 2));
     expect(fields.costUsdMillicentsOverride).toBeGreaterThan(0);
   });
 
   it('regression: media rows record real cost_usd_millicents, not placeholder tokens (video)', () => {
-    const fields = videoUsageFields('veo-3.1-fast-generate-preview', 6);
+    const fields = videoUsageFields('gemini-omni-1.2-flash', 6);
     expect(fields.usage.totalTokens).toBe(0);
-    expect(fields.costUsdMillicentsOverride).toBe(videoCostMillicents('veo-3.1-fast-generate-preview', 6));
+    expect(fields.costUsdMillicentsOverride).toBe(videoCostMillicents('gemini-omni-1.2-flash', 6));
     expect(fields.costUsdMillicentsOverride).toBeGreaterThan(0);
   });
 
