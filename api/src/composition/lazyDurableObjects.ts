@@ -37,3 +37,4 @@ export const CloudRunnerDO = lazy(() => import('../infrastructure/relay/CloudRun
 export const AnalysisRunnerDO = lazy(() => import('../infrastructure/relay/AnalysisRunnerDO').then((m) => m.AnalysisRunnerDO));
 export const MediaJobDO = lazy(() => import('../infrastructure/relay/MediaJobDO').then((m) => m.MediaJobDO));
 export const ProjectEvermindCoordinatorDO = lazy(() => import('../infrastructure/relay/ProjectEvermindCoordinatorDO').then((m) => m.ProjectEvermindCoordinatorDO));
+export const SessionScheduleDO = lazy(() => import('../infrastructure/relay/SessionScheduleDO').then((m) => m.SessionScheduleDO));

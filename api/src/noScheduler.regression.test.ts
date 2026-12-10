@@ -27,4 +27,13 @@ describe('regression: no scheduler', () => {
     const source = read('./index.ts');
     expect(source).not.toMatch(/cronSweeps|cronSweepRunner|cronWorkSignal/);
   });
+
+  // The one clock allowed (operator decision 2026-12-09): a PAID session's own Durable Object
+  // alarm. Still no `scheduled()` handler and no `[triggers]` — the checks above stand.
+  it('regression: schedules run only on per-session DO alarms', () => {
+    const toml = read('../wrangler.toml');
+    expect(toml).toMatch(/class_name\s*=\s*"SessionScheduleDO"/);
+    const doSource = read('./infrastructure/relay/SessionScheduleDO.ts');
+    expect(doSource).toMatch(/\basync\s+alarm\s*\(/);
+  });
 });

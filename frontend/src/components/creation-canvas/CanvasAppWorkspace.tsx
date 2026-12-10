@@ -2,7 +2,7 @@
  * No `'use client'` here, for the reason `CanvasAppSurface.tsx` gives: it is imported only
  * from inside the `CreationCanvas` client boundary.
  */
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ConsoleReadingIcon } from '@/components/canvas/CanvasCommands';
@@ -15,9 +15,12 @@ import { WorkspaceSidePanels } from '@/components/builder/WorkspaceSidePanels';
 import { useBuilderWorkspace } from '@/components/builder/useBuilderWorkspace';
 import { BrainModelStatus } from './chrome/BrainModelStatus';
 import { useApplyRequestedReading } from './useApplyRequestedReading';
+import { useLatestRef } from './hooks/useLatestRef';
 import type { RunPhase } from '@/components/builder/useWorkspaceRun';
 import { sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
 import { playSession } from '@/lib/workspace/workspacePlay';
+import { claimScheduledRun, runScheduledPlay, scheduledRunFrom, SCHEDULED_RUN_GLOBAL } from '@/lib/workspace/scheduledPlay';
+import { enterCloudScheduledRun, runCloudScheduleDue } from '@/lib/runTarget/cloudScheduleHost';
 import { canvasLensDefinition, canvasLensSessionPath } from '@/lib/canvasLens';
 import type { SessionApp } from '@/lib/canvasSessionApp';
 import type { FileEntry } from '@/lib/types';
@@ -86,6 +89,22 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
   const play = useCallback(() => {
     playSession(String(store.id), startRun);
   }, [startRun, store.id]);
+
+  // A SCHEDULED RUN (`?play=scheduled&run=<id>`, `scheduledPlay.ts`): the headless container's board plays through the
+  // same entry, once per run, and reports on the global the container polls. The latest start is read at play time.
+  // The run's schedule is built with the cloud ScheduleHost (`cloudScheduleHost.ts`) and its due work fired after Play.
+  const startRunRef = useLatestRef(startRun);
+  useEffect(() => {
+    const scheduled = scheduledRunFrom(window.location.search);
+    if (!scheduled || !claimScheduledRun(scheduled.runId)) return;
+    enterCloudScheduledRun(sessionId);
+    void runScheduledPlay({
+      search: window.location.search,
+      play: (options) => playSession(String(store.id), () => startRunRef.current(), options),
+      runDue: runCloudScheduleDue,
+      report: (report) => { (window as unknown as Record<string, unknown>)[SCHEDULED_RUN_GLOBAL] = report; },
+    });
+  }, [sessionId, startRunRef, store.id]);
 
   // The readings are the view bar's tabs (Preview · Code · Data): it asks, this answers.
   useApplyRequestedReading(ws.centerViews, ws.selectView);

@@ -1487,6 +1487,17 @@ export const creationSessions = pgTable('creation_sessions', {
   archivedAt:     timestamp('archived_at'),
   branchParentSessionId: uuid('branch_parent_session_id').references((): AnyPgColumn => creationSessions.id, { onDelete: 'set null' }),
   branchBaseRevision: bigint('branch_base_revision', { mode: 'number' }),
+  /** Session-level schedule (1405) — paid sessions that run in the cloud on a per-session
+   *  Durable Object alarm. Shape: `application/schedule/sessionSchedule.ts`. NULL = never set. */
+  schedule:          jsonb('schedule'),
+  /** The member who saved the schedule; a scheduled run acts as them (1405). */
+  scheduleSetBy:     varchar('schedule_set_by', { length: 36 }),
+  /** Mirror of the session alarm's next fire, for display (1405). The alarm is the clock. */
+  scheduleNextRunAt: timestamp('schedule_next_run_at'),
+  /** The last scheduled run's record (1405) — `ScheduledRunRecord`. */
+  scheduleLastRun:   jsonb('schedule_last_run'),
+  /** The runtime scheduler's last fire per trigger, `{ key: ms }` (1405) — the cloud schedule host's cursors. */
+  scheduleCursors:   jsonb('schedule_cursors'),
 }, (t) => ({
   byTenantActivity: index('idx_creation_sessions_tenant_activity').on(t.tenantId, t.status, t.lastActivityAt),
   byCreator: index('idx_creation_sessions_creator').on(t.createdBy, t.lastActivityAt),

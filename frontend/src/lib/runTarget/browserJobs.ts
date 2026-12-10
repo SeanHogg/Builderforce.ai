@@ -4,6 +4,10 @@
  * schedule lock (`browserScheduleHost`: a Web Lock per project and environment, cursors in `localStorage`). A job runs
  * through `createJobRunner` inside its service's filesystem, environment, identity and port policy; an agent fire is the
  * workforce's (`bind({ agent: runtime.fireAgentTrigger })`), skipped while nothing is bound.
+ *
+ * A SCHEDULED CLOUD RUN (`cloudScheduledRun()`, entered by the board's scheduled Play) builds the same scheduler with
+ * the cloud host instead (`cloudScheduleHost.ts`: the container's lease, cursors on the session row), arms no timers,
+ * and publishes `runDue()` for the scheduled Play to call once Play has settled.
  */
 import type { PreviewRuntime } from '@seanhogg/builderforce-webcontainers';
 import {
@@ -11,6 +15,8 @@ import {
   type AppManifest, type ApplicationSpec, type RuntimeProvider, type ScheduleTargets,
 } from '@seanhogg/builderforce-webcontainers/app';
 import { recordedFailure } from '@/lib/reportError';
+import { creationSessionScheduleApi } from '@/lib/creationSessionScheduleApi';
+import { cloudScheduledRun, cloudScheduleHost, publishCloudSchedule } from './cloudScheduleHost';
 
 export type BrowserJobs = NonNullable<AppManifest['jobs']>;
 /** The manifest's agents, as the schedule reads them (their `triggers.cron`). */
@@ -25,7 +31,7 @@ export interface BrowserSchedule {
   providers(providers: readonly RuntimeProvider[]): RuntimeProvider[];
   /** Bind what an agent fire does (the workforce's `fireAgentTrigger`); returns the unbind. */
   bind(targets: Pick<ScheduleTargets, 'agent'>): () => void;
-  /** Arm the timers (they fire while this tab holds the schedule lock). */
+  /** Arm the timers (they fire while this tab holds the schedule lock). A cloud run arms none: it runs its due work once. */
   start(): void;
   dispose(): Promise<void>;
 }
@@ -38,10 +44,23 @@ export async function prepareBrowserSchedule(
   runtime: PreviewRuntime,
 ): Promise<BrowserSchedule> {
   const scope = JSON.stringify([projectId, environment]);
-  const host = await browserScheduleHost({
-    scope,
-    onError: (error, trigger) => recordedFailure('Running scheduled ' + trigger.id, undefined)(error),
-  });
+  const cloud = cloudScheduledRun();
+  /** A cloud run's failed fires, for its report (each is also recorded). */
+  const failures: string[] = [];
+  const onError = (error: unknown, trigger: { id: string }) => {
+    if (cloud) failures.push(`${trigger.id}: ${error instanceof Error ? error.message : String(error)}`);
+    recordedFailure('Running scheduled ' + trigger.id, undefined)(error);
+  };
+  const cloudHost = cloud
+    ? await cloudScheduleHost({
+      store: {
+        load: () => creationSessionScheduleApi.cursors(cloud.sessionId),
+        save: (cursors) => creationSessionScheduleApi.saveCursors(cloud.sessionId, cursors),
+      },
+      onError,
+    })
+    : undefined;
+  const host = cloudHost ?? await browserScheduleHost({ scope, onError });
   const runner = createJobRunner(runtime);
   let scheduler: ReturnType<typeof createManifestScheduler>;
   try {
@@ -59,13 +78,24 @@ export async function prepareBrowserSchedule(
     throw error;
   }
   let disposed = false;
+  const unpublish = cloudHost
+    ? publishCloudSchedule({
+      async runDue() {
+        const from = failures.length;
+        const fired = await scheduler.runDue();
+        await cloudHost.flush();
+        return { scheduled: true, fired, failures: failures.slice(from) };
+      },
+    })
+    : undefined;
   return {
     providers: (providers) => runner.wrap(providers),
     bind: (targets) => scheduler.bind(targets),
-    start() { if (!disposed) scheduler.start(); },
+    start() { if (!disposed && !cloudHost) scheduler.start(); },
     async dispose() {
       if (disposed) return;
       disposed = true;
+      unpublish?.();
       scheduler.stop();
       runner.dispose();
       await host.release();

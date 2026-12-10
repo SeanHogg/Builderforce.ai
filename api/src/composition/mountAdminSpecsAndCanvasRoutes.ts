@@ -14,6 +14,7 @@ import { createWorkflowDefinitionRoutes } from '../presentation/routes/workflowD
 import { createCreationSessionFolderRoutes } from '../presentation/routes/creationSessionFolderRoutes';
 import { createCanvasInviteLinkRoutes } from '../presentation/routes/canvasInviteLinkRoutes';
 import { createCanvasWidgetHostRoutes } from '../presentation/routes/canvasWidgetHostRoutes';
+import { createSessionScheduleRoutes } from '../presentation/routes/sessionScheduleRoutes';
 import { createCreationSessionRoutes } from '../presentation/routes/creationSessionRoutes';
 import { createCanvasJoinRoutes } from '../presentation/routes/canvasJoinRoutes';
 import { createPublicResumeRoutes } from '../presentation/routes/publicResumeRoutes';
@@ -41,6 +42,8 @@ export function mountAdminSpecsAndCanvasRoutes({ app, db }: RouteMountContext): 
   app.route('/api/creation-sessions', createCanvasInviteLinkRoutes(db));
   // The board host's widget read — same reason: ahead of the '/:id' catch-alls.
   app.route('/api/creation-sessions', createCanvasWidgetHostRoutes(db));
+  // A session's schedule (paid, runs in the cloud) — same reason: ahead of the '/:id' catch-alls.
+  app.route('/api/creation-sessions', createSessionScheduleRoutes(db));
   app.route('/api/creation-sessions', createCreationSessionRoutes(db));
   // The invitee's half of a canvas invite link, INCLUDING the person who declines to
   // sign up. Unauthenticated by design and therefore never behind `authMiddleware` —

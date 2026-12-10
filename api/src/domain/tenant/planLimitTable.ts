@@ -192,6 +192,15 @@ export interface PlanLimits {
    * metered separately (5,000 free a month, then prepaid packs — D4).
    */
   sessionReplay: boolean;
+  /**
+   * Whether a Creation Session (and the per-object schedules on its canvas) may run on a
+   * SCHEDULE in the cloud — a per-session Durable Object alarm wakes, starts a headless
+   * container that loads the session and runs its Play, then stops
+   * (`application/schedule/`). Paid only: a scheduled run is metered as
+   * {@link containerMinutesMonthlyPerSeat} (no meter of its own), and Free's allowance is 0.
+   * Free runs while the session is open, plus "Run now".
+   */
+  scheduledRuns: boolean;
 }
 
 export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
@@ -233,6 +242,7 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     removeBranding: false,
     serverVideoRender: false,
     sessionReplay: false,
+    scheduledRuns: false,
   },
   [TenantPlan.PRO]: {
     maxCreationSessions: 500,
@@ -272,6 +282,7 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     removeBranding: true,
     serverVideoRender: true,
     sessionReplay: false,
+    scheduledRuns: true,
   },
   [TenantPlan.TEAMS]: {
     maxCreationSessions: -1,
@@ -311,6 +322,7 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     removeBranding: true,
     serverVideoRender: true,
     sessionReplay: false,
+    scheduledRuns: true,
   },
 };
 

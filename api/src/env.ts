@@ -483,6 +483,17 @@ export interface Env {
    *  remains available. Backed by MediaRenderContainerDO via `[[containers]]`. */
   MEDIA_RENDER_CONTAINER?: DurableObjectNamespace;
 
+  /** Durable Object that is the clock of ONE scheduled Creation Session — a per-session alarm,
+   *  never a Worker-wide cron (`idFromName('session-schedule:<sessionId>')`). Optional: when
+   *  unset a schedule is saved but never armed. Paid plans only (`scheduledRuns`).
+   *    [[durable_objects.bindings]] name = "SESSION_SCHEDULE" class_name = "SessionScheduleDO" */
+  SESSION_SCHEDULE?: DurableObjectNamespace;
+
+  /** Cloudflare Container a scheduled session runs in — headless Chromium + the web-container
+   *  launcher (image at api/session-container). Its minutes are recorded as `container_minutes`.
+   *  Optional: when unset a scheduled run fails with a reason. Backed by SessionContainerDO. */
+  SESSION_CONTAINER?: DurableObjectNamespace;
+
   /** Durable Object holding the authoritative `Y.Doc` for one co-edited document
    *  (real-time co-editing, Yjs). One instance per admitted room, named
    *  `collab:t<tenantId>:<scope>:<id>` — see application/collab/collabScopes.ts.

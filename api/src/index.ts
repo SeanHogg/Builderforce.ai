@@ -54,6 +54,7 @@ export {
   CloudRunnerDO,
   MediaJobDO,
   ProjectEvermindCoordinatorDO,
+  SessionScheduleDO,
 } from './composition/lazyDurableObjects';
 export { SessionRoomDO } from './infrastructure/relay/SessionRoomDO';
 export { CeremonyRoomDO } from './infrastructure/relay/CeremonyRoomDO';
@@ -65,6 +66,7 @@ export { ManagedAgentHostContainerDO } from './infrastructure/relay/ManagedAgent
 export { QaRunnerContainerDO } from './infrastructure/relay/QaRunnerContainerDO';
 export { StageSandboxContainerDO } from './infrastructure/relay/StageSandboxContainerDO';
 export { MediaRenderContainerDO } from './infrastructure/relay/MediaRenderContainerDO';
+export { SessionContainerDO } from './infrastructure/relay/SessionContainerDO';
 export { CollaborationRoomDO } from './infrastructure/relay/CollaborationRoomDO';
 export { TenantRateLimiterDO } from './infrastructure/ratelimit/TenantRateLimiterDO';
 

@@ -8,6 +8,7 @@ import type { Project } from '@/lib/types';
 import { FolderField } from './FolderField';
 import { SessionEditorPanel } from './SessionEditorPanel';
 import { SessionProjectField } from './SessionProjectField';
+import { SessionScheduleSettings } from './SessionScheduleSettings';
 import styles from './SessionEditorPanel.module.css';
 
 export interface ManagedSession {
@@ -44,7 +45,7 @@ export interface SessionManagementPorts {
   localOnly?: boolean;
 }
 
-type Editor = 'rename' | 'move' | 'merge' | 'project' | null;
+type Editor = 'rename' | 'move' | 'merge' | 'project' | 'schedule' | null;
 
 /**
  * What can be DONE to one session, and the form that does it.
@@ -69,8 +70,8 @@ export function useSessionManagement({ session, mergeCandidates = [], folders = 
 
   const submit = async () => {
     if (!editor) return;
-    // The project editor ties as you go — closing it IS the submit.
-    if (editor === 'project') { setEditor(null); return; }
+    // The project and schedule editors save as you go — closing them IS the submit.
+    if (editor === 'project' || editor === 'schedule') { setEditor(null); return; }
     if ((editor === 'rename' || editor === 'merge') && !value.trim()) { setError(t('required')); return; }
     setBusy(true);
     setError('');
@@ -111,6 +112,8 @@ export function useSessionManagement({ session, mergeCandidates = [], folders = 
     { id: 'move', label: t('move'), icon: 'folder', run: () => openEditor('move') },
     { id: 'merge', label: t('merge'), icon: 'workflow', disabled: !onMerge || mergeCandidates.length === 0, run: () => openEditor('merge') },
     ...(onLinkProject && onUnlinkProject ? [{ id: 'project', label: t('project'), icon: 'project' as const, run: () => openEditor('project') }] : []),
+    // A schedule runs a SAVED session in the cloud; a browser-only draft has nothing to run.
+    ...(localOnly ? [] : [{ id: 'schedule', label: t('schedule'), icon: 'clock' as const, run: () => openEditor('schedule') }]),
     ...extraActions,
     { id: 'delete', label: t('delete'), icon: 'trash', danger: true, run: remove },
   ];
@@ -124,7 +127,7 @@ export function useSessionManagement({ session, mergeCandidates = [], folders = 
         description={mergeSource
           ? t(localOnly ? 'mergeConfirmMessageLocal' : 'mergeConfirmMessageSaved', { source: mergeSource.title, target: session.title })
           : t(`${editor}Description`)}
-        submitLabel={editor === 'project' ? t('done') : t(editor)}
+        submitLabel={editor === 'project' || editor === 'schedule' ? t('done') : t(editor)}
         busy={busy}
         error={error}
         onSubmit={() => void submit()}
@@ -139,6 +142,8 @@ export function useSessionManagement({ session, mergeCandidates = [], folders = 
           </div>
         ) : editor === 'move' ? (
           <FolderField value={value} folders={folders} onChange={setValue} />
+        ) : editor === 'schedule' ? (
+          <SessionScheduleSettings sessionId={session.id} />
         ) : editor === 'project' && onLinkProject && onUnlinkProject ? (
           <SessionProjectField linkedProjectIds={linkedProjectIds} projects={projects} onLink={onLinkProject} onUnlink={onUnlinkProject} />
         ) : (
