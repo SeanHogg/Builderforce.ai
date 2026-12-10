@@ -31,6 +31,7 @@ const text: WebLaunchText = {
   review: 'review: accept, then start',
   active: 'active',
   noModel: 'no model',
+  grantsDeclined: 'grants declined',
   stopped: (app) => `stopped ${app}`,
   nothingToStop: (app) => `nothing ${app}`,
   notOnWeb: (choice) => `not on web ${choice}`,
@@ -82,12 +83,13 @@ function restartable(projectId: string, first: RunSession) {
   return { restart, stop, current: () => current };
 }
 
-const launchedWith = (agents: number, pending = true) => ({
+const launchedWith = (agents: number, pending = true, state: string = pending ? 'pending' : 'accepted') => ({
   ok: true as const,
   already: false,
   launched: {
     org: { agents: Array.from({ length: agents }, (_, i) => ({ id: `a${i}` })) },
-    grants: { active: () => !pending, state: () => (pending ? 'pending' : 'accepted') },
+    grants: { active: () => !pending, state: () => state, activated: () => new Promise<boolean>(() => undefined) },
+    workforce: { assignments: () => [], kickoff: vi.fn(() => ({ ok: true })) },
   } as never,
 });
 
@@ -114,34 +116,50 @@ describe('the web /launch', () => {
     expect(run.restart).toHaveBeenCalledTimes(1);
     expect(startRun).not.toHaveBeenCalled();
     // Launched in the RESTARTED run, never the one that predates the agents.
-    expect(launchWorkforce).toHaveBeenCalledWith(projectId, run.current());
-    expect(launchWorkforce).not.toHaveBeenCalledWith(projectId, first);
+    expect(launchWorkforce).toHaveBeenCalledWith(projectId, run.current(), { start: true });
+    expect(launchWorkforce).not.toHaveBeenCalledWith(projectId, first, expect.anything());
     expect(reply).toMatchObject({ kind: 'text', tone: 'info' });
     expect(lines(reply)).toEqual(['restarted Growth', 'launched 2', 'review: accept, then start']);
   });
 
-  it('regression: with no run in this tab the host starts it (the App surface), /launch waits for it, then launches the agents', async () => {
+  it('regression: with no run in this tab the host starts it and Play launches the agents in the run it publishes', async () => {
     const { store, projectId } = fakeStore({ [MANIFEST]: withAgents });
     const started = session();
     const startRun = vi.fn(async (): Promise<WorkspaceRunStart> => {
-      // The canvas shows its App surface; its auto-run publishes the run a moment later.
-      setTimeout(() => holdRun(projectId, started), 5);
-      return { status: 'opening' };
+      // Studio's workspace application publishes the run before its start resolves.
+      holdRun(projectId, started);
+      return { status: 'started' };
     });
     vi.mocked(launchWorkforce).mockResolvedValue(launchedWith(3));
 
-    const reply = await workspaceLaunchExecutor({ store, name: 'Growth', startRun, text, waitMs: 2_000 })({});
+    const reply = await workspaceLaunchExecutor({ store, name: 'Growth', startRun, text })({});
 
     expect(startRun).toHaveBeenCalledTimes(1);
-    expect(launchWorkforce).toHaveBeenCalledWith(projectId, started);
+    expect(launchWorkforce).toHaveBeenCalledWith(projectId, started, { start: true });
     expect(lines(reply)).toEqual(['started Growth', 'launched 3', 'review: accept, then start']);
   });
 
-  it('a run that does not come up in time is said to be starting, and nothing is launched', async () => {
-    const { store } = fakeStore({ [MANIFEST]: withAgents });
-    const reply = await workspaceLaunchExecutor({ store, name: 'Growth', startRun: async () => ({ status: 'opening' }), text, waitMs: 10 })({});
+  it('a run its surface is still starting is said to be starting at once; the same Play launches its agents once it is published', async () => {
+    const { store, projectId } = fakeStore({ [MANIFEST]: withAgents });
+    vi.mocked(launchWorkforce).mockResolvedValue(launchedWith(2));
+    // The canvas shows its App surface; its auto-run publishes the run later.
+    const reply = await workspaceLaunchExecutor({ store, name: 'Growth', startRun: async () => ({ status: 'opening' }), text, waitMs: 2_000 })({});
     expect(lines(reply)).toEqual(['pending Growth']);
     expect(launchWorkforce).not.toHaveBeenCalled();
+
+    const late = session();
+    holdRun(projectId, late);
+    await vi.waitFor(() => expect(launchWorkforce).toHaveBeenCalledWith(projectId, late, { start: true }));
+  });
+
+  it('grants already declined in the held run: the reply says nothing runs', async () => {
+    const { store, projectId } = fakeStore({ [MANIFEST]: withAgents });
+    const first = session();
+    holdRun(projectId, first);
+    vi.mocked(workforceFor).mockReturnValue({ session: first } as never);
+    vi.mocked(launchWorkforce).mockResolvedValue({ ...launchedWith(2, true, 'declined'), already: true });
+    const reply = await workspaceLaunchExecutor({ store, name: 'Growth', startRun: vi.fn(), text })({});
+    expect(lines(reply)).toEqual(['already launched', 'grants declined']);
   });
 
   it('a declined start says why and launches nothing', async () => {

@@ -3,6 +3,7 @@ import type { Edge } from '@xyflow/react';
 import { mentionedBoardAgents } from '@/lib/canvas/agentMentions';
 import { boardAgents } from '@/lib/canvas/boardAgents';
 import type { CanvasAgentParticipant } from '@/lib/creationAgentChat';
+import { isManifestAgentRef } from '@/lib/workforce/workforceChatEvents';
 import type { CreationFlowNode } from '../CreationNode';
 
 /**
@@ -10,6 +11,9 @@ import type { CreationFlowNode } from '../CreationNode';
  * the board; without one, the agents in reach (selected, or wired to Brain) answer.
  * Mentions used to reach only the model: "@Manager @CFO @Counsel" with Counsel
  * selected asked Counsel alone, and Brain wrote the other two's parts for them.
+ *
+ * A projected manifest agent (`manifest:<id>`) is never a turn participant: it is the app's own workforce agent, and an
+ * `@mention` of it is handed to the workforce (`directWorkforce.ts`), not played as a local persona.
  */
 export function turnAgentNodes(
   requestText: string,
@@ -18,10 +22,11 @@ export function turnAgentNodes(
   effectiveSelectedIds: readonly string[],
   brainId: string,
 ): CreationFlowNode[] {
-  const mentionedIds = new Set(mentionedBoardAgents(requestText, boardAgents(nodes)).map((agent) => agent.objectId));
+  const cards = nodes.filter((node) => !isManifestAgentRef(node.id));
+  const mentionedIds = new Set(mentionedBoardAgents(requestText, boardAgents(cards)).map((agent) => agent.objectId));
   return mentionedIds.size
-    ? nodes.filter((node) => mentionedIds.has(node.id))
-    : nodes.filter((node) => node.data.kind === 'agent' && (
+    ? cards.filter((node) => mentionedIds.has(node.id))
+    : cards.filter((node) => node.data.kind === 'agent' && (
       effectiveSelectedIds.includes(node.id)
       || edges.some((edge) => (edge.source === brainId && edge.target === node.id) || (edge.target === brainId && edge.source === node.id))
     )).slice(0, 3);

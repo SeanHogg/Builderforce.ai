@@ -2,13 +2,14 @@
 
 /**
  * The preview's Agents view: the app's own agents (its manifest's `agents`), launched as a workforce INSIDE this
- * browser run — the web Studio's `/launch`. Before a launch it offers one; after, it is the Agent World. An agent can
- * launch the same workforce (`runtime.workforce_launch`); this view then shows it, because both read the one registry.
+ * browser run — the web Studio's `/launch`. Before a launch it offers one (PLAY, `workspacePlay.ts`: launched, reviewed,
+ * then kicked off on its objectives once accepted); after, it is the Agent World. An agent can launch the same workforce
+ * (`runtime.workforce_launch`); this view then shows it, because both read the one registry.
  */
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { RunSession } from '@/lib/runTarget/runTarget';
-import { launchWorkforce } from '@/lib/workforce/browserWorkforces';
+import { playSession } from '@/lib/workspace/workspacePlay';
 import { AgentWorldView } from './AgentWorldView';
 import { useLaunchedWorkforce } from './useLaunchedWorkforce';
 import styles from '@/components/preview/LivePreviewPanel.module.css';
@@ -25,8 +26,9 @@ export function AgentsView({ projectId, session }: { projectId: string; session:
     setLaunching(true);
     setProblem(null);
     try {
-      const result = await launchWorkforce(projectId, session);
-      if (!result.ok) setProblem(t('noModel'));
+      // The run is up (this view is its preview's): Play plays it as it is.
+      const result = await playSession(projectId, () => undefined, { acceptHeld: true }).played;
+      if (result?.status === 'no-model' || result?.status === 'no-agents') setProblem(t('noModel'));
     } catch (error) {
       setProblem(t('failed', { message: error instanceof Error ? error.message : String(error) }));
     } finally {

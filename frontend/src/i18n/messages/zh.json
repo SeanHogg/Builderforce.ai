@@ -26292,6 +26292,17 @@
     "noticeAgentTestStatusError": "错误 · {reason}",
     "noticeAgentGroupTurnFailed": "智能体小组未能完成本回合：{reason}",
     "noticeSpecialistTurnFailed": "{name}未能完成本回合：{reason}",
+    "workforceChat": {
+      "assigned": "已接手：{task}",
+      "approval": "请求你批准使用 {tool}：{summary}",
+      "failed": "未能完成：{reason}",
+      "grants": {
+        "pending": "应用的代理正在等待你审核它们可以执行的操作。请在房间中某个代理的工位上或预览的“代理”标签页中接受其授权。",
+        "active": "应用的代理已启动。",
+        "declined": "代理的授权已被拒绝：没有任何内容在运行。",
+        "failed": "接受授权后代理未能启动：没有任何内容在运行。"
+      }
+    },
     "noticeClaimFailed": "暂时无法保存此会话",
     "noticeApplyingBrainChanges": "正在应用 {count} 项 Brain 更改…",
     "noticeBrainChangesAwaitReview": "{count} 项 Brain 更改待审核",
@@ -43272,12 +43283,12 @@
       "restarted": "已重启 {app}，使其运行当前清单。",
       "declined": "{app} 未能启动：{reason}",
       "restartFailed": "无法使用清单中的代理重启 {app}。请在预览中重启它，然后再次运行 /launch。",
-      "pending": "{app} 正在其应用界面上启动。预览就绪后，再次运行 /launch 以启动其代理。",
+      "pending": "{app} 正在其应用界面上启动。启动后，其代理会立即运行并等待你的审核。",
       "inPreview": "{app} 正在预览中运行。其清单未声明任何代理。",
       "noManifest": "{app} 还没有清单，因此其预览会自行启动。使用 /starter-kit 添加入门套件。",
       "launched": "已启动代理工作团队：{count, plural, other {# 个代理}}。",
       "alreadyLaunched": "代理工作团队已在此次运行中启动。",
-      "review": "目前还没有任何内容在运行：请查看代理可以执行的操作，然后在{world}（预览的“{tab}”标签页）或 3D 房间中某个代理的工位上点击“{accept}”，再点击“{start}”。",
+      "review": "目前还没有任何内容在运行：请查看代理可以执行的操作，然后在{world}（预览的“{tab}”标签页）或 3D 房间中某个代理的工位上点击“{accept}”。接受后，它们会立即开始执行各自的目标。",
       "active": "工作团队已启用：可在{world}（预览的“{tab}”标签页）中查看。",
       "stopped": "已停止 {app} 及其代理工作团队。",
       "nothingToStop": "此标签页中没有运行 {app} 的任何内容。",

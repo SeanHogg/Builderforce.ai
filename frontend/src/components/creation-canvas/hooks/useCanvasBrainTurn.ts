@@ -28,6 +28,7 @@ import type { GuestLimitRefusal } from '@/lib/guestLimit';
 import { canvasTurnSnapshot } from '../brainTurn/turnSnapshot';
 import { turnAgentNodes } from '../brainTurn/turnParticipants';
 import { runCanvasGroupTurn } from '../brainTurn/runCanvasGroupTurn';
+import { useWorkforceChat } from '../brainTurn/useWorkforceChat';
 import { type CanvasTurnSettleContext, reportOutcomeFailure, reportTurnSetupFailure, settleCanvasTurnFailure, settleCanvasTurnSuccess } from '../brainTurn/settleCanvasTurn';
 import { previewPicksContext, takePreviewPicks } from '@/lib/workspace/previewPick';
 import { canvasRunKey } from '../brainTurn/canvasRunKey';
@@ -98,6 +99,8 @@ export interface UseCanvasBrainTurnDeps {
 }
 
 export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions, canvasNotices, currentUserId, describeTurnError, edges, effectiveSelectedIds, evermindProjectId, inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, initialPromptSubmittedRef, journalRef, members, memoryEnabled, modeGate, modelSelection, runShaping, pickFallbackModel, windowSources, nodes, persistence, prompt, requireAccount, resolvedScopeMode, scopedNodeIds, scopedNodes, sessionId, sessionMode, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setNodes, setNotice, setPrompt, setProposedChanges, setSelectedId, setSelectedIds, stage, t, timeline, title, turnToolCallsRef }: UseCanvasBrainTurnDeps) {
+  // The app's own agents talk in this chat: their messages are timeline rows under their names.
+  useWorkforceChat(sessionId, { appendTimeline, t });
   // The session's run cell is claimed by the first shared run of a turn; this covers the stretch before it (the canonical group turn).
   const turnInFlightRef = useRef(false);
   const runTurn = useCallback((promptOverride?: string) => {

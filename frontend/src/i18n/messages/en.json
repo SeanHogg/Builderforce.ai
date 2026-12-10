@@ -26267,6 +26267,17 @@
     "noticeAgentTestStatusError": "Error · {reason}",
     "noticeAgentGroupTurnFailed": "The agent group could not complete its turn: {reason}",
     "noticeSpecialistTurnFailed": "{name} could not complete its turn: {reason}",
+    "workforceChat": {
+      "assigned": "Took on: {task}",
+      "approval": "Asks for your approval to use {tool}: {summary}",
+      "failed": "Could not finish: {reason}",
+      "grants": {
+        "pending": "The app's agents are waiting for your review of what they may do. Accept their grants at an agent's desk in the Room or in the preview's Agents tab.",
+        "active": "The app's agents are active.",
+        "declined": "The agents' grants were declined: nothing runs.",
+        "failed": "The agents could not start after their grants were accepted: nothing runs."
+      }
+    },
     "noticeClaimFailed": "Could not save this session yet",
     "noticeApplyingBrainChanges": "Applying {count, plural, one {# Brain change} other {# Brain changes}}…",
     "noticeBrainChangesAwaitReview": "{count, plural, one {# Brain change awaits} other {# Brain changes await}} review",
@@ -42327,12 +42338,12 @@
       "restarted": "Restarted {app} so it runs the current manifest.",
       "declined": "{app} did not start: {reason}",
       "restartFailed": "{app} could not be restarted with the manifest's agents. Restart it from the preview, then run /launch again.",
-      "pending": "{app} is starting on its App surface. Run /launch again once the preview is up to launch its agents.",
+      "pending": "{app} is starting on its App surface. Its agents launch as soon as it is up and wait for your review.",
       "inPreview": "{app} is running in the preview. Its manifest declares no agents.",
       "noManifest": "{app} has no manifest yet, so its preview starts by itself. Add a starter kit with /starter-kit.",
       "launched": "Launched the agent workforce: {count, plural, one {# agent} other {# agents}}.",
       "alreadyLaunched": "The agent workforce is already launched in this run.",
-      "review": "Nothing runs yet: review what the agents may do and press “{accept}” in the {world} (the preview's {tab} tab) or at an agent's desk in the 3D room, then “{start}”.",
+      "review": "Nothing runs yet: review what the agents may do and press “{accept}” in the {world} (the preview's {tab} tab) or at an agent's desk in the 3D room. They start on their objectives as soon as you accept.",
       "active": "It is active: follow it in the {world} (the preview's {tab} tab).",
       "stopped": "Stopped {app} and its agent workforce.",
       "nothingToStop": "Nothing of {app} is running in this tab.",

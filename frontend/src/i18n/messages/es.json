@@ -26292,6 +26292,17 @@
     "noticeAgentTestStatusError": "Error · {reason}",
     "noticeAgentGroupTurnFailed": "El grupo de agentes no pudo completar su turno: {reason}",
     "noticeSpecialistTurnFailed": "{name} no pudo completar su turno: {reason}",
+    "workforceChat": {
+      "assigned": "Asumido: {task}",
+      "approval": "Pide tu aprobación para usar {tool}: {summary}",
+      "failed": "No pudo terminar: {reason}",
+      "grants": {
+        "pending": "Los agentes de la app esperan que revises lo que pueden hacer. Acepta sus permisos en el escritorio de un agente en la sala o en la pestaña Agentes de la vista previa.",
+        "active": "Los agentes de la app están activos.",
+        "declined": "Se rechazaron los permisos de los agentes: no se ejecuta nada.",
+        "failed": "Los agentes no pudieron iniciarse tras aceptar sus permisos: no se ejecuta nada."
+      }
+    },
     "noticeClaimFailed": "Todavía no se pudo guardar esta sesión",
     "noticeApplyingBrainChanges": "Aplicando {count, plural, one {# cambio de Brain} other {# cambios de Brain}}…",
     "noticeBrainChangesAwaitReview": "{count, plural, one {# cambio de Brain espera} other {# cambios de Brain esperan}} revisión",
@@ -43272,12 +43283,12 @@
       "restarted": "Se reinició {app} para que ejecute el manifiesto actual.",
       "declined": "{app} no se inició: {reason}",
       "restartFailed": "No se pudo reiniciar {app} con los agentes del manifiesto. Reiníciala desde la vista previa y vuelve a ejecutar /launch.",
-      "pending": "{app} se está iniciando en su superficie App. Vuelve a ejecutar /launch cuando la vista previa esté lista para iniciar sus agentes.",
+      "pending": "{app} se está iniciando en su superficie App. Sus agentes se inician en cuanto esté lista y esperan tu revisión.",
       "inPreview": "{app} se está ejecutando en la vista previa. Su manifiesto no declara agentes.",
       "noManifest": "{app} aún no tiene manifiesto, así que su vista previa se inicia sola. Añade un kit inicial con /starter-kit.",
       "launched": "Se inició el equipo de agentes: {count, plural, one {# agente} other {# agentes}}.",
       "alreadyLaunched": "El equipo de agentes ya está iniciado en esta ejecución.",
-      "review": "Todavía no se ejecuta nada: revisa lo que pueden hacer los agentes y pulsa «{accept}» en el {world} (la pestaña {tab} de la vista previa) o en el escritorio de un agente en la sala 3D, y después «{start}».",
+      "review": "Todavía no se ejecuta nada: revisa lo que pueden hacer los agentes y pulsa «{accept}» en el {world} (la pestaña {tab} de la vista previa) o en el escritorio de un agente en la sala 3D. Empiezan con sus objetivos en cuanto aceptes.",
       "active": "Está activo: síguelo en el {world} (la pestaña {tab} de la vista previa).",
       "stopped": "Se detuvieron {app} y su equipo de agentes.",
       "nothingToStop": "No hay nada de {app} en ejecución en esta pestaña.",

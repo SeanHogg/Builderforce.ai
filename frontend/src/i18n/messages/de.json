@@ -26292,6 +26292,17 @@
     "noticeAgentTestStatusError": "Fehler · {reason}",
     "noticeAgentGroupTurnFailed": "Die Agentengruppe konnte ihren Zug nicht abschließen: {reason}",
     "noticeSpecialistTurnFailed": "{name} konnte den Zug nicht abschließen: {reason}",
+    "workforceChat": {
+      "assigned": "Übernommen: {task}",
+      "approval": "Bittet um Ihre Freigabe für {tool}: {summary}",
+      "failed": "Konnte nicht abschließen: {reason}",
+      "grants": {
+        "pending": "Die Agenten der App warten auf Ihre Prüfung, was sie dürfen. Akzeptieren Sie ihre Berechtigungen am Schreibtisch eines Agenten im Raum oder im Tab „Agenten“ der Vorschau.",
+        "active": "Die Agenten der App sind aktiv.",
+        "declined": "Die Berechtigungen der Agenten wurden abgelehnt: Nichts läuft.",
+        "failed": "Die Agenten konnten nach dem Akzeptieren nicht starten: Nichts läuft."
+      }
+    },
     "noticeClaimFailed": "Diese Sitzung konnte noch nicht gespeichert werden",
     "noticeApplyingBrainChanges": "{count, plural, one {# Brain-Änderung wird} other {# Brain-Änderungen werden}} angewendet…",
     "noticeBrainChangesAwaitReview": "{count, plural, one {# Brain-Änderung wartet} other {# Brain-Änderungen warten}} auf Prüfung",
@@ -43272,12 +43283,12 @@
       "restarted": "{app} wurde neu gestartet und führt jetzt das aktuelle Manifest aus.",
       "declined": "{app} wurde nicht gestartet: {reason}",
       "restartFailed": "{app} konnte nicht mit den Agenten des Manifests neu gestartet werden. Starten Sie die App in der Vorschau neu und führen Sie dann /launch erneut aus.",
-      "pending": "{app} startet auf ihrer App-Oberfläche. Führen Sie /launch erneut aus, sobald die Vorschau läuft, um ihre Agenten zu starten.",
+      "pending": "{app} startet auf ihrer App-Oberfläche. Ihre Agenten starten, sobald sie läuft, und warten auf Ihre Prüfung.",
       "inPreview": "{app} läuft in der Vorschau. Ihr Manifest deklariert keine Agenten.",
       "noManifest": "{app} hat noch kein Manifest, daher startet ihre Vorschau von selbst. Fügen Sie mit /starter-kit ein Starter-Kit hinzu.",
       "launched": "Das Agenten-Team wurde gestartet: {count, plural, one {# Agent} other {# Agenten}}.",
       "alreadyLaunched": "Das Agenten-Team ist in diesem Lauf bereits gestartet.",
-      "review": "Noch läuft nichts: Prüfen Sie, was die Agenten dürfen, und klicken Sie in der {world} (Tab „{tab}“ der Vorschau) oder am Schreibtisch eines Agenten im 3D-Raum auf „{accept}“, dann auf „{start}“.",
+      "review": "Noch läuft nichts: Prüfen Sie, was die Agenten dürfen, und klicken Sie in der {world} (Tab „{tab}“ der Vorschau) oder am Schreibtisch eines Agenten im 3D-Raum auf „{accept}“. Sobald Sie akzeptieren, beginnen sie mit ihren Zielen.",
       "active": "Es ist aktiv: Verfolgen Sie es in der {world} (Tab „{tab}“ der Vorschau).",
       "stopped": "{app} und ihr Agenten-Team wurden beendet.",
       "nothingToStop": "Von {app} läuft in diesem Tab nichts.",

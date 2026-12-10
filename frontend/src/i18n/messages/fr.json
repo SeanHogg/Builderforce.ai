@@ -26292,6 +26292,17 @@
     "noticeAgentTestStatusError": "Erreur · {reason}",
     "noticeAgentGroupTurnFailed": "Le groupe d'agents n'a pas pu terminer son tour : {reason}",
     "noticeSpecialistTurnFailed": "{name} n'a pas pu terminer son tour : {reason}",
+    "workforceChat": {
+      "assigned": "Pris en charge : {task}",
+      "approval": "Demande votre accord pour utiliser {tool} : {summary}",
+      "failed": "N’a pas pu terminer : {reason}",
+      "grants": {
+        "pending": "Les agents de l’app attendent que vous vérifiiez ce qu’ils peuvent faire. Acceptez leurs autorisations au bureau d’un agent dans la salle ou dans l’onglet Agents de l’aperçu.",
+        "active": "Les agents de l’app sont actifs.",
+        "declined": "Les autorisations des agents ont été refusées : rien ne s’exécute.",
+        "failed": "Les agents n’ont pas pu démarrer après l’acceptation : rien ne s’exécute."
+      }
+    },
     "noticeClaimFailed": "Impossible d'enregistrer cette session pour le moment",
     "noticeApplyingBrainChanges": "Application en cours : {count, plural, one {# modification de Brain} other {# modifications de Brain}}…",
     "noticeBrainChangesAwaitReview": "{count, plural, one {# modification de Brain attend} other {# modifications de Brain attendent}} une révision",
@@ -43272,12 +43283,12 @@
       "restarted": "{app} a été redémarrée pour exécuter le manifeste actuel.",
       "declined": "{app} n’a pas démarré : {reason}",
       "restartFailed": "{app} n’a pas pu être redémarrée avec les agents du manifeste. Redémarrez-la depuis l’aperçu, puis exécutez de nouveau /launch.",
-      "pending": "{app} démarre sur sa surface App. Exécutez de nouveau /launch une fois l’aperçu prêt pour lancer ses agents.",
+      "pending": "{app} démarre sur sa surface App. Ses agents se lancent dès qu’elle est prête et attendent votre validation.",
       "inPreview": "{app} s’exécute dans l’aperçu. Son manifeste ne déclare aucun agent.",
       "noManifest": "{app} n’a pas encore de manifeste : son aperçu démarre tout seul. Ajoutez un kit de démarrage avec /starter-kit.",
       "launched": "L’équipe d’agents est lancée : {count, plural, one {# agent} other {# agents}}.",
       "alreadyLaunched": "L’équipe d’agents est déjà lancée dans cette exécution.",
-      "review": "Rien ne s’exécute encore : vérifiez ce que les agents peuvent faire et appuyez sur « {accept} » dans le {world} (l’onglet {tab} de l’aperçu) ou au bureau d’un agent dans la salle 3D, puis sur « {start} ».",
+      "review": "Rien ne s’exécute encore : vérifiez ce que les agents peuvent faire et appuyez sur « {accept} » dans le {world} (l’onglet {tab} de l’aperçu) ou au bureau d’un agent dans la salle 3D. Ils commencent leurs objectifs dès que vous acceptez.",
       "active": "Elle est active : suivez-la dans le {world} (l’onglet {tab} de l’aperçu).",
       "stopped": "{app} et son équipe d’agents ont été arrêtées.",
       "nothingToStop": "Rien de {app} ne s’exécute dans cet onglet.",
