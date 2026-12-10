@@ -13221,6 +13221,10 @@
       "tags": "标签"
     },
     "posts": {
+      "the-canvas-is-the-agent-world": {
+        "title": "画布就是智能体世界：今天能运行什么，以及我们要去向哪里",
+        "description": "一个由五个智能体组成的增长团队现在可以用 /starter-kit 创建，并在网页和 VS Code 中用 /launch 运行，预览里有智能体世界，3D 房间里有它们的工位。本文介绍如何今天就上手、背后的运行模型，以及路线图上尚未上线的后续步骤。"
+      },
       "start-an-agent-team-from-a-starter-kit": {
         "title": "从起步套件启动一个智能体团队，并在房间里与它协作",
         "description": "增长团队起步套件为你提供五个智能体，附带预算、自主级别和测试数据源。从聊天、VS Code 中的 /launch 或 Studio 预览启动它，审阅它请求的权限，启动团队，并在 3D 房间里每个智能体的工位上批准它的操作。"

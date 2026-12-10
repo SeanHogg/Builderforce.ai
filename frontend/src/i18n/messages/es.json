@@ -13235,6 +13235,10 @@
       "tags": "Etiquetas"
     },
     "posts": {
+      "the-canvas-is-the-agent-world": {
+        "title": "El Canvas es el Mundo de agentes: lo que funciona hoy y hacia dónde vamos",
+        "description": "Un equipo de crecimiento de cinco agentes ya se crea con /starter-kit y se ejecuta con /launch en la web y en VS Code, con el Mundo de agentes en la vista previa y escritorios en la sala 3D. Aquí verás cómo probarlo hoy, el modelo de trabajo que hay detrás y los próximos pasos de nuestra hoja de ruta, que todavía no están disponibles."
+      },
       "start-an-agent-team-from-a-starter-kit": {
         "title": "Pon en marcha un equipo de agentes desde un kit de inicio y trabaja con él en la sala",
         "description": "El kit de inicio del equipo de crecimiento te da cinco agentes con un presupuesto, un nivel de autonomía y fuentes de datos de prueba. Lánzalo desde el chat, con /launch en VS Code o desde la vista previa de Studio, revisa lo que pide, ponlo en marcha y aprueba sus acciones desde la mesa de cada agente en la sala 3D."

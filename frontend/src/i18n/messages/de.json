@@ -13235,6 +13235,10 @@
       "tags": "Schlagwörter"
     },
     "posts": {
+      "the-canvas-is-the-agent-world": {
+        "title": "Das Canvas ist die Agentenwelt: was heute läuft und wohin es geht",
+        "description": "Ein Wachstumsteam aus fünf Agenten startet jetzt mit /starter-kit und läuft mit /launch im Web und in VS Code, mit der Agentenwelt in der Vorschau und Schreibtischen im 3D-Room. Hier lesen Sie, wie Sie es heute ausprobieren, welches Betriebsmodell dahintersteht und welche nächsten Schritte auf unserer Roadmap stehen, die noch nicht ausgeliefert sind."
+      },
       "start-an-agent-team-from-a-starter-kit": {
         "title": "Ein Agententeam aus einem Starter-Kit starten und im Room mit ihm arbeiten",
         "description": "Das Growth-Workforce-Starter-Kit liefert fünf Agenten mit Budget, Autonomiestufe und Test-Quellen. Starten Sie es aus dem Chat, mit /launch in VS Code oder aus der Studio-Vorschau, prüfen Sie, was es anfordert, starten Sie es und genehmigen Sie seine Aktionen am Desk jedes Agenten im 3D-Room."
