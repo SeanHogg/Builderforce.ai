@@ -31883,7 +31883,7 @@
     },
     "upgradeTitle": "Scheduled runs are a paid feature",
     "upgradeBody": "On Free, a session runs while it is open, or when you press Run now. Upgrade to run it on a schedule in the cloud.",
-    "upgradeCta": "Upgrade to Pro"
+    "upgradeCta": "Upgrade to {plan}"
   },
   "sessionManagement": {
     "schedule": "Schedule",
@@ -41866,6 +41866,7 @@
       "nonFiniteSamples": "A measurement was not a number",
       "notApplicable": "Not applicable to this run",
       "noPlan": "No plan with named files for this run",
+      "noLayers": "No architecture layers declared in .builderforce/delta.json",
       "unsafeRegex": "{key}: unsafe pattern dropped ({reason})"
     },
     "clauses": {
@@ -41929,6 +41930,7 @@
       "outOfScopeChange": "File changed outside the planned scope",
       "commentedOutCode": "Commented-out code left in",
       "longParameterList": "Function takes too many parameters",
+      "layerBoundary": "Import crosses a declared layer boundary",
       "methodWidened": "Route accepts more HTTP methods",
       "newUntrustedInput": "Route reads new untrusted input",
       "taintPath": "Untrusted input reaches a risky call",

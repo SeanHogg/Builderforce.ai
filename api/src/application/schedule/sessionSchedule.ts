@@ -13,7 +13,8 @@
  * Both are lowered to ONE 5-field cron and evaluated by the existing `nextCronTime`
  * (`domain/workflowSchedule.ts`), so there is no second calendar engine. Pure: no I/O.
  */
-import { isValidCron, nextCronTime, parseCron } from '../../domain/workflowSchedule';
+import { isValidCron, parseCron } from '../../domain/workflowSchedule';
+import { safeNextCronTime } from '../workflow/safeNextCronTime';
 
 /** The intervals a schedule may use — the same list the canvas card offers (15-minute floor). */
 export const SCHEDULE_INTERVALS = [15, 30, 60, 180, 720, 1440] as const;
@@ -135,8 +136,9 @@ export function scheduleCron(schedule: Pick<SessionSchedule, 'everyMinutes' | 'f
   return `${minute} ${hourField} * * ${dow}`;
 }
 
-/** The next instant strictly after `after` the schedule fires, or null when it is off. */
+/** The next instant strictly after `after` the schedule fires, or null when it is off (or its cron cannot be read). */
 export function nextScheduledRun(schedule: SessionSchedule | null, after: Date): Date | null {
   if (!schedule?.enabled) return null;
-  return nextCronTime(scheduleCron(schedule), after, schedule.timezone);
+  const next = safeNextCronTime(scheduleCron(schedule), after, schedule.timezone, 'application/schedule/sessionSchedule.ts');
+  return 'invalid' in next ? null : next.next;
 }

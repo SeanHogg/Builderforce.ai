@@ -32625,7 +32625,7 @@
     },
     "upgradeTitle": "定时运行为付费功能",
     "upgradeBody": "在免费版中，会话只在打开时或你点击“立即运行”时运行。升级即可在云端按计划运行。",
-    "upgradeCta": "升级到 Pro"
+    "upgradeCta": "升级到 {plan}"
   },
   "sessionManagement": {
     "schedule": "定时",
@@ -42795,6 +42795,7 @@
       "nonFiniteSamples": "某个测量值不是数字",
       "notApplicable": "不适用于本次运行",
       "noPlan": "本次运行没有列出文件的计划",
+      "noLayers": ".builderforce/delta.json 中未声明架构分层",
       "unsafeRegex": "{key}：已丢弃不安全的模式（{reason}）"
     },
     "clauses": {
@@ -42858,6 +42859,7 @@
       "outOfScopeChange": "文件修改超出计划范围",
       "commentedOutCode": "遗留了被注释掉的代码",
       "longParameterList": "函数参数过多",
+      "layerBoundary": "导入跨越了已声明的分层边界",
       "methodWidened": "路由接受更多 HTTP 方法",
       "newUntrustedInput": "路由读取新的不可信输入",
       "taintPath": "不可信输入到达危险调用",

@@ -32625,7 +32625,7 @@
     },
     "upgradeTitle": "Las ejecuciones programadas son de pago",
     "upgradeBody": "En Free, una sesión se ejecuta mientras está abierta o cuando pulsas Ejecutar ahora. Mejora tu plan para ejecutarla según una programación en la nube.",
-    "upgradeCta": "Mejorar a Pro"
+    "upgradeCta": "Mejorar a {plan}"
   },
   "sessionManagement": {
     "schedule": "Programación",
@@ -42793,6 +42793,7 @@
       "nonFiniteSamples": "Una medición no era un número",
       "notApplicable": "No aplicable a esta ejecución",
       "noPlan": "Esta ejecución no tiene un plan con archivos indicados",
+      "noLayers": "No hay capas de arquitectura declaradas en .builderforce/delta.json",
       "unsafeRegex": "{key}: patrón inseguro descartado ({reason})"
     },
     "clauses": {
@@ -42856,6 +42857,7 @@
       "outOfScopeChange": "Archivo modificado fuera del alcance previsto",
       "commentedOutCode": "Código comentado sin eliminar",
       "longParameterList": "La función recibe demasiados parámetros",
+      "layerBoundary": "Importación que cruza un límite de capa declarado",
       "methodWidened": "La ruta acepta más métodos HTTP",
       "newUntrustedInput": "La ruta lee una nueva entrada no confiable",
       "taintPath": "Una entrada no confiable llega a una llamada riesgosa",

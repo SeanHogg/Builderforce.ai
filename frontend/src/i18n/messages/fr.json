@@ -32625,7 +32625,7 @@
     },
     "upgradeTitle": "Les exécutions planifiées sont payantes",
     "upgradeBody": "Avec Free, une session s’exécute tant qu’elle est ouverte, ou quand vous appuyez sur Exécuter maintenant. Passez à un forfait payant pour l’exécuter selon un planning dans le cloud.",
-    "upgradeCta": "Passer à Pro"
+    "upgradeCta": "Passer à {plan}"
   },
   "sessionManagement": {
     "schedule": "Planification",
@@ -42793,6 +42793,7 @@
       "nonFiniteSamples": "Une mesure n'était pas un nombre",
       "notApplicable": "Ne s'applique pas à cette exécution",
       "noPlan": "Aucun plan nommant des fichiers pour cette exécution",
+      "noLayers": "Aucune couche d’architecture déclarée dans .builderforce/delta.json",
       "unsafeRegex": "{key} : motif dangereux ignoré ({reason})"
     },
     "clauses": {
@@ -42856,6 +42857,7 @@
       "outOfScopeChange": "Fichier modifié hors du périmètre prévu",
       "commentedOutCode": "Code commenté laissé en place",
       "longParameterList": "La fonction prend trop de paramètres",
+      "layerBoundary": "Import qui franchit une frontière de couche déclarée",
       "methodWidened": "La route accepte plus de méthodes HTTP",
       "newUntrustedInput": "La route lit une nouvelle entrée non fiable",
       "taintPath": "Une entrée non fiable atteint un appel risqué",

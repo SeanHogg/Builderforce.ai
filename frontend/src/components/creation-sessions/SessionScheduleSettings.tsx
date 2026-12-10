@@ -39,6 +39,7 @@ const draftFrom = (view: CreationSessionScheduleView | null): CreationSessionSch
 
 export function SessionScheduleSettings({ sessionId }: { sessionId: string }) {
   const t = useTranslations('sessionSchedule');
+  const planT = useTranslations('common.plan');
   const format = useFormatter();
   const [view, setView] = useState<CreationSessionScheduleView | null>(null);
   const [draft, setDraft] = useState<CreationSessionSchedule>(() => draftFrom(null));
@@ -72,7 +73,7 @@ export function SessionScheduleSettings({ sessionId }: { sessionId: string }) {
       <div className={styles.field} role="region" aria-label={t('upgradeTitle')}>
         <strong>{t('upgradeTitle')}</strong>
         <p className={styles.description}>{t('upgradeBody')}</p>
-        <ButtonLink href={upgradeHref('pro')} variant="primary">{t('upgradeCta')}</ButtonLink>
+        <ButtonLink href={upgradeHref('pro')} variant="primary">{t('upgradeCta', { plan: planT('pro') })}</ButtonLink>
       </div>
     );
   }

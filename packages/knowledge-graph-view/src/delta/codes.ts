@@ -24,7 +24,7 @@ export const RUN_DELTA_REASON_CODES = [
     'aborted', 'runner-threw', 'too-few-pairs', 'no-report', 'recompute-failed',
     'budget-exhausted', 'tree-unavailable', 'non-finite-samples',
     // A static rule that cannot measure this run (`DeltaRule.applies` false; `MeasuredBy.reason`).
-    'not-applicable', 'no-plan',
+    'not-applicable', 'no-plan', 'no-layers',
 ] as const;
 
 /** Memory's per-tool reasons: `<prefix>:<tool>`, rendered with `{tool}`. */

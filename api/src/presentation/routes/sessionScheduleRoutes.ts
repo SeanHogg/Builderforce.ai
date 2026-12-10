@@ -17,6 +17,7 @@
  * owner), so both need the `runner` role too.
  */
 import { Hono, type Context } from 'hono';
+import { isLocalId } from '@builderforce/local-first';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { requireFeature, tenantHasFeature } from '../middleware/featureGate';
 import { parseBody, z } from './requestBody';
@@ -30,7 +31,6 @@ import {
 } from '../../application/schedule/sessionScheduleStore';
 import { armSessionSchedule } from '../../application/schedule/armSessionSchedule';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HH_MM = z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/);
 
 const ScheduleBody = z.object({
@@ -56,7 +56,7 @@ export function createSessionScheduleRoutes(db: Db): Hono<HonoEnv> {
 
   const sessionFor = async (c: Context<HonoEnv>, minimum: SessionRole) => {
     const sessionId = c.req.param('id') ?? '';
-    if (!UUID_RE.test(sessionId)) return null;
+    if (!isLocalId(sessionId)) return null;
     const access = await resolveSessionAccess(db, sessionId, c.get('tenantId') as number, c.get('userId') as string, c.env as Env, grantReadFor(minimum));
     if (!access || SESSION_ROLE_RANK[access.role as SessionRole] < SESSION_ROLE_RANK[minimum]) return null;
     return access.session;

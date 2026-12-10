@@ -32625,7 +32625,7 @@
     },
     "upgradeTitle": "Geplante Ausführungen sind kostenpflichtig",
     "upgradeBody": "Im Free-Tarif läuft eine Sitzung, solange sie geöffnet ist, oder wenn du „Jetzt ausführen“ drückst. Upgrade, um sie nach Zeitplan in der Cloud auszuführen.",
-    "upgradeCta": "Auf Pro upgraden"
+    "upgradeCta": "Auf {plan} upgraden"
   },
   "sessionManagement": {
     "schedule": "Zeitplan",
@@ -42793,6 +42793,7 @@
       "nonFiniteSamples": "Ein Messwert war keine Zahl",
       "notApplicable": "Für diesen Lauf nicht anwendbar",
       "noPlan": "Kein Plan mit benannten Dateien für diesen Lauf",
+      "noLayers": "Keine Architekturschichten in .builderforce/delta.json deklariert",
       "unsafeRegex": "{key}: unsicheres Muster verworfen ({reason})"
     },
     "clauses": {
@@ -42856,6 +42857,7 @@
       "outOfScopeChange": "Datei außerhalb des geplanten Umfangs geändert",
       "commentedOutCode": "Auskommentierter Code zurückgelassen",
       "longParameterList": "Funktion hat zu viele Parameter",
+      "layerBoundary": "Import überschreitet eine deklarierte Schichtgrenze",
       "methodWidened": "Route akzeptiert mehr HTTP-Methoden",
       "newUntrustedInput": "Route liest neue nicht vertrauenswürdige Eingabe",
       "taintPath": "Nicht vertrauenswürdige Eingabe erreicht einen riskanten Aufruf",
