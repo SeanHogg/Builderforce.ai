@@ -69,7 +69,8 @@ export type BrowserAcceptance =
       resourceBudget?: import('@builderforce/app-detect/manifest').ResourceBudget;
       tree?: import('./childEnvironmentPlan').EnvironmentTree;
       state?: import('./previewState').PreviewStatePolicy;
-      schedule?: { jobs: import('./browserJobs').BrowserJobs; environment: string };
+      /** The environment's cron triggers: its `jobs` and its agents' `triggers.cron` (`prepareBrowserSchedule`). */
+      schedule?: { jobs?: import('./browserJobs').BrowserJobs; agents?: import('./browserJobs').BrowserScheduledAgents; environment: string };
       previewServices?: ReadonlySet<string>;
       /** The application's own name (the manifest's `name`), when it declares one. */
       name?: string;

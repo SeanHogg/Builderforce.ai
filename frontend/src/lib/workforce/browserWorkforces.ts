@@ -1,7 +1,10 @@
 /**
  * The workforces THIS TAB runs, by project: a manifest's agents (`agents`, `capabilities.workforce`) provisioned
- * inside the project's browser run (`RunSession.workforceHost`) — the web Studio's `/launch`. One per project, bound
- * to the run it was launched in: when that run stops, its workforce stops with it.
+ * inside the project's browser run — the web Studio's `/launch`. Each run has ONE workforce runtime
+ * (`createWorkforceRuntime` over the Builderforce engine, `browserWorkforceEngine`; `RunSession.workforce`, else built here
+ * from `RunSession.workforceHost`): it owns launch, kickoff after the grants, stop and the `runtime.workforce_*` tools.
+ * What this module keeps is the tab's PROJECTION of it — the workforce launched per project, for the UI — bound to the
+ * run it was launched in: when that run stops, its workforce stops with it.
  *
  * Launched by a person (the preview's Agents view) or by an agent (`runtime.workforce_launch`, `workforceTools.ts`);
  * either way the Agent World (`components/workforce/AgentWorldView`) shows it, and only a person approves what it
@@ -9,8 +12,10 @@
  * `@builderforce/agent-workforce/browser`, shared with the VS Code launcher; nothing here restates it.
  */
 import type { GrantGate, Workforce, WorkforceOrg } from '@builderforce/agent-workforce';
+import type { BrowserWorkforceServices } from '@builderforce/agent-workforce/browser';
 import { recordedFailure } from '@/lib/reportError';
-import type { RunSession } from '@/lib/runTarget/runTarget';
+import type { RunSession, RunWorkforceRuntime, WorkforceHostServices } from '@/lib/runTarget/runTarget';
+import { workforceCanvasPort } from '@/lib/canvas/agentCanvasTools';
 
 export interface LaunchedWorkforce {
   projectId: string;
@@ -27,7 +32,12 @@ export type WorkforceLaunch =
   | { ok: false; code: 'not-declared' | 'no-model' };
 
 const launched = new Map<string, LaunchedWorkforce>();
-const launching = new Map<string, Promise<WorkforceLaunch>>();
+/** The runtime each projected workforce belongs to (what `stopWorkforce` stops). */
+const owners = new WeakMap<LaunchedWorkforce, RunWorkforceRuntime>();
+/** The runtime built here for a run whose target set none (`RunSession.workforce`). */
+const built = new WeakMap<RunSession, Promise<RunWorkforceRuntime>>();
+/** The runtimes whose launches and stops this tab already projects. */
+const followed = new WeakSet<RunWorkforceRuntime>();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
@@ -49,7 +59,7 @@ export function subscribeWorkforces(listener: () => void): () => void {
 
 /** Whether a run can host its app's agents (its manifest declares some). */
 export function runDeclaresAgents(session: RunSession | null | undefined): boolean {
-  return typeof session?.workforceHost === 'function';
+  return session?.workforce !== undefined || typeof session?.workforceHost === 'function';
 }
 
 /** A run with no services (an agents-only app) is stopped only when its session says so. */
@@ -59,56 +69,119 @@ export const runStopped = (session: RunSession): boolean => {
   return services.length > 0 && services.every((service) => service.state === 'stopped');
 };
 
+/**
+ * A run's workforce runtime over its services port: the Builderforce engine, with what THIS TAB adds to the port — the
+ * canvas open here (Agent World phase E: granted `canvas.*` tools, once a person accepted the grants) and, when the run
+ * gives no host fetch, the page's own fetch of the manifest's declared live-source hosts (the page's CSP allows https).
+ */
+export async function createRunWorkforce(services: () => Promise<WorkforceHostServices>): Promise<RunWorkforceRuntime> {
+  const [{ createWorkforceRuntime }, { browserWorkforceEngine, pageFetchSource }] = await Promise.all([
+    import('@seanhogg/builderforce-webcontainers/agents'),
+    import('@builderforce/agent-workforce/browser'),
+  ]);
+  const runtime: RunWorkforceRuntime = createWorkforceRuntime({
+    engine: browserWorkforceEngine,
+    services: async () => {
+      const port = await services();
+      const extended: BrowserWorkforceServices = {
+        ...port,
+        canvas: workforceCanvasPort(() => {
+          const grants = runtime.current()?.grants;
+          return !grants || grants.active();
+        }),
+        fetchSource: port.fetchSource ?? pageFetchSource(port.manifest),
+      };
+      return extended as WorkforceHostServices;
+    },
+  });
+  return runtime;
+}
+
+/** The run's runtime: the target's own (`RunSession.workforce`), else one built here from its `workforceHost`. */
+function runtimeOf(session: RunSession): Promise<RunWorkforceRuntime> | undefined {
+  if (session.workforce) return Promise.resolve(session.workforce);
+  if (typeof session.workforceHost !== 'function') return undefined;
+  let made = built.get(session);
+  if (!made) {
+    made = createRunWorkforce(() => session.workforceHost!());
+    built.set(session, made);
+  }
+  return made;
+}
+
+/** Project `runtime`'s launches and stops as the project's launched workforce; its run stopping stops it. */
+function follow(projectId: string, session: RunSession, runtime: RunWorkforceRuntime): void {
+  if (followed.has(runtime)) return;
+  followed.add(runtime);
+  let offRun: (() => void) | undefined;
+  const sync = () => {
+    const held = runtime.current();
+    const entry = launched.get(projectId);
+    if (held) {
+      if (entry && owners.get(entry) === runtime && entry.workforce === held.workforce) return;
+      const next: LaunchedWorkforce = { projectId, session, org: held.org, workforce: held.workforce, ...(held.grants ? { grants: held.grants } : {}) };
+      launched.set(projectId, next);
+      owners.set(next, runtime);
+      // The workforce lives in its run: when the run stops (a new start, the editor taking the runtime), it stops too.
+      offRun ??= session.onState(() => {
+        if (!runtime.current() || !runStopped(session)) return;
+        offRun?.();
+        offRun = undefined;
+        void runtime.stop('The app stopped.').catch(recordedFailure('Stopping the workforce', false));
+      });
+    } else {
+      offRun?.();
+      offRun = undefined;
+      if (!entry || owners.get(entry) !== runtime) return;
+      launched.delete(projectId);
+    }
+    notify();
+  };
+  runtime.subscribe(sync);
+  sync();
+}
+
+/** The run's workforce runtime (its launches and stops projected here), or none when the run cannot host agents. */
+export async function workforceRuntimeFor(projectId: string, session: RunSession): Promise<RunWorkforceRuntime | undefined> {
+  const runtime = await runtimeOf(session);
+  if (runtime) follow(projectId, session, runtime);
+  return runtime;
+}
+
+/** Before a launch in `session`: a workforce still bound to an earlier run of the project is stopped first. */
+export async function workforceRuntimeForLaunch(projectId: string, session: RunSession): Promise<RunWorkforceRuntime | undefined> {
+  const held = launched.get(projectId);
+  if (held && held.session !== session) await stopWorkforce(projectId, 'The app was started again.');
+  return workforceRuntimeFor(projectId, session);
+}
+
 /** Stop a project's workforce (cancel its work, decline what waits) and forget it. */
 export async function stopWorkforce(projectId: string, reason: string): Promise<boolean> {
   const held = launched.get(projectId);
   if (!held) return false;
   launched.delete(projectId);
   notify();
-  await held.workforce.stop(reason);
+  const runtime = owners.get(held);
+  if (runtime) await runtime.stop(reason);
+  else await held.workforce.stop(reason);
   return true;
-}
-
-async function launch(projectId: string, session: RunSession): Promise<WorkforceLaunch> {
-  if (!session.workforceHost) return { ok: false, code: 'not-declared' };
-  const ports = await session.workforceHost();
-  const { startBrowserWorkforce, pageFetchSource } = await import('@builderforce/agent-workforce/browser');
-  const started = await startBrowserWorkforce({
-    ...ports,
-    // Live sources (Hacker News): the page's CSP allows https, so the Studio reads the manifest's declared hosts itself.
-    fetchSource: ports.fetchSource ?? pageFetchSource(ports.manifest),
-    report: (kind, subject, text) => {
-      // A failed run (subject `agent:<id>`) is in the world's feed already; what is recorded here is the host's own trouble:
-      // a store that cannot open, and a workforce that failed to start after the person accepted it.
-      if (kind === 'diagnostics' || !subject.startsWith('agent:')) recordedFailure(`Workforce ${subject}`, undefined)(new Error(text));
-    },
-  });
-  if (!started.ok) return { ok: false, code: started.code === 'no-model' ? 'no-model' : 'not-declared' };
-  const entry: LaunchedWorkforce = { projectId, session, org: started.org, workforce: started.workforce, ...(started.grants ? { grants: started.grants } : {}) };
-  launched.set(projectId, entry);
-  // The workforce lives in its run: when the run stops (a new start, the editor taking the runtime), it stops too.
-  const off = session.onState(() => {
-    if (launched.get(projectId) !== entry || !runStopped(session)) return;
-    off();
-    void stopWorkforce(projectId, 'The app stopped.').catch(recordedFailure('Stopping the workforce', false));
-  });
-  notify();
-  return { ok: true, launched: entry, already: false };
 }
 
 /**
  * Launch the app's workforce in its run — or report the one already launched there (idempotent). A workforce still
- * bound to an earlier run of the project is stopped first. Nothing runs until someone gives it work.
+ * bound to an earlier run of the project is stopped first. Without `start`, nothing runs until someone gives it work;
+ * with `start` (Play), the run's runtime kicks an idle team off on its objectives — after the grants are accepted when a
+ * review waits (`runtime.workforce_launch { start: true }`).
  */
-export async function launchWorkforce(projectId: string, session: RunSession): Promise<WorkforceLaunch> {
+export async function launchWorkforce(projectId: string, session: RunSession, options: { start?: boolean } = {}): Promise<WorkforceLaunch> {
   const held = launched.get(projectId);
-  if (held?.session === session) return { ok: true, launched: held, already: true };
-  const pending = launching.get(projectId);
-  if (pending) return pending;
-  const started = (async () => {
-    if (held) await stopWorkforce(projectId, 'The app was started again.');
-    return launch(projectId, session);
-  })().finally(() => launching.delete(projectId));
-  launching.set(projectId, started);
-  return started;
+  if (held?.session === session && !options.start) return { ok: true, launched: held, already: true };
+  const runtime = await workforceRuntimeForLaunch(projectId, session);
+  if (!runtime) return { ok: false, code: 'not-declared' };
+  const started = await runtime.launch(options.start ? { start: true } : {});
+  if (!started.ok) return { ok: false, code: started.code };
+  const entry = launched.get(projectId);
+  // Stopped (or replaced) while it launched: nothing of this launch is held.
+  if (!entry || entry.workforce !== started.session.workforce) return { ok: false, code: 'not-declared' };
+  return { ok: true, launched: entry, already: started.already };
 }

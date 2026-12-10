@@ -10,10 +10,10 @@ import {
   WORKFORCE_NOT_LAUNCHED,
   type RuntimeToolId,
 } from '@builderforce/creation-canvas-contract';
-import type { EnvironmentToolPort } from '@builderforce/agent-env';
+import type { EnvironmentToolPort } from '@seanhogg/builderforce-webcontainers/agents';
 import { GRANTS_DECLINED_MESSAGE, GRANTS_PENDING_MESSAGE } from '@builderforce/agent-workforce';
 import type { ActiveRun } from '@/lib/runTarget/activeRun';
-import type { RunService, RunSession, WorkforceHostPorts } from '@/lib/runTarget/runTarget';
+import type { RunService, RunSession, WorkforceHostServices } from '@/lib/runTarget/runTarget';
 import { runBrowserRuntimeTool, type BrowserToolDeps } from '@/lib/runTarget/runtimeTools/browserRuntimeTools';
 import { MANIFEST_PATH } from '@builderforce/app-detect/manifest';
 import { registerRunRestart } from '@/lib/runTarget/runRestarts';
@@ -32,7 +32,7 @@ const MANIFEST = {
 
 const refusingPort = { call: async (tool: string) => ({ ok: false, refusal: { code: 'tool-not-allowed', tool, detail: 'none' } }) } as unknown as EnvironmentToolPort;
 
-function browserRun(projectId: string, ports: Partial<WorkforceHostPorts> | null = {}) {
+function browserRun(projectId: string, ports: Partial<WorkforceHostServices> | null = {}) {
   const asked: unknown[] = [];
   const listeners = new Set<() => void>();
   let services: RunService[] = [{ id: 'api', label: 'api', state: 'live', previewable: true }];
@@ -48,13 +48,14 @@ function browserRun(projectId: string, ports: Partial<WorkforceHostPorts> | null
       return () => listeners.delete(listener);
     },
     ...(ports === null ? {} : {
-      workforceHost: async (): Promise<WorkforceHostPorts> => ({
+      workforceHost: async (): Promise<WorkforceHostServices> => ({
         manifest: MANIFEST,
         environment: 'preview',
         applicationId: `app-${projectId}`,
         durable: false,
         environmentPort: () => refusingPort,
         readText: () => undefined,
+        report: () => undefined,
         relay: {
           async *forwardAi(request) {
             asked.push(JSON.parse(new TextDecoder().decode(request.body)));

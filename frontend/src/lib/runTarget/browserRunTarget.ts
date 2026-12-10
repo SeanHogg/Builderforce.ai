@@ -123,9 +123,16 @@ async function acceptWorkspace(
     const result = toApplicationSpec(manifest, browser[0], { projectId });
     const error = result.issues.find((issue) => issue.severity === 'error');
     if (!result.spec) return { ok: false, code: 'invalidSpec', ...(error ? { detail: describeManifestIssue(error) } : {}) };
-    const jobs = resolveEnvironment(manifest, browser[0]).manifest?.jobs;
-    const schedule = jobs && Object.keys(jobs).length ? { jobs, environment: browser[0] } : undefined;
-    if (schedule) {
+    const scheduled = resolveEnvironment(manifest, browser[0]).manifest;
+    const jobs = scheduled?.jobs && Object.keys(scheduled.jobs).length ? scheduled.jobs : undefined;
+    // The agents' `triggers.cron` fire on the same schedule as the jobs (the workforce binds what an agent fire does).
+    const cronAgents = scheduled?.agents && Object.values(scheduled.agents).some((agent) => agent?.triggers?.some((trigger) => 'cron' in trigger))
+      ? scheduled.agents
+      : undefined;
+    const schedule = jobs || cronAgents
+      ? { ...(jobs ? { jobs } : {}), ...(cronAgents ? { agents: cronAgents } : {}), environment: browser[0] }
+      : undefined;
+    if (schedule?.jobs) {
       const { browserJobIssue } = await import('./browserJobs');
       const detail = browserJobIssue(schedule.jobs, result.spec);
       if (detail) return { ok: false, code: 'serviceDeclined', detail };
@@ -180,7 +187,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     ? (await import('./childEnvironmentGroup')).childEnvironmentGroup(context.projectId, judged.tree.children)
     : undefined;
   const reservation = judged.resourceBudget ? await reservePreviewBudget(context.projectId, judged.resourceBudget) : undefined;
-  let scheduled: Awaited<ReturnType<typeof import('./browserJobs').prepareBrowserJobs>> | undefined;
+  let scheduled: import('./browserJobs').BrowserSchedule | undefined;
   let running = false;
   let unadoptedRuntime: Awaited<ReturnType<typeof bootSharedPreviewRuntime>> | undefined;
   let unadoptedApp: ReturnType<typeof app.startApplicationRuntime> | undefined;
@@ -209,8 +216,8 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     runtime.setPreviewScripts([PREVIEW_CAPTURE_SCRIPT]);
 
     if (judged.schedule) {
-      const { prepareBrowserJobs } = await import('./browserJobs');
-      scheduled = await prepareBrowserJobs(context.projectId, judged.schedule.environment, judged.schedule.jobs, runtime);
+      const { prepareBrowserSchedule } = await import('./browserJobs');
+      scheduled = await prepareBrowserSchedule(context.projectId, judged.schedule.environment, judged.schedule, runtime);
     }
     const node = app.createNodeProvider(runtime);
     // A project without a manifest, or one that says nothing about state, is durable (opt-out).
@@ -220,28 +227,30 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       ? (await import('./previewState')).prepareDurableScratch(judged.spec, runtime.root, runtime.fs)
       : judged.spec;
     const hostRelay = webHostRelay(app, judged.spec);
+    const providers = [
+      node,
+      app.createPgliteProvider(runtime),
+      app.createValkeyProvider(runtime),
+      // Training services checkpoint and keep their artifacts through the runtime's training
+      // channel (absent until the runtime boots with `python.training`: then they are declined,
+      // by the provider, with the reason); `import torch` comes from the boot's torch extension.
+      app.createPythonProvider(runtime, { fs: runtime.fs, provides: PREVIEW_PYTHON_PROVIDES, training: runtime.pythonTraining }),
+      // The same PHP options the runtime booted with, and the PHP its processes report.
+      app.createPhpProvider(runtime, { fs: runtime.fs, php: PREVIEW_PHP_OPTIONS, platform: runtime.phpPlatform }),
+      app.createDotnetProvider(runtime, { fs: runtime.fs }),
+      app.createRustProvider(runtime, { fs: runtime.fs }),
+      // The web target of Expo / Capacitor apps; native commands are declined by the provider with a reason.
+      app.createMobileWebProvider(runtime, 'expo'),
+      app.createMobileWebProvider(runtime, 'capacitor'),
+    ];
     const application = app.startApplicationRuntime(spec, {
       // The runtime the services spawn on: its port policy puts the app's `dependsOn`
       // graph in force while it runs, and its attributed processes end when it stops.
       runtime,
       // Models for the services that declare an `ai` resource: through the signed-in session, never an env key.
       hostRelay,
-      providers: [
-        scheduled?.provider(node) ?? node,
-        app.createPgliteProvider(runtime),
-        app.createValkeyProvider(runtime),
-        // Training services checkpoint and keep their artifacts through the runtime's training
-        // channel (absent until the runtime boots with `python.training`: then they are declined,
-        // by the provider, with the reason); `import torch` comes from the boot's torch extension.
-        app.createPythonProvider(runtime, { fs: runtime.fs, provides: PREVIEW_PYTHON_PROVIDES, training: runtime.pythonTraining }),
-        // The same PHP options the runtime booted with, and the PHP its processes report.
-        app.createPhpProvider(runtime, { fs: runtime.fs, php: PREVIEW_PHP_OPTIONS, platform: runtime.phpPlatform }),
-        app.createDotnetProvider(runtime, { fs: runtime.fs }),
-        app.createRustProvider(runtime, { fs: runtime.fs }),
-        // The web target of Expo / Capacitor apps; native commands are declined by the provider with a reason.
-        app.createMobileWebProvider(runtime, 'expo'),
-        app.createMobileWebProvider(runtime, 'capacitor'),
-      ],
+      // A scheduled job runs in its Node service once that service started (the job runner hears each start).
+      providers: scheduled?.providers(providers) ?? providers,
     });
     unadoptedApp = application;
     // Releasing through application disposal also covers ownership revocation.
@@ -270,23 +279,44 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       const { manifest, environment, durable: checkpoints } = judged.agents;
       // The same ports the app's services have: its model relay, its files, and the `env.*` port per agent
       // (allowlist, idempotency, the Shield's refusals) — the workforce adds no second channel to anything.
-      handle.session.workforceHost = async () => {
-        const { createEnvironmentToolPort } = await import('@seanhogg/builderforce-webcontainers/agents');
+      const workforceHost = async () => {
+        const { createEnvironmentToolPort, workforceHostServices } = await import('@seanhogg/builderforce-webcontainers/agents');
         const shield = runtime.security();
-        return {
+        return workforceHostServices({
           manifest,
           environment,
-          applicationId: application.applicationId,
+          application,
+          runtime,
           relay: hostRelay,
+          shield,
           // The environment's state policy: `checkpoints: durable` keeps the workforce across reloads.
           durable: checkpoints,
           // AVR-16: the agents wait for a person to accept what they ask for (the world's review panel).
           awaitGrantAcceptance: true,
           environmentPort: (agent) => createEnvironmentToolPort({ fs: runtime.fs, runtime, app: application, shield }, { id: agent.id, tools: agent.tools }),
-          readText: (path) => runtime.fs.readText(path),
-          blocked: (detail) => shield.report('agent.tool_not_allowed', undefined, { applicationId: application.applicationId, ...detail }),
-        };
+          report: (kind, subject, text) => {
+            // A failed run (subject `agent:<id>`) is in the world's feed already; what is recorded here is the host's own trouble:
+            // a store that cannot open, and a workforce that failed to start after the person accepted it.
+            if (kind === 'diagnostics' || !subject.startsWith('agent:')) recordedFailure(`Workforce ${subject}`, undefined)(new Error(text));
+          },
+        });
       };
+      handle.session.workforceHost = workforceHost;
+      // ONE workforce runtime per run (launch, stop, the `runtime.workforce_*` tools, scheduled agent fires).
+      const workforce = await (await import('@/lib/workforce/browserWorkforces')).createRunWorkforce(workforceHost);
+      handle.session.workforce = workforce;
+      if (scheduled) {
+        // An agent's cron trigger assigns it work while its workforce runs; with none launched, nothing is bound and the fire is skipped.
+        const schedule = scheduled;
+        let unbind: (() => void) | undefined;
+        workforce.subscribe(() => {
+          if (workforce.current()) unbind ??= schedule.bind({ agent: workforce.fireAgentTrigger });
+          else {
+            unbind?.();
+            unbind = undefined;
+          }
+        });
+      }
     }
     handle.session.serviceRoot = (id) => {
       const service = judged.spec.services.find(item => item.id === id);

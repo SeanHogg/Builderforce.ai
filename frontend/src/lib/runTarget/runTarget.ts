@@ -11,7 +11,8 @@
  * reason instead of a half-broken preview.
  */
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
-import type { BrowserWorkforceHost } from '@builderforce/agent-workforce/browser';
+import type { BrowserWorkforceSession } from '@builderforce/agent-workforce/browser';
+import type { WorkforceHostServices, WorkforceRuntime } from '@seanhogg/builderforce-webcontainers/agents';
 import type { EnvironmentView, TopologyLayout } from '@seanhogg/builderforce-webcontainers-core/app/view';
 
 /** The run targets' ids — the ONE list `RunTargetId` and `isRunTargetId` both read. */
@@ -125,8 +126,11 @@ export interface RunPersistence {
   detail?: string;
 }
 
-/** What a run hands the workforce: the host minus what the workforce's owner (`lib/workforce`) supplies. */
-export type WorkforceHostPorts = Omit<BrowserWorkforceHost, 'report' | 'indexedDB'>;
+/** What a run hands the workforce: the runtime's ONE services port (`workforceHostServices`). */
+export type { WorkforceHostServices };
+
+/** A run's workforce runtime (`createWorkforceRuntime` over the Builderforce engine, `browserWorkforceEngine`). */
+export type RunWorkforceRuntime = WorkforceRuntime<BrowserWorkforceSession>;
 
 /**
  * What "stop" really does to one service of a session. `stop` ends it. `detach` only lets go of it
@@ -171,7 +175,12 @@ export interface RunSession {
    * The ports a workforce of the app's own agents runs on (`lib/workforce`): present when the run's manifest
    * declares agents and the target can host them in this tab; absent otherwise.
    */
-  workforceHost?(): Promise<WorkforceHostPorts>;
+  workforceHost?(): Promise<WorkforceHostServices>;
+  /**
+   * The run's workforce runtime (launch, stop, the `runtime.workforce_*` tools, scheduled agent fires), over
+   * `workforceHost`: set by a target that hosts the agents; absent, `lib/workforce` builds one from `workforceHost`.
+   */
+  workforce?: RunWorkforceRuntime;
   /** Stop every service and release the session. */
   stop(): Promise<void>;
   /** Whether the session was stopped or revoked: what tells a stopped run with no services from a running one. */
