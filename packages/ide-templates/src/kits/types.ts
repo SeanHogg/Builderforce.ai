@@ -9,6 +9,7 @@
  * the whole document and its environments included (`KitManifest` only narrows it).
  */
 import type { EmittedManifest, EmittedResource, EmittedService } from '@builderforce/app-detect/manifest';
+import type { ManifestAgentTrigger } from '@builderforce/creation-canvas-contract';
 
 export type KitPartKind = 'frontend' | 'backend' | 'extra';
 
@@ -37,8 +38,8 @@ export interface KitAgentDeclaration {
   instructions: string;
   tools: string[];
   budget: { tokens?: number; usd?: number; steps?: number };
-  /** What starts it (core's `AgentTrigger`); absent: by hand. `{ event }` wakes it on a workforce event. */
-  triggers?: Array<{ manual: true } | { cron: string; timezone?: string } | { event: string }>;
+  /** What starts it (core's `AgentTrigger`, via the contract's one copy); absent: by hand. `{ event }` wakes it on a workforce event. */
+  triggers?: ManifestAgentTrigger[];
   /** Its own memory namespace beside the organisation's. */
   memory?: string;
 }

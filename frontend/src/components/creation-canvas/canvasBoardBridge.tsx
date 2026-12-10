@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { CanvasObject, CanvasObjectData, CreationObjectKind } from '@/domains/canvas/domain/canvasObject';
 import type { RoomOccupant } from '@builderforce/stage3d/pure';
 import type { CardActBoardBinding } from './cardActRunner';
+import type { ManifestAgentNode } from '@/lib/canvas/manifestAgents';
 
 /**
  * THE BOARD, AS A SURFACE THAT IS NOT THE BOARD READS AND EDITS IT.
@@ -42,9 +43,14 @@ export interface CanvasBoardBridge {
   objects: readonly CanvasObject[];
   /**
    * The session app's manifest text when its files live in a workspace rather than on code cards (a starter kit's
-   * app), else null. The room reads its declared agents through `manifestAgents(objects, appManifest)`.
+   * app), else null. Its declared agents are projected once, as `agentNodes`.
    */
   appManifest: string | null;
+  /**
+   * The session app's agents as agent nodes (`manifest:<id>`, `appManifestAgentNodes`) — THE projection, computed once
+   * per board and read by every surface that shows an agent (the room's desks, its figures, the board's cards).
+   */
+  agentNodes: readonly ManifestAgentNode[];
   /** The PERSON looking, or null when the board cannot say who that is. Never an agent. */
   viewer: CanvasBoardViewer | null;
   /** Null when this viewer may not edit the board. */
@@ -59,6 +65,7 @@ export interface CanvasBoardBridgeInput {
   persistence: 'local' | 'server';
   objects: readonly CanvasObject[];
   appManifest: string | null;
+  agentNodes: readonly ManifestAgentNode[];
   /** The card-act binding — its factory and its node writer are the add path. */
   act: CardActBoardBinding;
   /** The board's own edit and delete paths, or null when this viewer cannot edit. */
@@ -71,7 +78,7 @@ export interface CanvasBoardBridgeInput {
 
 /** Build the bridge for one board. The board mounts it once and publishes it. */
 export function useCanvasBoardBridgeFor(input: CanvasBoardBridgeInput): CanvasBoardBridge {
-  const { sessionId, title, persistence, objects, appManifest, act, patch, remove, selfId, occupants } = input;
+  const { sessionId, title, persistence, objects, appManifest, agentNodes, act, patch, remove, selfId, occupants } = input;
   const viewer = useMemo<CanvasBoardViewer | null>(() => {
     const row = selfId ? occupants.find((occupant) => occupant.userId === selfId) : undefined;
     // An occupant with no kind is a person (`RoomOccupant`); an agent is never the viewer.
@@ -89,8 +96,8 @@ export function useCanvasBoardBridgeFor(input: CanvasBoardBridgeInput): CanvasBo
     },
   } : null), [act, patch, remove]);
   return useMemo(() => ({
-    sessionId, title, persistence, objects, appManifest, viewer, edits, notice: act.setNotice,
-  }), [act.setNotice, appManifest, edits, objects, persistence, sessionId, title, viewer]);
+    sessionId, title, persistence, objects, appManifest, agentNodes, viewer, edits, notice: act.setNotice,
+  }), [act.setNotice, agentNodes, appManifest, edits, objects, persistence, sessionId, title, viewer]);
 }
 
 const CanvasBoardBridgeContext = createContext<CanvasBoardBridge | null>(null);

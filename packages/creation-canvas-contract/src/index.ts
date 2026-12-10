@@ -9,6 +9,8 @@ export * from './roomGeometryDefault';
 export * from './scene';
 export * from './robloxWorld';
 export * from './canvasTools';
+// The agent-team tool: one id, its canvas / VS Code / API binding names. See agentTeamTool.ts.
+export * from './agentTeamTool';
 export * from './canvasVideoTools';
 export * from './marketplaceListings';
 export * from './dependencyGraph';

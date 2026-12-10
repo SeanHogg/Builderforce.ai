@@ -19,7 +19,7 @@ import { useBrainUnreadReplies } from '../useBrainUnreadReplies';
 import type { BrainSurfaceContextValue } from '../brainSurfaceContext';
 import { useCanvasRefusalBanner } from './useCanvasTurnGate';
 import { useWorkforceRoomRuns } from './useWorkforceRoomRuns';
-import { manifestAgents } from '@/lib/canvas/manifestAgents';
+import { appManifestAgentNodes } from '@/lib/canvas/manifestAgents';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { CanvasSurfaceDef } from '@/lib/canvasSurfaces';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
@@ -144,16 +144,14 @@ export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStart
    * The bar's team strip rings those seats and the room stands them at the table, so
    * the board, the strip and the room give one answer.
    */
-  const seatedAgents = useMemo(() => boardAgents(nodes), [nodes]);
-  // The app's declared agents (its manifest — code cards or the session app's workspace) stand in the room as agents
-  // too, beside their stations; an agent that also has a card on the board is one agent (`uniqueBoardAgents`).
-  const manifestAgentSeats = useMemo(
-    () => manifestAgents(nodes, sessionApp?.manifest).map((agent) => ({ objectId: `manifest:${agent.id}`, ref: null, name: agent.id, seat: null })),
-    [nodes, sessionApp?.manifest],
-  );
+  // THE PROJECTION: the app's declared agents (its manifest — code cards or the session app's workspace) as agent
+  // nodes keyed `manifest:<id>`, computed ONCE here. The board shows them as cards, the room stands each as a figure
+  // and a desk, and they are on the team like a card is — one person, many renderings.
+  const agentNodes = useMemo(() => appManifestAgentNodes(nodes, sessionApp?.manifest), [nodes, sessionApp?.manifest]);
+  const seatedAgents = useMemo(() => boardAgents([...nodes, ...agentNodes]), [agentNodes, nodes]);
   const roomOccupants = useMemo(
-    () => [...rosterMembers, ...boardAgentOccupants([...seatedAgents, ...manifestAgentSeats])],
-    [rosterMembers, seatedAgents, manifestAgentSeats],
+    () => [...rosterMembers, ...boardAgentOccupants(seatedAgents)],
+    [rosterMembers, seatedAgents],
   );
   // What each agent at the table is saying this turn, drawn over its head in the room.
   const roomSpeechBySeat = useMemo(
@@ -168,7 +166,7 @@ export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStart
     setBrainReveal((current) => ({ id: messageId, nonce: (current?.nonce ?? 0) + 1 }));
   }, [openBrainDock]);
   // The board as the room's stations and a framed third-party widget read and edit it.
-  const boardBridge = useCanvasBoardBridgeFor({ sessionId, title, persistence, objects: nodes, appManifest: sessionApp?.manifest ?? null, act: cardActBoard, patch: cardsEditable ? updateNodeData : null, remove: cardsEditable ? deleteObjects : null, selfId: rosterSelfId, occupants: roomOccupants });
+  const boardBridge = useCanvasBoardBridgeFor({ sessionId, title, persistence, objects: nodes, appManifest: sessionApp?.manifest ?? null, agentNodes, act: cardActBoard, patch: cardsEditable ? updateNodeData : null, remove: cardsEditable ? deleteObjects : null, selfId: rosterSelfId, occupants: roomOccupants });
   // Who is walking which space — a level played in the room, a game on its own surface.
   // Published once, read by any walker by object id (`useSpacePresence`).
   const spacePresence = useMemo<CanvasSpacePresenceValue>(
@@ -283,5 +281,5 @@ export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStart
     onShowExecutionStepsChange: setShowExecutionSteps,
     onClose: () => updateBrainDock({ open: false }),
   }), [brainCollaborators, composerCommands, showExecutionSteps, setShowExecutionSteps, brainMessages, brainPlacement, brainRatings, brainRunShownStartedAt, brainRunning, brainSurfaceOpen, brainTrace, brainUnreadReplies, edges, guestSignupPrompt, joinedCollaborator, nodes, openBrainDock, persistence, presentMode, rateBrainMessage, brainRefusal, refusalComposerId, replayBrainMessage, answerBrainQuestion, runSnapshot.pendingTurn, runSnapshot.servedBy, sessionId, setSelectedId, setSelectedIds, updateBrainDock]);
-  return { brainSurfaceOpen, brainPlacement, rosterMembers, seatedAgents, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage };
+  return { brainSurfaceOpen, brainPlacement, rosterMembers, seatedAgents, agentNodes, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage };
 }

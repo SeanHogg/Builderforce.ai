@@ -44,6 +44,7 @@ function renderRoom(overrides: Partial<CanvasBoardBridge> = {}, phase?: CanvasPh
     title: 'Board',
     persistence: 'local',
     appManifest: null,
+    agentNodes: [],
     objects: [budget, metric, dataset],
     viewer: { userId: 'u-ben', displayName: 'Ben' },
     edits: { patch, add: vi.fn(() => 'x'), remove: vi.fn() },

@@ -4,6 +4,7 @@ import type { BrainRunSnapshot, RunKey } from '@seanhogg/builderforce-brain-embe
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import { roomStationInstances } from '@/lib/canvas/roomStations';
 import type { CanvasBoardBridge } from '../canvasBoardBridge';
+import { appManifestAgentNodes } from '@/lib/canvas/manifestAgents';
 
 /**
  * A WORKFORCE agent's station: its steer and cancel reach the workforce running in this tab (assign / cancelAgent), never the
@@ -38,6 +39,7 @@ vi.mock('../phase/CanvasPhaseContext', async (importOriginal) => ({
 const workforce = vi.hoisted(() => ({
   assign: vi.fn((_agentId: string, _task: string, _by?: string) => ({ ok: true as const, assignmentId: 'task-1' }) as { ok: true; assignmentId: string } | { ok: false; error: string }),
   cancelAgent: vi.fn((_agentId: string) => true),
+  assignments: () => [],
 }));
 const published = vi.hoisted(() => ({ current: undefined as undefined | { org: { agents: Array<{ id: string }> }; workforce: unknown } }));
 vi.mock('@/lib/workforce/publishWorkforceRuns', () => ({ publishedWorkforceFor: () => published.current }));
@@ -53,7 +55,7 @@ const OBJECTS: CanvasObject[] = [
 const RUNNING: Partial<BrainRunSnapshot> = { running: true, activity: { phase: 'thinking', startedAt: Date.now(), step: 1 }, turn: null };
 
 function renderPanel() {
-  const bridge: CanvasBoardBridge = { sessionId: SESSION, title: 'Agents', persistence: 'local', objects: OBJECTS, appManifest: null, viewer: { userId: 'u1', displayName: 'Ada' }, edits: null, notice: vi.fn() };
+  const bridge: CanvasBoardBridge = { sessionId: SESSION, title: 'Agents', persistence: 'local', objects: OBJECTS, appManifest: null, agentNodes: appManifestAgentNodes(OBJECTS), viewer: { userId: 'u1', displayName: 'Ada' }, edits: null, notice: vi.fn() };
   const [instance] = roomStationInstances(OBJECTS).filter((candidate) => candidate.station === 'agents');
   const { Panel } = ROOM_STATION_VIEWS.agents;
   render(<CanvasBoardBridgeProvider value={bridge}><Panel instance={instance} /></CanvasBoardBridgeProvider>);

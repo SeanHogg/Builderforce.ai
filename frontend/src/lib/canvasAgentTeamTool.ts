@@ -24,7 +24,7 @@ import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { validateFileContentForPath } from '@builderforce/ide-file-contract';
 import { CANVAS_AGENT_TEAM_TOOL } from '@builderforce/creation-canvas-contract';
 import { MANIFEST_PATH, MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
-import { applyAgentTeam, listAgentTeamParts } from '@builderforce/ide-templates/kits';
+import { applyAgentDeclaration, applyAgentTeam, listAgentTeamParts, type ApplyAgentDeclarationInput } from '@builderforce/ide-templates/kits';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
 import { AGENT_TEAM_MODEL_NOTE, manifestInvalidError } from '@/lib/canvasReplyStyleRule';
 import { resolveCanvasBuild } from '@/lib/canvasBuildContext';
@@ -71,6 +71,26 @@ async function detectedManifest(files: Record<string, string>): Promise<Record<s
   return detected.recognised ? detected.manifest as unknown as Record<string, unknown> : undefined;
 }
 
+/** A manifest agent id: the runtime schema's key rule (core `manifest/schema.ts` `ID_PATTERN`). */
+const AGENT_ID = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
+/**
+ * The `agent` argument as a single-agent team (decision 3: an agent added on a board with an app is a manifest
+ * agent), or an error the model can act on; undefined when the call adds a team.
+ */
+export function singleAgentArg(raw: unknown): Pick<ApplyAgentDeclarationInput, 'agentId' | 'declaration' | 'brief'> | { error: string } | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { error: 'Pass `agent` as an object with an `id` and a `role`.' };
+  const agent = raw as { id?: unknown; role?: unknown; brief?: unknown; tools?: unknown };
+  const agentId = typeof agent.id === 'string' ? agent.id.trim() : '';
+  if (!AGENT_ID.test(agentId)) return { error: 'Give the agent an `id` of letters, digits, "-" or "_", starting with a letter.' };
+  const role = typeof agent.role === 'string' ? agent.role.trim() : '';
+  if (!role) return { error: 'Give the agent a `role`: what it does, in one line.' };
+  const tools = Array.isArray(agent.tools) ? agent.tools.filter((tool): tool is string => typeof tool === 'string' && !!tool.trim()) : [];
+  const brief = typeof agent.brief === 'string' && agent.brief.trim() ? agent.brief : undefined;
+  return { agentId, declaration: { role, tools }, ...(brief ? { brief } : {}) };
+}
+
 /** The tool, plus a note on the turn when it fails: the workforce redirect steps aside for a tool that cannot do the job (`workforceToolRedirect`). */
 export function canvasAgentTeamAction(ctx: CanvasBuildToolsContext, helpers: BuildWorkspaceHelpers): BrainAction {
   const action = agentTeamAction(ctx, helpers);
@@ -88,24 +108,38 @@ export function canvasAgentTeamAction(ctx: CanvasBuildToolsContext, helpers: Bui
 function agentTeamAction(ctx: CanvasBuildToolsContext, helpers: BuildWorkspaceHelpers): BrainAction {
   return {
     name: CANVAS_AGENT_TEAM_TOOL,
-    description: "THE tool to create an agent team, an AI workforce, or agents, in ONE call: it declares the team's agents in the app's manifest and writes their instruction files into the build's workspace. Use it whenever the user asks for an agent workforce, AI workforce, agent team, team of agents, or agents (never hand-build agent cards). The board needs NO build first: with none, this creates the app from the team's starter kit itself (title optional) and returns the created build and the agents in one result. It restarts the app's running run so the run declares the team. After it returns, start the team with runtime.workforce_launch (start: true); a person must then accept the grants before anything runs.",
+    description: "THE tool to create an agent team, an AI workforce, or agents, in ONE call: it declares the team's agents in the app's manifest and writes their instruction files into the build's workspace. Use it whenever the user asks for an agent workforce, AI workforce, agent team, team of agents, or agents (never hand-build agent cards). The board needs NO build first: with none, this creates the app from the team's starter kit itself (title optional) and returns the created build and the agents in one result. It restarts the app's running run so the run declares the team. After it returns, start the team with runtime.workforce_launch (start: true); a person must then accept the grants before anything runs. To add ONE agent to an app the board already has, pass `agent` instead of `team`: it is declared in the app's manifest the same way.",
     mutates: true,
     parameters: {
-      type: 'object', required: ['team'], additionalProperties: false,
+      type: 'object', additionalProperties: false,
       properties: {
-        team: { type: 'string', enum: teamIds, description: 'Which agent team to add.' },
+        team: { type: 'string', enum: teamIds, description: 'Which agent team to add. Omit when adding ONE agent with `agent`.' },
+        agent: {
+          type: 'object', required: ['id', 'role'], additionalProperties: false,
+          description: 'ONE agent to add to the app instead of a team (a single-agent team): only on a board that already has an app.',
+          properties: {
+            id: { type: 'string', description: 'The agent id, e.g. "support" (letters, digits, "-" or "_"; no spaces).' },
+            role: { type: 'string', description: 'What the agent does, one line.' },
+            brief: { type: 'string', description: "The agent's instructions (markdown); written to its brief file." },
+            tools: { type: 'array', items: { type: 'string' }, description: 'Environment tool keys it may use, e.g. "env.fs.read".' },
+          },
+        },
         objectId: { type: 'string', description: 'Builder object id. Omit when the board has one or none.' },
         title: { type: 'string', description: 'Name for the app created when the board has no build yet, e.g. "Growth workforce". Ignored when a build exists.' },
       },
     },
     run: async (raw: unknown) => {
-      const args = raw as { team?: unknown; objectId?: unknown; title?: unknown };
-      const team = typeof args.team === 'string' ? args.team : '';
-      if (!teamIds.includes(team)) return { error: 'Choose a team from the team options.' };
+      const args = raw as { team?: unknown; agent?: unknown; objectId?: unknown; title?: unknown };
+      const single = singleAgentArg(args.agent);
+      if (single && 'error' in single) return single;
+      const team = single ? single.agentId : typeof args.team === 'string' ? args.team : '';
+      if (!single && !teamIds.includes(team)) return { error: 'Choose a team from the team options.' };
       // No build yet: create it with the team's kit (the path `canvas_create_build` runs), then add the team to it.
       let created: Record<string, unknown> | undefined;
       let build: BoundCanvasBuild;
       const boardBuilds = [...ctx.builds(), ...await uncommittedBuilds(ctx)];
+      // One agent joins an app that exists; with none it stays an agent card (`canvas_add_object`).
+      if (single && !boardBuilds.length) return { error: 'This board has no app to add the agent to: add it as an agent card instead.' };
       if (!boardBuilds.length && !(typeof args.objectId === 'string' && args.objectId.trim())) {
         const title = typeof args.title === 'string' && args.title.trim() ? args.title : DEFAULT_WORKFORCE_TITLE;
         const outcome = await createBuildFromArgs(ctx, helpers, { title, modality: 'designer', ...kitForTeam(team) }, { byTitle: false });
@@ -124,12 +158,12 @@ function agentTeamAction(ctx: CanvasBuildToolsContext, helpers: BuildWorkspaceHe
         // No manifest: the base is what the app's files detect as (its services kept), else a minimal v1 manifest.
         const baseManifest = manifestPath ? undefined : await detectedManifest(existingFiles) ?? { version: 1, name: build.title, services: {} };
 
-        const result = applyAgentTeam({
+        const target = {
           manifestText: manifestPath ? existingFiles[manifestPath] : undefined,
           ...(baseManifest ? { baseManifest } : {}),
           existingFiles,
-          team,
-        });
+        };
+        const result = single ? applyAgentDeclaration({ ...target, ...single }) : applyAgentTeam({ ...target, team });
         const path = manifestPath ?? MANIFEST_PATH;
         if (result.invalidManifest) return { error: manifestInvalidError(path) };
         if (result.issues.length) return { error: `The ${team} team conflicts with this app.`, issues: result.issues };

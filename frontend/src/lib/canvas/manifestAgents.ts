@@ -107,3 +107,100 @@ export function manifestAgents(nodes: BoardNodes, appManifest?: string | null): 
   if (!isRecord(agents)) return [];
   return Object.entries(agents).flatMap(([id, declaration]) => (isRecord(declaration) && id.trim() ? [readManifestAgent(id, declaration)] : []));
 }
+
+// ---------------------------------------------------------------------------
+// THE PROJECTION — one manifest agent, one agent node (Agent World convergence, phase C).
+// ---------------------------------------------------------------------------
+
+/** The key a manifest agent is read by on every surface (board card, room figure + desk, chat): `manifest:<id>`. */
+export const MANIFEST_AGENT_REF_PREFIX = 'manifest:';
+export const manifestAgentRef = (agentId: string): string => `${MANIFEST_AGENT_REF_PREFIX}${agentId}`;
+export const isManifestAgentRef = (ref: string | null | undefined): ref is string => typeof ref === 'string' && ref.startsWith(MANIFEST_AGENT_REF_PREFIX);
+/** The declaration id a `manifest:<id>` ref names, or null when it is not one. */
+export const manifestAgentIdOf = (ref: string | null | undefined): string | null => (isManifestAgentRef(ref) ? ref.slice(MANIFEST_AGENT_REF_PREFIX.length) || null : null);
+
+/**
+ * A manifest agent as an agent NODE: the shape a board agent card has (`kind: 'agent'`, a title, an `agentRef`), so
+ * every reader of agent cards (`boardAgents`, the room's occupants, mentions, the team strip) reads it unchanged.
+ *
+ * A READ-ONLY projection, never persisted: the manifest is the only record (decision 3). `projected: true` is how a
+ * writer tells it apart from a card — an edit to it is an edit to the manifest, not to the node.
+ */
+export interface ManifestAgentNode {
+  /** `manifest:<id>` — the agent's one identity on every surface. */
+  id: string;
+  data: {
+    kind: 'agent';
+    title: string;
+    agentName: string;
+    agentRef: string;
+    /** What the declaration says the agent does (its role, else its workload), when it says. */
+    subtitle?: string;
+    role?: string;
+    projected: true;
+    /** The declaration, as read (`readManifestAgent`). */
+    manifestAgent: ManifestAgent;
+  };
+}
+
+/** Every manifest agent as its agent node, in declaration order. Pure — the one projection every surface reads. */
+export function manifestAgentNodes(agents: readonly ManifestAgent[]): ManifestAgentNode[] {
+  return agents.map((agent) => {
+    const role = agent.role ?? agent.workload ?? undefined;
+    const ref = manifestAgentRef(agent.id);
+    return {
+      id: ref,
+      data: { kind: 'agent', title: agent.id, agentName: agent.id, agentRef: ref, ...(role ? { subtitle: role, role } : {}), projected: true, manifestAgent: agent },
+    };
+  });
+}
+
+/** The session app's agents as nodes — `manifestAgentNodes(manifestAgents(nodes, appManifest))`. */
+export function appManifestAgentNodes(nodes: BoardNodes, appManifest?: string | null): ManifestAgentNode[] {
+  return manifestAgentNodes(manifestAgents(nodes, appManifest));
+}
+
+/** Whether a board node is a projected manifest agent (not a card the board holds). */
+export function isProjectedAgentNode(node: { data: Readonly<Record<string, unknown>> }): boolean {
+  return node.data.projected === true && node.data.kind === 'agent';
+}
+
+/** The declaration a projected node carries, or null for any other node. */
+export function projectedManifestAgent(node: { data: Readonly<Record<string, unknown>> }): ManifestAgent | null {
+  return isProjectedAgentNode(node) && isRecord(node.data.manifestAgent) ? node.data.manifestAgent as unknown as ManifestAgent : null;
+}
+
+/** Board spacing for projected agent cards — a column to the right of everything on the board. */
+export const MANIFEST_AGENT_CARD_GAP = 120;
+export const MANIFEST_AGENT_CARD_STEP = 160;
+
+/** A projected agent node as the BOARD renders it: a card that stands where it is put and cannot be dragged, wired or deleted. */
+export interface ManifestAgentCard extends ManifestAgentNode {
+  type: 'creation';
+  position: { x: number; y: number };
+  draggable: false;
+  deletable: false;
+  connectable: false;
+}
+
+/**
+ * The projected agents as board cards: one column right of the board's visible objects, top-aligned with them (at the
+ * origin on an empty board). Derived every render — a projection has no stored position, and nothing a person does to
+ * the board writes one.
+ */
+export function manifestAgentCards(
+  board: ReadonlyArray<{ position: { x: number; y: number }; width?: number | null; measured?: { width?: number }; hidden?: boolean }>,
+  agentNodes: readonly ManifestAgentNode[],
+): ManifestAgentCard[] {
+  const shown = board.filter((node) => node.hidden !== true);
+  const right = shown.length ? Math.max(...shown.map((node) => node.position.x + (node.measured?.width ?? node.width ?? 0))) + MANIFEST_AGENT_CARD_GAP : 0;
+  const top = shown.length ? Math.min(...shown.map((node) => node.position.y)) : 0;
+  return agentNodes.map((node, index) => ({
+    ...node,
+    type: 'creation',
+    position: { x: right, y: top + index * MANIFEST_AGENT_CARD_STEP },
+    draggable: false,
+    deletable: false,
+    connectable: false,
+  }));
+}

@@ -61,7 +61,7 @@ describe("reduceWorld", () => {
   it("folds the stream into agents, messages, approvals, sources and spend", () => {
     const source = stream();
     opening(source);
-    const state = source.history().reduce(reduceWorld, initialWorld(ORG));
+    const state = source.history().reduce((world, event) => reduceWorld(world, event), initialWorld(ORG));
     expect(state).toMatchObject({ name: "Growth Workforce", running: true, knowledge: 1, spentMc: 500, capMc: 100_000, fixture: true });
     expect(state.agents.map((agent) => [agent.id, agent.state])).toEqual([["executive", "executing"], ["content", "idle"], ["sales", "waiting"]]);
     expect(state.agents[0]).toMatchObject({ tool: "intel_sources_read", tokens: 120, spentMc: 500, runs: 1 });
@@ -74,13 +74,13 @@ describe("reduceWorld", () => {
     const source = stream();
     opening(source);
     source.emit({ type: "run.event", agentId: "sales", runId: "r2", kind: "turn.started", step: 2 });
-    let state = source.history().reduce(reduceWorld, initialWorld(ORG));
+    let state = source.history().reduce((world, event) => reduceWorld(world, event), initialWorld(ORG));
     expect(state.agents[2]!.state).toBe("waiting");
     source.emit({ type: "approval.resolved", approvalId: "approval-1", approved: true, by: "person" });
     source.emit({ type: "action.recorded", auditId: "audit-1", agentId: "sales", tool: "external.crm.lead", simulated: true, summary: "Lead: Acme", duplicate: false });
     source.emit({ type: "action.recorded", auditId: "audit-1", agentId: "sales", tool: "external.crm.lead", simulated: true, summary: "Lead: Acme", duplicate: true });
     source.emit({ type: "run.settled", agentId: "sales", runId: "r2", outcome: "finished", output: "Lead recorded." });
-    state = source.history().reduce(reduceWorld, initialWorld(ORG));
+    state = source.history().reduce((world, event) => reduceWorld(world, event), initialWorld(ORG));
     expect(state.approvals).toEqual([]);
     expect(state.actions).toBe(1);
     expect(state.agents[2]).toMatchObject({ state: "idle", output: "Lead recorded.", actions: 1 });

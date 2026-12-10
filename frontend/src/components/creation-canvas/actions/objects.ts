@@ -15,7 +15,7 @@ import { canvasSocialToolRedirect } from '@/lib/canvasSocial';
 import { authoredWebsiteProblem } from '../websiteWysiwyg';
 import { salvageUnrecognizedContent } from '../unrecognizedContentSalvage';
 import { acceptedFieldsGuidance, droppedFieldsReport } from '../creationPatchReport';
-import { CANVAS_AGENT_TEAM_TOOL, workforceToolRedirect } from './workforceRedirect';
+import { appAgentRedirect, CANVAS_AGENT_TEAM_TOOL, workforceToolRedirect } from './workforceRedirect';
 import { roomToolNote } from '@/lib/canvas/roomCreations';
 import { roomAuthorshipProblem } from '@/lib/canvas/roomAuthorship';
 import { arrangeCanvasNodes, type CanvasArrangement, canvasArrangementTargets } from '../creationCanvasLayout';
@@ -50,7 +50,10 @@ export function canvasObjectActions(ctx: CanvasActionContext): BrainAction[] {
       const allowed = new Set(CREATION_OBJECT_REGISTRY.map((definition) => definition.kind));
       if (!args.kind || !allowed.has(args.kind)) return { error: 'Unsupported canvas object kind' };
       // A workforce request routed here is a misroute (see `workforceToolRedirect`).
-      const routing = workforceToolRedirect(args.kind, args.fields, inFlightRequestRef.current, turnScopeRef.current?.failedTools.get(CANVAS_AGENT_TEAM_TOOL));
+      const teamToolFailure = turnScopeRef.current?.failedTools.get(CANVAS_AGENT_TEAM_TOOL);
+      const workforceRouting = workforceToolRedirect(args.kind, args.fields, inFlightRequestRef.current, teamToolFailure);
+      // One agent on a board with an app is a manifest agent (`appAgentRedirect`); no app keeps the card.
+      const routing = workforceRouting.redirect || workforceRouting.warning ? workforceRouting : appAgentRedirect(args.kind, ctx.hasApp(), teamToolFailure);
       if (routing.redirect) return { error: routing.redirect };
       const unmeasured = measurementGate(args.kind);
       if (unmeasured) return unmeasured;

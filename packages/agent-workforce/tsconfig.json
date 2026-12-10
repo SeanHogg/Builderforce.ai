@@ -23,6 +23,7 @@
       "@seanhogg/builderforce-mcp/server": ["../builderforce-mcp/src/server.ts"],
       "@builderforce/agent-env": ["../agent-env/src/index.ts"],
       "@builderforce/agent-run": ["../agent-run/src/index.ts"],
+      "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
       "@builderforce/run-delta": ["../run-delta/src/index.ts"],
       "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],

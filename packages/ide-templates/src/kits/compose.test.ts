@@ -220,6 +220,12 @@ describe('composeKit — the growth-workforce extra', () => {
     }
   });
 
+  it('pre-grants the growth department (content, sales) the canvas board read and add, and no other agent any canvas tool', () => {
+    const canvasTools = Object.fromEntries(Object.entries(manifest.agents!).map(([id, agent]) => [id, agent.tools.filter((tool) => tool.startsWith('canvas.'))]));
+    expect(canvasTools).toEqual({ executive: [], research: [], content: ['canvas.board.read', 'canvas.objects.add'], sales: ['canvas.board.read', 'canvas.objects.add'], knowledge: [] });
+    expect((manifest.capabilities!.agents as { tools: string[] }).tools).toEqual(expect.arrayContaining(['canvas.board.read', 'canvas.objects.add']));
+  });
+
   it('reads fixtures only, and declares the live source off until a person turns it on', () => {
     const on = Object.entries(sources).filter(([, source]) => source.enabled !== false);
     expect(on.map(([, source]) => source.connector)).toEqual(['fixture', 'fixture', 'fixture']);

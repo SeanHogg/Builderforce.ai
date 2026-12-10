@@ -4,7 +4,7 @@ import { auditsKind } from '@/lib/academic/accessibility';
 import { boardMetricDefinitions } from './boardMetrics';
 import { boardDeployments } from './boardDeployments';
 import { ideaLogEntries } from '../ideaLog';
-import { manifestAgents } from './manifestAgents';
+import { appManifestAgentNodes } from './manifestAgents';
 import { sessionHasApp } from '../canvasSessionApp';
 import type { CanvasPhase } from '../canvasPhases';
 import type { CanvasPhaseReadiness } from '../canvasPhaseReadiness';
@@ -60,7 +60,7 @@ export interface RoomStationInstance {
 export interface RoomStationContext {
   phase?: CanvasPhase;
   readiness?: Readonly<Record<CanvasPhase, CanvasPhaseReadiness>>;
-  /** The session app's workspace manifest text, when its files are not code cards (`manifestAgents`). */
+  /** The session app's workspace manifest text, when its files are not code cards (`appManifestAgentNodes`). */
   appManifest?: string | null;
 }
 
@@ -133,16 +133,19 @@ export const ROOM_STATION_SPECS: readonly RoomStationSpec[] = [
   { id: 'build', phase: 'make', instances: (objects) => (sessionHasApp(objects as ReadonlyArray<{ id: string; data: { [key: string]: unknown; kind: string } }>) ? [{ key: 'build', station: 'build' }] : []) },
   { id: 'ops', phase: 'run', instances: (objects) => (boardDeployments(objects).length ? [{ key: 'ops', station: 'ops' }] : []) },
   { ...whenAnyKind('launch', LAUNCH_STATION_KINDS), phase: 'reach' },
-  // One stand per agent the session app's manifest declares (W12 phase 5) — an agent at
-  // work in the room. `resourceId` is the declaration's id, which keys its run.
+  // One desk per agent the session app's manifest declares (W12 phase 5) — an agent at
+  // work in the room, read off THE projection (`appManifestAgentNodes`) the board card, the
+  // room figure and the chat read too. `objectId` is the agent node (`manifest:<id>`);
+  // `resourceId` is the declaration's id, which keys its run.
   {
     id: 'agents',
     phase: 'make',
-    instances: (objects, context) => manifestAgents(objects, context?.appManifest).map((agent) => ({
-      key: `agents:${agent.id}`,
+    instances: (objects, context) => appManifestAgentNodes(objects, context?.appManifest).map((node) => ({
+      key: `agents:${node.data.manifestAgent.id}`,
       station: 'agents',
-      resourceId: agent.id,
-      title: agent.id,
+      objectId: node.id,
+      resourceId: node.data.manifestAgent.id,
+      title: node.data.title,
     })),
   },
   // The room's version of the path card: a sign that stands ONLY while the canvas's

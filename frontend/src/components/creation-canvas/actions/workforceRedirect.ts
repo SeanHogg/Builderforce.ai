@@ -43,6 +43,20 @@ export interface WorkforceRouting {
   readonly warning?: string;
 }
 
+/**
+ * ONE AGENT ON A BOARD WITH AN APP is a manifest agent, not a card (Agent World decision 3): the agent-team
+ * tool declares it as a single-agent team, so the board, the room and the chat all read it from the manifest.
+ * With no app the card is the agent, as before. Same escape hatch as {@link workforceToolRedirect}: when the
+ * team tool already failed this turn, the card goes through with a warning.
+ */
+export function appAgentRedirect(kind: CreationObjectKind, hasApp: boolean, earlierFailure?: string): WorkforceRouting {
+  if (kind !== 'agent' || !hasApp) return {};
+  if (earlierFailure !== undefined) {
+    return { warning: `${CANVAS_AGENT_TEAM_TOOL} already failed this turn (${earlierFailure}), so this agent card was created by hand and is not part of the app.` };
+  }
+  return { redirect: `This board has an app, so an agent is declared in the app's manifest, not added as a card. Call ${CANVAS_AGENT_TEAM_TOOL} with agent { id, role, brief } (no team) instead.` };
+}
+
 export function workforceToolRedirect(kind: CreationObjectKind, fields: unknown, request: unknown, earlierFailure?: string): WorkforceRouting {
   const record = fields && typeof fields === 'object' && !Array.isArray(fields) ? fields as Record<string, unknown> : {};
   const hasRoster = Array.isArray(record.participants) && record.participants.length > 0;

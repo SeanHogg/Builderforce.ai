@@ -65,6 +65,11 @@ export interface UseCanvasBrainVocabularyDeps {
   turnToolCallsRef: RefObject<Set<string>>;
 }
 
+/** Whether the session has an app yet. Module-level for the reason `buildActionsFor` gives. */
+function hasAppFor(buildsRef: RefObject<BoundCanvasBuild[]>): () => boolean {
+  return () => (buildsRef.current ?? []).length > 0;
+}
+
 /**
  * The BUILD tools over the session's apps. Module-level, so `buildsRef` is read when a
  * tool RUNS — never while the vocabulary is being built during render.
@@ -75,13 +80,13 @@ function buildActionsFor(
   appWritten: CanvasSessionAppActions['appWritten'],
   confirmShellCommand: (command: string) => Promise<boolean>,
   durableProjects: boolean,
-  turnScope: () => CanvasTurnScope | null,
+  turnScopeRef: RefObject<CanvasTurnScope | null>,
 ): BrainAction[] {
   return canvasBuildActions({
     builds: () => buildsRef.current ?? [],
     createBuild: createApp,
     durableProjects,
-    turnScope,
+    turnScope: () => turnScopeRef.current,
     onFilesChanged: notifyWorkspaceFilesChanged,
     onBuildWritten: appWritten,
     confirmShellCommand,
@@ -131,7 +136,7 @@ export function useCanvasBrainVocabulary({ buildsRef, createApp, appWritten, bui
    */
   const confirmShellCommand = useConfirmShellCommand();
   const canvasBuildActionList = useMemo<BrainAction[]>(() =>
-    buildActionsFor(buildsRef, createApp, appWritten, confirmShellCommand, persistence === 'server', () => turnScopeRef.current),
+    buildActionsFor(buildsRef, createApp, appWritten, confirmShellCommand, persistence === 'server', turnScopeRef),
   [appWritten, buildsRef, confirmShellCommand, createApp, persistence, turnScopeRef]);
 
   /**
@@ -194,9 +199,11 @@ export function useCanvasBrainVocabulary({ buildsRef, createApp, appWritten, bui
    * this the vocabulary was one memo that depended on `nodes`, the scope and a function
    * re-created every render, so all of it was rebuilt on every render.
    */
+  const hasApp = useMemo(() => hasAppFor(buildsRef), [buildsRef]);
   const actionLiveRef = useLatestRef<CanvasActionLive>({
     nodes, scopedNodeIds, resolvedScopeMode, effectiveSelectedIds,
     requireAccount, openAccountGate, socialAccountGate, buildSocialFeedNode, convertObjectToDiagram, localizedTourDefaults, recentJournalEvidence,
+    hasApp,
   });
   const actionContext = useMemo(() => createCanvasActionContext({
     sessionId, persistence, canEdit, t, tSocial, fmt, stage, setDockPanel, inFlightRequestRef, turnScopeRef, layoutViewportRef, inFlightUseCaseIdRef, turnToolCallsRef,
