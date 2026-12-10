@@ -1,13 +1,21 @@
 // Test support shared by the packages and the frontend: the files reachable from an entry
 // by STATIC imports, read as source text. ONE implementation; each caller supplies only
 // how ITS non-relative specifiers resolve (`resolve`), so the walk cannot drift per package.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTypeScript, parseModuleSpecifiers } from './lib/moduleImports.mjs';
 
 const EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
 const ASSET = /\.(css|json|svg|png|jpe?g|webp|gif)$/;
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** The TypeScript compiler API, loaded on first use. */
+let typescript;
+
+/** True for a specifier naming a non-code asset (css, json, image): never followed. */
+export function isAssetSpecifier(specifier) {
+  return ASSET.test(specifier);
+}
 
 /**
  * Specifiers a file imports or re-exports STATICALLY, read from the TypeScript AST by the
@@ -27,7 +35,10 @@ export function staticSpecifiers(source, file = 'source.tsx') {
 /** The source file a path names (extensionless, `./x.js` for `./x.ts`, or a directory index), or null. */
 export function resolveSourceFile(base) {
   const bare = base.replace(/\.m?js$/, '');
-  return EXTENSIONS.map((extension) => bare + extension).find((candidate) => /\.tsx?$/.test(candidate) && existsSync(candidate)) ?? null;
+  const typed = EXTENSIONS.map((extension) => bare + extension).find((candidate) => /\.tsx?$/.test(candidate) && existsSync(candidate));
+  if (typed) return typed;
+  // A plain JS source named directly (`./x.mjs`); TS sources above still win.
+  return /\.(mjs|cjs|js)$/.test(base) && existsSync(base) && statSync(base).isFile() ? base : null;
 }
 
 /** Throws the one error every resolver uses for an import that leads nowhere. */

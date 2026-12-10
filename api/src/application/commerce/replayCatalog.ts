@@ -27,7 +27,6 @@ import { REPLAY_UNIT_BYTES } from '../../domain/replay/billing';
 import { CAPABILITY_LISTING_KIND, CAPABILITY_PUBLISHER_REF } from '../../domain/tenant/capabilityFeatures';
 
 export const SESSION_REPLAY_SLUG = 'session-replay';
-export const SESSION_REPLAY_ADDON = 'session_replay';
 
 /** One recording = one kept recording of up to this many bytes — owned by the domain billing rule. */
 export { REPLAY_UNIT_BYTES };

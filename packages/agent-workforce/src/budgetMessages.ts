@@ -15,13 +15,12 @@ export function budgetSpentMessage(cap: BudgetCap): string {
     : "The daily budget is spent; work resumes tomorrow (UTC) or when the budget is raised.";
 }
 
-/** What work is told when the budget that is left is held by runs already working (nothing is spent or stopped; it may free up). */
-export const BUDGET_HELD_MESSAGE = "The budget that is left is held by work already running; try again when it finishes, or raise the budget.";
-
-/** Why work was refused for budget: the cap that stopped the workforce, else (nothing stopped, runs hold what is left) that the rest is held. ONE sentence for every refusal. */
-export function stoppedMessage(spend: { suspended(): boolean; stoppedBy(): BudgetCap | undefined }): string {
-  const cap = spend.stoppedBy();
-  return cap !== undefined || spend.suspended() ? budgetSpentMessage(cap ?? "day") : BUDGET_HELD_MESSAGE;
+/**
+ * Why work was refused or contained for budget: the cap that stopped the workforce, else the cap with the least left (work too big
+ * for what remains, with nothing stopped). ONE sentence for every refusal; work that only waits on others' holds is never refused.
+ */
+export function stoppedMessage(spend: { stoppedBy(): BudgetCap | undefined; tightestCap(): BudgetCap }): string {
+  return budgetSpentMessage(spend.stoppedBy() ?? spend.tightestCap());
 }
 
 /** The sentence a stop announces itself with: the cap, and whether the spend behind it was an estimate. */

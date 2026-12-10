@@ -31699,7 +31699,8 @@
     "notManaged": "No se puede controlar desde aquí",
     "host": {
       "browser": "Esta pestaña del navegador",
-      "container": "Contenedor en la nube"
+      "container": "Contenedor en la nube",
+      "launcher": "Lanzador de VS Code"
     },
     "tier": {
       "production": "Producción",
@@ -31715,7 +31716,9 @@
       "starting": "Iniciando",
       "stopping": "Deteniendo"
     },
-    "stateCount": "{count} {state, select, running {en ejecución} ready {listos} finished {terminados} stopped {detenidos} failed {con error} queued {en cola} starting {iniciando} stopping {deteniéndose} other {{state}}}",
+    "stateDetached": "Desvinculado",
+    "detachHint": "Desvincular solo suelta este servicio en la vista previa. El contenedor sigue en ejecución.",
+    "stateCount": "{count}{state, select, running {en ejecución} ready {listos} finished {terminados} stopped {detenidos} failed {con error} queued {en cola} starting {iniciando} stopping {deteniéndose} other {{state}}}",
     "summary": {
       "up": "{count} en ejecución",
       "failed": "{count} con error"
@@ -31767,6 +31770,8 @@
       "stop": "Detener",
       "start": "Iniciar",
       "rerun": "Ejecutar de nuevo",
+      "detach": "Desvincular",
+      "reattach": "Volver a vincular",
       "logs": "Registros",
       "open": "Abrir",
       "fixWithBrain": "Corregir con el Brain"
@@ -31844,7 +31849,28 @@
       "noOutput": "(sin salida)"
     }
   },
+  "buildEvidenceReport": {
+    "title": "Fallos de compilación y puerta de vista previa",
+    "nothingRecorded": "no se registraron fallos de compilación ni decisiones de la puerta de vista previa",
+    "none": "ninguno",
+    "failuresHeading": "Fallos de compilación ({count}, los más recientes al final):",
+    "unknownCommand": "comando desconocido",
+    "exit": "código de salida {code}",
+    "exitUnknown": "código de salida n/d",
+    "workspace": "espacio de trabajo {id}",
+    "outputTail": "final de la salida:",
+    "outputTailNone": "final de la salida: (nada capturado)",
+    "problems": "problemas ({count}):",
+    "gatesHeading": "Decisiones de la puerta de vista previa ({count}, las más recientes al final):",
+    "allowed": "PERMITIDO",
+    "blocked": "BLOQUEADO",
+    "gateOn": "puerta activada",
+    "gateOff": "puerta desactivada",
+    "buildFailuresSeen": "fallos de compilación vistos",
+    "checksSeen": "comprobaciones vistas"
+  },
   "livePreview": {
+    "services": "Servicios",
     "stateFailed": "Los cambios de tu app no se están guardando ahora mismo ({detail}). Se reintentará automáticamente.",
     "stateOtherTab": "Este proyecto está abierto en otra pestaña, que guarda su estado. Los cambios hechos aquí no se guardarán.",
     "stateUnavailable": "Este navegador no está guardando el estado de tu app (ventana privada o datos del sitio bloqueados). Funciona con normalidad, pero los cambios no sobrevivirán al cerrar la pestaña.",
@@ -31867,6 +31893,7 @@
     "runInBrowser": "Ejecutar en tu navegador",
     "runInBrowserHint": "Inicia los servicios de la app en esta pestaña, con su propia base de datos. Nada se ejecuta en un servidor.",
     "stopped": "La app se detuvo: el editor tomó el control del entorno de ejecución del navegador. Vuelve a ejecutarla para verla aquí.",
+    "detached": "Todos los servicios están desvinculados de esta vista previa: el contenedor sigue en ejecución. Vuelve a vincular uno para verlo aquí.",
     "serviceState": {
       "starting": "Iniciando…",
       "live": "En ejecución, pero todavía no sirve ninguna página.",

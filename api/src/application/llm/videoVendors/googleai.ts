@@ -99,12 +99,13 @@ export function classifyOmniInteraction(
 
 /** Hosts the API key may be sent to when following a returned uri. */
 export function isGoogleHost(uri: string): boolean {
-  try {
-    const url = new URL(uri);
-    return url.protocol === 'https:' && (url.hostname.endsWith('.googleapis.com') || url.hostname.endsWith('.google.com'));
-  } catch {
-    return false;
-  }
+  const url = parseUri(uri);
+  return url !== null && url.protocol === 'https:' && (url.hostname.endsWith('.googleapis.com') || url.hostname.endsWith('.google.com'));
+}
+
+/** The uri as a URL, or null when it is not one (the caller refuses it by name). `URL.canParse` is not in the Workers typings. */
+function parseUri(uri: string): URL | null {
+  try { return new URL(uri); } catch { return null; }
 }
 
 const FILE_POLL_MS = 5_000;
@@ -116,9 +117,7 @@ const FILE_POLL_MS = 5_000;
  */
 async function advanceHostedFile(uri: string, apiKey: string, model: string): Promise<VideoStepResult> {
   if (!isGoogleHost(uri)) {
-    let host = 'invalid-uri';
-    try { host = new URL(uri).host; } catch { /* keep the placeholder */ }
-    throw new VendorFatalError('googleai', 400, `refusing to follow a video uri on non-Google host ${host}`);
+    throw new VendorFatalError('googleai', 400, `refusing to follow a video uri on non-Google host ${parseUri(uri)?.host ?? 'invalid-uri'}`);
   }
   const headers = { 'x-goog-api-key': apiKey };
   const fileId = /\/files\/([^/:?]+)/.exec(new URL(uri).pathname)?.[1];

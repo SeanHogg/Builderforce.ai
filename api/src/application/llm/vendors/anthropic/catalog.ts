@@ -2,7 +2,7 @@ import {
   type AiModelTier,
   type VendorModelEntry,
 } from '../types';
-import { currentAnthropicModelId, supersededAnthropicModelIds } from '@builderforce/model-catalog';
+import { UNLISTED_ANTHROPIC_MAX_OUTPUT_TOKENS, currentAnthropicModelId, maxOutputTokensOf, supersededAnthropicModelIds } from '@builderforce/model-catalog';
 import { catalogById } from '../../catalogIndex';
 
 /** Default per-turn output budget when the caller didn't set `max_tokens`, capped
@@ -76,7 +76,7 @@ export function anthropicOutputCap(requested: number | undefined, stream: boolea
  *       through this translator.
  *   • `forcedToolChoice` — `tool_choice` `any`/`tool` is accepted. Opus 5.5, Sonnet 5.5
  *       and Fable 5.1 400 on both; the translator sends `auto` instead.
- *   • `maxOutputTokens` — the model's per-response ceiling (Haiku 4.5 stops at 64K).
+ *   • `maxOutputTokens` — the model's per-response ceiling, owned by `@builderforce/model-catalog` (`maxOutputTokensOf`), never spelled here.
  *
  * Thinking blocks never round-trip through the gateway's OpenAI-shaped history, so a
  * continuation turn on an always-thinking model carries NO thinking blocks — which the
@@ -89,12 +89,15 @@ export interface AnthropicRequestProfile {
   maxOutputTokens: number;
 }
 
+/** The request shape that is catalog DATA here; the output ceiling is read from model-catalog. */
+type RequestShape = Omit<AnthropicRequestProfile, 'maxOutputTokens'>;
+
 interface AnthropicCatalogEntry extends VendorModelEntry {
-  request: AnthropicRequestProfile;
+  request: RequestShape;
 }
 
-const CLAUDE_5_PROFILE: AnthropicRequestProfile = { thinkingOff: 'disabled', adaptiveThinking: true, forcedToolChoice: true, maxOutputTokens: 128_000 };
-const CLAUDE_5_5_ALWAYS_THINKING_PROFILE: AnthropicRequestProfile = { thinkingOff: 'omit', adaptiveThinking: true, forcedToolChoice: false, maxOutputTokens: 128_000 };
+const CLAUDE_5_PROFILE: RequestShape = { thinkingOff: 'disabled', adaptiveThinking: true, forcedToolChoice: true };
+const CLAUDE_5_5_ALWAYS_THINKING_PROFILE: RequestShape = { thinkingOff: 'omit', adaptiveThinking: true, forcedToolChoice: false };
 const CODER_CAPABILITIES: VendorModelEntry['capabilities'] = ['tools', 'structured_output', 'vision'];
 const HAIKU_4_5_SNAPSHOT = 'claude-haiku-4-5-20251001';
 
@@ -104,7 +107,7 @@ const HAIKU_4_5_SNAPSHOT = 'claude-haiku-4-5-20251001';
 export const CATALOG: ReadonlyArray<AnthropicCatalogEntry> = [
   { id: currentAnthropicModelId('sonnet'), tier: 'PREMIUM', label: 'Claude Sonnet 5.5 (Anthropic direct)', brand: 'Anthropic', capabilities: CODER_CAPABILITIES,
     supersedes: supersededAnthropicModelIds('sonnet'),
-    request: { thinkingOff: 'between_tools', adaptiveThinking: true, forcedToolChoice: false, maxOutputTokens: 128_000 } },
+    request: { thinkingOff: 'between_tools', adaptiveThinking: true, forcedToolChoice: false } },
   { id: currentAnthropicModelId('opus'),   tier: 'ULTRA',   label: 'Claude Opus 5.5 (Anthropic direct)',   brand: 'Anthropic', capabilities: CODER_CAPABILITIES,
     supersedes: supersededAnthropicModelIds('opus'),
     request: CLAUDE_5_5_ALWAYS_THINKING_PROFILE },
@@ -117,7 +120,7 @@ export const CATALOG: ReadonlyArray<AnthropicCatalogEntry> = [
     supersedes: [...supersededAnthropicModelIds('haiku'), HAIKU_4_5_SNAPSHOT],
     request: CLAUDE_5_PROFILE },
   { id: HAIKU_4_5_SNAPSHOT, tier: 'STANDARD', label: 'Claude Haiku 4.5 (Anthropic direct)', brand: 'Anthropic', capabilities: CODER_CAPABILITIES,
-    request: { thinkingOff: 'disabled', adaptiveThinking: false, forcedToolChoice: true, maxOutputTokens: 64_000 } },
+    request: { thinkingOff: 'disabled', adaptiveThinking: false, forcedToolChoice: true } },
   { id: 'claude-sonnet-5',   tier: 'PREMIUM', label: 'Claude Sonnet 5 (Anthropic direct)',   brand: 'Anthropic', capabilities: CODER_CAPABILITIES, request: CLAUDE_5_PROFILE },
   { id: 'claude-opus-5',     tier: 'ULTRA',   label: 'Claude Opus 5 (Anthropic direct)',     brand: 'Anthropic', capabilities: CODER_CAPABILITIES, request: CLAUDE_5_PROFILE },
   { id: 'claude-opus-4-8',   tier: 'ULTRA',   label: 'Claude Opus 4.8 (Anthropic direct)',   brand: 'Anthropic', capabilities: CODER_CAPABILITIES, request: CLAUDE_5_PROFILE },
@@ -133,5 +136,6 @@ export function tierForAnthropicModel(modelId: string): AiModelTier {
  *  account exposes before we list it) gets the strictest shape — `omit` thinking-off and
  *  no forced tool choice — because that spelling is valid on every current model. */
 export function anthropicRequestProfile(modelId: string): AnthropicRequestProfile {
-  return CATALOG_BY_ID.get(modelId)?.request ?? CLAUDE_5_5_ALWAYS_THINKING_PROFILE;
+  const shape = CATALOG_BY_ID.get(modelId)?.request ?? CLAUDE_5_5_ALWAYS_THINKING_PROFILE;
+  return { ...shape, maxOutputTokens: maxOutputTokensOf(modelId) ?? UNLISTED_ANTHROPIC_MAX_OUTPUT_TOKENS };
 }

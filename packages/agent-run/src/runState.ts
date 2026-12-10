@@ -34,7 +34,7 @@ export function freshState(policy: RunPolicy): RunState {
  * mode become a model; until it lands, a pinned model is asked for as-is and an
  * unpinned run lets the transport choose.
  */
-function initialModelState(policy: RunPolicy): RunPolicyState {
+export function initialModelState(policy: RunPolicy): RunPolicyState {
   const start = policy.modelStart;
   // A surface that names how the hand-off starts (a strict pin, the delegated role the phase
   // rule reads, the per-phase models) gets the model policy's own seed; any other run starts

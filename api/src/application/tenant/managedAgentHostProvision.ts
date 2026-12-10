@@ -6,7 +6,7 @@
  * deletes the host row so we never advertise an active host we did not boot.
  * Cancel / add-on lapse stops the container and retires the host.
  */
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { agentHosts, managedAgentHostRequests, tenants } from '../../infrastructure/database/schema';
 import { generateApiKey, hashSecret } from '../../infrastructure/auth/HashService';
@@ -140,33 +140,26 @@ export async function deprovisionManagedAgentHost(
   if (row.status === 'failed') {
     return { error: { status: 409, error: "Cannot cancel a request with status 'failed'" } };
   }
-  if (row.status === 'pending') {
+  // Cancel the row only while it still has the status the branch read, so a racing writer is not overwritten.
+  const cancelWhile = async (stillIn: SQL) => {
     const [updated] = await db
       .update(managedAgentHostRequests)
       .set({ status: 'cancelled', updatedAt: new Date() })
       .where(and(
         eq(managedAgentHostRequests.id, input.requestId),
         eq(managedAgentHostRequests.tenantId, input.tenantId),
-        eq(managedAgentHostRequests.status, 'pending'),
+        stillIn,
       ))
       .returning();
-    return { request: updated ?? { ...row, status: 'cancelled' } };
-  }
+    return { request: updated ?? { ...row, status: 'cancelled' as const } };
+  };
+  if (row.status === 'pending') return cancelWhile(eq(managedAgentHostRequests.status, 'pending'));
 
   await deps.runtime.stop({ requestId: row.id });
   if (row.agentHostId) {
     await retireManagedAgentHost(db, input.tenantId, row.agentHostId, deps.env);
   }
-  const [updated] = await db
-    .update(managedAgentHostRequests)
-    .set({ status: 'cancelled', updatedAt: new Date() })
-    .where(and(
-      eq(managedAgentHostRequests.id, input.requestId),
-      eq(managedAgentHostRequests.tenantId, input.tenantId),
-      inArray(managedAgentHostRequests.status, OCCUPYING_LIVE),
-    ))
-    .returning();
-  return { request: updated ?? { ...row, status: 'cancelled' } };
+  return cancelWhile(inArray(managedAgentHostRequests.status, OCCUPYING_LIVE));
 }
 
 export async function deprovisionOccupyingManagedAgentHosts(

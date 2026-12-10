@@ -1,6 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { STALE_AFTER_MS, freshnessOf } from '@/lib/environments/freshness';
-import { useNow } from './useNow';
+import { useClock } from '@/lib/useClock';
 import styles from './environments.module.css';
 
 /**
@@ -11,7 +11,7 @@ import styles from './environments.module.css';
  */
 export function Freshness({ updatedAt, canGoStale }: { updatedAt: number; canGoStale: boolean }) {
   const t = useTranslations('environments');
-  const { seconds, stale } = freshnessOf(updatedAt, useNow(1000), canGoStale);
+  const { seconds, stale } = freshnessOf(updatedAt, useClock(1000), canGoStale);
   const text = stale ? t('fresh.stale', { seconds }) : t('fresh.updated', { seconds });
   return (
     <span className={`${styles.fresh} ${stale ? styles.freshStale : ''}`.trim()} data-stale={stale}>

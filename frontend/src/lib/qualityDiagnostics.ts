@@ -6,8 +6,8 @@
  * escape hatch used when an operator needs to hand the complete error inventory to a
  * person or another agent.
  */
+import { diagnosticsReport, line, type DiagnosticsContext, type DiagnosticsSection } from '@builderforce/diagnostics-report';
 import type { ErrorGroup, QualityStats } from './builderforceApi';
-import { environmentLines, line, type DiagnosticsContext } from './diagnosticsReport';
 
 export interface QualityDiagnosticsInput {
   projectId: number | null;
@@ -22,15 +22,19 @@ export function buildQualityDiagnosticsReport(
   input: QualityDiagnosticsInput,
   ctx: DiagnosticsContext,
 ): string {
+  return diagnosticsReport(ctx, qualityDiagnosticsSections(input), {
+    banner: '# Product Quality diagnostics',
+    environment: [['projectId', input.projectId ?? 'all projects']],
+  });
+}
+
+/** The Quality export as SECTIONS: scope → overview → every matching error → the raw groups. */
+export function qualityDiagnosticsSections(input: QualityDiagnosticsInput): DiagnosticsSection[] {
   const events = input.groups.reduce((sum, group) => sum + group.eventCount, 0);
   const users = input.groups.reduce((sum, group) => sum + group.userCount, 0);
   const collectorless = input.groups.filter((group) => group.collectorId == null).length;
 
-  const lines = [
-    '# Product Quality diagnostics',
-    '',
-    ...environmentLines(ctx, [['projectId', input.projectId ?? 'all projects']]),
-    '',
+  const scope = [
     '-- Export scope --',
     line('statusFilter', input.status ?? 'all statuses'),
     line('levelFilter', input.level ?? 'all levels'),
@@ -39,12 +43,11 @@ export function buildQualityDiagnosticsReport(
     line('usersAcrossExportedGroups', users),
     line('groupsWithoutCollector', collectorless),
     'collectorNote: A missing collector means the error came directly from an in-app/internal Builderforce reporter, or its collector was later deleted. The error is retained intentionally.',
-    '',
-    '-- Quality overview (unfiltered, 30-day window) --',
   ];
 
+  const overview = ['', '-- Quality overview (unfiltered, 30-day window) --'];
   if (input.stats) {
-    lines.push(
+    overview.push(
       line('windowDays', input.stats.windowDays),
       line('groups', input.stats.totals.groups),
       line('events', input.stats.totals.events),
@@ -55,13 +58,13 @@ export function buildQualityDiagnosticsReport(
       `byCollector: ${input.stats.byCollector.map((row) => `${row.name ?? 'direct / removed collector'}=${row.groups} groups/${row.events} events`).join(', ') || '(none)'}`,
     );
   } else {
-    lines.push(`overviewUnavailable: ${input.statsError ?? 'the quality overview could not be loaded'}`);
+    overview.push(`overviewUnavailable: ${input.statsError ?? 'the quality overview could not be loaded'}`);
   }
 
-  lines.push('', `-- All matching errors (${input.groups.length}) --`);
-  if (input.groups.length === 0) lines.push('(none)');
+  const errors = ['', `-- All matching errors (${input.groups.length}) --`];
+  if (input.groups.length === 0) errors.push('(none)');
   for (const [index, group] of input.groups.entries()) {
-    lines.push(
+    errors.push(
       '',
       `## ${index + 1}. ${group.title}`,
       line('id', group.id),
@@ -81,6 +84,10 @@ export function buildQualityDiagnosticsReport(
     );
   }
 
-  lines.push('', '-- Raw error groups (JSON) --', JSON.stringify(input.groups, null, 2));
-  return lines.join('\n');
+  return [
+    { id: 'scope', lines: scope },
+    { id: 'overview', lines: overview },
+    { id: 'errors', lines: errors },
+    { id: 'raw', lines: ['', '-- Raw error groups (JSON) --', JSON.stringify(input.groups, null, 2)] },
+  ];
 }

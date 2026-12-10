@@ -42,6 +42,8 @@ import { type ComposerCommandText, LAUNCH_COMMAND_ID, LAUNCH_EXTERNAL, LAUNCH_ST
 import { NO_TRUST_STEP, type LauncherCa, type TrustOutcome } from "./launcherTrust";
 import type { FolderLaunchers, HeldLauncher, RunningLauncher } from "./folderLaunchers";
 import { launchScope } from "./launchScope";
+import { launcherEnvironments, type LauncherEnvironments } from "./launcherEnvironments";
+import { listLauncherEnvironment } from "./listLauncherEnvironment";
 import { pageFile, quoteCommandArg, resolveLaunchTarget, typedCandidates, type PathTarget } from "./launchTarget";
 import { messageOf } from "../shared/messageOf";
 import { withinMsOrThrow } from "@builderforce/prefetch";
@@ -104,6 +106,8 @@ export interface LaunchDeps {
    * any name passes through to the launcher.
    */
   environments?: (folder?: WorkspaceFolderRef) => Promise<readonly string[]>;
+  /** Where a started launcher's environment is listed for the canvas Environments panel (default: the host's one registry). */
+  environmentRegistry?: LauncherEnvironments;
   /** The user's home directory, which is never launched (default: the OS's). */
   homeDir?: string;
   /**
@@ -127,7 +131,8 @@ export function launchExecutor(deps: LaunchDeps): ComposerCommandExecutor {
   /** `work`, or a rejection naming `what` once `ms` passes (the shared deadline rule, `@builderforce/prefetch`). */
   const bounded = <T>(work: Promise<T>, ms: number, what: string): Promise<T> =>
     withinMsOrThrow(work, ms, () => new Error(`${what} timed out after ${ms < 1000 ? `${ms}ms` : `${Math.round(ms / 1000)}s`}`));
-  const startBounded = (request: LaunchRequest) => bounded(deps.start(request), startMs, "the start");
+  const registry = deps.environmentRegistry ?? launcherEnvironments;
+  const startBounded = async (request: LaunchRequest) => listLauncherEnvironment(registry, request, await bounded(deps.start(request), startMs, "the start"));
   /**
    * Where `/launch` (not `external`) opens: VS Code's integrated browser — unless this VS Code has
    * none, the certificate is not trusted (it cannot click through the warning), or opening it

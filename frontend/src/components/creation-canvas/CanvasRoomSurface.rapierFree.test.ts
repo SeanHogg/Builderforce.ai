@@ -64,6 +64,13 @@ describe('CanvasRoomSurface static import graph', () => {
     expect(chain?.at(-1)).toMatch(FORBIDDEN);
   });
 
+  it('regression: a relative import of a real .mjs source resolves (and a TS twin still wins)', () => {
+    const dir = path.join(REPO_ROOT, 'packages', 'app-detect', 'src', 'manifest');
+    expect(resolveSourceFile(path.join(dir, 'resourceBudgetSchema.mjs'))).toBe(path.join(dir, 'resourceBudgetSchema.mjs'));
+    expect(resolveSourceFile(path.join(dir, 'no-such-file.mjs'))).toBeNull();
+    expect(resolveSourceFile(path.join(HERE, 'CanvasRoomSurface.js'))).toBe(path.join(HERE, 'CanvasRoomSurface.tsx'));
+  });
+
   it('throws on a workspace import that resolves to nothing instead of skipping it', () => {
     expect(() => resolveImport('@builderforce/no-such-package', path.join(HERE, 'CanvasRoomSurface.tsx'))).toThrow(/resolves to no source file/);
     expect(resolveImport('@/x.module.css', path.join(HERE, 'CanvasRoomSurface.tsx'))).toBeNull();

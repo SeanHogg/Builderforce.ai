@@ -1,5 +1,13 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'tsup';
 import { libraryConfig, REACT_EXTERNALS } from '../../scripts/tsup.base.mjs';
+import { sourcePackageAliasMap } from '../../scripts/sourcePackages.mjs';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+
+/** The source-only packages, derived from their manifests: bundled into this build, resolved from anywhere. */
+const sourceAliases = sourcePackageAliasMap(path.resolve(root, '../..'));
 
 export default defineConfig(libraryConfig({
   entry: { index: 'src/index.ts' },
@@ -11,4 +19,9 @@ export default defineConfig(libraryConfig({
     'remark-gfm',
     '@seanhogg/builderforce-brain-embedded',
   ],
+  extra: {
+    esbuildOptions(options: { alias?: Record<string, string> }) {
+      options.alias = { ...(options.alias ?? {}), ...sourceAliases };
+    },
+  },
 }));

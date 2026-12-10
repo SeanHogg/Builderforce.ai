@@ -19,6 +19,8 @@ export interface LaunchedWorkforce {
   workforce: Workforce;
   /** The grant review's gate (AVR-16): present while the workforce was launched to wait for a person's Accept. */
   grants?: GrantGate;
+  /** Stops following the run's manifest (set while the run's manifest is watched). */
+  unwatch?: () => void;
 }
 
 export type WorkforceLaunch =
@@ -28,6 +30,8 @@ export type WorkforceLaunch =
 
 const launched = new Map<string, LaunchedWorkforce>();
 const launching = new Map<string, Promise<WorkforceLaunch>>();
+/** A project's workforce that is stopping: its final checkpoint save is still in flight. A relaunch waits for it, or it would recover an older checkpoint and then be overwritten by the predecessor's last save (charges lost). */
+const stopping = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
@@ -64,32 +68,55 @@ export async function stopWorkforce(projectId: string, reason: string): Promise<
   const held = launched.get(projectId);
   if (!held) return false;
   launched.delete(projectId);
+  held.unwatch?.();
   notify();
-  await held.workforce.stop(reason);
+  const stop = held.workforce.stop(reason);
+  const finished: Promise<void> = stop.then(() => undefined, () => undefined).finally(() => {
+    if (stopping.get(projectId) === finished) stopping.delete(projectId);
+  });
+  stopping.set(projectId, finished);
+  await stop;
   return true;
 }
 
 async function launch(projectId: string, session: RunSession): Promise<WorkforceLaunch> {
   if (!session.workforceHost) return { ok: false, code: 'not-declared' };
   const ports = await session.workforceHost();
-  const { startBrowserWorkforce, pageFetchSource } = await import('@builderforce/agent-workforce/browser');
-  const started = await startBrowserWorkforce({
-    ...ports,
-    // Live sources (Hacker News): the page's CSP allows https, so the Studio reads the manifest's declared hosts itself.
-    fetchSource: ports.fetchSource ?? pageFetchSource(ports.manifest),
-    report: (kind, subject, text) => {
-      // A failed run (subject `agent:<id>`) is in the world's feed already; what is recorded here is the host's own trouble:
-      // a store that cannot open, and a workforce that failed to start after the person accepted it.
-      if (kind === 'diagnostics' || !subject.startsWith('agent:')) recordedFailure(`Workforce ${subject}`, undefined)(new Error(text));
-    },
-  });
-  if (!started.ok) return { ok: false, code: started.code === 'no-model' ? 'no-model' : 'not-declared' };
+  const { startBrowserWorkforce, pageFetchSource, createManifestFollower } = await import('@builderforce/agent-workforce/browser');
+  // Subscribed BEFORE the workforce starts (a budget edited while it starts, or while it waits on its grants, is kept and
+  // applied once it is up), and a slow read of an older save never overwrites a newer one (`manifestFollower.ts`).
+  const follower = createManifestFollower(recordedFailure('Applying the edited workforce budget', undefined));
+  const unwatch = session.watchManifest?.(follower, recordedFailure('Reading the edited manifest', undefined));
+  let started: Awaited<ReturnType<typeof startBrowserWorkforce>>;
+  try {
+    started = await startBrowserWorkforce({
+      ...ports,
+      // Live sources (Hacker News): the page's CSP allows https, so the Studio reads the manifest's declared hosts itself.
+      fetchSource: ports.fetchSource ?? pageFetchSource(ports.manifest),
+      report: (kind, subject, text) => {
+        // A failed run (subject `agent:<id>`) is in the world's feed already; what is recorded here is the host's own trouble:
+        // a store that cannot open, and a workforce that failed to start after the person accepted it.
+        if (kind === 'diagnostics' || !subject.startsWith('agent:')) recordedFailure(`Workforce ${subject}`, undefined)(new Error(text));
+      },
+    });
+  } catch (error) {
+    unwatch?.();
+    throw error;
+  }
+  if (!started.ok) {
+    unwatch?.();
+    return { ok: false, code: started.code === 'no-model' ? 'no-model' : 'not-declared' };
+  }
   const entry: LaunchedWorkforce = { projectId, session, org: started.org, workforce: started.workforce, ...(started.grants ? { grants: started.grants } : {}) };
   launched.set(projectId, entry);
+  // The baseline is what the workforce was BUILT with; an edit that arrived while it started is applied now.
+  follower.attach(started.workforce, started.org.budget);
+  if (unwatch) entry.unwatch = unwatch;
   // The workforce lives in its run: when the run stops (a new start, the editor taking the runtime), it stops too.
   const off = session.onState(() => {
     if (launched.get(projectId) !== entry || !runStopped(session)) return;
     off();
+    unwatch?.();
     void stopWorkforce(projectId, 'The app stopped.').catch(recordedFailure('Stopping the workforce', false));
   });
   notify();
@@ -107,6 +134,8 @@ export async function launchWorkforce(projectId: string, session: RunSession): P
   if (pending) return pending;
   const started = (async () => {
     if (held) await stopWorkforce(projectId, 'The app was started again.');
+    // A predecessor stopped elsewhere (its run ended) may still be saving: its last state lands before this launch reads the checkpoint.
+    await stopping.get(projectId);
     return launch(projectId, session);
   })().finally(() => launching.delete(projectId));
   launching.set(projectId, started);

@@ -8,7 +8,7 @@ import {
 } from '../../domain/shared/types';
 import { NotFoundError, ValidationError } from '../../domain/shared/errors';
 import { isActivePayingTenant } from '../../domain/tenant/effectivePlan';
-import type { PaymentProvider, WebhookEvent } from '../../infrastructure/payment/PaymentProvider';
+import type { BusinessPhoneCheckoutOpts, ManagedAgentHostCheckoutOpts, PaymentProvider, WebhookEvent } from '../../infrastructure/payment/PaymentProvider';
 import { SEAT_KIND, type SeatKind } from '../../domain/tenant/SeatKind';
 import { membershipChanged, type MembershipChange } from './membershipChanged';
 import type { Env } from '../../env';
@@ -219,15 +219,7 @@ export class TenantService {
     return { checkoutUrl: result.checkoutUrl, sessionId: result.sessionId };
   }
 
-  async createBusinessPhoneCheckoutSession(tenantId: number, input: {
-    cartId: string;
-    billingEmail: string;
-    currency: string;
-    activationCents: number;
-    monthlyCents: number;
-    successUrl: string;
-    cancelUrl: string;
-  }): Promise<{ checkoutUrl: string; sessionId: string }> {
+  async createBusinessPhoneCheckoutSession(tenantId: number, input: Omit<BusinessPhoneCheckoutOpts, 'tenantId'>): Promise<{ checkoutUrl: string; sessionId: string }> {
     const tenant = await this.getTenant(tenantId);
     if (!isActivePayingTenant(tenant)) {
       throw new ValidationError('Business Phone requires an active Pro or Teams plan');
@@ -236,15 +228,7 @@ export class TenantService {
     return { checkoutUrl: result.checkoutUrl, sessionId: result.sessionId };
   }
 
-  async createManagedAgentHostCheckoutSession(tenantId: number, input: {
-    cartId: string;
-    billingEmail: string;
-    currency: string;
-    monthlyCents: number;
-    quantity: number;
-    successUrl: string;
-    cancelUrl: string;
-  }): Promise<{ checkoutUrl: string; sessionId: string }> {
+  async createManagedAgentHostCheckoutSession(tenantId: number, input: Omit<ManagedAgentHostCheckoutOpts, 'tenantId'>): Promise<{ checkoutUrl: string; sessionId: string }> {
     const tenant = await this.getTenant(tenantId);
     if (!isActivePayingTenant(tenant)) {
       throw new ValidationError('Managed AgentHost requires an active Pro or Teams plan');

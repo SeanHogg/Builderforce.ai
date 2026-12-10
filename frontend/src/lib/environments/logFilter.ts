@@ -2,6 +2,7 @@
  * The merged log view's rules: a bounded buffer, the service / source / text filters, and the match split a
  * highlighter renders without injecting markup. Pure.
  */
+import { filterLogLines } from '@seanhogg/builderforce-webcontainers-core/app/view';
 import type { RunLogLine } from '@/lib/runTarget/runTarget';
 
 /** Lines the merged view keeps; older ones fall off the front. */
@@ -58,15 +59,21 @@ export function logLineKeys(lines: readonly RunLogLine[]): Map<RunLogLine, strin
   return keys;
 }
 
-/** The lines that pass the filter. The text search is case-insensitive and also matches the service id. */
+/**
+ * The lines that pass the filter. The service / source / text rules are the runtime's own (`filterLogLines`, shared
+ * with the launcher page); only what is the panel's remains here: a run's `RunLogLine` has no `output` source (absent
+ * means the service's own output), and the text search also matches the service id.
+ */
 export function filterLogs(lines: readonly RunLogLine[], filter: LogFilter): RunLogLine[] {
-  const query = filter.query.trim().toLowerCase();
-  return lines.filter((line) => {
-    if (filter.service !== ALL_SERVICES && line.serviceId !== filter.service) return false;
-    if (filter.source === 'runtime' && !isRuntimeLine(line)) return false;
-    if (filter.source === 'output' && isRuntimeLine(line)) return false;
-    return !query || line.text.toLowerCase().includes(query) || line.serviceId.toLowerCase().includes(query);
+  const entries = lines.map((line) => ({ line, serviceId: line.serviceId, source: isRuntimeLine(line) ? 'runtime' : 'output', text: line.text }));
+  const base = filterLogLines(entries, {
+    service: filter.service === ALL_SERVICES ? null : filter.service,
+    source: filter.source === 'all' ? null : filter.source,
   });
+  const query = filter.query.trim().toLowerCase();
+  if (!query) return base.map((entry) => entry.line);
+  const byText = new Set(filterLogLines(base, { text: query }));
+  return base.filter((entry) => byText.has(entry) || entry.serviceId.toLowerCase().includes(query)).map((entry) => entry.line);
 }
 
 /** `text` cut into runs, the runs that match `query` (case-insensitive) flagged. No query: one unmatched run. */

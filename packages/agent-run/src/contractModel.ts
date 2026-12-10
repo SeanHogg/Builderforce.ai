@@ -133,6 +133,12 @@ export interface ModelTransport {
    */
   window?(model: string): number | undefined;
   /**
+   * The most tokens the model can answer with in one reply, when the transport knows it (its registry's per-response ceiling). The
+   * spend hold is sized to it when the run's policy names no `max_tokens`; nothing is ever SENT from it. `undefined` ⇒ the surface's
+   * declared default reply size (`RunPolicy.budgets.replyTokens`). The ONE rule is `replyTokensFor` (`replySize.ts`).
+   */
+  maxOutput?(model: string): number | undefined;
+  /**
    * The compaction summarizer's call. A surface whose `complete` is visible to a person
    * (a streamed answer, a provenance row, a failure ledger) answers this one WITHOUT those
    * side effects: a summary is not a turn. Absent ⇒ the policy uses `complete`.

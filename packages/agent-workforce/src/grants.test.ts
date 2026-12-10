@@ -210,6 +210,44 @@ describe("the durable checkpoint behind the gate", () => {
     expect(await store.load()).toEqual(saved);
   });
 
+  it("regression: setBudget before Accept persists nothing (the saved checkpoint stays), and the latest edit applies once the workforce starts", async () => {
+    const factory = new FakeIDBFactory() as unknown as IDBFactory;
+    const { store, saved } = await savedCheckpoint(factory);
+    const second = await startBrowserWorkforce(host({ awaitGrantAcceptance: true, durable: true, indexedDB: factory }), { persistDebounceMs: 5 });
+    if (!second.ok || !second.grants) throw new Error("no gate");
+    const before = second.workforce.capMc;
+    second.workforce.setBudget({ usdPerDay: 7 });
+    second.workforce.setBudget({ usdPerDay: 9 });
+    // Past the (shortened) save debounce: had the edit persisted anything, it would have by now.
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(second.workforce.capMc).toBe(before);
+    expect(await store.load()).toEqual(saved);
+    second.grants.accept();
+    await second.grants.activated();
+    expect(second.workforce.capMc).toBe(9 * 100_000);
+    await second.workforce.stop("done");
+  });
+
+  it("regression: a budget edit that lands after the real start but before the gate reads active is applied, not lost", async () => {
+    const factory = new FakeIDBFactory() as unknown as IDBFactory;
+    const second = await startBrowserWorkforce(host({ awaitGrantAcceptance: true, durable: true, indexedDB: factory }), { persistDebounceMs: 5 });
+    if (!second.ok || !second.grants) throw new Error("no gate");
+    second.workforce.setBudget({ usdPerDay: 7 }); // before Accept: waits
+    let edited = false;
+    second.workforce.events.subscribe((event) => {
+      // The pending edit is applied the instant the workforce has started, while the gate still reads inactive: another edit lands there.
+      if (event.type === "budget.updated" && !edited) {
+        edited = true;
+        second.workforce.setBudget({ usdPerDay: 9 });
+      }
+    });
+    second.grants.accept();
+    await second.grants.activated();
+    expect(edited).toBe(true);
+    expect(second.workforce.capMc).toBe(9 * 100_000);
+    await second.workforce.stop("done");
+  });
+
   it("regression: the gate owns the one real start: start() before Accept is refused, and checkpoint() saves nothing", async () => {
     const factory = new FakeIDBFactory() as unknown as IDBFactory;
     const { store, saved } = await savedCheckpoint(factory);

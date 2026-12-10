@@ -25,7 +25,14 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
   (await import('@/i18n/messages/en.json')).default as Record<string, unknown>,
 ));
 
-vi.mock('@/components/ConfirmProvider', () => ({ useConfirm: () => vi.fn(async () => true) }));
+// The agent model picker lists the real catalog; a guest canvas has none, so offer one model.
+vi.mock('@/lib/useLlmModels', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/useLlmModels')>();
+  const models = ['Evermind'];
+  return { ...actual, useLlmModels: () => ({ ...actual.useLlmModels(), models }) };
+});
+
+vi.mock('@/components/ConfirmProvider', () =>({ useConfirm: () => vi.fn(async () => true) }));
 
 // The model call is the ONE thing replaced in a Brain turn here — see `canvasTurnRunnerMock`.
 // Every turn stays in flight unless a test answers it, so nothing leaves jsdom.
@@ -861,7 +868,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.getByRole('complementary', { name: 'Details panel' })).toBeInTheDocument();
   });
 
-  it('renders agent model, instructions, tools, and autonomy changes live', () => {
+  it('renders agent model, instructions, tools, and autonomy changes live', async () => {
     render(<CreationCanvas sessionId="agent-settings-test" persistence="local" />);
     // Selecting a card opens the panel anchored to it now; these fields are on the
     // WIDE reading of that same panel, one press further in.
@@ -870,9 +877,11 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
     // "Agent model", not "Model": the data-science vocabulary registered a `model` OBJECT
     // KIND, so the palette carries a card whose accessible name is also "Model" and the
-    // inspector's own label was renamed to disambiguate. The `select` scope stays for the
-    // same reason it was added — naming the element type says which control is meant.
-    fireEvent.change(screen.getByLabelText('Agent model', { selector: 'select' }), { target: { value: 'Evermind' } });
+    // inspector's own label was renamed to disambiguate. The picker is the app's themed
+    // `Select` (a combobox button over a listbox, fed by the real model catalog — mocked
+    // above to offer 'Evermind'), so the choice is made by opening it and picking the option.
+    fireEvent.click(screen.getByLabelText('Agent model', { selector: 'button' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Evermind', hidden: true }));
     fireEvent.change(screen.getByLabelText('Instructions'), { target: { value: 'Investigate customer friction.' } });
     fireEvent.change(screen.getByLabelText('Autonomy'), { target: { value: 'high' } });
     fireEvent.click(screen.getByRole('button', { name: '+ Add tool' }));

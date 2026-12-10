@@ -8,7 +8,7 @@ import type { Capability } from "@builderforce/agent-tools";
 import { NO_PROGRESS_TURNS } from "@builderforce/run-guards";
 import { runAgent, type ModelCompletion, type ModelRequest, type PlatformTools, type RunPorts } from "../../src/index.js";
 import { TEST_POLICY, TEST_TASK, schemas } from "../support/policyContext.js";
-import { finalSource } from "../../src/kernelHooks.js";
+import { finalSource } from "../../src/kernelHelpers.js";
 import { createGuardsHook, type GuardPorts, type RunEvent } from "../../src/index.js";
 import { freshState } from "../../src/runState.js";
 

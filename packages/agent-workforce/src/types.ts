@@ -20,6 +20,9 @@ export interface Assignment {
   error?: string;
 }
 
+/** What a task that is picked up again (a recovered checkpoint's: its run did not survive the reload) is told. */
+export const RESUMED_NOTE = "\n\nThis task was interrupted and is resumed. Actions already taken are in the audit trail and the knowledge base; an identical action is not repeated.";
+
 export interface WorkforceLimits {
   /** Runs at once. Default 2. */
   concurrentRuns?: number;

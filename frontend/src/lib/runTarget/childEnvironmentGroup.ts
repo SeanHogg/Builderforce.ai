@@ -4,7 +4,7 @@ import { PER_APP_PREVIEW_ORIGINS } from '@/lib/browserRuntime/previewRuntimeOpti
 import { recordedFailure } from '@/lib/reportError';
 import { browserRunSession } from './browserRunSession';
 import type { ChildEnvironment } from './childEnvironmentPlan';
-import { closedLogStream, type RunSession } from './runTarget';
+import { closedLogStream, type RunSession, type TargetRunSession } from './runTarget';
 
 /** One group is owned by one parent application. Both launch rollback and parent
  * disposal close every guest process and its relay, even if a child is still booting. */
@@ -64,7 +64,7 @@ export function childEnvironmentGroup(projectId: string, nodes: ChildEnvironment
     },
     dispose: () => stopTree(''),
     /** Surface child services through the same Run controls and logs as parent services. */
-    attach(parent: RunSession): RunSession {
+    attach(parent: TargetRunSession): TargetRunSession {
       function service(id: string): [RunSession | undefined, string] {
         const cut = id.lastIndexOf('/');
         return cut < 0 ? [parent, id] : [sessions.get(id.slice(0, cut)), id.slice(cut + 1)];

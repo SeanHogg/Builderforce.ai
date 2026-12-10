@@ -135,6 +135,7 @@ export function agentsPluginConfig(): AgentsPluginConfig {
   return {
     tab: t("Agents"),
     failed: template("The agents could not start: {message}", "message"),
+    budgetFailed: template("{message}: the edited budget could not be applied", "message"),
     noModel: t("This launch has no AI resource, so its agents cannot reach a model. Add an `ai` resource to the manifest."),
     labels: agentWorldLabels(),
     locale: vscode.env.language,

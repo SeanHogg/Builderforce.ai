@@ -73,6 +73,9 @@
       "@builderforce/interaction-contract": [
         "../../../packages/interaction-contract/src/index.ts"
       ],
+      "@builderforce/diagnostics-report": [
+        "../../../packages/diagnostics-report/src/index.ts"
+      ],
       "@builderforce/secret-redaction": [
         "../../../packages/secret-redaction/src/index.ts"
       ],
@@ -212,6 +215,8 @@
     // The Knowledge view's host side: it mounts the shared `@builderforce/knowledge-graph-view`
     // (frontend-shaped source and peers), so it is checked with the canvas, not the strict project.
     "src/knowledgeGraph",
+    // The launcher Environments source: it reaches the frontend's run-target registry through `@/*`.
+    "src/environments",
     "src/main.tsx",
     "vite.config.ts",
     // The frontend's ambient module declarations. Pulled in explicitly because a

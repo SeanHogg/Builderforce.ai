@@ -21,6 +21,7 @@
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
 import { PREVIEW_DEFAULT_EGRESS } from '@seanhogg/builderforce-webcontainers/preview-headers';
 import { MANIFEST_READ_PATHS, readResourceBudget, previewNetworkIssue } from '@builderforce/app-detect/manifest';
+import { watchManifest } from './manifestWatch';
 import type { VirtualFileSystem } from '@seanhogg/builderforce-webcontainers';
 import { projectRuntimeFiles } from '../browserRuntime/projectRuntimeFiles';
 import {
@@ -287,6 +288,25 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
           blocked: (detail) => shield.report('agent.tool_not_allowed', undefined, { applicationId: application.applicationId, ...detail }),
         };
       };
+    }
+    if (judged.agents) {
+      const environmentName = judged.agents.environment;
+      handle.session.watchManifest = (listener, onError) =>
+        watchManifest(
+          runtime.fs,
+          async (text) => {
+            const { parseManifest, resolveEnvironment } = await import('@seanhogg/builderforce-webcontainers-core/manifest');
+            const parsed = parseManifest(text).manifest;
+            // Neither failure may fall back to a manifest that is not this environment's: the watcher reports it (its catch) and the
+            // workforce keeps the budget it has.
+            if (!parsed) throw new Error('The edited manifest could not be parsed.');
+            const resolved = resolveEnvironment(parsed, environmentName).manifest;
+            if (!resolved) throw new Error(`The edited manifest has no environment "${environmentName}" to read the budget from.`);
+            return resolved;
+          },
+          listener,
+          onError,
+        );
     }
     handle.session.serviceRoot = (id) => {
       const service = judged.spec.services.find(item => item.id === id);

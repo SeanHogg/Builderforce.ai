@@ -5,14 +5,14 @@
  */
 import type { EnvironmentView } from '@seanhogg/builderforce-webcontainers-core/app/view';
 import type { LiveEnvironment } from '@/lib/runTarget/environmentRegistry';
-import type { RunTargetId } from '@/lib/runTarget/runTarget';
+import type { RunSessionTargetId } from '@/lib/runTarget/runTarget';
 import { serviceStateOfRun } from '@/lib/runTarget/serviceStateMap';
 import { anyActive, displayState, failedCount, isUp, type ServiceDisplayState } from './serviceDisplay';
 
 export interface EnvironmentSummary {
   key: string;
   projectId: string;
-  target: RunTargetId;
+  target: RunSessionTargetId;
   name: string | null;
   environment: string | null;
   tier: EnvironmentView['tier'];

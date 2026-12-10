@@ -31699,7 +31699,8 @@
     "notManaged": "Ne peut pas être piloté d’ici",
     "host": {
       "browser": "Cet onglet du navigateur",
-      "container": "Conteneur cloud"
+      "container": "Conteneur cloud",
+      "launcher": "Lanceur VS Code"
     },
     "tier": {
       "production": "Production",
@@ -31715,7 +31716,9 @@
       "starting": "Démarrage",
       "stopping": "Arrêt en cours"
     },
-    "stateCount": "{count} {state, select, running {en cours} ready {prêts} finished {terminés} stopped {arrêtés} failed {en échec} queued {en attente} starting {en démarrage} stopping {en arrêt} other {{state}}}",
+    "stateDetached": "Détaché",
+    "detachHint": "Détacher ne fait que libérer ce service dans l’aperçu. Le conteneur continue de tourner.",
+    "stateCount": "{count}{state, select, running {en cours} ready {prêts} finished {terminés} stopped {arrêtés} failed {en échec} queued {en attente} starting {en démarrage} stopping {en arrêt} other {{state}}}",
     "summary": {
       "up": "{count} en cours",
       "failed": "{count} en échec"
@@ -31767,6 +31770,8 @@
       "stop": "Arrêter",
       "start": "Démarrer",
       "rerun": "Relancer",
+      "detach": "Détacher",
+      "reattach": "Rattacher",
       "logs": "Journaux",
       "open": "Ouvrir",
       "fixWithBrain": "Corriger avec le Brain"
@@ -31844,7 +31849,28 @@
       "noOutput": "(aucune sortie)"
     }
   },
+  "buildEvidenceReport": {
+    "title": "Échecs de build et barrière d’aperçu",
+    "nothingRecorded": "aucun échec de build ni décision de la barrière d’aperçu enregistré",
+    "none": "aucun",
+    "failuresHeading": "Échecs de build ({count}, les plus récents en dernier) :",
+    "unknownCommand": "commande inconnue",
+    "exit": "sortie {code}",
+    "exitUnknown": "sortie n/d",
+    "workspace": "espace de travail {id}",
+    "outputTail": "fin de la sortie :",
+    "outputTailNone": "fin de la sortie : (rien capturé)",
+    "problems": "problèmes ({count}) :",
+    "gatesHeading": "Décisions de la barrière d’aperçu ({count}, les plus récentes en dernier) :",
+    "allowed": "AUTORISÉ",
+    "blocked": "BLOQUÉ",
+    "gateOn": "barrière activée",
+    "gateOff": "barrière désactivée",
+    "buildFailuresSeen": "échecs de build constatés",
+    "checksSeen": "vérifications constatées"
+  },
   "livePreview": {
+    "services": "Services",
     "stateFailed": "Les modifications de votre app ne sont pas enregistrées pour le moment ({detail}). Nouvel essai automatique.",
     "stateOtherTab": "Ce projet est ouvert dans un autre onglet, qui conserve son état. Les modifications faites ici ne seront pas enregistrées.",
     "stateUnavailable": "Ce navigateur ne conserve pas l'état de votre app (fenêtre privée ou données de site bloquées). Elle fonctionne normalement, mais les modifications seront perdues à la fermeture de l'onglet.",
@@ -31867,6 +31893,7 @@
     "runInBrowser": "Exécuter dans votre navigateur",
     "runInBrowserHint": "Démarre les services de l’app dans cet onglet, avec sa propre base de données. Rien ne s’exécute sur un serveur.",
     "stopped": "L’app s’est arrêtée : l’éditeur a repris l’environnement d’exécution du navigateur. Relancez-la pour la voir ici.",
+    "detached": "Tous les services sont détachés de cet aperçu : le conteneur tourne toujours. Rattachez-en un pour le voir ici.",
     "serviceState": {
       "starting": "Démarrage…",
       "live": "En cours d’exécution, mais ne sert encore aucune page.",

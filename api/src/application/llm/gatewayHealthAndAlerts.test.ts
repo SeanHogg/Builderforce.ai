@@ -246,4 +246,8 @@ describe('anthropicOutputCap', () => {
     expect(anthropicOutputCap(0, false)).toBe(1);
     expect(anthropicOutputCap(-5, true)).toBe(1);
   });
+
+  it('regression: the undated off-catalog claude-haiku-4-5 is clamped to its 64k ceiling, not the 128k stream ceiling', () => {
+    expect(anthropicOutputCap(200_000, true, 'claude-haiku-4-5')).toBe(64_000);
+  });
 });

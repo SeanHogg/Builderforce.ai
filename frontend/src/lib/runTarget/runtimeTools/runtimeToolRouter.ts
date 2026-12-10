@@ -12,7 +12,7 @@ import { callBuiltinTool } from '@/lib/builtinTools';
 import { peekSharedPreviewRuntime, sharedPreviewRuntimeOwner } from '@/lib/browserRuntime/previewRuntime';
 import { activeRunFor, type ActiveRun } from '../activeRun';
 import { RUN_TARGET_OWNER } from '../browserRunTarget';
-import type { RunTargetId } from '../runTarget';
+import { isRunTargetId, type RunTargetId } from '../runTarget';
 import { defaultBrowserToolDeps } from './browserRuntimeTools';
 import { callBrowserRuntimeMcp } from './browserRuntimeMcp';
 import { askRuntimeTools, serveRuntimeTools, type BridgeAnswer } from './runtimeToolBridge';
@@ -55,7 +55,12 @@ export const DEFAULT_ROUTES: RuntimeToolRoutes = {
 /** Answer a `runtime.*` call on the executor of the target the app runs on. */
 export async function executeRuntimeTool(tool: RuntimeToolId, args: Json, routes: RuntimeToolRoutes = DEFAULT_ROUTES): Promise<unknown> {
   const run = routes.activeRunFor(String(args.projectId ?? ''));
-  if (run) return routes.executors[run.session.targetId](tool, args, run);
+  if (run) {
+    const target = run.session.targetId;
+    // A run the editor's launcher holds has no executor here: say so, as the browser executor does for what it cannot do.
+    if (!isRunTargetId(target)) return { ok: false, target, reason: 'The runtime tools do not reach a run held by the editor launcher.' };
+    return routes.executors[target](tool, args, run);
+  }
   const elsewhere = await routes.ask(tool, args);
   if (elsewhere.answered) return elsewhere.result;
   return routes.executors.container(tool, args, undefined);

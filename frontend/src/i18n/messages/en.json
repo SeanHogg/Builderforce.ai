@@ -30957,7 +30957,8 @@
     "notManaged": "Cannot be controlled from here",
     "host": {
       "browser": "This browser tab",
-      "container": "Cloud container"
+      "container": "Cloud container",
+      "launcher": "VS Code launcher"
     },
     "tier": {
       "production": "Production",
@@ -30973,7 +30974,9 @@
       "starting": "Starting",
       "stopping": "Stopping"
     },
-    "stateCount": "{count} {state, select, running {running} ready {ready} finished {finished} stopped {stopped} failed {failed} queued {queued} starting {starting} stopping {stopping} other {{state}}}",
+    "stateDetached": "Detached",
+    "detachHint": "Detach only lets go of this service in the preview. The container keeps running.",
+    "stateCount": "{count}{state, select, running {running} ready {ready} finished {finished} stopped {stopped} failed {failed} queued {queued} starting {starting} stopping {stopping} other {{state}}}",
     "summary": {
       "up": "{count} running",
       "failed": "{count} failed"
@@ -31025,6 +31028,8 @@
       "stop": "Stop",
       "start": "Start",
       "rerun": "Run again",
+      "detach": "Detach",
+      "reattach": "Reattach",
       "logs": "Logs",
       "open": "Open",
       "fixWithBrain": "Fix with the Brain"
@@ -31102,7 +31107,28 @@
       "noOutput": "(no output)"
     }
   },
+  "buildEvidenceReport": {
+    "title": "Build failures & preview gate",
+    "nothingRecorded": "no build failures or preview-gate decisions recorded",
+    "none": "none",
+    "failuresHeading": "Build failures ({count}, newest last):",
+    "unknownCommand": "unknown command",
+    "exit": "exit {code}",
+    "exitUnknown": "exit n/a",
+    "workspace": "workspace {id}",
+    "outputTail": "output tail:",
+    "outputTailNone": "output tail: (none captured)",
+    "problems": "problems ({count}):",
+    "gatesHeading": "Preview gate decisions ({count}, newest last):",
+    "allowed": "ALLOWED",
+    "blocked": "BLOCKED",
+    "gateOn": "gate on",
+    "gateOff": "gate off",
+    "buildFailuresSeen": "buildFailuresSeen",
+    "checksSeen": "checks seen"
+  },
   "livePreview": {
+    "services": "Services",
     "stateFailed": "Your app's changes aren't being saved right now ({detail}). Retrying automatically.",
     "stateOtherTab": "This project is open in another tab, which keeps its state. Changes made here won't be saved.",
     "stateUnavailable": "This browser isn't keeping your app's state (a private window, or site data is blocked). It runs normally, but changes won't survive closing the tab.",
@@ -31125,6 +31151,7 @@
     "runInBrowser": "Run in your browser",
     "runInBrowserHint": "Starts the app's services in this tab, with its own database. Nothing runs on a server.",
     "stopped": "The app stopped — the editor took over the browser runtime. Run it again to see it here.",
+    "detached": "Every service is detached from this preview — the container is still running. Reattach one to see it here.",
     "serviceState": {
       "starting": "Starting…",
       "live": "Running, but not serving a page yet.",

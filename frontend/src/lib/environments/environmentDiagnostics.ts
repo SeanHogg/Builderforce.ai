@@ -1,15 +1,13 @@
 /**
  * "Copy diagnostics" for an environment: ONE report from the package's `environmentReport`, rendered by
- * `renderDiagnosticsText`, with every line passed through the shared secret redactor before it can reach the
+ * the one `diagnosticsReport` builder, with every line passed through the shared secret redactor before it can reach the
  * clipboard. The words come from the caller (`reportLabelsFrom` over the `environments.report` catalog);
  * this module holds none.
  */
+import { diagnosticsReport, diagnosticsSection, type DiagnosticsSection, type TitledDiagnosticsSection } from '@builderforce/diagnostics-report';
 import { redactSecrets } from '@builderforce/secret-redaction';
 import {
-  diagnosticsSection,
   environmentReport,
-  renderDiagnosticsText,
-  type DiagnosticsSection,
   type EnvironmentReportLabels,
   type EnvironmentView,
   type ReportError,
@@ -71,7 +69,7 @@ export function securitySection(
   events: RunDiagnostics['securityEvents'],
   title: string,
   empty: string,
-): DiagnosticsSection {
+): TitledDiagnosticsSection {
   const lines = events.map((event) =>
     `${new Date(event.occurredAt).toISOString()} ${event.serviceId} ${event.ruleId} ${event.action} ${event.reasonCode}`);
   return diagnosticsSection('security', title, lines, empty);
@@ -86,7 +84,7 @@ export interface EnvironmentDiagnosticsInput {
   /** Log lines that fell off the front of the bounded buffer before the report: the report says so rather than looking complete. */
   droppedLogs?: number;
   /** Sections other surfaces contribute (the Security Shield's), placed after the environment's own. */
-  extra?: readonly DiagnosticsSection[];
+  extra?: readonly TitledDiagnosticsSection[];
 }
 
 /** The report text, every line redacted. */
@@ -98,5 +96,7 @@ export function buildEnvironmentDiagnostics(input: EnvironmentDiagnosticsInput):
     afterEnvironment: [input.targetLine],
     ...(input.extra ? { extra: input.extra } : {}),
   }, input.labels);
-  return renderDiagnosticsText(sections, { redact: redactSecrets });
+  // The package's sections are `{ id, title, lines }` — the shared section type, so they render as they are.
+  const rendered: DiagnosticsSection[] = sections;
+  return diagnosticsReport(null, rendered, { redact: redactSecrets, trailingNewline: true });
 }

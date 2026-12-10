@@ -38,12 +38,14 @@ import type { RunEvent } from "./runEvents.js";
 import type { RunBlockerReport } from "./policy/guards/forced/blocker.js";
 import type { RunRef } from "./runRef.js";
 import type { RunState } from "./runStateTypes.js";
-import type { ModelTransport, ModelUsage, RunMessage, RunPart } from "./contractModel.js";
+import type { ModelTransport, RunMessage, RunPart } from "./contractModel.js";
 
 // The run's trace events and its state types live in their own modules; one import here gives a consumer the whole contract.
 export * from "./runEvents.js";
 export * from "./runStateTypes.js";
 export * from "./contractModel.js";
+export * from "./contractSpend.js";
+import type { SpendMeter } from "./contractSpend.js";
 export { newBrainRunRef, type RunRef } from "./runRef.js";
 
 // The reused types, re-exported so one import gives a consumer the whole contract.
@@ -96,6 +98,8 @@ export interface RunPolicy {
     tokens?: number;
     /** Tokens held back for the reply when compaction sizes the transcript. Absent ⇒ the host-neutral floor (`compactionReserve`). A surface whose replies are bounded far below it says so here (≤ about a quarter of its smallest window). A run with `modelHandoff` ignores it: its reserve follows the serving model's window. */
     reserveTokens?: number;
+    /** The reply size a surface that holds turns to a shared spend ledger assumes for a hold when the model policy names no `max_tokens` AND the transport does not know the model's own output ceiling (`ModelTransport.maxOutput`). It is NEVER sent: capping every reply would truncate a large tool-call answer. Absent ⇒ `reserveTokens`, else the ledger's expected reply. */
+    replyTokens?: number;
     /** The run's spend cap in USD (priced turns only, `ModelUsage.pricedMc`): the model is told once at 80% to converge, and the run stops with a contained answer at the cap. Absent or 0 ⇒ no cap. */
     usd?: number;
   };
@@ -303,42 +307,6 @@ export interface RunPorts {
   spend?: SpendMeter;              // the run's spend, when a surface shares one across runs (a sub-agent accrues into its owner's cap); absent ⇒ the run keeps its own
   attach?(run: RunView): void;     // called once, before turn 1: the live run a surface may read the model policy from
 }
-
-/** The run's spend, as the USD cap reads and feeds it (`RunPolicy.budgets.usd`). */
-export interface SpendMeter {
-  /** Millicents spent so far, across every run that shares the meter. */
-  spentMc(): number;
-  /** Calls that had no known price, so the spend is a floor. */
-  unpricedCalls(): number;
-  /** The tightest cap this run may be held to right now, when one is tighter than its own. Read before EVERY turn: a live view of a shared ledger, never a snapshot taken when the run started. */
-  capMc?(): number | undefined;
-  /** One turn answered: its price, or undefined when it has none. */
-  add(pricedMc: number | undefined, usage?: ModelUsage): void;
-  /**
-   * Hold what the NEXT turn is expected to cost against a ledger shared with other runs. Synchronous on purpose: the check
-   * and the hold are one step, so two concurrent turns can never both pass on the same remainder. The hold is settled by
-   * the ledger when the turn is charged, and dropped by `release`. Absent ⇒ no ledger is shared; only the run's own cap applies.
-   */
-  reserve?(turn?: TurnSize): SpendReservation;
-  /** Drop a hold that was never settled (the turn errored, or the run ended or was cancelled before it was charged). */
-  release?(): void;
-  /**
-   * Charge a hold as spent, estimated: the request it was held for was sent and then abandoned (aborted, or its reply lost), so the
-   * provider may still bill it and nothing settled it. Equivalent to charging the hold as an estimate; a hold nobody placed forfeits nothing.
-   */
-  forfeit?(): void;
-}
-
-/** How big the turn about to be asked is: what a reservation is sized to. */
-export interface TurnSize {
-  /** The estimated tokens of the request's input (the transcript), by the compaction's own estimate. */
-  inputTokens: number;
-  /** The most tokens the reply may run to; absent ⇒ the ledger's expected reply size. */
-  maxOutputTokens?: number;
-}
-
-/** What a shared ledger answers a reservation with: held, or refused with what is left and what the turn was expected to need. */
-export type SpendReservation = { ok: true } | { ok: false; remainingMc: number; neededMc: number };
 
 /** The live run, handed to the surface once (`RunPorts.attach`): the one place it reads the model policy and advances it. */
 export interface RunView {

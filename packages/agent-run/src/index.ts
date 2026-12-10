@@ -153,7 +153,9 @@ export {
   ensureCompactionReserveTokens,
   resolveCompactionReserveTokensFloor,
 } from "./policy/compaction/reserve.js";
-export { IMAGE_CHAR_ESTIMATE, runRowHandoff } from "./policy/compaction/rows.js";
+export { IMAGE_CHAR_ESTIMATE, runRowHandoff, turnSizeOf, type TurnSizeInput } from "./policy/compaction/rows.js";
+export { firstTurnReplyTokens, replyTokensFor } from "./replySize.js";
+export { firstTurnSize, turnHoldSize, type TurnHoldInput } from "./firstTurnSize.js";
 export { packForModelHandoff, type HandoffAccessor, type ModelHandoffInput, type ModelHandoffResult } from "./policy/compaction/handoff.js";
 // The compaction primitives a surface sizes its own budgets with (the cost-loop session, the gateway summarizer).
 export {

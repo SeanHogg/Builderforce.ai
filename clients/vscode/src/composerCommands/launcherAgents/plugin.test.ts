@@ -8,7 +8,7 @@ import type { LauncherPluginContext } from "@seanhogg/builderforce-webcontainers
 import { DEFAULT_WORLD_LABELS } from "@builderforce/agent-world";
 import { activate, type AgentsPluginConfig } from "./plugin";
 
-const CONFIG: AgentsPluginConfig = { tab: "Agents", failed: "Failed: {message}", noModel: "No model relay.", labels: {} };
+const CONFIG: AgentsPluginConfig = { tab: "Agents", failed: "Failed: {message}", budgetFailed: "{message}: budget not applied", noModel: "No model relay.", labels: {} };
 
 const MANIFEST = {
   version: 1,
@@ -26,6 +26,7 @@ function page(overrides: Partial<LauncherPluginContext> = {}) {
   const answer = { model: "acme/model", choices: [{ message: { content: "Read the objectives; nothing to hand off yet." } }], usage: { prompt_tokens: 10, completion_tokens: 5 } };
   const context = {
     manifest: MANIFEST,
+    onManifestChange: () => () => undefined,
     environment: "local",
     state: { durability: "ephemeral", source: "journal", transcripts: "none", checkpoints: "none", tempFiles: "ephemeral" },
     hasPreview: false,

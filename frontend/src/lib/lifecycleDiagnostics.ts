@@ -32,9 +32,9 @@
  *    is so the payload can be re-parsed without anyone re-deriving it from prose.
  *
  * PURE — no clipboard, no DOM, no i18n. That keeps it unit-testable and keeps the report
- * itself locale-independent: it is a technical artefact for diagnosis, so the ONE thing
- * that must not vary by viewer locale is the report body (the button around it IS
- * localized). Field labels are stable English keys for the same reason.
+ * itself English: it is a technical artefact for diagnosis, so the report body does not
+ * vary by viewer locale (the button around it IS localized) — except sections whose labels
+ * the caller supplies. Field labels are stable English keys.
  */
 import type {
   LifecycleDispatcher,
@@ -46,13 +46,13 @@ import type {
 import {
   capText,
   collapseRuns,
-  environmentLines,
-  jsonAppendix,
+  diagnosticsReport,
   line,
   windowRows,
   REPORT_BUDGET_CHARS,
   type DiagnosticsContext,
-} from './diagnosticsReport';
+  type DiagnosticsSection,
+} from '@builderforce/diagnostics-report';
 import { formatDuration } from './duration';
 import { DEFAULT_LOCALE } from '@/i18n/config';
 import { formatterFor } from '@/i18n/format';
@@ -232,15 +232,34 @@ export function buildLifecycleDiagnosticsReport(
   data: TicketLifecycle,
   ctx: DiagnosticsContext,
 ): string {
-  const v = data.verdict;
-  const out: string[] = [];
+  // Environment FIRST (the one builder places it): a report is worthless if you cannot tell
+  // which build produced it, and it is the block most likely to be lost when cut short.
+  return diagnosticsReport(ctx, lifecycleDiagnosticsSections(data), {
+    banner: '=== BUILDERFORCE TICKET LIFECYCLE DIAGNOSTICS ===',
+    // The appendix. `events` is the only unbounded part of the payload, so it is dropped
+    // whenever keeping it would push the WHOLE report past the budget — the size that
+    // matters is the total, not the prose, since it is the total that gets truncated.
+    payload: {
+      data,
+      note: `(events elided: the full report would exceed ${REPORT_BUDGET_CHARS} characters. Every computed block above is intact.)`,
+      compact: () => ({
+        ...data,
+        events: `<elided: ${data.events.length} events — see the chain of custody above, or re-fetch GET /api/tasks/${data.taskId}/lifecycle>`,
+      }),
+    },
+  });
+}
 
-  out.push('=== BUILDERFORCE TICKET LIFECYCLE DIAGNOSTICS ===');
-  out.push('');
-  // Environment FIRST: a report is worthless if you cannot tell which build produced
-  // it, and it is the block most likely to be lost when a long report is cut short.
-  out.push(...environmentLines(ctx));
-  out.push('');
+/** The ticket lifecycle report as SECTIONS (the one builder renders them): ticket → verdict → live gate →
+ *  failure analysis → dispatchers → counters → chain of custody. Each section carries its own trailing blank line. */
+export function lifecycleDiagnosticsSections(data: TicketLifecycle): DiagnosticsSection[] {
+  const v = data.verdict;
+  const sections: DiagnosticsSection[] = [];
+  let out: string[] = [];
+  const close = (id: string): void => {
+    sections.push({ id, lines: out });
+    out = [];
+  };
 
   out.push('-- Ticket --');
   out.push(line('key', data.key));
@@ -249,6 +268,7 @@ export function buildLifecycleDiagnosticsReport(
   out.push(line('title', data.title));
   out.push(line('createdAt', data.createdAt));
   out.push('');
+  close('ticket');
 
   out.push('-- Verdict --');
   out.push(line('origin', v.origin));
@@ -262,6 +282,7 @@ export function buildLifecycleDiagnosticsReport(
   out.push(line('stallText', v.stallText));
   out.push(line('hasLiveRun', v.hasLiveRun));
   out.push('');
+  close('verdict');
 
   // The live re-evaluation, with its inputs. `stallReason` alone says WHICH gate; this
   // says why that gate answered the way it did, which is what a fix has to change.
@@ -275,6 +296,7 @@ export function buildLifecycleDiagnosticsReport(
   if (data.gate) out.push(...formatGate(data.gate));
   else out.push('(the server could not evaluate the gate for this ticket — see stallReason above, which then falls back to the last RECORDED auto-run refusal and may be stale)');
   out.push('');
+  close('gate');
 
   // The finding, not the 268 rows it was derived from.
   out.push(`-- Failure analysis (${data.failures.length} distinct cause${data.failures.length === 1 ? '' : 's'} across ${v.runsFailed} failed run${v.runsFailed === 1 ? '' : 's'}) --`);
@@ -282,6 +304,7 @@ export function buildLifecycleDiagnosticsReport(
   out.push('interval is a retry loop, not a series of unrelated failures.');
   out.push(...formatFailures(data.failures));
   out.push('');
+  close('failures');
 
   out.push('-- Dispatchers (executions.submitted_by) --');
   out.push('Which subsystem started the runs — the one to go and stop when a ticket is churning.');
@@ -292,6 +315,7 @@ export function buildLifecycleDiagnosticsReport(
   out.push('by the sweep every time rather than advanced by anything reacting to its own progress.');
   out.push(...formatDispatchers(data.dispatchers));
   out.push('');
+  close('dispatchers');
 
   out.push('-- Counters --');
   out.push(line('autonomousHops', v.autonomousHops));
@@ -301,6 +325,7 @@ export function buildLifecycleDiagnosticsReport(
   out.push(line('runsCompleted', v.runsCompleted));
   out.push(line('runsFailed', v.runsFailed));
   out.push('');
+  close('counters');
 
   const rows = formatEventSection(data.events);
   out.push(`-- Chain of custody (${data.events.length} event${data.events.length === 1 ? '' : 's'}) --`);
@@ -308,18 +333,7 @@ export function buildLifecycleDiagnosticsReport(
   out.push('Consecutive identical rows are collapsed and marked ×N.');
   out.push(...rows);
   out.push('');
+  close('custody');
 
-  // The appendix. `events` is the only unbounded part of the payload, so it is dropped
-  // whenever keeping it would push the WHOLE report past the budget — the size that
-  // matters is the total, not the prose, since it is the total that gets truncated.
-  const body = out.join('\n');
-  out.push(...jsonAppendix(body.length, data, {
-    note: `(events elided: the full report would exceed ${REPORT_BUDGET_CHARS} characters. Every computed block above is intact.)`,
-    compact: () => ({
-      ...data,
-      events: `<elided: ${data.events.length} events — see the chain of custody above, or re-fetch GET /api/tasks/${data.taskId}/lifecycle>`,
-    }),
-  }));
-
-  return out.join('\n');
+  return sections;
 }

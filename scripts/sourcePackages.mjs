@@ -121,6 +121,18 @@ export function sourcePackageAliases(repoRoot, { installDir = process.cwd() } = 
 }
 
 /**
+ * The `@/` → `frontend/src/` alias every toolchain that compiles frontend modules unchanged needs
+ * (the frontend's own tests, the VS Code webview bundle and its tests). A prefix alias by design,
+ * so it is anchored on `@/` and its replacement keeps the trailing slash.
+ *
+ * @param {string} repoRoot Absolute path to the repository root.
+ * @returns {{ find: RegExp, replacement: string }}
+ */
+export function frontendSourceAlias(repoRoot) {
+  return { find: /^@\//, replacement: path.join(repoRoot, 'frontend', 'src') + '/' };
+}
+
+/**
  * A `resolve.alias` entry that re-resolves every pinned specifier as if `installDir`
  * imported it, through Vite's own resolver (so `exports`, subpaths and conditions hold).
  * When that install does not have it, the entry steps aside (`null`) and Vite's normal

@@ -1474,6 +1474,12 @@
   "All services": "Tous les services",
   "{count} earlier lines dropped": "{count} lignes antérieures supprimées",
   "No output yet.": "Aucune sortie pour l'instant.",
+  "All sources": "Toutes les sources",
+  "Runtime": "Environnement d'exécution",
+  "Log source": "Source du journal",
+  "Log service": "Service du journal",
+  "Search logs": "Rechercher dans les journaux",
+  "No lines match the filter.": "Aucune ligne ne correspond au filtre.",
   "Copy failed": "Échec de la copie",
   "Open in new tab": "Ouvrir dans un nouvel onglet",
   "No service serves a page yet.": "Aucun service ne sert encore de page.",
@@ -1966,6 +1972,7 @@
   "The agents' own limits add up to {amount}": "Les limites propres des agents totalisent {amount}",
   "No ceiling is set.": "Aucun plafond n’est défini.",
   "The agents could not start: {message}": "Les agents n’ont pas pu démarrer : {message}",
+  "{message}: the edited budget could not be applied": "{message} : le budget modifié n’a pas pu être appliqué",
   "This launch has no AI resource, so its agents cannot reach a model. Add an `ai` resource to the manifest.": "Ce lancement n’a pas de ressource d’IA : ses agents ne peuvent pas joindre de modèle. Ajoutez une ressource `ai` au manifeste.",
   "Capability \"{0}\" is configured by both \"{1}\" and \"{2}\"; kept \"{1}\"'s. Choose one of them.": "La capacité « {0} » est configurée à la fois par « {1} » et par « {2} » ; celle de « {1} » a été conservée. Choisissez-en une.",
   "Sign in again": "Se reconnecter",
@@ -1977,5 +1984,10 @@
   "Response hit the output limit — retrying in smaller steps ({attempt} of {max})": "La réponse a atteint la limite de sortie — nouvelle tentative par étapes plus petites ({attempt} sur {max})",
   "Unreadable tool call — asking again ({attempt} of {max})": "Appel d'outil illisible — nouvelle demande ({attempt} sur {max})",
   "Show execution steps": "Afficher les étapes d'exécution",
-  "Could not save your rating: {reason}": "Impossible d'enregistrer votre évaluation : {reason}"
+  "Could not save your rating: {reason}": "Impossible d'enregistrer votre évaluation : {reason}",
+  "The launcher environment \"{0}\" is no longer running.": "L'environnement du lanceur « {0} » n'est plus en cours d'exécution.",
+  "The launcher environment \"{0}\" has no service \"{1}\".": "L'environnement du lanceur « {0} » n'a pas de service « {1} ».",
+  "\"{0}\" needs a service.": "« {0} » nécessite un service.",
+  "Trust this workspace before restarting or starting a launcher service.": "Faites confiance à cet espace de travail avant de redémarrer ou de démarrer un service du lanceur.",
+  "Not an environment command.": "Ce n'est pas une commande d'environnement."
 }

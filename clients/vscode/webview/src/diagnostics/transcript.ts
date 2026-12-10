@@ -18,7 +18,8 @@ import {
   cutMiddleToFit,
   PASTE_SAFE_REPORT_CHARS,
 } from '@seanhogg/builderforce-brain-embedded';
-import { buildErrorLines, buildHeadLines, buildJsonLines } from './transcriptSections';
+import { diagnosticsReport, type DiagnosticsSection } from '@builderforce/diagnostics-report';
+import { errorSections, headSections, jsonSections } from './transcriptSections';
 import type {
   BrainMessage,
   BrainRunActivity,
@@ -223,10 +224,10 @@ export function buildTranscript(input: TranscriptInput): string {
   // The FIXED sections (header, diagnostics, error, JSON) are assembled first and
   // measured: the timeline gets what is left of the whole-report ceiling, so the report
   // as a whole — not just its tool payloads — stays under the paste limit.
-  const headLines = buildHeadLines(input, events);
-  const errorLines = buildErrorLines(input);
-  const jsonLines = buildJsonLines(input);
-  const fixedChars = [...headLines, ...errorLines, ...jsonLines].join('\n').length + BUDGET_NOTE_RESERVE_CHARS;
+  const head = headSections(input, events);
+  const errors = errorSections(input);
+  const json = jsonSections(input);
+  const fixedChars = renderSections([...head, ...errors, ...json]).length + BUDGET_NOTE_RESERVE_CHARS;
   const timelineBudget = Math.min(
     MAX_TOTAL_PAYLOAD_CHARS,
     Math.max(
@@ -326,18 +327,25 @@ export function buildTranscript(input: TranscriptInput): string {
   // machine-readable JSON LAST. The JSON is never trimmed (a half-elided object does not
   // parse) — it is compacted and, past its own cap, has whole fields elided; see
   // `formatChatDiagnosticsReportJson`. It is counted in `fixedChars` above instead.
-  const tail = [...errorLines];
   const budgetNote = budget.note();
-  if (budgetNote) tail.push(budgetNote, '');
-  tail.push(...jsonLines);
+  const tail: DiagnosticsSection[] = [
+    ...errors,
+    ...(budgetNote ? [{ id: 'budget-note', lines: [budgetNote, ''] }] : []),
+    ...json,
+  ];
 
   // Hard guarantee: if the report is somehow still over the ceiling, cut the MIDDLE of
   // the timeline — the head diagnostics and the tail (last turns, note, JSON) survive.
   const report = cutMiddleToFit(
-    headLines.join('\n'),
-    lines.join('\n'),
-    tail.join('\n'),
+    renderSections(head),
+    renderSections([{ id: 'timeline', lines }]),
+    renderSections(tail),
     PASTE_SAFE_REPORT_CHARS,
   );
   return `${report.trim()}\n`;
+}
+
+/** Render raw sections through the one report builder (no banner, no environment block). */
+function renderSections(sections: readonly DiagnosticsSection[]): string {
+  return diagnosticsReport(null, sections);
 }

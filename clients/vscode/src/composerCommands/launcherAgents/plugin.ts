@@ -17,7 +17,7 @@
 import type { LauncherPluginContext } from "@seanhogg/builderforce-webcontainers/launcher/server";
 import type { EnvironmentToolPort } from "@builderforce/agent-env";
 import { declaresAgents, readWorkforce, worldIsPrimary } from "@builderforce/agent-workforce";
-import { relayFetchSource, startBrowserWorkforce } from "@builderforce/agent-workforce/browser";
+import { createManifestFollower, relayFetchSource, startBrowserWorkforce } from "@builderforce/agent-workforce/browser";
 import { createWorldStore, formatLabel, mountAgentWorld, type DeepPartial, type WorldLabels } from "@builderforce/agent-world";
 
 /** What the extension hands the plugin (`agentsPluginConfig.ts`). JSON only: it travels in `launch.json`. */
@@ -26,6 +26,8 @@ export interface AgentsPluginConfig {
   tab: string;
   /** `{message}`: the workforce could not start. */
   failed: string;
+  /** `{message}`: an edited workforce budget could not be applied to the running workforce. */
+  budgetFailed: string;
   /** The manifest has agents but no `ai` resource, or the launch has no model relay. */
   noModel: string;
   /** Start the workforce on its objectives once the person accepts its grants. Default: a person presses start. */
@@ -42,6 +44,14 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
   element.className = "bf-agents-panel";
   context.panels.add({ id: "world", title: config.tab, element }, { primary: worldIsPrimary(readWorkforce(context.manifest), context.hasPreview) });
 
+  // A budget edit in the manifest applies live; one that lands while the workforce is still starting is held, then applied.
+  const follower = createManifestFollower((error) =>
+    context.report({ kind: "error", subject: "agents", text: formatLabel(config.budgetFailed, { message: error instanceof Error ? error.message : String(error) }) }),
+  );
+  const unsubscribeManifest = context.onManifestChange((next) => {
+    if (context.signal.aborted) return;
+    follower.deliver(next);
+  });
   let started;
   try {
     started = await startBrowserWorkforce({
@@ -61,36 +71,55 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
       blocked: (detail) => context.shield.report("agent.tool_not_allowed", undefined, detail),
     });
   } catch (error) {
+    unsubscribeManifest();
     context.report({ kind: "error", subject: "agents", text: formatLabel(config.failed, { message: error instanceof Error ? error.message : String(error) }) });
     throw error;
   }
   if (!started.ok) {
+    unsubscribeManifest();
     context.report({ kind: "error", subject: "agents", text: config.noModel });
     element.append(Object.assign(document.createElement("p"), { className: "bfw-notice bfw-notice-warn", textContent: config.noModel }));
     return;
   }
 
   const { org, workforce, grants } = started;
-  // Scoped to THIS workforce and launch: an event stamped with another workforce or session changes nothing.
-  const store = createWorldStore(workforce.events, org, workforce.scope);
-  const world = mountAgentWorld(element, {
-    store,
-    labels: config.labels,
-    // The editor's language: numbers, money and times are written the way the person reads them.
-    ...(config.locale ? { locale: config.locale } : {}),
-    ...(grants ? { grantReview: grants } : {}),
-    actions: {
-      approve: (id, approved) => void workforce.resolveApproval(id, approved),
-      assign: (agentId, task) => void workforce.assign(agentId, task, "person"),
-      kickoff: () => void workforce.kickoff(),
-    },
-  });
-  context.signal.addEventListener("abort", () => {
+  // ONE way down: the abort listener, an abort that landed during start, and a failure while mounting all use it.
+  const mounted: { store?: { close(): void }; world?: { destroy(): void } } = {};
+  const closeDown = () => {
+    unsubscribeManifest();
     void workforce.stop("The launch page closed.").finally(() => {
-      world.destroy();
-      store.close();
+      mounted.world?.destroy();
+      mounted.store?.close();
     });
-  });
+  };
+  // An abort during start never reached a listener (it was added after): stop what just started.
+  if (context.signal.aborted) {
+    closeDown();
+    return;
+  }
+  try {
+    // Scoped to THIS workforce and launch: an event stamped with another workforce or session changes nothing.
+    mounted.store = createWorldStore(workforce.events, org, workforce.scope);
+    mounted.world = mountAgentWorld(element, {
+      store: mounted.store,
+      labels: config.labels,
+      // The editor's language: numbers, money and times are written the way the person reads them.
+      ...(config.locale ? { locale: config.locale } : {}),
+      ...(grants ? { grantReview: grants } : {}),
+      actions: {
+        approve: (id, approved) => void workforce.resolveApproval(id, approved),
+        assign: (agentId, task) => void workforce.assign(agentId, task, "person"),
+        kickoff: () => void workforce.kickoff(),
+      },
+    });
+  } catch (error) {
+    closeDown();
+    context.report({ kind: "error", subject: "agents", text: formatLabel(config.failed, { message: error instanceof Error ? error.message : String(error) }) });
+    throw error;
+  }
+  // The baseline is what the workforce was BUILT with (`org.budget`); an edit that arrived while it was starting applies now.
+  follower.attach(workforce, org.budget);
+  context.signal.addEventListener("abort", closeDown);
   // `autostart` still waits for the person's Accept: the kickoff follows the gate, never precedes it.
   if (config.autostart) {
     const kickoff = (accepted: boolean) => {

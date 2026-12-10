@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   /** What the agent emitted and ended with, observed at the one `runAgent` call the reply makes. */
   events: [] as unknown[],
   outcome: undefined as unknown,
+  model: undefined as import('@builderforce/agent-run').ModelTransport | undefined,
 }));
 // Observe the one call the reply makes: the agent runs exactly as it would, with its event sink wrapped to copy the trace.
 vi.mock('@builderforce/agent-run', async (importOriginal) => {
@@ -22,6 +23,7 @@ vi.mock('@builderforce/agent-run', async (importOriginal) => {
   return {
     ...actual,
     openRun: async (input: Parameters<typeof actual.openRun>[0]) => {
+      h.model = input.ports.model;
       const outcome = await actual.openRun({ ...input, ports: { ...input.ports, events: actual.teeEvents(input.ports.events, h.events as never) } });
       h.outcome = outcome;
       return outcome;
@@ -82,6 +84,15 @@ describe('runAgentReply', () => {
     const first = h.requests[0]?.messages as Array<{ role: string; content: string }>;
     expect(first[0]).toEqual({ role: 'system', content: 'You are Ada.' });
     expect(first[1]?.content).toContain('list my tasks');
+  });
+
+  it('regression: the reply transport reports the catalog output ceiling (unknown model: undefined) and still sends its own max_tokens', async () => {
+    h.script = [{ content: 'Done.' }];
+    await runAgentReply(input());
+    expect(h.model?.maxOutput?.('claude-opus-5-5')).toBe(128_000);
+    expect(h.model?.maxOutput?.('claude-haiku-4-5')).toBe(64_000);
+    expect(h.model?.maxOutput?.('acme/unknown')).toBeUndefined();
+    expect(h.requests[0]?.max_tokens).toBe(1200);
   });
 
   it('a create the reply makes carries the chat it replies in, stamped over the model\'s, and the trusted hostChatId', async () => {

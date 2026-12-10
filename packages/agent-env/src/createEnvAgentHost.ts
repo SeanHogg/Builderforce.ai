@@ -10,7 +10,10 @@
  * `redactDeep` first, so a credential the run saw is never written or sent as it was.
  */
 import {
+  firstTurnReplyTokens,
+  firstTurnSize,
   openRun,
+  type TurnSize,
   type CapabilityProvider,
   type ContextSource,
   type EventSink,
@@ -52,7 +55,7 @@ export interface EnvAgentDeclaration {
   tools: readonly string[];
   /** The agent's brief (its `agents/<role>.md`), read by the host. */
   instructions?: string;
-  budget?: { tokens?: number; usd?: number; steps?: number };
+  budget?: { tokens?: number; usd?: number; steps?: number; /** The reply size a spend hold assumes when neither the model policy nor the model's known ceiling names one (never sent as `max_tokens`). */ replyTokens?: number };
 }
 
 export interface EnvAgentHostDeps {
@@ -89,6 +92,11 @@ export interface EnvAgentHostDeps {
 export interface EnvAgentHost extends AgentHostPort {
   /** The run's outcome once it settles; rejects with the run's failure when a port threw. */
   settled(runId: string): Promise<RunOutcome>;
+  /**
+   * How big the agent's FIRST turn will be held for `prompt`, before any run exists: the same function the kernel sizes every hold
+   * with (`firstTurnSize`), over the persona, tools and context pack the run's own ports will carry. Throws for an agent this host does not hold.
+   */
+  firstTurnSize(agentId: string, prompt: string): TurnSize;
 }
 
 /** A run id the host never started (or a declaration it does not hold). */
@@ -171,12 +179,30 @@ function agentPolicy(agent: EnvAgentDeclaration, gates: RunPolicy["approvalGates
   };
 }
 
+/**
+ * The reply a spend hold assumes for this agent's FIRST turn, through the same rule and the same model policy its runs use
+ * (`replyTokensFor` over the model hook's own decision, role cap included), so a host that admits work before a run exists holds
+ * it at the size the run's own first reservation will be. `undefined` ⇒ the ledger's own expected reply.
+ */
+export function agentFirstTurnReplyTokens(agent: EnvAgentDeclaration, model: ModelTransport, gates: RunPolicy["approvalGates"] = []): number | undefined {
+  return firstTurnReplyTokens(agentPolicy(agent, gates), model, agent.tools.length > 0);
+}
+
 export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
   for (const agent of deps.agents) validateDeclaration(agent);
   const byId = new Map(deps.agents.map((agent) => [agent.id, agent]));
   const now = deps.now ?? Date.now;
   const newRunId = deps.newRunId ?? (() => crypto.randomUUID());
   const runs = new Map<string, { abort: AbortController; steering: ReturnType<typeof steeringQueue>; channel: ReturnType<typeof eventChannel>; outcome: Promise<RunOutcome> }>();
+
+  /** What an agent's runs offer the model, ONE assembly for a run and for its admission: the environment's tools, the host's extensions, and the persona (its brief, then the environment's). */
+  const menuOf = (agent: EnvAgentDeclaration, runId: string) => {
+    const { capabilities, platform, brief } = createEnvCapabilities({ port: deps.environment(agent), allowlist: agent.tools, runId, ...(deps.catalog ? { catalog: deps.catalog } : {}) });
+    const extensions = deps.extensions?.(agent, runId);
+    return { capabilities, platform, ...(extensions ? { extensions } : {}), persona: [agent.instructions, brief].filter(Boolean).join(PERSONA_SEPARATOR) };
+  };
+  /** The menu admission sizes against: made once per agent (its tools and persona do not change between runs). */
+  const admissionMenus = new Map<string, ReturnType<typeof menuOf>>();
 
   const runOf = (runId: string) => {
     const run = runs.get(runId);
@@ -185,6 +211,24 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
   };
 
   return {
+    firstTurnSize(agentId, prompt) {
+      const agent = byId.get(agentId);
+      if (!agent) throw new UnknownAgentRunError(`No agent "${agentId}" is declared in this environment.`);
+      let menu = admissionMenus.get(agentId);
+      if (!menu) admissionMenus.set(agentId, (menu = menuOf(agent, `admission-${agentId}`)));
+      const { persona, ...offered } = menu;
+      const task = { prompt, agentName: agent.id, persona, dispatch: { source: "manual" as const } };
+      // The ports a run reads its first turn from; the host's own store, events and human are not part of the size.
+      const ports: RunPorts = {
+        model: deps.model,
+        ...offered,
+        store: { load: () => undefined, save: () => undefined },
+        events: { emit: () => undefined },
+        human: deps.human,
+        context: deps.context,
+      };
+      return firstTurnSize(task, agentPolicy(agent, deps.gates?.(agent) ?? []), ports);
+    },
     async start(agentId, input) {
       const agent = byId.get(agentId);
       if (!agent) throw new UnknownAgentRunError(`No agent "${agentId}" is declared in this environment.`);
@@ -202,10 +246,9 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
         outcome: async (row) => deps.events?.outcome?.(redactDeep(row)),
         workflow: async (metric) => deps.events?.workflow?.(redactDeep(metric)),
       };
-      const { capabilities, platform, brief } = createEnvCapabilities({ port: deps.environment(agent), allowlist: agent.tools, runId, ...(deps.catalog ? { catalog: deps.catalog } : {}) });
+      const { persona, extensions, capabilities, platform } = menuOf(agent, runId);
       const steering = steeringQueue();
       const abort = new AbortController();
-      const extensions = deps.extensions?.(agent, runId);
       const ports: RunPorts = {
         model: deps.model,
         ...(extensions ? { extensions } : {}),
@@ -219,7 +262,7 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
         context: deps.context,
       };
       const outcome = openRun({
-        task: { runId, prompt: input.task, agentName: agent.id, persona: [agent.instructions, brief].filter(Boolean).join(PERSONA_SEPARATOR), dispatch: { source: "manual" } },
+        task: { runId, prompt: input.task, agentName: agent.id, persona, dispatch: { source: "manual" } },
         policy: agentPolicy(agent, deps.gates?.(agent) ?? []),
         ports,
         signal: abort.signal,

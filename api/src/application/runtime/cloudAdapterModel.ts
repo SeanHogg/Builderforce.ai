@@ -16,6 +16,7 @@ import { readOpenAiToolCalls } from '@builderforce/agent-loop';
 import { ModelTransportError, toolsTokensOf, type ModelCompletion, type ModelRequest, type ModelTransport, type RunMessage } from '@builderforce/agent-run';
 import { isModelRole, type AgentExecParams } from '@builderforce/agent-tools';
 import type { ModelFallbackSurface } from '@builderforce/agent-stall';
+import { maxOutputTokensOf } from '@builderforce/model-catalog';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { cloudRunId } from '../../domain/execution/cloudRunId';
@@ -98,6 +99,8 @@ export function cloudModelPort(a: CloudModelPortArgs): CloudModelPort {
   return {
     servedModel: () => served,
     currentStep: () => step,
+    // The model's own output ceiling, for the per-turn hold only; never sent as `max_tokens`.
+    maxOutput: maxOutputTokensOf,
     window: (model) => catalogEntry(model)?.contextWindow,
     fallbackSurface: () => a.fallbackSurface,
     flushFailure: async () => {

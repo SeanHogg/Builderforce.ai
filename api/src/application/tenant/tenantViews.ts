@@ -1,5 +1,6 @@
 import type { Tenant } from '../../domain/tenant/Tenant';
-import type { TenantPlan, TenantBillingCycle, TenantBillingStatus } from '../../domain/shared/types';
+import type { TenantProps } from '../../domain/tenant/tenantProps';
+import type { TenantPlan, TenantBillingStatus } from '../../domain/shared/types';
 import { trialDaysRemaining } from '../../domain/tenant/effectivePlan';
 import { tenantRoleForListing } from './tenantRoles';
 
@@ -36,19 +37,10 @@ export function toTenantListing(tenant: Tenant, userId: string): TenantListing {
 }
 
 /** A workspace's subscription as the billing page reads it. */
-export interface TenantSubscriptionView {
-  plan: TenantPlan;
+export interface TenantSubscriptionView extends Pick<TenantProps,
+  | 'plan' | 'billingCycle' | 'billingStatus' | 'billingEmail' | 'billingPaymentBrand' | 'billingPaymentLast4'
+  | 'billingUpdatedAt' | 'externalCustomerId' | 'externalSubscriptionId' | 'seatCount' | 'trialEndsAt'> {
   effectivePlan: TenantPlan;
-  billingCycle: TenantBillingCycle | null;
-  billingStatus: TenantBillingStatus;
-  billingEmail: string | null;
-  billingPaymentBrand: string | null;
-  billingPaymentLast4: string | null;
-  billingUpdatedAt: Date | null;
-  externalCustomerId: string | null;
-  externalSubscriptionId: string | null;
-  seatCount: number | null;
-  trialEndsAt: Date | null;
   trialDaysRemaining: number | null;
 }
 

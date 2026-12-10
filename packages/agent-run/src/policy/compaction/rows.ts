@@ -9,16 +9,34 @@
 
 import type { RunMessage, TurnSize } from "../../contract.js";
 import type { HandoffAccessor } from "./handoff.js";
+import { toolsTokensOf } from "./compact.js";
 import { defaultEstimateTokens, tokensOf, type PackMessage } from "./pack.js";
 
-/** What a transcript costs as a request's input, by the compaction's OWN estimate (`compact.ts` counts rows the same way), never a second estimator. */
+/** What a transcript costs as a request's input, by the compaction's OWN estimate (the rows as the hand-off packer MEASURES them: thinking blocks and pictures counted), never a second estimator. */
 export function transcriptTokens(rows: readonly RunMessage[]): number {
-  return tokensOf(rows.map(toPackRow), defaultEstimateTokens);
+  return tokensOf(rows.map(toHandoffView), defaultEstimateTokens);
 }
 
-/** How big the turn about to be asked is: the transcript's input tokens and the reply it may run to (`RunPolicy.budgets.reserveTokens`). */
-export function turnSizeOf(transcript: readonly RunMessage[], reserveTokens: number | undefined): TurnSize {
-  return { inputTokens: transcriptTokens(transcript), ...(reserveTokens !== undefined && reserveTokens > 0 ? { maxOutputTokens: reserveTokens } : {}) };
+/** What one turn's request will carry besides the transcript, and how long the reply may run. */
+export interface TurnSizeInput {
+  transcript: readonly RunMessage[];
+  /** The tool schemas the request advertises (counted by the same estimator `compact.ts`'s `toolsTokensOf` uses). */
+  tools?: readonly unknown[] | undefined;
+  /** Text the request carries beyond the transcript (a forced closing turn's prompt). */
+  extra?: string | undefined;
+  /** Tokens the request carries beyond the transcript and the tools, already measured (the volatile tail: pack, brief, sections). */
+  extraTokens?: number | undefined;
+  /** The reply's most tokens: the policy's own cap, else the model's known ceiling, else the surface's declared default. Absent ⇒ the ledger's expected reply. */
+  maxOutputTokens?: number | undefined;
+}
+
+/** How big the turn about to be asked is: its input (transcript, tool schemas, extra text) and the reply it may run to. */
+export function turnSizeOf(input: TurnSizeInput): TurnSize {
+  const extraTokens = (input.extra ? defaultEstimateTokens(input.extra) : 0) + (input.extraTokens ?? 0);
+  return {
+    inputTokens: transcriptTokens(input.transcript) + toolsTokensOf(input.tools) + extraTokens,
+    ...(input.maxOutputTokens !== undefined && input.maxOutputTokens > 0 ? { maxOutputTokens: input.maxOutputTokens } : {}),
+  };
 }
 
 /** Map a RunMessage row to the packer's OpenAI shape. Its `content` is the row's TEXT: a row's parts ride along but are not counted. */

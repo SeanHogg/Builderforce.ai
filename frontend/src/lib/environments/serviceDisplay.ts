@@ -74,7 +74,18 @@ export function serviceActions(service: Pick<ServiceView, 'state' | 'finished' |
   }
 }
 
-export const isUp = (state: ServiceDisplayState): boolean => state === 'running' || state === 'ready';
+/**
+ * The catalog key (under `environments.action`) of an action's label. A session whose stop is a DETACH
+ * (`RunSession.stopKind`) says Detach / Reattach, so the UI never claims a container it merely let go of stopped.
+ */
+export function actionLabelKey(action: ServiceAction, stopKind: 'stop' | 'detach' | undefined): ServiceAction | 'detach' | 'reattach' {
+  if (stopKind !== 'detach') return action;
+  if (action === 'stop') return 'detach';
+  if (action === 'start') return 'reattach';
+  return action;
+}
+
+export const isUp =(state: ServiceDisplayState): boolean => state === 'running' || state === 'ready';
 
 /** Up or on its way (starting, stopping): what makes an environment "running" rather than stopped. */
 export const isActive = (state: ServiceDisplayState): boolean => isUp(state) || state === 'starting' || state === 'stopping';

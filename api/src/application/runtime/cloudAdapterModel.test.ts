@@ -83,4 +83,14 @@ describe('cloudModelPort', () => {
     expect(port.window?.('known')).toBe(131_072);
     expect(port.window?.('unknown')).toBeUndefined();
   });
+
+  it('regression: maxOutput is the catalog output ceiling (unknown model: undefined) and sends no max_tokens of its own', async () => {
+    const { port, complete, cost } = build();
+    expect(port.maxOutput?.('claude-sonnet-5-5')).toBe(128_000);
+    expect(port.maxOutput?.('claude-haiku-4-5-20251001')).toBe(64_000);
+    expect(port.maxOutput?.('acme/unknown')).toBeUndefined();
+    cost.turnFields.mockReturnValue({});
+    await port.complete({ ...request, tools: undefined, maxTokens: undefined });
+    expect(complete.mock.calls[0]?.[0]).not.toHaveProperty('max_tokens');
+  });
 });

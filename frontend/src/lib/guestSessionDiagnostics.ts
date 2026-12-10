@@ -20,19 +20,18 @@
  * because an unavailable history that reads as "no prompts" turns the one fact the
  * report exists to carry into a confident zero.
  *
- * PURE — no clock, no fetch, no DOM, no i18n (see {@link ./diagnosticsReport} for
- * why the body is deliberately locale-independent English while the buttons around
- * it are not). {@link ./diagnosticsCapture} owns the impure capture.
+ * PURE — no clock, no fetch, no DOM, no i18n (the body is English; the buttons around
+ * it are localized). {@link ./diagnosticsCapture} owns the impure capture.
  */
 import type { AdminGuestPrompt, AdminGuestSession } from './adminApi';
 import {
   capText,
-  environmentLines,
-  jsonAppendix,
+  diagnosticsReport,
   line,
   windowRows,
   type DiagnosticsContext,
-} from './diagnosticsReport';
+  type DiagnosticsSection,
+} from '@builderforce/diagnostics-report';
 import { formatAge } from './duration';
 
 /**
@@ -101,20 +100,34 @@ export function buildGuestSessionReport(
   context: DiagnosticsContext,
 ): string {
   const { session, prompts } = input;
+  return diagnosticsReport(context, guestSessionDiagnosticsSections(input), {
+    banner: `# Adoption session — ${session.visitorId}`,
+    environment: [
+      ['visitorId', session.visitorId],
+      ['sessionId', session.id],
+    ],
+    // The blank line before the appendix is added after sizing, so the budget measures the body alone.
+    blankBeforePayload: true,
+    // Re-parseable payload; drops the prompt history first when the budget is
+    // tight, since it is the one block already rendered (and windowed) above.
+    payload: {
+      data: { session, prompts },
+      compact: () => ({ session, promptCount: prompts?.length ?? null }),
+      note: '(prompt history omitted to stay within the paste budget — it is rendered above)',
+    },
+  });
+}
+
+/** The adoption-session report as SECTIONS: standing → acquisition → engagement → intent → prompt history. */
+export function guestSessionDiagnosticsSections(input: GuestSessionDiagnosticsInput): DiagnosticsSection[] {
+  const { session, prompts } = input;
   const span = sessionSpanMs(session);
 
   // Rendered before windowing so the numbering reflects each prompt's true
   // position in the full history, not its position in the surviving slice.
   const promptRows = (prompts ?? []).map(promptRow);
 
-  const body = [
-    `# Adoption session — ${session.visitorId}`,
-    '',
-    ...environmentLines(context, [
-      ['visitorId', session.visitorId],
-      ['sessionId', session.id],
-    ]),
-    '',
+  const lines = [
     // ANSWER FIRST: the funnel position is the question every reader of this
     // report arrives with, and it is one line above everything that explains it.
     '-- Standing --',
@@ -160,16 +173,5 @@ export function buildGuestSessionReport(
             note: (elided) => ['', `… ${elided} prompts elided …`, ''],
           })),
   ];
-
-  const text = body.join('\n');
-  return [
-    text,
-    '',
-    // Re-parseable payload; drops the prompt history first when the budget is
-    // tight, since it is the one block already rendered (and windowed) above.
-    ...jsonAppendix(text.length, { session, prompts }, {
-      compact: () => ({ session, promptCount: prompts?.length ?? null }),
-      note: '(prompt history omitted to stay within the paste budget — it is rendered above)',
-    }),
-  ].join('\n');
+  return [{ id: 'guest-session', lines }];
 }

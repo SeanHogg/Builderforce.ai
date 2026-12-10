@@ -18,7 +18,7 @@ import {
   type ServiceSnapshot,
 } from '@seanhogg/builderforce-webcontainers/app';
 import { PHONE_RUNTIMES } from './blueprintToApplicationSpec';
-import type { RunLogLine, RunService, RunSession } from './runTarget';
+import type { RunLogLine, RunService, TargetRunSession } from './runTarget';
 import { recordedFailure } from '@/lib/reportError';
 import { SERVICE_STATE } from './serviceStateMap';
 
@@ -41,7 +41,7 @@ export function toRunService(snapshot: ServiceSnapshot, exposed = true): RunServ
 }
 
 export interface BrowserRunHandle {
-  session: RunSession;
+  session: TargetRunSession;
   /** Dispose the application because another owner took the runtime; services read `stopped`. */
   revoke(): Promise<void>;
   /** Tell the session's listeners something they read changed (its persistence, say). */
@@ -88,7 +88,7 @@ export function browserRunSession(
     return disposal;
   }
 
-  const session: RunSession = {
+  const session: TargetRunSession = {
     targetId: 'browser',
     diagnostics() {
       if (disposal || !host) return undefined;

@@ -38,6 +38,7 @@
       "@builderforce/sarif": ["../../packages/sarif/src/index.ts"],
       "@builderforce/asset-limits": ["../../packages/asset-limits/src/index.ts"],
       "@builderforce/document-contract/mediaTypes": ["../../packages/document-contract/src/mediaTypes.ts"],
+      "@builderforce/diagnostics-report": ["../../packages/diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../../packages/secret-redaction/src/index.ts"],
       "@builderforce/code/parse": ["../../packages/code/src/parse/index.ts"],
       "@builderforce/code/measure": ["../../packages/code/src/measure/index.ts"],

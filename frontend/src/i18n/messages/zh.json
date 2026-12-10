@@ -31699,7 +31699,8 @@
     "notManaged": "无法在此处控制",
     "host": {
       "browser": "此浏览器标签页",
-      "container": "云容器"
+      "container": "云容器",
+      "launcher": "VS Code 启动器"
     },
     "tier": {
       "production": "生产",
@@ -31715,7 +31716,9 @@
       "starting": "启动中",
       "stopping": "停止中"
     },
-    "stateCount": "{count} 个{state, select, running {运行中} ready {就绪} finished {已完成} stopped {已停止} failed {失败} queued {排队中} starting {启动中} stopping {停止中} other {{state}}}",
+    "stateDetached": "已分离",
+    "detachHint": "分离只会在预览中释放此服务，容器会继续运行。",
+    "stateCount": "{count}个{state, select, running {运行中} ready {就绪} finished {已完成} stopped {已停止} failed {失败} queued {排队中} starting {启动中} stopping {停止中} other {{state}}}",
     "summary": {
       "up": "{count} 个运行中",
       "failed": "{count} 个失败"
@@ -31767,6 +31770,8 @@
       "stop": "停止",
       "start": "启动",
       "rerun": "再次运行",
+      "detach": "分离",
+      "reattach": "重新连接",
       "logs": "日志",
       "open": "打开",
       "fixWithBrain": "用 Brain 修复"
@@ -31844,7 +31849,28 @@
       "noOutput": "（无输出）"
     }
   },
+  "buildEvidenceReport": {
+    "title": "构建失败与预览关卡",
+    "nothingRecorded": "未记录构建失败或预览关卡决策",
+    "none": "无",
+    "failuresHeading": "构建失败（{count} 条，最新的在最后）：",
+    "unknownCommand": "未知命令",
+    "exit": "退出码 {code}",
+    "exitUnknown": "退出码 不详",
+    "workspace": "工作区 {id}",
+    "outputTail": "输出末尾：",
+    "outputTailNone": "输出末尾：（未捕获）",
+    "problems": "问题（{count} 条）：",
+    "gatesHeading": "预览关卡决策（{count} 条，最新的在最后）：",
+    "allowed": "已允许",
+    "blocked": "已拦截",
+    "gateOn": "关卡开启",
+    "gateOff": "关卡关闭",
+    "buildFailuresSeen": "已见构建失败数",
+    "checksSeen": "已见检查项"
+  },
   "livePreview": {
+    "services": "服务",
     "stateFailed": "应用的更改目前未能保存（{detail}）。正在自动重试。",
     "stateOtherTab": "此项目已在另一个标签页中打开，由该标签页保存其状态。在此处所做的更改不会被保存。",
     "stateUnavailable": "此浏览器不会保存应用的状态（隐私窗口或网站数据被阻止）。应用正常运行，但关闭标签页后更改将丢失。",
@@ -31867,6 +31893,7 @@
     "runInBrowser": "在浏览器中运行",
     "runInBrowserHint": "在此标签页中启动应用的各项服务，并使用它自己的数据库。不会在服务器上运行任何内容。",
     "stopped": "应用已停止——编辑器接管了浏览器运行时。再次运行即可在此查看。",
+    "detached": "所有服务都已从此预览分离——容器仍在运行。重新连接其中一个即可在此查看。",
     "serviceState": {
       "starting": "正在启动…",
       "live": "正在运行，但尚未提供页面。",

@@ -12,6 +12,8 @@ import { declaresAgents, readWorkforce, type WorkforceAgent, type WorkforceManif
 import type { SourceFetch } from "./intel.js";
 import { sourceFetchOf, type SourceRead } from "./sourceHosts.js";
 export { pageFetchSource } from "./sourceHosts.js";
+export { followManifestBudget, type WorkforceBudget } from "./followBudget.js";
+export { createManifestFollower, type ManifestFollower } from "./manifestFollower.js";
 import { createWorkforce, type Workforce, type WorkforceSnapshot, type WorkforceStore } from "./workforce.js";
 import { createGrantGate, GRANTS_DECLINED_MESSAGE, GRANTS_FAILED_MESSAGE, GRANTS_PENDING_MESSAGE, requestedGrants, type GrantGate } from "./grants.js";
 
@@ -142,6 +144,12 @@ export interface BrowserWorkforceHost {
   awaitGrantAcceptance?: boolean;
 }
 
+/** Seams for TESTS only (never part of what a host declares): the second argument of {@link startBrowserWorkforce}. */
+export interface BrowserWorkforceTesting {
+  /** The ledger save debounce (milliseconds), so a test need not wait out the real one. */
+  persistDebounceMs?: number;
+}
+
 export type BrowserWorkforceStart =
   | { ok: true; org: WorkforceOrg; workforce: Workforce; /** Present when `awaitGrantAcceptance` was asked for. */ grants?: GrantGate }
   /** `no-agents`: the manifest declares none. `no-model`: it has agents but no `ai` resource, or the host no relay. */
@@ -167,7 +175,7 @@ function briefOf(host: BrowserWorkforceHost, agent: WorkforceAgent): string | un
  * Provision the manifest's workforce in the page and start it — recovering its checkpoint when the state policy kept one.
  * Nothing runs (and nothing is spent) until someone assigns work or kicks it off. Rejects when the workforce cannot start.
  */
-export async function startBrowserWorkforce(host: BrowserWorkforceHost): Promise<BrowserWorkforceStart> {
+export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing: BrowserWorkforceTesting = {}): Promise<BrowserWorkforceStart> {
   if (!declaresAgents(host.manifest)) return { ok: false, code: "no-agents" };
   const org = readWorkforce(host.manifest);
   const ai = aiResourceOf(host.manifest);
@@ -192,6 +200,7 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost): Promise
     workforceId: `${host.applicationId}/${host.environment}/${org.name}`,
     sessionId: host.sessionId ?? newSessionId(),
     ...(host.fetchSource ? { connectorContext: { fetch: host.fetchSource } } : {}),
+    ...(testing.persistDebounceMs !== undefined ? { persistDebounceMs: testing.persistDebounceMs } : {}),
   });
   workforce.events.subscribe((event) => {
     if (event.type === "run.event" && event.kind === "policy.blocked") host.blocked?.({ agentId: event.agentId, ...(event.tool ? { tool: event.tool } : {}), ...(event.gateId ? { gateId: event.gateId } : {}) });
@@ -213,6 +222,9 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost): Promise
 function gatedByGrants(host: BrowserWorkforceHost, org: WorkforceOrg, workforce: Workforce): { workforce: Workforce; grants: GrantGate } {
   let stopped = false;
   let stopReason: string | undefined;
+  let pendingBudget: Parameters<Workforce["setBudget"]>[0] | undefined;
+  /** The real workforce has started (set the instant `start` resolves, before the gate reads active). */
+  let started = false;
   const grants = createGrantGate(requestedGrants(org), async () => {
     // A workforce stopped before (or while) it was accepted never starts, so the saved checkpoint stays as it was.
     if (stopped) return;
@@ -222,8 +234,12 @@ function gatedByGrants(host: BrowserWorkforceHost, org: WorkforceOrg, workforce:
       host.report("error", "agents", error instanceof Error ? error.message : String(error));
       throw error;
     }
+    // From here (synchronously, with nothing between `start` resolving and this flag) the real workforce takes budget edits itself: the
+    // gate's own `active()` turns true a few microtasks later, and an edit landing in that gap must not fall between the two.
+    started = true;
     // Stopped while the start was in flight: it did start, so it stops properly (and saves what it recovered).
-    if (stopped) await workforce.stop(stopReason);
+    if (stopped) return workforce.stop(stopReason);
+    if (pendingBudget) workforce.setBudget(pendingBudget);
   });
   const refusal = () => ({
     ok: false as const,
@@ -240,6 +256,11 @@ function gatedByGrants(host: BrowserWorkforceHost, org: WorkforceOrg, workforce:
     publish: (...args: Parameters<Workforce["publish"]>) => (grants.active() ? workforce.publish(...args) : refusal()),
     start: () => (grants.active() ? Promise.resolve() : Promise.reject(new Error(refusal().error))),
     checkpoint: () => (grants.active() ? workforce.checkpoint() : Promise.resolve()),
+    // A budget edited before Accept would persist a ledger (an EMPTY one over the saved checkpoint); it waits, and the latest applies once started.
+    setBudget: (budget: Parameters<Workforce["setBudget"]>[0]) => {
+      if (started) workforce.setBudget(budget);
+      else pendingBudget = budget;
+    },
     async stop(reason?: string) {
       stopped = true;
       stopReason = reason;

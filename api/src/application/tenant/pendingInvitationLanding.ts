@@ -101,6 +101,18 @@ export async function landPendingInvitations(
   // seat invites within this run, so a batch of invites for the same tenant can't
   // collectively overshoot the cap.
   const seatState = new Map<number, { plan: TenantPlan; seated: number }>();
+  /** Claim one seat on the tenant for this run: false (nothing claimed) when its plan cannot seat one more. */
+  const claimSeat = async (tenantId: number): Promise<boolean> => {
+    let state = seatState.get(tenantId);
+    if (!state) {
+      const cap = await seatCapacityForTenant(db, env, tenantId);
+      state = { plan: cap.plan, seated: cap.members };
+      seatState.set(tenantId, state);
+    }
+    if (!canAddSeat(state.plan, state.seated)) return false;
+    state.seated += 1;
+    return true;
+  };
 
   for (const invite of pending) {
     try {
@@ -132,16 +144,7 @@ export async function landPendingInvitations(
           // under the manager who sent the invite (a manager or owner at invite
           // time, which `Tenant.addMember` re-checks).
           if (!invite.invitedByUserId) continue;
-          let state = seatState.get(invite.tenantId);
-          if (!state) {
-            const cap = await seatCapacityForTenant(db, env, invite.tenantId);
-            state = { plan: cap.plan, seated: cap.members };
-            seatState.set(invite.tenantId, state);
-          }
-          if (!canAddSeat(state.plan, state.seated)) {
-            continue; // over cap — leave pending, do not seat
-          }
-          state.seated += 1;
+          if (!await claimSeat(invite.tenantId)) continue; // over cap — leave pending, do not seat
           await seating.addMember(
             invite.tenantId, invite.invitedByUserId, userId, invite.role, invite.seatKind,
           );
@@ -170,16 +173,7 @@ export async function landPendingInvitations(
         // invites carry contributor/viewer roles.
         if (!invite.invitedByUserId) continue;
         if (consumesSeat(invite.seatKind)) {
-          let state = seatState.get(invite.tenantId);
-          if (!state) {
-            const cap = await seatCapacityForTenant(db, env, invite.tenantId);
-            state = { plan: cap.plan, seated: cap.members };
-            seatState.set(invite.tenantId, state);
-          }
-          if (!canAddSeat(state.plan, state.seated)) {
-            continue; // over cap — leave pending, do not upgrade
-          }
-          state.seated += 1;
+          if (!await claimSeat(invite.tenantId)) continue; // over cap — leave pending, do not upgrade
           await seating.upgradeMember(
             invite.tenantId, invite.invitedByUserId, userId, invite.role, SEAT_KIND.SEAT,
           );

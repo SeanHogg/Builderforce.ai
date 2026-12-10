@@ -11,6 +11,7 @@ import { createSpend, type Spend } from "./spend.js";
 import type { Assignment } from "./types.js";
 
 const agent = { id: "writer", role: "writer" } as WorkforceAgent;
+const cheap = { id: "cheap", role: "writer" } as WorkforceAgent;
 
 type Outcome = { kind: "failed"; reason: string } | { kind: "finished"; output: string };
 
@@ -22,7 +23,13 @@ interface Options {
   spend?: Spend;
   cancelFails?: boolean;
   checkpointFails?: boolean;
-  refused?: boolean;
+  refused?: boolean | (() => boolean);
+  /** Decides each admission itself, with no stop behind a refusal (budget held by running turns). */
+  admitWith?: (admission: { netOfHolds?: boolean }, agentId: string) => boolean;
+  /** An agent whose own first turn is bigger than all that is left (the ledger answers `oversized` for it). */
+  oversizedAgent?: string;
+  /** The oversized agent is refused already when work is assigned (judged on settled spend), not only when it starts. */
+  oversizedAtAssign?: boolean;
 }
 
 function setup(options: Options = {}) {
@@ -38,20 +45,26 @@ function setup(options: Options = {}) {
   let runCounter = 0;
   const holder: { dispatch?: Dispatch } = {};
   const releaseRun = vi.fn();
-  const forfeitRun = vi.fn();
+  const forgetRun = vi.fn();
   const fake = {
-    admit: () => options.admit !== false,
+    admission: (who: WorkforceAgent, admission?: { netOfHolds?: boolean }) => {
+      if (who.id === options.oversizedAgent && (admission?.netOfHolds !== false || options.oversizedAtAssign)) return "oversized";
+      const ok = options.admitWith ? options.admitWith(admission ?? {}, who.id) : options.admit !== false;
+      return ok ? "admit" : options.admitWith ? "held" : "stopped";
+    },
+    tightestCap: () => "day",
     suspended: () => false,
-    stoppedBy: () => "day",
+    // A refusal with no stop behind it is one on budget HELD by running turns.
+    stoppedBy: () => (options.admitWith ? undefined : "day"),
     releaseRun,
-    forfeitRun,
-    wasRefused: () => options.refused === true,
+    forgetRun,
+    wasRefused: () => (typeof options.refused === "function" ? options.refused() : options.refused === true),
   } as unknown as Spend;
   const spend = options.spend ?? fake;
   const dispatch = createDispatch({
     log,
     limits: { concurrentRuns: options.concurrentRuns ?? 2, assignments: 10, eventDepth: 4, approvalTimeoutMs: 1_000 },
-    agents: new Map([[agent.id, agent]]),
+    agents: new Map([[agent.id, agent], [cheap.id, cheap]]),
     assignments,
     declarations: new Map(),
     correlation: { environmentId: "env", runtimeId: "rt" },
@@ -87,7 +100,7 @@ function setup(options: Options = {}) {
     starts,
     events,
     releaseRun,
-    forfeitRun,
+    forgetRun,
     started: (index = 0) => finishStarts[index]!({ runId: `run-${index + 1}` }),
     finishRun: (outcome: Outcome, index = 0) => finishRuns[index]!(outcome),
   };
@@ -155,23 +168,73 @@ describe("dispatch: a person's cancel", () => {
     expect(spend.spentMc()).toBe(0);
   });
 
-  it("regression: a cancel with a request out forfeits the hold: it is charged, estimated, not returned", async () => {
+  it("regression: dispatch tracks no in-flight turn of its own: the kernel owns the forfeit, so a run that ends is only released, never charged here", async () => {
     const spend = createSpend({ log: createEventLog(), now: () => Date.UTC(2026, 11, 8), usdPerDay: 1, onSuspend: () => undefined });
     const t = setup({ bindsRunId: true, spend });
     t.dispatch.assign("writer", "Draft.");
     await tick();
     t.started();
     await tick();
-    t.dispatch.turn(t.assignments[0]!, true);
     t.dispatch.cancelAgent("writer", "Cancelled by a person.");
     await tick();
     t.finishRun({ kind: "failed", reason: "cancelled" });
     await t.dispatch.idle();
-    expect(spend.spentMc()).toBeGreaterThan(0);
-    expect(spend.ledger()).toMatchObject({ estimated: true });
+    expect(spend.spentMc()).toBe(0);
+    expect(spend.ledger().estimated).not.toBe(true);
   });
 
-  it("releases the run's hold when it ends (a spy on the ledger's releaseRun), and forfeits only after a cancel with a request out", async () => {
+  it("regression: an assignment refused for budget HELD by running turns waits and starts when room is made, instead of being cancelled", async () => {
+    let room = false;
+    const t = setup({ concurrentRuns: 1, admitWith: (admission) => admission.netOfHolds === false || room });
+    // Queuing is judged on settled spend (netOfHolds: false); the start itself is judged net of what running turns hold.
+    t.dispatch.assign("writer", "Draft.");
+    await tick();
+    expect(t.starts).toEqual([]);
+    expect(t.assignments[0]).toMatchObject({ status: "queued" });
+    expect(t.events.some((event) => event.type === "run.settled")).toBe(false);
+    room = true;
+    t.dispatch.room();
+    await tick();
+    expect(t.starts).toHaveLength(1);
+    expect(t.assignments[0]).toMatchObject({ status: "running" });
+  });
+
+  it("regression: a queued assignment the ledger cannot yet pay does not hold up a later one that fits: that one starts ahead of it", async () => {
+    const t = setup({ concurrentRuns: 2, admitWith: (admission, agentId) => admission.netOfHolds === false || agentId === "cheap" });
+    t.dispatch.assign("writer", "Big.");
+    t.dispatch.assign("cheap", "Small.");
+    await tick();
+    expect(t.starts).toHaveLength(1);
+    expect(t.assignments.find((entry) => entry.agentId === "cheap")).toMatchObject({ status: "running" });
+    expect(t.assignments.find((entry) => entry.agentId === "writer")).toMatchObject({ status: "queued" });
+  });
+
+  it("regression: one assignment whose own first turn can never fit is cancelled by itself, saying so; the others go on and the workforce is not stopped", async () => {
+    const t = setup({ concurrentRuns: 2, oversizedAgent: "writer" });
+    t.dispatch.assign("writer", "Enormous.");
+    t.dispatch.assign("cheap", "Small.");
+    await tick();
+    expect(t.assignments.find((entry) => entry.agentId === "writer")).toMatchObject({ status: "cancelled", error: expect.stringContaining("daily budget") });
+    expect(t.assignments.find((entry) => entry.agentId === "cheap")).toMatchObject({ status: "running" });
+  });
+
+  it("regression: assigning work whose own first turn can never fit is refused with the daily-budget reason", () => {
+    const t = setup({ oversizedAgent: "writer", oversizedAtAssign: true });
+    expect(t.dispatch.assign("writer", "Enormous.")).toMatchObject({ ok: false, error: expect.stringContaining("daily budget") });
+  });
+
+  it("regression: a run's refusal is forgotten once dispatch has read it", async () => {
+    const t = setup({ bindsRunId: true, refused: true });
+    t.dispatch.assign("writer", "Draft.");
+    await tick();
+    t.started();
+    await tick();
+    t.finishRun({ kind: "finished", output: "Stopped." });
+    await t.dispatch.idle();
+    expect(t.forgetRun).toHaveBeenCalledWith("run-1");
+  });
+
+  it("releases the run's hold when it ends (a spy on the ledger's releaseRun)", async () => {
     const t = setup({ bindsRunId: true });
     t.dispatch.assign("writer", "Draft.");
     await tick();
@@ -180,7 +243,6 @@ describe("dispatch: a person's cancel", () => {
     t.finishRun({ kind: "finished", output: "Done." });
     await t.dispatch.idle();
     expect(t.releaseRun).toHaveBeenCalledWith("run-1");
-    expect(t.forfeitRun).not.toHaveBeenCalled();
   });
 });
 

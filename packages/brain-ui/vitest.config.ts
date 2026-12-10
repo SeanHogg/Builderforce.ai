@@ -15,10 +15,16 @@
  * is a `link:` dependency, so vite treats it as source and would otherwise resolve its bare
  * `react` import from its own node_modules, giving two Reacts (null hooks dispatcher).
  */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { sourcePackageAliases } from '../../scripts/sourcePackages.mjs';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 export default defineConfig({
-  resolve: { dedupe: ['react', 'react-dom'] },
+  // The shared diagnostics builder is a source-only package: aliased from the registry, as every host's is.
+  resolve: { dedupe: ['react', 'react-dom'], alias: sourcePackageAliases(repoRoot) },
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],

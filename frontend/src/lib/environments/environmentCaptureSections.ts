@@ -4,10 +4,10 @@
  * re-implements a capture — `buildDiagnostics` holds the failures, `canvasBuildEvidenceSection` words the evidence,
  * and `formatBuildFailure` words a failure; this only files them under the report's sections. Pure over its input.
  */
-import { diagnosticsSection, type DiagnosticsSection } from '@seanhogg/builderforce-webcontainers-core/app/view';
+import { diagnosticsSection, type TitledDiagnosticsSection } from '@builderforce/diagnostics-report';
 import { formatBuildFailure, type BuildFailure } from '@/lib/buildDiagnostics';
 import type { CanvasBuildEvidence } from '@/lib/canvasBuildEvidence';
-import { canvasBuildEvidenceLines } from '@/lib/canvasBuildEvidenceSection';
+import { canvasBuildEvidenceLines, type BuildEvidenceLabels } from '@/lib/canvasBuildEvidenceSection';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
 
 /** The registry key of a run is its project id as text; the capture stores key on a numeric id or a `local:` key. */
@@ -36,15 +36,17 @@ export interface CaptureSectionsInput {
   failures: readonly BuildFailure[];
   evidence: CanvasBuildEvidence;
   titles: CaptureSectionTitles;
+  /** The words of the build-evidence lines (the catalog's); absent ⇒ English. */
+  evidenceLabels?: BuildEvidenceLabels;
 }
 
 const failureLines = (failures: readonly BuildFailure[]): string[] => failures.flatMap((failure) => [...formatBuildFailure(failure).split('\n'), '']).slice(0, -1);
 
-export function captureSections({ failures, evidence, titles }: CaptureSectionsInput): DiagnosticsSection[] {
+export function captureSections({ failures, evidence, titles, evidenceLabels }: CaptureSectionsInput): TitledDiagnosticsSection[] {
   const runtime = failures.filter((failure) => failure.source === 'runtime');
   const build = failures.filter((failure) => failure.source === 'build');
   // The evidence provider opens with its own heading line; the section's title replaces it.
-  const evidenceLines = canvasBuildEvidenceLines(evidence).slice(1);
+  const evidenceLines = canvasBuildEvidenceLines(evidence, evidenceLabels).slice(1);
   return [
     diagnosticsSection('previewErrors', titles.previewErrors(runtime.length), failureLines(runtime), titles.none),
     diagnosticsSection('buildFailures', titles.buildFailures(build.length), failureLines(build), titles.none),

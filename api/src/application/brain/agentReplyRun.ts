@@ -20,6 +20,7 @@ import {
   type ModelCompletion, type ModelTransport, type RunEvent, type RunPolicy, type ToolExtension,
 } from '@builderforce/agent-run';
 import { fileToolKind, type ToolSchema } from '@builderforce/agent-tools';
+import { maxOutputTokensOf } from '@builderforce/model-catalog';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { buildGatewaySummarizer } from '../llm/gatewaySummarizer';
@@ -87,6 +88,8 @@ export async function runAgentReply(input: AgentReplyRunInput): Promise<ReplyTur
   const model: ModelTransport = {
     // The models this reply may fail over ONTO: the tenant's connected flagships and the plan's curated coding pool.
     fallbackSurface: () => codingFallbackSurface(byoVendors, input.plan.effectivePlan, input.plan.premiumOverride),
+    // The model's own output ceiling, for the per-turn hold only; `max_tokens` below stays the reply's own bound.
+    maxOutput: maxOutputTokensOf,
     async complete(request): Promise<ModelCompletion> {
       s.iterations += 1;
       const result = await completeTraced(db, service, {

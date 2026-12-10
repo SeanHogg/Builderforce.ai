@@ -7,19 +7,20 @@
  */
 
 import { nextRetry } from "./runRetry.js";
-import type { LoopControl, LoopDispatchResult, LoopHooks, ParsedToolCall } from "@builderforce/agent-loop";
+import type { LoopDispatchResult, LoopHooks } from "@builderforce/agent-loop";
 
-import { RUN_CANCELLED_REASON, type ModelUsage, type RunMessage, type RunState } from "./contract.js";
-import { turnSizeOf } from "./policy/compaction/rows.js";
-import type { GuardControl, PolicyContext, PolicyHooks } from "./policy/index.js";
+import { RUN_CANCELLED_REASON, type ContextPack, type ModelUsage, type RunMessage, type RunState } from "./contract.js";
+import { budgetAfterTurn, budgetBeforeTurn, budgetPrecheck } from "./kernelBudget.js";
+import { prepareTurn } from "./kernelStep.js";
+import { ASK_TOOLS, asLoopControl, finalSource, isMutationCall, MUTATING_TOOLS, optionsOf, rewriteRow } from "./kernelHelpers.js";
+import type { PolicyContext, PolicyHooks } from "./policy/index.js";
 import { steerSkip, type InterruptWatch } from "./policy/steering/index.js";
 import { steeringTakers } from "./kernelSteering.js";
 import { noToolCallsHook } from "./kernelNoTools.js";
-import { appendRows, applyCompaction, currentView, emit, policyContext, toPolicyCall, type RunAgentInput, type TurnFacts } from "./runContext.js";
+import { appendRows, currentView, emit, policyContext, toPolicyCall, type RunAgentInput, type TurnFacts } from "./runContext.js";
 import { rememberWrite } from "./runState.js";
 import { callKinds, observedToolData, ownsCall, type TurnSelection } from "./runTurn.js";
 import { nativeOfTurn } from "./runRows.js";
-import { volatileTail } from "./policy/compaction/pack.js";
 import type { UsdBudget } from "./policy/budget/usd.js";
 import type { CacheServedStreak } from "./policy/tools/cacheServedStreak.js";
 import { LINKED_WORK_OPEN, lastFinishReason } from "./policy/finish/index.js";
@@ -29,19 +30,8 @@ import { bumpMutations, tallyCall, tallyTurn, tallyVerify, type RunTally } from 
 import { measureWorkflow, workflowScope } from "./telemetry/workflowMetrics.js";
 import { isReadOnlyShellCall } from "@builderforce/run-guards";
 import { resolveToolAlias, type ToolSchema } from "@builderforce/agent-tools";
-import type { TurnInterruption, TurnMenu } from "./surface.js";
+import type { TurnInterruption } from "./surface.js";
 import { blockerMessage, INVALID_BLOCKER_TURN, parseRunBlocker, REPORT_BLOCKER_TOOL, type RunBlockerReport } from "./policy/guards/forced/blocker.js";
-
-/** A call that changed (or may have changed) the workspace: a write/edit/delete tool, or a `run_command` the read classifier cannot clear. */
-const MUTATING_TOOLS: ReadonlySet<string> = new Set(["write_file", "edit_file", "delete_file"]);
-
-function isMutationCall(name: string, args: Record<string, unknown>): boolean {
-  if (MUTATING_TOOLS.has(name)) return true;
-  return !isReadOnlyShellCall(name, args);
-}
-
-/** The tools a run asks a human through — held back while a requested delegation is undone. */
-const ASK_TOOLS: ReadonlySet<string> = new Set(["ask_human", "ask_user"]);
 
 /** What the kernel hooks share with the driver across one invocation. */
 export interface KernelRun {
@@ -50,6 +40,8 @@ export interface KernelRun {
   hooks: PolicyHooks;
   transcript: RunMessage[];
   offered: ToolSchema[];
+  /** The context pack the run carries (rendered into every request's volatile tail). */
+  pack: ContextPack;
   tally: RunTally;
   /** Where an interrupting steer is watched (the steering port). */
   watch: InterruptWatch;
@@ -73,22 +65,6 @@ export interface KernelRun {
   budget?: UsdBudget;
   /** A turn was begun (`turn.started`) and its answer has not come back: the model request is out, so an abort leaves it possibly billed. */
   turnOpen: boolean;
-}
-
-/** A guard's control as the kernel's control: the options ride along for the ask hook. */
-function asLoopControl(control: GuardControl): LoopControl {
-  return control as LoopControl;
-}
-
-/** The answers a parked `ask_human` offers, when the control that parked it named them. */
-function optionsOf(control: unknown): readonly string[] | undefined {
-  const options = (control as { options?: unknown }).options;
-  return Array.isArray(options) ? options.filter((o): o is string => typeof o === "string") : undefined;
-}
-
-/** Rewrite a pushed tool row so the model reads the replacement result. */
-function rewriteRow(row: RunMessage, data: unknown, verbatim: boolean): void {
-  row.content = verbatim && typeof data === "string" ? data : JSON.stringify(data ?? null);
 }
 
 /** The kernel hooks for one invocation of the run. */
@@ -123,23 +99,13 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
   return {
     beforeTurn: async (ctx) => {
       run.turnOpen = false;
-      // The run's USD cap is held first: at the cap the run stops with a contained answer before any other work of the step;
-      // at 80% the model is told once to converge, in the volatile tail's own tagged row.
-      // The hold is sized to the turn: its input is the transcript so far, its output the most the reply may run to.
-      const verdict = run.budget?.beforeTurn(turnSizeOf(transcript, policy.budgets.reserveTokens));
-      if (verdict?.kind === "contain") {
-        append({ role: "assistant", content: verdict.text });
-        await emit(ports.events, { kind: "budget.contained", step: ctx.step, spentMc: verdict.spentMc, capMc: verdict.capMc, unpricedCalls: verdict.unpricedCalls, text: verdict.text, blocker: verdict.blocker });
-        return { action: "stop", ok: true, finished: true, output: verdict.text };
-      }
-      if (verdict?.kind === "warn") {
-        const tail = volatileTail([verdict.text]);
-        if (tail) append({ role: tail.role as RunMessage["role"], content: String(tail.content) });
-        await emit(ports.events, { kind: "budget.warning", step: ctx.step, spentMc: verdict.spentMc, capMc: verdict.capMc, unpricedCalls: verdict.unpricedCalls, text: verdict.text });
-      }
       // Steering is drained BEFORE the model is asked, so a message typed mid-run reaches
       // the next call rather than the one after it.
       if ((await takeSteers(ctx)) === "stop") return { action: "stop", ok: false, output: RUN_CANCELLED_REASON, finished: true };
+      // A run that is already over its cap, or whose shared ledger is stopped, is contained BEFORE the step does any work that costs
+      // (tool selection, compaction - which can call the summarizer - the memory brief); the sized hold is placed after them.
+      const stopped = await budgetPrecheck(run, ctx);
+      if (stopped) return stopped;
 
       // Compaction charges the schemas the model will be SHOWN, not every tool the surface
       // could run: a board with hundreds of tools advertises a fixed, ranked set.
@@ -172,28 +138,19 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       const finalTurn = finalBy !== undefined;
       const advertised = finalTurn ? [] : (menu?.tools ?? forced?.selected ?? (await selectNow()))
         ?.filter((schema) => !blocksChildSpawn(input.task.dispatch, schema.function.name));
-      run.selection = {
+      const selection: TurnSelection = {
         tools: advertised,
         ...(forced ? { forced } : {}),
         ...(menu?.toolChoice && !finalTurn ? { toolChoice: menu.toolChoice } : {}),
         ...(menu?.tail && menu.tail.length > 0 ? { tail: menu.tail } : {}),
         ...(finalBy ? { final: true as const, finalBy } : {}),
       };
-      const view = advertised ? { ...base, tools: [...advertised] } : base;
-      const compacted = await hooks.compaction.compact(policyContext(input, state, view, ctx.step, ctx.stepInCall));
-      if (compacted) {
-        if (!compacted.budgetExceeded) applyCompaction(state, view, compacted, ctx.step);
-        await emit(ports.events, {
-          kind: "context.compacted", step: ctx.step, dropped: compacted.dropped,
-          ...(compacted.budgetExceeded ? { budgetExceeded: compacted.budgetExceeded } : {}),
-          ...(compacted.beforeTokens !== undefined ? { beforeTokens: compacted.beforeTokens } : {}),
-          ...(compacted.afterTokens !== undefined ? { afterTokens: compacted.afterTokens } : {}),
-          ...(compacted.summarized !== undefined ? { summarized: compacted.summarized } : {}),
-          ...(compacted.masked ? { masked: compacted.masked } : {}),
-          ...(compacted.note ? { note: compacted.note } : {}),
-          ...(compacted.covered !== undefined ? { covered: compacted.covered } : {}),
-        });
-      }
+      run.selection = selection;
+      await prepareTurn(run, selection, advertised, ctx);
+      // The run's USD cap and the shared ledger hold the turn, at its real size: the selection, the compacted transcript and the tail
+      // are all known now. A contained run stops before the turn is announced (`kernelBudget.ts`).
+      const contained = await budgetBeforeTurn(run, ctx);
+      if (contained) return contained;
 
       // What the previous step's completion said about itself ends with that step: a step that
       // yields nothing (`{ skip: true }`, a provider re-route) must not leave it for the next.
@@ -221,7 +178,7 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       // A3's final turn was answered: the finish it owed is spent (see `beforeTurn`). A surface-final turn owes the guards nothing.
       if (run.selection?.finalBy === "guards") hooks.guards.finalTurnDone?.(contextAt(ctx.step, ctx.stepInCall));
       tallyTurn(tally, model, usage);
-      if (run.budget?.afterTurn(usage)) await emit(ports.events, { kind: "budget.unpriced", step: ctx.step, ...(model ? { model } : {}) });
+      await budgetAfterTurn(run, ctx.step, usage, model);
       await emit(ports.events, { kind: "model.completed", step: ctx.step, ...(model ? { model } : {}), ...(usage ? { usage } : {}) });
     },
 
@@ -433,21 +390,3 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
   };
 }
 
-/**
- * Who makes this turn the run's final report, or undefined for an ordinary turn: the SURFACE's own final menu (`TurnMenu.final`)
- * first; else A3's finish (the guards' `finalTurn`) — unless the surface forced the turn (its own required call wins this step and
- * the guards' finish stays pending for the next). A final menu that is the guards' own forced-ladder finish (`forcedMenu`), passed
- * through unchanged by the surface, is "forced": it keeps the run's role like A3's finish, and spends nothing.
- */
-export function finalSource(menu: TurnMenu | void, guardsFinal: () => boolean, forcedMenu?: TurnMenu): TurnSelection["finalBy"] {
-  if (menu?.final === true) return forcedMenu?.final === true ? "forced" : "surface";
-  if (menu?.toolChoice === "required") return undefined;
-  return guardsFinal() ? "guards" : undefined;
-}
-
-/** D8: the kernel's read-only port, from the guards policy (lever off ⇒ every call sequential). */
-export function readOnlyPort(run: KernelRun): ((call: ParsedToolCall) => boolean) | undefined {
-  const guards = run.hooks.guards;
-  if (!guards.isReadOnly) return undefined;
-  return (call) => guards.isReadOnly?.(policyContext(run.input, run.state, currentView(run.transcript, run.offered), run.state.step, 0), call.name) ?? false;
-}

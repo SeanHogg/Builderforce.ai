@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ModelTransport } from "@builderforce/agent-run";
 import { createWorkforce } from "./workforce.js";
 import { readWorkforce } from "./org.js";
-import { BUDGET_HELD_MESSAGE, stoppedMessage } from "./budgetMessages.js";
+import { createLedgerPersistence } from "./persistence.js";
 import { MC_PER_USD, type PriceLookup } from "./pricing.js";
 import { agent, agentOf, ledgerOf, memoryStore, noEnvironment, priced, settleLater, thresholds, workforceOf } from "./sharedLedgerHarness.js";
 
@@ -67,7 +67,7 @@ describe("admission reads what is left net of what running turns hold", () => {
     expect(spend.admit(agent)).toBe(false);
     expect(spend.suspended()).toBe(false);
     expect(thresholds(events)).toHaveLength(0);
-    expect(stoppedMessage(spend)).toBe(BUDGET_HELD_MESSAGE);
+    expect(spend.stoppedBy()).toBeUndefined();
     // Work may still QUEUE (judged on settled spend only): the run's own start decides, net of holds.
     expect(spend.admit(agent, { netOfHolds: false })).toBe(true);
     first.release!();
@@ -75,7 +75,22 @@ describe("admission reads what is left net of what running turns hold", () => {
     expect(turn).toBeGreaterThan(0);
   });
 
-  it("regression: a run that starts while others hold what is left is cancelled with the held reason, never finished", async () => {
+  it("regression: admission is judged on the SAME size the run's first reservation will be: a first turn that cannot be paid is refused up front, not admitted and then contained at turn 1", () => {
+    const { spend } = ledgerOf({ usdPerDay: 0.04, priceBook: BOOK, models: ["m"] });
+    const other = spend.runMeter(agent, "other");
+    expect(other.reserve!({ inputTokens: 3_333, maxOutputTokens: 1 })).toEqual({ ok: true }); // holds about 1000 of the 4000 mc
+    const first = { inputTokens: 300, maxOutputTokens: 4_000 }; // a 4000-token reply: the whole day's cap
+    // Sized as a typical turn (2700 mc) it would be admitted; sized as it will really be held, it is not.
+    expect(spend.admit(agent)).toBe(true);
+    expect(spend.admit(agent, { size: first })).toBe(false);
+    expect(spend.suspended()).toBe(false);
+    other.release!();
+    expect(spend.admit(agent, { size: first })).toBe(true);
+    // And the run's own reservation of that size agrees with the answer admission gave.
+    expect(spend.runMeter(agent, "mine").reserve!(first)).toEqual({ ok: true });
+  });
+
+  it("regression: work that cannot start while others hold what is left WAITS (never cancelled for it), and is cancelled with the budget's reason once the holder's charge reaches the cap", async () => {
     let open!: () => void;
     const gate = new Promise<void>((resolve) => (open = resolve));
     const model: ModelTransport = { async complete() { await gate; return priced(1_000); } };
@@ -83,15 +98,18 @@ describe("admission reads what is left net of what running turns hold", () => {
     await workforce.start();
     workforce.assign("a", "Holds the whole remainder.");
     await settleLater();
-    // `a`'s turn is held and in flight: the day's last 1000 mc are spoken for. `b` queues, and is judged when it starts.
+    // `a`'s turn is held and in flight: the day's last 1000 mc are spoken for. `b` queues, and is judged when it starts: it waits.
     expect(workforce.assign("b", "Cannot start.")).toMatchObject({ ok: true });
     await settleLater();
-    const refused = workforce.assignments().find((assignment) => assignment.agentId === "b")!;
-    expect(refused).toMatchObject({ status: "cancelled", error: BUDGET_HELD_MESSAGE });
+    const waiting = workforce.assignments().find((assignment) => assignment.agentId === "b")!;
+    expect(waiting.status).toBe("queued");
     expect(events.filter((event) => event.type === "budget.threshold.reached")).toHaveLength(0);
     open();
     await workforce.idle();
     expect(workforce.assignments().find((assignment) => assignment.agentId === "a")!.status).toBe("finished");
+    // a's charge spent the day: the waiting work is cancelled saying so, not left queued and not held-budget wording.
+    expect(waiting.status).toBe("cancelled");
+    expect(waiting.error).toContain("daily budget");
   });
 });
 
@@ -112,6 +130,35 @@ describe("a charge is saved without waiting for the run to settle", () => {
     spend.charge({ mc: 100, estimated: false }, "run-1");
     spend.admit(agent);
     expect(now).toHaveBeenCalledTimes(2);
+  });
+
+  it("regression: placing or dropping a HOLD is saved by the debounce alone and never forces a save before the next decision; a charge still does", () => {
+    const soon = vi.fn();
+    const now = vi.fn();
+    const { spend } = ledgerOf({ usdPerDay: 1, persistSoon: soon, persistNow: now });
+    const first = spend.runMeter(agent, "run-1");
+    first.reserve!();
+    expect(soon).toHaveBeenCalledTimes(1);
+    // Another run's reservation (and an admission) read the ledger, yet nothing is saved now: only a hold moved.
+    spend.runMeter(agent, "run-2").reserve!();
+    spend.admit(agent);
+    first.release!();
+    spend.admit(agent);
+    expect(now).not.toHaveBeenCalled();
+    spend.charge({ mc: 100, estimated: false });
+    spend.admit(agent);
+    expect(now).toHaveBeenCalledTimes(1);
+  });
+
+  it("regression: one turn costs at most one debounced save: the hold and its settlement coalesce", async () => {
+    let saves = 0;
+    const persistence = createLedgerPersistence({ debounceMs: 5, prepare: () => (saves += 1, () => undefined), report: () => undefined });
+    const { spend } = ledgerOf({ usdPerDay: 1, persistSoon: () => persistence.soon(), persistNow: () => persistence.now() });
+    const meter = spend.runMeter(agent, "run-1");
+    meter.reserve!();
+    spend.charge({ mc: 100, estimated: false }, "run-1");
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(saves).toBe(1);
   });
 
   it("regression: charges after the last settled run survive a recover", async () => {

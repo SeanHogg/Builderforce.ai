@@ -24,9 +24,11 @@ describe("forfeit: a hold whose request was abandoned is charged as an estimate"
 
   it("is the same as charging the hold as an estimate, and happens once", () => {
     const forfeited = ledgerOf({ usdPerDay: 1 });
-    forfeited.spend.runMeter(agent, "run-1").reserve!();
-    forfeited.spend.forfeitRun("run-1");
-    forfeited.spend.forfeitRun("run-1");
+    // The kernel's cancel path forfeits through the run's own meter (`UsdBudget.forfeit`), the only way a hold is forfeited.
+    const meter = forfeited.spend.runMeter(agent, "run-1");
+    meter.reserve!();
+    meter.forfeit!();
+    meter.forfeit!();
     const charged = ledgerOf({ usdPerDay: 1 });
     charged.spend.runMeter(agent, "run-1").reserve!();
     charged.spend.charge({ mc: typicalTurn, estimated: true }, "run-1");
@@ -46,8 +48,9 @@ describe("forfeit: a hold whose request was abandoned is charged as an estimate"
 
   it("does not count as a settled turn: the next hold is still sized as a fresh ledger's", () => {
     const { spend } = ledgerOf({ usdPerDay: 10 });
-    spend.runMeter(agent, "run-1").reserve!();
-    spend.forfeitRun("run-1");
+    const meter = spend.runMeter(agent, "run-1");
+    meter.reserve!();
+    meter.forfeit!();
     spend.runMeter(agent, "run-2").reserve!();
     expect(spend.remainingMc()).toBe(10 * MC_PER_USD - typicalTurn - typicalTurn);
   });
@@ -91,6 +94,31 @@ describe("a budget stop lets the call in flight complete and charge", () => {
     expect(workforce.spentMc()).toBe(100_500);
     expect(workforce.assignments().find((assignment) => assignment.agentId === "a")!.status).toBe("finished");
     expect(events.filter((event) => event.type === "budget.updated").at(-1)).toMatchObject({ spentMc: 100_500, stopped: true });
+  });
+
+  it("regression: a run whose NEXT turn the ledger refuses after the stop makes no second request and ends cancelled, never finished", async () => {
+    // Run `a`'s first turn is a tool call (so it has a next turn), held open; any second request of `a` is recorded.
+    let aRequests = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const model: ModelTransport = {
+      complete: async (request) => {
+        if (agentOf(request) === "b") return priced(100_000);
+        aRequests += 1;
+        await gate;
+        return { content: "", toolCalls: [{ id: "k-1", name: "knowledge_search", arguments: JSON.stringify({ query: "x" }) }], usage: { costMc: 500, pricedMc: 500, inputTokens: 10, outputTokens: 5 } };
+      },
+    };
+    const { workforce } = workforceOf({ usdPerDay: 1 }, model, ["a", "b"], { tools: ["knowledge.search"] });
+    await workforce.start();
+    workforce.assign("a", "Slow draft.");
+    workforce.assign("b", "Quick draft.");
+    await settleLater();
+    release();
+    await workforce.idle();
+    expect(workforce.spentMc()).toBe(100_500);
+    expect(aRequests).toBe(1);
+    expect(workforce.assignments().find((assignment) => assignment.agentId === "a")!.status).toBe("cancelled");
   });
 });
 

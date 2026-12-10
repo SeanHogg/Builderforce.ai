@@ -10,7 +10,7 @@
  * never free.
  */
 import { readOpenAiToolCalls, toOpenAiToolCall } from "@builderforce/agent-loop";
-import { priceForUsage, snapshotPriceBook, tieredPriceOf, type ModelPrice, type PriceBook } from "@builderforce/model-catalog";
+import { maxOutputTokensOf, priceForUsage, snapshotPriceBook, tieredPriceOf, type ModelPrice, type PriceBook } from "@builderforce/model-catalog";
 import { computeCostMillicents, usdToMillicents } from "@builderforce/spend-contract";
 import type { ModelCompletion, ModelRequest, ModelTransport, ModelUsage, RunMessage } from "@builderforce/agent-run";
 
@@ -87,6 +87,8 @@ export function bundledTieredPrices(): { tieredPriceOf(model: string): ModelPric
 export function createRelayModelTransport(deps: RelayModelTransportDeps): ModelTransport {
   const book = deps.book ?? snapshotPriceBook();
   return {
+    // The model's own per-response ceiling (the catalog's), for the kernel's per-turn hold; never sent as `max_tokens`.
+    maxOutput: (model) => maxOutputTokensOf(model),
     async complete(request, signal): Promise<ModelCompletion> {
       const answer = (await deps.complete(toWireBody(request), signal)) as Record<string, unknown> | undefined;
       const choice = (Array.isArray(answer?.choices) ? answer.choices[0] : undefined) as Record<string, unknown> | undefined;

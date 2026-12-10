@@ -71,6 +71,24 @@ describe("createRelayModelTransport", () => {
   });
 });
 
+describe("createRelayModelTransport: maxOutput", () => {
+  it("regression: maxOutput is the catalog's output ceiling (unknown model: undefined), and the request still sends no max_tokens because of it", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const transport = createRelayModelTransport({
+      book,
+      complete: async (body) => {
+        sent.push(body);
+        return { model: "acme/model", choices: [{ finish_reason: "stop", message: { content: "ok" } }] };
+      },
+    });
+    expect(transport.maxOutput?.("claude-sonnet-5-5")).toBe(128_000);
+    expect(transport.maxOutput?.("claude-haiku-4-5-20251001")).toBe(64_000);
+    expect(transport.maxOutput?.("acme/model")).toBeUndefined();
+    await transport.complete({ messages: [{ role: "user", content: "hi" }], model: "claude-sonnet-5-5" });
+    expect(sent[0]).not.toHaveProperty("max_tokens");
+  });
+});
+
 describe("bundledTieredPrices", () => {
   it("regression: the bundled lookup carries a model's long-context tiers, which the book's flat price does not", () => {
     const price = bundledTieredPrices().tieredPriceOf("anthropic/claude-sonnet-4.5");

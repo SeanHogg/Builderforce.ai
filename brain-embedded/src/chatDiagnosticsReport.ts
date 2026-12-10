@@ -19,6 +19,7 @@
  * build the report anywhere it already holds the events.
  */
 
+import { fitJson, type DiagnosticsSection } from '@builderforce/diagnostics-report';
 import { accountUsedInTrace, computeBrainDiagnostics, modelsUsedInTrace, type BrainDiagnostics, type BrainTraceEvent } from './brainTriage';
 import type { ChatDiagnosticsData } from './chatDiagnostics';
 import { isWorkspaceParkedRun } from './workspaceParkDiagnostics';
@@ -137,46 +138,33 @@ export const JSON_ELISION_ORDER = [
   'run.streamRetries',
 ] as const;
 
-/** A copy of `report` with the dotted path removed, or null when the path is absent. */
-function withoutPath(report: ChatDiagnosticsReport, path: string): ChatDiagnosticsReport | null {
-  const [outer, inner] = path.split('.') as [keyof ChatDiagnosticsReport, string];
-  const parent = report[outer];
-  if (!parent || typeof parent !== 'object' || !(inner in parent)) return null;
-  const copy = { ...(parent as unknown as Record<string, unknown>) };
-  delete copy[inner];
-  return { ...report, [outer]: copy } as unknown as ChatDiagnosticsReport;
-}
-
 /**
  * Compact one-line JSON of the report; when it exceeds `maxChars`, drops fields in
  * {@link JSON_ELISION_ORDER} and names them in a top-level `_elided` array. If the
  * report is STILL over after every listed field is gone, only a minimal skeleton
  * (identity, capture time, verdict) is emitted with `_elided: ["*"]`.
  *
+ * The elision itself is the shared `fitJson` (`@builderforce/diagnostics-report`) — the one
+ * implementation every report's JSON appendix goes through; this supplies only the order and
+ * the skeletons.
+ *
  * The output may therefore carry an extra top-level `_elided` key that is not on
  * {@link ChatDiagnosticsReport}; consumers of the pasted block must tolerate it, and
  * must not assume `run`, `chat.tickets` etc. are present when it is.
  */
 export function compactReportJson(report: ChatDiagnosticsReport, maxChars = REPORT_JSON_MAX_CHARS): string {
-  let json = JSON.stringify(report);
-  if (json.length <= maxChars) return json;
-  let current = report;
-  const elided: string[] = [];
-  for (const path of JSON_ELISION_ORDER) {
-    const next = withoutPath(current, path);
-    if (!next) continue;
-    current = next;
-    elided.push(path);
-    json = JSON.stringify({ ...current, _elided: elided });
-    if (json.length <= maxChars) return json;
-  }
   const { schemaVersion, capturedAt, surface, likelyCause, running } = report;
-  if (report.run?.workflow) {
-    const workflowOnly = JSON.stringify({ schemaVersion, capturedAt, surface, likelyCause, running,
-      run: { workflow: report.run.workflow }, _elided: ['except run.workflow'] });
-    if (workflowOnly.length <= maxChars) return workflowOnly;
-  }
-  return JSON.stringify({ schemaVersion, capturedAt, surface, likelyCause, running, _elided: ['*'] });
+  const workflow = report.run?.workflow;
+  return fitJson(report, {
+    maxChars,
+    elisionOrder: JSON_ELISION_ORDER,
+    fallbacks: [
+      ...(workflow
+        ? [() => ({ schemaVersion, capturedAt, surface, likelyCause, running, run: { workflow }, _elided: ['except run.workflow'] })]
+        : []),
+      () => ({ schemaVersion, capturedAt, surface, likelyCause, running, _elided: ['*'] }),
+    ],
+  });
 }
 
 /**
@@ -190,4 +178,12 @@ export function compactReportJson(report: ChatDiagnosticsReport, maxChars = REPO
  */
 export function formatChatDiagnosticsReportJson(report: ChatDiagnosticsReport): string[] {
   return ['## Diagnostics (JSON)', '```json', compactReportJson(report), '```'];
+}
+
+/**
+ * The JSON appendix as a report SECTION (raw: the lines carry their own heading). Its
+ * size is bounded by `compactReportJson`, i.e. the package's `fitJson`, so it always parses.
+ */
+export function chatReportJsonSection(report: ChatDiagnosticsReport): DiagnosticsSection {
+  return { id: 'json', lines: formatChatDiagnosticsReportJson(report) };
 }

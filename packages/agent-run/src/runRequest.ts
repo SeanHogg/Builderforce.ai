@@ -1,0 +1,44 @@
+/**
+ * What every model request of a run shares, whoever asks: the measured call to the transport, the ONE write of the served
+ * model, and the turn's ask folded onto the request. `runTurn.ts` (an ordinary turn) and `runSynthesis.ts` (the forced closing
+ * turn) both build on these.
+ */
+import type { ModelCompletion, ModelRequest, RunPolicy, RunState } from "./contract.js";
+import type { TurnAsk } from "./policy/model/handoff.js";
+import type { RunAgentInput } from "./runContext.js";
+import { measureWorkflow, workflowScope } from "./telemetry/workflowMetrics.js";
+
+export function measureModelRequest(input: RunAgentInput, step: number, request: ModelRequest, operation: "model_request" | "model_synthesis" = "model_request"): Promise<ModelCompletion> {
+  return measureWorkflow(input.ports.events, { ...workflowScope(input, step), operation }, "kernel",
+    () => input.ports.model.complete(request, input.signal), undefined, input.signal);
+}
+
+/**
+ * What served a turn is what the next one asks for - except `default` (the gateway's own
+ * auto label, not a model) and under a strict pin, which the policy keeps. The ONE write of
+ * the served model, for the turn and for the closing synthesis alike.
+ */
+export function adoptServedModel(policy: RunPolicy, state: RunState, served: string | undefined): void {
+  // A plain model policy (`RunPolicy.modelStart.plain`: the Brain's) holds no model of its own between turns, as its own loop never
+  // did: a held model would also close the analysis -> code re-ask, which only a run holding none earns.
+  if (policy.modelStart?.plain) return;
+  if (served && served !== "default" && !state.model.strictPin) state.model = { ...state.model, model: served };
+}
+
+/** What a request carries beyond the transcript and the tools: the turn's ask of the transport. */
+export function withoutToolChoiceIf(drop: boolean, fields: Partial<ModelRequest>): Partial<ModelRequest> {
+  if (!drop || !("toolChoice" in fields)) return fields;
+  const { toolChoice: _dropped, ...rest } = fields;
+  return rest;
+}
+
+export function askFields(ask: Partial<TurnAsk> | undefined): Partial<ModelRequest> {
+  if (!ask) return {};
+  return {
+    ...(ask.role ? { role: ask.role } : {}),
+    ...(ask.phase ? { phase: ask.phase } : {}),
+    ...(ask.toolChoice ? { toolChoice: ask.toolChoice } : {}),
+    ...(ask.strict ? { strict: true } : {}),
+    ...(ask.excludeModels && ask.excludeModels.length > 0 ? { excludeModels: ask.excludeModels } : {}),
+  };
+}

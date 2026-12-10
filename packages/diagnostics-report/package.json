@@ -1,0 +1,17 @@
+{
+  "name": "@builderforce/diagnostics-report",
+  "version": "2026.12.0",
+  "private": true,
+  "type": "module",
+  "description": "THE diagnostics report builder: one DiagnosticsSection type, one diagnosticsReport(context, sections) renderer (environment block, sections, budget-aware JSON appendix) and the shared primitives every pasteable report composes (key:value lines, run collapse, head+tail window, JSON elision). Each surface contributes sections as data. Pure and dependency-free: no clipboard, DOM, clock or i18n.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^4.0.18"
+  }
+}

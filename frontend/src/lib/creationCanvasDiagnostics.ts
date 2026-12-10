@@ -1,4 +1,4 @@
-import { capText } from './diagnosticsReport';
+import { capText } from '@builderforce/diagnostics-report';
 
 /**
  * The Creation Canvas facts that feed the canvas SURFACE SECTION of the one shared
@@ -18,7 +18,7 @@ import { capText } from './diagnosticsReport';
  * local simulation. A report earns its place only by being able to DISAGREE with
  * the screen, so objects and provider-attributed deliverables are reported here.
  *
- * PURE. Bodies are deliberately locale-independent.
+ * PURE. Bodies are English; a caller that localizes a section supplies that section's labels.
  */
 
 /** One canvas object, as the section receives it. Summarizing lives HERE so every

@@ -90,11 +90,11 @@ importers:
         specifier: link:../../studio
         version: link:../../studio
       '@seanhogg/builderforce-webcontainers':
-        specifier: 2026.11.60
-        version: 2026.11.60(@typescript/typescript6@6.0.2)
+        specifier: 2026.11.63
+        version: 2026.11.63(@typescript/typescript6@6.0.2)
       '@seanhogg/builderforce-webcontainers-core':
-        specifier: 2026.11.60
-        version: 2026.11.60(@typescript/typescript6@6.0.2)
+        specifier: 2026.11.63
+        version: 2026.11.63(@typescript/typescript6@6.0.2)
       '@types/mocha':
         specifier: ^10.0.10
         version: 10.0.10
@@ -1398,8 +1398,8 @@ packages:
     peerDependencies:
       '@seanhogg/builderforce-memory-engine': ^2026.10.68
 
-  '@seanhogg/builderforce-webcontainers-core@2026.11.60':
-    resolution: {integrity: sha512-AHkfm7DVV2/2+UDjbVg8LymPLxgcy1UEuI8SOekedPPy2J2jkj2h3/XP+qLZVuBM/a2a7860AVicPdbrC9IWsg==}
+  '@seanhogg/builderforce-webcontainers-core@2026.11.63':
+    resolution: {integrity: sha512-NEfbt9xXdD3NifR4OIFlBN9KrZTwu/3ynEe5H6RUaZ0JlDgYvKxo96BWnTMFRnXNpr74RKIJJ34EWwjPZp5HNQ==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       typescript: '>=5.0.0 <7'
@@ -1407,8 +1407,8 @@ packages:
       typescript:
         optional: true
 
-  '@seanhogg/builderforce-webcontainers@2026.11.60':
-    resolution: {integrity: sha512-/sIvBttMnDFxuIUhmJqzG6E2njCzja5Dd6QGAf2vPJ+Wx0XCAwsQqySpISIJb8roBSWFbRt2jP8C5Z4mkUwtrg==}
+  '@seanhogg/builderforce-webcontainers@2026.11.63':
+    resolution: {integrity: sha512-BA3j3+2RBpqTVis4AUmDpWYsY6v3UQ9AFdzP4Dr1HML/mReS2A1SWgJ2XzTXnj812Rr0NDVBdAnrDeF30AaUSg==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -5864,7 +5864,7 @@ snapshots:
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 
-  '@seanhogg/builderforce-webcontainers-core@2026.11.60(@typescript/typescript6@6.0.2)':
+  '@seanhogg/builderforce-webcontainers-core@2026.11.63(@typescript/typescript6@6.0.2)':
     dependencies:
       acorn: 8.18.0
       es-module-lexer: 1.7.0
@@ -5874,12 +5874,12 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@seanhogg/builderforce-webcontainers@2026.11.60(@typescript/typescript6@6.0.2)':
+  '@seanhogg/builderforce-webcontainers@2026.11.63(@typescript/typescript6@6.0.2)':
     dependencies:
       '@seanhogg/builderforce-local-inference': 2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory': 2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
-      '@seanhogg/builderforce-webcontainers-core': 2026.11.60(@typescript/typescript6@6.0.2)
+      '@seanhogg/builderforce-webcontainers-core': 2026.11.63(@typescript/typescript6@6.0.2)
       drizzle-orm: 0.45.4
       esbuild-wasm: 0.24.2
       ignore: 7.0.5
@@ -7327,6 +7327,10 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.4):
     optionalDependencies:
       picomatch: 4.0.4
+
+  fdir@6.5.0(picomatch@4.0.7):
+    optionalDependencies:
+      picomatch: 4.0.7
 
   fflate@0.8.3: {}
 
@@ -9429,8 +9433,8 @@ snapshots:
 
   tinyglobby@0.2.17:
     dependencies:
-      fdir: 6.5.0(picomatch@4.0.4)
-      picomatch: 4.0.4
+      fdir: 6.5.0(picomatch@4.0.7)
+      picomatch: 4.0.7
 
   tinyrainbow@3.1.0: {}
 

@@ -125,6 +125,20 @@ describe("caps are live: setCaps", () => {
     expect(spend.suspended()).toBe(true);
   });
 
+  it("regression: a stop is lifted only by a change to the cap that caused it: editing the OTHER cap leaves the suspension alone", () => {
+    let resumed = 0;
+    const { spend } = ledgerOf({ usdPerDay: 1, onResume: () => (resumed += 1) });
+    spend.charge({ mc: 99_000, estimated: false });
+    expect(spend.admit(agent)).toBe(false); // less than a turn left of the DAY: stopped on the day
+    spend.setCaps({ dayMc: MC_PER_USD, monthMc: 5 * MC_PER_USD });
+    expect(spend.suspended()).toBe(true);
+    expect(resumed).toBe(0);
+    // Raising the day cap (the cause) does lift it.
+    spend.setCaps({ dayMc: 2 * MC_PER_USD, monthMc: 5 * MC_PER_USD });
+    expect(spend.suspended()).toBe(false);
+    expect(resumed).toBe(1);
+  });
+
   it("regression: a workforce's setBudget lifts the stop, so a refused assignment is accepted again and runs", async () => {
     let calls = 0;
     const model: ModelTransport = { async complete() { calls += 1; return priced(1_000); } };

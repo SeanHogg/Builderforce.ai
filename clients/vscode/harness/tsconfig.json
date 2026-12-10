@@ -71,6 +71,7 @@
       "@builderforce/code/walk": ["../../../packages/code/src/walk/index.ts"],
       "@builderforce/code/parse":["../../../packages/code/src/parse/index.ts"],
       "@builderforce/code/measure":["../../../packages/code/src/measure/index.ts"],
+      "@builderforce/diagnostics-report": ["../../../packages/diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../../../packages/secret-redaction/src/index.ts"],
       "@builderforce/run-guards": ["../../../packages/run-guards/src/index.ts"],
       "@builderforce/spend-contract": ["../../../packages/spend-contract/src/index.ts"],

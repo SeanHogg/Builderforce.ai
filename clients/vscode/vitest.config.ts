@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
-import { pinnedInstallVitePlugin, sourcePackageAliases, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
+import { frontendSourceAlias, pinnedInstallVitePlugin, sourcePackageAliases, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
@@ -35,7 +35,12 @@ export default defineConfig({
     // agent-tools' node-only export condition (the shared workspace-containment
     // resolver), and losing it takes out the whole harness suite the moment
     // `localCapabilities.ts` imports it.
-    alias: sourcePackageAliases(repoRoot, { installDir: here }),
+    alias: [
+      ...sourcePackageAliases(repoRoot, { installDir: here }),
+      // The frontend's own path alias, exactly as `webview/vite.config.ts` bundles it: the canvas
+      // webview compiles frontend modules (`@/lib/runTarget/...`) unchanged, so its tests resolve them too.
+      frontendSourceAlias(repoRoot),
+    ],
     // Source-only packages with PEERS and no install of their own (the knowledge graph
     // view, client and browser host) import these bare: ONE copy, this package's.
     // Memory is pinned by the plugin above, not deduped.

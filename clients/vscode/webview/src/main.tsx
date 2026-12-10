@@ -29,11 +29,14 @@ import { installWebviewPlatformPolicy } from './platform/platformPolicy';
 import { RootBoundary } from './RootBoundary';
 import { installUncaughtErrorRelay } from './diagnostics/uncaughtErrorRelay';
 import { post } from './bridge/vscodeBridge';
+import { registerBridgeLauncherSource } from './environments/bridgeLauncherSource';
 
 // Before the installers below, so anything they throw later (a handler, a timer) is on the record too.
 installUncaughtErrorRelay((report) => post('webview.error', { ...report }));
 installWebviewPlatformPolicy();
 installPageEngineHost();
+// The editor's launcher runs join the canvas Environments panel's list (UX-01).
+registerBridgeLauncherSource();
 
 // The ROOT boundary: no render crash anywhere in the app can leave the panel blank.
 const el = document.getElementById('root');

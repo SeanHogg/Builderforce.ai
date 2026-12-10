@@ -5,14 +5,17 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Capability } from "@builderforce/agent-tools";
-import { localSpendMeter, runAgent, type ModelCompletion, type RunEvent, type RunPolicy, type RunPorts, type SpendMeter, type TurnSize } from "../../src/index.js";
+import { defaultPolicyModules, localSpendMeter, runAgent, type ModelCompletion, type RunEvent, type RunPolicy, type RunPorts, type SpendMeter, type TurnSize } from "../../src/index.js";
 import { usdBudget } from "../../src/policy/budget/usd.js";
+import { SYNTHESIS_MAX_TOKENS } from "../../src/runSynthesis.js";
 import { TEST_POLICY } from "../support/policyContext.js";
 
 const eviction = new Error("Durable Object reset because its code was updated.");
 const tool: ModelCompletion = { content: "", toolCalls: [{ id: "a", name: "list_files", arguments: "{}" }] };
 const task = (prompt = "Do the work.") => ({ prompt, dispatch: { source: "chat" as const } });
 const withUsd = (budgets: RunPolicy["budgets"] = {}): RunPolicy => ({ ...TEST_POLICY, budgets: { ...budgets, usd: 1 } });
+/** A model policy that names no cap on the reply (the role ladder's own caps are not under test here): only the fallbacks of the one reply-size rule apply. */
+const noCap = { model: { ...defaultPolicyModules().model, resolve: () => ({ role: "chat" }) } };
 
 /** A shared-ledger meter that always holds, and counts how each hold ended (and what size each was asked for). */
 function spyMeter() {
@@ -144,19 +147,71 @@ describe("the forced final turn's hold", () => {
 });
 
 describe("a hold is asked for at the turn's size", () => {
-  it("regression: a 120k-token transcript asks for its own size, and the policy's reply reserve is the reply's size", async () => {
+  it("regression: a 120k-token transcript asks for its own size", async () => {
     const { meter, spy } = spyMeter();
     const run = build([{ content: "Done." }], meter);
-    await runAgent({ task: task("word ".repeat(100_000)), policy: withUsd({ reserveTokens: 2_000 }), ports: run.ports });
+    await runAgent({ task: task("word ".repeat(100_000)), policy: withUsd(), ports: run.ports });
     expect(spy.sizes[0]!.inputTokens).toBeGreaterThan(100_000);
-    expect(spy.sizes[0]!.maxOutputTokens).toBe(2_000);
   });
 
-  it("a small transcript asks for a small size, and a policy with no reply reserve names none", async () => {
+  it("a small transcript asks for a small size", async () => {
     const { meter, spy } = spyMeter();
     const run = build([{ content: "Done." }], meter);
     await runAgent({ task: task(), policy: withUsd(), ports: run.ports });
     expect(spy.sizes[0]!.inputTokens).toBeLessThan(20_000);
-    expect(spy.sizes[0]).not.toHaveProperty("maxOutputTokens");
+  });
+
+  it("regression: the surface's declared reply size sizes the hold but is NEVER sent as max_tokens (a default cap would truncate a large tool-call reply)", async () => {
+    const { meter, spy } = spyMeter();
+    const run = build([{ content: "Done." }], meter);
+    const seen: Array<number | undefined> = [];
+    const complete = run.ports.model.complete;
+    run.ports.model.complete = (request, signal) => (seen.push(request.maxTokens), complete(request, signal));
+    await runAgent({ task: task(), policy: withUsd({ replyTokens: 3_000 }), ports: run.ports, modules: noCap });
+    expect(seen[0]).toBeUndefined();
+    expect(spy.sizes[0]!.maxOutputTokens).toBe(3_000);
+  });
+
+  it("regression: the hold's reply side is the serving model's known output ceiling when the transport knows it, over the declared default", async () => {
+    const { meter, spy } = spyMeter();
+    const run = build([{ content: "Done." }], meter);
+    run.ports.model.maxOutput = () => 64_000;
+    const seen: Array<number | undefined> = [];
+    const complete = run.ports.model.complete;
+    run.ports.model.complete = (request, signal) => (seen.push(request.maxTokens), complete(request, signal));
+    const onBigModel = { model: { ...noCap.model, resolve: () => ({ role: "chat", model: "big-model" }) } };
+    await runAgent({ task: task(), policy: withUsd({ replyTokens: 3_000 }), ports: run.ports, modules: onBigModel });
+    expect(spy.sizes[0]!.maxOutputTokens).toBe(64_000);
+    expect(seen[0]).toBeUndefined();
+  });
+
+  it("regression: the hold counts the volatile tail (the context pack rides every request), not just the transcript", async () => {
+    const sizeWith = async (content: string) => {
+      const { meter, spy } = spyMeter();
+      const run = build([{ content: "Done." }], meter);
+      run.ports.context = { pack: () => ({ focus: [], facts: [{ key: "notes", content }], recall: [] }) };
+      await runAgent({ task: task(), policy: withUsd(), ports: run.ports });
+      return spy.sizes[0]!.inputTokens!;
+    };
+    const small = await sizeWith("x");
+    const large = await sizeWith("lorem ipsum ".repeat(4_000));
+    // 48,000 characters of pack: at the estimator's rate that is thousands of tokens the request really carries.
+    expect(large - small).toBeGreaterThan(8_000);
+  });
+
+  it("regression: the closing turn is held at the closing size: its prompt counts, and its reply is the synthesis cap", async () => {
+    const { meter, spy } = spyMeter();
+    const run = build([tool, { content: "Closing answer." }], meter);
+    await runAgent({ task: task(), policy: withUsd({ steps: 1 }), ports: run.ports });
+    expect(spy.sizes.at(-1)!.maxOutputTokens).toBe(SYNTHESIS_MAX_TOKENS);
+  });
+
+  it("regression: the closing turn's cost counts toward the run's own meter", async () => {
+    let added = 0;
+    const meter: SpendMeter = { ...localSpendMeter(), reserve: () => ({ ok: true }), release: () => undefined, add: () => void (added += 1) };
+    const run = build([tool, { content: "Closing answer.", usage: { pricedMc: 5 } }], meter);
+    await runAgent({ task: task(), policy: withUsd({ steps: 1 }), ports: run.ports });
+    // The first turn is accrued by the loop; the closing turn's usage is accrued too.
+    expect(added).toBe(2);
   });
 });

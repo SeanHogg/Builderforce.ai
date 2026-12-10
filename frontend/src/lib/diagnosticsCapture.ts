@@ -12,7 +12,7 @@
 import { AGENT_ENGINE, APP_VERSION, BRAIN_VERSION, RUNTIME_VERSION } from '@/lib/buildVersion';
 import { getCanvasHost } from '@/lib/canvasHost';
 import { fetchApiVersion } from '@/lib/appVersions';
-import type { DiagnosticsContext, DiagnosticsHost } from '@/lib/diagnosticsReport';
+import type { DiagnosticsContext, DiagnosticsHost } from '@builderforce/diagnostics-report';
 
 export interface DiagnosticsHostInput {
   /** Registered canvas host surface, or `web` when none is installed. */

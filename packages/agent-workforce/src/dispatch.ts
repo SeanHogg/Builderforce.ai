@@ -2,13 +2,16 @@
  * Dispatch: WHEN an assignment becomes a run. The queue, the concurrency limit, the runs' start, settle and cancel, and what a
  * budget stop does to them. The ledger is the authority (`spend.ts`): nothing is accepted, queued or started once it is spent or
  * suspended. A budget stop drains the queue and nothing more: a run already working is NEVER aborted by it (its call in flight
- * completes and is charged: that money is spent); it stops at its next turn, when the ledger refuses the turn's reservation.
- * Only a person's cancel (`cancelAgent`, `stop`) aborts a call in flight, and the hold that call placed is then charged as an
- * estimate (`forfeitRun`), because the provider may still bill it.
+ * completes and is charged: that money is spent); it stops at its next turn, when the ledger refuses the turn's reservation for
+ * good. A turn refused only because OTHER runs' in-flight holds take what is left is not a stop: the run's kernel waits for room
+ * and goes on in the same transcript (`SpendMeter.waitForRoom`), so dispatch never re-queues a run.
+ * Only a person's cancel (`cancelAgent`, `stop`) aborts a call in flight; the kernel then charges the hold that call placed as an
+ * estimate (the provider may still bill it), so this module never decides what becomes of a hold.
  *
  * The workforce hands it the late-bound pieces (`spend`, `host`: each is built with a port that points back here).
  */
 import type { createEnvAgentHost, EnvAgentDeclaration } from "@builderforce/agent-env";
+import type { TurnSize } from "@builderforce/agent-run";
 import { clip, type EventLog } from "./events.js";
 import type { WorkforceAgent } from "./org.js";
 import { stoppedMessage } from "./budgetMessages.js";
@@ -28,6 +31,8 @@ export interface DispatchDeps {
   /** The kernel host (built after this, with its spend port pointing here). */
   host(): Pick<ReturnType<typeof createEnvAgentHost>, "start" | "settled" | "cancel">;
   checkpoint(): Promise<void>;
+  /** The size of an agent's first turn given its whole prompt (what the ledger admits it on); absent ⇒ the typical turn. */
+  sizeOf?(agent: WorkforceAgent, prompt: string): TurnSize | undefined;
 }
 
 /** The task a run is handed: who it is, who asked, what for. */
@@ -43,10 +48,10 @@ export function createDispatch(deps: DispatchDeps) {
   const idleWaiters = new Set<() => void>();
   /** Assignments a person cancelled, and why: the kernel settles a cancelled run as failed. */
   const cancelled = new Map<string, string>();
-  /** The assignments whose run has a model request out right now (a turn begun, its answer not yet back). */
-  const inFlight = new Set<string>();
   let running = 0;
   let stopped = false;
+  /** Queued assignments refused for budget HELD by running turns (not for a stop): each waits, in its place, until room is made (`room`). */
+  const waiting = new Set<string>();
   /** The assignment whose run `host.start` is creating right now (see `bindRun`). */
   let binding: Assignment | undefined;
 
@@ -69,8 +74,14 @@ export function createDispatch(deps: DispatchDeps) {
 
   /** Settle every queued assignment as cancelled, saying why (a budget stop and a stop of the workforce both end the queue). */
   function drainQueue(reason: string): void {
+    waiting.clear();
     for (const assignment of queue.splice(0)) settleAssignment(assignment, "cancelled", undefined, reason);
   }
+
+  /** The agent's first turn as the ledger sizes it (its prompt and its declared reply), so admission and the run's own first reservation agree. */
+  const sizeOf = (assignment: Assignment, prompt: string) => deps.sizeOf?.(agents.get(assignment.agentId)!, prompt);
+  const promptOf = (assignment: Assignment): string =>
+    [deps.declarations.get(assignment.agentId)?.instructions, taskText(agents.get(assignment.agentId)!, assignment)].filter(Boolean).join("\n\n");
 
   function notifyIdle(): void {
     if (running === 0 && queue.length === 0) for (const waiter of [...idleWaiters]) waiter();
@@ -82,22 +93,13 @@ export function createDispatch(deps: DispatchDeps) {
     running += 1;
     assignment.status = "running";
     try {
-      // No run starts once the ledger is spent or suspended, or when what is left (net of what running turns hold) cannot pay one
-      // turn: the assignment is cancelled saying why (never "finished"), the last check before the kernel.
-      if (!spend.admit(agents.get(assignment.agentId)!)) {
-        const reason = stoppedMessage(spend);
-        cancelled.set(assignment.id, reason);
-        settleAssignment(assignment, "cancelled", undefined, reason);
-        return;
-      }
-      const declaration = deps.declarations.get(assignment.agentId);
       // The run's meter is made inside `host.start`, synchronously, and `bindRun` gives the assignment its run id there: no event
       // of the run can reach the ledger before the assignment can name the run (the hold its turn placed is settled by that id).
       binding = assignment;
       let started: ReturnType<typeof host.start>;
       try {
         started = host.start(assignment.agentId, {
-          task: [declaration?.instructions, taskText(agents.get(assignment.agentId)!, assignment)].filter(Boolean).join("\n\n"),
+          task: promptOf(assignment),
           correlation: { ...deps.correlation, correlationId: assignment.id },
         });
       } finally {
@@ -106,11 +108,11 @@ export function createDispatch(deps: DispatchDeps) {
       const { runId } = await started;
       assignment.runId = runId;
       log.emit({ type: "task.assigned", agentId: assignment.agentId, runId, task: clip(assignment.task), by: assignment.by, ...(assignment.eventId ? { eventId: assignment.eventId } : {}) });
-      // A cancel that came while the run was starting is applied now, before its first turn can be paid for.
-      if (cancelled.has(assignment.id)) void cancelRun(assignment, cancelled.get(assignment.id)!);
       const outcome = await host.settled(runId);
-      if (outcome.kind === "finished" && !spend.wasRefused(runId)) settleAssignment(assignment, "finished", outcome.output);
-      // A run the ledger contained (the shared budget could not pay its next turn, or a stop came between turns) did not finish its task.
+      // A run the ledger contained (what is settled cannot pay its next turn, or a stop came between turns) did not finish its task. A
+      // run that only waits on OTHER runs' holds is not contained: its kernel waits for room and carries on in the same transcript.
+      const contained = spend.wasRefused(runId);
+      if (outcome.kind === "finished" && !contained) settleAssignment(assignment, "finished", outcome.output);
       else if (outcome.kind === "finished") settleAssignment(assignment, "cancelled", outcome.output, stoppedMessage(spend));
       else if (cancelled.has(assignment.id)) settleAssignment(assignment, "cancelled", undefined, cancelled.get(assignment.id));
       else settleAssignment(assignment, "failed", undefined, outcome.kind === "failed" ? outcome.reason : outcome.kind === "yielded" ? "The run used its step budget." : "The run paused for a person.");
@@ -118,23 +120,47 @@ export function createDispatch(deps: DispatchDeps) {
       settleAssignment(assignment, "failed", undefined, messageOf(error));
     } finally {
       running -= 1;
-      // A turn that was never charged must not keep holding part of the budget: a person's cancel that aborted a call in flight (a
-      // turn begun, its answer not yet back) may still be billed by the provider, so its hold is charged as an estimate; any other
-      // end never asked its model, and the hold goes back.
-      if (assignment.runId) {
-        if (cancelled.has(assignment.id) && inFlight.has(assignment.id)) spend.forfeitRun(assignment.runId);
-        else spend.releaseRun(assignment.runId);
+      // The kernel owns what becomes of a hold (it forfeits one whose request an abort cut off, and releases the rest as the run
+      // ends); this only makes sure none outlives its run, and forgets the run's refusal now it has been read.
+      const runId = assignment.runId;
+      if (runId) {
+        spend.releaseRun(runId);
+        spend.forgetRun(runId);
       }
-      inFlight.delete(assignment.id);
+      // A run ended: whatever it held is back, so what waited on held budget tries again.
+      waiting.clear();
       await deps.checkpoint().catch((error: unknown) => reportError("checkpoint", error, assignment.agentId));
       pump();
       notifyIdle();
     }
   }
 
+  /**
+   * Start what can start, in FIFO order among what fits. Each queued assignment is admitted on the size of its own first turn
+   * (`sizeOf`): one the ledger cannot pay because running turns HOLD what is left waits in its place (a later one that does fit
+   * goes ahead of it); one whose own first turn is bigger than ALL that is left is cancelled by itself, saying so, while the others
+   * go on (it never stops the workforce); one the ledger cannot pay because it is spent or stopped is cancelled, saying why.
+   */
   function pump(): void {
     const spend = deps.spend();
-    while (!stopped && !spend.suspended() && running < limits.concurrentRuns && queue.length > 0) void startRun(queue.shift()!);
+    for (const assignment of [...queue]) {
+      if (stopped || spend.suspended() || running >= limits.concurrentRuns) return;
+      if (!queue.includes(assignment) || waiting.has(assignment.id)) continue;
+      const verdict = spend.admission(agents.get(assignment.agentId)!, { size: sizeOf(assignment, promptOf(assignment)) });
+      if (verdict === "held") {
+        waiting.add(assignment.id);
+        continue;
+      }
+      if (verdict !== "admit") {
+        // Admission may itself have raised the stop, which drained the queue (this assignment included).
+        if (!queue.includes(assignment)) continue;
+        queue.splice(queue.indexOf(assignment), 1);
+        settleAssignment(assignment, "cancelled", undefined, stoppedMessage(spend));
+        continue;
+      }
+      queue.splice(queue.indexOf(assignment), 1);
+      void startRun(assignment);
+    }
   }
 
   function assign(agentId: string, task: string, by = "host", options: { eventId?: string; depth?: number } = {}): { ok: true; assignmentId: string } | { ok: false; error: string } {
@@ -144,9 +170,11 @@ export function createDispatch(deps: DispatchDeps) {
     if (stopped) return { ok: false, error: "The workforce is stopped." };
     // Spent, suspended, or left with less than one turn's hold: refused (and, in the last case, the stop is raised and surfaced).
     // Work may QUEUE while running turns hold part of what is left (they free it); the run's own start judges it net of them.
-    if (!spend.admit(agent, { netOfHolds: false })) return { ok: false, error: stoppedMessage(spend) };
+    const draft: Assignment = { id: "", agentId, task: task.trim(), by, depth: options.depth ?? 0, status: "queued", ...(options.eventId ? { eventId: options.eventId } : {}) };
+    const verdict = spend.admission(agent, { netOfHolds: false, size: sizeOf(draft, promptOf(draft)) });
+    if (verdict !== "admit") return { ok: false, error: stoppedMessage(spend) };
     if (assignments.length >= limits.assignments) return { ok: false, error: `This session reached its limit of ${limits.assignments} assignments.` };
-    const assignment: Assignment = { id: deps.nextId("task"), agentId, task: task.trim(), by, depth: options.depth ?? 0, status: "queued", ...(options.eventId ? { eventId: options.eventId } : {}) };
+    const assignment: Assignment = { ...draft, id: deps.nextId("task") };
     assignments.push(assignment);
     queue.push(assignment);
     pump();
@@ -164,17 +192,22 @@ export function createDispatch(deps: DispatchDeps) {
       drainQueue(reason);
     },
     /** A cap was raised and the stop lifted: start what can start. */
-    resume: pump,
-    /** A run's turn began (`open`) or its answer came back: whether its model request is out, which decides what a cancel does with the hold. */
-    turn(assignment: Assignment, open: boolean): void {
-      if (open) inFlight.add(assignment.id);
-      else inFlight.delete(assignment.id);
+    resume(): void {
+      waiting.clear();
+      pump();
+    },
+    /** A hold was released or settled (or a cap raised): work that waited on held budget may try again. */
+    room(): void {
+      if (waiting.size === 0) return;
+      waiting.clear();
+      pump();
     },
     /** Cancel one agent's queued and running work (a person pressing Cancel on its station); true when anything was cancelled. */
     cancelAgent(agentId: string, reason: string): boolean {
       let cancelledAny = false;
       for (const queued of queue.filter((entry) => entry.agentId === agentId)) {
         queue.splice(queue.indexOf(queued), 1);
+        waiting.delete(queued.id);
         settleAssignment(queued, "cancelled", undefined, reason);
         cancelledAny = true;
       }

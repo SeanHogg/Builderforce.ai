@@ -417,6 +417,8 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - the catalog alias is re-pointed at the Node server compile;
   - the empty `legal/layout.tsx` is deleted.
 
+- `REL-G020` **`packages/agent-workforce` is never typechecked in CI (found 2026-12-09).** No workflow names the package. Its `src/` tests run through the API suite's source-package roots, but nothing runs its `typecheck` script, and the package has no lockfile or local install. A type error in the workforce budget code would therefore reach `main` unseen. Fix: add it to `release.yml`'s `verify-kernel` matrix with a lockfile and a typecheck step, after the workforce budget change lands.
+
   Open: the first green `opennextjs-cloudflare build` and offline smoke in CI (the first local build failed on the `[assets]` check, now fixed). Phase 2 (Next 16) must target `>=16.4.5`.
 
 ### LLM gateway and routing `[agents]`

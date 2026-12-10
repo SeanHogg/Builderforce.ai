@@ -39,35 +39,32 @@ describe("the ledger reserves a turn before it is asked", () => {
     expect(workforce.spentMc()).toBe(1_000);
   });
 
-  it("regression: the refused run is contained with a reply that names the shared budget, not failed", async () => {
-    let open!: () => void;
-    const gate = new Promise<void>((resolve) => (open = resolve));
-    const model: ModelTransport = { async complete() { await gate; return priced(1_000); } };
-    const { workforce } = workforceOf({ usdPerDay: 0.01 }, model);
+  /** A run with a tool-call turn that spends the whole day: its NEXT turn is refused by the ledger (the real path, no mocked ledger). */
+  async function midRunRefusal() {
+    let calls = 0;
+    const model: ModelTransport = {
+      async complete() {
+        calls += 1;
+        return { content: "", toolCalls: [{ id: "k-1", name: "knowledge_search", arguments: JSON.stringify({ query: "x" }) }], usage: { costMc: 1_000, pricedMc: 1_000, inputTokens: 10, outputTokens: 5 } };
+      },
+    };
+    const { workforce } = workforceOf({ usdPerDay: 0.01 }, model, ["a"], { tools: ["knowledge.search"] });
     await workforce.start();
-    workforce.assign("a", "Draft a post.");
-    workforce.assign("b", "Draft another.");
-    await settleLater();
-    open();
+    workforce.assign("a", "Research, then draft.");
     await workforce.idle();
-    const outputs = workforce.assignments().flatMap((assignment) => (assignment.output ? [assignment.output] : []));
-    expect(outputs.some((output) => output.includes("shared spend budget"))).toBe(true);
+    return { workforce, calls: () => calls };
+  }
+
+  it("regression: the run refused at its next turn is contained with a reply that names the shared budget, not failed", async () => {
+    const { workforce, calls } = await midRunRefusal();
+    expect(calls()).toBe(1);
+    expect(workforce.assignments()[0]!.output).toContain("shared spend budget");
   });
 
-  it("regression: a run the shared ledger refuses is cancelled with the budget reason, never reported as finished", async () => {
-    let open!: () => void;
-    const gate = new Promise<void>((resolve) => (open = resolve));
-    const model: ModelTransport = { async complete() { await gate; return priced(1_000); } };
-    const { workforce } = workforceOf({ usdPerDay: 0.01 }, model);
-    await workforce.start();
-    workforce.assign("a", "Draft a post.");
-    workforce.assign("b", "Draft another.");
-    await settleLater();
-    open();
-    await workforce.idle();
-    const byStatus = workforce.assignments().map((assignment) => assignment.status).sort();
-    expect(byStatus).toEqual(["cancelled", "finished"]);
-    expect(workforce.assignments().find((assignment) => assignment.status === "cancelled")!.error).toContain("budget");
+  it("regression: a run the shared ledger refuses mid-run is cancelled with the budget reason, never reported as finished", async () => {
+    const { workforce } = await midRunRefusal();
+    expect(workforce.assignments()[0]).toMatchObject({ status: "cancelled" });
+    expect(workforce.assignments()[0]!.error).toContain("budget");
   });
 
   it("regression: no turn starts after suspension, and nothing new is accepted", async () => {

@@ -126,6 +126,13 @@ describe('google omni hosted (uri) clips', () => {
     await expect(googleVideoModule.start(params)).rejects.toBeInstanceOf(VendorFatalError);
   });
 
+  it('regression: a malformed uri is refused as invalid-uri and never fetched', async () => {
+    const fetchFn = mockFetch(() => uriInteraction('not a url'));
+    await expect(googleVideoModule.start(params)).rejects.toBeInstanceOf(VendorFatalError);
+    await expect(googleVideoModule.start(params)).rejects.toThrow(/invalid-uri/);
+    for (const call of fetchFn.mock.calls) expect(String(call[0])).toMatch(/generativelanguage\.googleapis\.com\/v1beta\/interactions$/);
+  });
+
   it('parks a not-yet-ACTIVE file as pending with the uri as handle, and poll downloads once ACTIVE', async () => {
     let state = 'PROCESSING';
     mockFetch((url) => {

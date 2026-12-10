@@ -23,6 +23,7 @@
  *   - `chatDiagnosticsSignals` the Signals section
  */
 
+import type { DiagnosticsSection } from '@builderforce/diagnostics-report';
 import { workspaceParkLine } from './workspaceParkDiagnostics';
 import { DEFAULT_TOOL_LIMIT } from '@builderforce/agent-run';
 import { formatAdvertised } from './toolExposure';
@@ -45,6 +46,15 @@ export type { AllowanceState } from './chatDiagnosticsAccount';
 
 /** Linked tickets itemised in the copied report; the count line and Signals cover the rest. */
 const MAX_LISTED_LINKED_TICKETS = 10;
+
+/**
+ * The "Chat diagnostics" block as a report SECTION — the form `diagnosticsReport` renders.
+ * A raw section (no `title`): {@link formatChatDiagnostics} writes its own `## Chat
+ * diagnostics` heading, so the text is identical to the lines it has always produced.
+ */
+export function chatDiagnosticsSection(d: ChatDiagnosticsData): DiagnosticsSection {
+  return { id: 'chat-diagnostics', lines: formatChatDiagnostics(d) };
+}
 
 /**
  * Render the diagnostics block as Markdown lines (no trailing blank line). Every field

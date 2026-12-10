@@ -27,6 +27,7 @@ import type {
   EvermindTarget,
 } from './types';
 import { looksLikeRunNarration } from '@builderforce/agent-loop';
+import { diagnosticsReport, type DiagnosticsSection } from '@builderforce/diagnostics-report';
 import { evermindLearnedStatus } from './learnedStatus';
 import { evermindNextAction } from './actionGuide';
 
@@ -308,25 +309,32 @@ function pathToServeSection(d: EvermindConsoleData, probe: EvermindProbeResult |
  * which is exactly when an operator most wants to hand something over.
  */
 export function buildEvermindDiagnostics(input: EvermindDiagnosticsInput): string {
+  return diagnosticsReport(null, evermindDiagnosticsSections(input));
+}
+
+/** The Evermind report as SECTIONS (the one builder renders them). Each carries its own trailing blank line. */
+export function evermindDiagnosticsSections(input: EvermindDiagnosticsInput): DiagnosticsSection[] {
   const { data, projectName, host, targets, probe, analysis, error, now } = input;
-  const lines: string[] = [
+  const sections: DiagnosticsSection[] = [];
+  const add = (id: string, lines: string[]): void => {
+    sections.push({ id, lines });
+  };
+  add('header', [
     `# Evermind diagnostics${projectName ? ` — ${projectName}` : ''}`,
     '',
     `- Generated: ${new Date(now).toISOString()}`,
     `- Surface: ${SURFACE[host]}`,
     '',
-  ];
+  ]);
 
-  if (error) {
-    lines.push('## Last error', '', error, '');
-  }
+  if (error) add('last-error', ['## Last error', '', error, '']);
 
   if (!data) {
-    lines.push('## Model state', '', 'The console could not load this project’s Evermind — no head state is available.', '');
-    return lines.join('\n');
+    add('model-state', ['## Model state', '', 'The console could not load this project’s Evermind — no head state is available.', '']);
+    return sections;
   }
 
-  lines.push(...headSection(data), '');
+  add('model-state', [...headSection(data), '']);
   const next = evermindNextAction({
     seeded: data.seeded,
     inferenceEnabled: data.inferenceEnabled,
@@ -338,15 +346,15 @@ export function buildEvermindDiagnostics(input: EvermindDiagnosticsInput): strin
     eval: data.eval,
     probe,
   });
-  lines.push('## Recommended next action', '', `- ${next.title}`, `- Why: ${next.detail}`, `- Go to: ${next.destination}`, '');
-  lines.push(...pathToServeSection(data, probe));
-  lines.push(...codingGateSection(data));
-  lines.push(...learnQualitySection(data));
-  if (targets && targets.length > 0) lines.push(...targetsSection(targets));
-  if (probe) lines.push(...probeSection(probe));
-  else lines.push('## Test bench', '', '_Not run in this session — run readiness (Test → Readiness check) before exporting so the report includes verbatim model output._', '');
-  if (analysis) lines.push(...analysisSection(analysis));
-  lines.push(...recentSection(data));
+  add('next-action', ['## Recommended next action', '', `- ${next.title}`, `- Why: ${next.detail}`, `- Go to: ${next.destination}`, '']);
+  add('path-to-serve', pathToServeSection(data, probe));
+  add('coding-gate', codingGateSection(data));
+  add('learn-quality', learnQualitySection(data));
+  if (targets && targets.length > 0) add('targets', targetsSection(targets));
+  if (probe) add('test-bench', probeSection(probe));
+  else add('test-bench', ['## Test bench', '', '_Not run in this session — run readiness (Test → Readiness check) before exporting so the report includes verbatim model output._', '']);
+  if (analysis) add('knowledge-audit', analysisSection(analysis));
+  add('recent', recentSection(data));
 
-  return lines.join('\n');
+  return sections;
 }

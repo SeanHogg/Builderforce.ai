@@ -1474,6 +1474,12 @@
   "All services": "所有服务",
   "{count} earlier lines dropped": "已丢弃 {count} 行较早的输出",
   "No output yet.": "暂无输出。",
+  "All sources": "所有来源",
+  "Runtime": "运行时",
+  "Log source": "日志来源",
+  "Log service": "日志服务",
+  "Search logs": "搜索日志",
+  "No lines match the filter.": "没有符合筛选条件的行。",
   "Copy failed": "复制失败",
   "Open in new tab": "在新标签页中打开",
   "No service serves a page yet.": "还没有服务提供页面。",
@@ -1966,6 +1972,7 @@
   "The agents' own limits add up to {amount}": "各智能体自身的限额合计 {amount}",
   "No ceiling is set.": "未设置上限。",
   "The agents could not start: {message}": "智能体无法启动：{message}",
+  "{message}: the edited budget could not be applied": "{message}：无法应用修改后的预算",
   "This launch has no AI resource, so its agents cannot reach a model. Add an `ai` resource to the manifest.": "本次启动没有 AI 资源，因此其智能体无法访问模型。请在清单中添加 `ai` 资源。",
   "Capability \"{0}\" is configured by both \"{1}\" and \"{2}\"; kept \"{1}\"'s. Choose one of them.": "能力“{0}”同时由“{1}”和“{2}”配置；保留了“{1}”的配置。请选择其中之一。",
   "Sign in again": "重新登录",
@@ -1977,5 +1984,10 @@
   "Response hit the output limit — retrying in smaller steps ({attempt} of {max})": "回复达到输出上限 — 正在以更小的步骤重试（第 {attempt} 次，共 {max} 次）",
   "Unreadable tool call — asking again ({attempt} of {max})": "工具调用无法解析 — 正在重新请求（第 {attempt} 次，共 {max} 次）",
   "Show execution steps": "显示执行步骤",
-  "Could not save your rating: {reason}": "无法保存您的评分：{reason}"
+  "Could not save your rating: {reason}": "无法保存您的评分：{reason}",
+  "The launcher environment \"{0}\" is no longer running.": "启动器环境“{0}”已不再运行。",
+  "The launcher environment \"{0}\" has no service \"{1}\".": "启动器环境“{0}”没有服务“{1}”。",
+  "\"{0}\" needs a service.": "“{0}”需要指定一个服务。",
+  "Trust this workspace before restarting or starting a launcher service.": "重启或启动启动器服务前，请先信任此工作区。",
+  "Not an environment command.": "不是环境命令。"
 }

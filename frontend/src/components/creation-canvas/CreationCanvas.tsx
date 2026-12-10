@@ -10,8 +10,6 @@ import { type CanvasSurfaceNodes } from './CanvasSurfaceRouter';
 import { usePhoneViewport } from '@/lib/usePhoneViewport';
 import { useLivePresence } from '@/lib/canvas/useLivePresence';
 import type { CanvasPresenceState, CreationConnectionKind } from '@builderforce/creation-canvas-contract';
-import { CanvasDiagnosticsProvider } from './canvasDiagnosticsContext';
-import { CanvasSurfaceProvider } from './canvasSurfaceContext';
 import { CanvasSurfaceActionsProvider } from './canvasSurfaceActions';
 import { canvasNavigate, canvasSurface } from '@/lib/canvasHost';
 import { DEFAULT_BRAIN_DOCK_PREFERENCES } from './brainDockPreferences';
@@ -19,9 +17,6 @@ import { useToast } from '@/components/ToastProvider';
 import { CreationNode, type CreationFlowNode } from './CreationNode';
 import type { CreationNodeData } from './types';
 import { type ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
-import { CardActProvider } from './cardActRunner';
-import { CanvasBoardBridgeProvider } from './canvasBoardBridge';
-import { CanvasSpacePresenceProvider } from './canvasSpacePresence';
 import { type CreationSessionDetail, type CreationSessionInvitation, type CreationSessionSummary, type CreationTemplate as ServerCreationTemplate } from '@/lib/builderforceApi';
 import { useSharedCanvasRoom } from '@/domains/canvas/presentation/useSharedCanvasRoom';
 
@@ -112,7 +107,8 @@ import { useCanvasPresenceRelay } from './hooks/useCanvasPresenceRelay';
 import { useCanvasCardActs } from './hooks/useCanvasCardActs';
 import { useCanvasTurnQueue } from './hooks/useCanvasTurnQueue';
 import { useCanvasResumeShares } from './hooks/useCanvasResumeShares';
-import { CanvasSessionProvider, type CanvasSessionFacts } from './chrome/canvasSessionContext';
+import { type CanvasSessionFacts } from './chrome/canvasSessionContext';
+import { CanvasProviders } from './CanvasProviders';
 import { useCanvasChromeMenus } from './chrome/useCanvasChromeMenus';
 import { useCanvasSessionActionHandlers } from './chrome/useCanvasSessionActionHandlers';
 import { CanvasComposer } from './CanvasComposer';
@@ -621,7 +617,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
     const result = await convertObjectToDiagram(nodeId, format, diagramId);
     return result.ok ? t(diagramId && diagramId !== '__new__' ? 'diagramAddedStatus' : 'diagramCreatedStatus') : result.error || t('drawioAppendFailed');
   }, [convertObjectToDiagram, t]);
-  const askBrainFromInspector = useCallback((request: string) => { openBrainDock(); evaluateCanvas(request); }, [evaluateCanvas, openBrainDock]);
+  const askBrainFromInspector = useCallback((request: string) => { openBrainDock(); startCanvasTurn(request); }, [startCanvasTurn, openBrainDock]);
   const inspectorValue = useMemo<CanvasInspectorValue>(() => ({
     nodes, edges, focus: inspectorFocus, timeline, brainTrace, sessionId, persistence, role: sessionRole, editable: canEdit && !lockBlocked, members, creatingBuild,
     updateNodeData, updateWebsiteViewport, runWorkflow, publishWebsite, openBuild, attachBuild, deleteBuildWorkspace, buildWebsiteWithCode,
@@ -709,14 +705,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
   const canvasSecondaryActions = <StudioHeaderActions surface={surface} openApp={showApp} hosted={!!hostSurfaces} terminal={{ appId: sessionApp.app?.store.id ?? null, enabled: stageActive && !presentMode }} people={{ members: rosterMembers, followingUserId, currentUserId, setFollowingUserId, seatedAgents, collapsed: barCollapsed }} />;
 
   return (
-    // Published to the whole shell, not just the board: the Brain surface's controls
-    // render in three places and each needs the same answer to "is there a board to move
-    // this conversation into?". One provider, read where it is needed.
-    <CanvasSurfaceProvider value={surface}>
-    {/* Same reasoning for the card-act runner: a card's action button is drawn deep in
-        the inspector, and handing it a callback would have meant one more entry in a
-        prop list that already carries fifty. Published once, read where it is needed. */}
-    <CardActProvider runner={runCardActOnObject}><CanvasBoardBridgeProvider value={boardBridge}><CanvasSpacePresenceProvider value={spacePresence}><CanvasDiagnosticsProvider value={buildDiagnostics}><CanvasSessionProvider value={sessionFacts}>
+    <CanvasProviders surface={surface} runner={runCardActOnObject} boardBridge={boardBridge} spacePresence={spacePresence} diagnostics={buildDiagnostics} session={sessionFacts} openBrainDock={openBrainDock} startCanvasTurn={startCanvasTurn}>
     <CanvasShell shellRef={shellRef} fullscreen={fullscreen} hosted={!!hostSurfaces} lens={lens} brainDockSide={brainDock.side} brainDockReserved={brainDockReserved} phase={{ phase, setPhase, readiness: phaseReadiness, askBrain: startCanvasTurn, publishApp, appendAtCenter: cardsEditable ? appendAtCenter : null, openSurface: setSurface }}>
       {lensDef.chrome.topChrome && <CanvasTopChrome
         phoneViewport={phoneViewport} topChromeRef={topChromeSpaceRef} title={title} surface={surface} setSurface={setSurface}
@@ -824,8 +813,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
         audienceId={currentUserId || (persistence === 'local' ? 'guest' : null)} stops={walkthroughStops} busy={thinking} onReveal={revealObject}
       />}
     </CanvasShell>
-    </CanvasSessionProvider></CanvasDiagnosticsProvider></CanvasSpacePresenceProvider></CanvasBoardBridgeProvider></CardActProvider>
-    </CanvasSurfaceProvider>
+    </CanvasProviders>
   );
 }
 

@@ -1,6 +1,8 @@
 /** Canvas diagnostics and outcome metrics. */
 import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
 import { canvasDiagnosticsSection } from '@/lib/canvasDiagnosticsSection';
+import { composeCanvasReport } from '@/lib/canvasReportCompose';
+import { buildEvidenceLabelsFrom } from '@/lib/canvasBuildEvidenceSection';
 import { readCanvasBuildEvidence } from '@/lib/canvasBuildEvidence';
 import { captureDiagnosticsContext } from '@/lib/diagnosticsCapture';
 import { APP_VERSION, fetchApiVersion } from '@/lib/appVersions';
@@ -14,7 +16,7 @@ import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { Edge } from '@xyflow/react';
 import type { ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
 import {
-  formatChatDiagnostics,
+  chatDiagnosticsSection,
   gatherChatDiagnostics,
   getMcpToolStatus,
   type BrainAction,
@@ -24,7 +26,7 @@ import {
 } from '@seanhogg/builderforce-brain-embedded';
 import type { CanvasJournal } from '@/lib/canvasActionJournal';
 import type { ToastApi } from '@/components/ToastProvider';
-import type { useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 
 export interface UseCanvasDiagnosticsDeps {
   allMembers: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[];
@@ -67,6 +69,8 @@ export interface UseCanvasDiagnosticsDeps {
 }
 
 export function useCanvasDiagnostics({ allMembers, canvasActions, conv, currentGraphRef, edges, effectiveSelectedIds, failoverPolicy, journalRef, lastSavedGraphRef, modelSurface, nodes, pendingInvitations, persistence, proposedChanges, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes, sessionId, sessionMode, sessionRole, setDiagnosticsOpen, setHistoryOpen, setOutcomeMetrics, setOutcomeMetricsError, setOutcomeMetricsLoading, setOutcomeMetricsOpen, t, thinking, title, toast, undoStackRef }: UseCanvasDiagnosticsDeps) {
+  // The build-evidence block's words: `raw`, so the `{count}`-style placeholders reach the builder to fill.
+  const evidenceText = useTranslations('buildEvidenceReport');
   /**
    * ONE report (PRD 51): the same shared builders the web chat's capture uses —
    * `gatherChatDiagnostics` → `formatChatDiagnostics`, then the conversation's
@@ -119,13 +123,14 @@ export function useCanvasDiagnostics({ allMembers, canvasActions, conv, currentG
       // How much of the board the last turn could actually see.
       scopedObjectCount: scopedNodes.length,
       buildEvidence: readCanvasBuildEvidence(),
+      buildEvidenceLabels: buildEvidenceLabelsFrom((key) => String(evidenceText.raw(key))),
     });
-    return [
-      formatChatDiagnostics(diagnostics).join('\n'),
-      conv.buildTriageReport('Canvas Brain', 'Canvas'),
-      section.join('\n'),
-    ].join('\n\n');
-  }, [allMembers.length, canvasActions, conv, currentGraphRef, edges.length, effectiveSelectedIds, failoverPolicy, journalRef, lastSavedGraphRef, modelSurface, nodes, pendingInvitations.length, persistence, proposedChanges.length, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes.length, sessionId, sessionMode, sessionRole, thinking, title, undoStackRef]);
+    return composeCanvasReport({
+      chat: chatDiagnosticsSection(diagnostics),
+      triage: conv.buildTriageReport('Canvas Brain', 'Canvas'),
+      canvasLines: section,
+    });
+  }, [allMembers.length, canvasActions, conv, currentGraphRef, edges.length, effectiveSelectedIds, evidenceText, failoverPolicy, journalRef, lastSavedGraphRef, modelSurface, nodes, pendingInvitations.length, persistence, proposedChanges.length, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes.length, sessionId, sessionMode, sessionRole, thinking, title, undoStackRef]);
 
   /**
    * Unlike `buildDiagnostics` above (all in-memory canvas state), this reads

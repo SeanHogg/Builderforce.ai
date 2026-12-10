@@ -5,6 +5,7 @@
  * copied it. Counts are `k=v` pairs sorted by key, so equal input gives equal text.
  */
 
+import { diagnosticsReport } from '@builderforce/diagnostics-report';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { cmp } from './order';
 import { reviewDiagnosticsText } from './reviewDiagnostics';
@@ -119,9 +120,14 @@ export function graphDiagnosticSections(i: GraphDiagnosticsInput): DiagnosticSec
 /** The diagnostics, once: the groups the tab shows and the text the clipboard gets are built from the same lines. */
 export function graphDiagnostics(i: GraphDiagnosticsInput): Diagnostics {
     const sections = graphDiagnosticSections(i);
-    const lines = [TITLE, ...sections.flatMap((section) => section.lines), `time: ${i.time}`];
-    if (i.review.status === 'error') lines.push('', reviewDiagnosticsText(i.review));
-    return { sections, takenAt: i.time, text: lines.join('\n') };
+    // The title and the closing stamp are raw sections of their own, so the tab's groups stay exactly `sections`.
+    const tail = [`time: ${i.time}`, ...(i.review.status === 'error' ? ['', reviewDiagnosticsText(i.review)] : [])];
+    const text = diagnosticsReport(null, [
+        { id: 'title', lines: [TITLE] },
+        ...sections,
+        { id: 'time', lines: tail },
+    ]);
+    return { sections, takenAt: i.time, text };
 }
 
 export const graphDiagnosticsText = (i: GraphDiagnosticsInput): string => graphDiagnostics(i).text;

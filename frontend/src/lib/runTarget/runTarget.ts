@@ -12,9 +12,27 @@
  */
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
 import type { BrowserWorkforceHost } from '@builderforce/agent-workforce/browser';
+import type { ManifestListener } from './manifestWatch';
 import type { EnvironmentView, TopologyLayout } from '@seanhogg/builderforce-webcontainers-core/app/view';
 
-export type RunTargetId = 'browser' | 'container';
+/** The run targets' ids — the ONE list `RunTargetId` and `isRunTargetId` both read. */
+export const RUN_TARGET_IDS = ['browser', 'container'] as const;
+export type RunTargetId = (typeof RUN_TARGET_IDS)[number];
+
+/**
+ * What a `RunSession` says it runs on: a run target's id, or `launcher` — a run the editor's launcher holds (the
+ * Environments panel lists it beside the targets' runs; no `RunTarget` produces it). The `host.<id>` words of the
+ * `environments` catalog name each.
+ */
+export type RunSessionTargetId = RunTargetId | 'launcher';
+
+/** Narrow a session's `targetId` to a run target's id — false for a run the editor's launcher holds. */
+export function isRunTargetId(id: RunSessionTargetId): id is RunTargetId {
+  return (RUN_TARGET_IDS as readonly string[]).includes(id);
+}
+
+/** A session a run target produced (`RunTarget.start`, `startRun`): never a `launcher` run, so its `targetId` is a run target's id. */
+export type TargetRunSession = RunSession & { readonly targetId: RunTargetId };
 
 /**
  * Why a target declined. `code` is a stable key the UI localizes
@@ -111,8 +129,19 @@ export interface RunPersistence {
 /** What a run hands the workforce: the host minus what the workforce's owner (`lib/workforce`) supplies. */
 export type WorkforceHostPorts = Omit<BrowserWorkforceHost, 'report' | 'indexedDB'>;
 
+/**
+ * What "stop" really does to one service of a session. `stop` ends it. `detach` only lets go of it
+ * in this view: the thing it runs on (a cloud container) keeps going, so the UI must say Detach /
+ * Reattach and never claim it stopped. Absent = `stop`.
+ */
+export type StopKind = 'stop' | 'detach';
+
 export interface RunSession {
-  readonly targetId: RunTargetId;
+  readonly targetId: RunSessionTargetId;
+  /** What `stopService` does (see {@link StopKind}). Data, so no component branches on `targetId` for it. */
+  readonly stopKind?: StopKind;
+  /** `false` when the session has no output channel to show (a container preview). Absent = it has logs. */
+  readonly hasLogs?: boolean;
   /** Every service, in start order. */
   services(): RunService[];
   /** Working directory mounted for this service by the run target. */
@@ -144,6 +173,11 @@ export interface RunSession {
    * declares agents and the target can host them in this tab; absent otherwise.
    */
   workforceHost?(): Promise<WorkforceHostPorts>;
+  /**
+   * Hear the run's manifest change while it runs (the environment's resolved manifest, re-read from the run's filesystem);
+   * present with `workforceHost`. Returns the unsubscribe.
+   */
+  watchManifest?(listener: ManifestListener, onError: (error: unknown) => void): () => void;
   /** Stop every service and release the session. */
   stop(): Promise<void>;
   /** Whether the session was stopped or revoked: what tells a stopped run with no services from a running one. */
@@ -168,7 +202,7 @@ export interface RunFiles {
   unreadable: string[];
 }
 
-export type RunStart = { ok: true; session: RunSession } | ({ ok: false } & RunDecline);
+export type RunStart = { ok: true; session: TargetRunSession } | ({ ok: false } & RunDecline);
 
 export interface RunTarget {
   readonly id: RunTargetId;

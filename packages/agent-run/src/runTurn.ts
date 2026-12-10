@@ -8,12 +8,14 @@
 import type { ToolSchema } from "@builderforce/agent-tools";
 import { malformedCallOutcome, type LoopDispatchResult, type LoopTurnResult, type ParsedToolCall, type TurnContext } from "@builderforce/agent-loop";
 import { reduceRunPolicy } from "@builderforce/run-policy";
-import { ModelTransportError, type ContextPack, type RunPolicy, type ModelCompletion, type ModelRequest, type RunMessage, type RunPorts, type RunState } from "./contract.js";
+import { ModelTransportError, type ContextPack, type ModelCompletion, type ModelRequest, type RunMessage, type RunPorts, type RunState } from "./contract.js";
+import { adoptServedModel, askFields, measureModelRequest, withoutToolChoiceIf } from "./runRequest.js";
+import { turnExtras, type TurnExtras } from "./turnExtras.js";
+import { decideModel, modelContext, type TurnDecision } from "./turnModel.js";
 import { ownsCall, registryOf } from "./runCatalog.js";
 import { killedResults, nativeResults, type NativeResult } from "./runRows.js";
 import { isTransportFailure } from "./surface.js";
 import type { PolicyHooks } from "./policy/index.js";
-import type { SynthesisWhy } from "./policy/hooks.js";
 import type { ForcedTurnResult } from "./policy/guards/forced/types.js";
 import { routeAround, turnSucceeded, type TurnAsk } from "./policy/model/handoff.js";
 import { reaskAsCoder } from "./policy/model/reask.js";
@@ -21,15 +23,12 @@ import { interruptedResult, runToolWithWatch, stoppedResult, type InterruptWatch
 import { toolsTokensOf } from "./policy/compaction/compact.js";
 import { capToolResult, resultCapFor } from "./policy/tools/index.js";
 import { renderTaskState } from "./policy/tools/taskState.js";
-import { assignedWorkSection } from "./workPlan.js";
 import { appendRows, currentView, emit, policyContext, type RunAgentInput, type TurnFacts } from "./runContext.js";
-import { tallyTurn, type RunTally } from "./telemetry/runTally.js";
 import { measureTurnTail } from "./turnTail.js";
 import { measureWorkflow, workflowScope } from "./telemetry/workflowMetrics.js";
 import { isSpawnTool } from "./policy/subagents/delegationRequest.js";
 import { blocksChildSpawn, CHILD_SPAWN_REFUSAL } from "./policy/subagents/child.js";
 import { withVolatileTail } from "./turnContext.js";
-import { specValidationSection } from "./policy/verify/specValidation.js";
 import { redactJsonText } from "@builderforce/secret-redaction";
 import { REPORT_BLOCKER_TOOL } from "./policy/guards/forced/blocker.js";
 
@@ -58,6 +57,10 @@ export interface TurnSelection {
    * deciding a new one, so a retry never spends the forced turn (a hand-off or finish the ladder had already decided).
    */
   retried?: true;
+  /** The brief and the tail sections of this step's request, made once in `beforeTurn` (`turnExtras.ts`). */
+  extras?: TurnExtras;
+  /** The model decision of this step, made once in `beforeTurn` (`turnModel.ts`): the hold was sized to it and the request carries it. */
+  decision?: TurnDecision;
 }
 
 /** What a surface's own tool answered, for the no-progress count: from its read cache, or only conversational. */
@@ -76,44 +79,6 @@ export function causeOf(state: object): unknown {
 }
 
 export { offeredSchemas, ownsCall } from "./runCatalog.js";
-
-/** The hard cap on the forced synthesis turn's answer — the source's bounded extra call. */
-const SYNTHESIS_MAX_TOKENS = 1_000;
-
-function measureModelRequest(input: RunAgentInput, step: number, request: ModelRequest, operation: 'model_request' | 'model_synthesis' = 'model_request') {
-  return measureWorkflow(input.ports.events, { ...workflowScope(input, step), operation }, 'kernel',
-    () => input.ports.model.complete(request, input.signal), undefined, input.signal);
-}
-
-/**
- * What served a turn is what the next one asks for - except `default` (the gateway's own
- * auto label, not a model) and under a strict pin, which the policy keeps. The ONE write of
- * the served model, for the turn and for the closing synthesis alike.
- */
-function adoptServedModel(policy: RunPolicy, state: RunState, served: string | undefined): void {
-  // A plain model policy (`RunPolicy.modelStart.plain`: the Brain's) holds no model of its own between turns, as its own loop never
-  // did: a held model would also close the analysis -> code re-ask, which only a run holding none earns.
-  if (policy.modelStart?.plain) return;
-  if (served && served !== "default" && !state.model.strictPin) state.model = { ...state.model, model: served };
-}
-
-/** What a request carries beyond the transcript and the tools: the turn's ask of the transport. */
-function withoutToolChoiceIf(drop: boolean, fields: Partial<ModelRequest>): Partial<ModelRequest> {
-  if (!drop || !("toolChoice" in fields)) return fields;
-  const { toolChoice: _dropped, ...rest } = fields;
-  return rest;
-}
-
-function askFields(ask: Partial<TurnAsk> | undefined): Partial<ModelRequest> {
-  if (!ask) return {};
-  return {
-    ...(ask.role ? { role: ask.role } : {}),
-    ...(ask.phase ? { phase: ask.phase } : {}),
-    ...(ask.toolChoice ? { toolChoice: ask.toolChoice } : {}),
-    ...(ask.strict ? { strict: true } : {}),
-    ...(ask.excludeModels && ask.excludeModels.length > 0 ? { excludeModels: ask.excludeModels } : {}),
-  };
-}
 
 /**
  * One model turn: the policy picks the tools and the model, the memory policy writes the
@@ -152,16 +117,19 @@ export async function completeTurn(
   // A3's final turn has no tools but is NOT conversation: it keeps the run's role and model (`PolicyContext.finalTurn`).
   // The guards' forced-ladder finish ("forced") is the same: the guards made it final, the surface only passed it through.
   // A surface's own final turn (`TurnMenu.final`) routes as the surface always asked it (a no-tool turn): only its judgement changes.
-  const mctx = { ...pctx, tools, ...(made?.finalBy === "guards" || made?.finalBy === "forced" ? { finalTurn: true as const } : {}) };
-  const decision = await hooks.model.resolve(mctx);
+  const mctx = modelContext(pctx, tools, made?.finalBy);
+  // Asked ONCE per step: the kernel hooks already did, for the spend hold, and the request carries that same answer.
+  const decision = made?.decision ? made.decision.value : (await decideModel(hooks, mctx)).value;
   // The model ASKED for: the policy's pick - absent on purpose after a pin was released -
   // else, only when no policy spoke, the pin. Never the model a previous turn was served,
   // which would read every later turn as a downgrade from it.
   const model = decision ? decision.model : input.policy.pinnedModel;
-  const brief = await hooks.memory.brief(pctx);
-  const work = assignedWorkSection(state.work ?? []);
-  const validation = specValidationSection(state);
-  const sections = [...(input.ports.context.turnSections?.() ?? []), ...(work ? [`### Assigned work\n${work}`] : []), ...(validation ? [validation] : []), ...(made?.tail ?? [])];
+  // Only the model policy's own cap on the reply is SENT: a default would truncate a large tool-call answer. (A spend hold is
+  // sized from the policy's cap, else the model's known ceiling, else the surface's declared default: `kernelBudget.ts`.)
+  const requestMaxTokens = decision?.maxTokens;
+  // The brief and the sections were made once for this step in `beforeTurn` (the spend hold was sized to them); a turn the kernel
+  // hooks did not prepare makes them here.
+  const { brief, sections } = made?.extras ?? await turnExtras(input, state, hooks, pctx, made?.tail);
   const fields = hooks.model.turnFields?.(mctx);
   const reasoning = hooks.guards.reasoning?.(pctx);
 
@@ -179,7 +147,7 @@ export async function completeTurn(
     messages: measureTurnTail(state, withVolatileTail(extra.length > 0 ? [...transcript, ...extra] : transcript, pack, brief ?? null, sections)),
     ...(askedModel ? { model: askedModel, strict: ask?.strict ?? false } : {}),
     ...(tools.length > 0 ? { tools } : {}),
-    ...(decision?.maxTokens !== undefined ? { maxTokens: decision.maxTokens } : {}),
+    ...(requestMaxTokens !== undefined ? { maxTokens: requestMaxTokens } : {}),
     // A tool choice means nothing without tools (and a provider may refuse it): a turn advertising none never sends one.
     ...withoutToolChoiceIf(tools.length === 0, askFields(ask)),
     ...(tools.length > 0 && made?.toolChoice && !ask?.toolChoice ? { toolChoice: made.toolChoice } : {}),
@@ -255,75 +223,6 @@ export async function completeTurn(
     })),
     meta: { model: completion.model, usage: completion.usage, interrupted: completion.interrupted, ...(completion.finishReason ? { finishReason: completion.finishReason } : {}), ...(completion.parts ? { parts: completion.parts } : {}), ...(completion.meta ? { native: completion.meta } : {}) },
   };
-}
-
-/**
- * The forced no-tools final synthesis (PRD 35 §6.2): a run that ended without an answer
- * gets ONE bounded extra call, with the stall policy's prompt and no tools, so the agent
- * always speaks (`brain/agentReplyLoop.ts`). The answer is shaped by the stall policy's
- * `settle` and recorded in the transcript. Returns null when the policy has no prompt,
- * the transport fails, or the model still says nothing — the caller keeps the outcome
- * it had.
- */
-export async function synthesizeFinal(
-  input: RunAgentInput,
-  state: RunState,
-  hooks: PolicyHooks,
-  transcript: RunMessage[],
-  pack: ContextPack,
-  tally: RunTally,
-  /** What stopped the run (a failure streak), so the closing prompt can name it. */
-  why: SynthesisWhy = {},
-): Promise<string | null> {
-  if (input.signal?.aborted) return null;
-  const pctx = policyContext(input, state, currentView(transcript, []), state.step, 0);
-  const prompt = hooks.stall.synthesis?.(pctx, why);
-  if (!prompt) return null;
-
-  const decision = await hooks.model.resolve(pctx);
-  // As in `completeTurn`: the policy's pick (absent on purpose after a pin was released),
-  // else - only when no policy spoke - the pin.
-  const model = decision ? decision.model : input.policy.pinnedModel;
-  const fields = hooks.model.turnFields?.(pctx);
-  const ask: RunMessage = { role: "user", content: prompt };
-  const validation = specValidationSection(state);
-  const validationSections = validation ? [validation] : [];
-  let completion: ModelCompletion;
-  try {
-    completion = await measureModelRequest(input, state.step,
-      {
-        messages: [...withVolatileTail(transcript, pack, null, [...(input.ports.context.turnSections?.() ?? []), ...validationSections]), ask],
-        ...(model ? { model, strict: decision?.strict ?? false } : {}),
-        maxTokens: SYNTHESIS_MAX_TOKENS,
-        // A transport records this turn as the run's forced closing one (and what stopped the run), never an ordinary turn.
-        ...(why.failureStreak !== undefined ? { forcedFinish: why } : {}),
-        ...askFields(fields),
-        ...(renderTaskState(state.taskState) ? { progress: renderTaskState(state.taskState) } : {}),
-      },
-      'model_synthesis',
-    );
-  } catch (err) {
-    // A resumable interruption (an eviction) is not "the model said nothing": it ends this tick and the host re-arms the run.
-    if (isResumable(input, err)) throw err;
-    return null;
-  }
-  adoptServedModel(input.policy, state, completion.model);
-  tallyTurn(tally, completion.model, completion.usage);
-  await emit(input.ports.events, {
-    kind: "model.completed",
-    step: state.step,
-    ...(completion.model ? { model: completion.model } : {}),
-    ...(completion.usage ? { usage: completion.usage } : {}),
-  });
-
-  const raw = completion.content ?? "";
-  // A closing turn that said nothing is NO answer: the surface's `settle` shaping must not turn silence into a filler reply
-  // (the Brain's `accept` answers an empty text "No response."), or the run would finish instead of failing on the breaker.
-  if (!raw.trim()) return null;
-  const output = hooks.stall.settle ? hooks.stall.settle(pctx, raw) : raw.trim();
-  if (!output) return null;
-  appendRows(input, transcript, ask, { role: "assistant", content: output });
-  return output;
 }
 
 /**

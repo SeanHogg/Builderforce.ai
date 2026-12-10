@@ -17,7 +17,7 @@
 
 import { millicentsToUsdString, runBudgetWarnDue, usdToMillicents, type RunBudgetCaps } from "@builderforce/spend-contract";
 import { evaluateRunBudget, runBudgetBlocker, type RunBlocker } from "@builderforce/run-guards";
-import type { ModelUsage, SpendMeter, TurnSize } from "../../contract.js";
+import type { ModelUsage, SpendMeter, SpendReservation, TurnSize } from "../../contract.js";
 
 const usd = (millicents: number): string => `$${millicentsToUsdString(millicents)}`;
 
@@ -66,7 +66,7 @@ export function localSpendMeter(): SpendMeter {
 
 /** What the budget decides before a turn. A contained run carries the typed `budget_exhausted` blocker (AE-11). */
 export type BudgetVerdict =
-  | { kind: "contain"; text: string; spentMc: number; capMc: number; unpricedCalls: number; blocker: RunBlocker }
+  | { kind: "contain"; text: string; spentMc: number; capMc: number; unpricedCalls: number; blocker: RunBlocker; /** Only other runs' in-flight holds are in the way: the run may wait for room (`waitForRoom`) and ask again instead of stopping. */ waitable?: true }
   | { kind: "warn"; text: string; spentMc: number; capMc: number; unpricedCalls: number };
 
 /** The reply a run settles with when the ledger it shares cannot cover its next turn: other runs (or the period) spent what was left. */
@@ -81,6 +81,13 @@ export function sharedBudgetContainedReply(spentMc: number, remainingMc: number,
 export interface UsdBudget {
   /** Judge the run before a turn: contained at the cap (its own, or what a shared ledger has left), warned once at 80%, otherwise nothing. A passing turn is RESERVED on the shared ledger. */
   beforeTurn(turn?: TurnSize): BudgetVerdict | undefined;
+  /**
+   * The cheap check, made BEFORE any work for a turn (tool selection, compaction, the memory brief): contained when the run's own
+   * cap is already reached or the shared ledger is stopped. Places no hold and never warns; the sized hold follows in `beforeTurn`.
+   */
+  precheck(): Extract<BudgetVerdict, { kind: "contain" }> | undefined;
+  /** Wait for room on the shared ledger after a `waitable` refusal (resolves on room, a cap change, a stop, or `signal` aborting). */
+  waitForRoom(signal?: AbortSignal): Promise<void>;
   /** One turn answered: accrue its price. Returns true the first time a turn had none (said once per run). */
   afterTurn(usage: ModelUsage | undefined): boolean;
   /** The run ended (or failed, or was cancelled) with no request in flight: drop a reservation no charge settled. */
@@ -99,22 +106,53 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBud
   // Each run of the tree is told once - each is a model that must converge.
   let warned = false;
   let unpricedSaid = false;
+  /** What the run has spent against the tighter of its own cap and the ledger's, read live. */
+  const position = () => {
+    const inherited = meter.capMc?.();
+    const capMc = inherited !== undefined ? Math.min(own, inherited) : own;
+    const caps: RunBudgetCaps = { maxSpendMillicents: capMc };
+    // A meter that RESERVES is a shared ledger: what it has left is judged by its own `reserve` (in its own words, with the refusal on
+    // its record), so the run's own cap is what is judged here. A meter that only reports a cap (a run tree's owner) is judged by it.
+    const ownCaps: RunBudgetCaps = { maxSpendMillicents: meter.reserve ? own : capMc };
+    const spentMc = meter.spentMc();
+    return { capMc, caps, ownCaps, spentMc, unpricedCalls: meter.unpricedCalls(), usage: { spendMillicents: spentMc } };
+  };
+  /** The cap is judged by the ONE run budget verdict the cloud cost loop holds a run to (`@builderforce/run-guards`). */
+  const atCap = (at: ReturnType<typeof position>): BudgetVerdict | undefined => {
+    const budget = evaluateRunBudget(at.usage, at.ownCaps);
+    const judgedMc = at.ownCaps.maxSpendMillicents!;
+    return budget.ok ? undefined : { kind: "contain", text: budgetContainedReply(at.spentMc, judgedMc, at.unpricedCalls), spentMc: at.spentMc, capMc: judgedMc, unpricedCalls: at.unpricedCalls, blocker: budget.blocker };
+  };
+  const refusedBy = (at: ReturnType<typeof position>, held: Extract<SpendReservation, { ok: false }>): Extract<BudgetVerdict, { kind: "contain" }> => ({
+    kind: "contain",
+    text: sharedBudgetContainedReply(at.spentMc, held.remainingMc, held.neededMc, at.unpricedCalls),
+    spentMc: at.spentMc,
+    capMc: at.capMc,
+    unpricedCalls: at.unpricedCalls,
+    blocker: runBudgetBlocker("spend", at.spentMc + held.neededMc, at.capMc),
+    // A refusal is only a wait when the meter can say when room is made: with no `waitForRoom` there is nothing to wake the run, so
+    // the refusal is final (never a loop that asks again at once).
+    ...(held.waitable && meter.waitForRoom ? { waitable: true as const } : {}),
+  });
   return {
+    precheck() {
+      const at = position();
+      const capped = atCap(at);
+      if (capped?.kind === "contain") return capped;
+      // A stopped ledger refuses any hold for good: asking it (no size, nothing is placed) puts the run's refusal on record.
+      if (!meter.halted?.()) return undefined;
+      const held = meter.reserve?.();
+      return held && !held.ok ? refusedBy(at, held) : undefined;
+    },
+    waitForRoom: (signal) => meter.waitForRoom?.(signal) ?? Promise.resolve(),
     beforeTurn(turn) {
-      const inherited = meter.capMc?.();
-      const capMc = inherited !== undefined ? Math.min(own, inherited) : own;
-      const caps: RunBudgetCaps = { maxSpendMillicents: capMc };
-      const spentMc = meter.spentMc();
-      const unpricedCalls = meter.unpricedCalls();
-      const usage = { spendMillicents: spentMc };
-      // The cap is judged by the ONE run budget verdict the cloud cost loop holds a run to (`@builderforce/run-guards`).
-      const budget = evaluateRunBudget(usage, caps);
-      if (!budget.ok) return { kind: "contain", text: budgetContainedReply(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: budget.blocker };
+      const at = position();
+      const { capMc, spentMc, unpricedCalls, usage, caps } = at;
+      const capped = atCap(at);
+      if (capped) return capped;
       // The shared ledger is the authority: hold the turn's expected cost on it, or stop when it cannot cover it.
       const held = meter.reserve?.(turn);
-      if (held && !held.ok) {
-        return { kind: "contain", text: sharedBudgetContainedReply(spentMc, held.remainingMc, held.neededMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: runBudgetBlocker("spend", spentMc + held.neededMc, capMc) };
-      }
+      if (held && !held.ok) return refusedBy(at, held);
       if (!warned && runBudgetWarnDue(caps, usage)) {
         warned = true;
         return { kind: "warn", text: budgetWarning(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls };

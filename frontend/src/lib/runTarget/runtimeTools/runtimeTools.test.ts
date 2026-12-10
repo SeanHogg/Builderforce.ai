@@ -213,6 +213,12 @@ describe('routing: one name, the executor of the target the app runs on', () => 
     expect([...container.calls, ...none.calls]).toEqual(['server:runtime.preview_screenshot', 'ask:runtime.preview_screenshot', 'server:runtime.preview_screenshot']);
   });
 
+  it('regression: a run the editor launcher holds is reported unavailable, never sent to an executor', async () => {
+    const launcher = routes({ ...browserRun(), session: session('launcher', SERVICES) });
+    expect(await executeRuntimeTool('runtime.preview_status', { projectId: 7 }, launcher)).toMatchObject({ ok: false, target: 'launcher' });
+    expect(launcher.calls).toEqual([]);
+  });
+
   it('the tool host advertises every runtime tool and routes by function name', async () => {
     const r = routes(browserRun());
     const host = createRuntimeToolHost(r);

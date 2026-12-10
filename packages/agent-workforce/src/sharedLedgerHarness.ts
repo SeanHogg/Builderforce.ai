@@ -29,7 +29,7 @@ export const agent = { id: "writer", role: "writer" } as WorkforceAgent;
 export const settleLater = (ms = 25) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** A workforce of agents named by `agentIds` under `budget`, and every event it emits. */
-export function workforceOf(budget: { usdPerDay?: number; usdPerMonth?: number }, model: ModelTransport, agentIds = ["a", "b"], extra: { store?: WorkforceStore; priceBook?: PriceLookup; allowedModels?: () => readonly string[]; tools?: string[]; limits?: WorkforceLimits } = {}) {
+export function workforceOf(budget: { usdPerDay?: number; usdPerMonth?: number }, model: ModelTransport, agentIds = ["a", "b"], extra: { store?: WorkforceStore; priceBook?: PriceLookup; allowedModels?: () => readonly string[]; tools?: string[]; limits?: WorkforceLimits; persistDebounceMs?: number } = {}) {
   const { tools = [], ...deps } = extra;
   const workforce = createWorkforce({
     org: readWorkforce({

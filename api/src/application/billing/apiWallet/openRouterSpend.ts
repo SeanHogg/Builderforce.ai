@@ -20,8 +20,6 @@ import { utcDayStart } from '../../llm/tokenUsage';
 const SOURCE = 'application/billing/apiWallet/openRouterSpend.ts';
 export const OPENROUTER_ACTIVITY_URL = 'https://openrouter.ai/api/v1/activity';
 
-interface ActivityRow { date?: string; usage?: number }
-
 const WINDOW_DAYS = 30;
 
 /** The readable window: the last 30 COMPLETED UTC days, `[start of today - 30d, start of today)`. */
@@ -50,7 +48,7 @@ export async function fetchOpenRouterSpendMillicents(
     }
     const res = await fetch(OPENROUTER_ACTIVITY_URL, { headers: { Authorization: `Bearer ${key}` } });
     if (!res.ok) throw new Error(`OpenRouter activity: ${res.status}`);
-    const body = await res.json() as { data?: ActivityRow[] };
+    const body = await res.json() as { data?: Array<{ date?: string; usage?: number }> };
     if (!Array.isArray(body.data)) throw new Error('OpenRouter activity: response has no data array');
     let usd = 0;
     for (const row of body.data) {

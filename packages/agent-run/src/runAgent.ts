@@ -44,11 +44,15 @@ import { turnRouting } from "./policy/model/index.js";
 import { portInterruptWatch } from "./policy/steering/index.js";
 import { announceRow, appendRows, currentView, emit, policyContext, type RunAgentInput } from "./runContext.js";
 import { asMessages, freshState, newApprovalId, resumeState } from "./runState.js";
-import { causeOf, completeTurn, dispatchCall, isResumable, offeredSchemas, synthesizeFinal } from "./runTurn.js";
+import { causeOf, completeTurn, dispatchCall, isResumable, offeredSchemas } from "./runTurn.js";
+import { SYNTHESIS_MAX_TOKENS, synthesizeFinal } from "./runSynthesis.js";
+import { closingSections, tailTokens } from "./turnExtras.js";
+import { holdTurn } from "./kernelBudget.js";
 import { blocksChildSpawn } from "./policy/subagents/child.js";
 import { nativeOfTurn, toolRow } from "./runRows.js";
 import { settle } from "./runSettle.js";
-import { kernelHooks, readOnlyPort, type KernelRun } from "./kernelHooks.js";
+import { kernelHooks, type KernelRun } from "./kernelHooks.js";
+import { readOnlyPort } from "./kernelHelpers.js";
 import { turnSizeOf } from "./policy/compaction/rows.js";
 import { EMPTY_PACK, buildContextPack, openingRows } from "./turnContext.js";
 import { planWork } from "./workPlan.js";
@@ -132,6 +136,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
     hooks,
     transcript,
     offered,
+    pack,
     tally,
     watch: portInterruptWatch(ports.steering),
     // Mirrors the loop's own bounds (`stepCap` and `maxSteps` below): the next step runs only inside both.
@@ -208,7 +213,20 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
     let output: string | null = null;
     // The forced turn is a model call like any other: it is held to the cap (and reserved on a shared ledger) first. A refused
     // one is never made - the run settles on the budget's own words, or on the exhausted reason below.
-    const refused = budget?.beforeTurn(turnSizeOf(transcript, undefined));
+    const why = loopResult.exhausted && loopResult.exhaustedBy === "failures" ? { failureStreak: loopResult.failureStreak } : {};
+    // The hold is sized to the closing turn: the transcript plus its closing prompt, and the reply it is capped to.
+    const closing = hooks.stall.synthesis?.(policyContext(input, state, currentView(transcript, []), state.step, 0), why);
+    const held = budget
+      ? await holdTurn(budget, turnSizeOf({
+        transcript,
+        extra: closing ?? undefined,
+        extraTokens: tailTokens(pack, { brief: null, sections: closingSections(input, state) }),
+        maxOutputTokens: SYNTHESIS_MAX_TOKENS,
+      }), signal)
+      : undefined;
+    // Cancelled while waiting for room: nothing was held, nothing was asked.
+    if (held === "cancelled") return settle(input, hooks, state, transcript, "failed", { reason: RUN_CANCELLED_REASON });
+    const refused = held;
     if (refused?.kind === "contain") {
       // The same event the main loop emits when it contains a run, so a refused closing turn is as visible as a refused one.
       await emit(ports.events, { kind: "budget.contained", step: state.step, spentMc: refused.spentMc, capMc: refused.capMc, unpricedCalls: refused.unpricedCalls, text: refused.text, blocker: refused.blocker });
@@ -216,7 +234,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
     } else {
       try {
         // A run the failure breaker stopped says so: the closing prompt names the streak (`StallStyle.failureSynthesis`).
-        output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, loopResult.exhausted && loopResult.exhaustedBy === "failures" ? { failureStreak: loopResult.failureStreak } : {});
+        output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, closing, why, budget);
       } catch (err) {
         // Whatever escaped the synthesis turn settles the run the way any other port exception does: the cause rides only when the
         // surface says it is resumable (`synthesizeFinal` rethrows only those); anything else fails the run terminal.
@@ -224,8 +242,9 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
         else budget?.release();
         return settle(input, hooks, state, transcript, "failed", { reason: err instanceof Error ? err.message : String(err), ...(isResumable(input, err) ? { cause: err } : {}) });
       }
-      // The forced turn is not charged through `afterTurn`: the reservation it held goes back (the ledger charges its usage itself),
-      // unless an abort cut its request off mid-flight (`synthesizeFinal` answers null for that): then the provider may bill it.
+      // The forced turn IS charged: `synthesizeFinal` settles its usage on the run's meter (`settleBudgetTurn`), which drops the hold
+      // it placed. What is left to do is a hold no usage settled (the call failed or said nothing): it goes back, unless an abort cut
+      // the request off mid-flight (`synthesizeFinal` answers null for that): then the provider may bill it, so it is forfeited.
       if (signal?.aborted) budget?.forfeit();
       else budget?.release();
     }

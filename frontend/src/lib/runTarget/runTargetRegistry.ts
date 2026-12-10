@@ -13,7 +13,7 @@ import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
 import { isPlanLimitError } from '@/lib/planLimitError';
 import { browserRunTarget } from './browserRunTarget';
 import { containerRunTarget } from './containerRunTarget';
-import type { RunContext, RunDecline, RunSession, RunTarget, RunTargetId } from './runTarget';
+import type { RunContext, RunDecline, RunTarget, RunTargetId, TargetRunSession } from './runTarget';
 
 export const RUN_TARGETS: Readonly<Record<RunTargetId, RunTarget>> = {
   browser: browserRunTarget,
@@ -37,7 +37,7 @@ export interface TargetDecline extends RunDecline {
 }
 
 export type RunOutcome =
-  | { ok: true; session: RunSession; declined: TargetDecline[]; planLimit?: unknown }
+  | { ok: true; session: TargetRunSession; declined: TargetDecline[]; planLimit?: unknown }
   /** `awaiting` = this target would run it, once the user asks (Run). */
   | { ok: false; declined: TargetDecline[]; awaiting?: RunTargetId; planLimit?: unknown };
 

@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { assessmentGate } from '@/lib/academic/assessment';
+import { registerCanvasComposer } from '@/lib/brain/canvasComposerSeed';
+import { useDockedBrain } from '@/lib/brain/dockedBrain';
+import { CanvasProviders } from './CanvasProviders';
+import { useCanvasTurnQueue } from './hooks/useCanvasTurnQueue';
+
+// The shared turn door and run store are the brain-embedded package's; only the hold step is faked here.
+// The rest of the package stays real: the turn queue's import chain reaches `builderforceApi`, which calls
+// `createBrainRestPersistence` at module load.
+vi.mock('@seanhogg/builderforce-brain-embedded', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@seanhogg/builderforce-brain-embedded')>()),
+  clearRunError: vi.fn(),
+  startsRun: () => true,
+  useChatTurns: () => ({ queued: { submit: () => false }, stop: vi.fn() }),
+}));
+
+afterEach(cleanup);
+
+function DockedButtons() {
+  const docked = useDockedBrain();
+  return (
+    <>
+      <button onClick={() => docked?.ask('fix it')}>ask</button>
+      <button onClick={() => docked?.seedComposer('use this image')}>seed</button>
+    </>
+  );
+}
+
+function Canvas({ closedBook, evaluate, reveal }: { closedBook: boolean; evaluate: (text?: string) => void; reveal: () => void }) {
+  const { startCanvasTurn } = useCanvasTurnQueue({
+    appendTimeline: vi.fn(() => 'id'),
+    assistantGate: assessmentGate(closedBook ? 'closed' : 'open'),
+    canvasRun: { running: false, turn: null, pendingTurn: null, error: null } as never,
+    evaluateCanvas: evaluate,
+    exportArtifact: vi.fn(async () => ''),
+    persistence: 'local',
+    prompt: '',
+    resolvedScopeMode: 'canvas',
+    scopedNodeIds: new Set(),
+    sessionId: 's1',
+    setActiveAgentIds: vi.fn(),
+    setNotice: vi.fn(),
+    setPrompt: vi.fn(),
+    t: ((key: string) => key) as never,
+  });
+  return (
+    <CanvasProviders
+      surface={'graph' as never} runner={vi.fn() as never} boardBridge={{} as never} spacePresence={{} as never}
+      diagnostics={(() => ({})) as never} session={{} as never} openBrainDock={reveal} startCanvasTurn={startCanvasTurn}
+    >
+      <DockedButtons />
+    </CanvasProviders>
+  );
+}
+
+describe('CanvasProviders — the docked Brain', () => {
+  it('regression: "Fix with the Brain" goes through the turn door, so a closed-book canvas starts no turn', () => {
+    const evaluate = vi.fn();
+    render(<Canvas closedBook evaluate={evaluate} reveal={vi.fn()} />);
+    fireEvent.click(screen.getByText('ask'));
+    expect(evaluate).not.toHaveBeenCalled();
+  });
+
+  it('regression: the same ask starts the turn when the assistant is allowed', () => {
+    const evaluate = vi.fn();
+    const reveal = vi.fn();
+    render(<Canvas closedBook={false} evaluate={evaluate} reveal={reveal} />);
+    fireEvent.click(screen.getByText('ask'));
+    expect(evaluate).toHaveBeenCalledWith('fix it');
+    expect(reveal).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: seedComposer puts the text in the canvas prompt (no docked composer is registered) and reveals', () => {
+    const receiver = vi.fn();
+    const off = registerCanvasComposer(receiver);
+    const reveal = vi.fn();
+    render(<Canvas closedBook={false} evaluate={vi.fn()} reveal={reveal} />);
+    fireEvent.click(screen.getByText('seed'));
+    expect(receiver).toHaveBeenCalledWith('use this image');
+    expect(reveal).toHaveBeenCalledTimes(1);
+    off();
+  });
+});
