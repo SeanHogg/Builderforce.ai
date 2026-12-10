@@ -1,0 +1,427 @@
+diff --git a/frontend/src/components/creation-canvas/CreationCanvas.tsx b/frontend/src/components/creation-canvas/CreationCanvas.tsx
+index 8ab989e4e..f62fa7d6a 100644
+--- a/frontend/src/components/creation-canvas/CreationCanvas.tsx
++++ b/frontend/src/components/creation-canvas/CreationCanvas.tsx
+@@ -157,6 +157,7 @@ import { CanvasChangeSetPanel, CanvasMergePanel } from './stage/CanvasReviewPane
+ import { CanvasBrainDockHost } from './stage/CanvasBrainDockHost';
+ import { useSessionBoardState, useSessionEdgesState, useSessionNodesState } from './sessionBoardWriters';
+ import { CanvasBrainLauncher } from './stage/CanvasBrainLauncher';
++import { useAppManifestText } from './hooks/useAppManifestText';
+ import { useCanvasSessionApp, useOpenCanvasApp } from './hooks/useCanvasSessionApp';
+ import { useCanvasComposer } from './hooks/useCanvasComposer';
+ import { sessionHasApp } from '@/lib/canvasSessionApp';
+@@ -513,6 +514,10 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId,
+   const syncSocialCampaign = useCanvasSocialCampaignSync({ setNodes, setNotice, tSocial });
+   const { nodesRef, framedBoardRef, stage, appendTimeline, edgesRef, updateNodeData, moveDealFromNode, updateWebsiteViewport } = useCanvasBoardModel({ canEdit, canvasTextRef, cardsEditable, edges, layoutViewportRef, lockBlocked, nodes, noteSaveState, setNodes, setNotice, setTimeline, syncSocialCampaign, t });
+   const sessionApp = useCanvasSessionApp({ nodes, nodesRef, setNodes, stage, placeAppendedRef, persistence });
++  // The session app's workspace manifest: the room stands the agents it declares (a starter kit's app has no code cards).
++  const sessionAppStore = sessionApp.app?.store ?? null;
++  const sessionAppManifest = useAppManifestText(sessionAppStore);
++  const roomSessionApp = useMemo(() => (sessionAppStore ? { id: String(sessionAppStore.id), manifest: sessionAppManifest } : null), [sessionAppStore, sessionAppManifest]);
+   const canvasComposer = useCanvasComposer({ app: sessionApp.app, createApp: sessionApp.createApp, selectApp: sessionApp.selectApp, showApp, canEdit, prompt, setPrompt, appendTimeline, messages: canvasConversation.messages });
+   // The app the lens expects, made once the loaded board is on screen — before the first turn.
+   const entryApp = useCanvasEntryApp({ boardLoaded, nodes, modality: lensDef.appModality, canEdit, appTitle: title.trim() || t('surface.app.defaultAppTitle'), createApp: sessionApp.createApp });
+@@ -648,7 +653,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId,
+     [canvasNodeTypes],
+   );
+   const { openOutcomeMetrics, openDiagnostics, buildDiagnostics, buildProofJourneyDiagnostics } = useCanvasDiagnostics({ allMembers, canvasActions, conv: canvasConversation, currentGraphRef, edges, effectiveSelectedIds, failoverPolicy, modelSurface: canvasModelSurface, journalRef, lastSavedGraphRef, nodes, pendingInvitations, persistence, proposedChanges, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes, sessionId, sessionMode, sessionRole, setDiagnosticsOpen, setHistoryOpen, setOutcomeMetrics, setOutcomeMetricsError, setOutcomeMetricsLoading, setOutcomeMetricsOpen, t, thinking, title, toast, undoStackRef });
+-  const { brainSurfaceOpen, brainPlacement, rosterMembers, seatedAgents, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage } = useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainMessages: canvasConversation.messages, brainRatings: canvasConversation.ratings, rateBrainMessage: canvasConversation.rateMessage, composerCommands: canvasComposer.composerCommands.surface, showExecutionSteps: runShapingControls.showExecutionSteps, setShowExecutionSteps: runShapingControls.setShowExecutionSteps, brainTrace, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath: lensState.boardPath, refusal: { modelRefusal, setModelRefusal, composerId: canvasComposerId }, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData });
++  const { brainSurfaceOpen, brainPlacement, rosterMembers, seatedAgents, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage } = useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainMessages: canvasConversation.messages, brainRatings: canvasConversation.ratings, rateBrainMessage: canvasConversation.rateMessage, composerCommands: canvasComposer.composerCommands.surface, showExecutionSteps: runShapingControls.showExecutionSteps, setShowExecutionSteps: runShapingControls.setShowExecutionSteps, brainTrace, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, sessionApp: roomSessionApp, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath: lensState.boardPath, refusal: { modelRefusal, setModelRefusal, composerId: canvasComposerId }, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData });
+   /* The prompt sits bottom-centre, where every chat product people already use puts it,
+      and is deliberately NOT part of the Brain surface: it stays reachable whether Brain
+      is inline in its Object, docked to either edge, or closed entirely. */
+diff --git a/frontend/src/components/creation-canvas/canvasBoardBridge.tsx b/frontend/src/components/creation-canvas/canvasBoardBridge.tsx
+index f8ad66bb6..10237baf0 100644
+--- a/frontend/src/components/creation-canvas/canvasBoardBridge.tsx
++++ b/frontend/src/components/creation-canvas/canvasBoardBridge.tsx
+@@ -40,6 +40,11 @@ export interface CanvasBoardBridge {
+   /** `'local'` is a draft on this device — nothing a server resolves (a widget) can mount. */
+   persistence: 'local' | 'server';
+   objects: readonly CanvasObject[];
++  /**
++   * The session app's manifest text when its files live in a workspace rather than on code cards (a starter kit's
++   * app), else null. The room reads its declared agents through `manifestAgents(objects, appManifest)`.
++   */
++  appManifest: string | null;
+   /** The PERSON looking, or null when the board cannot say who that is. Never an agent. */
+   viewer: CanvasBoardViewer | null;
+   /** Null when this viewer may not edit the board. */
+@@ -53,6 +58,7 @@ export interface CanvasBoardBridgeInput {
+   title: string;
+   persistence: 'local' | 'server';
+   objects: readonly CanvasObject[];
++  appManifest: string | null;
+   /** The card-act binding — its factory and its node writer are the add path. */
+   act: CardActBoardBinding;
+   /** The board's own edit and delete paths, or null when this viewer cannot edit. */
+@@ -65,7 +71,7 @@ export interface CanvasBoardBridgeInput {
+ 
+ /** Build the bridge for one board. The board mounts it once and publishes it. */
+ export function useCanvasBoardBridgeFor(input: CanvasBoardBridgeInput): CanvasBoardBridge {
+-  const { sessionId, title, persistence, objects, act, patch, remove, selfId, occupants } = input;
++  const { sessionId, title, persistence, objects, appManifest, act, patch, remove, selfId, occupants } = input;
+   const viewer = useMemo<CanvasBoardViewer | null>(() => {
+     const row = selfId ? occupants.find((occupant) => occupant.userId === selfId) : undefined;
+     // An occupant with no kind is a person (`RoomOccupant`); an agent is never the viewer.
+@@ -83,8 +89,8 @@ export function useCanvasBoardBridgeFor(input: CanvasBoardBridgeInput): CanvasBo
+     },
+   } : null), [act, patch, remove]);
+   return useMemo(() => ({
+-    sessionId, title, persistence, objects, viewer, edits, notice: act.setNotice,
+-  }), [act.setNotice, edits, objects, persistence, sessionId, title, viewer]);
++    sessionId, title, persistence, objects, appManifest, viewer, edits, notice: act.setNotice,
++  }), [act.setNotice, appManifest, edits, objects, persistence, sessionId, title, viewer]);
+ }
+ 
+ const CanvasBoardBridgeContext = createContext<CanvasBoardBridge | null>(null);
+diff --git a/frontend/src/components/creation-canvas/hooks/useCanvasBrainSurface.ts b/frontend/src/components/creation-canvas/hooks/useCanvasBrainSurface.ts
+index 9a50392b7..cb331e358 100644
+--- a/frontend/src/components/creation-canvas/hooks/useCanvasBrainSurface.ts
++++ b/frontend/src/components/creation-canvas/hooks/useCanvasBrainSurface.ts
+@@ -19,6 +19,7 @@ import { useBrainUnreadReplies } from '../useBrainUnreadReplies';
+ import type { BrainSurfaceContextValue } from '../brainSurfaceContext';
+ import { useCanvasRefusalBanner } from './useCanvasTurnGate';
+ import { useWorkforceRoomRuns } from './useWorkforceRoomRuns';
++import { manifestAgents } from '@/lib/canvas/manifestAgents';
+ import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
+ import type { CanvasSurfaceDef } from '@/lib/canvasSurfaces';
+ import type { CanvasTimelineMessage } from '../canvasBoardTypes';
+@@ -51,6 +52,12 @@ export interface UseCanvasBrainSurfaceDeps {
+   deleteObjects: (ids: readonly string[]) => void;
+   edges: Edge[];
+   evermindProjectId: number | null;
++  /**
++   * The session app, when the board has one: its workspace id (the project its run and workforce are keyed by when the
++   * board has no project card) and its workspace manifest text (the room's declared agents when its files are not
++   * code cards).
++   */
++  sessionApp: { id: string; manifest: string | null } | null;
+   guestLimit: GuestLimitRefusal | null;
+   /** The last turn's no-model refusal and the composer its banner opens — rendered as
+    *  THE banner (`useCanvasRefusalBanner`) on every Brain placement. */
+@@ -82,10 +89,11 @@ export interface UseCanvasBrainSurfaceDeps {
+   updateNodeData: (nodeId: string, patch: Partial<CreationNodeData>) => void;
+ }
+ 
+-export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainMessages, brainRatings, rateBrainMessage, showExecutionSteps, setShowExecutionSteps, brainTrace, composerCommands, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath, refusal, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData }: UseCanvasBrainSurfaceDeps) {
++export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainMessages, brainRatings, rateBrainMessage, showExecutionSteps, setShowExecutionSteps, brainTrace, composerCommands, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, sessionApp, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath, refusal, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData }: UseCanvasBrainSurfaceDeps) {
+   const brainNode = nodes.find((node) => node.data.kind === 'chat') ?? null;
+   // The project's launched workforce lights the room's agent stations (each agent's state under `agentRunKey`).
+-  useWorkforceRoomRuns(sessionId, evermindProjectId);
++  // Its project: the project card's, else the session app's own workspace (a board kept in this browser has no card).
++  useWorkforceRoomRuns(sessionId, evermindProjectId != null ? String(evermindProjectId) : sessionApp?.id ?? null);
+   /**
+    * Where the ONE Brain surface actually renders.
+    *
+@@ -137,9 +145,15 @@ export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStart
+    * the board, the strip and the room give one answer.
+    */
+   const seatedAgents = useMemo(() => boardAgents(nodes), [nodes]);
++  // The app's declared agents (its manifest — code cards or the session app's workspace) stand in the room as agents
++  // too, beside their stations; an agent that also has a card on the board is one agent (`uniqueBoardAgents`).
++  const manifestAgentSeats = useMemo(
++    () => manifestAgents(nodes, sessionApp?.manifest).map((agent) => ({ objectId: `manifest:${agent.id}`, ref: null, name: agent.id, seat: null })),
++    [nodes, sessionApp?.manifest],
++  );
+   const roomOccupants = useMemo(
+-    () => [...rosterMembers, ...boardAgentOccupants(seatedAgents)],
+-    [rosterMembers, seatedAgents],
++    () => [...rosterMembers, ...boardAgentOccupants([...seatedAgents, ...manifestAgentSeats])],
++    [rosterMembers, seatedAgents, manifestAgentSeats],
+   );
+   // What each agent at the table is saying this turn, drawn over its head in the room.
+   const roomSpeechBySeat = useMemo(
+@@ -154,7 +168,7 @@ export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStart
+     setBrainReveal((current) => ({ id: messageId, nonce: (current?.nonce ?? 0) + 1 }));
+   }, [openBrainDock]);
+   // The board as the room's stations and a framed third-party widget read and edit it.
+-  const boardBridge = useCanvasBoardBridgeFor({ sessionId, title, persistence, objects: nodes, act: cardActBoard, patch: cardsEditable ? updateNodeData : null, remove: cardsEditable ? deleteObjects : null, selfId: rosterSelfId, occupants: roomOccupants });
++  const boardBridge = useCanvasBoardBridgeFor({ sessionId, title, persistence, objects: nodes, appManifest: sessionApp?.manifest ?? null, act: cardActBoard, patch: cardsEditable ? updateNodeData : null, remove: cardsEditable ? deleteObjects : null, selfId: rosterSelfId, occupants: roomOccupants });
+   // Who is walking which space — a level played in the room, a game on its own surface.
+   // Published once, read by any walker by object id (`useSpacePresence`).
+   const spacePresence = useMemo<CanvasSpacePresenceValue>(
+diff --git a/frontend/src/components/creation-canvas/hooks/useWorkforceRoomRuns.test.ts b/frontend/src/components/creation-canvas/hooks/useWorkforceRoomRuns.test.ts
+index f812c71c1..bc6730d6a 100644
+--- a/frontend/src/components/creation-canvas/hooks/useWorkforceRoomRuns.test.ts
++++ b/frontend/src/components/creation-canvas/hooks/useWorkforceRoomRuns.test.ts
+@@ -41,7 +41,7 @@ describe('useWorkforceRoomRuns', () => {
+     const stop = vi.fn();
+     publish.mockReturnValue(stop);
+     const launched = { org: {}, workforce: {} };
+-    renderHook(() => useWorkforceRoomRuns('session-1', 42));
++    renderHook(() => useWorkforceRoomRuns('session-1', '42'));
+     expect(publish).not.toHaveBeenCalled();
+ 
+     registry.set('42', launched);
+@@ -56,7 +56,7 @@ describe('useWorkforceRoomRuns', () => {
+     publish.mockReturnValue(stop);
+     const launched = { org: {}, workforce: {} };
+     registry.held.set('7', launched);
+-    const { unmount } = renderHook(() => useWorkforceRoomRuns('session-2', 7));
++    const { unmount } = renderHook(() => useWorkforceRoomRuns('session-2', '7'));
+     expect(publish).toHaveBeenCalledWith(launched, 'session-2');
+     unmount();
+     expect(stop).toHaveBeenCalledTimes(1);
+diff --git a/frontend/src/components/creation-canvas/hooks/useWorkforceRoomRuns.ts b/frontend/src/components/creation-canvas/hooks/useWorkforceRoomRuns.ts
+index 8b3ff5532..5a99744ce 100644
+--- a/frontend/src/components/creation-canvas/hooks/useWorkforceRoomRuns.ts
++++ b/frontend/src/components/creation-canvas/hooks/useWorkforceRoomRuns.ts
+@@ -3,7 +3,8 @@
+  * state is published under `agentRunKey(sessionId, agentId)` — the cell the room's stations read (`agentStation.tsx`) —
+  * and cleared when the workforce stops or the canvas goes away.
+  *
+- * The canvas's `sessionId` is the room's session; the project is the one the canvas is connected to (`evermindProjectId`).
++ * The canvas's `sessionId` is the room's session; the project is the one the canvas is connected to (`evermindProjectId`),
++ * else the session app's own workspace.
+  * Which workforce that is — the project's, else the tab's only one — is `roomWorkforce.ts`, which the stations read too.
+  */
+ import { useEffect } from 'react';
+@@ -11,9 +12,9 @@ import { subscribeWorkforces } from '@/lib/workforce/browserWorkforces';
+ import { publishWorkforceRuns } from '@/lib/workforce/publishWorkforceRuns';
+ import { bindRoomProject, roomWorkforceFor } from '@/lib/workforce/roomWorkforce';
+ 
+-export function useWorkforceRoomRuns(sessionId: string, projectId: number | null): void {
++export function useWorkforceRoomRuns(sessionId: string, projectId: string | null): void {
+   useEffect(() => {
+-    const key = projectId == null ? null : String(projectId);
++    const key = projectId;
+     const unbind = bindRoomProject(sessionId, key);
+     let bound: { launched: NonNullable<ReturnType<typeof roomWorkforceFor>>; stop: () => void } | null = null;
+     const sync = () => {
+diff --git a/frontend/src/components/creation-canvas/room-stations/RoomStations.tsx b/frontend/src/components/creation-canvas/room-stations/RoomStations.tsx
+index cfe543af1..766a58f98 100644
+--- a/frontend/src/components/creation-canvas/room-stations/RoomStations.tsx
++++ b/frontend/src/components/creation-canvas/room-stations/RoomStations.tsx
+@@ -30,14 +30,15 @@ import styles from './roomStations.module.css';
+ export function useRoomStationInstances(): RoomStationInstance[] {
+   const board = useCanvasBoardBridge();
+   const objects = board?.objects;
++  const appManifest = board?.appManifest ?? null;
+   // The phase LIGHTS its station and decides whether the path sign stands; it never
+   // reorders the room — the list below sorts, the stands keep their spots.
+   const phaseValue = useCanvasPhase();
+   const phase = phaseValue?.phase;
+   const readiness = phaseValue?.readiness.byPhase;
+   return useMemo(
+-    () => (objects ? roomStationInstances(objects, undefined, phase && readiness ? { phase, readiness } : undefined).filter((instance) => ROOM_STATION_VIEWS[instance.station]) : []),
+-    [objects, phase, readiness],
++    () => (objects ? roomStationInstances(objects, undefined, { ...(phase && readiness ? { phase, readiness } : {}), appManifest }).filter((instance) => ROOM_STATION_VIEWS[instance.station]) : []),
++    [objects, phase, readiness, appManifest],
+   );
+ }
+ 
+diff --git a/frontend/src/components/creation-canvas/room-stations/agentStation.tsx b/frontend/src/components/creation-canvas/room-stations/agentStation.tsx
+index b2f27c60f..1258f894b 100644
+--- a/frontend/src/components/creation-canvas/room-stations/agentStation.tsx
++++ b/frontend/src/components/creation-canvas/room-stations/agentStation.tsx
+@@ -51,7 +51,8 @@ function useAgent(instance: RoomStationInstance): AgentReading | null {
+   const board = useCanvasBoardBridge();
+   const objects = board?.objects ?? null;
+   const agentId = instance.resourceId ?? '';
+-  const agent = useMemo(() => (objects ? manifestAgents(objects).find((candidate) => candidate.id === agentId) ?? null : null), [objects, agentId]);
++  const appManifest = board?.appManifest ?? null;
++  const agent = useMemo(() => (objects ? manifestAgents(objects, appManifest).find((candidate) => candidate.id === agentId) ?? null : null), [objects, appManifest, agentId]);
+   const snapshot = useRunSnapshot(board && agent ? agentRunKey(board.sessionId, agent.id) : null);
+   const state = useMemo(() => agentStateFromSnapshot(snapshot), [snapshot]);
+   return board && agent ? { board, agent, snapshot, state } : null;
+diff --git a/frontend/src/lib/canvas/manifestAgents.ts b/frontend/src/lib/canvas/manifestAgents.ts
+index db49d40d2..737070ad1 100644
+--- a/frontend/src/lib/canvas/manifestAgents.ts
++++ b/frontend/src/lib/canvas/manifestAgents.ts
+@@ -61,19 +61,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
+   return !!value && typeof value === 'object' && !Array.isArray(value);
+ }
+ 
+-/** The manifest's parsed JSON, or null when the board holds none (or it does not parse). */
+-function boardManifest(nodes: BoardNodes): Record<string, unknown> | null {
+-  const files = canvasAppFiles(nodes as ReadonlyArray<{ id: string; data: { [key: string]: unknown; kind: string } }>);
+-  const file = MANIFEST_READ_PATHS.map((path) => files.find((candidate) => candidate.path === path)).find(Boolean);
+-  if (!file) return null;
++/** A manifest's parsed JSON object, or null when there is none or it does not parse (untrusted input). */
++function parsedManifest(source: string | null | undefined): Record<string, unknown> | null {
++  if (!source) return null;
+   try {
+-    const parsed: unknown = JSON.parse(file.source);
++    const parsed: unknown = JSON.parse(source);
+     return isRecord(parsed) ? parsed : null;
+   } catch {
+     return null;
+   }
+ }
+ 
++/** The manifest's parsed JSON, or null when the board holds none (or it does not parse). */
++function boardManifest(nodes: BoardNodes): Record<string, unknown> | null {
++  const files = canvasAppFiles(nodes as ReadonlyArray<{ id: string; data: { [key: string]: unknown; kind: string } }>);
++  const file = MANIFEST_READ_PATHS.map((path) => files.find((candidate) => candidate.path === path)).find(Boolean);
++  return file ? parsedManifest(file.source) : null;
++}
++
+ /**
+  * One declaration (`agents.<id>`) as the room reads it. Exported so the declaration form
+  * previews a draft through the SAME reading the agent station will apply once it is written.
+@@ -90,9 +95,15 @@ export function readManifestAgent(id: string, declaration: Readonly<Record<strin
+   };
+ }
+ 
+-/** Every agent the session app's manifest declares, in declaration order. */
+-export function manifestAgents(nodes: BoardNodes): ManifestAgent[] {
+-  const agents = boardManifest(nodes)?.agents;
++/**
++ * Every agent the session app's manifest declares, in declaration order.
++ *
++ * The manifest is the board's code card when the app's files are cards; otherwise `appManifest`, the text of the
++ * session app's WORKSPACE manifest (a starter kit's app keeps its files in a workspace, not on cards —
++ * `useAppManifestText`). The cards win: they are the files the board itself shows.
++ */
++export function manifestAgents(nodes: BoardNodes, appManifest?: string | null): ManifestAgent[] {
++  const agents = (boardManifest(nodes) ?? parsedManifest(appManifest))?.agents;
+   if (!isRecord(agents)) return [];
+   return Object.entries(agents).flatMap(([id, declaration]) => (isRecord(declaration) && id.trim() ? [readManifestAgent(id, declaration)] : []));
+ }
+diff --git a/frontend/src/lib/canvas/roomStations.test.ts b/frontend/src/lib/canvas/roomStations.test.ts
+index 6a34acb1d..b039b472d 100644
+--- a/frontend/src/lib/canvas/roomStations.test.ts
++++ b/frontend/src/lib/canvas/roomStations.test.ts
+@@ -207,3 +207,20 @@ describe('litStationsFirst', () => {
+     expect(sorted).not.toBe(input);
+   });
+ });
++
++describe('the agent stations of a workspace app (a starter kit)', () => {
++  // A starter kit's app keeps its files in a workspace, not on the board's code cards: the room reads its manifest
++  // through the context (`useAppManifestText` → board bridge → `appManifest`).
++  const appManifest = JSON.stringify({ version: 1, name: 'growth-workforce', agents: { executive: { role: 'coordinator' }, research: { role: 'researcher' } } });
++
++  it('regression: stands one agent per agent the workspace manifest declares, though no code card holds it', () => {
++    const agents = roomStationInstances([], undefined, { appManifest }).filter((instance) => instance.station === 'agents');
++    expect(agents.map((instance) => instance.key)).toEqual(['agents:executive', 'agents:research']);
++    expect(agents[0]).toMatchObject({ resourceId: 'executive', title: 'executive' });
++  });
++
++  it('no manifest, or one that does not parse: no agents', () => {
++    expect(roomStationInstances([], undefined, { appManifest: null }).some((instance) => instance.station === 'agents')).toBe(false);
++    expect(roomStationInstances([], undefined, { appManifest: '{not json' }).some((instance) => instance.station === 'agents')).toBe(false);
++  });
++});
+diff --git a/frontend/src/lib/canvas/roomStations.ts b/frontend/src/lib/canvas/roomStations.ts
+index c181b86c7..ddd86e6f5 100644
+--- a/frontend/src/lib/canvas/roomStations.ts
++++ b/frontend/src/lib/canvas/roomStations.ts
+@@ -60,6 +60,8 @@ export interface RoomStationInstance {
+ export interface RoomStationContext {
+   phase?: CanvasPhase;
+   readiness?: Readonly<Record<CanvasPhase, CanvasPhaseReadiness>>;
++  /** The session app's workspace manifest text, when its files are not code cards (`manifestAgents`). */
++  appManifest?: string | null;
+ }
+ 
+ export interface RoomStationSpec {
+@@ -136,7 +138,7 @@ export const ROOM_STATION_SPECS: readonly RoomStationSpec[] = [
+   {
+     id: 'agents',
+     phase: 'make',
+-    instances: (objects) => manifestAgents(objects).map((agent) => ({
++    instances: (objects, context) => manifestAgents(objects, context?.appManifest).map((agent) => ({
+       key: `agents:${agent.id}`,
+       station: 'agents',
+       resourceId: agent.id,
+diff --git a/frontend/src/components/creation-canvas/hooks/useAppManifestText.test.ts b/frontend/src/components/creation-canvas/hooks/useAppManifestText.test.ts
+new file mode 100644
+index 000000000..73bf6c679
+--- /dev/null
++++ b/frontend/src/components/creation-canvas/hooks/useAppManifestText.test.ts
+@@ -0,0 +1,43 @@
++// @vitest-environment jsdom
++import { describe, expect, it } from 'vitest';
++import { act, renderHook, waitFor } from '@testing-library/react';
++import { notifyWorkspaceFilesChanged } from '@/lib/workspaceFileEvents';
++import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
++import { useAppManifestText } from './useAppManifestText';
++
++const MANIFEST = '.builderforce/builderforce.json';
++
++function storeWith(files: Record<string, string>, id = 9): WorkspaceFileStore {
++  return {
++    id,
++    list: async () => Object.keys(files).map((path) => ({ path, name: path.split('/').pop()!, type: 'file' as const })),
++    read: async (path: string) => files[path] ?? '',
++  } as unknown as WorkspaceFileStore;
++}
++
++describe('useAppManifestText', () => {
++  it('regression: reads the session app workspace manifest, so the room can stand its agents', async () => {
++    const { result } = renderHook(() => useAppManifestText(storeWith({ [MANIFEST]: '{"agents":{"executive":{}}}', 'README.md': '#' })));
++    await waitFor(() => expect(result.current).toBe('{"agents":{"executive":{}}}'));
++  });
++
++  it('re-reads when a write to that workspace touches the manifest', async () => {
++    const files: Record<string, string> = { [MANIFEST]: '{"v":1}' };
++    const store = storeWith(files);
++    const { result } = renderHook(() => useAppManifestText(store));
++    await waitFor(() => expect(result.current).toBe('{"v":1}'));
++    files[MANIFEST] = '{"v":2}';
++    act(() => notifyWorkspaceFilesChanged(9, ['README.md']));
++    await new Promise((resolve) => setTimeout(resolve, 10));
++    expect(result.current).toBe('{"v":1}');
++    act(() => notifyWorkspaceFilesChanged(9, [MANIFEST]));
++    await waitFor(() => expect(result.current).toBe('{"v":2}'));
++  });
++
++  it('no app, or an app with no manifest: null', async () => {
++    expect(renderHook(() => useAppManifestText(null)).result.current).toBeNull();
++    const { result } = renderHook(() => useAppManifestText(storeWith({ 'index.html': '<p/>' })));
++    await new Promise((resolve) => setTimeout(resolve, 10));
++    expect(result.current).toBeNull();
++  });
++});
+diff --git a/frontend/src/components/creation-canvas/hooks/useAppManifestText.ts b/frontend/src/components/creation-canvas/hooks/useAppManifestText.ts
+new file mode 100644
+index 000000000..eab2d1ed6
+--- /dev/null
++++ b/frontend/src/components/creation-canvas/hooks/useAppManifestText.ts
+@@ -0,0 +1,45 @@
++// No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary.
++
++import { useEffect, useState } from 'react';
++import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
++import { recordedFailure } from '@/lib/reportError';
++import { subscribeWorkspaceFiles } from '@/lib/workspaceFileEvents';
++import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
++
++/** The first manifest path the store holds, in `MANIFEST_READ_PATHS` order, or null when it holds none. */
++async function readManifestText(store: WorkspaceFileStore): Promise<string | null> {
++  const paths = new Set((await store.list()).filter((entry) => entry.type === 'file').map((entry) => entry.path));
++  const path = MANIFEST_READ_PATHS.find((candidate) => paths.has(candidate));
++  return path ? store.read(path) : null;
++}
++
++/**
++ * The session app's manifest TEXT, when the app's files live in a workspace (a starter kit's app, a Builder app)
++ * rather than on the board's code cards — so the room can stand the agents it declares (`manifestAgents`).
++ *
++ * Read once per app, and again whenever a write to the app's workspace touches a manifest path (an agent adding a
++ * team, a `/starter-kit` into the app). Null while there is no app, before the first read, or when it has no manifest.
++ */
++export function useAppManifestText(store: WorkspaceFileStore | null): string | null {
++  const [text, setText] = useState<string | null>(null);
++  useEffect(() => {
++    setText(null);
++    if (!store) return undefined;
++    let current = true;
++    const load = () => {
++      // A failed read leaves the room without the app's agents (as before this reader), and is reported.
++      void readManifestText(store)
++        .catch(recordedFailure('Reading the canvas app manifest for the room', null))
++        .then((next) => { if (current) setText(next); });
++    };
++    load();
++    const off = subscribeWorkspaceFiles((workspaceId, paths) => {
++      if (String(workspaceId) === String(store.id) && paths.some((path) => MANIFEST_READ_PATHS.includes(path))) load();
++    });
++    return () => {
++      current = false;
++      off();
++    };
++  }, [store]);
++  return text;
++}

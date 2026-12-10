@@ -112,6 +112,8 @@ Principles:
 | E. Agents build the canvas | Canvas actions as tool keys an agent may be granted; same catalog exposed over MCP to other hosts | New: tool bridge |
 | F. Paid schedules in the cloud | Entitlement (plan key for scheduled runs, metered as container minutes); Session + Canvas settings hold the schedule (session-level settings + the existing per-object `schedule`); a per-session Durable Object alarm (no platform cron) wakes, starts the headless container running the session, runs Play, stops; minutes recorded by `ManagedContainerDO`. Free plans: run while open + "Run now". Requires amending `zero-cost-platform.md` and `noScheduler.regression.test.ts` (platform cron stays forbidden; per-session alarms for paid plans are allowed). | New: entitlement, settings, alarm, headless image |
 
+Ready-to-run briefs per phase (scope, owned files, acceptance): [`agent-world-briefs/README.md`](agent-world-briefs/README.md).
+
 Order: A and B first (they remove duplication and are prerequisites for everything else), then C–D, then E, then F.
 
 ## 8a. Recent work in this light
