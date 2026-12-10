@@ -16,6 +16,7 @@ import { WorkspaceOverlays } from '@/components/builder/WorkspaceOverlays';
 import { useBuilderWorkspace } from '@/components/builder/useBuilderWorkspace';
 import { useArtifactReviews } from '@/components/builder/useArtifactReviews';
 import { useWorkspaceComposerCommands } from '@/components/builder/useWorkspaceComposerCommands';
+import { applicationRunStart } from '@/lib/workspace/workspaceLaunch';
 import { hasCodeWorkspace } from '@/lib/canvasBuildContext';
 import { useWorkspaceBrainActions } from '@/components/builder/useWorkspaceBrainActions';
 import { useWorkspaceBrainContext } from '@/components/builder/useWorkspaceBrainContext';
@@ -57,8 +58,11 @@ export function BuilderWorkspace({ project, initialFiles, onProjectUpdate, onOpe
   const hasDockedBrain = modalityDef.dockBrain;
   const [projectsPanelOpen, setProjectsPanelOpen] = useState(false);
 
-  // The Brain's `/starter-kit` writes into this project while it is open (a project with no code workspace has no kit to take).
-  useWorkspaceComposerCommands({ store, name: project.name, enabled: hasCodeWorkspace(modality) });
+  // The Brain's `/starter-kit` writes into this project while it is open (a project with no code workspace has no kit to take),
+  // and `/launch` starts its run through the workspace application, the run's one owner (the gate the Run control observes).
+  const { application } = ws.runner;
+  const startRun = useCallback(async () => applicationRunStart(await application.start()), [application]);
+  useWorkspaceComposerCommands({ store, name: project.name, enabled: hasCodeWorkspace(modality), startRun });
 
   const reviews = useArtifactReviews(project.id);
   const { setNarrowPane } = ws;

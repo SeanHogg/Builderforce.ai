@@ -13235,6 +13235,10 @@
       "tags": "Étiquettes"
     },
     "posts": {
+      "the-canvas-is-the-agent-world": {
+        "title": "Le Canvas est le Monde des agents : ce qui fonctionne aujourd’hui, et où nous allons",
+        "description": "Une équipe de croissance de cinq agents se crée désormais avec /starter-kit et s’exécute avec /launch sur le web et dans VS Code, avec le Monde des agents dans l’aperçu et des bureaux dans la salle 3D. Voici comment l’essayer aujourd’hui, le modèle de fonctionnement qui la sous-tend, et les prochaines étapes de notre feuille de route, qui ne sont pas encore disponibles."
+      },
       "start-an-agent-team-from-a-starter-kit": {
         "title": "Lancer une équipe d’agents à partir d’un kit de démarrage, et travailler avec elle dans la salle",
         "description": "Le kit de démarrage de l’équipe de croissance vous donne cinq agents avec un budget, un niveau d’autonomie et des sources de test. Lancez-le depuis le chat, avec /launch dans VS Code ou depuis l’aperçu de Studio, vérifiez ce qu’il demande, démarrez-le et approuvez ses actions depuis le bureau de chaque agent dans la salle 3D."
@@ -18240,7 +18244,8 @@
         "db-reclaim": { "label": "Récupération d'espace de la base", "description": "Réécrire la table de journaux la plus gonflée lorsqu'elle dépasse les seuils de taille et de gonflement." },
         "db-vacuum": { "label": "Vacuum de la base de données", "description": "Exécuter un vacuum sur chaque table de journaux purgée par la rétention pour réutiliser les pages libérées." },
         "deferred-dispatch": { "label": "Envois différés", "description": "Renvoyer avec attente croissante les exécutions uniques en attente que l'admission a différées et abandonner celles qui sont refusées." },
-        "demo-reseed": { "label": "Réinitialisation de la démo", "description": "Réalimenter les locataires de démo pour qu'une démo modifiée par des visiteurs ne reste jamais sale." },
+        "demo-reseed": { "label": "Réinitialisation de la démo", "description": "Vider et réalimenter maintenant les espaces de démo. À lancer aussi souvent que nécessaire." },
+        "demo-reseed-weekly": { "label": "Nettoyage hebdomadaire de la démo", "description": "Vidage et réalimentation hebdomadaires automatiques des espaces de démo, déclenchés par une connexion à la démo. Ignoré si une réinitialisation manuelle a eu lieu dans les 2 derniers jours." },
         "difficulty-router-training": { "label": "Entraînement du routeur de difficulté", "description": "Ajuster les modèles de difficulté par locataire et globalement à partir des résultats en cascade et les mettre en cache." },
         "escalation": { "label": "Escalade des incidents", "description": "Alerter le niveau d'astreinte suivant pour chaque incident non acquitté dont le minuteur est écoulé." },
         "eval-drift": { "label": "Dérive des évaluations", "description": "Signaler les régressions de qualité par action et par modèle sur les scores d'évaluation enregistrés." },
@@ -23028,7 +23033,9 @@
     },
     "install": {
       "title": "One script, every capability",
-      "description": "Installez-le une fois sur le site client. Les changements de widgets s’appliquent au prochain chargement de page sans redéployer le site. Les cartes de chaleur et l’enregistrement de sessions ne démarrent que si la balise porte aussi la clé de votre site Insights (data-site) ; elle est ajoutée ici dès que l’espace de travail a un site Insights."
+      "description": "Installez-le une fois sur le site client. Les changements de widgets s’appliquent au prochain chargement de page sans redéployer le site. Les cartes de chaleur et l’enregistrement de sessions ne démarrent que si la balise porte aussi la clé de votre site Insights (data-site) ; elle est ajoutée ici dès que l’espace de travail a un site Insights.",
+      "guestTitle": "Votre extrait d’installation est généré pour votre espace de travail",
+      "guestBody": "Créez un compte gratuit et Builderforce génère un script portant la clé de votre propre espace de travail, prêt à coller dans votre site."
     },
     "consent": {
       "title": "Consent log",
@@ -31716,9 +31723,9 @@
       "starting": "Démarrage",
       "stopping": "Arrêt en cours"
     },
+    "stateCount": "{count} {state, select, running {en cours} ready {prêts} finished {terminés} stopped {arrêtés} failed {en échec} queued {en attente} starting {en démarrage} stopping {en arrêt} other {{state}}}",
     "stateDetached": "Détaché",
     "detachHint": "Détacher ne fait que libérer ce service dans l’aperçu. Le conteneur continue de tourner.",
-    "stateCount": "{count}{state, select, running {en cours} ready {prêts} finished {terminés} stopped {arrêtés} failed {en échec} queued {en attente} starting {en démarrage} stopping {en arrêt} other {{state}}}",
     "summary": {
       "up": "{count} en cours",
       "failed": "{count} en échec"
@@ -43199,7 +43206,7 @@
       "scan": "Analyse ce dossier avec le Visualizer et les règles ESLint configurées.",
       "scanFix": "Applique les corrections ESLint disponibles et analyse à nouveau le dossier.",
       "loc": "Mesure le code sans modèle : lignes de code, lignes de tests, fichiers de plus de 400 lignes, plus gros fichiers et tableau par dossier. /loc suivi d’un chemin mesure un seul dossier.",
-      "launch": "Exécute l’application de cet espace de travail avec le lanceur local. /launch external l’ouvre dans votre navigateur ; /launch stop l’arrête."
+      "launch": "Exécute cette application et lance ses agents : dans l’aperçu sur le web, avec le lanceur local dans l’application de bureau. /launch stop l’arrête."
     },
     "problem": {
       "missingArg": "Argument manquant : {name}",
@@ -43252,10 +43259,30 @@
       "supersedesLegacy": "{file} à la racine du projet ne sera plus lu : {canonical} du kit de démarrage le remplace. Supprimez-le une fois le kit écrit.",
       "replacesServices": "Ce kit ne déclare aucun service, donc il remplace les services de l’application dans le manifeste. Pour les conserver, demandez plutôt à l’agent d’« ajouter une équipe d’agents ».",
       "services": "Services : {names}",
-      "resources": "Ressources : {names}"
+      "resources": "Ressources : {names}",
+      "launchHint": "Exécutez /launch pour démarrer l’application et lancer ses agents.",
+      "runRestarted": "L’exécution de l’application a été redémarrée pour que l’aperçu prenne en compte les agents du kit.",
+      "runRestartFailed": "L’exécution de l’application n’a pas pu être redémarrée : redémarrez-la depuis l’aperçu pour qu’elle prenne en compte les agents du kit."
     },
     "canvas": {
       "added": "L’application de démarrage {kit} a été ajoutée au tableau."
+    },
+    "launch": {
+      "started": "{app} a démarré dans l’aperçu.",
+      "restarted": "{app} a été redémarrée pour exécuter le manifeste actuel.",
+      "declined": "{app} n’a pas démarré : {reason}",
+      "restartFailed": "{app} n’a pas pu être redémarrée avec les agents du manifeste. Redémarrez-la depuis l’aperçu, puis exécutez de nouveau /launch.",
+      "pending": "{app} démarre sur sa surface App. Exécutez de nouveau /launch une fois l’aperçu prêt pour lancer ses agents.",
+      "inPreview": "{app} s’exécute dans l’aperçu. Son manifeste ne déclare aucun agent.",
+      "noManifest": "{app} n’a pas encore de manifeste : son aperçu démarre tout seul. Ajoutez un kit de démarrage avec /starter-kit.",
+      "launched": "L’équipe d’agents est lancée : {count, plural, one {# agent} other {# agents}}.",
+      "alreadyLaunched": "L’équipe d’agents est déjà lancée dans cette exécution.",
+      "review": "Rien ne s’exécute encore : vérifiez ce que les agents peuvent faire et appuyez sur « {accept} » dans le {world} (l’onglet {tab} de l’aperçu) ou au bureau d’un agent dans la salle 3D, puis sur « {start} ».",
+      "active": "Elle est active : suivez-la dans le {world} (l’onglet {tab} de l’aperçu).",
+      "stopped": "{app} et son équipe d’agents ont été arrêtées.",
+      "nothingToStop": "Rien de {app} ne s’exécute dans cet onglet.",
+      "notOnWeb": "/launch {choice} ne fonctionne que dans l’application de bureau. Ici, /launch exécute l’application dans l’aperçu.",
+      "checksFailed": "les dernières vérifications ont échoué et le blocage de l’aperçu est activé"
     },
     "menu": {
       "actionsTab": "Actions",
@@ -43266,7 +43293,7 @@
       "commandOpenValue": "ou une autre valeur",
       "commandOpenPath": "ou un chemin de fichier ou de dossier",
       "manifestMoveChoice": "Déplacer un manifeste de la racine dans .builderforce/",
-      "launchStopChoice": "Arrêter le lanceur en cours d’exécution",
+      "launchStopChoice": "Arrêter l’application en cours d’exécution",
       "launchExternalChoice": "Ouvrir le lanceur dans votre navigateur externe"
     },
     "rows": {

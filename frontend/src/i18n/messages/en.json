@@ -13206,6 +13206,10 @@
       "tags": "Tags"
     },
     "posts": {
+      "the-canvas-is-the-agent-world": {
+        "title": "The Canvas is the Agent World: what runs today, and where we're going",
+        "description": "A five-agent growth team now starts from /starter-kit and runs from /launch on the web and in VS Code, with the Agent World in the preview and desks in the 3D room. Here is how to try it today, the operating model behind it, and the next steps on our roadmap, which are not shipped yet."
+      },
       "start-an-agent-team-from-a-starter-kit": {
         "title": "Start an agent team from a starter kit, and work with it in the Room",
         "description": "The growth workforce starter kit gives you five agents with a budget, an autonomy level and fixture sources. Launch it from the chat, from /launch in VS Code or from the Studio preview, review what it asks for, start it, and approve its actions from each agent's desk in the 3D room."
@@ -18225,7 +18229,8 @@
         "db-reclaim": { "label": "Database reclaim", "description": "Rewrite the worst-bloated log table when it is past both size and bloat thresholds." },
         "db-vacuum": { "label": "Database vacuum", "description": "Vacuum every retention-swept log table so freed pages are reused." },
         "deferred-dispatch": { "label": "Deferred dispatch", "description": "Re-dispatch parked one-shot runs that admission deferred, with backoff, and abandon refused ones." },
-        "demo-reseed": { "label": "Demo reseed", "description": "Reseed the demo tenants so a visitor-edited demo never stays dirty." },
+        "demo-reseed": { "label": "Demo reseed", "description": "Wipe and reseed the demo workspaces now. Run it as often as needed." },
+        "demo-reseed-weekly": { "label": "Weekly demo clean", "description": "Automatic weekly wipe + reseed of the demo workspaces, triggered by a demo sign-in. Skipped when a manual reseed ran in the last 2 days." },
         "difficulty-router-training": { "label": "Difficulty router training", "description": "Fit the difficulty heads per tenant and globally from cascade outcomes and cache them." },
         "escalation": { "label": "Incident escalation", "description": "Page the next on-call tier for every unacknowledged incident whose timer elapsed." },
         "eval-drift": { "label": "Eval drift", "description": "Flag per-action, per-model quality regressions over stored eval scores." },
@@ -23010,7 +23015,9 @@
     },
     "install": {
       "title": "One script, every capability",
-      "description": "Install this once on the customer site. Widget changes apply on the next page load without redeploying the host. Heatmaps and session replay start only when the tag also carries your Insights site key (data-site); it is added here once the workspace has an Insights site."
+      "description": "Install this once on the customer site. Widget changes apply on the next page load without redeploying the host. Heatmaps and session replay start only when the tag also carries your Insights site key (data-site); it is added here once the workspace has an Insights site.",
+      "guestTitle": "Your install snippet is made for your workspace",
+      "guestBody": "Create a free account and Builderforce generates a script carrying your own workspace key, ready to paste into your site."
     },
     "consent": {
       "title": "Consent log",
@@ -30974,9 +30981,9 @@
       "starting": "Starting",
       "stopping": "Stopping"
     },
+    "stateCount": "{count} {state, select, running {running} ready {ready} finished {finished} stopped {stopped} failed {failed} queued {queued} starting {starting} stopping {stopping} other {{state}}}",
     "stateDetached": "Detached",
     "detachHint": "Detach only lets go of this service in the preview. The container keeps running.",
-    "stateCount": "{count}{state, select, running {running} ready {ready} finished {finished} stopped {stopped} failed {failed} queued {queued} starting {starting} stopping {stopping} other {{state}}}",
     "summary": {
       "up": "{count} running",
       "failed": "{count} failed"
@@ -42254,7 +42261,7 @@
       "scan": "Scan this folder with the Visualizer and configured ESLint rules.",
       "scanFix": "Apply available ESLint fixes and scan the folder again.",
       "loc": "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc followed by a path measures one folder.",
-      "launch": "Run this workspace's app with the local launcher. /launch external opens it in your browser; /launch stop stops it."
+      "launch": "Run this app and launch its agents: in the preview on the web, with the local launcher in the desktop app. /launch stop stops it."
     },
     "problem": {
       "missingArg": "Missing argument: {name}",
@@ -42307,10 +42314,30 @@
       "supersedesLegacy": "{file} at the project root will no longer be read: the starter kit's {canonical} supersedes it. Delete it once the kit is written.",
       "replacesServices": "This kit declares no services, so it replaces the app's services in the manifest. To keep them, ask the agent to \"add an agent team\" instead.",
       "services": "Services: {names}",
-      "resources": "Resources: {names}"
+      "resources": "Resources: {names}",
+      "launchHint": "Run /launch to start the app and launch its agents.",
+      "runRestarted": "Restarted the app's run so the preview picks up the kit's agents.",
+      "runRestartFailed": "The app's run could not be restarted: restart it from the preview so it picks up the kit's agents."
     },
     "canvas": {
       "added": "Added the {kit} starter app to the board."
+    },
+    "launch": {
+      "started": "Started {app} in the preview.",
+      "restarted": "Restarted {app} so it runs the current manifest.",
+      "declined": "{app} did not start: {reason}",
+      "restartFailed": "{app} could not be restarted with the manifest's agents. Restart it from the preview, then run /launch again.",
+      "pending": "{app} is starting on its App surface. Run /launch again once the preview is up to launch its agents.",
+      "inPreview": "{app} is running in the preview. Its manifest declares no agents.",
+      "noManifest": "{app} has no manifest yet, so its preview starts by itself. Add a starter kit with /starter-kit.",
+      "launched": "Launched the agent workforce: {count, plural, one {# agent} other {# agents}}.",
+      "alreadyLaunched": "The agent workforce is already launched in this run.",
+      "review": "Nothing runs yet: review what the agents may do and press “{accept}” in the {world} (the preview's {tab} tab) or at an agent's desk in the 3D room, then “{start}”.",
+      "active": "It is active: follow it in the {world} (the preview's {tab} tab).",
+      "stopped": "Stopped {app} and its agent workforce.",
+      "nothingToStop": "Nothing of {app} is running in this tab.",
+      "notOnWeb": "/launch {choice} runs in the desktop app only. Here, /launch runs the app in the preview.",
+      "checksFailed": "the last checks failed and the preview gate is on"
     },
     "menu": {
       "actionsTab": "Actions",
@@ -42321,7 +42348,7 @@
       "commandOpenValue": "or another value",
       "commandOpenPath": "or a file or folder path",
       "manifestMoveChoice": "Move a root manifest into .builderforce/",
-      "launchStopChoice": "Stop the running launcher",
+      "launchStopChoice": "Stop the running app",
       "launchExternalChoice": "Open the launcher in your external browser"
     },
     "rows": {

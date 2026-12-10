@@ -20,7 +20,7 @@
  *   `/manifest move` it to keep it).
  * - In a remote extension host the reply offers no `/launch` (it cannot run there).
  */
-import { composeKit } from "@builderforce/ide-templates/kits";
+import { composeKit, type ComposedKit } from "@builderforce/ide-templates/kits";
 import type { ComposerCommandExecutor } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 import type { ComposerCommandText } from "./labels";
 import { chooseFolder, launchFollowUp, type ComposerWorkspacePort, type LaunchFollowUpText } from "./workspacePort";
@@ -50,16 +50,21 @@ export interface StarterKitDeps {
   text: StarterKitText;
   /**
    * End a written kit with the `/launch` hint and its follow-up button (default true). A host with no `/launch`
-   * (the web) passes false and the reply ends without either.
+   * (a web page that registers none) passes false and the reply ends without either.
    */
   offerLaunch?: boolean;
+  /**
+   * After a kit was written (not when it was already installed, declined or stopped): what the host did about it, as
+   * extra reply lines before the follow-up — the web restarts the app's run so it reads the kit's agents.
+   */
+  onWritten?: (kit: ComposedKit) => Promise<readonly string[]>;
 }
 
 /** The line that runs this install again: identical files are skipped, so it completes what a partial write left. */
 const retryCommand = (kitId: string, extras: readonly string[]): string =>
   `/${STARTER_KIT_COMMAND_ID} ${kitId}${extras.length > 0 ? ` --with ${extras.join(",")}` : ""}`;
 
-export function starterKitExecutor({ port, text, offerLaunch = true }: StarterKitDeps): ComposerCommandExecutor {
+export function starterKitExecutor({ port, text, offerLaunch = true, onWritten }: StarterKitDeps): ComposerCommandExecutor {
   return async (args) => {
     const kitId = String(args.kit);
     const extras = Array.isArray(args.with) ? args.with : typeof args.with === "string" ? [args.with] : [];
@@ -110,6 +115,7 @@ export function starterKitExecutor({ port, text, offerLaunch = true }: StarterKi
         actions: [{ label: text.kitRetry, command: retryCommand(kitId, extras) }],
       };
     }
+    const afterWrite = onWritten ? await onWritten(kit) : [];
     const next = launchFollowUp(port, text, offerLaunch);
     return {
       kind: "text",
@@ -119,6 +125,7 @@ export function starterKitExecutor({ port, text, offerLaunch = true }: StarterKi
         text.services(Object.keys(kit.manifest.services)),
         text.resources(Object.keys(kit.manifest.resources ?? {})),
         ...superseded,
+        ...afterWrite,
         ...(next.line === undefined ? [] : [next.line]),
       ],
       ...(next.actions ? { actions: next.actions } : {}),

@@ -22,7 +22,7 @@ export const OPERATION_KEYS: readonly string[] = [
   'ad-insights', 'agent-benchmark', 'ai-brief', 'alerts', 'approval-expiry', 'audit-remediation', 'auto-exec',
   'backlog-disposition', 'billing-reconcile', 'board-sync', 'byo-health', 'campaign-send', 'canvas-triggers',
   'ceremonies', 'ceremonies-reap', 'collections', 'compare-price-review', 'cost-alerts', 'custom-domains', 'db-pressure', 'db-reclaim',
-  'db-vacuum', 'deferred-dispatch', 'demo-reseed', 'difficulty-router-training', 'escalation', 'eval-drift',
+  'db-vacuum', 'deferred-dispatch', 'demo-reseed', 'demo-reseed-weekly', 'difficulty-router-training', 'escalation', 'eval-drift',
   'exec-reaper', 'execution-lifecycle-outbox', 'extension-billing', 'form-reminders', 'gh-actions-reconcile',
   'gh-agent-workflow-refresh', 'governance-auditor', 'hit-counters', 'hosted-listings', 'job-alerts',
   'job-board-applicant-import', 'job-sourcing-sync', 'knowledge-storage', 'ledger-sync', 'lens-snapshots',

@@ -21,6 +21,7 @@ import { sweepKnowledgeStorage } from '../../knowledge/knowledgeSweep';
 import { sweepAllUnrecalledFactDecay } from '../../llm/projectFactsDecay';
 import { runMemoryEmbeddingBackfill } from '../../memory/memoryEmbeddingBackfill';
 import { demoAccountsEnabled, reseedDemoTenants } from '../../demo/demoSeedService';
+import { lastRunFor } from '../operationRunsRepository';
 import { runGovernanceAuditor } from '../../governance/governanceAuditor';
 import { runReplayRollup } from '../../replay/replayRollup';
 import { runProofVerdictSweep } from '../../realization/proofVerdictSweep';
@@ -36,6 +37,8 @@ import { sweepIdlePreviews } from '../../runtime/previewSessions';
 
 /** Retention is the one maintenance job whose silence is a storage problem within two days. */
 const RETENTION_STALE_AFTER_MS = 2 * DAY_MS;
+/** The automatic demo clean stands down when a manual one ran this recently. */
+const DEMO_MANUAL_CLEAN_GRACE_MS = 2 * DAY_MS;
 
 /** The embedding backfill's result as the summary its two stores report. */
 function backfillSummary(r: Awaited<ReturnType<typeof runMemoryEmbeddingBackfill>>) {
@@ -112,10 +115,27 @@ export const MAINTENANCE_OPERATIONS: readonly OperationDef[] = [
     run: async ({ env, db }) => backfillSummary(await runMemoryEmbeddingBackfill(env, db)),
   },
   {
+    // A superadmin's purge + reseed from the Operations page — no cooldown, run as often as needed.
     key: 'demo-reseed', group: 'maintenance', mode: 'manual',
-    description: 'Reseed the demo tenants so a visitor-mutated demo never stays dirty.',
+    description: 'Wipe and reseed the demo workspaces now.',
     available: (env: Env) => demoAccountsEnabled(env),
     run: async ({ env, db }) => counted({ personas: (await reseedDemoTenants(env, db)).personas.length }),
+  },
+  {
+    // The automatic clean. There is no clock, so a demo sign-in triggers it and
+    // `minIntervalMs` makes that at most once a week; it stands down when a manual
+    // `demo-reseed` already cleaned within the last two days.
+    key: 'demo-reseed-weekly', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/presentation/routes/demoRoutes.ts',
+    minIntervalMs: 7 * DAY_MS, staleAfterMs: 8 * DAY_MS,
+    description: 'Weekly automatic wipe + reseed of the demo workspaces, skipped within 2 days of a manual clean.',
+    available: (env: Env) => demoAccountsEnabled(env),
+    run: async ({ env, db }) => {
+      const manual = await lastRunFor(db, 'demo-reseed');
+      if (manual?.ok === true && Date.now() - Date.parse(manual.startedAt) < DEMO_MANUAL_CLEAN_GRACE_MS) {
+        return described(`skipped: cleaned manually at ${manual.startedAt}`);
+      }
+      return counted({ personas: (await reseedDemoTenants(env, db)).personas.length });
+    },
   },
   {
     key: 'governance-auditor', group: 'maintenance', mode: 'manual',

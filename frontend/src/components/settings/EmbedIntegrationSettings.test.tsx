@@ -22,7 +22,7 @@ const permission = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/rbac', () => ({ usePermission: () => permission.current }));
 
-const sampleWorkspace = vi.hoisted(() => ({ current: { ready: true, signedIn: false, isSample: true } }));
+const sampleWorkspace = vi.hoisted(() => ({ current: { ready: true, signedIn: false } }));
 vi.mock('@/domains/guest/presentation/useSampleWorkspace', () => ({
   useSampleWorkspace: () => sampleWorkspace.current,
 }));
@@ -55,7 +55,7 @@ describe('EmbedIntegrationSettings', () => {
   it('shows a signed-out visitor the surface catalog, the install walkthrough and an account notice — never an empty tab', () => {
     auth.current = { tenantToken: null };
     permission.current = { allowed: false, role: undefined, required: 'manager' };
-    sampleWorkspace.current = { ready: true, signedIn: false, isSample: true };
+    sampleWorkspace.current = { ready: true, signedIn: false };
 
     render(<EmbedIntegrationSettings />);
 
@@ -74,7 +74,7 @@ describe('EmbedIntegrationSettings', () => {
   it('shows a signed-in member below manager the same content with the honest role hint', () => {
     auth.current = { tenantToken: 'tenant-jwt' };
     permission.current = { allowed: false, role: 'developer', required: 'manager' };
-    sampleWorkspace.current = { ready: true, signedIn: true, isSample: false };
+    sampleWorkspace.current = { ready: true, signedIn: true };
 
     render(<EmbedIntegrationSettings />);
 
@@ -87,7 +87,7 @@ describe('EmbedIntegrationSettings', () => {
   it('loads the workspace config for a manager and marks the live area in the catalog', async () => {
     auth.current = { tenantToken: 'tenant-jwt' };
     permission.current = { allowed: true, role: 'manager', required: 'manager' };
-    sampleWorkspace.current = { ready: true, signedIn: true, isSample: false };
+    sampleWorkspace.current = { ready: true, signedIn: true };
 
     render(<EmbedIntegrationSettings />);
 

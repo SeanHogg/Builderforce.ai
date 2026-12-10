@@ -41,7 +41,7 @@ describe('useWorkforceRoomRuns', () => {
     const stop = vi.fn();
     publish.mockReturnValue(stop);
     const launched = { org: {}, workforce: {} };
-    renderHook(() => useWorkforceRoomRuns('session-1', 42));
+    renderHook(() => useWorkforceRoomRuns('session-1', '42'));
     expect(publish).not.toHaveBeenCalled();
 
     registry.set('42', launched);
@@ -56,7 +56,7 @@ describe('useWorkforceRoomRuns', () => {
     publish.mockReturnValue(stop);
     const launched = { org: {}, workforce: {} };
     registry.held.set('7', launched);
-    const { unmount } = renderHook(() => useWorkforceRoomRuns('session-2', 7));
+    const { unmount } = renderHook(() => useWorkforceRoomRuns('session-2', '7'));
     expect(publish).toHaveBeenCalledWith(launched, 'session-2');
     unmount();
     expect(stop).toHaveBeenCalledTimes(1);

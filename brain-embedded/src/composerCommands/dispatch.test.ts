@@ -55,7 +55,7 @@ describe('handleComposerInput (shared dispatch)', () => {
   it('answers an unavailable command with its reason', async () => {
     const { deps, executors } = setup(false);
     const result = await handleComposerInput('/ping', deps);
-    expect(result).toEqual({ handled: true, reply: { kind: 'text', tone: 'error', lines: ['/ping unavailable: no folder'] } });
+    expect(result).toEqual({ handled: true, reply: { kind: 'text', tone: 'error', refusal: 'unavailable', lines: ['/ping unavailable: no folder'] } });
     expect(executors.ping).not.toHaveBeenCalled();
   });
 

@@ -32,7 +32,7 @@ import { createBuildFromArgs, isCreatedBuild, kitForTeam, uncommittedBuilds } fr
 import type { BoundCanvasBuild, BuildWorkspaceHelpers, CanvasBuildToolsContext } from '@/lib/canvasBuildContext';
 import { canvasProvider } from '@/lib/canvasBuildFileActions';
 import { activeRunFor } from '@/lib/runTarget/activeRun';
-import { restartRunForAgents, type RunRestartOutcome } from '@/lib/runTarget/runRestarts';
+import { restartChangedRun, type RunRestartOutcome } from '@/lib/runTarget/runRestarts';
 import { runDeclaresAgents } from '@/lib/workforce/browserWorkforces';
 import { LAUNCH_TEAM_NEXT } from '@/lib/workforce/workforceFlow';
 
@@ -60,8 +60,7 @@ export const RUN_NEXT: Record<RunRestartOutcome | 'current', string> = {
 async function runForTeam(projectId: string, manifestChanged: boolean): Promise<{ run: RunRestartOutcome | 'current'; next: string }> {
   const held = activeRunFor(projectId);
   if (held && !manifestChanged && runDeclaresAgents(held.session)) return { run: 'current', next: RUN_NEXT.current };
-  const outcome = await restartRunForAgents(projectId);
-  const run = outcome === 'not-running' && held ? 'failed' : outcome;
+  const run = await restartChangedRun(projectId);
   return { run, next: RUN_NEXT[run] };
 }
 

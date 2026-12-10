@@ -80,7 +80,6 @@
     "components/freelance/talentFields.ts",
     "components/freelance/useMyTalentProfile.ts",
     "components/guest/GuestGateNotice.tsx",
-    "components/guest/SampleDataNotice.tsx",
     "components/insights/AiInsightPanelBrainBridge.tsx",
     "components/insights/AiInsightPanelProvider.tsx",
     "components/insights/AiInsightSummaries.tsx",

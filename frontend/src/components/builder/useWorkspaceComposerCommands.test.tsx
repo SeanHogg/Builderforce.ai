@@ -52,6 +52,15 @@ describe('useWorkspaceComposerCommands', () => {
     await waitFor(() => expect(Object.keys(view.result.current.executors)).toEqual([]));
   });
 
+  it('regression: with a way to start the run it registers /launch beside /starter-kit, and the kit reply offers it', async () => {
+    const { store } = makeStore();
+    const startRun = vi.fn(async () => ({ status: 'opening' as const }));
+    const view = mount({ store, name: 'My app', startRun });
+    await waitFor(() => expect(Object.keys(view.result.current.executors).sort()).toEqual(['launch', 'starter-kit']));
+    const reply = await view.result.current.executors['starter-kit']!({ kit: 'react-node' });
+    expect(reply).toMatchObject({ kind: 'text', actions: [{ command: '/launch' }] });
+  });
+
   it('registers nothing when disabled or when there is no store', async () => {
     const { store } = makeStore();
     const disabled = mount({ store, name: 'My app', enabled: false });

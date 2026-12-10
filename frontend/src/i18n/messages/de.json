@@ -13235,6 +13235,10 @@
       "tags": "Schlagwörter"
     },
     "posts": {
+      "the-canvas-is-the-agent-world": {
+        "title": "Das Canvas ist die Agentenwelt: was heute läuft und wohin es geht",
+        "description": "Ein Wachstumsteam aus fünf Agenten startet jetzt mit /starter-kit und läuft mit /launch im Web und in VS Code, mit der Agentenwelt in der Vorschau und Schreibtischen im 3D-Room. Hier lesen Sie, wie Sie es heute ausprobieren, welches Betriebsmodell dahintersteht und welche nächsten Schritte auf unserer Roadmap stehen, die noch nicht ausgeliefert sind."
+      },
       "start-an-agent-team-from-a-starter-kit": {
         "title": "Ein Agententeam aus einem Starter-Kit starten und im Room mit ihm arbeiten",
         "description": "Das Growth-Workforce-Starter-Kit liefert fünf Agenten mit Budget, Autonomiestufe und Test-Quellen. Starten Sie es aus dem Chat, mit /launch in VS Code oder aus der Studio-Vorschau, prüfen Sie, was es anfordert, starten Sie es und genehmigen Sie seine Aktionen am Desk jedes Agenten im 3D-Room."
@@ -18240,7 +18244,8 @@
         "db-reclaim": { "label": "Datenbankspeicher freigeben", "description": "Die am stärksten aufgeblähte Log-Tabelle neu schreiben, wenn sie Größen- und Aufblähungsschwelle überschreitet." },
         "db-vacuum": { "label": "Datenbank-Vacuum", "description": "Jede durch die Aufbewahrung bereinigte Log-Tabelle vacuumen, damit freigewordene Seiten wiederverwendet werden." },
         "deferred-dispatch": { "label": "Zurückgestellte Starts", "description": "Geparkte Einmal-Runs, die die Zulassung zurückgestellt hat, mit Backoff erneut starten und abgelehnte verwerfen." },
-        "demo-reseed": { "label": "Demo zurücksetzen", "description": "Die Demo-Mandanten neu befüllen, damit eine von Besuchern veränderte Demo nie verschmutzt bleibt." },
+        "demo-reseed": { "label": "Demo zurücksetzen", "description": "Die Demo-Workspaces jetzt leeren und neu befüllen. Beliebig oft ausführbar." },
+        "demo-reseed-weekly": { "label": "Wöchentliche Demo-Bereinigung", "description": "Automatisches wöchentliches Leeren und Neubefüllen der Demo-Workspaces, ausgelöst durch eine Demo-Anmeldung. Wird übersprungen, wenn in den letzten 2 Tagen manuell zurückgesetzt wurde." },
         "difficulty-router-training": { "label": "Training des Schwierigkeits-Routers", "description": "Die Schwierigkeitsköpfe je Mandant und global aus Kaskaden-Ergebnissen anpassen und zwischenspeichern." },
         "escalation": { "label": "Vorfall-Eskalation", "description": "Die nächste Bereitschaftsstufe für jeden unbestätigten Vorfall alarmieren, dessen Timer abgelaufen ist." },
         "eval-drift": { "label": "Eval-Drift", "description": "Qualitätsrückgänge je Aktion und Modell anhand gespeicherter Eval-Werte markieren." },
@@ -23028,7 +23033,9 @@
     },
     "install": {
       "title": "One script, every capability",
-      "description": "Einmal auf der Kundenseite installieren. Änderungen an Widgets gelten beim nächsten Seitenaufruf, ohne die Seite neu zu deployen. Heatmaps und Sitzungsaufzeichnung starten nur, wenn das Tag zusätzlich Ihren Insights-Site-Schlüssel (data-site) trägt; er wird hier ergänzt, sobald der Workspace eine Insights-Site hat."
+      "description": "Einmal auf der Kundenseite installieren. Änderungen an Widgets gelten beim nächsten Seitenaufruf, ohne die Seite neu zu deployen. Heatmaps und Sitzungsaufzeichnung starten nur, wenn das Tag zusätzlich Ihren Insights-Site-Schlüssel (data-site) trägt; er wird hier ergänzt, sobald der Workspace eine Insights-Site hat.",
+      "guestTitle": "Ihr Installations-Snippet wird für Ihren Workspace erstellt",
+      "guestBody": "Erstellen Sie ein kostenloses Konto, und Builderforce erzeugt ein Skript mit Ihrem eigenen Workspace-Schlüssel, bereit zum Einfügen in Ihre Website."
     },
     "consent": {
       "title": "Consent log",
@@ -31716,9 +31723,9 @@
       "starting": "Startet",
       "stopping": "Stoppt"
     },
+    "stateCount": "{count} {state, select, running {laufen} ready {bereit} finished {abgeschlossen} stopped {gestoppt} failed {fehlgeschlagen} queued {in Warteschlange} starting {starten} stopping {stoppen} other {{state}}}",
     "stateDetached": "Getrennt",
     "detachHint": "Trennen löst diesen Dienst nur in der Vorschau. Der Container läuft weiter.",
-    "stateCount": "{count}{state, select, running {laufen} ready {bereit} finished {abgeschlossen} stopped {gestoppt} failed {fehlgeschlagen} queued {in Warteschlange} starting {starten} stopping {stoppen} other {{state}}}",
     "summary": {
       "up": "{count} laufen",
       "failed": "{count} fehlgeschlagen"
@@ -43199,7 +43206,7 @@
       "scan": "Durchsucht diesen Ordner mit dem Visualizer und den konfigurierten ESLint-Regeln.",
       "scanFix": "Wendet verfügbare ESLint-Korrekturen an und durchsucht den Ordner erneut.",
       "loc": "Misst den Code ohne Modell: Codezeilen, Testzeilen, Dateien über 400 Zeilen, die größten Dateien und eine Tabelle nach Ordnern. /loc mit einem Pfad misst einen einzelnen Ordner.",
-      "launch": "Führt die App dieses Arbeitsbereichs mit dem lokalen Launcher aus. /launch external öffnet sie in Ihrem Browser; /launch stop beendet sie."
+      "launch": "Führt diese App aus und startet ihre Agenten: im Web in der Vorschau, in der Desktop-App mit dem lokalen Launcher. /launch stop beendet sie."
     },
     "problem": {
       "missingArg": "Fehlendes Argument: {name}",
@@ -43252,10 +43259,30 @@
       "supersedesLegacy": "{file} im Projektstamm wird nicht mehr gelesen: {canonical} des Starter-Kits ersetzt sie. Löschen Sie sie, sobald das Kit geschrieben ist.",
       "replacesServices": "Dieses Kit deklariert keine Dienste und ersetzt daher die Dienste der App im Manifest. Um sie zu behalten, bitten Sie stattdessen den Agenten, „ein Agententeam hinzuzufügen“.",
       "services": "Dienste: {names}",
-      "resources": "Ressourcen: {names}"
+      "resources": "Ressourcen: {names}",
+      "launchHint": "Führen Sie /launch aus, um die App und ihre Agenten zu starten.",
+      "runRestarted": "Der Lauf der App wurde neu gestartet, damit die Vorschau die Agenten des Kits übernimmt.",
+      "runRestartFailed": "Der Lauf der App konnte nicht neu gestartet werden: Starten Sie ihn in der Vorschau neu, damit er die Agenten des Kits übernimmt."
     },
     "canvas": {
       "added": "Die Starter-App {kit} wurde zum Board hinzugefügt."
+    },
+    "launch": {
+      "started": "{app} wurde in der Vorschau gestartet.",
+      "restarted": "{app} wurde neu gestartet und führt jetzt das aktuelle Manifest aus.",
+      "declined": "{app} wurde nicht gestartet: {reason}",
+      "restartFailed": "{app} konnte nicht mit den Agenten des Manifests neu gestartet werden. Starten Sie die App in der Vorschau neu und führen Sie dann /launch erneut aus.",
+      "pending": "{app} startet auf ihrer App-Oberfläche. Führen Sie /launch erneut aus, sobald die Vorschau läuft, um ihre Agenten zu starten.",
+      "inPreview": "{app} läuft in der Vorschau. Ihr Manifest deklariert keine Agenten.",
+      "noManifest": "{app} hat noch kein Manifest, daher startet ihre Vorschau von selbst. Fügen Sie mit /starter-kit ein Starter-Kit hinzu.",
+      "launched": "Das Agenten-Team wurde gestartet: {count, plural, one {# Agent} other {# Agenten}}.",
+      "alreadyLaunched": "Das Agenten-Team ist in diesem Lauf bereits gestartet.",
+      "review": "Noch läuft nichts: Prüfen Sie, was die Agenten dürfen, und klicken Sie in der {world} (Tab „{tab}“ der Vorschau) oder am Schreibtisch eines Agenten im 3D-Raum auf „{accept}“, dann auf „{start}“.",
+      "active": "Es ist aktiv: Verfolgen Sie es in der {world} (Tab „{tab}“ der Vorschau).",
+      "stopped": "{app} und ihr Agenten-Team wurden beendet.",
+      "nothingToStop": "Von {app} läuft in diesem Tab nichts.",
+      "notOnWeb": "/launch {choice} läuft nur in der Desktop-App. Hier führt /launch die App in der Vorschau aus.",
+      "checksFailed": "die letzten Prüfungen sind fehlgeschlagen und die Vorschau-Sperre ist aktiv"
     },
     "menu": {
       "actionsTab": "Aktionen",
@@ -43266,7 +43293,7 @@
       "commandOpenValue": "oder ein anderer Wert",
       "commandOpenPath": "oder ein Datei- oder Ordnerpfad",
       "manifestMoveChoice": "Ein Manifest aus dem Stammverzeichnis nach .builderforce/ verschieben",
-      "launchStopChoice": "Den laufenden Launcher beenden",
+      "launchStopChoice": "Die laufende App beenden",
       "launchExternalChoice": "Den Launcher in Ihrem externen Browser öffnen"
     },
     "rows": {

@@ -11,6 +11,7 @@ import {
   reseedDemoTenants,
 } from '../../application/demo/demoSeedService';
 import { isDemoPersona } from '../../application/demo/demoPersonas';
+import { triggerOperation } from '../../application/operations/triggerOperation';
 import { recordVisitorEvent } from '../../application/marketing/VisitorEventService';
 import { mintWebSessionToken } from '../../infrastructure/auth/webSessionToken';
 import { mintTenantSessionToken } from '../../infrastructure/auth/tenantSessionToken';
@@ -109,6 +110,10 @@ export function createDemoRoutes(): Hono<HonoEnv> {
     }
 
     const target = await getDemoSessionTarget(c.env, body.persona);
+    // The weekly automatic clean: throttled to once a week by the operation's own
+    // `minIntervalMs`, so this is a no-op on almost every sign-in. A reseed upserts
+    // the demo user and tenant in place, so the session minted below survives it.
+    void triggerOperation(c.env as Env, c.executionCtx, 'demo-reseed-weekly', 'lazy');
     const db = requestDb(c);
     const [web, tenant] = [
       await mintWebSessionToken(db, c.env.JWT_SECRET, {

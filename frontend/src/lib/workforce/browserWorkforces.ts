@@ -57,7 +57,7 @@ export function runDeclaresAgents(session: RunSession | null | undefined): boole
 }
 
 /** A run with no services (an agents-only app) is stopped only when its session says so. */
-const runStopped = (session: RunSession) => {
+export const runStopped = (session: RunSession): boolean => {
   if (session.stopped?.()) return true;
   const services = session.services();
   return services.length > 0 && services.every((service) => service.state === 'stopped');

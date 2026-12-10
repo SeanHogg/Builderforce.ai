@@ -1,6 +1,6 @@
 project: Builderforce.ai
-files: 26473
-languages: ".ts:18204, .tsx:3010, .md:1954, .sql:817, .swift:509, .json:372, .mjs:333, .png:277"
+files: 26370
+languages: ".ts:18109, .tsx:3004, .md:1954, .sql:817, .swift:509, .json:370, .mjs:333, .png:277"
 subProjects:
   - agent-runtime
   - agent-runtime/extensions/a2a

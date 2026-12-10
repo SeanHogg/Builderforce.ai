@@ -18,14 +18,14 @@ export function EditorTabs({ openFiles, activeFile, onTabSelect, onTabClose }: E
           key={file}
           className={`flex items-center gap-2 px-3 py-2 border-r border-gray-700 cursor-pointer text-sm whitespace-nowrap group ${
             activeFile === file
-              ? 'bg-gray-800 text-white border-t-2 border-t-blue-500'
+              ? 'bg-gray-800 text-gray-100 border-t-2 border-t-blue-500'
               : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
           }`}
           onClick={() => onTabSelect(file)}
         >
           <span>{getFileName(file)}</span>
           <button
-            className="opacity-0 group-hover:opacity-100 hover:text-white text-gray-500 leading-none"
+            className="opacity-0 group-hover:opacity-100 hover:text-gray-100 text-gray-500 leading-none"
             onClick={(e) => {
               e.stopPropagation();
               onTabClose(file);

@@ -72,6 +72,7 @@ export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra }: {
                 url={runner.previewUrl}
                 phase={runner.phase}
                 step={runner.step}
+                agentsSession={runner.agentsSession}
                 runnable={hasRunnableEntry(ws.files)}
                 onRestart={() => { void runner.run(); }}
                 onOpenVersions={ws.rightTabs.includes('versions') ? () => ws.openRail('versions') : undefined}

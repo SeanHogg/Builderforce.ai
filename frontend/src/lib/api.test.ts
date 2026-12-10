@@ -64,15 +64,6 @@ beforeEach(() => {
   fetchSpy = vi.fn();
   vi.stubGlobal('fetch', fetchSpy);
   // A WORKSPACE TOKEN, because that is who these functions are for.
-  //
-  // Without it these are anonymous calls, and an anonymous GET to a covered
-  // path is now answered from the sample workspace before it reaches the
-  // network (`resolveGuestRead`) — so `fetchProjects` returned Nova Commerce's
-  // three projects and the fetch spy was never called. That is the intended
-  // behaviour for a signed-out visitor and the wrong premise for a suite about
-  // the transport: every caller of these functions has a session. The guest
-  // path has its own coverage in `domains/guest/application/guestRead.test.ts`,
-  // and the case below pins the boundary between the two.
   localStorage.setItem('bf_tenant_token', 'test-tenant-token');
 });
 
@@ -102,17 +93,14 @@ describe('fetchProjects', () => {
     await expect(fetchProjects()).rejects.toThrow('Request failed');
   });
 
-  it('answers a SIGNED-OUT read from the sample workspace instead of the network', async () => {
-    // The boundary the token in `beforeEach` exists to keep on the right side.
-    // With no credential the transport never reaches fetch: a signed-out
-    // visitor on `/insights` or a board sees the sample workspace rather than
-    // an empty grid behind a 401. The condition is the ABSENCE of the header,
-    // not anything React believes, so clearing the token is the whole setup.
+  it('sends a SIGNED-OUT read to the network — there is no sample workspace to answer it', async () => {
+    // Guests see marketing teasers, not invented data: nothing in the transport
+    // answers a credential-less read locally any more.
     localStorage.clear();
+    fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ projects: [] }), { status: 200 }));
     const result = await fetchProjects();
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(result.length).toBeGreaterThan(0);
-    expect(result.every((project) => typeof project.name === 'string')).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledOnce();
+    expect(result).toEqual([]);
   });
 });
 

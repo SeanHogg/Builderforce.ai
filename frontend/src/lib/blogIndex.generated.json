@@ -1,5 +1,20 @@
 [
   {
+    "slug": "the-canvas-is-the-agent-world",
+    "title": "The Canvas is the Agent World: what runs today, and where we're going",
+    "date": "2026-12-09",
+    "description": "A five-agent growth team now starts from /starter-kit and runs from /launch on the web and in VS Code, with the Agent World in the preview and desks in the 3D room. Here is how to try it today, the operating model behind it, and the next steps on our roadmap, which are not shipped yet.",
+    "tags": [
+      "agents",
+      "workforce",
+      "canvas",
+      "starter-kits",
+      "roadmap",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "slash-commands-now-work-on-the-web",
     "title": "Type / on the web. Start an app from a kit in one line.",
     "date": "2026-12-08",

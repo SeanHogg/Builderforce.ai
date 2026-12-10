@@ -25,7 +25,7 @@ const crashReport = vi.hoisted(() => ({ reportRenderCrash: vi.fn(), recordedFail
 
 vi.mock('@/lib/reportError', () => crashReport);
 // A tripwire, with a narrow reach: it fires only if a file this test actually loads (the frontend
-// room files, and stage3d's `/pure` via importActual) imports rapier. The stage3d main entry,
+// room files, and stage3d's `/pure`, imported in the factory below) imports rapier. The stage3d main entry,
 // walk module and room scene are mocked below, so it says nothing about them — the guard that
 // walks the real static import graph is `CanvasRoomSurface.rapierFree.test.ts`.
 vi.mock('@react-three/rapier', () => { throw new Error('rapier loaded'); });
@@ -35,7 +35,9 @@ vi.mock('@react-three/drei', () => ({
 }));
 
 vi.mock('@builderforce/stage3d', async () => {
-  const pure = await vi.importActual<typeof import('@builderforce/stage3d/pure')>('@builderforce/stage3d/pure');
+  // A plain import (`/pure` is not mocked), not `vi.importActual`: importActual fetches an aliased
+  // source package by its `/@fs/` URL, which fails unless another file in the run already loaded it.
+  const pure = await import('@builderforce/stage3d/pure');
   return {
     ...pure,
     StageViewport: ({ view, children }: { view: { mode: string; OrbitInput: ComponentType }; children: ReactNode }) => {

@@ -64,6 +64,8 @@ Mobile phases: (1) browser web preview of Expo and Capacitor apps in a phone fra
 
 These are target capabilities. Browser execution cannot guarantee operation after the browser closes, and Cloudflare Workers cannot execute arbitrary native binaries. The runtime exposes the constraint through capability detection.
 
+**2026-12-09 operating model:** the Cloud column means this same web container running in a cloud container (launcher + headless Chromium in a Container DO), not a separate cloud runtime. The workforce, scheduler and runtime tools are to move inside the container so every host runs them the same way. Cloud persistent jobs are paid, metered schedules started by a per-session Durable Object alarm; free plans stay session-bound. None of this is built yet; see [AGENT-WORLD-CONVERGENCE-2026-12-09.md](./AGENT-WORLD-CONVERGENCE-2026-12-09.md) (phases B and F).
+
 ## Definition of done
 
 - All supported application types use the same manifest parser.

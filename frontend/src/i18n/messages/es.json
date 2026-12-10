@@ -13235,6 +13235,10 @@
       "tags": "Etiquetas"
     },
     "posts": {
+      "the-canvas-is-the-agent-world": {
+        "title": "El Canvas es el Mundo de agentes: lo que funciona hoy y hacia dónde vamos",
+        "description": "Un equipo de crecimiento de cinco agentes ya se crea con /starter-kit y se ejecuta con /launch en la web y en VS Code, con el Mundo de agentes en la vista previa y escritorios en la sala 3D. Aquí verás cómo probarlo hoy, el modelo de trabajo que hay detrás y los próximos pasos de nuestra hoja de ruta, que todavía no están disponibles."
+      },
       "start-an-agent-team-from-a-starter-kit": {
         "title": "Pon en marcha un equipo de agentes desde un kit de inicio y trabaja con él en la sala",
         "description": "El kit de inicio del equipo de crecimiento te da cinco agentes con un presupuesto, un nivel de autonomía y fuentes de datos de prueba. Lánzalo desde el chat, con /launch en VS Code o desde la vista previa de Studio, revisa lo que pide, ponlo en marcha y aprueba sus acciones desde la mesa de cada agente en la sala 3D."
@@ -18240,7 +18244,8 @@
         "db-reclaim": { "label": "Recuperación de espacio de la base de datos", "description": "Reescribir la tabla de registros más inflada cuando supera los umbrales de tamaño e inflado." },
         "db-vacuum": { "label": "Vacuum de la base de datos", "description": "Hacer vacuum de cada tabla de registros purgada por retención para reutilizar las páginas liberadas." },
         "deferred-dispatch": { "label": "Envíos diferidos", "description": "Reenviar con espera creciente las ejecuciones únicas aparcadas que la admisión difirió y abandonar las rechazadas." },
-        "demo-reseed": { "label": "Reinicio de la demo", "description": "Volver a sembrar los inquilinos de demo para que una demo modificada por visitantes nunca quede sucia." },
+        "demo-reseed": { "label": "Reinicio de la demo", "description": "Vaciar y volver a sembrar ahora los espacios de demo. Se puede ejecutar tantas veces como haga falta." },
+        "demo-reseed-weekly": { "label": "Limpieza semanal de la demo", "description": "Vaciado y resembrado semanal automático de los espacios de demo, activado por un inicio de sesión en la demo. Se omite si hubo un reinicio manual en los últimos 2 días." },
         "difficulty-router-training": { "label": "Entrenamiento del enrutador de dificultad", "description": "Ajustar los modelos de dificultad por inquilino y globales a partir de los resultados en cascada y guardarlos en caché." },
         "escalation": { "label": "Escalado de incidentes", "description": "Avisar al siguiente nivel de guardia por cada incidente sin reconocer cuyo temporizador venció." },
         "eval-drift": { "label": "Deriva de evaluaciones", "description": "Marcar regresiones de calidad por acción y modelo sobre las puntuaciones de evaluación guardadas." },
@@ -23028,7 +23033,9 @@
     },
     "install": {
       "title": "One script, every capability",
-      "description": "Instálalo una vez en el sitio del cliente. Los cambios de widgets se aplican en la siguiente carga de página sin volver a desplegar el sitio. Los mapas de calor y la grabación de sesiones solo arrancan cuando la etiqueta lleva también la clave de tu sitio de Insights (data-site); se añade aquí en cuanto el espacio de trabajo tiene un sitio de Insights."
+      "description": "Instálalo una vez en el sitio del cliente. Los cambios de widgets se aplican en la siguiente carga de página sin volver a desplegar el sitio. Los mapas de calor y la grabación de sesiones solo arrancan cuando la etiqueta lleva también la clave de tu sitio de Insights (data-site); se añade aquí en cuanto el espacio de trabajo tiene un sitio de Insights.",
+      "guestTitle": "Tu fragmento de instalación se genera para tu espacio de trabajo",
+      "guestBody": "Crea una cuenta gratuita y Builderforce generará un script con la clave de tu propio espacio de trabajo, listo para pegar en tu sitio."
     },
     "consent": {
       "title": "Consent log",
@@ -31716,9 +31723,9 @@
       "starting": "Iniciando",
       "stopping": "Deteniendo"
     },
+    "stateCount": "{count} {state, select, running {en ejecución} ready {listos} finished {terminados} stopped {detenidos} failed {con error} queued {en cola} starting {iniciando} stopping {deteniéndose} other {{state}}}",
     "stateDetached": "Desvinculado",
     "detachHint": "Desvincular solo suelta este servicio en la vista previa. El contenedor sigue en ejecución.",
-    "stateCount": "{count}{state, select, running {en ejecución} ready {listos} finished {terminados} stopped {detenidos} failed {con error} queued {en cola} starting {iniciando} stopping {deteniéndose} other {{state}}}",
     "summary": {
       "up": "{count} en ejecución",
       "failed": "{count} con error"
@@ -43199,7 +43206,7 @@
       "scan": "Analiza esta carpeta con el Visualizer y las reglas de ESLint configuradas.",
       "scanFix": "Aplica las correcciones de ESLint disponibles y vuelve a analizar la carpeta.",
       "loc": "Mide el código sin un modelo: líneas de código, líneas de pruebas, archivos de más de 400 líneas, los archivos más grandes y una tabla por carpeta. /loc seguido de una ruta mide una sola carpeta.",
-      "launch": "Ejecuta la app de este espacio de trabajo con el lanzador local. /launch external la abre en tu navegador; /launch stop la detiene."
+      "launch": "Ejecuta esta app e inicia sus agentes: en la vista previa en la web, con el lanzador local en la app de escritorio. /launch stop la detiene."
     },
     "problem": {
       "missingArg": "Falta el argumento: {name}",
@@ -43252,10 +43259,30 @@
       "supersedesLegacy": "{file} en la raíz del proyecto dejará de leerse: lo reemplaza {canonical} del kit inicial. Elimínalo cuando el kit esté escrito.",
       "replacesServices": "Este kit no declara servicios, así que reemplaza los servicios de la app en el manifiesto. Para conservarlos, pide al agente que «añada un equipo de agentes».",
       "services": "Servicios: {names}",
-      "resources": "Recursos: {names}"
+      "resources": "Recursos: {names}",
+      "launchHint": "Ejecuta /launch para iniciar la app y sus agentes.",
+      "runRestarted": "Se reinició la ejecución de la app para que la vista previa incorpore los agentes del kit.",
+      "runRestartFailed": "No se pudo reiniciar la ejecución de la app: reiníciala desde la vista previa para que incorpore los agentes del kit."
     },
     "canvas": {
       "added": "Se añadió la app inicial {kit} al tablero."
+    },
+    "launch": {
+      "started": "Se inició {app} en la vista previa.",
+      "restarted": "Se reinició {app} para que ejecute el manifiesto actual.",
+      "declined": "{app} no se inició: {reason}",
+      "restartFailed": "No se pudo reiniciar {app} con los agentes del manifiesto. Reiníciala desde la vista previa y vuelve a ejecutar /launch.",
+      "pending": "{app} se está iniciando en su superficie App. Vuelve a ejecutar /launch cuando la vista previa esté lista para iniciar sus agentes.",
+      "inPreview": "{app} se está ejecutando en la vista previa. Su manifiesto no declara agentes.",
+      "noManifest": "{app} aún no tiene manifiesto, así que su vista previa se inicia sola. Añade un kit inicial con /starter-kit.",
+      "launched": "Se inició el equipo de agentes: {count, plural, one {# agente} other {# agentes}}.",
+      "alreadyLaunched": "El equipo de agentes ya está iniciado en esta ejecución.",
+      "review": "Todavía no se ejecuta nada: revisa lo que pueden hacer los agentes y pulsa «{accept}» en el {world} (la pestaña {tab} de la vista previa) o en el escritorio de un agente en la sala 3D, y después «{start}».",
+      "active": "Está activo: síguelo en el {world} (la pestaña {tab} de la vista previa).",
+      "stopped": "Se detuvieron {app} y su equipo de agentes.",
+      "nothingToStop": "No hay nada de {app} en ejecución en esta pestaña.",
+      "notOnWeb": "/launch {choice} solo funciona en la app de escritorio. Aquí, /launch ejecuta la app en la vista previa.",
+      "checksFailed": "las últimas comprobaciones fallaron y el bloqueo de la vista previa está activado"
     },
     "menu": {
       "actionsTab": "Acciones",
@@ -43266,7 +43293,7 @@
       "commandOpenValue": "u otro valor",
       "commandOpenPath": "o la ruta de un archivo o carpeta",
       "manifestMoveChoice": "Mover un manifiesto de la raíz a .builderforce/",
-      "launchStopChoice": "Detener el lanzador en ejecución",
+      "launchStopChoice": "Detener la app en ejecución",
       "launchExternalChoice": "Abrir el lanzador en tu navegador externo"
     },
     "rows": {

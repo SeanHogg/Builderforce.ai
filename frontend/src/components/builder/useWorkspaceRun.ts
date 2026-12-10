@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { createWorkspaceApplication } from './workspaceApplication';
+import { runDeclaresAgents, runStopped } from '@/lib/workforce/browserWorkforces';
+import type { RunSession } from '@/lib/runTarget/runTarget';
 import { usePreviewGate } from './usePreviewGate';
 import { useWorkspaceMount } from './useWorkspaceMount';
 import { recordedFailure } from '@/lib/reportError';
@@ -66,12 +68,18 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
   const [phase, setPhase] = useState<RunPhase>('idle');
   const [step, setStep] = useState<RunStep | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | undefined>();
+  // The run's session while it holds agents: the preview shows their Agent World (an agents-only app has nothing else).
+  const [agentsSession, setAgentsSession] = useState<RunSession | null>(null);
   const application = useMemo(() => createWorkspaceApplication(store, session => {
     const services = session?.services() ?? [];
     const url = services.find(service => service.previewable && service.url)?.url;
     setPreviewUrl(url);
     setStep(null);
-    setPhase(!session || services.every(service => service.state === 'stopped') ? 'idle'
+    setAgentsSession(session && runDeclaresAgents(session) && !runStopped(session) ? session : null);
+    // A run with NO services (an agents-only app) is live while held: "every service stopped" is vacuously true
+    // there, which read the agents' run as "Not running". `runStopped` asks the session itself.
+    setPhase(!session || runStopped(session) ? 'idle'
+      : services.length === 0 ? 'live'
       : services.some(service => service.state === 'failed') ? 'failed'
       : services.some(service => service.state === 'live') ? 'live' : 'starting');
   }), [store]);
@@ -326,6 +334,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
   }), [application, evaluateGate]);
   return {
     application: applicationControls,
+    agentsSession,
     phase,
     step,
     previewUrl,

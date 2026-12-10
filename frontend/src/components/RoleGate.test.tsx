@@ -21,7 +21,7 @@ const permission = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/rbac', () => ({ usePermission: () => permission.current }));
 
-const sampleWorkspace = vi.hoisted(() => ({ current: { ready: true, signedIn: false, isSample: true } }));
+const sampleWorkspace = vi.hoisted(() => ({ current: { ready: true, signedIn: false } }));
 vi.mock('@/domains/guest/presentation/useSampleWorkspace', () => ({
   useSampleWorkspace: () => sampleWorkspace.current,
 }));
@@ -42,7 +42,7 @@ describe('RoleGate', () => {
 
   it('shows the honest role hint to a signed-in person below the required role', () => {
     permission.current = { allowed: false, role: 'viewer', required: 'developer' };
-    sampleWorkspace.current = { ready: true, signedIn: true, isSample: false };
+    sampleWorkspace.current = { ready: true, signedIn: true };
     render(<RoleGate capability="knowledge.create"><button>New document</button></RoleGate>);
     expect(screen.getByTitle(/Requires.*role/i)).toBeInTheDocument();
     expect(screen.queryByText('Create an account')).not.toBeInTheDocument();
@@ -50,7 +50,7 @@ describe('RoleGate', () => {
 
   it('shows the account CTA, not a role hint, to a signed-out visitor', () => {
     permission.current = { allowed: false, role: undefined, required: 'developer' };
-    sampleWorkspace.current = { ready: true, signedIn: false, isSample: true };
+    sampleWorkspace.current = { ready: true, signedIn: false };
     render(<RoleGate capability="knowledge.create" variant="block"><button>New document</button></RoleGate>);
     expect(screen.getByText('Create an account to unlock this.')).toBeInTheDocument();
     expect(screen.getByText('Create an account')).toBeInTheDocument();
@@ -60,7 +60,7 @@ describe('RoleGate', () => {
 
   it('honors silent on the guest branch — disabled, no visible CTA', () => {
     permission.current = { allowed: false, role: undefined, required: 'developer' };
-    sampleWorkspace.current = { ready: true, signedIn: false, isSample: true };
+    sampleWorkspace.current = { ready: true, signedIn: false };
     render(<RoleGate capability="knowledge.create" silent><button>New document</button></RoleGate>);
     expect(screen.queryByText('Create an account')).not.toBeInTheDocument();
   });

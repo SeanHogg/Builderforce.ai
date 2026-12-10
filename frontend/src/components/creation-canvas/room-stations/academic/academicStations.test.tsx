@@ -46,6 +46,7 @@ function renderRoom(overrides: Partial<CanvasBoardBridge> = {}) {
     sessionId: 'academic-stations-test',
     title: 'PHYS2041',
     persistence: 'local',
+    appManifest: null,
     objects: OBJECTS,
     viewer: { userId: 'u-teacher', displayName: 'Teacher' },
     edits: { patch: vi.fn(), add: vi.fn(() => 'x'), remove: vi.fn() },

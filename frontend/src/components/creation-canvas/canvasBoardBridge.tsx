@@ -40,6 +40,11 @@ export interface CanvasBoardBridge {
   /** `'local'` is a draft on this device — nothing a server resolves (a widget) can mount. */
   persistence: 'local' | 'server';
   objects: readonly CanvasObject[];
+  /**
+   * The session app's manifest text when its files live in a workspace rather than on code cards (a starter kit's
+   * app), else null. The room reads its declared agents through `manifestAgents(objects, appManifest)`.
+   */
+  appManifest: string | null;
   /** The PERSON looking, or null when the board cannot say who that is. Never an agent. */
   viewer: CanvasBoardViewer | null;
   /** Null when this viewer may not edit the board. */
@@ -53,6 +58,7 @@ export interface CanvasBoardBridgeInput {
   title: string;
   persistence: 'local' | 'server';
   objects: readonly CanvasObject[];
+  appManifest: string | null;
   /** The card-act binding — its factory and its node writer are the add path. */
   act: CardActBoardBinding;
   /** The board's own edit and delete paths, or null when this viewer cannot edit. */
@@ -65,7 +71,7 @@ export interface CanvasBoardBridgeInput {
 
 /** Build the bridge for one board. The board mounts it once and publishes it. */
 export function useCanvasBoardBridgeFor(input: CanvasBoardBridgeInput): CanvasBoardBridge {
-  const { sessionId, title, persistence, objects, act, patch, remove, selfId, occupants } = input;
+  const { sessionId, title, persistence, objects, appManifest, act, patch, remove, selfId, occupants } = input;
   const viewer = useMemo<CanvasBoardViewer | null>(() => {
     const row = selfId ? occupants.find((occupant) => occupant.userId === selfId) : undefined;
     // An occupant with no kind is a person (`RoomOccupant`); an agent is never the viewer.
@@ -83,8 +89,8 @@ export function useCanvasBoardBridgeFor(input: CanvasBoardBridgeInput): CanvasBo
     },
   } : null), [act, patch, remove]);
   return useMemo(() => ({
-    sessionId, title, persistence, objects, viewer, edits, notice: act.setNotice,
-  }), [act.setNotice, edits, objects, persistence, sessionId, title, viewer]);
+    sessionId, title, persistence, objects, appManifest, viewer, edits, notice: act.setNotice,
+  }), [act.setNotice, appManifest, edits, objects, persistence, sessionId, title, viewer]);
 }
 
 const CanvasBoardBridgeContext = createContext<CanvasBoardBridge | null>(null);

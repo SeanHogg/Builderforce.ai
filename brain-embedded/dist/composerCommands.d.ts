@@ -203,13 +203,17 @@ type ComposerReply =
     help: ComposerHelpModel;
     lines?: string[];
 }
-/** A command's outcome or refusal, already worded in the person's language. */
+/**
+ * A command's outcome or refusal, already worded in the person's language. `refusal: "unavailable"` marks the
+ * registry's "cannot run here" answer (the command never ran), so a diagnostics report can tell it from a failure.
+ */
  | {
     kind: "text";
     tone: "info" | "error";
     lines: string[];
     link?: string;
     actions?: ComposerReplyAction[];
+    refusal?: "unavailable";
 };
 /**
  * True when `value` has the shape of a {@link ComposerReply} a surface can draw without throwing. A stored reply crosses a

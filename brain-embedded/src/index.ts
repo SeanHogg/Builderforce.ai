@@ -572,8 +572,9 @@ export {
   composerCommandMetadata,
   parseComposerCommandRow,
   isComposerCommandMessage,
+  composerCommandExchanges,
 } from './composerCommandRows';
-export type { ComposerCommandRow, ComposerCommandRowKind } from './composerCommandRows';
+export type { ComposerCommandRow, ComposerCommandRowKind, ComposerCommandExchange, ComposerCommandOutcome } from './composerCommandRows';
 // INJECTED TURNS — a user row the person did not write (the editor's Resume continuation): never a person turn.
 export { INJECTED_TURN_META_KEY, injectedTurnIdsOf, isInjectedTurnMetadata, withInjectedMeta } from './injectedTurn';
 export type { UnshippedChangeInput } from './selfReviewShip';

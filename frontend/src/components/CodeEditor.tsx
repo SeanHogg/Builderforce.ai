@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { getLanguage } from '@/lib/utils';
 import { ChunkErrorBoundary } from '@/components/ChunkErrorBoundary';
+import { loadMonacoReact } from '@/lib/monaco/bundledMonaco';
 import type * as Y from 'yjs';
 import { onEditorRevealRequested, takeEditorReveal } from '@/lib/workspace/editorReveal';
 
@@ -18,7 +19,7 @@ function EditorLoading() {
 }
 
 const MonacoEditor = dynamic(
-  () => import(/* webpackChunkName: "monaco-editor-react" */ '@monaco-editor/react'),
+  () => loadMonacoReact(),
   { ssr: false, loading: () => <EditorLoading /> }
 );
 

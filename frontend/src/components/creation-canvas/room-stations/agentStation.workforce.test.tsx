@@ -53,7 +53,7 @@ const OBJECTS: CanvasObject[] = [
 const RUNNING: Partial<BrainRunSnapshot> = { running: true, activity: { phase: 'thinking', startedAt: Date.now(), step: 1 }, turn: null };
 
 function renderPanel() {
-  const bridge: CanvasBoardBridge = { sessionId: SESSION, title: 'Agents', persistence: 'local', objects: OBJECTS, viewer: { userId: 'u1', displayName: 'Ada' }, edits: null, notice: vi.fn() };
+  const bridge: CanvasBoardBridge = { sessionId: SESSION, title: 'Agents', persistence: 'local', objects: OBJECTS, appManifest: null, viewer: { userId: 'u1', displayName: 'Ada' }, edits: null, notice: vi.fn() };
   const [instance] = roomStationInstances(OBJECTS).filter((candidate) => candidate.station === 'agents');
   const { Panel } = ROOM_STATION_VIEWS.agents;
   render(<CanvasBoardBridgeProvider value={bridge}><Panel instance={instance} /></CanvasBoardBridgeProvider>);

@@ -1,11 +1,9 @@
 import type { MiddlewareHandler } from 'hono';
 import type { HonoEnv } from '../../env';
-import { buildDatabase } from '../../infrastructure/database/connection';
-import { resolveSegment } from '../../infrastructure/auth/segmentResolver';
-import { readContainerRunToken, type ContainerRunRequest } from '../../application/auth/containerRunTokens';
-import { updateRequestScope } from '../../application/shared/requestScope';
+import { admitContainerRun, type ContainerRunRequest } from '../../application/auth/containerRunTokens';
 import type { TenantRole } from '../../domain/shared/types';
 import { authMiddleware } from './authMiddleware';
+import { parseOptionalBody, z } from '../routes/requestBody';
 
 interface ContainerRunGateOptions {
   typ: string;
@@ -41,32 +39,32 @@ interface ContainerRunGateOptions {
  */
 export function containerRunOrSession(opts: ContainerRunGateOptions): MiddlewareHandler<HonoEnv> {
   return async (c, next) => {
-    const claims = await readContainerRunToken(c.env, c.req.header('Authorization'), opts.typ);
-    if (!claims) {
+    const admission = await admitContainerRun(c.env, {
+      typ: opts.typ,
+      authorization: c.req.header('Authorization'),
+      method: c.req.method.toUpperCase(),
+      path: c.req.path.replace(/\/+$/, ''),
+      // Tolerant read (an absent/malformed body is `{}`, which names no run): the
+      // authorizer checks the one field it needs. Hono caches it for the handler's own read.
+      readJson: () => parseOptionalBody(c, z.unknown()),
+      authorize: opts.authorize,
+    });
+    if (admission.kind === 'no_token') {
       if (opts.sessionFallback === false) {
         return c.json({ error: 'A run token is required', code: 'run_token_required' }, 401);
       }
       return authMiddleware(c, next);
     }
-
-    const db = buildDatabase(c.env);
-    const allowed = await opts.authorize({
-      method: c.req.method.toUpperCase(),
-      path: c.req.path.replace(/\/+$/, ''),
-      claims,
-      db,
-      readJson: () => c.req.json().catch(() => null),
-    });
-    if (!allowed) {
+    if (admission.kind === 'forbidden') {
       return c.json({ error: 'This token is not valid for this endpoint', code: 'run_token_forbidden' }, 403);
     }
 
+    const { claims, db, segmentId } = admission;
     c.set('db', db);
     c.set('tenantId', claims.xt);
     c.set('role', opts.role);
     c.set('containerRun', { typ: claims.typ, rid: claims.rid, tenantId: claims.xt });
-    updateRequestScope({ tenantId: claims.xt });
-    c.set('segmentId', await resolveSegment(db, claims.xt, {}, c.env));
+    c.set('segmentId', segmentId);
     await next();
   };
 }

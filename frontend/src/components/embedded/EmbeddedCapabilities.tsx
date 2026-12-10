@@ -10,6 +10,7 @@ import { useInsightsSite } from '@/components/embedded/useInsightsSite';
 import { EmbedIntegrationSettings } from '@/components/settings/EmbedIntegrationSettings';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { Icon } from '@/components/ui/Icon';
+import { GuestSignupCta } from '@/components/GuestSignupCta';
 import { useAuth } from '@/lib/AuthContext';
 import { usePermission } from '@/lib/rbac';
 import { embedApi, type CustomerEmbedFeatureKey, type EmbedConfigResult } from '@/lib/builderforceApi';
@@ -54,7 +55,7 @@ export function EmbeddedCapabilities() {
   const [error, setError] = useState<string | null>(null);
   const copy = useCopyToClipboard();
   const { siteKey } = useInsightsSite();
-  const installTag = unifiedEmbedSnippet(config?.publicKey ?? 'bf_WORKSPACE_KEY', siteKey);
+  const installTag = config ? unifiedEmbedSnippet(config.publicKey, siteKey) : '';
 
   useEffect(() => {
     // /api/embed/config is tenant-scoped. A person-level session can exist for a
@@ -222,8 +223,12 @@ export function EmbeddedCapabilities() {
 
     {tab === 'install' && <section className={styles.panel}>
       <h2>{t('install.title')}</h2><p className={styles.panelIntro}>{t('install.description')}</p>
-      <pre className={styles.code}>{installTag}</pre>
-      <button type="button" className={styles.copy} onClick={() => void copy.copy(installTag)}>{copy.copied ? t('copied') : t('copySnippet')}</button>
+      {/* The snippet carries the workspace's own key. A visitor without one gets
+          the invitation, not a placeholder key that looks like a broken install. */}
+      {config ? <>
+        <pre className={styles.code}>{installTag}</pre>
+        <button type="button" className={styles.copy} onClick={() => void copy.copy(installTag)}>{copy.copied ? t('copied') : t('copySnippet')}</button>
+      </> : !isAuthenticated && <GuestSignupCta prompt={{ next: '/embedded' }} title={t('install.guestTitle')} body={t('install.guestBody')} />}
       <InsightsSiteNote siteKey={siteKey} />
       {/* The same Insights site on its own, for a site that wants replay without the widgets. */}
       {siteKey && <div style={{ marginTop: 18 }}><h3>{t('insights.standaloneTitle')}</h3><pre className={styles.code}>{replaySnippets({ siteKey }).scriptTag}</pre></div>}

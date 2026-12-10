@@ -104,21 +104,18 @@ export interface AdminManagedAgentHostRequest extends ManagedAgentHostRequest {
 
 export type ManagedAgentHostRequestStatus = ManagedAgentHostRequest['status'];
 
-function directoryPath(base: string, query: AdminDirectoryQuery): string {
-  return `${base}${adminQuery({ q: query.q?.trim(), limit: query.limit, offset: query.offset }, ['limit'])}`;
+/** One directory's page reader: `GET /api/admin/<key>` answers `{ <key>: rows, total }`. */
+function directoryPage<T, K extends 'tenants' | 'users'>(key: K) {
+  return async (query: AdminDirectoryQuery = {}): Promise<AdminDirectoryPage<T>> => {
+    const search = adminQuery({ q: query.q?.trim(), limit: query.limit, offset: query.offset }, ['limit']);
+    const res = await adminRequest<{ total?: number } & { [P in K]?: T[] }>(`/api/admin/${key}${search}`);
+    const rows = res[key] ?? [];
+    return { rows, total: res.total ?? rows.length };
+  };
 }
 
-async function tenantsPage(query: AdminDirectoryQuery = {}): Promise<AdminDirectoryPage<AdminTenant>> {
-  const res = await adminRequest<{ tenants?: AdminTenant[]; total?: number }>(directoryPath('/api/admin/tenants', query));
-  const rows = res.tenants ?? [];
-  return { rows, total: res.total ?? rows.length };
-}
-
-async function usersPage(query: AdminDirectoryQuery = {}): Promise<AdminDirectoryPage<AdminUser>> {
-  const res = await adminRequest<{ users?: AdminUser[]; total?: number }>(directoryPath('/api/admin/users', query));
-  const rows = res.users ?? [];
-  return { rows, total: res.total ?? rows.length };
-}
+const tenantsPage = directoryPage<AdminTenant, 'tenants'>('tenants');
+const usersPage = directoryPage<AdminUser, 'users'>('users');
 
 export const adminDirectoryApi = {
   tenantsPage,

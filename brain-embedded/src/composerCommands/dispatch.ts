@@ -98,7 +98,8 @@ export async function replyToComposerLine(input: ComposerCommandInput, deps: Com
     case "unknown":
       return { kind: "help", help: registry.helpForUnknown(input.name) };
     case "unavailable":
-      return errorReply([copy.unavailable(input.id, input.reason)]);
+      // Marked as a refusal (the command never ran), so a diagnostics report can tell it from a failure.
+      return { kind: "text", tone: "error", refusal: "unavailable", lines: [copy.unavailable(input.id, input.reason)] };
     case "invalid":
       return { kind: "help", help: registry.help(input.id), lines: [copy.invalid(input.id), ...input.problems.map((problem) => copy.problem(problem))] };
     case "command": {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fakeWorkspacePort, folderRef } from "./testing";
 import { starterKitExecutor, type StarterKitText } from "./starterKit";
 
@@ -57,5 +57,24 @@ describe("starterKitExecutor: the /launch follow-up", () => {
     const { reply } = await run(true, "ssh-remote");
     expect(reply.lines).toContain("remote ssh-remote");
     expect(reply.actions).toBeUndefined();
+  });
+});
+
+describe("starterKitExecutor: onWritten", () => {
+  it("adds the host's lines after a kit was written, before the /launch follow-up", async () => {
+    const port = fakeWorkspacePort([app]);
+    const onWritten = vi.fn(async () => ["restarted the run"]);
+    const reply = await starterKitExecutor({ port, text, onWritten })({ kit: "react-node" });
+    if (reply.kind !== "text") throw new Error("expected a text reply");
+    expect(onWritten).toHaveBeenCalledTimes(1);
+    expect(reply.lines.slice(-2)).toEqual(["restarted the run", "run /launch"]);
+  });
+
+  it("is not called when nothing was written (the kit is already installed)", async () => {
+    const port = fakeWorkspacePort([app]);
+    await starterKitExecutor({ port, text })({ kit: "react-node" });
+    const onWritten = vi.fn(async () => ["x"]);
+    await starterKitExecutor({ port, text, onWritten })({ kit: "react-node" });
+    expect(onWritten).not.toHaveBeenCalled();
   });
 });

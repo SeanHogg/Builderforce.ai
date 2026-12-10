@@ -3,12 +3,13 @@
  * `composerCommands` catalog (English mirrors the editor's `labels.ts`, so both surfaces say the same thing).
  * Pure over a translate function, so it is unit-tested without React; `useWebComposerCommandText` binds it to next-intl.
  *
- * Only the commands the web runs have their outcome wording here (`/starter-kit` today); `/manifest`, `/launch`,
- * `/scan` and `/loc` are described (the `/help` list shows them) and refused with a reason until they register.
+ * Only the commands the web runs have their outcome wording here (`/starter-kit`, and `/launch` in `webLaunchText`);
+ * `/manifest`, `/scan` and `/loc` are described (the `/help` list shows them) and refused with a reason until they register.
  */
 import type { ComposerCommandProblem } from '@seanhogg/builderforce-brain-embedded';
 import { MANIFEST_PATH, type ComposerCommandText } from '@builderforce/composer-commands';
 import type { KitIssue } from '@builderforce/ide-templates/kits';
+import type { WebLaunchText } from '@/lib/workspace/workspaceLaunch';
 
 /** A next-intl translator over the `composerCommands` namespace, key-erased so this module needs no catalog types. */
 export type ComposerTranslate = (key: string, values?: Record<string, string | number>) => string;
@@ -65,8 +66,13 @@ export type WebComposerCommandText = Pick<ComposerCommandText,
   | 'describe' | 'problem' | 'unavailable' | 'invalid' | 'failed'
   | 'kitIssues' | 'kitIssue' | 'writeRefused' | 'writeRefusedReason' | 'kitStopped' | 'pickFolder' | 'noFolderChosen'
   | 'kitNonEmpty' | 'kitConflicts' | 'kitWrite' | 'kitOverwrite' | 'kitDeclined' | 'kitWritten' | 'kitAlreadyInstalled'
-  | 'kitRetry' | 'kitSupersedesLegacy' | 'kitReplacesServices' | 'services' | 'resources'
->;
+  | 'kitRetry' | 'kitSupersedesLegacy' | 'kitReplacesServices' | 'services' | 'resources' | 'launchHint'
+> & {
+  /** A written kit's agents: the app's run was restarted so the preview picks them up (`workspaceStarterKit.ts`). */
+  kitRunRestarted: string;
+  /** …or it could not be, and the person restarts it. */
+  kitRunRestartFailed: string;
+};
 
 export function webComposerCommandText(t: ComposerTranslate): WebComposerCommandText {
   const none = (): string => t('kit.none');
@@ -99,7 +105,50 @@ export function webComposerCommandText(t: ComposerTranslate): WebComposerCommand
     kitReplacesServices: t('kit.replacesServices'),
     services: (names) => t('kit.services', { names: names.length > 0 ? list(names) : none() }),
     resources: (names) => t('kit.resources', { names: names.length > 0 ? list(names) : none() }),
-    // No `launchHint` / `launchRemote`: the web has no `/launch` yet, so a written kit ends with neither (`offerLaunch: false`).
+    // Said only where the web `/launch` is registered beside `/starter-kit` (`offerLaunch`). No `launchRemote`: nothing on the web is remote.
+    launchHint: t('kit.launchHint'),
+    kitRunRestarted: t('kit.runRestarted'),
+    kitRunRestartFailed: t('kit.runRestartFailed'),
+  };
+}
+
+/** The labels `/launch` quotes from the Agent World, and its no-model sentence: the UI's own copy, so they always match. */
+export interface WebLaunchLabels {
+  /** `agentWorld.grants.accept` ("Accept and activate"). */
+  accept: string;
+  /** `agentWorld.start` ("Start the workforce"). */
+  start: string;
+  /** `agentWorld.title` ("Agent World"). */
+  world: string;
+  /** `agentWorkforce.tab`: the preview's Agents tab. */
+  tab: string;
+  /** `agentWorkforce.noModel`. */
+  noModel: string;
+  /** A run decline code the preview words (`livePreview.reason.<code>`), else undefined. */
+  previewDecline: (code: string) => string | undefined;
+}
+
+/** What the web `/launch` says (`composerCommands.launch.*`). */
+export function webLaunchText(t: ComposerTranslate, labels: WebLaunchLabels): WebLaunchText {
+  return {
+    started: (app) => t('launch.started', { app }),
+    restarted: (app) => t('launch.restarted', { app }),
+    declined: (app, code, detail) => {
+      const reason = code === 'checksFailed' ? t('launch.checksFailed') : labels.previewDecline(code) ?? detail ?? code;
+      return t('launch.declined', { app, reason: detail && reason !== detail ? `${reason} (${detail})` : reason });
+    },
+    restartFailed: (app) => t('launch.restartFailed', { app }),
+    pending: (app) => t('launch.pending', { app }),
+    inPreview: (app) => t('launch.inPreview', { app }),
+    noManifest: (app) => t('launch.noManifest', { app }),
+    launched: (count) => t('launch.launched', { count }),
+    alreadyLaunched: t('launch.alreadyLaunched'),
+    review: t('launch.review', { accept: labels.accept, start: labels.start, world: labels.world, tab: labels.tab }),
+    active: t('launch.active', { world: labels.world, tab: labels.tab }),
+    noModel: labels.noModel,
+    stopped: (app) => t('launch.stopped', { app }),
+    nothingToStop: (app) => t('launch.nothingToStop', { app }),
+    notOnWeb: (choice) => t('launch.notOnWeb', { choice }),
   };
 }
 
