@@ -18,6 +18,15 @@
 >   The terms and pricing pages state the caps and retention periods.
 > - **Paid plans must clear a 70% gross margin** after infrastructure, AI vendor cost and payment fees.
 >
+> **Operator decision (2026-12-09): paid scheduled sessions.** Amends "No cron triggers" above; not built yet.
+> - **Platform cron stays forbidden.** `[triggers]`, `scheduled()` and the cron gate stay deleted, and the platform's own Operations stay manual (§3.1).
+> - **Paid plans may schedule sessions and canvases.** The schedule is set in Session and Canvas settings.
+> - **Each scheduled run is metered against the plan's compute,** today `containerMinutesMonthlyPerSeat` (recorded per container start and stop by `ManagedContainerDO`).
+> - **Execution:** a per-session Durable Object alarm wakes, starts a headless web container in a Container DO (launcher + headless Chromium), runs the session's Play and stops. No Worker-wide clock.
+> - **Free plans** keep manual runs: while the session is open, or "Run now".
+> - When the alarm lands, update `api/src/noScheduler.regression.test.ts`: its assertions against `scheduled()` and `[triggers]` stay, and its "nothing runs on a clock" header must name the per-session DO alarm as the allowed exception.
+> - Context and plan (phase F): [AGENT-WORLD-CONVERGENCE-2026-12-09.md](../roadmap/AGENT-WORLD-CONVERGENCE-2026-12-09.md).
+>
 > **Supersedes:** [tasks/task-4785.md](./tasks/task-4785.md) on Neon and KV, though its Containers decision stands.
 >
 > **Related gaps:** HOST-G020, HOST-G021, HOST-G024, HOST-G026, HOST-G027, AUTH-G021, and the walkthrough bugs COM-G030–G034, AI-G022–G025 and HOST-G036–G038 ([GAP-REGISTER](../roadmap/GAP-REGISTER.md)).
@@ -673,6 +682,8 @@ interface OperationDef {
 | **manual**: integrations | `ledger-sync`, `ad-insights`, `job-sourcing-sync`, `job-board-applicant-import`, `hosted-listings`, `gh-agent-workflow-refresh`, `llm-health`, `byo-health`, `replay-page-captures` |
 | **manual**: comms | `release-digest`, `signature-reminders`, `form-reminders`, `collections`, `job-alerts`, `spawn-trial-reminders` |
 | **manual**: agents (`dispatches`, confirm first) | `agent-benchmark`, `validator`, `security`, `specialist-evals`, `webscan` |
+
+> **2026-12-09:** the platform's own schedules above stay manual. Paid plans gain scheduled sessions and canvases, metered as container minutes and run by a per-session Durable Object alarm, not by platform cron (see the operator decision at the top). Not built yet.
 
 Because nothing runs on a clock, the product UI must stop promising it does:
 - The monitor, report, campaign and workflow-schedule editors say "runs when an operator processes due work".

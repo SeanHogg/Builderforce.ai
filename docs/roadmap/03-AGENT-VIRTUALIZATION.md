@@ -11,6 +11,38 @@ Do not virtualize the whole of VS Code. Extract the Brain execution engine and p
 
 Nested runtimes inherit parent restrictions: maximum depth, execution budgets, permissions and resource quotas. A child runtime never acquires a privilege its parent lacks.
 
+**Amended 2026-12-09:** "cloud" in this program means the same web container running in a cloud container (launcher + headless Chromium in a Container DO), not a separate cloud host. See the next section.
+
+
+## Operating model and decisions (operator, 2026-12-09)
+
+The assessment, the research behind each decision and the plan are in [AGENT-WORLD-CONVERGENCE-2026-12-09.md](./AGENT-WORLD-CONVERGENCE-2026-12-09.md). It measures about **35%** complete against this model (its §9). Nothing in this section is built yet unless an entry's evidence says so.
+
+**The model.**
+1. `/starter-kit` scaffolds a manifest (`.builderforce/builderforce.json`). The manifest runs in the cloud (builderforce.ai) and in VS Code.
+2. The manifest defines the behaviour. On every host, the agents execute in their Agent World.
+3. The Agent World is the Canvas. Board, Chat, App and the 3D Room are renderings of one node graph.
+4. Play on a canvas executes its workflows. Workflows can be scheduled, timed or event-driven.
+5. An agent is an independent "computer person": a personality plus rules, actions and configuration. It executes orders and can build and add the canvas components its task needs.
+6. Agents join the Chat. The Chat (the Brain) is itself an agent: it directs the agents and changes their world through MCP and tool calls.
+
+**Decisions.**
+1. **One agent spec and memory.** Personality and memory unify on the existing registered-agent `AgentSpec` (`packages/agent-tools/src/spec.ts` `lowerAgentSpec`: bio, title, skills, psychometric, personas, agent-scoped memory). Cloud agents, canvas cards and manifest agents all use it. No new personality field.
+2. **Schedules are paid and metered.** Timers and cron are a paid capability that consumes the plan's compute (today metered as container minutes per seat). They are configured in Session and Canvas settings and run in the cloud: a per-session Durable Object alarm starts a headless container. Platform-wide cron stays forbidden ([zero-cost-platform.md](../specs/zero-cost-platform.md)). Free plans run while the session is open, or by "Run now".
+3. **An agent card on a board with an app writes a manifest agent.** Roster seats stay platform agents.
+4. **No separate cloud host.** The Canvas/Studio and all its components (workforce, scheduler, runtime tools) run inside the web container. The container runs in a browser tab, in VS Code, or in a cloud container (launcher + headless Chromium).
+
+**Phases mapped to entries.** The phases are the convergence document's §8. Order: A and B first, then C–D, then E, then F.
+
+| Phase | Work | Entries |
+|---|---|---|
+| A. One agent spec + memory | Manifest agent = `AgentSpec`, lowered by `lowerAgentSpec`; an `agent` scope in `agent_memory` backs the workforce `memory` namespace | AVR-04, AVR-08 |
+| B. Workforce inside the container | Workforce host assembly, scheduler and `runtime.workforce_*` dispatch move into the runtime's `agents`/`workforce` capability; hosts keep renderings only | AVR-01, AVR-03, AVR-09 |
+| C. One model on the canvas | Manifest agents projected as `manifest:<id>` agent nodes, read by card, room figure, station and chat | AVR-17 |
+| D. Agents in Chat + one Play | Workforce messages on the canvas timeline; `@agent` assigns and steers; the session bar's Run starts app, workforce and schedules | AVR-07, AVR-16, AVR-17 |
+| E. Agents build the canvas | Canvas actions as tool keys an agent may be granted; the same catalog exposed over MCP | AVR-06 |
+| F. Paid schedules in the cloud | Plan entitlement metered as container minutes; Session + Canvas schedule settings; per-session DO alarm starts the headless container | [HOST-11](./06-APPLICATION-HOSTING.md#host-11--scheduled-and-background-workloads) |
+
 
 ## Entries
 
@@ -31,6 +63,7 @@ acceptance:
 evidence:
   - Shared agent-run tests passed 120 of 120 across compaction, recall and child behavior. Brain IDE progress and completion tests passed 51 of 51.
   - The same reference workload still needs a real WebContainer run with comparable event traces.
+  - 2026-12-09 operating model (phase B): the cloud host is the web container in a cloud container (launcher + headless Chromium in a Container DO), not a separate server-side executor. Today nothing server-side runs manifest agents: `api/` does not import `agent-workforce`, and the server answers `runtime.workforce_*` with not-attached. No headless image exists yet.
 blocker: null
 ```
 
@@ -98,6 +131,7 @@ acceptance:
 evidence:
   - 2026-12-01 `packages/agent-tools` `agentRoleManifest` passed 18 tests (22 with `modelRoles`) and type-checks. The loader rejects unknown versions, invalid roles, unknown tools and grants that exceed the parent policy, and omitted limits inherit the parent's; `checkInvocation` refuses role, tool, model and resource violations. A test asserts the module uses no host globals.
   - WebContainer load of the same manifest remains unverified.
+  - 2026-12-09 operating model (phase A): a manifest agent becomes the registered-agent `AgentSpec` (personality in the instructions file's front matter or a `ref` to a registered agent), lowered through `lowerAgentSpec`. Today manifest agents carry no personality and canvas cards keep a separate `personality` field. Not started.
 blocker: null
 ```
 
@@ -143,6 +177,7 @@ acceptance:
 evidence:
   - The VS Code suite passed 36 of 36 after installing lockfile dependencies. It exercises authenticated Workspace MCP discovery, writes through a scoped transport and the local code index.
   - A child trying to invoke a revoked or parent-denied tool through the catalog still needs a shared conformance fixture.
+  - 2026-12-09 operating model (phase E): canvas actions become tool keys an agent may be granted, and the same catalog is exposed over MCP. Today manifest agents have no canvas tool keys and no MCP server exposes canvas tools. Not started.
 blocker: null
 ```
 
@@ -167,6 +202,7 @@ evidence:
   - The shared agent-run suite passed 120 of 120 including the child supervision and handoff cases. IDE child journal and spawner cases passed in the 53-test VS Code run.
   - The two-agent cross-workspace rejection and restart of a recipient's durable inbox require a paired fixture.
   - 2026-12-07 the in-page workforce bus (`packages/agent-workforce`) routes `{ event }` triggers between manifest agents: one `opportunity.detected` wakes content, sales and knowledge exactly once, with a depth limit and content-keyed duplicate suppression (unit tests and the Chromium launcher test). It is per page, not a durable cross-host inbox, so the acceptance above stays open.
+  - 2026-12-09 operating model (phase D): agents join the Chat. Workforce message events are to append to the canvas timeline authored by the agent, and `@agent` becomes assign or steer. Today workforce agents talk only on their own bus and never enter the canvas timeline. Not started.
 blocker: null
 ```
 
@@ -189,6 +225,7 @@ acceptance:
   - Revoke workforce membership and assert shared facts stop resolving. Restart an authorized agent and assert its private facts still resolve.
 evidence:
   - CI acceptance results
+  - 2026-12-09 operating model (phase A): private memory is the platform store with a new `agent` scope in `agent_memory` (today scopes are tenant, project and ticket), backing the workforce `memory` namespace when connected and host-backed when offline. Not started.
 blocker: null
 ```
 
@@ -213,6 +250,7 @@ evidence:
   - VS Code run recovery, chat rail and host lifecycle passed 44 of 44. API recovery tests covered receipt gaps, safe redispatch and a one-retry limit.
   - A replacement WebContainer recovering the full checkpoint and its policy fingerprint remains unverified.
   - 2026-12-07 a manifest workforce checkpoints to IndexedDB when `capabilities.state.checkpoints` is `durable`; after a reload it recovers history, knowledge, audit and spend, re-dispatches unfinished work and repeats no model call or recorded action (Chromium launcher test). Same origin only, not a replacement host.
+  - 2026-12-09 operating model (phase B): the replacement host includes a cloud container running the same web container, so a checkpoint must restore there as well as in a tab or VS Code. Not verified.
 blocker: null
 ```
 
@@ -396,6 +434,7 @@ evidence:
   - December 8 assessment §7 records F5 and F9 implementation. The three-agent browser fixture, equivalent keyboard and reduced-motion navigation, and event-scope acceptance still need verification.
   - 2026-12-07 the same Agent World (`packages/agent-world`) mounts in Studio and Canvas: the preview panel's Agents view over the workforce launched in the browser run, and cloud agents launch it with `runtime.workforce_launch` (frontend workforce-tool tests and the per-locale label test pass).
   - 2026-12-08 (`4e380bbe5`) an agents-only app (the growth-workforce starter kit, no services) runs in the Studio browser preview, and each agent's station in the Canvas 3D room launches the workforce, reviews and accepts its grants, starts the team and answers that agent's approvals (`AgentWorkforceSection`, `roomWorkforce`; unit tests pass, not yet exercised in a browser).
+  - 2026-12-09 operating model (phases C and D): the Agent World is the Canvas. Manifest agents are to be projected as `manifest:<id>` agent nodes that the card, room figure, station and chat all read; the separate station, occupant and launch-panel paths fold into that projection, and Play becomes one verb. Not started.
 blocker: null
 ```
 

@@ -6,7 +6,7 @@ Repositories read: `Builderforce.ai` at `HEAD` of 2026-12-07 (152 uncommitted fi
 
 ## 1. Headline
 
-This section records the Phase 0 baseline. The implementation and verification update is in [Phase 1 status](#6-phase-1-status-2026-12-07). Reported issues, fixes and the completion percentage are in [§7](#7-reported-issues-and-completion-status-2026-12-08).
+This section records the Phase 0 baseline. The implementation and verification update is in [Phase 1 status](#6-phase-1-status-2026-12-07). Reported issues, fixes and the completion percentage are in [§7](#7-reported-issues-and-completion-status-2026-12-08). The 2026-12-09 operating model re-scopes several rows: see [§9](#9-2026-12-09-operating-model).
 
 The runtime pieces for declared agents exist and are tested **as libraries**. Nothing connects them:
 
@@ -293,7 +293,7 @@ Also fixed: the `agents` kit declares the gateway `ai` resource, so its agents h
 - `/starter-kit` on the web offers `/launch` and restarts a held run when the kit declares agents. A kit added to an empty board opens the app's App surface.
 - The Brain triage report has a "Composer commands" section: every `/` command with its outcome, and its reply, or the reason it was refused.
 
-**Completion.** This document's scope (§7.3) stays 18 of 18 (100%). The chat-launch work is 4 of 4 surfaces (100%) plus cloud agents. Against the whole brief (§6.1, 21 areas, partial counted as half): 11 done, 4 partial, 6 not built or untested, **62%**. The AVR program has no entry whose acceptance is met yet: 10 in progress, 5 planned, 4 blocked.
+**Completion.** This document's scope (§7.3) stays 18 of 18 (100%). The chat-launch work is 4 of 4 surfaces (100%) plus cloud agents. Against the whole brief (§6.1, 21 areas, partial counted as half): 11 done, 4 partial, 6 not built or untested, **62%**. That 62% is measured against the original brief. Against the 2026-12-09 operating model, [AGENT-WORLD-CONVERGENCE-2026-12-09.md](./AGENT-WORLD-CONVERGENCE-2026-12-09.md) §9 measures about **35%** (§9 below). The AVR program has no entry whose acceptance is met yet: 10 in progress, 5 planned, 4 blocked.
 
 ## 8. Limitations of this assessment
 
@@ -301,3 +301,16 @@ Also fixed: the `agents` kit declares the gateway `ai` resource, so its agents h
 - Workers AI support and memory retention fields were not confirmed either way.
 - The screenshot's room (a named headquarters with a standup widget) matches `CanvasRoomSurface` and the ceremony components. Its labels are user data, not product copy, and were not matched literally.
 - The brief's acceptance targets (§19) are untested proposals. None is claimed.
+
+## 9. 2026-12-09 operating model
+
+The operator set an operating model and four decisions on 2026-12-09. They are recorded, with the assessment and the plan (phases A–F), in [AGENT-WORLD-CONVERGENCE-2026-12-09.md](./AGENT-WORLD-CONVERGENCE-2026-12-09.md) and mapped to entries in [03-AGENT-VIRTUALIZATION.md](./03-AGENT-VIRTUALIZATION.md#operating-model-and-decisions-operator-2026-12-09). The sections above stay as the record against the original brief. These rows are superseded or re-scoped:
+
+| Row here | Was | Now |
+|---|---|---|
+| §3 row 28, §6.1 "Durable cloud execution", §5 "Durable cloud host", §6 and §7.3 "durable cloud host is AVR-01 and AVR-09" | A durable cloud host for manifest agents | **No separate cloud host** (decision 4). The workforce, scheduler and runtime tools move inside the web container (phase B), and the cloud runs that container in a Container DO (launcher + headless Chromium). Still AVR-01 and AVR-09; not built |
+| §3 row 29, multi-tenant scale | "Needs the cloud host first" | Needs the cloud container host from phase B/F |
+| §3 row 14, scheduling (cron triggers); §6.1 schedules | Cron agent triggers in the browser job scheduler | **Paid, metered schedules** (decision 2): configured in Session + Canvas settings, run by a per-session Durable Object alarm that starts a headless container, metered as container minutes. Platform cron stays forbidden ([zero-cost-platform.md](../specs/zero-cost-platform.md)); free plans run while open or by "Run now". Phase F, HOST-11. Agent `triggers.cron` are still parsed and never executed |
+| §3 row 23, §6.1 "Memory namespace bound to a store" | Bind the manifest `memory` namespace to builderforce-memory | **One agent spec and memory** (decision 1): manifest agents, canvas cards and cloud agents use the registered-agent `AgentSpec` (`lowerAgentSpec`), with an `agent` scope in `agent_memory`. Phase A, AVR-04 and AVR-08 |
+| §3 rows 17–19, §6.1 Agent World | The Agent World as a view beside the canvas | **The Agent World is the Canvas** (model 3): manifest agents become `manifest:<id>` canvas nodes; the room stations and occupants fold into that projection. Phases C–D, AVR-17 |
+| §6 cloud-agent `runtime.workforce_*` | Answered only in the tab holding the run | Answered by the container on whichever host runs it, once phase B lands |
