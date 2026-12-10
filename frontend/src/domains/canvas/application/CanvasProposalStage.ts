@@ -281,6 +281,17 @@ export class CanvasProposalStage {
     return changes;
   }
 
+  /**
+   * Hand ONLY the named changes to the review step, leaving the rest staged. A manifest agent's canvas call
+   * (`lib/canvas/agentCanvasTools.ts`) stages through this same board while a Brain turn may be staging its own:
+   * the agent's changes go to review on their own, and the turn still drains what it proposed.
+   */
+  take(ids: ReadonlySet<string>): ProposedCanvasChange[] {
+    const taken = this.buffer.filter((change) => ids.has(change.id));
+    this.buffer = this.buffer.filter((change) => !ids.has(change.id));
+    return taken;
+  }
+
   /** Abandon everything staged. Used when a turn is aborted rather than reviewed. */
   reset(): void {
     this.buffer = [];

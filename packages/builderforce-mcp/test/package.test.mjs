@@ -73,3 +73,26 @@ test("Claude Code local sources resolve only the selected project on Windows", (
   assert.deepEqual(local.get("current")?.headers, remote.headers);
   assert.equal(readMcpConfig(document, "claude-code", { claudeProjectPath: "c:\\Code\\missing" }).size, 0);
 });
+
+test("the MCP server lists the canvas tools and forwards a call to the connected canvas, refusing as unavailable when none is", async () => {
+  const { canvasMcpCatalog } = await import("../dist/canvas.js");
+  const { createMcpServer, withInProcessMcp } = await import("../dist/server.js");
+  const calls = [];
+  let connected = null;
+  const serve = () => createMcpServer(canvasMcpCatalog(() => connected), { info: { name: "canvas", version: "1.0.0" }, gate: {} });
+
+  const listed = await withInProcessMcp(serve(), (client) => client.listTools());
+  const names = listed.tools.map((tool) => tool.name);
+  for (const name of ["canvas_board_read", "canvas_objects_add", "canvas_objects_update", "canvas_objects_connect", "canvas_room_create"]) assert.ok(names.includes(name), name);
+  const add = listed.tools.find((tool) => tool.name === "canvas_objects_add");
+  assert.match(add.description, /canvas board/);
+  assert.equal(add.annotations.readOnlyHint, false);
+  assert.equal(listed.tools.find((tool) => tool.name === "canvas_board_read").annotations.readOnlyHint, true);
+
+  const unavailable = await withInProcessMcp(serve(), (client) => client.callTool({ name: "canvas_board_read", arguments: {} }));
+  assert.match(JSON.stringify(unavailable.content), /unavailable/);
+
+  connected = { call: async (key, args) => { calls.push([key, args]); return { ok: true, objects: [] }; } };
+  await withInProcessMcp(serve(), (client) => client.callTool({ name: "canvas_board_read", arguments: {} }));
+  assert.deepEqual(calls, [["canvas.board.read", {}]]);
+});

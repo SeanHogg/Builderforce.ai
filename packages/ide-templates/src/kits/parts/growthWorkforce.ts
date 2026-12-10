@@ -13,6 +13,7 @@
  *  - a model choice: agents are declared by role; the `ai` resource is the host's gateway, with no key in the project.
  * Kept to the agents capability's ceilings, which refuse rather than clamp.
  */
+import type { CanvasAgentToolKey } from '@builderforce/creation-canvas-contract';
 import type { KitAgentDeclaration, KitPart } from '../types';
 
 const BRIEF_DIR = 'agents';
@@ -23,12 +24,18 @@ const SOURCES = ['intel.sources.list', 'intel.sources.read', 'intel.items.search
 const KNOWLEDGE = ['knowledge.search', 'knowledge.write'];
 const PUBLISH_EVENT = 'bus.publish';
 const EXTERNAL = { publish: 'external.publish', lead: 'external.crm.lead', message: 'external.message.send' };
+/**
+ * The canvas tools (creation-canvas-contract `agentCanvasTools.ts`, Agent World phase E) the growth department is
+ * pre-granted: read the board, and add to it — a content board, a sales pipeline. Granted, like every tool, only once a
+ * person accepts the workforce's grant review.
+ */
+const CANVAS: CanvasAgentToolKey[] = ['canvas.board.read', 'canvas.objects.add'];
 
 /** The event every department acts on. */
 export const OPPORTUNITY_EVENT = 'opportunity.detected';
 const RESEARCH_EVENT = 'research.requested';
 
-const ALL_TOOLS = [...SOURCES, ...KNOWLEDGE, PUBLISH_EVENT, EXTERNAL.publish, EXTERNAL.lead, EXTERNAL.message];
+const ALL_TOOLS = [...SOURCES, ...KNOWLEDGE, PUBLISH_EVENT, EXTERNAL.publish, EXTERNAL.lead, EXTERNAL.message, ...CANVAS];
 
 const CEILING = {
   maxAgents: 5,
@@ -146,8 +153,8 @@ export const GROWTH_WORKFORCE: KitPart = {
     agents: {
       executive: agent('executive', 'supervisor', [...SOURCES, ...KNOWLEDGE, PUBLISH_EVENT]),
       research: agent('research', 'researcher', [...SOURCES, ...KNOWLEDGE, PUBLISH_EVENT], [{ manual: true }, { event: RESEARCH_EVENT }]),
-      content: agent('content', 'writer', [...KNOWLEDGE, EXTERNAL.publish], [{ event: OPPORTUNITY_EVENT }]),
-      sales: agent('sales', 'sales', [...KNOWLEDGE, EXTERNAL.lead, EXTERNAL.message], [{ event: OPPORTUNITY_EVENT }]),
+      content: agent('content', 'writer', [...KNOWLEDGE, EXTERNAL.publish, ...CANVAS], [{ event: OPPORTUNITY_EVENT }]),
+      sales: agent('sales', 'sales', [...KNOWLEDGE, EXTERNAL.lead, EXTERNAL.message, ...CANVAS], [{ event: OPPORTUNITY_EVENT }]),
       knowledge: agent('knowledge', 'librarian', KNOWLEDGE, [{ event: OPPORTUNITY_EVENT }]),
     },
   },
