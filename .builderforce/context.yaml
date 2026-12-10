@@ -1,6 +1,6 @@
 project: Builderforce.ai
-files: 26370
-languages: ".ts:18109, .tsx:3004, .md:1954, .sql:817, .swift:509, .json:370, .mjs:333, .png:277"
+files: 26504
+languages: ".ts:18216, .tsx:3011, .md:1961, .sql:821, .swift:509, .json:373, .mjs:335, .png:279"
 subProjects:
   - agent-runtime
   - agent-runtime/extensions/a2a
@@ -41,6 +41,7 @@ subProjects:
   - api/container
   - api/media-render
   - api/qa-container
+  - api/session-container
   - api/stage-sandbox
   - brain-embedded
   - builderforce-embedded
@@ -61,4 +62,3 @@ subProjects:
   - packages/agent-world
   - packages/ai-brief-contract
   - packages/api-errors
-  - packages/app-detect
