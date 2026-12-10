@@ -78,6 +78,17 @@ const nodeSafeFromHtmlIsomorphicRelative =
  */
 const knowledgeBrowserSrc = path.join(__dirname, '../packages/knowledge-browser/src');
 const knowledgeWorkerFactoryStub = path.join(knowledgeBrowserSrc, 'workerFactory.stub.ts');
+/**
+ * Server/edge alias of the bundled-Monaco loader to its stub: its worker URLs would put every Monaco worker (and
+ * their source maps) in the server build, past Cloudflare's 60 MiB source-map ceiling. See bundledMonaco.stub.ts.
+ */
+const monacoLoaderSrc = path.join(__dirname, 'src/lib/monaco/bundledMonaco');
+const monacoLoaderServerAlias = {
+  [`${monacoLoaderSrc}$`]: `${monacoLoaderSrc}.stub.ts`,
+  [`${monacoLoaderSrc}.ts$`]: `${monacoLoaderSrc}.stub.ts`,
+  '@/lib/monaco/bundledMonaco$': `${monacoLoaderSrc}.stub.ts`,
+};
+
 const knowledgeWorkerFactoryServerAlias = {
   [`${path.join(knowledgeBrowserSrc, 'workerFactory')}$`]: knowledgeWorkerFactoryStub,
   [`${path.join(knowledgeBrowserSrc, 'workerFactory.ts')}$`]: knowledgeWorkerFactoryStub,
@@ -465,6 +476,8 @@ const nextConfig = {
       // joined path; the extensionless form is what `./workerFactory` produces) plus
       // the bare subpath export.
       ...(isServer ? knowledgeWorkerFactoryServerAlias : {}),
+      // Server AND edge only: the bundled-Monaco loader becomes its stub (see monacoLoaderServerAlias).
+      ...(isServer ? monacoLoaderServerAlias : {}),
       // Server AND edge only: the in-browser inference runtimes become empty modules.
       // Each names its binary with `new URL('<x>.wasm', import.meta.url)` — onnxruntime-web
       // (~46 MB across its jsep + asyncify builds, reached through transformers.js, the
@@ -495,6 +508,10 @@ const nextConfig = {
             // 10 MiB ceiling. No server render reads a PDF; the reader already turns a
             // missing engine into `DocumentEngineUnavailable`.
             'unpdf',
+            // Monaco (~10 MB with its workers): the editors are `ssr: false` and y-monaco binds only in a
+            // browser effect, so no server render evaluates it.
+            'monaco-editor',
+            'y-monaco',
           ].map((specifier) => [specifier, false]))
         : {}),
     };
