@@ -8,6 +8,7 @@ import { routingModeForSelection, watchRunStop } from '@seanhogg/builderforce-br
 import type { BrainEffort } from '@/lib/brain';
 import { CanvasRunAbortedError, isCanvasRunAborted } from '@/lib/canvasAiErrors';
 import { canvasTranscriptForModel } from '@/lib/canvasTranscript';
+import { canvasDraftPersona } from '@/lib/canvasAiSystemPrompt';
 import { canvasProjectId, canvasProjectNodes } from '@/lib/canvasProjectRef';
 import { runCanonicalCanvasGroupTurn } from '@/lib/creationAgentChat';
 import { runCreationCanvasAi } from '@/lib/creationCanvasAi';
@@ -20,6 +21,9 @@ import { safeTraceJson } from '../canvasArtifactExport';
 import type { CreationFlowNode } from '../CreationNode';
 import type { UseCanvasBrainTurnDeps } from '../hooks/useCanvasBrainTurn';
 import { canonicalTurnAgents } from './turnParticipants';
+import { publishedWorkforceFor } from '@/lib/workforce/publishWorkforceRuns';
+import { directMentionedAgents } from '@/lib/workforce/workforceAgentControl';
+import { directedPrompt } from './directWorkforce';
 
 /** What one group turn reads: the board's live deps plus the facts this turn fixed when it began. */
 export interface CanvasGroupTurnContext extends Pick<UseCanvasBrainTurnDeps,
@@ -126,6 +130,9 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
     });
   };
 
+  // `@agent` of the app's own workforce: handed to that agent first, deterministically; it answers in Chat itself.
+  const workforce = publishedWorkforceFor(sessionId);
+  const directed = workforce ? directMentionedAgents(request, workforce.org.agents, workforce.workforce) : [];
   const { agents: canonicalAgents, objectIds: canonicalObjectIds } = canonicalTurnAgents(connectedAgentNodes);
   ensureNotStopped();
   if (persistence === 'server' && canonicalAgents.length) {
@@ -164,7 +171,7 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
     const name = agent.data.title || 'Draft specialist';
     try {
       const text = await turn(`agent:${agent.id}`, specialistPrompt(request), {
-        participant: { ref: agent.id, name, instructions: typeof agent.data.instructions === 'string' ? agent.data.instructions : agent.data.subtitle },
+        participant: { ref: agent.id, name, instructions: canvasDraftPersona(name, agent.data) },
         author: { kind: 'agent', ref: agent.id, name },
         actions: persistence === 'server' ? [] : canvasActions,
       });
@@ -185,8 +192,10 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
     }
   }
   ensureNotStopped();
-  // A synthesis only when there is something to synthesize; otherwise the Brain answers the request itself.
-  return turn('brain', replies.length > 0 ? synthesisPrompt(request, replies) : request, {
+  // A synthesis only when there is something to synthesize; otherwise the Brain answers the request itself - told,
+  // when it named workforce agents, that they already have it.
+  const brainRequest = directed.length > 0 ? directedPrompt(request, directed) : request;
+  return turn('brain', replies.length > 0 ? synthesisPrompt(brainRequest, replies) : brainRequest, {
     author: { kind: 'brain', ref: 'brain', name: 'Brain' },
     actions: canvasActions,
     afterSettle: settleBrainRun,

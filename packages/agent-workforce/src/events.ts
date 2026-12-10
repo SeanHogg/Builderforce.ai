@@ -35,7 +35,7 @@ export type WorkforceEventBody =
   | { type: "budget.threshold.reached"; spentMc: number; capMc: number; estimated?: true; cap?: "month" }
   | { type: "runtime.checkpointed"; runs: number; events: number }
   /** Something the workforce tried and could not do (a run that would not cancel, a checkpoint that would not save): reported, never swallowed. */
-  | { type: "runtime.error"; where: "cancel" | "checkpoint" | "ledger"; reason: string; agentId?: string }
+  | { type: "runtime.error"; where: "cancel" | "checkpoint" | "ledger" | "memory"; reason: string; agentId?: string }
   | { type: "runtime.recovered"; runs: number; redispatched: string[] };
 
 /**

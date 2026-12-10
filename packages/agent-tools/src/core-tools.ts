@@ -381,9 +381,9 @@ export const memoryRememberTool: ToolDefinition = defineTool({
       importance: { type: "number", description: "0–1; higher surfaces earlier. Default 0.5." },
       scope: {
         type: "string",
-        enum: ["tenant", "project", "ticket"],
+        enum: ["tenant", "project", "ticket", "agent"],
         description:
-          "How widely this fact should be visible. 'ticket' = only this ticket's runs; 'project' (default) = every run on this project; 'tenant' = the whole workspace. Prefer the NARROWEST scope that is still true — a project convention is 'project', not 'tenant'.",
+          "How widely this fact should be visible. 'agent' = only your own future runs (your private memory); 'ticket' = only this ticket's runs; 'project' (default) = every run on this project; 'tenant' = the whole workspace. Prefer the NARROWEST scope that is still true — a project convention is 'project', not 'tenant'.",
       },
       ttl_days: {
         type: "number",
@@ -412,7 +412,7 @@ export const memoryRememberTool: ToolDefinition = defineTool({
   },
 });
 
-const MEMORY_SCOPES: readonly MemoryScopeKind[] = ["tenant", "project", "ticket"];
+const MEMORY_SCOPES: readonly MemoryScopeKind[] = ["tenant", "project", "ticket", "agent"];
 
 export const memoryForgetTool: ToolDefinition = defineTool({
   name: "memory_forget",

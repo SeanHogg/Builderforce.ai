@@ -1477,13 +1477,16 @@ export const agentMemory = pgTable('agent_memory', {
   tags:       text('tags').notNull().default('[]'),
   importance: real('importance').notNull().default(0.5),
   // ── Memory governance (0371). Written ONLY through application/memory/memoryService. ──
-  /** 'tenant' | 'ticket'. Project-scoped facts live in `projectFacts` (the shared
+  /** 'tenant' | 'ticket' | 'agent'. Project-scoped facts live in `projectFacts` (the shared
    *  cross-surface store), so this store holds the workspace-wide and ticket-local
    *  ends of the scope chain. */
   scopeKind:  varchar('scope_kind', { length: 16 }).notNull().default('tenant'),
   /** Concrete owner of the scope: the task id for 'ticket', 0 for 'tenant'. NOT NULL
    *  so `(tenant, scope_kind, scope_id, key)` stays a plain upsert target. */
   scopeId:    integer('scope_id').notNull().default(0),
+  /** The owner of an 'agent' scope row (ide_agents.id, from the authenticated run); '' on every shared row (1406).
+   *  Part of the upsert target `(tenant, scope_kind, scope_id, agent_ref, key)`. */
+  agentRef:   varchar('agent_ref', { length: 64 }).notNull().default(''),
   /** PROVENANCE — where the belief came from: 'agent' | 'cloud-run' | 'ide' | 'brain'
    *  | 'user' | 'ingestion'. */
   origin:     varchar('origin', { length: 64 }).notNull().default('agent'),

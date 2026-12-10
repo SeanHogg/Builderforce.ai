@@ -53,7 +53,6 @@ function setup(options: Options = {}) {
     limits: { concurrentRuns: options.concurrentRuns ?? 2, assignments: 10, eventDepth: 4, approvalTimeoutMs: 1_000 },
     agents: new Map([[agent.id, agent]]),
     assignments,
-    declarations: new Map(),
     correlation: { environmentId: "env", runtimeId: "rt" },
     nextId: (prefix) => `${prefix}-${++counter}`,
     spend: () => spend,

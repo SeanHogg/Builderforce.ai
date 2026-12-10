@@ -39,6 +39,9 @@ export { workspaceMemoryReadTool, workspaceMemorySearchTool } from "./workspace-
 export * from "./writeOverwriteGuard.js";
 export * from "./psychometric-dims.js";
 export * from "./psychometrics.js";
+// An agent's personality → THE AgentSpec (manifest front matter, canvas card, registered agent all build it here).
+export * from "./agentPersonality.js";
+export * from "./agentFrontMatter.js";
 export * from "./knowledge-notes.js";
 export * from "./toolFailure.js";
 export * from "./memoryFactKeys.js";

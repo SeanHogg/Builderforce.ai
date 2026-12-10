@@ -19,7 +19,7 @@ import { isCostLeverOn } from '@builderforce/cost-levers';
 import { loadCapabilityContext } from '../artifact/capabilityContext';
 import { recordPersonalityEvent, compilePersonalityApplication } from '../persona/recordPersonalityEvent';
 import { notifyExecutionSubscribers } from './executionEvents';
-import { type AgentExecParams } from '@builderforce/agent-tools';
+import { coercePsychProfile, lowerAgentSpec, manifestAgentSpec, type AgentExecParams } from '@builderforce/agent-tools';
 import { shipDirective, type ShipPolicy } from '@builderforce/run-guards';
 import { cloudRunShipPolicy } from './mergeGrants';
 import { renderRunContext, summarizeBlocks, type RunContextBlock } from '@builderforce/run-context';
@@ -47,6 +47,27 @@ import {
   reviewDirectiveBody,
   workspaceBlockBody,
 } from './cloudPrepareDirectives';
+
+/** The identity block renders before every other system block: who the agent is comes before what it is told. */
+const IDENTITY_ORDER = 0;
+
+const definitionText = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
+
+/**
+ * A registered agent's identity prompt — its frozen definition's name / title / bio and its own psychometric — through
+ * the same builder a manifest agent and a canvas card use (`manifestAgentSpec` → `lowerAgentSpec`), so the same
+ * personality renders the same prompt on every path. '' for a run with no agent (the gateway default).
+ */
+export function cloudAgentIdentityPrompt(definition: Record<string, unknown> | null | undefined, psychometric: string | null, fallbackName: string): string {
+  if (!definition && !psychometric) return '';
+  const title = definitionText(definition?.title);
+  const bio = definitionText(definition?.bio);
+  const profile = psychometric ? coercePsychProfile(psychometric) : undefined;
+  return lowerAgentSpec(manifestAgentSpec({
+    name: definitionText(definition?.name) ?? fallbackName,
+    personality: { ...(title ? { title } : {}), ...(bio ? { bio } : {}), ...(profile ? { psychometric: profile } : {}) },
+  })).systemPrompt;
+}
 
 /**
  * Prep shared by both cloud surfaces (the durable `CloudRunnerDO` and the Cloudflare
@@ -96,8 +117,8 @@ export async function prepareCloudRun(
     tenantId, executionId, agentRef: cloudAgentRef, issuedBy: `execution:${executionId}`,
     capabilities: [...surfaceCaps],
   });
-  // The agent's OWN personality (independent of assigned personas) — folded into the
-  // capability prompt block, the exec params, and (by the caller) the limbic setpoints.
+  // The agent's OWN personality (independent of assigned personas) — rendered by the identity
+  // block, merged into the exec params, and (by the caller) the limbic setpoints.
   const frozenPsychometric = opts?.agentDefinitionSnapshot?.psychometric ?? prepIdentity.definition?.psychometric;
   const agentPsychometric = typeof frozenPsychometric === 'string'
     ? frozenPsychometric
@@ -216,6 +237,13 @@ export async function prepareCloudRun(
   // the same reconciliation path. `renderRunContext` then produces the two prompts, in
   // the same order and with the same separators this function used to build inline.
   const surfaceBlocks: RunContextBlock[] = [
+    {
+      // WHO the agent is — its identity and compiled personality, lowered by THE one routine every
+      // front door uses (`cloudAgentIdentityPrompt`). The capability block keeps only assigned personas.
+      kind: 'capabilities', subject: `identity:${cloudAgentRef ?? executionId}`, channel: 'system', order: IDENTITY_ORDER,
+      trustTier: 'tenant', pinned: true,
+      body: cloudAgentIdentityPrompt(opts?.agentDefinitionSnapshot ?? prepIdentity.definition, agentPsychometric, agentLabel),
+    },
     // FIRST, deliberately: this is the accountability ask the run exists to answer.
     // A role run that produces the deliverable but records nothing leaves its slot
     // in `in_progress` forever — the state whose only exit is this tool call.

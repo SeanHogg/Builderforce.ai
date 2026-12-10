@@ -8,7 +8,7 @@
  *
  * The workforce hands it the late-bound pieces (`spend`, `host`: each is built with a port that points back here).
  */
-import type { createEnvAgentHost, EnvAgentDeclaration } from "@builderforce/agent-env";
+import type { createEnvAgentHost } from "@builderforce/agent-env";
 import { clip, type EventLog } from "./events.js";
 import type { WorkforceAgent } from "./org.js";
 import { stoppedMessage } from "./budgetMessages.js";
@@ -20,7 +20,6 @@ export interface DispatchDeps {
   limits: Required<WorkforceLimits>;
   agents: ReadonlyMap<string, WorkforceAgent>;
   assignments: Assignment[];
-  declarations: ReadonlyMap<string, EnvAgentDeclaration>;
   correlation: { environmentId: string; runtimeId: string };
   nextId(prefix: string): string;
   /** The ledger (built after this, with `onSuspend` pointing here). */
@@ -90,14 +89,14 @@ export function createDispatch(deps: DispatchDeps) {
         settleAssignment(assignment, "cancelled", undefined, reason);
         return;
       }
-      const declaration = deps.declarations.get(assignment.agentId);
       // The run's meter is made inside `host.start`, synchronously, and `bindRun` gives the assignment its run id there: no event
       // of the run can reach the ledger before the assignment can name the run (the hold its turn placed is settled by that id).
       binding = assignment;
       let started: ReturnType<typeof host.start>;
       try {
         started = host.start(assignment.agentId, {
-          task: [declaration?.instructions, taskText(agents.get(assignment.agentId)!, assignment)].filter(Boolean).join("\n\n"),
+          // Only the task: the agent's identity is its system persona, which the host builds from its declaration.
+          task: taskText(agents.get(assignment.agentId)!, assignment),
           correlation: { ...deps.correlation, correlationId: assignment.id },
         });
       } finally {

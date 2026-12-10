@@ -1,4 +1,5 @@
 import type { ChatCompletionMessage, ChatMode } from '@seanhogg/builderforce-brain-embedded';
+import { coercePsychProfile, lowerAgentSpec, manifestAgentSpec } from '@builderforce/agent-tools';
 import { isVisualDesignRequest, isWebsiteRedesignRequest } from '@/lib/canvasTurnOutcome';
 import { founderCanvasSystemPrompt } from '@/lib/founderCanvasPrompt';
 import { canvasModeDirective } from '@/lib/canvasModeDirective';
@@ -35,6 +36,33 @@ export interface CanvasPromptInput {
   mode?: ChatMode;
   projectId?: number | null;
   conversation?: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>;
+}
+
+/** What a draft agent card holds about who it is (its node data; the free-form fields are unchecked). */
+export interface CanvasDraftAgentCard {
+  role?: string;
+  personality?: unknown;
+  instructions?: unknown;
+  subtitle?: string;
+  psychometric?: unknown;
+}
+
+const cardText = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
+
+/**
+ * A draft agent card's persona — the card's role, personality and psychometric over its direction, through the
+ * same builder a manifest agent and a registered agent use (`manifestAgentSpec` → `lowerAgentSpec`), so a card
+ * renders the prompt it would render anywhere else. Pure. Its direction is `instructions`, else the card's subtitle.
+ */
+export function canvasDraftPersona(name: string, card: CanvasDraftAgentCard): string {
+  const role = cardText(card.role);
+  const bio = cardText(card.personality);
+  const psychometric = coercePsychProfile(card.psychometric);
+  return lowerAgentSpec(manifestAgentSpec({
+    name,
+    personality: { ...(role ? { title: role } : {}), ...(bio ? { bio } : {}), ...(psychometric ? { psychometric } : {}) },
+    instructions: typeof card.instructions === 'string' ? card.instructions : card.subtitle,
+  })).systemPrompt;
 }
 
 export function canvasSystemMessages(options: CanvasPromptInput): ChatCompletionMessage[] {
