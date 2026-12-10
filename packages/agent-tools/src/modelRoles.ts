@@ -106,6 +106,18 @@ export const DELEGATION_DELIVERY_ROLES: Readonly<Partial<Record<ModelRole, strin
   verify: "qa-tester",
 };
 
+/**
+ * The roles whose slice may CHANGE files. A delegate running any other role (plan, review, verify, explore, chat) is
+ * read-only: a host that can gate an agent's edits refuses them. `code` changes files by definition; `utility` covers
+ * formatting. One table, read by every surface that runs a delegated slice on an external agent.
+ */
+export const DELEGATION_EDITING_ROLES: ReadonlySet<ModelRole> = new Set<ModelRole>(["code", "utility"]);
+
+/** Whether a delegated slice of this role may change files ({@link DELEGATION_EDITING_ROLES}); an unknown role may not. */
+export function roleMayEdit(role: unknown): boolean {
+  return isModelRole(role) && DELEGATION_EDITING_ROLES.has(role);
+}
+
 /** One agent as the persona check sees it: its name and the role keys it can act as.
  *  `roleKeys` absent ⇒ the host cannot tell, and the check does not filter. */
 export interface DelegationPersonaRoles {

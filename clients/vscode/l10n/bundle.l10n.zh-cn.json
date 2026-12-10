@@ -1745,6 +1745,7 @@
   "There is no local agent named {0}.": "没有名为 {0} 的本地智能体。",
   "{0} needs you to sign in. Run `{1}` in a terminal to sign in, then send your message again.": "{0} 需要你登录。请在终端中运行 `{1}` 完成登录，然后重新发送消息。",
   "This chat is still working on an earlier message.": "此聊天仍在处理上一条消息。",
+  "Local agents are not ready yet.": "本地智能体尚未就绪。",
   "Open a folder to run {0}.": "打开一个文件夹以运行 {0}。",
   "BuilderForce runtime": "BuilderForce 运行时",
   "Local agents": "本地智能体",

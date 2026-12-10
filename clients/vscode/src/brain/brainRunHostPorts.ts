@@ -19,6 +19,8 @@ import { editorRunSettings } from "../run/editorRunSettings";
 import { deviceLedgerPorts } from "../run/runUsageLedgerPorts";
 import { auditToolCatalog } from "../audit/auditToolCatalog";
 import { brainToolCatalog } from "./brainToolCatalog";
+import { localAgentServices } from "../agents/localAgentServices";
+import type { LocalAgentRuns } from "../agents/localAgentWebviewRun";
 import { localWindowModels, localWindowProbes, onDeviceTasks, onDeviceTasksObserving, resolveRunModelChoice, streamReviewModel } from "../models/modelRouting";
 import type { EffectiveModelChoice } from "../models/modelState";
 import { refreshPendingChanges } from "../git/gitChanges";
@@ -79,6 +81,11 @@ export interface VsCodeRunHostHooks {
    * never reaches `gateway` for them. Absent, tier 3 is skipped.
    */
   localModels?: () => LocalModelsConfig;
+  /**
+   * The ONE `LocalAgentRuns` the composition root builds (its live and steer state must not be split), read lazily: it is built
+   * after this host. A sub-agent that named an installed local agent runs on it.
+   */
+  localAgentRuns?: () => LocalAgentRuns | undefined;
 }
 
 function workspaceRoot(): string {
@@ -195,13 +202,17 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
       // The run's chat names its CURRENT server chat at call time: a sync receipt can rebind it mid-run.
       const chatIdentity = opts.chatIdentity ? liveChatIdentity(opts.chatIdentity, local.identity) : undefined;
       const withChat = { ...opts, ...(chatIdentity ? { chatIdentity } : {}) };
-      const tools = await brainToolCatalog(secrets, workspaceRoot() || undefined, projectId, children, signal, withChat);
+      const tools = await brainToolCatalog(secrets, workspaceRoot() || undefined, projectId, children, signal, {
+        ...withChat,
+        localAgents: () => localAgentServices(ctx).registry.list(),
+      });
       const catalog = opts.audit && projectId != null ? auditToolCatalog(secrets, tools, projectId, opts.audit) : tools;
       return routeDomainToolsLocal(ctx, local.store, local.identity, local.persistence, catalog, chatIdentity);
     },
     workspaceRoot,
     // A sub-agent, a resumed child and an idle owner's wake open through the SAME gated start as a panel turn (below).
     startThrough: (spec) => gated.start(spec),
+    startLocalAgent: (spec) => hooks.localAgentRuns?.()?.start(spec) ?? Promise.resolve(vscode.l10n.t("Local agents are not ready yet.")),
     stream: streamForRoute,
     modelChoice: (personaModel) => resolveRunModelChoice(secrets, personaModel),
     failoverSettings: () => readFailoverSettings(secrets),

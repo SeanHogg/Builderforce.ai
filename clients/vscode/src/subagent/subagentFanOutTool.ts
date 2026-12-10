@@ -21,7 +21,7 @@ import {
 import type { ToolDef } from "../tools/fileTools";
 import { toolMutating } from "../tools/toolMutating";
 import { EDITOR_DELEGATION_CAPS } from "../tools/localCapabilities";
-import { resolveChildPersona, type SubagentToolDeps } from "../child/childPersona";
+import { childRequestOf, localAgentRosterNote, resolveChildPersona, type SubagentToolDeps } from "../child/childPersona";
 
 export { LIVE_FANOUT_NEXT, MAX_WORKSTREAMS } from "@builderforce/agent-tools";
 
@@ -29,7 +29,7 @@ export function subagentFanOutToolDef(deps: SubagentToolDeps & Required<Pick<Sub
   const schema = schemaForCapabilities(spawnAgentsTool, EDITOR_DELEGATION_CAPS).function;
   return {
     name: schema.name,
-    description: schema.description,
+    description: schema.description + localAgentRosterNote(deps.localAgentRoster ?? []),
     parameters: schema.parameters as Record<string, unknown>,
     // Classified by the shared catalog (mutate), as `spawn_agent` is.
     mutating: toolMutating(schema.name),
@@ -61,8 +61,7 @@ export function subagentFanOutToolDef(deps: SubagentToolDeps & Required<Pick<Sub
           role: roles[i]!,
           ...(w.context ? { context: w.context } : {}),
           ...(w.ticket ? { ticket: w.ticket } : {}),
-          ...(who.persona ? { persona: who.persona } : {}),
-          ...(who.asAgent ? { asAgent: who.asAgent } : {}),
+          ...childRequestOf(who),
         });
         return { ...started, ...(w.ticket ? { ticket: w.ticket } : {}), ...(who.note ? { staffing: who.note } : {}) };
       });

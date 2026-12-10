@@ -21,13 +21,13 @@ import {
 import type { ToolDef } from "../tools/fileTools";
 import { toolMutating } from "../tools/toolMutating";
 import { EDITOR_DELEGATION_CAPS } from "../tools/localCapabilities";
-import { resolveChildPersona, type SubagentToolDeps } from "../child/childPersona";
+import { childRequestOf, localAgentRosterNote, resolveChildPersona, type SubagentToolDeps } from "../child/childPersona";
 
 export function subagentToolDef(deps: SubagentToolDeps & Required<Pick<SubagentToolDeps, "children">>): ToolDef {
   const schema = schemaForCapabilities(spawnAgentTool, EDITOR_DELEGATION_CAPS).function;
   return {
     name: schema.name,
-    description: schema.description,
+    description: schema.description + localAgentRosterNote(deps.localAgentRoster ?? []),
     parameters: schema.parameters as Record<string, unknown>,
     // A child spawn is classified by the shared catalog (mutate): it asks like any other mutation.
     mutating: toolMutating(schema.name),
@@ -53,8 +53,7 @@ export function subagentToolDef(deps: SubagentToolDeps & Required<Pick<SubagentT
         task,
         role,
         ...(context ? { context } : {}),
-        ...(who.persona ? { persona: who.persona } : {}),
-        ...(who.asAgent ? { asAgent: who.asAgent } : {}),
+        ...childRequestOf(who),
       });
       return JSON.stringify({
         ...started,

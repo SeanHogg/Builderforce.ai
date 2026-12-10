@@ -1745,6 +1745,7 @@
   "There is no local agent named {0}.": "There is no local agent named {0}.",
   "{0} needs you to sign in. Run `{1}` in a terminal to sign in, then send your message again.": "{0} needs you to sign in. Run `{1}` in a terminal to sign in, then send your message again.",
   "This chat is still working on an earlier message.": "This chat is still working on an earlier message.",
+  "Local agents are not ready yet.": "Local agents are not ready yet.",
   "Open a folder to run {0}.": "Open a folder to run {0}.",
   "BuilderForce runtime": "BuilderForce runtime",
   "Local agents": "Local agents",

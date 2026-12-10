@@ -320,6 +320,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // `builderforce.models.subagent` — what a sub-agent codes on unless its owner's pick is strict.
     ...(ports.runSettings ? { subagentModel: async () => (await ports.runSettings!()).subagentModel } : {}),
     start: ports.startThrough ?? start,
+    ...(ports.startLocalAgent ? { startLocalAgent: ports.startLocalAgent } : {}),
     wakeFailed: (chatId, error) => {
       broadcast({ type: "run.failed", chatId, error: messageOf(error) });
     },

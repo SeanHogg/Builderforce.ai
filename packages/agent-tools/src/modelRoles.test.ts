@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { staffDelegation } from "./modelRoles.js";
+import { roleMayEdit, staffDelegation } from "./modelRoles.js";
 
 describe("staffDelegation", () => {
   it("runs the slice as the named agent when it holds the delivery role", () => {
@@ -29,5 +29,13 @@ describe("staffDelegation", () => {
 
   it("does not filter when the host cannot tell the agent's roles", () => {
     expect(staffDelegation({ name: "Ada" }, "code")).toEqual({ kind: "as-agent" });
+  });
+});
+
+describe("roleMayEdit", () => {
+  it("lets only code and utility slices change files", () => {
+    expect(roleMayEdit("code")).toBe(true);
+    expect(roleMayEdit("utility")).toBe(true);
+    for (const role of ["review", "verify", "plan", "explore", "bogus", undefined]) expect(roleMayEdit(role)).toBe(false);
   });
 });
