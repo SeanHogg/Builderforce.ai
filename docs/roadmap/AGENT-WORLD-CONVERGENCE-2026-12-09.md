@@ -1,6 +1,6 @@
 # Agent World convergence — assessment against the operating model (2026-12-09)
 
-Status: assessment, no code changed by it. Companion to `WORKFORCE-ASSESSMENT-2026-12-07.md` and `03-AGENT-VIRTUALIZATION.md`.
+Status: assessment + operator decisions (revised 2026-12-09 after review), no code changed by it. Companion to `WORKFORCE-ASSESSMENT-2026-12-07.md` and `03-AGENT-VIRTUALIZATION.md`.
 
 ## 1. The operating model (operator, 2026-12-09)
 
@@ -53,15 +53,15 @@ The recent work (web `/launch`, Accept → Start, Agents view in the preview, ag
 
 ```
 manifest (.builderforce/builderforce.json)            ← /starter-kit, agent-team tool, Brain edits
-   │  agents.<id>  { role, personality, instructions, tools(+canvas.*), triggers, budget }
-   │  jobs / triggers  (cron · event · manual)
+   │  agents.<id> → ONE AgentSpec (name · title · bio · psychometric · skills · tools(+canvas.*) · memory)
+   │  jobs / triggers (cron · event · manual) + Session/Canvas schedule settings
    ▼
-ManifestRuntime (packages/agent-workforce + core)     ← ONE runtime, three hosts:
-   │   browser tab · VS Code launcher · cloud DO (missing)
-   │   Play = start services + workforce + schedules; grants reviewed inline
+web container = the whole Canvas/Studio session      ← services, workforce, scheduler, runtime tools INSIDE it
+   │  hosts: browser tab · VS Code launcher · cloud container (headless) — same runtime, no separate cloud host
+   │  Play = start services + workforce + schedules; grants reviewed inline
    ▼
 Canvas = the Agent World (one node graph)
-   │   manifest agents projected as agent nodes (`manifest:<id>`)
+   │  manifest agents projected as agent nodes (`manifest:<id>`)
    ├─ Board: agent cards           ├─ Chat: agents are participants; Brain = coordinator agent
    ├─ Room: agent figures + desks  └─ App/Preview: the app; Agents tab = isometric rendering
    ▼
@@ -71,44 +71,65 @@ Tools: one catalog (MCP-shaped) — canvas.* , runtime.workforce_* , env.* —
 
 Principles:
 - **One person, many renderings.** Every surface reads the manifest agent; none keeps its own agent record.
-- **Chat is the bus the person sees.** Workforce events that are messages (assignment, report, question, approval request) append to the canvas timeline authored by the agent; `@agent` in chat becomes `workforce.assign` (or steer); the Brain is the coordinator and uses the same `runtime.workforce_*` tools in-process.
-- **Play is one verb.** The session bar's Run starts the manifest: services, workforce (after the grant review, inline), and its schedules. `/launch` (web and VSIX) and the Agents-tab button are aliases.
-- **Agents build with the Brain's tools.** Canvas actions become tool keys (`canvas.objects.add`, …) that a manifest may grant an agent; the grant gate already mediates.
+- **One agent spec, every host.** A manifest agent, a canvas card and a registered cloud agent are the same `AgentSpec`, lowered to a prompt by the one existing routine (`packages/agent-tools/src/spec.ts` `lowerAgentSpec`: identity, skills, psychometric personality, recalled knowledge, memory signal, governance).
+- **Chat is the bus the person sees.** Workforce events that are messages append to the canvas timeline authored by the agent; `@agent` becomes assign/steer; the Brain is the coordinator using the same `runtime.workforce_*` tools.
+- **Play is one verb.** The session bar's Run starts the manifest: services, workforce (grant review inline), schedules. `/launch` and the Agents-tab button are aliases.
+- **The container is the unit of execution.** Everything the session runs lives inside the web container; a host only provides a page, a model relay and storage.
 
-## 6. Decisions needed
+## 6. Decisions (operator, 2026-12-09)
 
-1. **Personality** — add `personality` to the agent declaration (core schema, `additionalProperties:false`) or carry it in the instructions file's front matter? Recommendation: front matter of `instructions` (no schema change; the file is already the agent's "self").
-2. **Schedules vs "nothing runs on a clock"** — agent cron triggers and scheduled workflows need a clock. Options: (a) run schedules only while a host is open (browser tab / VS Code); (b) per-app Durable Object alarms in the cloud host (alarms are already used by `CloudRunnerDO`; no platform cron); (c) keep "Run due now". Recommendation: (a) now, (b) with the cloud host.
-3. **Board agent cards** that are not in the manifest (local draft personas, roster seats seated on the board) — keep as chat-only personas, or make "add agent" always write a manifest agent? Recommendation: an agent card on a board with an app writes the manifest; roster seats stay platform agents.
-4. **Cloud host priority** — the model says the manifest runs in the cloud; today it cannot. This is the largest missing piece (DO host for `agent-workforce`, model through the gateway, checkpoint in DO storage).
+1. **Personality — unify on what exists.** Registered cloud agents already carry personality: `ide_agents.bio`/`title`/`skills` + `psychometric` (trait vector → directives, exec levers, limbic setpoints; reinforced from run outcomes, `personalityRoutes.ts`), assigned `platform_personas`/`marketplace_personas`, all lowered through `lowerAgentSpec`. Manifest agents and canvas cards must use the same spec and memory, not a new field.
+2. **Schedules are a paid, metered capability** (not "nothing runs on a clock"). The clock was removed because platform cron cost money (`docs/specs/zero-cost-platform.md` §3.1). Paid accounts get timers/cron; scheduled runs consume the plan's compute (today's meter: container minutes per seat — Free 0 / Pro 500 / Teams 300, overage as AI credits, recorded per container start/stop by `ManagedContainerDO`). The schedule is configured in **Session + Canvas settings**; scheduled canvases execute in the cloud.
+3. **Agent cards on a board with an app write a manifest agent**; roster seats stay platform agents.
+4. **No separate cloud host.** The Canvas/Studio and all its components run inside the web container; the container runs in a tab, in VS Code, or in the cloud on any host.
 
-## 7. Plan (consolidate before adding)
+## 7. What the research found for each decision
+
+**Personality and memory (decision 1)**
+- 9 personality implementations: `ide_agents` bio/title/skills; `ide_agents.psychometric`; `platform_personas`; `marketplace_personas`; `users.psychometric` (human tone); `tenant_models.system_prompt`+`persona_id`; canvas card `personality`/`instructions`; manifest `instructions` brief + workforce `organisationBrief`; `agent-runtime` PERSONA.yaml (separate on-prem runtime).
+- Gaps: a canvas card's `personality` never reaches a draft card's prompt (`runCanvasGroupTurn.ts:163-170` passes `instructions || subtitle` only); saving a card to a registered agent flattens it into `bio` and sends no psychometric (`useCanvasWorkflowRun.ts:269-285`); manifest agents get `instructions + organisationBrief` only (`agent-workforce/workforce.ts:221`, `agent-env/createEnvAgentHost.ts:222`) — no personality, no memory in the prompt; the cloud top-level run reads personality from the run snapshot + capability context, not through `lowerAgentSpec`.
+- 8 memory stores; **none is scoped to an agent** except `agent_knowledge_chunks` (documents) and `mamba_state` (signal). `agent_memory` scopes are tenant | project | ticket (`domain/memory/memoryScope.ts`). Workforce agents have a private `memory` namespace, host-backed, not the platform store.
+
+**Schedules (decision 2)**
+- No compute-hours or schedule entitlement exists; the metered compute is `containerMinutesMonthlyPerSeat` (`domain/tenant/planLimitTable.ts`) with gate `credits/containerMinutesGate.ts` and recording `runtime/containerMinutes.ts`.
+- A per-object schedule already exists on the canvas — `node.data.schedule {enabled, everyMinutes, fromHour, toHour, weekdaysOnly}` ("Run on its own", `canvasNodeAffordances.ts:109-145`, `TimingFields.tsx`) — and **nothing executes it**. `creation_sessions` has no schedule/run settings and there is no session-settings UI.
+- Manifest `jobs` run in the tab (`browserJobs.ts`, one tab via Web Lock); agent `triggers.cron` are never collected (`browserJobs.ts:61` passes only `jobs`); the VS Code page starts no scheduler.
+
+**Container hosting (decision 4)**
+- The runtime (`builderforce-webcontainers`) boots in a PAGE: browser tab, or the launcher page in VS Code (the Node launcher only serves and relays). It has a capability registry (`agents`, `workforce` capabilities — the `agents` capability's hooks have no production caller; `workforce` is config-only: "the host carries the behaviour") and a launcher page-plugin mechanism (only VS Code's `agents` plugin uses it).
+- The workforce, the scheduler and the `runtime.workforce_*` dispatch live in the HOSTS (`frontend/src/lib/workforce/*`, `browserRunTarget.ts:273-290`, `browserJobs.ts`, VS Code `launcherAgents/plugin.ts`), not in the container — which is exactly why each host has its own copy.
+- Cloud: no image runs the web container. The cloud host is therefore "launcher + headless Chromium loading the page" in a Container DO (QA and stage images already ship Chromium); its time is metered by `ManagedContainerDO` like every container.
+- The canvas board graph is not inside the container today (only project files + app state).
+
+## 8. Plan (revised)
 
 | Phase | Work | Removes / adds |
 |---|---|---|
-| A. One model | D2–D7: core types everywhere; `runManifestWorkforce` shared by web + VSIX; one grants prose; one agent-team tool id; manifest agent projected as `manifest:<id>` agent node read by card, room figure, station, chat | Removes ~6 duplicate modules; the room's separate station/occupant agent paths collapse into the projection |
-| B. Agents in Chat | workforce message events → canvas timeline (authored by agent); `@agent` → assign/steer; Brain directs via `runtime.workforce_*` in-process | Removes the room-only Steer/Cancel path (`runWorkforceAgentControl` becomes the one control used by chat and room) |
-| C. One Play | session-bar Run starts app + workforce + schedules; grant review inline; `/launch` and the Agents button call it | Removes `workspaceLaunch.ts`'s separate wait/launch flow and the preview/room launch buttons' own logic |
-| D. Agents build the canvas | canvas actions exposed as tool keys in the agent tool catalog (and as an MCP surface for other hosts); granted per agent | New: tool bridge; no new UI |
-| E. Schedules | host-open scheduler for agent `triggers.cron` + `jobs` (decision 2a) | New, small (scheduler exists for jobs) |
-| F. Cloud host | DO-hosted `agent-workforce` runtime; `runtime.workforce_*` answered server-side | New, large; fixes the `cloudAgentToolset` grant/executor mismatch |
+| A. One agent spec + memory | Manifest agent = `AgentSpec`: personality in the instructions file's front matter (`title`, `bio`, `psychometric`, `persona` ref) or a `ref` to a registered agent; `createEnvAgentHost` builds the persona through `lowerAgentSpec`; canvas card save sends psychometric, drafts pass personality through the same lowering; cloud top-level run lowers through it too. Memory: add an `agent` scope to `agent_memory` and back the workforce `memory` namespace with it when connected (host-backed when offline). | Removes the card/manifest/cloud persona forks; personality + memory scoped together per agent; run-outcome reinforcement applies to every agent |
+| B. Workforce inside the container | Move the workforce host assembly, `startBrowserWorkforce` glue, scheduler (`browserJobs` + agent cron triggers) and `runtime.workforce_*` dispatch into the runtime as the `agents`/`workforce` capability (hooks), loaded by every host. Hosts keep only renderings (Agent World, room, timeline). | Removes the web/VSIX duplicates (D5–D7) by construction; VS Code gets schedules for free |
+| C. One model on the canvas | Manifest agent projected as `manifest:<id>` agent node read by card, room figure, station, chat; core manifest types everywhere; one agent-team tool id; one grants prose | Collapses the station/occupant/launch-panel paths |
+| D. Agents in Chat + one Play | Workforce message events → canvas timeline; `@agent` → assign/steer; session-bar Run starts app + workforce + schedules, grant review inline; `/launch` and buttons are aliases | Removes `workspaceLaunch.ts`'s own flow and the per-UI launch code |
+| E. Agents build the canvas | Canvas actions as tool keys an agent may be granted; same catalog exposed over MCP to other hosts | New: tool bridge |
+| F. Paid schedules in the cloud | Entitlement (plan key for scheduled runs, metered as container minutes); Session + Canvas settings hold the schedule (session-level settings + the existing per-object `schedule`); a per-session Durable Object alarm (no platform cron) wakes, starts the headless container running the session, runs Play, stops; minutes recorded by `ManagedContainerDO`. Free plans: run while open + "Run now". Requires amending `zero-cost-platform.md` and `noScheduler.regression.test.ts` (platform cron stays forbidden; per-session alarms for paid plans are allowed). | New: entitlement, settings, alarm, headless image |
 
-## 8. Recent work in this light
+Order: A and B first (they remove duplication and are prerequisites for everything else), then C–D, then E, then F.
 
-- **Keep:** web `/launch` fix for desktop-only refusal (becomes a Play alias in C); Monaco/CSP and deploy fixes; agents-only run phase fix; `/starter-kit` → `/launch` hint; diagnostics of `/` commands; Agents view in the preview (it is a rendering).
-- **Fold in phase A:** the room's agent stations reading the manifest, and the uncommitted 2026-12-09 change that adds manifest agents as room occupants (`useAppManifestText`, `manifestAgents(nodes, appManifest)`, occupant seats) — the workspace-manifest reader is needed by the projection; the occupant/station wiring should be replaced by the single projection, not shipped as another path.
-- **Replace in phase C:** `workspaceLaunch.ts` wait-and-launch, preview/room launch buttons' own launch code.
+## 8a. Recent work in this light
+
+- **Keep:** web `/launch` fix (a Play alias in D); Monaco/CSP and deploy fixes; agents-only run phase fix; `/starter-kit` → `/launch` hint; diagnostics of `/` commands; Agents view in the preview (a rendering).
+- **Fold into C:** the room's agent stations, and the uncommitted 2026-12-09 change adding manifest agents as room occupants (`useAppManifestText` is reused by the projection; the occupant/station wiring is replaced).
+- **Replace in B/D:** `frontend/src/lib/workforce/browserWorkforces.ts` launch registry, `workforceTools.ts` dispatch, `browserJobs.ts`, VS Code `launcherAgents/plugin.ts` (all move into the runtime capability); `workspaceLaunch.ts` wait-and-launch.
 
 ## 9. % complete against this model
 
 | Element | % | Note |
 |---|---|---|
-| Manifest defines agents, schedules, workforce | 70 | personality missing; triggers parsed not run |
+| Manifest defines agents, schedules, workforce | 70 | personality/memory not unified with registered agents; triggers parsed not run |
 | Runs in VS Code | 80 | tab/page-bound; no schedules |
 | Runs on the web | 70 | tab-bound; Play not unified |
-| Runs in the cloud | 0 | not built |
+| Runs in the cloud | 0 | needs the headless container image (decision 4) |
 | Agent World = Canvas (one model) | 25 | renderings exist; agents not canvas nodes |
 | Agents in Chat; Chat directs agents | 20 | Brain can launch/assign; agents never post to chat |
 | Agents build canvas components | 0 | no canvas tool keys for agents |
-| Play runs workflows; scheduled | 10 | three unrelated runs; no clock by decision |
-| **Overall** | **~35** | consolidation (A–C) is the next ~25 points without new subsystems |
+| Play runs workflows; scheduled | 10 | three unrelated runs; per-object schedule saved but never executed; no paid-schedule entitlement |
+| **Overall** | **~35** | A–D are the next ~30 points and mostly move/merge existing code |
