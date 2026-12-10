@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { SlideOutPanel, type SlideOutPanelTab } from '@/components/SlideOutPanel';
 import { EnvironmentDetail, type EnvironmentTab } from './EnvironmentDetail';
@@ -36,9 +36,8 @@ export function EnvironmentsPanel({ open = true, onClose, registry = environment
   const failedServices = selected ? failedCount(selected.services.map((service) => service.state)) : 0;
 
   // The selection must not outlive its environment: were it to come back later it would reopen on its own.
-  useEffect(() => {
-    if (selectedKey !== null && !selected) setSelectedKey(null);
-  }, [selectedKey, selected]);
+  // Reset during render (React's "adjusting state when props change"), not in an effect.
+  if (selectedKey !== null && !selected) setSelectedKey(null);
 
   const tabs: SlideOutPanelTab[] = detail
     ? ENVIRONMENT_TAB_IDS.map((id) => ({
