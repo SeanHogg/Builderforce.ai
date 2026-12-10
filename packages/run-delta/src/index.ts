@@ -36,3 +36,5 @@ export { sessionReport, SESSION_FINDINGS_LIMIT, type SessionDeltaReport, type Se
 export { fixTurnPrompt } from './fixPrompt.js';
 export { fileFindings, staticSessionDelta } from './staticSession.js';
 export * from './codeHealthStop.js';
+export * from './grounding/answerGrounding.js';
+export * from './grounding/groundingStop.js';

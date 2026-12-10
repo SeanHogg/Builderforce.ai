@@ -57,6 +57,7 @@ import type { LocalModelsConfig } from "../models/localModels";
 import { resolveRunPolicyGates } from "../platform/policyGates";
 import { editorRunDirectives } from "../hooks/editorDirectives";
 import { codeHealthStopFor } from "../runDelta/codeHealthStopFor";
+import { groundingStopFor } from "../runDelta/groundingStopFor";
 import { editorSessionDelta } from "../runDelta/editorSessionDelta";
 import { withWorkspaceStaleness } from "../memory/memoryStaleness";
 import { evermindWithinBudget } from "../memory/evermindBudget";
@@ -250,6 +251,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     // native participant uses.
     directives: (scope) => editorRunDirectives(ctx.workspaceState, workspaceRoot(), scope),
     codeHealthStop: (root, runId) => codeHealthStopFor(root, runId, editorSessionDelta(secrets)),
+    groundingStop: (root) => groundingStopFor(root),
     labels: {
       blockedByPolicy: (reason: string) => vscode.l10n.t("Blocked by a governance gate: {0}", reason),
     },

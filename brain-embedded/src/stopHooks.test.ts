@@ -27,6 +27,12 @@ describe('askStopHook', () => {
     expect(asked).toBe(0);
   });
 
+  it('passes the would-be answer through to the hook', async () => {
+    let seen: string | undefined;
+    await askStopHook(async (i) => { seen = i.answerText; return null; }, { ...input(), answerText: 'See src/a.ts:1' });
+    expect(seen).toBe('See src/a.ts:1');
+  });
+
   it('never fails the run when the hook throws', async () => {
     expect(await askStopHook(async () => { throw new Error('boom'); }, input())).toBeNull();
   });

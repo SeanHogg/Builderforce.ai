@@ -164,6 +164,8 @@ export interface BrainRunHostPorts {
   directives?(scope: "run" | "subagent"): Promise<RunDirectives | undefined>;
   /** The FIX TURN's stop hook for ONE top-level run `runId` over `root` (`runDelta/codeHealthStop.ts`). Omitted ⇒ none. */
   codeHealthStop?(root: string | undefined, runId: string | undefined): RunStopHook;
+  /** The GROUNDING stop hook for ONE top-level run over `root`: cited paths and symbols must resolve (`runDelta/groundingStopFor.ts`). Omitted ⇒ none. */
+  groundingStop?(root: string | undefined): RunStopHook;
   labels: Pick<NativeRunLabels, "blockedByPolicy">;
   /** A chat gained a turn — refresh the Sessions tree. */
   onChatsChanged?(): void;

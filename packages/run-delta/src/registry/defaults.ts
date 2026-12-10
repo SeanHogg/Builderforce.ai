@@ -106,6 +106,8 @@ export const DEFAULT_REGISTRIES: DeltaRegistries = {
     // C6.1 `cache-bypass`: the repo lists its cacheable repository reads in `.builderforce/delta.json`;
     // `getOrSetCached` is this repo's read-through helper.
     cacheable: { reads: [], readThrough: ['getOrSetCached'] },
+    // `layer-boundary`: a repo declares its layers in `.builderforce/delta.json`; none by default (rule skipped).
+    layers: [],
     // C5.2 taint-lite, as entry forms (rules/support/entryForms.ts). `process.env` is deliberately not a
     // source: an operator-set value reaching `fetch` is configuration, and env reads are `capability-added`.
     taintSources: {

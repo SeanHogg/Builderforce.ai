@@ -62,6 +62,22 @@ export interface DeltaRegistries {
      * one present, or `uncovered`.
      */
     strideCoverage: Readonly<Record<string, readonly string[]>>;
+    /** Declared architecture layers for `layer-boundary`; regexes test repo-relative POSIX paths without extension. Empty = rule skipped. */
+    layers: readonly LayerSpec[];
+}
+
+/**
+ * One architecture layer for `layer-boundary`. A file belongs to the first layer whose `include` matches (and
+ * `exclude` does not). `forbid`: module specifiers (prefixes when they end in `/`) it must not import.
+ * `mayImport`: the only layers it may import from (absent = any).
+ */
+export interface LayerSpec {
+    name: string;
+    include: string;
+    exclude?: string;
+    forbid?: readonly string[];
+    mayImport?: readonly string[];
+    why?: string;
 }
 
 /** C5.7 STRIDE threat categories (Microsoft's model): the `stride` param of every security finding. */

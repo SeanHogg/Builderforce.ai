@@ -39,8 +39,11 @@ export function brainDeliveryLedger(run: BrainRunContext, last: LastTurn): Deliv
     return (canAskUser ? liftProseAskUser(full) : full) || 'No response.';
   };
   /** The workspace stop hook's directive for this turn, or null. */
-  const askStop = (probe = false): Promise<string | null> =>
-    askStopHook(req.onStop, { codeChanged: c.codeChanged, touchedFiles: c.touchedFiles, requestText: userRequest, round: run.stopHookRounds, ...(probe ? { probe: true } : {}) });
+  const askStop = (probe = false, answerText?: string): Promise<string | null> =>
+    askStopHook(req.onStop, {
+      codeChanged: c.codeChanged, touchedFiles: c.touchedFiles, requestText: userRequest, round: run.stopHookRounds,
+      ...(probe ? { probe: true } : {}), ...(answerText ? { answerText } : {}),
+    });
   /** A finishing run's answer was taken without asking the stop hook or any gate: say so, once (`finishSkipsGates.ts`). */
   const skippedByFinish = (content: string): Promise<void> =>
     noteFinishSkipsGates(run, last.step, content, { id: STOP_HOOK_RUNG, applies: async () => (await askStop(true)) !== null });
@@ -90,7 +93,7 @@ export function brainDeliveryLedger(run: BrainRunContext, last: LastTurn): Deliv
       // A rung that sends a would-be final answer back: should the re-prompt then fail on the provider, the run keeps that answer (`brainSettle.ts`).
       const sentBackAnswer = (): void => { last.sentBackAnswer = { step: last.step }; };
       // The WORKSPACE's end-of-run directives, asked before the ship gate so whatever they make the run do is part of the change that ships.
-      const stopNudge = await askStop();
+      const stopNudge = await askStop(false, turn.content);
       // A blocked finish that already wrote files continues on the review model; a QUICK run has no verify stage.
       const verifiable = c.codeChanged && !run.route.skipsVerify;
       const stopHook: LadderRung = {

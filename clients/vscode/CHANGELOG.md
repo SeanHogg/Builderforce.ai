@@ -2,6 +2,11 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.261] — Answer grounding and layer boundaries
+
+- **Answers cite what exists.** When a run is about to finish, every file, `file:line` and `symbol` its answer cites is checked against the workspace. If any don't resolve, the run gets one turn to correct or remove them. Files the run created or deleted are accepted.
+- **New layer-boundary rule.** A repo can declare architecture `layers` in `.builderforce/delta.json`. The `layer-boundary` rule flags imports a run adds that cross them. Violations that already existed are not reported.
+
 ## [2026.11.259] — Engineering standards and code-health checks
 
 - Coding runs receive shared engineering guidance with support for a workspace's .builderforce/standards.md.
