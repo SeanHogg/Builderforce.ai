@@ -202,7 +202,7 @@ export function ProjectEvermindPanel({ projectId, showRecent = true }: { project
     tabCheck: t('tabCheck'),
     tabMaintain: t('tabMaintain'),
     // Diagnostics export (the report BODY is an unlocalized technical artifact —
-    // see diagnosticsReport.ts; these controls are localized like everything else).
+    // see @builderforce/diagnostics-report; these controls are localized like everything else).
     diagnosticsTitle: t('diagnosticsTitle'),
     diagnosticsHint: t('diagnosticsHint'),
     diagnosticsCta: t('diagnosticsCta'),

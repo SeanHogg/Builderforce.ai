@@ -172,6 +172,22 @@ describe('EnvironmentsPanel', () => {
     expect((screen.getByLabelText('Service') as HTMLSelectElement).value).toBe('web');
   });
 
+  it('topology: a failed or queued node says why on the node itself', async () => {
+    const h = harness(fixtureView(UP));
+    await openDetail(h);
+    fireEvent.click(screen.getByRole('tab', { name: 'Topology' }));
+    const graph = screen.getByRole('group', { name: /^Service topology/ });
+    const web = within(graph).getByRole('button', { name: /^web, Failed/ });
+    expect(web.textContent).toContain('Error: RESEND_API_KEY i…');
+    expect(web.querySelector('title')?.textContent).toBe('Error: RESEND_API_KEY is not set');
+
+    h.setView(fixtureView([{ id: 'db', state: 'starting', restarts: 0 }]));
+    const queuedGraph = screen.getByRole('group', { name: /^Service topology/ });
+    const migrate = within(queuedGraph).getByRole('button', { name: /^migrate,/ });
+    expect(migrate.textContent).toContain('Waits for db to be ready');
+    expect(within(queuedGraph).getByRole('button', { name: /^db,/ }).querySelector('title')).toBeNull();
+  });
+
   it('topology: the same services are a keyboard list in start order', async () => {
     const h = harness(fixtureView(UP));
     await openDetail(h);

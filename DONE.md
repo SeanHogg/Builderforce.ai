@@ -793,6 +793,55 @@ evidence:
 blocker: null
 ```
 
+## Engineering program entries, December 10 2026
+
+These entries were accepted on 2026-12-10. UX-01 stays in progress until its 360px and both-theme check is recorded.
+
+### UX-03 — Application service topology
+
+```yaml roadmap
+id: UX-03
+program: execution-experience
+priority: P0
+status: done
+arc: measure
+source: PRD-21
+dependencies: []
+objective: Application service topology.
+acceptance:
+  - The Environments panel shows the manifest's services as a layered graph from topologyLayout (start order, dependsOn edges, ports) with live state on each node.
+  - A failed or queued service shows why (lastError, or the dependency it waits on); selecting a node opens its logs.
+  - The graph has a keyboard-operable list equivalent and respects reduced motion.
+evidence:
+  - `frontend/src/components/environments/TopologyTab.tsx` draws the layers, `dependsOn` edges, ports and live state; a failed or queued node shows its `lastError` or the dependency it waits on as a visible line (full text in its title) and in its accessible name.
+  - `frontend/src/components/environments/EnvironmentsPanel.test.tsx` (topology tests: node state, Enter opens the node's logs, the visible reason on failed and queued nodes, the start-order keyboard list) and `frontend/src/lib/environments/topologyGeometry.test.ts`; reduced motion in `environments.module.css`.
+  - 2026-12-10: `npx vitest run src/components/environments src/lib/environments src/lib/diagnosticsCapture.test.ts src/i18n/messages.test.ts` passed 22 files / 243 tests; `npm run typecheck` exit 0.
+blocker: null
+```
+
+### UX-04 — Environment logs and diagnostics
+
+```yaml roadmap
+id: UX-04
+program: execution-experience
+priority: P0
+status: done
+arc: measure
+source: PRD-21
+dependencies: []
+objective: Environment logs and diagnostics.
+acceptance:
+  - A merged, filterable (service, source, text search) log view over ApplicationRuntime.logs() in web and the launcher page.
+  - Copy diagnostics on an environment produces one report from the shared diagnosticsReport builder, including service states, last lines, ServiceErrors, preview errors and build/check failures; the launcher's and frontend's separate report builders are deleted.
+  - The VSIX passes onLog/onError to createLocalLauncher and shows them in an Output channel.
+evidence:
+  - Web: `frontend/src/components/environments/LogsTab.tsx` (merged log, filtered by service, source and text). Launcher: `builderforce-webcontainers/packages/browser/src/launcher/page/view/logPanel.ts` (`filterLogLines`).
+  - One report builder: `@builderforce/diagnostics-report`; the launcher only adds its own sections (`launcher/page/diagnosticsReport.ts`), and the frontend shim `lib/diagnosticsReport.ts` was deleted on 2026-12-10.
+  - VSIX Output channel: `clients/vscode/src/composerCommands/host.ts`, `launcherDiagnostics.ts`.
+  - 2026-12-10: the frontend run above (22 files / 243 tests, typecheck exit 0) and the launcher tests `launcherDom`, `environmentView`, `serviceCardStart` (3 files / 31 tests, typecheck exit 0).
+blocker: null
+```
+
 ## Release publishing and completed operator actions
 
 - `REL-G003` **Resolved (2026-11-25): VS Code release job goes green without publishing.** The Open VSX step now fails on a missing `OVSX_PAT` and on any publish error; only a version Open VSX already lists is a no-op. The Marketplace publish uses OIDC and needs no `VSCE_PAT`.

@@ -45,8 +45,8 @@ UX-07 keeps `packages/agent-world` as the single workforce projection: the Canva
 
 | Wave | Entries | Why this order |
 |---|---|---|
-| W1 | UX-01, UX-03, UX-04 | WebContainers is 85% accepted; the environment view is what HOST-02 and AE-06 need to show. |
-| W1c | UX-01, UX-04 remainder | VSIX launcher runs (`folderLaunchers`) in the Environments list; `LivePreviewPanel` renders `EnvironmentView` instead of `toRunService`/`SERVICE_STATE`; container runs controllable; the merged filterable log view in the launcher page; the other report builders (`lib/diagnosticsReport.ts` users, brain-embedded `chatDiagnostics*`, knowledge-graph `runDiagnostics`) become section providers of the one builder; build-evidence report lines localized; Builds tab "Fix with the Brain" inside the canvas (needs a docked-Brain provider there). |
+| W1 | UX-01 (in progress); UX-03, UX-04 accepted 2026-12-10 (see DONE.md) | WebContainers is 85% accepted; the environment view is what HOST-02 and AE-06 need to show. |
+| W1c | UX-01, UX-04 remainder | VSIX launcher runs (`folderLaunchers`) in the Environments list; `LivePreviewPanel` renders `EnvironmentView` instead of `toRunService`/`SERVICE_STATE`; container runs controllable; the other report builders (brain-embedded `chatDiagnostics*`, knowledge-graph `runDiagnostics`) become section providers of the one builder; build-evidence report lines localized; Builds tab "Fix with the Brain" inside the canvas (needs a docked-Brain provider there). |
 | W2 | UX-02, UX-05 | One timeline + one control set unlocks the intervention flow AE needs. |
 | W3 | UX-06 | Replay renders the W2 timeline from persisted events. |
 | W4 | UX-07 | Freshness, workspace reset and the inspector link reuse W2. |
@@ -104,46 +104,6 @@ acceptance:
   - The "show execution steps" preference hides and shows steps for both run kinds.
 evidence:
   - CanvasRunActivity.tsx renders run activity and packages/brain-ui/src/BrainTimeline.tsx renders the conversation timeline. Coverage of the complete environment execution timeline is still open.
-blocker: null
-```
-
-### UX-03 — Application service topology
-
-```yaml roadmap
-id: UX-03
-program: execution-experience
-priority: P0
-status: in-progress
-arc: measure
-source: PRD-21
-dependencies: []
-objective: Application service topology.
-acceptance:
-  - The Environments panel shows the manifest's services as a layered graph from topologyLayout (start order, dependsOn edges, ports) with live state on each node.
-  - A failed or queued service shows why (lastError, or the dependency it waits on); selecting a node opens its logs.
-  - The graph has a keyboard-operable list equivalent and respects reduced motion.
-evidence:
-  - CI acceptance results
-blocker: null
-```
-
-### UX-04 — Environment logs and diagnostics
-
-```yaml roadmap
-id: UX-04
-program: execution-experience
-priority: P0
-status: in-progress
-arc: measure
-source: PRD-21
-dependencies: []
-objective: Environment logs and diagnostics.
-acceptance:
-  - A merged, filterable (service, source, text search) log view over ApplicationRuntime.logs() in web and the launcher page.
-  - Copy diagnostics on an environment produces one report from the shared diagnosticsReport builder, including service states, last lines, ServiceErrors, preview errors and build/check failures; the launcher's and frontend's separate report builders are deleted.
-  - The VSIX passes onLog/onError to createLocalLauncher and shows them in an Output channel.
-evidence:
-  - CI acceptance results
 blocker: null
 ```
 

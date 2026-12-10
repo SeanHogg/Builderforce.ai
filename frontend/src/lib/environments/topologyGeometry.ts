@@ -6,7 +6,7 @@
 import type { TopologyLayout } from '@seanhogg/builderforce-webcontainers-core/app/view';
 
 export const NODE_W = 150;
-export const NODE_H = 52;
+export const NODE_H = 68;
 const GAP_X = 70;
 const GAP_Y = 18;
 const PAD_X = 10;

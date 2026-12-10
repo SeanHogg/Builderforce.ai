@@ -1,14 +1,18 @@
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
-import type { EnvironmentView, TopologyLayout } from '@seanhogg/builderforce-webcontainers-core/app/view';
+import type { EnvironmentView, ServiceView, TopologyLayout } from '@seanhogg/builderforce-webcontainers-core/app/view';
 import { NODE_H, NODE_W, topologyGeometry } from '@/lib/environments/topologyGeometry';
 import { SERVICE_TONE, displayState } from '@/lib/environments/serviceDisplay';
+import { truncate } from '@/components/charts/svgText';
 import { StateDot } from './StateDot';
 import styles from './environments.module.css';
 
+/** How many characters of a node's reason fit on its own line inside `NODE_W`; the full text stays in the node's title. */
+const NODE_REASON_CHARS = 24;
+
 /**
  * The services as start layers with their `dependsOn` edges and live state on each node. A failed or queued
- * node says why (its own error, or the dependency it waits on) in its accessible name; selecting a node opens
+ * node says why (its own error, or the dependency it waits on) on the node and in its accessible name; selecting a node opens
  * its logs. The same services are also a plain list of buttons below the graph, so the graph is never the only
  * way in: every node is reachable and operable from the keyboard either way.
  */
@@ -25,14 +29,16 @@ export function TopologyTab({ view, layout, selectedId, onSelect }: {
 
   const geometry = topologyGeometry(layout);
   const byId = new Map(view.services.map((service) => [service.id, service]));
+  const reasonOf = (service: ServiceView): string | undefined =>
+    service.lastError?.message ?? (service.waitingOn.length > 0 ? t('waitsFor', { services: service.waitingOn.join(', ') }) : undefined);
   const nameOf = (id: string): string => {
     const service = byId.get(id);
     if (!service) return id;
     const state = t(`state.${displayState(service)}`);
     const port = layout.nodes.find((node) => node.id === id)?.port;
     const base = port !== undefined ? t('topology.nodeLabelPort', { service: id, state, port }) : t('topology.nodeLabel', { service: id, state });
-    if (service.lastError) return `${base}. ${service.lastError.message}`;
-    return service.waitingOn.length > 0 ? `${base}. ${t('waitsFor', { services: service.waitingOn.join(', ') })}` : base;
+    const reason = reasonOf(service);
+    return reason ? `${base}. ${reason}` : base;
   };
   const select = (id: string) => (event: { key: string; preventDefault(): void }) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -74,6 +80,7 @@ export function TopologyTab({ view, layout, selectedId, onSelect }: {
             const service = byId.get(id);
             if (!position || !service) return null;
             const state = displayState(service);
+            const reason = reasonOf(service);
             const classes = [styles.node, state === 'failed' ? styles.nodeFailed : '', selectedId === id ? styles.nodeSelected : ''].join(' ').trim();
             return (
               <g
@@ -92,6 +99,12 @@ export function TopologyTab({ view, layout, selectedId, onSelect }: {
                 <text className={styles.nodeSub} x={position.x + 14} y={position.y + 40}>
                   {t(`state.${state}`)}{port !== undefined ? ` · :${port}` : ''}
                 </text>
+                {reason && (
+                  <text className={styles.nodeWhy} x={position.x + 14} y={position.y + 58}>
+                    <title>{reason}</title>
+                    {truncate(reason, NODE_REASON_CHARS)}
+                  </text>
+                )}
               </g>
             );
           })}

@@ -1,9 +1,7 @@
 import { useTranslations, useFormatter } from 'next-intl';
 import type { RunLogLine } from '@/lib/runTarget/runTarget';
-import { ALL_SERVICES, filterLogs, isRuntimeLine, logLineKeys, splitMatches, type LogFilter, type LogSourceFilter } from '@/lib/environments/logFilter';
+import { ALL_SERVICES, LOG_SOURCES, filterLogs, isRuntimeLine, logLineKeys, splitMatches, type LogFilter, type LogSourceFilter } from '@/lib/environments/logFilter';
 import styles from './environments.module.css';
-
-const SOURCES: readonly LogSourceFilter[] = ['all', 'output', 'runtime'];
 
 /**
  * The merged output of every service, filterable by service, source (the service's own output vs the runtime's
@@ -36,7 +34,7 @@ export function LogsTab({ lines, serviceIds, filter, onFilterChange }: {
           value={filter.source}
           onChange={(event) => onFilterChange({ ...filter, source: event.target.value as LogSourceFilter })}
         >
-          {SOURCES.map((source) => <option key={source} value={source}>{t(`logs.source_${source}`)}</option>)}
+          {LOG_SOURCES.map((source) => <option key={source} value={source}>{t(`logs.source_${source}`)}</option>)}
         </select>
         <input
           type="search"
