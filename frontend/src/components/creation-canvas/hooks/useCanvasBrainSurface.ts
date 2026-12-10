@@ -19,6 +19,7 @@ import { useBrainUnreadReplies } from '../useBrainUnreadReplies';
 import type { BrainSurfaceContextValue } from '../brainSurfaceContext';
 import { useCanvasRefusalBanner } from './useCanvasTurnGate';
 import { useWorkforceRoomRuns } from './useWorkforceRoomRuns';
+import { manifestAgents } from '@/lib/canvas/manifestAgents';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { CanvasSurfaceDef } from '@/lib/canvasSurfaces';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
@@ -51,6 +52,12 @@ export interface UseCanvasBrainSurfaceDeps {
   deleteObjects: (ids: readonly string[]) => void;
   edges: Edge[];
   evermindProjectId: number | null;
+  /**
+   * The session app, when the board has one: its workspace id (the project its run and workforce are keyed by when the
+   * board has no project card) and its workspace manifest text (the room's declared agents when its files are not
+   * code cards).
+   */
+  sessionApp: { id: string; manifest: string | null } | null;
   guestLimit: GuestLimitRefusal | null;
   /** The last turn's no-model refusal and the composer its banner opens — rendered as
    *  THE banner (`useCanvasRefusalBanner`) on every Brain placement. */
@@ -82,10 +89,11 @@ export interface UseCanvasBrainSurfaceDeps {
   updateNodeData: (nodeId: string, patch: Partial<CreationNodeData>) => void;
 }
 
-export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainMessages, brainRatings, rateBrainMessage, showExecutionSteps, setShowExecutionSteps, brainTrace, composerCommands, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath, refusal, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData }: UseCanvasBrainSurfaceDeps) {
+export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainMessages, brainRatings, rateBrainMessage, showExecutionSteps, setShowExecutionSteps, brainTrace, composerCommands, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, sessionApp, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath, refusal, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData }: UseCanvasBrainSurfaceDeps) {
   const brainNode = nodes.find((node) => node.data.kind === 'chat') ?? null;
   // The project's launched workforce lights the room's agent stations (each agent's state under `agentRunKey`).
-  useWorkforceRoomRuns(sessionId, evermindProjectId);
+  // Its project: the project card's, else the session app's own workspace (a board kept in this browser has no card).
+  useWorkforceRoomRuns(sessionId, evermindProjectId != null ? String(evermindProjectId) : sessionApp?.id ?? null);
   /**
    * Where the ONE Brain surface actually renders.
    *
@@ -137,9 +145,15 @@ export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStart
    * the board, the strip and the room give one answer.
    */
   const seatedAgents = useMemo(() => boardAgents(nodes), [nodes]);
+  // The app's declared agents (its manifest — code cards or the session app's workspace) stand in the room as agents
+  // too, beside their stations; an agent that also has a card on the board is one agent (`uniqueBoardAgents`).
+  const manifestAgentSeats = useMemo(
+    () => manifestAgents(nodes, sessionApp?.manifest).map((agent) => ({ objectId: `manifest:${agent.id}`, ref: null, name: agent.id, seat: null })),
+    [nodes, sessionApp?.manifest],
+  );
   const roomOccupants = useMemo(
-    () => [...rosterMembers, ...boardAgentOccupants(seatedAgents)],
-    [rosterMembers, seatedAgents],
+    () => [...rosterMembers, ...boardAgentOccupants([...seatedAgents, ...manifestAgentSeats])],
+    [rosterMembers, seatedAgents, manifestAgentSeats],
   );
   // What each agent at the table is saying this turn, drawn over its head in the room.
   const roomSpeechBySeat = useMemo(
@@ -154,7 +168,7 @@ export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStart
     setBrainReveal((current) => ({ id: messageId, nonce: (current?.nonce ?? 0) + 1 }));
   }, [openBrainDock]);
   // The board as the room's stations and a framed third-party widget read and edit it.
-  const boardBridge = useCanvasBoardBridgeFor({ sessionId, title, persistence, objects: nodes, act: cardActBoard, patch: cardsEditable ? updateNodeData : null, remove: cardsEditable ? deleteObjects : null, selfId: rosterSelfId, occupants: roomOccupants });
+  const boardBridge = useCanvasBoardBridgeFor({ sessionId, title, persistence, objects: nodes, appManifest: sessionApp?.manifest ?? null, act: cardActBoard, patch: cardsEditable ? updateNodeData : null, remove: cardsEditable ? deleteObjects : null, selfId: rosterSelfId, occupants: roomOccupants });
   // Who is walking which space — a level played in the room, a game on its own surface.
   // Published once, read by any walker by object id (`useSpacePresence`).
   const spacePresence = useMemo<CanvasSpacePresenceValue>(

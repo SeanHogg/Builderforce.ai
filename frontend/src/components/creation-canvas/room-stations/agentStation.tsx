@@ -51,7 +51,8 @@ function useAgent(instance: RoomStationInstance): AgentReading | null {
   const board = useCanvasBoardBridge();
   const objects = board?.objects ?? null;
   const agentId = instance.resourceId ?? '';
-  const agent = useMemo(() => (objects ? manifestAgents(objects).find((candidate) => candidate.id === agentId) ?? null : null), [objects, agentId]);
+  const appManifest = board?.appManifest ?? null;
+  const agent = useMemo(() => (objects ? manifestAgents(objects, appManifest).find((candidate) => candidate.id === agentId) ?? null : null), [objects, appManifest, agentId]);
   const snapshot = useRunSnapshot(board && agent ? agentRunKey(board.sessionId, agent.id) : null);
   const state = useMemo(() => agentStateFromSnapshot(snapshot), [snapshot]);
   return board && agent ? { board, agent, snapshot, state } : null;

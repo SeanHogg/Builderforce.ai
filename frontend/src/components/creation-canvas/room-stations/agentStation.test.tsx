@@ -70,7 +70,7 @@ const RECOVERED: Partial<BrainRunSnapshot> = {
 
 function renderPanel() {
   const bridge: CanvasBoardBridge = {
-    sessionId: SESSION, title: 'Agents', persistence: 'local', objects: OBJECTS,
+    sessionId: SESSION, title: 'Agents', persistence: 'local', objects: OBJECTS, appManifest: null,
     viewer: { userId: 'u1', displayName: 'Ada' }, edits: null, notice: vi.fn(),
   };
   const [instance] = roomStationInstances(OBJECTS).filter((candidate) => candidate.station === 'agents');

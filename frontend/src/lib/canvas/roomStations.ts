@@ -60,6 +60,8 @@ export interface RoomStationInstance {
 export interface RoomStationContext {
   phase?: CanvasPhase;
   readiness?: Readonly<Record<CanvasPhase, CanvasPhaseReadiness>>;
+  /** The session app's workspace manifest text, when its files are not code cards (`manifestAgents`). */
+  appManifest?: string | null;
 }
 
 export interface RoomStationSpec {
@@ -136,7 +138,7 @@ export const ROOM_STATION_SPECS: readonly RoomStationSpec[] = [
   {
     id: 'agents',
     phase: 'make',
-    instances: (objects) => manifestAgents(objects).map((agent) => ({
+    instances: (objects, context) => manifestAgents(objects, context?.appManifest).map((agent) => ({
       key: `agents:${agent.id}`,
       station: 'agents',
       resourceId: agent.id,

@@ -30,14 +30,15 @@ import styles from './roomStations.module.css';
 export function useRoomStationInstances(): RoomStationInstance[] {
   const board = useCanvasBoardBridge();
   const objects = board?.objects;
+  const appManifest = board?.appManifest ?? null;
   // The phase LIGHTS its station and decides whether the path sign stands; it never
   // reorders the room — the list below sorts, the stands keep their spots.
   const phaseValue = useCanvasPhase();
   const phase = phaseValue?.phase;
   const readiness = phaseValue?.readiness.byPhase;
   return useMemo(
-    () => (objects ? roomStationInstances(objects, undefined, phase && readiness ? { phase, readiness } : undefined).filter((instance) => ROOM_STATION_VIEWS[instance.station]) : []),
-    [objects, phase, readiness],
+    () => (objects ? roomStationInstances(objects, undefined, { ...(phase && readiness ? { phase, readiness } : {}), appManifest }).filter((instance) => ROOM_STATION_VIEWS[instance.station]) : []),
+    [objects, phase, readiness, appManifest],
   );
 }
 

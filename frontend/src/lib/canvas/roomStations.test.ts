@@ -207,3 +207,20 @@ describe('litStationsFirst', () => {
     expect(sorted).not.toBe(input);
   });
 });
+
+describe('the agent stations of a workspace app (a starter kit)', () => {
+  // A starter kit's app keeps its files in a workspace, not on the board's code cards: the room reads its manifest
+  // through the context (`useAppManifestText` → board bridge → `appManifest`).
+  const appManifest = JSON.stringify({ version: 1, name: 'growth-workforce', agents: { executive: { role: 'coordinator' }, research: { role: 'researcher' } } });
+
+  it('regression: stands one agent per agent the workspace manifest declares, though no code card holds it', () => {
+    const agents = roomStationInstances([], undefined, { appManifest }).filter((instance) => instance.station === 'agents');
+    expect(agents.map((instance) => instance.key)).toEqual(['agents:executive', 'agents:research']);
+    expect(agents[0]).toMatchObject({ resourceId: 'executive', title: 'executive' });
+  });
+
+  it('no manifest, or one that does not parse: no agents', () => {
+    expect(roomStationInstances([], undefined, { appManifest: null }).some((instance) => instance.station === 'agents')).toBe(false);
+    expect(roomStationInstances([], undefined, { appManifest: '{not json' }).some((instance) => instance.station === 'agents')).toBe(false);
+  });
+});
