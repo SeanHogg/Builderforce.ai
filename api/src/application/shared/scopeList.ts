@@ -37,7 +37,7 @@ export function deserializeScopes(value: string | null | undefined): string[] | 
 /**
  * A stored scope list from its jsonb column (`tenant_api_keys.scopes_json`). Anything that is not
  * an array (NULL, or a row 1399 could not parse) reads as "no list" = unrestricted. The legacy
- * text column is no longer declared (and is dropped by the held push-2b migration, HOST-G043), so this is the only read.
+ * text column is no longer declared (and is dropped by migration 1404_zero_cost_contract_drop.sql, HOST-G043), so this is the only read.
  */
 export function storedScopes(json: unknown): string[] | null {
   return Array.isArray(json) ? json.filter((s): s is string => typeof s === 'string') : null;

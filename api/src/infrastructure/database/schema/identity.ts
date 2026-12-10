@@ -282,7 +282,7 @@ export const tenantApiKeys = pgTable('tenant_api_keys', {
   /** JSON array of endpoint scopes (e.g. ["ingest:feedback"]). NULL / empty =
    *  unrestricted full-tenant key (legacy LLM-gateway keys); non-empty = the key
    *  is limited to exactly these scopes. See migrations 0070 (added as text), 1399 (jsonb);
-   *  the text column is no longer declared; the held push-2b migration drops it. */
+   *  the text column is no longer declared; migration 1404_zero_cost_contract_drop.sql drops it. */
   scopesJson:       jsonb('scopes_json'),
   lastUsedAt:       timestamp('last_used_at', { withTimezone: true }),
   revokedAt:        timestamp('revoked_at', { withTimezone: true }),

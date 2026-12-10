@@ -137,6 +137,15 @@ The canvas preview rendered AI-written sites unstyled. It had no way to see why.
 - **WC-G018: open in new tab.** A browser stops an idle service worker and its ports go with it. The cold re-attach had 3 s, and the studio tab had just gone into the background. Top-level navigations (`swServe.isTopLevelNavigation`: `navigate` + `document`, never the studio iframe) now wait 15 s and re-ask every 3 s (`swReattach.ts`). A page ignores re-attach requests while its last attach is unacknowledged. On failure the tab gets an HTML page naming the reason, with a Retry link (`swNotRunningPage.ts`).
 - **Review and verification.** An Opus review returned 15 findings, all addressed. Two nits remain: the CSP violation's `at` is still `preview`, and `swRouter.ts` is 405 lines. Webcontainers typecheck passes, with 342 targeted tests locally. The Release CI ran core with 1,495 tests and published 2026.11.54 for both packages with provenance. Frontend: 6 targeted files, 49 tests pass on 2026.11.54. Commits: webcontainers `c29ed53`, `207193e`, `cc31b8b` (tag `v2026.11.54`); Builderforce `7054167ad` (api, frontend, studio, clients/vscode bumped and lockfiles refreshed).
 
+## ✅ RESOLVED 2026-12-10: HOST-G043, the zero-cost Phase 6 contract (push 2b)
+
+- `api/migrations/1404_zero_cost_contract_drop.sql` drops `tenant_api_keys.scopes`, `tenants.paid_overflow_daily_cap`, `premium_daily_cap` and `image_credits_daily_limit`.
+  - It shipped after push 2a's Worker, with no Drizzle declarations for those columns, was live. All three Workers (API, gateway and published-site) deployed in Release `648397d6b` on 2026-12-10.
+  - Before the drop it repeats the `scopes_json` backfill, guarded and per-row. It takes `SET LOCAL lock_timeout = '5s'` first, so a contended drop fails the deploy instead of queueing reads. Every drop is `IF EXISTS`.
+- The four HOST-G043 lines are gone from `api/scripts/.schema-drift-allowlist.txt`. `check-schema-drift.mjs` reads the multi-column `DROP COLUMN IF EXISTS` form, so the drift closes with the migration.
+- `zeroCostContractMigration.test.ts` adds `regression:` tests that 1404 alone drops the four columns, that the backfill comes before the drop, and that `lock_timeout` is the first statement. A PGlite test runs the file in one transaction, as `migrate.mjs` does, twice: it carries array scopes, leaves non-array text NULL, keeps a pre-set `scopes_json`, drops the columns, and the second run is a no-op. `splitSqlStatements` gained a `.d.mts`.
+- An Opus review (migration safety, runner semantics, schema-drift parser, guards) found no blockers. Its five low findings were fixed. Per the current strategy, nothing was compiled or tested locally.
+
 ## ✅ RESOLVED 2026-12-09: zero-cost operator items, the code half (COM-G035, COM-G036, COM-G037)
 
 An Opus review (billing and payments) covered the diff, and its findings (one high, three medium and seven low) were fixed. Per the current strategy nothing was compiled or tested locally. Commit `825bc184d`.

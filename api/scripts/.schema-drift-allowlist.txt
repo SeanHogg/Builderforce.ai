@@ -94,8 +94,3 @@ Column 'soc_controls.objective' exists in migrations but is missing from schema.
 Column 'soc_controls.owner' exists in migrations but is missing from schema.ts.
 Column 'soc_controls.note' exists in migrations but is missing from schema.ts.
 Column 'soc_controls.last_reviewed' exists in migrations but is missing from schema.ts.
-# HOST-G043 push 2a (2026-12-08): undeclared until the held push-2b migration drops them; remove these four lines in the same commit as that migration.
-Column 'tenants.paid_overflow_daily_cap' exists in migrations but is missing from schema.ts.
-Column 'tenants.image_credits_daily_limit' exists in migrations but is missing from schema.ts.
-Column 'tenants.premium_daily_cap' exists in migrations but is missing from schema.ts.
-Column 'tenant_api_keys.scopes' exists in migrations but is missing from schema.ts.

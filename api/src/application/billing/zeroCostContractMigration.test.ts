@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
 import { getTableColumns } from 'drizzle-orm';
 import { agentHosts, tenantApiKeys, tenants } from '../../infrastructure/database/schema';
+// splitSqlStatements is exported from api/scripts/lib/splitSqlStatements.mjs (same splitter migrate.mjs uses).
+import { splitSqlStatements } from '../../../scripts/lib/splitSqlStatements.mjs';
 
 const repo = resolve(__dirname, '..', '..', '..', '..');
 const migrations = resolve(repo, 'api/migrations');
@@ -14,13 +17,17 @@ const identitySchema = readFileSync(
   'utf8',
 );
 
+const DROP_FILE = '1404_zero_cost_contract_drop.sql';
+const dropRaw = readFileSync(resolve(migrations, DROP_FILE), 'utf8');
+const drop = dropRaw.replace(/--[^\n]*/g, '');
+
 const HELD_TENANT_COLUMNS = ['paid_overflow_daily_cap', 'premium_daily_cap', 'image_credits_daily_limit'];
 
 /**
  * Zero-cost Phase 6 contract (HOST-G043), expand/contract across pushes:
  *  - 1400 = push 1: prepares (backfill, NOT NULL) and drops nothing.
  *  - push 2a = the Drizzle schema stops declaring the four retired columns (identity.ts).
- *  - push 2b = the drop SQL, HELD outside api/migrations until 2a's Release has deployed, because the
+ *  - push 2b = 1404_zero_cost_contract_drop.sql, shipped after 2a's Release deployed, because the
  *    deploy runs migrations before the new Worker goes live and the old Worker's select() would fail.
  */
 describe('1400 — zero-cost contract migration (push 1: prepare)', () => {
@@ -28,19 +35,40 @@ describe('1400 — zero-cost contract migration (push 1: prepare)', () => {
     expect(readdirSync(migrations).filter((f) => f.startsWith('1400_'))).toEqual(['1400_zero_cost_contract_prepare.sql']);
   });
 
-  it('regression: contract drops are held until the new Worker is live', () => {
+  it('regression: 1400 drops nothing (the drops live in 1404)', () => {
     expect(contract).not.toMatch(/DROP\s+COLUMN/i);
     for (const column of HELD_TENANT_COLUMNS) expect(contract).not.toContain(column);
-    // No migration in api/migrations drops any of the four columns (push 2b is held outside the repo).
-    const all = readdirSync(migrations)
-      .filter((f) => f.endsWith('.sql'))
+  });
+
+  it('regression: 1404 drops tenant_api_keys.scopes and the three retired tenant caps, each with IF EXISTS', () => {
+    expect(drop).toMatch(/ALTER\s+TABLE\s+tenant_api_keys\s+DROP\s+COLUMN\s+IF\s+EXISTS\s+scopes\s*;/i);
+    for (const column of HELD_TENANT_COLUMNS) {
+      expect(drop).toMatch(new RegExp(`DROP\\s+COLUMN\\s+IF\\s+EXISTS\\s+${column}\\b`, 'i'));
+    }
+  });
+
+  it('regression: 1404 carries text scope lists into scopes_json BEFORE dropping scopes, only where scopes_json IS NULL', () => {
+    const backfill = drop.search(/UPDATE\s+tenant_api_keys\s+SET\s+scopes_json\s*=\s*r\.scopes::jsonb/i);
+    const dropScopes = drop.search(/DROP\s+COLUMN\s+IF\s+EXISTS\s+scopes\s*;/i);
+    expect(backfill).toBeGreaterThan(-1);
+    expect(dropScopes).toBeGreaterThan(backfill);
+    expect(drop).toMatch(/scopes\s+IS\s+NOT\s+NULL\s+AND\s+scopes_json\s+IS\s+NULL/i);
+  });
+
+  it('regression: no migration other than 1404 drops the four retired columns', () => {
+    const others = readdirSync(migrations)
+      .filter((f) => f.endsWith('.sql') && f !== DROP_FILE)
       .map((f) => readFileSync(resolve(migrations, f), 'utf8').replace(/--[^\n]*/g, ''))
       .join('\n');
     for (const column of HELD_TENANT_COLUMNS) {
-      expect(all).not.toMatch(new RegExp(`DROP\\s+(COLUMN\\s+)?(IF\\s+EXISTS\\s+)?${column}\\b`, 'i'));
+      expect(others).not.toMatch(new RegExp(`DROP\\s+(COLUMN\\s+)?(IF\\s+EXISTS\\s+)?${column}\\b`, 'i'));
     }
     // `scopes` as a whole word: `scopes_json` is a different identifier and `\b` does not split on `_`.
-    expect(all).not.toMatch(/DROP\s+(COLUMN\s+)?(IF\s+EXISTS\s+)?scopes\b/i);
+    expect(others).not.toMatch(/DROP\s+(COLUMN\s+)?(IF\s+EXISTS\s+)?scopes\b/i);
+  });
+
+  it('regression: 1404 takes a lock_timeout before any DDL so a contended drop fails instead of queueing reads', () => {
+    expect(drop.search(/SET\s+LOCAL\s+lock_timeout/i)).toBe(drop.search(/\S/));
   });
 
   it('regression: the Drizzle schema no longer declares the retired columns (push 2a)', () => {
@@ -77,5 +105,49 @@ describe('1400 — zero-cost contract migration (push 1: prepare)', () => {
 
   it('leaves the held embedding contract (1372) and the 1347 legacy refs alone', () => {
     expect(contract).not.toMatch(/embedding|server_id|numeric_/i);
+  });
+});
+
+describe('1404 — zero-cost contract drop against real Postgres (push 2b)', () => {
+  let pg: PGlite;
+  const run = async () => {
+    // One transaction per file, as migrate.mjs runs it (so `SET LOCAL` has a transaction to live in).
+    await pg.transaction(async (tx) => {
+      for (const stmt of splitSqlStatements(dropRaw)) await tx.exec(stmt);
+    });
+  };
+
+  beforeAll(async () => {
+    pg = new PGlite();
+    await pg.exec(`CREATE TABLE tenant_api_keys (id uuid PRIMARY KEY, scopes text, scopes_json jsonb)`);
+    await pg.exec(`CREATE TABLE tenants (
+      id integer PRIMARY KEY, paid_overflow_daily_cap integer, premium_daily_cap integer, image_credits_daily_limit integer)`);
+    await pg.exec(`INSERT INTO tenants (id) VALUES (1)`);
+    await pg.exec(`INSERT INTO tenant_api_keys (id, scopes, scopes_json) VALUES
+      ('00000000-0000-0000-0000-000000000001', '["a"]', NULL),
+      ('00000000-0000-0000-0000-000000000002', 'garbage', NULL),
+      ('00000000-0000-0000-0000-000000000003', '"str"', NULL),
+      ('00000000-0000-0000-0000-000000000004', '["old"]', '["kept"]'::jsonb)`);
+  }, 60_000);
+  afterAll(async () => { await pg.close(); });
+
+  const scopesJson = async () =>
+    (await pg.query<{ id: string; scopes_json: unknown }>(`SELECT id, scopes_json FROM tenant_api_keys ORDER BY id`)).rows
+      .map((r) => r.scopes_json);
+  const columns = async (table: string) =>
+    (await pg.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns WHERE table_name = $1`, [table])).rows.map((r) => r.column_name);
+
+  it('regression: 1404 copies array scopes, leaves unparseable/non-array rows NULL, keeps a pre-set scopes_json, drops the columns, and is a no-op on a second run', async () => {
+    await run();
+    expect(await scopesJson()).toEqual([['a'], null, null, ['kept']]);
+    const keyCols = await columns('tenant_api_keys');
+    expect(keyCols).not.toContain('scopes');
+    expect(keyCols).toContain('scopes_json');
+    const tenantCols = await columns('tenants');
+    for (const column of HELD_TENANT_COLUMNS) expect(tenantCols).not.toContain(column);
+
+    await run(); // idempotent: every drop is IF EXISTS and the backfill block is guarded
+    expect(await scopesJson()).toEqual([['a'], null, null, ['kept']]);
   });
 });
