@@ -181,11 +181,30 @@ describe('EnvironmentsPanel', () => {
     expect(web.textContent).toContain('Error: RESEND_API_KEY i…');
     expect(web.querySelector('title')?.textContent).toBe('Error: RESEND_API_KEY is not set');
 
-    h.setView(fixtureView([{ id: 'db', state: 'starting', restarts: 0 }]));
+    h.setView(fixtureView([
+      { id: 'db', state: 'starting', restarts: 1, lastError: FAILED_WEB.lastError },
+      { id: 'migrate', state: 'starting', restarts: 1, lastError: FAILED_WEB.lastError },
+    ]));
     const queuedGraph = screen.getByRole('group', { name: /^Service topology/ });
     const migrate = within(queuedGraph).getByRole('button', { name: /^migrate,/ });
-    expect(migrate.textContent).toContain('Waits for db to be ready');
+    expect(migrate.querySelector('title')?.textContent).toBe('Waits for db to be ready');
+    expect(migrate).toHaveAccessibleName(/Waits for db to be ready/);
     expect(within(queuedGraph).getByRole('button', { name: /^db,/ }).querySelector('title')).toBeNull();
+  });
+
+  it('topology: redacts credentials in failure text and accessible names', async () => {
+    const credential = 'fixture-only-value';
+    const lastError = { ...FAILED_WEB.lastError, message: `password=${credential}` };
+    const h = harness(fixtureView([...UP.slice(0, -1), { ...FAILED_WEB, lastError }]));
+    await openDetail(h);
+    fireEvent.click(screen.getByRole('tab', { name: 'Topology' }));
+    const graph = screen.getByRole('group', { name: /^Service topology/ });
+    const node = within(graph).getByRole('button', { name: /^web, Failed/ });
+    expect(node.querySelector('title')?.textContent).toContain('password');
+    expect(node.textContent).not.toContain(credential);
+    for (const button of screen.getAllByRole('button', { name: /^web, Failed/ })) {
+      expect(button.getAttribute('aria-label')).not.toContain(credential);
+    }
   });
 
   it('topology: the same services are a keyboard list in start order', async () => {

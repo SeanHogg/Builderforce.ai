@@ -118,16 +118,11 @@ for (const file of [...programFiles, '../../DONE.md']) {
 // Every parsed entry's status, keyed by id in sorted order — the shape of the ledger file.
 const statusById = Object.fromEntries([...entries.keys()].sort().map((id) => [id, entries.get(id).status]));
 
-if (process.argv.includes(WRITE_LEDGER_FLAG)) {
-  fs.writeFileSync(LEDGER_PATH, `${JSON.stringify(statusById, null, 2)}\n`);
-  console.log(`check-roadmap-entries: wrote ${Object.keys(statusById).length} statuses to docs/roadmap/${LEDGER_FILE}.`);
-  process.exit(0);
-}
-
-// A status change is a reviewed diff: compare against the committed ledger, never create it here.
-if (!fs.existsSync(LEDGER_PATH)) {
-  fail(`docs/roadmap/${LEDGER_FILE}`, `is missing. Run \`${WRITE_LEDGER_COMMAND}\` and commit it`);
-} else {
+function checkLedger() {
+  if (!fs.existsSync(LEDGER_PATH)) {
+    fail(`docs/roadmap/${LEDGER_FILE}`, `is missing. Run \`${WRITE_LEDGER_COMMAND}\` and commit it`);
+    return;
+  }
   const ledger = JSON.parse(fs.readFileSync(LEDGER_PATH, 'utf8'));
   const changes = [];
   for (const id of [...new Set([...Object.keys(ledger), ...Object.keys(statusById)])].sort()) {
@@ -257,11 +252,17 @@ for (const [lineNumber, line] of unfenced(gapText)) {
   gapIds.add(key);
 }
 
+const writeLedger = process.argv.includes(WRITE_LEDGER_FLAG);
+if (!writeLedger) checkLedger();
 if (problems.length > 0) {
   console.error('Roadmap entries:\n');
   for (const p of problems) console.error(`  ${p}`);
   console.error(`\n${problems.length} problem(s). See scripts/check-roadmap-entries.mjs.`);
   process.exit(1);
+}
+if (writeLedger) {
+  fs.writeFileSync(LEDGER_PATH, `${JSON.stringify(statusById, null, 2)}\n`);
+  console.log(`check-roadmap-entries: wrote ${entries.size} statuses to docs/roadmap/${LEDGER_FILE}.`);
 }
 console.log(`check-roadmap-entries: OK (${summary.done}/${summary.total} accepted, ${summary.percent}%. ` +
   `${summary.inProgress} in progress, ${summary.blocked} blocked, ${summary.planned} planned. ` +
