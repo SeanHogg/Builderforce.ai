@@ -296,3 +296,7 @@ svg [data-id][role="button"]:focus-visible {
 .kg-bar-indeterminate { width: 35%; }
 @keyframes kg-bar-slide { from { transform: translateX(0); } to { transform: translateX(185.7%); } }
 @media (prefers-reduced-motion: no-preference) { .kg-bar-indeterminate { animation: kg-bar-slide 1.4s ease-in-out infinite alternate; } }
+
+/* The Changes chip's live dot: it pulses while an agent is writing. A still dot under reduced motion (the words say it too). */
+@keyframes kg-live { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: no-preference) { :where(.kg-live) { animation: kg-live 1.2s ease-in-out infinite; } }

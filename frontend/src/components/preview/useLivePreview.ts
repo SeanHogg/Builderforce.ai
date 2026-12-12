@@ -23,6 +23,7 @@ import { recordedFailure } from '@/lib/reportError';
 import { RunPlanLimitError, startRun, type TargetDecline } from '@/lib/runTarget/runTargetRegistry';
 import { loadProjectRunFiles } from '@/lib/runTarget/projectRunFiles';
 import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
+import { registerRunRestart } from '@/lib/runTarget/runRestarts';
 import { serveRuntimeToolsFromThisTab } from '@/lib/runTarget/runtimeTools/runtimeToolRouter';
 import { type RunService, type RunSession, type RunTargetId } from '@/lib/runTarget/runTarget';
 
@@ -71,6 +72,10 @@ export function useLivePreview(opts: {
   const requested = request.key === key && request.n > 0;
   const requestN = requested ? request.n : 0;
 
+  // Restarts asked of the held run, settled when the run it starts lands (or the hook unmounts).
+  const restartWaiters = useRef<Array<(running: boolean) => void>>([]);
+  useEffect(() => () => { restartWaiters.current.splice(0).forEach((resolve) => resolve(false)); }, []);
+
   // While a preview is open here, agents in other tabs reach this tab's browser run.
   useEffect(() => serveRuntimeToolsFromThisTab(), []);
 
@@ -78,7 +83,13 @@ export function useLivePreview(opts: {
     if (!key) return;
     let cancelled = false;
     let unsubscribe: (() => void) | null = null;
-    const land = (next: Omit<View, 'key' | 'pending'>) => { if (!cancelled) setView({ key, pending: false, ...next }); };
+    let unregisterRestart: (() => void) | null = null;
+    const land = (next: Omit<View, 'key' | 'pending'>) => {
+      if (cancelled) return;
+      setView({ key, pending: false, ...next });
+      // A restart asked of this run resolves with whether the app is running again.
+      restartWaiters.current.splice(0).forEach((resolve) => resolve(next.session !== null));
+    };
     (async () => {
       let blueprint: AppBlueprint | null = null;
       let readError: string | null = null;
@@ -111,7 +122,17 @@ export function useLivePreview(opts: {
         const started = outcome.session;
         sessionRef.current = started;
         // The agent's `runtime.*` tools in this tab answer from the run the preview holds.
-        if (hasProject) publishActiveRun({ projectId: String(projectId), session: started, declined, blueprint });
+        if (hasProject) {
+          publishActiveRun({ projectId: String(projectId), session: started, declined, blueprint });
+          // The same run is offered for restart (an agent team added to the manifest), as any run's owner does.
+          unregisterRestart = registerRunRestart(String(projectId), {
+            restart: () => new Promise<boolean>((resolve) => {
+              restartWaiters.current.push(resolve);
+              setRequest((r) => ({ key, n: r.key === key ? r.n + 1 : 1 }));
+            }),
+            manifestFiles: async () => (await loadProjectRunFiles(projectId, true)).files,
+          });
+        }
         // A plan limit met on the way no longer matters: another target is running the app.
         land({ run: { targetId: started.targetId, declined }, services: started.services(), session: started, planError: null });
         unsubscribe = started.onState(() => {
@@ -129,6 +150,7 @@ export function useLivePreview(opts: {
     return () => {
       cancelled = true;
       unsubscribe?.();
+      unregisterRestart?.();
       const held = sessionRef.current;
       sessionRef.current = null;
       if (held) {

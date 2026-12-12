@@ -17,6 +17,7 @@ import { z } from 'zod';
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import type { ToolSchema } from '@builderforce/agent-tools';
 import {
+  CANVAS_BOARD_TOOL_SCHEMAS,
   CANVAS_OBJECT_AUTHOR_FIELD,
   canvasAgentToolBrief,
   canvasAgentToolFunctionName,
@@ -27,6 +28,7 @@ import {
 } from '@builderforce/creation-canvas-contract';
 import { canvasChangesCanAutoApply, type ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
 import { manifestAgentRef } from '@/lib/canvas/manifestAgents';
+import { callAgentCanvasToolApi } from '@/lib/canvas/agentCanvasToolApi';
 
 /** Who an agent's canvas call is attributed to. */
 export interface AgentCanvasAuthor {
@@ -178,17 +180,34 @@ export function connectedAgentCanvasHost(): ConnectedCanvas | null {
   return connected;
 }
 
-/** The workforce's view of this tab's canvas (agent-workforce `WorkforceCanvasPort`), resolved at call time. */
-export function workforceCanvasPort(grantsAccepted: () => boolean) {
+/**
+ * The workforce's view of the canvas (agent-workforce `WorkforceCanvasPort`), resolved at call time.
+ *
+ * This tab's open canvas runs a call in-process (the Brain's own BrainActions). With no canvas open here, a call goes to the
+ * board through the API (`callAgentCanvasToolApi`) when `boardSessionId` names one — so a workforce launched from the
+ * dashboard, or a headless run, still builds the board — and is answered `unavailable` only when there is no board to name.
+ */
+export function workforceCanvasPort(grantsAccepted: () => boolean, boardSessionId?: () => string | null) {
   return {
     schemas(agent: { id: string; tools: readonly string[] }): ToolSchema[] {
       const canvas = connected;
       if (canvas) return agentCanvasToolDefinitions(agent, canvas.actions());
-      // No canvas open at the run's start: still advertise the grants, so a call is answered with why it cannot run.
-      return grantedCanvasAgentTools(agent.tools).map((tool) => ({ type: 'function' as const, function: { name: canvasAgentToolFunctionName(tool.key), description: tool.description, parameters: { type: 'object' as const, properties: {} } } }));
+      // No canvas open at the run's start: advertise the grants with the contract's argument schemas, so the model can call
+      // them (through the API) or be answered with why it cannot run.
+      return grantedCanvasAgentTools(agent.tools).map((tool) => ({ type: 'function' as const, function: { name: canvasAgentToolFunctionName(tool.key), description: tool.description, parameters: (CANVAS_BOARD_TOOL_SCHEMAS[tool.key] ?? { type: 'object', properties: {} }) as ToolSchema['function']['parameters'] } }));
     },
-    call(agent: { id: string; tools: readonly string[] }, name: string, args: Record<string, unknown>): Promise<AgentCanvasToolOutcome> {
+    async call(agent: { id: string; tools: readonly string[] }, name: string, args: Record<string, unknown>): Promise<AgentCanvasToolOutcome> {
       const canvas = connected;
+      const sessionId = canvas ? null : boardSessionId?.() ?? null;
+      if (!canvas && sessionId) {
+        const decision = decideCanvasAgentToolCall(agent, name, grantsAccepted());
+        if (!decision.allowed) return { ok: false, code: decision.code, reason: decision.reason };
+        const outcome = await callAgentCanvasToolApi({ sessionId, agent: { id: agent.id, tools: agent.tools }, tool: decision.tool.key, args, grantsAccepted: true });
+        if (outcome.ok) return outcome;
+        // The workforce port speaks the in-tab refusal vocabulary: the API's extra codes read as `unavailable`, reason intact.
+        const code: CanvasAgentToolRefusalCode = outcome.code === 'not_found' || outcome.code === 'conflict' || outcome.code === 'unsupported' ? 'unavailable' : outcome.code;
+        return { ok: false, code, reason: outcome.reason };
+      }
       return executeAgentCanvasTool(agent, name, args, { grantsAccepted: grantsAccepted(), host: canvas?.host ?? null, ...(canvas ? { actions: canvas.actions() } : {}) });
     },
   };

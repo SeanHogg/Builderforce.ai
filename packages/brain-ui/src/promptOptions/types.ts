@@ -17,6 +17,7 @@ import { DEFAULT_MODEL_CHOICE_LABELS, type ModelChoiceLabels } from '@seanhogg/b
 import { DEFAULT_LOCAL_MODEL_LABELS, type LocalModelLabels } from '../localModels/labels';
 import { DEFAULT_INFERENCE_MODE_LABELS, type InferenceModeLabels } from '../inferenceMode/labels';
 import { stringsFrom, type LabelLookup } from '../labelCatalog';
+import { DEFAULT_AGENTS_LABELS, type AgentsLabels } from './agentsLabels';
 
 export type {
   ChatModelOptions,
@@ -31,7 +32,7 @@ export type {
  * (the web app via next-intl, the VS Code webview via the host's `vscode.l10n`
  * bundle); the English defaults below keep the component usable unmapped.
  */
-export interface PromptOptionsLabels extends ModelChoiceLabels, LocalModelLabels, InferenceModeLabels {
+export interface PromptOptionsLabels extends ModelChoiceLabels, LocalModelLabels, InferenceModeLabels, AgentsLabels {
   /** Trigger title/aria — the menu as a whole. */
   options: string;
   /** Section heading for the conversation-mode block (Chat | Work). */
@@ -96,6 +97,7 @@ export const DEFAULT_PROMPT_OPTIONS_LABELS: PromptOptionsLabels = {
   ...DEFAULT_MODEL_CHOICE_LABELS,
   ...DEFAULT_LOCAL_MODEL_LABELS,
   ...DEFAULT_INFERENCE_MODE_LABELS,
+  ...DEFAULT_AGENTS_LABELS,
   options: 'Options',
   mode: 'Mode',
   memory: 'Memory',

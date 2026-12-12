@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent World: every AI agent in one 3D world (design + hi-fi mockup)</title>
+<style>
+/* Theme: the same --bf-* tokens the launcher, VS Code webview and web app use; --w-* are the world's own. */
+:root[data-theme="dark"] {
+  --bf-bg:#0d1014; --bf-surface:#161a20; --bf-surface-2:#1d222a; --bf-text:#e6e9ee; --bf-muted:#8b95a3; --bf-border:#2a313a;
+  --bf-accent:#4c8dff; --bf-accent-text:#fff; --bf-ok:#3fb950; --bf-warn:#d29922; --bf-error:#f85149;
+  --w-ground:#0f1317; --w-district:#1b222c; --w-building:#323d4c; --w-edge:#4a5768; --w-road:#1b222c; --w-plaza:#1a2230; --w-fog:#0d1014;
+  --w-add-bg:rgba(63,185,80,.15); --w-del-bg:rgba(248,81,73,.13); --w-shadow:0 8px 28px rgba(0,0,0,.45); --w-glass:rgba(22,26,32,.86);
+}
+:root[data-theme="light"] {
+  --bf-bg:#eef1f5; --bf-surface:#ffffff; --bf-surface-2:#f5f7fa; --bf-text:#1b1f24; --bf-muted:#5b6470; --bf-border:#d8dde3;
+  --bf-accent:#1f5fd6; --bf-accent-text:#fff; --bf-ok:#1a7f37; --bf-warn:#9a6700; --bf-error:#c62828;
+  --w-ground:#e4e9ef; --w-district:#d6dde6; --w-building:#fbfcfd; --w-edge:#aab4c1; --w-road:#cdd5df; --w-plaza:#d0d9e5; --w-fog:#eef1f5;
+  --w-add-bg:rgba(26,127,55,.12); --w-del-bg:rgba(198,40,40,.10); --w-shadow:0 8px 24px rgba(20,30,50,.16); --w-glass:rgba(255,255,255,.9);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; overflow: hidden; background: var(--bf-bg); color: var(--bf-text);
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: grid; grid-template-rows: 48px minmax(0,1fr) 68px; grid-template-columns: 280px minmax(0,1fr) 400px;
+  grid-template-areas: "top top top" "roster stage insp" "time time time";
+}
+button { font: inherit; color: inherit; }
+code, pre, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+
+/* ---- top bar ---------------------------------------------------------------------------------- */
+header.top { grid-area: top; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--bf-border); background: var(--bf-surface); min-width: 0; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 650; white-space: nowrap; }
+.brand svg { color: var(--bf-accent); }
+.crumb { color: var(--bf-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hub { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--bf-border); border-radius: 999px; color: var(--bf-muted); white-space: nowrap; font-size: 12px; }
+.hub i { width: 7px; height: 7px; border-radius: 50%; background: var(--bf-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bf-ok) 25%, transparent); }
+.spacer { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--bf-border); border-radius: 8px; overflow: hidden; background: var(--bf-surface-2); }
+.ib { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border: 0; background: transparent; cursor: pointer; color: var(--bf-muted); white-space: nowrap; }
+.ib + .ib { border-left: 1px solid var(--bf-border); }
+.ib:hover { color: var(--bf-text); background: color-mix(in srgb, var(--bf-text) 6%, transparent); }
+.ib .lbl { display: none; }
+.ib.on { color: var(--bf-text); background: color-mix(in srgb, var(--bf-accent) 18%, transparent); }
+.ib.on .lbl { display: inline; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--bf-border); background: var(--bf-surface-2); cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--bf-accent); }
+.btn.primary { background: var(--bf-accent); border-color: var(--bf-accent); color: var(--bf-accent-text); }
+.btn.danger { color: var(--bf-error); }
+.needs { display: none; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; background: color-mix(in srgb, var(--bf-error) 16%, transparent); color: var(--bf-error); font-weight: 600; cursor: pointer; border: 0; white-space: nowrap; }
+.needs.show { display: inline-flex; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+
+/* ---- roster ----------------------------------------------------------------------------------- */
+aside.roster { grid-area: roster; border-right: 1px solid var(--bf-border); background: var(--bf-surface); display: flex; flex-direction: column; min-height: 0; }
+.ph { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; }
+.ph h2 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--bf-muted); font-weight: 600; }
+.counts { padding: 0 12px 8px; color: var(--bf-muted); font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 12px 10px; border-bottom: 1px solid var(--bf-border); }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--bf-border); background: transparent; cursor: pointer; font-size: 11.5px; color: var(--bf-muted); }
+.chip.on { color: var(--bf-text); border-color: color-mix(in srgb, var(--bf-accent) 60%, var(--bf-border)); background: color-mix(in srgb, var(--bf-accent) 12%, transparent); }
+.chip b { font-weight: 600; color: var(--bf-text); }
+.list { overflow: auto; flex: 1; padding: 6px 0; }
+.row { display: grid; grid-template-columns: 14px minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 7px 12px; cursor: pointer; border-left: 2px solid transparent; }
+.row:hover { background: color-mix(in srgb, var(--bf-text) 5%, transparent); }
+.row.sel { background: color-mix(in srgb, var(--c) 14%, transparent); border-left-color: var(--c); }
+.row.sub { padding-left: 30px; }
+.row.sub .sw { width: 9px; height: 9px; }
+.row.gone { opacity: .45; }
+.sw { width: 12px; height: 12px; border-radius: 3px; background: var(--c); }
+.rn { min-width: 0; }
+.rn .n { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rn .a { color: var(--bf-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--bf-muted); white-space: nowrap; }
+.st i { width: 7px; height: 7px; border-radius: 50%; background: var(--bf-muted); }
+.st-thinking i { background: var(--bf-accent); animation: pulse 1s infinite; }
+.st-reading i { background: #6ea8fe; }
+.st-editing i { background: var(--bf-ok); }
+.st-running i { background: var(--bf-warn); animation: pulse .7s infinite; }
+.st-waiting i { background: var(--bf-error); animation: pulse .9s infinite; }
+.st-waiting { color: var(--bf-error); font-weight: 600; }
+.st-done i { background: var(--bf-muted); opacity: .5; }
+.hostb { display: inline-block; font-size: 10.5px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--bf-border); color: var(--bf-muted); line-height: 16px; white-space: nowrap; }
+.legend { border-top: 1px solid var(--bf-border); padding: 10px 12px; color: var(--bf-muted); font-size: 11.5px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---- stage ------------------------------------------------------------------------------------ */
+main.stage { grid-area: stage; position: relative; overflow: hidden; min-width: 0; }
+main.stage canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+main.stage canvas.dragging { cursor: grabbing; }
+#labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.plate { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; cursor: pointer; background: var(--w-glass); border: 1px solid var(--bf-border); border-left: 3px solid var(--c); border-radius: 7px; padding: 3px 8px 4px; box-shadow: var(--w-shadow); white-space: nowrap; font-size: 12px; backdrop-filter: blur(6px); }
+.plate .t { display: flex; align-items: center; gap: 6px; }
+.plate b { font-weight: 650; }
+.plate .act { color: var(--bf-muted); font-size: 11px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.plate.sub { font-size: 11px; padding: 2px 7px 3px; }
+.plate.sub .act { font-size: 10.5px; }
+.plate.waiting { border-color: var(--bf-error); }
+.plate.sel { outline: 2px solid var(--c); outline-offset: 1px; }
+.plate.far .act, .plate.far .hostb { display: none; }
+.bubble { position: absolute; transform: translate(-50%, -100%); background: var(--bf-surface); color: var(--bf-text); border: 1px solid var(--bf-border); border-radius: 10px; padding: 6px 10px; max-width: 260px; font-size: 12px; box-shadow: var(--w-shadow); }
+.bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; background: inherit; border-right: 1px solid var(--bf-border); border-bottom: 1px solid var(--bf-border); transform: translateX(-50%) rotate(45deg); }
+.dlabel { position: absolute; transform: translate(-50%, -50%); color: var(--bf-muted); font: 600 11px/1 ui-monospace, Consolas, monospace; letter-spacing: .04em; text-transform: none; white-space: nowrap; background: color-mix(in srgb, var(--bf-bg) 70%, transparent); padding: 3px 6px; border-radius: 4px; }
+.flabel { position: absolute; transform: translate(-50%, -100%); font: 11px/1.2 ui-monospace, Consolas, monospace; color: var(--bf-text); white-space: nowrap; background: var(--w-glass); border: 1px solid var(--bf-border); border-radius: 4px; padding: 1px 5px; }
+.flabel .d { margin-left: 5px; }
+.add { color: var(--bf-ok); } .del { color: var(--bf-error); }
+.tip { position: absolute; pointer-events: none; transform: translate(12px, 12px); background: var(--bf-surface); border: 1px solid var(--bf-border); border-radius: 8px; padding: 7px 10px; box-shadow: var(--w-shadow); font-size: 12px; display: none; max-width: 300px; }
+.tip .p { font-family: ui-monospace, Consolas, monospace; font-weight: 600; }
+.tip .m { color: var(--bf-muted); }
+.hint { position: absolute; left: 12px; bottom: 12px; color: var(--bf-muted); font-size: 11.5px; background: var(--w-glass); border: 1px solid var(--bf-border); border-radius: 8px; padding: 6px 9px; pointer-events: none; }
+.levelrail { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 2px; background: var(--w-glass); border: 1px solid var(--bf-border); border-radius: 8px; padding: 6px; font-size: 11px; }
+.levelrail span { padding: 2px 7px; border-radius: 4px; color: var(--bf-muted); }
+.levelrail span.on { background: color-mix(in srgb, var(--bf-accent) 18%, transparent); color: var(--bf-text); font-weight: 600; }
+.toast { position: absolute; left: 50%; top: 14px; transform: translate(-50%, -8px); opacity: 0; transition: .2s; background: var(--bf-surface); border: 1px solid var(--bf-border); border-radius: 8px; padding: 8px 12px; box-shadow: var(--w-shadow); pointer-events: none; max-width: 90%; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.nogl { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: var(--bf-muted); }
+
+/* ---- inspector -------------------------------------------------------------------------------- */
+aside.insp { grid-area: insp; border-left: 1px solid var(--bf-border); background: var(--bf-surface); display: flex; flex-direction: column; min-height: 0; }
+.tabs { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--bf-border); }
+.pane { display: none; overflow: auto; flex: 1; min-height: 0; }
+.pane.on { display: block; }
+.empty { padding: 28px 18px; color: var(--bf-muted); text-align: center; }
+.ahead { display: flex; gap: 10px; align-items: center; padding: 14px 14px 8px; }
+.ahead .sq { width: 34px; height: 34px; border-radius: 8px; background: var(--c); display: grid; place-items: center; color: #fff; font-weight: 700; flex: none; }
+.ahead h3 { margin: 0; font-size: 15px; }
+.ahead .m { color: var(--bf-muted); font-size: 12px; }
+.sect { padding: 8px 14px 12px; }
+.sect h4 { margin: 4px 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--bf-muted); font-weight: 600; }
+.task { background: var(--bf-surface-2); border: 1px solid var(--bf-border); border-radius: 8px; padding: 8px 10px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.stat { background: var(--bf-surface-2); border: 1px solid var(--bf-border); border-radius: 8px; padding: 6px 8px; }
+.stat .v { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+.stat .k { color: var(--bf-muted); font-size: 11px; }
+.flist { display: grid; gap: 2px; }
+.frow { display: flex; justify-content: space-between; gap: 8px; padding: 4px 6px; border-radius: 5px; cursor: pointer; font: 12px ui-monospace, Consolas, monospace; }
+.frow:hover { background: color-mix(in srgb, var(--bf-text) 6%, transparent); }
+.frow span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acts { display: grid; gap: 3px; font-size: 12px; }
+.acts div { display: grid; grid-template-columns: 44px 1fr; gap: 6px; color: var(--bf-muted); }
+.acts div b { color: var(--bf-text); font-weight: 500; }
+.approve { margin: 10px 14px; border: 1px solid var(--bf-error); border-radius: 10px; padding: 10px 12px; background: color-mix(in srgb, var(--bf-error) 8%, transparent); }
+.approve .q { font-weight: 600; margin-bottom: 6px; }
+.approve pre { margin: 0 0 10px; padding: 6px 8px; border-radius: 6px; background: var(--bf-surface-2); border: 1px solid var(--bf-border); white-space: pre-wrap; }
+.approve .b { display: flex; gap: 8px; }
+.subs { display: flex; flex-wrap: wrap; gap: 6px; }
+.subs button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--bf-border); border-radius: 999px; padding: 2px 9px; background: transparent; cursor: pointer; font-size: 12px; }
+.subs button i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+
+.cfile { position: sticky; top: 0; z-index: 1; background: var(--bf-surface); border-bottom: 1px solid var(--bf-border); padding: 8px 12px; }
+.cfile .p { font: 600 12px ui-monospace, Consolas, monospace; word-break: break-all; }
+.cfile .here { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; align-items: center; color: var(--bf-muted); font-size: 11.5px; }
+.cfile .here span.who { display: inline-flex; gap: 5px; align-items: center; color: var(--bf-text); border: 1px solid var(--bf-border); border-radius: 999px; padding: 0 7px; }
+.cfile .here span.who i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+.code { font: 12px/1.6 ui-monospace, "Cascadia Code", Consolas, monospace; padding: 6px 0 24px; }
+.ln { display: grid; grid-template-columns: 38px 14px minmax(0,1fr); white-space: pre; position: relative; }
+.ln .no { color: var(--bf-muted); text-align: right; padding-right: 6px; opacity: .7; user-select: none; }
+.ln .mk { color: var(--bf-muted); user-select: none; }
+.ln .tx { overflow: hidden; text-overflow: ellipsis; padding-right: 10px; }
+.ln.add { background: var(--w-add-bg); }
+.ln.add .mk { color: var(--bf-ok); }
+.ln.del { background: var(--w-del-bg); }
+.ln.del .tx { text-decoration: line-through; opacity: .7; }
+.ln.del .mk { color: var(--bf-error); }
+.ln.cur { box-shadow: inset 3px 0 0 var(--c); }
+.ln .flag { position: absolute; right: 6px; top: 1px; font: 600 10px/16px system-ui, sans-serif; color: #fff; background: var(--c); padding: 0 6px; border-radius: 4px; }
+.newfile { margin: 8px 12px 0; font-size: 12px; color: var(--bf-ok); }
+.log { font: 11.5px/1.55 ui-monospace, Consolas, monospace; padding: 6px 10px 20px; }
+.log div { padding: 2px 0; border-bottom: 1px dashed color-mix(in srgb, var(--bf-border) 70%, transparent); word-break: break-all; }
+.log .ty { font-weight: 700; }
+.log .tm { color: var(--bf-muted); margin-right: 6px; }
+.lognote { padding: 10px 12px; color: var(--bf-muted); font-size: 12px; border-bottom: 1px solid var(--bf-border); }
+
+/* ---- timeline --------------------------------------------------------------------------------- */
+footer.time { grid-area: time; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 6px 12px; border-top: 1px solid var(--bf-border); background: var(--bf-surface); }
+.clock { font: 600 12px ui-monospace, Consolas, monospace; min-width: 92px; color: var(--bf-muted); }
+#lanes { width: 100%; height: 52px; display: block; cursor: pointer; border-radius: 6px; }
+.live { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--bf-border); background: transparent; cursor: pointer; font-weight: 600; font-size: 12px; color: var(--bf-muted); }
+.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--bf-muted); }
+.live.on { color: var(--bf-error); border-color: color-mix(in srgb, var(--bf-error) 50%, var(--bf-border)); }
+.live.on i { background: var(--bf-error); animation: pulse 1.2s infinite; }
+
+/* ---- slide-out panels (not modals) ------------------------------------------------------------ */
+.slide { position: fixed; top: 48px; right: 0; bottom: 0; width: min(560px, 100vw); background: var(--bf-surface); border-left: 1px solid var(--bf-border); box-shadow: -12px 0 40px rgba(0,0,0,.25); transform: translateX(105%); transition: transform .28s ease; z-index: 20; display: flex; flex-direction: column; }
+.slide.wide { width: min(980px, 100vw); }
+.slide.open { transform: none; }
+.slide > .sh { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--bf-border); }
+.slide > .sh h2 { margin: 0; font-size: 15px; flex: 1; }
+.slide > .sb { overflow: auto; padding: 16px 18px 40px; }
+.doc h3 { font-size: 15px; margin: 26px 0 8px; }
+.doc h3:first-child { margin-top: 0; }
+.doc p, .doc li { color: var(--bf-text); max-width: 82ch; }
+.doc .lead { font-size: 14px; }
+.doc .muted { color: var(--bf-muted); }
+.doc table { border-collapse: collapse; width: 100%; font-size: 12.5px; margin: 6px 0 10px; }
+.doc th, .doc td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--bf-border); }
+.doc th { color: var(--bf-muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; }
+.doc code { background: var(--bf-surface-2); border: 1px solid var(--bf-border); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+.doc pre { background: var(--bf-surface-2); border: 1px solid var(--bf-border); border-radius: 8px; padding: 10px 12px; overflow: auto; font-size: 12px; line-height: 1.5; }
+.doc pre code { background: none; border: 0; padding: 0; }
+.doc .callout { border-left: 3px solid var(--bf-warn); background: color-mix(in srgb, var(--bf-warn) 9%, transparent); padding: 8px 12px; border-radius: 0 8px 8px 0; margin: 10px 0; }
+.doc svg text { font-family: system-ui, sans-serif; }
+.hosts { display: grid; gap: 12px; }
+.host { border: 1px solid var(--bf-border); border-radius: 10px; padding: 12px 14px; background: var(--bf-surface-2); }
+.host .hh { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.host .hh b { font-size: 14px; }
+.host .hh .k { margin-left: auto; font-size: 11px; color: var(--bf-muted); }
+.host p { margin: 0 0 8px; color: var(--bf-muted); }
+.host pre { margin: 0; background: var(--bf-surface); border: 1px solid var(--bf-border); border-radius: 6px; padding: 8px 10px; overflow: auto; font: 11.5px/1.5 ui-monospace, Consolas, monospace; }
+.tag { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 999px; font-weight: 600; }
+.tag.auto { background: color-mix(in srgb, var(--bf-ok) 18%, transparent); color: var(--bf-ok); }
+.tag.self { background: color-mix(in srgb, var(--bf-warn) 20%, transparent); color: var(--bf-warn); }
+
+/* ---- responsive ------------------------------------------------------------------------------- */
+.onlynarrow { display: none; }
+@media (max-width: 1180px) {
+  body { grid-template-columns: minmax(0,1fr) 360px; grid-template-areas: "top top" "stage insp" "time time"; }
+  aside.roster { position: fixed; top: 48px; bottom: 68px; left: 0; width: 280px; z-index: 15; transform: translateX(-102%); transition: transform .25s; box-shadow: 12px 0 30px rgba(0,0,0,.25); }
+  aside.roster.open { transform: none; }
+  .onlynarrow { display: inline-flex; }
+  .crumb, .hub .addr { display: none; }
+}
+@media (max-width: 760px) {
+  body { grid-template-columns: minmax(0,1fr); grid-template-rows: 48px minmax(0,1fr) minmax(0,40vh) 68px; grid-template-areas: "top" "stage" "insp" "time"; }
+  aside.insp { border-left: 0; border-top: 1px solid var(--bf-border); }
+  .hub, .levelrail, .hint, #speedBtn, [data-cam="fit"] { display: none; }
+  .btn .lbl, .ib.on .lbl { display: none; }
+  header.top { gap: 6px; padding: 0 8px; }
+  .brand { font-size: 0; gap: 0; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  footer.time { grid-template-columns: auto minmax(0,1fr) auto; }
+  .clock { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>
+    Agent World
+  </div>
+  <span class="crumb">builderforce-shop · main</span>
+  <button class="btn onlynarrow" id="rosterToggle" title="Agents"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15c3 0 5 2 5 4"/></svg><span class="lbl">Agents</span></button>
+  <span class="hub" title="The local hub every agent reports to"><i></i>Hub<span class="addr"> · 127.0.0.1 · <span id="hostCount">0</span> hosts</span></span>
+  <button class="needs" id="needs"></button>
+  <span class="spacer"></span>
+  <div class="seg" role="group" aria-label="Camera">
+    <button class="ib on" data-cam="orbit" title="Orbit: drag to turn, scroll to zoom"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="10" ry="4"/><circle cx="12" cy="12" r="2.5"/></svg><span class="lbl">Orbit</span></button>
+    <button class="ib" data-cam="follow" title="Follow the selected agent"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span class="lbl">Follow</span></button>
+    <button class="ib" data-cam="fit" title="See the whole world"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lbl">Fit</span></button>
+  </div>
+  <div class="seg" role="group" aria-label="Projection">
+    <button class="ib on" data-dim="3d" title="3D"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg><span class="lbl">3D</span></button>
+    <button class="ib" data-dim="flat" title="Flat: the same world from above"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg><span class="lbl">Flat</span></button>
+  </div>
+  <button class="btn" id="themeBtn" title="Light or dark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  <button class="btn" id="connectBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg><span class="lbl">Connect an agent</span></button>
+  <button class="btn primary" id="designBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="lbl">Design</span></button>
+</header>
+
+<aside class="roster" id="roster">
+  <div class="ph"><h2>Agents</h2></div>
+  <div class="counts" id="counts"></div>
+  <div class="chips" id="hostChips"></div>
+  <div class="list" id="agentList"></div>
+  <div class="legend">
+    <span class="st st-thinking"><i></i>thinking</span>
+    <span class="st st-reading"><i></i>reading</span>
+    <span class="st st-editing"><i></i>editing</span>
+    <span class="st st-running"><i></i>running</span>
+    <span class="st st-waiting"><i></i>needs you</span>
+    <span class="st st-done"><i></i>done</span>
+  </div>
+</aside>
+
+<main class="stage" id="stage">
+  <div id="labels"></div>
+  <div class="tip" id="tip"></div>
+  <div class="levelrail" id="levelRail"><span data-l="world">World</span><span data-l="district">Package</span><span data-l="file">File</span></div>
+  <div class="hint">Drag to turn · right-drag or Shift+drag to move · scroll to zoom · double-click a building to open its file</div>
+  <div class="nogl" id="nogl">This view needs WebGL.</div>
+  <div class="toast" id="toast" role="status"></div>
+</main>
+
+<aside class="insp" id="insp">
+  <div class="tabs">
+    <div class="seg" role="tablist">
+      <button class="ib on" data-tab="agent" title="Agent"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="3" width="10" height="9" rx="1"/><path d="M5 21v-5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v5"/></svg><span class="lbl">Agent</span></button>
+      <button class="ib" data-tab="code" title="Code"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg><span class="lbl">Code</span></button>
+      <button class="ib" data-tab="events" title="Events the hub received"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h13"/></svg><span class="lbl">Events</span></button>
+    </div>
+  </div>
+  <div class="pane on" id="pane-agent"></div>
+  <div class="pane" id="pane-code"></div>
+  <div class="pane" id="pane-events"><div class="lognote">What the hub received, in order: <b>Agent World Protocol v1</b>, one JSON object per line. Agents send paths and ranges, never file contents: the hub reads the change from the workspace itself.</div><div class="log" id="log"></div></div>
+</aside>
+
+<footer class="time">
+  <button class="btn" id="playBtn" title="Play or pause"></button>
+  <button class="btn" id="speedBtn" title="Replay speed">1×</button>
+  <canvas id="lanes"></canvas>
+  <div style="display:flex;gap:8px;align-items:center"><span class="clock" id="clock">00:00</span><button class="live" id="liveBtn"><i></i>Live</button></div>
+</footer>
+
+<!-- ====================================== CONNECT (slide-out) ====================================== -->
+<section class="slide" id="connectPanel" aria-label="Connect an agent">
+  <div class="sh"><h2>Connect an agent</h2><button class="btn" data-close>Close</button></div>
+  <div class="sb doc">
+    <p class="lead">Any agent can join the world. Hosts with lifecycle hooks report <b>automatically</b>, subagents included. Others report through the <b>MCP server</b>. Edits from an agent that never connected still appear, under <i>Unattributed</i>, because the hub watches the workspace itself.</p>
+    <div class="hosts">
+      <div class="host"><div class="hh"><b>Claude Code</b><span class="tag auto">automatic · subagents</span><span class="k">hooks plugin</span></div>
+        <p>A plugin whose hooks post each session, tool call and subagent start or stop to the hub. Nothing changes in how you prompt.</p>
+<pre>claude plugin install agent-world@builderforce
+# hooks: SessionStart · PreToolUse · PostToolUse · SubagentStart · SubagentStop · Stop · Notification</pre></div>
+      <div class="host"><div class="hh"><b>BuilderForce</b><span class="tag auto">built in</span><span class="k">VSIX native</span></div>
+        <p>The Brain's run events already carry agents, subagents, tools and edits. The VSIX feeds them to the hub directly, with no setup.</p></div>
+      <div class="host"><div class="hh"><b>Cursor · Codex · Cline · Copilot agent mode</b><span class="tag self">self-reported</span><span class="k">MCP server</span></div>
+        <p>Add the Agent World MCP server. Its one tool, <code>world_report</code>, is described so the agent calls it as it works. The hub also attributes file edits from the host's own process when it can.</p>
+<pre>{ "mcpServers": { "agent-world": { "command": "npx", "args": ["-y", "@builderforce/agent-world-mcp"] } } }</pre></div>
+      <div class="host"><div class="hh"><b>VS Code extensions</b><span class="tag auto">automatic</span><span class="k">extension API</span></div>
+        <p>Another extension's chat participant or agent registers through the exported API.</p>
+<pre>const world = await vscode.extensions.getExtension('builderforce.agent-world')?.activate();
+const me = world.join({ name: 'Doc bot', host: 'my-extension', model: 'gpt-5' });
+me.tool('Edit', 'docs/README.md'); me.leave();</pre></div>
+      <div class="host"><div class="hh"><b>Your own agent</b><span class="tag auto">automatic</span><span class="k">SDK or HTTP</span></div>
+        <p>A 2 KB SDK, or plain HTTP to the hub. The address and a per-session token live in <code>~/.agent-world/hub.json</code>, readable only by you.</p>
+<pre>import { joinWorld } from '@builderforce/agent-world-sdk';
+const me = await joinWorld({ name: 'Nightly fixer', host: 'custom' });
+const sub = me.spawn({ name: 'Test runner', model: 'haiku' });
+
+# or: POST http://127.0.0.1:&lt;port&gt;/v1/events   (NDJSON, Authorization: Bearer &lt;token&gt;)</pre></div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================================== DESIGN (slide-out) ====================================== -->
+<section class="slide wide" id="designPanel" aria-label="Design">
+  <div class="sh"><h2>Agent World: design</h2><button class="btn" data-close>Close</button></div>
+  <div class="sb doc">
+    <h3>1. What it is</h3>
+    <p class="lead">One 3D world per workspace in which every AI agent working on the code, from any tool, appears as a figure. Agents walk to the file they are reading or editing, subagents appear beside the agent that started them, and every change shows on the building it touched. You can follow an agent, open any building to see its code with the changes marked, and replay the session.</p>
+    <p>It ships twice from one codebase: as a <b>lens of the BuilderForce Visualizer</b> inside the BuilderForce VSIX, and as a <b>small standalone extension plus plugins</b> that work without BuilderForce.</p>
+
+    <h3>2. How it fits together</h3>
+    <svg viewBox="0 0 940 330" width="100%" role="img" aria-label="Architecture: agents report to the hub, the hub folds events into one world, views draw it">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--bf-muted)"/></marker></defs>
+      <g font-size="12" fill="var(--bf-text)">
+        <text x="10" y="18" fill="var(--bf-muted)" font-weight="600" font-size="11">AGENTS (any host)</text>
+        <g><rect x="10" y="30" width="230" height="44" rx="8" fill="var(--bf-surface-2)" stroke="var(--bf-border)"/><text x="22" y="49" font-weight="600">Claude Code</text><text x="22" y="65" fill="var(--bf-muted)">hooks plugin · subagents automatic</text></g>
+        <g><rect x="10" y="82" width="230" height="44" rx="8" fill="var(--bf-surface-2)" stroke="var(--bf-border)"/><text x="22" y="101" font-weight="600">BuilderForce Brain</text><text x="22" y="117" fill="var(--bf-muted)">run events, native</text></g>
+        <g><rect x="10" y="134" width="230" height="44" rx="8" fill="var(--bf-surface-2)" stroke="var(--bf-border)"/><text x="22" y="153" font-weight="600">Cursor · Codex · Cline · Copilot</text><text x="22" y="169" fill="var(--bf-muted)">MCP server, world_report</text></g>
+        <g><rect x="10" y="186" width="230" height="44" rx="8" fill="var(--bf-surface-2)" stroke="var(--bf-border)"/><text x="22" y="205" font-weight="600">VS Code extensions</text><text x="22" y="221" fill="var(--bf-muted)">exported extension API</text></g>
+        <g><rect x="10" y="238" width="230" height="44" rx="8" fill="var(--bf-surface-2)" stroke="var(--bf-border)"/><text x="22" y="257" font-weight="600">Custom agents</text><text x="22" y="273" fill="var(--bf-muted)">SDK or HTTP NDJSON</text></g>
+        <g stroke="var(--bf-muted)" fill="none" marker-end="url(#ar)"><path d="M240 52 C300 52 300 150 345 150"/><path d="M240 104 C300 104 300 155 345 155"/><path d="M240 156 L345 160"/><path d="M240 208 C300 208 300 165 345 165"/><path d="M240 260 C300 260 300 170 345 170"/></g>
+
+        <text x="350" y="18" fill="var(--bf-muted)" font-weight="600" font-size="11">HUB (VS Code extension host)</text>
+        <rect x="350" y="30" width="270" height="270" rx="10" fill="color-mix(in srgb, var(--bf-accent) 8%, var(--bf-surface))" stroke="var(--bf-accent)"/>
+        <g font-size="12"><text x="366" y="56" font-weight="700">Agent World hub</text>
+          <text x="366" y="84">1  Receive · token-checked, 127.0.0.1</text>
+          <text x="366" y="108">2  Validate against the protocol</text>
+          <text x="366" y="132">3  Attribute · file watcher + git diff</text>
+          <text x="366" y="148" fill="var(--bf-muted)">    reads the change itself</text>
+          <text x="366" y="172">4  Fold events → WorldState</text>
+          <text x="366" y="196">5  Journal (replay, 7 days)</text>
+          <text x="366" y="220">6  Publish snapshots + deltas</text>
+          <text x="366" y="252" fill="var(--bf-muted)">One hub per machine. A second VS Code</text>
+          <text x="366" y="268" fill="var(--bf-muted)">window joins it instead of starting</text>
+          <text x="366" y="284" fill="var(--bf-muted)">another (hub.json lock).</text></g>
+        <path d="M620 165 L690 165" stroke="var(--bf-muted)" marker-end="url(#ar)"/>
+
+        <text x="695" y="18" fill="var(--bf-muted)" font-weight="600" font-size="11">VIEWS (one renderer: stage3d)</text>
+        <g><rect x="695" y="30" width="235" height="64" rx="8" fill="var(--bf-surface-2)" stroke="var(--bf-border)"/><text x="707" y="51" font-weight="600">BuilderForce Visualizer</text><text x="707" y="67" fill="var(--bf-muted)">agents lens over the code map;</text><text x="707" y="82" fill="var(--bf-muted)">same location, code pane linked</text></g>
+        <g><rect x="695" y="104" width="235" height="64" rx="8" fill="var(--bf-surface-2)" stroke="var(--bf-border)"/><text x="707" y="125" font-weight="600">Agent World panel</text><text x="707" y="141" fill="var(--bf-muted)">standalone extension, webview;</text><text x="707" y="156" fill="var(--bf-muted)">no BuilderForce account needed</text></g>
+        <g><rect x="695" y="178" width="235" height="64" rx="8" fill="var(--bf-surface-2)" stroke="var(--bf-border)"/><text x="707" y="199" font-weight="600">Canvas / web (later)</text><text x="707" y="215" fill="var(--bf-muted)">through the existing presence relay;</text><text x="707" y="230" fill="var(--bf-muted)">cloud agents share the room</text></g>
+        <g><rect x="695" y="252" width="235" height="48" rx="8" fill="var(--bf-surface-2)" stroke="var(--bf-border)"/><text x="707" y="272" font-weight="600">Status bar item</text><text x="707" y="288" fill="var(--bf-muted)">"4 agents · 1 needs you"</text></g>
+      </g>
+    </svg>
+
+    <h3>3. The protocol: Agent World Protocol v1</h3>
+    <p>Small, append-only, host-neutral. Every event has <code>v</code>, <code>type</code>, <code>agent</code> (an id the sender chooses, unique within its session) and <code>ts</code>. Only <code>agent.joined</code> is required. Anything else the hub cannot infer is optional, so a minimal adapter is three lines long.</p>
+    <table>
+      <tr><th>type</th><th>fields</th><th>what the world shows</th></tr>
+      <tr><td><code>agent.joined</code></td><td>name, host, model?, parent?, task?</td><td>A figure appears at the plaza. With a <code>parent</code>, it is smaller, a lighter shade of the parent's colour, tethered to it, and starts beside it.</td></tr>
+      <tr><td><code>agent.tool</code></td><td>tool, path?, range?, command?</td><td>The figure walks to that building. Read or Grep means reading, Edit or Write means editing, a shell command means running (the figure goes to the Terminal).</td></tr>
+      <tr><td><code>file.changed</code></td><td>path, range, added, removed</td><td>The hub reads the actual change from disk or git, marks the building and the code pane, and adds +/− to the agent. A new file rises out of the ground.</td></tr>
+      <tr><td><code>agent.status</code></td><td>state: thinking · idle · done</td><td>The state dot and the figure's idle animation.</td></tr>
+      <tr><td><code>agent.said</code></td><td>text (≤ 280)</td><td>A speech bubble for 5 s, and a line in the agent's activity list.</td></tr>
+      <tr><td><code>agent.waiting</code></td><td>reason: approval · input, command?</td><td>A red ring and "Needs you" in the header and the roster. Approving from the world answers the host's own prompt when the host supports it (Claude Code Notification hook, BuilderForce gate); otherwise it focuses that host's terminal.</td></tr>
+      <tr><td><code>agent.left</code></td><td>outcome: done · failed · cancelled</td><td>A subagent walks back to its parent and fades out. A top-level agent stays, greyed, until the session ends.</td></tr>
+    </table>
+    <p class="muted">Why paths and not contents: events stay tiny (a hook POSTs within the 50 ms budget), an agent cannot misreport what it changed, and no code is copied anywhere. The hub reads the diff from the workspace, and only for files you open in the world.</p>
+
+    <h3>4. How each host registers</h3>
+    <table>
+      <tr><th>Host</th><th>Adapter</th><th>Subagents</th><th>Reliability</th></tr>
+      <tr><td>Claude Code</td><td>Plugin: hooks → <code>agent-world-hook</code> (one small binary, POSTs NDJSON)</td><td>SubagentStart / SubagentStop, with parent from the session id</td><td>Automatic, every tool call</td></tr>
+      <tr><td>BuilderForce VSIX</td><td>Native: run-event bus → hub, in-process</td><td>Hand-offs and spawned agents</td><td>Automatic</td></tr>
+      <tr><td>Cursor, Codex, Cline, Copilot agent mode</td><td>MCP server <code>agent-world-mcp</code>, plus hooks where the host has them (for example Codex notify, Cursor hooks)</td><td>Only if the agent reports them</td><td>Self-reported; edits are still attributed from the file watcher</td></tr>
+      <tr><td>Other VS Code extensions</td><td>Exported API from the Agent World extension</td><td><code>me.spawn()</code></td><td>Automatic</td></tr>
+      <tr><td>Anything else</td><td>SDK (Node, Python) or HTTP</td><td><code>spawn()</code> / <code>parent</code></td><td>Automatic</td></tr>
+    </table>
+    <p><b>Unattributed edits.</b> The hub watches the workspace. A change no agent claimed within 2 s, made outside the editor (VS Code's own typing is excluded), is shown by a grey <i>Unattributed</i> figure, so the world is never silently wrong.</p>
+
+    <h3>5. The world: how code becomes a place</h3>
+    <table>
+      <tr><th>Code</th><th>World</th></tr>
+      <tr><td>Workspace</td><td>The world. A plaza in the middle where agents arrive and idle.</td></tr>
+      <tr><td>Package or top-level folder</td><td>A district: a raised plate with its name. In the BuilderForce Visualizer the districts are the Visualizer's own components, so the agents walk on the same map you already navigate.</td></tr>
+      <tr><td>File</td><td>A building. Height follows line count. It gets a cap in the colour of whoever last changed it, and a +/− label.</td></tr>
+      <tr><td>Shell, tests, builds</td><td>The Terminal, by the plaza. Its screen lights up while something runs.</td></tr>
+      <tr><td>Agent</td><td>The Room's voxel figure (<code>AvatarFigure</code>), with a DOM name plate: name, host, what it is doing now.</td></tr>
+      <tr><td>Subagent</td><td>A smaller figure in a lighter shade, with a dashed tether to its parent. It walks back and fades when it finishes.</td></tr>
+    </table>
+    <p><b>Navigation</b> follows the Visualizer's rules: drag always rotates, scroll zooms, and zooming in opens the level below (world → package → file), shown on the level rail. Double-click a building to fly to it and open its code. 3D and Flat are the same world: Flat collapses heights and looks straight down. <b>Follow</b> keeps the selected agent centred, and the code pane follows the file it is in.</p>
+    <p><b>Replay.</b> The bottom bar has one lane per agent, with a tick for each edit. Drag to scrub and the world re-folds to that moment. <b>Live</b> returns to now.</p>
+
+    <h3>6. Where the code lives (end state)</h3>
+    <table>
+      <tr><th>Package</th><th>Owns</th><th>Used by</th></tr>
+      <tr><td><code>@builderforce/agent-world-protocol</code> (public npm)</td><td>Event types, validator, version. Zero dependencies.</td><td>hub, SDK, MCP server, hook binary, VSIX</td></tr>
+      <tr><td><code>@builderforce/agent-world</code></td><td><code>fold(events) → WorldState</code>, layout (code tree → districts and buildings), attribution. Pure, no DOM.</td><td>hub, views, tests</td></tr>
+      <tr><td><code>packages/stage3d</code> (existing)</td><td>The one renderer: Room avatars, camera rig, labels, picking. Agent World adds a <code>WorldScene</code> (districts, buildings, tethers) and reuses <code>AvatarFigure</code> as is.</td><td>Visualizer, Agent World panel, Canvas</td></tr>
+      <tr><td><code>agent-world-hub</code></td><td>Local server, token, journal, file watcher. Runs in whichever extension starts first.</td><td>BuilderForce VSIX, Agent World extension</td></tr>
+      <tr><td><code>agent-world-sdk</code>, <code>agent-world-mcp</code>, <code>agent-world-hook</code>, Claude Code plugin</td><td>Thin adapters over the protocol.</td><td>external agents</td></tr>
+      <tr><td>Agent World extension (small VSIX)</td><td>Hub plus a panel that loads the stage3d chunk lazily.</td><td>people without BuilderForce</td></tr>
+    </table>
+    <p>In the BuilderForce VSIX, Agent World opens from the Visualizer as a lens. It is the same location and the same code pane, with agents layered on the code map. The 3D chunk loads lazily, so the launcher's 600 KB plugin budget is untouched.</p>
+
+    <h3>7. Safety and cost</h3>
+    <ul>
+      <li>The hub binds to 127.0.0.1 only. It uses a random per-session token in <code>~/.agent-world/hub.json</code> (mode 0600), and refuses requests whose Origin is a browser page.</li>
+      <li>No file contents are sent over the protocol. Diffs are read locally, on demand.</li>
+      <li>Events are coalesced to 10 updates a second per agent. Avatars are instanced past 50 figures, and buildings are instanced too: a 5,000-file repository is one draw call per material.</li>
+      <li>The journal is local only, capped at 7 days or 50 MB, whichever comes first. Clearing it is one command.</li>
+    </ul>
+
+    <h3>8. Decisions needed</h3>
+    <div class="callout"><b>A.</b> The existing <code>packages/agent-world</code> (the workforce's isometric DOM office) has the same name. The proposal is that workforce agents become agents in this world, and the isometric office is retired once its dashboard, approvals and budget panels move to the inspector. Otherwise the old package is renamed <code>workforce-office</code>.</div>
+    <div class="callout"><b>B.</b> Standalone distribution: publish the Agent World extension and adapters on the public Marketplace and npm (recommended, since other agents only adopt what they can install), or keep them BuilderForce-only for now.</div>
+    <div class="callout"><b>C.</b> Approving from the world: answer the host's prompt where possible (recommended), or only point to it.</div>
+  </div>
+</section>
+
+<script type="text/plain" id="three-core">/*__THREE_CORE__*/</script>
+<script type="text/plain" id="three-module">/*__THREE_MODULE__*/</script>
+<script type="module">
+// ---- three.js, embedded so this file runs on its own ----------------------------------------------
+let THREE = null;
+try {
+  const blob = (t) => URL.createObjectURL(new Blob([t], { type: 'text/javascript' }));
+  const core = blob(document.getElementById('three-core').textContent);
+  const mod = document.getElementById('three-module').textContent.split('"./three.core.min.js"').join(JSON.stringify(core));
+  THREE = await import(blob(mod));
+} catch (e) { console.error('three.js failed to load', e); }
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const base = (p) => p.split('/').pop();
+const mmss = (t) => { const s = Math.max(0, Math.floor(t)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+
+// ===================================================================================================
+// THE CODEBASE: districts (packages) and buildings (files)
+// ===================================================================================================
+const CODE = {
+  'docs/PRD-orders.md': `# Orders: discounts
+
+## Goal
+Customers on a promotion see a discounted total.
+
+## Rules
+- A rule is a percent off, above a minimum order.
+- Totals stay in whole cents.
+
+## Done when
+- api applies the rule in OrderService.total()
+- the order list shows the discounted total
+- tests cover the minimum and rounding`,
+  'docs/README.md': `# Orders
+
+Orders are listed per customer and totalled in cents.
+
+## API
+
+\`GET /orders?customer=<id>\` returns the customer's orders.`,
+  'api/src/server.ts': `import { createServer } from 'node:http';
+import { route } from './router';
+
+export function start(port: number) {
+  const server = createServer((req, res) => route(req, res));
+  server.listen(port);
+  return server;
+}`,
+  'api/src/router.ts': `import type { IncomingMessage, ServerResponse } from 'node:http';
+import { orders } from './orders';
+
+export async function route(req: IncomingMessage, res: ServerResponse) {
+  const url = new URL(req.url ?? '/', 'http://local');
+  if (url.pathname === '/orders') {
+    const customer = url.searchParams.get('customer') ?? '';
+    const body = await orders.listOrders(customer);
+    res.end(JSON.stringify(body));
+    return;
+  }
+  res.statusCode = 404;
+  res.end();
+}`,
+  'api/src/orders/repo.ts': `import type { Order } from './types';
+import { db } from '../db';
+
+export class OrderRepo {
+  async findByCustomer(customerId: string): Promise<Order[]> {
+    return db.select('orders').where({ customerId });
+  }
+
+  async save(order: Order): Promise<void> {
+    await db.upsert('orders', order);
+  }
+}`,
+  'api/src/orders/service.ts': `import { OrderRepo } from './repo';
+import type { Order } from './types';
+
+export class OrderService {
+  constructor(private readonly repo: OrderRepo) {}
+
+  async listOrders(customerId: string): Promise<Order[]> {
+    const orders = await this.repo.findByCustomer(customerId);
+    return orders;
+  }
+
+  async total(customerId: string): Promise<number> {
+    const orders = await this.listOrders(customerId);
+    return orders.reduce((sum, o) => sum + o.amountCents, 0);
+  }
+}`,
+  'api/src/orders/service.test.ts': `import { describe, it, expect } from 'vitest';
+import { OrderService } from './service';
+import { fakeRepo } from '../test/fakeRepo';
+
+describe('OrderService', () => {
+  it('totals a customer\\'s orders', async () => {
+    const svc = new OrderService(fakeRepo([1200, 800]));
+    expect(await svc.total('c1')).toBe(2000);
+  });
+});`,
+  'frontend/src/components/OrderList.tsx': `import { useOrders } from '../hooks/useOrders';
+import { formatCents } from '../lib/money';
+
+export function OrderList({ customerId }: { customerId: string }) {
+  const { orders, total } = useOrders(customerId);
+  return (
+    <section className="order-list">
+      <ul>
+        {orders.map((o) => (
+          <li key={o.id}>{o.title} · {formatCents(o.amountCents)}</li>
+        ))}
+      </ul>
+      <p className="total">Total {formatCents(total)}</p>
+    </section>
+  );
+}`,
+  'clients/vscode/src/extension.ts': `import * as vscode from 'vscode';
+import { openVisualizer } from './visualizer/open';
+
+export function activate(context: vscode.ExtensionContext) {
+  context.subscriptions.push(
+    vscode.commands.registerCommand('builderforce.openVisualizer', () => openVisualizer(context)),
+  );
+}`,
+  'packages/agent-world/src/fold.ts': `import type { WorldEvent, WorldState } from './types';
+
+export function fold(state: WorldState, e: WorldEvent): WorldState {
+  switch (e.type) {
+    case 'agent.joined': return join(state, e);
+    case 'agent.tool': return moveTo(state, e.agent, e.path);
+    case 'file.changed': return change(state, e);
+    case 'agent.left': return leave(state, e.agent);
+    default: return state;
+  }
+}`,
+};
+const NEW_FILES = new Set(['api/src/orders/discount.ts', 'api/src/orders/discount.test.ts']);
+
+const DISTRICTS = [
+  { id: 'api', label: 'api/', cx: -15, cz: -9, files: ['api/src/server.ts', 'api/src/router.ts', 'api/src/db.ts', 'api/src/orders/repo.ts', 'api/src/orders/service.ts', 'api/src/orders/service.test.ts', 'api/src/orders/types.ts', 'api/src/orders/discount.ts', 'api/src/orders/discount.test.ts', 'api/src/auth/session.ts', 'api/src/auth/guard.ts', 'api/src/orders/index.ts'] },
+  { id: 'frontend', label: 'frontend/src/', cx: 15, cz: -9, files: ['frontend/src/components/OrderList.tsx', 'frontend/src/hooks/useOrders.ts', 'frontend/src/lib/money.ts', 'frontend/src/app/page.tsx', 'frontend/src/app/layout.tsx', 'frontend/src/components/Header.tsx', 'frontend/src/components/Cart.tsx', 'frontend/src/lib/api.ts', 'frontend/src/i18n/en.json'] },
+  { id: 'world', label: 'packages/agent-world/', cx: -15, cz: 13, files: ['packages/agent-world/src/fold.ts', 'packages/agent-world/src/types.ts', 'packages/agent-world/src/layout.ts', 'packages/agent-world/src/attribute.ts', 'packages/agent-world/src/fold.test.ts', 'packages/agent-world/src/index.ts'] },
+  { id: 'vscode', label: 'clients/vscode/', cx: 15, cz: 13, files: ['clients/vscode/src/extension.ts', 'clients/vscode/src/visualizer/open.ts', 'clients/vscode/src/hub/server.ts', 'clients/vscode/src/hub/token.ts', 'clients/vscode/src/statusBar.ts', 'clients/vscode/package.json'] },
+  { id: 'docs', label: 'docs/', cx: 0, cz: -24, files: ['docs/PRD-orders.md', 'docs/README.md', 'docs/ARCHITECTURE.md'] },
+];
+const TERMINAL = '__terminal__';
+
+function stubCode(path) {
+  const name = base(path).replace(/\.\w+$/, '');
+  if (path.endsWith('.json')) return `{\n  "name": "${name}",\n  "version": "1.0.0"\n}`;
+  if (path.endsWith('.md')) return `# ${name}\n\nNotes for ${path}.`;
+  const fn = name.replace(/[^a-zA-Z0-9]/g, '');
+  return `// ${path}\n\nexport function ${fn || 'main'}() {\n  // …\n}\n`;
+}
+function seedLines(path) {
+  if (NEW_FILES.has(path)) return [];
+  return (CODE[path] ?? stubCode(path)).split('\n');
+}
+const FILE_LIST = DISTRICTS.flatMap((d) => d.files.map((f) => ({ path: f, district: d.id })));
+
+// ===================================================================================================
+// THE SESSION: Agent World Protocol events, exactly what the hub would receive
+// ===================================================================================================
+const PALETTE = ['#4c8dff', '#a371f7', '#2fb36b', '#e0a429', '#f06aa8', '#22b8c7'];
+const HOSTS = { 'claude-code': 'Claude Code', copilot: 'Copilot', builderforce: 'BuilderForce', codex: 'Codex', cursor: 'Cursor', unattributed: 'Unattributed' };
+
+let EVENTS = [];
+let seq = 0;
+const ev = (t, type, body) => EVENTS.push({ t, type, seq: seq++, ...body });
+// An edit: one protocol event (file.changed), then the mock "typing" of its lines so the change is watchable.
+function edit(t, agent, path, at, del, lines, gap = 0.42) {
+  ev(t, 'agent.tool', { agent, tool: NEW_FILES.has(path) && at === 0 && del === 0 ? 'Write' : 'Edit', path });
+  ev(t + 0.05, 'file.changed', { agent, path, range: [at + 1, at + Math.max(del, 1)], added: lines.length, removed: del, at, del });
+  lines.forEach((text, i) => ev(t + 0.4 + i * gap, 'line', { agent, path, text }));
+  return t + 0.4 + lines.length * gap;
+}
+function buildScript() {
+  EVENTS = []; seq = 0;
+  ev(0.0, 'agent.joined', { agent: 'lead', name: 'Lead', host: 'claude-code', model: 'claude-opus-5-5', task: 'Add order discounts, end to end: api, UI, tests' });
+  ev(0.3, 'agent.status', { agent: 'lead', state: 'thinking' });
+  ev(0.8, 'agent.said', { agent: 'lead', text: 'Reading the PRD, then I will split this into an explore and an implement subagent.' });
+  ev(2.0, 'agent.tool', { agent: 'lead', tool: 'Read', path: 'docs/PRD-orders.md' });
+  ev(6.0, 'agent.tool', { agent: 'lead', tool: 'Grep', path: 'api/src/orders/service.ts', query: 'total' });
+  ev(8.0, 'agent.joined', { agent: 'explore', parent: 'lead', name: 'Explore', host: 'claude-code', model: 'claude-sonnet-5-5', task: 'Map how an order request flows through the api' });
+  ev(8.6, 'agent.joined', { agent: 'impl', parent: 'lead', name: 'Implement · api', host: 'claude-code', model: 'claude-sonnet-5-5', task: 'Add DiscountRule and apply it in OrderService.total()' });
+  ev(9.0, 'agent.status', { agent: 'lead', state: 'thinking' });
+  ev(9.2, 'agent.tool', { agent: 'explore', tool: 'Read', path: 'api/src/server.ts' });
+  ev(12.5, 'agent.tool', { agent: 'explore', tool: 'Read', path: 'api/src/router.ts' });
+  ev(16.5, 'agent.tool', { agent: 'explore', tool: 'Read', path: 'api/src/orders/repo.ts' });
+  edit(10.2, 'impl', 'api/src/orders/discount.ts', 0, 0, [
+    'export interface DiscountRule {', '  /** Percent off, 0–100. */', '  percent: number;', '  /** Orders below this many cents get no discount. */', '  minimumCents: number;', '}', '',
+    'export function applyDiscount(totalCents: number, rule: DiscountRule): number {', '  if (totalCents < rule.minimumCents) return totalCents;', '  const off = (totalCents * rule.percent) / 100;', '  return totalCents - off;', '}']);
+  ev(12.0, 'agent.joined', { agent: 'copilot', name: 'Copilot', host: 'copilot', model: 'gpt-5', task: 'Show the discounted total in the order list' });
+  ev(12.6, 'agent.tool', { agent: 'copilot', tool: 'Read', path: 'frontend/src/components/OrderList.tsx' });
+  ev(14.0, 'agent.joined', { agent: 'brain', name: 'Brain', host: 'builderforce', model: 'builderforce/auto', task: 'Keep the orders tests green while others change them' });
+  ev(14.6, 'agent.tool', { agent: 'brain', tool: 'Read', path: 'api/src/orders/service.test.ts' });
+  edit(16.5, 'impl', 'api/src/orders/service.ts', 2, 0, ["import { applyDiscount, type DiscountRule } from './discount';"]);
+  edit(18.0, 'impl', 'api/src/orders/service.ts', 5, 1, ['  constructor(', '    private readonly repo: OrderRepo,', '    private readonly rule: DiscountRule,', '  ) {}']);
+  edit(18.5, 'copilot', 'frontend/src/components/OrderList.tsx', 4, 1, ['  const { orders, total, discountedTotal } = useOrders(customerId);']);
+  ev(19.0, 'agent.joined', { agent: 'tester', parent: 'brain', name: 'Tester', host: 'builderforce', model: 'claude-haiku-5-5', task: 'Write tests for applyDiscount' });
+  edit(20.5, 'tester', 'api/src/orders/discount.test.ts', 0, 0, [
+    "import { describe, it, expect } from 'vitest';", "import { applyDiscount } from './discount';", '', 'const rule = { percent: 10, minimumCents: 1000 };', '',
+    "describe('applyDiscount', () => {", "  it('takes 10% off above the minimum', () => {", '    expect(applyDiscount(5000, rule)).toBe(4500);', '  });',
+    "  it('leaves small orders alone', () => {", '    expect(applyDiscount(500, rule)).toBe(500);', '  });',
+    "  it('rounds half a cent to whole cents', () => {", '    expect(applyDiscount(1005, rule)).toBe(904);', '  });', '});'], 0.32);
+  ev(21.5, 'agent.said', { agent: 'explore', text: 'Flow: server.ts → router.ts → OrderService → OrderRepo → db.' });
+  ev(22.5, 'agent.left', { agent: 'explore', outcome: 'done' });
+  edit(22.6, 'copilot', 'frontend/src/components/OrderList.tsx', 13, 1, ['      <p className="total">', '        Total {formatCents(discountedTotal)}', '        {discountedTotal < total && <s>{formatCents(total)}</s>}', '      </p>']);
+  edit(23.0, 'impl', 'api/src/orders/service.ts', 18, 1, ['    const gross = orders.reduce((sum, o) => sum + o.amountCents, 0);', '    return applyDiscount(gross, this.rule);']);
+  ev(25.0, 'agent.said', { agent: 'lead', text: 'Explore is back. I will send Review once Implement finishes.' });
+  ev(26.0, 'agent.joined', { agent: 'codex', name: 'Codex', host: 'codex', model: 'gpt-5-codex', task: 'Register the Agent World command in the VS Code client' });
+  ev(26.6, 'agent.tool', { agent: 'codex', tool: 'Read', path: 'clients/vscode/src/extension.ts' });
+  ev(27.5, 'agent.status', { agent: 'copilot', state: 'done' });
+  ev(27.6, 'agent.said', { agent: 'copilot', text: 'The order list shows the discounted total, with the old total struck through.' });
+  edit(30.0, 'codex', 'clients/vscode/src/extension.ts', 2, 0, ["import { openAgentWorld } from './agentWorld/open';"]);
+  edit(31.5, 'codex', 'clients/vscode/src/extension.ts', 7, 0, ["    vscode.commands.registerCommand('builderforce.openAgentWorld', () => openAgentWorld(context)),"]);
+  ev(29.0, 'agent.tool', { agent: 'tester', tool: 'Bash', command: 'vitest run api/src/orders' });
+  ev(33.0, 'agent.said', { agent: 'tester', text: '1 failed: rounding. applyDiscount(1005) gave 904.5' });
+  ev(34.0, 'agent.said', { agent: 'brain', text: 'Implement · api: the rounding test fails. Totals must be whole cents.' });
+  ev(36.0, 'agent.tool', { agent: 'impl', tool: 'Read', path: 'api/src/orders/discount.ts' });
+  edit(37.5, 'impl', 'api/src/orders/discount.ts', 9, 1, ['  const off = Math.round((totalCents * rule.percent) / 100);']);
+  ev(40.0, 'agent.tool', { agent: 'tester', tool: 'Bash', command: 'vitest run api/src/orders' });
+  ev(43.0, 'agent.said', { agent: 'tester', text: '6 passed.' });
+  ev(44.0, 'agent.left', { agent: 'impl', outcome: 'done' });
+  ev(44.5, 'agent.joined', { agent: 'review', parent: 'lead', name: 'Review', host: 'claude-code', model: 'claude-sonnet-5-5', task: 'Review the discount change across api and frontend' });
+  ev(45.0, 'agent.tool', { agent: 'review', tool: 'Read', path: 'api/src/orders/discount.ts' });
+  ev(46.0, 'agent.waiting', { agent: 'codex', reason: 'approval', command: 'git push origin feat/agent-world-command' });
+  ev(47.0, 'agent.left', { agent: 'tester', outcome: 'done' });
+  ev(48.0, 'agent.tool', { agent: 'review', tool: 'Read', path: 'api/src/orders/service.ts' });
+  ev(49.0, 'agent.joined', { agent: 'cursor', name: 'Cursor', host: 'cursor', model: 'cursor-auto', task: 'Document discounts in the README' });
+  ev(49.6, 'agent.tool', { agent: 'cursor', tool: 'Read', path: 'docs/README.md' });
+  ev(50.0, 'agent.said', { agent: 'brain', text: 'Tests are green: 6 passed.' });
+  ev(50.5, 'agent.status', { agent: 'brain', state: 'idle' });
+  ev(51.5, 'agent.tool', { agent: 'review', tool: 'Read', path: 'frontend/src/components/OrderList.tsx' });
+  edit(52.5, 'cursor', 'docs/README.md', 3, 0, ['## Discounts', '', 'A `DiscountRule` takes a percent off orders above a minimum.', 'Half cents round to the nearest cent.', '']);
+  ev(55.0, 'agent.said', { agent: 'review', text: 'Looks right. One nit: name the rounding rule in discount.ts.' });
+  ev(57.0, 'agent.left', { agent: 'review', outcome: 'done' });
+  ev(58.0, 'agent.status', { agent: 'cursor', state: 'done' });
+  ev(59.0, 'agent.said', { agent: 'lead', text: 'Done. Discounts ship in api and frontend, with tests and docs.' });
+  ev(60.0, 'agent.status', { agent: 'lead', state: 'done' });
+  sortEvents();
+}
+function sortEvents() { EVENTS.sort((a, b) => a.t - b.t || a.seq - b.seq); }
+buildScript();
+const scriptEnd = () => Math.max(62, ...EVENTS.map((e) => e.t + 1));
+
+// ===================================================================================================
+// FOLD: events → WorldState (the same pure function the hub would run)
+// ===================================================================================================
+function freshState() {
+  const files = new Map();
+  for (const f of FILE_LIST) files.set(f.path, { path: f.path, district: f.district, exists: !NEW_FILES.has(f.path), lines: seedLines(f.path).map((t) => ({ t, m: null, by: null })), add: 0, del: 0, lastBy: null, readers: new Set(), editors: new Set(), cursor: {}, created: NEW_FILES.has(f.path) });
+  return { t: 0, agents: new Map(), order: [], files, applied: 0, rootCount: 0, version: 0 };
+}
+function stateFor(tool) { return ({ Read: 'reading', Grep: 'reading', Glob: 'reading', Edit: 'editing', Write: 'editing', Bash: 'running' })[tool] ?? 'thinking'; }
+function apply(S, e) {
+  const a = S.agents.get(e.agent);
+  switch (e.type) {
+    case 'agent.joined': {
+      const parent = e.parent ? S.agents.get(e.parent) : null;
+      let color;
+      if (parent) { const c = new (THREE ? THREE.Color : Object)(parent.color); if (THREE) { c.offsetHSL(0, -0.08, 0.14 - 0.05 * parent.subs.length); color = '#' + c.getHexString(); } else color = parent.color; }
+      else color = PALETTE[S.rootCount++ % PALETTE.length];
+      const n = { id: e.agent, name: e.name, host: e.host, model: e.model, parent: e.parent ?? null, task: e.task, color, state: 'idle', focus: null, action: 'Joined', joinedAt: e.t, leftAt: null, outcome: null, subs: [], touched: new Map(), tools: 0, add: 0, del: 0, said: null, saidAt: -99, acts: [], waiting: null };
+      S.agents.set(e.agent, n); S.order.push(e.agent);
+      if (parent) parent.subs.push(e.agent);
+      n.acts.push({ t: e.t, s: parent ? `Started by ${parent.name}` : 'Joined' });
+      break;
+    }
+    // Between tool calls an agent goes back to the plaza (or beside its parent) to think.
+    case 'agent.status': if (a) { a.state = e.state; a.focus = null; a.action = { done: 'Finished', idle: 'Idle', thinking: 'Thinking' }[e.state] ?? e.state; if (e.state === 'done') a.acts.push({ t: e.t, s: 'Finished' }); } break;
+    case 'agent.tool': if (a) {
+      a.tools++; a.state = stateFor(e.tool);
+      if (e.tool === 'Bash') { a.focus = TERMINAL; a.action = '$ ' + e.command; }
+      else { a.focus = e.path; a.action = `${e.tool} ${base(e.path)}`; const f = S.files.get(e.path); if (f && stateFor(e.tool) === 'reading') f.readers.add(e.agent); }
+      a.acts.push({ t: e.t, s: a.action });
+    } break;
+    case 'file.changed': {
+      const f = S.files.get(e.path); if (!f || !a) break;
+      f.exists = true;
+      // A removed line the session itself added just disappears; an original line stays, struck through.
+      let at = e.at, struck = 0;
+      for (let k = 0; k < e.del && at < f.lines.length; k++) {
+        if (f.lines[at].m === 'add') { f.lines.splice(at, 1); f.add--; a.add = Math.max(0, a.add - 1); }
+        else { f.lines[at].m = 'del'; f.lines[at].by = e.agent; at++; struck++; }
+      }
+      f.cursor[e.agent] = at; f.del += struck; f.lastBy = e.agent; f.editors.add(e.agent);
+      a.del += struck; a.touched.set(e.path, (a.touched.get(e.path) ?? 0) + 1);
+      break;
+    }
+    case 'line': {
+      const f = S.files.get(e.path); if (!f || !a) break;
+      const at = f.cursor[e.agent] ?? f.lines.length;
+      f.lines.splice(at, 0, { t: e.text, m: 'add', by: e.agent });
+      f.cursor[e.agent] = at + 1; f.add++; a.add++; f.lastBy = e.agent;
+      S.lastLine = { path: e.path, agent: e.agent, at: S.t };
+      break;
+    }
+    case 'agent.said': if (a) { a.said = e.text; a.saidAt = e.t; a.acts.push({ t: e.t, s: '“' + e.text + '”' }); } break;
+    case 'agent.waiting': if (a) { a.state = 'waiting'; a.waiting = { command: e.command, reason: e.reason }; a.focus = TERMINAL; a.action = 'Waiting for approval'; a.acts.push({ t: e.t, s: 'Asked to run ' + e.command }); } break;
+    case 'agent.approved': if (a) { a.waiting = null; a.state = 'running'; a.acts.push({ t: e.t, s: e.denied ? 'You denied it' : 'You approved it' }); if (e.denied) { a.state = 'thinking'; a.action = 'Denied by you'; } } break;
+    case 'agent.left': if (a) { a.leftAt = e.t; a.outcome = e.outcome; a.state = 'done'; a.focus = null; a.action = 'Done'; a.acts.push({ t: e.t, s: 'Left: ' + e.outcome }); } break;
+  }
+}
+let S = freshState();
+function foldTo(t) {
+  if (t < S.t) { S = freshState(); }
+  while (S.applied < EVENTS.length && EVENTS[S.applied].t <= t) { const e = EVENTS[S.applied++]; S.t = e.t; apply(S, e); }
+  S.t = t; S.version++;
+}
+
+// ===================================================================================================
+// UI STATE
+// ===================================================================================================
+const ui = { t: 0, playing: true, speed: 1, live: true, sel: null, file: null, tab: 'agent', cam: 'orbit', flat: false, hostFilter: null, hover: null };
+
+// ===================================================================================================
+// 3D WORLD
+// ===================================================================================================
+const stageEl = $('#stage');
+const labelsEl = $('#labels');
+let renderer, scene, camera, worldGroup, sun, hemi;
+const buildings = new Map();   // path → { mesh, cap, edges, h, x, z, door, label, dlabel }
+const avatars = new Map();     // agent id → { g, parts, ring, hit, plate, bubble, pos, tether }
+const districtObjs = [];
+let terminal = null;
+const SPACING = 3.3, FOOT = 1.9;
+
+function layout() {
+  // Buildings in a grid inside each district plate; doors face the plaza.
+  for (const d of DISTRICTS) {
+    const n = d.files.length, cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
+    d.w = cols * SPACING + 1.6; d.d = rows * SPACING + 1.6;
+    d.files.forEach((p, i) => {
+      const c = i % cols, r = Math.floor(i / cols);
+      const x = d.cx + (c - (cols - 1) / 2) * SPACING, z = d.cz + (r - (rows - 1) / 2) * SPACING;
+      buildings.set(p, { x, z, path: p, district: d.id });
+    });
+  }
+}
+layout();
+
+function heightFor(f) { return 0.9 + Math.min(f.lines.length, 60) / 7; }
+
+function initGL() {
+  if (!THREE) { $('#nogl').style.display = 'flex'; return false; }
+  try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { $('#nogl').style.display = 'flex'; return false; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stageEl.prepend(renderer.domElement);
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(42, 1, 0.1, 500);
+  hemi = new THREE.HemisphereLight(0xffffff, 0x445566, 1.0); scene.add(hemi);
+  sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(18, 34, 14); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 100 });
+  scene.add(sun);
+  worldGroup = new THREE.Group(); scene.add(worldGroup);
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.role = 'ground'; worldGroup.add(ground);
+  const plaza = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.4, 0.12, 48), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.9 }));
+  plaza.position.y = 0.06; plaza.receiveShadow = true; plaza.userData.role = 'plaza'; worldGroup.add(plaza);
+  // roads from the plaza to every district
+  for (const d of DISTRICTS) {
+    const len = Math.hypot(d.cx, d.cz), ang = Math.atan2(d.cx, d.cz);
+    const road = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, len), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 1 }));
+    road.position.set(d.cx / 2, 0.03, d.cz / 2); road.rotation.y = ang; road.receiveShadow = true; road.userData.role = 'road'; worldGroup.add(road);
+  }
+  for (const d of DISTRICTS) {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(d.w, 0.24, d.d), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.95 }));
+    plate.position.set(d.cx, 0.12, d.cz); plate.receiveShadow = true; plate.userData.role = 'district'; worldGroup.add(plate);
+    const el = document.createElement('div'); el.className = 'dlabel'; el.textContent = d.label; labelsEl.appendChild(el);
+    // the district's name sits on the edge that faces the plaza
+    districtObjs.push({ d, plate, el, anchor: new THREE.Vector3(d.cx, 0.3, d.cz - Math.sign(d.cz) * (d.d / 2 + 0.6)) });
+  }
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  for (const b of buildings.values()) {
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0.05 });
+    const mesh = new THREE.Mesh(boxGeo, mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.path = b.path;
+    mesh.position.set(b.x, 0.24, b.z); worldGroup.add(mesh);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.6 }));
+    mesh.add(edges);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(FOOT + 0.06, 0.16, FOOT + 0.06), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x000000, roughness: 0.5 }));
+    cap.visible = false; worldGroup.add(cap);
+    // the door faces the plaza
+    const len = Math.hypot(b.x, b.z) || 1;
+    b.door = new THREE.Vector3(b.x - (b.x / len) * (FOOT / 2 + 0.95), 0, b.z - (b.z / len) * (FOOT / 2 + 0.95));
+    b.dir = new THREE.Vector3(-b.x / len, 0, -b.z / len);
+    const label = document.createElement('div'); label.className = 'flabel'; label.style.display = 'none'; labelsEl.appendChild(label);
+    Object.assign(b, { mesh, mat, edges, cap, label, h: 0.01, hGoal: 1 });
+  }
+  // the Terminal: shell, tests and builds happen here
+  {
+    const g = new THREE.Group(); g.position.set(0, 0, 9.5);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.4, 1.4), new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.6 }));
+    body.position.y = 1.2; body.castShadow = true; body.userData.path = TERMINAL; g.add(body);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.5), new THREE.MeshBasicMaterial({ color: 0x0b1a10 }));
+    screen.position.set(0, 1.35, -0.71); screen.rotation.y = Math.PI; g.add(screen);
+    worldGroup.add(g);
+    const el = document.createElement('div'); el.className = 'dlabel'; el.textContent = 'Terminal'; labelsEl.appendChild(el);
+    terminal = { g, body, screen, el, door: new THREE.Vector3(0, 0, 7.6), dir: new THREE.Vector3(0, 0, 1) };
+  }
+  applyTheme();
+  return true;
+}
+
+function applyTheme() {
+  if (!scene) return;
+  const col = (v) => new THREE.Color(css(v));
+  scene.background = col('--bf-bg');
+  scene.fog = new THREE.Fog(col('--w-fog'), 70, 160);
+  const dark = document.documentElement.dataset.theme === 'dark';
+  hemi.intensity = dark ? 1.25 : 1.25; sun.intensity = dark ? 1.8 : 1.9;
+  worldGroup.children.forEach((o) => {
+    const r = o.userData.role; if (!r) return;
+    o.material.color = col({ ground: '--w-ground', plaza: '--w-plaza', road: '--w-road', district: '--w-district' }[r]);
+  });
+  for (const b of buildings.values()) { b.mat.color = col('--w-building'); b.edges.material.color = col('--w-edge'); }
+  terminal.body.material.color = col('--w-building');
+}
+
+// ---- avatars: the Room's voxel figure (AvatarFigure), built from boxes ------------------------------
+function makeAvatar(a) {
+  const g = new THREE.Group();
+  const color = new THREE.Color(a.color);
+  const headColor = color.clone().offsetHSL(0, 0, 0.12);
+  const m = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, transparent: true });
+  const box = (w, h, d, mat) => { const x = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); x.castShadow = true; return x; };
+  const body = m(color), headM = m(headColor), eyeM = m(new THREE.Color('#1f2937'));
+  const fig = new THREE.Group(); g.add(fig);
+  const head = box(0.55, 0.55, 0.55, headM); head.position.y = 0.65; fig.add(head);
+  const e1 = box(0.1, 0.12, 0.04, eyeM); e1.position.set(-0.13, 0.7, -0.29); fig.add(e1);
+  const e2 = box(0.1, 0.12, 0.04, eyeM); e2.position.set(0.13, 0.7, -0.29); fig.add(e2);
+  const torso = box(0.6, 0.65, 0.32, body); torso.position.y = 0.05; fig.add(torso);
+  const pivot = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); fig.add(p); return p; };
+  const armL = pivot(-0.43, 0.36), armR = pivot(0.43, 0.36), legL = pivot(-0.16, -0.27), legR = pivot(0.16, -0.27);
+  const al = box(0.22, 0.6, 0.28, body); al.position.y = -0.28; armL.add(al);
+  const ar = box(0.22, 0.6, 0.28, body); ar.position.y = -0.28; armR.add(ar);
+  const ll = box(0.24, 0.7, 0.3, body); ll.position.y = -0.33; legL.add(ll);
+  const lr = box(0.24, 0.7, 0.3, body); lr.position.y = -0.33; legR.add(lr);
+  const sc = a.parent ? 0.82 : 1.15;
+  fig.scale.setScalar(sc); fig.position.y = 0.95 * sc + 0.02;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.55 * sc / 0.85, 0.72 * sc / 0.85, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(1, 2.2 * sc, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  hit.position.y = 1.1 * sc; hit.userData.agent = a.id; g.add(hit);
+  worldGroup.add(g);
+  const plate = document.createElement('div'); plate.className = 'plate' + (a.parent ? ' sub' : ''); plate.style.setProperty('--c', a.color);
+  plate.addEventListener('click', (ev) => { ev.stopPropagation(); select(a.id); });
+  labelsEl.appendChild(plate);
+  const bubble = document.createElement('div'); bubble.className = 'bubble'; bubble.style.display = 'none'; labelsEl.appendChild(bubble);
+  let tether = null;
+  if (a.parent) {
+    tether = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineDashedMaterial({ color, dashSize: 0.35, gapSize: 0.25, transparent: true, opacity: 0.9 }));
+    worldGroup.add(tether);
+  }
+  const mats = [body, headM, eyeM];
+  const av = { id: a.id, g, fig, head, armL, armR, legL, legR, ring, hit, plate, bubble, tether, mats, sc, phase: Math.random() * 6, pos: new THREE.Vector3(), yaw: 0, moving: false, opacity: 0, plateKey: '' };
+  return av;
+}
+function disposeAvatar(av) {
+  worldGroup.remove(av.g); av.plate.remove(); av.bubble.remove(); if (av.tether) worldGroup.remove(av.tether);
+}
+
+// Where an agent should stand right now.
+function homeSpot(a) {
+  const roots = S.order.filter((id) => !S.agents.get(id).parent);
+  const i = Math.max(0, roots.indexOf(a.id)), n = Math.max(roots.length, 1);
+  const ang = (i / n) * Math.PI * 2 + 0.4;
+  return new THREE.Vector3(Math.sin(ang) * 3.4, 0, Math.cos(ang) * 3.4);
+}
+function targetFor(a) {
+  if (a.leftAt != null && a.parent) {
+    const p = avatars.get(a.parent); if (p) return p.pos.clone().add(new THREE.Vector3(0.9, 0, 0.6));
+  }
+  if (a.focus) {
+    const spot = a.focus === TERMINAL ? terminal : buildings.get(a.focus);
+    if (spot) {
+      const here = S.order.filter((id) => { const o = S.agents.get(id); return o.focus === a.focus && o.leftAt == null; });
+      const k = here.indexOf(a.id), side = new THREE.Vector3(spot.dir.z, 0, -spot.dir.x);
+      const off = (k - (here.length - 1) / 2) * 1.05;
+      return spot.door.clone().addScaledVector(side, off);
+    }
+  }
+  if (a.parent) {
+    const p = avatars.get(a.parent); if (p) {
+      const sibs = S.agents.get(a.parent).subs; const k = sibs.indexOf(a.id);
+      return p.pos.clone().add(new THREE.Vector3(Math.cos(k * 2.1) * 1.3, 0, Math.sin(k * 2.1) * 1.3));
+    }
+  }
+  return homeSpot(a);
+}
+function lookTarget(a) {
+  if (!a.focus) return null;
+  if (a.focus === TERMINAL) return new THREE.Vector3(0, 0, 9.5);
+  const b = buildings.get(a.focus); return b ? new THREE.Vector3(b.x, 0, b.z) : null;
+}
+
+// ---- particles: sparks rising from a building while it is being written ----------------------------
+const sparks = [];
+function spark(path, color) {
+  if (!THREE || !worldGroup) return;
+  const b = buildings.get(path); if (!b) return;
+  for (let i = 0; i < 4; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshBasicMaterial({ color, transparent: true }));
+    m.position.set(b.x + (Math.random() - 0.5) * 1.4, 0.24 + b.h + 0.15, b.z + (Math.random() - 0.5) * 1.4);
+    worldGroup.add(m); sparks.push({ m, life: 1, vy: 1.2 + Math.random() * 1.2 });
+  }
+}
+
+// ---- camera rig: drag rotates (always, Flat included), right/shift-drag pans, wheel zooms ---------
+const rig = { target: new THREE.Vector3(0, 0, -2), goalTarget: new THREE.Vector3(0, 0, -2), r: 50, goalR: 50, theta: 0.65, goalTheta: 0.65, phi: 0.92, goalPhi: 0.92 };
+function applyRig(dt) {
+  const k = 1 - Math.pow(0.0015, dt);
+  rig.target.lerp(rig.goalTarget, k); rig.r += (rig.goalR - rig.r) * k; rig.theta += (rig.goalTheta - rig.theta) * k; rig.phi += (rig.goalPhi - rig.phi) * k;
+  const sp = Math.sin(rig.phi);
+  camera.position.set(rig.target.x + rig.r * sp * Math.sin(rig.theta), rig.target.y + rig.r * Math.cos(rig.phi), rig.target.z + rig.r * sp * Math.cos(rig.theta));
+  camera.lookAt(rig.target);
+}
+function fit() { rig.goalTarget.set(0, 0, -2); rig.goalR = 50; if (!ui.flat) rig.goalPhi = 0.92; }
+function flyTo(v, r = 14) { rig.goalTarget.copy(v); rig.goalR = r; }
+
+// ===================================================================================================
+// FRAME
+// ===================================================================================================
+const tmp = new THREE.Vector3(), dv = new THREE.Vector3();
+function project(v) {
+  tmp.copy(v).project(camera);
+  const w = stageEl.clientWidth, h = stageEl.clientHeight;
+  return { x: (tmp.x * 0.5 + 0.5) * w, y: (-tmp.y * 0.5 + 0.5) * h, ok: tmp.z < 1 && tmp.z > -1 };
+}
+let lastSparkLine = null;
+function syncWorld(dt, now) {
+  const level = rig.r > 40 ? 'world' : rig.r > 18 ? 'district' : 'file';
+  $$('#levelRail span').forEach((s) => s.classList.toggle('on', s.dataset.l === level));
+  // buildings: grow, flatten, cap colour, labels
+  for (const b of buildings.values()) {
+    const f = S.files.get(b.path);
+    b.hGoal = f.exists ? (ui.flat ? 0.14 : heightFor(f)) : 0.001;
+    b.h += (b.hGoal - b.h) * (1 - Math.pow(0.004, dt));
+    b.mesh.scale.set(FOOT, Math.max(b.h, 0.001), FOOT); b.mesh.position.y = 0.24 + b.h / 2; b.mesh.visible = b.h > 0.01;
+    const by = f.lastBy ? S.agents.get(f.lastBy) : null;
+    b.cap.visible = !!by && b.mesh.visible;
+    if (by) { b.cap.position.set(b.x, 0.24 + b.h + 0.08, b.z); b.cap.material.color.set(by.color); const live = S.order.some((id) => { const o = S.agents.get(id); return o.focus === b.path && o.state === 'editing'; }); b.cap.material.emissive.set(live ? by.color : '#000000'); b.cap.material.emissiveIntensity = live ? 0.5 + 0.4 * Math.sin(now * 6) : 0; }
+    const hl = ui.hover === b.path || ui.file === b.path;
+    b.mat.emissive?.set(hl ? css('--bf-accent') : '#000000'); b.mat.emissiveIntensity = hl ? 0.22 : 0;
+    // label: always when changed; every file name once you are close (semantic zoom)
+    const showName = level === 'file' || hl || (f.add + f.del > 0 && level !== 'world');
+    if (b.mesh.visible && (showName || f.add + f.del > 0)) {
+      const p = project(new THREE.Vector3(b.x, 0.24 + b.h + 0.35, b.z));
+      if (p.ok) {
+        b.label.style.display = 'block'; b.label.style.left = p.x + 'px'; b.label.style.top = p.y + 'px';
+        const html = (showName ? esc(base(b.path)) : '') + (f.add + f.del > 0 ? `<span class="d"><span class="add">+${f.add}</span> <span class="del">−${f.del}</span></span>` : '');
+        if (b.label._h !== html) { b.label.innerHTML = html; b.label._h = html; }
+      } else b.label.style.display = 'none';
+    } else b.label.style.display = 'none';
+  }
+  for (const o of districtObjs) { const p = project(o.anchor); o.el.style.display = p.ok ? 'block' : 'none'; o.el.style.left = p.x + 'px'; o.el.style.top = p.y + 'px'; }
+  { const p = project(new THREE.Vector3(0, 2.9, 9.5)); terminal.el.style.left = p.x + 'px'; terminal.el.style.top = p.y + 'px'; terminal.el.style.display = p.ok ? 'block' : 'none'; }
+  const running = S.order.some((id) => { const a = S.agents.get(id); return a.focus === TERMINAL && a.state === 'running' && a.leftAt == null; });
+  terminal.screen.material.color.set(running ? (Math.sin(now * 14) > 0 ? '#3fb950' : '#2a8a3c') : '#0b1a10');
+  terminal.body.scale.y = ui.flat ? 0.15 : 1; terminal.body.position.y = ui.flat ? 0.18 : 1.2; terminal.screen.visible = !ui.flat;
+
+  // sparks for the line just typed
+  if (S.lastLine && S.lastLine !== lastSparkLine) { lastSparkLine = S.lastLine; const a = S.agents.get(S.lastLine.agent); if (a) spark(S.lastLine.path, a.color); }
+  for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.life -= dt * 1.1; s.m.position.y += s.vy * dt; s.m.rotation.y += dt * 3; s.m.material.opacity = Math.max(0, s.life); if (s.life <= 0) { worldGroup.remove(s.m); sparks.splice(i, 1); } }
+
+  // agents
+  const seen = new Set();
+  for (const id of S.order) {
+    const a = S.agents.get(id);
+    const gone = a.leftAt != null && a.parent && S.t - a.leftAt > 3.2;
+    if (gone) continue;
+    if (ui.hostFilter && a.host !== ui.hostFilter) continue;
+    seen.add(id);
+    let av = avatars.get(id);
+    if (!av) {
+      av = makeAvatar(a); avatars.set(id, av);
+      const p = a.parent && avatars.get(a.parent);
+      av.pos.copy(p ? p.pos : homeSpot(a)); if (!p) av.pos.z += 0.01;
+    }
+    const tgt = targetFor(a);
+    if (scrubJump) av.pos.copy(tgt);
+    const d = dv.copy(tgt).sub(av.pos); d.y = 0;
+    const dist = d.length(), speed = a.parent ? 7.5 : 6.2;
+    av.moving = dist > 0.08;
+    if (av.moving) { const step = Math.min(dist, speed * dt); av.pos.addScaledVector(d.normalize(), step); av.yawGoal = Math.atan2(-d.x, -d.z); }
+    else { const lt = lookTarget(a); if (lt) { const v = lt.sub(av.pos); av.yawGoal = Math.atan2(-v.x, -v.z); } }
+    if (av.yawGoal != null) { let dy = av.yawGoal - av.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); av.yaw += dy * Math.min(1, dt * 10); }
+    av.g.position.copy(av.pos); av.g.rotation.y = av.yaw;
+    // animation by state
+    av.phase += dt * (av.moving ? 11 : 3);
+    const sw = av.moving ? Math.sin(av.phase) * 0.7 : 0;
+    av.legL.rotation.x = sw; av.legR.rotation.x = -sw; av.armL.rotation.x = -sw; av.armR.rotation.x = sw;
+    if (!av.moving) {
+      if (a.state === 'editing') { av.armL.rotation.x = -1.1 + Math.sin(now * 18) * 0.18; av.armR.rotation.x = -1.1 + Math.cos(now * 18) * 0.18; }
+      if (a.state === 'reading') { av.head.rotation.x = 0.18 + Math.sin(now * 1.3) * 0.05; } else av.head.rotation.x = 0;
+      if (a.state === 'thinking') av.head.rotation.y = Math.sin(now * 1.6) * 0.35; else av.head.rotation.y = 0;
+      if (a.state === 'running') { av.armR.rotation.x = -1.3; av.armL.rotation.x = -1.3 + Math.sin(now * 20) * 0.15; }
+    }
+    av.fig.position.y = 0.95 * av.sc + 0.02 + (a.state === 'thinking' && !av.moving ? Math.abs(Math.sin(now * 3)) * 0.06 : 0);
+    // fade in / out
+    const want = a.leftAt != null && a.parent ? Math.max(0, 1 - (S.t - a.leftAt) / 3) : a.state === 'done' ? 0.55 : 1;
+    av.opacity += (want - av.opacity) * Math.min(1, dt * 4);
+    av.mats.forEach((m) => { m.opacity = av.opacity; });
+    const waiting = a.state === 'waiting';
+    av.ring.material.color.set(waiting ? css('--bf-error') : a.color);
+    av.ring.material.opacity = (waiting ? 0.55 + 0.45 * Math.sin(now * 7) : ui.sel === id ? 0.95 : 0.55) * av.opacity;
+    av.ring.scale.setScalar(ui.sel === id || waiting ? 1.25 + (waiting ? 0.12 * Math.sin(now * 7) : 0) : 1);
+    if (av.tether) {
+      const p = avatars.get(a.parent);
+      if (p) { const pts = [av.pos.clone().setY(0.35), p.pos.clone().setY(0.35)]; av.tether.geometry.setFromPoints(pts); av.tether.computeLineDistances(); av.tether.material.opacity = 0.85 * av.opacity; av.tether.visible = true; } else av.tether.visible = false;
+    }
+    // plate + bubble
+    const top = project(av.pos.clone().setY(2.25 * av.sc + 0.2));
+    av.plate.style.display = top.ok && av.opacity > 0.05 ? 'block' : 'none';
+    av.plate.style.left = top.x + 'px'; av.plate.style.top = top.y + 'px'; av.plate.style.opacity = Math.min(1, av.opacity + 0.25);
+    av.plate.style.zIndex = String(1000 - Math.round(camera.position.distanceTo(av.pos)));
+    const far = rig.r > 58;
+    const key = [a.name, a.state, a.action, a.host, ui.sel === id, far].join('|');
+    if (key !== av.plateKey) {
+      av.plateKey = key;
+      av.plate.className = 'plate' + (a.parent ? ' sub' : '') + (waiting ? ' waiting' : '') + (ui.sel === id ? ' sel' : '') + (far ? ' far' : '');
+      av.plate.innerHTML = `<div class="t"><span class="st st-${a.state}"><i></i></span><b>${esc(a.name)}</b>${a.parent ? '' : `<span class="hostb">${esc(HOSTS[a.host] ?? a.host)}</span>`}</div><div class="act">${esc(waiting ? 'Needs you: ' + a.waiting.command : a.action)}</div>`;
+    }
+    const talking = a.said && S.t - a.saidAt < 5 && S.t >= a.saidAt;
+    if (talking && top.ok) {
+      av.bubble.style.display = 'block'; if (av.bubble._t !== a.said) { av.bubble.textContent = a.said; av.bubble._t = a.said; }
+      av.bubble.style.left = top.x + 'px'; av.bubble.style.top = (top.y - av.plate.offsetHeight - 8) + 'px'; av.bubble.style.zIndex = av.plate.style.zIndex;
+    } else av.bubble.style.display = 'none';
+  }
+  for (const [id, av] of avatars) if (!seen.has(id)) { disposeAvatar(av); avatars.delete(id); }
+  scrubJump = false;
+  // follow
+  if (ui.cam === 'follow' && ui.sel && avatars.get(ui.sel)) { rig.goalTarget.copy(avatars.get(ui.sel).pos); if (rig.goalR > 26) rig.goalR = 20; }
+}
+let scrubJump = false;
+
+// ===================================================================================================
+// PANELS
+// ===================================================================================================
+function stateLabel(s) { return ({ thinking: 'thinking', reading: 'reading', editing: 'editing', running: 'running', waiting: 'needs you', done: 'done', idle: 'idle' })[s] ?? s; }
+let rosterKey = '';
+function renderRoster() {
+  const roots = S.order.filter((id) => !S.agents.get(id).parent);
+  const subs = S.order.length - roots.length;
+  const hosts = [...new Set(S.order.map((id) => S.agents.get(id).host))];
+  const key = S.order.map((id) => { const a = S.agents.get(id); return [id, a.state, a.action, a.leftAt].join(':'); }).join('|') + ui.sel + ui.hostFilter;
+  if (key === rosterKey) return; rosterKey = key;
+  $('#hostCount').textContent = hosts.length;
+  const active = S.order.filter((id) => { const a = S.agents.get(id); return a.leftAt == null && a.state !== 'done'; }).length;
+  $('#counts').textContent = `${roots.length} agents · ${subs} subagents · ${active} working now`;
+  $('#hostChips').innerHTML = `<button class="chip ${ui.hostFilter ? '' : 'on'}" data-host="">All</button>` + hosts.map((h) => `<button class="chip ${ui.hostFilter === h ? 'on' : ''}" data-host="${h}">${esc(HOSTS[h] ?? h)} <b>${S.order.filter((id) => S.agents.get(id).host === h).length}</b></button>`).join('');
+  const row = (a) => `<div class="row ${a.parent ? 'sub' : ''} ${ui.sel === a.id ? 'sel' : ''} ${a.leftAt != null ? 'gone' : ''}" data-agent="${a.id}" style="--c:${a.color}">
+      <span class="sw"></span>
+      <div class="rn"><div class="n">${esc(a.name)} ${a.parent ? '' : `<span class="hostb">${esc(HOSTS[a.host] ?? a.host)}</span>`}</div><div class="a">${esc(a.state === 'waiting' ? a.waiting.command : a.action)}</div></div>
+      <span class="st st-${a.state}"><i></i>${stateLabel(a.state)}</span></div>`;
+  let html = '';
+  for (const id of roots) {
+    const a = S.agents.get(id); if (ui.hostFilter && a.host !== ui.hostFilter) continue;
+    html += row(a) + a.subs.map((s) => row(S.agents.get(s))).join('');
+  }
+  $('#agentList').innerHTML = html || '<div class="empty">No agents yet. Start one in any connected tool.</div>';
+  const waiting = S.order.map((id) => S.agents.get(id)).filter((a) => a.state === 'waiting');
+  const nb = $('#needs'); nb.classList.toggle('show', waiting.length > 0);
+  nb.textContent = waiting.length ? `${waiting.length} needs you · ${waiting[0].name}` : ''; nb.dataset.agent = waiting[0]?.id ?? '';
+}
+
+let agentKey = '';
+function renderAgent() {
+  const el = $('#pane-agent');
+  const a = ui.sel && S.agents.get(ui.sel);
+  if (!a) { if (agentKey !== 'none') { el.innerHTML = '<div class="empty">Select an agent in the world or in the list to see what it is doing.<br><br>Double-click a building to read its code.</div>'; agentKey = 'none'; } return; }
+  const key = [a.id, a.state, a.action, a.tools, a.add, a.del, a.acts.length, a.subs.length, a.leftAt, Math.floor(S.t)].join('|');
+  if (key === agentKey) return; agentKey = key;
+  const parent = a.parent && S.agents.get(a.parent);
+  const elapsed = (a.leftAt ?? S.t) - a.joinedAt;
+  el.innerHTML = `
+    <div class="ahead" style="--c:${a.color}"><div class="sq">${esc(a.name[0])}</div><div><h3>${esc(a.name)}</h3>
+      <div class="m">${esc(HOSTS[a.host] ?? a.host)} · ${esc(a.model)}${parent ? ` · subagent of <a href="#" data-agent="${parent.id}" style="color:inherit">${esc(parent.name)}</a>` : ''}</div></div></div>
+    ${a.state === 'waiting' ? `<div class="approve"><div class="q">${esc(a.name)} wants to run a command</div><pre>${esc(a.waiting.command)}</pre><div class="b"><button class="btn primary" data-approve="${a.id}">Approve</button><button class="btn danger" data-deny="${a.id}">Deny</button><button class="btn" data-open-host>Open in ${esc(HOSTS[a.host] ?? a.host)}</button></div></div>` : ''}
+    <div class="sect"><h4>Task</h4><div class="task">${esc(a.task ?? '')}</div></div>
+    <div class="sect"><h4>Now</h4><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="st st-${a.state}"><i></i>${stateLabel(a.state)}</span><span class="mono" style="font-size:12px">${esc(a.action)}</span></div></div>
+    <div class="sect"><div class="stats">
+      <div class="stat"><div class="v">${mmss(elapsed)}</div><div class="k">time</div></div>
+      <div class="stat"><div class="v">${a.tools}</div><div class="k">tool calls</div></div>
+      <div class="stat"><div class="v add">+${a.add}</div><div class="k">lines added</div></div>
+      <div class="stat"><div class="v del">−${a.del}</div><div class="k">removed</div></div></div></div>
+    ${a.subs.length ? `<div class="sect"><h4>Subagents</h4><div class="subs">${a.subs.map((s) => { const x = S.agents.get(s); return `<button data-agent="${x.id}" style="--c:${x.color}"><i></i>${esc(x.name)} · ${stateLabel(x.state)}</button>`; }).join('')}</div></div>` : ''}
+    <div class="sect"><h4>Files changed</h4><div class="flist">${[...a.touched.keys()].map((p) => { const f = S.files.get(p); return `<div class="frow" data-file="${p}"><span>${esc(p)}</span><span><span class="add">+${f.add}</span> <span class="del">−${f.del}</span></span></div>`; }).join('') || '<span class="muted" style="color:var(--bf-muted)">None yet</span>'}</div></div>
+    <div class="sect"><h4>Activity</h4><div class="acts">${a.acts.slice(-12).reverse().map((x) => `<div><span class="mono">${mmss(x.t)}</span><b>${esc(x.s)}</b></div>`).join('')}</div></div>`;
+}
+
+let codeKey = '';
+function renderCode(force) {
+  const el = $('#pane-code');
+  let path = ui.file;
+  if (ui.cam === 'follow' && ui.sel) { const a = S.agents.get(ui.sel); if (a?.focus && a.focus !== TERMINAL) path = ui.file = a.focus; }
+  if (!path) { if (codeKey !== 'none') { el.innerHTML = '<div class="empty">Double-click a building, or pick a file from an agent, to read it here. Changes are marked as they are typed.</div>'; codeKey = 'none'; } return; }
+  const f = S.files.get(path);
+  const here = S.order.map((id) => S.agents.get(id)).filter((a) => a.focus === path && a.leftAt == null);
+  const key = path + '|' + f.lines.length + '|' + f.add + '|' + f.del + '|' + here.map((a) => a.id + a.state).join(',');
+  if (key === codeKey && !force) return; codeKey = key;
+  const editing = here.filter((a) => a.state === 'editing');
+  const cursors = new Map(); editing.forEach((a) => { const c = f.cursor[a.id]; if (c != null) cursors.set(Math.max(0, c - 1), a); });
+  let no = 0;
+  const lines = f.lines.map((l, i) => {
+    const n = l.m === 'del' ? '' : ++no;
+    const cur = cursors.get(i);
+    return `<div class="ln ${l.m ?? ''} ${cur ? 'cur' : ''}" ${cur ? `style="--c:${cur.color}" data-cur` : ''}><span class="no">${n}</span><span class="mk">${l.m === 'add' ? '+' : l.m === 'del' ? '−' : ''}</span><span class="tx">${esc(l.t) || ' '}</span>${cur ? `<span class="flag">${esc(cur.name)}</span>` : ''}</div>`;
+  }).join('');
+  el.innerHTML = `<div class="cfile"><div class="p">${esc(path)}</div><div class="here">${here.length ? 'Here now:' : 'No agent here now'} ${here.map((a) => `<span class="who" style="--c:${a.color}"><i></i>${esc(a.name)} · ${stateLabel(a.state)}</span>`).join('')}<span style="margin-left:auto"><span class="add">+${f.add}</span> <span class="del">−${f.del}</span></span></div></div>
+    ${f.created ? '<div class="newfile">New file, created in this session</div>' : ''}
+    <div class="code">${lines || '<div class="empty">Not written yet.</div>'}</div>`;
+  const c = el.querySelector('[data-cur]'); if (c) { const r = c.getBoundingClientRect(), pr = el.getBoundingClientRect(); if (r.top < pr.top + 60 || r.bottom > pr.bottom - 20) el.scrollTop += r.top - pr.top - pr.height / 2; }
+}
+
+let logCount = -1;
+function protoOf(e) {
+  const { t, seq, type, at, del, ...rest } = e;
+  return { v: 1, type, ...rest, ts: '2026-12-12T14:' + String(10 + Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0') + 'Z' };
+}
+function renderLog() {
+  if (logCount === S.applied) return;
+  const el = $('#log');
+  const shown = EVENTS.slice(0, S.applied).filter((e) => e.type !== 'line');
+  const tone = { 'agent.joined': 'var(--bf-accent)', 'agent.tool': 'var(--bf-muted)', 'file.changed': 'var(--bf-ok)', 'agent.said': 'var(--bf-text)', 'agent.waiting': 'var(--bf-error)', 'agent.approved': 'var(--bf-ok)', 'agent.left': 'var(--bf-warn)', 'agent.status': 'var(--bf-muted)' };
+  el.innerHTML = shown.slice(-160).map((e) => { const j = JSON.stringify(protoOf(e)); return `<div><span class="tm">${mmss(e.t)}</span><span class="ty" style="color:${tone[e.type] ?? 'inherit'}">${e.type}</span> ${esc(j.replace(/^\{"v":1,"type":"[^"]+",/, '{'))}</div>`; }).join('');
+  const p = $('#pane-events'); p.scrollTop = p.scrollHeight;
+  logCount = S.applied;
+}
+
+// ---- timeline lanes ---------------------------------------------------------------------------------
+const lanesEl = $('#lanes');
+function drawLanes() {
+  const dpr = Math.min(devicePixelRatio, 2), w = lanesEl.clientWidth, h = lanesEl.clientHeight;
+  if (lanesEl.width !== Math.round(w * dpr)) { lanesEl.width = Math.round(w * dpr); lanesEl.height = Math.round(h * dpr); }
+  const c = lanesEl.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const end = Math.max(scriptEnd(), ui.t + 1);
+  c.fillStyle = css('--bf-surface-2'); c.fillRect(0, 0, w, h);
+  // lanes from the whole script (the journal), not just what is folded, so you can see where to scrub
+  const joined = EVENTS.filter((e) => e.type === 'agent.joined');
+  const lh = Math.min(7, (h - 8) / Math.max(joined.length, 1));
+  const ids = joined.map((e) => e.agent);
+  const colorOf = (id) => S.agents.get(id)?.color ?? css('--bf-muted');
+  joined.forEach((j, i) => {
+    const left = EVENTS.find((e) => e.agent === j.agent && (e.type === 'agent.left' || (e.type === 'agent.status' && e.state === 'done')));
+    const y = 4 + i * lh;
+    const x0 = (j.t / end) * w, x1 = ((left ? left.t : end) / end) * w;
+    c.globalAlpha = j.t <= ui.t ? 0.85 : 0.3; c.fillStyle = colorOf(j.agent) === css('--bf-muted') ? PALETTE[i % PALETTE.length] : colorOf(j.agent);
+    c.fillRect(x0, y, Math.max(2, x1 - x0), lh - 2);
+  });
+  c.globalAlpha = 1;
+  for (const e of EVENTS) {
+    if (e.type !== 'file.changed' && e.type !== 'agent.waiting') continue;
+    const i = ids.indexOf(e.agent); const x = (e.t / end) * w, y = 4 + i * lh;
+    c.fillStyle = e.type === 'agent.waiting' ? css('--bf-error') : css('--bf-text'); c.fillRect(x - 1, y - 1, 2, lh);
+  }
+  const px = (ui.t / end) * w;
+  c.fillStyle = css('--bf-accent'); c.fillRect(px - 1, 0, 2, h);
+  $('#clock').textContent = mmss(ui.t) + ' / ' + mmss(end);
+}
+function scrubAt(clientX) {
+  const r = lanesEl.getBoundingClientRect(); const end = Math.max(scriptEnd(), ui.t + 1);
+  const t = Math.max(0, Math.min(end, ((clientX - r.left) / r.width) * end));
+  setTime(t, true); ui.live = t >= scriptEnd() - 0.5; syncLive();
+}
+function setTime(t, jump) { const back = t < ui.t; ui.t = t; foldTo(t); if (jump || back) { scrubJump = true; codeKey = ''; agentKey = ''; rosterKey = ''; } }
+function syncLive() { $('#liveBtn').classList.toggle('on', ui.live); }
+function syncPlay() { $('#playBtn').innerHTML = ui.playing ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>' : '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>'; }
+
+// ===================================================================================================
+// INTERACTION
+// ===================================================================================================
+function select(id, opts = {}) {
+  ui.sel = id; agentKey = ''; rosterKey = '';
+  if (id) { setTab('agent'); const av = avatars.get(id); if (av && opts.fly !== false) flyTo(av.pos.clone(), Math.min(rig.goalR, 22)); }
+}
+function openFile(path) {
+  ui.file = path; codeKey = ''; setTab('code');
+  const b = buildings.get(path); if (b && camera) flyTo(new THREE.Vector3(b.x, 0, b.z), 12);
+}
+function setTab(t) { ui.tab = t; $$('.tabs .ib').forEach((b) => b.classList.toggle('on', b.dataset.tab === t)); $$('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + t)); codeKey = ''; agentKey = ''; logCount = -1; }
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-agent],[data-file],[data-host],[data-tab],[data-cam],[data-dim],[data-approve],[data-deny],[data-close],[data-open-host]');
+  if (!t) return;
+  if (t.dataset.approve || t.dataset.deny) { resolveApproval(t.dataset.approve || t.dataset.deny, !!t.dataset.deny); return; }
+  if (t.dataset.openHost != null) { toast(); return; }
+  if (t.dataset.close != null) { t.closest('.slide').classList.remove('open'); return; }
+  if (t.dataset.tab) { setTab(t.dataset.tab); return; }
+  if (t.dataset.cam) {
+    if (t.dataset.cam === 'fit') { fit(); ui.cam = 'orbit'; }
+    else ui.cam = t.dataset.cam;
+    if (ui.cam === 'follow' && !ui.sel) { const first = S.order.find((id) => S.agents.get(id).leftAt == null && S.agents.get(id).state !== 'done'); if (first) select(first); }
+    $$('[data-cam]').forEach((b) => b.classList.toggle('on', b.dataset.cam === ui.cam));
+    return;
+  }
+  if (t.dataset.dim) { ui.flat = t.dataset.dim === 'flat'; rig.goalPhi = ui.flat ? 0.02 : 0.95; $$('[data-dim]').forEach((b) => b.classList.toggle('on', b.dataset.dim === t.dataset.dim)); return; }
+  if (t.dataset.host !== undefined && t.classList.contains('chip')) { ui.hostFilter = t.dataset.host || null; rosterKey = ''; return; }
+  if (t.dataset.file) { openFile(t.dataset.file); return; }
+  if (t.dataset.agent) { e.preventDefault(); select(t.dataset.agent); if (innerWidth <= 1180) $('#roster').classList.remove('open'); return; }
+});
+$('#needs').addEventListener('click', () => { const id = $('#needs').dataset.agent; if (id) select(id); });
+$('#connectBtn').addEventListener('click', () => { $('#designPanel').classList.remove('open'); $('#connectPanel').classList.toggle('open'); });
+$('#designBtn').addEventListener('click', () => { $('#connectPanel').classList.remove('open'); $('#designPanel').classList.toggle('open'); });
+$('#rosterToggle').addEventListener('click', () => $('#roster').classList.toggle('open'));
+$('#themeBtn').addEventListener('click', () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; applyTheme(); rosterKey = ''; });
+$('#playBtn').addEventListener('click', () => { if (!ui.playing && ui.t >= scriptEnd() - 0.2 && !ui.live) setTime(0, true); ui.playing = !ui.playing; syncPlay(); });
+$('#speedBtn').addEventListener('click', () => { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; $('#speedBtn').textContent = ui.speed + '×'; });
+$('#liveBtn').addEventListener('click', () => { ui.live = true; ui.playing = true; setTime(Math.max(ui.t, scriptEnd() - 0.5), true); syncLive(); syncPlay(); });
+let scrubbing = false;
+lanesEl.addEventListener('pointerdown', (e) => { scrubbing = true; lanesEl.setPointerCapture(e.pointerId); scrubAt(e.clientX); });
+lanesEl.addEventListener('pointermove', (e) => { if (scrubbing) scrubAt(e.clientX); });
+lanesEl.addEventListener('pointerup', () => { scrubbing = false; });
+function toast() {
+  const t = $('#toast'); t.textContent = 'In the product this brings up the host’s own window or terminal, where it is asking.';
+  t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+function resolveApproval(id, denied) {
+  const t = ui.t + 0.01;
+  const a = S.agents.get(id); if (!a) return;
+  ev(t, 'agent.approved', { agent: id, denied });
+  if (!denied) {
+    ev(t + 0.3, 'agent.tool', { agent: id, tool: 'Bash', command: a.waiting.command });
+    ev(t + 3.5, 'agent.said', { agent: id, text: 'Pushed feat/agent-world-command.' });
+    ev(t + 5, 'agent.status', { agent: id, state: 'done' });
+  } else {
+    ev(t + 1, 'agent.said', { agent: id, text: 'Understood: not pushing. The commit stays local.' });
+    ev(t + 3, 'agent.status', { agent: id, state: 'done' });
+  }
+  sortEvents(); S = freshState(); foldTo(ui.t); agentKey = ''; rosterKey = '';
+  if (!ui.playing) { ui.playing = true; syncPlay(); }
+}
+
+// pointer: rotate / pan / zoom / pick
+let drag = null;
+function pick(clientX, clientY) {
+  const r = renderer.domElement.getBoundingClientRect();
+  const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera);
+  const objs = [...[...avatars.values()].map((a) => a.hit), ...[...buildings.values()].filter((b) => b.mesh.visible).map((b) => b.mesh), terminal.body];
+  const hit = ray.intersectObjects(objs, false)[0];
+  return hit ? hit.object.userData : null;
+}
+function bindPointer() {
+  const cv = renderer.domElement;
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey, moved: 0 }; cv.setPointerCapture(e.pointerId); cv.classList.add('dragging'); });
+  cv.addEventListener('pointermove', (e) => {
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+      if (drag.pan) {
+        const s = rig.r * 0.0018, fwd = new THREE.Vector3(Math.sin(rig.theta), 0, Math.cos(rig.theta)), right = new THREE.Vector3(fwd.z, 0, -fwd.x);
+        rig.goalTarget.addScaledVector(right, -dx * s).addScaledVector(fwd, -dy * s);
+        if (ui.cam === 'follow') { ui.cam = 'orbit'; $$('[data-cam]').forEach((b) => b.classList.toggle('on', b.dataset.cam === 'orbit')); }
+      } else {
+        rig.goalTheta -= dx * 0.006;
+        if (!ui.flat) rig.goalPhi = Math.max(0.18, Math.min(1.42, rig.goalPhi - dy * 0.005));
+      }
+      $('#tip').style.display = 'none';
+      return;
+    }
+    const u = pick(e.clientX, e.clientY);
+    const tip = $('#tip');
+    if (u?.path) {
+      ui.hover = u.path;
+      if (u.path === TERMINAL) tip.innerHTML = '<div class="p">Terminal</div><div class="m">Shell commands, tests and builds run here.</div>';
+      else {
+        const f = S.files.get(u.path);
+        const names = (set) => [...set].map((id) => S.agents.get(id)?.name).filter(Boolean).join(', ');
+        tip.innerHTML = `<div class="p">${esc(u.path)}</div><div class="m">${f.lines.filter((l) => l.m !== 'del').length} lines${f.add + f.del ? ` · <span class="add">+${f.add}</span> <span class="del">−${f.del}</span>` : ''}</div>${f.readers.size ? `<div class="m">Read by ${esc(names(f.readers))}</div>` : ''}${f.editors.size ? `<div class="m">Changed by ${esc(names(f.editors))}</div>` : ''}<div class="m" style="margin-top:4px">Double-click to open</div>`;
+      }
+      const r = stageEl.getBoundingClientRect(); tip.style.left = (e.clientX - r.left) + 'px'; tip.style.top = (e.clientY - r.top) + 'px'; tip.style.display = 'block';
+      cv.style.cursor = 'pointer';
+    } else if (u?.agent) { ui.hover = null; tip.style.display = 'none'; cv.style.cursor = 'pointer'; }
+    else { ui.hover = null; tip.style.display = 'none'; cv.style.cursor = ''; }
+  });
+  cv.addEventListener('pointerup', (e) => {
+    cv.classList.remove('dragging');
+    if (drag && drag.moved < 5) {
+      const u = pick(e.clientX, e.clientY);
+      if (u?.agent) select(u.agent, { fly: false });
+      else if (u?.path && u.path !== TERMINAL) { ui.file = u.path; codeKey = ''; if (ui.tab !== 'code' && !ui.sel) setTab('code'); }
+      else if (!u) { ui.sel = null; agentKey = ''; rosterKey = ''; }
+    }
+    drag = null;
+  });
+  cv.addEventListener('dblclick', (e) => { const u = pick(e.clientX, e.clientY); if (u?.path && u.path !== TERMINAL) openFile(u.path); else if (u?.agent) { select(u.agent); } });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); rig.goalR = Math.max(6, Math.min(110, rig.goalR * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+  // touch: pinch to zoom
+  const touches = new Map(); let pinch = null;
+  cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') touches.set(e.pointerId, e); if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); } });
+  cv.addEventListener('pointermove', (e) => { if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, e); if (touches.size === 2 && pinch) { const [a, b] = [...touches.values()]; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); rig.goalR = Math.max(6, Math.min(110, rig.goalR * (pinch / d))); pinch = d; } });
+  const up = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+}
+
+function resize() {
+  if (!renderer) return;
+  const w = stageEl.clientWidth, h = stageEl.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix();
+}
+
+// ===================================================================================================
+// RUN
+// ===================================================================================================
+const glOk = initGL();
+if (glOk) { bindPointer(); addEventListener('resize', resize); new ResizeObserver(resize).observe(stageEl); resize(); }
+syncPlay(); syncLive();
+foldTo(0);
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (ui.playing) {
+    const nt = ui.t + dt * ui.speed;
+    if (nt >= scriptEnd() && !ui.live) { ui.live = true; syncLive(); }
+    setTime(nt, false);
+  }
+  if (glOk) { applyRig(dt); syncWorld(dt, now / 1000); renderer.render(scene, camera); }
+  renderRoster();
+  if (ui.tab === 'agent') renderAgent();
+  if (ui.tab === 'code') renderCode();
+  if (ui.tab === 'events') renderLog();
+  drawLanes();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+// Start with the lead selected once it joins, so the inspector is never empty on first look.
+setTimeout(() => { if (!ui.sel && ui.tab === 'agent' && S.agents.get('lead')) select('lead', { fly: false }); }, 1200);
+window.__aw = { ui, get S() { return S; }, setTime, select, openFile, setTab };
+</script>
+</body>
+</html>

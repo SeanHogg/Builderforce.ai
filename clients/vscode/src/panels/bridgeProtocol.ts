@@ -196,6 +196,8 @@ export const BRAIN_HOST_MESSAGES = [
   'localAgents.manage',
   /** Re-detect the local agents (one was installed since the last look); the host re-pushes `init` with the new `localAgents`. */
   'localAgents.refresh',
+  /** The composer's Agents menu changed the Agent Flow policy: `{ policy }` is written to `builderforce.agentFlow`; the configuration change re-pushes `init` with the saved `agentFlow`. */
+  'agentFlow.set',
 ] as const;
 
 /**

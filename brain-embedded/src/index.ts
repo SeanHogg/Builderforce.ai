@@ -692,6 +692,21 @@ export type { PersonaModalityId, ModalityPersona, BrainPersonaAgent, BrainPerson
 // The metadata of a steered (mid-turn) user row, shared by every host that saves one.
 export { steerMetadata } from './steerMetadata';
 export { LOCAL_AGENT_CHOICE_PREFIX, localAgentPersonaChoice, localAgentIdOf, type LocalAgentOption } from './localAgents';
+export {
+  AUTO_FLOW_PREFERENCE,
+  BUILDERFORCE_FLOW_AGENT_ID,
+  DEFAULT_AGENT_FLOW,
+  normalizeAgentFlow,
+  pinAgentRole,
+  pinRoleModel,
+  planAgentFlow,
+  setAgentAllowed,
+  type AgentRole,
+  type AgentRoleModel,
+  type AgentFlowMode,
+  type AgentFlowPlan,
+  type AgentFlowPolicy,
+} from './agentFlow';
 
 // The editor run's opening prompt: the IDE persona's text and the ONE assembly that
 // builds it from data (`runStore/openingSections.ts`, called by `prepareBrainRun`).
@@ -746,7 +761,8 @@ export {
   productModelName,
   revealsModelId,
 } from './modelIdentity';
-export type { ModelIdentityContext, RoutedProduct } from './modelIdentity';
+export { viewerTier, tierAllowsSelection } from './modelIdentity';
+export type { ModelIdentityContext, RoutedProduct, ViewerTier } from './modelIdentity';
 
 // What a thumbs press is ABOUT: the model that served the turn + the MCP tool it ran.
 export { localRatingVerdict, ratedTurnContext, ratedTurnTool, withRating } from './turnRating';

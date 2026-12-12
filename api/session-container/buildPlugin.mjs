@@ -1,0 +1,71 @@
+/**
+ * Build the container's launcher `agents` plugin (`plugin/agentsPlugin.mjs`) into `plugins/agents.js`, the browser ES
+ * module the runtime's launcher serves from its page origin (`workforceRun.mjs` reads it). Run BEFORE the image is built
+ * (the Dockerfile COPYs `plugins/`): the plugin imports the shared source-only packages
+ * (`@builderforce/agent-workforce`), which only the monorepo can resolve — the image has no build step and no monorepo.
+ *
+ *   node api/session-container/buildPlugin.mjs
+ *
+ * The same recipe as the VS Code host's plugin bundle (`clients/vscode/esbuild.mjs`): every source-only package is
+ * aliased through `scripts/sourcePackages.mjs` (never a hand-kept list), `@seanhogg/builderforce-webcontainers` and the
+ * memory engine resolve from the api's own pinned install, and the output is minified for the page to download.
+ */
+import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pinnedInstallResolve, sourcePackageAliasMap, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(here, '../..');
+const apiRoot = path.resolve(here, '..');
+const roots = sourcePackageRoots(repoRoot);
+
+/**
+ * esbuild is not a direct dependency of the api (it is pinned only through `pnpm.overrides`, and wrangler brings it), so
+ * pnpm's strict layout hides it from a bare `import 'esbuild'` here. Resolve it the way the api already has it: through
+ * wrangler, the devDependency that ships it — no new dependency, so no lockfile change.
+ */
+const esbuild = createRequire(createRequire(path.join(apiRoot, 'package.json')).resolve('wrangler/package.json'))('esbuild');
+
+/** NodeNext `./x.js` imports inside a source-only package are `./x.ts` on disk; esbuild does not map them on its own. */
+const sourcePackageTsResolve = {
+  name: 'shared-package-ts-resolve',
+  setup(build) {
+    build.onResolve({ filter: /\.js$/ }, (args) => {
+      if (!roots.some((root) => args.importer.startsWith(root))) return undefined;
+      const tsPath = path.resolve(path.dirname(args.importer), args.path.replace(/\.js$/, '.ts'));
+      return fs.existsSync(tsPath) ? { path: tsPath } : undefined;
+    });
+  },
+};
+
+export const PLUGIN_ENTRY = path.join(here, 'plugin', 'agentsPlugin.mjs');
+export const PLUGIN_OUT = path.join(here, 'plugins', 'agents.js');
+
+export async function buildPlugin() {
+  await esbuild.build({
+    entryPoints: [PLUGIN_ENTRY],
+    bundle: true,
+    outfile: PLUGIN_OUT,
+    platform: 'browser',
+    format: 'esm',
+    target: 'es2022',
+    alias: sourcePackageAliasMap(repoRoot),
+    // The pinned runtime and memory engine come from the api's install, whoever imports them.
+    nodePaths: [path.join(apiRoot, 'node_modules')],
+    plugins: [sourcePackageTsResolve, pinnedInstallResolve(apiRoot)],
+    minify: true,
+    treeShaking: true,
+    legalComments: 'none',
+    logLevel: 'warning',
+  });
+  return PLUGIN_OUT;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  buildPlugin().then((out) => console.log(`[session-runner] built ${out}`), (error) => {
+    console.error(`[session-runner] plugin build failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  });
+}

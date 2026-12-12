@@ -12,6 +12,7 @@
  * Internet stays on: the browser loads the app and the app reaches the API.
  */
 import { ManagedContainerDO } from './ManagedContainerDO';
+import { workforceGateAnswer } from './sessionContainerWorkforceGate';
 
 /** The instance-name prefix `containerMinutes` reads the session (and so the tenant) from. */
 export const SESSION_CONTAINER_PREFIX = 'session-schedule:';
@@ -21,4 +22,13 @@ export class SessionContainerDO extends ManagedContainerDO {
 
   /** A scheduled run is one-shot; nothing reuses a warm browser, so idle billing is cut short. */
   sleepAfter = '1m';
+
+  /**
+   * `/run` starts the container and holds for the run; `/workforce/*` (the cloud `runtime.workforce_*` tools, proxied
+   * to the container's live workforce) only ever reaches a RUNNING container — never the request that starts one.
+   */
+  override async fetch(request: Request): Promise<Response> {
+    const refused = workforceGateAnswer(new URL(request.url).pathname, this.ctx.container?.running === true);
+    return refused ?? super.fetch(request);
+  }
 }

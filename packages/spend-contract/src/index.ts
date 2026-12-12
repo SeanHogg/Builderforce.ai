@@ -115,7 +115,8 @@ export {
   type RunBudgetCaps,
   type RunBudgetUsage,
 } from './runBudget.js';
-export { priceForCycle, type BillingCycle } from './billingCycle.js';
+export { UNKNOWN_PRICE_USD_PER_MTOK, UNKNOWN_TURN_TOKENS, unknownTurnEstimateMc } from './unknownTurn.js';
+export { priceForCycle,type BillingCycle } from './billingCycle.js';
 export { PLAN_TIERS, isPaidPlan, isPlanTier, type PlanTier } from './plan.js';
 export { refundClawbackSteps, refundClawbackUnits, type RefundClawbackStep, type RefundProgress, type RefundSlice } from './refund.js';
 export {

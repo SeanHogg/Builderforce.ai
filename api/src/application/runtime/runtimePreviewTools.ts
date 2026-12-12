@@ -34,6 +34,8 @@ import { getLatestBlueprint } from '../blueprint/blueprintDetection';
 import { projectInTenant } from '../project/projectOwnership';
 import { loadProjectSecretValues, redactSecretValues } from '../secrets/projectSecrets';
 import { tenantHasFeature } from '../tenant/featureEntitlements';
+import { runContainerWorkforceTool, type ContainerWorkforceHost } from './containerWorkforce';
+import { sessionWorkforceHost } from './sessionWorkforceHost';
 
 type Json = Record<string, unknown>;
 
@@ -60,6 +62,11 @@ export interface ContainerRuntimeDeps {
   runInSandbox(env: Env, executionId: number, command: string, timeoutMs: number): Promise<VerifyRun>;
   previewControl: typeof postPreviewControl;
   verifyBudgetMs?: number;
+  /**
+   * The project's container-run workforce (WC-G019): where `runtime.workforce_*` reach a session container whose
+   * runtime runs the manifest's agents. Absent, or answering `null`, no container run is attached.
+   */
+  workforce?(caller: RuntimeToolCaller): ContainerWorkforceHost | undefined;
 }
 
 const DEFAULT_DEPS: ContainerRuntimeDeps = {
@@ -73,6 +80,7 @@ const DEFAULT_DEPS: ContainerRuntimeDeps = {
   secretValues: (caller, projectId) => loadProjectSecretValues(caller.db, caller.env, caller.tenantId, projectId),
   runInSandbox: runVerifyInSandbox,
   previewControl: postPreviewControl,
+  workforce: (caller) => sessionWorkforceHost(caller),
 };
 
 /** Roles that may run a command of their own choosing in the container. */
@@ -112,7 +120,13 @@ export function browserRunNotAttached(detail?: string): Json {
 
 const WORKFORCE_TOOLS: ReadonlySet<RuntimeToolId> = new Set(WORKFORCE_TOOL_IDS);
 
-/** A workforce runs inside the browser run, in the user's tab; no container ever holds one. */
+/** The workforce tools that change state; they need the same role as a command of one's own. */
+const WORKFORCE_MUTATING: ReadonlySet<RuntimeToolId> = new Set<RuntimeToolId>(['runtime.workforce_launch', 'runtime.workforce_assign', 'runtime.workforce_stop']);
+
+/**
+ * The answer when no workforce run is attached: a workforce runs in the browser run (the user's tab) or in the
+ * session's container run (`containerWorkforce.ts`); this is the answer when neither is attached.
+ */
 export function workforceNotAttached(): Json {
   return {
     ok: false,
@@ -209,7 +223,12 @@ export async function runContainerRuntimeTool(
   if (!(await deps.projectInTenant(caller.db, caller.tenantId, projectId))) {
     return { ok: false, error: 'Project not found in this workspace', projectId };
   }
-  if (WORKFORCE_TOOLS.has(tool)) return workforceNotAttached();
+  if (WORKFORCE_TOOLS.has(tool)) {
+    if (WORKFORCE_MUTATING.has(tool) && !mayRunAdHoc(caller)) {
+      return { ok: false, code: 'forbidden', error: 'Launching, assigning to or stopping a workforce needs the developer role or above; runtime.workforce_status is open to everyone.' };
+    }
+    return runContainerWorkforceTool(deps.workforce?.(caller), tool, projectId, args, workforceNotAttached);
+  }
   if (tool === 'runtime.run_verify' && typeof args.command === 'string' && args.command.trim() && !mayRunAdHoc(caller)) {
     return {
       ok: false, code: 'forbidden',

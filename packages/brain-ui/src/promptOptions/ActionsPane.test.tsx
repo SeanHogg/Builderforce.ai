@@ -46,10 +46,27 @@ const tabNamed = (el: HTMLElement, name: string) =>
   Array.from(el.querySelectorAll('[role="tab"]')).find((node) => node.textContent === name) as HTMLButtonElement | undefined;
 
 describe('<PromptOptionsMenu> Actions tab', () => {
-  it('shows no Actions tab unless the host passes commands', () => {
+  it('omits the Actions tab when there are no commands or menu actions', () => {
     const { el, unmount } = mount(<PromptOptionsMenu effort="balanced" onEffortChange={() => {}} />);
     act(() => { (el.querySelector('.bf-pmenu__trigger') as HTMLButtonElement).click(); });
     expect(tabNamed(el, 'Actions')).toBeUndefined();
+    unmount();
+  });
+
+  it('runs host actions even before the slash command registry arrives', () => {
+    const copy = vi.fn();
+    const diagnose = vi.fn();
+    const { el, unmount } = mount(<PromptOptionsMenu menuActions={[
+      { id: 'copy', label: 'Copy chat diagnostics', disabled: true, onChoose: copy },
+      { id: 'diagnose', label: 'Run connection diagnostics', onChoose: diagnose },
+    ]} />);
+    act(() => { el.querySelector<HTMLButtonElement>('.bf-pmenu__trigger')!.click(); });
+    const [copyButton, diagnoseButton] = el.querySelectorAll<HTMLButtonElement>('.bf-pmenu__item');
+    expect(copyButton.disabled).toBe(true);
+    act(() => { copyButton.click(); diagnoseButton.click(); });
+    expect(copy).not.toHaveBeenCalled();
+    expect(diagnose).toHaveBeenCalledOnce();
+    expect(el.querySelector('[role="tablist"]')).toBeNull();
     unmount();
   });
 

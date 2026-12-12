@@ -1,6 +1,7 @@
 export * from "./org.js";
 export * from "./events.js";
 export * from "./knowledge.js";
+export * from "./connectedMemory.js";
 export * from "./intel.js";
 export * from "./sourceHosts.js";
 export * from "./actions.js";
@@ -11,3 +12,4 @@ export * from "./status.js";
 export { UNKNOWN_PRICE_USD_PER_MTOK, UNKNOWN_TURN_TOKENS, unknownTurnMc, ceilingRate, turnCharge, type TurnTokens, type PriceLookup, type CeilingRate, type TurnCharge } from "./pricing.js";
 export { budgetSpentMessage, createSpend, DAILY_BUDGET_REACHED, DAILY_BUDGET_REACHED_ESTIMATED, MONTHLY_BUDGET_REACHED, MONTHLY_BUDGET_REACHED_ESTIMATED, type BudgetCap, type Spend, type SpendLedger } from "./spend.js";
 export * from "./grants.js";
+export * from "./grantApproval.js";

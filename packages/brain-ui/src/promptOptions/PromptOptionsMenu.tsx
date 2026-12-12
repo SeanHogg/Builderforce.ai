@@ -66,6 +66,8 @@ export interface PromptOptionsMenuProps {
   spend?: { label: string; content: ReactNode };
   /** The composer commands for the Actions tab, rendered from brain-embedded's `/help` model. Absent ⇒ no tab. */
   commands?: PromptOptionsCommands;
+  /** Host actions shown above the slash commands. */
+  menuActions?: readonly { id: string; label: string; disabled?: boolean; onChoose: () => void }[];
   onAccountSettings?: () => void;
   className?: string;
 }
@@ -127,6 +129,7 @@ export function PromptOptionsMenu({
   status,
   spend,
   commands,
+  menuActions,
   onAccountSettings,
   className,
 }: PromptOptionsMenuProps) {
@@ -163,7 +166,7 @@ export function PromptOptionsMenu({
   const hasModelTab = !!(model || inferenceMode);
   const hasStatusTab = !!(status || onAccountSettings);
   const hasSpendTab = !!spend;
-  const hasActionsTab = !!commands;
+  const hasActionsTab = !!commands || !!menuActions?.length;
 
   // Nothing wired ⇒ no control (the component decides its own visibility).
   if (!hasModeTab && !hasEffortTab && !hasModelTab && !hasActionsTab && !hasStatusTab && !hasSpendTab) return null;
@@ -304,6 +307,12 @@ export function PromptOptionsMenu({
               </>
             )}
 
+            {activeTab === 'actions' && menuActions?.map(action => (
+              <button key={action.id} type="button" className="bf-pmenu__item" disabled={action.disabled}
+                onClick={() => { action.onChoose(); close(); }}>
+                <span className="bf-pmenu__lbl">{action.label}</span>
+              </button>
+            ))}
             {activeTab === 'actions' && commands && <ActionsPane commands={commands} labels={labels} close={close} />}
 
             {activeTab === 'status' && (

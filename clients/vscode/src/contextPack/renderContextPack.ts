@@ -135,11 +135,21 @@ function repoLine(r: ContextPackRepo): string {
   return `${head} — ${r.dirtyTotal} uncommitted: ${r.dirty.join(", ")}${more > 0 ? ` (+${more} more)` : ""}`;
 }
 
+/** Shown when any checkout is dirty: that work predates the run and is not the request (a shared checkout holds other people's edits). */
+export const PREEXISTING_DIRTY_NOTE =
+  "Uncommitted files above were already in the working tree before this run — work in progress, possibly another person's or session's. They are NOT your task unless the request names them: do not edit, commit or 'finish' them on your own initiative.";
+
+function gitStateText(repos: readonly ContextPackRepo[]): string {
+  const lines = repos.map(repoLine);
+  if (repos.some((r) => r.dirtyTotal > 0)) lines.push(PREEXISTING_DIRTY_NOTE);
+  return `### Git state per checkout\n${lines.join("\n")}`;
+}
+
 function sectionsOf(parts: ContextPackParts): Section[] {
   const out: Section[] = parts.focus.map(focusSection);
   if (parts.chat) out.push(chatSection(parts.chat));
   if (parts.workspaceMap) out.push({ name: "workspace map", text: parts.workspaceMap });
-  if (parts.repos?.length) out.push({ name: "git state", text: `### Git state per checkout\n${parts.repos.map(repoLine).join("\n")}` });
+  if (parts.repos?.length) out.push({ name: "git state", text: gitStateText(parts.repos) });
   if (parts.facts.length) {
     out.push({
       name: "code map facts",

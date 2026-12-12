@@ -246,7 +246,7 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
   // What actually answered, not what was requested (under auto `init.model` is the plan default).
   const servedModel = useMemo(() => lastServedModel(conv.messages), [conv.messages]);
 
-  const { copyState, canCopy, copyTranscript } = useCopyDiagnostics({
+  const { canCopy, copyTranscript } = useCopyDiagnostics({
     init, conv, chatId, activeChat, chatVisibility, chatMode, associatedProject, associatedProjectId,
     modelSurface, ticketAdapter, apiReq, t,
   });
@@ -283,10 +283,10 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
   const memoryControl = useMemo(() => ({ enabled: memoryEnabled, onChange: setMemoryEnabled }), [memoryEnabled, setMemoryEnabled]);
   const autoModeControl = useMemo(() => ({ enabled: autoApprove, onChange: setAutoApproveMode }), [autoApprove, setAutoApproveMode]);
   const onNewChat = useCallback(() => openChat(null), [openChat]);
-  const copyControl = useMemo(
-    () => ({ state: copyState, enabled: canCopy, onCopy: () => void copyTranscript() }),
-    [copyState, canCopy, copyTranscript],
-  );
+  const menuActions = useMemo(() => [
+    { id: 'copy-chat-diagnostics', label: t('app.copyChat', 'Copy chat diagnostics (plan + usage + identity + Evermind state + transcript)'), disabled: !canCopy, onChoose: copyTranscript },
+    { id: 'connection-diagnostics', label: t('app.diagnostics', 'Run connection diagnostics'), onChoose: () => post('diagnose') },
+  ], [t, canCopy, copyTranscript]);
   const historyControl = useMemo(() => ({ open: historyOpen, onToggle: toggleHistory, controls: HISTORY_ID }), [historyOpen, toggleHistory]);
 
   return (
@@ -296,7 +296,6 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
       header={(
         <VsCodeChatHeader
           running={conv.sending}
-          copy={copyControl}
           history={historyControl}
           onNewChat={onNewChat}
           bundle={init.labels}
@@ -421,6 +420,7 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
               session={session}
               // The empty state shows the same starters as tiles.
               suggest={chatId != null}
+              menuActions={menuActions}
               commands={composerCommands.commands}
             />
           )}

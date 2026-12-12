@@ -1,1 +1,3 @@
 .bf-baseline-*/
+# The session container's built launcher plugin (`node session-container/buildPlugin.mjs`, run before the image build).
+session-container/plugins/

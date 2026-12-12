@@ -13235,6 +13235,10 @@
       "tags": "Schlagwörter"
     },
     "posts": {
+      "see-what-your-agents-changed-on-the-canvas": {
+        "title": "Sehen, was Ihre Agenten geändert haben – im Bild Ihrer Codebasis, aus jedem Browser",
+        "description": "Der Code-Visualizer zeigt jetzt, was Ihre Agenten schreiben, sobald es landet. Öffnen Sie die Wissens-Ansicht der Leinwand, und ein Änderungen-Blatt listet jede berührte Datei, welches Ticket und welcher Agent sie geschrieben hat, und beim Aufklappen den Diff. Kein lokaler Checkout, kein Editor, kein Git."
+      },
       "the-canvas-is-the-agent-world": {
         "title": "Das Canvas ist die Agentenwelt: was heute läuft und wohin es geht",
         "description": "Ein Wachstumsteam aus fünf Agenten startet jetzt mit /starter-kit und läuft mit /launch im Web und in VS Code, mit der Agentenwelt in der Vorschau und Schreibtischen im 3D-Room. Hier lesen Sie, wie Sie es heute ausprobieren, welches Betriebsmodell dahintersteht und welche nächsten Schritte auf unserer Roadmap stehen, die noch nicht ausgeliefert sind."

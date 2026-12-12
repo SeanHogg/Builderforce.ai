@@ -193,6 +193,25 @@ table.mx td div{height:20px;text-align:center;line-height:20px}
 span.bar{display:block;width:100%}
 .st{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}.st.s2{background:var(--s-node)}.st.s1{background:var(--s-warn)}.st.s0{background:var(--s-bad)}.st.sn{background:var(--line)}
 .diff .del{background:color-mix(in srgb,var(--bad) 15%,transparent)}
+/* the Changes sheet + its header chip: what the agent is writing right now */
+@keyframes livepulse{0%,100%{opacity:1}50%{opacity:.35}}
+.dot.live{background:var(--accent);animation:livepulse 1.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.dot.live{animation:none}}
+#workBtn .add,.chg .add{color:var(--ok);font-family:var(--mono);font-size:11.5px}
+#workBtn .del,.chg .del{color:var(--bad);font-family:var(--mono);font-size:11.5px}
+.chg .meter{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:12px;color:var(--muted)}
+.chg .src{font-size:11.5px;color:var(--faint);margin:0}
+.chg .dir{font-family:var(--mono);font-size:11px;color:var(--faint);padding:6px 4px 2px}
+.chg .file{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:0 4px;border:0;border-radius:4px;background:none;text-align:left;font-size:12.5px;color:var(--text)}
+.chg .file:hover{background:var(--panel-2)}.chg .file.on{background:var(--accent-bg)}
+.chg .file .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:12px}
+.chg .file .v{margin-left:auto;display:inline-flex;gap:6px;white-space:nowrap}
+.chg .stl{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:3px;font:600 10px/1 var(--mono);flex:none;color:var(--bg)}
+.chg .stl.A{background:var(--s-add)}.chg .stl.M{background:var(--s-warn)}.chg .stl.D{background:var(--s-bad)}
+.chg .who{font-size:11.5px;color:var(--faint);padding:0 4px 6px 28px}
+.chg .open{padding:0 0 8px 28px;display:flex;flex-direction:column;gap:6px}
+.chg .empty{color:var(--muted);font-size:12.5px}
+@media (max-width:600px){#workBtn .long,#workBtn .add,#workBtn .del{display:none}}
 #panes{display:none}
 /* layout: the three questions across the top; the code on the left, the picture in the middle, the answer on the right */
 #app{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100%}
@@ -334,6 +353,7 @@ button.ahead:hover{background:var(--panel-2)}
       <input id="ask" list="asklist" placeholder="Open a file, class or function…" aria-label="Open a file, class or function">
       <datalist id="asklist"></datalist>
       <button class="btn icon ghost" id="askBtn" title="Open a file, class or function" aria-label="Open a file, class or function"></button>
+      <button class="btn ghost status" id="workBtn" hidden></button>
       <button class="btn ghost status" id="reviewBtn"></button>
       <button class="btn sm" id="runBtn"></button>
       <button class="btn icon ghost" id="themeBtn" title="Switch between dark and light" aria-label="Switch between dark and light"></button>
@@ -1756,6 +1776,74 @@ function renderFirst() {
       last ? h('button', { class: 'btn lg', onclick: openLast }, 'Use the last review') : null,
       h('span', { class: 'asof' }, 'Later reviews start from the Review button at the top right.'))));
 }
+// ===================================================================================================
+// CHANGES: what the agent is writing right now, as one more sheet of the Answer column.
+// VS Code reads the working tree (lines counted); the browser reads the cloud runs' recorded writes
+// (ticket, agent, when; the lines load when a file is opened). Open this page with ?host=cloud for that one.
+// ===================================================================================================
+const HOST = new URLSearchParams(location.search).get('host') === 'cloud' ? 'cloud' : 'vscode';
+const WORK = {
+  live: true, writes: 3, agent: 'kimi-for-coding', open: null,
+  files: [
+    { id: 'applyDiscount', path: 'api/orders/service.js', st: 'M', add: 6, del: 2, ticket: 412, when: '2 min ago',
+      diff: ['@@ applyDiscount(order) @@', '   applyDiscount(order) {', '     const rule = this.rules.for(order.customer);', '-    if (!rule) return order;', '-    order.total = rule.apply(order.total);', '+    if (!rule) return order;', '+    const total = rule.apply(order.total);', '+    if (total < 0) throw new RangeError(\'discount below zero\');', '+    order.total = total;', '+    order.discounted = true;', '     return this.save(order);'] },
+    { id: 'router', path: 'api/router.js', st: 'M', add: 2, del: 1, ticket: 412, when: '1 min ago',
+      diff: ['@@ go(visit) @@', "   if (visit.path === '/orders') {", '-    return orders.listOrders(visit.customer);', '+    const customer = Number(visit.customer);', '+    return orders.listOrders(customer);', '   }'] },
+    { id: null, path: 'api/orders/service.test.js', st: 'A', add: 29, del: 0, ticket: 412, when: 'just now',
+      diff: ["+import { OrderService } from './service.js';", '+', "+test('applies the customer discount', () => {", '+  const saved = [];', '+  const svc = new OrderService({ find: () => [{ customer: 1, total: 120 }], write: (o) => saved.push(o) }, { for: () => ({ apply: (t) => t * 0.9 }) });', '+  svc.listOrders(1);', '+  expect(saved[0].total).toBe(108);', '+});', '+ …'] },
+  ],
+};
+SHEETS.changes = 'Changes';
+const workTotals = () => WORK.files.reduce((t, f) => ({ add: t.add + f.add, del: t.del + f.del }), { add: 0, del: 0 });
+const ST_WORD = { A: 'added', M: 'changed', D: 'deleted' };
+// what the picture paints while the sheet is open: every edited shape, and the places that hold one
+function workMarks() {
+  const out = {};
+  WORK.files.forEach((f) => {
+    if (!f.id || !N[f.id]) return;
+    out[f.id] = f.st === 'A' ? 'added' : f.st === 'D' ? 'removed' : 'changed';
+    let p = N[f.id].p; while (p) { if (!out[p]) out[p] = 'changed'; p = N[p].p; }
+  });
+  return out;
+}
+PANELS.changes = function () {
+  const t = workTotals(), cloud = HOST === 'cloud', dirs = {};
+  WORK.files.forEach((f) => { const d = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/') + 1) : './'; (dirs[d] = dirs[d] || []).push(f); });
+  const row = (f) => {
+    const name = f.path.slice(f.path.lastIndexOf('/') + 1), on = WORK.open === f.path;
+    return [
+      h('button', { class: 'file' + (on ? ' on' : ''), 'aria-expanded': on, title: f.path + ' · ' + ST_WORD[f.st], onclick: () => { WORK.open = on ? null : f.path; if (f.id && !on) set({ sel: f.id }); else set({}); } },
+        h('span', { class: 'stl ' + f.st, 'aria-label': ST_WORD[f.st] }, f.st), h('span', { class: 'nm' }, name),
+        h('span', { class: 'v' }, cloud && !on ? h('span', { style: 'color:var(--faint);font-size:11.5px' }, f.when) : [h('span', { class: 'add' }, '+' + f.add), h('span', { class: 'del' }, '−' + f.del)])),
+      cloud ? h('div', { class: 'who' }, 'Ticket #' + f.ticket + ' · ' + WORK.agent) : null,
+      on ? h('div', { class: 'open' },
+        h('div', { class: 'diff' }, f.diff.map((line) => h('div', { class: line[0] === '+' ? 'add' : line[0] === '-' ? 'del' : '' }, line))),
+        h('div', { class: 'row' },
+          f.id ? h('button', { class: 'btn sm', onclick: () => go(f.id) }, 'Show in the picture') : h('span', { style: 'color:var(--faint);font-size:11.5px' }, 'New file: in the picture after the next review'),
+          h('button', { class: 'btn sm', onclick: () => toast(cloud ? 'Would open the file at the ticket branch' : 'Would open the diff in the editor') }, cloud ? 'Open on the branch' : 'Open the diff'))) : null,
+    ];
+  };
+  return [h('h3', { class: 'cap' }, 'Changes · what the agent is writing'),
+    h('div', { class: 'chg card' },
+      h('div', { class: 'meter', role: 'status' },
+        h('span', { class: 'status' }, h('span', { class: 'dot' + (WORK.live ? ' live' : '') }), WORK.live ? 'Agent writing' : 'Run finished'),
+        h('span', null, WORK.files.length + (WORK.files.length === 1 ? ' file' : ' files')),
+        cloud ? null : [h('span', { class: 'add' }, '+' + t.add), h('span', { class: 'del' }, '−' + t.del)]),
+      h('p', { class: 'src' }, cloud ? 'From the cloud runs on this project’s tickets. Edited shapes are lit in the picture.' : 'From this folder’s working tree, not yet committed. Edited shapes are lit in the picture.')),
+    WORK.files.length ? h('div', { class: 'chg' }, Object.entries(dirs).map(([d, files]) => [h('div', { class: 'dir' }, d), files.map(row)]))
+      : h('p', { class: 'chg empty' }, 'Nothing written yet. When an agent edits a file it shows here, and in the picture.'),
+    S.run.at && WORK.files.length ? h('div', { class: 'card' }, h('h4', null, 'Keep the review current'), h('p', null, 'The answers were read before these edits.'), h('div', { class: 'row' }, h('button', { class: 'btn sm primary', onclick: () => { touched(WORK.files.map((f) => f.path)); startRun('update'); } }, icon('review'), 'Update review · ' + WORK.files.length + ' files'))) : null];
+};
+// the demo agent keeps writing: one more file lands while the page is open; the first write opens the sheet unless another is open
+setTimeout(() => {
+  WORK.files.push({ id: 'OrderRepo', path: 'api/orders/repo.js', st: 'M', add: 3, del: 1, ticket: 412, when: 'just now',
+    diff: ['@@ write(order) @@', '   write(order) {', '-    return db.put(order);', '+    if (!order.id) throw new Error(\'order has no id\');', '+    return db.put(order);', '   }'] });
+  WORK.writes += 1;
+  if (S.tab === 'answer') set({ tab: 'changes' }); else set({});
+  toast('The agent edited repo.js');
+}, 9000);
+setTimeout(() => { WORK.live = false; set({}); }, 30000);
+
 // the answer column: the open question's rows, or one tool sheet with a way back
 function renderAnswer() {
   const el = $('#answer'), r = S.run;
@@ -1775,6 +1863,15 @@ function renderChrome() {
   fill($('#reviewBtn'), h('span', { class: 'dot' + (busy ? ' run' : n || !r.at ? ' warn' : '') }),
     h('span', { class: 'when' }, busy ? (r.kind === 'update' ? 'Updating · ' : 'Reviewing · ') + Math.round(r.p) + '%' : !r.at ? (r.past.length ? 'Last reviewed ' + r.past[0].when : 'Not reviewed yet') : n ? n + (n === 1 ? ' file' : ' files') + ' changed since ' + r.at : 'Reviewed ' + r.at));
   $('#reviewBtn').title = 'Reviews: when, what changed since, and when to run'; $('#reviewBtn').setAttribute('aria-label', $('#reviewBtn').title);
+  // the Changes chip: only while there is something written; it opens the Changes sheet
+  const work = $('#workBtn'), wt = workTotals(), wn = WORK.files.length;
+  work.hidden = !wn;
+  if (wn) {
+    fill(work, h('span', { class: 'dot' + (WORK.live ? ' live' : '') }), h('span', { class: 'when' }, WORK.live ? h('span', { class: 'long' }, 'Agent writing · ') : null, wn + (wn === 1 ? ' file' : ' files')),
+      HOST === 'cloud' ? null : [h('span', { class: 'add' }, '+' + wt.add), h('span', { class: 'del' }, '−' + wt.del)]);
+    work.title = 'Changes: what the agent has written and not yet committed'; work.setAttribute('aria-label', work.title);
+    work.classList.toggle('on', S.tab === 'changes');
+  }
   const run = $('#runBtn');
   fill(run, icon('review'), busy ? 'Stop' : !r.at ? (r.past.length ? 'Review again' : 'Review this project') : n ? 'Update review' : 'Review again');
   run.className = 'btn sm' + (!busy && (!r.at || n) ? ' primary' : '');
@@ -2026,6 +2123,8 @@ const stage = (() => {
     if (it.kind === 'cell') { const c = C(CELLCOL[it.tone]); return { body: c, top: c }; }
     const n = N[it.id], risk = S.cmp ? 0 : riskOf(it.id);
     if (S.cmp && DIFF[it.id]) { const c = C(DIFFCOL[DIFF[it.id]]); return { body: c, top: lighter(c) }; }
+    const wm = !S.cmp && S.tab === 'changes' ? workMarks()[it.id] : null;
+    if (wm) { const c = C(DIFFCOL[wm]); return { body: c, top: lighter(c) }; }
     if (it.district) return { body: C('--s-room'), top: C('--s-edge') };
     if (!S.cmp && S.overlay === 'owner') { const c = new THREE.Color(OWNERCOL[n.owner]); return { body: c, top: lighter(c) }; }
     if (!S.cmp && S.overlay === 'fund') { const v = basic(it.id, S.item.basics); return v == null ? { body: C('--s-hall'), top: C('--s-edge') } : v === 2 ? PLAIN() : v === 1 ? WARN() : { body: C('--s-bad'), top: C('--s-warn-top') }; }
@@ -2085,7 +2184,7 @@ const stage = (() => {
     if (need && !rec.cage) { rec.cage = new THREE.LineSegments(G.boxEdges, new THREE.LineDashedMaterial({ color: C('--s-bad'), dashSize: 0.1, gapSize: 0.07 })); rec.cage.computeLineDistances(); rec.cage.scale.set(1.18, 1.12, 1.18); m.add(rec.cage); }
     if (!need && rec.cage) { m.remove(rec.cage); rec.cage = null; }
     const pin = it.id ? pinOf(it.id) : 0, anti = !S.cmp && it.id && ANTI[it.id];
-    const text = it.label + (S.cmp && it.id && DIFF[it.id] ? ' · ' + DIFFWORD[DIFF[it.id]] : '') + (anti && pin ? ' · ' + REFACTORS[anti].name : '') + (it.id && S.item[S.q] === 'patterns' && N[it.id].pattern ? ' · ' + N[it.id].pattern : '') + (need ? ' · ' + basicWord(basic(it.id, S.item.basics)) : '');
+    const text = it.label + (S.cmp && it.id && DIFF[it.id] ? ' · ' + DIFFWORD[DIFF[it.id]] : '') + (!S.cmp && S.tab === 'changes' && it.id && workMarks()[it.id] ? ' · edited' : '') +(anti && pin ? ' · ' + REFACTORS[anti].name : '') + (it.id && S.item[S.q] === 'patterns' && N[it.id].pattern ? ' · ' + N[it.id].pattern : '') + (need ? ' · ' + basicWord(basic(it.id, S.item.basics)) : '');
     rec.label.hidden = !it.label;
     rec.label.className = 'lb' + (on ? ' on' : '') + (it.id && riskOf(it.id) >= 3 ? ' warn' : '') + (it.ghost ? ' ghost' : '') + (it.quiet ? ' quiet' : '') + (hot || pin || need ? ' hot' : '');
     fill(rec.label, pin ? h('span', { class: 'pin' }, pin) : null, anti ? h('span', { class: 'ap', title: REFACTORS[anti].name }, icon('wrong')) : null, text);
@@ -2293,6 +2392,7 @@ document.addEventListener('click', (e) => { if (S.menu && !e.target.closest('.me
 $('#outBtn').addEventListener('click', () => out());
 $('#askBtn').addEventListener('click', () => { $('#top').classList.add('asking'); $('#ask').focus(); });
 $('#ask').addEventListener('blur', () => $('#top').classList.remove('asking'));
+$('#workBtn').addEventListener('click', () => set({ tab: S.tab === 'changes' ? 'answer' : 'changes' }));
 $('#reviewBtn').addEventListener('click', () => { if (S.run.at) set({ tab: 'review' }); else startRun('full'); });
 $('#runBtn').addEventListener('click', () => (S.run.state === 'running' ? stopRun() : startRun(S.run.changed.length ? 'update' : 'full')));
 $('#panes').addEventListener('click', (e) => { const b = e.target.closest('[data-pane]'); if (b) { document.body.dataset.pane = b.dataset.pane; renderChrome(); } });
@@ -2308,7 +2408,7 @@ const reviewed = (changed) => { clearInterval(runTimer); Object.assign(S.run, { 
 const returning = () => { clearInterval(runTimer); Object.assign(S.run, { state: 'none', at: null, changed: [], stale: ['api/router.js', 'jobs/invoiceJob.js', 'db/schema.sql'], past: [{ when: 'Nov 20 16:05', what: 'Full review', files: 18, took: '38 s', score: 49, missing: 12 }, { when: 'Nov 12 09:30', what: 'First review', files: 17, took: '35 s', score: 46, missing: 13 }] }); set({}); };
 // the same ViewSpec a deep link, /explain or the agent sends: #explain=<part>&facet=<who|what|where|when|why|how>&history=0
 const explain = (id, facet, history) => { if (!N[id]) return toast('Not in this project: ' + id); reviewed(); S.noHistory = history === false; S.sel = id; S.line = null; toQ('explain', facet || 'who'); };
-function fromHash() { const q = new URLSearchParams(location.hash.slice(1)); if (q.has('explain')) explain(q.get('explain'), q.get('facet'), q.get('history') !== '0'); }
+function fromHash() { const q = new URLSearchParams(location.hash.slice(1)); if (q.has('explain')) explain(q.get('explain'), q.get('facet'), q.get('history') !== '0'); if (q.get('theme') === 'light') { document.documentElement.dataset.theme = 'light'; stage.sync('theme'); } if (q.has('changes')) { reviewed(); set({ tab: 'changes' }); } }
 window.addEventListener('hashchange', fromHash); fromHash();
 window.__viz = { S, set, go, goLine, setQ, toQ, openRow, openRestructure, startRun, reviewed, returning, openLast, explain };   // for driving the prototype from a screenshot harness
 </script>

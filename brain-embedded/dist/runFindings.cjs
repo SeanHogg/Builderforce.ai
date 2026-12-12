@@ -9012,6 +9012,10 @@ var REASONING_TAG = "think(?:ing)?|thought|antthinking|scratchpad|reasoning";
 var QUICK_TAG_RE = new RegExp(`<\\s*/?\\s*(?:${REASONING_TAG}|final)\\b`, "i");
 var REASONING_TAG_RE = new RegExp(`<\\s*(/?)\\s*(?:${REASONING_TAG})\\b[^<>]*>`, "gi");
 
+// ../packages/agent-loop/src/chartSpec.ts
+var FENCE = "```";
+var CHART_FENCE_GUIDE = `Rich answers: besides prose, a reply may carry a fenced block that the chat draws inline. ${FENCE}mermaid holds Mermaid source (flowchart, sequence, ER, gantt, ...). ${FENCE}chart holds JSON for a 2D chart: {"type":"bar|line|area|pie|scatter","title":"Sales","x":"Quarter","y":"USD","categories":["Q1","Q2"],"series":[{"name":"2026","data":[3,5]}]}; line, area and scatter data may also be [x,y] pairs. ${FENCE}chart3d holds JSON for a 3D chart the reader can drag to rotate: {"type":"bar3d|scatter3d|surface","title":"Load","x":"Hour","y":"Day","z":"Requests","data":[[1,2],[3,4]]}; bar3d and surface take a grid of rows, scatter3d takes [[x,y,z],...] points. Rules: strict JSON only (no comments, no trailing commas), finite numbers, at most 5000 numbers, one block per idea, and one sentence saying what it shows. Chart only data you actually have; never invent figures.`;
+
 // ../packages/agent-stall/src/classifyRequest.ts
 function hasExplicitQuestionIntent({ intent, signals }) {
   return intent === "question" && (signals.questionLead || signals.questionMark || signals.researchLead);
@@ -9043,9 +9047,17 @@ var CHAINED_CHANGE = new RegExp(
   `(\\band|\\bthen|[,.;])\\s+((also|then|please|now)\\s+)*(${CHANGE_VERBS})\\b(?!\\s+(me|us)\\b|\\s+(up\\s+)?((a|an|the|your|me|us|my)\\s+)?(short\\s+|brief\\s+)?(${REPORT_OBJECTS})\\b)`,
   "i"
 );
+var DESIRED_VERB = `(?:also\\s+)?(?:${CHANGE_VERBS})\\b(?!\\s+(me|us)\\b|\\s+(up\\s+)?((a|an|the|your|me|us|my)\\s+)?(short\\s+|brief\\s+)?(${REPORT_OBJECTS})\\b)`;
+var DESIRED_CHANGE = [
+  new RegExp(`(?<!\\b(?:do|does|did|should|would|can|could|will)\\s)\\b(?:we|i)\\s+(?:really\\s+|also\\s+|still\\s+)?(?:want|need|would\\s+like|wish)(?:\\s+you)?(?:\\s+to)?\\s+${DESIRED_VERB}`, "i"),
+  new RegExp(`\\b(?:we|i)'d\\s+like(?:\\s+you)?(?:\\s+to)?\\s+${DESIRED_VERB}`, "i"),
+  new RegExp(`(?<!\\b(?:do|does|did|should|would|can|could|will)\\s)\\byou\\s+(?:should|must|need\\s+to|have\\s+to|ought\\s+to)\\s+${DESIRED_VERB}`, "i"),
+  new RegExp(`\\blet'?s\\s+${DESIRED_VERB}`, "i"),
+  new RegExp(`\\bplease\\s+${DESIRED_VERB}`, "i")
+];
 var POINTS_BELOW = /\b(below|the following|as follows)\b|\bthis\b/i;
 var ASK_HEAD_CHARS = 600;
-var CONTINUATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:now\s+)?(?:just\s+)?(?:go\s+ahead|carry\s+on|keep\s+going|make\s+it\s+so|do\s+it|do\s+that|do\s+so|fix\s+it|fix\s+that|apply\s+it|apply\s+that|apply|fix|go|proceed|continue|yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ship\s+it|send\s+it|run\s+it|do\s+the\s+fix|make\s+the\s+change)\s*[.!]*\s*$/i;
+var CONTINUATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:now\s+)?(?:just\s+)?(?:go\s+ahead|carry\s+on|keep\s+going|make\s+it\s+so|do\s+it|do\s+that|do\s+so|fix\s+it|fix\s+that|apply\s+it|apply\s+that|apply|fix|go|proceed|continue|yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ship\s+it|send\s+it|run\s+it|do\s+the\s+fix|make\s+the\s+change|implement(?:\s+(?:it|that|this|them|the\s+plan|the\s+fix|the\s+changes))?|build(?:\s+(?:it|that|this))?|start|begin|execute|do\s+the\s+work|go\s+for\s+it|let'?s\s+do\s+it|let'?s\s+go|make\s+it\s+happen)\s*[.!]*\s*$/i;
 var MAX_CONTINUATION_CHARS = 40;
 function isContinuationText(text) {
   const t = text.trim();
@@ -9074,6 +9086,7 @@ function classifyRequest(text) {
   const finishOrder = FINISH_ORDER.test(head);
   const resumesWork = RESUMES_WORK.test(head);
   const changeVerb = CHANGE_VERB.test(head);
+  const desiredChange = DESIRED_CHANGE.some((re) => re.test(head));
   const aimedAtUs = CHANGE_VERB_AIMED.test(head) || chainedChange || finishOrder;
   const continuation = isContinuationText(ask2);
   const signals = {
@@ -9082,6 +9095,7 @@ function classifyRequest(text) {
     researchLead,
     chainedChange,
     changeVerb,
+    desiredChange,
     finishOrder,
     resumesWork,
     continuation,
@@ -9092,11 +9106,11 @@ function classifyRequest(text) {
   if (continuation) return verdict("change");
   if (resumesWork) return verdict("change");
   if (DO_WORK_ORDER.test(ask2)) return verdict("change");
-  if (researchLead) return verdict(chainedChange ? "change" : "question");
+  if (researchLead) return verdict(chainedChange || desiredChange ? "change" : "question");
   if (interrogative) return verdict("question");
   if (lead) return verdict(aimedAtUs ? "change" : "question");
   if (modal || questionMark) return verdict(aimedAtUs ? "change" : "question");
-  return verdict(changeVerb || finishOrder || chainedChange ? "change" : "question");
+  return verdict(changeVerb || finishOrder || chainedChange || desiredChange ? "change" : "question");
 }
 
 // ../packages/agent-stall/src/handoff.ts

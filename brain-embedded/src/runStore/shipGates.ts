@@ -48,6 +48,7 @@ import { parseSyncId } from '@builderforce/local-first';
 import { settleView } from './runBackstops';
 import { verificationOf } from '../run/brainCloseOut';
 import { finishConditionMet } from './deterministicFinish';
+import { noteChangeShipped, noteGatedPublish, shippedChangeReviewed } from './shippedReview';
 import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 
 /** What a refusal call returns to the model (ordinary tool result, `ok:false`). */
@@ -437,6 +438,8 @@ export async function shipGatePreflight(run: BrainRunContext, name: string, args
       const { verdict, diffHash, gated, advisories, upToDate } = await runOutgoingGate(run, repoArgOf(args), name, args);
       if (!verdict.ok) return { refusal: { ok: false, error: verdict.reason } };
       if (upToDate) return { evidence: upToDate };
+      // A base-branch push that passed its gate: remember the diff it passed on until the push result is known.
+      if (gated && name === 'git_push') noteGatedPublish(run, diffHash);
       return gated ? { evidence: approvalEvidence(run, verdict.unavailable, diffHash, advisories) } : {};
     }
     // A complete review record requires a genuine approval for this diff.
@@ -605,17 +608,17 @@ async function deltaTicketCompletionRefusal(run: BrainRunContext, args: unknown)
   const view = settleView(run.c, run.c.runId);
   const verification = verificationOf(run.evidence, view.touchedFiles);
   const open = run.placeholderLedger.outstanding().length;
-  // The host close-out also requires an approved review of the CURRENT diff (reviewGate): a
-  // verified-but-unreviewed change is not done. Same rule here — the model cannot skip the
-  // review by marking its own ticket done.
+  // ONE rule with the host close-out (`shippedChangeReviewed`): a verified-but-unreviewed change is
+  // not done. Reviewed means a reviewGate-approved review of the diff that SHIPPED (remembered at the
+  // successful push — the outgoing diff is empty afterwards) or of the current outgoing diff.
   const outgoing = await run.req.git?.outgoing(repoArgOf(args));
   const diffHash = outgoing && !('unavailable' in outgoing && outgoing.unavailable) ? outgoing.diffHash : null;
-  const reviewed = diffHash ? !!approvedReviewFor(run, diffHash) : false;
+  const reviewed = shippedChangeReviewed(run, { outgoingDiffHash: diffHash }).reviewed;
   if (finishConditionMet({ shipped: true, verified: verification.verified && reviewed, openPlaceholders: open, hasTicket: true })) return null;
   const reason = !verification.verified
     ? `the run holds no passing verification for its change (${verification.reason})`
     : !reviewed
-      ? 'no reviewGate-approved review of the current diff'
+      ? 'no reviewGate-approved review of the current diff or of the change that shipped'
       : open > 0
         ? `${open} placeholder(s) are still outstanding`
         : 'the run is not verified to have shipped';
@@ -650,6 +653,8 @@ export async function shipGateAdvisory(run: BrainRunContext, name: string, args:
     const repo = repoArgOf(args);
     run.c.shipReviewRounds = run.c.shipReviewRounds.filter((r) => r.repo !== repo);
   }
+  // The diff a gated base-branch push passed on becomes the SHIPPED diff only when the push succeeded.
+  if (name === 'git_push') noteChangeShipped(run, publishSucceeded);
   // git_commit: NO refusal — run the full tier EARLY on the committed paths so the push
   // is fast, and return failures as an advisory. Commits are local and reversible.
   if (name === 'git_commit' && run.req.verifier && !isFailed(out)) {

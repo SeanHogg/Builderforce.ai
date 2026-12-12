@@ -8,6 +8,7 @@
  */
 import {
   CANVAS_AGENT_TOOLS,
+  CANVAS_BOARD_TOOL_SCHEMAS,
   canvasAgentToolFunctionName,
   canvasAgentToolOf,
   canvasAgentToolUnavailable,
@@ -30,10 +31,50 @@ export function canvasMcpToolEntries(schemaOf?: (key: string) => Record<string, 
   return CANVAS_AGENT_TOOLS.map((tool) => ({
     name: canvasAgentToolFunctionName(tool.key),
     description: tool.description,
-    inputSchema: normalizeInputSchema(schemaOf?.(tool.key) ?? {}) as ToolInputSchema,
+    // The host's own schema when it has one (an open canvas), else the contract's: every host lists real arguments.
+    inputSchema: normalizeInputSchema(schemaOf?.(tool.key) ?? CANVAS_BOARD_TOOL_SCHEMAS[tool.key] ?? {}) as ToolInputSchema,
     effect: tool.mutates ? "write" : "read",
     surfaces: [CANVAS_MCP_SURFACE],
   }));
+}
+
+/**
+ * The canvas host that needs no open tab (WC-G022): each call goes to the Builderforce API, which applies it to the
+ * board's persisted graph and broadcasts to any open tab. Serve it with
+ * `createMcpServer(canvasMcpCatalog(() => canvasApiHost({ ... })), options)` from a VS Code extension, an external MCP
+ * client's stdio bridge or a headless run — the canvas tools then work wherever builderforce-mcp runs.
+ */
+export function canvasApiHost(options: {
+  /** API origin, e.g. `https://api.builderforce.ai`. */
+  baseUrl: string;
+  /** A tenant API key (`bfk_…`) or user token. */
+  token: string;
+  /** The board (creation session) the tools act on. */
+  sessionId: string;
+  /** The calling agent and its manifest grants; omit for a person's own MCP client. */
+  agent?: { id: string; tools: readonly string[]; name?: string };
+  grantsAccepted?: boolean;
+  fetch?: (input: string, init: RequestInit) => Promise<Response>;
+}): CanvasMcpHost {
+  const fetcher = options.fetch ?? fetch;
+  const url = `${options.baseUrl.replace(/\/+$/, "")}/api/creation-sessions/${encodeURIComponent(options.sessionId)}/agent-canvas-tool`;
+  return {
+    async call(key, args) {
+      const response = await fetcher(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${options.token}` },
+        body: JSON.stringify({
+          tool: key,
+          arguments: args,
+          ...(options.agent ? { agent: options.agent } : {}),
+          ...(options.grantsAccepted === undefined ? {} : { grantsAccepted: options.grantsAccepted }),
+        }),
+      });
+      if (!response.ok) return { ok: false, code: "unavailable", reason: `The canvas API refused the call (HTTP ${response.status}). Nothing changed.` };
+      const body = (await response.json()) as { ok?: boolean; result?: unknown; code?: string; reason?: string };
+      return body.ok === false ? { ok: false, code: body.code ?? "unavailable", reason: body.reason ?? "The canvas call was refused." } : body.result;
+    },
+  };
 }
 
 /** An MCP tool catalog (`createMcpServer`) over the canvas host `connected()` returns now (null: none). */

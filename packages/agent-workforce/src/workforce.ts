@@ -19,9 +19,11 @@ import { type HumanAnswer, type HumanChannel, type ModelTransport, type RunEvent
 import { canonicalJson, createAuditTrail, type AuditRecord } from "./actions.js";
 import { autonomyGates } from "./autonomy.js";
 import { createDispatch } from "./dispatch.js";
+import type { AgentConversationPort } from "./conversation.js";
 import { clip, createEventLog, type WorkforceEvent, type WorkforceEventScope } from "./events.js";
 import { BUILTIN_CONNECTORS, createSourceRegistry, type ConnectorContext, type SourceConnector, type SourceItem } from "./intel.js";
-import { createHostAgentMemory, createKnowledgeStore, type AgentMemoryPort, type KnowledgeRecord } from "./knowledge.js";
+import { createConnectedAgentMemory, type AgentMemoryClient } from "./connectedMemory.js";
+import { createHostAgentMemory, createKnowledgeStore, type AgentMemoryPort, type KnowledgeKind, type KnowledgeRecord } from "./knowledge.js";
 import { subscribersOf, type WorkforceAgent, type WorkforceOrg } from "./org.js";
 import { organisationBrief } from "./persona.js";
 import { MC_PER_USD, type PriceLookup } from "./pricing.js";
@@ -89,8 +91,18 @@ export interface WorkforceDeps {
    * agent-scoped memory; default: the workforce's knowledge store, in the agent's `memory` namespace.
    */
   memory?: AgentMemoryPort;
+  /**
+   * The signed-in host's client to the platform's agent-scoped memory (`agent_memory`, scope `agent`): when given (and `memory`
+   * is not), each agent's memory is the platform's, qualified by `memoryScope`, with the host store as the fallback for a call
+   * that fails (reported as a `runtime.error`). Absent: the host store alone (offline).
+   */
+  memoryClient?: AgentMemoryClient;
+  /** What qualifies an agent's platform memory (the project/application): two apps' `writer` agents must not share it. Default: the workforce id, else the organisation's name. */
+  memoryScope?: string;
   /** The canvas board agents' granted `canvas.*` tools run on (Agent World phase E); absent, they refuse as `unavailable`. */
   canvas?: WorkforceCanvasPort;
+  /** Durable agent conversations (`state.transcripts`): each turn is recorded, and a restored conversation precedes an agent's first run. */
+  conversation?: AgentConversationPort;
 }
 
 export { MC_PER_USD };
@@ -109,7 +121,13 @@ export function createWorkforce(deps: WorkforceDeps) {
   const sources = createSourceRegistry({ sources: org.sources, connectors: [...BUILTIN_CONNECTORS, ...(deps.connectors ?? [])], context: deps.connectorContext, now });
   const audit = createAuditTrail({ now });
   const agents = new Map(org.agents.map((agent) => [agent.id, agent]));
-  const memory = deps.memory ?? createHostAgentMemory(knowledge, (agentId) => agents.get(agentId)?.memory);
+  const hostMemory = createHostAgentMemory(knowledge, (agentId) => agents.get(agentId)?.memory);
+  const reportMemory = (error: unknown, detail: { operation: string; agentId: string }) =>
+    log.emit({ type: "runtime.error", where: "memory", agentId: detail.agentId, reason: clip(`${detail.operation}: ${error instanceof Error ? error.message : String(error)}`) });
+  const connectedMemory = deps.memoryClient
+    ? createConnectedAgentMemory({ client: deps.memoryClient, scope: deps.memoryScope ?? deps.workforceId ?? org.name, fallback: hostMemory, report: reportMemory })
+    : undefined;
+  const memory = deps.memory ?? connectedMemory ?? hostMemory;
   const assignments: Assignment[] = [];
   const published = new Set<string>();
   const approvals = new Map<string, PendingApproval & { settle(answer: HumanAnswer): void; timer: ReturnType<typeof setTimeout> }>();
@@ -127,6 +145,7 @@ export function createWorkforce(deps: WorkforceDeps) {
     spend: () => spend,
     host: () => host,
     checkpoint: () => checkpoint(),
+    ...(deps.conversation ? { conversation: deps.conversation } : {}),
     // An assignment is admitted on the size of its own first turn: its prompt and the reply its agent is held at (the run's own first
     // reservation is made on the same estimator; it also counts the tool schemas and the context tail, which only the kernel can see).
     // An assignment is admitted on the size its run's first reservation will be: the host sizes it with the kernel's own function over
@@ -221,7 +240,7 @@ export function createWorkforce(deps: WorkforceDeps) {
       dispatch.bindRun(runId);
       return spend.runMeter(agents.get(declaration.id)!, runId);
     },
-    extensions: (declaration, runId) => workforceExtension({ agent: agents.get(declaration.id)!, runId }, { log, knowledge, sources, audit, publish: (from, event, summary, payload, fromRunId) => publishFrom(from.id, event, summary, payload, fromRunId), ...(deps.canvas ? { canvas: deps.canvas } : {}) }),
+    extensions: (declaration, runId) => workforceExtension({ agent: agents.get(declaration.id)!, runId }, { log, knowledge, sources, audit, publish: (from, event, summary, payload, fromRunId) => publishFrom(from.id, event, summary, payload, fromRunId), ...(deps.canvas ? { canvas: deps.canvas } : {}), ...(connectedMemory && !deps.memory ? { rememberPrivate: (agentId: string, fact: { title: string; body: string; kind: KnowledgeKind }) => void connectedMemory.remember(agentId, fact).catch((error: unknown) => reportMemory(error, { operation: "remember", agentId })) } : {}) }),
   });
 
   /** What an agent's own memory recalls for a task, as recall lines; a memory that cannot be read is reported and the run goes on without it. */

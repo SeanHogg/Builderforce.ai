@@ -2,7 +2,6 @@ import { useTranslations } from 'next-intl';
 import { ThemeSelect } from '@/components/ThemeSelect';
 import { PlanBadge } from '@/components/PlanBadge';
 import { useBrainPanel } from './BrainPanelContext';
-import { BrainPanelCaptureButton } from './BrainCaptureButton';
 import { BrainChatList } from './BrainChatList';
 import { BrainConversation } from './BrainConversation';
 
@@ -20,7 +19,6 @@ export function BrainPageLayout() {
               {/* Which plan funds this chat, and what's left of the allowance —
                   stated up front rather than after a turn dies on the cap. */}
               <PlanBadge />
-              <BrainPanelCaptureButton />
               <button type="button" onClick={() => { void startNewChat(); }} style={{ padding: '4px 10px', fontSize: 'var(--font-size-small)', fontWeight: 600, background: 'var(--accent)', color: 'var(--text-on-accent)', border: 'none', borderRadius: 'var(--radius-md)', cursor: 'pointer' }}>
                 {tBrain('newChat')}
               </button>

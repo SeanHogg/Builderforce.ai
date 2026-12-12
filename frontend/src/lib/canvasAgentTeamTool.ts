@@ -32,7 +32,7 @@ import { createBuildFromArgs, isCreatedBuild, kitForTeam, uncommittedBuilds } fr
 import type { BoundCanvasBuild, BuildWorkspaceHelpers, CanvasBuildToolsContext } from '@/lib/canvasBuildContext';
 import { canvasProvider } from '@/lib/canvasBuildFileActions';
 import { activeRunFor } from '@/lib/runTarget/activeRun';
-import { restartChangedRun, type RunRestartOutcome } from '@/lib/runTarget/runRestarts';
+import { restartRunForAgents, type RunRestartOutcome } from '@/lib/runTarget/runRestarts';
 import { runDeclaresAgents } from '@/lib/workforce/browserWorkforces';
 import { LAUNCH_TEAM_NEXT } from '@/lib/workforce/workforceFlow';
 
@@ -54,13 +54,13 @@ export const RUN_NEXT: Record<RunRestartOutcome | 'current', string> = {
 
 /**
  * A run started before the manifest declared the team has no workforce host: restart it. A manifest left as it was
- * needs no restart when the running run already declares the agents. A run this tab holds but cannot restart (a
- * preview panel's) is the person's to restart.
+ * needs no restart when the running run already declares the agents. Every run this tab holds (the App surface's or
+ * the preview's) is registered for restart; `failed` is a restart that did not bring the run back.
  */
 async function runForTeam(projectId: string, manifestChanged: boolean): Promise<{ run: RunRestartOutcome | 'current'; next: string }> {
   const held = activeRunFor(projectId);
   if (held && !manifestChanged && runDeclaresAgents(held.session)) return { run: 'current', next: RUN_NEXT.current };
-  const run = await restartChangedRun(projectId);
+  const run = await restartRunForAgents(projectId);
   return { run, next: RUN_NEXT[run] };
 }
 

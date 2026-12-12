@@ -13,6 +13,7 @@ import { createWebKnowledgeClient } from '@/lib/knowledge/webKnowledgeClient';
 import { webDirectoryProviders } from '@/lib/knowledge/webDirectoryProviders';
 import { reportKnowledgeDegraded } from '@/lib/knowledge/webHost';
 import { webPinpointHost } from '@/lib/knowledge/webPinpoint';
+import { createCloudChangesPort } from '@/lib/knowledge/cloudChangesPort';
 import { knowledgeIntentFromQuery } from '@builderforce/agent-tools/prefetch';
 import { useKnowledgeGraphLabels } from '@/lib/knowledge/labels';
 import { knowledgeViewFromQuery } from '@/lib/knowledge/knowledgeChipRoute';
@@ -72,6 +73,11 @@ export function CanvasKnowledgeSurface({ projectId, onExit, composeDraft }: Canv
   // A replaced or unmounted source stops its replica pumps and closes its local database (the queues stay for the next open).
   useEffect(() => () => { void source?.dispose(); }, [source]);
 
+  // What the project's agents have written, from the cloud record (no local checkout needed). It polls
+  // only while the view is subscribed to it; a replaced or unmounted port stops its timer.
+  const changes = useMemo(() => (projectId === null ? null : createCloudChangesPort(projectId)), [projectId]);
+  useEffect(() => () => { changes?.dispose(); }, [changes]);
+
   const renderPanel = useCallback(({ open, title, onClose, children }: KnowledgePanelRenderProps): ReactNode => (
     <SlideOutPanel open={open} onClose={onClose} title={title}>{children}</SlideOutPanel>
   ), []);
@@ -97,6 +103,7 @@ export function CanvasKnowledgeSurface({ projectId, onExit, composeDraft }: Canv
           openReview={intent.review}
           {...(viewSpec ? { viewSpec } : {})}
           {...(composeDraft ? { onCompose: composeDraft } : {})}
+          {...(changes ? { changes } : {})}
         />
       ) : (
         <div className={styles.placeSurfaceBody} role="status">

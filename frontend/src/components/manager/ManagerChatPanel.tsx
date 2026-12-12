@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useTranslations, useFormatter } from 'next-intl';
 import { ChatMessageContent } from '@/components/ChatMessageContent';
 import { ChatInput } from '@/components/ChatInput';
-import { CopyButton } from '@/components/CopyButton';
 import { buildManagerChatDiagnosticsReport, chatStepTrace, conversationTurns } from '@/lib/managerChatDiagnostics';
 import { captureDiagnosticsContext } from '@/lib/diagnosticsCapture';
 import {
@@ -91,7 +90,6 @@ export interface ManagerChatPanelProps {
 
 export function ManagerChatPanel({ projectId, compact = false, onAsk, initialQuestion }: ManagerChatPanelProps) {
   const t = useTranslations('manager.ask');
-  const tCommon = useTranslations('common');
   const format = useFormatter();
 
   const [handle, setHandle] = useState<ManagerChatHandle | null>(null);
@@ -261,16 +259,7 @@ export function ManagerChatPanel({ projectId, compact = false, onAsk, initialQue
             {handle.designated ? t('answeredByDesignated', { name: handle.agentName }) : t('answeredBy', { name: handle.agentName })}
           </span>
         )}
-        {/* Copying the conversation is only half of it: a transcript in which the manager
-            says it has no data looks the same whether it called nothing, called things
-            that failed, or was never given the tools. The trace is what separates them,
-            so the two travel together under one button. Not role-gated — reading the
-            record is not managing it. */}
-        <CopyButton
-          label={tCommon('copyDiagnostics')}
-          ariaLabel={t('copyDiagnosticsAria')}
-          getText={buildDiagnostics}
-        />
+
       </div>
     </div>
   );
@@ -358,6 +347,7 @@ export function ManagerChatPanel({ projectId, compact = false, onAsk, initialQue
         {/* The shared composer. A run in flight never greys it out: `ask` holds the
             text until the reply lands, and the transcript shows the progress. */}
         <ChatInput
+          getDiagnostics={buildDiagnostics}
           value={draft}
           onChange={setDraft}
           onSubmit={() => { void ask(draft); }}

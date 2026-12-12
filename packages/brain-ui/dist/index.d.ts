@@ -556,6 +556,51 @@ declare function stringsFrom<T extends object>(defaults: T, lookup: LabelLookup,
  */
 declare function bundleLookup(bundle: Readonly<Record<string, string>>, keyOf: (key: string) => string | undefined, format?: (value: number) => string): LabelLookup;
 
+/** The copy of the `/` menu's AGENTS tab and the composer's Auto Flow chip. Hosts supply their own; English is the default. */
+interface AgentsLabels {
+    /** Tab heading. */
+    agentsTab: string;
+    /** Aria label of the Auto Flow | Manual switch. */
+    agentsSwitchAria: string;
+    agentsAutoFlow: string;
+    agentsManual: string;
+    /** One line under the Auto Flow segment. */
+    agentsAutoHint: string;
+    /** Shown instead when the chat is "Acting as" a specific local agent. */
+    agentsActingAsHint: string;
+    /** The plan summary rows. */
+    agentsCoordinator: string;
+    agentsCoordinatorName: string;
+    agentsExecutes: string;
+    agentsReviews: string;
+    /** The reviewer when BuilderForce reviews as an independent clone of itself. */
+    agentsReviewClone: string;
+    /** What names BuilderForce in the plan and the selects. */
+    agentsBuilderForce: string;
+    agentsListHeading: string;
+    /** Aria label of an agent's toggle; `{name}` is the agent. */
+    agentsMayTakePart: string;
+    agentsReady: string;
+    /** An agent that cannot run and gave no reason. */
+    agentsUnavailable: string;
+    agentsNoAgents: string;
+    /** Manual: the two selects. */
+    agentsExecutesChanges: string;
+    agentsReviewsChanges: string;
+    /** Manual: heading of the agents that cannot run, each beside its reason. */
+    agentsNotAvailable: string;
+    agentsManage: string;
+    /** The composer chip: `{count}` agents take part. */
+    agentsChipAuto: string;
+    agentsChipAutoOne: string;
+    /** Auto Flow with no other agent ready. */
+    agentsChipAutoNone: string;
+    /** The composer chip: `{executor}` → `{reviewer}`. */
+    agentsChipManual: string;
+    /** Manual with BuilderForce reviewing as a clone: `{executor}` only. */
+    agentsChipManualSolo: string;
+}
+
 /**
  * The contract for the composer's `/` control — the ONE place a prompt panel
  * exposes run shaping (effort, thinking), WHICH MODEL IS IN USE, and how to
@@ -577,7 +622,7 @@ declare function bundleLookup(bundle: Readonly<Record<string, string>>, keyOf: (
  * (the web app via next-intl, the VS Code webview via the host's `vscode.l10n`
  * bundle); the English defaults below keep the component usable unmapped.
  */
-interface PromptOptionsLabels extends ModelChoiceLabels, LocalModelLabels, InferenceModeLabels {
+interface PromptOptionsLabels extends ModelChoiceLabels, LocalModelLabels, InferenceModeLabels, AgentsLabels {
     /** Trigger title/aria — the menu as a whole. */
     options: string;
     /** Section heading for the conversation-mode block (Chat | Work). */
@@ -861,6 +906,13 @@ interface PromptOptionsMenuProps {
     };
     /** The composer commands for the Actions tab, rendered from brain-embedded's `/help` model. Absent ⇒ no tab. */
     commands?: PromptOptionsCommands;
+    /** Host actions shown above the slash commands. */
+    menuActions?: readonly {
+        id: string;
+        label: string;
+        disabled?: boolean;
+        onChoose: () => void;
+    }[];
     onAccountSettings?: () => void;
     className?: string;
 }
@@ -889,7 +941,7 @@ interface PromptOptionsOpenRequest {
  *
  * Self-gating: renders nothing until a host wires at least one section.
  */
-declare function PromptOptionsMenu({ labels: labelOverrides, disabled, mode, memory, autoMode, session, effort, onEffortChange, describeEffort, thinking, onThinkingChange, describeThinking, executionSteps, onExecutionStepsChange, model, inferenceMode, openOn, status, spend, commands, onAccountSettings, className, }: PromptOptionsMenuProps): react.JSX.Element | null;
+declare function PromptOptionsMenu({ labels: labelOverrides, disabled, mode, memory, autoMode, session, effort, onEffortChange, describeEffort, thinking, onThinkingChange, describeThinking, executionSteps, onExecutionStepsChange, model, inferenceMode, openOn, status, spend, commands, menuActions, onAccountSettings, className, }: PromptOptionsMenuProps): react.JSX.Element | null;
 
 /**
  * The chat's error banner — the message AND the fix.
@@ -5289,6 +5341,7 @@ interface ComposerOptions {
     session?: PromptOptionsSession;
     /** The host's composer commands (brain-embedded's `/help` model) — the menu's Actions tab. Absent ⇒ no tab. */
     commands?: PromptOptionsCommands;
+    menuActions?: PromptOptionsMenuProps['menuActions'];
 }
 
 /**

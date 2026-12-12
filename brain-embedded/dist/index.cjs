@@ -40,6 +40,7 @@ __export(src_exports, {
   ASSET_MAX_VIDEO_BYTES: () => ASSET_MAX_VIDEO_BYTES,
   AUTHORED_BY_META_KEY: () => AUTHORED_BY_META_KEY,
   AUTONOMY_DIRECTIVE: () => AUTONOMY_DIRECTIVE,
+  AUTO_FLOW_PREFERENCE: () => AUTO_FLOW_PREFERENCE,
   AttachmentRefusedError: () => AttachmentRefusedError,
   BACK_TO_BACK_AT: () => BACK_TO_BACK_AT,
   BASE_BRANCHES: () => BASE_BRANCHES,
@@ -47,6 +48,7 @@ __export(src_exports, {
   BRAIN_UPLOAD_PATH: () => BRAIN_UPLOAD_PATH,
   BRAIN_UPLOAD_SIGN_PATH: () => BRAIN_UPLOAD_SIGN_PATH,
   BUDGET_CONTAINED_STEP: () => BUDGET_CONTAINED_STEP,
+  BUILDERFORCE_FLOW_AGENT_ID: () => BUILDERFORCE_FLOW_AGENT_ID,
   BUILDERFORCE_PRODUCT_NAME: () => BUILDERFORCE_PRODUCT_NAME,
   BUILT_IN_MODELS: () => BUILT_IN_MODELS,
   BUILT_IN_REQUIREMENT_KEY: () => BUILT_IN_REQUIREMENT_KEY,
@@ -67,6 +69,7 @@ __export(src_exports, {
   CommandRuns: () => CommandRuns,
   ComposerCommandGoneError: () => ComposerCommandGoneError,
   ComposerCommandsProvider: () => ComposerCommandsProvider,
+  DEFAULT_AGENT_FLOW: () => DEFAULT_AGENT_FLOW,
   DEFAULT_AGENT_MODEL_SENTINEL: () => DEFAULT_AGENT_MODEL_SENTINEL,
   DEFAULT_CHAT_ACTIVITY_LABELS: () => DEFAULT_CHAT_ACTIVITY_LABELS,
   DEFAULT_CHAT_TITLE: () => DEFAULT_CHAT_TITLE,
@@ -453,6 +456,7 @@ __export(src_exports, {
   modelsUsedInTrace: () => modelsUsedInTrace,
   narratedUnadvertisedInTrace: () => narratedUnadvertisedInTrace,
   nextFallbackModel: () => nextFallbackModel,
+  normalizeAgentFlow: () => normalizeAgentFlow,
   normalizeChatMode: () => normalizeChatMode,
   noteRunStep: () => noteRunStep,
   numericChatId: () => numericChatId,
@@ -496,8 +500,10 @@ __export(src_exports, {
   personaOverlay: () => personaOverlay,
   personaSystemPrompt: () => personaSystemPrompt,
   personalitySetpoints: () => personalitySetpoints,
+  pinAgentRole: () => pinAgentRole,
   placeholderAdvisory: () => placeholderAdvisory,
   placeholdersWritten: () => placeholdersWritten,
+  planAgentFlow: () => planAgentFlow,
   planExecution: () => planExecution,
   planMessage: () => planMessage,
   planQuantization: () => planQuantization,
@@ -572,6 +578,7 @@ __export(src_exports, {
   servedByRef: () => servedByRef,
   servedModelLabel: () => servedModelLabel,
   serverChatIdOf: () => serverChatIdOf,
+  setAgentAllowed: () => setAgentAllowed,
   setLastResolvedModel: () => setLastResolvedModel,
   setMcpToolStatus: () => setMcpToolStatus,
   setPendingRunTurn: () => setPendingRunTurn,
@@ -1503,6 +1510,10 @@ function canonicalReasoningText(content, reasoning) {
 
 ${answer3}` : `<think>${thought}</think>`;
 }
+
+// ../packages/agent-loop/src/chartSpec.ts
+var FENCE = "```";
+var CHART_FENCE_GUIDE = `Rich answers: besides prose, a reply may carry a fenced block that the chat draws inline. ${FENCE}mermaid holds Mermaid source (flowchart, sequence, ER, gantt, ...). ${FENCE}chart holds JSON for a 2D chart: {"type":"bar|line|area|pie|scatter","title":"Sales","x":"Quarter","y":"USD","categories":["Q1","Q2"],"series":[{"name":"2026","data":[3,5]}]}; line, area and scatter data may also be [x,y] pairs. ${FENCE}chart3d holds JSON for a 3D chart the reader can drag to rotate: {"type":"bar3d|scatter3d|surface","title":"Load","x":"Hour","y":"Day","z":"Requests","data":[[1,2],[3,4]]}; bar3d and surface take a grid of rows, scatter3d takes [[x,y,z],...] points. Rules: strict JSON only (no comments, no trailing commas), finite numbers, at most 5000 numbers, one block per idea, and one sentence saying what it shows. Chart only data you actually have; never invent figures.`;
 
 // ../packages/agent-loop/src/index.ts
 var ASK_USER_TOOL = "ask_user";
@@ -3570,16 +3581,16 @@ var PRICE_SNAPSHOT = {
   "~anthropic/claude-haiku-latest": [1e-7, 5e-7],
   "~anthropic/claude-opus-latest": [4e-6, 2e-5],
   "~anthropic/claude-sonnet-latest": [2e-6, 1e-5],
-  "~deepseek/deepseek-flash-latest": [2e-8, 2e-7],
+  "~deepseek/deepseek-flash-latest": [26e-9, 26e-8],
   "~deepseek/deepseek-flash-latest:tee": [3e-7, 12e-7],
-  "~deepseek/deepseek-pro-latest": [3e-7, 44e-7],
+  "~deepseek/deepseek-pro-latest": [54912e-11, 164736e-11],
   "~deepseek/deepseek-v4-flash-latest": [458e-10, 27e-8],
   "~google/gemini-carbon-latest": [4e-6, 2e-5],
   "~google/gemini-flash-latest": [15e-7, 75e-7],
   "~google/gemini-hydrogen-latest": [15e-7, 75e-7],
   "~google/gemini-neon-latest": [3e-6, 15e-6],
   "~google/gemini-pro-latest": [4e-6, 2e-5],
-  "~moonshotai/kimi-latest": [1453e-10, 122894e-10],
+  "~moonshotai/kimi-latest": [192e-9, 159e-7],
   "~moonshotai/kimi-pro-latest": [2403e-10, 81523e-10],
   "~openai/gpt-astra-latest": [8e-6, 4e-5],
   "~openai/gpt-luna-latest": [1e-7, 5e-7],
@@ -3589,7 +3600,7 @@ var PRICE_SNAPSHOT = {
   "~recursive/flint-latest:free": [0, 0],
   "~unbiased/pareto-latest": [0, 0],
   "~x-ai/grok-latest": [2e-6, 6e-6],
-  "~z-ai/glm-flash-latest": [399e-10, 784e-10],
+  "~z-ai/glm-flash-latest": [356e-10, 784e-10],
   "~z-ai/glm-flash-latest:tee": [8e-8, 5e-7],
   "~z-ai/glm-latest": [12e-7, 4e-6],
   "aion-labs/aion-2.0": [8e-7, 16e-7],
@@ -3599,6 +3610,7 @@ var PRICE_SNAPSHOT = {
   "aion-labs/aion-3.5-mini": [7e-7, 14e-7],
   "aion-labs/aion-rp-llama-3.1-8b": [8e-7, 16e-7],
   "amazon/ergo-1.0": [1e-6, 3e-6],
+  "amazon/ergo-1.0:tee": [6375e-10, 19875e-10],
   "amazon/nova-2-lite-v1": [33e-8, 275e-8],
   "amazon/nova-lite-v1": [6e-8, 24e-8],
   "amazon/nova-micro-v1": [35e-9, 14e-8],
@@ -3661,9 +3673,9 @@ var PRICE_SNAPSHOT = {
   "deepseek/deepseek-v4-flash-0731:batch": [48e-9, 144e-9],
   "deepseek/deepseek-v4-flash-vision-exp": [2156e-10, 6468e-10],
   "deepseek/deepseek-v4-pro": [89e-8, 15069e-10],
-  "deepseek/deepseek-v4-pro-0813": [3e-7, 44e-7],
-  "deepseek/deepseek-v4.1-flash": [503e-10, 48e-8],
-  "deepseek/deepseek-v4.1-flash-1017": [2e-8, 2e-7],
+  "deepseek/deepseek-v4-pro-0813": [55e-8, 2e-6],
+  "deepseek/deepseek-v4.1-flash": [14e-8, 42e-8],
+  "deepseek/deepseek-v4.1-flash-1017": [15e-8, 6e-7],
   "deepseek/deepseek-v4.1-flash-1017:batch": [35e-9, 149e-9],
   "deepseek/deepseek-v4.1-flash-1017:tee": [3e-7, 12e-7],
   "deepseek/deepseek-v4.1-flash:batch": [5e-8, 15e-8],
@@ -3706,17 +3718,19 @@ var PRICE_SNAPSHOT = {
   "google/gemini-4-neon:batch": [15e-7, 75e-7],
   "google/gemini-nano-banana-2.1": [15e-7, 75e-7],
   "google/gemini-nano-banana-2.1:batch": [75e-8, 375e-8],
+  "google/gemini-nano-banana-3": [15e-7, 75e-7],
   "google/gemini-omni-1.1-flash": [15e-7, 9e-6],
   "google/gemini-omni-1.2-flash": [15e-7, 9e-6],
   "google/gemma-2-27b-it": [65e-8, 65e-8],
   "google/gemma-3-12b-it": [5e-8, 15e-8],
   "google/gemma-3-27b-it": [8e-8, 16e-8],
   "google/gemma-3-4b-it": [5e-8, 1e-7],
-  "google/gemma-4-26b-a4b-it": [4455e-11, 16335e-11],
+  "google/gemma-4-26b-a4b-it": [675e-10, 2025e-10],
   "google/gemma-4-26b-a4b-it:free": [0, 0],
-  "google/gemma-4-26b-a4b-it:tee": [45e-9, 165e-9],
+  "google/gemma-4-26b-a4b-it:tee": [32e-9, 117e-9],
   "google/gemma-4-31b-it": [2e-7, 4e-7],
   "google/gemma-4-31b-it:free": [0, 0],
+  "google/gemma-4-31b-it:tee": [96e-9, 296e-9],
   "google/lyria-3-clip-preview": [0, 0],
   "google/lyria-3-pro-preview": [0, 0],
   "gryphe/mythomax-l2-13b": [8e-8, 11e-8],
@@ -3741,6 +3755,7 @@ var PRICE_SNAPSHOT = {
   "meta-llama/llama-4-scout": [1e-7, 3e-7],
   "meta-llama/llama-guard-4-12b": [18e-8, 18e-8],
   "meta/muse-ember": [1e-7, 5e-7],
+  "meta/muse-ember-1.1:free": [0, 0],
   "meta/muse-glimmer-30b": [3e-7, 12e-7],
   "meta/muse-glimmer-30b:batch": [24e-8, 96e-8],
   "meta/muse-spark-1.1": [125e-8, 425e-8],
@@ -3755,7 +3770,7 @@ var PRICE_SNAPSHOT = {
   "minimax/minimax-m2.7": [6e-7, 18e-7],
   "minimax/minimax-m3": [3e-7, 12e-7],
   "minimax/minimax-m3:batch": [224e-9, 88e-8],
-  "minimax/minimax-m3.1-flash": [15e-8, 6e-7],
+  "minimax/minimax-m3.1-flash": [75e-9, 3e-7],
   "minimax/minimax-m4": [8e-7, 31e-7],
   "mistralai/codestral-2508": [3e-7, 9e-7],
   "mistralai/codestral-2508:batch": [15e-8, 45e-8],
@@ -3777,9 +3792,9 @@ var PRICE_SNAPSHOT = {
   "mistralai/pixtral-large-2502": [2e-6, 6e-6],
   "mistralai/voxtral-small-24b-2507": [1e-7, 3e-7],
   "moonshotai/kimi-k2.5": [5e-7, 25e-7],
-  "moonshotai/kimi-k2.6": [95e-8, 4e-6],
+  "moonshotai/kimi-k2.6": [65e-8, 341e-8],
   "moonshotai/kimi-k2.7-code": [63e-8, 35e-7],
-  "moonshotai/kimi-k3": [192e-9, 159e-7],
+  "moonshotai/kimi-k3": [15e-7, 75e-7],
   "moonshotai/kimi-k3:batch": [228e-8, 114e-7],
   "moonshotai/kimi-k3.1-pro": [253e-9, 81e-7],
   "moonshotai/kimi-k3.1-pro:batch": [372e-9, 5583e-9],
@@ -3792,9 +3807,9 @@ var PRICE_SNAPSHOT = {
   "nvidia/nemotron-3-nano-30b-a3b": [6e-8, 24e-8],
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": [0, 0],
   "nvidia/nemotron-3-super-120b-a12b": [75e-9, 4e-7],
-  "nvidia/nemotron-3-ultra-550b-a55b": [25e-8, 2e-6],
+  "nvidia/nemotron-3-ultra-550b-a55b": [3e-7, 12e-7],
   "nvidia/nemotron-3-ultra-550b-a55b:free": [0, 0],
-  "nvidia/nemotron-3.5-lightning": [6e-8, 16e-8],
+  "nvidia/nemotron-3.5-lightning": [5e-8, 16e-8],
   "nvidia/nemotron-3.5-lightning:free": [0, 0],
   "nvidia/nemotron-3.5-super-vl": [15e-8, 47e-8],
   "nvidia/nemotron-3.5-super-vl:free": [0, 0],
@@ -3813,14 +3828,8 @@ var PRICE_SNAPSHOT = {
   "openai/gpt-4o-mini:batch": [75e-9, 3e-7],
   "openai/gpt-4o:batch": [125e-8, 5e-6],
   "openai/gpt-5": [125e-8, 1e-5],
-  "openai/gpt-5-image": [1e-5, 1e-5],
   "openai/gpt-5-mini": [25e-8, 2e-6],
-  "openai/gpt-5-mini:batch": [125e-9, 1e-6],
   "openai/gpt-5-nano": [5e-8, 4e-7],
-  "openai/gpt-5-nano:batch": [25e-9, 2e-7],
-  "openai/gpt-5-pro": [15e-6, 12e-5],
-  "openai/gpt-5-pro:batch": [75e-7, 6e-5],
-  "openai/gpt-5:batch": [625e-9, 5e-6],
   "openai/gpt-5.1": [125e-8, 1e-5],
   "openai/gpt-5.1-codex": [125e-8, 1e-5],
   "openai/gpt-5.1-codex-max": [125e-8, 1e-5],
@@ -3851,7 +3860,7 @@ var PRICE_SNAPSHOT = {
   "openai/gpt-5.6-luna-pro": [2e-7, 12e-7],
   "openai/gpt-5.6-luna-pro:batch": [1e-7, 6e-7],
   "openai/gpt-5.6-luna:batch": [1e-7, 6e-7],
-  "openai/gpt-5.6-sol": [55e-7, 33e-6],
+  "openai/gpt-5.6-sol": [5e-6, 3e-5],
   "openai/gpt-5.6-sol-pro": [5e-6, 3e-5],
   "openai/gpt-5.6-sol-pro:batch": [25e-7, 15e-6],
   "openai/gpt-5.6-sol:batch": [25e-7, 15e-6],
@@ -3887,6 +3896,8 @@ var PRICE_SNAPSHOT = {
   "openai/gpt-6.2-sol-pro": [2e-6, 1e-5],
   "openai/gpt-6.2-sol-pro:batch": [1e-6, 5e-6],
   "openai/gpt-6.2-sol:batch": [1e-6, 5e-6],
+  "openai/gpt-6.3-astra": [8e-6, 4e-5],
+  "openai/gpt-6.3-astra:batch": [4e-6, 2e-5],
   "openai/gpt-audio": [25e-7, 1e-5],
   "openai/gpt-audio-mini": [6e-7, 24e-7],
   "openai/gpt-chat-latest": [5e-6, 3e-5],
@@ -3895,9 +3906,6 @@ var PRICE_SNAPSHOT = {
   "openai/gpt-oss-20b": [3e-8, 13e-8],
   "openai/gpt-oss-20b:batch": [24e-9, 112e-9],
   "openai/gpt-oss-safeguard-20b": [17e-8, 36e-8],
-  "openai/o3": [2e-6, 8e-6],
-  "openai/o3-pro": [2e-5, 8e-5],
-  "openai/o3:batch": [1e-6, 4e-6],
   "openrouter/auto": [0, 0],
   "openrouter/auto-beta": [0, 0],
   "openrouter/auto-code": [0, 0],
@@ -3906,7 +3914,6 @@ var PRICE_SNAPSHOT = {
   "openrouter/fusion": [0, 0],
   "openrouter/pareto-code": [0, 0],
   "particle-ai/particle-1": [7e-8, 5e-7],
-  "particle-ai/particle-1:free": [0, 0],
   "perceptron/perceptron-mk1": [15e-8, 15e-7],
   "perceptron/perceptron-mk1.5": [15e-8, 15e-7],
   "perplexity/sonar": [1e-6, 1e-6],
@@ -3921,43 +3928,46 @@ var PRICE_SNAPSHOT = {
   "qwen/qwen-plus": [26e-8, 78e-8],
   "qwen/qwen2.5-vl-72b-instruct": [8e-7, 1e-6],
   "qwen/qwen3-14b": [12e-8, 24e-8],
-  "qwen/qwen3-235b-a22b-2507": [14e-8, 8e-7],
+  "qwen/qwen3-235b-a22b-2507": [9e-8, 55e-8],
   "qwen/qwen3-30b-a3b": [12e-8, 5e-7],
   "qwen/qwen3-30b-a3b-instruct-2507": [1e-7, 3e-7],
   "qwen/qwen3-32b": [8e-8, 28e-8],
   "qwen/qwen3-coder": [3e-7, 1e-6],
-  "qwen/qwen3-coder-30b-a3b-instruct": [7e-8, 28e-8],
+  "qwen/qwen3-coder-30b-a3b-instruct": [15e-8, 6e-7],
   "qwen/qwen3-coder-flash": [195e-9, 975e-9],
   "qwen/qwen3-coder-next": [12e-8, 8e-7],
-  "qwen/qwen3-next-80b-a3b-instruct": [1e-7, 11e-7],
+  "qwen/qwen3-next-80b-a3b-instruct": [9e-8, 11e-7],
   "qwen/qwen3-vl-235b-a22b-instruct": [21e-8, 19e-7],
   "qwen/qwen3-vl-30b-a3b-instruct": [15e-8, 6e-7],
   "qwen/qwen3-vl-8b-instruct": [25e-8, 75e-8],
   "qwen/qwen3.5-122b-a10b": [26e-8, 208e-8],
   "qwen/qwen3.5-27b": [26e-8, 26e-7],
+  "qwen/qwen3.5-27b:tee": [18e-8, 15e-7],
   "qwen/qwen3.5-35b-a3b": [14e-8, 1e-6],
-  "qwen/qwen3.5-397b-a17b": [5e-7, 36e-7],
+  "qwen/qwen3.5-397b-a17b": [45e-8, 3e-6],
   "qwen/qwen3.5-9b": [85e-9, 125e-9],
   "qwen/qwen3.5-flash-02-23": [65e-9, 26e-8],
   "qwen/qwen3.5-plus-02-15": [26e-8, 156e-8],
   "qwen/qwen3.5-plus-20260420": [3e-7, 18e-7],
-  "qwen/qwen3.6-27b": [25e-8, 243e-8],
+  "qwen/qwen3.6-27b": [249e-9, 243e-8],
+  "qwen/qwen3.6-27b:tee": [249e-9, 243e-8],
   "qwen/qwen3.6-35b-a3b": [117e-9, 878e-9],
   "qwen/qwen3.6-flash": [1875e-10, 1125e-9],
   "qwen/qwen3.6-plus": [325e-9, 195e-8],
   "qwen/qwen3.7-flash": [3e-8, 13e-8],
   "qwen/qwen3.7-max": [1475e-9, 4425e-9],
-  "qwen/qwen3.7-plus": [32e-8, 128e-8],
+  "qwen/qwen3.7-plus": [2208e-10, 8808e-10],
   "qwen/qwen3.7-plus:batch": [23e-8, 92e-8],
   "qwen/qwen3.8-2.4t-a95b": [2e-6, 6e-6],
-  "qwen/qwen3.8-27b": [6e-8, 196e-8],
+  "qwen/qwen3.8-27b": [4e-8, 135e-8],
   "qwen/qwen3.8-27b:batch": [16e-8, 2e-6],
+  "qwen/qwen3.8-27b:tee": [6e-8, 125e-8],
   "qwen/qwen3.8-flash": [15e-8, 47e-8],
   "qwen/qwen3.8-max-0902": [2e-6, 6e-6],
   "qwen/qwen3.8-max-0902:batch": [115e-8, 345e-8],
   "qwen/qwen3.8-max-prime": [4e-6, 12e-6],
   "qwen/qwen3.8-omni-flash": [15e-8, 47e-8],
-  "qwen/qwen4-35b-a3b": [6e-8, 36e-8],
+  "qwen/qwen4-35b-a3b": [24e-9, 144e-9],
   "qwen/qwen4-35b-a3b:tee": [39e-9, 29e-8],
   "qwen/qwen4-max": [1425e-9, 4275e-9],
   "radixark/daisyrose-27b": [15e-8, 1875e-9],
@@ -3976,23 +3986,20 @@ var PRICE_SNAPSHOT = {
   "scaledown/extract": [4e-8, 0],
   "scaledown/summarize": [4e-8, 0],
   "scaledown/toolcall:free": [0, 0],
-  "stealth/tinsel-alpha": [0, 0],
   "stepfun/step-3.7-flash": [2e-7, 115e-8],
   "stepfun/step-5": [1e-6, 27e-7],
   "tencent/hy-mt2-1.8b": [44e-9, 177e-9],
   "tencent/hy-mt2-30b-a3b": [74e-9, 295e-9],
   "tencent/hy-mt2-7b": [74e-9, 295e-9],
-  "tencent/hy3": [132e-9, 528e-9],
-  "tencent/hy4": [834e-9, 2501e-9],
+  "tencent/hy4": [417e-9, 12505e-10],
   "tencent/hy4-flash": [7e-8, 281e-9],
-  "tencent/hy4-preview": [834e-9, 2501e-9],
   "thedrummer/cydonia-24b-v4.1": [3e-7, 5e-7],
   "thedrummer/skyfall-36b-v2": [55e-8, 8e-7],
   "thedrummer/unslopnemo-12b": [4e-7, 4e-7],
-  "thinkingmachines/inkling": [1e-6, 405e-8],
-  "thinkingmachines/inkling-2-mini": [2475e-11, 99e-9],
-  "thinkingmachines/inkling-2-mini:tee": [25e-9, 1e-7],
-  "thinkingmachines/inkling-2-small": [15e-8, 5e-7],
+  "thinkingmachines/inkling": [12e-7, 5e-6],
+  "thinkingmachines/inkling-2-mini": [6e-8, 24e-8],
+  "thinkingmachines/inkling-2-mini:tee": [241e-10, 965e-10],
+  "thinkingmachines/inkling-2-small": [3e-7, 1e-6],
   "thinkingmachines/inkling-small": [45e-8, 12e-7],
   "thinkingmachines/inkling-small:batch": [36e-8, 96e-8],
   "tngtech/deepseek-r1t2-chimera": [1e-6, 2625e-9],
@@ -4023,12 +4030,11 @@ var PRICE_SNAPSHOT = {
   "z-ai/glm-4.7-flash": [605e-10, 4e-7],
   "z-ai/glm-5": [1e-6, 32e-7],
   "z-ai/glm-5-turbo": [12e-7, 4e-6],
-  "z-ai/glm-5.1": [14e-7, 44e-7],
-  "z-ai/glm-5.1:tee": [85e-8, 275e-8],
+  "z-ai/glm-5.1": [9394e-10, 29524e-10],
+  "z-ai/glm-5.1:tee": [94e-8, 295e-8],
   "z-ai/glm-5.2": [7e-9, 58e-7],
-  "z-ai/glm-5.2:tee": [55e-8, 175e-8],
   "z-ai/glm-5.3": [697e-10, 14e-7],
-  "z-ai/glm-5.3-flash": [399e-10, 784e-10],
+  "z-ai/glm-5.3-flash": [74e-9, 24e-8],
   "z-ai/glm-5.3-flash:batch": [23e-9, 68e-9],
   "z-ai/glm-5.3-flash:tee": [8e-8, 5e-7],
   "z-ai/glm-5.3-flashx": [37e-8, 125e-8],
@@ -6401,6 +6407,81 @@ var CREATION_OBJECT_KINDS = [
   // and why there is no `campaignCalendar` kind to go with the calendar surface.
   ...MARKETING_OBJECT_KINDS
 ];
+var CREATION_CONNECTION_KINDS = [
+  "data",
+  "control",
+  "reference",
+  "presentation",
+  "delivery",
+  "membership",
+  /**
+   * `fromId` BLOCKS `toId` — the arrow points the way work flows, same convention
+   * `dependencyGraph.ts#DependencyEdge` documents. It is what lets a board of tasks
+   * answer "what is in the way" the same way the PMO initiative layer already does
+   * (`portfolioRollup.ts#computeDependencyAnalysis`, which the shared primitive in
+   * `dependencyGraph.ts` was extracted FROM): `analyzeDependencies` takes this edge
+   * kind and a board's own task nodes and returns blocked-by, blocks, is-blocked and
+   * the weighted critical path — see `CreationCanvas.tsx`'s `taskDependencyAnalysis`.
+   */
+  "blocks",
+  /**
+   * WHAT PROVES WHAT.
+   *
+   * The six kinds above all say how work FLOWS — a value moves, a step triggers, a
+   * thing is mentioned, shown, delivered, or belongs to a group. None of them says
+   * that one object VERIFIES another, so a board holding a requirement, the work
+   * that implements it and the test that covers it could not answer either question
+   * a tester is paid to answer: what is untested, and what breaks when this goes red.
+   *
+   * `reference` was the closest and is wrong for it — everything references
+   * everything, so a coverage rollup computed over `reference` would report a board
+   * as fully covered because its objects are merely connected. Coverage has to be
+   * an ASSERTED edge or it means nothing.
+   */
+  "verifies"
+];
+
+// ../packages/creation-canvas-contract/src/canvasBoardTools.ts
+var STR = { type: "string" };
+var NUM = { type: "number" };
+var objectSchema = (properties, required = []) => ({
+  type: "object",
+  additionalProperties: false,
+  properties,
+  ...required.length ? { required } : {}
+});
+var CANVAS_BOARD_TOOL_SCHEMAS = {
+  "canvas.board.read": objectSchema({}),
+  "canvas.objects.read": objectSchema({ objectId: STR, name: { ...STR, description: "Title the person used for the object." } }),
+  "canvas.objects.add": objectSchema({
+    kind: { type: "string", enum: [...CREATION_OBJECT_KINDS] },
+    title: STR,
+    subtitle: STR,
+    status: STR,
+    fields: { type: "object", additionalProperties: true, description: "Type-specific authored content." },
+    allowDuplicateTitle: { type: "boolean" },
+    x: NUM,
+    y: NUM,
+    width: NUM,
+    height: NUM
+  }, ["kind"]),
+  "canvas.objects.update": objectSchema({ objectId: STR, fields: { type: "object", additionalProperties: true } }, ["objectId", "fields"]),
+  "canvas.objects.delete": objectSchema({ objectId: STR }, ["objectId"]),
+  "canvas.objects.arrange": objectSchema({
+    objectIds: { type: "array", items: STR },
+    arrangement: { type: "string", enum: ["grid", "row", "column"] },
+    gap: NUM,
+    columns: NUM
+  }),
+  "canvas.objects.connect": objectSchema({
+    sourceId: STR,
+    targetId: STR,
+    kind: { type: "string", enum: [...CREATION_CONNECTION_KINDS] },
+    label: STR
+  }, ["sourceId", "targetId"]),
+  "canvas.objects.disconnect": objectSchema({ connectionId: STR }, ["connectionId"]),
+  "canvas.room.create": objectSchema({ seats: NUM, title: STR, x: NUM, y: NUM, width: NUM, height: NUM })
+};
 
 // ../packages/creation-canvas-contract/src/startupListing.ts
 var FUNDING_STAGES = [
@@ -7708,8 +7789,8 @@ function localModelUnfitReason(model, workload) {
 }
 function localFirstPlan(input) {
   const onDevice2 = new Set(LOCAL_RUNTIMES.filter((r) => r.onDevice).map((r) => r.id));
-  const rank = (id) => LOCAL_RUNTIMES.find((r) => r.id === id)?.automaticRank ?? Number.POSITIVE_INFINITY;
-  const candidates2 = input.probes.filter((p) => p.reachable && onDevice2.has(p.provider)).sort((a, b) => rank(a.provider) - rank(b.provider)).flatMap(
+  const rank2 = (id) => LOCAL_RUNTIMES.find((r) => r.id === id)?.automaticRank ?? Number.POSITIVE_INFINITY;
+  const candidates2 = input.probes.filter((p) => p.reachable && onDevice2.has(p.provider)).sort((a, b) => rank2(a.provider) - rank2(b.provider)).flatMap(
     (p) => p.models.filter((m) => isServableLocalModel(m) && localModelUnfitReason(m, input.workload) === null).map((m) => ({
       kind: "local",
       ref: m.ref,
@@ -8534,9 +8615,17 @@ var CHAINED_CHANGE = new RegExp(
   `(\\band|\\bthen|[,.;])\\s+((also|then|please|now)\\s+)*(${CHANGE_VERBS})\\b(?!\\s+(me|us)\\b|\\s+(up\\s+)?((a|an|the|your|me|us|my)\\s+)?(short\\s+|brief\\s+)?(${REPORT_OBJECTS})\\b)`,
   "i"
 );
+var DESIRED_VERB = `(?:also\\s+)?(?:${CHANGE_VERBS})\\b(?!\\s+(me|us)\\b|\\s+(up\\s+)?((a|an|the|your|me|us|my)\\s+)?(short\\s+|brief\\s+)?(${REPORT_OBJECTS})\\b)`;
+var DESIRED_CHANGE = [
+  new RegExp(`(?<!\\b(?:do|does|did|should|would|can|could|will)\\s)\\b(?:we|i)\\s+(?:really\\s+|also\\s+|still\\s+)?(?:want|need|would\\s+like|wish)(?:\\s+you)?(?:\\s+to)?\\s+${DESIRED_VERB}`, "i"),
+  new RegExp(`\\b(?:we|i)'d\\s+like(?:\\s+you)?(?:\\s+to)?\\s+${DESIRED_VERB}`, "i"),
+  new RegExp(`(?<!\\b(?:do|does|did|should|would|can|could|will)\\s)\\byou\\s+(?:should|must|need\\s+to|have\\s+to|ought\\s+to)\\s+${DESIRED_VERB}`, "i"),
+  new RegExp(`\\blet'?s\\s+${DESIRED_VERB}`, "i"),
+  new RegExp(`\\bplease\\s+${DESIRED_VERB}`, "i")
+];
 var POINTS_BELOW = /\b(below|the following|as follows)\b|\bthis\b/i;
 var ASK_HEAD_CHARS = 600;
-var CONTINUATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:now\s+)?(?:just\s+)?(?:go\s+ahead|carry\s+on|keep\s+going|make\s+it\s+so|do\s+it|do\s+that|do\s+so|fix\s+it|fix\s+that|apply\s+it|apply\s+that|apply|fix|go|proceed|continue|yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ship\s+it|send\s+it|run\s+it|do\s+the\s+fix|make\s+the\s+change)\s*[.!]*\s*$/i;
+var CONTINUATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:now\s+)?(?:just\s+)?(?:go\s+ahead|carry\s+on|keep\s+going|make\s+it\s+so|do\s+it|do\s+that|do\s+so|fix\s+it|fix\s+that|apply\s+it|apply\s+that|apply|fix|go|proceed|continue|yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ship\s+it|send\s+it|run\s+it|do\s+the\s+fix|make\s+the\s+change|implement(?:\s+(?:it|that|this|them|the\s+plan|the\s+fix|the\s+changes))?|build(?:\s+(?:it|that|this))?|start|begin|execute|do\s+the\s+work|go\s+for\s+it|let'?s\s+do\s+it|let'?s\s+go|make\s+it\s+happen)\s*[.!]*\s*$/i;
 var MAX_CONTINUATION_CHARS = 40;
 function isContinuationText(text2) {
   const t = text2.trim();
@@ -8565,6 +8654,7 @@ function classifyRequest(text2) {
   const finishOrder = FINISH_ORDER.test(head);
   const resumesWork = RESUMES_WORK.test(head);
   const changeVerb = CHANGE_VERB.test(head);
+  const desiredChange = DESIRED_CHANGE.some((re) => re.test(head));
   const aimedAtUs = CHANGE_VERB_AIMED.test(head) || chainedChange || finishOrder;
   const continuation = isContinuationText(ask3);
   const signals = {
@@ -8573,6 +8663,7 @@ function classifyRequest(text2) {
     researchLead,
     chainedChange,
     changeVerb,
+    desiredChange,
     finishOrder,
     resumesWork,
     continuation,
@@ -8583,11 +8674,11 @@ function classifyRequest(text2) {
   if (continuation) return verdict("change");
   if (resumesWork) return verdict("change");
   if (DO_WORK_ORDER.test(ask3)) return verdict("change");
-  if (researchLead) return verdict(chainedChange ? "change" : "question");
+  if (researchLead) return verdict(chainedChange || desiredChange ? "change" : "question");
   if (interrogative) return verdict("question");
   if (lead) return verdict(aimedAtUs ? "change" : "question");
   if (modal || questionMark) return verdict(aimedAtUs ? "change" : "question");
-  return verdict(changeVerb || finishOrder || chainedChange ? "change" : "question");
+  return verdict(changeVerb || finishOrder || chainedChange || desiredChange ? "change" : "question");
 }
 
 // ../packages/agent-stall/src/requestIntent.ts
@@ -11037,10 +11128,10 @@ function resolveCallName(raw, knownNames) {
   return resolveAdvertisedToolName(alias, knownNames) ?? alias;
 }
 var nameSets = /* @__PURE__ */ new WeakMap();
-function toolNameSet(tools, nameOf) {
+function toolNameSet(tools, nameOf2) {
   let set = nameSets.get(tools);
   if (!set) {
-    set = new Set(tools.map(nameOf).filter((n2) => !!n2));
+    set = new Set(tools.map(nameOf2).filter((n2) => !!n2));
     nameSets.set(tools, set);
   }
   return set;
@@ -18230,7 +18321,7 @@ var DYNAMIC_STEP_CAP_MS = 30 * 6e4;
 
 // ../packages/agent-tools/src/specs/gapRegister.ts
 var REGISTER_HEADING = /^##\s+Consolidated Gap Register\b/i;
-var FENCE = /^\s*(```|~~~)/;
+var FENCE2 = /^\s*(```|~~~)/;
 var TAG = /\[([^\]\s][^\]]*)\]/g;
 var LINK = /\[[^\]]*\]\(([^)\s]+)\)/g;
 var MAX_SLUG = 80;
@@ -18320,7 +18411,7 @@ function parseGapRegister(markdown) {
   };
   for (let i = start + 1; i < lines.length; i++) {
     const line2 = lines[i];
-    const fence = FENCE.test(line2);
+    const fence = FENCE2.test(line2);
     if (fence) inFence = !inFence;
     if (fence || inFence) {
       if (open2) open2.rest.push(line2);
@@ -18450,7 +18541,7 @@ function areNearDuplicateTokens(a, b) {
 }
 
 // ../packages/agent-tools/src/specs/specOpenItems.ts
-var FENCE2 = /^\s*(```|~~~)/;
+var FENCE3 = /^\s*(```|~~~)/;
 var HEADING = /^ {0,3}#{1,6}\s+(.*?)(?:\s+#+\s*)?$/;
 var TABLE_ROW = /^\s*\|.*\|\s*$/;
 var TABLE_SEPARATOR = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
@@ -18543,7 +18634,7 @@ function parseSpecOpenItems(markdown) {
   let inGap = false;
   for (let i = 0; i < lines.length; i++) {
     const line2 = lines[i];
-    if (FENCE2.test(line2)) {
+    if (FENCE3.test(line2)) {
       inFence = !inFence;
       continue;
     }
@@ -20068,6 +20159,7 @@ function isTransportFailure(err) {
 // ../packages/agent-run/src/runRetry.ts
 var MAX_INTERRUPTED_RETRIES = 2;
 var TRUNCATED_CONTINUE_DIRECTIVE = "Your last reply was cut off by the output limit. Continue exactly where it stopped, without repeating what you already wrote. If it is long, finish the part you were on and keep the rest short.";
+var TRUNCATED_FINAL_CONTINUE_DIRECTIVE = "Your final report was cut off by the output limit. Continue the report exactly where it stopped, without repeating what you already wrote and without reasoning at length. Finish it concisely. Do not call tools.";
 function continuesTruncated(facts, interruption) {
   return interruption === "truncated" && (facts.retries ?? 0) <= MAX_INTERRUPTED_RETRIES;
 }
@@ -33812,6 +33904,9 @@ function steeringTakers(run, contextAt) {
 }
 
 // ../packages/agent-run/src/kernelNoTools.ts
+function truncatedReplyContinues(run, at2) {
+  return !run.watch.hasInterrupt?.() && run.hasStepAfter(at2) && continuesTruncated(run.facts, run.facts.interruption);
+}
 function noToolCallsHook(run, deps) {
   const { input, hooks } = run;
   const { ports, policy } = input;
@@ -33884,8 +33979,8 @@ ${notice}` : notice };
       else await requeue2(pctx, ctx.step, turn.content, stalled2.note ?? "Continue: do the work, do not describe it.", kept, [], false);
       return { action: "continue" };
     }
-    if (!finalTurn && !run.watch.hasInterrupt?.() && run.hasStepAfter(ctx) && continuesTruncated(run.facts, run.facts.interruption)) {
-      await requeue2(pctx, ctx.step, turn.content, TRUNCATED_CONTINUE_DIRECTIVE);
+    if (truncatedReplyContinues(run, ctx)) {
+      await requeue2(pctx, ctx.step, turn.content, finalTurn ? TRUNCATED_FINAL_CONTINUE_DIRECTIVE : TRUNCATED_CONTINUE_DIRECTIVE);
       return { action: "continue" };
     }
     const owed = hooks.finish.settleBlock(pctx);
@@ -34001,7 +34096,7 @@ function kernelHooks(run) {
       run.facts.interruption = meta?.interrupted;
       const retry = nextRetry(run.facts, meta?.interrupted);
       if (retry) await emit(ports.events, { kind: "run.retry", step: ctx.step, ...retry, finishReason: meta?.finishReason ?? null, model: model ?? null });
-      if (run.selection?.finalBy === "guards") hooks.guards.finalTurnDone?.(contextAt(ctx.step, ctx.stepInCall));
+      if (run.selection?.finalBy === "guards" && !truncatedReplyContinues(run, ctx)) hooks.guards.finalTurnDone?.(contextAt(ctx.step, ctx.stepInCall));
       tallyTurn(tally, model, usage);
       await budgetAfterTurn(run, ctx.step, usage, model);
       await emit(ports.events, { kind: "model.completed", step: ctx.step, ...model ? { model } : {}, ...usage ? { usage } : {} });
@@ -35521,6 +35616,8 @@ function makeCell() {
     authorModels: /* @__PURE__ */ new Set(),
     shipReviews: [],
     shipReviewRounds: [],
+    gatedPublishDiffHash: null,
+    shippedDiffHashes: [],
     closeOutFinished: false,
     snapshot: EMPTY_SNAPSHOT
   };
@@ -48750,6 +48847,30 @@ async function retitleShippedDeltaTicket(c, req) {
   });
 }
 
+// src/runStore/shippedReview.ts
+function shippedReviewRequired(run) {
+  return !!run.req.git;
+}
+function shippedChangeReviewed(run, opts = {}) {
+  const hashes = [...run.c.shippedDiffHashes ?? [], opts.outgoingDiffHash];
+  for (const hash of hashes) {
+    if (!hash) continue;
+    const review = approvedReviewFor(run, hash);
+    if (review) return { reviewed: true, review, reviewerModel: review.reviewerModel };
+  }
+  return { reviewed: false };
+}
+function noteGatedPublish(run, diffHash) {
+  run.c.gatedPublishDiffHash = diffHash;
+}
+function noteChangeShipped(run, succeeded10) {
+  const hash = run.c.gatedPublishDiffHash;
+  run.c.gatedPublishDiffHash = null;
+  if (!succeeded10 || !hash) return;
+  const shipped = run.c.shippedDiffHashes ?? (run.c.shippedDiffHashes = []);
+  if (!shipped.includes(hash)) shipped.push(hash);
+}
+
 // src/runStore/deterministicFinish.ts
 function finishConditionMet(input) {
   return input.shipped && input.verified && input.openPlaceholders === 0 && input.hasTicket;
@@ -48761,6 +48882,8 @@ async function deterministicFinish(input, run) {
   if (req.projectId == null || !req.runTool) return result;
   const { view, needsTicket, shipped, reviewedInPreview } = input;
   const fullReq = req;
+  const reviewHeld = finishing && shipped && shippedReviewRequired(run) && !shippedChangeReviewed(run, { outgoingDiffHash: input.reviewedDiffHash }).reviewed;
+  const mayClose = finishing && !reviewHeld;
   if (needsTicket && (!view.ticketRecorded || view.deltaTicketId != null)) {
     await recordCodeChangeTicket(input.serverChatId, view, fullReq, "settle");
   }
@@ -48789,6 +48912,14 @@ async function deterministicFinish(input, run) {
           args: { reason: "unverified", detail: verification.reason },
           result: `The change shipped, but this run holds no passing verification for it (${verification.reason}): no review was recorded and its ticket stays in review.`
         });
+      } else if (reviewHeld) {
+        view.note?.({
+          ts: nowIso(),
+          category: "message",
+          label: "run.close_out_held",
+          args: { reason: "unreviewed" },
+          result: "The change shipped and its checks passed, but no independent review approved it: its ticket stays in review."
+        });
       } else if (finishing && view.deltaTicketId != null) {
         const approved = input.reviewedDiffHash ? approvedReviewFor(run, input.reviewedDiffHash) : null;
         if (approved) {
@@ -48798,9 +48929,9 @@ async function deterministicFinish(input, run) {
       }
     }
   }
-  if (finishing && await updateLinkedTickets(run.serverChatId, view, req, linkedTicketsToComplete, "done", "shipped-to-base-branch", runOwnedTicketRefs(input.trace, view.deltaTicketId)) > 0) result.ticketClosed = true;
+  if (mayClose && await updateLinkedTickets(run.serverChatId, view, req, linkedTicketsToComplete, "done", "shipped-to-base-branch", runOwnedTicketRefs(input.trace, view.deltaTicketId)) > 0) result.ticketClosed = true;
   const unlistedDelta = run.serverChatId == null || !canListChatTickets(fullReq.tools) ? view.deltaTicketId : null;
-  if (finishing && await updateRunLocalTickets(input.trace, view, fullReq, "done", "shipped-to-base-branch", unlistedDelta) > 0) result.ticketClosed = true;
+  if (mayClose && await updateRunLocalTickets(input.trace, view, fullReq, "done", "shipped-to-base-branch", unlistedDelta) > 0) result.ticketClosed = true;
   if (reviewedInPreview.length && req.projectId != null) {
     await updateLinkedTickets(input.serverChatId, view, fullReq, (l) => linkedTicketsReviewedComplete(l, reviewedInPreview), "done", "reviewed-in-preview", "selected");
   }
@@ -49105,6 +49236,7 @@ async function shipGatePreflight(run, name, args) {
       const { verdict, diffHash, gated, advisories, upToDate } = await runOutgoingGate(run, repoArgOf(args), name, args);
       if (!verdict.ok) return { refusal: { ok: false, error: verdict.reason } };
       if (upToDate) return { evidence: upToDate };
+      if (gated && name === "git_push") noteGatedPublish(run, diffHash);
       return gated ? { evidence: approvalEvidence(run, verdict.unavailable, diffHash, advisories) } : {};
     }
     const repo = repoArgOf(args);
@@ -49216,9 +49348,9 @@ async function deltaTicketCompletionRefusal(run, args) {
   const open2 = run.placeholderLedger.outstanding().length;
   const outgoing = await run.req.git?.outgoing(repoArgOf(args));
   const diffHash = outgoing && !("unavailable" in outgoing && outgoing.unavailable) ? outgoing.diffHash : null;
-  const reviewed = diffHash ? !!approvedReviewFor(run, diffHash) : false;
+  const reviewed = shippedChangeReviewed(run, { outgoingDiffHash: diffHash }).reviewed;
   if (finishConditionMet({ shipped: true, verified: verification.verified && reviewed, openPlaceholders: open2, hasTicket: true })) return null;
-  const reason = !verification.verified ? `the run holds no passing verification for its change (${verification.reason})` : !reviewed ? "no reviewGate-approved review of the current diff" : open2 > 0 ? `${open2} placeholder(s) are still outstanding` : "the run is not verified to have shipped";
+  const reason = !verification.verified ? `the run holds no passing verification for its change (${verification.reason})` : !reviewed ? "no reviewGate-approved review of the current diff or of the change that shipped" : open2 > 0 ? `${open2} placeholder(s) are still outstanding` : "the run is not verified to have shipped";
   return { ok: false, error: `CANNOT MARK DONE \u2014 this is the run's own delta ticket (#${deltaId}): ${reason}. Finish the work and let the host close it out, or leave it in review.` };
 }
 async function shipGateAdvisory(run, name, args, out) {
@@ -49233,6 +49365,7 @@ async function shipGateAdvisory(run, name, args, out) {
     const repo = repoArgOf(args);
     run.c.shipReviewRounds = run.c.shipReviewRounds.filter((r) => r.repo !== repo);
   }
+  if (name === "git_push") noteChangeShipped(run, publishSucceeded);
   if (name === "git_commit" && run.req.verifier && !isFailed2(out)) {
     const verdict = await outgoingEvidenceVerdict(run, repoArgOf(args));
     return verdict && !verdict.ok ? `ADVISORY (commit not refused): ${verdict.reason}` : null;
@@ -53629,6 +53762,93 @@ function takePendingPrompt() {
 // src/index.ts
 var import_working25 = require("@seanhogg/builderforce-memory/working");
 
+// src/agentFlow.ts
+var DEFAULT_AGENT_FLOW = { mode: "auto", disabled: [] };
+var BUILDERFORCE_FLOW_AGENT_ID = "builderforce";
+var AUTO_FLOW_PREFERENCE = ["claude-code", "codex", "kimi", "gemini"];
+function cleanId(value) {
+  return typeof value === "string" && value.trim() ? value.trim() : void 0;
+}
+function normalizeAgentFlow(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...DEFAULT_AGENT_FLOW, disabled: [] };
+  const value = raw;
+  const disabled = [];
+  if (Array.isArray(value.disabled)) {
+    for (const entry of value.disabled) {
+      const id = cleanId(entry);
+      if (id && !disabled.includes(id)) disabled.push(id);
+    }
+  }
+  const executor = cleanId(value.executor);
+  const reviewer = cleanId(value.reviewer);
+  return {
+    mode: value.mode === "manual" ? "manual" : "auto",
+    disabled,
+    ...executor ? { executor } : {},
+    ...reviewer && reviewer !== executor ? { reviewer } : {}
+  };
+}
+function rank(id) {
+  const at2 = AUTO_FLOW_PREFERENCE.indexOf(id);
+  return at2 === -1 ? AUTO_FLOW_PREFERENCE.length : at2;
+}
+function autoRoster(agents, disabled) {
+  return agents.filter((agent) => agent.available && agent.id !== BUILDERFORCE_FLOW_AGENT_ID && !disabled.includes(agent.id)).map((agent, order) => ({ agent, order })).sort((a, b) => rank(a.agent.id) - rank(b.agent.id) || a.order - b.order).map(({ agent }) => agent);
+}
+function reviewerFor(executor, roster) {
+  const other = roster.find((agent) => agent.id !== executor);
+  if (other) return other.id;
+  return executor !== BUILDERFORCE_FLOW_AGENT_ID ? BUILDERFORCE_FLOW_AGENT_ID : null;
+}
+function nameOf(agents, id) {
+  return agents.find((agent) => agent.id === id)?.label ?? id;
+}
+function pinnable(agents, id) {
+  return id === BUILDERFORCE_FLOW_AGENT_ID || agents.some((agent) => agent.id === id && agent.available);
+}
+function planAgentFlow(agents, policy) {
+  const roster = autoRoster(agents, policy.disabled);
+  const reasons = [];
+  let executor = roster[0]?.id ?? BUILDERFORCE_FLOW_AGENT_ID;
+  let reviewer;
+  if (policy.mode === "manual") {
+    if (policy.executor) {
+      if (pinnable(agents, policy.executor)) executor = policy.executor;
+      else reasons.push(`${nameOf(agents, policy.executor)} is not ready, so ${nameOf(agents, executor)} executes instead.`);
+    }
+    reviewer = reviewerFor(executor, roster);
+    if (policy.reviewer) {
+      if (policy.reviewer === executor) {
+        reasons.push(`${nameOf(agents, policy.reviewer)} is already the executor, so ${reviewer ? nameOf(agents, reviewer) : "an independent BuilderForce clone"} reviews instead.`);
+      } else if (!pinnable(agents, policy.reviewer)) {
+        reasons.push(`${nameOf(agents, policy.reviewer)} is not ready, so ${reviewer ? nameOf(agents, reviewer) : "an independent BuilderForce clone"} reviews instead.`);
+      } else {
+        reviewer = policy.reviewer;
+      }
+    }
+  } else {
+    reviewer = reviewerFor(executor, roster);
+  }
+  return { mode: policy.mode, coordinator: "builderforce", executor, reviewer, roster, reasons };
+}
+function setAgentAllowed(policy, id, allowed) {
+  const rest = policy.disabled.filter((entry) => entry !== id);
+  return { ...policy, disabled: allowed ? rest : [...rest, id] };
+}
+function pinAgentRole(policy, plan, role, id) {
+  const other = role === "executor" ? "reviewer" : "executor";
+  const mine = plan[role];
+  const theirs = plan[other];
+  const next = { ...policy, mode: "manual", [role]: id };
+  if (theirs === id) {
+    if (mine) next[other] = mine;
+    else delete next[other];
+  } else if (next[other] === id) {
+    delete next[other];
+  }
+  return next;
+}
+
 // src/subagentDiagnostics.ts
 var EXCERPT_CHARS = 280;
 var MAX_FAILURES = 3;
@@ -54805,6 +55025,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   ASSET_MAX_VIDEO_BYTES,
   AUTHORED_BY_META_KEY,
   AUTONOMY_DIRECTIVE,
+  AUTO_FLOW_PREFERENCE,
   AttachmentRefusedError,
   BACK_TO_BACK_AT,
   BASE_BRANCHES,
@@ -54812,6 +55033,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   BRAIN_UPLOAD_PATH,
   BRAIN_UPLOAD_SIGN_PATH,
   BUDGET_CONTAINED_STEP,
+  BUILDERFORCE_FLOW_AGENT_ID,
   BUILDERFORCE_PRODUCT_NAME,
   BUILT_IN_MODELS,
   BUILT_IN_REQUIREMENT_KEY,
@@ -54832,6 +55054,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   CommandRuns,
   ComposerCommandGoneError,
   ComposerCommandsProvider,
+  DEFAULT_AGENT_FLOW,
   DEFAULT_AGENT_MODEL_SENTINEL,
   DEFAULT_CHAT_ACTIVITY_LABELS,
   DEFAULT_CHAT_TITLE,
@@ -55218,6 +55441,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   modelsUsedInTrace,
   narratedUnadvertisedInTrace,
   nextFallbackModel,
+  normalizeAgentFlow,
   normalizeChatMode,
   noteRunStep,
   numericChatId,
@@ -55261,8 +55485,10 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   personaOverlay,
   personaSystemPrompt,
   personalitySetpoints,
+  pinAgentRole,
   placeholderAdvisory,
   placeholdersWritten,
+  planAgentFlow,
   planExecution,
   planMessage,
   planQuantization,
@@ -55337,6 +55563,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   servedByRef,
   servedModelLabel,
   serverChatIdOf,
+  setAgentAllowed,
   setLastResolvedModel,
   setMcpToolStatus,
   setPendingRunTurn,

@@ -39,6 +39,14 @@ function renderComposer(props: Partial<React.ComponentProps<typeof ChatInput>> =
 const trigger = () => screen.getByRole('button', { name: /chatInput\.options/ });
 
 describe('ChatInput `/` options menu', () => {
+  it('keeps the diagnostic report available from Actions in a read-only chat', async () => {
+    const getDiagnostics = vi.fn(() => 'chat diagnostics');
+    renderComposer({ disabled: true, getDiagnostics });
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole('button', { name: /copyDiagnostics$/ }));
+    await vi.waitFor(() => expect(getDiagnostics).toHaveBeenCalledOnce());
+  });
+
   it('accepts a batch of original files instead of making the user trim or convert them', async () => {
     const onAttach = vi.fn().mockResolvedValue(undefined);
     renderComposer({ onAttach });

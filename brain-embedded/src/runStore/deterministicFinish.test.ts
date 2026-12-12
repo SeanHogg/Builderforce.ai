@@ -114,6 +114,42 @@ describe('deterministicFinish (fix #6, zero model turns)', () => {
     expect(tools.calls.some((c) => c.name === 'builtin_reviews_record' || c.args.status === 'done')).toBe(false);
   });
 
+  describe('regression: the host close-out holds the one review rule the model\'s done holds', () => {
+    /** A host that binds the git port gates shipping, so the close-out demands a review of the shipped diff. */
+    const gatedRun = (shipReviews: ReviewVerdict[], shippedDiffHashes: string[]): BrainRunContext =>
+      ({ ...fakeRun, req: { git: {} }, c: { ...fakeRun.c, shipReviews, shippedDiffHashes } }) as unknown as BrainRunContext;
+    const movedToDone = (tools: ReturnType<typeof fakeTools>) => tools.calls.some((c) => c.name === 'builtin_tasks_update' && c.args.status === 'done');
+
+    it('regression: a shipped, verified but unreviewed change is not moved to done by the host close-out', async () => {
+      const tools = fakeTools();
+      const v = view();
+      const res = await deterministicFinish(input(tools, { view: v, reviewedDiffHash: null }), gatedRun([], []));
+      expect(movedToDone(tools)).toBe(false);
+      expect(res.ticketClosed).toBe(false);
+      // `finished` keeps reading the old condition so the continuation suppressor does not re-wake the model.
+      expect(res.finished).toBe(true);
+      const held = v.notes.find((n) => n.label === 'run.close_out_held');
+      expect(held?.args).toEqual({ reason: 'unreviewed' });
+      expect(held?.result).toBe('The change shipped and its checks passed, but no independent review approved it: its ticket stays in review.');
+    });
+
+    it('regression: a shipped change whose push was review-approved is moved to done', async () => {
+      const tools = fakeTools();
+      const v = view();
+      // After the push the outgoing diff is empty (null hash): the review is matched to the diff that shipped.
+      const res = await deterministicFinish(input(tools, { view: v, reviewedDiffHash: null }), gatedRun([APPROVED_REVIEW('diff-1')], ['diff-1']));
+      expect(movedToDone(tools)).toBe(true);
+      expect(res.ticketClosed).toBe(true);
+      expect(v.notes.some((n) => n.label === 'run.close_out_held')).toBe(false);
+    });
+
+    it('a host without a git port is not asked for a review (the gate is inert there)', async () => {
+      const tools = fakeTools();
+      await deterministicFinish(input(tools), fakeRun);
+      expect(movedToDone(tools)).toBe(true);
+    });
+  });
+
   it('finishConditionMet is the gate an empty-ask continuation suppressor reads', () => {
     // Once shipped + verified + no placeholders + a ticket, the finish condition holds: an empty
     // ask must NOT auto-continue. Before it holds, an empty ask may continue.

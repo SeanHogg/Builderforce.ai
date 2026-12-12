@@ -96,3 +96,32 @@ test("the MCP server lists the canvas tools and forwards a call to the connected
   await withInProcessMcp(serve(), (client) => client.callTool({ name: "canvas_board_read", arguments: {} }));
   assert.deepEqual(calls, [["canvas.board.read", {}]]);
 });
+
+test("regression: the MCP server lists and serves canvas tools with no canvas tab, through the API host", async () => {
+  const { canvasMcpCatalog, canvasApiHost } = await import("../dist/canvas.js");
+  const { createMcpServer, withInProcessMcp } = await import("../dist/server.js");
+  const requests = [];
+  const host = canvasApiHost({
+    baseUrl: "https://api.example.test/",
+    token: "bfk_test",
+    sessionId: "s 1",
+    agent: { id: "content", tools: ["canvas.objects.add"] },
+    fetch: async (url, init) => {
+      requests.push([url, JSON.parse(init.body), init.headers.Authorization]);
+      return Response.json({ ok: true, result: { ok: true, object: { id: "o1" } }, revision: 2, written: true });
+    },
+  });
+  const serve = () => createMcpServer(canvasMcpCatalog(() => host), { info: { name: "canvas", version: "1.0.0" }, gate: {} });
+
+  const listed = await withInProcessMcp(serve(), (client) => client.listTools());
+  const add = listed.tools.find((tool) => tool.name === "canvas_objects_add");
+  assert.deepEqual(add.inputSchema.required, ["kind"]);
+
+  const called = await withInProcessMcp(serve(), (client) => client.callTool({ name: "canvas_objects_add", arguments: { kind: "note", title: "Hi" } }));
+  assert.match(JSON.stringify(called.content), /"o1"/);
+  assert.deepEqual(requests, [[
+    "https://api.example.test/api/creation-sessions/s%201/agent-canvas-tool",
+    { tool: "canvas.objects.add", arguments: { kind: "note", title: "Hi" }, agent: { id: "content", tools: ["canvas.objects.add"] } },
+    "Bearer bfk_test",
+  ]]);
+});

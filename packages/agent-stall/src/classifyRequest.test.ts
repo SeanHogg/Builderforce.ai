@@ -109,6 +109,43 @@ describe('classifyRequest — one classifier, ask vs pasted context (W2)', () =>
     expect(splitAskAndContext('Fix the parser\n\npasted body').ask).toBe('Fix the parser\n\npasted body');
   });
 
+  it('regression: chat #177161 run 1 — a review lead plus "We want add A NEW tab" is a change', () => {
+    const text =
+      'Review both agents; review how they execute and coordinate other Agents. We want add A NEW tab for Agents; Where we have a default "Auto Flow" which lets the primary agent runtime coordinate and run the other agents. I think the VSIX should be able to determine which agents have been installed/active and then for the default agent to be able to determine who will rS eview or execute. \n\nou should also add the ability to create Mermaid Diagrams within the chat; Or 3D/2D charts';
+    const verdict = classifyRequest(text);
+    expect(verdict.intent).toBe('change');
+    expect(verdict.signals.researchLead).toBe(true);
+    expect(verdict.signals.desiredChange).toBe(true);
+  });
+
+  it('regression: bare "implement" / "build it" are continuations that resume change work', () => {
+    for (const t of ['implement', 'Implement it.', 'build it', 'start', "let's do it", 'make it happen', 'implement the plan']) {
+      expect(isContinuationText(t)).toBe(true);
+      expect(classifyRequest(t).intent).toBe('change');
+    }
+    expect(isContinuationText('implement the websocket retry')).toBe(false);
+  });
+
+  it('desiredChange stays out of questions and report requests', () => {
+    for (const t of [
+      'do we want to add a cache?',
+      'should we add a cache?',
+      'Review the PRD and tell me what you think',
+      'I want a summary of the auth flow',
+      'Review the auth module',
+      'Review the auth module; do we want to add a cache?',
+    ]) {
+      expect(classifyRequest(t).intent).toBe('question');
+      expect(classifyRequest(t).signals.desiredChange).toBe(false);
+    }
+  });
+
+  it('desiredChange recognises wants, needs and obligations aimed at us', () => {
+    for (const t of ["we want to add a tab", 'I want you to build the exporter', 'we need to add retries', "I'd like you to implement it", 'you should also add logging', "let's add a flag", 'please add a flag']) {
+      expect(classifyRequest(t).signals.desiredChange).toBe(true);
+    }
+  });
+
   it('the continuation wrapper and the classifier share one vocabulary', () => {
     for (const t of ['Fix', 'do it', 'yes', 'ship it']) {
       expect(isContinuationDirective(t)).toBe(true);

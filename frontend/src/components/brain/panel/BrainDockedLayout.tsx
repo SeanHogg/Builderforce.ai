@@ -3,7 +3,6 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { EXPAND_ICON_PATH, HeaderIcon, SurfaceHeader } from '@seanhogg/builderforce-brain-ui';
 import { useBrainPanel } from './BrainPanelContext';
-import { BrainPanelCaptureButton } from './BrainCaptureButton';
 import { BrainChatList } from './BrainChatList';
 import { BrainConversation } from './BrainConversation';
 
@@ -47,7 +46,7 @@ export function BrainDockedLayout() {
         title={tBrain('brainTitle')}
         running={conv.sending}
         context={<>{headerContext}</>}
-        actions={<><BrainPanelCaptureButton />{headerActions}</>}
+        actions={headerActions}
         history={{
           open: dockedTab === 'history',
           onToggle: () => setDockedTab(dockedTab === 'history' ? 'chat' : 'history'),

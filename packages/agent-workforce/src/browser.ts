@@ -14,6 +14,9 @@ import { sourceFetchOf, type SourceRead } from "./sourceHosts.js";
 export { pageFetchSource } from "./sourceHosts.js";
 export { followManifestBudget, type WorkforceBudget } from "./followBudget.js";
 export { createManifestFollower, type ManifestFollower } from "./manifestFollower.js";
+// The ONE host assembly and launch registry (Agent World convergence D5): web tab and VS Code launcher both build on them.
+export { bindManifestFollower, bindWorkforceSchedule, createManifestWorkforceRuntime, type AgentScheduleBinder, type BrowserWorkforceRuntime, type ManifestWorkforceOptions } from "./manifestWorkforce.js";
+export { createProjectWorkforces, workforceRunStopped, type LaunchedWorkforce, type ProjectWorkforces, type ProjectWorkforcesDeps, type WorkforceLaunch, type WorkforceRun } from "./projectWorkforces.js";
 import { createWorkforce, type Workforce, type WorkforceSnapshot, type WorkforceStore } from "./workforce.js";
 import type { WorkforceCanvasPort } from "./tools.js";
 import { createGrantGate, GRANTS_DECLINED_MESSAGE, GRANTS_FAILED_MESSAGE, GRANTS_PENDING_MESSAGE, requestedGrants, type GrantGate } from "./grants.js";

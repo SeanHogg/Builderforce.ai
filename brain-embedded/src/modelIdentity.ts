@@ -133,3 +133,29 @@ export function displayModelName(
   if (isUserConfiguredModelRef(id)) return id;
   return revealsModelId(identity, opts?.account) ? id : productModelName(identity);
 }
+
+/**
+ * What the viewer's ACCOUNT lets them run a BuilderForce-held role on, derived ONCE here from the two facts every
+ * host already has (signed in, on a paid plan) — never re-decided per caller and never a loose boolean.
+ *   - `paid`      — the pool is Builderforce PRO; any model may be pinned.
+ *   - `free`      — the pool is Builderforce Free; a pool model may NOT be pinned, BYO and `local/` models may.
+ *   - `signedOut` — there is no Builderforce pool at all; only `local/` models (on this machine, plus the hosted Kimi
+ *                   Code CLI login) and installed agents.
+ */
+export type ViewerTier = 'paid' | 'free' | 'signedOut';
+
+export function viewerTier(signedIn: boolean, isPaid: boolean): ViewerTier {
+  if (!signedIn) return 'signedOut';
+  return isPaid ? 'paid' : 'free';
+}
+
+/** Whether `selection` (what the person pinned) may run for a viewer of this tier. `auto` is the pool itself. */
+export function tierAllowsSelection(
+  tier: ViewerTier,
+  selection: { mode: 'auto' } | { mode: 'byo_pool' } | { mode: 'model'; model: string },
+): boolean {
+  if (tier === 'paid') return true;
+  if (selection.mode === 'auto') return tier === 'free';
+  if (selection.mode === 'byo_pool') return tier === 'free';
+  return selection.model.startsWith('local/');
+}

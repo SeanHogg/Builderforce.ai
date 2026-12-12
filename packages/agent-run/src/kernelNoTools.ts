@@ -16,7 +16,7 @@ import { emit } from "./runContext.js";
 import { LINKED_WORK_OPEN } from "./policy/finish/index.js";
 import { missingSpecEvidence, specUnverifiedReason } from "./policy/verify/specValidation.js";
 import type { KernelRun } from "./kernelHooks.js";
-import { continuesTruncated, TRUNCATED_CONTINUE_DIRECTIVE } from "./runRetry.js";
+import { continuesTruncated, TRUNCATED_CONTINUE_DIRECTIVE, TRUNCATED_FINAL_CONTINUE_DIRECTIVE } from "./runRetry.js";
 import { INVALID_BLOCKER_TURN, REPORT_BLOCKER_TOOL } from "./policy/guards/forced/blocker.js";
 
 type StepAt = { step: number; stepInCall: number };
@@ -29,6 +29,15 @@ export interface NoToolCallsDeps {
   takeJoined(ctx: { step: number }): Promise<"none" | "stop" | { text: string; parts: RunPart[] }>;
   takeFollowUps(ctx: { step: number }): Promise<boolean>;
   verifyBlock(ctx: PolicyContext): Promise<string | null>;
+}
+
+/**
+ * Whether the turn just completed was a text reply the output limit cut short that the kernel continues (PRD 51): within the shared
+ * retry budget, no person's steer pending, and a step left to run it in. The no-tool-calls hook acts on it; `afterTurn` reads it too,
+ * so a truncated A3 final turn keeps the guards' finish due and its continuation is a final (tool-less) turn as well.
+ */
+export function truncatedReplyContinues(run: KernelRun, at: StepAt): boolean {
+  return !run.watch.hasInterrupt?.() && run.hasStepAfter(at) && continuesTruncated(run.facts, run.facts.interruption);
 }
 
 export function noToolCallsHook(run: KernelRun, deps: NoToolCallsDeps): NonNullable<LoopHooks<RunMessage>["onNoToolCalls"]> {
@@ -135,10 +144,12 @@ export function noToolCallsHook(run: KernelRun, deps: NoToolCallsDeps): NonNulla
     }
     // A text reply the output limit cut short (PRD 51) is recovered by the kernel for EVERY surface: a surface whose ladder has its own
     // truncation rung acted above; for the rest the partial reply is kept as a block and the model is sent one directive per recovery, up to
-    // `MAX_INTERRUPTED_RETRIES`; past that it settles exactly as before. Never on a final turn (it offers no tools and its report is the
-    // answer), never while a person's steer is pending (the steer path takes it), and only when the loop has another step to run.
-    if (!finalTurn && !run.watch.hasInterrupt?.() && run.hasStepAfter(ctx) && continuesTruncated(run.facts, run.facts.interruption)) {
-      await requeue(pctx, ctx.step, turn.content, TRUNCATED_CONTINUE_DIRECTIVE);
+    // `MAX_INTERRUPTED_RETRIES`; past that it settles exactly as before. Never while a person's steer is pending (the steer path takes
+    // it), and only when the loop has another step to run. A FINAL turn (it offers no tools; its report is the answer) is continued too,
+    // with another final turn: `truncatedReplyContinues` is also what keeps the guards' one-shot finish due in `afterTurn`, so the
+    // continuation turn offers no tools either. It comes before the final turn's acceptance: a cut-off report is never accepted.
+    if (truncatedReplyContinues(run, ctx)) {
+      await requeue(pctx, ctx.step, turn.content, finalTurn ? TRUNCATED_FINAL_CONTINUE_DIRECTIVE : TRUNCATED_CONTINUE_DIRECTIVE);
       return { action: "continue" };
     }
     // A prose answer is a finish too: the sign-off a reviewer owes and the sub-agents

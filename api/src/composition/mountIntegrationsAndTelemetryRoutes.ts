@@ -52,6 +52,8 @@ import { createBrainRoutes } from '../presentation/routes/brainRoutes';
 import { createTranslateRoutes } from '../presentation/routes/translateRoutes';
 import { createWebSearchRoutes } from '../presentation/routes/webSearchRoutes';
 import { createTeamMemoryRoutes } from '../presentation/routes/teamMemoryRoutes';
+import { createWorkforceMemoryRoutes } from '../presentation/routes/workforceMemoryRoutes';
+import { workforceAgentMemory } from '../application/memory/workforceAgentMemory';
 import { createPersonScoreRoutes } from '../presentation/routes/personScoreRoutes';
 import { createTeamRoutes } from '../presentation/routes/teamRoutes';
 
@@ -90,6 +92,7 @@ export function mountIntegrationsAndTelemetryRoutes(
   app.route('/api/member-personas',   createMemberPersonaRoutes(db));    // persona-role 2D RBAC
   app.route('/api/insights',          createLensSnapshotRoutes(db));     // annual-calendar lens snapshots
   app.route('/api/insights',          createEmpFeatureRoutes(db));       // cross-team benchmark, delay taxonomy, export
+  app.route('/api/workforce/memory',  createWorkforceMemoryRoutes((requestEnv, tenantId) => workforceAgentMemory(requestEnv, db, tenantId))); // WC-G021 manifest agents' own memory
   app.route('/api/workforce',         createWorkforcePlanRoutes(db));    // blended human+agent workforce planning
   app.route('/api/finops',            createEmpFinopsRoutes(db));        // R&D derived-vs-reported reconciliation
   app.route('/api/releases',          createReleasesRoutes(db));         // EMP-10a release picker

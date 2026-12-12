@@ -6,7 +6,6 @@ import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import styles from './styles/brain.module.css';
 import { BrainSurfaceMenu } from './BrainSurfaceMenu';
-import { CopyCanvasDiagnosticsButton } from './canvasDiagnosticsContext';
 import { useBrainSurfaceView } from './brainSurfaceView';
 import type { BrainDockMode, BrainDockSide, BrainDockSize } from './brainDockPreferences';
 
@@ -44,7 +43,7 @@ export interface BrainSurfaceActionsProps {
 }
 
 /**
- * The header's controls, in ONE row: Context, Copy diagnostics, the "More" menu that
+ * The header's controls, in ONE row: Context, the "More" menu that
  * holds every display and placement setting by name (`BrainSurfaceMenu`), and Close.
  *
  * The Context toggle used to sit in a second row under the header with a "CHAT" caption;
@@ -81,9 +80,6 @@ export function BrainSurfaceActions({ onClose, onHistory, ...menu }: BrainSurfac
           >{hiddenConflictCount}</span>
         )}
       </button>
-      {/* The canvas's diagnostics report — in every placement of this header, on every
-          surface, including the ones that hide the board. */}
-      <CopyCanvasDiagnosticsButton />
       <BrainSurfaceMenu {...menu} />
       {onHistory && <button type="button" aria-label={t('brainHistory')} title={t('brainHistory')} onClick={onHistory}><Icon name="clock" size={15} /></button>}
       {onClose && <button type="button" aria-label={t('closeBrain')} title={t('closeBrain')} onClick={onClose}><Icon name="close" size={15} /></button>}

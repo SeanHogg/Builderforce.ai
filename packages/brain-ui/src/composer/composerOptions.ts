@@ -41,17 +41,18 @@ export interface ComposerOptions {
   session?: PromptOptionsSession;
   /** The host's composer commands (brain-embedded's `/help` model) — the menu's Actions tab. Absent ⇒ no tab. */
   commands?: PromptOptionsCommands;
+  menuActions?: PromptOptionsMenuProps['menuActions'];
 }
 
 type OptionGroups = Pick<
   PromptOptionsMenuProps,
   'mode' | 'memory' | 'autoMode' | 'session' | 'effort' | 'onEffortChange' | 'describeEffort'
-  | 'thinking' | 'onThinkingChange' | 'describeThinking' | 'executionSteps' | 'onExecutionStepsChange' | 'model' | 'inferenceMode' | 'openOn' | 'commands'
+  | 'thinking' | 'onThinkingChange' | 'describeThinking' | 'executionSteps' | 'onExecutionStepsChange' | 'model' | 'inferenceMode' | 'openOn' | 'commands' | 'menuActions'
 >;
 
 /** Build the `/` menu's sections from the host's state. Pure. */
 export function composerOptionGroups(options: ComposerOptions, labels: ComposerLabels): OptionGroups {
-  const { mode, memory, effort, thinking, executionSteps, model, inferenceMode, openMenu, autoMode, session, commands } = options;
+  const { mode, memory, effort, thinking, executionSteps, model, inferenceMode, openMenu, autoMode, session, commands, menuActions } = options;
   const thinkingOn = thinking?.value ?? false;
   const modeGroup: PromptOptionsMode | undefined = mode
     ? {
@@ -102,6 +103,7 @@ export function composerOptionGroups(options: ComposerOptions, labels: ComposerL
     model,
     inferenceMode,
     openOn: openMenu,
+    ...(menuActions ? { menuActions } : {}),
     ...(commands ? { commands } : {}),
   };
 }

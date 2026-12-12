@@ -2510,6 +2510,20 @@ export interface ExecutionTraceToolEvent {
 
 export type { TaskFileChange, TaskFileContent, TaskRepoStatus };
 
+/** One row of `GET /api/runtime/projects/:id/file-changes`. */
+export interface ProjectFileChangeRow {
+  taskId: number;
+  path: string;
+  change: 'created' | 'modified' | 'deleted';
+  agent: string;
+  createdAt: string;
+}
+export interface ProjectFileChangesResult {
+  changes: ProjectFileChangeRow[];
+  /** A live agent run is in flight in the project. */
+  running: boolean;
+}
+
 /**
  * Files on a task's AGENT WORKING BRANCH (the ticket branch a run commits to),
  * read server-side for the Brain composer's "Add context". Falls back to the base
@@ -2690,6 +2704,10 @@ export const runtimeApi = {
   /** Per-agent file-change traceability for a task's shared ticket workspace. */
   taskFileChanges: (taskId: number): Promise<{ changes: TaskFileChange[] }> =>
     request<{ changes: TaskFileChange[] }>(`/api/runtime/tasks/${taskId}/file-changes`),
+
+  /** Latest agent change per (ticket, path) across a project, plus whether a run is in flight — the canvas's cloud Changes sheet. */
+  projectFileChanges: (projectId: number): Promise<ProjectFileChangesResult> =>
+    request<ProjectFileChangesResult>(`/api/runtime/projects/${projectId}/file-changes`),
 
   /** Current + base contents of one changed file, for the Changes-tab diff viewer. */
   taskFileContent: (taskId: number, path: string): Promise<TaskFileContent> =>

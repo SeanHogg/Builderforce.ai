@@ -272,6 +272,16 @@ export interface RunCell {
    * A port refusal (`{ refused }`) is not a verdict and is not stored here.
    */
   shipReviewRounds: Array<{ repo: string; round: number; verdict: ReviewVerdict }>;
+  /**
+   * The diff hash the last base-branch publish gate PASSED on, awaiting the publish result
+   * (`runStore/shippedReview.ts`). Moved to `shippedDiffHashes` when the push succeeds, dropped otherwise.
+   */
+  gatedPublishDiffHash: string | null;
+  /**
+   * The hashes of the diffs this run actually SHIPPED (successful gated base-branch pushes). After a push the
+   * outgoing diff is empty, so "was the shipped change reviewed" is read against THESE, never the outgoing diff.
+   */
+  shippedDiffHashes: string[];
   /** Cached immutable snapshot; identity changes only when something changed. */
   snapshot: BrainRunSnapshot;
 }
@@ -344,6 +354,8 @@ export function makeCell(): RunCell {
     authorModels: new Set<string>(),
     shipReviews: [],
     shipReviewRounds: [],
+    gatedPublishDiffHash: null,
+    shippedDiffHashes: [],
     closeOutFinished: false,
     snapshot: EMPTY_SNAPSHOT,
   };

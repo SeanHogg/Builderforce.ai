@@ -13,6 +13,10 @@ export const MAX_INTERRUPTED_RETRIES = 2;
 export const TRUNCATED_CONTINUE_DIRECTIVE =
   "Your last reply was cut off by the output limit. Continue exactly where it stopped, without repeating what you already wrote. If it is long, finish the part you were on and keep the rest short.";
 
+/** What the model reads after a FINAL (tool-less) report the output limit cut short: finish the answer in place, briefly, with no more reasoning. */
+export const TRUNCATED_FINAL_CONTINUE_DIRECTIVE =
+  "Your final report was cut off by the output limit. Continue the report exactly where it stopped, without repeating what you already wrote and without reasoning at length. Finish it concisely. Do not call tools.";
+
 /** One recovery from an interrupted turn, as the trace records it. */
 export interface RunRetry {
   reason: "truncated" | "malformed";

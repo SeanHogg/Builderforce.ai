@@ -292,7 +292,7 @@ export function useBrainPanelController({
     conv, chats, recipient, toolSpecs, runTool, bumpParticipants, submitTurn,
   });
 
-  const { captureExecution, captureState } = useBrainCaptureExecution({
+  const buildDiagnostics = useBrainCaptureExecution({
     chats,
     conv,
     chatMode,
@@ -391,8 +391,7 @@ export function useBrainPanelController({
     showProviderCapBanner,
     dismissProviderCap,
     // Capture
-    captureExecution,
-    captureState,
+    buildDiagnostics,
   };
 }
 

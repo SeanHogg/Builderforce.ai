@@ -794,7 +794,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
           createCheckpoint={createCheckpoint} restoreRevision={restoreRevision} restoreLocalCheckpoint={restoreLocalCheckpoint}
         />
         <CanvasOutcomeMetricsPanel open={outcomeMetricsOpen} setOpen={setOutcomeMetricsOpen} metrics={outcomeMetrics} loading={outcomeMetricsLoading} error={outcomeMetricsError} onRetry={openOutcomeMetrics} buildProofJourneyDiagnostics={buildProofJourneyDiagnostics} />
-        <CanvasConversationPanel open={conversationOpen} setOpen={setConversationOpen} timeline={timeline} buildDiagnostics={buildDiagnostics} />
+        <CanvasConversationPanel open={conversationOpen} setOpen={setConversationOpen} timeline={timeline} />
         <CanvasDiagnosticsPanel
           open={diagnosticsOpen} setOpen={setDiagnosticsOpen} revision={revision} realtimeState={realtimeState} objectCount={nodes.length} connectionCount={edges.length}
           thinking={thinking} actionCount={canvasActions.length} scope={resolvedScopeMode} buildDiagnostics={buildDiagnostics}

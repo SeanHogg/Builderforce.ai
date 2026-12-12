@@ -1,4 +1,4 @@
-import{Q as U,L as v,R as G,S as M}from"./index.js";const x={dim:64,order:4,channels:16,maxHistory:50},k=`
+import{R as U,N as v,S as G,T as M}from"./index.js";const x={dim:64,order:4,channels:16,maxHistory:50},k=`
 struct MambaParams {
   dim: u32,
   order: u32,

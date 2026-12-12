@@ -86,7 +86,7 @@ import {
   settledWithin,
   steerMetadata,
   within
-} from "./chunk-GWKISFYU.mjs";
+} from "./chunk-KXGQN36S.mjs";
 import {
   BrainRequestError,
   FAILOVER_DISABLED,
@@ -453,7 +453,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-O45EHXB3.mjs";
+} from "./chunk-7HYGRV2C.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -482,7 +482,7 @@ import {
   stripAskUser,
   stripReasoningTagsFromText,
   thoughtTextOf
-} from "./chunk-4VGDXZAU.mjs";
+} from "./chunk-FGCVKX2J.mjs";
 import {
   CommandRuns,
   ComposerCommandGoneError,
@@ -3525,6 +3525,81 @@ var CREATION_OBJECT_KINDS = [
   // and why there is no `campaignCalendar` kind to go with the calendar surface.
   ...MARKETING_OBJECT_KINDS
 ];
+var CREATION_CONNECTION_KINDS = [
+  "data",
+  "control",
+  "reference",
+  "presentation",
+  "delivery",
+  "membership",
+  /**
+   * `fromId` BLOCKS `toId` — the arrow points the way work flows, same convention
+   * `dependencyGraph.ts#DependencyEdge` documents. It is what lets a board of tasks
+   * answer "what is in the way" the same way the PMO initiative layer already does
+   * (`portfolioRollup.ts#computeDependencyAnalysis`, which the shared primitive in
+   * `dependencyGraph.ts` was extracted FROM): `analyzeDependencies` takes this edge
+   * kind and a board's own task nodes and returns blocked-by, blocks, is-blocked and
+   * the weighted critical path — see `CreationCanvas.tsx`'s `taskDependencyAnalysis`.
+   */
+  "blocks",
+  /**
+   * WHAT PROVES WHAT.
+   *
+   * The six kinds above all say how work FLOWS — a value moves, a step triggers, a
+   * thing is mentioned, shown, delivered, or belongs to a group. None of them says
+   * that one object VERIFIES another, so a board holding a requirement, the work
+   * that implements it and the test that covers it could not answer either question
+   * a tester is paid to answer: what is untested, and what breaks when this goes red.
+   *
+   * `reference` was the closest and is wrong for it — everything references
+   * everything, so a coverage rollup computed over `reference` would report a board
+   * as fully covered because its objects are merely connected. Coverage has to be
+   * an ASSERTED edge or it means nothing.
+   */
+  "verifies"
+];
+
+// ../packages/creation-canvas-contract/src/canvasBoardTools.ts
+var STR = { type: "string" };
+var NUM = { type: "number" };
+var objectSchema = (properties, required = []) => ({
+  type: "object",
+  additionalProperties: false,
+  properties,
+  ...required.length ? { required } : {}
+});
+var CANVAS_BOARD_TOOL_SCHEMAS = {
+  "canvas.board.read": objectSchema({}),
+  "canvas.objects.read": objectSchema({ objectId: STR, name: { ...STR, description: "Title the person used for the object." } }),
+  "canvas.objects.add": objectSchema({
+    kind: { type: "string", enum: [...CREATION_OBJECT_KINDS] },
+    title: STR,
+    subtitle: STR,
+    status: STR,
+    fields: { type: "object", additionalProperties: true, description: "Type-specific authored content." },
+    allowDuplicateTitle: { type: "boolean" },
+    x: NUM,
+    y: NUM,
+    width: NUM,
+    height: NUM
+  }, ["kind"]),
+  "canvas.objects.update": objectSchema({ objectId: STR, fields: { type: "object", additionalProperties: true } }, ["objectId", "fields"]),
+  "canvas.objects.delete": objectSchema({ objectId: STR }, ["objectId"]),
+  "canvas.objects.arrange": objectSchema({
+    objectIds: { type: "array", items: STR },
+    arrangement: { type: "string", enum: ["grid", "row", "column"] },
+    gap: NUM,
+    columns: NUM
+  }),
+  "canvas.objects.connect": objectSchema({
+    sourceId: STR,
+    targetId: STR,
+    kind: { type: "string", enum: [...CREATION_CONNECTION_KINDS] },
+    label: STR
+  }, ["sourceId", "targetId"]),
+  "canvas.objects.disconnect": objectSchema({ connectionId: STR }, ["connectionId"]),
+  "canvas.room.create": objectSchema({ seats: NUM, title: STR, x: NUM, y: NUM, width: NUM, height: NUM })
+};
 
 // ../packages/creation-canvas-contract/src/startupListing.ts
 var FUNDING_STAGES = [
@@ -7552,6 +7627,8 @@ function makeCell() {
     authorModels: /* @__PURE__ */ new Set(),
     shipReviews: [],
     shipReviewRounds: [],
+    gatedPublishDiffHash: null,
+    shippedDiffHashes: [],
     closeOutFinished: false,
     snapshot: EMPTY_SNAPSHOT
   };
@@ -15164,6 +15241,30 @@ async function retitleShippedDeltaTicket(c, req) {
   });
 }
 
+// src/runStore/shippedReview.ts
+function shippedReviewRequired(run) {
+  return !!run.req.git;
+}
+function shippedChangeReviewed(run, opts = {}) {
+  const hashes = [...run.c.shippedDiffHashes ?? [], opts.outgoingDiffHash];
+  for (const hash of hashes) {
+    if (!hash) continue;
+    const review = approvedReviewFor(run, hash);
+    if (review) return { reviewed: true, review, reviewerModel: review.reviewerModel };
+  }
+  return { reviewed: false };
+}
+function noteGatedPublish(run, diffHash) {
+  run.c.gatedPublishDiffHash = diffHash;
+}
+function noteChangeShipped(run, succeeded3) {
+  const hash = run.c.gatedPublishDiffHash;
+  run.c.gatedPublishDiffHash = null;
+  if (!succeeded3 || !hash) return;
+  const shipped = run.c.shippedDiffHashes ?? (run.c.shippedDiffHashes = []);
+  if (!shipped.includes(hash)) shipped.push(hash);
+}
+
 // src/runStore/deterministicFinish.ts
 function finishConditionMet(input) {
   return input.shipped && input.verified && input.openPlaceholders === 0 && input.hasTicket;
@@ -15175,6 +15276,8 @@ async function deterministicFinish(input, run) {
   if (req.projectId == null || !req.runTool) return result;
   const { view, needsTicket, shipped, reviewedInPreview } = input;
   const fullReq = req;
+  const reviewHeld = finishing && shipped && shippedReviewRequired(run) && !shippedChangeReviewed(run, { outgoingDiffHash: input.reviewedDiffHash }).reviewed;
+  const mayClose = finishing && !reviewHeld;
   if (needsTicket && (!view.ticketRecorded || view.deltaTicketId != null)) {
     await recordCodeChangeTicket(input.serverChatId, view, fullReq, "settle");
   }
@@ -15203,6 +15306,14 @@ async function deterministicFinish(input, run) {
           args: { reason: "unverified", detail: verification.reason },
           result: `The change shipped, but this run holds no passing verification for it (${verification.reason}): no review was recorded and its ticket stays in review.`
         });
+      } else if (reviewHeld) {
+        view.note?.({
+          ts: nowIso(),
+          category: "message",
+          label: "run.close_out_held",
+          args: { reason: "unreviewed" },
+          result: "The change shipped and its checks passed, but no independent review approved it: its ticket stays in review."
+        });
       } else if (finishing && view.deltaTicketId != null) {
         const approved = input.reviewedDiffHash ? approvedReviewFor(run, input.reviewedDiffHash) : null;
         if (approved) {
@@ -15212,9 +15323,9 @@ async function deterministicFinish(input, run) {
       }
     }
   }
-  if (finishing && await updateLinkedTickets(run.serverChatId, view, req, linkedTicketsToComplete, "done", "shipped-to-base-branch", runOwnedTicketRefs(input.trace, view.deltaTicketId)) > 0) result.ticketClosed = true;
+  if (mayClose && await updateLinkedTickets(run.serverChatId, view, req, linkedTicketsToComplete, "done", "shipped-to-base-branch", runOwnedTicketRefs(input.trace, view.deltaTicketId)) > 0) result.ticketClosed = true;
   const unlistedDelta = run.serverChatId == null || !canListChatTickets(fullReq.tools) ? view.deltaTicketId : null;
-  if (finishing && await updateRunLocalTickets(input.trace, view, fullReq, "done", "shipped-to-base-branch", unlistedDelta) > 0) result.ticketClosed = true;
+  if (mayClose && await updateRunLocalTickets(input.trace, view, fullReq, "done", "shipped-to-base-branch", unlistedDelta) > 0) result.ticketClosed = true;
   if (reviewedInPreview.length && req.projectId != null) {
     await updateLinkedTickets(input.serverChatId, view, fullReq, (l) => linkedTicketsReviewedComplete(l, reviewedInPreview), "done", "reviewed-in-preview", "selected");
   }
@@ -15519,6 +15630,7 @@ async function shipGatePreflight(run, name, args) {
       const { verdict, diffHash, gated, advisories, upToDate } = await runOutgoingGate(run, repoArgOf(args), name, args);
       if (!verdict.ok) return { refusal: { ok: false, error: verdict.reason } };
       if (upToDate) return { evidence: upToDate };
+      if (gated && name === "git_push") noteGatedPublish(run, diffHash);
       return gated ? { evidence: approvalEvidence(run, verdict.unavailable, diffHash, advisories) } : {};
     }
     const repo = repoArgOf(args);
@@ -15630,9 +15742,9 @@ async function deltaTicketCompletionRefusal(run, args) {
   const open2 = run.placeholderLedger.outstanding().length;
   const outgoing = await run.req.git?.outgoing(repoArgOf(args));
   const diffHash = outgoing && !("unavailable" in outgoing && outgoing.unavailable) ? outgoing.diffHash : null;
-  const reviewed = diffHash ? !!approvedReviewFor(run, diffHash) : false;
+  const reviewed = shippedChangeReviewed(run, { outgoingDiffHash: diffHash }).reviewed;
   if (finishConditionMet({ shipped: true, verified: verification.verified && reviewed, openPlaceholders: open2, hasTicket: true })) return null;
-  const reason = !verification.verified ? `the run holds no passing verification for its change (${verification.reason})` : !reviewed ? "no reviewGate-approved review of the current diff" : open2 > 0 ? `${open2} placeholder(s) are still outstanding` : "the run is not verified to have shipped";
+  const reason = !verification.verified ? `the run holds no passing verification for its change (${verification.reason})` : !reviewed ? "no reviewGate-approved review of the current diff or of the change that shipped" : open2 > 0 ? `${open2} placeholder(s) are still outstanding` : "the run is not verified to have shipped";
   return { ok: false, error: `CANNOT MARK DONE \u2014 this is the run's own delta ticket (#${deltaId}): ${reason}. Finish the work and let the host close it out, or leave it in review.` };
 }
 async function shipGateAdvisory(run, name, args, out) {
@@ -15647,6 +15759,7 @@ async function shipGateAdvisory(run, name, args, out) {
     const repo = repoArgOf(args);
     run.c.shipReviewRounds = run.c.shipReviewRounds.filter((r) => r.repo !== repo);
   }
+  if (name === "git_push") noteChangeShipped(run, publishSucceeded);
   if (name === "git_commit" && run.req.verifier && !isFailed2(out)) {
     const verdict = await outgoingEvidenceVerdict(run, repoArgOf(args));
     return verdict && !verdict.ok ? `ADVISORY (commit not refused): ${verdict.reason}` : null;
@@ -20052,6 +20165,93 @@ import {
   scopeToConsolidation as scopeToConsolidation3
 } from "@seanhogg/builderforce-memory/working";
 
+// src/agentFlow.ts
+var DEFAULT_AGENT_FLOW = { mode: "auto", disabled: [] };
+var BUILDERFORCE_FLOW_AGENT_ID = "builderforce";
+var AUTO_FLOW_PREFERENCE = ["claude-code", "codex", "kimi", "gemini"];
+function cleanId(value) {
+  return typeof value === "string" && value.trim() ? value.trim() : void 0;
+}
+function normalizeAgentFlow(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...DEFAULT_AGENT_FLOW, disabled: [] };
+  const value = raw;
+  const disabled = [];
+  if (Array.isArray(value.disabled)) {
+    for (const entry of value.disabled) {
+      const id = cleanId(entry);
+      if (id && !disabled.includes(id)) disabled.push(id);
+    }
+  }
+  const executor = cleanId(value.executor);
+  const reviewer = cleanId(value.reviewer);
+  return {
+    mode: value.mode === "manual" ? "manual" : "auto",
+    disabled,
+    ...executor ? { executor } : {},
+    ...reviewer && reviewer !== executor ? { reviewer } : {}
+  };
+}
+function rank(id) {
+  const at = AUTO_FLOW_PREFERENCE.indexOf(id);
+  return at === -1 ? AUTO_FLOW_PREFERENCE.length : at;
+}
+function autoRoster(agents, disabled) {
+  return agents.filter((agent) => agent.available && agent.id !== BUILDERFORCE_FLOW_AGENT_ID && !disabled.includes(agent.id)).map((agent, order) => ({ agent, order })).sort((a, b) => rank(a.agent.id) - rank(b.agent.id) || a.order - b.order).map(({ agent }) => agent);
+}
+function reviewerFor(executor, roster) {
+  const other = roster.find((agent) => agent.id !== executor);
+  if (other) return other.id;
+  return executor !== BUILDERFORCE_FLOW_AGENT_ID ? BUILDERFORCE_FLOW_AGENT_ID : null;
+}
+function nameOf(agents, id) {
+  return agents.find((agent) => agent.id === id)?.label ?? id;
+}
+function pinnable(agents, id) {
+  return id === BUILDERFORCE_FLOW_AGENT_ID || agents.some((agent) => agent.id === id && agent.available);
+}
+function planAgentFlow(agents, policy) {
+  const roster = autoRoster(agents, policy.disabled);
+  const reasons = [];
+  let executor = roster[0]?.id ?? BUILDERFORCE_FLOW_AGENT_ID;
+  let reviewer;
+  if (policy.mode === "manual") {
+    if (policy.executor) {
+      if (pinnable(agents, policy.executor)) executor = policy.executor;
+      else reasons.push(`${nameOf(agents, policy.executor)} is not ready, so ${nameOf(agents, executor)} executes instead.`);
+    }
+    reviewer = reviewerFor(executor, roster);
+    if (policy.reviewer) {
+      if (policy.reviewer === executor) {
+        reasons.push(`${nameOf(agents, policy.reviewer)} is already the executor, so ${reviewer ? nameOf(agents, reviewer) : "an independent BuilderForce clone"} reviews instead.`);
+      } else if (!pinnable(agents, policy.reviewer)) {
+        reasons.push(`${nameOf(agents, policy.reviewer)} is not ready, so ${reviewer ? nameOf(agents, reviewer) : "an independent BuilderForce clone"} reviews instead.`);
+      } else {
+        reviewer = policy.reviewer;
+      }
+    }
+  } else {
+    reviewer = reviewerFor(executor, roster);
+  }
+  return { mode: policy.mode, coordinator: "builderforce", executor, reviewer, roster, reasons };
+}
+function setAgentAllowed(policy, id, allowed) {
+  const rest = policy.disabled.filter((entry) => entry !== id);
+  return { ...policy, disabled: allowed ? rest : [...rest, id] };
+}
+function pinAgentRole(policy, plan, role, id) {
+  const other = role === "executor" ? "reviewer" : "executor";
+  const mine = plan[role];
+  const theirs = plan[other];
+  const next = { ...policy, mode: "manual", [role]: id };
+  if (theirs === id) {
+    if (mine) next[other] = mine;
+    else delete next[other];
+  } else if (next[other] === id) {
+    delete next[other];
+  }
+  return next;
+}
+
 // src/subagentDiagnostics.ts
 var EXCERPT_CHARS = 280;
 var MAX_FAILURES = 3;
@@ -21227,6 +21427,7 @@ export {
   ASSET_MAX_VIDEO_BYTES,
   AUTHORED_BY_META_KEY,
   AUTONOMY_DIRECTIVE,
+  AUTO_FLOW_PREFERENCE,
   AttachmentRefusedError,
   BACK_TO_BACK_AT,
   BASE_BRANCHES,
@@ -21234,6 +21435,7 @@ export {
   BRAIN_UPLOAD_PATH,
   BRAIN_UPLOAD_SIGN_PATH,
   BUDGET_CONTAINED_STEP,
+  BUILDERFORCE_FLOW_AGENT_ID,
   BUILDERFORCE_PRODUCT_NAME,
   BUILT_IN_MODELS,
   BUILT_IN_REQUIREMENT_KEY,
@@ -21254,6 +21456,7 @@ export {
   CommandRuns,
   ComposerCommandGoneError,
   ComposerCommandsProvider,
+  DEFAULT_AGENT_FLOW,
   DEFAULT_AGENT_MODEL_SENTINEL,
   DEFAULT_CHAT_ACTIVITY_LABELS,
   DEFAULT_CHAT_TITLE,
@@ -21640,6 +21843,7 @@ export {
   modelsUsedInTrace,
   narratedUnadvertisedInTrace,
   nextFallbackModel,
+  normalizeAgentFlow,
   normalizeChatMode,
   noteRunStep,
   numericChatId,
@@ -21683,8 +21887,10 @@ export {
   personaOverlay,
   personaSystemPrompt,
   personalitySetpoints,
+  pinAgentRole,
   placeholderAdvisory,
   placeholdersWritten,
+  planAgentFlow,
   planExecution,
   planMessage,
   planQuantization,
@@ -21759,6 +21965,7 @@ export {
   servedByRef,
   servedModelLabel,
   serverChatIdOf,
+  setAgentAllowed,
   setLastResolvedModel,
   setMcpToolStatus,
   setPendingRunTurn,

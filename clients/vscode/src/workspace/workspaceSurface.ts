@@ -15,6 +15,7 @@ import { COMPOSER_COMMANDS_FRAME, type ComposerCommandsFrame } from "../panels/b
 import { messageOf } from "../shared/messageOf";
 import { openAgentSettings } from "../agents/openAgentSettings";
 import { localAgentServices } from "../agents/localAgentServices";
+import { writeAgentFlow } from "../agents/agentFlowSettings";
 import { handleFailoverMessage } from "./workspaceFailoverHandlers";
 import { handlePreferenceMessage } from "./workspacePreferenceHandlers";
 import { handleOpenMessage } from "./workspaceOpenHandlers";
@@ -218,6 +219,10 @@ export class WorkspaceSurface implements vscode.Disposable {
         break;
       case "localAgents.refresh":
         localAgentServices(this.ctx).registry.refresh();
+        break;
+      // The composer's Agents menu: persist the policy; the setting's change re-pushes `init` (extension.ts), so every surface agrees.
+      case "agentFlow.set":
+        void writeAgentFlow(msg.policy).catch((error) => logLine(`[agent flow] could not save the policy: ${messageOf(error)}`));
         break;
       case "run.steer":
         routeRunSteer(msg, hooks, (text, files) => hostAttachmentIngress(this.ctx.secrets).withInlined(text, files));

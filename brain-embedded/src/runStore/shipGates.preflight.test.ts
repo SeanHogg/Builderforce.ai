@@ -150,6 +150,50 @@ describe('shipGatePreflight', () => {
     expect('refusal' in gate && gate.refusal.error).toMatch(/no passing verification/);
   });
 
+  describe('regression: the model\'s done on its delta ticket reads the diff that SHIPPED, not the (now empty) outgoing diff', () => {
+    /** The base branch right AFTER a push: nothing outgoing, so no diff hash. */
+    const afterPush = () => git({ files: [], diffHash: null as never, diff: '', unavailable: 'HEAD is already on origin/main' });
+    const shippedRun = (shipReviews: unknown[], shippedDiffHashes: string[]) => {
+      const run = ({ req: { git: afterPush() }, evidence: createEvidenceLedger(),
+        placeholderLedger: { outstanding: () => [] },
+        c: cell({ authorModels: new Set(['author-model']), shipReviews, shippedDiffHashes, deltaTicketId: 77, runId: 'r', touchedFiles: [FILE], deltaRecordedFiles: [], codeChanged: true }) }) as unknown as BrainRunContext;
+      run.evidence.record(FILE, 'h1', { kind: 'typecheck', name: 'tsc', outcome: 'pass', exitCode: 0, findings: [], at: 1 });
+      run.evidence.record(FILE, 'h1', { kind: 'diagnostics', name: 'lsp', outcome: 'pass', exitCode: null, findings: [], at: 2 });
+      run.evidence.record(FILE, 'h1', { kind: 'test', name: 'vitest', outcome: 'pass', exitCode: 0, findings: [], at: 3 });
+      return run;
+    };
+    const approvedDiff1 = { reviewerModel: 'reviewer-model', verdict: 'approved', diffHash: 'diff-1', findings: [] };
+
+    it('regression: the model may mark its delta ticket done after a review-approved push to the base branch (outgoing diff is empty)', async () => {
+      const run = shippedRun([approvedDiff1], ['diff-1']);
+      expect(await shipGatePreflight(run, 'builtin_tasks_update', { id: 77, status: 'done' })).toEqual({});
+    });
+
+    it('regression: the model may not mark its delta ticket done after an unreviewed push', async () => {
+      const run = shippedRun([], ['diff-1']);
+      const gate = await shipGatePreflight(run, 'builtin_tasks_update', { id: 77, status: 'done' });
+      expect('refusal' in gate && gate.refusal.error).toMatch(/CANNOT MARK DONE.*no reviewGate-approved review/);
+    });
+
+    it('regression: a review of some OTHER diff does not clear a shipped change', async () => {
+      const run = shippedRun([{ ...approvedDiff1, diffHash: 'diff-0' }], ['diff-1']);
+      const gate = await shipGatePreflight(run, 'builtin_tasks_update', { id: 77, status: 'done' });
+      expect('refusal' in gate).toBe(true);
+    });
+
+    it('regression: a gated base-branch push remembers the shipped diff only when the push SUCCEEDS', async () => {
+      const reviewer = approving();
+      const ok = runWith({ git: git(), verifier: verifier('pass'), reviewer });
+      await shipGatePreflight(ok, 'git_push', PUSH);
+      await shipGateAdvisory(ok, 'git_push', PUSH, { ok: true });
+      expect(ok.c.shippedDiffHashes).toEqual(['diff-1']);
+      const failed = runWith({ git: git(), verifier: verifier('pass'), reviewer: approving() });
+      await shipGatePreflight(failed, 'git_push', PUSH);
+      await shipGateAdvisory(failed, 'git_push', PUSH, { ok: false, error: 'rejected' });
+      expect(failed.c.shippedDiffHashes ?? []).toEqual([]);
+    });
+  });
+
   it('regression: a pull request is diffed against its base, and an empty outgoing set is REFUSED as not verified (never a pass), never reviewed', async () => {
     const asked: unknown[] = [];
     const reviewer = approving();

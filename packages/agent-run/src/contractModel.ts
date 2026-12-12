@@ -85,6 +85,8 @@ export interface ModelRequest {
    * once more, and a transport records the turn as the forced one. `failureStreak` is the number of failed calls in a row.
    */
   forcedFinish?: { failureStreak?: number };
+  /** This is a deliberate FINAL turn (A3's finish, the progress guard's forced finish or the surface's own): it offers no tools ON PURPOSE (additive; a transport records it so diagnostics do not read the empty menu as a fault). */
+  final?: true;
 }
 
 /** A tool call as the model asked for it: the arguments are the RAW JSON string. */

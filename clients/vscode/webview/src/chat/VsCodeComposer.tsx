@@ -125,6 +125,7 @@ export interface VsCodeComposerProps {
   session?: ComposerOptions['session'];
   /** Offer the fixed next steps as chips — off while the empty state shows them as tiles. */
   suggest?: boolean;
+  menuActions?: ComposerOptions['menuActions'];
   /** The host's composer commands — the `/` menu's Actions tab (`useComposerCommands().commands`). */
   commands?: ComposerOptions['commands'];
 }
@@ -135,7 +136,7 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
     onSubmit, onQueue, sendSteers, onStop, onPickStarter, focusToken, chatId, projectId, ensureChatId,
     chatTickets, linkTicket, participants, mentionable, hasLiveChildren,
     recipient, chooseRecipient, persona, onPersona, personaAgents, queue, onRemoveQueued,
-    mode, memory, shaping, models, servedModel, autoMode, session, suggest = true, commands,
+    mode, memory, shaping, models, servedModel, autoMode, session, suggest = true, commands, menuActions,
   } = props;
   const t = useMemo(() => makeT(init.labels), [init.labels]);
   const labels = useMemo(
@@ -194,8 +195,9 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
     ...(openMenu ? { openMenu } : {}),
     autoMode,
     session,
+    menuActions,
     ...(commands ? { commands } : {}),
-  }), [mode, memory.enabled, memory.onChange, projectId, shaping, composerModels, modelSelection, chooseModel, servedModel, init, catalogLoaded, failover, openMenu, autoMode, session, commands]);
+  }), [mode, memory.enabled, memory.onChange, projectId, shaping, composerModels, modelSelection, chooseModel, servedModel, init, catalogLoaded, failover, openMenu, autoMode, session, commands, menuActions]);
 
   const suggestions = useMemo(() => (suggest ? {
     // Fixed next steps — a chip seeds the box; the person edits and sends it. The same

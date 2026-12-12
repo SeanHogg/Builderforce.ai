@@ -77,6 +77,19 @@ describe("renderContextPack", () => {
     expect(block).toContain("#### codemap:docs");
   });
 
+  it("regression: the git state section says pre-existing uncommitted files are not the task", () => {
+    const { block } = renderContextPack(parts);
+    expect(block).toContain("were already in the working tree before this run");
+    expect(block).toContain("NOT your task unless the request names them");
+  });
+
+  it("regression: a clean checkout renders no pre-existing-changes note", () => {
+    const clean: ContextPackParts = { ...parts, repos: [{ repo: "Builderforce.ai", branch: "main", dirty: [], dirtyTotal: 0 }] };
+    const { block } = renderContextPack(clean);
+    expect(block).toContain("- Builderforce.ai: main — clean");
+    expect(block).not.toContain("NOT your task");
+  });
+
   it("drops the largest part first and says what it dropped", () => {
     const huge: ContextPackParts = { ...parts, focus: [{ path: "docs/huge.md", totalLines: 1, content: "x".repeat(40_000) }, ...parts.focus] };
     const { block, dropped } = renderContextPack(huge, 32_000);

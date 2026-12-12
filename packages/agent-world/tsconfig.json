@@ -51,6 +51,11 @@
         "../../../builderforce-webcontainers/packages/browser/dist/sourceGuard.d.ts",
         "../../../../../../builderforce-webcontainers/packages/browser/dist/sourceGuard.d.ts"
       ],
+      "@seanhogg/builderforce-webcontainers/agents": [
+        "./node_modules/@seanhogg/builderforce-webcontainers/dist/agents.d.ts",
+        "../../../builderforce-webcontainers/packages/browser/dist/agents.d.ts",
+        "../../../../../../builderforce-webcontainers/packages/browser/dist/agents.d.ts"
+      ],
       "@seanhogg/builderforce-memory/*": [
         "./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts",
         "../../../builderforce-memory/packages/memory/dist/*/index.d.ts",

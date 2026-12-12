@@ -55,6 +55,8 @@
       "@seanhogg/builderforce-local-inference": ["../packages/local-inference/src/index.ts"],
       "@seanhogg/builderforce-local-inference/model-store": ["../packages/local-inference/src/modelStore/index.ts"],
       "@builderforce/spend-contract": ["../packages/spend-contract/src/index.ts"],
+      "@builderforce/agent-workforce/grant-approval": ["../packages/agent-workforce/src/grantApproval.ts"],
+      "@builderforce/agent-workforce/org": ["../packages/agent-workforce/src/org.ts"],
       "@builderforce/consumption-contract": ["../packages/consumption-contract/src/index.ts"],
       "@builderforce/operations-contract": ["../packages/operations-contract/src/index.ts"],
       "@builderforce/compare-pricing": ["../packages/compare-pricing/src/index.ts"],

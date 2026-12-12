@@ -11,6 +11,8 @@ import { resolveTicketRepoContext } from '../../application/repos/commitFileAsPe
 import { readRepoFile } from '../../application/repos/readRepoContents';
 import { importRepoContents } from '../../application/repos/importRepoContents';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { projectInTenantCached } from '../../application/project/projectOwnership';
+import { PROJECT_FILE_CHANGES_TTL_MS, readProjectFileChanges } from '../../application/task/projectFileChangeFeed';
 import { liveExecution } from '../../application/rehearsal/executionMode';
 import { and, desc, eq, gte, inArray, isNull } from 'drizzle-orm';
 import { RuntimeService } from '../../application/runtime/RuntimeService';
@@ -1270,6 +1272,33 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
     const changes = [...withUsage, ...fromDispatches.filter((d) => !seen.has(d.path))]
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     return c.json({ changes });
+  });
+
+  // GET /api/runtime/projects/:projectId/file-changes
+  // What the project's agents have written, latest change per (ticket, path) — the cloud
+  // canvas's Changes sheet for a user with no local checkout. Tenant-scoped: a project of
+  // another tenant is a 404, never an empty 200.
+  //
+  // Cached with a SHORT TTL rather than invalidated on write: the rows come from three
+  // writers (host telemetry ingest, the cloud agent's prd landing, the ticket workspace
+  // target) plus dispatch results, none of which knows the project id at the insert, and
+  // many canvas viewers poll this one key — 10s collapses them to one read per project
+  // without threading a project lookup through every write path. Workers KV floors a TTL
+  // at 60s, so the 10s window is a time bucket in the key (an older bucket is simply
+  // never read again) and the L1 TTL matches it.
+  router.get('/projects/:projectId/file-changes', async (c) => {
+    const tenantId = c.get('tenantId');
+    const projectId = Number(c.req.param('projectId'));
+    if (!Number.isInteger(projectId) || projectId < 1 || !(await projectInTenantCached(c.env as Env, db, tenantId, projectId))) {
+      return c.json({ error: 'Project not found' }, 404);
+    }
+    const body = await getOrSetCached(
+      c.env as Env,
+      `project-file-changes:${tenantId}:${projectId}:b${Math.floor(Date.now() / PROJECT_FILE_CHANGES_TTL_MS)}`,
+      () => readProjectFileChanges(db, tenantId, projectId),
+      { kvTtlSeconds: 60, l1TtlMs: PROJECT_FILE_CHANGES_TTL_MS },
+    );
+    return c.json(body);
   });
 
   // GET /api/runtime/tasks/:taskId/file-content?path=<repo-relative path>

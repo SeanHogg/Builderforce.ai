@@ -1,16 +1,12 @@
 /**
- * "Copy chat diagnostics" — the header's triage button. Gathers the chat's identity and
+ * "Copy chat diagnostics" — the composer action. Gathers the chat's identity and
  * Evermind wiring through the ONE shared assembler (`gatherChatDiagnostics`, shared with
  * the web panel and the headless probe), serializes it (`buildChatDiagnosticsReport`),
  * persists the capture with the chat, and puts the transcript + report on the clipboard
  * through the host. Lifted out of the chat surface unchanged.
- *
- * idle → copied → idle, or → error: a copy that FAILS must look different from one that
- * never ran — the button used to swallow every rejection, so a broken export looked like
- * an unwired control.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import {
   buildChatDiagnosticsReport,
   fetchApiVersionVia,
@@ -34,8 +30,6 @@ import { WEBVIEW_BUILD_ID, WEBVIEW_BUILT_AT } from '../diagnostics/webviewBuildI
 import { subagentDiagnosticsOf } from './chatChildren';
 import type { useComposerModels } from './useComposerModels';
 
-export type CopyState = 'idle' | 'copied' | 'error';
-
 export function useCopyDiagnostics({
   init, conv, chatId, activeChat, chatVisibility, chatMode, associatedProject, associatedProjectId,
   modelSurface, ticketAdapter, apiReq, t,
@@ -53,7 +47,6 @@ export function useCopyDiagnostics({
   apiReq: AuthedFetch;
   t: (key: string, fallback: string) => string;
 }) {
-  const [copyState, setCopyState] = useState<CopyState>('idle');
   // The chat-scoped server reads and the stored report name the BOUND server chat (PRD 36);
   // the report itself still shows the local view key the person sees.
   const serverChatId = serverChatIdOf(activeChat);
@@ -170,17 +163,13 @@ export function useCopyDiagnostics({
           subagents: subagentDiagnosticsOf(chatId),
         }),
       });
-      setCopyState('copied');
-      window.setTimeout(() => setCopyState('idle'), 1500);
     } catch (e) {
       // FAIL LOUDLY: a silent failure makes the triage button the next opaque thing.
-      setCopyState('error');
       conv.setError(
         `${t('app.copyFailed', 'Could not build the chat diagnostics report.')} ${e instanceof Error ? e.message : String(e)}`,
       );
-      window.setTimeout(() => setCopyState('idle'), 3000);
     }
   }, [conv, init.model, init.modelStrict, init.routingMode, init.extensionVersion, init.buildId, init.builtAt, init.posixShell, init.baseUrl, init.chatHistoryPath, modelSurface, associatedProject, associatedProjectId, activeChat?.title, chatVisibility, chatMode, chatId, serverChatId, ticketAdapter, apiReq, init.workspacePark, init.project?.id, init.project?.name, t]);
 
-  return { copyState, canCopy, copyTranscript };
+  return { canCopy, copyTranscript };
 }

@@ -155,6 +155,8 @@ export async function completeTurn(
     ...(tools.length > 0 && made?.toolChoice && !ask?.toolChoice ? { toolChoice: made.toolChoice } : {}),
     ...(reasoning ? { reasoning } : {}),
     ...(progressNote ? { progress: progressNote } : {}),
+    // A deliberate final turn offers no tools ON PURPOSE: the transport records it so diagnostics do not read the empty menu as a fault.
+    ...(made?.finalBy ? { final: true as const } : {}),
   });
 
   let asked = model;

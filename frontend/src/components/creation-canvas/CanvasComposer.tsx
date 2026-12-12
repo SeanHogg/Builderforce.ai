@@ -1,6 +1,7 @@
 // No 'use client' directive: rendered only by `CreationCanvas`, which already declares
 // the boundary — the same reason `CanvasCommandBar` and `CanvasSessionActions` each
 // state at the top of themselves.
+import { useCanvasDiagnosticsBuilder } from './canvasDiagnosticsContext';
 import { useEffect, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChatInput, type ChatInputProps } from '@/components/ChatInput';
@@ -121,6 +122,7 @@ export function CanvasComposer({
   promptPlacement, setPromptPlacement, brainDockDrawn, updateBrainDock, scope, memoryProjectId, memoryLoading = false,
   onTwilioJourney, applyTemplate, conversationStarted, composerCommands, input,
 }: CanvasComposerProps) {
+  const buildDiagnostics = useCanvasDiagnosticsBuilder();
   const t = useTranslations('creationCanvas');
   const { persistence, sessionId } = useCanvasSessionFacts();
   const surfaceDef = canvasSurfaceDefinition(surface);
@@ -228,6 +230,7 @@ export function CanvasComposer({
           {actions && <CanvasActionsTrigger open={actions.open} onToggle={actions.onToggle} />}
           <ChatInput
             {...input}
+            getDiagnostics={buildDiagnostics ?? input.getDiagnostics}
             className={styles.composer}
             onSubmit={commands.submit}
             // The `/` typeahead and the menu's Actions tab: the same commands the editor offers.

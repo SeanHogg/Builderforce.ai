@@ -8,7 +8,6 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
   (await import('@/i18n/messages/en.json')).default as Record<string, unknown>,
 ));
 vi.mock('./BrainSurfaceMenu', () => ({ BrainSurfaceMenu: () => null }));
-vi.mock('./canvasDiagnosticsContext', () => ({ CopyCanvasDiagnosticsButton: () => null }));
 
 const readers = vi.fn<(boardId: string, enabled: boolean) => void>();
 let open: SyncConflict[] = [];

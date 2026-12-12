@@ -4,7 +4,7 @@
  * confirmed before anything is overwritten, written file by file, and answered with what was written.
  *
  * Where the web `/launch` is registered beside it (`workspaceLaunch.ts`), the reply offers it (`offerLaunch`, its hint and
- * button). A written kit that declares agents restarts the app's run this tab holds (`restartChangedRun`), so the preview's
+ * button). A written kit that declares agents restarts the app's run this tab holds (`restartRunForAgents`), so the preview's
  * Agent World can launch them; the reply says so.
  *
  * One port per RUN (it caches the store's listing for that run), so the executor is made per call.
@@ -15,7 +15,7 @@ import { declaresAgents, type WorkforceManifest } from '@builderforce/agent-work
 import type { ComposedKit } from '@builderforce/ide-templates/kits';
 import type { WebComposerCommandText } from '@/lib/brain/composerCommands/webComposerCommandText';
 import { activeRunFor } from '@/lib/runTarget/activeRun';
-import { restartChangedRun } from '@/lib/runTarget/runRestarts';
+import { restartRunForAgents } from '@/lib/runTarget/runRestarts';
 import { createStoreWorkspacePort } from './composerWorkspacePort';
 import type { WorkspaceFileStore } from './workspaceFileStore';
 
@@ -33,7 +33,7 @@ export interface WorkspaceStarterKitDeps {
 /** A written kit's agents reach the preview only through a run started after them: restart the one this tab holds. */
 async function restartForKitAgents(projectId: string, kit: ComposedKit, text: WebComposerCommandText): Promise<string[]> {
   if (!declaresAgents(kit.manifest as unknown as WorkforceManifest) || !activeRunFor(projectId)) return [];
-  const outcome = await restartChangedRun(projectId);
+  const outcome = await restartRunForAgents(projectId);
   if (outcome === 'restarted') return [text.kitRunRestarted];
   return outcome === 'failed' ? [text.kitRunRestartFailed] : [];
 }

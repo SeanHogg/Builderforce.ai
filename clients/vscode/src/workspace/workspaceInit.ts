@@ -1,7 +1,6 @@
 import * as vscode from "vscode";
-import * as path from "path";
 import { autoApproveDefault } from "../platform/permissionMode";
-import { JOURNAL_FILE } from "../localFirst/localFirstJournalIo";
+import { chatHistoryLocation } from "../localFirst/chatHistoryLocation";
 import { listLocalModels, localModelOptions } from "../models/localModels";
 import { BUILD_ID, BUILT_AT } from "../diagnostics/buildInfo";
 import { posixShellReport } from "@builderforce/agent-tools/node-posix-shell";
@@ -39,6 +38,7 @@ import { composerCommandWebviewLabels } from "../composerCommands/labels";
 import { platformPolicy } from "../platform/platformPolicy";
 import type { LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
 import { localAgentServices } from "../agents/localAgentServices";
+import { readAgentFlow } from "../agents/agentFlowSettings";
 import { currentCapabilityInputs } from "../tools/capabilityContext";
 import { networkDenied } from "../tools/capabilityStates";
 import type { WorkspaceCanvasSession } from "./workspaceSession";
@@ -135,9 +135,9 @@ export async function buildWorkspaceInit(
     // report of that failure could not say whether the guard against it was even
     // present. Now it travels with every copied diagnostics report.
     posixShell: posixShellReport(),
-    // Where every chat's full dialogue is committed on this machine (the journal is the
-    // record; `local-first-v1.json` beside it is a cache), for the diagnostics report.
-    chatHistoryPath: path.join(ctx.globalStorageUri.fsPath, JOURNAL_FILE),
+    // Where every chat's full dialogue is committed on this machine (v4: one partition journal per
+    // chat in the partitions directory), for the diagnostics report.
+    chatHistoryPath: chatHistoryLocation(ctx.globalStorageUri.fsPath),
     platformPolicy: platformPolicy().snapshot(),
     ...inferenceModeInit(),
     // token / tenantId / localPick: see `initFrameAuth`.
@@ -189,6 +189,8 @@ export async function buildWorkspaceInit(
     composerCommands,
     // The local ACP agents (Claude Code, Codex, ...) the composer's agent picker lists; a turn routed to one carries `localAgent`.
     localAgents,
+    // Who executes and who reviews (`builderforce.agentFlow`): Auto Flow unless the person chose Manual.
+    agentFlow: readAgentFlow(),
     // The editor's display language: how the shared components format numbers,
     // money and relative times (the strings themselves are already translated above).
     locale: vscode.env.language,

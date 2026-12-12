@@ -16,6 +16,8 @@ export interface BrainInbound extends WebviewInbound {
   kind?: string;
   ref?: string;
   projectId?: number;
+  /** For `agentFlow.set`: the Agent Flow policy to save (normalized by the writer). */
+  policy?: unknown;
   /** For `run.start`: the serializable half of the run request (see `brainRunHost.ts`). */
   run?: WebviewRunStart;
   /** For `run.acknowledgeInterrupted`: the interrupted run acknowledged. */

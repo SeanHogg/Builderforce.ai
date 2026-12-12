@@ -166,6 +166,8 @@ export interface ChatInputProps {
    * Absent ⇒ none: only the Brain panel gives them (a line starting with `/` is then an ordinary message).
    */
   commands?: ComposerOptions['commands'];
+  /** A null report remains visible but disabled until the chat has content. */
+  getDiagnostics?: (() => string | Promise<string>) | null;
   /** Show brain storm (ideation) icon — link to /brainstorm or callback. */
   showBrainIcon?: boolean;
   /** Show voice (dictate) button. Uses browser Speech Recognition when available. */

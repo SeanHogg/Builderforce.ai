@@ -227,6 +227,7 @@ function BrainComposerInner(props: BrainComposerProps) {
   };
 
   const groups = composerOptionGroups(options, labels);
+  const showOnlyMenuActions = disabled && !!groups.menuActions?.length;
   const statusNode = account
     ? (
       <WorkStatusPanel
@@ -347,11 +348,11 @@ function BrainComposerInner(props: BrainComposerProps) {
             />
             <PromptOptionsMenu
               labels={labelBundle?.options}
-              disabled={disabled}
-              {...groups}
-              status={statusNode && <>{statusNode}{connectionsNode}</>}
-              spend={spendTab}
-              onAccountSettings={onAccountSettings}
+              disabled={disabled && !showOnlyMenuActions}
+              {...(showOnlyMenuActions ? { menuActions: groups.menuActions } : groups)}
+              status={!showOnlyMenuActions && statusNode && <>{statusNode}{connectionsNode}</>}
+              spend={showOnlyMenuActions ? undefined : spendTab}
+              onAccountSettings={showOnlyMenuActions ? undefined : onAccountSettings}
             />
           </>
         )}

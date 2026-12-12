@@ -21,7 +21,11 @@ RUN npm install --no-audit --no-fund \
   && npm cache clean --force \
   && rm -rf /var/lib/apt/lists/* /root/.npm
 
-COPY server.mjs sessionState.mjs ./
+COPY server.mjs sessionState.mjs runResult.mjs runReport.mjs modelRelay.mjs projectFiles.mjs workforceChannel.mjs workforceRun.mjs ./
+# The launcher `agents` plugin (WC-G019). The image's build context is this directory, which cannot see the monorepo's
+# source-only packages, so the plugin is built by the ONE path every deploy takes: `npm run deploy:worker` (api/package.json)
+# runs `build:session-plugin` (buildPlugin.mjs) before `wrangler deploy` builds this image. A missing plugins/ fails this COPY.
+COPY plugins ./plugins
 
 ENV NODE_ENV=production
 ENV PORT=8080

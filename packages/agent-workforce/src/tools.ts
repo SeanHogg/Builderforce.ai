@@ -31,6 +31,11 @@ export interface WorkforceToolDeps {
   publish(from: WorkforceAgent, event: string, summary: string, payload: unknown, runId: string): { ok: true; eventId: string; woke: string[] } | { ok: false; error: string };
   /** The canvas board an agent's granted `canvas.*` tools run on (Agent World phase E). Absent: they refuse as `unavailable`. */
   canvas?: WorkforceCanvasPort;
+  /**
+   * A fact an agent kept `private` also goes to its platform memory (a connected workforce only; absent offline, where the
+   * host store already holds it). Fire-and-forget: the memory port reports its own failures.
+   */
+  rememberPrivate?(agentId: string, fact: { title: string; body: string; kind: KnowledgeKind }): void;
 }
 
 /**
@@ -178,6 +183,7 @@ export const WORKFORCE_TOOLS: readonly WorkforceTool[] = [
         fixture: cited.fixture,
       });
       deps.log.emit({ type: "knowledge.updated", recordId: record.id, agentId: call.agent.id, kind, title: clip(title, 120), sources: record.sources.length });
+      if (args.private === true && call.agent.memory) deps.rememberPrivate?.(call.agent.id, { title, body, kind });
       return { ok: true, id: record.id, confidence, sources: record.sources.length, ...(record.fixture ? { fixture: true } : {}) };
     },
   },

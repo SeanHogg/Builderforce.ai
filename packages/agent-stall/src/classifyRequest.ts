@@ -47,6 +47,12 @@ export interface RequestSignals {
   chainedChange: boolean;
   /** A change verb in the ask (any position within the head). */
   changeVerb: boolean;
+  /**
+   * The ask states a WANT / NEED / OBLIGATION for a change aimed at us ("we want to add X",
+   * "I'd like you to build Y", "you should also add Z", "let's add", "please add"). Never
+   * set by an interrogative desire ("do we want to add X?") or a report object ("I want a summary").
+   */
+  desiredChange: boolean;
   /** "complete / finish / finalize the work" — a work order (chat #5739). */
   finishOrder: boolean;
   /** "continue / resume this chat's unfinished work" — resuming IS change work. */
@@ -152,6 +158,24 @@ const CHAINED_CHANGE = new RegExp(
   'i',
 );
 
+/** The change verb of a stated desire, minus the report objects ("write up the findings"). */
+const DESIRED_VERB =
+  `(?:also\\s+)?(?:${CHANGE_VERBS})\\b`
+  + `(?!\\s+(me|us)\\b|\\s+(up\\s+)?((a|an|the|your|me|us|my)\\s+)?(short\\s+|brief\\s+)?(${REPORT_OBJECTS})\\b)`;
+
+/**
+ * A stated WANT / NEED / OBLIGATION for a change aimed at us. A desire phrased as a
+ * question ("do we want to add X?", "should we add X?") is excluded by the lookbehind —
+ * the question branches own those. Data, so a new phrasing is one entry.
+ */
+const DESIRED_CHANGE: readonly RegExp[] = [
+  new RegExp(`(?<!\\b(?:do|does|did|should|would|can|could|will)\\s)\\b(?:we|i)\\s+(?:really\\s+|also\\s+|still\\s+)?(?:want|need|would\\s+like|wish)(?:\\s+you)?(?:\\s+to)?\\s+${DESIRED_VERB}`, 'i'),
+  new RegExp(`\\b(?:we|i)'d\\s+like(?:\\s+you)?(?:\\s+to)?\\s+${DESIRED_VERB}`, 'i'),
+  new RegExp(`(?<!\\b(?:do|does|did|should|would|can|could|will)\\s)\\byou\\s+(?:should|must|need\\s+to|have\\s+to|ought\\s+to)\\s+${DESIRED_VERB}`, 'i'),
+  new RegExp(`\\blet'?s\\s+${DESIRED_VERB}`, 'i'),
+  new RegExp(`\\bplease\\s+${DESIRED_VERB}`, 'i'),
+];
+
 /** The lead paragraph points at what follows — the paste boundary the ask names. */
 const POINTS_BELOW = /\b(below|the following|as follows)\b|\bthis\b/i;
 
@@ -165,7 +189,7 @@ const ASK_HEAD_CHARS = 600;
  * turn above — so it classifies as a change even though it names no verb object.
  */
 const CONTINUATION =
-  /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:now\s+)?(?:just\s+)?(?:go\s+ahead|carry\s+on|keep\s+going|make\s+it\s+so|do\s+it|do\s+that|do\s+so|fix\s+it|fix\s+that|apply\s+it|apply\s+that|apply|fix|go|proceed|continue|yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ship\s+it|send\s+it|run\s+it|do\s+the\s+fix|make\s+the\s+change)\s*[.!]*\s*$/i;
+  /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:now\s+)?(?:just\s+)?(?:go\s+ahead|carry\s+on|keep\s+going|make\s+it\s+so|do\s+it|do\s+that|do\s+so|fix\s+it|fix\s+that|apply\s+it|apply\s+that|apply|fix|go|proceed|continue|yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ship\s+it|send\s+it|run\s+it|do\s+the\s+fix|make\s+the\s+change|implement(?:\s+(?:it|that|this|them|the\s+plan|the\s+fix|the\s+changes))?|build(?:\s+(?:it|that|this))?|start|begin|execute|do\s+the\s+work|go\s+for\s+it|let'?s\s+do\s+it|let'?s\s+go|make\s+it\s+happen)\s*[.!]*\s*$/i;
 
 /** Longest a turn can be and still be a pure "you know what I mean" directive. */
 const MAX_CONTINUATION_CHARS = 40;
@@ -202,6 +226,7 @@ export function classifyRequest(text: string | null | undefined): RequestClassif
   const finishOrder = FINISH_ORDER.test(head);
   const resumesWork = RESUMES_WORK.test(head);
   const changeVerb = CHANGE_VERB.test(head);
+  const desiredChange = DESIRED_CHANGE.some((re) => re.test(head));
   const aimedAtUs = CHANGE_VERB_AIMED.test(head) || chainedChange || finishOrder;
   const continuation = isContinuationText(ask);
   const signals: RequestSignals = {
@@ -210,6 +235,7 @@ export function classifyRequest(text: string | null | undefined): RequestClassif
     researchLead,
     chainedChange,
     changeVerb,
+    desiredChange,
     finishOrder,
     resumesWork,
     continuation,
@@ -224,7 +250,8 @@ export function classifyRequest(text: string | null | undefined): RequestClassif
   if (DO_WORK_ORDER.test(ask)) return verdict('change');
   // A work order chained onto a look wins over the question shape: the person asked
   // for the effect, and the looking is how it starts.
-  if (researchLead) return verdict(chainedChange ? 'change' : 'question');
+  // A stated want for a change ("Review X. We want to add Y") is the same work order.
+  if (researchLead) return verdict(chainedChange || desiredChange ? 'change' : 'question');
   // An interrogative is a question about the world — a verb inside it is quoted, not
   // commanded ("how do I add a column?", "why did you change the height?").
   if (interrogative) return verdict('question');
@@ -234,5 +261,5 @@ export function classifyRequest(text: string | null | undefined): RequestClassif
   // A request modal or a closing question mark: an imperative aimed at us keeps it a
   // change ("Can you fix the session refresh?"); otherwise it is a question.
   if (modal || questionMark) return verdict(aimedAtUs ? 'change' : 'question');
-  return verdict(changeVerb || finishOrder || chainedChange ? 'change' : 'question');
+  return verdict(changeVerb || finishOrder || chainedChange || desiredChange ? 'change' : 'question');
 }

@@ -72,6 +72,7 @@ import { ClosedTasksTreeProvider } from "./tickets/closedTasksTree";
 import { createVsCodeRunHost } from "./brain/brainRunHostPorts";
 import { createVsCodeLocalAgentRuns } from "./agents/localAgentRunPorts";
 import { localAgentServices } from "./agents/localAgentServices";
+import { AGENT_FLOW_SETTING } from "./agents/agentFlowSettings";
 import type { LocalAgentRuns } from "./agents/localAgentWebviewRun";
 import type { BrainRunHost } from "./brain/brainRunHostContract";
 import { installRunRecovery } from "./run/installRunRecovery";
@@ -853,7 +854,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     // prevent, just delayed.
     vscode.workspace.onDidChangeConfiguration((e) => {
       // The picture caps ride `init` too, so an open panel prepares the next picture with them.
-      if (e.affectsConfiguration(PERMISSION_MODE_SETTING) || e.affectsConfiguration("builderforce.images") || e.affectsConfiguration("builderforce.history")) refreshWorkspaceSurfaces();
+      if (e.affectsConfiguration(PERMISSION_MODE_SETTING) || e.affectsConfiguration("builderforce.images") || e.affectsConfiguration("builderforce.history") || e.affectsConfiguration(AGENT_FLOW_SETTING)) refreshWorkspaceSurfaces();
       // Local-model settings changed: re-discover the Kimi Code install on the next read.
       if (e.affectsConfiguration("builderforce.localModels")) invalidateKimiInstallMemo();
     }),

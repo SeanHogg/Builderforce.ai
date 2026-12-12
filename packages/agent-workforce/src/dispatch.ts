@@ -32,6 +32,8 @@ export interface DispatchDeps {
   checkpoint(): Promise<void>;
   /** The size of an agent's first turn given its whole prompt (what the ledger admits it on); absent ⇒ the typical turn. */
   sizeOf?(agent: WorkforceAgent, prompt: string): TurnSize | undefined;
+  /** Durable conversations: each assignment's task and outcome are recorded, and a restored conversation precedes an agent's first run. */
+  conversation?: AgentConversationPort;
 }
 
 /** The task a run is handed: who it is, who asked, what for. */
@@ -58,6 +60,7 @@ export function createDispatch(deps: DispatchDeps) {
     assignment.status = status;
     if (output !== undefined) assignment.output = clip(output, 2_000);
     if (error !== undefined) assignment.error = clip(error);
+    if (output || error) deps.conversation?.record(assignment.agentId, { role: "assistant", content: output || `(${status}) ${error ?? ""}`.trim() });
     log.emit({ type: "run.settled", agentId: assignment.agentId, runId: assignment.runId ?? assignment.id, outcome: status, ...(output ? { output: clip(output) } : {}), ...(error ? { error: clip(error) } : {}) });
   }
 
@@ -81,6 +84,8 @@ export function createDispatch(deps: DispatchDeps) {
   const sizeOf = (assignment: Assignment, prompt: string) => deps.sizeOf?.(agents.get(assignment.agentId)!, prompt);
   /** The run's prompt: only the task (the agent's brief is its persona, which the host's `firstTurnSize` and the run both add). */
   const promptOf = (assignment: Assignment): string => taskText(agents.get(assignment.agentId)!, assignment);
+  /** The prompt the run is started with: the task, after the agent's restored conversation (handed over once per agent). */
+  const startPrompt = (assignment: Assignment): string => `${deps.conversation?.prelude(assignment.agentId) ?? ""}${promptOf(assignment)}`;
 
   function notifyIdle(): void {
     if (running === 0 && queue.length === 0) for (const waiter of [...idleWaiters]) waiter();

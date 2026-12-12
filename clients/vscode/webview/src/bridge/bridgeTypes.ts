@@ -4,7 +4,7 @@
  */
 
 import type { InferenceMode, PlatformPolicySnapshot } from '@builderforce/local-first';
-import type { ModelChoiceLabels, LocalAgentOption } from '@seanhogg/builderforce-brain-embedded';
+import type { ModelChoiceLabels, LocalAgentOption, AgentFlowPolicy } from '@seanhogg/builderforce-brain-embedded';
 import type { EditorContext } from '@seanhogg/builderforce-brain-embedded';
 import type { PendingChangeSet } from '../../../src/git/gitChangeModel';
 
@@ -159,6 +159,8 @@ export interface InitData {
   personalityBlock?: string;
   /** Local coding agents (Claude Code, Codex, Kimi, Gemini, registered ACP agents) the composer offers beside the Brain's own agents. Absent from an older host ⇒ none. */
   localAgents?: LocalAgentOption[];
+  /** The Agent Flow policy (`builderforce.agentFlow`): Auto Flow or Manual, and which agents take part. Absent from an older host ⇒ the default (Auto Flow). */
+  agentFlow?: AgentFlowPolicy;
   /** The installed extension's version, so a copied diagnostics report pins the exact
    *  client build it came from (a stale VSIX is a routine cause of "already fixed" bugs). */
   extensionVersion?: string;

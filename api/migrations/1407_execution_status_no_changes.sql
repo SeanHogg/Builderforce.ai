@@ -1,0 +1,14 @@
+-- 1407 · execution_status gains 'no_changes' (GAP-W5 / MK-09 drift fix).
+--
+-- schema/kernel.ts declares `executionStatusEnum` with 'no_changes' (ExecutionStatus.NO_CHANGES, a terminal status
+-- in EXECUTION_TERMINAL_STATUSES) but no migration ever added the value to the Postgres enum (0120 added only
+-- 'paused'). Every `status NOT IN (terminal statuses)` filter (readLiveChatSubagents behind builtin_chats_runs,
+-- cloudChildRuns) therefore failed with "invalid input value for enum execution_status", and any write of
+-- 'no_changes' would fail too.
+--
+-- Additive / expand-only: ADD VALUE IF NOT EXISTS changes nothing for existing rows or code, so it is safe to run
+-- before the new Worker (the deploy runs migrations first).
+--
+-- Postgres refuses to USE a newly added enum value in the same transaction, and api/scripts/migrate.mjs runs each
+-- file in one transaction. This file therefore only adds the value and never references it again.
+ALTER TYPE execution_status ADD VALUE IF NOT EXISTS 'no_changes';

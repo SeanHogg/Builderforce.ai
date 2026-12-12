@@ -16,7 +16,7 @@ import { ASK_TOOLS, asLoopControl, finalSource, isMutationCall, MUTATING_TOOLS, 
 import type { PolicyContext, PolicyHooks } from "./policy/index.js";
 import { steerSkip, type InterruptWatch } from "./policy/steering/index.js";
 import { steeringTakers } from "./kernelSteering.js";
-import { noToolCallsHook } from "./kernelNoTools.js";
+import { noToolCallsHook, truncatedReplyContinues } from "./kernelNoTools.js";
 import { appendRows, currentView, emit, policyContext, toPolicyCall, type RunAgentInput, type TurnFacts } from "./runContext.js";
 import { rememberWrite } from "./runState.js";
 import { callKinds, observedToolData, ownsCall, type TurnSelection } from "./runTurn.js";
@@ -176,7 +176,9 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       const retry = nextRetry(run.facts, meta?.interrupted);
       if (retry) await emit(ports.events, { kind: "run.retry", step: ctx.step, ...retry, finishReason: meta?.finishReason ?? null, model: model ?? null });
       // A3's final turn was answered: the finish it owed is spent (see `beforeTurn`). A surface-final turn owes the guards nothing.
-      if (run.selection?.finalBy === "guards") hooks.guards.finalTurnDone?.(contextAt(ctx.step, ctx.stepInCall));
+      // A final turn the output limit cut short is continued (`kernelNoTools.ts`): its finish stays due, so the continuation is final too
+      // and never hands the tools back (the due flag is in the guards' snapshot, so a stepped run resumes on it).
+      if (run.selection?.finalBy === "guards" && !truncatedReplyContinues(run, ctx)) hooks.guards.finalTurnDone?.(contextAt(ctx.step, ctx.stepInCall));
       tallyTurn(tally, model, usage);
       await budgetAfterTurn(run, ctx.step, usage, model);
       await emit(ports.events, { kind: "model.completed", step: ctx.step, ...(model ? { model } : {}), ...(usage ? { usage } : {}) });

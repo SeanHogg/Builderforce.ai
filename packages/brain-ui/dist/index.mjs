@@ -344,6 +344,10 @@ function thoughtTextOf(content) {
   return splitReasoningSegments(content).filter((s) => s.kind === "thought").map((s) => s.content).join("\n\n").trim();
 }
 
+// ../agent-loop/src/chartSpec.ts
+var FENCE2 = "```";
+var CHART_FENCE_GUIDE = `Rich answers: besides prose, a reply may carry a fenced block that the chat draws inline. ${FENCE2}mermaid holds Mermaid source (flowchart, sequence, ER, gantt, ...). ${FENCE2}chart holds JSON for a 2D chart: {"type":"bar|line|area|pie|scatter","title":"Sales","x":"Quarter","y":"USD","categories":["Q1","Q2"],"series":[{"name":"2026","data":[3,5]}]}; line, area and scatter data may also be [x,y] pairs. ${FENCE2}chart3d holds JSON for a 3D chart the reader can drag to rotate: {"type":"bar3d|scatter3d|surface","title":"Load","x":"Hour","y":"Day","z":"Requests","data":[[1,2],[3,4]]}; bar3d and surface take a grid of rows, scatter3d takes [[x,y,z],...] points. Rules: strict JSON only (no comments, no trailing commas), finite numbers, at most 5000 numbers, one block per idea, and one sentence saying what it shows. Chart only data you actually have; never invent figures.`;
+
 // ../agent-loop/src/index.ts
 function brainMessageAnchorId(messageId) {
   return `bf-msg-${messageId}`;
@@ -4678,11 +4682,42 @@ function inferenceModeCopy(mode, labels) {
   return { name: labels[NAME[mode]], hint: labels[HINT[mode]] };
 }
 
+// src/promptOptions/agentsLabels.ts
+var DEFAULT_AGENTS_LABELS = {
+  agentsTab: "Agents",
+  agentsSwitchAria: "How agents work together",
+  agentsAutoFlow: "Auto Flow",
+  agentsManual: "Manual",
+  agentsAutoHint: "BuilderForce coordinates, picks who makes the changes and who reviews them from the agents ready on this machine.",
+  agentsActingAsHint: "Auto Flow applies only to the Default Brain. This chat is acting as a local agent.",
+  agentsCoordinator: "Coordinator",
+  agentsCoordinatorName: "BuilderForce (Default Brain)",
+  agentsExecutes: "Executes",
+  agentsReviews: "Reviews",
+  agentsReviewClone: "Independent BuilderForce review",
+  agentsBuilderForce: "BuilderForce",
+  agentsListHeading: "Local agents",
+  agentsMayTakePart: "{name} may take part",
+  agentsReady: "Ready",
+  agentsUnavailable: "Not available",
+  agentsNoAgents: "No local agents found",
+  agentsExecutesChanges: "Executes changes",
+  agentsReviewsChanges: "Reviews changes",
+  agentsNotAvailable: "Not available",
+  agentsManage: "Manage",
+  agentsChipAuto: "Auto Flow \xB7 {count} agents",
+  agentsChipAutoOne: "Auto Flow \xB7 1 agent",
+  agentsChipAutoNone: "Auto Flow",
+  agentsChipManual: "Manual \xB7 {executor} \u2192 {reviewer}",
+  agentsChipManualSolo: "Manual \xB7 {executor}"
+};
+
 // src/promptOptions/types.ts
 var DEFAULT_PROMPT_OPTIONS_LABELS = {
   ...DEFAULT_MODEL_CHOICE_LABELS,
   ...DEFAULT_LOCAL_MODEL_LABELS,
   ...DEFAULT_INFERENCE_MODE_LABELS,
+  ...DEFAULT_AGENTS_LABELS,
   options: "Options",
   mode: "Mode",
   memory: "Memory",
@@ -5534,6 +5569,7 @@ function PromptOptionsMenu({
   status,
   spend,
   commands,
+  menuActions,
   onAccountSettings,
   className
 }) {
@@ -5566,7 +5602,7 @@ function PromptOptionsMenu({
   const hasModelTab = !!(model || inferenceMode);
   const hasStatusTab = !!(status || onAccountSettings);
   const hasSpendTab = !!spend;
-  const hasActionsTab = !!commands;
+  const hasActionsTab = !!commands || !!menuActions?.length;
   if (!hasModeTab && !hasEffortTab && !hasModelTab && !hasActionsTab && !hasStatusTab && !hasSpendTab) return null;
   const activeMode = mode?.choices.find((choice) => choice.value === mode.value);
   const title = [
@@ -5695,6 +5731,20 @@ function PromptOptionsMenu({
               inferenceMode && model && /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__sep" }),
               model && /* @__PURE__ */ jsx48(ModelPane, { model, labels, identity, inUse, ...inferenceMode ? { inferenceMode } : {}, focusFailover, onFailoverFocused: () => setFocusFailover(false), onPicked: close })
             ] }),
+            activeTab === "actions" && menuActions?.map((action) => /* @__PURE__ */ jsx48(
+              "button",
+              {
+                type: "button",
+                className: "bf-pmenu__item",
+                disabled: action.disabled,
+                onClick: () => {
+                  action.onChoose();
+                  close();
+                },
+                children: /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__lbl", children: action.label })
+              },
+              action.id
+            )),
             activeTab === "actions" && commands && /* @__PURE__ */ jsx48(ActionsPane, { commands, labels, close }),
             activeTab === "status" && /* @__PURE__ */ jsxs43("div", { className: "bf-pmenu__status", children: [
               status,
@@ -11268,7 +11318,7 @@ var AttachmentChips = memo15(AttachmentChipsInner);
 // src/composer/composerOptions.ts
 import { CHAT_MODES, CHAT_MODE_ICON, effortProfile } from "@seanhogg/builderforce-brain-embedded";
 function composerOptionGroups(options, labels) {
-  const { mode, memory, effort, thinking, executionSteps, model, inferenceMode, openMenu, autoMode, session, commands } = options;
+  const { mode, memory, effort, thinking, executionSteps, model, inferenceMode, openMenu, autoMode, session, commands, menuActions } = options;
   const thinkingOn = thinking?.value ?? false;
   const modeGroup = mode ? {
     value: mode.value,
@@ -11307,6 +11357,7 @@ function composerOptionGroups(options, labels) {
     model,
     inferenceMode,
     openOn: openMenu,
+    ...menuActions ? { menuActions } : {},
     ...commands ? { commands } : {}
   };
 }
@@ -11749,6 +11800,7 @@ function BrainComposerInner(props) {
     }
   };
   const groups = composerOptionGroups(options, labels);
+  const showOnlyMenuActions = disabled && !!groups.menuActions?.length;
   const statusNode = account ? /* @__PURE__ */ jsx94(
     WorkStatusPanel,
     {
@@ -11862,14 +11914,14 @@ function BrainComposerInner(props) {
             PromptOptionsMenu,
             {
               labels: labelBundle?.options,
-              disabled,
-              ...groups,
-              status: statusNode && /* @__PURE__ */ jsxs87(Fragment35, { children: [
+              disabled: disabled && !showOnlyMenuActions,
+              ...showOnlyMenuActions ? { menuActions: groups.menuActions } : groups,
+              status: !showOnlyMenuActions && statusNode && /* @__PURE__ */ jsxs87(Fragment35, { children: [
                 statusNode,
                 connectionsNode
               ] }),
-              spend: spendTab,
-              onAccountSettings
+              spend: showOnlyMenuActions ? void 0 : spendTab,
+              onAccountSettings: showOnlyMenuActions ? void 0 : onAccountSettings
             }
           )
         ] }),

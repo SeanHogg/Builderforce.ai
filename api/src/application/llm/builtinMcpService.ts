@@ -67,6 +67,7 @@ import { emitBuiltinToolActivity } from './builtin/activityEmit';
 import { CREATIVE_TOOLS } from './builtin/creativeTools';
 import { COMPLIANCE_TOOLS } from './builtin/complianceTools';
 import { SESSION_TOOLS } from './builtin/sessionTools';
+import { CANVAS_BOARD_TOOLS } from './builtin/canvasBoardTools';
 import { SALES_TOOLS } from './builtin/salesTools';
 import { PROJECTS_TOOLS } from './builtin/projectsTools';
 import { TASKS_TOOLS } from './builtin/tasksTools';
@@ -110,6 +111,8 @@ const CATALOG: BuiltinTool[] = [
   ...CREATIVE_TOOLS,
   ...COMPLIANCE_TOOLS,
   ...SESSION_TOOLS,
+  // ---- canvas.*: the canvas agent tools on a board's persisted graph (WC-G022) — generated from the contract's catalog ----
+  ...CANVAS_BOARD_TOOLS,
   ...SALES_TOOLS,
   ...PROJECTS_TOOLS,
   ...TASKS_TOOLS,

@@ -1486,6 +1486,43 @@
           "scope": "machine",
           "markdownDescription": "%config.agentRuntime.acpCommand.desc%"
         },
+        "builderforce.agentFlow": {
+          "type": "object",
+          "default": {
+            "mode": "auto",
+            "disabled": []
+          },
+          "scope": "application",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "manual"
+              ]
+            },
+            "disabled": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "executor": {
+              "type": "string"
+            },
+            "reviewer": {
+              "type": "string"
+            },
+            "executorModel": {
+              "type": "object"
+            },
+            "reviewerModel": {
+              "type": "object"
+            }
+          },
+          "markdownDescription": "%config.agentFlow.desc%"
+        },
         "builderforce.agents.acp": {
           "type": "array",
           "default": [],

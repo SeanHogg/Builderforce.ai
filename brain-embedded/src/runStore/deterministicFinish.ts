@@ -35,6 +35,7 @@ import { forgetChatTicketListing, listChatTickets, localTicketsFiledInRun, runOw
 import { errorMessage } from '../pageEngines/types';
 import { onBaseBranch, shippedToBaseBranch } from '../shipVerification';
 import { approvedReviewFor, runReviewGate } from './shipGates';
+import { shippedChangeReviewed, shippedReviewRequired } from './shippedReview';
 
 /**
  * Whether the run's finish condition is met — the gate that stops an empty-ask continuation.
@@ -80,6 +81,11 @@ export async function deterministicFinish(
 
   const { view, needsTicket, shipped, reviewedInPreview } = input;
   const fullReq = req as BrainRunRequest;
+  // The ONE review rule both done-gates share (`shippedChangeReviewed`): a shipped, verified change with no independent review of
+  // the diff that shipped is HELD, not closed. `finished` still reports `finishing` (below), so the continuation suppressor does
+  // not re-wake the model for a review loop; only the move to done waits on the review.
+  const reviewHeld = finishing && shipped && shippedReviewRequired(run) && !shippedChangeReviewed(run, { outgoingDiffHash: input.reviewedDiffHash }).reviewed;
+  const mayClose = finishing && !reviewHeld;
 
   // 0. The ticket itself was opened on the run's first edit; this pass ATTACHES whatever was
   // touched afterwards to the same ticket — and still mints one in the case the opening call
@@ -118,6 +124,12 @@ export async function deterministicFinish(
           args: { reason: 'unverified', detail: verification.reason },
           result: `The change shipped, but this run holds no passing verification for it (${verification.reason}): no review was recorded and its ticket stays in review.`,
         });
+      } else if (reviewHeld) {
+        view.note?.({
+          ts: nowIso(), category: 'message', label: 'run.close_out_held',
+          args: { reason: 'unreviewed' },
+          result: 'The change shipped and its checks passed, but no independent review approved it: its ticket stays in review.',
+        });
       } else if (finishing && view.deltaTicketId != null) {
         // Record the close-out review ONLY when the host holds an APPROVED independent review of
         // the shipped diff to name as its reviewer. After a review-gated push the very next settle
@@ -140,11 +152,11 @@ export async function deterministicFinish(
   // An unbound chat (no server chat) has no listing to read: its tickets close in the pass below.
   // The tool receives only `{ id, status }`; the recorded step carries why (`auto`, the reason), so a
   // ticket that closed itself is never an unexplained status change in the board's history.
-  if (finishing && (await updateLinkedTickets(run.serverChatId, view, req, linkedTicketsToComplete, 'done', 'shipped-to-base-branch', runOwnedTicketRefs(input.trace, view.deltaTicketId))) > 0) result.ticketClosed = true;
+  if (mayClose && (await updateLinkedTickets(run.serverChatId, view, req, linkedTicketsToComplete, 'done', 'shipped-to-base-branch', runOwnedTicketRefs(input.trace, view.deltaTicketId))) > 0) result.ticketClosed = true;
   // The run's OWN tickets close on the same finish: the hand-off's local filings, read from its own
   // record — and its delta ticket when no listing can carry it (an unbound chat, or a host whose catalog has no listing).
   const unlistedDelta = run.serverChatId == null || !canListChatTickets(fullReq.tools) ? view.deltaTicketId : null;
-  if (finishing && (await updateRunLocalTickets(input.trace, view, fullReq, 'done', 'shipped-to-base-branch', unlistedDelta)) > 0) result.ticketClosed = true;
+  if (mayClose && (await updateRunLocalTickets(input.trace, view, fullReq, 'done', 'shipped-to-base-branch', unlistedDelta)) > 0) result.ticketClosed = true;
 
   // 3. The Studio's equivalent of a verified push: a "complete" review after a passing preview
   // inspection of THIS run's last change. Closes exactly the tickets that were reviewed — on its own

@@ -488,3 +488,20 @@ export function selectPendingAskUser(messages: readonly AskUserMessageLike[]): P
   }
   return null;
 }
+
+// The `chart` / `chart3d` fenced-block specs — ONE definition for the model's prompt guide
+// (brain-embedded) and the renderers (brain-ui `/diagrams`).
+export {
+  CHART_FENCE_GUIDE,
+  CHART_TYPES,
+  CHART3D_TYPES,
+  MAX_CHART_POINTS,
+  parseChartSpec,
+  parseChart3dSpec,
+  type Chart3dSpec,
+  type Chart3dType,
+  type ChartSeries,
+  type ChartSpec,
+  type ChartType,
+  type SpecParse,
+} from "./chartSpec.js";

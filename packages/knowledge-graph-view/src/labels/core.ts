@@ -52,6 +52,7 @@ export interface CoreLabels extends LoadLabels, ReviewRunLabels {
     viewSequence: string;
     viewFlow: string;
     panelRun: string;
+    panelChanges: string;
     panelCoverage: string;
     panelPatterns: string;
     panelApi: string;
@@ -316,6 +317,7 @@ viewHeat: 'Heat',
 viewSequence: 'Sequence',
 viewFlow: 'Flow',
 panelRun: 'Reviews',
+panelChanges: 'Changes',
 panelCoverage: 'Coverage',
 panelPatterns: 'Patterns',
 panelApi: 'API',

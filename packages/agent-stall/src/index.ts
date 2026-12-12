@@ -724,6 +724,9 @@ export {
   type RequestClassification,
 } from './classifyRequest.js';
 
+// What a bare continuation refers to — the person's own earlier ask.
+export { anchorContinuation, type ContinuationAnchor } from './continuationAnchor.js';
+
 // The HANDOFF shape — the turn that ends by assigning the user the commands it holds
 // the tools to run. Its own module (this file is already large) and re-exported so
 // consumers still have one import; `stallShape` above folds it into the shared gate.

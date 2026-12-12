@@ -51,6 +51,7 @@ export function BrainComposer() {
     handleQueueAfter,
     sendSteers,
     composerCommands,
+    buildDiagnostics,
     recipient,
     chooseRecipient,
     participants,
@@ -111,6 +112,7 @@ export function BrainComposer() {
       onQueue={onQueue}
       // The `/` typeahead and the menu's Actions tab: the same commands the editor offers.
       commands={composerCommands.commands}
+      getDiagnostics={conv.hasTrace ? buildDiagnostics : null}
       // Send's verb is read from the predicate the door decides with, so it never promises a steer
       // the turn will not get (a participant, a turn behind held ones, a file the run cannot read,
       // a run being stopped).

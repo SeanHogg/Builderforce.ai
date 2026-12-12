@@ -13,48 +13,10 @@
 import { BUILTIN_CONNECTORS } from "./intel.js";
 import { readWorkforce, type AutonomyMode, type WorkforceManifest, type WorkforceOrg } from "./org.js";
 import { EXTERNAL_TOOL_KEYS } from "./tools.js";
+import type { AgentGrant, ExternalActionGrant, RequestedGrants } from "./grantTypes.js";
 
-export interface AgentGrant {
-  id: string;
-  role: string;
-  lead: boolean;
-  executive: boolean;
-  tools: string[];
-  /** The subset of `tools` that act outside the workforce. */
-  externalTools: string[];
-  budget: { tokens?: number; usd?: number; steps?: number };
-}
-
-export interface ExternalActionGrant {
-  tool: string;
-  /** The agents that may call it. */
-  agents: string[];
-  /** Every external action is simulated: it is recorded in the audit trail and nothing leaves. */
-  simulated: true;
-  /** What the autonomy mode does with a call: `blocked` (advisory), `approval` (a person answers), `allowed`. */
-  effect: "blocked" | "approval" | "allowed";
-}
-
-export interface SourceGrant {
-  id: string;
-  connector: string;
-  enabled: boolean;
-  fixture: boolean;
-}
-
-export interface RequestedGrants {
-  name: string;
-  autonomy: AutonomyMode;
-  agents: AgentGrant[];
-  externalActions: ExternalActionGrant[];
-  /** Tools that always wait for a person, whatever the mode. */
-  alwaysApprove: string[];
-  sources: SourceGrant[];
-  /** The ids of the ENABLED sources that read a live network host (the host's fetch path, not fixtures): the review marks them. Absent: none. */
-  networkSources?: string[];
-  /** The most the workforce can spend: its own daily/monthly caps, and what the agents' own limits add up to. */
-  ceiling: { usdPerDay?: number; usdPerMonth?: number; agentsUsd?: number; agentsTokens?: number };
-}
+// The grant review's data shapes live in `grantTypes.ts` (a leaf the API compiles without this graph); re-exported so nothing else moves.
+export type { AgentGrant, ExternalActionGrant, SourceGrant, RequestedGrants } from "./grantTypes.js";
 
 const isOrg = (value: WorkforceManifest | WorkforceOrg): value is WorkforceOrg => Array.isArray((value as WorkforceOrg).agents);
 

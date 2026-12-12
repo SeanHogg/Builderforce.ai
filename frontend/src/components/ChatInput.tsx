@@ -8,6 +8,7 @@ import { useAssistantGate } from '@/lib/academic/useAssistantGate';
 import { AssessmentGateNotice } from './chat-input/ComposerNotices';
 import { useComposerStarters } from './chat-input/useComposerStarters';
 import { useBrainComposerLabels } from '@/lib/brain/useBrainComposerLabels';
+import { useCopyToClipboard } from '@/lib/useCopyToClipboard';
 import { useComposerAccount } from './chat-input/useComposerAccount';
 import { useComposerOptions } from './chat-input/useComposerOptions';
 import { useMentionPersonalityDetail } from '@/lib/useMentionPersonalityDetail';
@@ -53,7 +54,20 @@ export function ChatInput(props: ChatInputProps) {
   const closed = disabled || !gate.assistantAllowed;
 
   const options = useComposerOptions(props);
+  const tCommon = useTranslations('common');
+  const copy = useCopyToClipboard();
   const accountPort = useComposerAccount({ enabled: account !== null, projectId: account?.projectId ?? null });
+  const { getDiagnostics } = props;
+  const { copy: copyReport } = copy;
+  const composerOptions = useMemo(() => getDiagnostics === undefined ? options : {
+    ...options,
+    menuActions: [{
+      id: 'copy-chat-diagnostics',
+      label: tCommon('copyDiagnostics'),
+      disabled: !getDiagnostics,
+      onChoose: () => { if (getDiagnostics) void copyReport(getDiagnostics); },
+    }],
+  }, [options, getDiagnostics, tCommon, copyReport]);
   const bundle = useBrainComposerLabels(modeVocabulary);
   // The host's own words win where it has them: the verb on Send (the canvas names its
   // intent), and why memory is unavailable on this surface. What Send does while a run
@@ -161,7 +175,7 @@ export function ChatInput(props: ChatInputProps) {
         rows={rows}
         submitOnEnter={submitOnEnter}
         focusToken={focusToken}
-        options={options}
+        options={composerOptions}
         modeGate={modeGate}
         account={accountPort}
         onAccountSettings={accountSettingsHref ? openAccountSettings : undefined}
@@ -181,6 +195,7 @@ export function ChatInput(props: ChatInputProps) {
           : undefined}
         labels={labels}
       />
+      {copy.state !== 'idle' && <span role="status">{tCommon(copy.state === 'copied' ? 'copied' : 'copyFailed')}</span>}
     </form>
   );
 }

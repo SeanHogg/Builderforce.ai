@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agents tab and Auto Flow</title>
+<meta name="claude:search" content="Design mock-up of the VS Code composer options menu: Mode, Model and the installed local agents merge into one Agents tab. The tab changes with the account state: Paid (Builderforce PRO, pinnable models), Free (Builderforce Free routed pool, no pool pins) and Signed out (no Builderforce pool; your own provider login, models on this device, or an installed agent). Auto Flow lets the coordinator pick who executes and who reviews; Manual pins them. Chat replies render Mermaid diagrams and 2D or 3D charts.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#05080f);--panel:light-dark(#ffffff,#0b0f17);--menu:light-dark(#ffffff,#1d1f24);--line:light-dark(#d9dde3,#2b2f37);--ink:light-dark(#14171c,#d8dbe0);--mute:light-dark(#5b6470,#8d939c);--acc:light-dark(#0f6f9e,#3aa0d4);--ok:light-dark(#1d7a46,#4cc38a);--warn:light-dark(#9a5b00,#e0a54a);--chip:light-dark(#eef1f4,#23262c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,sans-serif;overflow-x:clip}
+header{padding:28px 20px 8px;max-width:1320px;margin:auto}
+h1{font:600 32px/1.15 "Segoe UI",system-ui,sans-serif;margin:0 0 8px}
+header p{color:var(--mute);margin:0 0 6px;max-width:80ch;font-size:16px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;max-width:1320px;margin:20px auto;padding:0 20px}
+.cap{font-size:13px;color:var(--mute);margin:0 0 8px}.cap b{color:var(--ink)}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px;height:100%}
+.menu{background:var(--menu);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0/.25)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;padding:0 6px}
+.tabs b{font:600 11px/1 "Segoe UI",sans-serif;color:var(--mute);padding:12px 7px;white-space:nowrap;border-bottom:2px solid transparent}
+.tabs b.on{color:var(--ink);border-color:var(--acc)}
+.body{padding:10px 14px 14px;display:flex;flex-direction:column;gap:9px}
+.sec{font:600 11px/1 "Segoe UI";color:var(--mute);margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sec em{font-style:normal;font-weight:400;color:var(--acc)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--chip);border-radius:6px;padding:3px}
+.seg span{text-align:center;padding:8px 4px;border-radius:4px;font-weight:600;font-size:13px;color:var(--mute)}
+.seg span.on{background:var(--menu);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.2)}
+.seg span.x{opacity:.45;text-decoration:line-through}
+.note{font-size:13px;color:var(--mute);margin:0}
+.item{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:13px}
+.item.dis{opacity:.5}
+.tg{width:34px;height:20px;border-radius:10px;background:var(--acc);position:relative;display:inline-block}.tg::after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:var(--menu);top:3px;right:3px}
+.tg.off{background:var(--line)}.tg.off::after{right:auto;left:3px}
+.banner{border:1px solid var(--warn);border-radius:6px;padding:9px 10px;font-size:13px;display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.banner b{color:var(--warn)}
+.roles{display:grid;gap:6px;background:var(--chip);border-radius:6px;padding:10px;font-size:13px}
+.roles div{display:grid;grid-template-columns:5.5em 1fr;gap:8px}.roles dt{color:var(--mute)}.roles dd{margin:0;font-weight:600}.roles small{font-weight:400;color:var(--mute)}
+.row{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+.row.lock{opacity:.55}
+.grp{font:600 10px/1 "Segoe UI";color:var(--mute);letter-spacing:.04em;padding:8px 0 2px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok)}.dot.off{background:var(--mute)}.dot.sel{background:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 30%,transparent)}
+.row small{display:block;color:var(--mute);font-size:12px}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.lbl{font-size:12px;font-weight:600;color:var(--mute)}
+select{font:inherit;font-size:14px;width:100%;padding:8px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:40px}
+.own{font-size:12px;color:var(--mute);align-self:center;padding:8px;border:1px dashed var(--line);border-radius:6px}
+.chipb{background:var(--chip);border-radius:14px;padding:5px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.comp{margin-top:auto;border:1px solid var(--acc);border-radius:10px;padding:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.msg{border-left:2px solid var(--line);padding-left:10px}
+.msg h4{margin:0 0 4px;font-size:13px}
+.card{border:1px solid var(--line);border-radius:6px;padding:10px;background:var(--panel)}
+.card .t{font-size:12px;color:var(--mute);margin-bottom:6px;display:flex;justify-content:space-between}
+.bars{display:flex;align-items:flex-end;gap:8px;height:110px;border-bottom:1px solid var(--line);padding-top:16px}
+.bars div{flex:1;background:var(--acc);border-radius:3px 3px 0 0;position:relative}
+.bars div span{position:absolute;top:-17px;left:0;right:0;text-align:center;font-size:11px;color:var(--mute)}
+.axis{display:flex;gap:8px;font-size:11px;color:var(--mute)}.axis span{flex:1;text-align:center;overflow-wrap:anywhere}
+.iso{width:100%;height:160px}
+.mer{min-height:140px;display:flex;justify-content:center;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+td.y{color:var(--ok)}td.n{color:var(--mute)}
+section.imp{max-width:1320px;margin:8px auto 40px;padding:0 20px}
+section.imp h2{font-size:20px;margin:22px 0 8px}
+section.imp ol,section.imp ul{padding-left:20px;max-width:85ch}
+section.imp li{margin-bottom:4px}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+<h1>One Agents tab, shaped by who you are signed in as</h1>
+<p>Mode, Model and the installed agents merge into one <b>Agents</b> tab. Together they decide who works, how, and on which model. The tabs become <b>Agents · Effort · Actions · Status · Spent</b>.</p>
+<p>The account state decides what the coordinator can run on. <b>Paid</b> gets Builderforce PRO and can pin models. <b>Free</b> gets the Builderforce Free routed pool, with no pool pins. <b>Signed out</b> gets no Builderforce pool at all: you work with your own provider login, a model on this device, or an agent you have installed.</p>
+</header>
+<main>
+
+<div>
+<p class="cap">A · <b>Paid</b> · Auto Flow, Work mode</p>
+<div class="pane">
+<div class="menu">
+<div class="tabs"><b class="on">AGENTS</b><b>EFFORT</b><b>ACTIONS</b><b>STATUS</b><b>SPENT</b></div>
+<div class="body">
+<div class="sec">FLOW</div>
+<div class="seg"><span class="on">Auto Flow</span><span>Manual</span></div>
+<div class="sec">MODE</div>
+<div class="seg"><span>Chat</span><span class="on">Work</span></div>
+<div class="item"><span class="tg"></span><span>Auto-approve actions</span><span></span></div>
+<div class="item"><span class="tg"></span><span>Project memory</span><span></span></div>
+<div class="sec">COORDINATOR <em>BuilderForce ▾</em></div>
+<div id="paidModels"></div>
+<div class="item"><span class="tg"></span><span>On failure, switch to another model</span><span class="chipb">Order</span></div>
+<div class="sec">ROLES · PICKED BY THE COORDINATOR</div>
+<div class="roles"><div><dt>Executes</dt><dd>Claude Code <small>· its own subscription</small></dd></div><div><dt>Reviews</dt><dd>BuilderForce <small>· PRO review route, never the writer's model</small></dd></div></div>
+<div class="sec">INSTALLED AGENTS · MAY TAKE PART</div>
+<div class="roster"></div>
+</div>
+</div>
+<div class="comp"><span class="chipb">Work</span><span class="chipb">Auto Flow · Builderforce PRO</span></div>
+</div>
+</div>
+
+<div>
+<p class="cap">B · <b>Free</b> · Auto Flow, Work mode</p>
+<div class="pane">
+<div class="menu">
+<div class="tabs"><b class="on">AGENTS</b><b>EFFORT</b><b>ACTIONS</b><b>STATUS</b><b>SPENT</b></div>
+<div class="body">
+<div class="sec">FLOW</div>
+<div class="seg"><span class="on">Auto Flow</span><span>Manual</span></div>
+<div class="sec">MODE</div>
+<div class="seg"><span>Chat</span><span class="on">Work</span></div>
+<div class="item"><span class="tg"></span><span>Auto-approve actions</span><span></span></div>
+<div class="item"><span class="tg"></span><span>Project memory</span><span></span></div>
+<div class="sec">COORDINATOR <em>BuilderForce ▾</em></div>
+<div id="freeModels"></div>
+<p class="note">Builderforce Free picks a pool model each turn and fails over inside the pool. You cannot pin a pool model. Connecting a provider account lets you pin its models.</p>
+<div class="sec">ROLES · PICKED BY THE COORDINATOR</div>
+<div class="roles"><div><dt>Executes</dt><dd>Claude Code <small>· its own subscription</small></dd></div><div><dt>Reviews</dt><dd>BuilderForce <small>· Free pool, review route</small></dd></div></div>
+<div class="sec">INSTALLED AGENTS · MAY TAKE PART</div>
+<div class="roster"></div>
+</div>
+</div>
+<div class="comp"><span class="chipb">Work</span><span class="chipb">Auto Flow · Builderforce Free</span></div>
+</div>
+</div>
+
+<div>
+<p class="cap">C · <b>Signed out</b> · Auto Flow, Work mode</p>
+<div class="pane">
+<div class="menu">
+<div class="tabs"><b class="on">AGENTS</b><b>EFFORT</b><b>ACTIONS</b></div>
+<div class="body">
+<div class="banner"><span><b>Not signed in.</b> Builderforce Free and PRO need an account.</span><span class="chipb">Sign in</span></div>
+<div class="sec">FLOW</div>
+<div class="seg"><span class="on">Auto Flow</span><span>Manual</span></div>
+<div class="sec">MODE</div>
+<div class="seg"><span>Chat</span><span class="on">Work</span></div>
+<div class="item"><span class="tg"></span><span>Auto-approve actions</span><span></span></div>
+<div class="item dis"><span class="tg off"></span><span>Project memory<small class="note" style="display:block">Needs an account</small></span><span></span></div>
+<div class="sec">COORDINATOR <em>Change ▾</em></div>
+<div id="outModels"></div>
+<div class="sec">ROLES · PICKED BY THE COORDINATOR</div>
+<div class="roles"><div><dt>Executes</dt><dd>Claude Code <small>· its own subscription</small></dd></div><div><dt>Reviews</dt><dd>Codex <small>· its own subscription</small></dd></div></div>
+<p class="note">With one agent installed, BuilderForce reviews on your own login or on a model on this device. With none installed and no own login, the review runs on this device.</p>
+<div class="sec">INSTALLED AGENTS · MAY TAKE PART</div>
+<div class="roster"></div>
+</div>
+</div>
+<div class="comp"><span class="chipb">Work</span><span class="chipb">Auto Flow · Kimi Code login</span></div>
+</div>
+</div>
+
+<div>
+<p class="cap">D · <b>Manual</b> · an agent per role (Free shown)</p>
+<div class="pane">
+<div class="menu">
+<div class="tabs"><b class="on">AGENTS</b><b>EFFORT</b><b>ACTIONS</b><b>STATUS</b><b>SPENT</b></div>
+<div class="body">
+<div class="sec">FLOW</div>
+<div class="seg"><span>Auto Flow</span><span class="on">Manual</span></div>
+<div class="sec">MODE</div>
+<div class="seg"><span>Chat</span><span class="on">Work</span></div>
+<label class="lbl" for="ex">Executes changes</label>
+<div class="pick"><select id="ex"><option>BuilderForce</option><option>Claude Code</option><option>Codex</option><option>Kimi Code</option></select><select aria-label="Model for the executor"><option>Builderforce Free · code route</option><option>Kimi for Coding · your login</option><option>Qwen 3 8B · this device</option><option disabled>Pin a pool model · PRO</option></select></div>
+<label class="lbl" for="rv">Reviews changes</label>
+<div class="pick"><select id="rv"><option>Codex</option><option>Claude Code</option><option>BuilderForce</option></select><span class="own">Uses Codex's own model</span></div>
+<p class="note">A model picker appears only when BuilderForce holds the role. An installed agent always runs on its own model. The reviewer cannot be the executor: picking the same agent swaps the two roles.</p>
+<p class="note">Signed out, the BuilderForce model list holds only your own logins and models on this device.</p>
+</div>
+</div>
+<div class="comp"><span class="chipb">Work</span><span class="chipb">Manual · BuilderForce → Codex</span></div>
+</div>
+</div>
+
+<div>
+<p class="cap">E · <b>Chat mode</b> · answers only, so the roles collapse</p>
+<div class="pane">
+<div class="menu">
+<div class="tabs"><b class="on">AGENTS</b><b>EFFORT</b><b>ACTIONS</b><b>STATUS</b><b>SPENT</b></div>
+<div class="body">
+<div class="sec">FLOW</div>
+<div class="seg"><span class="on">Auto Flow</span><span>Manual</span></div>
+<div class="sec">MODE</div>
+<div class="seg"><span class="on">Chat</span><span>Work</span></div>
+<div class="sec">ANSWERED BY <em>BuilderForce ▾</em></div>
+<div class="row"><i class="dot sel"></i><span>Builderforce Free<small>Routed pool</small></span><span>✓</span></div>
+<p class="note">Chat answers only, so nobody executes or reviews. Picking an installed agent here sends the chat to that agent.</p>
+<div class="sec">CONVERSATION</div>
+<div class="item"><span>⇲</span><span>Consolidate this chat</span><span></span></div>
+<div class="item"><span>⑂</span><span>Fork into a new chat</span><span></span></div>
+</div>
+</div>
+<div class="comp"><span class="chipb">Chat</span><span class="chipb">Builderforce Free</span></div>
+<p class="cap" style="margin-top:8px">On the web there are no installed agents. The same tab shows Flow, Mode and the coordinator's model only.</p>
+</div>
+</div>
+
+<div>
+<p class="cap">F · <b>In chat</b> · the plan, diagrams and charts</p>
+<div class="pane">
+<div class="msg"><h4>BuilderForce · Auto Flow plan</h4>
+<div class="card"><div class="t"><span>Plan</span><span>mermaid</span></div><div class="mer"><pre class="mermaid">flowchart LR
+  U[Your ask] --> B[BuilderForce plans]
+  B --> C[Claude Code executes]
+  C --> X[Codex reviews]
+  X -- approved --> S[Ship]
+  X -- changes --> C</pre></div></div></div>
+<div class="msg"><h4>2D chart</h4>
+<div class="card"><div class="t"><span>Minutes per slice</span><span>chart</span></div><div class="bars" id="bars"></div><div class="axis" id="axis"></div></div></div>
+<div class="msg"><h4>3D chart</h4>
+<div class="card"><div class="t"><span>Load by module and week</span><span>chart3d</span></div><svg class="iso" id="iso" role="img" aria-label="3D bar chart of load by module and week"></svg></div></div>
+</div>
+</div>
+</main>
+
+<section class="imp">
+<h2>What each account state can choose</h2>
+<table class="stack">
+<thead><tr><th>Option</th><th>Paid</th><th>Free</th><th>Signed out</th></tr></thead>
+<tbody>
+<tr><td>Coordinator: BuilderForce on the Builderforce pool</td><td class="y">Builderforce PRO</td><td class="y">Builderforce Free</td><td class="n">Not offered</td></tr>
+<tr><td>Pin a pool model (plan and premium catalogue)</td><td class="y">Yes, with a failover order</td><td class="n">Locked (PRO)</td><td class="n">Not offered</td></tr>
+<tr><td>Your own provider login (Kimi Code CLI, a stored provider key)</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+<tr><td>Provider accounts connected on Builderforce (BYO pool)</td><td class="y">Yes</td><td class="y">Yes, and connecting one unlocks pinning its models</td><td class="n">Needs an account</td></tr>
+<tr><td>Models on this device (Synapse, Ollama, WebGPU)</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+<tr><td>An installed agent as coordinator or role (Claude Code, Codex, Kimi, Gemini CLI)</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+<tr><td>Where models run (Hybrid, Local only, Specific)</td><td class="y">Follows the pick</td><td class="y">Follows the pick</td><td class="n">Local and your own login only; no gateway</td></tr>
+<tr><td>Project memory</td><td class="y">With a project</td><td class="y">With a project</td><td class="n">Needs an account</td></tr>
+<tr><td>Status and Spent tabs</td><td class="y">Shown</td><td class="y">Shown</td><td class="n">Hidden</td></tr>
+<tr><td>Flow, Mode, Auto-approve, Consolidate, Fork, Effort</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+</tbody></table>
+
+<h2>How the settings depend on each other</h2>
+<ol>
+<li><b>Flow</b> decides who picks the roles: the coordinator (Auto Flow) or you (Manual).</li>
+<li><b>Mode</b> decides whether roles exist. Chat answers only. Work executes, reviews and ships under the project's ship policy.</li>
+<li><b>The coordinator</b> is BuilderForce or one of your installed agents. This takes over the "Local agents" group in the Acting-as picker. Acting as keeps the Default Brain, the personas and the assigned agents.</li>
+<li><b>The model belongs to an agent.</b> Only BuilderForce has a model list, and the account state shapes that list. Installed agents run on their own subscription and never draw from a Builderforce pool.</li>
+<li><b>Picking a model sets where models run.</b> Builderforce Free or PRO means Hybrid. A pinned model means Specific. A model on this device means Local only. That choice leaves the separate three-way control.</li>
+<li>The reviewer is always a different agent, or a different model, from the executor.</li>
+</ol>
+
+<h2>Gaps in today's menu that this design closes</h2>
+<ul>
+<li>Signed out, your Kimi Code CLI login is hidden in the menu (it is filed as a connected account) even though it works without Builderforce. Here it is listed under "Your own logins".</li>
+<li>Signed out, Hybrid and Specific can still be chosen, and Status and Spent load and fail. Here they are not offered.</li>
+<li>Picking an installed agent in Acting as leaves the model menu live, but the pick never reaches that agent. Here the model list appears only for BuilderForce.</li>
+</ul>
+
+<h2>Impact</h2>
+<table class="stack">
+<thead><tr><th>Surface</th><th>Change</th><th>Shared piece</th></tr></thead>
+<tbody>
+<tr><td>Options menu</td><td>The Mode and Model tabs are replaced by one Agents tab, listed first</td><td>brain-ui AgentsPane, which composes ModePane and ModelPane</td></tr>
+<tr><td>Account state</td><td>One derived state (paid, free, signed out) decides which coordinator models and tabs show</td><td>One function next to modelIdentity, read by the pane itself</td></tr>
+<tr><td>Model list</td><td>Same rows as today, grouped: Builderforce pool, this device, your own logins, connected accounts, workspace models</td><td>buildModelItems</td></tr>
+<tr><td>Acting as</td><td>The local agents group moves into the coordinator picker</td><td>LocalAgentGroup reused in AgentsPane</td></tr>
+<tr><td>Run (VSIX host)</td><td>The coordinator directive names the roles; the roster holds only allowed agents; the model is applied per role</td><td>planAgentFlow (pure)</td></tr>
+<tr><td>Web composer</td><td>Same tab, without installed agents</td><td>Same component</td></tr>
+<tr><td>Chat messages</td><td>mermaid, chart and chart3d blocks render inline</td><td>brain-ui diagrams entry</td></tr>
+</tbody></table>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+{
+const agents=[["Claude Code","Ready","",1],["Codex","Ready","",1],["Kimi Code","Ready","",0],["Gemini CLI","Not installed · gemini is not on PATH","off",-1]];
+for(const el of document.querySelectorAll('.roster'))el.innerHTML=agents.map(([n,s,c,on])=>`<div class="row"><i class="dot ${c}"></i><span>${n}<small>${s}</small></span>${on<0?'<span class="chipb">Manage</span>':`<i class="tg ${on?'':'off'}" aria-label="${n} may take part"></i>`}</div>`).join('');
+const render=(id,groups)=>{document.getElementById(id).innerHTML=groups.map(([g,rows])=>`<div class="grp">${g}</div>`+rows.map(([n,s,st])=>`<div class="row ${st==='lock'?'lock':''}"><i class="dot ${st==='sel'?'sel':st==='lock'?'off':''}"></i><span>${n}<small>${s}</small></span><span>${st==='sel'?'✓':st==='lock'?'PRO':''}</span></div>`).join('')).join('')};
+render('paidModels',[
+ ["BUILDERFORCE",[["Builderforce PRO","Routed pool · picks a model each turn","sel"],["Claude Sonnet 5.5","Pin this model",""],["GPT-5.2","Pin this model",""]]],
+ ["THIS DEVICE",[["Qwen 3 8B","Synapse · costs nothing",""]]],
+ ["YOUR OWN LOGINS",[["Kimi for Coding","Kimi Code login on this machine",""]]]]);
+render('freeModels',[
+ ["BUILDERFORCE",[["Builderforce Free","Routed pool · picks a model each turn","sel"],["Pin a pool model","Needs PRO","lock"]]],
+ ["THIS DEVICE",[["Qwen 3 8B","Synapse · costs nothing",""]]],
+ ["YOUR OWN LOGINS",[["Kimi for Coding","Kimi Code login on this machine",""],["Connect a provider…","Then pin its models",""]]]]);
+render('outModels',[
+ ["BUILDERFORCE RUNS ON",[["Kimi for Coding","Kimi Code login on this machine","sel"],["Qwen 3 8B","On this device · costs nothing",""]]],
+ ["OR AN INSTALLED AGENT COORDINATES",[["Claude Code","Its own subscription",""],["Codex","Its own subscription",""]]]]);
+const d=[["Plan",3],["Execute",14],["Review",6],["Fix",4],["Ship",2]],m=Math.max(...d.map(x=>x[1]));
+document.getElementById('bars').innerHTML=d.map(([k,v])=>`<div style="height:${v/m*100}%"><span>${v}</span></div>`).join('');
+document.getElementById('axis').innerHTML=d.map(([k])=>`<span>${k}</span>`).join('');
+const svg=document.getElementById('iso');
+const draw=()=>{const w=svg.clientWidth,h=160,cs=getComputedStyle(document.documentElement),acc=cs.getPropertyValue('--acc').trim()||'#3aa0d4',ln=cs.getPropertyValue('--line').trim();
+const g=[[3,5,2],[6,4,7],[2,8,5]],cw=Math.min(26,w/14),ox=w/2,oy=h-24;let s='';
+for(let i=0;i<3;i++)for(let j=0;j<3;j++){const v=g[i][j]*10,x=ox+(j-i)*cw,y=oy-(i+j)*cw/2;
+s+=`<polygon points="${x},${y} ${x+cw},${y-cw/2} ${x+cw},${y-cw/2-v} ${x},${y-v}" fill="${acc}" opacity=".75"/><polygon points="${x},${y} ${x-cw},${y-cw/2} ${x-cw},${y-cw/2-v} ${x},${y-v}" fill="${acc}" opacity=".5"/><polygon points="${x},${y-v} ${x+cw},${y-cw/2-v} ${x},${y-cw-v} ${x-cw},${y-cw/2-v}" fill="${acc}"/>`}
+s+=`<line x1="${ox-3*cw}" y1="${oy+6}" x2="${ox+3*cw}" y2="${oy+6}" stroke="${ln}"/>`;svg.innerHTML=s};
+new ResizeObserver(draw).observe(svg);
+try{mermaid.initialize({startOnLoad:true,theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'default'})}catch(e){}
+}
+</script>
+</body>
+</html>
