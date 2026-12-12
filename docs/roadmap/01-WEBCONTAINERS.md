@@ -2,7 +2,7 @@
 
 **Priority: P0.** The universal execution environment. The WebContainer evolves from an in-browser development runtime into a portable application and agent execution environment, and the common substrate for applications, agents, AI models and workforces.
 
-**Runtime.** Every consumer (`api`, `frontend`, `studio`) pins `@seanhogg/builderforce-webcontainers@2026.11.53` from npm, with no local patches.
+**Runtime.** Every consumer (`api`, `frontend`, `studio`, `clients/vscode`) pins `@seanhogg/builderforce-webcontainers@2026.11.65` from npm, with no local patches.
 
 Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [00-STRATEGY.md](./00-STRATEGY.md#entry-format).
 
@@ -23,10 +23,10 @@ State is configurable per resource, never a whole-VM snapshot. A terminated envi
 |---|---|---|---|
 | Application source | VFS snapshot and journal | Kept (`durable`) | Run target overlay (`previewState.ts`): changed and deleted source files, saved 100 ms after each change and at once when the page is hidden; restored before any service starts |
 | Agent conversations | Durable transcript | Policy `durable` | `transcripts` is validated; the runtime does not read it yet |
-| Agent execution | Checkpoint and event journal | Policy `durable` | `checkpoints` is validated; resume lives in `agent-env` and does not read it yet |
+| Agent execution | Checkpoint and event journal | Policy `durable` | `checkpoints` is read: the web run target and the VS Code launcher pass it to the workforce runtime as `durable` |
 | Agent memory | Evermind / builderforce-memory | Outside this policy | builderforce-memory |
 | Database | Database-native persistence | Kept unless `persistent: false` | PGlite on `idb://`, flushed before each commit is acknowledged |
-| Scheduled jobs | Durable scheduler records | Session-bound in the browser | `createJobScheduler` under the runtime lease |
+| Scheduled jobs | Durable scheduler records | Session-bound in the browser | `createManifestScheduler` under the runtime lease: manifest jobs and agent `cron` triggers |
 | Queue | Durable message storage | Always kept | Valkey AOF in IndexedDB |
 | Object storage | Durable objects | Always kept | IndexedDB, strict durability per `PUT`/`DELETE` |
 | Installed packages | Install snapshot | Kept | `installSnapshots.ts`, keyed by `package.json` and lockfile |
@@ -64,7 +64,7 @@ Mobile phases: (1) browser web preview of Expo and Capacitor apps in a phone fra
 
 These are target capabilities. Browser execution cannot guarantee operation after the browser closes, and Cloudflare Workers cannot execute arbitrary native binaries. The runtime exposes the constraint through capability detection.
 
-**2026-12-09 operating model:** the Cloud column means this same web container running in a cloud container (launcher + headless Chromium in a Container DO), not a separate cloud runtime. The workforce, scheduler and runtime tools are to move inside the container so every host runs them the same way. Cloud persistent jobs are paid, metered schedules started by a per-session Durable Object alarm; free plans stay session-bound. None of this is built yet; see [AGENT-WORLD-CONVERGENCE-2026-12-09.md](./AGENT-WORLD-CONVERGENCE-2026-12-09.md) (phases B and F).
+**2026-12-09 operating model:** the Cloud column means this same web container running in a cloud container (launcher + headless Chromium in a Container DO), not a separate cloud runtime. The workforce, scheduler and runtime tools are to move inside the container so every host runs them the same way. Cloud persistent jobs are paid, metered schedules started by a per-session Durable Object alarm; free plans stay session-bound. Built since (Agent World phases A–F, runtime 2026.11.65): the workforce runtime and one scheduler live in the runtime, and paid sessions have a per-session alarm (`SessionScheduleDO`). Open: the cloud container does not yet run manifest agents itself (`WC-G019`, `WC-G020`). See [AGENT-WORLD-CONVERGENCE-2026-12-09.md](./AGENT-WORLD-CONVERGENCE-2026-12-09.md) (phases B and F).
 
 ## Definition of done
 
@@ -77,7 +77,7 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 
 ## Completion status
 
-All 20 entries have local implementation evidence. Seventeen (85%) meet their full acceptance criteria. WC-02, WC-05 and WC-06 remain blocked on the SEC-03 deployed security check. On 2026-12-02 the operator approved ingress and egress verification for the authenticated harness in tenant 1, project 11 (`builderforce.ai`). Deployed preview and egress enforcement results are pending. The manifest, networking and live-preview sections below record the checks already completed.
+All 20 entries have local implementation evidence. Seventeen (85%) meet their full acceptance criteria. Measured against the code on 2026-12-12, the program including the Agent World workforce is about 83% complete: formal entries 90 (50% weight), Agent World phases A–F 76 (35%), runtime breadth 75 (15%). The open code gaps are `WC-G019`–`WC-G024` in the gap register. WC-02, WC-05 and WC-06 remain blocked on the SEC-03 deployed security check. On 2026-12-02 the operator approved ingress and egress verification for the authenticated harness in tenant 1, project 11 (`builderforce.ai`). Deployed preview and egress enforcement results are pending. The manifest, networking and live-preview sections below record the checks already completed.
 
 ## Hosted verification
 

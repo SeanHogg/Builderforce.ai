@@ -38,7 +38,7 @@ Capacity groups are the proposed 90-day allocation from the strategy, not existi
 
 Everything else is in [work outside the programs](./docs/roadmap/DISPOSITIONS.md). Other capabilities get no primary engineering time unless they enable execution, satisfy a contractual obligation or fix a critical security issue.
 
-WebContainers has implementation evidence for all 20 entries. Three still need deployed ingress and isolation proof, giving **17/20 accepted (85%)**. The remaining programs include entries with partial code or operational outcomes, so acceptance is the comparable measure across programs.
+WebContainers has implementation evidence for all 20 entries. Three still need deployed ingress and isolation proof, giving **17/20 accepted (85%)**. That counts formal entries only. Measured against the code on 2026-12-12, including the Agent World workforce (phases A–F) and runtime breadth, WebContainers is about **83%** complete; the open code gaps are `WC-G019`–`WC-G024` (cloud agents, grant pre-approval, per-agent memory, the canvas MCP server, per-object schedules, resource usage and transcripts). The remaining programs include entries with partial code or operational outcomes, so acceptance is the comparable measure across programs.
 
 **Studio local-first assessment (2026-12-01).** Implementation is in place. All 344 focused tests and the local Chromium service-worker check passed. Release acceptance remains open for the authenticated QA suite, prepared-model generation on WebGPU, and a live database outage in an isolated environment (`WC-G007`). [Studio local-first status and acceptance](./docs/specs/make.md#design--studio-local-first)
 
