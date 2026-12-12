@@ -637,6 +637,13 @@ export const APPROVED_THIS_PUSH = [
     reason: 'Operator approval 2026-12-01 (standing approval): the Brain progress guard had no live caller after the ship-policy ladder moved into packages/agent-run (loopGuards); dead code is deleted with its tests, and the live ladder stays covered by packages/agent-run/test/guards/loopGuards.test.ts.',
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'packages/agent-run/test/budget/sharedLedgerAbort.test.ts',
+    blob: 'c00353cc09e963892041effd9c0e6f59660a231c',
+    changed: "'the declared reply cap is sent' is replaced: the reply reserve no longer equals reserveTokens and a declared reply size is never sent as max_tokens; the hold's output side follows replyTokensFor (decision.maxTokens, then the transport's maxOutput, then the declared size). The rest of the file only gains cases (holds after compaction and context pack, waiting for room, one model decision per turn); SYNTHESIS_MAX_TOKENS is imported from runSynthesis.js.",
+    reason: 'Workforce budget overrun fix (2026-12-09, Opus-reviewed rounds 5-8): max_tokens is sent only when the model policy names one, and the per-turn hold is sized by the one reply-size rule shared with workforce admission, so the old assertions pinned the superseded behaviour.',
+    approvedBy: APPROVED_BY,
+  },
 ];
 
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];
