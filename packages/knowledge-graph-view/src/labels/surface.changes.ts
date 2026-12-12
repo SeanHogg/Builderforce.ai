@@ -5,7 +5,7 @@ export interface ChangesLabels {
     changes: Record<
         'chipTitle' | 'writing' | 'finished' | 'fileOne' | 'fileMany' | 'chipWriting' | 'statusAdded' | 'statusModified' | 'statusDeleted' | 'statusRenamed'
         | 'sourceWorkingTree' | 'sourceCloud' | 'empty' | 'ticket' | 'showInPicture' | 'openDiff' | 'openBranch' | 'newFile' | 'loadingDiff' | 'noDiff' | 'diffFailed'
-        | 'keepTitle' | 'keepBody' | 'keepAction',
+        | 'keepTitle' | 'keepBody' | 'keepAction' | 'lightsEdits' | 'lightsClosed' | 'lightsNeedStage',
         string
     >;
 }
@@ -22,8 +22,11 @@ export const CHANGES_DEFAULTS: ChangesLabels = {
         statusModified: 'changed',
         statusDeleted: 'deleted',
         statusRenamed: 'renamed',
-        sourceWorkingTree: 'From this folder’s working tree, not yet committed. Edited shapes are lit in the picture.',
-        sourceCloud: 'From the cloud runs on this project’s tickets. Edited shapes are lit in the picture.',
+        sourceWorkingTree: 'From this folder’s working tree, not yet committed.',
+        sourceCloud: 'From the cloud runs on this project’s tickets.',
+        lightsEdits: 'Edited shapes are lit in the picture.',
+        lightsClosed: 'Close the comparison to light the edited shapes in the picture.',
+        lightsNeedStage: 'Open a 3D or map view to see the edited shapes lit in the picture.',
         empty: 'Nothing written yet. When an agent edits a file it shows here, and in the picture.',
         ticket: 'Ticket #{id}',
         showInPicture: 'Show in the picture',

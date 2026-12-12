@@ -103,10 +103,6 @@ const PERSONA_KEY: Readonly<Record<string, string>> = {
   defaultBrain: 'app.defaultBrain',
   personas: 'app.personas',
   assignedAgents: 'app.assignedAgents',
-  localAgents: 'app.localAgents',
-  localAgentsManage: 'app.localAgentsManage',
-  localAgentsRefresh: 'app.localAgentsRefresh',
-  localAgentUnavailable: 'app.localAgentUnavailable',
 };
 
 /** The composer's "To" control (shared `RecipientPicker`) copy. */
@@ -234,6 +230,13 @@ export function personaModalityOptions(labels: LabelBundle): PersonaModalityOpti
  */
 export function optionBundleKey(field: string): string | undefined {
   if (field === 'autoModeHint') return undefined;
+  // The Agents tab's three local-agent rows read the strings the "Local agents" picker group used to own.
+  const agentRow: Readonly<Record<string, string>> = {
+    agentsManage: 'app.localAgentsManage',
+    agentsRefresh: 'app.localAgentsRefresh',
+    agentsUnavailable: 'app.localAgentUnavailable',
+  };
+  if (agentRow[field]) return agentRow[field];
   return field === 'chooseModel' ? 'app.pickModel' : `app.${field}`;
 }
 

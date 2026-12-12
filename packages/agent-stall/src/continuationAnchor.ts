@@ -7,7 +7,8 @@
  * preamble, the VSIX host's context pack and repo resolution).
  */
 
-import { isContinuationText } from './classifyRequest.js';
+import { classifyRequest, isAffirmationText, isContinuationText } from './classifyRequest.js';
+import { promisesUnfinishedWork } from './requestIntent.js';
 
 /** Longest the earlier ask is carried; a pasted transcript is not the request. */
 const MAX_PRIOR_CHARS = 2000;
@@ -39,4 +40,45 @@ export function anchorContinuation(latest: string, priorPersonAsks: readonly str
     };
   }
   return { anchored: false, request: latest };
+}
+
+/** What kind of continuation the latest turn is, once the context has been read. */
+export type ContinuationKind = 'imperative' | 'affirmation' | 'none';
+
+export interface ContinuationResolution extends ContinuationAnchor {
+  kind: ContinuationKind;
+  /** The earlier ask the turn is anchored to; set only when `anchored`. */
+  anchor?: string;
+}
+
+export interface ContinuationInput {
+  /** The person's latest turn. */
+  latest: string;
+  /** The person's earlier asks, OLDEST first, excluding `latest`. */
+  priorAsks: readonly string[];
+  /** The previous assistant reply, when the surface has one. */
+  previousAssistantText?: string | null;
+}
+
+/**
+ * THE one continuation decision — every surface (the Brain run preamble, the VSIX context pack and
+ * repo resolution) calls this, so they cannot disagree about which turns are re-targeted.
+ *
+ *  - An IMPERATIVE go-ahead ("implement", "build it", "go ahead", "do it", "start") anchors
+ *    whenever a real earlier ask exists.
+ *  - A plain AFFIRMATION ("yes", "sure", "approved") answers whatever the assistant last offered —
+ *    it anchors only when that reply promised or offered unfinished work AND the earlier ask is
+ *    itself a change. "Want me to show the summary?" → "yes" must not re-target the run.
+ */
+export function resolveContinuation(input: ContinuationInput): ContinuationResolution {
+  const { latest, priorAsks, previousAssistantText } = input;
+  const none: ContinuationResolution = { kind: 'none', anchored: false, request: latest };
+  if (!isContinuationText(latest)) return none;
+  const affirmation = isAffirmationText(latest);
+  if (affirmation && !promisesUnfinishedWork(previousAssistantText)) return none;
+  const kind: ContinuationKind = affirmation ? 'affirmation' : 'imperative';
+  const found = anchorContinuation(latest, priorAsks);
+  if (!found.anchored || !found.prior) return { ...none, kind };
+  if (affirmation && classifyRequest(found.prior).intent !== 'change') return { ...none, kind };
+  return { ...found, kind, anchor: found.prior };
 }

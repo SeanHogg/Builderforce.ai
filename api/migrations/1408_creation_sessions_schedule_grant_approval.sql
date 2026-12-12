@@ -1,0 +1,12 @@
+-- 1408 · creation_sessions schedule grant approval (WC-G020) — the owner pre-approves the manifest's declared grants
+-- when saving the session schedule, so an unattended run accepts them instead of failing at the grant review.
+-- `schedule_grant_approval` holds ONE value: `{ fingerprint, grants, approvedBy, approvedAt }` — the grant set the owner
+-- saw (agent-workforce `grantApproval.ts`) and the stamp taken of it. It is a column on the row, not a child table: the
+-- approval is exactly 1:1 with the schedule (saved, revoked and read with it), is never queried by field, and a child
+-- table would add a join and a second write for no cardinality. `fingerprint` is a CHECKED stamp, not an independent
+-- fact — a reader recomputes it from `grants` and treats a mismatch as "no approval" (so a changed fingerprint
+-- algorithm invalidates approvals rather than silently widening them). A manifest that later asks for grants outside the
+-- approved set fails the run with "needs re-approval"; it never widens the stored set.
+-- Per-object schedules (WC-G023) add no storage: they are read from each canvas object's own `content.schedule`.
+-- Expand only: additive and nullable, no backfill, no constraint, no drop.
+ALTER TABLE creation_sessions ADD COLUMN IF NOT EXISTS schedule_grant_approval jsonb NULL;

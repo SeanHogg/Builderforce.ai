@@ -155,7 +155,8 @@ describe('<PromptOptionsMenu> Model tab — on-device models', () => {
 
   it('offers a locked viewer the way back to Auto once an on-device model is pinned', async () => {
     const unpinned = await openModelTab(vi.fn(), false);
-    expect(unpinned.el.querySelector('.bf-pmenu__option[aria-selected]')).toBeFalsy();
+    // The Builderforce pool row is always listed now (the Agents tab groups the list), and it is the selected one.
+    expect(unpinned.el.querySelector('.bf-pmenu__option[aria-selected="true"]')?.textContent).toContain('Builderforce Free');
     cleanup?.();
     cleanup = undefined;
 
@@ -170,11 +171,12 @@ describe('<PromptOptionsMenu> Model tab — on-device models', () => {
 
   it('does not claim the plan forbids choosing while entitlement is still unknown', async () => {
     const locked = await openModelTab(vi.fn(), false);
-    expect(locked.el.textContent).toContain('Model choice needs a paid plan');
+    // The locked row replaces the old sentence: the pool catalogue needs PRO.
+    expect(locked.el.textContent).toContain('Pin a pool model');
     cleanup?.();
     cleanup = undefined;
     const pending = await openModelTab(vi.fn(), false, true);
-    expect(pending.el.textContent).not.toContain('Model choice needs a paid plan');
+    expect(pending.el.textContent).not.toContain('Pin a pool model');
     // Every runnable row; the unsupported one is hidden (`localPickerView`).
     expect(pending.el.querySelectorAll('.bf-lmodel').length).toBe(3);
   });
@@ -182,31 +184,37 @@ describe('<PromptOptionsMenu> Model tab — on-device models', () => {
 
 describe('<PromptOptionsMenu> open request with a section', () => {
   const failover = { settings: { autoSelectOnFailover: false, failoverModels: [] }, onChange: vi.fn() };
-  const menu = (openOn?: { tab: 'model'; token: number; section?: 'failover' }) => (
+  const menu = (openOn?: { tab: 'agents'; token: number; section?: 'failover' | 'coordinator' }) => (
     <PromptOptionsMenu
       model={{ selection: { mode: 'auto' }, options: { byo: [], free: ['meta/llama'], plan: [], paid: [] }, onChange: vi.fn(), identity: { product: 'pro', canChoose: true }, failover }}
       {...(openOn ? { openOn } : {})}
     />
   );
   // The menu answers only a token NEWER than the one it mounted with, so the request arrives on a re-render.
-  const request = (section?: 'failover') => {
+  const request = (section?: 'failover' | 'coordinator') => {
     const el = document.createElement('div');
     document.body.appendChild(el);
     const root = createRoot(el);
-    act(() => root.render(menu({ tab: 'model', token: 1 })));
-    act(() => root.render(menu({ tab: 'model', token: 2, ...(section ? { section } : {}) })));
+    act(() => root.render(menu({ tab: 'agents', token: 1 })));
+    act(() => root.render(menu({ tab: 'agents', token: 2, ...(section ? { section } : {}) })));
     cleanup = () => { act(() => root.unmount()); el.remove(); };
     return el;
   };
 
-  it('regression: a failover-section request opens the Model tab and focuses the failover switch', async () => {
+  it('regression: a failover-section request opens the Agents tab and focuses the failover switch', async () => {
     const el = request('failover');
     await flush();
     expect(el.querySelector('input[role=switch]')).not.toBeNull();
     expect(document.activeElement).toBe(el.querySelector('input[role=switch]'));
   });
 
-  it('a plain model-tab request opens the tab without stealing the focus', async () => {
+  it('a coordinator-section request opens the Agents tab with the coordinator focused', async () => {
+    const el = request('coordinator');
+    await flush();
+    expect(document.activeElement).toBe(el.querySelector('[data-section="coordinator"]'));
+  });
+
+  it('a plain agents-tab request opens the tab without stealing the focus', async () => {
     const el = request();
     await flush();
     expect(el.querySelector('input[role=switch]')).not.toBeNull();

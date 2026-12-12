@@ -13,6 +13,7 @@ const PASSTHROUGH = {
   used: '{used}', limit: '{limit}', unit: '{unit}', version: '{version}',
   size: '{size}', percent: '{percent}', runtime: '{runtime}', title: '{title}', owner: '{owner}',
   code: '{code}', action: '{action}', vendor: '{vendor}', open: '{open}', done: '{done}', name: '{name}',
+  model: '{model}', role: '{role}', executor: '{executor}', reviewer: '{reviewer}',
 } as const;
 
 /**

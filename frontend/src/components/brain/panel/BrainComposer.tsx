@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import {
-  PersonaPicker, RecipientPicker, stringsFrom,
+  PersonaPicker, RecipientPicker, stringsFrom, useUserPromptHistory,
   DEFAULT_PERSONA_PICKER_LABELS, DEFAULT_RECIPIENT_PICKER_LABELS,
 } from '@seanhogg/builderforce-brain-ui';
 import { lastServedModel, useDraftText, type DirectedRecipient } from '@seanhogg/builderforce-brain-embedded';
@@ -92,6 +92,8 @@ export function BrainComposer() {
   // that last ANSWERED here (the editor composer's `servedModel`), so the `/` menu
   // names what is running instead of a bare "Auto".
   const effectiveModel = useMemo(() => lastServedModel(conv.messages), [conv.messages]);
+  // Up / Down in the box recall what the person sent in this chat.
+  const historyEntries = useUserPromptHistory(conv.messages);
   // The Status tab reads the Evermind of the project this chat is about.
   const account = useMemo(() => ({ projectId: ctxProjectId ?? null }), [ctxProjectId]);
   // PRD 51 D3: the shared failover control in the Model tab, bound to the account preference.
@@ -106,6 +108,7 @@ export function BrainComposer() {
     <ChatInput
       value={input}
       onChange={draftStore.set}
+      historyEntries={historyEntries}
       // A line that is a `/` command is recorded and run in-page; anything else is the turn door's Send.
       onSubmit={composerCommands.submit}
       // A message typed mid-run steers the run; this is the explicit way to hold it for after (a command never waits behind a run).

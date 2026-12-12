@@ -37,6 +37,7 @@
     "fake-indexeddb": "6.2.5",
     "fflate": "^0.8.2",
     "jsdom": "^28.1.0",
+    "mermaid": "^11.15.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",

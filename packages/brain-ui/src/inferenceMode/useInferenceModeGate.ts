@@ -19,7 +19,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InferenceMode } from '@seanhogg/builderforce-brain-embedded';
-import type { PromptOptionsInferenceMode } from './InferenceModeControl';
+import type { PromptOptionsInferenceMode } from './types';
 
 export interface InferenceModeGate {
   /** The question is showing (a send is held behind it). */

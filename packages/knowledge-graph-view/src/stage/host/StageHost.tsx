@@ -30,6 +30,7 @@ import { LayingOut } from '../../surface/LayingOut';
 import { ScaleFoot } from '../../surface/ScaleFoot';
 import type { SceneProps } from '../../surface/registry';
 import { codeCompareOf, paintDiffEntries, type CompareView } from '../../surface/compareModel';
+import type { DiffKind } from '../../compute/compare';
 import { showsTowers } from '../../surface/useShowInTower';
 import { TYPE } from '../../surface/ui/type';
 import { onePaneStage } from '../../layout';
@@ -89,6 +90,8 @@ export interface StageCodeProps {
 /** The open comparison, if any (PRD 43 C5): the side on show, what it lacks, how it differs. The graph the host hands in is already the union. */
 export interface StageCompareProps {
     compare?: CompareView | null | undefined;
+    /** What the open Changes sheet paints (`ChangesSurface.paint`): edited shapes by diff kind. It rides the comparison's diff seam; an open comparison's own diff wins. */
+    changesPaint?: ReadonlyMap<string, DiffKind> | null | undefined;
 }
 
 /** The ONE 3D / Flat switch's state (PRD 43 C4), owned by the view: flat = tilt 0 on every camera. */
@@ -171,7 +174,7 @@ export default function StageHost({ fallback: Fallback, ...p }: StageHostProps) 
 /** The Map's ladder: system, class, method, code (drill depth 0..3). Going in stays with the wheel, double-click and Enter. */
 const MAP_BANDS: readonly ZoomBand[] = ZOOM_BANDS.map((b) => b.band);
 
-function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, scale, codeShown, onToggleCode, onSimulate, onRestructure, restructureLoading, compare, flat = false, tools, journey, notice, ...p }: Omit<StageHostProps, 'fallback'> & { renderer: StageRenderer; onLost(): void; onRenderError(error: Error): void; onComputeError(): void }) {
+function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, scale, codeShown, onToggleCode, onSimulate, onRestructure, restructureLoading, compare, changesPaint, flat = false, tools, journey, notice, ...p }: Omit<StageHostProps, 'fallback'> & { renderer: StageRenderer; onLost(): void; onRenderError(error: Error): void; onComputeError(): void }) {
     const box = useRef<HTMLDivElement>(null);
     const picture = useRef<HTMLDivElement>(null);
     const codePaneId = useId();
@@ -236,7 +239,9 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
         const hidden = new Set(hiddenStations);
         return stations.stations.filter((station) => !hidden.has(station.id));
     }, [stations.stations, hiddenStations]);
-    const diff = useMemo(() => (compare?.diff.size ? paintDiffEntries(compare.diff, stations) : null), [compare?.diff, stations]);
+    // ONE paint rule: an open comparison's diff wins; otherwise the Changes sheet's edited shapes ride the same diff seam (no second paint path).
+    const diffMap = compare?.diff.size ? compare.diff : changesPaint?.size ? changesPaint : null;
+    const diff = useMemo(() => (diffMap ? paintDiffEntries(diffMap, stations) : null), [diffMap, stations]);
     const paint = useComputed('markPaint', {
         graph, generation, lensId: p.lens.id, questionId: surface.question, overlay: bindings, lit, roles, family: surface.family, diff,
     }, [graph, generation, p.lens.id, surface.question, bindings, lit, roles, surface.family, diff], null, { enabled: !!marks }).value;

@@ -5,8 +5,9 @@
  * (`api/session-container/server.mjs`) — any other status is ignored there, so this module only ever reports those two.
  *
  * The run goes through the ONE Play entry (`playSession`, `workspacePlay.ts`), then waits for the workforce to go idle.
- * The contract grants the run the owner's BOARD session only; nothing in it approves the workforce's grant review on a
- * person's behalf, so a workforce that waits for an Accept is reported as a blocked (failed) run, never accepted here.
+ * The contract grants the run the owner's BOARD session only. A workforce that waits for an Accept is accepted ONLY through
+ * the grant set the schedule's owner pre-approved when saving it (`loadApproval`, WC-G020): exactly that set, nothing wider;
+ * a manifest that now asks for more fails with "needs re-approval", and with no approval the run is blocked (failed).
  *
  * Once Play has succeeded, the run fires the app's DUE SCHEDULE once (`runDue`: the runtime's manifest scheduler,
  * built with the cloud `ScheduleHost`, `lib/runTarget/cloudScheduleHost.ts`, whose cursors live on the session row)
@@ -19,6 +20,7 @@
 import type { PlayOutcome, PlaySession } from './workspacePlay';
 import { reportBackgroundFailure } from '../reportError';
 import type { CloudScheduleDue } from '../runTarget/cloudScheduleHost';
+import { reviewUnattended, type GrantApproval } from '@builderforce/agent-workforce/grant-approval';
 
 /** The global the session container polls (`api/session-container/server.mjs` RESULT_GLOBAL). */
 export const SCHEDULED_RUN_GLOBAL = '__BF_SCHEDULED_RUN__';
@@ -37,6 +39,22 @@ export const SCHEDULED_PLAY_TIMEOUT_MS = 13 * 60_000;
 
 /** The detail the container keeps (`server.mjs` slices to 300). */
 const DETAIL_MAX = 300;
+
+/**
+ * What this wake is for (WC-G023): the objects whose own schedule is due (`objects=a,b`), and whether the session-level run
+ * is due too (`session=0` says it is not — the wake is for those objects only).
+ */
+export function scheduledScopeFrom(search: string): { objectIds: string[]; sessionDue: boolean } {
+  const params = new URLSearchParams(search);
+  const objectIds = (params.get('objects') ?? '').split(',').map((id) => id.trim()).filter(Boolean);
+  return { objectIds, sessionDue: params.get('session') !== '0' };
+}
+
+/** What the due objects' run answers. */
+export interface ScheduledObjectsOutcome {
+  ran: number;
+  failures: string[];
+}
 
 /** The scheduled run this page was opened for, or null when it was not opened by one. */
 export function scheduledRunFrom(search: string): { runId: string } | null {
@@ -62,6 +80,14 @@ export interface ScheduledPlayDeps {
   play: (options: { waitMs: number; acceptHeld: boolean }) => PlaySession<unknown>;
   /** Fire the app's due schedule once, after a Play that succeeded (`runCloudScheduleDue` in the app). */
   runDue?: () => Promise<CloudScheduleDue>;
+  /**
+   * The grant set the schedule's owner pre-approved (`creationSessionScheduleApi`), loaded only when the workforce waits for
+   * review. Absent, or null: a pending review is a blocked run, as before. With one, the run accepts EXACTLY that set
+   * (`reviewUnattended`) and fails with "needs re-approval" when the manifest now asks for more.
+   */
+  loadApproval?: () => Promise<GrantApproval | null>;
+  /** Run the objects whose own schedule is due (WC-G023), after Play. Absent: the wake runs no objects. */
+  runObjects?: (objectIds: string[]) => Promise<ScheduledObjectsOutcome>;
   /** Publish the answer (the window global in the app). */
   report: (report: ScheduledRunReport) => void;
   timeoutMs?: number;
@@ -80,7 +106,7 @@ function workforceReport(outcome: Extract<PlayOutcome, { launched: unknown }>): 
 }
 
 /** Turn a Play outcome into the run's answer — waiting for the workforce when it is working. */
-async function settle(outcome: PlayOutcome | undefined): Promise<ScheduledRunReport> {
+async function settle(outcome: PlayOutcome | undefined, loadApproval?: () => Promise<GrantApproval | null>): Promise<ScheduledRunReport> {
   if (!outcome) return { status: 'failed', detail: 'the run did not start: no run was published for the app' };
   switch (outcome.status) {
     case 'no-agents':
@@ -89,9 +115,16 @@ async function settle(outcome: PlayOutcome | undefined): Promise<ScheduledRunRep
       return { status: 'failed', detail: 'the app declares agents but no ai resource for them to think with' };
     case 'declined':
       return { status: 'failed', detail: "the workforce's grants were declined, or it could not start after the accept" };
-    case 'review':
-      // Not accepted on the owner's behalf: the scheduled-run contract carries no grant approval.
-      return { status: 'failed', detail: "blocked: the workforce's grants need a person's review; a scheduled run does not accept them" };
+    case 'review': {
+      const gate = outcome.launched.grants;
+      // Without a pre-approval (or a gate to answer) nothing is accepted on a person's behalf.
+      if (!loadApproval || !gate) return { status: 'failed', detail: "blocked: the workforce's grants need a person's review; a scheduled run does not accept them" };
+      const review = await reviewUnattended(gate, await loadApproval());
+      if (review.status === 'refused') return { status: 'failed', detail: review.detail };
+      if (review.status === 'activation-failed') return { status: 'failed', detail: "the workforce's grants were declined, or it could not start after the accept" };
+      await outcome.launched.workforce.idle();
+      return workforceReport(outcome);
+    }
     case 'active':
       await outcome.launched.workforce.idle();
       return workforceReport(outcome);
@@ -111,6 +144,20 @@ async function withDueSchedule(played: ScheduledRunReport, runDue: () => Promise
     return { status: 'failed', detail: `${played.detail}; ${due.failures.length} of ${due.fired} scheduled fires failed: ${due.failures.join('; ')}` };
   }
   return { status: 'succeeded', detail: `${played.detail}; the schedule fired ${due.fired} due trigger${due.fired === 1 ? '' : 's'}` };
+}
+
+/** Fold the due objects' run into a Play that succeeded. */
+async function withDueObjects(played: ScheduledRunReport, objectIds: string[], runObjects: (ids: string[]) => Promise<ScheduledObjectsOutcome>): Promise<ScheduledRunReport> {
+  let outcome: ScheduledObjectsOutcome;
+  try {
+    outcome = await runObjects(objectIds);
+  } catch (error) {
+    return { status: 'failed', detail: `${played.detail}; the due objects could not run: ${message(error)}` };
+  }
+  if (outcome.failures.length > 0) {
+    return { status: 'failed', detail: `${played.detail}; ${outcome.failures.length} of ${objectIds.length} scheduled objects failed: ${outcome.failures.join('; ')}` };
+  }
+  return { status: 'succeeded', detail: `${played.detail}; ${outcome.ran} scheduled object${outcome.ran === 1 ? '' : 's'} ran` };
 }
 
 /**
@@ -156,8 +203,14 @@ export async function runScheduledPlay(deps: ScheduledPlayDeps): Promise<Schedul
       const failure = await started.then(() => null, (error: unknown) => message(error));
       if (failure) return { status: 'failed', detail: `the run could not start: ${failure}` };
     }
-    const report = await settle(result);
-    return report.status === 'succeeded' && deps.runDue ? withDueSchedule(report, deps.runDue) : report;
+    const report = await settle(result, deps.loadApproval);
+    if (report.status !== 'succeeded') return report;
+    const scope = scheduledScopeFrom(deps.search);
+    // A wake for objects only (`session=0`) does not fire the app's due schedule; the session-level wake does.
+    const afterSchedule = deps.runDue && scope.sessionDue ? await withDueSchedule(report, deps.runDue) : report;
+    return afterSchedule.status === 'succeeded' && deps.runObjects && scope.objectIds.length > 0
+      ? withDueObjects(afterSchedule, scope.objectIds, deps.runObjects)
+      : afterSchedule;
   })().catch((error: unknown): ScheduledRunReport => ({ status: 'failed', detail: `the run failed: ${message(error)}` }));
 
   try {

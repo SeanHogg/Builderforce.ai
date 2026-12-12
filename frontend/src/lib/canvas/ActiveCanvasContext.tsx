@@ -3,7 +3,8 @@ import { rendersAppShell } from '@/lib/shellRouting';
 import type { AssessmentMode } from '@/lib/academic/assessment';
 import type { CanvasLens } from '@/lib/canvasLens';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import { boardKey, boardsToRelease, type RetainedBoard } from './boardRetention';
+import { publishActiveBoardSessionId } from './activeBoardSessionId';
+import { boardKey,boardsToRelease, type RetainedBoard } from './boardRetention';
 
 /**
  * WHICH board is on the stage — shell state, so the board is no longer owned by
@@ -104,6 +105,11 @@ export function ActiveCanvasProvider({
   stageHosted: boolean;
 }) {
   const [active, setActive] = useState<ActiveCanvas | null>(null);
+  const activeSessionId = active?.sessionId ?? null;
+  // Readable outside React: the browser workforce's canvas port names the open board (`activeBoardSessionId`).
+  useEffect(() => {
+    publishActiveBoardSessionId(activeSessionId);
+  }, [activeSessionId]);
   const [opened, setOpened] = useState<ActiveCanvas[]>([]);
   const [projectIdsBySession, setProjectIdsBySession] = useState<Record<string, number[]>>({});
   const [assessmentModeBySession, setAssessmentModeBySession] = useState<Record<string, AssessmentMode>>({});

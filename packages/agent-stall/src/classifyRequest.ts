@@ -176,6 +176,25 @@ const DESIRED_CHANGE: readonly RegExp[] = [
   new RegExp(`\\bplease\\s+${DESIRED_VERB}`, 'i'),
 ];
 
+/**
+ * A clause that ASKS rather than states: it ends in "?" or opens on an interrogative / auxiliary
+ * ("Do you think we need to add rate limiting?"). A want inside one ("we need to add") is
+ * quoted, not a work order — the lookbehinds above only see the word right before "we".
+ */
+const INTERROGATIVE_CLAUSE =
+  /^\s*(?:(?:so|and|but|ok(?:ay)?)[,\s]+)?(?:what|why|how|where|when|which|who|is|are|was|were|does|do|did|should|would|will|can|could|may|might|shall|have|has)\b/i;
+
+function isInterrogativeClause(clause: string): boolean {
+  return /\?\s*$/.test(clause) || INTERROGATIVE_CLAUSE.test(clause);
+}
+
+/** Does any NON-interrogative clause of the ask state a want for a change aimed at us? */
+function statesDesiredChange(head: string): boolean {
+  return head
+    .split(/(?<=[.!?;\n])\s+/)
+    .some((clause) => !isInterrogativeClause(clause) && DESIRED_CHANGE.some((re) => re.test(clause)));
+}
+
 /** The lead paragraph points at what follows — the paste boundary the ask names. */
 const POINTS_BELOW = /\b(below|the following|as follows)\b|\bthis\b/i;
 
@@ -198,6 +217,19 @@ const MAX_CONTINUATION_CHARS = 40;
 export function isContinuationText(text: string): boolean {
   const t = text.trim();
   return !!t && t.length <= MAX_CONTINUATION_CHARS && CONTINUATION.test(t);
+}
+
+/**
+ * A bare "yes" — agreement with the turn above, carrying no go-ahead of its own. Distinct from the
+ * imperative continuations ("implement", "go ahead"): an affirmation answers whatever the assistant
+ * last offered, which may be only to SHOW something.
+ */
+const AFFIRMATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:yes|yep|yeah|y|sure|confirm(?:ed)?|approved?)\s*[.!]*\s*$/i;
+
+/** Is this a bare affirmation ("yes", "y", "sure", "approved")? PURE. */
+export function isAffirmationText(text: string): boolean {
+  const t = text.trim();
+  return !!t && t.length <= MAX_CONTINUATION_CHARS && AFFIRMATION.test(t);
 }
 
 /** Split the user's own words from pasted context. See the module doc for the rule. */
@@ -226,7 +258,7 @@ export function classifyRequest(text: string | null | undefined): RequestClassif
   const finishOrder = FINISH_ORDER.test(head);
   const resumesWork = RESUMES_WORK.test(head);
   const changeVerb = CHANGE_VERB.test(head);
-  const desiredChange = DESIRED_CHANGE.some((re) => re.test(head));
+  const desiredChange = statesDesiredChange(head);
   const aimedAtUs = CHANGE_VERB_AIMED.test(head) || chainedChange || finishOrder;
   const continuation = isContinuationText(ask);
   const signals: RequestSignals = {

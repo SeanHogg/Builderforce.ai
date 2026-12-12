@@ -22,7 +22,7 @@ export function webviewInferenceMode(init: InitData): PromptOptionsInferenceMode
  * The banner's remedies for the verdicts signing in would not fix — brain-ui's ONE
  * derivation (`modelRemedies`) over the editor's ports: the mode is posted to the host,
  * and "Download a local model" opens the host's model picker (`downloadLocalModel`).
- * "Pick a model" opens THIS composer's `/` menu on its Model tab (`composerId`).
+ * "Pick a model" opens THIS composer's `/` menu on its Agents tab (`composerId`).
  */
 export function modelRemedies(init: InitData | undefined, composerId: string, onDismiss: () => void, retry?: () => void): ModelRemedies {
   return sharedModelRemedies({

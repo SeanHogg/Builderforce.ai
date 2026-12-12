@@ -10,13 +10,13 @@ let pending = false;
 
 export function registerDockComposer(id: string): () => void {
   dockComposerId = id;
-  if (pending) { pending = false; requestComposerMenu(id, 'model'); }
+  if (pending) { pending = false; requestComposerMenu(id, 'agents', 'coordinator'); }
   return () => { if (dockComposerId === id) dockComposerId = null; };
 }
 
 /** Ask the dock composer's model tab to open; returns true when it was already mounted. */
 export function requestDockModelMenu(): boolean {
-  if (dockComposerId) { requestComposerMenu(dockComposerId, 'model'); return true; }
+  if (dockComposerId) { requestComposerMenu(dockComposerId, 'agents', 'coordinator'); return true; }
   pending = true;
   return false;
 }

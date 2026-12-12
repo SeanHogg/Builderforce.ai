@@ -19,7 +19,7 @@ const requests = new Map<string, PromptOptionsOpenRequest>();
 const listeners = new Set<() => void>();
 let lastToken = 0;
 
-export function requestComposerMenu(composerId: string, tab: PromptOptionsTab = 'model', section?: ComposerMenuSection): void {
+export function requestComposerMenu(composerId: string, tab: PromptOptionsTab = 'agents', section?: ComposerMenuSection): void {
   lastToken += 1;
   requests.set(composerId, { tab, token: lastToken, ...(section ? { section } : {}) });
   for (const listener of [...listeners]) listener();

@@ -17,7 +17,7 @@ import type { ReviewsTab } from './run/useReviewsTab';
 import type { SurfaceEnv } from './registry';
 import { ReviewAction } from './ReviewAction';
 import { ReviewRunButton } from './ReviewRunButton';
-import { reviewRequestOf } from './reviewRunAction';
+import { startReviewOf } from './reviewRunAction';
 import { useChangedSinceReview } from './useChangedSinceReview';
 import { syncPill } from './syncPill';
 import type { SurfaceModel } from './useSurface';
@@ -68,7 +68,7 @@ export function SurfaceHeader(p: SurfaceHeaderProps) {
     const pill = syncPill({ labels, review: kg.review.state, stale: kg.stale, refreshFailed: kg.refreshFailed, sync, lastReviewedAt, run: p.run, changed: changed.length });
     // Never reviewed: the chip starts the review itself (it has nothing to open); otherwise it opens the Reviews tab that explains it.
     const neverReviewed = !lastReviewedAt && kg.review.available && (pill.kind === 'never' || pill.kind === 'serverOnly');
-    const onChip = (tab: ReviewsTab) => (neverReviewed ? kg.review.start(reviewRequestOf(kg.rootId, { targets: p.targets }), { autoConfirm: true }) : p.onOpenReviews(tab));
+    const onChip = (tab: ReviewsTab) => (neverReviewed ? startReviewOf(kg.review, kg.rootId, p.targets) : p.onOpenReviews(tab));
     // The status button opens the Review tab when the host can review or records runs.
     const reviewsOpen = availablePanels(graph, env).some((d) => d.id === 'run');
 

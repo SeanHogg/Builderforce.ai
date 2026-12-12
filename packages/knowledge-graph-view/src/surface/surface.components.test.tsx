@@ -179,13 +179,13 @@ describe('registries', () => {
         expect(ids({ webgl: true })).toEqual(['transit', 'system', 'graph', 'map', '3d', 'heat', 'style', 'features', 'flow', 'sequence', 'list']);
     });
 
-    it('holds the eight drawers (the Reviews drawer comes first in the registry)', () => {
-        expect(PANELS.map((p) => p.id)).toEqual(['run', 'coverage', 'patterns', 'api', 'domains', 'resolve', 'simulate', 'agentRuns']);
+    it('holds the nine drawers (the Reviews drawer comes first in the registry, the Changes sheet last)', () => {
+        expect(PANELS.map((p) => p.id)).toEqual(['run', 'coverage', 'patterns', 'api', 'domains', 'resolve', 'simulate', 'agentRuns', 'changes']);
     });
 
-    it('the drawer tabs follow the prototype: Coverage, Patterns, API, Simulate, Fix, Review, then Domains and Agent runs', () => {
+    it('the drawer tabs follow the prototype: Coverage, Patterns, API, Simulate, Fix, Review, then Domains, Agent runs and Changes', () => {
         const all = PANELS.map((p) => ({ ...p, available: () => true }));
-        expect(drawerTabs(graph, env, all).map((p) => p.id)).toEqual(['coverage', 'patterns', 'api', 'simulate', 'resolve', 'run', 'domains', 'agentRuns']);
+        expect(drawerTabs(graph, env, all).map((p) => p.id)).toEqual(['coverage', 'patterns', 'api', 'simulate', 'resolve', 'run', 'domains', 'agentRuns', 'changes']);
         expect(drawerTabs(graph, env, [])).toEqual([]);
     });
 

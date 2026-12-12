@@ -49,7 +49,7 @@ import { usePendingDiff } from './visualization/usePendingDiff';
 import { applyLiveOverlay } from '@builderforce/knowledge-browser';
 import { useKnowledgeGraphLabels } from '@/lib/knowledge/labels';
 import { KnowledgeView } from './knowledgeGraph/KnowledgeView';
-import { useKnowledgeHost } from './knowledgeGraph/knowledgeHost';
+import { useKnowledgeHost, useViewRequest } from './knowledgeGraph/knowledgeHost';
 import { CodeAuditVisualizer } from '@/components/tools/CodeAuditVisualizer';
 
 /** Root: wait for the host's init frame, then mount the screen it asked for. */
@@ -266,6 +266,7 @@ function VisualizationScreen({ init, connectionFailure }: { init: InitData; conn
  */
 function VisualizationBody({ init, diff, canvas }: { init: InitData; diff: string; canvas: ReactNode }) {
   const knowledge = useKnowledgeHost(applyLiveOverlay);
+  const view = useViewRequest();
   const labels = useKnowledgeGraphLabels();
   return (
     // No `chatId`: the visualization frame names no chat, so every run drives the swap.
@@ -291,6 +292,8 @@ function VisualizationBody({ init, diff, canvas }: { init: InitData; diff: strin
             onOpenSource={knowledge.openSource}
             editorView={knowledge.editor}
             headerTools={viewSwitch}
+            viewSpec={view.spec}
+            onViewApplied={view.onApplied}
           />
         </CanvasBoundary>
       )}

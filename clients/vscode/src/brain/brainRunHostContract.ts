@@ -76,7 +76,7 @@ export interface BrainRunHostPorts {
    * `children` is THIS run's handle on its sub-agents and `signal` its Stop — built here
    * (not by the port) because only the run knows who it is: its key, its chat, its depth.
    */
-  tools(projectId: number | undefined, children: ChildControls, signal: () => AbortSignal | undefined, opts: { memory: boolean; audit?: { auditId: string; runId: string }; chatIdentity?: PlatformChatIdentity }): Promise<readonly ToolDef[]>;
+  tools(projectId: number | undefined, children: ChildControls, signal: () => AbortSignal | undefined, opts: { memory: boolean; audit?: { auditId: string; runId: string }; chatIdentity?: PlatformChatIdentity; ownerModel?: string }): Promise<readonly ToolDef[]>;
   /** Workspace root the local tools resolve against; '' when no folder is open. */
   workspaceRoot(): string;
   /**
@@ -167,7 +167,7 @@ export interface BrainRunHostPorts {
    * ONE run — fresh per run, since the hooks hold the run's state. A sub-agent asks with
    * `subagent` and gets the tool hooks only. Omitted ⇒ none.
    */
-  directives?(scope: "run" | "subagent"): Promise<RunDirectives | undefined>;
+  directives?(scope: "run" | "subagent", chatMode?: string): Promise<RunDirectives | undefined>;
   /** The FIX TURN's stop hook for ONE top-level run `runId` over `root` (`runDelta/codeHealthStop.ts`). Omitted ⇒ none. */
   codeHealthStop?(root: string | undefined, runId: string | undefined): RunStopHook;
   /** The GROUNDING stop hook for ONE top-level run over `root`: cited paths and symbols must resolve (`runDelta/groundingStopFor.ts`). Omitted ⇒ none. */
@@ -201,7 +201,7 @@ export interface BrainRunHostPorts {
    * ALWAYS the run's volatile turn context; its hint widens the Evermind recall; the files
    * it inlined whole are the run's reads already. Omitted ⇒ none.
    */
-  contextPack?(input: { projectId?: number; serverChatId: number | null; request: string; memory: boolean }): Promise<RunContextPack | undefined>;
+  contextPack?(input: { projectId?: number; /** The run's own (local) chat, whose already-changed files the pack separates from pre-existing dirt. */ chatId?: number; serverChatId: number | null; request: string; memory: boolean }): Promise<RunContextPack | undefined>;
   /**
    * The deterministic-first PreFetch port (`prefetch/vscodePrefetchPort.ts`): the run's
    * gate ANSWERS a request the workspace settles without a model ("where is X defined?"

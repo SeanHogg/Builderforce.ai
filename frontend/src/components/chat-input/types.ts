@@ -63,6 +63,8 @@ export interface ChatInputProps {
    * host with a held queue of its own, is the queue). Alt+Enter and a button in the composer.
    */
   onQueue?: () => void;
+  /** What the person sent in this chat, oldest first (`useUserPromptHistory`): Up / Down in the box recall it. */
+  historyEntries?: readonly string[];
   /**
    * Whether Send mid-run STEERS the live run (true) or holds the message for after it (false).
    * The host derives it from the same predicate its turn door decides with; absent, a host
@@ -118,6 +120,8 @@ export interface ChatInputProps {
    * Omit on a surface with no such banner; no request then reaches this composer.
    */
   composerId?: string;
+  /** Whether the viewer has an account (default true). `false` (the guest panel) gives the `/` menu's Agents tab its signed-out state: no Builderforce pool, no Status or Spent tabs. */
+  signedIn?: boolean;
   /**
    * The first-run gate when the HOST owns it (brain-ui `useInferenceModeGate`) because
    * it also starts turns itself — the guest panel's landing prompt passes the same gate

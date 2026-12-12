@@ -9,8 +9,17 @@ import { DEFAULT_INFERENCE_MODE_LABELS, INFERENCE_MODE_LABEL_FIELDS } from './la
 import { requestComposerMenu, useComposerMenuRequest } from '../promptOptions/composerMenuRequest';
 import { useInferenceModeGate, type InferenceModeGate } from './useInferenceModeGate';
 import { inferenceModeOption, modelRemedies } from './modelRemedies';
-import type { PromptOptionsInferenceMode } from './InferenceModeControl';
+import type { PromptOptionsInferenceMode } from './types';
 import type { ChatModelSelection, InferenceMode } from '@seanhogg/builderforce-brain-embedded';
+
+const mode = {
+  value: 'work',
+  onChange: () => {},
+  choices: [
+    { value: 'chat', label: 'Chat', hint: 'Just answer' },
+    { value: 'work', label: 'Work', hint: 'Turn it into tickets' },
+  ],
+};
 
 function mount(ui: ReactElement): { el: HTMLDivElement; rerender: (next: ReactElement) => void; unmount: () => void } {
   const el = document.createElement('div');
@@ -44,41 +53,39 @@ describe('inference mode labels', () => {
   });
 });
 
-describe('<InferenceModeControl> in the Model tab', () => {
-  it('lists the three modes with their one-line descriptions and reports a pick', () => {
-    const onChange = vi.fn();
-    const { el, unmount } = mount(<PromptOptionsMenu inferenceMode={{ value: 'hybrid', onChange }} />);
+describe('the `/` menu and the inference mode', () => {
+  it('regression: the `/` menu no longer carries the three-way control or a Model tab (a pick moves the mode)', () => {
+    const { el, unmount } = mount(
+      <PromptOptionsMenu
+        inferenceMode={{ value: 'hybrid', onChange: () => {} }}
+        model={{ selection: { mode: 'auto' }, options: { byo: [], free: [], plan: [], paid: [] }, onChange: () => {}, identity: { product: 'pro', canChoose: true } }}
+      />,
+    );
     act(() => { (el.querySelector('.bf-pmenu__trigger') as HTMLButtonElement).click(); });
-    const group = el.querySelector('[role="radiogroup"]') as HTMLElement;
-    expect(group.getAttribute('aria-label')).toBe('Run models');
-    const radios = Array.from(group.querySelectorAll('[role="radio"]'));
-    expect(radios).toHaveLength(3);
-    expect(radios[0]!.getAttribute('aria-checked')).toBe('true');
-    expect(group.textContent).toContain(DEFAULT_INFERENCE_MODE_LABELS.inferenceModeLocalOnlyHint);
-    expect(group.textContent).toContain(DEFAULT_INFERENCE_MODE_LABELS.inferenceModeSpecificHint);
-    act(() => { (radios[1] as HTMLButtonElement).click(); });
-    expect(onChange).toHaveBeenCalledWith('local-only');
-    unmount();
-  });
-
-  it('is not offered when the host wires no mode', () => {
-    const { el, unmount } = mount(<PromptOptionsMenu effort="balanced" onEffortChange={() => {}} />);
-    act(() => { (el.querySelector('.bf-pmenu__trigger') as HTMLButtonElement).click(); });
-    expect(el.querySelector('[role="radiogroup"]')).toBeNull();
+    expect(el.querySelector('[aria-label="Run models"]')).toBeNull();
     expect(el.querySelector('[role="tablist"]')?.textContent).not.toContain('Model');
+    expect(el.querySelector('[role="tablist"]')?.textContent).toContain('Agents');
     unmount();
   });
 });
 
 describe('<PromptOptionsMenu openOn>', () => {
   it('opens on the requested tab for each NEW token, never for the one it mounted with', () => {
-    const props = { inferenceMode: { value: 'hybrid' as const, onChange: () => {} }, effort: 'balanced' as const, onEffortChange: () => {} };
-    const { el, rerender, unmount } = mount(<PromptOptionsMenu {...props} openOn={{ tab: 'model', token: 1 }} />);
+    const props = { mode, effort: 'balanced' as const, onEffortChange: () => {} };
+    const { el, rerender, unmount } = mount(<PromptOptionsMenu {...props} openOn={{ tab: 'effort', token: 1 }} />);
     expect(el.querySelector('[role="dialog"]')).toBeNull();
-    rerender(<PromptOptionsMenu {...props} openOn={{ tab: 'model', token: 2 }} />);
+    rerender(<PromptOptionsMenu {...props} openOn={{ tab: 'effort', token: 2 }} />);
     expect(el.querySelector('[role="dialog"]')).toBeTruthy();
-    expect(el.querySelector('#bf-pmenu-tab-model')?.getAttribute('aria-selected')).toBe('true');
-    expect(el.querySelector('[role="radiogroup"]')).toBeTruthy();
+    expect(el.querySelector('#bf-pmenu-tab-effort')?.getAttribute('aria-selected')).toBe('true');
+    unmount();
+  });
+
+  it('regression: a model deep link opens the Agents tab', () => {
+    const props = { mode, effort: 'balanced' as const, onEffortChange: () => {} };
+    const { el, rerender, unmount } = mount(<PromptOptionsMenu {...props} openOn={{ tab: 'agents', token: 1 }} />);
+    rerender(<PromptOptionsMenu {...props} openOn={{ tab: 'agents', token: 2, section: 'coordinator' }} />);
+    expect(el.querySelector('#bf-pmenu-tab-agents')?.getAttribute('aria-selected')).toBe('true');
+    expect(el.textContent).toContain('Just answer');
     unmount();
   });
 });
@@ -195,7 +202,7 @@ describe('modelRemedies — THE no-model remedies every host renders', () => {
     expect(calls).toEqual(['dismiss', 'mode:hybrid', 'retry']);
   });
 
-  it("offers no Switch to Hybrid off Local only; Download and Pick open THIS composer's Model tab", () => {
+  it("offers no Switch to Hybrid off Local only; Download and Pick open THIS composer's Agents tab", () => {
     const onDismiss = vi.fn();
     const remedies = modelRemedies({ mode: 'hybrid', setMode: () => {}, composerId: 'c-remedy-2', onDismiss });
     expect(remedies.onSwitchToHybrid).toBeUndefined();
@@ -206,9 +213,9 @@ describe('modelRemedies — THE no-model remedies every host renders', () => {
     const seen: Array<string | undefined> = [];
     const { unmount } = mount(<Probe onRequest={(tab) => seen.push(tab)} />);
     act(() => { remedies.onPickModel!(); });
-    expect(seen.at(-1)).toBe('model');
+    expect(seen.at(-1)).toBe('agents');
     expect(onDismiss).toHaveBeenCalledTimes(1);
-    // regression: the failover remedy names the failover section; the plain one names none.
+    // regression: the failover remedy names the failover section; the plain one names the coordinator.
     function SectionProbe({ onRequest }: { onRequest: (section: string | undefined) => void }) {
       onRequest(useComposerMenuRequest('c-remedy-2')?.section);
       return null;
@@ -218,7 +225,7 @@ describe('modelRemedies — THE no-model remedies every host renders', () => {
     act(() => { remedies.onPickModel!('failover'); });
     expect(sections.at(-1)).toBe('failover');
     act(() => { remedies.onPickModel!(); });
-    expect(sections.at(-1)).toBeUndefined();
+    expect(sections.at(-1)).toBe('coordinator');
     probe.unmount();
     const download = vi.fn();
     modelRemedies({ mode: 'local-only', setMode: () => {}, composerId: 'x', onDismiss, downloadLocalModel: download }).onDownloadLocalModel!();
@@ -267,45 +274,6 @@ describe('<ChatErrorBanner> no_local_model', () => {
   });
 });
 
-describe('<InferenceModeControl> keyboard', () => {
-  const open = (value: 'hybrid' | 'local-only' | 'specific') => {
-    const view = mount(<PromptOptionsMenu inferenceMode={{ value, onChange: () => {} }} />);
-    act(() => { (view.el.querySelector('.bf-pmenu__trigger') as HTMLButtonElement).click(); });
-    const radios = Array.from(view.el.querySelectorAll('[role="radio"]')) as HTMLButtonElement[];
-    return { ...view, radios };
-  };
-  const press = (target: HTMLElement, key: string) => {
-    act(() => { target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); });
-  };
-
-  it('is ONE tab stop — the checked mode — and the Arrow, Home and End keys move between modes', () => {
-    const { radios, unmount } = open('local-only');
-    expect(radios.map((r) => r.tabIndex)).toEqual([-1, 0, -1]);
-    radios[1]!.focus();
-    press(radios[1]!, 'ArrowDown');
-    expect(document.activeElement).toBe(radios[2]);
-    press(radios[2]!, 'ArrowDown');
-    expect(document.activeElement).toBe(radios[0]);
-    press(radios[0]!, 'ArrowUp');
-    expect(document.activeElement).toBe(radios[2]);
-    press(radios[2]!, 'Home');
-    expect(document.activeElement).toBe(radios[0]);
-    press(radios[0]!, 'End');
-    expect(document.activeElement).toBe(radios[2]);
-    unmount();
-  });
-
-  it('moving focus never chooses — only a press does', () => {
-    const onChange = vi.fn();
-    const view = mount(<PromptOptionsMenu inferenceMode={{ value: 'hybrid', onChange }} />);
-    act(() => { (view.el.querySelector('.bf-pmenu__trigger') as HTMLButtonElement).click(); });
-    const radios = Array.from(view.el.querySelectorAll('[role="radio"]')) as HTMLButtonElement[];
-    press(radios[0]!, 'ArrowDown');
-    expect(onChange).not.toHaveBeenCalled();
-    view.unmount();
-  });
-});
-
 describe('<BrainComposer> first-run question a11y', () => {
   it('takes focus, announces itself politely, and labels itself with a generated id', async () => {
     const { el, unmount } = mount(
@@ -340,7 +308,7 @@ describe('<ChatErrorBanner> no_specific_model', () => {
 
 describe('requestComposerMenu', () => {
   it('opens ONLY the composer that raised the remedy', () => {
-    const props = { inferenceMode: { value: 'hybrid' as const, onChange: () => {} } };
+    const props = { mode };
     function Keyed({ id }: { id: string }) {
       const openOn = useComposerMenuRequest(id);
       return <div data-composer={id}><PromptOptionsMenu {...props} {...(openOn ? { openOn } : {})} /></div>;
@@ -349,7 +317,7 @@ describe('requestComposerMenu', () => {
     act(() => { requestComposerMenu('b'); });
     expect(el.querySelector('[data-composer="a"] [role="dialog"]')).toBeNull();
     expect(el.querySelector('[data-composer="b"] [role="dialog"]')).toBeTruthy();
-    expect(el.querySelector('[data-composer="b"] #bf-pmenu-tab-model')?.getAttribute('aria-selected')).toBe('true');
+    expect(el.querySelector('[data-composer="b"] #bf-pmenu-tab-agents')?.getAttribute('aria-selected')).toBe('true');
     unmount();
   });
 });

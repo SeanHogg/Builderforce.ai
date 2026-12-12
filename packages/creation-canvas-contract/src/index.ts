@@ -131,8 +131,11 @@ export * from './appBlueprint';
 export * from './agentDeclarationDraft';
 // The run loop's `runtime.*` agent tools — one definition, a container and a browser executor.
 export * from './runtimeTools';
+export * from './workforceToolAnswer';
 // The canvas agent tools as a pure reducer over a board's stored graph (WC-G022): the API, the MCP catalog and headless runs.
 export * from './canvasBoardTools';
+// The authoring gates (empty shell, room, misroute, duplicate title) and the theater room generator: ONE rule set for the browser's BrainActions and the server reducer.
+export * from './canvasAuthoringGates';
 
 export * from './slug';
 // Least squares and the trailing mean — the arithmetic every forecast shares.

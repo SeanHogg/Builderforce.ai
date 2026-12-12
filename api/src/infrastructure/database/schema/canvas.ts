@@ -1498,6 +1498,8 @@ export const creationSessions = pgTable('creation_sessions', {
   scheduleLastRun:   jsonb('schedule_last_run'),
   /** The runtime scheduler's last fire per trigger, `{ key: ms }` (1405) — the cloud schedule host's cursors. */
   scheduleCursors:   jsonb('schedule_cursors'),
+  /** The grant set the schedule's owner pre-approved for unattended runs, with its fingerprint (1408) — `GrantApproval`, agent-workforce `grantApproval.ts`. */
+  scheduleGrantApproval: jsonb('schedule_grant_approval'),
 }, (t) => ({
   byTenantActivity: index('idx_creation_sessions_tenant_activity').on(t.tenantId, t.status, t.lastActivityAt),
   byCreator: index('idx_creation_sessions_creator').on(t.createdBy, t.lastActivityAt),

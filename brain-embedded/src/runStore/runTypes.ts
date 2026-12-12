@@ -156,6 +156,8 @@ export interface BrainRunRequest {
   modelStrict?: boolean;
   /** Explicit routing choice when no model is pinned. */
   routingMode?: 'auto' | 'byo_pool';
+  /** Models the gateway should route AROUND for every call of this run (a hint, never a veto) — a reviewer sub-agent avoids the executor's model. */
+  excludeModels?: readonly string[];
   /**
    * Pick the next model to try when the current one has burned its whole stall budget
    * without emitting a single tool call — i.e. re-prompting it is spent and only a

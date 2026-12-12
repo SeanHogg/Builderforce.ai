@@ -124,6 +124,8 @@ export interface BrainComposerBaseProps {
   /** How full the model's context was on the last turn (`contextUsageOf`) — the meter
    *  after `context`. Omitted or null ⇒ no meter. */
   contextUsage?: ContextUsage | null;
+  /** What the person sent in this chat, oldest first (`useUserPromptHistory`): Up / Down in the box recall it. Omitted ⇒ no history. */
+  historyEntries?: readonly string[];
   /** Shown above the text (queued turns, starters). */
   above?: ReactNode;
   /**
@@ -148,7 +150,7 @@ function BrainComposerInner(props: BrainComposerProps) {
     draftStore, value, onChange, onSubmit, running = false, onStop, onQueue, sendSteers, disabled = false, blockedNotice,
     placeholder, ariaLabel, rows = 2, submitOnEnter = true, focusToken, options, account,
     onAccountSettings, attachments, onAddContext, webBrowsing, addMenuItems, mentions, tickets,
-    pickersDisabled = false, voice = false, context, contextUsage, above, suggestions, below, modeGate, labels: labelBundle, className,
+    pickersDisabled = false, voice = false, context, contextUsage, historyEntries, above, suggestions, below, modeGate, labels: labelBundle, className,
   } = props;
   const labels = composerLabels(labelBundle?.composer);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -332,6 +334,7 @@ function BrainComposerInner(props: BrainComposerProps) {
             mentionLabels={labelBundle?.mention}
             ticketLabels={labelBundle?.ticket}
             commandLabels={commandLabels}
+            historyEntries={historyEntries}
           />
         )}
         actions={(

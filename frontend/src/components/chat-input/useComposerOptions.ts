@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { composerModel, useComposerMenuRequest, type ComposerOptions } from '@seanhogg/builderforce-brain-ui';
+import { signInHref } from '@/lib/auth';
 import { browserLocalModelStore } from '@/lib/brain/localModelStore';
 import { useWebInferenceMode } from '@/lib/localFirst/useWebInferenceMode';
 import type { ChatInputProps } from './types';
@@ -12,8 +13,11 @@ export type ComposerOptionProps = Pick<ChatInputProps,
   | 'modelSelection' | 'modelOptions' | 'onModelSelectionChange' | 'effectiveModel' | 'modelIdentity' | 'composerId' | 'failover'
   | 'chatMode' | 'onChatModeChange' | 'memoryEnabled' | 'onMemoryChange' | 'memoryUnavailableReason'
   | 'canConsolidate' | 'consolidating' | 'forking' | 'onConsolidate' | 'onFork'
-  | 'autoMode' | 'onAutoModeChange' | 'commands'
+  | 'autoMode' | 'onAutoModeChange' | 'commands' | 'signedIn'
 >;
+
+/** Takes a signed-out visitor to sign-in (the Agents tab's banner). */
+const goToSignIn = () => { window.location.assign(signInHref()); };
 
 /**
  * The composer's flat run-shaping props → the shared `ComposerOptions` contract the
@@ -26,7 +30,7 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
     modelSelection, modelOptions, onModelSelectionChange, effectiveModel, modelIdentity, composerId, failover,
     chatMode, onChatModeChange, memoryEnabled, onMemoryChange, memoryUnavailableReason,
     canConsolidate = false, consolidating = false, forking = false, onConsolidate, onFork,
-    autoMode, onAutoModeChange, commands,
+    autoMode, onAutoModeChange, commands, signedIn = true,
   } = p;
   // Where models run (Hybrid · Local only · Specific) rides the Model tab, so it is offered
   // wherever a model is: the surfaces that run Brain turns. Signed in and never asked,
@@ -65,6 +69,8 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
     ...(offersModel
       ? {
           inferenceMode: { value: inference.value, onChange: inference.onChange, needsChoice: inference.needsChoice },
+          // The Agents tab: who is signed in decides what the coordinator can run on. The web has no installed agents.
+          agents: { signedIn, ...(signedIn ? {} : { onSignIn: goToSignIn }) },
           ...(openMenu ? { openMenu } : {}),
         }
       : {}),
@@ -76,6 +82,6 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
     modelSelection, modelOptions, onModelSelectionChange, effectiveModel, modelIdentity, failover,
     chatMode, onChatModeChange, memoryEnabled, onMemoryChange, memoryUnavailableReason,
     canConsolidate, consolidating, forking, onConsolidate, onFork, autoMode, onAutoModeChange,
-    offersModel, inference, openMenu, commands,
+    offersModel, inference, openMenu, commands, signedIn,
   ]);
 }

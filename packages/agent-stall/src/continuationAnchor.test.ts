@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorContinuation } from './continuationAnchor.js';
+import { anchorContinuation, resolveContinuation } from './continuationAnchor.js';
 
 describe('anchorContinuation', () => {
   it('regression: "implement" anchors to the real earlier ask', () => {
@@ -34,5 +34,45 @@ describe('anchorContinuation', () => {
   it('clamps a long prior ask', () => {
     const r = anchorContinuation('implement', ['x'.repeat(5000)]);
     expect(r.prior!.length).toBeLessThanOrEqual(2001);
+  });
+});
+
+describe('resolveContinuation', () => {
+  const ask = 'Add a new Agents tab with Auto Flow';
+
+  it('regression: "yes" to an offer to show something does not re-target the run to an earlier ask', () => {
+    const r = resolveContinuation({ latest: 'yes', priorAsks: [ask], previousAssistantText: 'Want me to show the summary?' });
+    expect(r.anchored).toBe(false);
+    expect(r.kind).toBe('none');
+    expect(r.request).toBe('yes');
+  });
+
+  it('a "yes" to a reply that promised unfinished work anchors to a change ask', () => {
+    const r = resolveContinuation({ latest: 'yes', priorAsks: [ask], previousAssistantText: 'Nothing has been changed yet — say the word and I will apply it.' });
+    expect(r.anchored).toBe(true);
+    expect(r.kind).toBe('affirmation');
+    expect(r.anchor).toBe(ask);
+  });
+
+  it('a promised-work "yes" does not anchor to an earlier ask that is a question', () => {
+    const r = resolveContinuation({ latest: 'yes', priorAsks: ['How does the router pick a model?'], previousAssistantText: 'Say the word and I will apply it.' });
+    expect(r.anchored).toBe(false);
+  });
+
+  it('regression: "implement" after a plan still anchors', () => {
+    const r = resolveContinuation({ latest: 'implement', priorAsks: ['Review the plan for the Agents tab'], previousAssistantText: 'Here is the plan.' });
+    expect(r.anchored).toBe(true);
+    expect(r.kind).toBe('imperative');
+    expect(r.anchor).toBe('Review the plan for the Agents tab');
+  });
+
+  it('imperative go-ahead words anchor without any promise in the reply', () => {
+    for (const w of ['go ahead', 'build it', 'do it', 'start', 'execute', 'make it happen']) {
+      expect(resolveContinuation({ latest: w, priorAsks: [ask], previousAssistantText: 'Done reading.' }).anchored).toBe(true);
+    }
+  });
+
+  it('a non-continuation is none', () => {
+    expect(resolveContinuation({ latest: 'fix the login redirect', priorAsks: [ask] }).kind).toBe('none');
   });
 });

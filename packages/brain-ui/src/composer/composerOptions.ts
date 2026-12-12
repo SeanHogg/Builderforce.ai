@@ -15,8 +15,8 @@ import type {
   PromptOptionsSession,
 } from '../promptOptions/ModePane';
 import type { PromptOptionsModel } from '../promptOptions/ModelPane';
-import type { PromptOptionsInferenceMode } from '../inferenceMode/InferenceModeControl';
-import type { PromptOptionsCommands, PromptOptionsMenuProps, PromptOptionsOpenRequest } from '../promptOptions/PromptOptionsMenu';
+import type { PromptOptionsInferenceMode } from '../inferenceMode/types';
+import type { PromptOptionsAgents, PromptOptionsCommands, PromptOptionsMenuProps, PromptOptionsOpenRequest } from '../promptOptions/PromptOptionsMenu';
 import type { ComposerLabels } from './labels';
 
 export interface ComposerOptions {
@@ -35,7 +35,9 @@ export interface ComposerOptions {
   /** Where models run (Hybrid · Local only · Specific). `needsChoice` holds the next turn
    *  behind the first-run question. */
   inferenceMode?: PromptOptionsInferenceMode;
-  /** Open the `/` menu on a tab (a remedy sending the person to the Model tab). */
+  /** The Agents tab's account state, installed agents, Agent Flow policy and coordinator. The web wires `signedIn` only. */
+  agents?: PromptOptionsAgents;
+  /** Open the `/` menu on a tab (a remedy sending the person to the Agents tab). */
   openMenu?: PromptOptionsOpenRequest;
   autoMode?: { enabled: boolean; onChange: (on: boolean) => void };
   session?: PromptOptionsSession;
@@ -47,12 +49,12 @@ export interface ComposerOptions {
 type OptionGroups = Pick<
   PromptOptionsMenuProps,
   'mode' | 'memory' | 'autoMode' | 'session' | 'effort' | 'onEffortChange' | 'describeEffort'
-  | 'thinking' | 'onThinkingChange' | 'describeThinking' | 'executionSteps' | 'onExecutionStepsChange' | 'model' | 'inferenceMode' | 'openOn' | 'commands' | 'menuActions'
+  | 'thinking' | 'onThinkingChange' | 'describeThinking' | 'executionSteps' | 'onExecutionStepsChange' | 'model' | 'inferenceMode' | 'agents' | 'openOn' | 'commands' | 'menuActions'
 >;
 
 /** Build the `/` menu's sections from the host's state. Pure. */
 export function composerOptionGroups(options: ComposerOptions, labels: ComposerLabels): OptionGroups {
-  const { mode, memory, effort, thinking, executionSteps, model, inferenceMode, openMenu, autoMode, session, commands, menuActions } = options;
+  const { mode, memory, effort, thinking, executionSteps, model, inferenceMode, agents, openMenu, autoMode, session, commands, menuActions } = options;
   const thinkingOn = thinking?.value ?? false;
   const modeGroup: PromptOptionsMode | undefined = mode
     ? {
@@ -102,6 +104,7 @@ export function composerOptionGroups(options: ComposerOptions, labels: ComposerL
     ...(executionSteps ? { executionSteps: executionSteps.value, onExecutionStepsChange: executionSteps.onChange } : {}),
     model,
     inferenceMode,
+    ...(agents ? { agents } : {}),
     openOn: openMenu,
     ...(menuActions ? { menuActions } : {}),
     ...(commands ? { commands } : {}),

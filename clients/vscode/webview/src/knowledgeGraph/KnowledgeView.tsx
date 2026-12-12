@@ -7,7 +7,7 @@
 
 import type { ReactNode } from 'react';
 import {
-  KnowledgeGraphView, setWorkerFactory, type ComposeFn, type EditorView, type KnowledgeGraphLabels, type KnowledgeGraphSource, type SourceLocation,
+  KnowledgeGraphView, setWorkerFactory, type ComposeFn, type EditorView, type KnowledgeGraphLabels, type KnowledgeGraphSource, type SourceLocation, type ViewSpec, type ViewSpecReport,
 } from '@builderforce/knowledge-graph-view';
 // The compute worker as a BLOB worker (`?worker&inline`): a webview may refuse a worker loaded from its resource origin, and the
 // view would then compute on the main thread, the freeze the worker exists to prevent. Registered before the first view renders.
@@ -30,9 +30,13 @@ export interface KnowledgeViewProps {
   editorView?: EditorView | null;
   /** The panel's view switch, drawn in the visualizer header's right group (there is no separate bar). */
   headerTools?: ReactNode;
+  /** What the host asked the view to show (`visualizer_show`): the view applies it once its graph is ready. */
+  viewSpec?: ViewSpec | undefined;
+  /** Told what the spec did; the host's ask is confirmed from it (`useViewRequest`). */
+  onViewApplied?: ((report: ViewSpecReport) => void) | undefined;
 }
 
-export function KnowledgeView({ source, labels, focus, focusKey = 0, onCompose, onOpenSource, editorView, headerTools }: KnowledgeViewProps) {
+export function KnowledgeView({ source, labels, focus, focusKey = 0, onCompose, onOpenSource, editorView, headerTools, viewSpec, onViewApplied }: KnowledgeViewProps) {
   return (
     <div className="bf-viz__knowledge" data-testid="viz-knowledge">
       <KnowledgeGraphView
@@ -44,6 +48,8 @@ export function KnowledgeView({ source, labels, focus, focusKey = 0, onCompose, 
         {...(onOpenSource ? { onOpenSource } : {})}
         {...(editorView !== undefined ? { editorView } : {})}
         {...(headerTools ? { headerTools } : {})}
+        {...(viewSpec ? { viewSpec } : {})}
+        {...(onViewApplied ? { onViewApplied } : {})}
       />
     </div>
   );

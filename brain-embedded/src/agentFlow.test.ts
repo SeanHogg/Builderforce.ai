@@ -150,6 +150,13 @@ describe('planAgentFlow (role models)', () => {
     expect(plan.reviewer?.model).toEqual({ mode: 'auto' });
   });
 
+  it('regression: a free viewer keeps a pin on a model their connected account serves', () => {
+    const own = { mode: 'model', model: 'claude-sonnet-5-5' } as const;
+    const byoIds = new Set(['claude-sonnet-5-5']);
+    expect(planAgentFlow([CLAUDE], manual({ executor: 'builderforce', executorModel: own }), FREE, byoIds).executor.model).toEqual(own);
+    expect(planAgentFlow([CLAUDE], manual({ executor: 'builderforce', executorModel: own }), FREE).executor.model).toEqual({ mode: 'auto' });
+  });
+
   it('ignores a model pin for a role a local agent holds', () => {
     const plan = planAgentFlow([CLAUDE, CODEX], manual({ executor: 'codex', executorModel: GPT }), PAID);
     expect(plan.executor).toEqual({ agent: 'codex', model: 'agent-own' });

@@ -79,7 +79,7 @@ export function runContextFields(ports: SetupPorts, input: RunContextInput): Run
   // Settled once, so a pack that fails is never an unhandled rejection; the failure is
   // re-thrown to the loop ONCE (by `turnContext`), which keeps it on the run's trace.
   const pack = ports.contextPack
-    ? ports.contextPack({ ...(projectId != null ? { projectId } : {}), serverChatId, request: input.request, memory: input.memory })
+    ? ports.contextPack({ ...(projectId != null ? { projectId } : {}), ...(input.chatId != null ? { chatId: input.chatId } : {}), serverChatId, request: input.request, memory: input.memory })
         .then((value) => ({ value }), (error: unknown) => ({ error }))
     : undefined;
   const value = async () => {

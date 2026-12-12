@@ -42,6 +42,10 @@ import { ScaleLine } from './surface/ScaleLine';
 import { useSyncStatus } from './surface/useSyncStatus';
 import { reviewAcceptance } from './surface/reviewAcceptance';
 import { useReviewsPanel } from './surface/run/useReviewsPanel';
+import { ChangesChip } from './surface/changes/ChangesChip';
+import { ChangesPanelContext } from './surface/changes/changesContext';
+import { useChanges } from './surface/changes/useChanges';
+import { isReviewActive } from './useReviewRun';
 import { RetryUploadContext } from './surface/run/useRetryUpload';
 import { useZoomHost, ZoomProvider } from './surface/zoom';
 import { LinesPanel } from './surface/LinesPanel';
@@ -79,7 +83,10 @@ import { useSurface } from './surface/useSurface';
 import { useCompare } from './surface/useCompare';
 import { useCompareActions } from './surface/useCompareActions';
 import { RestructureContext } from './surface/useRestructure';
-import type { ComposeFn, EvidenceSide, KnowledgeConfirm, KnowledgeGraphSource, KnowledgePanelRenderer, LensId, EditorView, SourceLocation, SourceRange, ViewMode } from './types';
+import type { ComposeFn, EvidenceSide, KnowledgeConfirm, KnowledgeGraphSource, KnowledgePanelRenderer, LensId, EditorView, SourceLocation, SourceRange, ViewMode, ViewSpec } from './types';
+import type { WorkingChangesPort } from './surface/changes/types';
+import type { ViewSpecReport } from './viewSpec/applyViewSpec';
+import { useViewSpecWiring } from './viewSpec/useViewSpecWiring';
 import { createRenderTrace, RenderTraceContext } from './renderTrace';
 import { buildCodeHierarchy, type HierarchyView } from './surface/codeHierarchy';
 
@@ -107,6 +114,17 @@ export interface KnowledgeGraphViewProps {
     editorView?: EditorView | null;
     /** The host's own header tools (the VS Code view switch), drawn first in the header's right group. */
     headerTools?: ReactNode;
+    /** What to show (an agent's `visualizer_show`, a dossier link): applied when its identity changes, once the graph is ready (`viewSpec/applyViewSpec.ts`). */
+    viewSpec?: ViewSpec;
+    /** The root the spec is about: the spec waits until this root's graph is the one loaded (never applies to the previous root's). Absent = whatever is loaded. */
+    viewSpecRootId?: string;
+    /** Told what the spec did (and which spec): the fields applied, what it named that the graph lacks or cannot confirm, the fields the view cannot show. */
+    onViewApplied?(report: ViewSpecReport, spec: ViewSpec): void;
+    /**
+     * What the project's agents are writing (`surface/changes/`). With a port the header shows the Changes chip (once something is written) and the Answer column
+     * gets a Changes sheet that the chip, and the first write, open. Absent => no chip and no sheet.
+     */
+    changes?: WorkingChangesPort;
 }
 
 const EMPTY_VISIBLE: VisibleGraph = { nodes: [], edges: [] };
@@ -117,8 +135,8 @@ export function KnowledgeGraphView(props: KnowledgeGraphViewProps) {
 }
 
 function KnowledgeGraphSurface({
-    source: rawSource, labels: partial, onCompose, initialFocus, openReview, initialLens, renderPanel, confirm, lenses: lensSubset, onOpenSource, editorView, headerTools,
-    renderTrace,
+    source: rawSource, labels: partial, onCompose, initialFocus, openReview, initialLens, renderPanel, confirm, lenses: lensSubset, onOpenSource, editorView, headerTools, viewSpec, viewSpecRootId, onViewApplied,
+    changes, renderTrace,
 }: KnowledgeGraphViewProps & { renderTrace: ReturnType<typeof createRenderTrace> }) {
     const labels = useMemo(() => resolveLabels(partial), [partial]);
     // First-load triage: the graph's calls are timed (one wrapper per source), and the host's trace is read while a load runs.
@@ -213,7 +231,7 @@ function KnowledgeGraphSurface({
     }, [lensInEffect, lensAsked, setQuestion]);
     const layout = useMemo(() => layoutOf(width), [width]);
     const compact = layout.compact;
-    const surfaceEnv: SurfaceEnv = { webgl: env.webgl, reducedMotion: env.reducedMotion, hasLines: surface.lines.lines.length > 0, hasSymbolScope: surface.drill.stack.some((frame) => frame.level === 'class'), compact, hasRun: !!source.runs || !!source.review || keepsBaseline, hasAgentRuns: !!source.agentRuns, hasDomains: !!source.domains && !!source.organizeDomains };
+    const surfaceEnv: SurfaceEnv = { webgl: env.webgl, reducedMotion: env.reducedMotion, hasLines: surface.lines.lines.length > 0, hasSymbolScope: surface.drill.stack.some((frame) => frame.level === 'class'), compact, hasRun: !!source.runs || !!source.review || keepsBaseline, hasAgentRuns: !!source.agentRuns, hasDomains: !!source.domains && !!source.organizeDomains, hasChanges: !!changes };
     const cameras = CAMERAS.filter((c) => c.available(graph, surfaceEnv));
     const mode: ViewMode = cameras.find((c) => c.id === chosen)?.id ?? cameras.find((c) => c.id === 'transit')?.id ?? 'graph';
     const stageCamera = !!real && !!cameras.find((c) => c.id === mode)?.placement;
@@ -230,12 +248,21 @@ function KnowledgeGraphSurface({
     const flatView = useFlatView();
     const { select, show, pickLens, pickQuestion, pinpointed, unpin, showInTower } = useSurfaceActions(kg, surface, () => setTracing(false), { ids: cameras.map((c) => c.id), set: setMode, setFlat: flatView.setFlat });
     useClearHighlightOutsideTower(mode, surface.towers, surface.setHighlight);
+    // A ViewSpec moves the view through the same setters a person's picks use; it waits for the graph and its stations.
+    useViewSpecWiring({
+        spec: viewSpec, specRootId: viewSpecRootId, onViewApplied, kg, real, graph, index, surface, labels, cameras: cameras.map((c) => c.id), onOpenSource, setCamera: setMode, pickLens, select,
+    });
     // The open drawer is the surface's, so the header, the Act rail and the path strip all open one the same way.
     const panel = surface.panel;
     // The Reviews panel (PRD 41 A8): its tab, run record, Retry upload and open / close rules are one hook.
     const reviewsPanel = useReviewsPanel({ kg, surface, source, keepsBaseline, refreshSync: sync.refresh, openReview });
     const { retryUpload, runRead, setPanel, openReviews } = reviewsPanel;
     const lastReviewedAt = kg.scopes.find((x) => x.rootId === kg.rootId)?.lastReviewedAt;
+    // The working-changes port (AE-G084): the header chip, the Changes sheet's context and the first-write auto-open; all null without a port.
+    const changesWiring = useChanges(changes, {
+        rootId: kg.rootId, panel, setPanel, reviewActive: isReviewActive(kg.review.state.status), comparing: !!compare.view,
+        reviewed: !!lastReviewedAt, review: kg.review, targets, stageCamera,
+    });
     const chrome = useSurfaceChrome({
         kg, surface, graph, labels, layout, index, titleOf, select, cameras, mode, setMode, zoom: zoom.api, pickQuestion, pickLens, lens,
         visibleNodes: visible.nodes.length, showAll, setShowAll, hierarchy: stageCamera ? hierarchy : undefined, codeFiles, codeRef, selectCode,
@@ -297,12 +324,13 @@ function KnowledgeGraphSurface({
     const panes = pane.items.length > 1 ? { pane: pane.pane, items: pane.items, onPane: pane.setPane } : undefined;
 
     return (
-        <FlatViewContext.Provider value={flatView.setFlat}><RestructureContext.Provider value={actions.restructureFinding}><RetryUploadContext.Provider value={retryUpload}>
+        <FlatViewContext.Provider value={flatView.setFlat}><RestructureContext.Provider value={actions.restructureFinding}><RetryUploadContext.Provider value={retryUpload}><ChangesPanelContext.Provider value={changesWiring.panel}>
         <SurfaceFrame ref={rootRef} label={labels.regionLabel}>
             <SurfaceHeader
                 kg={kg} source={source} labels={labels} graph={graph} surface={surface} env={surfaceEnv} wrapped={layout.drawerSheet} sync={sync.status}
                 run={runRead.live} onOpenReviews={openReviews} outTo={chrome.out.to} onOut={chrome.out.onOut}
-                panes={panes} headerTools={headerTools} diagnostics={copyDiagnostics}
+                panes={panes} diagnostics={copyDiagnostics}
+                headerTools={<><ChangesChip changes={changesWiring.surface} labels={labels} narrow={layout.drawerSheet} />{headerTools}</>}
                 spine={<Spine labels={labels} items={chrome.spineItems} roots={{ scopes: kg.scopes, rootId: kg.rootId, onRoot: kg.selectRoot }} onPick={chrome.onSpinePick} />}
                 askName={chrome.askName}
                 onSearch={(q) => void kg.search(q)} onSelect={select} onMatches={pinpointed} onClear={unpin} onCompose={onCompose} targets={targets}
@@ -336,7 +364,7 @@ function KnowledgeGraphSurface({
                                             mode={mode} graph={graph} drawn={drawn} lens={lens} labels={labels} rootTitle={titleOf(graph.scope.rootId)} agentRuns={source.agentRuns}
                                             selected={selected} focus={kg.focus} reducedMotion={env.reducedMotion} surface={surface} onSelect={select} onShow={show} onCamera={setMode} cameras={cameras.map((c) => c.id)}
                                             onCompose={onCompose} evidence={evidenceOf} onOpenSource={onOpenSource}
-                                            codeShown={codeShown} onToggleCode={toggleCode} onSimulate={actions.onSimulate} onRestructure={actions.onRestructure} restructureLoading={actions.restructureStatus === 'loading'} compare={compare.view} flat={flatView.flat}
+                                            codeShown={codeShown} onToggleCode={toggleCode} onSimulate={actions.onSimulate} onRestructure={actions.onRestructure} restructureLoading={actions.restructureStatus === 'loading'} compare={compare.view} changesPaint={changesWiring.surface?.paint} flat={flatView.flat}
                                             lines={stageCamera && hasLines ? linesPanel(false) : undefined} hierarchy={hierarchy} onHierarchy={setHierarchy}
                                             codeFiles={codeFiles} codeRef={codeRef} onCodeRef={selectCode}
                                             tools={stageCamera ? overlay : undefined} journey={stageCamera ? journey : undefined} notice={stageCamera ? notice : undefined}
@@ -369,6 +397,6 @@ function KnowledgeGraphSurface({
                 onShowInTower={showInTower}
             />
         </SurfaceFrame>
-        </RetryUploadContext.Provider></RestructureContext.Provider></FlatViewContext.Provider>
+        </ChangesPanelContext.Provider></RetryUploadContext.Provider></RestructureContext.Provider></FlatViewContext.Provider>
     );
 }

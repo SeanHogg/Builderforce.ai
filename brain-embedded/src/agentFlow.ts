@@ -147,12 +147,14 @@ const AUTO_MODEL: ChatModelSelection = { mode: 'auto' };
 
 /**
  * Decide who executes and who reviews, and on what model. Total: always returns an executor, never a reviewer
- * equal to it. `tier` is the viewer's account state (`viewerTier`): a pin is honoured only when that tier allows it.
+ * equal to it. `tier` is the viewer's account state (`viewerTier`): a pin is honoured only when that tier allows it;
+ * `byoIds` are the models the viewer's connected accounts serve (`byoModelIds`), which a free viewer may pin.
  */
 export function planAgentFlow(
   agents: readonly LocalAgentOption[],
   policy: AgentFlowPolicy,
   tier: ViewerTier = 'free',
+  byoIds?: ReadonlySet<string>,
 ): AgentFlowPlan {
   const roster = autoRoster(agents, policy.disabled);
   const reasons: string[] = [];
@@ -189,7 +191,7 @@ export function planAgentFlow(
   const modelFor = (agent: string, pin: ChatModelSelection | undefined, honourPin: boolean, role: string): AgentRoleModel => {
     if (agent !== BUILDERFORCE_FLOW_AGENT_ID) return 'agent-own';
     if (pin && honourPin) {
-      if (tierAllowsSelection(tier, pin)) return pin;
+      if (tierAllowsSelection(tier, pin, byoIds)) return pin;
       reasons.push(`This account cannot use the model chosen for the ${role}, so it uses the default.`);
     }
     if (tier === 'signedOut') {

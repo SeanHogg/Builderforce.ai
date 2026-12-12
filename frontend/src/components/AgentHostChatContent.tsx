@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
+import { useUserPromptHistory } from '@seanhogg/builderforce-brain-ui';
 import { AgentHostGateway } from '@/lib/agentHostGateway';
 import { agentHosts, dispatchApi } from '@/lib/builderforceApi';
 import { useFormat } from "@/i18n/useFormat";
@@ -38,6 +39,7 @@ export function AgentHostChatContent({ agentHostId, agentHostName }: AgentHostCh
   const t = useTranslations('agentHostChat');
   const hostName = agentHostName ?? t('fallbackName', { id: agentHostId });
   const [messages, setMessages] = useState<ChatEntry[]>([]);
+  const promptHistory = useUserPromptHistory(messages);
   const [input, setInput] = useState('');
   const [connStatus, setConnStatus] = useState<'connecting' | 'connected' | 'offline' | 'error'>('connecting');
   const [sending, setSending] = useState(false);
@@ -228,6 +230,7 @@ export function AgentHostChatContent({ agentHostId, agentHostName }: AgentHostCh
           `handleSend` holds a second turn until the first has gone. */}
       <div style={{ flexShrink: 0, paddingTop: 12, marginTop: 12 }}>
         <ChatInput
+          historyEntries={promptHistory}
           value={input}
           onChange={setInput}
           onSubmit={() => { void handleSend(); }}

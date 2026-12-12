@@ -13,6 +13,8 @@ export interface ChangesPanelData {
     rootId: string | null;
     /** The graph has a review, so "the answers were read before these edits" is true. */
     reviewed: boolean;
+    /** Whether the edited shapes are lit in the picture now: `lit`, withheld by an open comparison, or not drawn by the camera on show (only the stage cameras paint). */
+    lights: 'lit' | 'comparing' | 'needStage';
     /** Starts the existing review update (the same one the Answer's as-of line runs); absent when the host cannot review. */
     onUpdateReview: (() => void) | undefined;
 }

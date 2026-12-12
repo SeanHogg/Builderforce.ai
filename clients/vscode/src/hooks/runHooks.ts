@@ -36,6 +36,8 @@ export interface RunHooks {
 export interface RunDirectives {
   rules: string;
   hooks: RunHooks;
+  /** Who executes and who reviews this Work run (`agents/agentFlowRun.ts`), as model-facing text. Absent ⇒ no roles are named. */
+  agentFlow?: string;
 }
 
 export interface RunHooksOptions {

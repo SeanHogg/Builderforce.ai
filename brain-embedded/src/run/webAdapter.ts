@@ -137,6 +137,9 @@ export function brainRunPolicy(b: Pick<BrainRunBinding, 'entryPoint' | 'req' | '
     // picked it); the start phase, the host's stage models and a routed QUICK run's model (over a soft one) are folded in by `openRun`'s
     // `routedPolicy` from the route input, the ONE path they take.
     modelStart: { plain: true, ...(req.model ? { model: req.model } : {}), strict: !!req.modelStrict },
+    // The run-level exclusion (a reviewer avoids the executor's models) rides the model policy's own list, so the policy MERGES it with the
+    // models it finds broken: a per-request `excludeModels` on the wire replaces whatever the call carried, so the call is not its seam.
+    ...(req.excludeModels?.length ? { modelOptions: { excludeModels: [...req.excludeModels] } } : {}),
     inference: 'hybrid',
     verify: 'none',
     // Share the host's gate snapshot. A native host with alias and workspace resolution owns authorization after rewriting.

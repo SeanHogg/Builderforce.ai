@@ -279,8 +279,8 @@ export const CANVAS_HOST_MESSAGES = [
   'environments.command',
 ] as const;
 
-/** The Visualization panel's Knowledge view (`knowledge/knowledgeProtocol.ts`): one typed call. */
-export const KNOWLEDGE_HOST_MESSAGES = ['knowledge.call'] as const;
+/** The Visualization panel's Knowledge view (`knowledge/knowledgeProtocol.ts`): one typed call, and the confirmation of a ViewSpec it applied (`knowledgeDossierProtocol.ts`). */
+export const KNOWLEDGE_HOST_MESSAGES = ['knowledge.call', 'knowledge.viewApplied'] as const;
 
 /** Every message the webview may send to a host. */
 export const HOST_MESSAGES = [

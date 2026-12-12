@@ -261,7 +261,7 @@ export interface RunCell {
    * PRD 45 OD-1: review-gate-APPROVED verdicts this run has recorded, newest last. The
    * `complete` review-record and the push gate match one to the current diffHash.
    */
-  shipReviews: ReviewVerdict[];
+  shipReviews: Array<ReviewVerdict & { capped?: true }>;
   /**
    * Per-REPO review-gate rounds this run has returned, approved and changes_requested,
    * newest last — including rounds the gate refused. `shipReviews` stays approved-only.
@@ -274,7 +274,7 @@ export interface RunCell {
   shipReviewRounds: Array<{ repo: string; round: number; verdict: ReviewVerdict }>;
   /**
    * The diff hash the last base-branch publish gate PASSED on, awaiting the publish result
-   * (`runStore/shippedReview.ts`). Moved to `shippedDiffHashes` when the push succeeds, dropped otherwise.
+   * (`runStore/shipReviews.ts`). Moved to `shippedDiffHashes` when the push succeeds, dropped otherwise.
    */
   gatedPublishDiffHash: string | null;
   /**

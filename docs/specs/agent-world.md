@@ -1,0 +1,179 @@
+# Agent World: one 3D world for code, agents and the Canvas
+
+Status: design, 2026-12-12. This spec covers the decisions, an analysis of today's Code Visualizer, and the plan that consolidates the Visualizer, the old Agent World and the Canvas room into one Agent World.
+Mockup: [`.builderforce/design/agent-world.html`](../../.builderforce/design/agent-world.html), built from `agent-world.src.html` by `node build-code-visualizer.mjs agent-world`.
+Gaps: `AE-G082` (this program) and `AE-G083` (broken ViewSpec seams). Supersedes the scattered parts of `AE-G059`, `AE-G057` §10 and `UX-07` that describe separate 3D scenes.
+
+## 1. Decisions (user, 12 Dec 2026)
+
+1. **Agent World replaces the old Agent World.** The isometric DOM office goes. Room customisation stays: furniture, layouts, `.room.json` download and upload, and Sell.
+2. **It stays inside BuilderForce.** There is no Marketplace or npm plugin. Adapters for other agents (Claude Code hooks, an MCP `world_report` tool, Copilot through the extension API) ship in the VSIX.
+3. **There is no chat inside Agent World.** The chat lives in the BuilderForce chat in VS Code.
+   - Clicking a Lead switches that chat.
+   - A question or approval from an agent shows as a card above the agent and in the **Needs you** list. It can be answered there or in the chat; the first answer counts.
+4. **Buildings are components and floors are layers.**
+   - The levels are World › District (package) › Building (component, drawn as a skyscraper) › Floor (layer) › Room (file) › code.
+5. **Zoom drives flat ↔ 3D.**
+   - Far out is a flat map; near is 3D, which is the default.
+   - Flat items (board cards, documents, flows) lie on the 3D ground. 3D items (models, games, kiosks) stand up.
+6. **The Canvas folds into the world.** Chat, Board, Room, App and Insights each become a place or object in it (mapping table in the mockup's design doc, §6).
+7. **One world shows every chat.**
+   - Each chat can be hidden with an eye toggle.
+   - Drilling into a chat dims the others.
+8. **Replay covers the live session or any GitHub commit or range,** through the same reducer.
+9. **On the web the chat is the Canvas prompt, and its Lead is the Brain** (design doc §12–14).
+   - The Brain runs Auto Flow with the same planner as the extension, moved into the shared Brain package. The web binds its own hand-off port: workforce agents run in the tab, assigned agents run on Builderforce, and board-card agents run with the card as their brief.
+   - A reviewer on a different model reviews Make before it is called done. Publish stays a human action.
+   - The current stage and its readiness are in the Brain's brief. The Brain asks to move on with a question ask, so the strip stays a sign, not a gate.
+
+## 2. What the Visualizer is today (inventory, 2026-12-12)
+
+`packages/knowledge-graph-view` (kgv) has about 1,000 files, about 84k lines and 313 test files. It is source-only, and three, r3f, drei, troika and `@seanhogg/builderforce-memory` come in as peers.
+
+| Area | Where | What it does |
+|---|---|---|
+| One stage | `stage/Stage.tsx` | A persistent R3F `<Canvas frameloop="demand">` on `@builderforce/stage3d/stage` `StageViewport`. It owns the only R3F import in the package. |
+| Camera | `stage/rig/*` (1.5k lines) | Rig, gestures, NavControl, `useFlatTilt` (the 3D/Flat switch), `zoomBand` |
+| Marks | `stage/marks/*`, `compute/tasks/markSet.ts`, `markPaint.ts`, `shapes.ts` | ONE `MarkSet` per graph, built in a worker. Lens, question and overlay changes are a `MarkPaint` patch. Shapes come from one registry. |
+| Placements | `compute/tasks/placement/*` (60 files, 5.3k lines), `PLACEMENTS` | map, graph, 3d, mind, sequence, flow, system, heat, style and features. A camera is a placement, so switching camera tweens the same marks. |
+| Labels | `stage/labels/*` | troika SDF labels and chips with level of detail |
+| Drill and code | `stage/drill/*`, `stage/overlay/*` | Semantic zoom (system → class → method → code), CodeLayer, `codeDiff.ts` (LCS), CodePane and CodeDock, cards |
+| Compute | `compute/*` | Worker, residency, LRU, codecs |
+| Compare | `compute/compare/*`, `surface/compare/*` | `diffGraphs`, `unionGraph`, the restructure proposer, side mask, codemods |
+| History | `delta/*`, `delta/history/*` | Run deltas, git history and before/after |
+| Product surface | `surface/*` (186 files, 14k lines) | 11 cameras, 11 question ids, review runs, drawers, Fix, Simulate, working changes, ERD diagrams |
+| Fallback | `ListFallback.tsx` | The DOM camera, for accessibility and machines without WebGL |
+
+**Hosts**
+
+- **VS Code panel.** `panels/visualizationPanel.ts` runs a singleton `builderforce.visualization` webview over `KnowledgeBridge`.
+  - The protocol is in `knowledgeProtocol.ts` and `knowledgeDossierProtocol.ts`.
+  - The graph is built off the host thread by `graphWorker.ts`.
+  - The agent drives the view with the `visualizer_show` tool (`agent-tools/src/knowledge/visualizerTool.ts`, ViewSpec in `viewSpec.ts`) and `code_dossier`.
+- **Web.** `creation-canvas/CanvasKnowledgeSurface.tsx` is loaded lazily on the Canvas stage. `@builderforce/knowledge-browser` supplies the graph.
+
+**Measured problems**
+
+1. **The agent's `visualizer_show` path has no receiver (AE-G083).**
+   - The host posts `knowledge.view` and waits for `knowledge.viewApplied`.
+   - Nothing in `clients/vscode/webview/src` or kgv handles either message or the `takeView` op, so every call ends in the broker's timeout.
+   - kgv has no `viewSpec` prop. `CanvasKnowledgeSurface` passes `viewSpec` and `changes` anyway, and imports `WorkingChangesPort`, which `index.ts` does not export.
+2. **Three 3D systems still exist** (`AE-G059`): the kgv stage, `world3d/WorldViewport` plus `Scene3D` (drei OrbitControls and rapier), and `model3d/Model3dViewport`. `stage3d` holds the room, avatars and walking, but not the kgv rig, labels or picking.
+3. **Three diff implementations exist:** kgv `codeDiff.ts`, the webview's `visualization/diffModel.ts` plus `changeGraph.ts`, and the frontend's `lib/knowledge/changeHunks.ts`. There are also two code editors: Monaco and the kgv reader (`AE-G060`).
+4. **Legacy renderers have not been deleted** (PRD 43 B8):
+   - `graph2d/Graph2D.tsx` and `NodeCanvas.tsx`
+   - `map/MindMap.tsx` and `MindBranches.tsx`
+   - `surface/transit/StationMark.tsx` and `TowerMark.tsx`
+   - `surface/PathStrip.tsx`
+5. **Agents are invisible in the Visualizer.**
+   - The old Agent World (`packages/agent-world`, a DOM isometric office) folds only `WorkforceEvent`.
+   - Chat runs (`brain/brainRunHostProtocol.ts` `RunHostMessage`), ACP agents (`agents/acpRunMapping.ts`), subagents (`child/childRunHost.ts`) and approvals (`chat/confirmToolCall.ts`, `acp/modalPermissions.ts`) reach no world.
+   - Manifest agents render in five separate UIs (`AGENT-WORLD-CONVERGENCE-2026-12-09.md`).
+6. **Size and heap.**
+   - The webview `index.js` is 16.5 MB (`AE-G061`), and the launcher agents plugin has a 600 KB esbuild budget.
+   - A Visualizer review exhausts the extension host's heap (`AE-G077`).
+7. **The three-questions design (`visualizer-three-questions.md`) is only partly built.**
+   - `visualizer.query` and `visualizer.save` exist in the spec only.
+   - None of the 22 fundamentals has code.
+   - 11 regions of `AE-G057` are open.
+
+## 3. The core observation: the Visualizer's map IS Agent World's city
+
+Agent World's levels are the Visualizer's semantic-zoom levels with agents added:
+
+| Agent World | Visualizer (kgv) | Already in kgv |
+|---|---|---|
+| World (flat map ↔ 3D) | Map placement plus `useFlatTilt` | Yes: Map = Transit + Tower, flat home that tilts to extrude |
+| District | System (directory, or DDD/layer grouping) | Yes, level 1 |
+| Building (skyscraper) | Component / app | Partly: the Map draws stations and towers, not buildings with storeys |
+| Floor | Layer inside a component (routes, service, data, tests) | **No:** layer exists as a grouping, not as a level |
+| Room | File | Yes |
+| Code on the wall | Code revealed in place (level 4) | Yes: CodeLayer and the docked pane |
+| Agents walking to rooms | none | **No** |
+| Questions and approvals above agents | none | **No** |
+| Replay of commits | `delta/history` and compare (before/after over git history) | Yes, but presented as compare and not as a replay |
+| Room, board, kiosks | none (those are canvas `world3d` and `room`) | **No** |
+
+So consolidation does not put two apps side by side. **Agent World is the Visualizer's stage, with a World placement and three more layers (agents, asks, Canvas objects) on the same marks.** Every other Visualizer camera (Graph, Sequence, Flow, ERD, Heat, Mind, System, List) stays a camera of the same world. Agents keep their anchors when the camera changes: in Sequence they stand at their participant's lifeline, and in Flow they walk the edge they are executing.
+
+## 4. End state
+
+### 4.1 Packages (one owner each)
+
+| Package | Owns | Gains | Loses |
+|---|---|---|---|
+| `@builderforce/stage3d` | The one 3D stage for every surface | From kgv `stage/`: the camera rig (orbit, flat tilt, semantic zoom bands, **walk mode** as a rig mode), picking and the pick grid, troika labels plus a projected-DOM plate layer with **declutter** (from the mockup's `declutterPlates`), the `--stage-*` token reader (from `KG_TOKENS`), and an instanced shell (floors, walls, openings that also emit colliders). Keeps: room, avatars (an instanced crowd for 50+ agents), seating and speech. | drei `OrbitControls` users; rapier outside lazy game worlds |
+| `@builderforce/knowledge-graph-view` | Code structure: graph → MarkSet → placements, lenses, review, findings, compare, drill and code | A **`world` placement** (districts, skyscrapers with one storey per layer, rooms per file, an exploded interior), the **layer level** in semantic zoom, and a `ViewSpec` reducer (fixes `AE-G083`). History compare becomes the replay source. | `stage/rig`, `stage/labels`, picking and tokens (moved to stage3d); the B8 legacy renderers |
+| `@builderforce/agent-world` | Agent activity: Protocol v1 types, **one reducer** for chat agents and workforce agents, the stream tracker, the ask model, the `AgentLayer` presentation (avatars, plates and ask cards over stage3d), and `AskCard` | `agent.joined/tool/status/said/message/waiting/answered/approved/left`, `file.changed`, `user.said`, `budget.updated`, and the existing `WorkforceEvent`s mapped onto them | `view.ts`, `geometry.ts`, `labels.ts`, `styles.ts` (the DOM office) |
+| `@builderforce/code-editor` (`AE-G060`) | One `CodeSurface` (Monaco) in read, edit and diff modes, plus kgv symbol rails as decorations | The diff from `codeDiff.ts`; the three diff copies are deleted | `CodeLayer`'s own reader |
+| `@builderforce/creation-canvas-contract` | `roomDesign` (unchanged format, so `.room.json` stays compatible) | Placement of Canvas objects in the world (`WorldPlace` for board cards, kiosks, creations) | |
+| **`AgentWorldSurface`** (new, in `packages/agent-world/surface`) | The shell, shared by the VSIX and the web: rail (Needs you, Chats with eye and focus, Workforce, room designer), inspector (Agent, Code, Object, Events), timeline (Live or commit/range replay), breadcrumb, elevator, zoom rail | Composes stage3d, the kgv world placement, AgentLayer and the canvas object layer | |
+
+Product code never forks a second renderer. The mockup's raw three.js is a design artefact only.
+
+### 4.2 Data flow
+
+```
+VS Code host                                         Webview / web canvas
+────────────                                         ────────────────────
+BrainRunHost RunHostMessage ─┐
+ACP SessionUpdate ───────────┤                        AgentWorldSurface
+child runs / subagents ──────┼─► AgentWorldHub ──────► agent-world reducer ─► AgentLayer
+approvals (confirmToolCall) ─┤   (Protocol v1,          (WorldState)            (avatars, plates, asks)
+Claude Code hooks / MCP ─────┤    127.0.0.1 + token,                                │ anchors = slot ids
+WorkforceEvent ──────────────┘    paths + ranges only)                              ▼
+KnowledgeBridge (graph, review, dossier) ──────────► kgv compute worker ─► MarkSet ─► world placement
+GitHub connection (commits, PRs) ──────────────────► replay source ──────► same reducer, own event list
+ViewSpec (visualizer_show) ─────────────────────────► camera / select / dim / replay
+```
+
+- **Answers go back through one port.** `AskPort.answer(agentId, {approved|answer}, via)` resolves the same pending record the chat shows: one approval record, `lib/canvas/approvalInbox.ts`. The chat and the world both read it; the first answer wins and the other place updates.
+- **Anchors.** An agent's `focus` is a graph id (a file or symbol). The AgentLayer asks the current placement for that slot's position, so agents follow any camera.
+- **Replay.**
+  - Live means the hub's event log.
+  - A commit or range builds an event list from the commit's files, with attribution from commit trailers or the session that ran `git commit`. It folds through the **same reducer**.
+  - The kgv history compare supplies the before/after shapes.
+
+### 4.3 Hosts
+
+- **VS Code.** `builderforce.visualization` becomes the Agent World panel; there is one panel and not two.
+  - The launcher's agents plugin stops mounting the DOM office. It opens the panel, or lazily loads the same chunk inside the 600 KB budget, where the 3D chunk is a separate lazy module.
+  - `visualizer_show` drives it.
+  - The chat's Lead switch uses the existing chat-session command.
+- **Web canvas.** `CanvasKnowledgeSurface`, `AgentWorldView` and the Room surface become one `CanvasWorldSurface` with the same `AgentWorldSurface`. The Canvas tabs Chat, Board, Room, App and Insights become places in the world, with flat fallbacks.
+- **Accessibility and no WebGL.** The List camera stays, along with a textual Needs-you and agents list.
+
+### 4.4 What the Visualizer's questions become in the world
+
+| Visualizer today | In Agent World |
+|---|---|
+| Review run (`surface/run`) | A reviewer workforce: reviewer agents walk the buildings they are reading, in the same reducer, and findings appear as they land |
+| Findings and lenses (heat, style, features) | Paint on buildings and rooms (the MarkPaint patch); a hotspot is a lit storey |
+| Q2 clean-ups (restructure proposer, codemods) | A building under scaffolding. Before/after reuses the replay timeline: the "after" side is a proposed commit |
+| Q3 fundamentals (22, not built yet) | Missing site services in a district (for example "no health check" or "no backups"). Each one is an ask card that offers a fix run |
+| `code_dossier` (Who/What/Where/When/Why/How) | The Object/Code inspector of a room, with "When" linked to the replay commits |
+| Doors, hallways, mazes (non-technical walk) | Walk mode: entry point is the door, the handler is the hallway, and the call tree is the maze of rooms |
+
+## 5. Plan (order matters; each phase leaves everything working)
+
+| Phase | Scope | Deletes | Gate |
+|---|---|---|---|
+| **P0** Fix the broken seams (`AE-G083`) | A kgv `viewSpec` prop plus a reducer that applies a ViewSpec (camera, select, dim, lens, colourBy) and reports `knowledge.viewApplied`. The webview handles `knowledge.view` and `takeView`. Export `WorkingChangesPort`. Declare `changes`. | none | `visualizer_show` round-trips in the VSIX and through `?view=` on the web |
+| **P1** Protocol and hub | Protocol v1 types and the extended reducer in `agent-world`. `AgentWorldHub` in `clients/vscode/src/agentWorld/` with adapters for RunHostMessage, ACP, child runs, approvals and WorkforceEvent. The MCP `world_report` tool and the Claude Code hooks plugin. | none | Recorded chat runs fold to the same state the mockup shows |
+| **P2** One stage (`AE-G059`) | Move the kgv rig, labels, picking and tokens into stage3d. Walk becomes a rig mode. `world3d`, `Scene3D` and `Model3dViewport` move onto `StageViewport`. | the per-surface `<Canvas>` roots, drei OrbitControls | kgv's 313 tests run **unchanged**; the canvas room still walks |
+| **P3** World placement | Add the layer level to semantic zoom. The `world` placement: districts, skyscrapers with storeys, rooms, exploded interior, elevator. The Map camera becomes the World. | `StationMark`, `TowerMark`, `PathStrip` | Mockup geometry matches in headless screenshots at 1600, 1220, 760 and 360 px, dark and light |
+| **P4** Agents and asks | `AgentLayer` (instanced crowd, plates with declutter, tethers), `AskCard` (overlay, panel, agent), `AskPort` on the approval inbox, chat visibility (eye) and focus dimming | `agent-world` `view.ts`, `geometry.ts`, `labels.ts`, `styles.ts` | An approval answered in the world releases the run; answered in the chat, the world updates |
+| **P5** Shell and hosts | `AgentWorldSurface`: rail, inspector, timeline with Live/commit/range replay. The VSIX panel and the web `CanvasWorldSurface` use it. The launcher plugin opens it. ViewSpec gains `chat`, `agents` and `replay`. | `AgentWorldView.tsx`, `CanvasKnowledgeSurface` (merged), the launcher DOM mount | One component and one experience on both hosts |
+| **P6** The Canvas folds in | Room designer, board cards on the ground, kiosks (App, Insights, Terminal), sources, creations, the game portal | the remaining `world3d` scene code | Canvas tabs reach the same objects; `.room.json` round-trips unchanged |
+| **P7** Questions in the world | Review as a reviewer workforce, findings as paint, clean-ups as scaffolding plus a proposed-commit replay, fundamentals as asks | the separate review drawer flow | The three questions answered without leaving the world |
+| **P8** Retire and measure | `Graph2D`, `MindMap` and the other B8 deletions, one `CodeSurface` (`AE-G060`), the three diff copies merged into one, chunk splits for `AE-G061` | the legacy renderers | Bundle budget, 60 fps with 50 agents and 5k marks, no heap regression (`AE-G077`) |
+
+Each phase is one Sonnet implementation brief, followed by one fresh review of the whole diff (Opus for P1's hub security and P2's cross-package moves).
+
+## 6. Risks
+
+- **Readability for non-technical users.** Many agents, plates and asks crowd the world. Mitigations: declutter, compact pills beyond the first ask, chat focus dimming, and level of detail by zoom. The mockup is the reference.
+- **Performance.** Instanced avatars and marks; the DOM plates only for the visible top N; `frameloop="demand"` with a ticking clock only while something moves.
+- **Bundle.** The 3D chunk stays lazy on both hosts. The launcher plugin never statically imports it.
+- **Security of the hub.** It binds to 127.0.0.1 with a per-session token. Events carry paths and ranges only, and the hub reads diffs itself, so file content is never accepted from adapters.
+- **Consolidation rule.** Moved code keeps its tests unchanged. Every move deletes the old copy in the same pass.

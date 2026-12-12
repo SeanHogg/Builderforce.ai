@@ -15,7 +15,7 @@ import { ActPanel } from './ActPanel';
 import { AnswerAsOf } from './AnswerAsOf';
 import { Drawer, type AnswerColumn as ColumnPlace } from './Drawer';
 import type { PanelProps, SurfaceEnv } from './registry';
-import { reviewRequestOf } from './reviewRunAction';
+import { updateReviewOf } from './reviewRunAction';
 import { isReviewActive } from '../useReviewRun';
 import type { ReviewsPanel } from './run/useReviewsPanel';
 import type { ActFindings } from './useActFindings';
@@ -71,7 +71,7 @@ export function AnswerColumn(p: AnswerColumnProps) {
     const copyFix = source.folders && kg.rootId
         ? { exclude: (copy: string) => source.folders!.exclude(kg.rootId!, copy), rereview: () => kg.review.start({ rootId: kg.rootId! }), busy }
         : undefined;
-    const onUpdate = kg.review.available && kg.rootId ? () => kg.review.start(reviewRequestOf(kg.rootId, { targets: p.targets }), { autoConfirm: true }) : undefined;
+    const onUpdate = updateReviewOf(kg.review, kg.rootId, p.targets);
     return (
         <Drawer
             drawer={p.drawer} column={p.column} graph={graph} env={p.env} labels={labels} surface={surface} source={source} rootId={kg.rootId ?? undefined}

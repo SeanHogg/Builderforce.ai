@@ -1,4 +1,6 @@
 /** Client for a Creation Session's schedule (api `application/schedule/sessionSchedule.ts`) — paid sessions run in the cloud. */
+import type { GrantApproval } from '@builderforce/agent-workforce/grant-approval';
+import type { RequestedGrants } from '@builderforce/agent-workforce';
 import { apiRequest } from './apiClient';
 
 export interface CreationSessionSchedule {
@@ -20,7 +22,14 @@ export interface CreationSessionScheduleView {
   /** Whether the plan includes scheduled runs (Free does not). */
   entitled: boolean;
   armed?: boolean;
+  /** The grant set the owner pre-approved for unattended runs (WC-G020), when intact. */
+  grantApproval: GrantApproval | null;
+  /** Objects that run on their own (WC-G023), folded into this session's one alarm. */
+  objectSchedules: Array<{ objectId: string; title: string; schedule: CreationSessionSchedule; nextRunAt: string | null }>;
 }
+
+/** What the owner approves: the grant set the settings showed, with the fingerprint taken of it (`grantFingerprint`). `null` revokes; omitted keeps. */
+export type GrantApprovalSubmission = { grants: RequestedGrants; fingerprint: string } | null;
 
 /** The runtime scheduler's last fire per trigger (ms since the epoch), as the cloud schedule host keeps them. */
 export type ScheduleCursorMap = Record<string, number>;
@@ -29,8 +38,8 @@ const schedulePath = (id: string) => `/api/creation-sessions/${encodeURIComponen
 
 export const creationSessionScheduleApi = {
   get: (id: string): Promise<CreationSessionScheduleView> => apiRequest(schedulePath(id)),
-  set: (id: string, schedule: CreationSessionSchedule): Promise<CreationSessionScheduleView> =>
-    apiRequest(schedulePath(id), { method: 'PUT', body: JSON.stringify({ schedule }) }),
+  set: (id: string, schedule: CreationSessionSchedule, grantApproval?: GrantApprovalSubmission): Promise<CreationSessionScheduleView> =>
+    apiRequest(schedulePath(id), { method: 'PUT', body: JSON.stringify({ schedule, ...(grantApproval !== undefined ? { grantApproval } : {}) }) }),
   /** The scheduler cursors kept on the session (`lib/runTarget/cloudScheduleHost.ts` loads them before `runDue()`). */
   cursors: async (id: string): Promise<ScheduleCursorMap> =>
     (await apiRequest<{ cursors: ScheduleCursorMap }>(`${schedulePath(id)}/cursors`)).cursors,

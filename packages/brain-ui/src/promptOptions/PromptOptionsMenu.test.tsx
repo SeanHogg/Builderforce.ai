@@ -30,7 +30,7 @@ const mode = {
 };
 
 describe('<PromptOptionsMenu> tabs', () => {
-  it('opens onto Mode / Effort / Status tabs instead of a single scrolling list', () => {
+  it('opens onto Agents / Effort / Status tabs instead of a single scrolling list', () => {
     const { el, unmount } = mount(
       <PromptOptionsMenu
         mode={mode}
@@ -46,11 +46,13 @@ describe('<PromptOptionsMenu> tabs', () => {
     act(() => { trigger.click(); });
 
     const tablist = el.querySelector('[role="tablist"]');
-    expect(tablist?.textContent).toContain('Mode');
+    // The Mode tab became the Agents tab (the Model tab is part of it too).
+    expect(tablist?.textContent).toContain('Agents');
     expect(tablist?.textContent).toContain('Effort');
     expect(tablist?.textContent).toContain('Status');
+    expect(tablist?.textContent).not.toContain('Mode');
     expect(tablist?.textContent).not.toContain('Model');
-    // Default pane is Mode — Chat/Work are visible, effort levels are not.
+    // Default pane is Agents — Chat/Work are visible, effort levels are not.
     expect(el.textContent).toContain('Chat');
     expect(el.textContent).toContain('Work');
     expect(el.textContent).not.toContain('Balanced');

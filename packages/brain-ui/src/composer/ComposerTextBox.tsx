@@ -5,6 +5,7 @@ import { useTicketAutocomplete, type UseTicketAutocompleteOptions } from '../men
 import { useCommandAutocomplete, type CommandTypeaheadLabels } from '../mention/CommandAutocomplete';
 import type { PromptOptionsCommands } from '../promptOptions/ActionsPane';
 import { UNUSED_STORE } from './unusedDraftStore';
+import { usePromptHistory } from './usePromptHistory';
 
 /**
  * Where the composer's text comes from: a {@link ComposerDraftStore} (the box subscribes to it, the host never
@@ -42,8 +43,11 @@ export type ComposerTextBoxProps = ComposerTextSource & {
   mentionLabels: UseMentionAutocompleteOptions['labels'];
   ticketLabels: UseTicketAutocompleteOptions['labels'];
   commandLabels: CommandTypeaheadLabels | undefined;
+  /** What the person sent in this chat, oldest first - Up / Down recall it (`useUserPromptHistory`). Absent ⇒ none. */
+  historyEntries?: readonly string[];
 };
 
+const NO_HISTORY: readonly string[] = [];
 const NO_PARTICIPANTS: UseMentionAutocompleteOptions['participants'] = [];
 const NO_TICKETS: UseTicketAutocompleteOptions['tickets'] = [];
 
@@ -58,6 +62,7 @@ function ComposerTextBoxInner(props: ComposerTextBoxProps) {
   const {
     textareaRef, rows, placeholder, ariaLabel, disabled, submitOnEnter, running, canQueue, onSubmit, onQueue, onPaste,
     onFocus, onBlur, mentions, tickets, commands, pickersDisabled, mentionLabels, ticketLabels, commandLabels, draftStore, onChange,
+    historyEntries,
   } = props;
   const storeText = useDraftText(draftStore ?? UNUSED_STORE);
   const value = draftStore ? storeText : props.value ?? '';
@@ -77,11 +82,16 @@ function ComposerTextBoxInner(props: ComposerTextBoxProps) {
   const active = command.open ? command : ticket.open ? ticket : mention.open ? mention : null;
   const anyTrigger = !!commands || !!mentions || !!tickets;
 
+  // Up / Down recall what the person sent earlier; an open popup owns the arrows, so history stands down for it.
+  const history = usePromptHistory({ entries: historyEntries ?? NO_HISTORY, value, setValue, textareaRef, blocked: active !== null });
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (active?.onKeyDown(e)) return;
+    if (history.onKeyDown(e)) return;
     // 229: the key an IME is still composing with (some engines leave `isComposing` false on it).
     if (submitOnEnter && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
       e.preventDefault();
+      history.reset();
       // Alt+Enter mid-run: hold it for after the run, where the host offers that.
       if (e.altKey && running && canQueue) onQueue();
       else onSubmit();

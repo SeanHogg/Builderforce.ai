@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { ReviewVerdict } from '@builderforce/run-guards';
-import { noteChangeShipped, noteGatedPublish, shippedChangeReviewed, shippedReviewRequired } from './shippedReview';
+import { noteChangeShipped, noteGatedPublish, shippedChangeReviewed, shippedReviewHeld, shippedReviewRequired } from './shippedReview';
+import { approvedReviewFor } from './shipReviews';
 import type { BrainRunContext } from './brainRunContext';
 
 const approved = (diffHash: string, reviewerModel = 'reviewer-model'): ReviewVerdict => ({ reviewerModel, verdict: 'approved', diffHash, findings: [] });
@@ -47,9 +48,42 @@ describe('shippedChangeReviewed', () => {
 });
 
 describe('shippedReviewRequired', () => {
-  it('is on only where a git port is bound', () => {
-    expect(shippedReviewRequired(runWith({}, { git: {} }))).toBe(true);
-    expect(shippedReviewRequired(runWith())).toBe(false);
+  // CHANGED (was: "is on only where a git port is bound"): the requirement now also needs the reviewer port and a change this run shipped.
+  it('is on only where git AND reviewer ports are bound and this run shipped through a gated push', () => {
+    expect(shippedReviewRequired(runWith({ shippedDiffHashes: ['d1'] }, { git: {}, reviewer: {} }))).toBe(true);
+    expect(shippedReviewRequired(runWith({ gatedPublishDiffHash: 'd1' }, { git: {}, reviewer: {} }))).toBe(true);
+    expect(shippedReviewRequired(runWith({ shippedDiffHashes: ['d1'] }))).toBe(false);
+  });
+
+  it('regression: a change that landed outside this run (no gated push here) still closes', () => {
+    const run = runWith({}, { git: {}, reviewer: {} });
+    expect(shippedReviewRequired(run)).toBe(false);
+    expect(shippedReviewHeld(run, { outgoingDiffHash: null })).toBe(false);
+  });
+
+  it('regression: a host with git but no reviewer port closes as before', () => {
+    const run = runWith({ shippedDiffHashes: ['d1'] }, { git: {} });
+    expect(shippedReviewRequired(run)).toBe(false);
+    expect(shippedReviewHeld(run)).toBe(false);
+  });
+
+  it('holds a gated push no review approved, and releases it once one did', () => {
+    expect(shippedReviewHeld(runWith({ shippedDiffHashes: ['d1'] }, { git: {}, reviewer: {} }))).toBe(true);
+    expect(shippedReviewHeld(runWith({ shippedDiffHashes: ['d1'], shipReviews: [approved('d1')] }, { git: {}, reviewer: {} }))).toBe(false);
+  });
+});
+
+describe('cap-passed review', () => {
+  const capped = { ...approved('d1'), capped: true as const };
+
+  it('regression: a push passed at the review-round cap can be closed', () => {
+    const run = runWith({ shipReviews: [capped], shippedDiffHashes: ['d1'] }, { git: {}, reviewer: {} });
+    expect(shippedChangeReviewed(run, { outgoingDiffHash: null })).toMatchObject({ reviewed: true, capped: true });
+    expect(shippedReviewHeld(run)).toBe(false);
+  });
+
+  it('is never a genuine approval (a complete review record must not name it)', () => {
+    expect(approvedReviewFor(runWith({ shipReviews: [capped] }), 'd1')).toBeNull();
   });
 });
 

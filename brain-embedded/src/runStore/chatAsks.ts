@@ -66,6 +66,28 @@ export function isPersonTurn(m: ChatCompletionMessage): boolean {
   return personTurns.has(m);
 }
 
+/**
+ * Every text the PERSON wrote before the latest user turn, oldest first — the referents a bare
+ * continuation ("implement") can point at. The latest user turn itself is excluded.
+ */
+export function personAsksOf(convo: readonly ChatCompletionMessage[]): string[] {
+  let latest = -1;
+  for (let i = convo.length - 1; i >= 0; i--) {
+    if (convo[i]?.role === 'user') {
+      latest = i;
+      break;
+    }
+  }
+  const asks: string[] = [];
+  for (let i = 0; i < latest; i++) {
+    const m = convo[i];
+    if (m?.role !== 'user' || !personTurns.has(m)) continue;
+    const text = userTextOf(m);
+    if (text) asks.push(text);
+  }
+  return asks;
+}
+
 /** Asks carried — the most recent ones; an older ask is history the fold already holds. */
 const MAX_ASKS = 4;
 /** Longest an ask is quoted; a pasted transcript is not the request. */

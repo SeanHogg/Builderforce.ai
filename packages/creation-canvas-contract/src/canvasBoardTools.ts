@@ -13,6 +13,8 @@
  * `canvas.room.create` needs the room-design generator and stays an open-canvas tool: it answers `unsupported`.
  */
 import { CANVAS_OBJECT_AUTHOR_FIELD, canvasAgentToolOf } from './agentCanvasTools';
+import { buildTheaterRoomDesign, canvasAddKindProblem, canvasTitleTwin, canvasUpdateKindProblem, emptyShellProblem, theaterRoomSummary } from './canvasAuthoringGates';
+import { ROOM_LAYOUT_CUSTOM } from './roomDesign';
 import { CREATION_CONNECTION_KINDS, CREATION_OBJECT_KINDS, isCreationConnectionKind, isCreationObjectKind } from './objectKinds';
 
 /** A stored board object, in the writer's row shape. */
@@ -122,16 +124,32 @@ const summary = (object: CanvasBoardObject) => ({
 });
 const edgeView = (c: CanvasBoardConnection) => ({ id: c.id, source: c.sourceObjectId, target: c.targetObjectId, kind: c.kind ?? 'reference', label: c.label ?? null });
 
+/** Options a host supplies: deterministic ids/clock for tests, and whether this agent's removals wait for a person. */
+export interface CanvasBoardToolOptions {
+  newId?: () => string;
+  now?: () => string;
+  /** The manifest's autonomy requires a person to approve a removal: `canvas.objects.delete` marks the object pending instead of deleting. */
+  deleteNeedsApproval?: boolean;
+}
+
+/** The content field a pending removal is recorded in; the open board surfaces it for a person to accept. */
+export const CANVAS_PENDING_REMOVAL_FIELD = 'pendingRemoval';
+
 function add(graph: CanvasBoardGraph, args: Args, author: CanvasBoardToolAuthor, newId: () => string): CanvasBoardToolOutcome {
   if (!isCreationObjectKind(args.kind)) return refuse('Unsupported canvas object kind');
-  const kind = args.kind as string;
+  const kind = args.kind;
   const title = text(args.title, 160);
   const fields = canvasBoardAuthoredFields(args.fields);
   if (!fields) return refuse(`The fields exceed ${CANVAS_BOARD_FIELDS_MAX_BYTES} bytes of JSON.`);
   if (!title && !Object.keys(fields).length) return refuse('A canvas object needs a title or authored fields; an empty shell is not added.');
-  const twin = args.allowDuplicateTitle === true || !title
+  const authored = { ...fields, ...(title ? { title } : {}), ...(text(args.subtitle, 240) ? { subtitle: text(args.subtitle, 240) } : {}), ...(text(args.status, 48) ? { status: text(args.status, 48) } : {}) };
+  // The Brain's own authoring gates (`canvasAuthoringGates.ts`): misroutes, per-kind requirements, empty shells. The kind's
+  // content-field vocabulary is the browser registry's, so the generic "title or fields" rule above stands in for it here.
+  const gate = canvasAddKindProblem(kind, authored) ?? emptyShellProblem(kind, authored, []);
+  if (gate) return refuse(gate, 'rejected_by_gate');
+  const twin = args.allowDuplicateTitle === true
     ? undefined
-    : graph.objects.find((o) => o.kind === kind && titleOf(o).toLowerCase() === title.toLowerCase());
+    : canvasTitleTwin(kind, title, graph.objects.map((o) => ({ id: o.id, kind: o.kind, title: titleOf(o) })));
   if (twin) return refuse(`This board already holds ${kind} "${title}" (${twin.id}). Call canvas_objects_update on it, or pass allowDuplicateTitle for a second one.`, 'duplicate');
   const at = nextPosition(graph.objects);
   const n = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);

@@ -19,6 +19,7 @@ import { turnInterruption } from '../finishReason.js';
 import { accrueByoUnresolved, accrueProviderCap, nowIso, nowMs, pushTrace, runTrace } from './runCells';
 import { modelDowngradeEvent } from './modelDowngrade';
 import { gatewayRoutingArgs } from './gatewayRoutingTrace';
+import { noteAuthorModel } from './shipReviews';
 import type { LiveTurn } from './turnStream';
 import type { BrainRunContext } from './brainRunContext';
 
@@ -40,6 +41,8 @@ export interface RecordedTurn {
   advertised: readonly BrainToolSpec[];
   advertisedNames: ReadonlySet<string>;
   forcedFinish?: true;
+  /** A deliberate final turn: it offers no tools on purpose, so the trace marks it and diagnostics do not read the empty menu as a fault. */
+  final?: true;
 }
 
 /** Record turn `t` on the run's cell, trace and usage. */
@@ -50,7 +53,11 @@ export async function recordTurn(run: BrainRunContext, t: RecordedTurn): Promise
   const firstTokenAt = t.live.firstTokenAt();
   // The model making the code changes is the one this run's outcome grades as a
   // coder — after a hand-off the coding model, under a pin the pinned one.
-  if (result.resolvedModel && result.toolCalls.some((tc) => isCodeChangeTool(tc.name))) c.codeModel = result.resolvedModel;
+  // Every model that wrote files is an author (the review gate's independence check reads them all), not just the last.
+  if (result.resolvedModel && result.toolCalls.some((tc) => isCodeChangeTool(tc.name))) {
+    c.codeModel = result.resolvedModel;
+    noteAuthorModel(run, result.resolvedModel);
+  }
   // Surface a connected-but-unresolved BYO account for a live banner (and reset
   // clears it when the account is reconnected). Emit happens with the trace below.
   accrueByoUnresolved(c, result.byoUnresolved);
@@ -148,6 +155,7 @@ export async function recordTurn(run: BrainRunContext, t: RecordedTurn): Promise
       // only ever carried the registry-wide total.
       advertisedTools: advertised.length,
       ...(t.forcedFinish ? { forcedFinish: true } : {}),
+      ...(t.final ? { final: true } : {}),
       catalogTools: allTools?.length ?? 0,
       ...(narratedUnadvertised.length ? { narratedUnadvertised } : {}),
       // A turn that WAS handed tools but answered IN PROSE with zero structured calls:

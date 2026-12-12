@@ -153,7 +153,7 @@ export function BrainConversation() {
   ) : undefined;
 
   // The translator hint under a message opens THIS panel's model menu.
-  const openModelMenu = () => requestComposerMenu(composerId, 'model');
+  const openModelMenu = () => requestComposerMenu(composerId, 'agents', 'coordinator');
   const isOwnMessage = useOwnMessage();
   // A `/` command's line and its reply are host rows of the chat, drawn before the timeline's own rows (never model turns).
   const { renderMessage: renderCommandRow } = composerCommands;

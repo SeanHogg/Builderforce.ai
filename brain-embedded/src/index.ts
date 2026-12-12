@@ -305,6 +305,8 @@ export {
 } from './brainRunStore';
 export type { BrainRunRequest, BrainRunSnapshot, BrainRunPersistence, BrainStreamFn, BrainRunEngine, RunEngineControl, RunKey, RunServedBy, RunTurn } from './brainRunStore';
 export { numericChatId } from './runStore/numericChatId';
+// The models that actually served a run's turns (a reviewer sub-agent avoids them).
+export { servedModelsOf } from './runStore/servedModels';
 export type { AvoidedRunCall, BrainDeliveryRungs, BrainRunSettled, RunOutcomeReport, RunPipelineSettings, RunStageModels } from './runStore/runTypes';
 // PRD 45 §4.4 host ports (verifier / git / reviewer) — the deterministic run gates read these.
 export type { VerifierPort, GitPort, ReviewerPort } from './runStore/runTypes';
@@ -761,7 +763,10 @@ export {
   productModelName,
   revealsModelId,
 } from './modelIdentity';
-export { viewerTier, tierAllowsSelection } from './modelIdentity';
+export { viewerTier, viewerTierFromIdentity, tierAllowsSelection } from './modelIdentity';
+// The `/` menu's model list grouped by who it belongs to (Builderforce · this device · own logins · connected accounts · workspace), per account state.
+export { MODEL_GROUPS, byoModelIds, groupModelItems, modelGroupOf, tierModelItems } from './modelGroups';
+export type { ModelGroup, ModelGroupSection } from './modelGroups';
 export type { ModelIdentityContext, RoutedProduct, ViewerTier } from './modelIdentity';
 
 // What a thumbs press is ABOUT: the model that served the turn + the MCP tool it ran.

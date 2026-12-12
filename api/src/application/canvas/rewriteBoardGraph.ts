@@ -42,7 +42,10 @@ import {
   type GraphObjectInput,
 } from '../creation/creationGraphWriter';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { armAfterBoardSave } from '../schedule/armObjectSchedules';
 import { assertTenantStorageAvailable, type StorageGuardOptions } from '../storage/tenantStorageCap';
+
+const boardObject = (object: GraphObjectInput) => ({ id: object.id, content: object.content });
 
 /** A board's graph in the writer's own input shape. */
 export interface BoardGraph {
@@ -124,7 +127,8 @@ export async function rewriteBoardGraph<T>(
     .limit(1);
   if (!session) return { status: 'missing' };
 
-  const decision = input.edit(await loadBoardGraph(db, session.id));
+  const before = await loadBoardGraph(db, session.id);
+  const decision = input.edit(before);
   if ('unchanged' in decision) return { status: 'unchanged', revision: session.revision, result: decision.unchanged };
 
   // The board history grows by one event and a snapshot per write: refuse at the storage cap (402),
@@ -166,6 +170,10 @@ export async function rewriteBoardGraph<T>(
     creationSessionRoomName(input.tenantId, session.id),
     JSON.stringify({ type: 'canvas.changed', revision }),
   );
+
+  // An object's own schedule (an agent tool may have just added one) folds into the session's ONE alarm (WC-G023).
+  // Here, at the single point after a successful rewrite, so every server-side writer arms without its own call.
+  await armAfterBoardSave(env, session.id, before.objects.map(boardObject), decision.graph.objects.map(boardObject));
 
   return { status: 'written', revision, result: decision.result };
 }

@@ -60,7 +60,7 @@ import {
   type BrainMessage,
   type ChatRosterAgent,
 } from '@seanhogg/builderforce-brain-embedded';
-import { AiSurface, ComposerCommandReply, PendingQuestionBanner, SurfaceFooter, ToolConfirmBar } from '@seanhogg/builderforce-brain-ui';
+import { AiSurface, ComposerCommandReply, PendingQuestionBanner, SurfaceFooter, ToolConfirmBar, useUserPromptHistory } from '@seanhogg/builderforce-brain-ui';
 import { usePendingQuestion } from './usePendingQuestion';
 import { usePrefetchChips } from './usePrefetchChips';
 import { authedFetch } from '../bridge/authedFetch';
@@ -245,6 +245,8 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
   const { pendingQuestion, askLabels, reveal, revealQuestion } = usePendingQuestion(conv.messages, init.labels);
   // What actually answered, not what was requested (under auto `init.model` is the plan default).
   const servedModel = useMemo(() => lastServedModel(conv.messages), [conv.messages]);
+  // Up / Down in the prompt recall what the person sent in this chat (stable while the texts are unchanged).
+  const promptHistory = useUserPromptHistory(conv.messages);
 
   const { canCopy, copyTranscript } = useCopyDiagnostics({
     init, conv, chatId, activeChat, chatVisibility, chatMode, associatedProject, associatedProjectId,
@@ -390,6 +392,7 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
               onAttach={conv.attach}
               onRemoveAttachment={conv.removeAttachment}
               contextUsage={conv.contextUsage}
+              historyEntries={promptHistory}
               onSubmit={composerCommands.submit}
               onQueue={queueOrCommand}
               sendSteers={sendSteers}

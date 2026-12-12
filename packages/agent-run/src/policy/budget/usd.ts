@@ -8,14 +8,14 @@
  *
  * The total is the meter's. A surface that shares one meter across a run tree (a sub-agent accrues into its owner's) holds the
  * whole tree to one cap; a run on its own keeps a meter of its own. What a turn is worth is the TRANSPORT's to say
- * (`ModelUsage.pricedMc`, from the surface's own price book): a turn with no price is counted as unpriced, never as free,
- * so the total is a floor and every sentence about it says so.
+ * (`ModelUsage.pricedMc`, from the surface's own price book): a turn with no price is counted as unpriced AND charged at an
+ * estimate (`unknownTurnEstimateMc`), never as free, so the total includes estimates and every sentence about it says so.
  *
  * No cap (absent, 0, or not a positive number) means no budget at all, so an uncapped run is exactly the run it was.
  * Never branches on `RunPolicy.entryPoint`. No `node:*` imports, no DOM.
  */
 
-import { millicentsToUsdString, runBudgetWarnDue, usdToMillicents, type RunBudgetCaps } from "@builderforce/spend-contract";
+import { millicentsToUsdString, runBudgetWarnDue, unknownTurnEstimateMc, usdToMillicents, type RunBudgetCaps } from "@builderforce/spend-contract";
 import { evaluateRunBudget, runBudgetBlocker, type RunBlocker } from "@builderforce/run-guards";
 import type { ModelUsage, SpendMeter, SpendReservation, TurnSize } from "../../contract.js";
 
@@ -30,7 +30,7 @@ export function runBudgetCapMillicents(maxRunBudgetUsd: number | undefined): num
 
 /** What a tree with unpriced calls adds to every spend sentence - null when every call was priced. */
 function noPriceNote(unpricedCalls: number): string | null {
-  return unpricedCalls > 0 ? `${unpricedCalls} ${unpricedCalls === 1 ? "call" : "calls"} had no known price` : null;
+  return unpricedCalls > 0 ? `${unpricedCalls} ${unpricedCalls === 1 ? "call" : "calls"} had no known price and ${unpricedCalls === 1 ? "was" : "were"} charged at an estimate` : null;
 }
 
 /** What the model reads once the run has used 80% of its budget. */
@@ -57,9 +57,14 @@ export function localSpendMeter(): SpendMeter {
   return {
     spentMc: () => spent,
     unpricedCalls: () => unpriced,
-    add: (pricedMc) => {
-      if (pricedMc === undefined) unpriced += 1;
-      else spent += pricedMc;
+    add: (pricedMc, usage) => {
+      if (pricedMc !== undefined) {
+        spent += pricedMc;
+        return;
+      }
+      // An unpriced turn is never free: it is charged at the shared estimate (`unknownTurnEstimateMc`) and still counted as unpriced.
+      unpriced += 1;
+      spent += unknownTurnEstimateMc((usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0));
     },
   };
 }

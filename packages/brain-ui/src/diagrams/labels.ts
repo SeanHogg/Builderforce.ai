@@ -8,6 +8,8 @@ export interface DiagramLabels {
   hideSource: string;
   copy: string;
   copied: string;
+  /** Shown on the Copy button when the clipboard refused the write. */
+  copyFailed: string;
   /** Shown while Mermaid / three.js load. */
   rendering: string;
   /** The card header's kind chip. */
@@ -27,6 +29,7 @@ export const DEFAULT_DIAGRAM_LABELS: DiagramLabels = {
   hideSource: 'Hide source',
   copy: 'Copy',
   copied: 'Copied',
+  copyFailed: 'Copy failed',
   rendering: 'Rendering diagram…',
   kindDiagram: 'Diagram',
   kindChart: 'Chart',

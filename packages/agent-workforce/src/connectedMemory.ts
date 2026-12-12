@@ -24,6 +24,53 @@ export interface AgentMemoryClient {
   forget(who: AgentMemoryKey, id: string): Promise<boolean>;
 }
 
+/** Whether a host's untyped `memory` service is an {@link AgentMemoryClient} (the runtime does not know this package's types). */
+export function isAgentMemoryClient(value: unknown): value is AgentMemoryClient {
+  const candidate = value as Partial<AgentMemoryClient> | null | undefined;
+  return !!candidate && typeof candidate.recall === "function" && typeof candidate.remember === "function" && typeof candidate.forget === "function";
+}
+
+export interface AgentMemoryHttpOptions {
+  /** The platform API origin, no trailing slash (e.g. `https://api.builderforce.ai`). */
+  baseUrl: string;
+  /** The signed-in session's bearer token (read per call, so a refreshed token is used). */
+  token(): string | undefined | Promise<string | undefined>;
+  /** Tests / hosts with their own transport. Default: global `fetch`. */
+  fetch?: typeof fetch;
+}
+
+/**
+ * The {@link AgentMemoryClient} over `/api/workforce/memory` (tenant JWT). A non-2xx answer THROWS, so the connected
+ * adapter reports it and falls back to the host store. Returns `undefined` when there is no session token to speak with.
+ */
+export function createAgentMemoryHttpClient(options: AgentMemoryHttpOptions): AgentMemoryClient {
+  const url = (who: AgentMemoryKey, extra: Record<string, string> = {}) => {
+    const params = new URLSearchParams({ scope: who.scope, agent: who.agentId, ...extra });
+    return `${options.baseUrl.replace(/\/+$/, "")}/api/workforce/memory?${params.toString()}`;
+  };
+  async function call<T>(method: string, target: string, body?: unknown): Promise<T> {
+    const token = await options.token();
+    if (!token) throw new Error("Not signed in: the platform memory needs a session.");
+    const response = await (options.fetch ?? fetch)(target, {
+      method,
+      headers: { authorization: `Bearer ${token}`, ...(body !== undefined ? { "content-type": "application/json" } : {}) },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+    if (!response.ok) throw new Error(`Agent memory ${method} failed (${response.status}).`);
+    return (await response.json()) as T;
+  }
+  return {
+    async recall(who, query, limit) {
+      const answer = await call<{ entries: AgentMemoryEntry[] }>("GET", url(who, { q: query, ...(limit !== undefined ? { limit: String(limit) } : {}) }));
+      return answer.entries;
+    },
+    remember: (who, fact) => call<{ id: string }>("POST", url(who).split("?")[0]!, { scope: who.scope, agent: who.agentId, title: fact.title, body: fact.body, ...(fact.kind ? { kind: fact.kind } : {}) }),
+    async forget(who, id) {
+      return (await call<{ deleted: boolean }>("DELETE", url(who, { id }))).deleted;
+    },
+  };
+}
+
 /** The workforce's memory port plus the forget the platform store supports. */
 export interface ConnectedAgentMemory extends AgentMemoryPort {
   /** Forget one fact; the host-backed store has no forget, so offline (or after a failure) it is `false`. */

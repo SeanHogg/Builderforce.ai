@@ -9,6 +9,11 @@ describe("specRequestFields", () => {
     expect(specRequestFields(spec())).toEqual({ projectId: null });
   });
 
+  it("regression: a reviewer child's excluded models reach the run request, and an empty list adds nothing", () => {
+    expect(specRequestFields(spec({ excludeModels: ["a/x"] }))).toEqual({ projectId: null, excludeModels: ["a/x"] });
+    expect(specRequestFields(spec({ excludeModels: [] }))).toEqual({ projectId: null });
+  });
+
   it("carries the data fields the spec holds, unchanged", () => {
     const out = specRequestFields(spec({
       maxTokens: 4000,

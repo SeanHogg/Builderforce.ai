@@ -19,6 +19,8 @@ export { bindManifestFollower, bindWorkforceSchedule, createManifestWorkforceRun
 export { createProjectWorkforces, workforceRunStopped, type LaunchedWorkforce, type ProjectWorkforces, type ProjectWorkforcesDeps, type WorkforceLaunch, type WorkforceRun } from "./projectWorkforces.js";
 import { createWorkforce, type Workforce, type WorkforceSnapshot, type WorkforceStore } from "./workforce.js";
 import type { WorkforceCanvasPort } from "./tools.js";
+import { isAgentMemoryClient, type AgentMemoryClient } from "./connectedMemory.js";
+export { createAgentMemoryHttpClient, type AgentMemoryHttpOptions } from "./connectedMemory.js";
 import { createGrantGate, GRANTS_DECLINED_MESSAGE, GRANTS_FAILED_MESSAGE, GRANTS_PENDING_MESSAGE, requestedGrants, type GrantGate } from "./grants.js";
 import { workforceStatus } from "./status.js";
 
@@ -149,6 +151,8 @@ export interface BrowserWorkforceHost {
   awaitGrantAcceptance?: boolean;
   /** The canvas board the agents' granted `canvas.*` tools run on (Agent World phase E): the web canvas's bridge. */
   canvas?: WorkforceCanvasPort;
+  /** The platform's agent-scoped memory, when the host is signed in (see {@link createAgentMemoryHttpClient}); absent: each agent's memory is the host store's. */
+  memory?: AgentMemoryClient | undefined;
 }
 
 /** Seams for TESTS only (never part of what a host declares): the second argument of {@link startBrowserWorkforce}. */
@@ -197,6 +201,8 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing:
     environment: (agent) => host.environmentPort(agent),
     instructions: (agent) => briefOf(host, agent),
     ...(host.canvas ? { canvas: host.canvas } : {}),
+    // A signed-in host's agent memory (`agent_memory`, scope `agent`), qualified by the application; offline: the host store.
+    ...(host.memory ? { memoryClient: host.memory, memoryScope: host.applicationId } : {}),
     store: checkpointStore({
       durable: host.durable,
       key: checkpointKey(org.name, host.environment),
@@ -227,7 +233,7 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing:
  * its engine: its `WorkforceHostServices` port, structurally — the {@link BrowserWorkforceHost} with `fetchSource` untyped
  * (the runtime does not know this package's {@link SourceFetch}). A host may add this package's own extras (`canvas`, …).
  */
-export type BrowserWorkforceServices = Omit<BrowserWorkforceHost, "fetchSource"> & { fetchSource?: unknown };
+export type BrowserWorkforceServices = Omit<BrowserWorkforceHost, "fetchSource" | "memory"> & { fetchSource?: unknown; memory?: unknown };
 
 /**
  * One started workforce as the runtime holds it (its `WorkforceSession`): the runtime drives `assign`/`kickoff`/`status`/
@@ -253,8 +259,12 @@ export type BrowserWorkforceEngineStart = { ok: true; session: BrowserWorkforceS
  * Nothing runs until the runtime assigns work or kicks it off.
  */
 export async function browserWorkforceEngine(services: BrowserWorkforceServices): Promise<BrowserWorkforceEngineStart> {
-  const { fetchSource, ...host } = services;
-  const started = await startBrowserWorkforce({ ...host, ...(typeof fetchSource === "function" ? { fetchSource: fetchSource as SourceFetch } : {}) });
+  const { fetchSource, memory, ...host } = services;
+  const started = await startBrowserWorkforce({
+    ...host,
+    ...(typeof fetchSource === "function" ? { fetchSource: fetchSource as SourceFetch } : {}),
+    ...(isAgentMemoryClient(memory) ? { memory } : {}),
+  });
   if (!started.ok) return { ok: false, code: started.code };
   const { org, workforce, grants } = started;
   return {

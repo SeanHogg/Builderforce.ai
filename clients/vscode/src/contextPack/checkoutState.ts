@@ -12,14 +12,15 @@ import * as vscode from "vscode";
 import { getGitApi } from "../git/gitApi";
 import { collectRepoChanges, contains, repoName } from "../git/gitChangeModel";
 import { detectPendingChanges } from "../git/gitChanges";
-import { DIRTY_FILES_SHOWN, type ContextPackRepo } from "./renderContextPack";
+import { partitionDirty } from "./partitionDirty";
+import type { ContextPackRepo } from "./renderContextPack";
 
 function workspaceFolders(): string[] {
   return (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
 }
 
 /** Every checkout in the workspace, as the pack lists it. [] when git is unavailable. */
-export async function readCheckoutState(): Promise<ContextPackRepo[]> {
+export async function readCheckoutState(chatTouched?: readonly string[]): Promise<ContextPackRepo[]> {
   const folders = workspaceFolders();
   if (folders.length === 0) return [];
   const api = await getGitApi();
@@ -34,8 +35,7 @@ export async function readCheckoutState(): Promise<ContextPackRepo[]> {
           ...(head?.name ? { branch: head.name } : {}),
           ...(head?.ahead ? { ahead: head.ahead } : {}),
           ...(head?.behind ? { behind: head.behind } : {}),
-          dirty: changes.slice(0, DIRTY_FILES_SHOWN).map((c) => c.relativePath),
-          dirtyTotal: changes.length,
+          ...dirtyFields(changes.map((c) => c.relativePath), chatTouched),
         };
       });
   }
@@ -43,7 +43,16 @@ export async function readCheckoutState(): Promise<ContextPackRepo[]> {
   return set.repos.map((r) => ({
     repo: r.name,
     ...(r.branch ? { branch: r.branch } : {}),
-    dirty: r.changes.slice(0, DIRTY_FILES_SHOWN).map((c) => c.relativePath),
-    dirtyTotal: r.changes.length,
+    ...dirtyFields(r.changes.map((c) => c.relativePath), chatTouched),
   }));
+}
+
+/** The pack's dirty fields: pre-existing files apart from the ones this chat's earlier runs changed. */
+function dirtyFields(paths: readonly string[], chatTouched: readonly string[] | undefined): Pick<ContextPackRepo, "dirty" | "dirtyTotal" | "chatDirty" | "chatDirtyTotal"> {
+  const p = partitionDirty(paths, chatTouched);
+  return {
+    dirty: p.dirty,
+    dirtyTotal: p.dirtyTotal,
+    ...(p.chatDirtyTotal > 0 ? { chatDirty: p.chatDirty, chatDirtyTotal: p.chatDirtyTotal } : {}),
+  };
 }

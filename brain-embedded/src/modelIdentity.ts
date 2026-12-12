@@ -149,13 +149,24 @@ export function viewerTier(signedIn: boolean, isPaid: boolean): ViewerTier {
   return isPaid ? 'paid' : 'free';
 }
 
-/** Whether `selection` (what the person pinned) may run for a viewer of this tier. `auto` is the pool itself. */
+/** The tier from the two facts a composer already has: signed in, and the identity's routed product (`pro` ⇒ paid). */
+export function viewerTierFromIdentity(signedIn: boolean, identity: ModelIdentityContext | null | undefined): ViewerTier {
+  return viewerTier(signedIn, (identity ?? DEFAULT_MODEL_IDENTITY).product === 'pro');
+}
+
+/**
+ * Whether `selection` (what the person pinned) may run for a viewer of this tier. `auto` is the pool itself.
+ * `byoIds` is the set of model ids the viewer's own CONNECTED ACCOUNTS serve (`byoModelIds`): a free viewer may pin
+ * those, because the call is billed to their account and draws nothing from the pool. Data, never a boolean.
+ */
 export function tierAllowsSelection(
   tier: ViewerTier,
   selection: { mode: 'auto' } | { mode: 'byo_pool' } | { mode: 'model'; model: string },
+  byoIds?: ReadonlySet<string>,
 ): boolean {
   if (tier === 'paid') return true;
   if (selection.mode === 'auto') return tier === 'free';
   if (selection.mode === 'byo_pool') return tier === 'free';
-  return selection.model.startsWith('local/');
+  if (selection.model.startsWith('local/')) return true;
+  return tier === 'free' && !!byoIds?.has(selection.model);
 }

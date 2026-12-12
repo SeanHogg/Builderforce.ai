@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useUserPromptHistory } from '@seanhogg/builderforce-brain-ui';
 import type { Project } from '@/lib/types';
 import { fetchProjects } from '@/lib/api';
 import { useAuth } from '@/lib/AuthContext';
@@ -75,6 +76,9 @@ export default function DashboardPage() {
   // permanent spinner instead of the honest empty state guests otherwise get.
   const [loading, setLoading] = useState(isAuthenticated && hasTenant);
   const [prompt, setPrompt] = useState('');
+  // The prompts sent from this box (it holds no transcript): Up / Down recall them like any other prompt box.
+  const [sentPrompts, setSentPrompts] = useState<string[]>([]);
+  const promptHistory = useUserPromptHistory(useMemo(() => sentPrompts.map((content) => ({ role: 'user', content })), [sentPrompts]));
   const [building, setBuilding] = useState(false);
   const { report: reportPlanLimit } = usePlanLimitWall();
   const [creationQuota, setCreationQuota] = useState<{ usage: number; limit: number } | null>(null);
@@ -165,6 +169,7 @@ export default function DashboardPage() {
       // session, or — if the server is briefly unavailable — the intent kept on a local
       // board that is claimed into the workspace on the next load.
       const { sessionId } = await startCreationSession({ prompt: p, isAuthenticated, hasTenant, surface: 'canvas' });
+      setSentPrompts((prev) => [...prev, p]);
       setPrompt('');
       router.push(openedBoardHref({ sessionId }));
     } catch (error) {
@@ -276,7 +281,7 @@ export default function DashboardPage() {
           tasks: (chunks) => <Link href="/projects?tab=tasks">{chunks}</Link>,
           workforce: (chunks) => <Link href="/workforce">{chunks}</Link>,
         })}</p>
-        <div data-tour="demo-build"><ChatInput value={prompt} onChange={setPrompt} onSubmit={handlePromptSubmit} disabled={building || (creationQuota?.limit !== -1 && creationQuota != null && creationQuota.usage >= creationQuota.limit)} placeholder={t('promptPlaceholder')} submitLabel={building ? t('building') : t('build')} rows={1} submitOnEnter={false} showBrainIcon showVoice secondaryContent={connectedAgentHosts.length > 0 ? <span>{t('agentsConnected', { count: connectedAgentHosts.length })} · {connectedAgentHosts.map((c) => c.name).join(', ')}</span> : <span>{t('noAgents')} <Link href="/workforce">{t('setUpInWorkforce')}</Link></span>} /></div>
+        <div data-tour="demo-build"><ChatInput historyEntries={promptHistory} value={prompt} onChange={setPrompt} onSubmit={handlePromptSubmit} disabled={building || (creationQuota?.limit !== -1 && creationQuota != null && creationQuota.usage >= creationQuota.limit)} placeholder={t('promptPlaceholder')} submitLabel={building ? t('building') : t('build')} rows={1} submitOnEnter={false} showBrainIcon showVoice secondaryContent={connectedAgentHosts.length > 0 ? <span>{t('agentsConnected', { count: connectedAgentHosts.length })} · {connectedAgentHosts.map((c) => c.name).join(', ')}</span> : <span>{t('noAgents')} <Link href="/workforce">{t('setUpInWorkforce')}</Link></span>} /></div>
         {creationQuota?.limit !== -1 && creationQuota != null && creationQuota.usage >= creationQuota.limit && <p role="alert" className={styles.warning}>{t('sessionLimitReached')}</p>}
         {pendingApprovalsCount > 0 && <p className={styles.warning}>{t('pendingRequests', { count: pendingApprovalsCount })} · <Link href="/workforce?tab=approvals">{t('reviewNow')}</Link></p>}
       </div>,

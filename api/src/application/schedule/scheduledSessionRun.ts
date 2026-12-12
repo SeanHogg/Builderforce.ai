@@ -19,7 +19,9 @@
  * Everything outside the policy is a port, so the alarm is testable with a fake clock.
  */
 import type { PlanLimitRefusalInput } from '@builderforce/spend-contract';
-import { nextScheduledRun, type SessionSchedule } from './sessionSchedule';
+import type { GrantApproval } from '@builderforce/agent-workforce/grant-approval';
+import { dueAt, nextDue, type DueNow, type ObjectSchedule } from './objectSchedules';
+import type { SessionSchedule } from './sessionSchedule';
 
 /** What the alarm needs to know about the session it wakes. */
 export interface ScheduledSessionFacts {
@@ -28,6 +30,10 @@ export interface ScheduledSessionFacts {
   schedule: SessionSchedule | null;
   /** The member who saved the schedule — the run acts as them, on their board grant. */
   ownerUserId: string | null;
+  /** The enabled schedules of the session's own objects (WC-G023), read in the session schedule's zone. Absent: none. */
+  objectSchedules?: readonly ObjectSchedule[];
+  /** The grant set the owner pre-approved for unattended runs (WC-G020). Absent / null: nothing approved. */
+  grantApproval?: GrantApproval | null;
 }
 
 export type ScheduledRunStatus = 'succeeded' | 'failed' | 'refused';
@@ -56,6 +62,12 @@ export interface SessionRunRequest {
   ownerUserId: string;
   /** The run's hard ceiling; the host stops the container by then. */
   maxRunMs: number;
+  /** The session-level schedule is due at this wake (the whole session runs). */
+  sessionDue?: boolean;
+  /** The objects whose own schedule is due at this wake (WC-G023); the run is scoped to them when `sessionDue` is false. */
+  dueObjectIds?: string[];
+  /** The grant set the owner pre-approved (WC-G020), or null. An unattended run accepts EXACTLY this set (`reviewUnattended`). */
+  approvedGrants?: GrantApproval | null;
 }
 
 export interface SessionRunOutcome {
@@ -98,13 +110,26 @@ export interface ScheduledFireResult {
 
 /** When a session's alarm should next fire, from its stored schedule (null = do not arm). */
 export function nextFireFor(facts: ScheduledSessionFacts | null, nowMs: number): Date | null {
-  return facts ? nextScheduledRun(facts.schedule, new Date(nowMs)) : null;
+  return facts ? nextDue(planOf(facts), new Date(nowMs))?.at ?? null : null;
 }
 
-export async function runScheduledSession(deps: ScheduledSessionRunDeps, sessionId: string): Promise<ScheduledFireResult> {
+/** Every clock the session has: its own schedule and its objects' (WC-G023) — ONE alarm serves them all. */
+export const planOf = (facts: ScheduledSessionFacts) => ({ session: facts.schedule, objects: facts.objectSchedules ?? [] });
+
+/**
+ * `dueAtMs` is the instant the alarm was armed for (the Durable Object keeps it): what is due is read AT that instant, so a
+ * late wake still runs exactly what was scheduled. Absent (an older cursor): the session-level run, as before.
+ */
+export async function runScheduledSession(deps: ScheduledSessionRunDeps, sessionId: string, dueAtMs?: number): Promise<ScheduledFireResult> {
   const facts = await deps.loadSession(sessionId);
   const startedMs = deps.now();
   if (!facts || !nextFireFor(facts, startedMs)) return { nextRunAt: null, record: null };
+
+  const due: DueNow = dueAtMs !== undefined
+    ? dueAt(planOf(facts), new Date(dueAtMs))
+    : { at: new Date(startedMs), sessionDue: facts.schedule?.enabled === true, objectIds: [] };
+  // A wake that finds nothing due (a schedule edited since it was armed) runs nothing and re-arms.
+  if (!due.sessionDue && due.objectIds.length === 0) return { nextRunAt: nextFireFor(facts, deps.now()), record: null };
 
   const base = { runId: deps.newRunId(), startedAt: new Date(startedMs).toISOString() };
   // The next fire is read from the clock at the END of the run, so a long run never arms an
@@ -132,6 +157,9 @@ export async function runScheduledSession(deps: ScheduledSessionRunDeps, session
       tenantId: facts.tenantId,
       ownerUserId: facts.ownerUserId,
       maxRunMs: SCHEDULED_RUN_MAX_MS,
+      sessionDue: due.sessionDue,
+      dueObjectIds: due.objectIds,
+      approvedGrants: facts.grantApproval ?? null,
     });
     return finish({ status: outcome.status, ...(outcome.detail ? { detail: outcome.detail.slice(0, 300) } : {}) }, true);
   } catch (error) {

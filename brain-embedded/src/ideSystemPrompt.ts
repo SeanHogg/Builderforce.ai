@@ -8,6 +8,9 @@
  * Pure strings, no host/React/node imports.
  */
 
+// The ONE definition of the chart fences' specs and the model-facing guide (pure; the renderers re-export it).
+import { CHART_FENCE_GUIDE } from "@builderforce/agent-loop";
+
 /** Standard preamble shown above the scanned workspace map. */
 export const WORKSPACE_MAP_INTRO =
   'The following map of the open workspace lists its top-level files and directory structure. Use it to orient yourself — but it is NOT an exhaustive file index (deeper files are summarized), so when a file is not named here, find it with `find_symbol` (where a name is defined), `list_files` (pass a `glob`) or `search_code` before concluding it does not exist:';
@@ -179,7 +182,8 @@ export function ideSystemPromptBase(hasWorkspace: boolean): string {
   // where those do not exist would tell the agent off for correctly reporting that it
   // cannot run anything.
   if (hasWorkspace) parts.push(DISCOVERY_DIRECTIVE, CODE_NAVIGATION_DIRECTIVE, SHELL_USE_DIRECTIVE, NO_HANDOFF_DIRECTIVE, SHIP_CLEANUP_DIRECTIVE, AGENT_TEAM_DIRECTIVE);
-  parts.push(DISPATCH_STRATEGY_DIRECTIVE);
+  // Both surfaces draw ```mermaid / ```chart / ```chart3d blocks inline; this tells the model they exist and what to write.
+  parts.push(CHART_FENCE_GUIDE, DISPATCH_STRATEGY_DIRECTIVE);
   return parts.join("\n\n");
 }
 

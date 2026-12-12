@@ -13,8 +13,8 @@
  *     `complete` run the evidence + review gates and return `{ ok:false, error }` on
  *     refusal — WITHOUT asking the human. A refusal is ordinary tool feedback the model
  *     reads and acts on; a pass hands the approval prompt its evidence line. A ticket
- *     marked done is refused here too (bounded, this run's own outgoing files only), so the
- *     ticket is never already done when the model reads why.
+ *     marked done is refused here too (`shipDeltaCompletion`), so the ticket is never
+ *     already done when the model reads why.
  *   - {@link shipGateAdvisory} — what `callRunner` attaches to the result the model
  *     reads. `run_command` gets the shell-publish hint; `git_commit` runs the full tier
  *     EARLY on the committed paths (so the push is fast) and returns failures as an
@@ -26,127 +26,25 @@
  * The evidence ledger lives on the run context (`BrainRunContext.evidence`, PRD §4.2):
  * one per run, keyed by the bytes on disk, fed ONLY by the host verifier — the model's
  * prose can never write to it.
+ *
+ * The shared pieces live in their own modules: `shipEvidence` (policy, verifier plumbing),
+ * `shipReviews` (review storage), `shipReviewGate` (one review round), `shipDeltaCompletion`
+ * (the ticket-done refusals).
  */
 
-import {
-  DEFAULT_EVIDENCE_POLICY,
-  fileIsUnchecked,
-  MAX_BLOCKING_REVIEW_ROUNDS,
-  applyReviewRoundCap,
-  outgoingGate,
-  reviewGate,
-  shellPublishHint,
-  type CheckRecord,
-  type EvidencePolicy,
-  type GateVerdict,
-  type ReviewVerdict,
-} from '@builderforce/run-guards';
-import { completionBlockedAdvisory, isTicketCompletion } from '../completionGuard';
+import { outgoingGate, shellPublishHint, type GateVerdict } from '@builderforce/run-guards';
+import { isTicketCompletion } from '../completionGuard';
 import type { BrainRunContext } from './brainRunContext';
-import { nowIso, pushTrace } from './runCells';
-import { parseSyncId } from '@builderforce/local-first';
-import { settleView } from './runBackstops';
-import { verificationOf } from '../run/brainCloseOut';
-import { finishConditionMet } from './deterministicFinish';
-import { noteChangeShipped, noteGatedPublish, shippedChangeReviewed } from './shippedReview';
-import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
+import { completionGateRefusal, deltaTicketCompletionRefusal } from './shipDeltaCompletion';
+import { evidenceSummary, outgoingUpToDate, policyOf, repoArgOf, verifyPaths, wroteThisRun, type Refusal, type UpToDate } from './shipEvidence';
+import { runReviewGate } from './shipReviewGate';
+import { approvedReviewFor, noteChangeShipped, noteGatedPublish } from './shipReviews';
 
-/** What a refusal call returns to the model (ordinary tool result, `ok:false`). */
-export interface Refusal {
-  ok: false;
-  error: string;
-}
-
-// ── Author models (OD-1) ────────────────────────────────────────────────────
-
-/** Remember which model wrote this run's code — the review gate refuses a reviewer on an author model. */
-export function noteAuthorModel(run: BrainRunContext, model: string | null | undefined): void {
-  if (model) run.c.authorModels.add(model);
-}
-
-/** The models that authored this run's changes (deduped, insertion order). */
-export function authorModelsOf(run: BrainRunContext): readonly string[] {
-  return [...run.c.authorModels];
-}
-
-// ── Verifier plumbing ───────────────────────────────────────────────────────
-
-/** The run's evidence policy — policy is data (PRD §4.3), defaulting to the VSIX policy. */
-export function policyOf(run: BrainRunContext): EvidencePolicy {
-  return run.req.evidencePolicy ?? DEFAULT_EVIDENCE_POLICY;
-}
-
-/** The file's extension as the policy keys it (`.ts`), lower-cased; '' when none. */
-function extensionOf(path: string): string {
-  const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
-  const dot = name.lastIndexOf('.');
-  return dot > 0 ? name.slice(dot).toLowerCase() : '';
-}
-
-/**
- * Does this outgoing file lack FRESH evidence — a check kind its policy requires with no
- * record for its current hash? A deleted file has no bytes to check and never lacks any.
- */
-function lacksEvidence(
-  file: { absPath: string; hash: string; deleted?: boolean },
-  ledger: BrainRunContext['evidence'],
-  policy: EvidencePolicy,
-): boolean {
-  if (file.deleted) return false;
-  const required: readonly CheckRecord['kind'][] = policy.required[extensionOf(file.absPath)] ?? [];
-  const checks = ledger.for(file.absPath, file.hash);
-  return required.some((kind) => {
-    const records = checks.filter((r) => r.kind === kind);
-    if (records.length === 0) return true;
-    // A check whose LATEST record failed is re-run, not treated as evidenced: a
-    // transient failure must be re-verifiable on retry, never a permanent refusal
-    // the gate can never clear (verifyPaths only re-runs checks that lack records).
-    return records.reduce((a, b) => (b.at >= a.at ? b : a)).outcome === "fail";
-  });
-}
-
-/**
- * Run `verifier.full` on exactly the outgoing files that EXIST and lack fresh evidence
- * (deleted files and files already checked at their current hash are skipped), and record
- * every returned check against the file's current hash.
- */
-async function verifyPaths(
-  run: BrainRunContext,
-  files: readonly { absPath: string; hash: string; deleted?: boolean; unavailable?: string }[],
-  opts?: { budgetMs?: number },
-): Promise<void> {
-  const verifier = run.req.verifier;
-  if (!verifier) return;
-  const policy = policyOf(run);
-  // A file the host marked `unavailable` (its working-tree bytes are not the pushed bytes) is never checked on disk.
-  const pending = files.filter((f) => !f.unavailable && lacksEvidence(f, run.evidence, policy));
-  if (!pending.length) return;
-  const byPath = new Map(pending.map((f) => [f.absPath, f.hash]));
-  const records = await verifier.full(pending.map((f) => f.absPath), opts);
-  const now = Date.now();
-  for (const [absPath, hash] of byPath) {
-    for (const check of records.get(absPath) ?? []) {
-      run.evidence.record(absPath, hash, { ...check, at: check.at || now });
-    }
-  }
-}
-
-// ── Outgoing gate (push / PR / commit) ──────────────────────────────────────
-
-type OutgoingChange = Awaited<ReturnType<NonNullable<BrainRunContext['req']['git']>['outgoing']>>;
-
-type UpToDate = NonNullable<OutgoingChange['upToDate']>;
-
-/**
- * THE "already on the upstream" reading of an outgoing result: the port COMPUTED an empty set
- * because `ref` (the tool's `branch`, else "HEAD") is already on the comparison ref. Null
- * otherwise — a real "cannot compute" (no upstream, git error), or an `upToDate` computed for a
- * DIFFERENT ref (never pass a publish on another branch's emptiness). The push gate and the
- * ticket-done check share it.
- */
-export function outgoingUpToDate(out: OutgoingChange, ref = 'HEAD'): UpToDate | null {
-  return out.upToDate?.head && out.upToDate.ref === ref ? out.upToDate : null;
-}
+// Kept importable from here: the modules the gates were split into (tests, the parity harness and `callPreflight` read these).
+export { COMPLETION_GATE_BUDGET_MS } from './shipDeltaCompletion';
+export { evidenceSummary, outgoingUpToDate, policyOf, repoArgOf, type Refusal } from './shipEvidence';
+export { runReviewGate, type ReviewGateResult, type ReviewRound } from './shipReviewGate';
+export { approvedReviewFor, authorModelsOf, noteAuthorModel } from './shipReviews';
 
 /**
  * What the model reads for a publish whose ref is already on the upstream. A pull request has
@@ -265,143 +163,6 @@ export async function runOutgoingGate(
   return { verdict, diffHash, gated: true, advisories: reviewed.advisories };
 }
 
-// ── Review gate (OD-1) ──────────────────────────────────────────────────────
-
-/** One recorded review-gate round — the {@link RunCell.shipReviewRounds} entry shape. */
-export interface ReviewRound {
-  repo: string;
-  round: number;
-  verdict: ReviewVerdict;
-}
-
-/** What a review sub-run decided: the ok/refusal gate verdict plus the deduped advisories. */
-export interface ReviewGateResult {
-  verdict: GateVerdict;
-  /** True when THIS call ran a review sub-run (false when a standing approval was reused). */
-  reviewed: boolean;
-  /** The recorded (cap-applied) verdict of the sub-run — null when no sub-run ran. */
-  review: ReviewVerdict | null;
-  advisories: readonly string[];
-}
-
-/** The latest review-gate-approved verdict, or null while none satisfies the gate. */
-export function approvedReviewFor(run: BrainRunContext, currentDiffHash: string): ReviewVerdict | null {
-  for (const review of run.c.shipReviews) {
-    if (reviewGate(review, authorModelsOf(run), currentDiffHash).ok) return review;
-  }
-  return null;
-}
-
-/** The rounds recorded for one repo, oldest first. */
-function roundsFor(run: BrainRunContext, repo: string): ReviewRound[] {
-  return run.c.shipReviewRounds.filter((r) => r.repo === repo);
-}
-
-/**
- * The repo's next review round: 1 + EVERY round already recorded for it — approved and
- * changes_requested alike. Counting only changes_requested lets the counter stall (a
- * cap-demoted approval is not changes_requested) and regress, so the resolution-only cap
- * could be dodged; every recorded round advances the sequence.
- */
-function nextRoundOf(run: BrainRunContext, repo: string): number {
-  return roundsFor(run, repo).length + 1;
-}
-
-/** The cap's check list: the deduped UNION of ALL the repo's earlier rounds' blocking findings. */
-function priorBlockingOf(repoRounds: readonly ReviewRound[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const r of repoRounds) {
-    for (const f of r.verdict.findings) {
-      const key = f.toLowerCase().replace(/\s+/g, ' ').trim();
-      if (key && !seen.has(key)) {
-        seen.add(key);
-        out.push(f);
-      }
-    }
-  }
-  return out;
-}
-
-/** The advisories deduped across ALL of the repo's recorded rounds (oldest first). */
-function advisoriesFor(repoRounds: readonly ReviewRound[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const r of repoRounds) {
-    for (const a of r.verdict.advisories ?? []) {
-      if (!seen.has(a)) {
-        seen.add(a);
-        out.push(a);
-      }
-    }
-  }
-  return out;
-}
-
-/**
- * Ask the reviewer port for one independent review round and gate it with the PURE gates:
- * the review runs with this repo's `round` number and the union of its earlier blocking
- * findings; the resolution-only {@link applyReviewRoundCap} demotes a finding that matches
- * no prior blocker from {@link MAX_BLOCKING_REVIEW_ROUNDS} on; then `reviewGate` refuses on
- * no review / an author model / `changes_requested` / a moved diff. The CAPPED verdict is
- * recorded EVERY round (per repo), approved verdicts also land on `shipReviews`, and every
- * round is traced `ship.review_round`.
- */
-export async function runReviewGate(
-  run: BrainRunContext,
-  currentDiffHash: string,
-  change: { repo: string; diff: string; tool: string } = { repo: '', diff: '', tool: 'git_push' },
-): Promise<ReviewGateResult> {
-  const none = (verdict: GateVerdict): ReviewGateResult => ({ verdict, reviewed: false, review: null, advisories: [] });
-  const reviewer = run.req.reviewer;
-  if (!reviewer) return none({ ok: true, unavailable: [] });
-  // An approved review of THIS diff already stands — the same bytes need no second sub-run.
-  if (approvedReviewFor(run, currentDiffHash)) return none({ ok: true, unavailable: [] });
-  const authors = authorModelsOf(run);
-  const evidence = evidenceSummary(run);
-  const repoRounds = roundsFor(run, change.repo);
-  const round = nextRoundOf(run, change.repo);
-  const priorBlocking = priorBlockingOf(repoRounds);
-  const res = await reviewer.review({ repo: change.repo, diff: change.diff, evidence, authorModels: authors, priorBlocking, round });
-  if ('refused' in res) {
-    return none({ ok: false, reason: `${change.tool} refused: ${res.refused}` });
-  }
-  const capped = applyReviewRoundCap(res, priorBlocking, round);
-  const verdict = reviewGate(capped, authors, currentDiffHash);
-  // A cap that DEMOTED the verdict approved findings the reviewer still raised: it is not a
-  // genuine approval and is never written to `shipReviews` — `approvedReviewFor` must not
-  // match a later call to it (a `complete` review-record would then name a reviewer who
-  // actually still flagged the diff). The push passes on THIS call's verdict alone.
-  const capApproved = capped.verdict === 'approved' && res.verdict !== 'approved';
-  run.c.shipReviewRounds.push({ repo: change.repo, round, verdict: capped });
-  if (verdict.ok && !capApproved) run.c.shipReviews.push(capped);
-  pushTrace(run.c, {
-    ts: nowIso(),
-    category: 'message',
-    label: 'ship.review_round',
-    args: {
-      repo: change.repo,
-      round,
-      reviewer: capped.reviewerModel,
-      blocking: capped.findings.length,
-      advisory: (capped.advisories ?? []).length,
-      capped: round >= MAX_BLOCKING_REVIEW_ROUNDS && capped.verdict !== res.verdict,
-    },
-  });
-  return { verdict, reviewed: true, review: capped, advisories: advisoriesFor(roundsFor(run, change.repo)) };
-}
-
-/** A short evidence summary handed to the reviewer (and the `complete` gate). */
-export function evidenceSummary(run: BrainRunContext): string {
-  const lines: string[] = [];
-  for (const ev of run.evidence.snapshot()) {
-    for (const check of ev.checks) {
-      lines.push(`${ev.path} ${check.kind} "${check.name}": ${check.outcome}`);
-    }
-  }
-  return lines.join('\n') || '(no evidence recorded yet)';
-}
-
 // ── Preflight entry point ───────────────────────────────────────────────────
 
 const isBaseBranchPush = (name: string, args: unknown): boolean =>
@@ -430,6 +191,9 @@ export async function shipGatePreflight(run: BrainRunContext, name: string, args
     const refusal = await completionGateRefusal(run);
     return refusal ? { refusal } : {};
   }
+  // EVERY git_push starts with no pending gated hash: only a push this call gates below may leave one, so a
+  // later successful push (gated or not) can never record a stale hash from an earlier, abandoned gate pass.
+  if (name === 'git_push') noteGatedPublish(run, null);
   const publish = isBaseBranchPush(name, args) || name === 'open_pull_request';
   if (!publish && !isCompleteReviewRecord(name, args)) return {};
   try {
@@ -465,106 +229,6 @@ export async function shipGatePreflight(run: BrainRunContext, name: string, args
   }
 }
 
-/** The completion check's whole budget: it answers within this or records "unavailable" (never minutes). */
-export const COMPLETION_GATE_BUDGET_MS = 20_000;
-
-/** Does an outgoing file's path name one of the paths this run wrote (workspace-relative or absolute)? */
-function wroteThisRun(absPath: string, touched: readonly string[]): boolean {
-  const norm = (p: string): string => stripLeadingDotSlash(toPosixPath(p)).toLowerCase();
-  const target = norm(absPath);
-  return touched.some((t) => {
-    const p = norm(t);
-    return !!p && (target === p || target.endsWith(`/${p}`));
-  });
-}
-
-/**
- * The ticket-completion half of the outgoing gate (PRD §4.3), run in the PREFLIGHT so the
- * ticket is not yet done when the model reads the refusal. Applies only when this run
- * changed code, and only to the outgoing files THIS run wrote — a shared working tree's
- * other commits never block it. The evidence ledger is read first; any check still missing
- * runs under {@link COMPLETION_GATE_BUDGET_MS} total, never waited on beyond it.
- *
- * FAILS CLOSED, like {@link shipGatePreflight}: a git / verifier error, the budget running
- * out, or an outgoing change the host could not compute each REFUSE the update, naming
- * why. The one exception is an uncomputable change on the BASE branch: the port tracks an
- * upstream there, so the only thing it cannot compute is an empty set — the run's work has
- * already landed, which is exactly what done means. Every non-pass outcome is traced
- * (`tools.completion_gate`). Null ⇒ the update proceeds.
- */
-async function completionGateRefusal(run: BrainRunContext): Promise<Refusal | null> {
-  const git = run.req.git;
-  if (!git || !run.c.codeChanged || !run.c.touchedFiles?.length) return null;
-  // A run whose files are all outside every policy check (docs, copy, images) has NOTHING
-  // the evidence gate could ever fail — the identical files pass with zero checks once an
-  // upstream exists, so refusing for an uncomputable outgoing set is a false negative (#6630).
-  const policy = policyOf(run);
-  if (run.c.touchedFiles.every((f) => fileIsUnchecked({ absPath: f, isNew: false }, policy))) return null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const budget = new Promise<{ kind: 'timeout' }>((resolve) => {
-    timer = setTimeout(() => resolve({ kind: 'timeout' }), COMPLETION_GATE_BUDGET_MS);
-  });
-  type Outcome = { kind: 'verdict'; verdict: GateVerdict } | { kind: 'clear'; why: string } | { kind: 'unavailable'; why: string } | { kind: 'error'; why: string };
-  const check = async (): Promise<Outcome> => {
-    try {
-      const out = await git.outgoing('');
-      // Outcome-wise redundant with the base-branch clause below (the port sets `unavailable`
-      // alongside `upToDate`); it only makes the trace name the sha and upstream instead of
-      // "no outgoing commits".
-      const landed = outgoingUpToDate(out);
-      if (landed && out.baseBranch) return { kind: 'clear', why: `HEAD ${landed.head.slice(0, 7)} is already on ${landed.upstream}` };
-      if (out.unavailable) {
-        // Fails closed EXCEPT on the base branch (the run's work already landed — done means
-        // exactly that) or when the run touched only files no check could ever fail (above).
-        return out.baseBranch ? { kind: 'clear', why: out.unavailable } : { kind: 'unavailable', why: out.unavailable };
-      }
-      const mine = out.files.filter((f) => wroteThisRun(f.absPath, run.c.touchedFiles));
-      if (!mine.length) return { kind: 'clear', why: 'none of the outgoing files were written by this run' };
-      await verifyPaths(run, mine, { budgetMs: COMPLETION_GATE_BUDGET_MS - 2_000 });
-      return { kind: 'verdict', verdict: outgoingGate(mine, run.evidence, policyOf(run)) };
-    } catch (e) {
-      return { kind: 'error', why: e instanceof Error ? e.message : String(e) };
-    }
-  };
-  let outcome: Outcome | { kind: 'timeout' };
-  try {
-    outcome = await Promise.race([check(), budget]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-  if (outcome.kind === 'verdict' && outcome.verdict.ok) return null;
-  const refusal: Refusal | null =
-    outcome.kind === 'verdict' ? { ok: false, error: completionBlockedAdvisory(outcome.verdict) }
-    : outcome.kind === 'clear' ? null
-    : { ok: false, error: completionBlockedAdvisory({ ok: false, reason: completionUncheckedReason(outcome) }) };
-  pushTrace(run.c, {
-    ts: nowIso(),
-    category: 'message',
-    label: 'tools.completion_gate',
-    args: { outcome: outcome.kind, ...('why' in outcome ? { why: outcome.why } : {}) },
-    result: refusal ? refusal.error : 'allowed',
-  });
-  return refusal;
-}
-
-/** Why the completion check could not verify the run's outgoing change. */
-function completionUncheckedReason(outcome: { kind: 'timeout' } | { kind: 'unavailable' | 'error'; why: string }): string {
-  if (outcome.kind === 'timeout') return `the check did not finish within ${COMPLETION_GATE_BUDGET_MS / 1000}s, so the change is not verified.`;
-  if (outcome.kind === 'unavailable') return `the outgoing change could not be computed (${outcome.why}), so it is not verified.`;
-  return `the ship gate could not read or verify the outgoing change (${outcome.why}). Fix the repository state and retry.`;
-}
-
-/** Does the ledger hold a FAILING check against any of the run's files? */
-function anyFailingEvidence(run: BrainRunContext): boolean {
-  const failing = new Set(run.evidence.snapshot().flatMap((e) => e.checks.some((c) => c.outcome === 'fail') ? [e.path] : []));
-  if (!failing.size) return false;
-  return (run.c.touchedFiles ?? []).some((f) => {
-    const rel = stripLeadingDotSlash(toPosixPath(f)).toLowerCase();
-    for (const p of failing) if (p === rel || p.endsWith(`/${rel}`)) return true;
-    return false;
-  });
-}
-
 /**
  * The line the approval prompt shows for a gated publish that passed (PRD §4.5, OD-3):
  * what the checks proved, what could not run (never reported as verified), and who reviewed.
@@ -578,51 +242,6 @@ function approvalEvidence(run: BrainRunContext, unavailable: readonly string[], 
   const head = reviewer ? `${checks} · reviewed by ${reviewer}` : checks;
   if (!advisories?.length) return head;
   return `${head} · ${advisories.length} advisory note${advisories.length === 1 ? '' : 's'} (never blocking): ${advisories.join('; ')}`;
-}
-
-/** The `repo` argument a git tool carries (empty string when unnamed). */
-export function repoArgOf(args: unknown): string {
-  const r = (args as { repo?: unknown } | null)?.repo;
-  return typeof r === 'string' ? r : '';
-}
-
-/**
- * W5 — a model-initiated `done` on the RUN'S OWN DELTA TICKET holds the SAME evidence
- * rule the host close-out uses: the change must be verified ({@link verificationOf}) and
- * carry no outstanding placeholder ({@link finishConditionMet} reads both). Non-delta
- * tickets keep current behaviour (the {@link completionGateRefusal} path). A non-local id
- * can never be the run's own delta, so it is not gated here.
- */
-async function deltaTicketCompletionRefusal(run: BrainRunContext, args: unknown): Promise<Refusal | null> {
-  const id = parseSyncId((args as { id?: unknown } | null | undefined)?.id);
-  const deltaId = run.c.deltaTicketId;
-  if (id == null || deltaId == null || id !== deltaId) return null;
-  const touched = run.c.touchedFiles ?? [];
-  const policy = policyOf(run);
-  // A docs/copy-only run's delta ticket: no check could ever fail these files, so there is
-  // nothing to verify and nothing to review — the same files pass the outgoing gate with
-  // zero checks once an upstream exists (#6630).
-  if (touched.length && touched.every((f) => fileIsUnchecked({ absPath: f, isNew: false }, policy))) {
-    if (run.placeholderLedger.outstanding().length === 0 && !anyFailingEvidence(run)) return null;
-  }
-  const view = settleView(run.c, run.c.runId);
-  const verification = verificationOf(run.evidence, view.touchedFiles);
-  const open = run.placeholderLedger.outstanding().length;
-  // ONE rule with the host close-out (`shippedChangeReviewed`): a verified-but-unreviewed change is
-  // not done. Reviewed means a reviewGate-approved review of the diff that SHIPPED (remembered at the
-  // successful push — the outgoing diff is empty afterwards) or of the current outgoing diff.
-  const outgoing = await run.req.git?.outgoing(repoArgOf(args));
-  const diffHash = outgoing && !('unavailable' in outgoing && outgoing.unavailable) ? outgoing.diffHash : null;
-  const reviewed = shippedChangeReviewed(run, { outgoingDiffHash: diffHash }).reviewed;
-  if (finishConditionMet({ shipped: true, verified: verification.verified && reviewed, openPlaceholders: open, hasTicket: true })) return null;
-  const reason = !verification.verified
-    ? `the run holds no passing verification for its change (${verification.reason})`
-    : !reviewed
-      ? 'no reviewGate-approved review of the current diff or of the change that shipped'
-      : open > 0
-        ? `${open} placeholder(s) are still outstanding`
-        : 'the run is not verified to have shipped';
-  return { ok: false, error: `CANNOT MARK DONE — this is the run's own delta ticket (#${deltaId}): ${reason}. Finish the work and let the host close it out, or leave it in review.` };
 }
 
 // ── Runner advisory entry point ─────────────────────────────────────────────

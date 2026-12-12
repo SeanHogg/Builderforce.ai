@@ -27,7 +27,7 @@
  */
 
 import type { Edge } from '@xyflow/react';
-import { formatResourceRef, isCreationObjectKind, parseResourceRef } from '@builderforce/creation-canvas-contract';
+import { canvasTitleTwin, formatResourceRef, isCreationObjectKind, parseResourceRef } from '@builderforce/creation-canvas-contract';
 import { edgeVisuals, readConnectionStyle } from '@/lib/canvasConnectionStyle';
 import { CANVAS_BOARD_INVARIANTS_BY_KEY, type CanvasBoardInvariantKey } from '@/lib/canvas/boundedContexts';
 import { specRefKey } from '@/lib/specObjects';
@@ -465,11 +465,10 @@ export function canvasObjectTwin(
 ): CanvasObject | undefined {
   const name = (title ?? '').trim().toLowerCase();
   if (!name || titleIsContent(kind)) return undefined;
-  return nodes.find((node) => (
-    node.data.kind === kind
-    && node.data.placementHidden !== true
-    && (node.data.title ?? '').trim().toLowerCase() === name
-  ));
+  // The match rule is the contract's (`canvasTitleTwin`, which the server-side canvas tools apply too); the caller's own
+  // title-is-content predicate is handed through.
+  const twin = canvasTitleTwin(kind, title, nodes.map((node) => ({ id: node.id, kind: node.data.kind, title: node.data.title, hidden: node.data.placementHidden === true })), titleIsContent);
+  return twin ? nodes.find((node) => node.id === twin.id) : undefined;
 }
 
 export function edgesWithinBoard(nodes: readonly CanvasObject[], edges: readonly Edge[]): Edge[] {

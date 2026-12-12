@@ -47,6 +47,7 @@ import { steerRun } from './chatChildren';
 import { useHostAttachmentDownload } from './attachmentDownload';
 import type { useComposerModels } from './useComposerModels';
 import { useFailoverControl } from './useFailoverControl';
+import { useComposerAgents } from './useComposerAgents';
 import type { useRunShaping } from './useRunShaping';
 import type { TypeaheadTicket } from './useTicketRail';
 
@@ -84,6 +85,8 @@ export interface VsCodeComposerProps {
   onRemoveAttachment: (key: string) => void;
   /** How full the model's context was on the last turn. */
   contextUsage: ContextUsage | null;
+  /** What the person sent in this chat, oldest first (`useUserPromptHistory(conv.messages)`): Up / Down in the box recall it. */
+  historyEntries: readonly string[];
   onSubmit: () => void;
   /** Alt+Enter mid-run — `useChatSend().queueAfter`: hold the message for after the run
    *  (Send steers the running turn; this is the explicit alternative). */
@@ -132,7 +135,7 @@ export interface VsCodeComposerProps {
 
 function VsCodeComposerInner(props: VsCodeComposerProps) {
   const {
-    composerId, init, apiReq, draftStore, running, attachmentChips, uploading, onAttach, onRemoveAttachment, contextUsage,
+    composerId, init, apiReq, draftStore, running, attachmentChips, uploading, onAttach, onRemoveAttachment, contextUsage, historyEntries,
     onSubmit, onQueue, sendSteers, onStop, onPickStarter, focusToken, chatId, projectId, ensureChatId,
     chatTickets, linkTicket, participants, mentionable, hasLiveChildren,
     recipient, chooseRecipient, persona, onPersona, personaAgents, queue, onRemoveQueued,
@@ -179,8 +182,10 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
   const { composerModels, modelSelection, chooseModel, catalogLoaded } = models;
   // PRD 51 D3: the failover preference, one value shared with the web chat.
   const failover = useFailoverControl(init.labels);
-  // "Pick a model" (the error banner beside this composer) opens this menu's Model tab.
+  // "Pick a model" (the error banner beside this composer) opens this menu's Agents tab, on its coordinator.
   const openMenu = useComposerMenuRequest(composerId);
+  // Who is signed in, the installed agents, the Agent Flow policy and the coordinator (the chat's persona choice).
+  const agents = useComposerAgents(init, persona, onPersona);
   // One object until a setting moves: the menu (and the composer around it) is memoized on it, so a streamed token or a
   // keystroke elsewhere in the surface does not rebuild the model list.
   const options = useMemo<ComposerOptions>(() => ({
@@ -192,12 +197,13 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
     executionSteps: { value: shaping.showExecutionSteps, onChange: shaping.setShowExecutionSteps },
     model: composerModel({ catalog: composerModels, selection: modelSelection, onChange: chooseModel, effective: servedModel ?? init.model, localStore: webviewLocalModelStore, identityPending: !catalogLoaded, failover }),
     inferenceMode: webviewInferenceMode(init),
+    agents,
     ...(openMenu ? { openMenu } : {}),
     autoMode,
     session,
     menuActions,
     ...(commands ? { commands } : {}),
-  }), [mode, memory.enabled, memory.onChange, projectId, shaping, composerModels, modelSelection, chooseModel, servedModel, init, catalogLoaded, failover, openMenu, autoMode, session, commands, menuActions]);
+  }), [mode, memory.enabled, memory.onChange, projectId, shaping, composerModels, modelSelection, chooseModel, servedModel, init, catalogLoaded, failover, agents, openMenu, autoMode, session, commands, menuActions]);
 
   const suggestions = useMemo(() => (suggest ? {
     // Fixed next steps — a chip seeds the box; the person edits and sends it. The same
@@ -229,8 +235,6 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
   const mentions = useMemo(() => ({ participants: mentionable, onPick: chooseRecipient }), [mentionable, chooseRecipient]);
   const tickets = useMemo(() => ({ tickets: chatTickets, onPick: tagTicket }), [chatTickets, tagTicket]);
   const openAccountSettings = useCallback(() => post('settings'), []);
-  const manageLocalAgents = useCallback(() => post('localAgents.manage'), []);
-  const refreshLocalAgents = useCallback(() => post('localAgents.refresh'), []);
   const context = useMemo(() => (
     <>
       {/* Acting as — WHO the Brain answers as; hidden until there is someone else to be. */}
@@ -242,8 +246,6 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
         labels={personaLabels}
         quietAt={DEFAULT_PERSONA}
         localAgents={init.localAgents}
-        onManageLocalAgents={manageLocalAgents}
-        onRefreshLocalAgents={refreshLocalAgents}
       />
       {/* To — the BRAIN (executes) or a participant (talked to). Self-hides when solo. */}
       <RecipientPicker
@@ -253,7 +255,7 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
         labels={recipientLabels}
       />
     </>
-  ), [persona, onPersona, personaModalities, personaAgents, personaLabels, init.localAgents, manageLocalAgents, refreshLocalAgents, participants, recipient, chooseRecipient, recipientLabels]);
+  ), [persona, onPersona, personaModalities, personaAgents, personaLabels, init.localAgents, participants, recipient, chooseRecipient, recipientLabels]);
   // Messages queued behind the in-flight run — each sends on its own once the run
   // finishes, or is steered into it now. Held turns — the shared chips; a turn addressed to the run (no participant) can be
   // steered into it now instead of after it.
@@ -297,6 +299,7 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
       context={context}
       // How full the model's context was on the last turn — the run compacts on its own.
       contextUsage={contextUsage}
+      historyEntries={historyEntries}
       above={above}
       labels={labels}
     />

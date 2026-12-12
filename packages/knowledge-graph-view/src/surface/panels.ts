@@ -6,6 +6,7 @@
  */
 
 import { AgentRunsPanel } from './drawers/agentRuns/AgentRunsPanel';
+import { ChangesPanel } from './changes/ChangesPanel';
 import { ApiPanel } from './drawers/ApiPanel';
 import { CoveragePanel } from './drawers/CoveragePanel';
 import { DomainsPanel } from './drawers/DomainsPanel';
@@ -15,13 +16,13 @@ import { SimulatePanel } from './drawers/SimulatePanel';
 import type { PanelDef } from './registry';
 import { RunPanel } from './run/RunPanel';
 
-export type PanelId = 'run' | 'coverage' | 'patterns' | 'api' | 'resolve' | 'simulate' | 'agentRuns' | 'domains';
+export type PanelId = 'run' | 'coverage' | 'patterns' | 'api' | 'resolve' | 'simulate' | 'agentRuns' | 'domains' | 'changes';
 
 /**
  * The drawer's tabs after Act, in order (the design prototype's: Coverage, Patterns, API, Simulate, Fix, Review), then the panels it has no tab for
  * (Domains, Agent runs). A panel is a tab only where its `available` rule holds; anything can open one with `openPanel`.
  */
-export const DRAWER_ORDER: readonly PanelId[] = ['coverage', 'patterns', 'api', 'simulate', 'resolve', 'run', 'domains', 'agentRuns'];
+export const DRAWER_ORDER: readonly PanelId[] = ['coverage', 'patterns', 'api', 'simulate', 'resolve', 'run', 'domains', 'agentRuns', 'changes'];
 
 export const PANELS: readonly (PanelDef & { id: PanelId })[] = [
     // The Reviews panel (start, watch, stop, runs, server, diagnostics): opened by the status chip and its action button; it has no header button.
@@ -35,4 +36,6 @@ export const PANELS: readonly (PanelDef & { id: PanelId })[] = [
     { id: 'simulate', labelKey: 'panelSimulate', component: SimulatePanel, available: (_graph, env) => env.hasLines },
     // Agent runs (PRD 46): what a recorded agent run did wrong, by turn, finding and file. Only when the host records runs.
     { id: 'agentRuns', labelKey: 'panelAgentRuns', component: AgentRunsPanel, available: (_graph, env) => env.hasAgentRuns === true },
+    // Changes (AE-G084): what an agent has written and not yet committed. Only when the host hands the view a `changes` port; the chip opens it, and the first write does.
+    { id: 'changes', labelKey: 'panelChanges', component: ChangesPanel, available: (_graph, env) => env.hasChanges === true },
 ];

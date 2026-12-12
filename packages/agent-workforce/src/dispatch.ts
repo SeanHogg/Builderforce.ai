@@ -104,7 +104,7 @@ export function createDispatch(deps: DispatchDeps) {
       try {
         started = host.start(assignment.agentId, {
           // Only the task: the agent's identity is its system persona, which the host builds from its declaration.
-          task: promptOf(assignment),
+          task: startPrompt(assignment),
           correlation: { ...deps.correlation, correlationId: assignment.id },
         });
       } finally {

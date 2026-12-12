@@ -29,6 +29,7 @@ import { launchAppToolDef } from "../tools/launchAppTool";
 import { desktopBackedTools } from "../context/desktopContext";
 import { withLocalResearch } from "../localResearch/researchPort";
 import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
+import type { AgentFlowRun } from "../agents/agentFlowRun";
 
 export async function brainToolCatalog(
   secrets: vscode.SecretStorage,
@@ -45,8 +46,12 @@ export async function brainToolCatalog(
   opts: {
     memory?: boolean;
     chatIdentity?: PlatformChatIdentity;
+    /** The model the owner run was started on (`RunSpec.model`): a signed-out Auto Flow role on a local model uses it. */
+    ownerModel?: string;
     /** The installed local ACP agents (Codex, Gemini CLI, ...) a child may run ON. Omitted ⇒ delegation names workspace agents only. */
     localAgents?: () => Promise<readonly LocalAgentOption[]>;
+    /** The person's Agent Flow for this run (`agents/agentFlowRun.ts`): the roster delegation enforces and the model each role runs on. Omitted ⇒ every ready agent may be named. */
+    agentFlow?: () => Promise<AgentFlowRun | undefined>;
   } = {},
 ): Promise<ToolDef[]> {
   const identity = opts.chatIdentity;
@@ -86,11 +91,18 @@ export async function brainToolCatalog(
     : [];
   // Delegation needs a workspace AND a host that can run the child. Spawning stops at the
   // depth cap, but the collect / redirect / stop verbs stay while children may be live.
-  const roster = await localAgentsRead;
+  const everyAgent = await localAgentsRead;
+  const flow = root && children && opts.agentFlow
+    ? await readOrDegrade<AgentFlowRun | undefined>("agent flow", opts.agentFlow, START_READ_BUDGET_MS, undefined, "delegation may name every ready local agent")
+    : undefined;
+  // The note names only the agents the person's Agent Flow allows; `resolveChildPersona` refuses the rest with a reason.
+  const roster = flow ? everyAgent.filter((agent) => flow.spawnable.has(agent.id.toLowerCase())) : everyAgent;
   const deps = root && children
     ? {
         children,
-        ...(roster.length ? { localAgents: async () => roster, localAgentRoster: roster } : {}),
+        ...(everyAgent.length ? { localAgents: async () => everyAgent, localAgentRoster: roster } : {}),
+        ...(flow ? { agentFlow: flow } : {}),
+        ...(opts.ownerModel ? { ownerModel: opts.ownerModel } : {}),
         personaBrief: (agent: string) => resolvePersonaBrief(platformTools, agent, root),
         ...(projectId != null
           ? { staffRole: (role: string, ticket?: string) => staffRoleOnProject(platformTools, projectId, role, ticket, root) }

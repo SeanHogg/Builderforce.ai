@@ -18,5 +18,6 @@ export function specRequestFields(p: RunSpec) {
     ...(p.chatMode ? { chatMode: p.chatMode } : {}),
     ...(p.child ? { lineage: p.child.lineage } : {}),
     ...(p.childWorkRefs?.length ? { childWorkRefs: p.childWorkRefs } : {}),
+    ...(p.excludeModels?.length ? { excludeModels: p.excludeModels } : {}),
   };
 }

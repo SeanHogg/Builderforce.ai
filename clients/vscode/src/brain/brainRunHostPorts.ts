@@ -19,12 +19,13 @@ import { editorRunSettings } from "../run/editorRunSettings";
 import { deviceLedgerPorts } from "../run/runUsageLedgerPorts";
 import { auditToolCatalog } from "../audit/auditToolCatalog";
 import { brainToolCatalog } from "./brainToolCatalog";
-import { localAgentServices } from "../agents/localAgentServices";
+import { agentFlowToolOptions, directivesWithAgentFlow } from "../agents/agentFlowRunPorts";
 import type { LocalAgentRuns } from "../agents/localAgentWebviewRun";
 import { localWindowModels, localWindowProbes, onDeviceTasks, onDeviceTasksObserving, resolveRunModelChoice, streamReviewModel } from "../models/modelRouting";
 import type { EffectiveModelChoice } from "../models/modelState";
 import { refreshPendingChanges } from "../git/gitChanges";
 import { editorRunSetupPorts } from "../run/runSetupPorts";
+import { chatTouchedPathsReader } from "../run/runChatTouchedPaths";
 import { recordEditorRunEnd } from "../run/editorRunEnd";
 import { claimProjectRunLearning } from "../localFirst/projectDataSnapshots";
 import { boundServerIds } from "../sessions/sessionChats";
@@ -204,7 +205,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
       const withChat = { ...opts, ...(chatIdentity ? { chatIdentity } : {}) };
       const tools = await brainToolCatalog(secrets, workspaceRoot() || undefined, projectId, children, signal, {
         ...withChat,
-        localAgents: () => localAgentServices(ctx).registry.list(),
+        ...agentFlowToolOptions(ctx),
       });
       const catalog = opts.audit && projectId != null ? auditToolCatalog(secrets, tools, projectId, opts.audit) : tools;
       return routeDomainToolsLocal(ctx, local.store, local.identity, local.persistence, catalog, chatIdentity);
@@ -260,7 +261,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     policyGates: (projectId) => resolveRunPolicyGates(secrets, projectId),
     // The workspace's committed `.builderforce/` rules + hooks — the same assembly the
     // native participant uses.
-    directives: (scope) => editorRunDirectives(ctx.workspaceState, workspaceRoot(), scope),
+    directives: (scope, chatMode) => directivesWithAgentFlow(ctx, editorRunDirectives(ctx.workspaceState, workspaceRoot(), scope), scope, chatMode),
     codeHealthStop: (root, runId) => codeHealthStopFor(root, runId, editorSessionDelta(secrets)),
     groundingStop: (root) => groundingStopFor(root),
     labels: {
@@ -301,7 +302,12 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     grounding: () => stableGroundingWithin(workspaceRoot() || undefined, RUN_GROUNDING_BUDGET_MS, { late: "nothing" }),
     // PRD 35 E2 / E3 / E7: default checkout, context pack, BYO preflight; and a settled
     // run's background jobs die with it.
-    ...editorRunSetupPorts(secrets, workspaceRoot, ctx.globalState, hooks.localModels),
+    ...editorRunSetupPorts(secrets, workspaceRoot, ctx.globalState, hooks.localModels, undefined, chatTouchedPathsReader({
+      store: local.store,
+      clientIdFor: (chatId) => local.identity.clientIdFor(chatId),
+      scope: activeEntityScope,
+      log: hostLog,
+    })),
   });
   // G22: the run journal. Start, step checkpoints and the TERMINAL status come from the
   // host's own run events (a sink on the host), so a finished run is never rewritten to

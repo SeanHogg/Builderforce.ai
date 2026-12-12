@@ -40,11 +40,11 @@ import {
 } from "@seanhogg/builderforce-brain-embedded";
 import { newBrainRunRef } from "@builderforce/agent-run";
 import type { ShipPolicy } from "@builderforce/run-guards";
-import { approvalRequestFor, nativeNeedsConfirm, nativeToolSpecs } from "../native/nativeRunTool";
+import { approvalRequestFor, nativeNeedsConfirm } from "../native/nativeRunTool";
+import { runOpeningFields } from "./runOpeningFields";
 import { createHostRunTool } from "./runToolCalls";
 import { chatLedgerRequest } from "../run/runUsageLedgerPorts";
 import { recordingOnly } from "@builderforce/agent-tools";
-import { resolveName } from "@seanhogg/builderforce-mcp";
 import { createChildRuns } from "../child/childRuns";
 import { createRunRelay } from "../run/runRelay";
 import { createLlmFailureLogger } from "../models/llmFailureLog";
@@ -56,15 +56,14 @@ import { createChildApprovalRelay } from "../child/childApprovalRelay";
 import { createRunWatches } from "../run/runWatches";
 import { appendedIdsOf } from "../run/hostRunLifecycle";
 import { OWNER_NAME, type BrainRunHost, type BrainRunHostPorts } from "./brainRunHostContract";
-import type { PlatformChatIdentity } from "../platform/platformTools";
 import { runContextFields, startRunRepo } from "../run/runSetup";
 import { runRequestFields } from "../models/stageModels";
 import { createRunSteer } from "../run/runSteer";
 import { composeStopHooks } from "../runDelta/codeHealthStop";
 import { createTurnQueue } from "../run/runTurnQueue";
-import { askedText } from "../run/runAsked";
+import { anchoredAsk, askedText } from "../run/runAsked";
 import { setupRunModel } from "./runModelSetup";
-import { bindIdentityWithin, CHAT_IDENTITY_TIMEOUT_MS } from "./runIdentity";
+import { bindIdentityWithin, CHAT_IDENTITY_TIMEOUT_MS, toolCatalogOpts } from "./runIdentity";
 import { createRunNotes } from "./runNotes";
 import { specRequestFields } from "./runSpecFields";
 
@@ -169,13 +168,15 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     const root = ports.workspaceRoot();
     const asked = askedText(p.userTurn);
     if (asked) notesFor(key).setPrompt(asked);
+    // What the context pack, recall and repo resolution read: a bare "implement" anchored to the real earlier ask.
+    const contextAsk = anchoredAsk(p);
     const projectId = p.projectId ?? undefined;
     // E3: the run's default checkout, resolved ONCE and in parallel with the setup below;
     // a tool call waits for it (the port bounds itself), a failure means "none".
-    const repo = startRunRepo(ports, { ...(projectId != null ? { projectId } : {}), ...(asked ? { request: asked } : {}) });
+    const repo = startRunRepo(ports, { ...(projectId != null ? { projectId } : {}), ...(contextAsk ? { request: contextAsk } : {}) });
     // Governance FIRST: an unreadable policy throws here and the run never starts.
     const gates = (await ports.policyGates?.(projectId)) ?? [];
-    const directives = await ports.directives?.(p.child ? "subagent" : "run");
+    const directives = await ports.directives?.(p.child ? "subagent" : "run", p.chatMode);
     // The workspace as it is NOW, handed to the run as data: `prepareBrainRun` puts it in the prompt.
     const grounding = await ports.grounding?.();
 
@@ -193,9 +194,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     const children = childControls(childHost, ownerOf(p, OWNER_NAME));
     // A sub-agent is a clone of its owner: the same catalog, the SAME chat identity. The chat's Memory switch
     // (`p.evermind`) gates the memory TOOLS as well as the loop's recall: "off" = no project memory read or written.
-    const opts: { memory: boolean; audit?: { auditId: string; runId: string }; chatIdentity?: PlatformChatIdentity } =
-      { memory: p.evermind, ...(p.audit ? { audit: p.audit } : {}), ...(identity ? { chatIdentity: { localChatId: chatId, serverChatId: identity.serverChatId, ...(identity.clientChatId ? { clientChatId: identity.clientChatId } : {}) } } : {}) };
-    const defs = await ports.tools(projectId, children, () => runAbortSignal(key), opts);
+    const defs = await ports.tools(projectId, children, () => runAbortSignal(key), toolCatalogOpts(p, chatId, identity));
     broadcast({ type: "run.tools", chatId: key, count: defs.length });
     const runTool = createHostRunTool({
       ports,
@@ -242,15 +241,11 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
         // The surface this run came in through: the label its uniform outcome row carries (telemetry only; nothing branches on it).
         entryPoint: "vscode",
         hostEnforcesGovernance: true,
-        resolvedSystemPrompt: p.systemPrompt,
-        opening: { ...p.opening, gates, ...(directives?.rules ? { rules: directives.rules } : {}), ...(grounding ? { grounding } : {}) },
+        // The prompt, the opening data (gates, rules, Agent Flow, grounding) and the tool surface (`runOpeningFields.ts`).
+        ...runOpeningFields(p, { defs, gates, directives, grounding }),
         // Only this workspace's tools feed the run's record: a remote platform call acted
         // elsewhere, and must not land in the workspace's note or code map.
         knowledge: recordingOnly(notesFor(key), (name) => !defs.find((d) => d.name === name)?.remote),
-        tools: nativeToolSpecs(defs),
-        // Local-domain substitutions keep their local names even when they started from a relay entry.
-        wireToolNames: defs.flatMap(({ name, remote, wireName }) =>
-          wireName && (remote || resolveName(wireName)?.source === "memory") ? [{ name, wireName }] : []),
         ...modelFields,
         runTool,
         needsConfirm,
@@ -277,7 +272,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
           ...(projectId != null ? { projectId } : {}),
           chatId,
           serverChatId,
-          request: asked ?? "",
+          request: contextAsk ?? "",
           memory: p.evermind,
           ...(p.turnContext ? { turnContext: p.turnContext } : {}),
         }),

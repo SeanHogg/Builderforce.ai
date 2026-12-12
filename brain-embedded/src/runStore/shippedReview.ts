@@ -1,56 +1,57 @@
 /**
  * SHIPPED-CHANGE REVIEW — the ONE predicate both "done" gates read.
  *
- * The rule: a run's change is done only when it shipped, is verified, has no open placeholders, AND
- * an independent review approved the diff THAT SHIPPED. The model's `done` on its own delta ticket
- * (`deltaTicketCompletionRefusal`) and the host's deterministic close-out (`deterministicFinish`)
- * both ask {@link shippedChangeReviewed}, so they can never disagree.
+ * The rule: a change THIS RUN shipped through a gated push is done only when it is verified, has no
+ * open placeholders, AND an independent review approved the diff THAT SHIPPED. The model's `done` on
+ * its own delta ticket (`deltaTicketCompletionRefusal`) and the host's deterministic close-out
+ * (`deterministicFinish`) both ask {@link shippedReviewHeld}, so they can never disagree.
  *
  * After a push the outgoing diff is empty (its hash is null), so "reviewed" cannot be read from the
  * outgoing diff alone: the hash the push was gated on is remembered on the run cell at the
- * successful push ({@link noteGatedPublish} → {@link noteChangeShipped}) and matched here too.
+ * successful push (`noteGatedPublish` → `noteChangeShipped`, in `shipReviews`) and matched here too.
  *
- * The requirement applies only on a host that binds the git port ({@link shippedReviewRequired}) —
- * the same inertness every ship gate keeps; a host without it never had a review to read.
+ * The requirement applies only where a review was ever gated ({@link shippedReviewRequired}): a host
+ * with a git port AND a reviewer port (the review gate's own inertness), and only for a change this
+ * run pushed through that gate. A change that landed outside this run (another session, the user, an
+ * earlier run) was never gated here and follows the plain close-out (W4 / chat #6539).
  */
 
 import type { ReviewVerdict } from '@builderforce/run-guards';
 import type { BrainRunContext } from './brainRunContext';
-import { approvedReviewFor } from './shipGates';
+import { reviewPassedFor } from './shipReviews';
 
-/** Does this host gate shipping at all (a git port is bound)? Without one, no review is demanded of the close-out. */
+// The storage helpers live in `shipReviews` (a leaf, so no import cycle with the gates); kept importable from here.
+export { noteChangeShipped, noteGatedPublish } from './shipReviews';
+
+/**
+ * Is a review demanded of the close-out? Only on a host that gates shipping with BOTH ports, and only
+ * for a change this run shipped through a gated push (a hash remembered) or has a gated publish pending.
+ */
 export function shippedReviewRequired(run: BrainRunContext): boolean {
-  return !!run.req.git;
+  if (!run.req.git || !run.req.reviewer) return false;
+  return (run.c.shippedDiffHashes?.length ?? 0) > 0 || !!run.c.gatedPublishDiffHash;
 }
 
 /**
- * Did an independent review approve the change this run shipped? True when `approvedReviewFor`
- * holds for EITHER a diff this run's push was gated on and succeeded, OR the current outgoing diff
- * (a change that landed another way, reviewed at settle). Fails closed: no hash, no review.
+ * Did an independent review approve the change this run shipped? True when a review holds for EITHER a
+ * diff this run's push was gated on and succeeded, OR the current outgoing diff (reviewed at settle).
+ * `capped` is set when that review is a cap-demoted approval (the push passed after the review-round cap).
+ * Fails closed: no hash, no review.
  */
 export function shippedChangeReviewed(
   run: BrainRunContext,
   opts: { outgoingDiffHash?: string | null } = {},
-): { reviewed: boolean; review?: ReviewVerdict; reviewerModel?: string } {
+): { reviewed: boolean; review?: ReviewVerdict; reviewerModel?: string; capped?: boolean } {
   const hashes = [...(run.c.shippedDiffHashes ?? []), opts.outgoingDiffHash];
   for (const hash of hashes) {
     if (!hash) continue;
-    const review = approvedReviewFor(run, hash);
-    if (review) return { reviewed: true, review, reviewerModel: review.reviewerModel };
+    const review = reviewPassedFor(run, hash);
+    if (review) return { reviewed: true, review, reviewerModel: review.reviewerModel, ...(review.capped ? { capped: true } : {}) };
   }
   return { reviewed: false };
 }
 
-/** A base-branch publish gate passed on this diff: remember it until the publish result is known. */
-export function noteGatedPublish(run: BrainRunContext, diffHash: string | null): void {
-  run.c.gatedPublishDiffHash = diffHash;
-}
-
-/** The publish SUCCEEDED: the diff the gate passed is now the shipped one. A failed publish drops it. */
-export function noteChangeShipped(run: BrainRunContext, succeeded: boolean): void {
-  const hash = run.c.gatedPublishDiffHash;
-  run.c.gatedPublishDiffHash = null;
-  if (!succeeded || !hash) return;
-  const shipped = run.c.shippedDiffHashes ?? (run.c.shippedDiffHashes = []);
-  if (!shipped.includes(hash)) shipped.push(hash);
+/** THE hold: a review is required for this run's shipped change and none approved it. Both done-gates read this. */
+export function shippedReviewHeld(run: BrainRunContext, opts: { outgoingDiffHash?: string | null } = {}): boolean {
+  return shippedReviewRequired(run) && !shippedChangeReviewed(run, opts).reviewed;
 }

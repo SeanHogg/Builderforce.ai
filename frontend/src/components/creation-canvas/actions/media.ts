@@ -9,7 +9,7 @@ import type { CreationNodeData } from '../types';
 import { webPageHost } from '@/lib/canvasWebPage';
 import { buildBrowserCreativeArtifact, type CreationDeliverable, type CreativeArtifact, generateServerCreativeArtifact, withCreationDeliverable } from '@/lib/creationDeliverables';
 import { ROOM_CREATION_TOOL_NOTE, ROOM_DESIGN_TOOL_NOTE } from '@/lib/canvas/roomCreations';
-import { buildTheaterRoomDesign, theaterRoomSummary } from '@/lib/canvas/roomAuthorship';
+import { buildTheaterRoomDesign, theaterRoomSummary } from '@builderforce/creation-canvas-contract';
 import type { CanvasActionContext } from './context';
 
 export function canvasMediaActions(ctx: CanvasActionContext): BrainAction[] {

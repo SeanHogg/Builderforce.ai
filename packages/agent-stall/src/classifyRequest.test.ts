@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyRequest, splitAskAndContext } from './classifyRequest.js';
+import { classifyRequest, isContinuationText, splitAskAndContext } from './classifyRequest.js';
 import { asksForChange, isContinuationDirective } from './requestIntent.js';
 
 // Fix brief W2, chat #168571: a pure question whose PASTE was full of change verbs
@@ -124,6 +124,12 @@ describe('classifyRequest — one classifier, ask vs pasted context (W2)', () =>
       expect(classifyRequest(t).intent).toBe('change');
     }
     expect(isContinuationText('implement the websocket retry')).toBe(false);
+  });
+
+  it('regression: "Do you think we need to add rate limiting?" after a review lead stays a question', () => {
+    const v = classifyRequest('Review the auth module. Do you think we need to add rate limiting?');
+    expect(v.signals.desiredChange).toBe(false);
+    expect(v.intent).toBe('question');
   });
 
   it('desiredChange stays out of questions and report requests', () => {

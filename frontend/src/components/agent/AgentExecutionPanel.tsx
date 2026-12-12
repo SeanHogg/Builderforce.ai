@@ -3,6 +3,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { useTranslations } from 'next-intl';
+import { useUserPromptHistory } from '@seanhogg/builderforce-brain-ui';
 import { RunPlanLimitAction } from '@/components/runs/RunPlanLimitAction';
 import {
   runtimeApi,
@@ -255,6 +256,8 @@ export function AgentExecutionPanel({ task, agentHosts, onTaskChanged }: { task:
       : [];
     return [...merged, ...tail, ...optimistic];
   }, [persistedMessages, historicalText, hasLiveAssistant, tracedAssistant, stream.messages, sentMessages]);
+  // What the person sent into this run (the thread's user turns), recalled with Up / Down in the composer.
+  const promptHistory = useUserPromptHistory(useMemo(() => thread.map((m) => ({ role: m.role, content: m.text })), [thread]));
 
   // Files: streamed changes win; fall back to result/tool-derived for past runs.
   const files = useMemo(() => {
@@ -790,6 +793,7 @@ export function AgentExecutionPanel({ task, agentHosts, onTaskChanged }: { task:
                   offers Stop — the same cancel as the header's button. */}
               <RoleGate capability="runtime.execute" variant="block" style={{ marginTop: 10 }}>
                 <ChatInput
+                  historyEntries={promptHistory}
                   value={composerSeed ?? draft}
                   onChange={(text) => { if (composerSeed != null) setComposerSeed(null); setDraft(text); }}
                   onSubmit={() => { void send(); }}

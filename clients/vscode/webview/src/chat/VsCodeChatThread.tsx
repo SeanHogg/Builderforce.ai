@@ -9,6 +9,7 @@ import type { useBrainConversation } from '@seanhogg/builderforce-brain-embedded
 import { BrainConversationView, ownMessageOf } from '@seanhogg/builderforce-brain-ui';
 import type { InitData } from '../bridge/vscodeBridge';
 import { makeT } from './chatLabels';
+import { diagramFences } from './diagramFences';
 import { useViewerId } from './useViewerId';
 import { useHostAttachmentDownload } from './attachmentDownload';
 import { VsCodeTranslationProvider } from './VsCodeTranslationProvider';
@@ -47,6 +48,8 @@ export function VsCodeChatThread({ init, conv, chatId, showExecutionSteps, label
   // The run delta card at the end of each run, and its details panel (PRD 41 §C11).
   const runDelta = useRunDeltaCards(chatId, conv.messages, { onResolve: onResolveDelta });
   const downloadAttachment = useHostAttachmentDownload(init.labels);
+  // Replies may carry ```mermaid / ```chart / ```chart3d blocks; drawn inline with the editor's copy.
+  const fences = useMemo(() => diagramFences(init.labels), [init.labels]);
   return (
     <VsCodeTranslationProvider init={init}>
       <RunDeltaFootersProvider value={runDelta.footers}>
@@ -70,6 +73,7 @@ export function VsCodeChatThread({ init, conv, chatId, showExecutionSteps, label
         prefetch={prefetch}
         renderAfterMessage={renderRunDeltaAfter}
         renderMessage={renderMessage}
+        fences={fences}
         // A webview cannot download: the preview's Download goes through the host.
         onDownloadAttachment={downloadAttachment}
       />

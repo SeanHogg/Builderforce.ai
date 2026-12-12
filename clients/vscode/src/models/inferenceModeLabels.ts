@@ -26,7 +26,7 @@ function modeCopy(): InferenceModeLabels {
     inferenceModeSpecificHint: t("The model you pick always runs — cloud, your connected accounts or one local model"),
     inferenceModeRecommended: t("Recommended"),
     inferenceModeAskTitle: t("How should BuilderForce run models?"),
-    inferenceModeAskBody: t("You can change this any time in the / menu, under Model."),
+    inferenceModeAskBody: t("You can change this any time in the / menu, under Agents."),
   };
 }
 

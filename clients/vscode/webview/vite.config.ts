@@ -170,7 +170,8 @@ function dropWasmAssets(): Plugin {
  * is ONE three.js in the bundle; React is the `dedupe`d copy and memory the pinned one below. The 3D
  * scene stays a lazy chunk: the view imports it with `lazy(() => import(...))`.
  */
-const KNOWLEDGE_VIEW_PEERS = /^(three|@react-three\/fiber|@react-three\/drei|@react-three\/rapier|troika-three-text)(\/.*)?$/;
+// `mermaid` is the same kind of peer for brain-ui's `/diagrams` entry (a linked package with no mermaid of its own).
+const KNOWLEDGE_VIEW_PEERS = /^(three|mermaid|@react-three\/fiber|@react-three\/drei|@react-three\/rapier|troika-three-text)(\/.*)?$/;
 
 function knowledgeViewPeers(): Plugin {
   const anchor = path.join(FRONTEND_SRC, 'middleware.ts'); // must EXIST: Vite resolves bare imports from an importer's dir only when the file is on disk

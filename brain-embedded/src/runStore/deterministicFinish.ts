@@ -34,8 +34,9 @@ import { ticketsReviewedInPreview } from '../previewReview';
 import { forgetChatTicketListing, listChatTickets, localTicketsFiledInRun, runOwnedTicketRefs, type ListingScope } from './chatTickets';
 import { errorMessage } from '../pageEngines/types';
 import { onBaseBranch, shippedToBaseBranch } from '../shipVerification';
-import { approvedReviewFor, runReviewGate } from './shipGates';
-import { shippedChangeReviewed, shippedReviewRequired } from './shippedReview';
+import { runReviewGate } from './shipReviewGate';
+import { approvedReviewFor } from './shipReviews';
+import { shippedChangeReviewed, shippedReviewHeld } from './shippedReview';
 
 /**
  * Whether the run's finish condition is met — the gate that stops an empty-ask continuation.
@@ -84,7 +85,7 @@ export async function deterministicFinish(
   // The ONE review rule both done-gates share (`shippedChangeReviewed`): a shipped, verified change with no independent review of
   // the diff that shipped is HELD, not closed. `finished` still reports `finishing` (below), so the continuation suppressor does
   // not re-wake the model for a review loop; only the move to done waits on the review.
-  const reviewHeld = finishing && shipped && shippedReviewRequired(run) && !shippedChangeReviewed(run, { outgoingDiffHash: input.reviewedDiffHash }).reviewed;
+  const reviewHeld = finishing && shipped && shippedReviewHeld(run, { outgoingDiffHash: input.reviewedDiffHash });
   const mayClose = finishing && !reviewHeld;
 
   // 0. The ticket itself was opened on the run's first edit; this pass ATTACHES whatever was
@@ -129,6 +130,14 @@ export async function deterministicFinish(
           ts: nowIso(), category: 'message', label: 'run.close_out_held',
           args: { reason: 'unreviewed' },
           result: 'The change shipped and its checks passed, but no independent review approved it: its ticket stays in review.',
+        });
+      } else if (finishing && shippedChangeReviewed(run, { outgoingDiffHash: input.reviewedDiffHash }).capped) {
+        // The push passed the review gate only after the review-round cap demoted the reviewer's findings: the ticket
+        // closes (below), and the trace says it shipped that way. No review is recorded — there was no genuine approval to name.
+        view.note?.({
+          ts: nowIso(), category: 'message', label: 'run.close_out_capped',
+          args: { reason: 'review-round-cap' },
+          result: 'The change shipped after the review-round cap: the reviewer still raised findings that no round resolved, so its ticket was closed without a recorded approval.',
         });
       } else if (finishing && view.deltaTicketId != null) {
         // Record the close-out review ONLY when the host holds an APPROVED independent review of

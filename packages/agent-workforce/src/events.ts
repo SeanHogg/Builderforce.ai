@@ -32,7 +32,11 @@ export type WorkforceEventBody =
   /** The running total (the day's). `estimated`: a turn counted in it had no known price, so the total is an estimate. The month fields ride only under a monthly cap. */
   | { type: "budget.updated"; spentMc: number; capMc?: number; estimated?: true; monthSpentMc?: number; monthCapMc?: number; /** The workforce was already stopped when this settlement landed: it never reads as "back under the cap". */ stopped?: true }
   /** `estimated`: a turn counted toward the stop had no known price, so the stop came from an estimate. `cap`: which cap stopped it (absent ⇒ the day's); for the month, `spentMc`/`capMc` are the month's. */
-  | { type: "budget.threshold.reached"; spentMc: number; capMc: number; estimated?: true; cap?: "month" }
+  /**
+   * `kind` absent ⇒ the WORKFORCE's cap. `kind: "tokens"`: one agent reached its daily token cap (`agentId`, `spentTokens`/`capTokens`; the mc fields are 0).
+   * `kind: "department"`: a department reached its budget (`departmentId`; `spentMc`/`capMc` are its day's, or its month's with `cap: "month"`). Neither stops the workforce.
+   */
+  | { type: "budget.threshold.reached"; spentMc: number; capMc: number; estimated?: true; cap?: "month"; kind?: "tokens" | "department"; agentId?: string; departmentId?: string; spentTokens?: number; capTokens?: number }
   | { type: "runtime.checkpointed"; runs: number; events: number }
   /** Something the workforce tried and could not do (a run that would not cancel, a checkpoint that would not save): reported, never swallowed. */
   | { type: "runtime.error"; where: "cancel" | "checkpoint" | "ledger" | "memory"; reason: string; agentId?: string }

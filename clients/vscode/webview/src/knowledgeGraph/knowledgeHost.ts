@@ -6,8 +6,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
-import type { ComposeFn, EditorView, KnowledgeGraphSource, SourceLocation } from '@builderforce/knowledge-graph-view';
-import { onHostMessage, request } from '../bridge/vscodeBridge';
+import type { ComposeFn, EditorView, KnowledgeGraphSource, SourceLocation, ViewSpec, ViewSpecReport } from '@builderforce/knowledge-graph-view';
+import { onHostMessage, post, request } from '../bridge/vscodeBridge';
+import { KNOWLEDGE_VIEW, KNOWLEDGE_VIEW_APPLIED, type KnowledgeViewAppliedFrame, type KnowledgeViewFrame } from '../../../src/knowledge/knowledgeDossierProtocol';
 import {
   KNOWLEDGE_CALL, KNOWLEDGE_EDITOR, KNOWLEDGE_EVENT, KNOWLEDGE_FOCUS, KNOWLEDGE_GRAPH_PART, KNOWLEDGE_SOURCES, type KnowledgeEditorFrame, type KnowledgeEventFrame, type KnowledgeFocusFrame, type KnowledgeGraphPartFrame, type KnowledgeSourcesFrame,
 } from '../../../src/knowledge/knowledgeProtocol';
@@ -43,6 +44,43 @@ export function useEditorView(): EditorView | null {
     setView({ path: frame.path, firstLine: frame.firstLine, lastLine: frame.lastLine, cursorLine: frame.cursorLine });
   }), []);
   return view;
+}
+
+export interface ViewRequest {
+  /** The spec the host asked the view to show; undefined until one is asked for. */
+  spec: ViewSpec | undefined;
+  /** The view applied the spec: confirms the ask that sent it, with what was drawn and what the spec named that is not on the map. */
+  onApplied(report: ViewSpecReport): void;
+}
+
+/** The `knowledge.viewApplied` frame for a report: `missing` carries both what the graph lacks and the fields the view cannot show. */
+export function appliedFrame(requestId: string, title: string, report: ViewSpecReport): KnowledgeViewAppliedFrame {
+  const problems = report.error ? [`error: ${report.error}`] : [];
+  return { requestId, title, drawn: report.drawn, missing: [...report.notFound, ...report.unsupported.map((field) => `${field} (not shown)`), ...problems] };
+}
+
+/**
+ * The view the host asks for (`visualizer_show`, `/graph`): taken once on mount (`takeView` — a panel still booting when the ask was
+ * posted) and then followed live (`knowledge.view`). The host holds the ask until it is confirmed, so a frame that lands before this
+ * view mounted is not lost, and `onApplied` answers the ask that is current when the view reports.
+ */
+export function useViewRequest(): ViewRequest {
+  const [frame, setFrame] = useState<KnowledgeViewFrame | null>(null);
+  const current = useRef<KnowledgeViewFrame | null>(null);
+  useEffect(() => {
+    const take = (next: KnowledgeViewFrame | null): void => {
+      if (!next || !next.spec || !next.requestId) return;
+      current.current = next;
+      setFrame(next);
+    };
+    void bridgeKnowledgeTransport.call<KnowledgeViewFrame | null>({ op: 'takeView' }).then(take, (error: unknown) => console.error('[builderforce] takeView failed', error));
+    return onHostMessage<KnowledgeViewFrame>(KNOWLEDGE_VIEW, take);
+  }, []);
+  const onApplied = useCallback((report: ViewSpecReport) => {
+    const asked = current.current;
+    if (asked) post(KNOWLEDGE_VIEW_APPLIED, { ...appliedFrame(asked.requestId, asked.spec.title, report) });
+  }, []);
+  return { spec: frame?.spec, onApplied };
 }
 
 export function useKnowledgeHost(overlay: (graph: KnowledgeGraph, changed: readonly string[]) => KnowledgeGraph): KnowledgeHost {

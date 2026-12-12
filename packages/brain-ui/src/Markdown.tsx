@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { splitReasoningSegments } from '@builderforce/agent-loop';
+// Type only: the main entry must never import a renderer (and through it mermaid or three).
+import type { FenceRenderers } from './diagrams/fenceTypes';
 
 export interface MarkdownLabels {
   copy: string;
@@ -21,6 +23,12 @@ export interface MarkdownProps {
   /** When set, code blocks show a "Create file" button (path heuristically parsed). */
   onCreateFile?: (path: string, content: string) => void;
   labels?: Partial<MarkdownLabels>;
+  /**
+   * Fence language → the component that draws it (`DIAGRAM_FENCES` from `/diagrams`). A fenced block whose
+   * language is a key renders that component with the code; every other block is the normal code block.
+   * Pass a STABLE object (the message rows are memoized on it).
+   */
+  fences?: FenceRenderers;
 }
 
 const DEFAULT_LABELS: MarkdownLabels = { copy: 'Copy', copied: 'Copied', apply: 'Apply', createFile: 'Create file', thought: 'Thought' };
@@ -87,7 +95,7 @@ function CodeBlock({
  * Self-contained so both the web app and the VS Code webview render assistant
  * replies identically.
  */
-function MarkdownInner({ content, onInternalLink, onApplyCode, onCreateFile, labels }: MarkdownProps) {
+function MarkdownInner({ content, onInternalLink, onApplyCode, onCreateFile, labels, fences }: MarkdownProps) {
   const lab = useMemo(() => ({ ...DEFAULT_LABELS, ...labels }), [labels]);
   const segments = useMemo(() => splitReasoningSegments(content), [content]);
   const components = {
@@ -121,6 +129,9 @@ function MarkdownInner({ content, onInternalLink, onApplyCode, onCreateFile, lab
       // (including an unlabeled one-line fence) a trailing newline.
       const isBlock = className != null || raw.endsWith('\n');
       if (!isBlock) return <code className="bf-md__inline">{children}</code>;
+      const language = /language-([\w-]+)/.exec(className ?? '')?.[1]?.toLowerCase();
+      const Fence = language && fences && Object.prototype.hasOwnProperty.call(fences, language) ? fences[language] : undefined;
+      if (Fence) return <Fence code={text} />;
       return <CodeBlock code={text} onApplyCode={onApplyCode} onCreateFile={onCreateFile} labels={lab} />;
     },
     pre({ children }: React.ComponentProps<'pre'>) {

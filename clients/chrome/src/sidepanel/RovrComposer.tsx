@@ -38,9 +38,11 @@ export interface RovrComposerProps {
   showSuggestions: boolean;
   /** How full the model's context was on the last turn — the shared context meter. */
   contextUsage?: ContextUsage | null;
+  /** What the person sent in this chat, oldest first (`useUserPromptHistory`): Up / Down in the box recall it. */
+  historyEntries?: readonly string[];
 }
 
-export function RovrComposer({ composerId, draftStore, onSubmit, running, onStop, onQueue, sendSteers, chatOptions, onOpenSettings, above, showSuggestions, contextUsage }: RovrComposerProps) {
+export function RovrComposer({ composerId, draftStore, onSubmit, running, onStop, onQueue, sendSteers, chatOptions, onOpenSettings, above, showSuggestions, contextUsage, historyEntries }: RovrComposerProps) {
   const { options, memoryGap, request, projectId } = chatOptions;
   const labels = useMemo(() => rovrComposerLabels(memoryGap), [memoryGap]);
   // Where models run — the `/` menu's Run models control and the first-run question.
@@ -87,6 +89,7 @@ export function RovrComposer({ composerId, draftStore, onSubmit, running, onStop
       // WHERE the turn acts — the site of the tab Rovr is working in.
       context={<SiteChip />}
       contextUsage={contextUsage}
+      historyEntries={historyEntries}
       // Fixed next steps — a chip seeds the box; the person edits and sends it.
       {...(showSuggestions
         ? {

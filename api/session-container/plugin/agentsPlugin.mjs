@@ -12,9 +12,9 @@
  *    the server polls — set exactly once.
  */
 import { browserCapabilityRegistry, createWorkforceCapability, createWorkforceRuntime, loadCapabilities, workforceHostServices } from '@seanhogg/builderforce-webcontainers/agents';
-import { declaresAgents } from '@builderforce/agent-workforce';
+import { declaresAgents, reviewUnattended } from '@builderforce/agent-workforce';
 import { browserWorkforceEngine, relayFetchSource } from '@builderforce/agent-workforce/browser';
-import { workforceRunReport } from '../runReport.mjs';
+import { withRunScope, workforceRunReport } from '../runReport.mjs';
 
 const RESULT_GLOBAL = '__BF_SCHEDULED_RUN__';
 const HOST_GLOBAL = '__BF_WORKFORCE__';
@@ -71,12 +71,21 @@ export async function activate(context) {
 
   const { workforce, grants } = session;
   if (grants?.state() === 'pending') {
-    reportOnce(workforceRunReport({ grants: 'pending', assignments: [] }));
-    return;
+    // No person is here: the schedule's owner pre-approved a grant set when saving it (WC-G020). The run accepts EXACTLY
+    // that set (`reviewUnattended`); a manifest that now asks for more is declined — "needs re-approval", never a hang.
+    const review = await reviewUnattended(grants, context.config?.approvedGrants);
+    if (review.status === 'refused') {
+      reportOnce({ status: 'failed', detail: review.detail });
+      return;
+    }
+    if (review.status === 'activation-failed') {
+      reportOnce(workforceRunReport({ grants: 'failed', assignments: [] }));
+      return;
+    }
   }
   try {
     await workforce.idle();
-    reportOnce(workforceRunReport({ grants: grants?.state(), assignments: workforce.assignments() }));
+    reportOnce(withRunScope(workforceRunReport({ grants: grants?.state(), assignments: workforce.assignments() }), context.config));
   } catch (error) {
     reportOnce({ status: 'failed', detail: `the workforce failed: ${error instanceof Error ? error.message : String(error)}` });
   }

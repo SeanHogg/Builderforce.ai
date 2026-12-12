@@ -1,19 +1,31 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { DEFAULT_DIAGRAM_LABELS, type DiagramLabels } from './labels';
 
-/** Copy-to-clipboard with a short "Copied" confirmation. */
-function useCopy(text: string): [boolean, () => void] {
-  const [copied, setCopied] = useState(false);
+type CopyState = 'idle' | 'copied' | 'failed';
+
+/** Copy-to-clipboard with a short "Copied" (or "Copy failed") confirmation; a failure is logged, never swallowed. */
+function useCopy(text: string): [CopyState, () => void] {
+  const [state, setState] = useState<CopyState>('idle');
+  const flash = useCallback((next: CopyState) => {
+    setState(next);
+    setTimeout(() => setState('idle'), 1500);
+  }, []);
   const copy = useCallback(() => {
-    void navigator.clipboard?.writeText(text).then(
-      () => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
+    const clipboard = navigator.clipboard;
+    if (!clipboard) {
+      console.warn('[brain-ui] diagram copy failed: the clipboard is unavailable');
+      flash('failed');
+      return;
+    }
+    void clipboard.writeText(text).then(
+      () => flash('copied'),
+      (error: unknown) => {
+        console.warn('[brain-ui] diagram copy failed', error);
+        flash('failed');
       },
-      () => {},
     );
-  }, [text]);
-  return [copied, copy];
+  }, [text, flash]);
+  return [state, copy];
 }
 
 /** The raw source as a normal code block (same classes as `<Markdown>`'s own). */
@@ -60,7 +72,7 @@ export function DiagramCard({
   children: ReactNode;
 }) {
   const [showSource, setShowSource] = useState(false);
-  const [copied, copy] = useCopy(code);
+  const [copyState, copy] = useCopy(code);
   return (
     <figure className="bf-diagram">
       <figcaption className="bf-diagram__head">
@@ -71,7 +83,7 @@ export function DiagramCard({
             {showSource ? labels.hideSource : labels.showSource}
           </button>
           <button type="button" className="bf-md__code-btn" onClick={copy}>
-            {copied ? labels.copied : labels.copy}
+            {copyState === 'copied' ? labels.copied : copyState === 'failed' ? labels.copyFailed : labels.copy}
           </button>
         </span>
       </figcaption>

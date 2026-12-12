@@ -16,14 +16,16 @@
 import type { SpendMeter, SpendReservation, TurnSize } from "@builderforce/agent-run";
 import type { EventLog } from "./events.js";
 import { reachedMessage, type BudgetCap } from "./budgetMessages.js";
-import type { WorkforceAgent } from "./org.js";
+import type { WorkforceAgent, WorkforceDepartment } from "./org.js";
 import { ceilingRate, MC_PER_USD, turnCharge, unknownTurnMc, type PriceLookup, type TurnCharge, type TurnUsage } from "./pricing.js";
+import { dayOf, monthOf } from "./spendClock.js";
+import { createSpendLimits, type LimitRefusal, type LimitsSnapshot } from "./spendLimits.js";
 import { createHoldBook, EXPECTED_TURN_INPUT_TOKENS, EXPECTED_TURN_OUTPUT_TOKENS, TYPICAL_TURN_TOKENS, type HoldBookDeps } from "./spendHolds.js";
 
 export { EXPECTED_TURN_INPUT_TOKENS, EXPECTED_TURN_OUTPUT_TOKENS, RECENT_TURNS } from "./spendHolds.js";
 
 /** The spend. `estimated`: some charged turn had no known price. The month fields are absent in a checkpoint saved before the monthly cap existed. */
-export interface SpendLedger {
+export interface SpendLedger extends LimitsSnapshot {
   day: string;
   spentMc: number;
   estimated?: true;

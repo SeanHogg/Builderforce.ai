@@ -12,6 +12,7 @@ import {
 import { faultMessage } from '@/lib/apiClient';
 import { usePanelTask } from '@/hooks/usePanelTask';
 import { withDirectedMetadata } from '@seanhogg/builderforce-brain-embedded';
+import { useUserPromptHistory } from '@seanhogg/builderforce-brain-ui';
 /**
  * ASK THE MANAGER — the conversation where a person holds the AI Manager to account.
  *
@@ -120,6 +121,7 @@ export function ManagerChatPanel({ projectId, compact = false, onAsk, initialQue
 
   // The dialogue the person reads: user/assistant turns, never the step rows.
   const turns = useMemo(() => conversationTurns(messages), [messages]);
+  const promptHistory = useUserPromptHistory(messages);
 
   // Keep the newest turn in view as the conversation grows — but never on the first
   // paint of a page the user is reading from the top.
@@ -348,6 +350,7 @@ export function ManagerChatPanel({ projectId, compact = false, onAsk, initialQue
             text until the reply lands, and the transcript shows the progress. */}
         <ChatInput
           getDiagnostics={buildDiagnostics}
+          historyEntries={promptHistory}
           value={draft}
           onChange={setDraft}
           onSubmit={() => { void ask(draft); }}

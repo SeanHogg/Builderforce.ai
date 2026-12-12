@@ -49,7 +49,12 @@ export function toolExposureInTrace(events: readonly BrainTraceEvent[]): ToolExp
       if (f?.forced === 'finish') finishTurnsLeft = typeof f.recordTools === 'number' && f.recordTools > 0 ? FINISH_RECORD_TURNS + 1 : 1;
     }
     if (ev.category !== 'llm') continue;
-    const a = ev.args as { advertisedTools?: unknown; catalogTools?: unknown } | undefined;
+    const a = ev.args as { advertisedTools?: unknown; catalogTools?: unknown; final?: unknown } | undefined;
+    // A deliberate final turn (A3 finish, truncated-final continuation) offers no tools ON PURPOSE: never measured.
+    if (a?.final === true) {
+      if (typeof a.catalogTools === 'number') catalog = a.catalogTools;
+      continue;
+    }
     const finalReport = finishTurnsLeft > 0 && a?.advertisedTools === 0;
     if (typeof a?.advertisedTools === 'number') finishTurnsLeft = finalReport ? 0 : Math.max(0, finishTurnsLeft - 1);
     // The excused final report is not measured.

@@ -109,6 +109,8 @@ export interface CanvasComposerProps {
   applyTemplate: (template: CreationTemplate) => void;
   /** The Brain conversation has turns, so next-step chips are offered above an empty box. */
   conversationStarted: boolean;
+  /** What the person sent on this board, oldest first - Up / Down in the prompt recall it (`useCanvasComposer`). */
+  historyEntries?: readonly string[];
   /**
    * The board's `/` commands (`useCanvasComposerCommands`). Enter and Send go through them: a typed command runs in-page and is
    * recorded in the transcript; any other line falls through to this composer's own submit, published as `modelSubmitRef`.
@@ -120,7 +122,7 @@ export interface CanvasComposerProps {
 export function CanvasComposer({
   docked, surface, editable, preferAsk, onAsk, onCaptureIdea, appAgents, hostRef, actions, runStartedAt, brainIsSurface,
   promptPlacement, setPromptPlacement, brainDockDrawn, updateBrainDock, scope, memoryProjectId, memoryLoading = false,
-  onTwilioJourney, applyTemplate, conversationStarted, composerCommands, input,
+  onTwilioJourney, applyTemplate, conversationStarted, historyEntries, composerCommands, input,
 }: CanvasComposerProps) {
   const buildDiagnostics = useCanvasDiagnosticsBuilder();
   const t = useTranslations('creationCanvas');
@@ -235,6 +237,7 @@ export function CanvasComposer({
             onSubmit={commands.submit}
             // The `/` typeahead and the menu's Actions tab: the same commands the editor offers.
             commands={commands.commands}
+            historyEntries={historyEntries}
             // The active verb names the box AND its button — two strings from one registry row.
             placeholder={t(activeDef.placeholderKey as 'share')}
             submitLabel={t(activeDef.submitLabelKey as 'share')}

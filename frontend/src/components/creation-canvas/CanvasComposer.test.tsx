@@ -286,7 +286,7 @@ describe('the one composer', () => {
   });
   const openModelTab = () => {
     fireEvent.click(document.querySelector('.bf-pmenu__trigger')!);
-    fireEvent.click(document.getElementById('bf-pmenu-tab-model')!);
+    fireEvent.click(document.getElementById('bf-pmenu-tab-agents')!);
   };
 
   it('regression: the Canvas composer mounts the failover control in its Model tab', () => {

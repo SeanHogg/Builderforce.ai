@@ -23,7 +23,7 @@ import { useId } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { EMPTY_GATEWAY_MODEL_OPTIONS } from '@seanhogg/builderforce-brain-embedded';
-import { BrainConversationView, ChatErrorBanner, SurfaceEmptyState, SurfaceHeader, TranslationPickerScope, requestComposerMenu } from '@seanhogg/builderforce-brain-ui';
+import { BrainConversationView, ChatErrorBanner, SurfaceEmptyState, SurfaceHeader, TranslationPickerScope, requestComposerMenu, useUserPromptHistory } from '@seanhogg/builderforce-brain-ui';
 import { WebAiSurface } from '@/components/ai-surface/WebAiSurface';
 import { useBrainTimelineLabels } from '@/i18n/useBrainTimelineLabels';
 import { ChatMessageContent } from '@/components/ChatMessageContent';
@@ -61,6 +61,7 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
   const { showExecutionSteps, setShowExecutionSteps } = useGuestExecutionSteps();
   const s = useGuestBrainSession({ initialPrompt, inviteCode });
   const { conv, room } = s;
+  const promptHistory = useUserPromptHistory(conv.messages);
   // A guest gets the same remedies as the Brain — "Download a local model" / "Pick a
   // model" open THIS composer's Model tab (keyed by its id), which exists because the
   // composer below is handed the on-device model list.
@@ -136,7 +137,7 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
           // so it is named like any participant. Somebody ELSE's turn streams as
           // theirs, captioned.
           <div className="gb-messages">
-            <TranslationPickerScope openModelPicker={() => requestComposerMenu(composerId, 'model')}>
+            <TranslationPickerScope openModelPicker={() => requestComposerMenu(composerId, 'agents', 'coordinator')}>
             <BrainConversationView
               // The conversation's own trace (the view gates it by the preference); somebody ELSE's turn streams through the same view.
               conv={{ ...conv, streamingText: conv.streamingText || room.streamingPeer?.text || '' }}
@@ -178,6 +179,7 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
             ) : (
               <ChatInput
                 contextUsage={conv.contextUsage}
+                historyEntries={promptHistory}
                 value={s.input}
                 onChange={s.setInput}
                 onSubmit={() => { void s.submit(); }}
@@ -199,6 +201,7 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
                 modelSelection={s.modelSelection}
                 onModelSelectionChange={s.setModelSelection}
                 composerId={composerId}
+                signedIn={false}
                 // THE first-run gate, shared with the landing prompt's auto-send — so the
                 // question shows here for either, and nothing is sent before a choice.
                 modeGate={s.modeGate}

@@ -10,6 +10,7 @@ import {
   type BrainRunActivity,
 } from '@seanhogg/builderforce-brain-embedded';
 import { Markdown } from './Markdown';
+import type { FenceRenderers } from './diagrams/fenceTypes';
 import { TranslatableText } from './translation';
 import { buildSettledTimeline, strandedReplyKey, streamingNode } from './timelineModel';
 import { pendingUserNode } from './timelineNodes';
@@ -109,6 +110,8 @@ export interface BrainTimelineProps {
   /** The rating THIS viewer has already given, keyed by message id. */
   ratings?: Record<number, 1 | -1>;
   onInternalLink?: (href: string) => void;
+  /** Rich fenced blocks (`DIAGRAM_FENCES` from `/diagrams`) drawn inline in replies. Pass a stable object. */
+  fences?: FenceRenderers;
   onApplyCode?: (code: string) => void;
   onCreateFile?: (path: string, content: string) => void;
   /** Post the user's answer to an agent's `ask_user` question as their next turn.
@@ -180,6 +183,7 @@ function BrainTimelineInner({
   onRateMessage,
   ratings,
   onInternalLink,
+  fences,
   onApplyCode,
   onCreateFile,
   onAnswerQuestion,
@@ -229,11 +233,12 @@ function BrainTimelineInner({
             onApplyCode={role === 'assistant' ? onApplyCode : undefined}
             onCreateFile={role === 'assistant' ? onCreateFile : undefined}
             labels={labels}
+            fences={fences}
           />
         )}
       />
     );
-  }, [renderMessage, isOwnMessage, onInternalLink, onApplyCode, onCreateFile, labels]);
+  }, [renderMessage, isOwnMessage, onInternalLink, onApplyCode, onCreateFile, labels, fences]);
 
   // The render window (`useRenderWindow`): the newest page, older and newer pages on
   // request, a page around a revealed message — never the whole chat at once.
@@ -337,6 +342,7 @@ function BrainTimelineInner({
                   assistant={assistant}
                   renderStreaming={renderStreaming}
                   onInternalLink={onInternalLink}
+                  fences={fences}
                 />
               );
           }

@@ -33,6 +33,8 @@ export interface SurfaceEnv {
     hasAgentRuns?: boolean;
     /** The source proposes and applies a domain layout (`source.domains`, `source.organizeDomains`), so the Domains drawer has something to do. */
     hasDomains?: boolean;
+    /** The host handed the view a working-changes port (`changes`), so the Changes sheet has something to show. */
+    hasChanges?: boolean;
 }
 
 /** Everything a camera is handed; a camera takes what it draws from here. */

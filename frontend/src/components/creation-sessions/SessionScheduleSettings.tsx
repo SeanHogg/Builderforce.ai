@@ -21,6 +21,9 @@ import {
   type CreationSessionScheduleView,
 } from '@/lib/creationSessionScheduleApi';
 import { CANVAS_SCHEDULE_INTERVALS } from '@/lib/canvasNodeAffordances';
+import { grantFingerprint, grantsOutsideApproval } from '@builderforce/agent-workforce/grant-approval';
+import type { RequestedGrants } from '@builderforce/agent-workforce';
+import { useDeclaredGrants } from './useDeclaredGrants';
 import { upgradeHref } from '@/lib/upgradeHref';
 import styles from './SessionEditorPanel.module.css';
 
@@ -37,8 +40,15 @@ const browserZone = (): string => {
 const draftFrom = (view: CreationSessionScheduleView | null): CreationSessionSchedule =>
   view?.schedule ?? { enabled: false, everyMinutes: 60, timezone: browserZone() };
 
-export function SessionScheduleSettings({ sessionId }: { sessionId: string }) {
+/** Whether the stored approval still covers what the manifest declares NOW (the same test the run applies). */
+const approvalCurrent = (view: CreationSessionScheduleView | null, declared: RequestedGrants | null): boolean =>
+  !!view?.grantApproval && !!declared && grantsOutsideApproval(view.grantApproval.grants, declared).length === 0;
+
+export function SessionScheduleSettings({ sessionId, declaredGrants }: { sessionId: string; declaredGrants?: RequestedGrants | null }) {
   const t = useTranslations('sessionSchedule');
+  const declared = useDeclaredGrants(declaredGrants);
+  // Whether the owner approves the declared grants for scheduled runs; starts from what is stored.
+  const [approve, setApprove] = useState<boolean | null>(null);
   const planT = useTranslations('common.plan');
   const format = useFormatter();
   const [view, setView] = useState<CreationSessionScheduleView | null>(null);
@@ -88,8 +98,14 @@ export function SessionScheduleSettings({ sessionId }: { sessionId: string }) {
     const body: CreationSessionSchedule = mode === 'cron'
       ? { ...rest, ...(cron?.trim() ? { cron: cron.trim() } : {}) }
       : { ...rest, ...(fromHour ? { fromHour } : {}), ...(toHour ? { toHour } : {}), ...(weekdaysOnly ? { weekdaysOnly } : {}) };
+    // Approve what was SHOWN (the declared set and its fingerprint); unticking a stored approval revokes it; otherwise keep.
+    const wantsApproval = approve ?? approvalCurrent(view, declared);
+    const submission = wantsApproval && declared
+      ? { grants: declared, fingerprint: grantFingerprint(declared) }
+      : !wantsApproval && view?.grantApproval ? null : undefined;
     try {
-      const next = await creationSessionScheduleApi.set(sessionId, body);
+      const next = await creationSessionScheduleApi.set(sessionId, body, submission);
+      setApprove(null);
       setView(next);
       setDraft(draftFrom(next));
       setSaved(true);
@@ -142,6 +158,51 @@ export function SessionScheduleSettings({ sessionId }: { sessionId: string }) {
       )}
 
       <TextField id="session-schedule-timezone" label={t('timezone')} hint={t('timezoneHint')} value={draft.timezone} onChange={(event) => patch({ timezone: event.target.value })} />
+
+      <section className={styles.field} aria-label={t('grantsTitle')}>
+        <strong>{t('grantsTitle')}</strong>
+        <p className={styles.description}>{t('grantsIntro')}</p>
+        {declared ? (
+          <>
+            <ul className={styles.description} style={{ margin: 0, paddingInlineStart: '1.2em', overflowWrap: 'anywhere' }}>
+              <li>{t('grantsAutonomy', { mode: declared.autonomy })}</li>
+              {declared.agents.map((agent) => <li key={agent.id}>{t('grantsAgent', { id: agent.id, role: agent.role, tools: agent.tools.length })}</li>)}
+              {declared.externalActions.map((action) => <li key={action.tool}>{t('grantsExternal', { tool: action.tool, effect: action.effect })}</li>)}
+              {declared.ceiling.usdPerDay !== undefined && <li>{t('grantsCeiling', { usd: declared.ceiling.usdPerDay })}</li>}
+            </ul>
+            <label className={styles.description}>
+              <input
+                type="checkbox"
+                checked={approve ?? approvalCurrent(view, declared)}
+                onChange={(event) => { setSaved(false); setApprove(event.target.checked); }}
+              />{' '}
+              {t('approveLabel')}
+            </label>
+          </>
+        ) : <p className={styles.description}>{t('grantsUnknown')}</p>}
+        <p className={styles.description} role="status">
+          {!view?.grantApproval
+            ? t('approvalNone')
+            : approvalCurrent(view, declared) || !declared
+              ? t('approvalCurrent', { when: format.dateTime(new Date(view.grantApproval.approvedAt), { dateStyle: 'medium', timeStyle: 'short' }) })
+              : t('approvalStale')}
+        </p>
+      </section>
+
+      <section className={styles.field} aria-label={t('objectsTitle')}>
+        <strong>{t('objectsTitle')}</strong>
+        {view && view.objectSchedules.length > 0 ? (
+          <ul className={styles.description} style={{ margin: 0, paddingInlineStart: '1.2em', overflowWrap: 'anywhere' }}>
+            {view.objectSchedules.map((entry) => (
+              <li key={entry.objectId}>
+                {t('objectRow', { title: entry.title, every: t('everyMinutes', { minutes: entry.schedule.everyMinutes }) })}
+                {entry.nextRunAt ? ` · ${t('objectNext', { when: format.dateTime(new Date(entry.nextRunAt), { dateStyle: 'medium', timeStyle: 'short' }) })}` : ''}
+              </li>
+            ))}
+          </ul>
+        ) : <p className={styles.description}>{t('objectsNone')}</p>}
+        <p className={styles.description}>{t('objectsHint')}</p>
+      </section>
 
       <p className={styles.description}>{t('floorHint')}</p>
       {view?.nextRunAt && <p className={styles.description}>{t('nextRun', { when: format.dateTime(new Date(view.nextRunAt), { dateStyle: 'medium', timeStyle: 'short' }) })}</p>}

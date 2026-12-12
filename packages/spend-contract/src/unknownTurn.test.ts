@@ -20,6 +20,6 @@ describe('unknownTurnEstimateMc', () => {
   });
 
   it('regression: customer billing is untouched (an unknown price still bills 0)', () => {
-    expect(computeCostMillicents('no-such-model-xyz', { inputTokens: 1000, outputTokens: 1000 } as never)).toBe(0);
+    expect(computeCostMillicents(undefined, { promptTokens: 1000, completionTokens: 1000 })).toBe(0);
   });
 });

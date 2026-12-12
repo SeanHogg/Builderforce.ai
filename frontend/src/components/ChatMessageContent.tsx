@@ -3,7 +3,7 @@ import { MARKDOWN_REHYPE_PLUGINS, MARKDOWN_REMARK_PLUGINS } from '@/lib/markdown
 import type { Components } from 'react-markdown';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { MermaidDiagram } from './MermaidDiagram';
+import { WEB_DIAGRAM_FENCES } from './DiagramFences';
 import { downloadText } from '@/lib/download';
 import { copyTextToClipboard } from '@/lib/useCopyToClipboard';
 import { splitReasoningSegments } from '@builderforce/agent-loop';
@@ -60,9 +60,10 @@ export function ChatMessageContent({
         const match = /language-([\w./-]+)/.exec(className ?? '');
         const lang = match ? match[1] : '';
         const code = raw.replace(/\n$/, '');
-        // Render Mermaid fences as diagrams (benefits Brain/IDE chat too).
-        if (lang === 'mermaid') {
-          return <MermaidDiagram code={code} />;
+        // Render the rich fences (mermaid / chart / chart3d) as inline cards (benefits Brain/IDE chat too).
+        const RichFence = WEB_DIAGRAM_FENCES[lang];
+        if (RichFence && Object.prototype.hasOwnProperty.call(WEB_DIAGRAM_FENCES, lang)) {
+          return <RichFence code={code} />;
         }
         const pathLike = isFilePathLike(lang);
         // A data fence (the CSV the Spreadsheet capability emits, JSON, markdown)
@@ -163,7 +164,7 @@ export function ChatMessageContent({
     <div style={{ wordBreak: 'break-word' }} className="chat-message-markdown">
       {segments.map((segment, index) => segment.kind === 'thought' ? (
         <details key={`${segment.kind}-${index}`} style={{ margin: '6px 0 10px', color: 'var(--text-muted)', fontSize: 'var(--font-size-small)' }}>
-          <summary style={{ cursor: 'pointer', userSelect: 'none', fontStyle: 'italic' }}>Thought</summary>
+          <summary style={{ cursor: 'pointer', userSelect: 'none', fontStyle: 'italic' }}>{t('thought')}</summary>
           <div style={{ margin: '6px 0 0 12px', paddingLeft: 10, borderLeft: '2px solid var(--border-subtle)' }}>
             <ReactMarkdown remarkPlugins={MARKDOWN_REMARK_PLUGINS} rehypePlugins={MARKDOWN_REHYPE_PLUGINS} components={components}>{segment.content}</ReactMarkdown>
           </div>

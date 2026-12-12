@@ -38,6 +38,8 @@ export interface WorkforceDepartment {
   label: string;
   lead?: string;
   agents: string[];
+  /** The department's own spend caps, beside the workforce's (USD, UTC day and month). */
+  budget?: { usdPerDay?: number; usdPerMonth?: number };
 }
 
 export interface WorkforceObjective {
@@ -118,11 +120,22 @@ function budgetOf(value: unknown): WorkforceAgent["budget"] {
   return Object.keys(set).length > 0 ? set : undefined;
 }
 
+/** A `{ usdPerDay?, usdPerMonth? }` budget (the workforce's and a department's share the shape): positive numbers only; absent when neither is set. */
+function usdBudgetOf(value: unknown): { usdPerDay?: number; usdPerMonth?: number } | undefined {
+  if (!isRecord(value)) return undefined;
+  const perDay = positive(value.usdPerDay);
+  const perMonth = positive(value.usdPerMonth);
+  if (perDay === undefined && perMonth === undefined) return undefined;
+  return { ...(perDay !== undefined ? { usdPerDay: perDay } : {}), ...(perMonth !== undefined ? { usdPerMonth: perMonth } : {}) };
+}
+
 function departmentsOf(config: Record<string, unknown>): WorkforceDepartment[] {
   if (!isRecord(config.departments)) return [];
-  return Object.entries(config.departments).flatMap(([id, entry]) =>
-    isRecord(entry) ? [{ id, label: text(entry.label) ?? id, ...(text(entry.lead) ? { lead: text(entry.lead)! } : {}), agents: strings(entry.agents) }] : [],
-  );
+  return Object.entries(config.departments).flatMap(([id, entry]) => {
+    if (!isRecord(entry)) return [];
+    const budget = usdBudgetOf(entry.budget);
+    return [{ id, label: text(entry.label) ?? id, ...(text(entry.lead) ? { lead: text(entry.lead)! } : {}), agents: strings(entry.agents), ...(budget ? { budget } : {}) }];
+  });
 }
 
 function sourcesOf(config: Record<string, unknown>): WorkforceSource[] {
@@ -188,7 +201,6 @@ export function readWorkforce(manifest: WorkforceManifest): WorkforceOrg {
           : [],
       )
     : [];
-  const budget = isRecord(config.budget) ? config.budget : {};
   const world = isRecord(config.world) ? config.world : {};
 
   return {
@@ -199,7 +211,7 @@ export function readWorkforce(manifest: WorkforceManifest): WorkforceOrg {
     ...(executive ? { executive } : {}),
     approvals: strings(config.approvals),
     objectives,
-    budget: { ...(positive(budget.usdPerDay) ? { usdPerDay: positive(budget.usdPerDay)! } : {}), ...(positive(budget.usdPerMonth) ? { usdPerMonth: positive(budget.usdPerMonth)! } : {}) },
+    budget: usdBudgetOf(config.budget) ?? {},
     sources: sourcesOf(intelligence),
     packs: strings(intelligence.packs),
     preview: oneOf(world.preview, WORLD_PREVIEWS, "auto"),

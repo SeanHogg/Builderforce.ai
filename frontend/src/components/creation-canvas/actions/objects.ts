@@ -10,14 +10,12 @@ import type { CreationObjectKind } from '../types';
 import { duplicateAddUpdateTarget } from '@/domains/canvas/domain/selection';
 import { canvasObjectTwin } from '@/domains/canvas/domain/canvasBoard';
 import { initializeResumeFromPatch, preserveResumeSourceForPatch } from '@/lib/canvasResume';
-import { BRAND_BINDING_FIELD, canvasGameToolRedirect, canvasImageToolRedirect, canvasScreenshotToolRedirect, CREATION_CONNECTION_KINDS, type CreationConnectionKind, isBrandBoundKind, looksLikeWebPageUrl } from '@builderforce/creation-canvas-contract';
+import { BRAND_BINDING_FIELD, canvasAddKindProblem, canvasUpdateKindProblem, CREATION_CONNECTION_KINDS, type CreationConnectionKind, isBrandBoundKind } from '@builderforce/creation-canvas-contract';
 import { canvasSocialToolRedirect } from '@/lib/canvasSocial';
-import { authoredWebsiteProblem } from '../websiteWysiwyg';
 import { salvageUnrecognizedContent } from '../unrecognizedContentSalvage';
 import { acceptedFieldsGuidance, droppedFieldsReport } from '../creationPatchReport';
 import { appAgentRedirect, CANVAS_AGENT_TEAM_TOOL, workforceToolRedirect } from './workforceRedirect';
 import { roomToolNote } from '@/lib/canvas/roomCreations';
-import { roomAuthorshipProblem } from '@/lib/canvas/roomAuthorship';
 import { arrangeCanvasNodes, type CanvasArrangement, canvasArrangementTargets } from '../creationCanvasLayout';
 import { DIAGRAM_TARGETS } from '@/lib/diagramNotations';
 import { specBoardOf } from '../canvasNodeHelpers';
@@ -82,20 +80,9 @@ export function canvasObjectActions(ctx: CanvasActionContext): BrainAction[] {
       // the drawing tool" and told the user the product cannot draw (2026-08-12, ui
       // 2026.7.213). Name the tool that would actually work. On an anonymous board it
       // is advertised and self-gating, so this redirect is correct on both surfaces.
-      const wantsPixels = args.kind === 'image' && !authored.outputUrl;
-      const emptyDrawing = args.kind === 'drawing' && (!Array.isArray(authored.points) || authored.points.length < 2);
-      if (wantsPixels || emptyDrawing) return { error: canvasImageToolRedirect(args.kind) };
-      // A URL that is a PAGE, not a picture: the model was asked to show a live site
-      // and reached for the image object. The screenshot tool is what photographs it.
-      if (args.kind === 'image' && typeof authored.outputUrl === 'string' && looksLikeWebPageUrl(authored.outputUrl)) return { error: canvasScreenshotToolRedirect() };
-      // THE SAME MISROUTE, ONE KIND OVER, AND THE MOST EXPENSIVE ONE. A `game`
-      // authored here is a brief with no artifact: generating the playable thing
-      // is a separate step the model does not know to take. It reached the board
-      // holding a four-thousand-word design document in `content` — which
-      // satisfied the empty-shell gate (that gate NAMES `content` first, so it
-      // actively teaches this mistake) and played nothing. Name the tool that
-      // actually produces a game. See `canvasGameToolRedirect`.
-      if (args.kind === 'game' && !authored.outputUrl) return { error: canvasGameToolRedirect() };
+      // The misroutes (pixels asked of an image/drawing, a web page URL as an image, a game with no artifact) and the
+      // per-kind requirements (a course's curriculum, a website's pages) are `canvasAddKindProblem` — the contract's gates,
+      // the same ones the server-side canvas tools apply. The social redirect stays here: its tool lives in this app.
       // THE SAME MISROUTE, ONE DOMAIN OVER. A social feed, a pinned post and a campaign
       // are READ from connected accounts and from the server's publish ledger, so this
       // tool can only ever produce a convincing fake of one. Name the tool that reads
@@ -103,19 +90,8 @@ export function canvasObjectActions(ctx: CanvasActionContext): BrainAction[] {
       // which asked a model to hand-author a campaign id and a published count.
       const socialRedirect = canvasSocialToolRedirect(args.kind);
       if (socialRedirect) return { error: socialRedirect };
-      // A Course seeds the worked "Build an LLM" sample so a human dragging one
-      // out of the palette gets something real to read. That default is a TRAP
-      // for a generated object: a course titled "Recruiting and Hiring" with no
-      // authored `course` inherits the LLM curriculum verbatim, which reads as
-      // the product having built the wrong subject rather than as a missing
-      // argument. Refuse it and say what to send instead.
-      if (args.kind === 'course' && !(authored.course as { modules?: unknown } | undefined)?.modules) {
-        return { error: `A generated course must include the authored curriculum in fields.course as ${COURSE_AUTHORING_CONTRACT}. Without it the object would show the sample "Build an LLM" curriculum under your title.` };
-      }
-      if (args.kind === 'website' || args.kind === 'prototype') {
-        const problem = authoredWebsiteProblem(authored);
-        if (problem) return { error: `${problem} Do not create an empty website shell or rely on renderer defaults.` };
-      }
+      const kindProblem = canvasAddKindProblem(args.kind, authored as Record<string, unknown>, COURSE_AUTHORING_CONTRACT);
+      if (kindProblem) return { error: kindProblem };
       // The general form of the three rules above: an artifact whose only authored
       // field is its title is not a deliverable. Registry-driven, so every kind is
       // covered rather than the three that happened to get a bespoke branch.
@@ -156,14 +132,8 @@ export function canvasObjectActions(ctx: CanvasActionContext): BrainAction[] {
         const protectedPatch = preserveResumeSourceForPatch(target.data, patch);
         patch = { ...protectedPatch, ...(protectedPatch.resumeFamily ? { status: t('resumeEditor.statusDerived') } : {}) };
       }
-      if (target.data.kind === 'website' || target.data.kind === 'prototype') {
-        const problem = authoredWebsiteProblem({ ...target.data, ...patch });
-        if (problem) return { error: `${problem} Update this object with its complete WYSIWYG page structure.` };
-      }
-      if (target.data.kind === 'room') {
-        const roomProblem = roomAuthorshipProblem({ ...target.data, ...patch } as Record<string, unknown>);
-        if (roomProblem) return { error: roomProblem };
-      }
+      const updateProblem = canvasUpdateKindProblem(target.data.kind, { ...target.data, ...patch } as Record<string, unknown>);
+      if (updateProblem) return { error: updateProblem };
       stage.updateObject(`Update ${args.objectId}`, args.objectId, patch);
       return { ok: true, proposed: true, objectId: args.objectId, updatedFields: Object.keys(patch), ...droppedFieldsReport(target.data.kind, args.fields) };
     },

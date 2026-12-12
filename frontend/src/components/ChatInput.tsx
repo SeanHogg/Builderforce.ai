@@ -42,7 +42,7 @@ export function ChatInput(props: ChatInputProps) {
     modeVocabulary, memoryUnavailableReason, showBrainIcon = false, showVoice = false,
     pendingAttachments = NO_ATTACHMENTS, onRemoveAttachment, secondaryContent,
     mentionables, onMention, ticketables, onTicketTag, contextControls, contextUsage, addMenuItems,
-    starters, suggestions, account, className, focusToken, modeGate,
+    starters, suggestions, account, className, focusToken, modeGate, historyEntries,
   } = props;
   const t = useTranslations('chatInput');
   const mentionDetail = useMentionPersonalityDetail(!!mentionables && mentionables.length > 0);
@@ -188,6 +188,7 @@ export function ChatInput(props: ChatInputProps) {
         voice={showVoice}
         context={context}
         contextUsage={contextUsage}
+        historyEntries={historyEntries}
         above={above}
         suggestions={suggestionRow}
         below={secondaryContent

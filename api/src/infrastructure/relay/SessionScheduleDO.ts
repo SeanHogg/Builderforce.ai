@@ -18,7 +18,8 @@ import { createDurableErrorReporter, type DurableErrorReporter } from '../../app
 import { SCHEDULE_FLOOR_MINUTES } from '../../application/schedule/sessionSchedule';
 import { createAlarmCursor, type AlarmCursor } from './alarmCursor';
 
-interface ScheduleCursor { sessionId: string }
+/** `dueAt`: the instant this arming was for (ms) — what a wake runs is read AT it, so a late wake still runs what was scheduled. */
+interface ScheduleCursor { sessionId: string; dueAt?: number }
 
 /** The ports the object runs on — real ones by default, fakes in tests. */
 export interface SessionScheduleDeps {
@@ -27,6 +28,11 @@ export interface SessionScheduleDeps {
   nextRunAt(sessionId: string): Promise<Date | null>;
   /** Run once; returns the next fire (null = disarm). */
   fire(sessionId: string): Promise<Date | null>;
+  /**
+   * `fire` for the instant the alarm was armed for (WC-G023): the session-level run and each object's own schedule are
+   * due or not AT that instant. Preferred over `fire` when the cursor holds one.
+   */
+  fireDue?(sessionId: string, dueAtMs: number): Promise<Date | null>;
 }
 
 async function realDeps(env: Env): Promise<SessionScheduleDeps> {
@@ -50,6 +56,9 @@ async function realDeps(env: Env): Promise<SessionScheduleDeps> {
     },
     async fire(sessionId) {
       return (await run.runScheduledSession(wiring.scheduledRunDeps(env, host.sessionContainerRunHost(env)), sessionId)).nextRunAt;
+    },
+    async fireDue(sessionId, dueAtMs) {
+      return (await run.runScheduledSession(wiring.scheduledRunDeps(env, host.sessionContainerRunHost(env)), sessionId, dueAtMs)).nextRunAt;
     },
   };
 }
@@ -76,7 +85,7 @@ export class SessionScheduleDO implements DurableObject {
       await this.cursor.clear();
       return;
     }
-    await this.cursor.save({ sessionId });
+    await this.cursor.save({ sessionId, dueAt: next.getTime() });
     await this.state.storage.setAlarm(next.getTime());
   }
 
@@ -97,7 +106,8 @@ export class SessionScheduleDO implements DurableObject {
     if (!cursor) return;
     const deps = await this.deps();
     try {
-      await this.armFor(cursor.sessionId, await deps.fire(cursor.sessionId));
+      const next = cursor.dueAt !== undefined && deps.fireDue ? await deps.fireDue(cursor.sessionId, cursor.dueAt) : await deps.fire(cursor.sessionId);
+      await this.armFor(cursor.sessionId, next);
     } catch (error) {
       // A run that cannot even be recorded (database down) must not stop the schedule for
       // good: report it and try again at the schedule's next fire (or one floor interval out

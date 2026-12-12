@@ -37,6 +37,9 @@ export type {
     AgentRunSeverity, AgentRunSummary, AgentRunTurnKind, AgentRunTurn, AgentRunEvidence, AgentRunFinding, AgentRunFile,
     AgentRunReport, AgentRunsPort, KnowledgeGraphPatch, KnowledgeEdgeKey, LiveGraphDecorate, ComposeFn, RunTrace, RunTraceStep, RunTraces, RecordTracesResult, RecordTracesProblem, LastRecording,
 } from './types';
+export type { ViewSpec } from './types';
+export { planViewSpec, type ViewSpecContext, type ViewSpecPlan, type ViewSpecReport } from './viewSpec/applyViewSpec';
+export type { WorkingChange, WorkingChangeHunk, WorkingChangeRow, WorkingChangeSet, WorkingChangesPort, WorkingChangeStatus } from './surface/changes/types';
 export { applyGraphPatch } from './graphPatch';
 export { isNotReviewedHere } from './types';
 export type { LoadTrace, LoadTraceEntry, LoadTraceInFlight } from './loadTraceTypes';

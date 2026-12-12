@@ -67,10 +67,15 @@ const sharedPackageTsResolve = {
  *   virtual:rovr-timeline-catalogs    `brain.timeline` — the transcript (main bundle)
  *   virtual:rovr-knowledge-catalogs   `knowledgeGraph` — the Knowledge view (its lazy chunk,
  *                                     fed to `@builderforce/knowledge-browser`'s labels mapper)
+ *   virtual:rovr-diagram-catalogs     `common.diagram*` — the diagram cards drawn inline in a reply
  */
 const WEB_CATALOG_NAMESPACES = {
   'virtual:rovr-timeline-catalogs': (messages) => messages?.brain?.timeline ?? {},
   'virtual:rovr-knowledge-catalogs': (messages) => messages?.knowledgeGraph ?? {},
+  // The diagram cards' copy (`common.diagram*` + `common.renderingDiagram`) — the reply's mermaid / chart / chart3d blocks.
+  'virtual:rovr-diagram-catalogs': (messages) => Object.fromEntries(
+    Object.entries(messages?.common ?? {}).filter(([key]) => key.startsWith('diagram') || key === 'renderingDiagram'),
+  ),
 };
 
 const webCatalogs = {
@@ -92,6 +97,16 @@ const webCatalogs = {
 
 const nodeModule = (name) => path.join(here, 'node_modules', name);
 
+/**
+ * The diagram fences (`@seanhogg/builderforce-brain-ui/diagrams`) lazy-import `mermaid` and `three` from the linked
+ * package's own install; pinning both to THIS package's copy keeps ONE three.js in the bundle (the Knowledge view's)
+ * and one mermaid. Mermaid is pinned only once installed here, so a tree without it still resolves it from brain-ui.
+ */
+const diagramPeerAliases = {
+  three: nodeModule('three'),
+  ...(fs.existsSync(nodeModule('mermaid')) ? { mermaid: nodeModule('mermaid') } : {}),
+};
+
 const shared = {
   bundle: true,
   splitting: false,
@@ -111,6 +126,7 @@ const shared = {
     // One React for the whole panel — see the header.
     react: nodeModule('react'),
     'react-dom': nodeModule('react-dom'),
+    ...diagramPeerAliases,
   },
   // ONE memory engine: a source-only package's own node_modules copy never bundles beside ours.
   plugins: [sharedPackageTsResolve, webCatalogs, pinnedInstallResolve(here)],

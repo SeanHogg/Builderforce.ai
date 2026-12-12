@@ -50,3 +50,15 @@ export function reviewRequestOf(rootId: string | null | undefined, opts: { force
         ...(opts.history !== undefined ? { history: opts.history } : {}),
     };
 }
+
+type ReviewStarter = { available: boolean; start(req: ReviewRequest, opts?: { autoConfirm?: boolean }): void };
+
+/** Starts the review the person already chose (the plan is answered yes as it lands): of the open root, else the host's one place to review, else its picker. */
+export function startReviewOf(review: ReviewStarter, rootId: string | null | undefined, targets: readonly Pick<ReviewTarget, 'id'>[]): void {
+    review.start(reviewRequestOf(rootId, { targets }), { autoConfirm: true });
+}
+
+/** The update the Answer's as-of line and the Changes sheet start; undefined when the host cannot review or no root is open. */
+export function updateReviewOf(review: ReviewStarter, rootId: string | null | undefined, targets: readonly Pick<ReviewTarget, 'id'>[]): (() => void) | undefined {
+    return review.available && rootId ? () => startReviewOf(review, rootId, targets) : undefined;
+}

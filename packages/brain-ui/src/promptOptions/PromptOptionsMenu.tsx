@@ -1,22 +1,27 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   buildModelItems,
+  byoModelIds,
   DEFAULT_MODEL_IDENTITY,
   modelInUse,
+  planAgentFlow,
   type Effort,
 } from '@seanhogg/builderforce-brain-embedded';
 import { promptOptionsLabels, type PromptOptionsLabels } from './types';
 import { usePopover } from '../popover/usePopover';
-import {
-  ModePane,
-  type PromptOptionsAutoMode,
-  type PromptOptionsMemory,
-  type PromptOptionsMode,
-  type PromptOptionsSession,
+import type {
+  PromptOptionsAutoMode,
+  PromptOptionsMemory,
+  PromptOptionsMode,
+  PromptOptionsSession,
 } from './ModePane';
-import { ModelPane, type PromptOptionsModel } from './ModelPane';
-import { InferenceModeControl, type PromptOptionsInferenceMode } from '../inferenceMode/InferenceModeControl';
+import type { PromptOptionsModel } from './ModelPane';
+import type { PromptOptionsInferenceMode } from '../inferenceMode/types';
 import { ActionsPane, type PromptOptionsCommands } from './ActionsPane';
+import { AgentsPane } from './AgentsPane';
+import type { PromptOptionsAgents } from './agentsTypes';
+import { flowChipLabel } from './agentFlowView';
+import { useViewerTier } from './useViewerTier';
 
 export type {
   PromptOptionsAutoMode,
@@ -27,7 +32,8 @@ export type {
 } from './ModePane';
 export type { PromptOptionsModel } from './ModelPane';
 export type { PromptOptionsCommands } from './ActionsPane';
-export type { PromptOptionsInferenceMode } from '../inferenceMode/InferenceModeControl';
+export type { PromptOptionsInferenceMode } from '../inferenceMode/types';
+export type { PromptOptionsAgents } from './agentsTypes';
 
 export interface PromptOptionsMenuProps {
   labels?: Partial<PromptOptionsLabels>;
@@ -48,8 +54,13 @@ export interface PromptOptionsMenuProps {
   executionSteps?: boolean;
   onExecutionStepsChange?: (on: boolean) => void;
   model?: PromptOptionsModel;
-  /** Where models run (Hybrid · Local only · Specific) — the top of the Model tab. */
+  /**
+   * The mode a model pick moves with it (Hybrid · Local only · Specific). It is no longer a control in the menu: picking a
+   * model from the Agents tab's list applies it (`inferenceModeForModelPick`).
+   */
   inferenceMode?: PromptOptionsInferenceMode;
+  /** The Agents tab's account state, installed agents, Agent Flow policy and coordinator. */
+  agents?: PromptOptionsAgents;
   /**
    * A host's request to OPEN the menu on a tab (e.g. a "Download a local model" remedy
    * sending the person to the Model tab). Each new `token` opens it once; the same token
@@ -80,10 +91,10 @@ const EFFORT_LABEL: Record<Effort, 'effortQuick' | 'effortBalanced' | 'effortTho
   thorough: 'effortThorough',
 };
 
-export type PromptOptionsTab = 'mode' | 'effort' | 'model' | 'actions' | 'status' | 'spend';
+export type PromptOptionsTab = 'agents' | 'effort' | 'actions' | 'status' | 'spend';
 
-/** A part of a tab a request can scroll to and focus: the Model tab's failover control (the `failover_off` remedy). */
-export type ComposerMenuSection = 'failover';
+/** A part of the Agents tab a request can scroll to and focus: the coordinator's model list, or its failover control (the `failover_off` remedy). */
+export type ComposerMenuSection = 'coordinator' | 'failover';
 
 /** Open the `/` menu on `tab`; bump `token` for each new request. */
 export interface PromptOptionsOpenRequest {
@@ -101,7 +112,7 @@ export interface PromptOptionsOpenRequest {
  * affordance, shared by every BuilderForce prompt surface (web Brain, Creation
  * Canvas, the VS Code webview).
  *
- * The popover is tabbed (Mode, Effort, Model, Actions, Status, Spent) so the user is not scrolling
+ * The popover is tabbed (Agents, Effort, Actions, Status, Spent - Status and Spent only with an account) so the user is not scrolling
  * a single mixed list to find the setting they opened the menu for. The trigger
  * still states the two consequential ones (the armed mode, the model in use) so
  * nothing has to be opened to read what will happen.
@@ -125,6 +136,7 @@ export function PromptOptionsMenu({
   onExecutionStepsChange,
   model,
   inferenceMode,
+  agents,
   openOn,
   status,
   spend,
@@ -135,58 +147,70 @@ export function PromptOptionsMenu({
 }: PromptOptionsMenuProps) {
   const labels = useMemo(() => promptOptionsLabels(labelOverrides), [labelOverrides]);
   const { open, toggle, close, show, rootRef } = usePopover<HTMLDivElement>();
-  const [tab, setTab] = useState<PromptOptionsTab>('mode');
+  const [tab, setTab] = useState<PromptOptionsTab>('agents');
   const openTab = openOn?.tab;
   const openToken = openOn?.token;
   // The token this menu mounted with was answered before it existed — only NEWER ones open it.
   const handledToken = useRef(openToken);
   const openSection = openOn?.section;
   // The section the last request named, held until its control has taken focus (or the menu closes).
-  const [focusFailover, setFocusFailover] = useState(false);
+  const [focusSection, setFocusSection] = useState<ComposerMenuSection | undefined>(undefined);
   useEffect(() => {
     if (openToken === undefined || !openTab || openToken === handledToken.current) return;
     handledToken.current = openToken;
     setTab(openTab);
-    setFocusFailover(openSection === 'failover');
+    setFocusSection(openSection);
     show();
   }, [openToken, openTab, openSection, show]);
-  // Clear only a SET flag: an unconditional `setFocusFailover(false)` queues an update React may not bail out of
+  // Clear only a SET section: an unconditional `setFocusSection(undefined)` queues an update React may not bail out of
   // eagerly, which re-rendered the menu on the composer's first keystroke (renderCounts.test.tsx).
-  useEffect(() => { if (!open && focusFailover) setFocusFailover(false); }, [open, focusFailover]);
+  useEffect(() => { if (!open && focusSection) setFocusSection(undefined); }, [open, focusSection]);
+  const sectionFocused = useCallback(() => setFocusSection(undefined), []);
 
   const identity = model?.identity ?? DEFAULT_MODEL_IDENTITY;
+  const tier = useViewerTier(agents?.signedIn ?? true, identity);
   const items = useMemo(() => (model ? buildModelItems(model.options, labels, identity) : []), [model, labels, identity]);
-  const inUse = useMemo(
+  const modelInUseNow = useMemo(
     () => (model ? modelInUse(model.selection, items, labels, model.effective, identity) : null),
     [model, items, labels, identity],
   );
+  // Signed out there is no Builderforce pool, so an unpinned "Auto" is not the product's name: say nothing rather than that.
+  const inUse = agents && tier === 'signedOut' && model?.selection.mode === 'auto' ? null : modelInUseNow;
+  // The Flow chip: what the plan will do, named on the trigger beside the mode (Work mode only - Chat has no roles).
+  const flowChip = useMemo(() => {
+    if (!agents?.flow || !agents.onFlowChange || mode?.value === 'chat') return null;
+    const installed = agents.installed ?? [];
+    const plan = planAgentFlow(installed, agents.flow, tier, byoModelIds(items));
+    return flowChipLabel({ plan, policy: agents.flow, agents: installed, labels, ...(inUse ? { modelName: inUse.name } : {}) });
+  }, [agents, mode?.value, tier, items, labels, inUse]);
 
-  const hasModeTab = !!(mode || memory || autoMode || session);
+  const hasAgentsTab = !!(mode || memory || autoMode || session || model || agents);
   const hasEffortTab = !!(onEffortChange || onThinkingChange || onExecutionStepsChange);
-  const hasModelTab = !!(model || inferenceMode);
-  const hasStatusTab = !!(status || onAccountSettings);
-  const hasSpendTab = !!spend;
+  // Signed out there is no account behind either tab, so neither is offered.
+  const accountless = !!agents && tier === 'signedOut';
+  const hasStatusTab = !accountless && !!(status || onAccountSettings);
+  const hasSpendTab = !accountless && !!spend;
   const hasActionsTab = !!commands || !!menuActions?.length;
 
   // Nothing wired ⇒ no control (the component decides its own visibility).
-  if (!hasModeTab && !hasEffortTab && !hasModelTab && !hasActionsTab && !hasStatusTab && !hasSpendTab) return null;
+  if (!hasAgentsTab && !hasEffortTab && !hasActionsTab && !hasStatusTab && !hasSpendTab) return null;
 
   const activeMode = mode?.choices.find((choice) => choice.value === mode.value);
   // The trigger names what is ARMED — the mode first, because it decides whether this
-  // turn may dispatch real work, then the model that will run it.
+  // turn may dispatch real work, then the flow and the model that will run it.
   const title = [
     labels.options,
     activeMode && `${labels.mode}: ${activeMode.label}`,
+    flowChip,
     inUse && `${labels.modelInUse}: ${inUse.name}`,
   ].filter(Boolean).join(' · ');
 
   const tabs: { id: PromptOptionsTab; label: string }[] = [];
-  if (hasModeTab) tabs.push({ id: 'mode', label: labels.mode });
+  if (hasAgentsTab) tabs.push({ id: 'agents', label: labels.agentsTab });
   if (hasEffortTab) tabs.push({ id: 'effort', label: labels.effort });
-  if (hasModelTab) tabs.push({ id: 'model', label: labels.model });
   if (hasActionsTab) tabs.push({ id: 'actions', label: labels.actionsTab });
   if (hasStatusTab) tabs.push({ id: 'status', label: labels.status ?? 'Status' });
-  if (spend) tabs.push({ id: 'spend', label: spend.label });
+  if (hasSpendTab && spend) tabs.push({ id: 'spend', label: spend.label });
   const activeTab = tabs.some((entry) => entry.id === tab) ? tab : tabs[0]!.id;
 
   return (
@@ -206,6 +230,7 @@ export function PromptOptionsMenu({
           {activeMode.icon && <span aria-hidden="true">{activeMode.icon}</span>}
           {activeMode.label}
         </span>}
+        {flowChip && <span className="bf-pmenu__flow">{flowChip}</span>}
         {inUse && <span className="bf-pmenu__model">{inUse.name}</span>}
       </button>
 
@@ -234,8 +259,22 @@ export function PromptOptionsMenu({
             id={`bf-pmenu-pane-${activeTab}`}
             aria-labelledby={`bf-pmenu-tab-${activeTab}`}
           >
-            {activeTab === 'mode' && (
-              <ModePane labels={labels} mode={mode} memory={memory} autoMode={autoMode} session={session} close={close} />
+            {activeTab === 'agents' && (
+              <AgentsPane
+                labels={labels}
+                agents={agents}
+                mode={mode}
+                memory={memory}
+                autoMode={autoMode}
+                session={session}
+                model={model}
+                identity={identity}
+                inUse={inUse}
+                inferenceMode={inferenceMode}
+                focusSection={focusSection}
+                onSectionFocused={sectionFocused}
+                close={close}
+              />
             )}
 
             {activeTab === 'effort' && (
@@ -296,14 +335,6 @@ export function PromptOptionsMenu({
                     </button>
                   </>
                 )}
-              </>
-            )}
-
-            {activeTab === 'model' && (
-              <>
-                <InferenceModeControl inferenceMode={inferenceMode} labels={labels} onPicked={close} />
-                {inferenceMode && model && <div className="bf-pmenu__sep" />}
-                {model && <ModelPane model={model} labels={labels} identity={identity} inUse={inUse} {...(inferenceMode ? { inferenceMode } : {})} focusFailover={focusFailover} onFailoverFocused={() => setFocusFailover(false)} onPicked={close} />}
               </>
             )}
 

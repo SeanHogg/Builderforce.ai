@@ -22,6 +22,7 @@ import {
   activeModelKey,
   buildModelItems,
   filterModelItems,
+  groupModelItems,
   inferenceModeForModelPick,
   MODEL_CATEGORIES,
   modelCategoryLabel,
@@ -32,10 +33,12 @@ import {
   type ModelCategory,
   type ModelIdentityContext,
   type ModelItem,
+  type ViewerTier,
 } from '@seanhogg/builderforce-brain-embedded';
+import { ModelGroupList, ModelOption } from './ModelGroupList';
 import { LocalModelList } from '../localModels/LocalModelList';
 import { useLocalModels } from '../localModels/useLocalModels';
-import type { PromptOptionsInferenceMode } from '../inferenceMode/InferenceModeControl';
+import type { PromptOptionsInferenceMode } from '../inferenceMode/types';
 import type { PromptOptionsLabels } from './types';
 import { FailoverControl, type PromptOptionsFailover } from './FailoverControl';
 
@@ -85,6 +88,11 @@ export interface ModelPaneProps {
   inUse: { name: string; detail: string } | null;
   /** The mode a pick moves with it (`inferenceModeForModelPick`); omitted where no mode is shown. */
   inferenceMode?: PromptOptionsInferenceMode;
+  /**
+   * The viewer's account state (the Agents tab's `useViewerTier`). Given ⇒ the list is GROUPED (Builderforce · this device ·
+   * your own logins · connected accounts · workspace) and filtered by what that state offers; absent ⇒ the flat list.
+   */
+  tier?: ViewerTier;
   /** Close the menu after a pick. */
   onPicked: () => void;
   /** A `failover_off` remedy opened the menu: focus and scroll to the failover control. */
@@ -95,7 +103,7 @@ export interface ModelPaneProps {
 
 type Filter = 'all' | ModelCategory;
 
-export function ModelPane({ model, labels, identity, inUse, inferenceMode, onPicked, focusFailover, onFailoverFocused }: ModelPaneProps) {
+export function ModelPane({ model, labels, identity, inUse, inferenceMode, tier, onPicked, focusFailover, onFailoverFocused }: ModelPaneProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const local = useLocalModels(model.localStore);
@@ -131,19 +139,7 @@ export function ModelPane({ model, labels, identity, inUse, inferenceMode, onPic
 
   const renderItems = (rows: ModelItem[]) =>
     rows.map((item) => (
-      <button
-        key={item.key}
-        type="button"
-        role="option"
-        aria-selected={item.key === activeKey}
-        className={`bf-pmenu__option${item.key === activeKey ? ' is-active' : ''}`}
-        title={item.title}
-        onClick={() => pick(item.selection)}
-      >
-        <span className="bf-pmenu__optName">{item.label}</span>
-        <span className="bf-pmenu__optTag">{modelCategoryLabel(item.category, labels)}</span>
-        {item.detail ? <span className="bf-pmenu__optDetail">{item.detail}</span> : null}
-      </button>
+      <ModelOption key={item.key} item={item} active={item.key === activeKey} labels={labels} onPick={(picked) => pick(picked.selection)} />
     ));
 
   const localSection = (
@@ -162,6 +158,68 @@ export function ModelPane({ model, labels, identity, inUse, inferenceMode, onPic
     () => items.flatMap((item) => (item.selection.mode === 'model' && item.category !== 'local' ? [{ id: item.selection.model, label: item.label }] : [])),
     [items],
   );
+
+  // With an account state the list is grouped, and what the state does not offer (the pool catalogue to a free viewer, every
+  // account row to a signed-out one) is never listed. A viewer who may not search sees the whole short list instead.
+  const searchable = identity.canChoose && tier !== 'signedOut';
+  const groupedList = (rows: readonly ModelItem[]) => {
+    const shown = new Set(rows.map((item) => item.key));
+    const sections = groupModelItems(items, tier!)
+      // While the entitlement is unknown the list must not claim the pool needs PRO.
+      .map((section) => ({ ...section, items: section.items.filter((item) => shown.has(item.key)), poolPinsLocked: section.poolPinsLocked && !model.identityPending }))
+      .filter((section) => section.items.length > 0 || section.poolPinsLocked);
+    return <ModelGroupList sections={sections} activeKey={activeKey} labels={labels} onPick={(picked) => pick(picked.selection)} />;
+  };
+
+  if (tier) {
+    return (
+      <>
+        {inUse && (
+          <div className="bf-pmenu__info">
+            <span className="bf-pmenu__lbl">
+              {labels.modelInUse}
+              <span className="bf-pmenu__desc">{inUse.name}</span>
+            </span>
+          </div>
+        )}
+        {tier === 'signedOut' && (
+          <div className="bf-pmenu__info"><span className="bf-pmenu__desc">{labels.agentsSignedOutHint}</span></div>
+        )}
+        {searchable ? (
+          <>
+            <input
+              className="bf-pmenu__search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={labels.searchModels}
+              aria-label={labels.searchModels}
+            />
+            <div className="bf-pmenu__filters" aria-label={labels.filterModels}>
+              {(['all', ...categories] as Filter[]).map((category) => (
+                <button
+                  key={category}
+                  type="button"
+                  className={`bf-pmenu__filter${filter === category ? ' is-active' : ''}`}
+                  aria-pressed={filter === category}
+                  onClick={() => setFilter(category)}
+                >
+                  {category === 'all' ? labels.all : modelCategoryLabel(category, labels)}
+                </button>
+              ))}
+            </div>
+            {groupedList(listed)}
+            {filter === 'local' && localSection}
+            {tier === 'paid' && model.failover && <FailoverControl failover={model.failover} {...(activeRef ? { pickedModel: activeRef } : {})} candidates={failoverCandidates} {...(focusFailover ? { focus: true } : {})} {...(onFailoverFocused ? { onFocused: onFailoverFocused } : {})} />}
+          </>
+        ) : (
+          <>
+            {groupedList(items.filter((item) => !storeKeys.has(item.key)))}
+            {localSection}
+          </>
+        )}
+      </>
+    );
+  }
 
   return (
     <>

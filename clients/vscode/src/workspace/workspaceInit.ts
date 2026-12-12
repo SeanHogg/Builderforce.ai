@@ -35,6 +35,7 @@ import { connectionsLabels } from "../auth/connectionsLabels";
 import { knowledgeViewLabels } from "../knowledge/knowledgeLabels";
 import { composerCommandHost } from "../composerCommands/host";
 import { composerCommandWebviewLabels } from "../composerCommands/labels";
+import { agentsMenuWebviewLabels } from "../agents/agentsMenuLabels";
 import { platformPolicy } from "../platform/platformPolicy";
 import type { LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
 import { localAgentServices } from "../agents/localAgentServices";
@@ -184,7 +185,7 @@ export async function buildWorkspaceInit(
     personalityBlock,
     // BOTH label sets: one surface renders the chat AND the board, so both have to
     // be present whichever surface it opens at.
-    labels: { ...authLabels(), ...brainChatLabels(), ...canvasLabels(), ...subagentLabels(), ...localModelLabels(), ...inferenceModeLabels(), ...translationLabels(), ...chatTicketsLabels(), ...interruptedRunsLabels(), ...chatSurfaceLabels(), ...workStatusLabels(), ...connectionsLabels(), ...prefetchLabels(), ...knowledgeViewLabels(), ...composerCommandWebviewLabels() },
+    labels: { ...authLabels(), ...brainChatLabels(), ...canvasLabels(), ...subagentLabels(), ...localModelLabels(), ...inferenceModeLabels(), ...translationLabels(), ...chatTicketsLabels(), ...interruptedRunsLabels(), ...chatSurfaceLabels(), ...workStatusLabels(), ...connectionsLabels(), ...prefetchLabels(), ...knowledgeViewLabels(), ...composerCommandWebviewLabels(), ...agentsMenuWebviewLabels() },
     // The composer commands' `/help` model, drawn as the `/` menu's Actions tab.
     composerCommands,
     // The local ACP agents (Claude Code, Codex, ...) the composer's agent picker lists; a turn routed to one carries `localAgent`.

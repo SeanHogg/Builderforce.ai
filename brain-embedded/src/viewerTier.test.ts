@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { tierAllowsSelection, viewerTier } from './modelIdentity';
+import { tierAllowsSelection, viewerTier, viewerTierFromIdentity } from './modelIdentity';
+
+describe('viewerTierFromIdentity', () => {
+  it('reads paid from the PRO product and falls back to free without an identity', () => {
+    expect(viewerTierFromIdentity(true, { product: 'pro', canChoose: true })).toBe('paid');
+    expect(viewerTierFromIdentity(true, { product: 'free', canChoose: false })).toBe('free');
+    expect(viewerTierFromIdentity(true, undefined)).toBe('free');
+    expect(viewerTierFromIdentity(false, { product: 'pro', canChoose: true })).toBe('signedOut');
+  });
+});
 
 describe('viewerTier', () => {
   it('derives the account state from signed-in and paid', () => {
@@ -26,6 +35,16 @@ describe('tierAllowsSelection', () => {
     expect(tierAllowsSelection('free', { mode: 'byo_pool' })).toBe(true);
     expect(tierAllowsSelection('free', local)).toBe(true);
     expect(tierAllowsSelection('free', { mode: 'auto' })).toBe(true);
+  });
+
+  it('regression: a free viewer may pin a model their own connected account serves (byo ids passed as data)', () => {
+    const byoModel = { mode: 'model', model: 'claude-sonnet-5-5' } as const;
+    const byoIds = new Set(['claude-sonnet-5-5']);
+    expect(tierAllowsSelection('free', byoModel)).toBe(false);
+    expect(tierAllowsSelection('free', byoModel, byoIds)).toBe(true);
+    expect(tierAllowsSelection('free', pool, byoIds)).toBe(false);
+    // Signed out has no connected accounts, whatever set it is handed.
+    expect(tierAllowsSelection('signedOut', byoModel, byoIds)).toBe(false);
   });
 
   it('regression: signed out never reaches the Builderforce pool - only local/ models', () => {

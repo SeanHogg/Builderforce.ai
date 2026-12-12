@@ -4,6 +4,7 @@ import { activityIcon, activityTone, chatActivityText, chatErrorAction } from '@
 import { DEFAULT_CHAT_ERROR_LABELS } from '../ChatErrorBanner';
 import { chatErrorMessage } from '../chatErrorMessage';
 import { Markdown } from '../Markdown';
+import type { FenceRenderers } from '../diagrams/fenceTypes';
 import { formatDuration, type TimelineNode } from '../timelineModel';
 import { ToolStep } from '../ToolStep';
 import { dotIcon } from './dotIcon';
@@ -85,6 +86,7 @@ export function StreamingRow({
   assistant,
   renderStreaming,
   onInternalLink,
+  fences,
 }: {
   node: Extract<TimelineNode, { kind: 'streaming' }>;
   labels: BrainTimelineLabels;
@@ -92,6 +94,7 @@ export function StreamingRow({
   assistant: string;
   renderStreaming?: (text: string) => React.ReactNode;
   onInternalLink?: (href: string) => void;
+  fences?: FenceRenderers;
 }) {
   return (
     <li className="bf-tl__item bf-tl__item--assistant bf-tl__item--streaming">
@@ -101,7 +104,7 @@ export function StreamingRow({
       <div className="bf-tl__body">
         <div className="bf-tl__role">{assistant}</div>
         <div className="bf-tl__bubble">
-          {renderStreaming ? renderStreaming(node.text) : <Markdown content={node.text} onInternalLink={onInternalLink} labels={labels} />}
+          {renderStreaming ? renderStreaming(node.text) : <Markdown content={node.text} onInternalLink={onInternalLink} labels={labels} fences={fences} />}
         </div>
       </div>
     </li>

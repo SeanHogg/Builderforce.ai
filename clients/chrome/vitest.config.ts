@@ -28,6 +28,8 @@ export default defineConfig({
       // The transcript catalogs `build.mjs` serves from the web's `brain.timeline` — a
       // component test reads the empty stand-in (every label falls back to its default).
       { find: 'virtual:rovr-timeline-catalogs', replacement: path.resolve(here, 'src/test/timelineCatalogsStub.ts') },
+      // The diagram cards' `common.diagram*` catalogs: empty here, so labels fall back to English.
+      { find: 'virtual:rovr-diagram-catalogs', replacement: path.resolve(here, 'src/test/diagramCatalogsStub.ts') },
       // The Knowledge view's `knowledgeGraph` catalogs: the REAL web catalogs, trimmed the
       // way `build.mjs` trims them — the destination test holds Rovr's labels to the web's.
       { find: 'virtual:rovr-knowledge-catalogs', replacement: path.resolve(here, 'src/test/knowledgeCatalogs.ts') },

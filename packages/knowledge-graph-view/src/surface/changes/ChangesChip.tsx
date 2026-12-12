@@ -14,12 +14,14 @@ import { chipText, filesText } from './changeText';
 import type { ChangesSurface } from './useChangesSurface';
 
 export interface ChangesChipProps {
-    changes: ChangesSurface;
+    /** Null when the host handed the view no `changes` port: the chip then draws nothing. */
+    changes: ChangesSurface | null;
     labels: KnowledgeGraphLabels;
     narrow: boolean;
 }
 
 export function ChangesChip({ changes, labels, narrow }: ChangesChipProps) {
+    if (!changes) return null;
     const { files, set, open } = changes;
     if (files.length === 0) return null;
     const running = set?.running === true;

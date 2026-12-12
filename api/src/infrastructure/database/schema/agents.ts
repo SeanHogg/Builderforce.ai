@@ -3315,3 +3315,52 @@ export const deferredDispatches = pgTable('deferred_dispatches', {
   index('idx_deferred_dispatches_settled').on(t.updatedAt).where(sql`state IN ('done', 'abandoned')`),
   index('idx_deferred_dispatches_task').on(t.taskId),
 ]);
+
+// ═══ cross-host workforce state (1409) ═══
+/** One workforce's latest checkpoint per (tenant, application, environment). `generation` is the optimistic-lock token:
+ *  a save names the generation it last saw and loses (409) when another host moved it on (the one-owner rule). */
+export const workforceCheckpoints = pgTable('workforce_checkpoints', {
+  tenantId:          integer('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  applicationId:     varchar('application_id', { length: 200 }).notNull(),
+  environment:       varchar('environment', { length: 64 }).notNull(),
+  generation:        bigint('generation', { mode: 'number' }).notNull(),
+  snapshotVersion:   integer('snapshot_version').notNull(),
+  snapshot:          jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
+  policyFingerprint: varchar('policy_fingerprint', { length: 128 }).notNull().default(''),
+  ownerHost:         varchar('owner_host', { length: 128 }).notNull(),
+  savedAt:           timestamp('saved_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.applicationId, t.environment] }),
+]);
+
+/** The durable cross-host agent inbox: an append-only log per (tenant, application, environment); `delivery_id` makes a
+ *  post idempotent (one logical message however many hosts relay it). */
+export const workforceInbox = pgTable('workforce_inbox', {
+  seq:           bigserial('seq', { mode: 'number' }).primaryKey(),
+  tenantId:      integer('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  applicationId: varchar('application_id', { length: 200 }).notNull(),
+  environment:   varchar('environment', { length: 64 }).notNull(),
+  deliveryId:    varchar('delivery_id', { length: 128 }).notNull(),
+  fromAgent:     varchar('from_agent', { length: 64 }).notNull(),
+  event:         varchar('event', { length: 128 }).notNull(),
+  summary:       text('summary').notNull(),
+  payload:       jsonb('payload'),
+  fromRunId:     varchar('from_run_id', { length: 128 }),
+  originHost:    varchar('origin_host', { length: 128 }).notNull(),
+  createdAt:     timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('uq_workforce_inbox_delivery').on(t.tenantId, t.applicationId, t.environment, t.deliveryId),
+  index('idx_workforce_inbox_scan').on(t.tenantId, t.applicationId, t.environment, t.seq),
+]);
+
+/** How far one agent has consumed its inbox; monotonic (never moves backwards). */
+export const workforceInboxCursors = pgTable('workforce_inbox_cursors', {
+  tenantId:      integer('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  applicationId: varchar('application_id', { length: 200 }).notNull(),
+  environment:   varchar('environment', { length: 64 }).notNull(),
+  agentId:       varchar('agent_id', { length: 64 }).notNull(),
+  seq:           bigint('seq', { mode: 'number' }).notNull(),
+  updatedAt:     timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.applicationId, t.environment, t.agentId] }),
+]);

@@ -56,6 +56,8 @@ export interface BrainRunOpening {
   gates?: readonly PolicyGate[];
   /** Host: the workspace's `.builderforce/rules.md`. */
   rules?: string;
+  /** Host: who executes and who reviews this Work run (Agent Flow), already rendered as model-facing text. */
+  agentFlow?: string;
 }
 
 /** The workspace rules, rendered as a system-prompt section ('' when there are none). */
@@ -85,6 +87,7 @@ export function assembleOpening(hostPrompt: string, opening: BrainRunOpening | u
     idePersonaSection(opening),
     opening.persona ? personaOverlay(opening.persona.choice, opening.persona.agents) ?? '' : '',
     activeProjectDirective(opening.project) ?? '',
+    opening.agentFlow ?? '',
     editorContextDirective(opening.editorContext) ?? '',
     buildComposerDirectives({ effort: opening.composer?.effort, web: opening.composer?.web }),
     opening.limbic ?? '',

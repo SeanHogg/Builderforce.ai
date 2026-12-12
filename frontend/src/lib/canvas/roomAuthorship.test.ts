@@ -6,15 +6,13 @@ import {
   ROOM_FURNITURE_KINDS,
   ROOM_LAYOUT_IDS,
   canvasRoomDesignFrom,
-} from '@builderforce/creation-canvas-contract';
-import { emptyShellProblem } from '@/components/creation-canvas/creationObjectAuthorship';
-import {
   THEATER_SEAT_MAX,
   THEATER_SEAT_MIN,
   buildTheaterRoomDesign,
   emptyRoomDesignProblem,
   roomAuthorshipProblem,
-} from './roomAuthorship';
+} from '@builderforce/creation-canvas-contract';
+import { emptyShellProblem } from '@/components/creation-canvas/creationObjectAuthorship';
 
 describe('roomAuthorshipProblem / emptyShellProblem(room)', () => {
   it('refuses content-only and title-only rooms as empty shells', () => {

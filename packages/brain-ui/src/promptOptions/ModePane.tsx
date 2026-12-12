@@ -81,9 +81,11 @@ export interface ModePaneProps {
   session?: PromptOptionsSession;
   /** Close the menu after an action that ends the visit. */
   close: () => void;
+  /** A mode pick ends the visit (default). The Agents tab keeps the menu open: the roles below depend on the mode. */
+  closeOnModePick?: boolean;
 }
 
-export function ModePane({ labels, mode, memory, autoMode, session, close }: ModePaneProps) {
+export function ModePane({ labels, mode, memory, autoMode, session, close, closeOnModePick = true }: ModePaneProps) {
   return (
     <>
       {mode && (
@@ -95,7 +97,7 @@ export function ModePane({ labels, mode, memory, autoMode, session, close }: Mod
               role="radio"
               aria-checked={choice.value === mode.value}
               className={`bf-pmenu__item${choice.value === mode.value ? ' is-active' : ''}`}
-              onClick={() => { mode.onChange(choice.value); close(); }}
+              onClick={() => { mode.onChange(choice.value); if (closeOnModePick) close(); }}
             >
               <span className="bf-pmenu__ico" aria-hidden="true">{choice.icon ?? ''}</span>
               <span className="bf-pmenu__lbl">

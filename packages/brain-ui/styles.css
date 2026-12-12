@@ -2948,7 +2948,7 @@
 .bf-chatrow--interrupted .bf-chatrow__marker { color: var(--bf-warn, var(--bf-accent)); }
 .bf-chatrow--interrupted .bf-chatrow__title { font-weight: 600; }
 
-/* ── Inference mode — the Model tab's Hybrid · Local only · Specific control and the
+/* ── Inference mode — the
    first-run question the composer asks before a signed-in person's first turn. ── */
 .bf-imode__tag {
   align-self: flex-start;
@@ -3176,3 +3176,282 @@
   font-size: 12px;
   color: var(--bf-text-muted, var(--bf-text));
 }
+
+/* ============================================================================
+ * Diagram cards — the `mermaid` / `chart` / `chart3d` fences (`/diagrams` entry).
+ * --bf-* variables only (mapped to --vscode-* in the webview, to the app tokens on
+ * the web), so dark and light both work. Fluid: nothing is wider than its card, so
+ * it holds at 360px.
+ * ========================================================================== */
+.bf-diagram {
+  margin: 8px 0;
+  padding: 0;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--bf-border, rgba(128, 128, 128, 0.3));
+  border-radius: 8px;
+  background: var(--bf-surface, transparent);
+  overflow: hidden;
+}
+.bf-diagram__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--bf-border, rgba(128, 128, 128, 0.3));
+  background: var(--bf-surface-2, rgba(128, 128, 128, 0.1));
+  font-size: 0.74rem;
+}
+.bf-diagram__title {
+  font-weight: 600;
+  color: var(--bf-text, inherit);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bf-diagram__kind {
+  color: var(--bf-text-muted, #8a8a8a);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.64rem;
+}
+.bf-diagram__actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.bf-diagram__body {
+  padding: 8px;
+  min-width: 0;
+  overflow-x: auto;
+}
+.bf-diagram .bf-md__code {
+  margin: 0;
+  padding: 0 8px 8px;
+}
+.bf-diagram--failed {
+  border-color: var(--bf-error, #e5534b);
+  padding: 8px;
+}
+.bf-diagram--failed .bf-md__code {
+  padding: 0;
+}
+.bf-diagram__error {
+  color: var(--bf-error-text, var(--bf-error, #e5534b));
+  font-size: 0.78rem;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.bf-diagram__loading {
+  color: var(--bf-text-muted, #8a8a8a);
+  font-size: 0.78rem;
+}
+.bf-diagram__mermaid {
+  text-align: center;
+  overflow-x: auto;
+}
+.bf-diagram__mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+.bf-chart {
+  width: 100%;
+  min-width: 0;
+}
+.bf-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 0.72rem;
+  color: var(--bf-text-muted, #8a8a8a);
+}
+.bf-chart__swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 2px;
+}
+.bf-chart3d__stage {
+  width: 100%;
+  min-height: 200px;
+  cursor: grab;
+}
+.bf-chart3d__stage canvas {
+  max-width: 100%;
+  border-radius: 6px;
+}
+.bf-chart3d__stage canvas:focus-visible {
+  outline: 2px solid var(--bf-accent, #4f80ff);
+}
+.bf-chart3d__hint {
+  margin-top: 4px;
+  font-size: 0.68rem;
+  color: var(--bf-text-muted, #8a8a8a);
+}
+.bf-chart3d__table {
+  overflow-x: auto;
+  max-height: 260px;
+}
+.bf-chart3d__table table {
+  border-collapse: collapse;
+  font-size: 0.72rem;
+  color: var(--bf-text, inherit);
+}
+.bf-chart3d__table th,
+.bf-chart3d__table td {
+  padding: 2px 8px;
+  border: 1px solid var(--bf-border, rgba(128, 128, 128, 0.25));
+  text-align: right;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   The `/` menu's AGENTS tab: Flow switch, signed-out banner, roles, installed
+   agents, and the Flow chip on the trigger. Theme variables only; every row
+   wraps so the tab stays usable at 360px.
+   ────────────────────────────────────────────────────────────────────────── */
+.bf-pmenu__flow {
+  min-width: 0;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--bf-text-muted, #8a8a8a);
+}
+@media (max-width: 420px) {
+  .bf-pmenu__flow { max-width: 72px; }
+}
+.bf-agents__section:focus { outline: none; }
+.bf-agents__section:focus-visible { outline: 2px solid var(--bf-accent, #4f80ff); outline-offset: 2px; border-radius: 7px; }
+.bf-pmenu__option.is-locked { opacity: 0.55; cursor: default; }
+
+.bf-agents__seg {
+  display: flex;
+  gap: 2px;
+  margin: 2px 9px 4px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bf-surface-2, rgba(128, 128, 128, 0.12));
+}
+.bf-agents__segBtn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bf-text-muted, #8a8a8a);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bf-agents__segBtn.is-active { background: var(--bf-surface, #1e1e1e); color: var(--bf-text, inherit); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+.bf-agents__segBtn:focus-visible { outline: 2px solid var(--bf-accent, #4f80ff); outline-offset: 1px; }
+
+.bf-agents__banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--bf-warning, #d29922);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--bf-text, inherit);
+}
+.bf-agents__action {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--bf-accent, #4f80ff);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--bf-accent, #4f80ff);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bf-agents__action:hover { background: var(--bf-accent-soft, rgba(79, 128, 255, 0.14)); }
+
+.bf-agents__roles {
+  display: grid;
+  gap: 6px;
+  margin: 2px 9px 4px;
+  padding: 9px 10px;
+  border-radius: 7px;
+  background: var(--bf-surface-2, rgba(128, 128, 128, 0.12));
+  font-size: 12px;
+}
+.bf-agents__roleRow { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; }
+.bf-agents__roles dt { color: var(--bf-text-muted, #8a8a8a); }
+.bf-agents__roles dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.bf-agents__roles small { font-weight: 400; color: var(--bf-text-muted, #8a8a8a); }
+
+.bf-agents__pick { display: grid; gap: 8px; padding: 0 9px 4px; }
+.bf-agents__roleBlock { display: grid; gap: 4px; }
+.bf-agents__label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--bf-text-muted, #8a8a8a); }
+.bf-agents__select {
+  width: 100%;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--bf-border, rgba(128, 128, 128, 0.35));
+  border-radius: 7px;
+  background: var(--bf-surface, #1e1e1e);
+  color: var(--bf-text, inherit);
+  font: inherit;
+  font-size: 13px;
+}
+.bf-agents__select:focus-visible { outline: 2px solid var(--bf-accent, #4f80ff); outline-offset: 1px; }
+.bf-agents__own {
+  padding: 6px 8px;
+  border: 1px dashed var(--bf-border, rgba(128, 128, 128, 0.35));
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--bf-text-muted, #8a8a8a);
+}
+
+.bf-agents__agent {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 9px;
+  font-size: 13px;
+}
+.bf-agents__agent.is-off { opacity: 0.55; }
+.bf-agents__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bf-success, #3fa45b); }
+.bf-agents__agent.is-off .bf-agents__dot { background: var(--bf-text-muted, #8a8a8a); }
+.bf-agents__toggle {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: var(--bf-border-strong, rgba(128, 128, 128, 0.55));
+  cursor: pointer;
+}
+.bf-agents__toggle::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--bf-surface, #fff);
+  transition: left 0.12s;
+}
+.bf-agents__toggle.is-on { background: var(--bf-accent, #4f80ff); }
+.bf-agents__toggle.is-on::after { left: 17px; }
+.bf-agents__toggle:disabled { cursor: not-allowed; }
+.bf-agents__toggle:focus-visible { outline: 2px solid var(--bf-accent, #4f80ff); outline-offset: 2px; }

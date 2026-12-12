@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { isComposerCommandMessage, type BrainMessage } from '@seanhogg/builderforce-brain-embedded';
+import { useUserPromptHistory } from '@seanhogg/builderforce-brain-ui';
 import type { AppendTimeline } from '@/lib/canvasTurnPersistence';
 import { useCanvasComposerCommands } from './useCanvasComposerCommands';
 import { useCanvasComposerCodeCommands, useCanvasComposerStarterKit } from './useCanvasComposerStarterKit';
@@ -27,8 +28,10 @@ export function useCanvasComposer({ app, createApp, selectApp, showApp, canEdit,
   useCanvasComposerCodeCommands({ app, canEdit, showApp });
   const { commands, modelSubmitRef } = useCanvasComposerCommands({ prompt, setPrompt, appendTimeline, messages });
   const conversationStarted = useMemo(() => messages.some((message) => !isComposerCommandMessage(message)), [messages]);
+  // Up / Down in the prompt recall what the person sent on this board.
+  const historyEntries = useUserPromptHistory(messages);
   return useMemo(
-    () => ({ composerCommands: { surface: commands, modelSubmitRef }, conversationStarted }),
-    [commands, modelSubmitRef, conversationStarted],
+    () => ({ composerCommands: { surface: commands, modelSubmitRef }, conversationStarted, historyEntries }),
+    [commands, modelSubmitRef, conversationStarted, historyEntries],
   );
 }

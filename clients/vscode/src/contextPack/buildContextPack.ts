@@ -57,6 +57,12 @@ export interface ContextPackInput {
   /** The run's shared symbol look-up (`requestSymbolLookup`) — the pre-search reads the
    *  same answers; absent ⇒ the workspace index at `root`. */
   symbols?: Pick<RepoSymbolsCapability, "find">;
+  /**
+   * Repo-relative paths this chat's EARLIER runs changed (the local change-set records —
+   * `readLocalChatChangedFiles`). A dirty file in the set is the chat's own work, so the git
+   * state does not call it pre-existing. Absent ⇒ every dirty file is listed as pre-existing.
+   */
+  chatTouchedPaths?: readonly string[];
 }
 
 export interface ContextPackResult {
@@ -132,7 +138,7 @@ export async function buildContextPack(
   const [loaded, chat, repos, requestFacts, workspaceMap] = await Promise.all([
     withinMs(focusLoad, deadlineMs, []),
     input.serverChatId != null ? withinMs<ContextPackChat | undefined>(readChatState(secrets, input.serverChatId), deadlineMs, undefined) : Promise.resolve(undefined),
-    withinMs<ContextPackRepo[]>(readCheckoutState(), deadlineMs, []),
+    withinMs<ContextPackRepo[]>(readCheckoutState(input.chatTouchedPaths),deadlineMs, []),
     withinMs<MarkedRequestFacts>(facts, deadlineMs, noFacts),
     withinMs(workspaceMapFor(input.root), deadlineMs, ""),
   ]);

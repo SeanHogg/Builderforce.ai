@@ -101,6 +101,7 @@ import { relayToRoom } from './realtimeRelay';
 import { sendTransactionalEmail } from '../../application/email/sendEmail';
 import { isEmailConfigured, sendCreationSessionInviteEmail } from '../../infrastructure/email/EmailService';
 import { reportCaughtError, reportedFallback } from '../../application/observability/caughtErrorReporter';
+import { armAfterBoardSave } from '../../application/schedule/armObjectSchedules';
 import { bumpPublicCanvasVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { isOutcomePhase, normalizeOutcomeAction, recordOutcomeEvent } from '../../application/outcomes/outcomeLedger';
 import { buildAttributedOutcomes } from '../../application/outcomes/attributedOutcomes';
@@ -2154,6 +2155,8 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       // says, so the in-product save is one of its writers — otherwise an integrator
       // polling the API sees a board's activity go stale the moment a person edits it.
       bumpPublicCanvasVersion(c.env, access.session.tenantId),
+      // An object's own "run on its own" schedule folds into the session's ONE alarm (WC-G023).
+      armAfterBoardSave(c.env as Env, access.session.id, currentObjects, objects),
     ]));
     return c.json({ revision: nextRevision, savedAt: new Date().toISOString() });
   });

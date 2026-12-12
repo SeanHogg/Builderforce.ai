@@ -600,6 +600,31 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - `ensure-linked-builds` hashes every linked source file even when nothing changed.
   - Fix: measure the per-step `[prepublish]` timings first, then split the entry, keep the stamp independent of the version, and cache the hash.
   - Fixing this unblocks faster ship loops.
+- `AE-G082` **Agent World: the Visualizer, the old Agent World and the Canvas room are three separate pictures of the same project** (user, 2026-12-12).
+  - The Visualizer's map is the same hierarchy as Agent World's city (district › building › floor › room › code), but it draws no agents, asks or Canvas objects.
+  - The old Agent World is a DOM isometric office that folds only `WorkforceEvent`. Chat runs, ACP agents, subagents and approvals reach no world.
+  - The Canvas room is a third scene.
+  - Fix: Agent World becomes the Visualizer's stage plus:
+    - a `world` placement with a layer level;
+    - one agent reducer fed by an `AgentWorldHub`;
+    - an `AgentLayer` with in-world ask cards (no chat inside);
+    - one `AgentWorldSurface` shell for the VSIX and the web.
+  - Delivered in phases P0–P8.
+  - Fixing this unblocks one world for code, agents and the Canvas on both hosts, and folds in `AE-G059`, `AE-G060` and `AE-G057` §10.
+  - Design: [agent-world.md](../specs/agent-world.md). Mockup: `.builderforce/design/agent-world.html`.
+- `AE-G083` **`visualizer_show` always times out, and the web passes props the Visualizer does not declare.**
+  - The VS Code host posts `knowledge.view` and waits for `knowledge.viewApplied`, but nothing in `clients/vscode/webview/src` or `packages/knowledge-graph-view` handles `knowledge.view`, `knowledge.viewApplied` or the `takeView` op. Every agent call fails at the `viewBroker` timeout.
+  - On the web, `CanvasKnowledgeSurface.tsx` passes `viewSpec` and `changes` to `KnowledgeGraphView`, which declares neither, and it imports `WorkingChangesPort`, which `index.ts` does not export.
+  - Fix:
+    - a `viewSpec` prop plus one reducer that applies the spec (camera, select, highlight, dimOthers, lens, colourBy) and reports what was applied and what was not found;
+    - the webview handles `knowledge.view`, calls `takeView` on mount, and posts `knowledge.viewApplied`;
+    - declare and export the `changes` port.
+  - Fixing this unblocks the agent driving the picture (`visualizer-three-questions.md`), and it is P0 of `AE-G082`.
+- `AE-G084` **The Visualizer's working-changes feature is built but never mounted** (found while fixing `AE-G083`, 2026-12-12).
+  - `useChangesSurface`, `ChangesChip` and `ChangesPanelContext` in `packages/knowledge-graph-view/src/surface/changes/` have no caller.
+  - `panels.ts` registers no Changes sheet, so the web's `cloudChangesPort.ts` and the new `changes` prop reach nothing.
+  - Fix: register the Changes sheet, mount the chip in the toolbar when a `changes` port is given, and route the prop to it.
+  - Fixing this unblocks working changes and uncommitted edits shown on the picture (the "What changed" lens), which Agent World's live file activity builds on.
 - `AE-G073` **The knowledge view's perf baseline gate still fails with 12 regressions** (2026-11-29).
   - Fixed: all 8 `view:*:main.reads.settle` (0→7186). `StageCard` rebuilt `nodeIndex` and the findings map that `useStageWiring` already builds, so it now takes both as props. Regression test: `StageCard.reads.test.tsx`.
   - Deliberate, and the baseline needs re-approving: `worker:insights:*` (generator yields, folded-finding weighting), `wire:*:placement`/`markPaint` (level descriptor, height, hidden stations), and `worker:stage:*` (Map/3D level scene).

@@ -62,9 +62,12 @@ export interface ContextPackRepo {
   branch?: string;
   ahead?: number;
   behind?: number;
-  /** Uncommitted files, repo-relative, capped at {@link DIRTY_FILES_SHOWN}. */
+  /** Uncommitted files NOT touched by this chat's earlier runs, repo-relative, capped at {@link DIRTY_FILES_SHOWN}. */
   dirty: string[];
   dirtyTotal: number;
+  /** Uncommitted files this chat's earlier runs changed (its own work, not pre-existing), capped likewise. */
+  chatDirty?: string[];
+  chatDirtyTotal?: number;
 }
 
 export interface ContextPackParts {
@@ -130,18 +133,33 @@ function chatSection(chat: ContextPackChat): Section {
 function repoLine(r: ContextPackRepo): string {
   const sync = [r.ahead ? `ahead ${r.ahead}` : "", r.behind ? `behind ${r.behind}` : ""].filter(Boolean).join(", ");
   const head = `- ${r.repo}: ${r.branch ?? "(detached)"}${sync ? ` (${sync})` : ""}`;
-  if (r.dirtyTotal === 0) return `${head} — clean`;
-  const more = r.dirtyTotal - r.dirty.length;
-  return `${head} — ${r.dirtyTotal} uncommitted: ${r.dirty.join(", ")}${more > 0 ? ` (+${more} more)` : ""}`;
+  const chatTotal = r.chatDirtyTotal ?? 0;
+  if (r.dirtyTotal === 0 && chatTotal === 0) return `${head} — clean`;
+  const parts: string[] = [];
+  if (r.dirtyTotal > 0) {
+    const more = r.dirtyTotal - r.dirty.length;
+    parts.push(`${r.dirtyTotal} uncommitted: ${r.dirty.join(", ")}${more > 0 ? ` (+${more} more)` : ""}`);
+  }
+  if (chatTotal > 0) {
+    const chatFiles = r.chatDirty ?? [];
+    const more = chatTotal - chatFiles.length;
+    parts.push(`${chatTotal} changed by this chat's earlier runs: ${chatFiles.join(", ")}${more > 0 ? ` (+${more} more)` : ""}`);
+  }
+  return `${head} — ${parts.join("; ")}`;
 }
 
 /** Shown when any checkout is dirty: that work predates the run and is not the request (a shared checkout holds other people's edits). */
 export const PREEXISTING_DIRTY_NOTE =
   "Uncommitted files above were already in the working tree before this run — work in progress, possibly another person's or session's. They are NOT your task unless the request names them: do not edit, commit or 'finish' them on your own initiative.";
 
+/** Shown when a checkout lists files this chat's own runs changed: they are the chat's work, not pre-existing. */
+export const CHAT_OWN_DIRTY_NOTE =
+  "Files listed as changed by this chat's earlier runs are this conversation's OWN work, not pre-existing: commit, push or finish them when the request asks.";
+
 function gitStateText(repos: readonly ContextPackRepo[]): string {
   const lines = repos.map(repoLine);
   if (repos.some((r) => r.dirtyTotal > 0)) lines.push(PREEXISTING_DIRTY_NOTE);
+  if (repos.some((r) => (r.chatDirtyTotal ?? 0) > 0)) lines.push(CHAT_OWN_DIRTY_NOTE);
   return `### Git state per checkout\n${lines.join("\n")}`;
 }
 

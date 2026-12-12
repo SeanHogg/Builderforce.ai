@@ -21,6 +21,7 @@ import {
   requeueRunSteering,
   getRunTrace,
   savedChatOf,
+  servedModelsOf,
   stopRun,
   withDirectedMetadata,
   type BrainRunPersistence,
@@ -31,8 +32,9 @@ import type { ChildOwner, ChildRequest, ChildRunHost } from "./childRunSpawner";
 import type { ChildLedger } from "./childLedger";
 import type { WebviewRunStart } from "../brain/brainRunHostProtocol";
 import { establishedCalls } from "./childCoverage";
-import { writeChildDataFile } from "./childDataFile";
+import { noteChildFailure, writeChildDataFile } from "./childDataFile";
 import { modelForChildRun } from "../models/roleModelPin";
+import { flowPickFields } from "../agents/agentFlowRun";
 import { HostStartSetupError } from "../run/hostStartGate";
 
 /** A run as the host executes it: what the panel sends, plus what only the host knows. */
@@ -49,6 +51,8 @@ export interface RunSpec extends WebviewRunStart {
   subagentModel?: string;
   /** Internal references carried into the owner wake. */
   childWorkRefs?: readonly string[];
+  /** Models the gateway routes around for every call of this run (a reviewer child avoids the executor's model). */
+  excludeModels?: readonly string[];
 }
 
 export interface ChildRunHostDeps {
@@ -73,6 +77,14 @@ export interface ChildRunHostDeps {
   workspaceRoot?(): string | undefined;
   /** Start a child ON an installed local ACP agent (`LocalAgentRuns.start`) on the child's run key; resolves, once it settles, with the failure to report, or undefined. Absent ⇒ a runtime child runs as a clone. */
   startLocalAgent?(spec: RunSpec): Promise<string | undefined>;
+}
+
+/**
+ * The models an Agent Flow reviewer avoids at spawn time: the owner's requested model (undefined under auto routing) AND the models
+ * that actually served its turns - the writer is whoever served them, not whoever was asked for.
+ */
+export function ownerModelsOf(requested: string | undefined, ownerKey: number): string[] {
+  return [...new Set([...(requested ? [requested] : []), ...servedModelsOf(ownerKey)])];
 }
 
 /** The hand-off a child's brief carries: the owner's `context`, then the calls its run already made. */
@@ -173,9 +185,8 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
           basePrompt: base,
           // The owner's opening DATA (IDE persona, project, editor context …): the child's prompt is built from it the same way.
           ...(parent.opening ? { opening: parent.opening } : {}),
-          ...(model ? { model } : {}),
-          ...(parent.modelStrict != null ? { modelStrict: parent.modelStrict } : {}),
-          ...(parent.routingMode ? { routingMode: parent.routingMode } : {}),
+          // The owner's pick, unless this child fills an Agent Flow role with a model of its own (or must avoid the executor's).
+          ...flowPickFields(req.flowModel, { ...(model ? { model } : {}), ...(parent.modelStrict != null ? { modelStrict: parent.modelStrict } : {}), ...(parent.routingMode ? { routingMode: parent.routingMode } : {}) }, ownerModelsOf(parent.model, owner.key)),
           ...(parent.maxTokens ? { maxTokens: parent.maxTokens } : {}),
           ...(parent.reasoning ? { reasoning: parent.reasoning } : {}),
           // The brief plus what the owner already established (chat #273: the child re-derived it all).
@@ -208,7 +219,7 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
           ...(metadata ? { metadata } : {}),
         }])
         .then(([msg]) => { if (msg) appendRunMessage(rootChatId, msg); })
-        .catch(() => undefined);
+        .catch((error: unknown) => noteChildFailure(rootChatId, "run.child_direction_post_failed", error));
     },
 
     changed: (rootChatId) => deps.announce(rootChatId),

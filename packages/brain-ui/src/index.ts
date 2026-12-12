@@ -35,6 +35,8 @@ export type { LiveActivityProps, LiveActivityLabels } from './LiveActivity';
 
 export { Markdown } from './Markdown';
 export type { MarkdownProps, MarkdownLabels } from './Markdown';
+// Type only — the renderers themselves live in the separate `/diagrams` entry.
+export type { FenceRenderers, FenceProps } from './diagrams/fenceTypes';
 
 // The chat's OWN name, edited in place in the surface header — one component for the
 // web Brain panel, the editor's chat surface and Rovr, so the Enter/Escape/blank rules
@@ -141,10 +143,15 @@ export type {
   PromptOptionsModel,
   PromptOptionsSession,
   PromptOptionsCommands,
+  PromptOptionsAgents,
 } from './promptOptions/PromptOptionsMenu';
+// The Agents tab's pure pieces: the account-state hook and the sentences the Flow chip and plan say.
+export { useViewerTier } from './promptOptions/useViewerTier';
+export { flowChipLabel, flowAgentName, flowRoleModelText } from './promptOptions/agentFlowView';
 // The Actions tab's pane, also how a host renders a typed `/help` answer (incl. "no such command").
 export { ActionsPane, type ActionsPaneProps } from './promptOptions/ActionsPane';
 export { DEFAULT_PROMPT_OPTIONS_LABELS, promptOptionsLabels } from './promptOptions/types';
+export { DEFAULT_AGENTS_LABELS, type AgentsLabels } from './promptOptions/agentsLabels';
 // The on-device model list (PRD 34): the page engines' catalog rows a person downloads,
 // runs and removes — presentational row + list, the hook over a host's local model store,
 // and their copy. The `/` menu's Model tab renders them; Rovr's side panel reuses them.
@@ -163,8 +170,7 @@ export {
 } from './localModels/labels';
 // Where models run — Hybrid · Local only · Specific — the Model tab's control and the
 // first-run question every host's composer asks through `ComposerOptions.inferenceMode`.
-export { InferenceModeControl } from './inferenceMode/InferenceModeControl';
-export type { InferenceModeControlProps, PromptOptionsInferenceMode } from './inferenceMode/InferenceModeControl';
+export type { PromptOptionsInferenceMode } from './inferenceMode/types';
 export type { ComposerMenuSection, PromptOptionsOpenRequest, PromptOptionsTab } from './promptOptions/PromptOptionsMenu';
 export { requestComposerMenu, useComposerMenuRequest } from './promptOptions/composerMenuRequest';
 export { InferenceModeFirstRun } from './inferenceMode/InferenceModeFirstRun';
@@ -388,6 +394,9 @@ export type { BrainComposerLabels, BrainComposerProps } from './composer/BrainCo
 export type { ComposerAddMenuItem } from './composer/ComposerAddMenu';
 export type { ComposerAttachment } from './composer/AttachmentChips';
 export { chipPreviewItem } from './composer/AttachmentChips';
+export { usePromptHistory, useUserPromptHistory } from './composer/usePromptHistory';
+export type { PromptHistory, UsePromptHistoryOptions } from './composer/usePromptHistory';
+export { userPromptHistory, stepHistory, PROMPT_HISTORY_CAP } from './composer/promptHistory';
 export { useUploadGate } from './composer/useUploadGate';
 export type { UploadGate, UploadGateNotice } from './composer/useUploadGate';
 // THE attachment preview — a turn's pictures/files and the composer's chips open it.

@@ -204,7 +204,7 @@ export function BrainSurface({
       </div> : undefined}
       thread={tab === 'chat'
         ? <div className={styles.brainDockTimeline} role="log" aria-label={t('brainChatHistory')} tabIndex={0}>
-          <TranslationPickerScope openModelPicker={() => { if (composerId) requestComposerMenu(composerId, 'model'); }}>
+          <TranslationPickerScope openModelPicker={() => { if (composerId) requestComposerMenu(composerId, 'agents', 'coordinator'); }}>
           <BrainConversationView
             conv={conversation}
             showExecutionSteps={showExecutionSteps}

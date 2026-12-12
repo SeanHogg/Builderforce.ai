@@ -11,6 +11,7 @@
  * Without the `SESSION_CONTAINER` binding (local dev, any non-Containers deploy) the run fails
  * with a reason instead of throwing — the alarm still records it and stays armed.
  */
+import type { GrantApproval } from '@builderforce/agent-workforce/grant-approval';
 import { resolveApiOrigin, type Env } from '../../env';
 import { buildDatabase } from '../database/connection';
 import type { SessionRunHost, SessionRunOutcome, SessionRunRequest } from '../../application/schedule/scheduledSessionRun';
@@ -31,7 +32,35 @@ export interface SessionContainerRunBody {
    * over these files and runs the workforce itself, with the API only as model relay (`apiBaseUrl`, the metered
    * gateway) — it never loads `sessionUrl`. Absent: the board-driven Play of `sessionUrl`.
    */
-  workforce?: WorkforceRunSpec & { apiBaseUrl: string };
+  workforce?: WorkforceRunSpec & { apiBaseUrl: string } & ScheduledRunScope;
+  /**
+   * The same scope for the board-driven path (no `workforce`): which wake this is. The board also reads it from
+   * `sessionUrl` (`objects=`, `session=0`), so a page that only has the URL sees the scope too.
+   */
+  scope?: ScheduledRunScope;
+}
+
+/**
+ * What a scheduled wake asks of the run beyond "play the session" (WC-G020 / WC-G023). Each field is present only when set.
+ *  - `approvedGrants`: the grant set the schedule's owner pre-approved (`GrantApproval`: `{ fingerprint, grants, approvedBy,
+ *    approvedAt }`). The runner accepts the workforce's grant review with `reviewUnattended(gate, approvedGrants)` — exactly
+ *    that set, nothing wider — and fails with "needs re-approval" otherwise.
+ *  - `dueObjectIds`: canvas objects whose own schedule is due at this wake; `sessionDue: false` means ONLY these (the run is
+ *    scoped to them), true/absent means the session-level run (and these objects are folded into it).
+ */
+export interface ScheduledRunScope {
+  approvedGrants?: GrantApproval | null;
+  dueObjectIds?: string[];
+  sessionDue?: boolean;
+}
+
+/** The scope of a request: only what the wake actually carries, so a plain session-level run's body is unchanged. */
+export function runScopeOf(request: SessionRunRequest): ScheduledRunScope {
+  return {
+    ...(request.approvedGrants ? { approvedGrants: request.approvedGrants } : {}),
+    ...(request.dueObjectIds && request.dueObjectIds.length > 0 ? { dueObjectIds: request.dueObjectIds } : {}),
+    ...(request.sessionDue === false ? { sessionDue: false } : {}),
+  };
 }
 
 /** The `/run` body for one run: the board URL always, the workforce spec when the app has agents. */
@@ -40,18 +69,25 @@ export function sessionContainerRunBody(
   issued: Omit<ScheduledRunBrowserSession, 'authSessionId'>,
   workforce: (WorkforceRunSpec & { apiBaseUrl: string }) | null,
 ): SessionContainerRunBody {
+  const scope = runScopeOf(request);
   return {
     runId: request.runId,
-    sessionUrl: scheduledRunUrl(issued.appBaseUrl, request.sessionId, request.runId),
+    sessionUrl: scheduledRunUrl(issued.appBaseUrl, request.sessionId, request.runId, scope),
     maxRunMs: request.maxRunMs,
     session: issued,
-    ...(workforce ? { workforce } : {}),
+    ...(workforce ? { workforce: { ...workforce, ...scope } } : {}),
+    ...(!workforce && Object.keys(scope).length > 0 ? { scope } : {}),
   };
 }
 
-/** The query the board reads to know it was opened by a scheduled run (`frontend/src/lib/workspace/scheduledPlay.ts` reads it). */
-export function scheduledRunUrl(appBaseUrl: string, sessionId: string, runId: string): string {
-  return `${appBaseUrl}/create/${encodeURIComponent(sessionId)}?play=scheduled&run=${encodeURIComponent(runId)}`;
+/**
+ * The query the board reads to know it was opened by a scheduled run (`frontend/src/lib/workspace/scheduledPlay.ts` reads
+ * it): `objects=<id,id>` the due objects, `session=0` when the wake is for those objects only.
+ */
+export function scheduledRunUrl(appBaseUrl: string, sessionId: string, runId: string, scope: ScheduledRunScope = {}): string {
+  const base = `${appBaseUrl}/create/${encodeURIComponent(sessionId)}?play=scheduled&run=${encodeURIComponent(runId)}`;
+  const objects = scope.dueObjectIds && scope.dueObjectIds.length > 0 ? `&objects=${scope.dueObjectIds.map(encodeURIComponent).join(',')}` : '';
+  return `${base}${objects}${scope.sessionDue === false ? '&session=0' : ''}`;
 }
 
 export function sessionContainerRunHost(env: Env): SessionRunHost {

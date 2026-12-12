@@ -15,12 +15,12 @@
  * The caller places the directives (per-turn block or system prompt); this decides them.
  */
 
-import { continuationDirective, isContinuationDirective, promisesUnfinishedWork } from '@builderforce/agent-stall';
+import { continuationDirective, resolveContinuation } from '@builderforce/agent-stall';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
 import type { RunCell } from './runCell';
 import { nowIso, pushTrace } from './runCells';
 import { lastAssistantText, latestUserText } from './convoText';
-import { chatAsksDirective, chatGoalText } from './chatAsks';
+import { chatAsksDirective, chatGoalText, personAsksOf } from './chatAsks';
 import { isChangeRequest } from './changeRequest';
 
 export interface RequestReading {
@@ -40,17 +40,30 @@ export interface RequestReading {
 export function readRequest(c: RunCell, convo: ChatCompletionMessage[], mode: string | undefined): RequestReading {
   const userRequest = latestUserText(convo);
   const directives: string[] = [];
-  if (isContinuationDirective(userRequest) && promisesUnfinishedWork(lastAssistantText(convo))) {
+  const previousAssistantText = lastAssistantText(convo);
+  // ONE decision shared with the VSIX context pack (`resolveContinuation`): an imperative
+  // go-ahead ("implement") resolves against ANY earlier ask (chat #177161); a bare
+  // affirmation ("yes") only when the previous reply promised unfinished work.
+  const anchored = resolveContinuation({ latest: userRequest, priorAsks: personAsksOf(convo), previousAssistantText });
+  if (anchored.kind !== 'none' && previousAssistantText) {
     directives.push(continuationDirective());
+    if (anchored.anchored && anchored.prior) {
+      directives.push(
+        `THE REQUEST THIS CONTINUES (the person's own words, earlier in this chat): ${anchored.prior}. `
+        + 'Carry it out now — it, not any uncommitted file in the working tree, is the task.',
+      );
+    }
     pushTrace(c, {
       ts: nowIso(),
       category: 'message',
       label: 'turn.continuation_resolved',
       result: "The user's bare directive was resolved against the previous turn's unfinished proposal, so the run carries that proposal out instead of asking what to fix.",
+      ...(anchored.anchored && anchored.prior ? { args: { anchoredTo: anchored.prior.slice(0, 200) } } : {}),
     });
   }
   const changeRequest = isChangeRequest(mode, userRequest);
   const asks = changeRequest ? chatAsksDirective(convo) : null;
   if (asks) directives.push(asks);
-  return { userRequest, directives, goal: changeRequest ? chatGoalText(convo) : userRequest };
+  const goal = anchored.anchored ? anchored.request : changeRequest ? chatGoalText(convo) : userRequest;
+  return { userRequest, directives, goal };
 }

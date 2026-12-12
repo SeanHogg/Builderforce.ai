@@ -20,7 +20,7 @@
  */
 import type { InferenceMode } from '@seanhogg/builderforce-brain-embedded';
 import type { ChatErrorBannerProps } from '../ChatErrorBanner';
-import type { PromptOptionsInferenceMode } from './InferenceModeControl';
+import type { PromptOptionsInferenceMode } from './types';
 import { requestComposerMenu } from '../promptOptions/composerMenuRequest';
 
 export interface ModelRemedyPorts {
@@ -41,7 +41,8 @@ export interface ModelRemedyPorts {
 export type ModelRemedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onDownloadLocalModel' | 'onPickModel'>;
 
 export function modelRemedies({ mode, setMode, composerId, onDismiss, downloadLocalModel, retry }: ModelRemedyPorts): ModelRemedies {
-  const openModelTab = () => requestComposerMenu(composerId, 'model');
+  // The Agents tab, on its coordinator: that is where the model list (and the on-device models) now live.
+  const openModelTab = () => requestComposerMenu(composerId, 'agents', 'coordinator');
   return {
     ...(mode === 'local-only'
       ? {
@@ -59,9 +60,9 @@ export function modelRemedies({ mode, setMode, composerId, onDismiss, downloadLo
       (downloadLocalModel ?? openModelTab)();
       onDismiss();
     },
-    // `failover` opens the Model tab focused on the failover control (the `failover_off` remedy).
+    // `failover` opens the Agents tab focused on the failover control (the `failover_off` remedy); otherwise on the coordinator.
     onPickModel: (section) => {
-      requestComposerMenu(composerId, 'model', section);
+      requestComposerMenu(composerId, 'agents', section ?? 'coordinator');
       onDismiss();
     },
   };

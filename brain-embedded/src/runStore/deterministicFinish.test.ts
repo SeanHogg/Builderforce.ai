@@ -117,7 +117,7 @@ describe('deterministicFinish (fix #6, zero model turns)', () => {
   describe('regression: the host close-out holds the one review rule the model\'s done holds', () => {
     /** A host that binds the git port gates shipping, so the close-out demands a review of the shipped diff. */
     const gatedRun = (shipReviews: ReviewVerdict[], shippedDiffHashes: string[]): BrainRunContext =>
-      ({ ...fakeRun, req: { git: {} }, c: { ...fakeRun.c, shipReviews, shippedDiffHashes } }) as unknown as BrainRunContext;
+      ({ ...fakeRun, req: { git: {}, reviewer: {} }, c: { ...fakeRun.c, shipReviews, shippedDiffHashes } }) as unknown as BrainRunContext;
     const movedToDone = (tools: ReturnType<typeof fakeTools>) => tools.calls.some((c) => c.name === 'builtin_tasks_update' && c.args.status === 'done');
 
     it('regression: a shipped, verified but unreviewed change is not moved to done by the host close-out', async () => {
@@ -141,6 +141,32 @@ describe('deterministicFinish (fix #6, zero model turns)', () => {
       expect(movedToDone(tools)).toBe(true);
       expect(res.ticketClosed).toBe(true);
       expect(v.notes.some((n) => n.label === 'run.close_out_held')).toBe(false);
+    });
+
+    it('regression: a change that landed outside this run (no gated push here) still closes', async () => {
+      const tools = fakeTools();
+      const res = await deterministicFinish(input(tools, { reviewedDiffHash: null }), gatedRun([], []));
+      expect(movedToDone(tools)).toBe(true);
+      expect(res.ticketClosed).toBe(true);
+    });
+
+    it('regression: a host with git but no reviewer port closes as before', async () => {
+      const tools = fakeTools();
+      const run = { ...gatedRun([], ['diff-1']), req: { git: {} } } as unknown as BrainRunContext;
+      await deterministicFinish(input(tools, { reviewedDiffHash: null }), run);
+      expect(movedToDone(tools)).toBe(true);
+    });
+
+    it('regression: a push passed at the review-round cap can be closed', async () => {
+      const tools = fakeTools();
+      const v = view();
+      const capped = { ...APPROVED_REVIEW('diff-1'), capped: true as const };
+      const res = await deterministicFinish(input(tools, { view: v, reviewedDiffHash: null }), gatedRun([capped], ['diff-1']));
+      expect(movedToDone(tools)).toBe(true);
+      expect(res.ticketClosed).toBe(true);
+      expect(tools.calls.some((c) => c.name === 'builtin_reviews_record')).toBe(false);
+      const note = v.notes.find((n) => n.label === 'run.close_out_capped');
+      expect(note?.result).toMatch(/shipped after the review-round cap/);
     });
 
     it('a host without a git port is not asked for a review (the gate is inert there)', async () => {

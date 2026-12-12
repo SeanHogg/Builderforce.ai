@@ -74,10 +74,20 @@ export function pageWorkforceCall(page) {
   );
 }
 
+/** The agents plugin's config: autostart, plus the wake's scope when it carries one (each key only when present). */
+export function pluginConfig({ approvedGrants, dueObjectIds, sessionDue }) {
+  return {
+    autostart: true,
+    ...(approvedGrants ? { approvedGrants } : {}),
+    ...(Array.isArray(dueObjectIds) && dueObjectIds.length > 0 ? { dueObjectIds } : {}),
+    ...(sessionDue === false ? { sessionDue: false } : {}),
+  };
+}
+
 export async function runWorkforceSession(body, channel, deps = defaultDeps) {
   const maxRunMs = Number.isFinite(body.maxRunMs) && body.maxRunMs > 0 ? body.maxRunMs : DEFAULT_MAX_RUN_MS;
   const deadline = Date.now() + maxRunMs;
-  const { files, apiBaseUrl } = body.workforce;
+  const { files, apiBaseUrl, approvedGrants, dueObjectIds, sessionDue } = body.workforce;
   const dir = await mkdtemp(path.join(tmpdir(), 'bf-session-'));
   let launcher;
   let browser;
@@ -89,7 +99,9 @@ export async function runWorkforceSession(body, channel, deps = defaultDeps) {
       projectDir: path.join(dir, 'project'),
       tls: { storeDir: path.join(dir, 'ca') },
       forwardAi: gatewayForwardAi({ apiBaseUrl, tenantToken: body.session.tenantToken }),
-      plugins: [{ id: PLUGIN_ID, module, config: { autostart: true } }],
+      // The owner's pre-approved grant set (WC-G020) and the due objects (WC-G023) reach the plugin as config: grants and
+      // object ids are data, never a credential, so they may sit in the page (the tenant token never does).
+      plugins: [{ id: PLUGIN_ID, module, config: pluginConfig({ approvedGrants, dueObjectIds, sessionDue }) }],
       // A page's error report or an unanswered request: the message only (never a token — the relay's errors carry a status).
       onError: (error) => deps.log(`[session-runner] launcher: ${String(error instanceof Error ? error.message : error).slice(0, 300)}`),
     });

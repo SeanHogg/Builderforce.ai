@@ -35,6 +35,7 @@ import {
   timelineCatalogLookup,
   timelineLabelsFrom,
   useModelFallback,
+  useUserPromptHistory,
 } from '@seanhogg/builderforce-brain-ui';
 import catalogs from 'virtual:rovr-timeline-catalogs';
 import { chatDoorLiveness, deriveChatTitle, joinRestorableTurns, restoreTurn, useBrainConversation, useChatCreation, useChatTurns, useComposerDraft, useComposerDraftStore } from '@seanhogg/builderforce-brain-embedded';
@@ -49,6 +50,7 @@ import { useInferenceModeState, useRun, useServices, useViewerId } from './hooks
 import { rovrLookup } from './labels/rovrLookup';
 import { RovrComposer } from './RovrComposer';
 import { ROVR_STARTERS } from './rovrStarters';
+import { rovrDiagramFences } from './rovrDiagramFences';
 import { useRovrChatOptions } from './useRovrChatOptions';
 import { rovrPrefetchTimeline } from './knowledge/knowledgeChips';
 import type { KnowledgeChipIntent } from '@builderforce/knowledge-browser';
@@ -112,6 +114,8 @@ export function ChatView({ chats, chatId, onNewChat, onChatsChanged, onOpenSetti
       { ...stringsFrom(DEFAULT_ASK_USER_LABELS, lookup), askDismiss: t('dismiss') },
     ] as const;
   }, []);
+  // Replies may carry ```mermaid / ```chart / ```chart3d blocks, drawn inline with the panel's copy.
+  const fences = useMemo(() => rovrDiagramFences(), []);
   // The first message creates the chat — with the `/` choices made before it existed —
   // and names it by THE one first-message title rule (brain-embedded). A second send
   // before the device record's write lands JOINS that creation.
@@ -160,6 +164,8 @@ export function ChatView({ chats, chatId, onNewChat, onChatsChanged, onOpenSetti
     onActivity: onChatsChanged,
   });
   const messages = conv.messages;
+  // Up / Down in the prompt recall what the person sent in this chat.
+  const promptHistory = useUserPromptHistory(messages);
 
   // A turn the door did not keep (the send failed before it was saved - an expired session, or the draft's creation failed)
   // gives its words back to the box, as the web and the editor do: a message is never lost to a failed send. Several at once -
@@ -253,6 +259,7 @@ export function ChatView({ chats, chatId, onNewChat, onChatsChanged, onOpenSetti
           liveAccount={conv.servedBy?.account}
           labels={labels}
           assistantName="Rovr"
+          fences={fences}
           onAnswerQuestion={answer}
           // The thumb is the E5 `rating` verdict on the latest local reply (resolved by
           // the shared hook, in this page where Rovr's model stream runs). Rovr's device
@@ -370,6 +377,7 @@ export function ChatView({ chats, chatId, onNewChat, onChatsChanged, onOpenSetti
               )}
               showSuggestions={!empty}
               contextUsage={conv.contextUsage}
+              historyEntries={promptHistory}
               chatOptions={chatOptions}
               onOpenSettings={onOpenSettings}
             />

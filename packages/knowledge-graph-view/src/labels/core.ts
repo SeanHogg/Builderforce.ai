@@ -60,6 +60,8 @@ export interface CoreLabels extends LoadLabels, ReviewRunLabels {
     panelSimulate: string;
     /** The Agent runs drawer (PRD 46). */
     panelAgentRuns: string;
+    /** The Changes sheet: what the agent has written and not yet committed. */
+    panelChanges: string;
     /** The Domains drawer: propose and apply a domain/usage folder layout. */
     panelDomains: string;
     domainsTitle: string;
@@ -324,6 +326,7 @@ panelApi: 'API',
 panelResolve: 'Fix queue',
 panelSimulate: 'Simulate',
 panelAgentRuns: 'Agent runs',
+panelChanges: 'Changes',
 panelDomains: 'Domains',
 domainsTitle: 'Organize by domain',
 domainsFolder: 'Folder',

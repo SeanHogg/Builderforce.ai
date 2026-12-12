@@ -32,7 +32,7 @@ import { heldContextWindow, type RunWindowSources } from '../windowFit/modelWind
 
 /** What the surface fixes for every call of the run (the request's own routing choices). */
 export type BrainCallDefaults = Partial<
-  Pick<StreamChatOptions, 'routingMode' | 'modelStrict' | 'reasoning' | 'metadata' | 'role' | 'excludeModels' | 'prompt_cache_key' | 'conversationKey'>
+  Pick<StreamChatOptions, 'routingMode' | 'modelStrict' | 'reasoning' | 'metadata' | 'role' | 'prompt_cache_key' | 'conversationKey'>
 >;
 
 /**

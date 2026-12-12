@@ -20,6 +20,7 @@ import type { RunPhase } from '@/components/builder/useWorkspaceRun';
 import { sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
 import { playSession } from '@/lib/workspace/workspacePlay';
 import { claimScheduledRun, runScheduledPlay, scheduledRunFrom, SCHEDULED_RUN_GLOBAL } from '@/lib/workspace/scheduledPlay';
+import { scheduledRunPorts } from '@/lib/workspace/scheduledRunPorts';
 import { enterCloudScheduledRun, runCloudScheduleDue } from '@/lib/runTarget/cloudScheduleHost';
 import { canvasLensDefinition, canvasLensSessionPath } from '@/lib/canvasLens';
 import type { SessionApp } from '@/lib/canvasSessionApp';
@@ -102,6 +103,7 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
       search: window.location.search,
       play: (options) => playSession(String(store.id), () => startRunRef.current(), options),
       runDue: runCloudScheduleDue,
+      ...scheduledRunPorts(sessionId, String(store.id)),
       report: (report) => { (window as unknown as Record<string, unknown>)[SCHEDULED_RUN_GLOBAL] = report; },
     });
   }, [sessionId, startRunRef, store.id]);

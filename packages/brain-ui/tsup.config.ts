@@ -10,13 +10,17 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const sourceAliases = sourcePackageAliasMap(path.resolve(root, '../..'));
 
 export default defineConfig(libraryConfig({
-  entry: { index: 'src/index.ts' },
+  // `diagrams` is a SECOND entry: the mermaid / chart / chart3d renderers. Kept off the main entry so
+  // mermaid and three are never reachable from a bundle that does not ask for them.
+  entry: { index: 'src/index.ts', diagrams: 'src/diagrams/index.ts' },
   // React + the markdown libs + the brain core are provided by the consumer
   // (deduped with the host app / webview) — never bundled into this UI package.
   external: [
     ...REACT_EXTERNALS,
     'react-markdown',
     'remark-gfm',
+    'mermaid',
+    'three',
     '@seanhogg/builderforce-brain-embedded',
   ],
   extra: {

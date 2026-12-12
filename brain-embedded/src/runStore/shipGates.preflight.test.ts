@@ -121,9 +121,10 @@ describe('shipGatePreflight', () => {
   it('regression: a model cannot mark the run\'s OWN delta ticket done with no review / no verification (#6537)', async () => {
     // `builtin_tasks_update {status:"done"}` succeeded right after the review was refused.
     // The delta ticket holds the SAME evidence rule the host close-out uses.
-    const run = ({ req: { git: git() }, evidence: createEvidenceLedger(),
+    // CHANGED: the review is demanded only of a change this run shipped through a gated push (reviewer bound, a shipped hash remembered).
+    const run = ({ req: { git: git(), reviewer: approving() }, evidence: createEvidenceLedger(),
       placeholderLedger: { outstanding: () => [] },
-      c: { authorModels: new Set(['author-model']), shipReviews: [], deltaTicketId: 77, runId: 'r', touchedFiles: [FILE], deltaRecordedFiles: [], trace: [], listeners: new Set(), codeChanged: true } }) as unknown as BrainRunContext;
+      c: { authorModels: new Set(['author-model']), shipReviews: [], shippedDiffHashes: ['diff-1'], deltaTicketId: 77, runId: 'r', touchedFiles: [FILE], deltaRecordedFiles: [], trace: [], listeners: new Set(), codeChanged: true } }) as unknown as BrainRunContext;
     // No verification recorded → refused.
     let gate = await shipGatePreflight(run, 'builtin_tasks_update', { id: 77, status: 'done' });
     expect('refusal' in gate && gate.refusal.error).toMatch(/no passing verification/);
@@ -154,7 +155,7 @@ describe('shipGatePreflight', () => {
     /** The base branch right AFTER a push: nothing outgoing, so no diff hash. */
     const afterPush = () => git({ files: [], diffHash: null as never, diff: '', unavailable: 'HEAD is already on origin/main' });
     const shippedRun = (shipReviews: unknown[], shippedDiffHashes: string[]) => {
-      const run = ({ req: { git: afterPush() }, evidence: createEvidenceLedger(),
+      const run = ({ req: { git: afterPush(), reviewer: approving() }, evidence: createEvidenceLedger(),
         placeholderLedger: { outstanding: () => [] },
         c: cell({ authorModels: new Set(['author-model']), shipReviews, shippedDiffHashes, deltaTicketId: 77, runId: 'r', touchedFiles: [FILE], deltaRecordedFiles: [], codeChanged: true }) }) as unknown as BrainRunContext;
       run.evidence.record(FILE, 'h1', { kind: 'typecheck', name: 'tsc', outcome: 'pass', exitCode: 0, findings: [], at: 1 });
@@ -179,6 +180,42 @@ describe('shipGatePreflight', () => {
       const run = shippedRun([{ ...approvedDiff1, diffHash: 'diff-0' }], ['diff-1']);
       const gate = await shipGatePreflight(run, 'builtin_tasks_update', { id: 77, status: 'done' });
       expect('refusal' in gate).toBe(true);
+    });
+
+    it('regression: a change that landed outside this run (no gated push here) still closes', async () => {
+      const run = shippedRun([], []);
+      expect(await shipGatePreflight(run, 'builtin_tasks_update', { id: 77, status: 'done' })).toEqual({});
+    });
+
+    it('regression: a host with git but no reviewer port closes as before', async () => {
+      const run = shippedRun([], ['diff-1']);
+      (run.req as { reviewer?: unknown }).reviewer = undefined;
+      expect(await shipGatePreflight(run, 'builtin_tasks_update', { id: 77, status: 'done' })).toEqual({});
+    });
+
+    it('regression: a push passed at the review-round cap can be closed', async () => {
+      const run = shippedRun([{ ...approvedDiff1, capped: true }], ['diff-1']);
+      expect(await shipGatePreflight(run, 'builtin_tasks_update', { id: 77, status: 'done' })).toEqual({});
+    });
+
+    it('regression: a non-gated push clears a pending gated hash', async () => {
+      const run = runWith({ git: git(), verifier: verifier('pass'), reviewer: approving() });
+      await shipGatePreflight(run, 'git_push', PUSH);
+      expect(run.c.gatedPublishDiffHash).toBe('diff-1');
+      await shipGatePreflight(run, 'git_push', {});
+      expect(run.c.gatedPublishDiffHash).toBeNull();
+      await shipGateAdvisory(run, 'git_push', {}, { ok: true });
+      expect(run.c.shippedDiffHashes ?? []).toEqual([]);
+    });
+
+    it('regression: a gated push that passes the review only at the round cap stores the review marked capped', async () => {
+      const reviewer: ReviewerPort = { review: async () => ({ reviewerModel: 'reviewer-model', verdict: 'changes_requested' as const, diffHash: 'diff-1', findings: ['brand new nit'] }) };
+      const run = runWith({ git: git(), verifier: verifier('pass'), reviewer });
+      run.c.shipReviewRounds = [1, 2].map((round) => ({ repo: '', round, verdict: { reviewerModel: 'reviewer-model', verdict: 'changes_requested' as const, diffHash: 'diff-0', findings: ['old finding'] } }));
+      const gate = await shipGatePreflight(run, 'git_push', PUSH);
+      expect('refusal' in gate).toBe(false);
+      expect(run.c.shipReviews).toHaveLength(1);
+      expect(run.c.shipReviews[0]).toMatchObject({ capped: true, diffHash: 'diff-1' });
     });
 
     it('regression: a gated base-branch push remembers the shipped diff only when the push SUCCEEDS', async () => {

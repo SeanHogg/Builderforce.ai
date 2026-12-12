@@ -29,11 +29,12 @@ describe('modelRemedies - failover', () => {
     const remedies = modelRemedies(undefined, 'vsix-failover', onDismiss);
     remedies.onPickModel!('failover');
     await settle();
-    expect(menu.result.current).toMatchObject({ tab: 'model', section: 'failover' });
+    expect(menu.result.current).toMatchObject({ tab: 'agents', section: 'failover' });
     expect(onDismiss).toHaveBeenCalledTimes(1);
     remedies.onPickModel!();
     await settle();
-    expect(menu.result.current?.section).toBeUndefined();
+    // A plain "Pick a model" opens the Agents tab on its coordinator (where the model list lives).
+    expect(menu.result.current).toMatchObject({ tab: 'agents', section: 'coordinator' });
     menu.unmount();
   });
 });

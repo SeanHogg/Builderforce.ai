@@ -327,5 +327,18 @@ export function brainChatLabels(): Record<string, string> {
     "app.localAgentsManage": t("Manage local agents…"),
     "app.localAgentsRefresh": t("Re-detect agents"),
     "app.localAgentUnavailable": t("Not installed"),
+    // The mermaid / chart / chart3d cards drawn inline in a reply (brain-ui `/diagrams`).
+    "diag.showSource": t("Show source"),
+    "diag.hideSource": t("Hide source"),
+    "diag.copy": t("Copy"),
+    "diag.copied": t("Copied"),
+    "diag.copyFailed": t("Copy failed"),
+    "diag.rendering": t("Rendering diagram…"),
+    "diag.kindDiagram": t("Diagram"),
+    "diag.kindChart": t("Chart"),
+    "diag.kindChart3d": t("3D chart"),
+    "diag.dragToRotate": t("Drag to rotate"),
+    "diag.noWebgl": t("3D view is unavailable here — showing the data as a table."),
+    "diag.renderFailed": t("Could not draw this block"),
   };
 }

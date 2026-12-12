@@ -43,6 +43,8 @@ interface Answered {
   role: string;
   tools: BrainToolSpec[];
   forcedFinish?: true;
+  /** A deliberate final (tool-less) turn. */
+  final?: true;
 }
 
 /** What the tail of the run reads about its last turn: the result (for the reply's provenance) and the model asked for. */
@@ -142,7 +144,7 @@ export function brainTurnObserver(run: BrainRunContext, savedTokens: () => numbe
         completed(result) {
           last.error = undefined;
           last.abandonedFailure = undefined;
-          last.pending = { result, step: t.step, llmStart: t.llmStart, live: t.live, role: t.role, tools, ...(request.forcedFinish ? { forcedFinish: true } : {}) };
+          last.pending = { result, step: t.step, llmStart: t.llmStart, live: t.live, role: t.role, tools, ...(request.forcedFinish ? { forcedFinish: true } : {}), ...(request.final ? { final: true } : {}) };
         },
         failed(error) {
           // A user Stop rejects the stream: that is not a failed turn, and it leaves no error step.
@@ -186,6 +188,7 @@ async function keep(run: BrainRunContext, last: LastTurn, a: Answered): Promise<
     result, iter: a.step, llmStart: a.llmStart, live: a.live, role: a.role,
     resolved, requested, advertised: a.tools, advertisedNames: new Set(a.tools.map((t) => t.function.name)),
     ...(a.forcedFinish ? { forcedFinish: true } : {}),
+    ...(a.final ? { final: true } : {}),
   });
   last.result = result;
   last.requested = requested;

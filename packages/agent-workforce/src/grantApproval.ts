@@ -244,3 +244,38 @@ export function parseGrantApproval(raw: unknown): GrantApproval | null {
 export function approveGrants(grants: RequestedGrants, approvedBy: string, now: Date): GrantApproval {
   return { fingerprint: grantFingerprint(grants), grants, approvedBy, approvedAt: now.toISOString() };
 }
+
+/** What an unattended run reads of the review's gate (structural: `GrantGate` satisfies it). */
+export interface ApprovableGate {
+  readonly grants: RequestedGrants;
+  accept(): void;
+  decline(): void;
+  activated(): Promise<boolean>;
+}
+
+/** How an unattended run settled a pending review. */
+export type UnattendedReview =
+  | { status: "accepted" }
+  /** Accepted, but the host could not activate the workforce. */
+  | { status: "activation-failed" }
+  /** Not accepted: no approval, or the run asks for more than it covers. The gate is declined, so nothing runs and nothing hangs. */
+  | { status: "refused"; detail: string };
+
+/**
+ * THE unattended accept: with an approval that covers what the gate asks, accept it and wait for the activation; otherwise
+ * decline (nothing ever runs) and say why. Every host that runs without a person (the cloud container's plugin, the
+ * board's scheduled Play) goes through this one function.
+ */
+export async function reviewUnattended(gate: ApprovableGate, approval: Pick<GrantApproval, "fingerprint" | "grants"> | null | undefined): Promise<UnattendedReview> {
+  if (!approval) {
+    gate.decline();
+    return { status: "refused", detail: GRANTS_NOT_APPROVED_MESSAGE };
+  }
+  const coverage = approvalCovers(approval, gate.grants);
+  if (!coverage.ok) {
+    gate.decline();
+    return { status: "refused", detail: needsReapprovalDetail(coverage.reasons) };
+  }
+  gate.accept();
+  return (await gate.activated()) ? { status: "accepted" } : { status: "activation-failed" };
+}
