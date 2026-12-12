@@ -1,49 +1,15 @@
 import { execFile } from "node:child_process";
-import { access, readFile } from "node:fs/promises";
+import { access, readFile, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 import { consoleNodePath, needsRunAsNode } from "../process/consoleNode";
 import { CACHE_DIR, ensureIgnoredCacheDir } from "../shared/ignoredCacheDir";
+import {
+  ignoreGlobOf, lintFailureDetail, LINT_TIMEOUT_MS, parseLintReport, SCAN_FORMATTER_FILE, SCAN_FORMATTER_SOURCE, supportsConcurrencyFlag,
+  type LintFailure, type LintScan,
+} from "@builderforce/composer-commands";
 
-interface LintFile {
-  filePath: string;
-  messages: { ruleId: string | null; message: string; line?: number; fix?: unknown; fatal?: boolean }[];
-}
-
-/** Why a project's lint did not produce a report; worded for the person in `scanLintMessage.ts`. */
-export type LintFailure =
-  | { kind: "missing" }
-  | { kind: "timeout"; seconds: number }
-  | { kind: "failed"; detail: string }
-  | { kind: "json" };
-
-export type LintScan = { files: LintFile[] } | { error: LintFailure };
-
-/** What {@link clearedLint} compares: a report, or any failure (its payload is never read). `LintScan` assigns to it. */
-export type LintComparable = { files: LintFile[] } | { error: unknown };
-
-/** How long one project's ESLint may run before it is stopped. */
-export const LINT_TIMEOUT_MS = 300_000;
 /** The most JSON one project's ESLint may print. */
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
-
-/** A relative folder as an ESLint ignore glob: glob metacharacters in its name are escaped (`[id]`, `(group)`, `@scope`). */
-export function ignoreGlobOf(relative: string): string {
-  return relative.replace(/[[\](){}!*?+@]/g, "\\$&") + "/**";
-}
-
-/** The first ESLint release with `--concurrency`. */
-const CONCURRENCY_MIN = [9, 34, 0] as const;
-
-/** True when an ESLint of this `version` string knows `--concurrency` (>= 9.34.0); unparsable → false. */
-export function supportsConcurrencyFlag(version: unknown): boolean {
-  const match = typeof version === "string" ? /^(\d+)\.(\d+)\.(\d+)/.exec(version.trim()) : null;
-  if (!match) return false;
-  for (let i = 0; i < 3; i++) {
-    const part = Number(match[i + 1]);
-    if (part !== CONCURRENCY_MIN[i]) return part > CONCURRENCY_MIN[i]!;
-  }
-  return true;
-}
 
 /** The resolved ESLint's own version; undefined when its package.json cannot be read (the flag is then simply omitted). */
 async function eslintVersion(cli: string): Promise<string | undefined> {
@@ -87,7 +53,18 @@ function failureOf(failure: ExecFailure): LintFailure {
   if (failure.killed === true || failure.signal) return { kind: "timeout", seconds: LINT_TIMEOUT_MS / 1000 };
   const stderr = failure.stderr?.trim();
   const reason = stderr || (typeof failure.code === "number" ? `exit code ${failure.code}` : String(failure.code ?? failure.message));
-  return { kind: "failed", detail: reason.slice(0, 1200) };
+  return { kind: "failed", detail: lintFailureDetail(reason) };
+}
+
+/**
+ * The shared reduced formatter (`composer-commands` `SCAN_FORMATTER_SOURCE`), written ONCE under the WORKSPACE root's ignored
+ * cache folder (`SCAN_SCRATCH_DIR`, the folder the web writes it to as well), not per nested project; left alone when it is
+ * already there with the same content.
+ */
+async function writeFormatter(workspace: string): Promise<string> {
+  const file = path.join(await ensureIgnoredCacheDir(workspace, "eslint"), SCAN_FORMATTER_FILE);
+  if (await readFile(file, "utf8").catch(() => undefined) !== SCAN_FORMATTER_SOURCE) await writeFile(file, SCAN_FORMATTER_SOURCE, "utf8");
+  return file;
 }
 
 export async function scanLint(root: string, fix = false, excludes: readonly string[] = [], workspace = root): Promise<LintScan> {
@@ -104,7 +81,12 @@ export async function scanLint(root: string, fix = false, excludes: readonly str
     }
   }
   const exe = consoleNodePath();
-  const formatter = path.resolve(__dirname, "../assets/scan-eslint-formatter.cjs");
+  let formatter: string;
+  try {
+    formatter = await writeFormatter(workspace);
+  } catch (error) {
+    return { error: { kind: "failed", detail: lintFailureDetail(`the scan's report formatter could not be written: ${String(error)}`) } };
+  }
   const args = [cli, ".", "--format", formatter,
     "--ignore-pattern", `${CACHE_DIR[0]}/**`,
     ...excludes.flatMap(dir => ["--ignore-pattern", ignoreGlobOf(path.relative(root, dir).split(path.sep).join("/"))]),
@@ -123,32 +105,5 @@ export async function scanLint(root: string, fix = false, excludes: readonly str
     if (failure.code !== 1 || !failure.stdout || failure.killed === true || failure.signal) return { error: failureOf(failure) };
     stdout = failure.stdout;
   }
-  try {
-    const parsed: unknown = JSON.parse(stdout);
-    if (!Array.isArray(parsed) || !parsed.every(f => typeof f?.filePath === "string" &&
-      Array.isArray(f.messages) && f.messages.every((m: LintFile["messages"][number]) => typeof m?.message === "string"))) {
-      return { error: { kind: "json" } };
-    }
-    return { files: parsed };
-  } catch {
-    return { error: { kind: "json" } };
-  }
-}
-
-/** Compare occurrence counts per file, rule and message. Line numbers move when fixes remove lines. */
-export function clearedLint(before: LintComparable, after: LintComparable): number | undefined {
-  if ("error" in before || "error" in after) return undefined;
-  const counts = new Map<string, number>();
-  // An ignored, deleted or unparsable file cannot demonstrate that a rule cleared.
-  const comparable = new Set(after.files.filter(f => !f.messages.some(m => m.fatal)).map(f => f.filePath));
-  for (const [result, sign] of [[before, 1], [after, -1]] as const) {
-    for (const file of result.files) {
-      if (!comparable.has(file.filePath)) continue;
-      for (const message of file.messages) {
-        const key = JSON.stringify([file.filePath, message.ruleId, message.message]);
-        counts.set(key, (counts.get(key) ?? 0) + sign);
-      }
-    }
-  }
-  return Array.from(counts.values()).reduce((sum, count) => sum + Math.max(0, count), 0);
+  return parseLintReport(stdout);
 }

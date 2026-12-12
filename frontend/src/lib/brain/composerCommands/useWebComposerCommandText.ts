@@ -15,6 +15,8 @@ import {
   type WebComposerReasons,
   type WebStarterKitReasons,
 } from './webComposerCommandText';
+import { webLocText, webManifestText, webScanText, type WebManifestText, type WebScanText } from './webWorkspaceCommandText';
+import type { LocText } from '@builderforce/composer-commands';
 
 /** The `composerCommands` namespace as a key-erased translator; stable while the language is. */
 export function useComposerTranslate(): ComposerTranslate {
@@ -26,6 +28,12 @@ export function useComposerTranslate(): ComposerTranslate {
 export function useWebComposerCommandText(): WebComposerCommandText {
   const t = useComposerTranslate();
   return useMemo(() => webComposerCommandText(t), [t]);
+}
+
+/** The wording of `/manifest`, `/loc` and `/scan` on the web (`composerCommands.manifest.*`, `.loc.*`, `.scan.*`). */
+export function useWebWorkspaceCommandText(): { manifest: WebManifestText; loc: LocText; scan: WebScanText } {
+  const t = useComposerTranslate();
+  return useMemo(() => ({ manifest: webManifestText(t), loc: webLocText(t), scan: webScanText(t) }), [t]);
 }
 
 /** Why `/starter-kit` cannot run on a page that knows its situation (a viewer, an app with no code workspace). */

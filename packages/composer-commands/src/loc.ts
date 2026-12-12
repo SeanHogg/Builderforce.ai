@@ -6,7 +6,7 @@
  */
 import type { ComposerCommandExecutor, ComposerReply } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 import { diffCodeSize, parseCodeSizeBaseline, CODE_SIZE_BASELINE_PATH, type CodeSizeSummary } from "@builderforce/code/measure";
-import type { ComposerCommandText } from "./labels";
+import type { ComposerCommandText, LocLabels } from "./labels";
 import { inFolder, type ComposerWorkspacePort } from "./workspacePort";
 
 /** What `/loc` reads of a measurement (the `measure_code_size` core's `CodeSizeMeasurement` satisfies it). */
@@ -23,9 +23,12 @@ export const LOC_TOP_FILES = 10;
 /** How many top folders the table lists. */
 export const LOC_TOP_DIRS = 12;
 
+/** The sentences `/loc` words (a host's full `ComposerCommandText` satisfies it). */
+export type LocText = LocLabels & Pick<ComposerCommandText, "pickFolder" | "noFolderChosen">;
+
 export interface LocDeps {
   port: ComposerWorkspacePort;
-  text: ComposerCommandText;
+  text: LocText;
   /** Measure one folder's tracked code (`scope` is repo-relative). */
   measure(root: string, scope: string): Promise<LocMeasurement | { error: string }>;
   /** A failure the reply survives (a baseline that cannot be read or parsed). */

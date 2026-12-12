@@ -4,6 +4,10 @@ import { runShellConformance, shellConformanceCommands } from '@builderforce/age
 import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 import { createWorkspaceShell, isInstallCommand, MAX_COMMAND_OUTPUT_CHARS, type WorkspaceShellResult } from './workspaceShell';
 import { installSnapshotKey } from './installSnapshots';
+import { enComposerTranslate } from '@/lib/brain/composerCommands/enComposerTranslate.test-util';
+import { webScanText } from '@/lib/brain/composerCommands/webWorkspaceCommandText';
+import { SCAN_FORMATTER_PATH } from '@/lib/workspace/workspaceEslint';
+import { workspaceScanExecutor, writeScanFormatter } from '@/lib/workspace/workspaceScan';
 
 /** A store whose `list()` names files WITHOUT content, the way the durable one does. */
 function memoryStore(initial: Record<string, string>) {
@@ -73,6 +77,50 @@ function fakeRuntime(behaviour: Behaviour, initialFs: Record<string, string> = {
 }
 
 const run = (shell: ReturnType<typeof createWorkspaceShell>, command: string) => shell.run(command) as Promise<WorkspaceShellResult>;
+
+describe('the runtime holds the /scan formatter whatever the mount state', () => {
+  const REPORT = '{"total":0,"fixable":false,"files":[]}';
+  const formatterAt = `/${SCAN_FORMATTER_PATH}`;
+  /** A runtime whose ESLint fails unless the shared formatter is in its fs, and that can write a file into it. */
+  const eslintRuntime = () => {
+    const fake = fakeRuntime((fs, emit, command) => {
+      if (command.includes('hold-the-mount')) return 'hang';
+      if (!command.includes('eslint.js')) return 0;
+      if (!fs.has(formatterAt)) { emit('Error: the formatter is missing'); return 2; }
+      emit(REPORT);
+      return 0;
+    });
+    (fake.runtime.fs as unknown as { writeFile: (path: string, content: string) => void }).writeFile = (path, content) => { fake.fs.set(path, content); };
+    return fake;
+  };
+
+  it('prepare runs before every command, on a fresh mount and on one another command holds', async () => {
+    const fake = eslintRuntime();
+    const prepare = vi.fn();
+    const shell = createWorkspaceShell(memoryStore({}).store, { boot: async () => fake.runtime, prepare });
+    await run(shell, 'echo one');
+    expect(prepare).toHaveBeenCalledTimes(1);
+    const held = await shell.start!('hold-the-mount');
+    await run(shell, 'echo two');
+    expect(prepare).toHaveBeenCalledTimes(3);
+    expect(prepare).toHaveBeenLastCalledWith(fake.runtime);
+    if (held.ok && held.id !== undefined) await shell.kill!(held.id);
+  });
+
+  it('regression: /scan works while another command holds the workspace mount, and the formatter is never saved to the workspace', async () => {
+    const fake = eslintRuntime();
+    const { store } = memoryStore({ 'eslint.config.js': '' });
+    const shell = createWorkspaceShell(store, { boot: async () => fake.runtime, prepare: writeScanFormatter });
+    const held = await shell.start!('hold-the-mount');
+    const text = webScanText(enComposerTranslate);
+    const reply = await workspaceScanExecutor({ store, name: 'My app', text, fix: false, shell: async () => shell })({});
+    if (reply.kind !== 'text') throw new Error('expected a text reply');
+    expect(reply.lines[0]).toBe(text.eslintFindings(0, 0));
+    expect(fake.fs.has(formatterAt)).toBe(true);
+    expect(store.write).not.toHaveBeenCalledWith(SCAN_FORMATTER_PATH, expect.anything());
+    if (held.ok && held.id !== undefined) await shell.kill!(held.id);
+  });
+});
 
 runShellConformance('browser workspace', () => {
   const fake = fakeRuntime((_fs, emit, command) => {

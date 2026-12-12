@@ -18,8 +18,20 @@ import type { ComposerOutcome, ComposerReply } from "./reply";
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+/**
+ * What the dispatch hands an executor besides the arguments. Optional everywhere: an executor that ignores it (every
+ * one the VS Code host registers) compiles and runs unchanged.
+ */
+export interface ComposerExecutionContext {
+  /** Aborted when the surface that ran the command goes away (the web composer unmounts). Absent ⇒ never cancelled. */
+  signal?: AbortSignal;
+}
+
 /** Runs one parsed command. `args` are the parser's canonical values. */
-export type ComposerCommandExecutor = (args: Record<string, string | string[]>) => Promise<ComposerReply>;
+export type ComposerCommandExecutor = (
+  args: Record<string, string | string[]>,
+  context?: ComposerExecutionContext,
+) => Promise<ComposerReply>;
 
 /**
  * One executor per value of a command's `action` argument (`/manifest init | move`). The parser
@@ -27,11 +39,11 @@ export type ComposerCommandExecutor = (args: Record<string, string | string[]>) 
  * wiring error: it throws, and `handleComposerInput` reports it.
  */
 export function actionExecutor(actions: Readonly<Record<string, ComposerCommandExecutor>>): ComposerCommandExecutor {
-  return async (args) => {
+  return async (args, context) => {
     const action = String(args.action);
     const run = actions[action];
     if (!run) throw new Error(`no executor for the "${action}" action`);
-    return run(args);
+    return context ? run(args, context) : run(args);
   };
 }
 
@@ -68,6 +80,8 @@ export interface ComposerDispatchDeps {
    * `text.failed` reply.
    */
   mapError?: (error: unknown, id: string) => ComposerReply | undefined;
+  /** Read when a command starts; handed to its executor as `context.signal`. */
+  signal?: () => AbortSignal | undefined;
 }
 
 const errorReply = (lines: string[]): ComposerReply => ({ kind: "text", tone: "error", lines });
@@ -111,7 +125,9 @@ export async function replyToComposerLine(input: ComposerCommandInput, deps: Com
       // A registered id with no executor is a wiring error; it is answered like a command this host does not have.
       if (!run) return { kind: "help", help: registry.helpForUnknown(input.id) };
       try {
-        return await run(input.args);
+        const signal = deps.signal?.();
+        // No signal ⇒ the executor is called with its arguments alone, exactly as before the context existed.
+        return await (signal ? run(input.args, { signal }) : run(input.args));
       } catch (error) {
         // The owner of the command left: answered like a command this host does not have (the host's own wording).
         if (error instanceof ComposerCommandGoneError) return { kind: "help", help: registry.helpForUnknown(input.id) };

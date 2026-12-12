@@ -111,7 +111,7 @@ export function createGrantReview({ dom, labels, locale, usd, port }: GrantRevie
     el("ul", "bfw-grant-ceiling", (ceilings.length > 0 ? ceilings : [g.ceilingNone]).map((line) => el("li", ceilings.length > 0 ? undefined : "bfw-empty", [line]))),
     actions,
     decided,
-  ], { "aria-label": g.heading });
+  ], { "aria-label": g.heading, tabindex: "-1" });
 
   accept.addEventListener("click", () => port.accept());
   decline.addEventListener("click", () => port.decline());

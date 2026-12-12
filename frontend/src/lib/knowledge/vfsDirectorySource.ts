@@ -22,6 +22,10 @@ export interface VfsDirectorySourceOptions {
   under?: string;
 }
 
+/** The workspace's git-ignored cache (`.builderforce/cache/`: the `/scan` formatter, the editor's analyzer caches) is never a source. */
+const CACHE_PREFIX = '.builderforce/cache/';
+const skipped = (path: string): boolean => isSkippedPath(path) || path.startsWith(CACHE_PREFIX) || path.includes(`/${CACHE_PREFIX}`);
+
 export function createVfsDirectorySource({ fs, rootId, title, under = '' }: VfsDirectorySourceOptions): ContentHashedSource {
   const base = normalizePath(under).replace(/\/?$/, under ? '/' : '');
   /** root-relative → the VFS's own spelling of the path. */
@@ -42,7 +46,7 @@ export function createVfsDirectorySource({ fs, rootId, title, under = '' }: VfsD
       for (const vfsPath of fs.list()) {
         const path = relative(vfsPath);
         // The VFS stores TEXT only: a pdf/office file in it is not its document, so it is not reviewed (never read as raw UTF-8).
-        if (!path || isSkippedPath(path) || isDocumentPath(path)) continue;
+        if (!path || skipped(path) || isDocumentPath(path)) continue;
         const text = fs.readText(vfsPath);
         if (text === undefined) continue;
         real.set(path, vfsPath);
@@ -56,7 +60,7 @@ export function createVfsDirectorySource({ fs, rootId, title, under = '' }: VfsD
     watch(cb) {
       return fs.watch((change) => {
         const path = relative(change.path);
-        if (path && !isSkippedPath(path)) cb([path]);
+        if (path && !skipped(path)) cb([path]);
       }, base ? { under: `/${base}` } : undefined);
     },
   };

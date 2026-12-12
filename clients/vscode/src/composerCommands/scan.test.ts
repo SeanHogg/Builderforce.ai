@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { clearedLint, type LintScan } from "./scanLint";
+import { clearedLint, type LintScan } from "@builderforce/composer-commands";
 
 const files = (messages: string[]): LintScan => ({
   files: [{ filePath: "app.ts", messages: messages.map((message, line) => ({ ruleId: "lint-rule", message, line })) }],

@@ -179,11 +179,11 @@ function createComposerCommandRegistry(entries, labels) {
 // src/composerCommands/dispatch.ts
 var messageOf = (error) => error instanceof Error ? error.message : String(error);
 function actionExecutor(actions) {
-  return async (args) => {
+  return async (args, context) => {
     const action = String(args.action);
     const run = actions[action];
     if (!run) throw new Error(`no executor for the "${action}" action`);
-    return run(args);
+    return context ? run(args, context) : run(args);
   };
 }
 var ComposerCommandGoneError = class extends Error {
@@ -223,7 +223,8 @@ async function replyToComposerLine(input, deps) {
       const run = executors[input.id];
       if (!run) return { kind: "help", help: registry.helpForUnknown(input.id) };
       try {
-        return await run(input.args);
+        const signal = deps.signal?.();
+        return await (signal ? run(input.args, { signal }) : run(input.args));
       } catch (error) {
         if (error instanceof ComposerCommandGoneError) return { kind: "help", help: registry.helpForUnknown(input.id) };
         const mapped = deps.mapError?.(error, input.id);
@@ -307,7 +308,8 @@ function createLocalComposerHost(opts) {
       registry,
       text: opts.text,
       executors: opts.executors(),
-      ...opts.mapError ? { mapError: opts.mapError } : {}
+      ...opts.mapError ? { mapError: opts.mapError } : {},
+      ...opts.signal ? { signal: opts.signal } : {}
     });
     return { handled: true, reply };
   };
@@ -511,4 +513,4 @@ export {
   mayBeComposerCommand,
   composerCommandActions
 };
-//# sourceMappingURL=chunk-VUGLL3NG.mjs.map
+//# sourceMappingURL=chunk-4B5UWL6N.mjs.map

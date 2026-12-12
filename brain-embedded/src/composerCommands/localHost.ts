@@ -25,6 +25,11 @@ export interface LocalComposerHostOptions {
   /** Append the reply row to the chat the line was typed in. */
   record: (chatId: number, row: ReplyRow) => Promise<unknown>;
   mapError?: ComposerDispatchDeps['mapError'];
+  /**
+   * The surface's lifetime, read per line and handed to every executor as `context.signal`. The command row has no
+   * cancel control, so a running command is cancelled only when this aborts (the surface unmounts).
+   */
+  signal?: () => AbortSignal | undefined;
   newJobId?: () => string;
   /** Where a failure that is not the reply's own is reported (the console, a diagnostics channel). */
   report?: (line: string) => void;
@@ -42,6 +47,7 @@ export function createLocalComposerHost(opts: LocalComposerHostOptions): Compose
       text: opts.text,
       executors: opts.executors(),
       ...(opts.mapError ? { mapError: opts.mapError } : {}),
+      ...(opts.signal ? { signal: opts.signal } : {}),
     });
     return { handled: true, reply };
   };

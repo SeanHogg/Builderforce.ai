@@ -118,11 +118,11 @@ export function useRegisterComposerCommands(contribution: ComposerCommandContrib
     // Executors read through the ref: the closures of the newest render run, whichever registered.
     const executors: Record<string, ComposerCommandExecutor> = {};
     for (const id of Object.keys(first.executors)) {
-      executors[id] = (args) => {
+      executors[id] = (args, context) => {
         const run = latest.current?.executors[id];
         // Typed, not worded: the dispatch answers it in the host's language (`ComposerCommandGoneError`).
         if (!run) return Promise.reject(new ComposerCommandGoneError(id));
-        return run(args);
+        return context ? run(args, context) : run(args);
       };
     }
     return register({

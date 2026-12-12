@@ -23,8 +23,8 @@ const COMMAND_IDS: readonly string[] = [
 /**
  * Why each command with NO registered executor cannot run — never hidden, only disabled with this reason.
  * A page that knows its situation words the reason itself (`contributed`: a viewer who may not edit, an app with no
- * code workspace). Otherwise `/starter-kit` needs an app's files (the canvas or Studio registers it, and `/launch` with
- * it) and the rest run in the desktop app until the web registers them.
+ * code workspace). Otherwise every command here needs an app's files — the canvas or Studio registers them — and says
+ * to open one (`reasons.starterKit` for `/starter-kit`, `reasons.needsApp` for the rest).
  */
 export function webUnavailableReasons(
   registered: Readonly<Record<string, ComposerCommandExecutor>>,
@@ -34,7 +34,7 @@ export function webUnavailableReasons(
   const unavailable: Record<string, string> = {};
   for (const id of COMMAND_IDS) {
     if (registered[id]) continue;
-    unavailable[id] = contributed[id] ?? (id === STARTER_KIT_COMMAND_ID ? reasons.starterKit : reasons.desktop);
+    unavailable[id] = contributed[id] ?? (id === STARTER_KIT_COMMAND_ID ? reasons.starterKit : reasons.needsApp);
   }
   return unavailable;
 }
@@ -57,7 +57,7 @@ export function buildWebComposerRegistry(input: {
     noWorkspaceReason: reasons.starterKit,
     environments,
     // No `launchUnavailableReason`: `/launch` runs where a workspace registers it (Studio, the canvas app), and is
-    // disabled with `reasons.desktop` through `unavailable` where none does.
+    // disabled with `reasons.needsApp` through `unavailable` where none does.
     manifestMoveLabel: choices.manifestMove,
     stopLabel: choices.launchStop,
     externalLabel: choices.launchExternal,

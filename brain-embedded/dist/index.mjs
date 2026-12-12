@@ -70,7 +70,7 @@ import {
   ucb1,
   variance,
   webGpuSupport
-} from "./chunk-NQ5IODBS.mjs";
+} from "./chunk-KTNJCFBP.mjs";
 import {
   PREFLIGHT_PROBE_MS,
   bounded,
@@ -86,7 +86,7 @@ import {
   settledWithin,
   steerMetadata,
   within
-} from "./chunk-PT2NLUOJ.mjs";
+} from "./chunk-GWKISFYU.mjs";
 import {
   BrainRequestError,
   FAILOVER_DISABLED,
@@ -99,7 +99,7 @@ import {
   brainRequestError,
   chatErrorAction,
   markFailoverDisabled
-} from "./chunk-U744YQHL.mjs";
+} from "./chunk-DBJ3HAA6.mjs";
 import {
   PageEngineError,
   abortReason,
@@ -107,7 +107,7 @@ import {
   hasTools,
   memoizedProbe,
   reportPageEngineFailure
-} from "./chunk-P5XMMFIK.mjs";
+} from "./chunk-DQNLWD4K.mjs";
 import {
   ANTHROPIC_RELEASES,
   BACK_TO_BACK_AT,
@@ -453,7 +453,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-DYCRG67I.mjs";
+} from "./chunk-O45EHXB3.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -482,7 +482,7 @@ import {
   stripAskUser,
   stripReasoningTagsFromText,
   thoughtTextOf
-} from "./chunk-Q5FQLY4T.mjs";
+} from "./chunk-4VGDXZAU.mjs";
 import {
   CommandRuns,
   ComposerCommandGoneError,
@@ -505,7 +505,7 @@ import {
   replyToComposerLine,
   runCommandLine,
   startComposerJob
-} from "./chunk-VUGLL3NG.mjs";
+} from "./chunk-4B5UWL6N.mjs";
 import {
   COMPOSER_COMMAND_META_KEY,
   composerCommandExchanges,
@@ -1557,6 +1557,72 @@ var DEFAULT_ROOM_GEOMETRY = Object.freeze({
   rests: Object.freeze(geometry.rests.map((rest) => Object.freeze({ ...rest })))
 });
 
+// ../packages/creation-canvas-contract/src/agentCanvasTools.ts
+var CANVAS_AGENT_TOOLS = [
+  {
+    key: "canvas.board.read",
+    action: "canvas_read_snapshot",
+    mutates: false,
+    description: "Read the canvas board: every object with its id, kind, title and the fields it accepts, and the connections between them. Read it before adding, so you change what is there instead of duplicating it."
+  },
+  {
+    key: "canvas.objects.read",
+    action: "canvas_read_object",
+    mutates: false,
+    description: "Read one canvas object in full by its id or the title a person used for it."
+  },
+  {
+    key: "canvas.objects.add",
+    action: "canvas_add_object",
+    mutates: true,
+    description: "Add a fully authored object to the canvas board (a document, a board, a table, a pipeline, a chart \u2026). It appears on the board and in the room, attributed to you."
+  },
+  {
+    key: "canvas.objects.update",
+    action: "canvas_update_object",
+    mutates: true,
+    description: "Change the authored fields of an object already on the canvas board. The change is recorded under your name."
+  },
+  {
+    key: "canvas.objects.delete",
+    action: "canvas_delete_object",
+    mutates: true,
+    description: "Remove an object and its connections from the canvas board. A person reviews a removal before it applies."
+  },
+  {
+    key: "canvas.objects.arrange",
+    action: "canvas_arrange_objects",
+    mutates: true,
+    description: "Lay out objects on the canvas board (grid, row, column, flow) so related work sits together."
+  },
+  {
+    key: "canvas.objects.connect",
+    action: "canvas_connect_objects",
+    mutates: true,
+    description: "Draw a labelled relationship between two objects on the canvas board."
+  },
+  {
+    key: "canvas.objects.disconnect",
+    action: "canvas_delete_connection",
+    mutates: true,
+    description: "Remove a relationship between two objects on the canvas board."
+  },
+  {
+    key: "canvas.room.create",
+    action: "canvas_create_room",
+    mutates: true,
+    description: "Lay out a room in the canvas 3D space (theater seating facing a screen) for a meeting, a review or a demo."
+  }
+];
+var CANVAS_AGENT_TOOL_KEYS = CANVAS_AGENT_TOOLS.map((tool) => tool.key);
+var BY_KEY = new Map(CANVAS_AGENT_TOOLS.map((tool) => [tool.key, tool]));
+function canvasAgentToolFunctionName(key) {
+  return key.replace(/\./g, "_");
+}
+var BY_FUNCTION_NAME = new Map(
+  CANVAS_AGENT_TOOLS.map((tool) => [canvasAgentToolFunctionName(tool.key), tool])
+);
+
 // ../packages/creation-canvas-contract/src/canvasTools.ts
 var CANVAS_SHELL_TOOLS = {
   run: "canvas_run_build_command",
@@ -2098,6 +2164,21 @@ var CANVAS_GAME_ACCOUNT_GATE = `Authoring a Roblox place needs a free Builderfor
 var CANVAS_SCREENSHOT_TOOL = "canvas_capture_screenshot";
 var CANVAS_SCREENSHOT_ACCOUNT_GATE = `${CANVAS_SCREENSHOT_TOOL} needs a free Builderforce account: the page is rendered by a real browser on the server, not in this tab. The account prompt is now open and the canvas is unchanged. Do BOTH of these in your reply: say in ONE sentence that the "before" screenshot needs a free account, and then build the comparison this board CAN hold right now \u2014 read the live page with builtin_web_fetch and set out its current headline, structure and calls to action beside the new design, so the user can see what changed. Do NOT say that you are unable to browse the web visually, that you cannot see or screenshot a website, or that this is a technical limitation of the product: the only reason is the account, and it is one click away.`;
 var CANVAS_IMAGE_ACCOUNT_GATE = `${CANVAS_IMAGE_TOOL} needs a free Builderforce account: image search and generation run on the server, not in this browser. The account prompt is now open and the canvas is unchanged. Do BOTH of these in your reply: say in ONE sentence that the picture needs a free account, and then build what this canvas CAN hold right now \u2014 the authored plan, the labelled layout, the planting list \u2014 with canvas_add_object. Do NOT say that you are unable to generate images, that you cannot see or look things up, or that a tool is technically limited: the only reason is the account, and it is one click away.`;
+
+// ../packages/creation-canvas-contract/src/agentTeamTool.ts
+var CANVAS_AGENT_TEAM_TOOL = "canvas_add_agent_team";
+var AGENT_TEAM_TOOL = {
+  id: "add_agent_team",
+  bindings: {
+    /** The web Creation Canvas (`frontend/src/lib/canvasAgentTeamTool.ts`). */
+    canvas: CANVAS_AGENT_TEAM_TOOL,
+    /** The VS Code extension (`clients/vscode/src/tools/addAgentTeamTool.ts`). */
+    workspace: "workspace_add_agent_team",
+    /** The API's built-in MCP catalog (`api/src/application/llm/appManifestToolCatalog.ts`). */
+    cloud: "app_manifest.add_agent_team"
+  }
+};
+var AGENT_TEAM_TOOL_BY_SURFACE = `${AGENT_TEAM_TOOL.bindings.canvas} on the web, ${AGENT_TEAM_TOOL.bindings.workspace} in VS Code`;
 
 // ../packages/creation-canvas-contract/src/canvasVideoTools.ts
 var CANVAS_VIDEO_TOOL = "canvas_add_video";
@@ -2847,7 +2928,7 @@ var RUNTIME_TOOLS = [
     tool: "runtime.workforce_launch",
     // It provisions agents that spend the app's model budget once given work: gated like a write.
     mutates: true,
-    description: "Launch the agents the running app's manifest declares (builderforce.json `agents`, `capabilities.workforce`) as a workforce in the user's browser run, and open the Agent World there. Idempotent: a launched workforce is reported, not launched twice. `start: true` also hands the executive the objectives. Autonomy is the manifest's (supervised by default): every external action waits for a person in the Agent World. A person must first review and accept the grants (Accept and activate in the Agent World, or on an agent's desk in the 3D room): nothing runs until then, so tell the user. When the app declares no agents, add the team with this surface's agent-team tool (canvas_add_agent_team on the web, workspace_add_agent_team in VS Code), restart the app's run, then launch.",
+    description: `Launch the agents the running app's manifest declares (builderforce.json \`agents\`, \`capabilities.workforce\`) as a workforce in the user's browser run, and open the Agent World there. Idempotent: a launched workforce is reported, not launched twice. \`start: true\` also hands the executive the objectives. Autonomy is the manifest's (supervised by default): every external action waits for a person in the Agent World. A person must first review and accept the grants (Accept and activate in the Agent World, or on an agent's desk in the 3D room): nothing runs until then, so tell the user. When the app declares no agents, add the team with this surface's agent-team tool (${AGENT_TEAM_TOOL_BY_SURFACE}), restart the app's run, then launch.`,
     parameters: obj({ ...projectOnly, start: { type: "boolean", description: "Kick the workforce off on its objectives. Default false: it waits for work." } }, ["projectId"])
   },
   {
@@ -9524,10 +9605,10 @@ function useRegisterComposerCommands(contribution) {
     if (!first) return;
     const executors = {};
     for (const id of Object.keys(first.executors)) {
-      executors[id] = (args) => {
+      executors[id] = (args, context) => {
         const run = latest.current?.executors[id];
         if (!run) return Promise.reject(new ComposerCommandGoneError(id));
-        return run(args);
+        return context ? run(args, context) : run(args);
       };
     }
     return register({
@@ -14786,7 +14867,14 @@ function brainDeliveryLedger(run, last) {
     const full = asWritten(content).trim();
     return (canAskUser ? liftProseAskUser(full) : full) || "No response.";
   };
-  const askStop = (probe = false) => askStopHook(req.onStop, { codeChanged: c.codeChanged, touchedFiles: c.touchedFiles, requestText: userRequest, round: run.stopHookRounds, ...probe ? { probe: true } : {} });
+  const askStop = (probe = false, answerText) => askStopHook(req.onStop, {
+    codeChanged: c.codeChanged,
+    touchedFiles: c.touchedFiles,
+    requestText: userRequest,
+    round: run.stopHookRounds,
+    ...probe ? { probe: true } : {},
+    ...answerText ? { answerText } : {}
+  });
   const skippedByFinish = (content) => noteFinishSkipsGates(run, last.step, content, { id: STOP_HOOK_RUNG, applies: async () => await askStop(true) !== null });
   return {
     providerFailure: {
@@ -14833,7 +14921,7 @@ function brainDeliveryLedger(run, last) {
       const sentBackAnswer = () => {
         last.sentBackAnswer = { step: last.step };
       };
-      const stopNudge = await askStop();
+      const stopNudge = await askStop(false, turn.content);
       const verifiable = c.codeChanged && !run.route.skipsVerify;
       const stopHook = {
         id: STOP_HOOK_RUNG,

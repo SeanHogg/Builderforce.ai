@@ -11,7 +11,7 @@ import type { ComposerCommandExecutor } from "@seanhogg/builderforce-brain-embed
 import type { ComposerCommandText } from "./labels";
 import { findFolderManifest, MANIFEST_PATH } from "./manifestLocation";
 import { legacyManifestAction } from "./manifestMove";
-import { chooseFolder, inFolder, launchFollowUp, type ComposerWorkspacePort } from "./workspacePort";
+import { chooseFolder, inFolder, launchFollowUp, type ComposerWorkspacePort, type LaunchFollowUpText } from "./workspacePort";
 import { writeRefusedReply } from "./writeContainment";
 
 /** A detected manifest: its text, the ids it declares, and what detection could not express. */
@@ -34,15 +34,23 @@ export type ReadFolderFiles = (root: string) => Promise<Map<string, string>>;
 /** Show the proposed manifest: a diff against `currentFile` when it exists, else a preview. */
 export type ShowManifest = (proposed: string, title: string, currentFile?: string) => Promise<void>;
 
+/** The sentences `/manifest init` words (a host's full `ComposerCommandText` satisfies it). */
+export type ManifestInitText = Pick<ComposerCommandText,
+  | "pickFolder" | "noFolderChosen" | "writeRefused" | "manifestInitMoveFirst" | "manifestMoveAction" | "manifestPreviewTitle"
+  | "manifestDiffTitle" | "manifestWriteQuestion" | "manifestWrite" | "manifestReplaceQuestion" | "manifestReplace"
+  | "manifestDeclined" | "manifestWritten" | "services" | "resources" | "noteLines"> & LaunchFollowUpText;
+
 export interface ManifestInitDeps {
   port: ComposerWorkspacePort;
-  text: ComposerCommandText;
+  text: ManifestInitText;
+  /** The reply offers `/launch` after a write (default). A host with no `/launch` registered says false. */
+  offerLaunch?: boolean;
   readFiles: ReadFolderFiles;
   detect: DetectManifest;
   show: ShowManifest;
 }
 
-export function manifestInitExecutor({ port, text, readFiles, detect, show }: ManifestInitDeps): ComposerCommandExecutor {
+export function manifestInitExecutor({ port, text, readFiles, detect, show, offerLaunch = true }: ManifestInitDeps): ComposerCommandExecutor {
   return async () => {
     const folder = await chooseFolder(port, text.pickFolder);
     if (!folder) return { kind: "text", tone: "info", lines: [text.noFolderChosen] };
@@ -66,7 +74,7 @@ export function manifestInitExecutor({ port, text, readFiles, detect, show }: Ma
     }
     if (!approved) return { kind: "text", tone: "info", lines: [text.manifestDeclined] };
     await port.writeText(file, detected.text);
-    const next = launchFollowUp(port, text);
+    const next = launchFollowUp(port, text, offerLaunch);
     return {
       kind: "text",
       tone: "info",

@@ -96,6 +96,19 @@ export interface WorldLabels {
   fixtureNotice: string;
   stopped: string;
   /** The button that hands the executive its opening task. */
+  briefIntro: string;
+  briefTitle: string;
+  purpose: string;
+  example: string;
+  responsibilities: string;
+  managerDuty: string;
+  researchDuty: string;
+  contentDuty: string;
+  salesDuty: string;
+  knowledgeDuty: string;
+  reviewBrief: string;
+  sendBrief: string;
+  briefSent: string;
   start: string;
   office: string;
   headquarters: string;
@@ -196,6 +209,19 @@ export const DEFAULT_WORLD_LABELS: WorldLabels = {
   spentEstimatedLine: "≈ {spent} ({estimated})",
   fixtureNotice: "Fixture data: the sources in this launch are test fixtures, not live feeds.",
   stopped: "Stopped",
+  briefIntro: "Your manager uses this brief to assign work. You can follow each handoff in the shared office.",
+  briefTitle: "Brief your growth manager",
+  purpose: "What should the team accomplish?",
+  example: "For example, find a market opportunity in the sample sources and draft a post for our sales team.",
+  responsibilities: "Set team responsibilities",
+  managerDuty: "Decide which opportunities to pursue and delegate the work.",
+  researchDuty: "Check the sources and document evidence for promising leads.",
+  contentDuty: "Turn a supported opportunity into a draft post.",
+  salesDuty: "Qualify potential customers and prepare follow-up.",
+  knowledgeDuty: "Link findings and decisions to their sources.",
+  reviewBrief: "Review permissions and budget",
+  sendBrief: "Send brief to manager",
+  briefSent: "Brief sent. Follow the handoffs in team activity.",
   start: "Start the workforce",
   office: "The office",
   headquarters: "Headquarters",

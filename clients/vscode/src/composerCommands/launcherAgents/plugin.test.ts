@@ -70,6 +70,38 @@ describe("the agents launcher plugin", () => {
     expect(JSON.stringify(sent[0]!.body)).toContain("Lead the growth team.");
   });
 
+  it("sends the edited growth brief to the executive only after review and submission", async () => {
+    const roles = { executive: "supervisor", research: "researcher", content: "writer", sales: "sales", knowledge: "librarian" };
+    const agents = Object.fromEntries(Object.entries(roles).map(([id, role]) => [id, { ...MANIFEST.agents.executive, role }]));
+    const { context, panels, sent } = page({ manifest: { ...MANIFEST, agents } as LauncherPluginContext["manifest"] });
+    await activate(context);
+    const world = panels[0]!.element;
+    document.body.append(world);
+    const form = world.querySelector<HTMLFormElement>(".bfw-brief")!;
+    const review = world.querySelector<HTMLElement>(".bfw-grants")!;
+    const submit = form.querySelector("button")!;
+    expect(review.hidden).toBe(true);
+    submit.click();
+    expect(review.hidden).toBe(true);
+    const purpose = form.querySelector("textarea")!;
+    purpose.value = "Find emerging needs among small retailers.";
+    const sales = [...form.querySelectorAll("label")].find(label => label.textContent === "sales")!;
+    sales.querySelector("textarea")!.value = "Qualify independent stores only.";
+    submit.click();
+    expect(review.hidden).toBe(false);
+    review.querySelector<HTMLButtonElement>(".bfw-grant-accept")!.click();
+    await vi.waitFor(() => expect(submit.textContent).toBe(DEFAULT_WORLD_LABELS.sendBrief));
+    expect(sent).toEqual([]);
+    submit.click();
+    submit.click();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const request = JSON.stringify(sent[0]!.body);
+    expect(request).toContain("Find emerging needs among small retailers.");
+    expect(request).toContain("sales: Qualify independent stores only.");
+    expect(request).toContain("Lead the growth team.");
+    world.remove();
+  });
+
   it("regression: the plugin starts the workforce behind the grant gate (awaitGrantAcceptance): nothing runs before Accept", async () => {
     const { context, panels, sent } = page();
     await activate(context);

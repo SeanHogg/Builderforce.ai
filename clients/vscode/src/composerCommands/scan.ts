@@ -6,32 +6,32 @@ import { rootForPath } from "../knowledge/knowledgeRoots";
 import { loadGraph, reviewRoot, workspaceFolders } from "../knowledge/knowledgeService";
 import { assertHostMemoryResampled } from "../knowledge/hostMemoryLow";
 import type { ComposerCommandExecutor } from "@seanhogg/builderforce-brain-embedded/composerCommands";
-import type { ComposerCommandText, ComposerWorkspacePort } from "@builderforce/composer-commands";
-import { clearedLint, scanLint } from "./scanLint";
-import { lintFailureMessage } from "./scanLintMessage";
+import { coverageSummaryLines, ESLINT_CONFIG_FILES, lintProjectsLines, MAX_COVERAGE_SUMMARY_BYTES, SCAN_LIMIT, type ComposerCommandText, type ComposerWorkspacePort } from "@builderforce/composer-commands";
+import { scanLint } from "./scanLint";
+import { projectLabel } from "./scanLintMessage";
+import { scanText } from "./scanLabels";
 import { excludeGlob } from "../shared/ignoredCacheDir";
 
 const active = new Set<string>();
-const limit = 80;
+const limit = SCAN_LIMIT;
 
 async function coverageSummaries(root: string): Promise<string[]> {
   const pattern = new vscode.RelativePattern(vscode.Uri.file(root), "**/coverage-summary.json");
   const summaries = await vscode.workspace.findFiles(pattern, excludeGlob());
-  const lines: string[] = [];
-  for (const uri of summaries) {
+  const read = async (uri: vscode.Uri): Promise<{ name: string; raw: string | undefined }> => {
     const name = path.relative(root, uri.fsPath);
     try {
-      if ((await vscode.workspace.fs.stat(uri)).size > 16 * 1024 * 1024) throw Error();
-      const { total } = JSON.parse(Buffer.from(await vscode.workspace.fs.readFile(uri)).toString("utf8"));
-      const branches = total?.branches;
-      if (!Number.isSafeInteger(branches?.total) || !Number.isSafeInteger(branches?.covered) ||
-          branches.total < 0 || branches.covered < 0 || branches.covered > branches.total) throw Error();
-      lines.push(vscode.l10n.t("{0} · covered branches {1}/{2}", name, branches.covered, branches.total));
+      // Too large to read (or unreadable): no text, so the shared line says "Unavailable".
+      if ((await vscode.workspace.fs.stat(uri)).size > MAX_COVERAGE_SUMMARY_BYTES) return { name, raw: undefined };
+      return { name, raw: Buffer.from(await vscode.workspace.fs.readFile(uri)).toString("utf8") };
     } catch {
-      lines.push(vscode.l10n.t("Unavailable: {0}", name));
+      return { name, raw: undefined };
     }
-  }
-  return lines.length ? lines : [vscode.l10n.t("Branch coverage unavailable (no coverage-summary.json).")];
+  };
+  // One at a time: a repository can hold hundreds of summaries, and each read is bounded.
+  const read1: Array<{ name: string; raw: string | undefined }> = [];
+  for (const uri of summaries) read1.push(await read(uri));
+  return coverageSummaryLines(scanText(), read1);
 }
 
 async function graphScan(secrets: vscode.SecretStorage, folder: string): Promise<string[]> {
@@ -75,52 +75,33 @@ export function scanExecutor(secrets: vscode.SecretStorage, port: ComposerWorksp
     try {
       const lines: string[] = [];
       const configs = await vscode.workspace.findFiles(new vscode.RelativePattern(vscode.Uri.file(root),
-        "**/{eslint.config.js,eslint.config.cjs,eslint.config.mjs,eslint.config.ts,eslint.config.cts,eslint.config.mts,.eslintrc,.eslintrc.js,.eslintrc.cjs,.eslintrc.json,.eslintrc.yml,.eslintrc.yaml}"), excludeGlob());
+        `**/{${ESLINT_CONFIG_FILES.join(",")}}`), excludeGlob());
       const projects = [...new Set(configs.map(uri => path.dirname(uri.fsPath)))].sort();
       if (!projects.length) projects.push(root);
-      let offerFix = false;
-      for (const project of projects) {
-        const excludes = projects.filter(other => other.startsWith(project + path.sep));
-        const run = (fix = false) => scanLint(project, fix, excludes, root);
-        const before = await run();
-        let lint = before;
-        const fixable = "files" in before && before.files.some(f => f.messages.some(m => m.fix));
-        offerFix ||= fixable;
-        if (fix && fixable) {
-          const dirty = vscode.workspace.textDocuments.some(doc => doc.isDirty && vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath === root);
-          if (dirty) return { kind: "text", tone: "error", lines: [vscode.l10n.t("Save open changes before applying fixes.")] };
-          const applied = await run(true);
-          if ("error" in applied) lines.push(lintFailureMessage(applied.error, root, project));
-          lint = await run();
-          const cleared = clearedLint(before, lint);
-          if (cleared !== undefined) lines.push(vscode.l10n.t("ESLint findings cleared on recheck: {0}", cleared));
-        }
-        if ("error" in lint) lines.push(lintFailureMessage(lint.error, root, project));
-        else {
-          const details: string[] = [];
-          let count = 0;
-          for (const file of lint.files) {
-            count += file.messages.length;
-            for (const m of file.messages.slice(0, limit - details.length)) {
-              const detail = `${path.relative(root, file.filePath)}:${m.line ?? 1} · ${m.ruleId ?? "ESLint"} · ${m.message}`;
-              details.push(m.fix ? vscode.l10n.t("Fix available · {0}", detail) : detail);
-            }
-          }
-          lines.push(vscode.l10n.t("ESLint findings: {0}. Showing {1}.", count, details.length), ...details);
-        }
-      }
+      // The ESLint step is the shared one (`lintProjectsLines`, also the web's): this host only runs the process and checks for open edits.
+      const linted = await lintProjectsLines({
+        text: scanText(), projects, fix,
+        run: (project, applyFix) => scanLint(project, applyFix, projects.filter(other => other.startsWith(project + path.sep)), root),
+        where: project => projectLabel(root, project),
+        relative: file => path.relative(root, file),
+        hasUnsavedChanges: () => vscode.workspace.textDocuments.some(doc => doc.isDirty && vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath === root),
+        limit,
+      });
+      if (linted.refused !== undefined) return { kind: "text", tone: "error", lines: [linted.refused] };
+      lines.push(...linted.lines);
+      const offerFix = linted.offerFix;
       try {
         lines.push(...await graphScan(secrets, root));
       } catch (err) {
-        lines.push(vscode.l10n.t("Unavailable: {0}", `Visualizer · ${String(err)}`));
+        lines.push(scanText().unavailable(`Visualizer · ${String(err)}`));
       }
       try {
         lines.push(...await coverageSummaries(root));
       } catch (err) {
-        lines.push(vscode.l10n.t("Unavailable: {0}", `coverage-summary.json · ${String(err)}`));
+        lines.push(scanText().unavailable(`coverage-summary.json · ${String(err)}`));
       }
       return { kind: "text", tone: "info", lines,
-        ...(!fix && offerFix ? { actions: [{ label: vscode.l10n.t("Apply available ESLint fixes and scan the folder again."), command: "/scan-fix" }] } : {}) };
+        ...(!fix && offerFix ? { actions: [{ label: scanText().fixAction, command: "/scan-fix" }] } : {}) };
     } finally {
       active.delete(root);
     }

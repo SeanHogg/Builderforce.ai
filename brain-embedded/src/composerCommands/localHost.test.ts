@@ -91,4 +91,35 @@ describe('createLocalComposerHost', () => {
     await vi.waitFor(() => expect(frames).toHaveLength(1));
     expect(direct).toEqual({ handled: true, reply: frames[0]!.reply });
   });
+
+  it('regression: an executor is handed the surface signal as context.signal, and aborting it reaches a running command', async () => {
+    const lifetime = new AbortController();
+    let seen: AbortSignal | undefined;
+    const host = createLocalComposerHost({
+      registry: () => registry,
+      executors: () => ({
+        ping: async (_args, context) => {
+          seen = context?.signal;
+          await new Promise<void>((resolve) => context?.signal?.addEventListener('abort', () => resolve()));
+          return pong;
+        },
+      }),
+      text,
+      signal: () => lifetime.signal,
+      record: async () => undefined,
+    });
+    await host.input({ text: '/ping', chatId: 1, jobId: 'j' });
+    await vi.waitFor(() => expect(seen).toBe(lifetime.signal));
+    expect(seen!.aborted).toBe(false);
+    lifetime.abort();
+    expect(seen!.aborted).toBe(true);
+  });
+
+  it('a host with no signal hands executors no context (existing executors are unchanged)', async () => {
+    const executor = vi.fn(async () => pong);
+    const { host, frames } = setup(executor);
+    await host.input({ text: '/ping', chatId: 1, jobId: 'j' });
+    await vi.waitFor(() => expect(frames).toHaveLength(1));
+    expect(executor).toHaveBeenCalledWith({});
+  });
 });

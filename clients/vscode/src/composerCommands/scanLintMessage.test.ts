@@ -5,7 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("vscode", () => ({
   l10n: { t: (s: string, ...args: unknown[]) => s.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)])) },
 }));
-import { lintFailureMessage, projectLabel } from "./scanLintMessage";
+import { lintFailureText, type LintFailure } from "@builderforce/composer-commands";
+import { projectLabel } from "./scanLintMessage";
+import { scanText } from "./scanLabels";
+
+/** The failure sentence for a project, as `/scan` words it (the shared `lintFailureText` over the editor's wording). */
+const lintFailureMessage = (failure: LintFailure, workspace: string, project: string): string =>
+  lintFailureText(scanText(), failure, projectLabel(workspace, project));
 
 const workspace = path.join(path.sep, "ws");
 

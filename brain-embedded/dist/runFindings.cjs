@@ -5556,8 +5556,8 @@ var memoryRememberTool = defineTool({
       importance: { type: "number", description: "0\u20131; higher surfaces earlier. Default 0.5." },
       scope: {
         type: "string",
-        enum: ["tenant", "project", "ticket"],
-        description: "How widely this fact should be visible. 'ticket' = only this ticket's runs; 'project' (default) = every run on this project; 'tenant' = the whole workspace. Prefer the NARROWEST scope that is still true \u2014 a project convention is 'project', not 'tenant'."
+        enum: ["tenant", "project", "ticket", "agent"],
+        description: "How widely this fact should be visible. 'agent' = only your own future runs (your private memory); 'ticket' = only this ticket's runs; 'project' (default) = every run on this project; 'tenant' = the whole workspace. Prefer the NARROWEST scope that is still true \u2014 a project convention is 'project', not 'tenant'."
       },
       ttl_days: {
         type: "number",
@@ -5579,7 +5579,7 @@ var memoryRememberTool = defineTool({
     return { data: r };
   }
 });
-var MEMORY_SCOPES = ["tenant", "project", "ticket"];
+var MEMORY_SCOPES = ["tenant", "project", "ticket", "agent"];
 var memoryForgetTool = defineTool({
   name: "memory_forget",
   description: "Delete one stored fact from cross-run memory by its key. Use when a fact you (or an earlier run) stored has become WRONG \u2014 a decision was reversed, a workaround was removed, a convention changed. Correcting a fact is memory_remember with the same key; this is for facts that should no longer exist at all.",
@@ -9985,6 +9985,19 @@ function turnRouting(state, hasTools) {
 }
 
 // ../packages/agent-run/src/policy/compaction/rows.ts
+function transcriptTokens2(rows) {
+  return (0, import_handoff3.tokensOf)(rows.map(toHandoffView), import_handoff3.defaultEstimateTokens);
+}
+var HOLD_INPUT_SAFETY = 1.25;
+function turnSizeOf(input) {
+  const extraTokens = (input.extra ? (0, import_handoff3.defaultEstimateTokens)(input.extra) : 0) + (input.extraTokens ?? 0);
+  const measured2 = transcriptTokens2(input.transcript) + toolsTokensOf(input.tools) + extraTokens;
+  return {
+    inputTokens: input.conservative ? Math.ceil(measured2 * HOLD_INPUT_SAFETY) : measured2,
+    ...input.maxOutputTokens !== void 0 && input.maxOutputTokens > 0 ? { maxOutputTokens: input.maxOutputTokens } : {},
+    ...input.model ? { model: input.model } : {}
+  };
+}
 function toPackRow(m) {
   const row2 = { role: m.role, content: m.content };
   if (m.task) row2.task = true;
@@ -10204,7 +10217,19 @@ function transportSummarizer(ctx) {
         ...routing?.model ? { model: routing.model, strict: routing.strict } : {},
         ...routing && routing.excludeModels.length > 0 ? { excludeModels: routing.excludeModels } : {}
       };
-      const completion = model.summarize ? await model.summarize(asked, ctx.signal) : await model.complete(asked, ctx.signal);
+      const send = (maxTokens) => {
+        const sent = { ...asked, ...maxTokens !== void 0 ? { maxTokens } : {} };
+        return model.summarize ? model.summarize(sent, ctx.signal) : model.complete(sent, ctx.signal);
+      };
+      const size = turnSizeOf({
+        transcript: [],
+        extra: request.messages.map((message) => String(message.content)).join("\n"),
+        maxOutputTokens: request.max_tokens,
+        model: routing?.model ?? servingModel(ctx),
+        conservative: true
+      });
+      const completion = ctx.paid ? await ctx.paid(size, send) : await send(void 0);
+      if (!completion) return null;
       const text = completion.content?.trim();
       return text ? text : null;
     } catch {
@@ -11091,6 +11116,8 @@ var DEFAULT_REGISTRIES = {
   // C6.1 `cache-bypass`: the repo lists its cacheable repository reads in `.builderforce/delta.json`;
   // `getOrSetCached` is this repo's read-through helper.
   cacheable: { reads: [], readThrough: ["getOrSetCached"] },
+  // `layer-boundary`: a repo declares its layers in `.builderforce/delta.json`; none by default (rule skipped).
+  layers: [],
   // C5.2 taint-lite, as entry forms (rules/support/entryForms.ts). `process.env` is deliberately not a
   // source: an operator-set value reaching `fetch` is configuration, and env reads are `capability-added`.
   taintSources: {
@@ -12952,7 +12979,7 @@ function compileEntries(groups, receivers) {
     }
   }
   const cache3 = /* @__PURE__ */ new Map();
-  const compiled = (list2) => {
+  const compiled2 = (list2) => {
     const sig2 = list2.map((e) => all.indexOf(e)).join(",");
     return cache3.get(sig2) ?? cache3.set(sig2, alternation2(list2)).get(sig2);
   };
@@ -12965,7 +12992,7 @@ function compileEntries(groups, receivers) {
     specifiers,
     mayMatch(text) {
       if (all.length === 0) return false;
-      const { re } = compiled(all);
+      const { re } = compiled2(all);
       re.lastIndex = 0;
       return re.test(text);
     },
@@ -12974,7 +13001,7 @@ function compileEntries(groups, receivers) {
       const out = [];
       let from = 0;
       while (left.length > 0) {
-        const { re, entries } = compiled(left);
+        const { re, entries } = compiled2(left);
         re.lastIndex = from;
         const m = re.exec(text);
         const hit = m ? hitOf2(m, entries) : void 0;
@@ -12987,7 +13014,7 @@ function compileEntries(groups, receivers) {
     },
     scan(text) {
       if (all.length === 0) return [];
-      const { re, entries } = compiled(all);
+      const { re, entries } = compiled2(all);
       const out = [];
       re.lastIndex = 0;
       for (let m = re.exec(text); m; m = re.exec(text)) {
@@ -13304,11 +13331,11 @@ var capabilityAdded = {
   dimension: "security",
   reads: ["content"],
   derive(input) {
-    const compiled = compileEntries(input.registries.capabilities, "any");
+    const compiled2 = compileEntries(input.registries.capabilities, "any");
     const coverage = strideCoverageOf(input);
     return stateSides(capabilityAdded, {
       files: (p) => isCodePath2(p) && !isTestPath(p),
-      hits: (view) => hitsOf(view, compiled),
+      hits: (view) => hitsOf(view, compiled2),
       fileParams: strideParams(coverage),
       severity: "warn",
       granularity: "file"
@@ -15868,6 +15895,54 @@ var longParameterList = {
   }
 };
 
+// ../packages/run-delta/src/rules/quality/layerBoundary.ts
+function compileLayer(spec2) {
+  try {
+    return { spec: spec2, include: new RegExp(spec2.include), ...spec2.exclude ? { exclude: new RegExp(spec2.exclude) } : {} };
+  } catch {
+    return void 0;
+  }
+}
+var compiled = (input) => perInput(input, "layers", () => input.registries.layers.flatMap((spec2) => compileLayer(spec2) ?? []));
+var withoutExtension = (p) => p.replace(/\.[^/.]+$/, "");
+function layerOf2(rel2, layers) {
+  return layers.find((l) => l.include.test(rel2) && !l.exclude?.test(rel2));
+}
+var isForbidden = (specifier, forbid) => {
+  const s = specifier.replace(/^node:/, "");
+  return forbid.some((f) => s === f || f.endsWith("/") && s.startsWith(f));
+};
+function hitsOf15(view, layers) {
+  const path = view.sidePath.replace(/\\/g, "/");
+  const own2 = layerOf2(withoutExtension(path), layers)?.spec;
+  if (!own2) return [];
+  const hits3 = [];
+  for (const i of importsOf2(view)) {
+    if (i.typeOnly) continue;
+    const at = { offset: i.offset, length: i.length };
+    if (own2.forbid && isForbidden(i.specifier, own2.forbid)) {
+      hits3.push({ ...at, key: `${own2.name}->${i.specifier}`, params: { layer: own2.name, imports: i.specifier, reason: own2.why ?? "forbidden import" } });
+      continue;
+    }
+    if (!own2.mayImport || !i.specifier.startsWith(".")) continue;
+    const other = layerOf2(withoutExtension(resolveRelative(path, i.specifier)), layers)?.spec;
+    if (!other || other.name === own2.name || own2.mayImport.includes(other.name)) continue;
+    hits3.push({ ...at, key: `${own2.name}->${other.name}`, params: { layer: own2.name, imports: other.name, reason: own2.why ?? `${own2.name} may not import ${other.name}` } });
+  }
+  return hits3;
+}
+var layerBoundary = {
+  id: "layer-boundary",
+  version: 1,
+  dimension: "ilities.flexibility",
+  reads: ["content"],
+  applies: (input) => input.registries.layers.length > 0,
+  skipReason: "no-layers",
+  derive(input) {
+    return stateSides(layerBoundary, { files: (p) => !isTestPath(p), hits: (view) => hitsOf15(view, compiled(input)), severity: "warn", granularity: "file" }, input);
+  }
+};
+
 // ../packages/run-delta/src/rules/quality/outOfScopeChange.ts
 var MANIFEST = /(^|\/)(?:package\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|bun\.lockb?|Cargo\.(?:toml|lock)|go\.(?:mod|sum)|pyproject\.toml|poetry\.lock|uv\.lock|requirements[\w.-]*\.txt|Gemfile(?:\.lock)?|composer\.(?:json|lock))$/;
 function matcherOf(entry) {
@@ -15986,7 +16061,7 @@ var FROM = /^[ \t]*FROM[ \t]+\S/gim;
 var USER = /^[ \t]*USER[ \t]+([^\s#]+)/gim;
 var ROOT = /^(?:root|0)(?::(?:root|0))?$/i;
 var NONROOT_BASE = /^[ \t]*FROM[ \t]+\S*[:-]nonroot\b/i;
-function hitsOf15(view) {
+function hitsOf16(view) {
   const froms = regexHits(FROM, view.text);
   const last = froms[froms.length - 1];
   if (!last) return [];
@@ -16003,7 +16078,7 @@ var containerRoot = {
   dimension: "security",
   reads: ["content"],
   derive(input) {
-    return stateSides(containerRoot, { files: isDockerfilePath, hits: hitsOf15, severity: "warn", granularity: "file" }, input);
+    return stateSides(containerRoot, { files: isDockerfilePath, hits: hitsOf16, severity: "warn", granularity: "file" }, input);
   }
 };
 
@@ -16025,7 +16100,7 @@ function missingFlags(opts, header) {
 }
 var reportable = (missing) => missing.some((m) => m !== "sameSite");
 var optionsIndex = (entry) => entry === "setCookie(" ? 3 : 2;
-function hitsOf16(view) {
+function hitsOf17(view) {
   if (!/cookie/i.test(view.code)) return [];
   const live3 = liveText(view);
   const hits3 = [];
@@ -16050,7 +16125,7 @@ var cookieInsecure = {
   dimension: "security",
   reads: ["content"],
   derive(input) {
-    return stateSides(cookieInsecure, { files: (p) => isCodePath2(p) && !isTestPath(p), hits: hitsOf16, severity: "warn" }, input);
+    return stateSides(cookieInsecure, { files: (p) => isCodePath2(p) && !isTestPath(p), hits: hitsOf17, severity: "warn" }, input);
   }
 };
 
@@ -16071,7 +16146,7 @@ function enclosingObject(bare, offset) {
   return void 0;
 }
 var REFLECTED = /:\s*true\b/;
-function hitsOf17(view, open, credentials) {
+function hitsOf18(view, open, credentials) {
   if (open.length === 0 || credentials.length === 0) return [...open];
   return open.map((h) => {
     const span = isCodePath2(view.path) ? enclosingObject(view.bare, h.offset) : [0, view.text.length];
@@ -16092,7 +16167,7 @@ var corsPermissive = {
       files: isSurfacePath,
       hits: (view) => {
         const open = insecureConfigHits(view, input, "cors-permissive");
-        return open.length === 0 ? [] : hitsOf17(view, open, insecureConfigHits(view, input, "cors-credentials"));
+        return open.length === 0 ? [] : hitsOf18(view, open, insecureConfigHits(view, input, "cors-credentials"));
       },
       severity: "warn"
     }, input);
@@ -16171,7 +16246,7 @@ function composePorts(view) {
   flushLong();
   return hits3;
 }
-function hitsOf18(view) {
+function hitsOf19(view) {
   if (isWranglerPath(view.path)) {
     return regexHits(WRANGLER, view.text).map(({ offset, match }) => item(offset, match[0].length, WRANGLER_KIND[match[1]], match[2]));
   }
@@ -16188,7 +16263,7 @@ var infraSurfaceAdded = {
   derive(input) {
     return stateSides(infraSurfaceAdded, {
       files: (p) => isWranglerPath(p) || isDockerfilePath(p) || isComposePath(p),
-      hits: hitsOf18,
+      hits: hitsOf19,
       severity: "warn",
       granularity: "file"
     }, input);
@@ -16199,7 +16274,7 @@ var infraSurfaceAdded = {
 var LIFECYCLE = ["preinstall", "install", "postinstall", "prepare"];
 var isManifest = (p) => /(^|\/)package\.json$/.test(p);
 var HUSKY_ONLY = /^(?:npx\s+)?husky(?:\s+install)?(?:\s+[\w./-]+)?(?:\s*\|\|\s*true)?$/;
-function hitsOf19(view) {
+function hitsOf20(view) {
   let scripts;
   try {
     scripts = JSON.parse(view.text).scripts;
@@ -16223,7 +16298,7 @@ var installScriptAdded = {
   dimension: "security",
   reads: ["content"],
   derive(input) {
-    return stateSides(installScriptAdded, { files: isManifest, hits: hitsOf19, severity: "warn", granularity: "file" }, input);
+    return stateSides(installScriptAdded, { files: isManifest, hits: hitsOf20, severity: "warn", granularity: "file" }, input);
   }
 };
 
@@ -16385,6 +16460,7 @@ var BUILT_IN_RULES = [
   outOfScopeChange,
   commentedOutCode,
   longParameterList,
+  layerBoundary,
   // ilities (C7)
   apiBreaking,
   apiAdded,
@@ -17548,12 +17624,12 @@ var DESCRIPTION_HIT = LEXICAL_WEIGHTS.description;
 // ../packages/agent-run/src/policy/tools/gates.ts
 var CONTROL_TOOLS = new Set(CONTROL_TOOL_NAMES);
 
+// ../packages/agent-run/src/turnContext.ts
+var import_handoff6 = require("@seanhogg/builderforce-memory/handoff");
+
 // ../packages/agent-run/src/runCatalog.ts
 var CORE_REGISTRY = buildCoreToolRegistry();
 for (const tool of [...SKILL_TOOLS, ...SUBAGENT_TOOLS]) CORE_REGISTRY.register(tool);
-
-// ../packages/agent-run/src/turnContext.ts
-var import_handoff6 = require("@seanhogg/builderforce-memory/handoff");
 
 // ../packages/pipeline-route/src/score.ts
 var import_stats4 = require("@seanhogg/builderforce-memory/stats");

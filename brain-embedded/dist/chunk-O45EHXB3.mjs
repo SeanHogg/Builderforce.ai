@@ -4,7 +4,7 @@ import {
   malformedCallOutcome,
   runAgentLoop,
   trimRepetitionLoop
-} from "./chunk-Q5FQLY4T.mjs";
+} from "./chunk-4VGDXZAU.mjs";
 import {
   composerCommandExchanges,
   isComposerCommandMessage
@@ -8636,8 +8636,8 @@ var memoryRememberTool = defineTool({
       importance: { type: "number", description: "0\u20131; higher surfaces earlier. Default 0.5." },
       scope: {
         type: "string",
-        enum: ["tenant", "project", "ticket"],
-        description: "How widely this fact should be visible. 'ticket' = only this ticket's runs; 'project' (default) = every run on this project; 'tenant' = the whole workspace. Prefer the NARROWEST scope that is still true \u2014 a project convention is 'project', not 'tenant'."
+        enum: ["tenant", "project", "ticket", "agent"],
+        description: "How widely this fact should be visible. 'agent' = only your own future runs (your private memory); 'ticket' = only this ticket's runs; 'project' (default) = every run on this project; 'tenant' = the whole workspace. Prefer the NARROWEST scope that is still true \u2014 a project convention is 'project', not 'tenant'."
       },
       ttl_days: {
         type: "number",
@@ -8659,7 +8659,7 @@ var memoryRememberTool = defineTool({
     return { data: r };
   }
 });
-var MEMORY_SCOPES = ["tenant", "project", "ticket"];
+var MEMORY_SCOPES = ["tenant", "project", "ticket", "agent"];
 var memoryForgetTool = defineTool({
   name: "memory_forget",
   description: "Delete one stored fact from cross-run memory by its key. Use when a fact you (or an earlier run) stored has become WRONG \u2014 a decision was reversed, a workaround was removed, a convention changed. Correcting a fact is memory_remember with the same key; this is for facts that should no longer exist at all.",
@@ -14679,17 +14679,20 @@ function recordSuccess(state, served) {
 function turnRouting(state, hasTools) {
   return nextTurn(state, { hasTools });
 }
+function turnDecision(policy, model, hasTools, handoffAsk) {
+  const routing = turnRouting(model, hasTools);
+  const maxTokens = policy.modelHandoff ? handoffAsk() : cappedMaxTokens(routing.role, void 0);
+  return {
+    role: routing.role,
+    strict: routing.strict,
+    excludeModels: routing.excludeModels,
+    ...routing.model ? { model: routing.model } : {},
+    ...maxTokens !== void 0 ? { maxTokens } : {}
+  };
+}
 var modelHook = {
   resolve(ctx) {
-    const routing = turnRouting(ctx.state.model, ctx.tools.length > 0 || ctx.finalTurn === true);
-    const maxTokens = ctx.policy.modelHandoff ? replyAsk(ctx) : cappedMaxTokens(routing.role, void 0);
-    return {
-      role: routing.role,
-      strict: routing.strict,
-      excludeModels: routing.excludeModels,
-      ...routing.model ? { model: routing.model } : {},
-      ...maxTokens !== void 0 ? { maxTokens } : {}
-    };
+    return turnDecision(ctx.policy, ctx.state.model, ctx.tools.length > 0 || ctx.finalTurn === true, () => replyAsk(ctx));
   },
   turnFields(ctx) {
     const ask2 = nextTurn(ctx.state.model, { hasTools: ctx.tools.length > 0 || ctx.finalTurn === true });
@@ -14713,10 +14716,17 @@ function createModelHook(options = {}) {
 
 // ../packages/agent-run/src/policy/compaction/rows.ts
 function transcriptTokens2(rows) {
-  return tokensOf2(rows.map(toPackRow), defaultEstimateTokens);
+  return tokensOf2(rows.map(toHandoffView), defaultEstimateTokens);
 }
-function turnSizeOf(transcript, reserveTokens) {
-  return { inputTokens: transcriptTokens2(transcript), ...reserveTokens !== void 0 && reserveTokens > 0 ? { maxOutputTokens: reserveTokens } : {} };
+var HOLD_INPUT_SAFETY = 1.25;
+function turnSizeOf(input) {
+  const extraTokens = (input.extra ? defaultEstimateTokens(input.extra) : 0) + (input.extraTokens ?? 0);
+  const measured2 = transcriptTokens2(input.transcript) + toolsTokensOf(input.tools) + extraTokens;
+  return {
+    inputTokens: input.conservative ? Math.ceil(measured2 * HOLD_INPUT_SAFETY) : measured2,
+    ...input.maxOutputTokens !== void 0 && input.maxOutputTokens > 0 ? { maxOutputTokens: input.maxOutputTokens } : {},
+    ...input.model ? { model: input.model } : {}
+  };
 }
 function toPackRow(m) {
   const row2 = { role: m.role, content: m.content };
@@ -14986,7 +14996,19 @@ function transportSummarizer(ctx) {
         ...routing?.model ? { model: routing.model, strict: routing.strict } : {},
         ...routing && routing.excludeModels.length > 0 ? { excludeModels: routing.excludeModels } : {}
       };
-      const completion = model.summarize ? await model.summarize(asked, ctx.signal) : await model.complete(asked, ctx.signal);
+      const send = (maxTokens) => {
+        const sent = { ...asked, ...maxTokens !== void 0 ? { maxTokens } : {} };
+        return model.summarize ? model.summarize(sent, ctx.signal) : model.complete(sent, ctx.signal);
+      };
+      const size = turnSizeOf({
+        transcript: [],
+        extra: request.messages.map((message) => String(message.content)).join("\n"),
+        maxOutputTokens: request.max_tokens,
+        model: routing?.model ?? servingModel(ctx),
+        conservative: true
+      });
+      const completion = ctx.paid ? await ctx.paid(size, send) : await send(void 0);
+      if (!completion) return null;
       const text = completion.content?.trim();
       return text ? text : null;
     } catch {
@@ -16422,6 +16444,8 @@ var DEFAULT_REGISTRIES = {
   // C6.1 `cache-bypass`: the repo lists its cacheable repository reads in `.builderforce/delta.json`;
   // `getOrSetCached` is this repo's read-through helper.
   cacheable: { reads: [], readThrough: ["getOrSetCached"] },
+  // `layer-boundary`: a repo declares its layers in `.builderforce/delta.json`; none by default (rule skipped).
+  layers: [],
   // C5.2 taint-lite, as entry forms (rules/support/entryForms.ts). `process.env` is deliberately not a
   // source: an operator-set value reaching `fetch` is configuration, and env reads are `capability-added`.
   taintSources: {
@@ -18283,7 +18307,7 @@ function compileEntries(groups, receivers) {
     }
   }
   const cache3 = /* @__PURE__ */ new Map();
-  const compiled = (list2) => {
+  const compiled2 = (list2) => {
     const sig2 = list2.map((e) => all.indexOf(e)).join(",");
     return cache3.get(sig2) ?? cache3.set(sig2, alternation2(list2)).get(sig2);
   };
@@ -18296,7 +18320,7 @@ function compileEntries(groups, receivers) {
     specifiers,
     mayMatch(text) {
       if (all.length === 0) return false;
-      const { re } = compiled(all);
+      const { re } = compiled2(all);
       re.lastIndex = 0;
       return re.test(text);
     },
@@ -18305,7 +18329,7 @@ function compileEntries(groups, receivers) {
       const out = [];
       let from = 0;
       while (left.length > 0) {
-        const { re, entries } = compiled(left);
+        const { re, entries } = compiled2(left);
         re.lastIndex = from;
         const m = re.exec(text);
         const hit = m ? hitOf2(m, entries) : void 0;
@@ -18318,7 +18342,7 @@ function compileEntries(groups, receivers) {
     },
     scan(text) {
       if (all.length === 0) return [];
-      const { re, entries } = compiled(all);
+      const { re, entries } = compiled2(all);
       const out = [];
       re.lastIndex = 0;
       for (let m = re.exec(text); m; m = re.exec(text)) {
@@ -18635,11 +18659,11 @@ var capabilityAdded = {
   dimension: "security",
   reads: ["content"],
   derive(input) {
-    const compiled = compileEntries(input.registries.capabilities, "any");
+    const compiled2 = compileEntries(input.registries.capabilities, "any");
     const coverage = strideCoverageOf(input);
     return stateSides(capabilityAdded, {
       files: (p) => isCodePath2(p) && !isTestPath(p),
-      hits: (view) => hitsOf(view, compiled),
+      hits: (view) => hitsOf(view, compiled2),
       fileParams: strideParams(coverage),
       severity: "warn",
       granularity: "file"
@@ -21202,6 +21226,54 @@ var longParameterList = {
   }
 };
 
+// ../packages/run-delta/src/rules/quality/layerBoundary.ts
+function compileLayer(spec2) {
+  try {
+    return { spec: spec2, include: new RegExp(spec2.include), ...spec2.exclude ? { exclude: new RegExp(spec2.exclude) } : {} };
+  } catch {
+    return void 0;
+  }
+}
+var compiled = (input) => perInput(input, "layers", () => input.registries.layers.flatMap((spec2) => compileLayer(spec2) ?? []));
+var withoutExtension = (p) => p.replace(/\.[^/.]+$/, "");
+function layerOf2(rel2, layers) {
+  return layers.find((l) => l.include.test(rel2) && !l.exclude?.test(rel2));
+}
+var isForbidden = (specifier, forbid) => {
+  const s = specifier.replace(/^node:/, "");
+  return forbid.some((f) => s === f || f.endsWith("/") && s.startsWith(f));
+};
+function hitsOf15(view, layers) {
+  const path = view.sidePath.replace(/\\/g, "/");
+  const own2 = layerOf2(withoutExtension(path), layers)?.spec;
+  if (!own2) return [];
+  const hits3 = [];
+  for (const i of importsOf2(view)) {
+    if (i.typeOnly) continue;
+    const at2 = { offset: i.offset, length: i.length };
+    if (own2.forbid && isForbidden(i.specifier, own2.forbid)) {
+      hits3.push({ ...at2, key: `${own2.name}->${i.specifier}`, params: { layer: own2.name, imports: i.specifier, reason: own2.why ?? "forbidden import" } });
+      continue;
+    }
+    if (!own2.mayImport || !i.specifier.startsWith(".")) continue;
+    const other = layerOf2(withoutExtension(resolveRelative(path, i.specifier)), layers)?.spec;
+    if (!other || other.name === own2.name || own2.mayImport.includes(other.name)) continue;
+    hits3.push({ ...at2, key: `${own2.name}->${other.name}`, params: { layer: own2.name, imports: other.name, reason: own2.why ?? `${own2.name} may not import ${other.name}` } });
+  }
+  return hits3;
+}
+var layerBoundary = {
+  id: "layer-boundary",
+  version: 1,
+  dimension: "ilities.flexibility",
+  reads: ["content"],
+  applies: (input) => input.registries.layers.length > 0,
+  skipReason: "no-layers",
+  derive(input) {
+    return stateSides(layerBoundary, { files: (p) => !isTestPath(p), hits: (view) => hitsOf15(view, compiled(input)), severity: "warn", granularity: "file" }, input);
+  }
+};
+
 // ../packages/run-delta/src/rules/quality/outOfScopeChange.ts
 var MANIFEST = /(^|\/)(?:package\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|bun\.lockb?|Cargo\.(?:toml|lock)|go\.(?:mod|sum)|pyproject\.toml|poetry\.lock|uv\.lock|requirements[\w.-]*\.txt|Gemfile(?:\.lock)?|composer\.(?:json|lock))$/;
 function matcherOf(entry) {
@@ -21320,7 +21392,7 @@ var FROM = /^[ \t]*FROM[ \t]+\S/gim;
 var USER = /^[ \t]*USER[ \t]+([^\s#]+)/gim;
 var ROOT = /^(?:root|0)(?::(?:root|0))?$/i;
 var NONROOT_BASE = /^[ \t]*FROM[ \t]+\S*[:-]nonroot\b/i;
-function hitsOf15(view) {
+function hitsOf16(view) {
   const froms = regexHits(FROM, view.text);
   const last = froms[froms.length - 1];
   if (!last) return [];
@@ -21337,7 +21409,7 @@ var containerRoot = {
   dimension: "security",
   reads: ["content"],
   derive(input) {
-    return stateSides(containerRoot, { files: isDockerfilePath, hits: hitsOf15, severity: "warn", granularity: "file" }, input);
+    return stateSides(containerRoot, { files: isDockerfilePath, hits: hitsOf16, severity: "warn", granularity: "file" }, input);
   }
 };
 
@@ -21359,7 +21431,7 @@ function missingFlags(opts, header) {
 }
 var reportable = (missing) => missing.some((m) => m !== "sameSite");
 var optionsIndex = (entry) => entry === "setCookie(" ? 3 : 2;
-function hitsOf16(view) {
+function hitsOf17(view) {
   if (!/cookie/i.test(view.code)) return [];
   const live3 = liveText(view);
   const hits3 = [];
@@ -21384,7 +21456,7 @@ var cookieInsecure = {
   dimension: "security",
   reads: ["content"],
   derive(input) {
-    return stateSides(cookieInsecure, { files: (p) => isCodePath2(p) && !isTestPath(p), hits: hitsOf16, severity: "warn" }, input);
+    return stateSides(cookieInsecure, { files: (p) => isCodePath2(p) && !isTestPath(p), hits: hitsOf17, severity: "warn" }, input);
   }
 };
 
@@ -21405,7 +21477,7 @@ function enclosingObject(bare, offset) {
   return void 0;
 }
 var REFLECTED = /:\s*true\b/;
-function hitsOf17(view, open, credentials) {
+function hitsOf18(view, open, credentials) {
   if (open.length === 0 || credentials.length === 0) return [...open];
   return open.map((h) => {
     const span = isCodePath2(view.path) ? enclosingObject(view.bare, h.offset) : [0, view.text.length];
@@ -21426,7 +21498,7 @@ var corsPermissive = {
       files: isSurfacePath,
       hits: (view) => {
         const open = insecureConfigHits(view, input, "cors-permissive");
-        return open.length === 0 ? [] : hitsOf17(view, open, insecureConfigHits(view, input, "cors-credentials"));
+        return open.length === 0 ? [] : hitsOf18(view, open, insecureConfigHits(view, input, "cors-credentials"));
       },
       severity: "warn"
     }, input);
@@ -21505,7 +21577,7 @@ function composePorts(view) {
   flushLong();
   return hits3;
 }
-function hitsOf18(view) {
+function hitsOf19(view) {
   if (isWranglerPath(view.path)) {
     return regexHits(WRANGLER, view.text).map(({ offset, match }) => item(offset, match[0].length, WRANGLER_KIND[match[1]], match[2]));
   }
@@ -21522,7 +21594,7 @@ var infraSurfaceAdded = {
   derive(input) {
     return stateSides(infraSurfaceAdded, {
       files: (p) => isWranglerPath(p) || isDockerfilePath(p) || isComposePath(p),
-      hits: hitsOf18,
+      hits: hitsOf19,
       severity: "warn",
       granularity: "file"
     }, input);
@@ -21533,7 +21605,7 @@ var infraSurfaceAdded = {
 var LIFECYCLE = ["preinstall", "install", "postinstall", "prepare"];
 var isManifest = (p) => /(^|\/)package\.json$/.test(p);
 var HUSKY_ONLY = /^(?:npx\s+)?husky(?:\s+install)?(?:\s+[\w./-]+)?(?:\s*\|\|\s*true)?$/;
-function hitsOf19(view) {
+function hitsOf20(view) {
   let scripts;
   try {
     scripts = JSON.parse(view.text).scripts;
@@ -21557,7 +21629,7 @@ var installScriptAdded = {
   dimension: "security",
   reads: ["content"],
   derive(input) {
-    return stateSides(installScriptAdded, { files: isManifest, hits: hitsOf19, severity: "warn", granularity: "file" }, input);
+    return stateSides(installScriptAdded, { files: isManifest, hits: hitsOf20, severity: "warn", granularity: "file" }, input);
   }
 };
 
@@ -21719,6 +21791,7 @@ var BUILT_IN_RULES = [
   outOfScopeChange,
   commentedOutCode,
   longParameterList,
+  layerBoundary,
   // ilities (C7)
   apiBreaking,
   apiAdded,
@@ -23868,187 +23941,35 @@ function newApprovalId(state) {
   return `approval-${state.askedGates.length + 1}`;
 }
 
-// ../packages/agent-run/src/runCatalog.ts
-var CORE_REGISTRY = buildCoreToolRegistry();
-for (const tool of [...SKILL_TOOLS, ...SUBAGENT_TOOLS]) CORE_REGISTRY.register(tool);
-var REGISTRIES = /* @__PURE__ */ new WeakMap();
-function registryOf(ports) {
-  const extra = ports.tools;
-  if (!extra || extra.length === 0) return CORE_REGISTRY;
-  let registry = REGISTRIES.get(extra);
-  if (!registry) {
-    registry = buildCoreToolRegistry();
-    for (const tool of extra) registry.register(tool);
-    REGISTRIES.set(extra, registry);
-  }
-  return registry;
+// ../packages/agent-run/src/runRequest.ts
+function measureModelRequest(input, step, request, operation = "model_request") {
+  return measureWorkflow(
+    input.ports.events,
+    { ...workflowScope(input, step), operation },
+    "kernel",
+    () => input.ports.model.complete(request, input.signal),
+    void 0,
+    input.signal
+  );
 }
-function ownsCall(ports, name) {
-  const platform = ports.platform;
-  return platform !== void 0 && (platform.closed === true || !registryOf(ports).has(name));
+function adoptServedModel(policy, state, served) {
+  if (policy.modelStart?.plain) return;
+  if (served && served !== "default" && !state.model.strictPin) state.model = { ...state.model, model: served };
 }
-function offeredSchemas(ports, progress = { rungs: {} }) {
-  const seen = /* @__PURE__ */ new Set();
-  const registry = ports.platform?.closed || !ports.capabilities ? [] : registryOf(ports).schemasFor(ports.capabilities);
-  return [...registry, ...ports.extensions?.schemas() ?? [], ...ports.platform?.schemas(progress) ?? []].filter((schema) => {
-    const name = schema.function?.name;
-    if (!name || seen.has(name)) return false;
-    seen.add(name);
-    return true;
-  });
+function withoutToolChoiceIf(drop, fields) {
+  if (!drop || !("toolChoice" in fields)) return fields;
+  const { toolChoice: _dropped, ...rest } = fields;
+  return rest;
 }
-
-// ../packages/agent-run/src/runRows.ts
-var nativeResults = /* @__PURE__ */ new WeakMap();
-var killedResults = /* @__PURE__ */ new WeakSet();
-function nativeOfTurn(meta) {
-  const m = meta && typeof meta === "object" ? meta : void 0;
-  return { ...m?.parts ? { parts: m.parts } : {}, ...m?.native ? { meta: m.native } : {} };
-}
-function toolRow(callId, result, verbatim = false) {
-  const native = nativeResults.get(result);
-  const stopped = killedResults.has(result);
+function askFields(ask2) {
+  if (!ask2) return {};
   return {
-    role: "tool",
-    toolCallId: callId,
-    content: (native || verbatim) && typeof result.data === "string" ? result.data : JSON.stringify(result.data ?? null),
-    ...native?.parts && !stopped ? { parts: native.parts } : {},
-    ...native?.meta ? { meta: native.meta } : {},
-    // A call that did not run because the person steered, or that its signal killed, is answered as a failed one: the row says it
-    // did not do its work. The dispatch result itself is not an error, so neither is counted as a failure - and the kernel clears the
-    // failure streak on it, as on any call that did not fail (a kill resets the streak to 0).
-    ...result.isError || stopped || result.data?.skipped === true ? { isError: true } : {}
+    ...ask2.role ? { role: ask2.role } : {},
+    ...ask2.phase ? { phase: ask2.phase } : {},
+    ...ask2.toolChoice ? { toolChoice: ask2.toolChoice } : {},
+    ...ask2.strict ? { strict: true } : {},
+    ...ask2.excludeModels && ask2.excludeModels.length > 0 ? { excludeModels: ask2.excludeModels } : {}
   };
-}
-
-// ../packages/agent-run/src/policy/model/handoff.ts
-function asModelRunState(state) {
-  return { policy: state.model, stallRecoveries: 0, preflightNotices: [] };
-}
-function askOf(req, phase) {
-  return {
-    ...req.model ? { model: req.model } : {},
-    role: req.role,
-    phase,
-    ...req.strict ? { strict: true } : {},
-    ...req.excludeModels.length > 0 ? { excludeModels: req.excludeModels } : {},
-    ...req.toolChoice ? { toolChoice: req.toolChoice } : {}
-  };
-}
-function routeAround(state, status) {
-  const request = nextTurn(state.model, { hasTools: true });
-  const routed = routeAroundFailure(asModelRunState(state), request, { kind: "transport", ...status !== void 0 ? { status } : {} });
-  state.model = routed.state.policy;
-  const outcome = retryOutcome(routed.state);
-  if (!routed.retry || !outcome) return null;
-  const released = outcome.released;
-  return {
-    retry: askOf(routed.retry, state.model.phase),
-    from: typeof released === "string" ? released : null,
-    released: Boolean(released)
-  };
-}
-function turnSucceeded(state, served) {
-  state.model = recordSuccess(asModelRunState(state), {
-    ...served.model ? { model: served.model } : {},
-    acted: served.acted,
-    ...served.durationMs !== void 0 ? { durationMs: served.durationMs } : {}
-  }).policy;
-  delete state.forceToolChoice;
-}
-
-// ../packages/agent-run/src/policy/model/reask.ts
-function parsedArgs(raw) {
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return void 0;
-  }
-}
-function changesCode(tools, call) {
-  return tools.includes(call.name) || isMutatingShellCall(call.name, parsedArgs(call.arguments));
-}
-function changedCode(policy, completion) {
-  const tools = policy.codeChangeTools;
-  return !!tools && tools.length > 0 && (completion.toolCalls ?? []).some((call) => changesCode(tools, call));
-}
-function reaskAsCoder(state, policy, completion, asked) {
-  if (asked.role !== "plan" || !changedCode(policy, completion)) return void 0;
-  state.model = reduceRunPolicy(state.model, { type: "code_change_attempted" });
-  if (state.model.outcome.kind !== "reask_as_coder") return void 0;
-  const next = nextTurn(state.model, { hasTools: asked.hasTools });
-  const calls = (completion.toolCalls ?? []).map((call) => ({ name: call.name, args: call.arguments }));
-  return {
-    ask: {
-      ...next.model ? { model: next.model } : {},
-      role: next.role,
-      phase: state.model.phase,
-      ...next.strict ? { strict: true } : {},
-      ...next.excludeModels.length > 0 ? { excludeModels: next.excludeModels } : {}
-    },
-    brief: { role: "user", content: coderHandoffBrief(completion.content ?? "", calls) }
-  };
-}
-
-// ../packages/agent-run/src/turnContext.ts
-import { volatileTail as volatileTail2 } from "@seanhogg/builderforce-memory/handoff";
-var EMPTY_PACK2 = { focus: [], facts: [], recall: [] };
-async function buildContextPack(input, hooks, state, offered) {
-  let pack;
-  try {
-    pack = await input.ports.context.pack(input.task);
-  } catch {
-    pack = EMPTY_PACK2;
-  }
-  const built = pack;
-  const once = { ...input, ports: { ...input.ports, context: { pack: () => built } } };
-  let recalled = void 0;
-  try {
-    recalled = await hooks.context.recall(policyContext(once, state, { messages: [], tools: offered }, state.step, 0));
-  } catch {
-    recalled = void 0;
-  }
-  return recalled && recalled.length > 0 ? { ...pack, recall: [...pack.recall, ...recalled] } : pack;
-}
-function openingRows(task, gates) {
-  const system = [];
-  const governance = renderPolicyDirectives(gates);
-  const persona = task.persona?.trim() ?? "";
-  if (governance && persona !== governance && !persona.startsWith(`${governance}
-
-`)) system.push(governance);
-  if (persona) system.push(persona);
-  return [
-    ...system.length > 0 ? [{ role: "system", content: system.join("\n\n") }] : [],
-    ...task.transcript?.length ? task.transcript : [{ role: "user", content: task.prompt }]
-  ];
-}
-function turnContextBlock(pack, brief, sections = []) {
-  const lines = [];
-  for (const file of pack.focus) {
-    if (file.content !== void 0) {
-      lines.push(`## ${file.path}`, file.content);
-    } else if (file.outline && file.outline.length > 0) {
-      lines.push(`## ${file.path} (outline)`);
-      for (const entry of file.outline) lines.push(`- ${entry.heading} (line ${entry.line})`);
-    }
-  }
-  if (pack.chat) {
-    lines.push(`## chat`, `${pack.chat.tickets.length} linked tickets, ${pack.chat.runs.length} runs`);
-  }
-  for (const repo of pack.repos ?? []) {
-    lines.push(`## repo ${repo.repo}`, `branch ${repo.branch}`, repo.dirty.length > 0 ? `dirty: ${repo.dirty.join(", ")}` : "clean");
-  }
-  for (const fact of pack.facts) lines.push(`## ${fact.key}`, fact.content);
-  if (pack.recall.length > 0) lines.push("## recall", ...pack.recall);
-  if (brief && brief.trim()) lines.push("## brief", brief.trim());
-  for (const section of sections) if (section.trim()) lines.push(section.trim());
-  if (lines.length === 0) return null;
-  return lines.join("\n");
-}
-function withVolatileTail(transcript, pack, brief, sections = []) {
-  const tail = volatileTail2([turnContextBlock(pack, brief, sections)]);
-  return tail ? [...transcript, tail] : [...transcript];
 }
 
 // ../packages/agent-run/src/policy/verify/specValidation.ts
@@ -24187,6 +24108,224 @@ function unverifiedSpecCheckCount(state) {
   return missingChecks(state).length;
 }
 
+// ../packages/agent-run/src/turnContext.ts
+import { volatileTail as volatileTail2 } from "@seanhogg/builderforce-memory/handoff";
+var EMPTY_PACK2 = { focus: [], facts: [], recall: [] };
+async function buildContextPack(input, hooks, state, offered) {
+  let pack;
+  try {
+    pack = await input.ports.context.pack(input.task);
+  } catch {
+    pack = EMPTY_PACK2;
+  }
+  const built = pack;
+  const once = { ...input, ports: { ...input.ports, context: { pack: () => built } } };
+  let recalled = void 0;
+  try {
+    recalled = await hooks.context.recall(policyContext(once, state, { messages: [], tools: offered }, state.step, 0));
+  } catch {
+    recalled = void 0;
+  }
+  return recalled && recalled.length > 0 ? { ...pack, recall: [...pack.recall, ...recalled] } : pack;
+}
+function openingRows(task, gates) {
+  const system = [];
+  const governance = renderPolicyDirectives(gates);
+  const persona = task.persona?.trim() ?? "";
+  if (governance && persona !== governance && !persona.startsWith(`${governance}
+
+`)) system.push(governance);
+  if (persona) system.push(persona);
+  return [
+    ...system.length > 0 ? [{ role: "system", content: system.join("\n\n") }] : [],
+    ...task.transcript?.length ? task.transcript : [{ role: "user", content: task.prompt }]
+  ];
+}
+function turnContextBlock(pack, brief, sections = []) {
+  const lines = [];
+  for (const file of pack.focus) {
+    if (file.content !== void 0) {
+      lines.push(`## ${file.path}`, file.content);
+    } else if (file.outline && file.outline.length > 0) {
+      lines.push(`## ${file.path} (outline)`);
+      for (const entry of file.outline) lines.push(`- ${entry.heading} (line ${entry.line})`);
+    }
+  }
+  if (pack.chat) {
+    lines.push(`## chat`, `${pack.chat.tickets.length} linked tickets, ${pack.chat.runs.length} runs`);
+  }
+  for (const repo of pack.repos ?? []) {
+    lines.push(`## repo ${repo.repo}`, `branch ${repo.branch}`, repo.dirty.length > 0 ? `dirty: ${repo.dirty.join(", ")}` : "clean");
+  }
+  for (const fact of pack.facts) lines.push(`## ${fact.key}`, fact.content);
+  if (pack.recall.length > 0) lines.push("## recall", ...pack.recall);
+  if (brief && brief.trim()) lines.push("## brief", brief.trim());
+  for (const section of sections) if (section.trim()) lines.push(section.trim());
+  if (lines.length === 0) return null;
+  return lines.join("\n");
+}
+function withVolatileTail(transcript, pack, brief, sections = []) {
+  const tail = volatileTail2([turnContextBlock(pack, brief, sections)]);
+  return tail ? [...transcript, tail] : [...transcript];
+}
+
+// ../packages/agent-run/src/turnExtras.ts
+function tailSections(ports, state, menuTail = []) {
+  const work = assignedWorkSection(state.work ?? []);
+  const validation = specValidationSection(state);
+  return [...ports.context.turnSections?.() ?? [], ...work ? [`### Assigned work
+${work}`] : [], ...validation ? [validation] : [], ...menuTail];
+}
+async function turnExtras(input, state, hooks, pctx, menuTail = []) {
+  const brief = await hooks.memory.brief(pctx);
+  return { brief: brief ?? null, sections: tailSections(input.ports, state, menuTail) };
+}
+function closingSections(input, state) {
+  const validation = specValidationSection(state);
+  return [...input.ports.context.turnSections?.() ?? [], ...validation ? [validation] : []];
+}
+function tailTokens(pack, extras) {
+  const block = turnContextBlock(pack, extras.brief, extras.sections);
+  return block ? defaultEstimateTokens(block) : 0;
+}
+
+// ../packages/agent-run/src/turnModel.ts
+function clampReply(decision, granted) {
+  return { ...decision, replyCap: Math.min(granted, decision.replyCap ?? granted) };
+}
+function sentMaxTokens(decision) {
+  const caps = [decision?.value?.maxTokens, decision?.replyCap].filter((cap2) => cap2 !== void 0);
+  return caps.length > 0 ? Math.min(...caps) : void 0;
+}
+function modelContext(pctx, tools, finalBy) {
+  return { ...pctx, tools: [...tools], ...finalBy === "guards" || finalBy === "forced" ? { finalTurn: true } : {} };
+}
+async function decideModel(hooks, mctx) {
+  return { value: await hooks.model.resolve(mctx) ?? void 0 };
+}
+
+// ../packages/agent-run/src/runCatalog.ts
+var CORE_REGISTRY = buildCoreToolRegistry();
+for (const tool of [...SKILL_TOOLS, ...SUBAGENT_TOOLS]) CORE_REGISTRY.register(tool);
+var REGISTRIES = /* @__PURE__ */ new WeakMap();
+function registryOf(ports) {
+  const extra = ports.tools;
+  if (!extra || extra.length === 0) return CORE_REGISTRY;
+  let registry = REGISTRIES.get(extra);
+  if (!registry) {
+    registry = buildCoreToolRegistry();
+    for (const tool of extra) registry.register(tool);
+    REGISTRIES.set(extra, registry);
+  }
+  return registry;
+}
+function ownsCall(ports, name) {
+  const platform = ports.platform;
+  return platform !== void 0 && (platform.closed === true || !registryOf(ports).has(name));
+}
+function offeredSchemas(ports, progress = { rungs: {} }) {
+  const seen = /* @__PURE__ */ new Set();
+  const registry = ports.platform?.closed || !ports.capabilities ? [] : registryOf(ports).schemasFor(ports.capabilities);
+  return [...registry, ...ports.extensions?.schemas() ?? [], ...ports.platform?.schemas(progress) ?? []].filter((schema) => {
+    const name = schema.function?.name;
+    if (!name || seen.has(name)) return false;
+    seen.add(name);
+    return true;
+  });
+}
+
+// ../packages/agent-run/src/runRows.ts
+var nativeResults = /* @__PURE__ */ new WeakMap();
+var killedResults = /* @__PURE__ */ new WeakSet();
+function nativeOfTurn(meta) {
+  const m = meta && typeof meta === "object" ? meta : void 0;
+  return { ...m?.parts ? { parts: m.parts } : {}, ...m?.native ? { meta: m.native } : {} };
+}
+function toolRow(callId, result, verbatim = false) {
+  const native = nativeResults.get(result);
+  const stopped = killedResults.has(result);
+  return {
+    role: "tool",
+    toolCallId: callId,
+    content: (native || verbatim) && typeof result.data === "string" ? result.data : JSON.stringify(result.data ?? null),
+    ...native?.parts && !stopped ? { parts: native.parts } : {},
+    ...native?.meta ? { meta: native.meta } : {},
+    // A call that did not run because the person steered, or that its signal killed, is answered as a failed one: the row says it
+    // did not do its work. The dispatch result itself is not an error, so neither is counted as a failure - and the kernel clears the
+    // failure streak on it, as on any call that did not fail (a kill resets the streak to 0).
+    ...result.isError || stopped || result.data?.skipped === true ? { isError: true } : {}
+  };
+}
+
+// ../packages/agent-run/src/policy/model/handoff.ts
+function asModelRunState(state) {
+  return { policy: state.model, stallRecoveries: 0, preflightNotices: [] };
+}
+function askOf(req, phase) {
+  return {
+    ...req.model ? { model: req.model } : {},
+    role: req.role,
+    phase,
+    ...req.strict ? { strict: true } : {},
+    ...req.excludeModels.length > 0 ? { excludeModels: req.excludeModels } : {},
+    ...req.toolChoice ? { toolChoice: req.toolChoice } : {}
+  };
+}
+function routeAround(state, status) {
+  const request = nextTurn(state.model, { hasTools: true });
+  const routed = routeAroundFailure(asModelRunState(state), request, { kind: "transport", ...status !== void 0 ? { status } : {} });
+  state.model = routed.state.policy;
+  const outcome = retryOutcome(routed.state);
+  if (!routed.retry || !outcome) return null;
+  const released = outcome.released;
+  return {
+    retry: askOf(routed.retry, state.model.phase),
+    from: typeof released === "string" ? released : null,
+    released: Boolean(released)
+  };
+}
+function turnSucceeded(state, served) {
+  state.model = recordSuccess(asModelRunState(state), {
+    ...served.model ? { model: served.model } : {},
+    acted: served.acted,
+    ...served.durationMs !== void 0 ? { durationMs: served.durationMs } : {}
+  }).policy;
+  delete state.forceToolChoice;
+}
+
+// ../packages/agent-run/src/policy/model/reask.ts
+function parsedArgs(raw) {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return void 0;
+  }
+}
+function changesCode(tools, call) {
+  return tools.includes(call.name) || isMutatingShellCall(call.name, parsedArgs(call.arguments));
+}
+function changedCode(policy, completion) {
+  const tools = policy.codeChangeTools;
+  return !!tools && tools.length > 0 && (completion.toolCalls ?? []).some((call) => changesCode(tools, call));
+}
+function reaskAsCoder(state, policy, completion, asked) {
+  if (asked.role !== "plan" || !changedCode(policy, completion)) return void 0;
+  state.model = reduceRunPolicy(state.model, { type: "code_change_attempted" });
+  if (state.model.outcome.kind !== "reask_as_coder") return void 0;
+  const next = nextTurn(state.model, { hasTools: asked.hasTools });
+  const calls = (completion.toolCalls ?? []).map((call) => ({ name: call.name, args: call.arguments }));
+  return {
+    ask: {
+      ...next.model ? { model: next.model } : {},
+      role: next.role,
+      phase: state.model.phase,
+      ...next.strict ? { strict: true } : {},
+      ...next.excludeModels.length > 0 ? { excludeModels: next.excludeModels } : {}
+    },
+    brief: { role: "user", content: coderHandoffBrief(completion.content ?? "", calls) }
+  };
+}
+
 // ../packages/agent-run/src/runTurn.ts
 var callKinds = /* @__PURE__ */ new WeakMap();
 var observedToolData = /* @__PURE__ */ new WeakMap();
@@ -24196,36 +24335,6 @@ function isResumable(input, err) {
 }
 function causeOf(state) {
   return causes.get(state);
-}
-var SYNTHESIS_MAX_TOKENS = 1e3;
-function measureModelRequest(input, step, request, operation = "model_request") {
-  return measureWorkflow(
-    input.ports.events,
-    { ...workflowScope(input, step), operation },
-    "kernel",
-    () => input.ports.model.complete(request, input.signal),
-    void 0,
-    input.signal
-  );
-}
-function adoptServedModel(policy, state, served) {
-  if (policy.modelStart?.plain) return;
-  if (served && served !== "default" && !state.model.strictPin) state.model = { ...state.model, model: served };
-}
-function withoutToolChoiceIf(drop, fields) {
-  if (!drop || !("toolChoice" in fields)) return fields;
-  const { toolChoice: _dropped, ...rest } = fields;
-  return rest;
-}
-function askFields(ask2) {
-  if (!ask2) return {};
-  return {
-    ...ask2.role ? { role: ask2.role } : {},
-    ...ask2.phase ? { phase: ask2.phase } : {},
-    ...ask2.toolChoice ? { toolChoice: ask2.toolChoice } : {},
-    ...ask2.strict ? { strict: true } : {},
-    ...ask2.excludeModels && ask2.excludeModels.length > 0 ? { excludeModels: ask2.excludeModels } : {}
-  };
 }
 async function completeTurn(input, state, hooks, ctx, offered, transcript, pack, made) {
   const view = currentView(transcript, offered);
@@ -24237,14 +24346,12 @@ async function completeTurn(input, state, hooks, ctx, offered, transcript, pack,
     state.advertisedSignature = advertisedSet;
     await emit(input.ports.events, { kind: "context.tools", step: ctx.step, advertised: tools.length, catalog: offered.length, toolsTokens: toolsTokensOf(tools), loaded: state.loadedTools ?? [] });
   }
-  const mctx = { ...pctx, tools, ...made?.finalBy === "guards" || made?.finalBy === "forced" ? { finalTurn: true } : {} };
-  const decision = await hooks.model.resolve(mctx);
+  const mctx = modelContext(pctx, tools, made?.finalBy);
+  const decided = made?.decision ?? await decideModel(hooks, mctx);
+  const decision = decided.value;
   const model = decision ? decision.model : input.policy.pinnedModel;
-  const brief = await hooks.memory.brief(pctx);
-  const work = assignedWorkSection(state.work ?? []);
-  const validation = specValidationSection(state);
-  const sections = [...input.ports.context.turnSections?.() ?? [], ...work ? [`### Assigned work
-${work}`] : [], ...validation ? [validation] : [], ...made?.tail ?? []];
+  const requestMaxTokens = sentMaxTokens(decided);
+  const { brief, sections } = made?.extras ?? await turnExtras(input, state, hooks, pctx, made?.tail);
   const fields = hooks.model.turnFields?.(mctx);
   const reasoning = hooks.guards.reasoning?.(pctx);
   const firstAsk = {
@@ -24258,7 +24365,7 @@ ${work}`] : [], ...validation ? [validation] : [], ...made?.tail ?? []];
     messages: measureTurnTail(state, withVolatileTail(extra.length > 0 ? [...transcript, ...extra] : transcript, pack, brief ?? null, sections)),
     ...askedModel ? { model: askedModel, strict: ask2?.strict ?? false } : {},
     ...tools.length > 0 ? { tools } : {},
-    ...decision?.maxTokens !== void 0 ? { maxTokens: decision.maxTokens } : {},
+    ...requestMaxTokens !== void 0 ? { maxTokens: requestMaxTokens } : {},
     // A tool choice means nothing without tools (and a provider may refuse it): a turn advertising none never sends one.
     ...withoutToolChoiceIf(tools.length === 0, askFields(ask2)),
     ...tools.length > 0 && made?.toolChoice && !ask2?.toolChoice ? { toolChoice: made.toolChoice } : {},
@@ -24322,52 +24429,6 @@ ${work}`] : [], ...validation ? [validation] : [], ...made?.tail ?? []];
     })),
     meta: { model: completion.model, usage: completion.usage, interrupted: completion.interrupted, ...completion.finishReason ? { finishReason: completion.finishReason } : {}, ...completion.parts ? { parts: completion.parts } : {}, ...completion.meta ? { native: completion.meta } : {} }
   };
-}
-async function synthesizeFinal(input, state, hooks, transcript, pack, tally, why = {}) {
-  if (input.signal?.aborted) return null;
-  const pctx = policyContext(input, state, currentView(transcript, []), state.step, 0);
-  const prompt = hooks.stall.synthesis?.(pctx, why);
-  if (!prompt) return null;
-  const decision = await hooks.model.resolve(pctx);
-  const model = decision ? decision.model : input.policy.pinnedModel;
-  const fields = hooks.model.turnFields?.(pctx);
-  const ask2 = { role: "user", content: prompt };
-  const validation = specValidationSection(state);
-  const validationSections = validation ? [validation] : [];
-  let completion;
-  try {
-    completion = await measureModelRequest(
-      input,
-      state.step,
-      {
-        messages: [...withVolatileTail(transcript, pack, null, [...input.ports.context.turnSections?.() ?? [], ...validationSections]), ask2],
-        ...model ? { model, strict: decision?.strict ?? false } : {},
-        maxTokens: SYNTHESIS_MAX_TOKENS,
-        // A transport records this turn as the run's forced closing one (and what stopped the run), never an ordinary turn.
-        ...why.failureStreak !== void 0 ? { forcedFinish: why } : {},
-        ...askFields(fields),
-        ...renderTaskState(state.taskState) ? { progress: renderTaskState(state.taskState) } : {}
-      },
-      "model_synthesis"
-    );
-  } catch (err) {
-    if (isResumable(input, err)) throw err;
-    return null;
-  }
-  adoptServedModel(input.policy, state, completion.model);
-  tallyTurn(tally, completion.model, completion.usage);
-  await emit(input.ports.events, {
-    kind: "model.completed",
-    step: state.step,
-    ...completion.model ? { model: completion.model } : {},
-    ...completion.usage ? { usage: completion.usage } : {}
-  });
-  const raw = completion.content ?? "";
-  if (!raw.trim()) return null;
-  const output = hooks.stall.settle ? hooks.stall.settle(pctx, raw) : raw.trim();
-  if (!output) return null;
-  appendRows(input, transcript, ask2, { role: "assistant", content: output });
-  return output;
 }
 async function dispatchCall(input, state, call, watch, facts = { refused: false }, step = state.step) {
   const invoke = () => dispatchCallCore(input, state, call, watch, facts, step);
@@ -24443,6 +24504,152 @@ async function declineMalformedCall(ports, call, facts, step) {
   facts.refused = true;
   policy?.refused?.({ name: call.name, arguments: call.raw.arguments }, truncated, outcome);
   return { data: outcome, isError: true };
+}
+
+// ../packages/agent-run/src/replySize.ts
+function replyTokensFor(decision, transport, budgets, pinnedModel) {
+  const model = askedModelOf(decision, pinnedModel);
+  const known = model ? transport.maxOutput?.(model) : void 0;
+  return decision?.maxTokens ?? known ?? budgets.replyTokens ?? budgets.reserveTokens;
+}
+function askedModelOf(decision, pinnedModel) {
+  return decision ? decision.model : pinnedModel;
+}
+
+// ../packages/agent-run/src/firstTurnSize.ts
+function turnHoldSize(input) {
+  return turnSizeOf({
+    transcript: input.transcript,
+    tools: input.tools,
+    ...input.tail ? { extraTokens: tailTokens(input.tail.pack, input.tail.extras) } : {},
+    maxOutputTokens: input.maxOutputTokens,
+    model: input.model,
+    conservative: true
+  });
+}
+
+// ../packages/agent-run/src/kernelBudget.ts
+function budgetTurnSize(run) {
+  const { input, transcript, offered, pack } = run;
+  const tools = run.selection?.tools ?? offered;
+  const extras = run.selection?.extras;
+  const decision = run.selection?.decision?.value;
+  return turnHoldSize({
+    transcript,
+    tools,
+    tail: extras ? { pack, extras } : void 0,
+    maxOutputTokens: replyTokensFor(decision, input.ports.model, input.policy.budgets, input.policy.pinnedModel),
+    model: askedModelOf(decision, input.policy.pinnedModel)
+  });
+}
+async function holdTurn(budget, size, signal, warn = true) {
+  let verdict = budget.beforeTurn(size, warn);
+  while (verdict?.kind === "contain" && verdict.waitable) {
+    await budget.waitForRoom(signal);
+    if (signal?.aborted) return "cancelled";
+    verdict = budget.beforeTurn(size, warn);
+  }
+  return verdict;
+}
+var grantedReply = (verdict) => verdict && verdict.kind !== "contain" ? verdict.maxOutputTokens : void 0;
+async function containRun(run, at2, verdict) {
+  appendRows(run.input, run.transcript, { role: "assistant", content: verdict.text });
+  await emit(run.input.ports.events, { kind: "budget.contained", step: at2.step, spentMc: verdict.spentMc, capMc: verdict.capMc, unpricedCalls: verdict.unpricedCalls, text: verdict.text, blocker: verdict.blocker });
+  return { action: "stop", ok: true, finished: true, output: verdict.text };
+}
+async function budgetPrecheck(run, at2) {
+  const verdict = run.budget?.precheck();
+  return verdict ? containRun(run, at2, verdict) : void 0;
+}
+async function budgetBeforeTurn(run, at2) {
+  if (!run.budget) return void 0;
+  const { input } = run;
+  const verdict = await holdTurn(run.budget, budgetTurnSize(run), input.signal);
+  if (verdict === "cancelled") return { action: "stop", ok: false, output: RUN_CANCELLED_REASON, finished: true };
+  if (verdict?.kind === "contain") return containRun(run, at2, verdict);
+  const granted = grantedReply(verdict);
+  if (granted !== void 0 && run.selection?.decision) run.selection.decision = clampReply(run.selection.decision, granted);
+  if (verdict?.kind === "warn") {
+    const tail = volatileTail([verdict.text]);
+    if (tail) appendRows(input, run.transcript, { role: tail.role, content: String(tail.content) });
+    await emit(input.ports.events, { kind: "budget.warning", step: at2.step, spentMc: verdict.spentMc, capMc: verdict.capMc, unpricedCalls: verdict.unpricedCalls, text: verdict.text });
+  }
+  return void 0;
+}
+async function settleBudgetTurn(budget, events, step, usage, model) {
+  if (budget?.afterTurn(usage)) await emit(events, { kind: "budget.unpriced", step, ...model ? { model } : {} });
+}
+function paidCall(run, step) {
+  return async (size, call) => {
+    const { budget, input } = run;
+    let granted;
+    if (budget) {
+      const verdict = await holdTurn(budget, size, input.signal, false);
+      if (verdict === "cancelled" || verdict?.kind === "contain") return null;
+      granted = grantedReply(verdict);
+    }
+    const cap2 = granted !== void 0 ? Math.min(granted, size.maxOutputTokens ?? granted) : size.maxOutputTokens;
+    let completion;
+    try {
+      completion = await call(cap2);
+    } catch (error) {
+      if (input.signal?.aborted) budget?.forfeit();
+      else budget?.release();
+      throw error;
+    }
+    tallyTurn(run.tally, completion.model, completion.usage);
+    await settleBudgetTurn(budget, input.ports.events, step, completion.usage, completion.model);
+    await emit(input.ports.events, { kind: "model.completed", step, ...completion.model ? { model: completion.model } : {}, ...completion.usage ? { usage: completion.usage } : {} });
+    return completion;
+  };
+}
+var budgetAfterTurn = (run, step, usage, model) => settleBudgetTurn(run.budget, run.input.ports.events, step, usage, model);
+
+// ../packages/agent-run/src/runSynthesis.ts
+var SYNTHESIS_MAX_TOKENS = 1e3;
+async function synthesizeFinal(input, state, hooks, transcript, pack, tally, closing, why = {}, budget, maxTokens = SYNTHESIS_MAX_TOKENS) {
+  if (input.signal?.aborted) return null;
+  if (!closing) return null;
+  const pctx = policyContext(input, state, currentView(transcript, []), state.step, 0);
+  const decision = await hooks.model.resolve(pctx);
+  const model = decision ? decision.model : input.policy.pinnedModel;
+  const fields = hooks.model.turnFields?.(pctx);
+  const ask2 = { role: "user", content: closing };
+  let completion;
+  try {
+    completion = await measureModelRequest(
+      input,
+      state.step,
+      {
+        messages: [...withVolatileTail(transcript, pack, null, closingSections(input, state)), ask2],
+        ...model ? { model, strict: decision?.strict ?? false } : {},
+        maxTokens,
+        // A transport records this turn as the run's forced closing one (and what stopped the run), never an ordinary turn.
+        ...why.failureStreak !== void 0 ? { forcedFinish: why } : {},
+        ...askFields(fields),
+        ...renderTaskState(state.taskState) ? { progress: renderTaskState(state.taskState) } : {}
+      },
+      "model_synthesis"
+    );
+  } catch (err) {
+    if (isResumable(input, err)) throw err;
+    return null;
+  }
+  adoptServedModel(input.policy, state, completion.model);
+  tallyTurn(tally, completion.model, completion.usage);
+  await settleBudgetTurn(budget, input.ports.events, state.step, completion.usage, completion.model);
+  await emit(input.ports.events, {
+    kind: "model.completed",
+    step: state.step,
+    ...completion.model ? { model: completion.model } : {},
+    ...completion.usage ? { usage: completion.usage } : {}
+  });
+  const raw = completion.content ?? "";
+  if (!raw.trim()) return null;
+  const output = hooks.stall.settle ? hooks.stall.settle(pctx, raw) : raw.trim();
+  if (!output) return null;
+  appendRows(input, transcript, ask2, { role: "assistant", content: output });
+  return output;
 }
 
 // ../packages/agent-run/src/telemetry/outcomeRow.ts
@@ -24561,6 +24768,62 @@ async function settleCore(input, hooks, state, transcript, kind, extra) {
   if (kind === "finished") return { kind, output: extra.output ?? "", state };
   if (kind === "paused") return { kind, question: extra.question ?? "", approvalId: extra.approvalId ?? newApprovalId(state), state };
   return { kind, reason: extra.reason ?? "failed", state, ...extra.cause !== void 0 ? { cause: extra.cause } : {}, ...extra.exhausted ? { exhausted: true } : {}, ...extra.failureStreak !== void 0 ? { failureStreak: extra.failureStreak } : {}, ...extra.blocker ? { blocker: extra.blocker } : {} };
+}
+
+// ../packages/agent-run/src/kernelHelpers.ts
+async function emitCompacted(events, step, compacted) {
+  await emit(events, {
+    kind: "context.compacted",
+    step,
+    dropped: compacted.dropped,
+    ...compacted.budgetExceeded ? { budgetExceeded: compacted.budgetExceeded } : {},
+    ...compacted.beforeTokens !== void 0 ? { beforeTokens: compacted.beforeTokens } : {},
+    ...compacted.afterTokens !== void 0 ? { afterTokens: compacted.afterTokens } : {},
+    ...compacted.summarized !== void 0 ? { summarized: compacted.summarized } : {},
+    ...compacted.masked ? { masked: compacted.masked } : {},
+    ...compacted.note ? { note: compacted.note } : {},
+    ...compacted.covered !== void 0 ? { covered: compacted.covered } : {}
+  });
+}
+var MUTATING_TOOLS = /* @__PURE__ */ new Set(["write_file", "edit_file", "delete_file"]);
+function isMutationCall(name, args) {
+  if (MUTATING_TOOLS.has(name)) return true;
+  return !isReadOnlyShellCall(name, args);
+}
+var ASK_TOOLS = /* @__PURE__ */ new Set(["ask_human", "ask_user"]);
+function asLoopControl(control) {
+  return control;
+}
+function optionsOf(control) {
+  const options = control.options;
+  return Array.isArray(options) ? options.filter((o) => typeof o === "string") : void 0;
+}
+function rewriteRow(row2, data, verbatim) {
+  row2.content = verbatim && typeof data === "string" ? data : JSON.stringify(data ?? null);
+}
+function finalSource(menu, guardsFinal, forcedMenu) {
+  if (menu?.final === true) return forcedMenu?.final === true ? "forced" : "surface";
+  if (menu?.toolChoice === "required") return void 0;
+  return guardsFinal() ? "guards" : void 0;
+}
+function readOnlyPort(run) {
+  const guards = run.hooks.guards;
+  if (!guards.isReadOnly) return void 0;
+  return (call) => guards.isReadOnly?.(policyContext(run.input, run.state, currentView(run.transcript, run.offered), run.state.step, 0), call.name) ?? false;
+}
+
+// ../packages/agent-run/src/kernelStep.ts
+async function prepareTurn(run, selection, advertised, at2) {
+  const { input, state, hooks, transcript, offered } = run;
+  const base = currentView(transcript, offered);
+  const view = advertised ? { ...base, tools: [...advertised] } : base;
+  const compacted = await hooks.compaction.compact({ ...policyContext(input, state, view, at2.step, at2.stepInCall), paid: paidCall(run, at2.step) });
+  if (compacted) {
+    if (!compacted.budgetExceeded) applyCompaction(state, view, compacted, at2.step);
+    await emitCompacted(input.ports.events, at2.step, compacted);
+  }
+  selection.decision = await decideModel(hooks, modelContext(policyContext(input, state, currentView(transcript, offered), at2.step, at2.stepInCall), advertised ?? offered, selection.finalBy));
+  selection.extras = await turnExtras(input, state, hooks, policyContext(input, state, view, at2.step, at2.stepInCall), selection.tail);
 }
 
 // ../packages/agent-run/src/kernelSteering.ts
@@ -24749,22 +25012,6 @@ ${notice}` : notice };
 }
 
 // ../packages/agent-run/src/kernelHooks.ts
-var MUTATING_TOOLS = /* @__PURE__ */ new Set(["write_file", "edit_file", "delete_file"]);
-function isMutationCall(name, args) {
-  if (MUTATING_TOOLS.has(name)) return true;
-  return !isReadOnlyShellCall(name, args);
-}
-var ASK_TOOLS = /* @__PURE__ */ new Set(["ask_human", "ask_user"]);
-function asLoopControl(control) {
-  return control;
-}
-function optionsOf(control) {
-  const options = control.options;
-  return Array.isArray(options) ? options.filter((o) => typeof o === "string") : void 0;
-}
-function rewriteRow(row2, data, verbatim) {
-  row2.content = verbatim && typeof data === "string" ? data : JSON.stringify(data ?? null);
-}
 function kernelHooks(run) {
   const { input, state, hooks, transcript, offered, tally } = run;
   const { ports, policy } = input;
@@ -24785,18 +25032,9 @@ function kernelHooks(run) {
   return {
     beforeTurn: async (ctx) => {
       run.turnOpen = false;
-      const verdict = run.budget?.beforeTurn(turnSizeOf(transcript, policy.budgets.reserveTokens));
-      if (verdict?.kind === "contain") {
-        append({ role: "assistant", content: verdict.text });
-        await emit(ports.events, { kind: "budget.contained", step: ctx.step, spentMc: verdict.spentMc, capMc: verdict.capMc, unpricedCalls: verdict.unpricedCalls, text: verdict.text, blocker: verdict.blocker });
-        return { action: "stop", ok: true, finished: true, output: verdict.text };
-      }
-      if (verdict?.kind === "warn") {
-        const tail = volatileTail([verdict.text]);
-        if (tail) append({ role: tail.role, content: String(tail.content) });
-        await emit(ports.events, { kind: "budget.warning", step: ctx.step, spentMc: verdict.spentMc, capMc: verdict.capMc, unpricedCalls: verdict.unpricedCalls, text: verdict.text });
-      }
       if (await takeSteers(ctx) === "stop") return { action: "stop", ok: false, output: RUN_CANCELLED_REASON, finished: true };
+      const stopped = await budgetPrecheck(run, ctx);
+      if (stopped) return stopped;
       const base = currentView(transcript, offered);
       const selectNow = async () => hooks.tools.select(policyContext(input, state, base, ctx.step, ctx.stepInCall), offered);
       const forced = run.selection?.retried === true && run.selection.forced ? run.selection.forced : await hooks.guards.forcedTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall), { select: async () => await selectNow() ?? offered, cache: run.cache });
@@ -24811,30 +25049,17 @@ function kernelHooks(run) {
       const finalBy = finalSource(menu, () => hooks.guards.finalTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall)) === true, forced?.menu);
       const finalTurn = finalBy !== void 0;
       const advertised = finalTurn ? [] : (menu?.tools ?? forced?.selected ?? await selectNow())?.filter((schema) => !blocksChildSpawn(input.task.dispatch, schema.function.name));
-      run.selection = {
+      const selection = {
         tools: advertised,
         ...forced ? { forced } : {},
         ...menu?.toolChoice && !finalTurn ? { toolChoice: menu.toolChoice } : {},
         ...menu?.tail && menu.tail.length > 0 ? { tail: menu.tail } : {},
         ...finalBy ? { final: true, finalBy } : {}
       };
-      const view = advertised ? { ...base, tools: [...advertised] } : base;
-      const compacted = await hooks.compaction.compact(policyContext(input, state, view, ctx.step, ctx.stepInCall));
-      if (compacted) {
-        if (!compacted.budgetExceeded) applyCompaction(state, view, compacted, ctx.step);
-        await emit(ports.events, {
-          kind: "context.compacted",
-          step: ctx.step,
-          dropped: compacted.dropped,
-          ...compacted.budgetExceeded ? { budgetExceeded: compacted.budgetExceeded } : {},
-          ...compacted.beforeTokens !== void 0 ? { beforeTokens: compacted.beforeTokens } : {},
-          ...compacted.afterTokens !== void 0 ? { afterTokens: compacted.afterTokens } : {},
-          ...compacted.summarized !== void 0 ? { summarized: compacted.summarized } : {},
-          ...compacted.masked ? { masked: compacted.masked } : {},
-          ...compacted.note ? { note: compacted.note } : {},
-          ...compacted.covered !== void 0 ? { covered: compacted.covered } : {}
-        });
-      }
+      run.selection = selection;
+      await prepareTurn(run, selection, advertised, ctx);
+      const contained = await budgetBeforeTurn(run, ctx);
+      if (contained) return contained;
       run.facts.model = void 0;
       run.facts.interruption = void 0;
       await emit(ports.events, { kind: "turn.started", step: ctx.step });
@@ -24854,7 +25079,7 @@ function kernelHooks(run) {
       if (retry) await emit(ports.events, { kind: "run.retry", step: ctx.step, ...retry, finishReason: meta?.finishReason ?? null, model: model ?? null });
       if (run.selection?.finalBy === "guards") hooks.guards.finalTurnDone?.(contextAt(ctx.step, ctx.stepInCall));
       tallyTurn(tally, model, usage);
-      if (run.budget?.afterTurn(usage)) await emit(ports.events, { kind: "budget.unpriced", step: ctx.step, ...model ? { model } : {} });
+      await budgetAfterTurn(run, ctx.step, usage, model);
       await emit(ports.events, { kind: "model.completed", step: ctx.step, ...model ? { model } : {}, ...usage ? { usage } : {} });
     },
     onNoToolCalls: noToolCallsHook(run, { contextAt, append, takeSteers, takeJoined, takeFollowUps, verifyBlock }),
@@ -25033,16 +25258,6 @@ function kernelHooks(run) {
     }
   };
 }
-function finalSource(menu, guardsFinal, forcedMenu) {
-  if (menu?.final === true) return forcedMenu?.final === true ? "forced" : "surface";
-  if (menu?.toolChoice === "required") return void 0;
-  return guardsFinal() ? "guards" : void 0;
-}
-function readOnlyPort(run) {
-  const guards = run.hooks.guards;
-  if (!guards.isReadOnly) return void 0;
-  return (call) => guards.isReadOnly?.(policyContext(run.input, run.state, currentView(run.transcript, run.offered), run.state.step, 0), call.name) ?? false;
-}
 
 // ../packages/agent-run/src/telemetry/workflowHooks.ts
 function workflowHooks(hooks, input) {
@@ -25096,25 +25311,53 @@ function usdBudget(usdCap, meter) {
   if (own2 == null) return void 0;
   let warned = false;
   let unpricedSaid = false;
+  const position = () => {
+    const inherited = meter.capMc?.();
+    const capMc = inherited !== void 0 ? Math.min(own2, inherited) : own2;
+    const caps = { maxSpendMillicents: capMc };
+    const ownCaps = { maxSpendMillicents: meter.reserve ? own2 : capMc };
+    const spentMc = meter.spentMc();
+    return { capMc, caps, ownCaps, spentMc, unpricedCalls: meter.unpricedCalls(), usage: { spendMillicents: spentMc } };
+  };
+  const atCap = (at2) => {
+    const budget = evaluateRunBudget(at2.usage, at2.ownCaps);
+    const judgedMc = at2.ownCaps.maxSpendMillicents;
+    return budget.ok ? void 0 : { kind: "contain", text: budgetContainedReply(at2.spentMc, judgedMc, at2.unpricedCalls), spentMc: at2.spentMc, capMc: judgedMc, unpricedCalls: at2.unpricedCalls, blocker: budget.blocker };
+  };
+  const refusedBy = (at2, held) => ({
+    kind: "contain",
+    text: sharedBudgetContainedReply(at2.spentMc, held.remainingMc, held.neededMc, at2.unpricedCalls),
+    spentMc: at2.spentMc,
+    capMc: at2.capMc,
+    unpricedCalls: at2.unpricedCalls,
+    blocker: runBudgetBlocker("spend", at2.spentMc + held.neededMc, at2.capMc),
+    // A refusal is only a wait when the meter can say when room is made: with no `waitForRoom` there is nothing to wake the run, so
+    // the refusal is final (never a loop that asks again at once).
+    ...held.waitable && meter.waitForRoom ? { waitable: true } : {}
+  });
   return {
-    beforeTurn(turn) {
-      const inherited = meter.capMc?.();
-      const capMc = inherited !== void 0 ? Math.min(own2, inherited) : own2;
-      const caps = { maxSpendMillicents: capMc };
-      const spentMc = meter.spentMc();
-      const unpricedCalls = meter.unpricedCalls();
-      const usage = { spendMillicents: spentMc };
-      const budget = evaluateRunBudget(usage, caps);
-      if (!budget.ok) return { kind: "contain", text: budgetContainedReply(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: budget.blocker };
+    precheck() {
+      const at2 = position();
+      const capped = atCap(at2);
+      if (capped) return capped;
+      if (!meter.halted?.()) return void 0;
+      const held = meter.reserve?.();
+      return held && !held.ok ? refusedBy(at2, held) : void 0;
+    },
+    waitForRoom: (signal) => meter.waitForRoom?.(signal) ?? Promise.resolve(),
+    beforeTurn(turn, warn = true) {
+      const at2 = position();
+      const { capMc, spentMc, unpricedCalls, usage, caps } = at2;
+      const capped = atCap(at2);
+      if (capped) return capped;
       const held = meter.reserve?.(turn);
-      if (held && !held.ok) {
-        return { kind: "contain", text: sharedBudgetContainedReply(spentMc, held.remainingMc, held.neededMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: runBudgetBlocker("spend", spentMc + held.neededMc, capMc) };
-      }
-      if (!warned && runBudgetWarnDue(caps, usage)) {
+      if (held && !held.ok) return refusedBy(at2, held);
+      const granted = held?.maxOutputTokens;
+      if (warn && !warned && runBudgetWarnDue(caps, usage)) {
         warned = true;
-        return { kind: "warn", text: budgetWarning(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls };
+        return { kind: "warn", text: budgetWarning(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls, ...granted !== void 0 ? { maxOutputTokens: granted } : {} };
       }
-      return void 0;
+      return granted !== void 0 ? { kind: "clamp", maxOutputTokens: granted } : void 0;
     },
     afterTurn(usage) {
       const priced = usage?.pricedMc;
@@ -25222,6 +25465,7 @@ async function runAgent(input) {
     hooks,
     transcript,
     offered,
+    pack,
     tally,
     watch: portInterruptWatch(ports.steering),
     // Mirrors the loop's own bounds (`stepCap` and `maxSteps` below): the next step runs only inside both.
@@ -25285,13 +25529,23 @@ async function runAgent(input) {
   }
   if (loopResult.exhausted || loopResult.finished && loopResult.ok && !loopResult.output.trim()) {
     let output = null;
-    const refused = budget?.beforeTurn(turnSizeOf(transcript, void 0));
+    const why = loopResult.exhausted && loopResult.exhaustedBy === "failures" ? { failureStreak: loopResult.failureStreak } : {};
+    const closing = hooks.stall.synthesis?.(policyContext(input, state, currentView(transcript, []), state.step, 0), why);
+    const held = budget ? await holdTurn(budget, turnSizeOf({
+      transcript,
+      extra: closing ?? void 0,
+      extraTokens: tailTokens(pack, { brief: null, sections: closingSections(input, state) }),
+      maxOutputTokens: SYNTHESIS_MAX_TOKENS,
+      conservative: true
+    }), signal) : void 0;
+    if (held === "cancelled") return settle(input, hooks, state, transcript, "failed", { reason: RUN_CANCELLED_REASON });
+    const refused = held;
     if (refused?.kind === "contain") {
       await emit(ports.events, { kind: "budget.contained", step: state.step, spentMc: refused.spentMc, capMc: refused.capMc, unpricedCalls: refused.unpricedCalls, text: refused.text, blocker: refused.blocker });
       if (!loopResult.exhausted) return settle(input, hooks, state, transcript, "finished", { output: refused.text });
     } else {
       try {
-        output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, loopResult.exhausted && loopResult.exhaustedBy === "failures" ? { failureStreak: loopResult.failureStreak } : {});
+        output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, closing, why, budget, Math.min(SYNTHESIS_MAX_TOKENS, grantedReply(held) ?? SYNTHESIS_MAX_TOKENS));
       } catch (err) {
         if (signal?.aborted) budget?.forfeit();
         else budget?.release();
@@ -29102,4 +29356,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-DYCRG67I.mjs.map
+//# sourceMappingURL=chunk-O45EHXB3.mjs.map

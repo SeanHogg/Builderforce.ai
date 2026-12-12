@@ -8,7 +8,8 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("node:child_process", () => ({ execFile: state.exec }));
 vi.mock("../process/consoleNode", () => ({ consoleNodePath: () => "/usr/bin/node", needsRunAsNode: () => false }));
-import { ignoreGlobOf, LINT_TIMEOUT_MS, scanLint, supportsConcurrencyFlag } from "./scanLint";
+import { ignoreGlobOf, LINT_TIMEOUT_MS, SCAN_FORMATTER_FILE, SCAN_FORMATTER_PATH, SCAN_FORMATTER_SOURCE, supportsConcurrencyFlag } from "@builderforce/composer-commands";
+import { scanLint } from "./scanLint";
 
 let root: string;
 const install = (version = "9.0.0") => {
@@ -77,6 +78,19 @@ describe("scanLint", () => {
     answer(null, "[]");
     await scanLint(root);
     expect(state.exec.mock.calls[0]![1]).toEqual(expect.arrayContaining(["--concurrency", "auto"]));
+  });
+
+  it("regression: the formatter is written once under the WORKSPACE root's scratch folder, never inside a nested project", async () => {
+    install();
+    const nested = path.join(root, "apps", "web");
+    fs.mkdirSync(nested, { recursive: true });
+    answer(null, "[]");
+    await scanLint(nested, false, [], root);
+    await scanLint(nested, false, [], root);
+    const formatter = path.join(root, SCAN_FORMATTER_PATH);
+    expect(fs.readFileSync(formatter, "utf8")).toBe(SCAN_FORMATTER_SOURCE);
+    expect(fs.existsSync(path.join(nested, ".builderforce", "cache", "eslint", SCAN_FORMATTER_FILE))).toBe(false);
+    expect(state.exec.mock.calls[0]![1]).toContain(formatter);
   });
 
   it("an unreadable report is {kind: json}", async () => {

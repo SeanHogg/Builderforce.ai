@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { ComposerCommandExecutor } from '@seanhogg/builderforce-brain-embedded';
 import { buildWebComposerRegistry, webUnavailableReasons } from './useWebComposerRegistry';
 
-const reasons = { starterKit: 'Open the canvas or an app in Studio to add a starter kit', desktop: 'Available in the desktop app for now' };
+const reasons = {
+  starterKit: 'Open the canvas or an app in Studio to add a starter kit',
+  desktop: 'Available in the desktop app for now',
+  needsApp: 'Available in the desktop app for now',
+};
 const choices = { manifestMove: 'move', launchStop: 'stop', launchExternal: 'external' };
 const text = { describe: (id: string) => `about ${id}` };
 const run: ComposerCommandExecutor = async () => ({ kind: 'text', tone: 'info', lines: ['ok'] });

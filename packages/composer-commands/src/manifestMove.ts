@@ -24,22 +24,28 @@ import { writeRefusedReply } from "./writeContainment";
 const MOVE_COMMAND = `/${MANIFEST_COMMAND_ID} ${MANIFEST_MOVE_ACTION}`;
 
 /** The reply action that runs `/manifest move`. */
-export function legacyManifestAction(text: ComposerCommandText): ComposerReplyAction {
+export function legacyManifestAction(text: Pick<ComposerCommandText, "manifestMoveAction">): ComposerReplyAction {
   return { label: text.manifestMoveAction, command: MOVE_COMMAND };
 }
 
 /** The reply action that removes the canonical manifest's stale `$schema` (also `/manifest move`). */
-export function staleSchemaAction(text: ComposerCommandText): ComposerReplyAction {
+export function staleSchemaAction(text: Pick<ComposerCommandText, "manifestSchemaRemoveAction">): ComposerReplyAction {
   return { label: text.manifestSchemaRemoveAction, command: MOVE_COMMAND };
 }
 
+/** The sentences `/manifest move` words (a host's full `ComposerCommandText` satisfies it). */
+export type ManifestMoveText = Pick<ComposerCommandText,
+  | "pickFolder" | "noFolderChosen" | "writeRefused" | "manifestMoveNone" | "manifestMoveExists" | "manifestMoveQuestion" | "manifestMove"
+  | "manifestMoveDeclined" | "manifestMoved" | "manifestSchemaRemoveQuestion" | "manifestSchemaRemove" | "manifestSchemaKept"
+  | "manifestSchemaChanged" | "manifestSchemaRemoved" | "manifestSchemaDropNote">;
+
 export interface ManifestMoveDeps {
   port: ComposerWorkspacePort;
-  text: ComposerCommandText;
+  text: ManifestMoveText;
 }
 
 /** No root manifest: remove the canonical file's stale `$schema` on approval, else there is nothing to move. */
-async function repairCanonical(port: ComposerWorkspacePort, text: ComposerCommandText, folder: WorkspaceFolderRef): Promise<ComposerReply> {
+async function repairCanonical(port: ComposerWorkspacePort, text: ManifestMoveText, folder: WorkspaceFolderRef): Promise<ComposerReply> {
   const target = inFolder(folder, MANIFEST_PATH);
   const current = await port.readText(target);
   const repaired = current === undefined ? undefined : withoutStaleSchema(current);

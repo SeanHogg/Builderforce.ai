@@ -36,7 +36,7 @@ export function AgentWorldView({ launched }: { launched: LaunchedWorkforce }) {
       ...(grants ? { grantReview: grants } : {}),
       actions: {
         approve: (id, approved) => void workforce.resolveApproval(id, approved),
-        assign: (agentId, task) => void workforce.assign(agentId, task, 'person'),
+        assign: (agentId, task) => workforce.assign(agentId, task, 'person'),
         kickoff: () => void workforce.kickoff(),
       },
     });

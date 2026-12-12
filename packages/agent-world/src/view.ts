@@ -12,6 +12,7 @@ import { budgetNotice } from "./budgetNotice.js";
 import { makeDom, type Children } from "./dom.js";
 import { arcPath, layoutOffice, pointsAttr, type Point } from "./geometry.js";
 import { createGrantReview, type GrantReviewPort } from "./grantReview.js";
+import { createGrowthBrief, type BriefResult } from "./growthBrief.js";
 import { installKeyboard } from "./keyboard.js";
 import { autonomyLabel as autonomyOf, formatLabel, resolveWorldLabels, type DeepPartial, type WorldLabels } from "./labels.js";
 import { ATTENTION_STATES } from "./runState.js";
@@ -22,7 +23,7 @@ export interface AgentWorldActions {
   /** A person's answer to an approval. */
   approve?(approvalId: string, approved: boolean): void;
   /** A person gives an agent a task. Absent: the inspector shows no task box. */
-  assign?(agentId: string, task: string): void;
+  assign?(agentId: string, task: string): void | BriefResult;
   /** A person starts the workforce on its objectives. Absent: no start button. */
   kickoff?(): void;
 }
@@ -98,12 +99,21 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     : undefined;
   /** Work starts only once the person accepted the grants AND the host finished activating, when there is a review at all. */
   const activated = () => !options.grantReview || (options.grantReview.state() === "accepted" && (options.grantReview.active?.() ?? true));
+  let reviewing = false;
+  const brief = options.actions?.assign && createGrowthBrief(dom, labels, options.store.get().agents, options.actions.assign,
+    () => activated() && options.store.get().running,
+    () => {
+      reviewing = true;
+      render();
+      review?.element.focus();
+    });
   const root = el("section", "bfw", [
     el("header", "bfw-head", [title, autonomy, status, spend, options.actions?.kickoff ? startButton : undefined]),
     announcer,
-    keyboardHint,
+    brief?.element,
     notices,
     review?.element,
+    keyboardHint,
     el("div", "bfw-main", [
       office,
       el("div", "bfw-side", [
@@ -233,7 +243,8 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     if (!became) return false;
     const lost = !doc.activeElement || doc.activeElement === doc.body || (review ? review.element.contains(doc.activeElement) : false);
     if (!lost) return false;
-    (startButton.hidden ? status : startButton).focus();
+    if (brief) brief.focus();
+    else (startButton.hidden ? status : startButton).focus();
     return true;
   }
 
@@ -254,9 +265,12 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     spend.textContent = state.spentEstimated ? formatLabel(labels.spentEstimatedLine, { spent: spentText, estimated: labels.spentEstimated }) : spentText;
 
     // Offered until anything ran: after that, work comes from people and events. Never before the grants are accepted.
-    startButton.hidden = !activated() || !state.running || state.agents.some((entry) => entry.runs > 0);
+    startButton.hidden = !!brief || !activated() || !state.running || state.agents.some((entry) => entry.runs > 0);
     assignForm.hidden = !activated();
     review?.update();
+    const grantsPending = options.grantReview?.state() === "pending";
+    brief?.update(grantsPending);
+    if (brief && review && grantsPending && !reviewing) review.element.hidden = true;
     if (moveFocusAfterAccept()) keep = null;
     announce(state);
 

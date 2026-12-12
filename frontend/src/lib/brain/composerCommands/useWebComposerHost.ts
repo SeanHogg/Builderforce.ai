@@ -1,6 +1,6 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary.
 
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   createLocalComposerHost,
   useComposerCommandContributions,
@@ -39,8 +39,17 @@ export function useWebComposerHost({ registry, persistence }: {
   live.current = { registry, executors };
   const textRef = useRef(text);
   textRef.current = text;
+  // The surface's lifetime, handed to every executor. The command row has no cancel control, so unmounting is the one
+  // thing that stops a running command. A remount (StrictMode replays effects) gets a fresh controller.
+  const lifetime = useRef(new AbortController());
+  useEffect(() => {
+    if (lifetime.current.signal.aborted) lifetime.current = new AbortController();
+    const mounted = lifetime.current;
+    return () => mounted.abort();
+  }, []);
 
   return useMemo(() => createLocalComposerHost({
+    signal: () => lifetime.current.signal,
     registry: () => live.current.registry,
     executors: () => live.current.executors,
     // Read per line: the language may change between two commands.

@@ -50,6 +50,14 @@ export function canvasStarterKitExecutor({ text, createApp, selectApp, showApp, 
   };
 }
 
+/** `/launch` with no run in this tab: show the App surface; its auto-run starts the run and `/launch` waits for it. */
+function useShowAppRun(showApp: () => void): () => Promise<WorkspaceRunStart> {
+  return useCallback(async (): Promise<WorkspaceRunStart> => {
+    showApp();
+    return { status: 'opening' };
+  }, [showApp]);
+}
+
 /**
  * The canvas's `/starter-kit` for the Brain composer, whichever state the board is in:
  *  - NO app yet (the empty board): the kit becomes the board's first app (`canvasStarterKitExecutor`).
@@ -72,11 +80,7 @@ export function useCanvasComposerStarterKit({ app, createApp, selectApp, showApp
   const t = useComposerTranslate();
   const reasons = useWebStarterKitReasons();
   const codeWorkspace = app != null && hasCodeWorkspace(app.modality);
-  // `/launch` with no run in this tab: show the App surface; its auto-run starts the run and `/launch` waits for it.
-  const startRun = useCallback(async (): Promise<WorkspaceRunStart> => {
-    showApp();
-    return { status: 'opening' };
-  }, [showApp]);
+  const startRun = useShowAppRun(showApp);
   // Why the command is disabled, when it is: a viewer may not write; an app with no code workspace has nowhere to take a kit.
   // An empty board that may be edited is NOT disabled — the first-app executor below owns that state.
   const unavailableReason = !canEdit ? reasons.cannotEdit : app != null && !codeWorkspace ? reasons.noCodeWorkspace : undefined;
@@ -91,4 +95,31 @@ export function useCanvasComposerStarterKit({ app, createApp, selectApp, showApp
     ? { executors: { [STARTER_KIT_COMMAND_ID]: canvasStarterKitExecutor({ text, createApp, selectApp, showApp, added: (kit) => t('canvas.added', { kit }) }) } }
     : null), [canEdit, app, text, createApp, selectApp, showApp, t]);
   useRegisterComposerCommands(contribution);
+}
+
+/**
+ * `/manifest`, `/loc`, `/scan` and `/scan-fix` over the board's app workspace: the SAME merged workspace hook (one confirm, one
+ * executor builder) with only its code commands, registered beside the kit's. `/loc` only reads, so a viewer of the board may
+ * still run it; an app with no code workspace says why.
+ */
+export function useCanvasComposerCodeCommands({ app, canEdit, showApp }: {
+  app: SessionApp | null;
+  canEdit: boolean;
+  /** Show the App surface: `/launch` is registered beside, so a written manifest offers it. */
+  showApp: () => void;
+}): void {
+  const startRun = useShowAppRun(showApp);
+  const reasons = useWebStarterKitReasons();
+  const codeWorkspace = app != null && hasCodeWorkspace(app.modality);
+  const unavailableReason = !canEdit ? reasons.cannotEdit : app != null && !codeWorkspace ? reasons.noCodeWorkspace : undefined;
+  useWorkspaceComposerCommands({
+    store: app?.store ?? null,
+    name: app?.title ?? '',
+    enabled: canEdit && codeWorkspace,
+    ...(unavailableReason ? { unavailableReason } : {}),
+    startRun,
+    starterKit: false,
+    codeCommands: true,
+    canMeasure: codeWorkspace,
+  });
 }

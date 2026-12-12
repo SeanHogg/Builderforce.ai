@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { isComposerCommandMessage, type BrainMessage } from '@seanhogg/builderforce-brain-embedded';
 import type { AppendTimeline } from '@/lib/canvasTurnPersistence';
 import { useCanvasComposerCommands } from './useCanvasComposerCommands';
-import { useCanvasComposerStarterKit } from './useCanvasComposerStarterKit';
+import { useCanvasComposerCodeCommands, useCanvasComposerStarterKit } from './useCanvasComposerStarterKit';
 
 type StarterKitInput = Parameters<typeof useCanvasComposerStarterKit>[0];
 
@@ -24,6 +24,7 @@ export function useCanvasComposer({ app, createApp, selectApp, showApp, canEdit,
   messages: readonly BrainMessage[];
 }) {
   useCanvasComposerStarterKit({ app, createApp, selectApp, showApp, canEdit });
+  useCanvasComposerCodeCommands({ app, canEdit, showApp });
   const { commands, modelSubmitRef } = useCanvasComposerCommands({ prompt, setPrompt, appendTimeline, messages });
   const conversationStarted = useMemo(() => messages.some((message) => !isComposerCommandMessage(message)), [messages]);
   return useMemo(

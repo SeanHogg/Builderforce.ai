@@ -8,7 +8,7 @@ import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 
 vi.mock('@/lib/workspaceFileEvents', () => ({ notifyWorkspaceFilesChanged: vi.fn() }));
 
-import { canvasStarterKitExecutor, useCanvasComposerStarterKit } from './useCanvasComposerStarterKit';
+import { canvasStarterKitExecutor, useCanvasComposerCodeCommands, useCanvasComposerStarterKit } from './useCanvasComposerStarterKit';
 
 const text = { kitIssues: 'issues:', kitIssue: (issue: { code: string }) => `issue ${issue.code}`, launchHint: 'Run /launch' };
 
@@ -119,6 +119,26 @@ describe('useCanvasComposerStarterKit', () => {
     createApp.mockClear();
     await view.result.current.executors['starter-kit']!({ kit: 'react-node' });
     expect(createApp).not.toHaveBeenCalled();
+  });
+});
+
+describe('useCanvasComposerCodeCommands', () => {
+  it('regression: the canvas also registers /manifest, /loc, /scan and /scan-fix over the app workspace, apart from the kit commands', async () => {
+    const view = renderHook(() => {
+      useCanvasComposerStarterKit({ app, createApp: vi.fn(), selectApp: vi.fn(), showApp: vi.fn(), canEdit: true });
+      useCanvasComposerCodeCommands({ app, canEdit: true, showApp: vi.fn() });
+      return useComposerCommandContributions();
+    }, { wrapper });
+    await waitFor(() => expect(Object.keys(view.result.current.executors).sort()).toEqual(['launch', 'loc', 'manifest', 'scan', 'scan-fix', 'starter-kit']));
+  });
+
+  it('a viewer keeps /loc and is told why the editing commands cannot run', async () => {
+    const view = renderHook(() => {
+      useCanvasComposerCodeCommands({ app, canEdit: false, showApp: vi.fn() });
+      return useComposerCommandContributions();
+    }, { wrapper });
+    await waitFor(() => expect(Object.keys(view.result.current.executors)).toEqual(['loc']));
+    expect(Object.keys(view.result.current.unavailable).sort()).toEqual(['manifest', 'scan', 'scan-fix']);
   });
 });
 

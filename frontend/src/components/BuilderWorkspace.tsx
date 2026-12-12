@@ -16,6 +16,7 @@ import { WorkspaceOverlays } from '@/components/builder/WorkspaceOverlays';
 import { useBuilderWorkspace } from '@/components/builder/useBuilderWorkspace';
 import { useArtifactReviews } from '@/components/builder/useArtifactReviews';
 import { useWorkspaceComposerCommands } from '@/components/builder/useWorkspaceComposerCommands';
+import { useWebStarterKitReasons } from '@/lib/brain/composerCommands/useWebComposerCommandText';
 import { applicationRunStart } from '@/lib/workspace/workspaceLaunch';
 import { hasCodeWorkspace } from '@/lib/canvasBuildContext';
 import { useWorkspaceBrainActions } from '@/components/builder/useWorkspaceBrainActions';
@@ -62,7 +63,13 @@ export function BuilderWorkspace({ project, initialFiles, onProjectUpdate, onOpe
   // and `/launch` starts its run through the workspace application, the run's one owner (the gate the Run control observes).
   const { application } = ws.runner;
   const startRun = useCallback(async () => applicationRunStart(await application.start()), [application]);
-  useWorkspaceComposerCommands({ store, name: project.name, enabled: hasCodeWorkspace(modality), startRun });
+  // An app with no code workspace is open: the commands say THAT (as the canvas does), not "open an app in Studio".
+  const { noCodeWorkspace } = useWebStarterKitReasons();
+  const codeWorkspace = hasCodeWorkspace(modality);
+  useWorkspaceComposerCommands({
+    store, name: project.name, enabled: codeWorkspace, startRun, codeCommands: true,
+    ...(codeWorkspace ? {} : { unavailableReason: noCodeWorkspace }),
+  });
 
   const reviews = useArtifactReviews(project.id);
   const { setNarrowPane } = ws;

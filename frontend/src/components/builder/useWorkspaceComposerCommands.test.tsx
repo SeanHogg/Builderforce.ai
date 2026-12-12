@@ -90,6 +90,68 @@ describe('useWorkspaceComposerCommands', () => {
     expect(files.get('package.json')).toBe('{"name":"mine"}');
   });
 
+  it('regression: with codeCommands it registers /manifest, /loc, /scan and /scan-fix in the SAME contribution as /starter-kit and /launch', async () => {
+    const { store } = makeStore();
+    const startRun = vi.fn(async () => ({ status: 'opening' as const }));
+    const view = mount({ store, name: 'My app', startRun, codeCommands: true });
+    await waitFor(() => expect(Object.keys(view.result.current.executors).sort()).toEqual(['launch', 'loc', 'manifest', 'scan', 'scan-fix', 'starter-kit']));
+  });
+
+  it('regression: /loc runs through the registered executor instead of being refused as desktop-only', async () => {
+    const { store } = makeStore({ 'src/a.ts': 'const a = 1;\n' });
+    const view = mount({ store, name: 'My app', codeCommands: true });
+    await waitFor(() => expect(view.result.current.executors.loc).toBeDefined());
+    expect(await view.result.current.executors.loc!({})).toMatchObject({ kind: 'text', tone: 'info' });
+  });
+
+  it('regression: the manifest offers /launch only when the web /launch is registered (offerLaunch follows startRun)', async () => {
+    const { store } = makeStore({ 'package.json': '{"name":"app"}' });
+    const confirm = vi.fn<(options: unknown) => Promise<boolean>>(async () => true);
+    const without = mount({ store, name: 'My app', codeCommands: true }, confirm);
+    await waitFor(() => expect(without.result.current.executors.manifest).toBeDefined());
+    expect(await without.result.current.executors.manifest!({ action: 'init' })).not.toHaveProperty('actions');
+    const withLaunch = mount({ store, name: 'My app', codeCommands: true, startRun: async () => ({ status: 'opening' as const }) }, confirm);
+    await waitFor(() => expect(withLaunch.result.current.executors.manifest).toBeDefined());
+    expect(await withLaunch.result.current.executors.manifest!({ action: 'init' })).toMatchObject({ actions: [{ command: '/launch' }] });
+  });
+
+  it('regression: a viewer (not enabled) may still run /loc, which only reads; the writing commands say why they cannot', async () => {
+    const { store } = makeStore();
+    const view = mount({ store, name: 'My app', enabled: false, canMeasure: true, codeCommands: true, unavailableReason: 'You cannot edit this board' });
+    await waitFor(() => expect(Object.keys(view.result.current.executors)).toEqual(['loc']));
+    expect(Object.keys(view.result.current.unavailable).sort()).toEqual(['manifest', 'scan', 'scan-fix', 'starter-kit']);
+    expect(view.result.current.unavailable.scan).toBe('You cannot edit this board');
+  });
+
+  it('a disabled workspace says why for every command, /loc included, and registers no executor', async () => {
+    const { store } = makeStore();
+    const view = mount({ store, name: 'My app', enabled: false, codeCommands: true, unavailableReason: 'This app has no code workspace' });
+    await waitFor(() => expect(Object.keys(view.result.current.unavailable).sort()).toEqual(['loc', 'manifest', 'scan', 'scan-fix', 'starter-kit']));
+    expect(Object.keys(view.result.current.executors)).toEqual([]);
+  });
+
+  it('regression: Studio with a non-code app open (startRun set, not enabled) gives every command the no-code-workspace reason, never "open an app"', async () => {
+    const { store } = makeStore();
+    const view = mount({ store, name: 'My app', enabled: false, startRun: async () => ({ status: 'opening' as const }), codeCommands: true, unavailableReason: 'This app has no code workspace' });
+    await waitFor(() => expect(Object.keys(view.result.current.unavailable).sort()).toEqual(['loc', 'manifest', 'scan', 'scan-fix', 'starter-kit']));
+    for (const reason of Object.values(view.result.current.unavailable)) expect(reason).toBe('This app has no code workspace');
+  });
+
+  it('regression: with starterKit false only the code commands register (the canvas registers its own kit commands)', async () => {
+    const { store } = makeStore();
+    const view = mount({ store, name: 'My app', codeCommands: true, starterKit: false });
+    await waitFor(() => expect(Object.keys(view.result.current.executors).sort()).toEqual(['loc', 'manifest', 'scan', 'scan-fix']));
+  });
+
+  it('regression: /manifest move writes only after the app confirm dialog approves, and is declined with none mounted', async () => {
+    const { store, files } = makeStore({ 'builderforce.json': '{"version":1}' });
+    const view = mount({ store, name: 'My app', codeCommands: true });
+    await waitFor(() => expect(view.result.current.executors.manifest).toBeDefined());
+    await view.result.current.executors.manifest!({ action: 'move' });
+    expect(files.has('builderforce.json')).toBe(true);
+    expect(files.has('.builderforce/builderforce.json')).toBe(false);
+  });
+
   it('with no confirm dialog mounted nothing is overwritten unasked', async () => {
     const { store, files } = makeStore({ 'package.json': '{"name":"mine"}' });
     const view = mount({ store, name: 'My app' });

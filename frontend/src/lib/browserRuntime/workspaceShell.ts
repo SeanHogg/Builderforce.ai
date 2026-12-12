@@ -29,42 +29,33 @@
  * `{ ok: false, error }` the model can read and relay; nothing here throws.
  */
 import type { PreviewRuntime, SnapshotStore } from '@seanhogg/builderforce-webcontainers';
-import { posixCommandIn, type ShellCapability, type ShellJobStatus, type ShellResult, type ShellRunOptions } from '@builderforce/agent-tools';
+import { posixCommandIn, type ShellCapability, type ShellJobStatus, type ShellRunOptions } from '@builderforce/agent-tools';
 import { BACKGROUND_JOB_LIMIT_ERROR, backgroundWaitAbort, BROWSER_COMMAND_OUTPUT_CHARS as MAX_COMMAND_OUTPUT_CHARS, createBackgroundJobRegistry, DEFAULT_COMMAND_TIMEOUT_MS, waitForBackgroundJob } from '@builderforce/tool-output-policy';
-import { validateFileContentForPath } from '@builderforce/ide-file-contract';
-import { isGeneratedPath } from '@/lib/workspace/generatedPaths';
 import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 import { readStoreFiles } from '@/lib/workspace/readStoreFiles';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
 import { bootSharedPreviewRuntime, onProjectFilesReplacing, onWorkspaceRevoked, replaceProjectFiles, trackWorkspaceProcess, type RuntimeProcess } from './previewRuntime';
 import { hasInstalledPackages, installSnapshotKey, restoreInstalledPackages, saveInstalledPackages } from './installSnapshots';
+import { collectTail, MAX_SAVED_FILE_CHARS, saveBack, type WorkspaceShellResult } from './workspaceShellOutput';
 
 export { DEFAULT_COMMAND_TIMEOUT_MS, MAX_COMMAND_OUTPUT_CHARS };
 
-/** A file the command produced that is bigger than this is not source; it is not saved back. */
-export const MAX_SAVED_FILE_CHARS = 1_000_000;
+export { MAX_SAVED_FILE_CHARS, type WorkspaceShellResult };
 
 /** How long a killed process gets to exit before it is forced, and the output stream to close. */
 const SETTLE_MS = 2_000;
-
-/** What one run reports beyond the shared {@link ShellResult}: the files it saved back. */
-export interface WorkspaceShellResult extends ShellResult {
-  /** Files the command created or changed, now saved to the workspace. */
-  changedFiles?: string[];
-  /** Files the command deleted, now removed from the workspace. */
-  removedFiles?: string[];
-  /** Files the command changed that were NOT saved, and why. */
-  unsavedFiles?: Array<{ path: string; reason: string }>;
-  /** Workspace files whose read failed, so the command ran without them. */
-  unloadedFiles?: string[];
-  timedOut?: boolean;
-}
 
 export interface WorkspaceShellDeps {
   /** The runtime to run in. Default: the page's shared preview runtime. */
   boot?: () => Promise<PreviewRuntime>;
   timeoutMs?: number;
+  /**
+   * Called with the live runtime just before each command runs — after the workspace is mounted, or found already mounted by
+   * another command or a dev server. Writes the files THIS caller's command needs (a tool's own script) straight into the
+   * runtime. They are never part of the store; keep them at a generated path (`isGeneratedPath`) so they are not saved back.
+   */
+  prepare?: (runtime: PreviewRuntime) => void;
   /** Told which paths a run saved back, so an open editor re-reads them. */
   onFilesChanged?: (workspaceId: WorkspaceId, paths: string[]) => void;
   onBackgroundComplete?: (command: string, result: WorkspaceShellResult) => void;
@@ -135,94 +126,6 @@ async function settle<T>(promise: Promise<T>, ms: number): Promise<T | undefined
   } finally {
     clearTimeout(timer);
   }
-}
-
-/** Collect a stream into a bounded tail buffer. Resolves when the stream closes. */
-function collectTail(output: ReadableStream<string>): { done: Promise<void>; text: () => { text: string; truncated: boolean } } {
-  let buffer = '';
-  let dropped = false;
-  const reader = output.getReader();
-  const done = (async () => {
-    try {
-      for (;;) {
-        const { done: closed, value } = await reader.read();
-        if (closed) return;
-        buffer += value;
-        // Trim in chunks rather than per write, so a chatty install is not O(n²).
-        if (buffer.length > MAX_COMMAND_OUTPUT_CHARS * 2) {
-          buffer = buffer.slice(-MAX_COMMAND_OUTPUT_CHARS);
-          dropped = true;
-        }
-      }
-    } catch (error) {
-      // A killed process may error its stream; what arrived is still the answer, and the
-      // tail says the stream ended early rather than passing a cut-off as complete.
-      buffer += `\n[output stream ended early: ${toolErrorMessage(error, 'the stream errored')}]`;
-    }
-  })();
-  return {
-    done,
-    text: () => {
-      const truncated = dropped || buffer.length > MAX_COMMAND_OUTPUT_CHARS;
-      return { text: buffer.slice(-MAX_COMMAND_OUTPUT_CHARS), truncated };
-    },
-  };
-}
-
-/** Why a file the command wrote is not saved back, or null when it should be. */
-function unsavable(path: string, content: string | Uint8Array): string | null {
-  if (typeof content !== 'string' || content.includes('\u0000')) return 'binary file';
-  if (content.length > MAX_SAVED_FILE_CHARS) return 'larger than 1 MB';
-  const valid = validateFileContentForPath(path, content);
-  return valid.ok ? null : valid.reason;
-}
-
-/** Write what the command changed back to the store. */
-async function saveBack(
-  runtime: PreviewRuntime,
-  store: WorkspaceFileStore,
-  mounted: Record<string, string>,
-): Promise<Pick<WorkspaceShellResult, 'changedFiles' | 'removedFiles' | 'unsavedFiles'>> {
-  const changedFiles: string[] = [];
-  const removedFiles: string[] = [];
-  const unsavedFiles: Array<{ path: string; reason: string }> = [];
-  const present = new Set<string>();
-
-  const snapshot = runtime.fs.list().flatMap((absolute) => {
-    const path = absolute.replace(/^\/+/, '');
-    return isGeneratedPath(path) ? [] : [[path, runtime.fs.readFile(absolute)] as const];
-  });
-  for (const [path, content] of snapshot) {
-    present.add(path);
-    if (content === undefined || content === mounted[path]) continue;
-    const reason = unsavable(path, content);
-    if (reason) {
-      unsavedFiles.push({ path, reason });
-      continue;
-    }
-    try {
-      await store.write(path, content as string);
-      mounted[path] = content as string;
-      changedFiles.push(path);
-    } catch (error) {
-      unsavedFiles.push({ path, reason: toolErrorMessage(error, 'the save failed') });
-    }
-  }
-  for (const path of Object.keys(mounted)) {
-    if (present.has(path) || isGeneratedPath(path)) continue;
-    try {
-      await store.remove(path);
-      delete mounted[path];
-      removedFiles.push(path);
-    } catch (error) {
-      unsavedFiles.push({ path, reason: `deleted by the command, but ${toolErrorMessage(error, 'the delete failed')}` });
-    }
-  }
-  return {
-    ...(changedFiles.length ? { changedFiles } : {}),
-    ...(removedFiles.length ? { removedFiles } : {}),
-    ...(unsavedFiles.length ? { unsavedFiles } : {}),
-  };
 }
 
 /** Run one command line to completion (or the timeout) and report it. */
@@ -334,6 +237,8 @@ export function createWorkspaceShell(store: WorkspaceFileStore, deps: WorkspaceS
     let saved: Awaited<ReturnType<typeof saveBack>>;
     try {
       if (runSignal.aborted || !isCurrent()) return { ok: false, aborted: true, error: 'The command was stopped' };
+      // Whatever the mount state (fresh, or reused while another command or a dev server holds it), the caller's own files are in place.
+      deps.prepare?.(runtime);
       ran = await runInRuntime(runtime, scoped, job ? undefined : timeoutMs, runSignal, (output, killTree) => {
         if (!job) return;
         job.output = output;

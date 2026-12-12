@@ -1,5 +1,5 @@
-import { B as BrainTraceEvent, U as UsageSurface, a as BrainMessage, P as PackageDirProbe } from './handOffParallelism-8KHS2MMg.js';
-import { L as LocalRuntimeId, b as LocalEndpoint, a as LocalRuntimeProbe, c as LocalModel, O as OnDeviceRuntimeId } from './probe-qyswQE8J.js';
+import { B as BrainTraceEvent, U as UsageSurface, a as BrainMessage, P as PackageDirProbe } from './handOffParallelism-8KHS2MMg.cjs';
+import { L as LocalRuntimeId, b as LocalEndpoint, a as LocalRuntimeProbe, c as LocalModel, O as OnDeviceRuntimeId } from './probe-qyswQE8J.cjs';
 import { EvermindRecallResult } from '@seanhogg/builderforce-memory/evermind';
 import { ConsolidateOptions, ConsolidatedMemory } from '@seanhogg/builderforce-memory/working';
 
@@ -1382,6 +1382,8 @@ interface RunStopInput {
      * "would apply".
      */
     probe?: boolean;
+    /** The turn's would-be final answer; absent on a probe. Lets a host check what the answer cites (grounding). */
+    answerText?: string;
 }
 /**
  * A host's stop hook: a non-empty string holds the run and becomes its next user turn;

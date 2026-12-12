@@ -41,7 +41,7 @@ describe('composerCommands catalog', () => {
       }
       // A catalog that is the English text again was never translated.
       // (Loan words that are the same word in a language — "Actions", "frontend" — are the only allowed repeats.)
-      const sameWord = new Set(['menu.actionsTab', 'kitIssue.kind.frontend', 'kitIssue.kind.backend', 'kitIssue.kind.extra']);
+      const sameWord = new Set(['menu.actionsTab', 'kitIssue.kind.frontend', 'kitIssue.kind.backend', 'kitIssue.kind.extra', 'notes.withSource']);
       const same = [...english].filter(([key, text]) => other.get(key) === text && !sameWord.has(key));
       expect(same.map(([key]) => key), `${locale} untranslated`).toEqual([]);
     }

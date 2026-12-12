@@ -23,6 +23,14 @@ describe('vfs documents', () => {
   });
 });
 
+describe('the workspace cache folder', () => {
+  it('regression: the /scan formatter under .builderforce/cache/ is never listed as a source', async () => {
+    const { fs } = fakeVfs({ '/a.md': 'a', '/.builderforce/cache/eslint/scan-eslint-formatter.cjs': 'module.exports = 1;' });
+    const out = await listed(createVfsDirectorySource({ fs, rootId: 'web:vfs:x', title: 'x' }));
+    expect(out.map((e) => e.path)).toEqual(['a.md']);
+  });
+});
+
 interface Listed { path: string; hash: string; size: number }
 
 async function listed(source: DirectorySource): Promise<Listed[]> {

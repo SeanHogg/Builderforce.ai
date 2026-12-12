@@ -28,6 +28,7 @@ export { actionExecutor, ComposerCommandGoneError, classifyComposerLine, handleC
 export type {
   ComposerCommandExecutor,
   ComposerCommandInput,
+  ComposerExecutionContext,
   ComposerDispatchDeps,
   ComposerDispatchText,
   ComposerLine,

@@ -53,6 +53,15 @@ export const WORLD_CSS = `
 .bfw-office, .bfw-panel { background: var(--bfw-surface); border: 1px solid var(--bfw-border); border-radius: var(--bfw-radius); }
 .bfw-office { min-height: 260px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .bfw-panel { padding: 10px 12px; min-width: 0; }
+.bfw-brief { display: grid; gap: 14px; border-top: 3px solid var(--bfw-accent); }
+.bfw-brief h3 { font-size: 1.45em; margin: 0; }
+.bfw-brief label { display: grid; gap: 5px; font-weight: 600; }
+.bfw-brief textarea { box-sizing: border-box; width: 100%; padding: 8px; resize: vertical; font-weight: 400; }
+.bfw-duties summary { cursor: pointer; font-weight: 600; }
+.bfw-duty-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 10px; margin-top: 10px; }
+.bfw-brief button { justify-self: start; }
+.bfw-brief-intro, .bfw-brief-feedback { margin: 0; }
+.bfw-brief-feedback:empty { display: none; }
 .bfw-side { display: grid; gap: var(--bfw-gap); grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
 .bfw-heading { margin: 0 0 8px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--bfw-muted); }
 .bfw-empty { color: var(--bfw-muted); list-style: none; }

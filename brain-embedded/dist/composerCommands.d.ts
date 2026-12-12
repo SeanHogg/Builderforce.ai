@@ -262,8 +262,16 @@ interface ComposerCommandsInit {
     help: ComposerHelpModel;
 }
 
+/**
+ * What the dispatch hands an executor besides the arguments. Optional everywhere: an executor that ignores it (every
+ * one the VS Code host registers) compiles and runs unchanged.
+ */
+interface ComposerExecutionContext {
+    /** Aborted when the surface that ran the command goes away (the web composer unmounts). Absent ⇒ never cancelled. */
+    signal?: AbortSignal;
+}
 /** Runs one parsed command. `args` are the parser's canonical values. */
-type ComposerCommandExecutor = (args: Record<string, string | string[]>) => Promise<ComposerReply>;
+type ComposerCommandExecutor = (args: Record<string, string | string[]>, context?: ComposerExecutionContext) => Promise<ComposerReply>;
 /**
  * One executor per value of a command's `action` argument (`/manifest init | move`). The parser
  * has already refused any value not in the command's choices, so a missing executor is a host
@@ -299,6 +307,8 @@ interface ComposerDispatchDeps {
      * `text.failed` reply.
      */
     mapError?: (error: unknown, id: string) => ComposerReply | undefined;
+    /** Read when a command starts; handed to its executor as `context.signal`. */
+    signal?: () => AbortSignal | undefined;
 }
 /** A line the registry says is a command (or a typo of one): everything `parseComposerInput` answers except "not a command". */
 type ComposerCommandInput = Exclude<ComposerInput, {
@@ -414,6 +424,11 @@ interface LocalComposerHostOptions {
     /** Append the reply row to the chat the line was typed in. */
     record: (chatId: number, row: ReplyRow) => Promise<unknown>;
     mapError?: ComposerDispatchDeps['mapError'];
+    /**
+     * The surface's lifetime, read per line and handed to every executor as `context.signal`. The command row has no
+     * cancel control, so a running command is cancelled only when this aborts (the surface unmounts).
+     */
+    signal?: () => AbortSignal | undefined;
     newJobId?: () => string;
     /** Where a failure that is not the reply's own is reported (the console, a diagnostics channel). */
     report?: (line: string) => void;
@@ -547,4 +562,4 @@ declare function composerCommandActions(deps: CommandActionDeps): {
     queueOr: (queueAfter: () => void) => () => void;
 };
 
-export { type CommandActionDeps, type CommandRow, type CommandRunPorts, type CommandRunResult, type CommandRunStatus, CommandRuns, type CommandRunsState, type ComposerCommand, type ComposerCommandArg, type ComposerCommandAvailability, type ComposerCommandChoice, type ComposerCommandExecutor, type ComposerCommandFlag, ComposerCommandGoneError, type ComposerCommandHostPort, type ComposerCommandInput, type ComposerCommandLabels, type ComposerCommandProblem, type ComposerCommandRegistry, type ComposerCommandsInit, type ComposerDispatchDeps, type ComposerDispatchText, type ComposerHelpEntry, type ComposerHelpModel, type ComposerInput, type ComposerInputResult, type ComposerJobPorts, type ComposerJobReply, type ComposerJobRequest, type ComposerJobStarter, type ComposerLine, type ComposerOutcome, type ComposerReply, type ComposerReplyAction, type ComposerStarted, HELP_COMMAND_ID, type LocalComposerHostOptions, type RefusedRuns, type ReplyRow, actionExecutor, classifyComposerLine, commandRunStatus, composerCommandActions, composerCommandName, createComposerCommandRegistry, createLocalComposerHost, describeComposerProblem, handleComposerInput, isCommandLine, isComposerReply, mayBeComposerCommand, parseComposerInput, persistableReply, replyFromContent, replyRowOf, replyText, replyToComposerLine, runCommandLine, startComposerJob, storedComposerReply };
+export { type CommandActionDeps, type CommandRow, type CommandRunPorts, type CommandRunResult, type CommandRunStatus, CommandRuns, type CommandRunsState, type ComposerCommand, type ComposerCommandArg, type ComposerCommandAvailability, type ComposerCommandChoice, type ComposerCommandExecutor, type ComposerCommandFlag, ComposerCommandGoneError, type ComposerCommandHostPort, type ComposerCommandInput, type ComposerCommandLabels, type ComposerCommandProblem, type ComposerCommandRegistry, type ComposerCommandsInit, type ComposerDispatchDeps, type ComposerDispatchText, type ComposerExecutionContext, type ComposerHelpEntry, type ComposerHelpModel, type ComposerInput, type ComposerInputResult, type ComposerJobPorts, type ComposerJobReply, type ComposerJobRequest, type ComposerJobStarter, type ComposerLine, type ComposerOutcome, type ComposerReply, type ComposerReplyAction, type ComposerStarted, HELP_COMMAND_ID, type LocalComposerHostOptions, type RefusedRuns, type ReplyRow, actionExecutor, classifyComposerLine, commandRunStatus, composerCommandActions, composerCommandName, createComposerCommandRegistry, createLocalComposerHost, describeComposerProblem, handleComposerInput, isCommandLine, isComposerReply, mayBeComposerCommand, parseComposerInput, persistableReply, replyFromContent, replyRowOf, replyText, replyToComposerLine, runCommandLine, startComposerJob, storedComposerReply };

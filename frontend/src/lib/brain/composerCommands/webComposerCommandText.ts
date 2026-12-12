@@ -3,8 +3,9 @@
  * `composerCommands` catalog (English mirrors the editor's `labels.ts`, so both surfaces say the same thing).
  * Pure over a translate function, so it is unit-tested without React; `useWebComposerCommandText` binds it to next-intl.
  *
- * Only the commands the web runs have their outcome wording here (`/starter-kit`, and `/launch` in `webLaunchText`);
- * `/manifest`, `/scan` and `/loc` are described (the `/help` list shows them) and refused with a reason until they register.
+ * `/starter-kit` has its outcome wording here, `/launch` in `webLaunchText`, and `/manifest`, `/loc` and `/scan` in
+ * `webWorkspaceCommandText.ts`. A command with no registered executor (a page with no workspace) is described (the
+ * `/help` list shows it) and refused with a reason.
  */
 import type { ComposerCommandProblem } from '@seanhogg/builderforce-brain-embedded';
 import { MANIFEST_PATH, type ComposerCommandText } from '@builderforce/composer-commands';
@@ -157,13 +158,19 @@ export function webLaunchText(t: ComposerTranslate, labels: WebLaunchLabels): We
 export interface WebComposerReasons {
   /** `/starter-kit` needs an app's files: the canvas, or an app open in Studio. */
   starterKit: string;
-  /** The commands the desktop app runs for now. */
+  /** The commands the desktop app alone runs (kept for hosts that still list one; the web's own use `needsApp`). */
   desktop: string;
+  /**
+   * `/manifest`, `/loc`, `/scan`, `/scan-fix` and `/launch` on a page with no workspace: they run on the web, over an app's
+   * files.
+   */
+  needsApp: string;
 }
 
 export const webComposerReasons = (t: ComposerTranslate): WebComposerReasons => ({
   starterKit: t('reasons.starterKit'),
   desktop: t('reasons.desktop'),
+  needsApp: t('reasons.needsApp'),
 });
 
 /**

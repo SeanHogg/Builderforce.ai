@@ -1,3 +1,13 @@
+## ✅ RESOLVED 2026-12-12: every `/` command runs on the web (CHAT-G019)
+
+Reviewed by Opus over two rounds. The targeted typechecks and vitest suites pass in brain-embedded, composer-commands, brain-ui, the frontend and VS Code.
+
+- **The commands.** `/manifest init`, `/manifest move`, `/loc`, `/scan` and `/scan-fix` now run in Studio and on the canvas, joining `/starter-kit` and `/launch`. They read and write through the same workspace store. Pages with no app open explain how to get one ("Open the canvas or an app in Studio"). Canvas viewers can run the read-only `/loc`.
+- **One implementation.** Lint parsing, scan report lines, the reduced ESLint formatter, ESLint config names, detection file selection and limits, and detection note arguments moved from the VS Code extension into `@builderforce/composer-commands`. VS Code uses the shared code, and its copies are deleted.
+- **`/scan` in the browser.** ESLint runs in the in-browser runtime with a compact report that keeps true totals past the 16,000-character shell output cap. The formatter is written into the live runtime before each command, so `/scan` works while `/launch` holds the mount. ESLint counts as missing only when its own module is absent; a missing plugin is reported by name. The Visualizer part of `/scan` needs the desktop app and says so.
+- **Cancel.** Composer dispatch passes an optional `ComposerExecutionContext { signal }` to executors. On the web the signal is aborted when the surface unmounts, which stops a running scan.
+- **Localization.** All new web text, including every detection note, is in en, zh, es, fr and de.
+
 ## ✅ RESOLVED 2026-12-09: `/` commands on the web, `embed-session` removed, container-run auth (AUTH-G023, AUTH-G024, AUTH-G025)
 
 Reviewed by Sonnet (composer commands) and Opus (auth) until clean. Targeted typechecks and vitest suites pass.
