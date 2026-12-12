@@ -11,7 +11,10 @@
   },
   "types": "./src/index.ts",
   "scripts": {
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "kits:export": "node scripts/export-kits.mjs",
+    "kits:validate": "node scripts/validate-kits.mjs",
+    "kits:dev": "node scripts/validate-kits.mjs --interactive"
   },
   "devDependencies": {
     "vitest": "^4.0.18"
