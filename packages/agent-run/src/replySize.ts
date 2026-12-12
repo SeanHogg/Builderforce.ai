@@ -21,7 +21,7 @@ export function replyTokensFor(
   budgets: Pick<RunPolicy["budgets"], "replyTokens" | "reserveTokens">,
   pinnedModel?: string,
 ): number | undefined {
-  const model = decision ? decision.model : pinnedModel;
+  const model = askedModelOf(decision, pinnedModel);
   const known = model ? transport.maxOutput?.(model) : undefined;
   return decision?.maxTokens ?? known ?? budgets.replyTokens ?? budgets.reserveTokens;
 }
@@ -38,6 +38,16 @@ export function replyTokensFor(
  * role cap is unchanged, and the model's known ceiling is only a fallback behind that cap.
  */
 export function firstTurnReplyTokens(policy: RunPolicy, transport: Pick<ModelTransport, "maxOutput">, hasTools: boolean): number | undefined {
+  return firstTurnReply(policy, transport, hasTools).maxOutputTokens;
+}
+
+/** The model a turn is asked of: the policy's pick, else (only when no policy spoke) the pin. The ONE reading of a decision's model. */
+export function askedModelOf(decision: Pick<ModelDecision, "model"> | void, pinnedModel?: string): string | undefined {
+  return decision ? decision.model : pinnedModel;
+}
+
+/** The first turn's reply AND the model it is asked of: what a hold is sized and priced by (`firstTurnReplyTokens` is the reply alone). */
+export function firstTurnReply(policy: RunPolicy, transport: Pick<ModelTransport, "maxOutput">, hasTools: boolean): { maxOutputTokens: number | undefined; model: string | undefined } {
   const decision = turnDecision(policy, initialModelState(policy), hasTools, () => undefined);
-  return replyTokensFor(decision, transport, policy.budgets, policy.pinnedModel);
+  return { maxOutputTokens: replyTokensFor(decision, transport, policy.budgets, policy.pinnedModel), model: askedModelOf(decision, policy.pinnedModel) };
 }

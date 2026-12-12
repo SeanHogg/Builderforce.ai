@@ -11,7 +11,7 @@ import { reduceRunPolicy } from "@builderforce/run-policy";
 import { ModelTransportError, type ContextPack, type ModelCompletion, type ModelRequest, type RunMessage, type RunPorts, type RunState } from "./contract.js";
 import { adoptServedModel, askFields, measureModelRequest, withoutToolChoiceIf } from "./runRequest.js";
 import { turnExtras, type TurnExtras } from "./turnExtras.js";
-import { decideModel, modelContext, type TurnDecision } from "./turnModel.js";
+import { decideModel, modelContext, sentMaxTokens, type TurnDecision } from "./turnModel.js";
 import { ownsCall, registryOf } from "./runCatalog.js";
 import { killedResults, nativeResults, type NativeResult } from "./runRows.js";
 import { isTransportFailure } from "./surface.js";
@@ -119,14 +119,16 @@ export async function completeTurn(
   // A surface's own final turn (`TurnMenu.final`) routes as the surface always asked it (a no-tool turn): only its judgement changes.
   const mctx = modelContext(pctx, tools, made?.finalBy);
   // Asked ONCE per step: the kernel hooks already did, for the spend hold, and the request carries that same answer.
-  const decision = made?.decision ? made.decision.value : (await decideModel(hooks, mctx)).value;
+  const decided = made?.decision ?? await decideModel(hooks, mctx);
+  const decision = decided.value;
   // The model ASKED for: the policy's pick - absent on purpose after a pin was released -
   // else, only when no policy spoke, the pin. Never the model a previous turn was served,
   // which would read every later turn as a downgrade from it.
   const model = decision ? decision.model : input.policy.pinnedModel;
   // Only the model policy's own cap on the reply is SENT: a default would truncate a large tool-call answer. (A spend hold is
   // sized from the policy's cap, else the model's known ceiling, else the surface's declared default: `kernelBudget.ts`.)
-  const requestMaxTokens = decision?.maxTokens;
+  // The ledger may have granted only a shorter reply than the policy's cap (the hold was placed for THAT worst case): it is what is sent.
+  const requestMaxTokens = sentMaxTokens(decided);
   // The brief and the sections were made once for this step in `beforeTurn` (the spend hold was sized to them); a turn the kernel
   // hooks did not prepare makes them here.
   const { brief, sections } = made?.extras ?? await turnExtras(input, state, hooks, pctx, made?.tail);

@@ -5,6 +5,7 @@
  */
 import type { ToolSchema } from "@builderforce/agent-tools";
 import { emitCompacted } from "./kernelHelpers.js";
+import { paidCall } from "./kernelBudget.js";
 import type { KernelRun } from "./kernelHooks.js";
 import { applyCompaction, currentView, policyContext } from "./runContext.js";
 import type { TurnSelection } from "./runTurn.js";
@@ -20,7 +21,8 @@ export async function prepareTurn(
   const { input, state, hooks, transcript, offered } = run;
   const base = currentView(transcript, offered);
   const view = advertised ? { ...base, tools: [...advertised] } : base;
-  const compacted = await hooks.compaction.compact(policyContext(input, state, view, at.step, at.stepInCall));
+  // The compaction's summary is a paid model call: it rides the same budget path as a turn (held, refused, charged).
+  const compacted = await hooks.compaction.compact({ ...policyContext(input, state, view, at.step, at.stepInCall), paid: paidCall(run, at.step) });
   if (compacted) {
     if (!compacted.budgetExceeded) applyCompaction(state, view, compacted, at.step);
     await emitCompacted(input.ports.events, at.step, compacted);

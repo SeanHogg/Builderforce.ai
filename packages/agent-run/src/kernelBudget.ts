@@ -8,8 +8,11 @@ import type { KernelRun } from "./kernelHooks.js";
 import { volatileTail } from "./policy/compaction/pack.js";
 import type { BudgetVerdict, UsdBudget } from "./policy/budget/usd.js";
 import { turnHoldSize } from "./firstTurnSize.js";
-import { replyTokensFor } from "./replySize.js";
+import { askedModelOf, replyTokensFor } from "./replySize.js";
 import { appendRows, emit } from "./runContext.js";
+import { clampReply } from "./turnModel.js";
+import { tallyTurn } from "./telemetry/runTally.js";
+import type { PolicyContext } from "./policy/hooks.js";
 
 interface TurnPosition {
   step: number;
@@ -27,11 +30,13 @@ export function budgetTurnSize(run: KernelRun): TurnSize {
   const { input, transcript, offered, pack } = run;
   const tools = run.selection?.tools ?? offered;
   const extras = run.selection?.extras;
+  const decision = run.selection?.decision?.value;
   return turnHoldSize({
     transcript,
     tools,
     tail: extras ? { pack, extras } : undefined,
-    maxOutputTokens: replyTokensFor(run.selection?.decision?.value, input.ports.model, input.policy.budgets, input.policy.pinnedModel),
+    maxOutputTokens: replyTokensFor(decision, input.ports.model, input.policy.budgets, input.policy.pinnedModel),
+    model: askedModelOf(decision, input.policy.pinnedModel),
   });
 }
 
@@ -41,15 +46,19 @@ export function budgetTurnSize(run: KernelRun): TurnSize {
  * when the run's signal aborted during the wait: no hold was placed, so none is left. The ONE wait, for the loop's turns and the
  * closing turn alike.
  */
-export async function holdTurn(budget: UsdBudget, size: TurnSize, signal: AbortSignal | undefined): Promise<BudgetVerdict | undefined | "cancelled"> {
-  let verdict = budget.beforeTurn(size);
+export async function holdTurn(budget: UsdBudget, size: TurnSize, signal: AbortSignal | undefined, warn = true): Promise<BudgetVerdict | undefined | "cancelled"> {
+  let verdict = budget.beforeTurn(size, warn);
   while (verdict?.kind === "contain" && verdict.waitable) {
     await budget.waitForRoom(signal);
     if (signal?.aborted) return "cancelled";
-    verdict = budget.beforeTurn(size);
+    verdict = budget.beforeTurn(size, warn);
   }
   return verdict;
 }
+
+/** The reply a hold was granted when it is SHORTER than the turn asked (`clamp`, or a `warn` that carries it); undefined when the turn was held as sized. */
+export const grantedReply = (verdict: BudgetVerdict | undefined): number | undefined =>
+  verdict && verdict.kind !== "contain" ? verdict.maxOutputTokens : undefined;
 
 /** A contained run answers in the budget's own words, before the turn is announced. */
 async function containRun(run: KernelRun, at: TurnPosition, verdict: Extract<BudgetVerdict, { kind: "contain" }>): Promise<StopDecision> {
@@ -79,6 +88,9 @@ export async function budgetBeforeTurn(run: KernelRun, at: TurnPosition): Promis
   const verdict = await holdTurn(run.budget, budgetTurnSize(run), input.signal);
   if (verdict === "cancelled") return { action: "stop", ok: false, output: RUN_CANCELLED_REASON, finished: true };
   if (verdict?.kind === "contain") return containRun(run, at, verdict);
+  // The ledger held a shorter reply than the decision allows: the step's ONE decision is clamped, so the request sends what was priced.
+  const granted = grantedReply(verdict);
+  if (granted !== undefined && run.selection?.decision) run.selection.decision = clampReply(run.selection.decision, granted);
   if (verdict?.kind === "warn") {
     const tail = volatileTail([verdict.text]);
     if (tail) appendRows(input, run.transcript, { role: tail.role as RunMessage["role"], content: String(tail.content) });
@@ -95,5 +107,36 @@ export async function settleBudgetTurn(budget: UsdBudget | undefined, events: Ev
   if (budget?.afterTurn(usage)) await emit(events, { kind: "budget.unpriced", step, ...(model ? { model } : {}) });
 }
 
-export const budgetAfterTurn = (run: KernelRun, step: number, usage: ModelUsage | undefined, model: string | undefined): Promise<void> =>
+/**
+ * Pays for a model call a policy makes on the run's behalf (the compaction summary), the way a turn is paid: held at its size first
+ * through the SAME wait (`holdTurn`; a hold refused for good, or a cancel, makes NO call and answers `null`), sent with the reply
+ * the hold was priced for, then charged from its usage and announced as `model.completed` so the ledger settles the hold. A call
+ * that throws returns its hold (or, when an abort cut the request off, charges it as an estimate).
+ */
+export function paidCall(run: KernelRun, step: number): NonNullable<PolicyContext["paid"]> {
+  return async (size, call) => {
+    const { budget, input } = run;
+    let granted: number | undefined;
+    if (budget) {
+      const verdict = await holdTurn(budget, size, input.signal, false);
+      if (verdict === "cancelled" || verdict?.kind === "contain") return null;
+      granted = grantedReply(verdict);
+    }
+    const cap = granted !== undefined ? Math.min(granted, size.maxOutputTokens ?? granted) : size.maxOutputTokens;
+    let completion: Awaited<ReturnType<typeof call>>;
+    try {
+      completion = await call(cap);
+    } catch (error) {
+      if (input.signal?.aborted) budget?.forfeit();
+      else budget?.release();
+      throw error;
+    }
+    tallyTurn(run.tally, completion.model, completion.usage);
+    await settleBudgetTurn(budget, input.ports.events, step, completion.usage, completion.model);
+    await emit(input.ports.events, { kind: "model.completed", step, ...(completion.model ? { model: completion.model } : {}), ...(completion.usage ? { usage: completion.usage } : {}) });
+    return completion;
+  };
+}
+
+export const budgetAfterTurn =(run: KernelRun, step: number, usage: ModelUsage | undefined, model: string | undefined): Promise<void> =>
   settleBudgetTurn(run.budget, run.input.ports.events, step, usage, model);

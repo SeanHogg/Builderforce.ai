@@ -1,9 +1,9 @@
 # Zero-cost platform: free infrastructure, 70% plan margin, manual operations
 
-> **December 8 review:** Phase 6 push 1 (migration 1400) is deployed and push 2a (the Drizzle declarations removed) is coded. Push 2b, the column drops, is held until 2a's Worker is live. The deploy and console steps remain open. The earlier weighted estimate is historical (see [Implementation status](#implementation-status-audit-and-gap-closure-2026-12-07)).
+> **December 10 review:** Phase 6 is complete. Push 1 (migration 1400) and push 2a (the Drizzle declarations removed) are deployed, and push 2b, the column drops, ships as migration 1404. The console steps remain open. The earlier weighted estimate is historical (see [Implementation status](#implementation-status-audit-and-gap-closure-2026-12-07)).
 > - Phases 0a–5, 7 and 8 are coded and tested, and the 21 audit gaps are closed.
 > - Typecheck, focused tests and the guards pass.
-> - Phase 6 (the contract push) has push 2b, the column drops, still held. The deploy and console steps remain.
+> - Phase 6 (the contract push) is complete: push 2b shipped as migration 1404 on 2026-12-10. The console steps remain.
 > - The §0.2 line goals were re-baselined by user decision on 2026-12-08 (HOST-G046, in DONE.md).
 > - The design was approved on 2026-12-05.
 >
@@ -51,11 +51,11 @@
 | 3 Storage caps and retention | Done | **100%** | Usage is measured when an operator runs `tenant-storage-usage` (by design). |
 | 4 Cloudflare | Done | **100%** | *Operator:* whether `basic` fits the image (HOST-G044). |
 | 5 Pricing, terms, grandfathering | Done | **100%** | *Deploy:* publish release note 1397; Stripe and Neon console steps (COM-G035). |
-| 6 Contract push | Push 2a coded (Drizzle declarations removed); push 2b held | **95%** | *Deploy:* HOST-G043 push 2b, the column drops. It applies once push 2a's Worker is live (see "Phase 6" below). |
+| 6 Contract push | Done: push 2a deployed; push 2b is migration 1404 | **100%** | — |
 | 7 Builderforce API | Done | **100%** | *Operator:* set `ANTHROPIC_ADMIN_KEY` and `OPENAI_ADMIN_KEY` to reconcile direct vendors. |
 | 8 Compare pages | Done | **100%** | *Operator:* confirm the new capability cells and the two free-allowance figures at the next price review. |
 | §0 Code-health goals | Zero god files in scope; all 76 signals met; line goals re-baselined (user, 2026-12-08) | **100%** | — |
-| **December 8 estimate** | After both code-health passes, Phase 6 push 2a and the line re-baseline | **≈ 99%** | Phase 6 push 2b, then the deploy and console steps. |
+| **December 10 estimate** | After Phase 6 push 2b (migration 1404) | **100% coded** | The console steps, keys and invoice calibration (COM-G035, COM-G036, COM-G037) and the `basic` fit (HOST-G044). |
 
 ### Per-user usage-limit exemption (2026-12-08)
 
@@ -171,10 +171,9 @@ The migrations in `api/migrations` apply **before** the new Worker goes live. Th
 - **Push 2a, coded:** the four Drizzle declarations are removed from `schema/identity.ts`. Push 1 deployed in release run 48188010873.
   - Why not drop in the same push: argument-less Drizzle `select()` and `.returning()` enumerate every declared column. Push 1 kept the `@deprecated` declarations, so its Worker still selects the four columns. Dropping them before 2a's Worker is live would make those queries fail and block a rollback.
   - `zeroCostContractMigration.test.ts` has `regression:` tests that the schema no longer declares them and that no migration drops them yet.
-- **Push 2b, held:** the drops of `tenant_api_keys.scopes`, `tenants.paid_overflow_daily_cap`, `premium_daily_cap` and `image_credits_daily_limit`.
-  - The SQL is in `held-migrations/zero_cost_contract_drop.sql`, outside the repo. This follows migration 1372's precedent.
+- **Push 2b, shipped 2026-12-10 as `1404_zero_cost_contract_drop.sql`:** the drops of `tenant_api_keys.scopes`, `tenants.paid_overflow_daily_cap`, `premium_daily_cap` and `image_credits_daily_limit`.
   - It repeats the `scopes_json` backfill, reports how many keys have non-array text (they stay unrestricted), then drops each column with `IF EXISTS`.
-  - Apply it as the next free migration number once 2a's Worker is live, and flip the held-state test in the same commit.
+  - It went in after 2a's Workers were live (Release `648397d6b`), and the held-state test was flipped in the same commit.
   - `limits_effective_from` stays nullable: NULL means the current limits apply now.
 
 ### Code health 2026-12-08: the god-file and signal pass
@@ -244,7 +243,6 @@ The second pass (HOST-G047) also counts `api/src/composition/**`, which now hold
 
 - COM-G035: console steps after deploy.
 - COM-G036: the OpenRouter spend endpoint.
-- HOST-G043: Phase 6 push 2b, the held column drops. *Blocker:* push 2a's Worker (no Drizzle declarations) must be live first.
 - COM-G037: media price calibration.
 - HOST-G044: whether `basic` fits the image.
 

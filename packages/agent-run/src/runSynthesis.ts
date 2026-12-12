@@ -37,6 +37,8 @@ export async function synthesizeFinal(
   why: SynthesisWhy = {},
   /** The run's USD budget: the closing turn's cost counts toward the run's own cap like any other turn's. */
   budget?: UsdBudget,
+  /** The reply the turn's hold was priced for (the granted one when the ledger clamped it): the request carries exactly this. */
+  maxTokens: number = SYNTHESIS_MAX_TOKENS,
 ): Promise<string | null> {
   if (input.signal?.aborted) return null;
   if (!closing) return null;
@@ -54,7 +56,7 @@ export async function synthesizeFinal(
       {
         messages: [...withVolatileTail(transcript, pack, null, closingSections(input, state)), ask],
         ...(model ? { model, strict: decision?.strict ?? false } : {}),
-        maxTokens: SYNTHESIS_MAX_TOKENS,
+        maxTokens,
         // A transport records this turn as the run's forced closing one (and what stopped the run), never an ordinary turn.
         ...(why.failureStreak !== undefined ? { forcedFinish: why } : {}),
         ...askFields(fields),

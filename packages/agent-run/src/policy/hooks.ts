@@ -17,13 +17,23 @@
  */
 
 import type { ToolSchema } from "@builderforce/agent-tools";
-import type { HumanAnswer, RunEvent, RunMessage, RunPolicy, RunPorts, RunState, RunTask } from "../contract.js";
+import type { HumanAnswer, ModelCompletion, RunEvent, RunMessage, RunPolicy, RunPorts, RunState, RunTask, TurnSize } from "../contract.js";
 import type { TransportFailure, TurnInterruption } from "../surface.js";
 import type { ForcedTurnResult } from "./guards/forced/types.js";
 import type { CacheServedStreak } from "./tools/cacheServedStreak.js";
 
+/**
+ * A model call a policy makes on the run's behalf (the compaction summary) is PAID like a turn: held at `size` against the run's cap
+ * and the shared ledger first (waiting, or refused, as a turn is), then charged from its usage. `call` receives the `max_tokens`
+ * the hold was priced for (the policy's own, or a shorter one the ledger granted) and must send exactly that. `null`: the hold was
+ * refused for good (or the run was cancelled) and NO call was made: the policy falls back to what needs no model.
+ */
+export type PaidCall = <T extends ModelCompletion>(size: TurnSize, call: (maxOutputTokens: number | undefined) => Promise<T>) => Promise<T | null>;
+
 /** What every policy hook sees: the run, its policy, its state and its ports. */
 export interface PolicyContext {
+  /** Pays for a model call the hook makes (see {@link PaidCall}); present when the kernel runs the hook. A hook run without it makes its call unpaid, as before. */
+  paid?: PaidCall;
   /** The task the run was given. */
   task: RunTask;
   /** The policy the run was given. `entryPoint` is a telemetry label only. */

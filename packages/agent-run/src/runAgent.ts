@@ -47,7 +47,7 @@ import { asMessages, freshState, newApprovalId, resumeState } from "./runState.j
 import { causeOf, completeTurn, dispatchCall, isResumable, offeredSchemas } from "./runTurn.js";
 import { SYNTHESIS_MAX_TOKENS, synthesizeFinal } from "./runSynthesis.js";
 import { closingSections, tailTokens } from "./turnExtras.js";
-import { holdTurn } from "./kernelBudget.js";
+import { grantedReply, holdTurn } from "./kernelBudget.js";
 import { blocksChildSpawn } from "./policy/subagents/child.js";
 import { nativeOfTurn, toolRow } from "./runRows.js";
 import { settle } from "./runSettle.js";
@@ -222,6 +222,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
         extra: closing ?? undefined,
         extraTokens: tailTokens(pack, { brief: null, sections: closingSections(input, state) }),
         maxOutputTokens: SYNTHESIS_MAX_TOKENS,
+        conservative: true,
       }), signal)
       : undefined;
     // Cancelled while waiting for room: nothing was held, nothing was asked.
@@ -234,7 +235,8 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
     } else {
       try {
         // A run the failure breaker stopped says so: the closing prompt names the streak (`StallStyle.failureSynthesis`).
-        output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, closing, why, budget);
+        // A hold the ledger granted for a SHORTER reply is what the closing turn is capped to (the hold is that reply's worst case).
+        output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, closing, why, budget, Math.min(SYNTHESIS_MAX_TOKENS, grantedReply(held) ?? SYNTHESIS_MAX_TOKENS));
       } catch (err) {
         // Whatever escaped the synthesis turn settles the run the way any other port exception does: the cause rides only when the
         // surface says it is resumable (`synthesizeFinal` rethrows only those); anything else fails the run terminal.

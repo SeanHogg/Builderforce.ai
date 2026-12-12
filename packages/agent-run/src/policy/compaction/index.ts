@@ -58,6 +58,7 @@ import { turnRouting } from "../model/index.js";
 import { foldRows } from "./fold.js";
 import { handOff } from "./modelHandOff.js";
 import { replyReserve, servingModel } from "./reserve.js";
+import { turnSizeOf } from "./rows.js";
 
 /** Cost lever C2 — mask stale tool-result observations before packing. */
 const C2_MASK_LEVER: CostLeverId = "c2_observation_masking";
@@ -114,7 +115,21 @@ function transportSummarizer(ctx: PolicyContext): CompactionSummarizer {
         ...(routing?.model ? { model: routing.model, strict: routing.strict } : {}),
         ...(routing && routing.excludeModels.length > 0 ? { excludeModels: routing.excludeModels } : {}),
       };
-      const completion = model.summarize ? await model.summarize(asked, ctx.signal) : await model.complete(asked, ctx.signal);
+      const send = (maxTokens: number | undefined) => {
+        const sent = { ...asked, ...(maxTokens !== undefined ? { maxTokens } : {}) };
+        return model.summarize ? model.summarize(sent, ctx.signal) : model.complete(sent, ctx.signal);
+      };
+      // The summary is a PAID call: held at its size (input + the reply it is capped to) and charged from its usage, as a turn is; a
+      // hold refused for good makes no call (the packer falls back to recall, then the elision marker).
+      const size = turnSizeOf({
+        transcript: [],
+        extra: request.messages.map((message) => String(message.content)).join("\n"),
+        maxOutputTokens: request.max_tokens,
+        model: routing?.model ?? servingModel(ctx),
+        conservative: true,
+      });
+      const completion = ctx.paid ? await ctx.paid(size, send) : await send(undefined);
+      if (!completion) return null;
       const text = completion.content?.trim();
       return text ? text : null;
     } catch {

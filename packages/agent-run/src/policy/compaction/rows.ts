@@ -28,14 +28,27 @@ export interface TurnSizeInput {
   extraTokens?: number | undefined;
   /** The reply's most tokens: the policy's own cap, else the model's known ceiling, else the surface's declared default. Absent ⇒ the ledger's expected reply. */
   maxOutputTokens?: number | undefined;
+  /** The model the turn is asked of, when one is named (a ledger with no price of its own prices the hold at the model's catalog price). */
+  model?: string | undefined;
+  /** Size a SPEND HOLD: the input estimate is padded by {@link HOLD_INPUT_SAFETY}. Compaction measures the same input without the pad. */
+  conservative?: true | undefined;
 }
+
+/**
+ * The factor a spend hold pads the input estimate by. The estimator is character-based (about four characters a token, as prose
+ * tokenises): code, JSON and non-Latin text tokenise denser, up to about a third more tokens for the same characters, so an unpadded
+ * hold can under-count the request it pays for. ONE factor, applied here and nowhere else, to holds only.
+ */
+export const HOLD_INPUT_SAFETY = 1.25;
 
 /** How big the turn about to be asked is: its input (transcript, tool schemas, extra text) and the reply it may run to. */
 export function turnSizeOf(input: TurnSizeInput): TurnSize {
   const extraTokens = (input.extra ? defaultEstimateTokens(input.extra) : 0) + (input.extraTokens ?? 0);
+  const measured = transcriptTokens(input.transcript) + toolsTokensOf(input.tools) + extraTokens;
   return {
-    inputTokens: transcriptTokens(input.transcript) + toolsTokensOf(input.tools) + extraTokens,
+    inputTokens: input.conservative ? Math.ceil(measured * HOLD_INPUT_SAFETY) : measured,
     ...(input.maxOutputTokens !== undefined && input.maxOutputTokens > 0 ? { maxOutputTokens: input.maxOutputTokens } : {}),
+    ...(input.model ? { model: input.model } : {}),
   };
 }
 

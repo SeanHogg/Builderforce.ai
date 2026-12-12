@@ -54,7 +54,7 @@ export function isTenantApiScope(v: unknown): v is TenantApiScope {
   return typeof v === 'string' && (TENANT_API_SCOPES as readonly string[]).includes(v);
 }
 
-/** The scopes of a selected key row, read from `scopes_json` only (the legacy `scopes` text column is no longer declared and is dropped by the held push-2b migration, HOST-G043). */
+/** The scopes of a selected key row, read from `scopes_json` only (the legacy `scopes` text column is no longer declared and is dropped by migration 1404_zero_cost_contract_drop.sql, HOST-G043). */
 export function scopesOfKeyRow(row: { scopesJson?: unknown }): string[] | null {
   return storedScopes(row.scopesJson);
 }

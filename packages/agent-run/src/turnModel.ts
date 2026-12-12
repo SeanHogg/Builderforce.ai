@@ -10,6 +10,19 @@ import type { ModelDecision, PolicyContext, PolicyHooks } from "./policy/hooks.j
 /** The model decision for a step, kept on the step's selection. `value` is absent when no policy spoke. */
 export interface TurnDecision {
   value: ModelDecision | undefined;
+  /** The ledger could pay only a shorter reply than the decision allows: the request is sent with exactly this `max_tokens` (the hold is its worst case). */
+  replyCap?: number;
+}
+
+/** The step's decision, its reply clamped to what the spend ledger granted (`SpendReservation.maxOutputTokens`). Still the ONE decision of the step. */
+export function clampReply(decision: TurnDecision, granted: number): TurnDecision {
+  return { ...decision, replyCap: Math.min(granted, decision.replyCap ?? granted) };
+}
+
+/** The `max_tokens` the request carries: the model policy's own cap, tightened to the granted reply when the ledger clamped it. Nothing else is ever sent. */
+export function sentMaxTokens(decision: TurnDecision | undefined): number | undefined {
+  const caps = [decision?.value?.maxTokens, decision?.replyCap].filter((cap): cap is number => cap !== undefined);
+  return caps.length > 0 ? Math.min(...caps) : undefined;
 }
 
 /**

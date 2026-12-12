@@ -14,7 +14,7 @@ import type { ToolSchema } from "@builderforce/agent-tools";
 import type { ContextPack, RunMessage, RunPolicy, RunPorts, RunTask, TurnSize } from "./contract.js";
 import { turnSizeOf } from "./policy/compaction/rows.js";
 import { blocksChildSpawn } from "./policy/subagents/child.js";
-import { firstTurnReplyTokens } from "./replySize.js";
+import { firstTurnReply } from "./replySize.js";
 import { offeredSchemas } from "./runCatalog.js";
 import { EMPTY_PACK, openingRows } from "./turnContext.js";
 import { composePolicyHooks, type PolicyModules } from "./policy/index.js";
@@ -31,15 +31,19 @@ export interface TurnHoldInput {
   tail?: { pack: ContextPack; extras: TurnExtras } | undefined;
   /** The reply the hold assumes (`replyTokensFor`). */
   maxOutputTokens: number | undefined;
+  /** The model the turn is asked of (`askedModelOf`), when one is named. */
+  model?: string | undefined;
 }
 
-/** The size a turn's hold is placed at: the request's input (transcript, tool schemas, tail) and the reply it may run to. */
+/** The size a turn's hold is placed at: the request's input (transcript, tool schemas, tail; padded, `HOLD_INPUT_SAFETY`) and the reply it may run to. */
 export function turnHoldSize(input: TurnHoldInput): TurnSize {
   return turnSizeOf({
     transcript: input.transcript,
     tools: input.tools,
     ...(input.tail ? { extraTokens: tailTokens(input.tail.pack, input.tail.extras) } : {}),
     maxOutputTokens: input.maxOutputTokens,
+    model: input.model,
+    conservative: true,
   });
 }
 
@@ -62,10 +66,12 @@ export function firstTurnSize(task: RunTask, policy: RunPolicy, ports: RunPorts,
   const selected = hooks.tools.select(policyContext({ task, policy, ports }, state, { messages: transcript, tools: offered }, 0, 0), offered);
   // A selection that answers later is counted as the whole offer (admission is a synchronous decision, as for the pack).
   const tools = selected && !(selected instanceof Promise) ? [...selected] : offered;
+  const reply = firstTurnReply(policy, ports.model, tools.length > 0);
   return turnHoldSize({
     transcript,
     tools,
     tail: { pack, extras: { brief: null, sections: tailSections(ports, state) } },
-    maxOutputTokens: firstTurnReplyTokens(policy, ports.model, tools.length > 0),
+    maxOutputTokens: reply.maxOutputTokens,
+    model: reply.model,
   });
 }

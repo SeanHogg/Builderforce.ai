@@ -67,7 +67,9 @@ export function localSpendMeter(): SpendMeter {
 /** What the budget decides before a turn. A contained run carries the typed `budget_exhausted` blocker (AE-11). */
 export type BudgetVerdict =
   | { kind: "contain"; text: string; spentMc: number; capMc: number; unpricedCalls: number; blocker: RunBlocker; /** Only other runs' in-flight holds are in the way: the run may wait for room (`waitForRoom`) and ask again instead of stopping. */ waitable?: true }
-  | { kind: "warn"; text: string; spentMc: number; capMc: number; unpricedCalls: number };
+  | { kind: "warn"; text: string; spentMc: number; capMc: number; unpricedCalls: number; maxOutputTokens?: number }
+  /** The turn is held, but only for a SHORTER reply than it asked: the request must carry exactly this `max_tokens` (`SpendReservation.maxOutputTokens`). */
+  | { kind: "clamp"; maxOutputTokens: number };
 
 /** The reply a run settles with when the ledger it shares cannot cover its next turn: other runs (or the period) spent what was left. */
 export function sharedBudgetContainedReply(spentMc: number, remainingMc: number, neededMc: number, unpricedCalls = 0): string {
@@ -80,7 +82,7 @@ export function sharedBudgetContainedReply(spentMc: number, remainingMc: number,
 /** One run's hold on its cap. */
 export interface UsdBudget {
   /** Judge the run before a turn: contained at the cap (its own, or what a shared ledger has left), warned once at 80%, otherwise nothing. A passing turn is RESERVED on the shared ledger. */
-  beforeTurn(turn?: TurnSize): BudgetVerdict | undefined;
+  beforeTurn(turn?: TurnSize, warn?: boolean): BudgetVerdict | undefined;
   /**
    * The cheap check, made BEFORE any work for a turn (tool selection, compaction, the memory brief): contained when the run's own
    * cap is already reached or the shared ledger is stopped. Places no hold and never warns; the sized hold follows in `beforeTurn`.
@@ -118,7 +120,7 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBud
     return { capMc, caps, ownCaps, spentMc, unpricedCalls: meter.unpricedCalls(), usage: { spendMillicents: spentMc } };
   };
   /** The cap is judged by the ONE run budget verdict the cloud cost loop holds a run to (`@builderforce/run-guards`). */
-  const atCap = (at: ReturnType<typeof position>): BudgetVerdict | undefined => {
+  const atCap = (at: ReturnType<typeof position>): Extract<BudgetVerdict, { kind: "contain" }> | undefined => {
     const budget = evaluateRunBudget(at.usage, at.ownCaps);
     const judgedMc = at.ownCaps.maxSpendMillicents!;
     return budget.ok ? undefined : { kind: "contain", text: budgetContainedReply(at.spentMc, judgedMc, at.unpricedCalls), spentMc: at.spentMc, capMc: judgedMc, unpricedCalls: at.unpricedCalls, blocker: budget.blocker };
@@ -138,14 +140,14 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBud
     precheck() {
       const at = position();
       const capped = atCap(at);
-      if (capped?.kind === "contain") return capped;
+      if (capped) return capped;
       // A stopped ledger refuses any hold for good: asking it (no size, nothing is placed) puts the run's refusal on record.
       if (!meter.halted?.()) return undefined;
       const held = meter.reserve?.();
       return held && !held.ok ? refusedBy(at, held) : undefined;
     },
     waitForRoom: (signal) => meter.waitForRoom?.(signal) ?? Promise.resolve(),
-    beforeTurn(turn) {
+    beforeTurn(turn, warn = true) {
       const at = position();
       const { capMc, spentMc, unpricedCalls, usage, caps } = at;
       const capped = atCap(at);
@@ -153,11 +155,14 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBud
       // The shared ledger is the authority: hold the turn's expected cost on it, or stop when it cannot cover it.
       const held = meter.reserve?.(turn);
       if (held && !held.ok) return refusedBy(at, held);
-      if (!warned && runBudgetWarnDue(caps, usage)) {
+      // The ledger held a SHORTER reply than the turn asked: the request carries exactly that `max_tokens`.
+      const granted = held?.maxOutputTokens;
+      // `warn: false` is a call that is not a turn (the compaction summary): the one warning is left for the turn that can act on it.
+      if (warn && !warned && runBudgetWarnDue(caps, usage)) {
         warned = true;
-        return { kind: "warn", text: budgetWarning(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls };
+        return { kind: "warn", text: budgetWarning(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls, ...(granted !== undefined ? { maxOutputTokens: granted } : {}) };
       }
-      return undefined;
+      return granted !== undefined ? { kind: "clamp", maxOutputTokens: granted } : undefined;
     },
     afterTurn(usage) {
       const priced = usage?.pricedMc;
