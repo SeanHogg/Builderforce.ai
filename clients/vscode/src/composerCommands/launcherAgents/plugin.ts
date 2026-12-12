@@ -95,7 +95,7 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
   const { org, workforce, grants } = session;
   const active = lifecycle;
   // ONE way down: the abort listener, an abort that landed during start, and a failure while mounting all use it.
-  const mounted: { store?: { close(): void }; world?: { destroy(): void } } = {};
+  const mounted: { store?: ReturnType<typeof createWorldStore>; world?: { destroy(): void } } = {};
   const closeDown = () => {
     unsubscribeManifest();
     unbind();
@@ -120,7 +120,7 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
       ...(grants ? { grantReview: grants } : {}),
       actions: {
         approve: (id, approved) => void workforce.resolveApproval(id, approved),
-        assign: (agentId, task) => void workforce.assign(agentId, task, "person"),
+        assign: (agentId, task) => workforce.assign(agentId, task, "person"),
         kickoff: () => void workforce.kickoff(),
       },
     });

@@ -3,7 +3,7 @@
  * hold the turn at its real size) and what a turn's usage does AFTER it. Split out of `kernelHooks.ts`, which only orders the hooks.
  */
 import type { StopDecision } from "@builderforce/agent-loop";
-import { RUN_CANCELLED_REASON, type EventSink, type ModelUsage, type RunMessage, type TurnSize } from "./contract.js";
+import { RUN_CANCELLED_REASON, type EventSink, type ModelCompletion, type ModelUsage, type RunMessage, type TurnSize } from "./contract.js";
 import type { KernelRun } from "./kernelHooks.js";
 import { volatileTail } from "./policy/compaction/pack.js";
 import type { BudgetVerdict, UsdBudget } from "./policy/budget/usd.js";
@@ -114,7 +114,7 @@ export async function settleBudgetTurn(budget: UsdBudget | undefined, events: Ev
  * that throws returns its hold (or, when an abort cut the request off, charges it as an estimate).
  */
 export function paidCall(run: KernelRun, step: number): NonNullable<PolicyContext["paid"]> {
-  return async (size, call) => {
+  return async <T extends ModelCompletion>(size: TurnSize, call: (maxOutputTokens: number | undefined) => Promise<T>): Promise<T | null> => {
     const { budget, input } = run;
     let granted: number | undefined;
     if (budget) {
@@ -123,7 +123,7 @@ export function paidCall(run: KernelRun, step: number): NonNullable<PolicyContex
       granted = grantedReply(verdict);
     }
     const cap = granted !== undefined ? Math.min(granted, size.maxOutputTokens ?? granted) : size.maxOutputTokens;
-    let completion: Awaited<ReturnType<typeof call>>;
+    let completion: T;
     try {
       completion = await call(cap);
     } catch (error) {
