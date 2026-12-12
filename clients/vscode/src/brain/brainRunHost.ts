@@ -225,7 +225,12 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // The run's model choice, transport and failover policy (`runModelSetup.ts`).
     const { pick, usage, stream, settings, requestFields: modelFields } = await setupRunModel(ports, p, key, chatId, projectId, broadcast);
     const runSettings = runRequestFields(settings);
-    const onStop = composeStopHooks(directives?.hooks.onStop, p.child ? undefined : ports.codeHealthStop?.(root || undefined, runId));
+    // Code health first: a code fix matters more than a citation fix.
+    const onStop = composeStopHooks(
+      directives?.hooks.onStop,
+      p.child ? undefined : ports.codeHealthStop?.(root || undefined, runId),
+      p.child ? undefined : ports.groundingStop?.(root || undefined),
+    );
     try {
       // Stopped during the setup above: the loop never starts (`settled` drops what waits).
       if (steering.stopped(key)) return void (await stopBeforeStart(key, chatId, ports.persistence, undefined, runId));
@@ -315,6 +320,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // `builderforce.models.subagent` — what a sub-agent codes on unless its owner's pick is strict.
     ...(ports.runSettings ? { subagentModel: async () => (await ports.runSettings!()).subagentModel } : {}),
     start: ports.startThrough ?? start,
+    ...(ports.startLocalAgent ? { startLocalAgent: ports.startLocalAgent } : {}),
     wakeFailed: (chatId, error) => {
       broadcast({ type: "run.failed", chatId, error: messageOf(error) });
     },

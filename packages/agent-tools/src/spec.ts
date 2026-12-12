@@ -217,6 +217,14 @@ export interface AgentSpec {
   model?: AgentSpecModel;
   persona?: AgentSpecPersona;
   memory?: AgentSpecMemory;
+  /**
+   * The agent's standing briefs, in order: its own instructions (a manifest agent's
+   * instructions body, a canvas card's direction), then the context its host adds
+   * (a workforce's organisation brief, the line naming its tools). Rendered after the
+   * personality, so who the agent is comes before what it is told to do. Empty and
+   * blank entries are dropped.
+   */
+  briefs?: readonly (string | undefined)[];
   /** Governance gates that apply on every surface the spec deploys to. */
   policy?: AgentSpecPolicy;
   /** Ordered steps when the need is a process/workflow (CompiledStep-shaped). */
@@ -376,6 +384,12 @@ export function lowerAgentSpec(spec: AgentSpec): LoweredAgent {
   const directives = spec.persona?.directives?.filter(Boolean) ?? [];
   if (directives.length > 0) {
     sections.push(bulletBlock(PERSONA_BLOCK_HEADER, directives));
+  }
+
+  // --- Standing briefs (instructions, then host context) -----------------
+  for (const brief of spec.briefs ?? []) {
+    const text = brief?.trim();
+    if (text) sections.push(text);
   }
 
   // --- Recalled memory ---------------------------------------------------

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentTeamFiles, applyAgentTeam } from './applyAgentTeam';
+import { agentBriefPath, agentTeamFiles, applyAgentDeclaration, applyAgentTeam } from './applyAgentTeam';
 import { composeKit } from './compose';
 
 const withManifest = (manifest: unknown) => `${JSON.stringify(manifest, null, 2)}\n`;
@@ -76,5 +76,39 @@ describe('applyAgentTeam', () => {
     const composed = composeKit('agents');
     const result = applyAgentTeam({ manifestText: undefined, existingFiles: {}, team: 'agents' });
     for (const [path, content] of Object.entries(result.writes)) expect(composed.files[path]).toBe(content);
+  });
+});
+
+describe('applyAgentDeclaration — one agent, the team path', () => {
+  const app = withManifest({ version: 1, name: 'shop', services: { web: { type: 'static' } } });
+  const declaration = { role: 'support', tools: ['env.fs.read'] };
+
+  it('declares the agent, opts the app into agents and writes its brief', () => {
+    const result = applyAgentDeclaration({ manifestText: app, existingFiles: {}, agentId: 'helpdesk', declaration, brief: '# Helpdesk\n' });
+    expect(result.issues).toEqual([]);
+    expect(result.agents).toEqual(['helpdesk']);
+    expect(result.writes).toEqual({ [agentBriefPath('helpdesk')]: '# Helpdesk\n' });
+    const merged = JSON.parse(result.manifestText!);
+    expect(merged.agents.helpdesk).toEqual({ ...declaration, instructions: 'agents/helpdesk.md' });
+    expect(merged.capabilities).toEqual({ agents: {} });
+    expect(merged.resources).toEqual({ ai: { type: 'ai' } });
+    expect(merged.services).toEqual({ web: { type: 'static' } });
+  });
+
+  it('keeps the ceilings and ai resource a manifest already sets, and is a no-op the second time', () => {
+    const own = withManifest({ version: 1, name: 'shop', services: {}, capabilities: { agents: { maxAgents: 2 } }, resources: { ai: { type: 'ai', models: ['x'] } } });
+    const first = applyAgentDeclaration({ manifestText: own, existingFiles: {}, agentId: 'helpdesk', declaration });
+    const merged = JSON.parse(first.manifestText!);
+    expect(merged.capabilities).toEqual({ agents: { maxAgents: 2 } });
+    expect(merged.resources).toEqual({ ai: { type: 'ai', models: ['x'] } });
+    const again = applyAgentDeclaration({ manifestText: first.manifestText, existingFiles: {}, agentId: 'helpdesk', declaration });
+    expect(again).toMatchObject({ issues: [], unchanged: true });
+    expect(again.manifestText).toBeUndefined();
+  });
+
+  it('refuses a different agent of the same id, and an unparsable manifest', () => {
+    const taken = withManifest({ version: 1, name: 'shop', services: {}, agents: { helpdesk: { role: 'sales' } } });
+    expect(applyAgentDeclaration({ manifestText: taken, existingFiles: {}, agentId: 'helpdesk', declaration }).issues[0]?.code).toBe('agent-conflict');
+    expect(applyAgentDeclaration({ manifestText: '{', existingFiles: {}, agentId: 'helpdesk', declaration }).invalidManifest).toBe('json');
   });
 });

@@ -52,3 +52,17 @@ export function mentionedBoardAgents(prompt: string, agents: readonly BoardAgent
 export function mentionTokens(agents: readonly Pick<BoardAgent, 'name'>[]): string {
   return agents.map((agent) => `@${agent.name.replace(/\s+/g, '')}`).join(' ');
 }
+
+/** What a mention reads of a manifest (workforce) agent: its id, and its role as a person would name it. */
+export interface MentionableWorkforceAgent {
+  id: string;
+  role?: string;
+}
+
+/**
+ * The manifest agents this prompt names ("@research", "@Researcher"), by the same matcher as the board's cards — so an
+ * `@agent` in Chat reaches the app's own workforce exactly as it reaches a card. In manifest order, capped.
+ */
+export function mentionedWorkforceAgents<T extends MentionableWorkforceAgent>(prompt: string, agents: readonly T[]): T[] {
+  return agents.filter((agent) => mentionsAny(prompt, [agent.id, agent.role])).slice(0, MAX_ADDRESSED_AGENTS);
+}

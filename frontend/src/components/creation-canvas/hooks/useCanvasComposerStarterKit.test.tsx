@@ -130,13 +130,10 @@ describe('the canvas /launch', () => {
     } as unknown as WorkspaceFileStore;
     const { view, showApp } = mount({ app: { ...app, store: withManifest } as unknown as SessionApp, canEdit: true });
     await waitFor(() => expect(view.result.current.executors['launch']).toBeDefined());
-    // No run is ever published here: the reply says the app is starting on its App surface.
-    vi.useFakeTimers();
-    const pending = view.result.current.executors['launch']!({});
-    await vi.advanceTimersByTimeAsync(130_000);
-    vi.useRealTimers();
-    const reply = await pending;
+    // No run is ever published here, and /launch does not wait for one (Play does): a manifest
+    // without agents answers at once that the app is in the preview its App surface is starting.
+    const reply = await view.result.current.executors['launch']!({});
     expect(showApp).toHaveBeenCalledTimes(1);
-    expect((reply as { lines: string[] }).lines.join(' ')).toMatch(/launch\.pending/);
+    expect((reply as { lines: string[] }).lines.join(' ')).toMatch(/launch\.inPreview/);
   });
 });

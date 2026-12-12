@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CanvasActionContext } from './context';
 import { canvasObjectActions } from './objects';
-import { isWorkforceRequest, workforceToolRedirect } from './workforceRedirect';
+import { appAgentRedirect, isWorkforceRequest, workforceToolRedirect } from './workforceRedirect';
 import { resolveAgentStatus } from '../agentStatus';
 import { type CanvasTurnScope, newCanvasTurnScope } from '@/lib/canvasTurnScope';
 
-function harness(prompt = '', scope: CanvasTurnScope | null = newCanvasTurnScope()) {
+function harness(prompt = '', scope: CanvasTurnScope | null = newCanvasTurnScope(), hasApp = false) {
   const added: Array<{ data: Record<string, unknown> }> = [];
   const ctx = {
     canEdit: true,
@@ -13,6 +13,7 @@ function harness(prompt = '', scope: CanvasTurnScope | null = newCanvasTurnScope
     inFlightRequestRef: { current: prompt },
     turnScopeRef: { current: scope },
     measurementGate: () => null,
+    hasApp: () => hasApp,
     localizedTourDefaults: () => ({}),
     nodes: () => [],
     effectiveSelectedIds: () => [],
@@ -135,5 +136,26 @@ describe('canvas_add_object reads the in-flight request, not the composer draft'
     const { run, added } = harness('add a Marketing team card');
     expect(run({ kind: 'team', title: 'Marketing', fields: { summary: 'The people who run marketing.' } })).toMatchObject({ ok: true });
     expect(added).toHaveLength(1);
+  });
+});
+
+describe('one agent on a board with an app is a manifest agent (Agent World C2)', () => {
+  it('appAgentRedirect: an agent with an app goes to the agent-team tool as one agent; no app, or another kind, is untouched', () => {
+    expect(appAgentRedirect('agent', true).redirect).toContain('canvas_add_agent_team');
+    expect(appAgentRedirect('agent', true).redirect).toContain('agent { id, role, brief }');
+    expect(appAgentRedirect('agent', false)).toEqual({});
+    expect(appAgentRedirect('team', true)).toEqual({});
+    const fallback = appAgentRedirect('agent', true, 'The helpdesk team conflicts with this app.');
+    expect(fallback.redirect).toBeUndefined();
+    expect(fallback.warning).toContain('The helpdesk team conflicts with this app.');
+  });
+
+  it('canvas_add_object: kind agent is redirected when the board has an app, and is still a card when it has none', () => {
+    const withApp = harness('add an agent called Ada', newCanvasTurnScope(), true);
+    expect(String(withApp.run({ kind: 'agent', title: 'Ada', fields: { instructions: 'Answer.' } }).error)).toContain('canvas_add_agent_team');
+    expect(withApp.added).toHaveLength(0);
+    const noApp = harness('add an agent called Ada');
+    expect(noApp.run({ kind: 'agent', title: 'Ada', fields: { instructions: 'Answer.' } })).toMatchObject({ ok: true });
+    expect(noApp.added).toHaveLength(1);
   });
 });

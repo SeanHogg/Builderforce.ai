@@ -50,6 +50,7 @@ export const PLAN_FEATURE_LABEL: Record<PlanFeature, string> = {
   removeBranding: 'removing the Builderforce badge from your published sites',
   serverVideoRender: 'rendering movies on the server',
   sessionReplay: 'Insights (session replay, heatmaps and live visitors)',
+  scheduledRuns: 'scheduled sessions that run in the cloud',
 };
 
 /**

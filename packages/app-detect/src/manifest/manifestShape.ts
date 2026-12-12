@@ -64,6 +64,8 @@ export const BACKEND_INGRESS_PATH = '/api';
 // Reading: everything optional and loose — the file is untrusted input.
 // ---------------------------------------------------------------------------
 
+// Not core's types (see the header): this package is dependency-free and compiled by hosts with no core install
+// (the Workers); hosts that install core read the published `AppManifest` and hand it here (assignable by design).
 export interface ManifestReadinessInput {
   http?: string;
   port?: boolean;

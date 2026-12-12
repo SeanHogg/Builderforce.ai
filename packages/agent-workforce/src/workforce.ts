@@ -21,13 +21,14 @@ import { autonomyGates } from "./autonomy.js";
 import { createDispatch } from "./dispatch.js";
 import { clip, createEventLog, type WorkforceEvent, type WorkforceEventScope } from "./events.js";
 import { BUILTIN_CONNECTORS, createSourceRegistry, type ConnectorContext, type SourceConnector, type SourceItem } from "./intel.js";
-import { createKnowledgeStore, type KnowledgeRecord } from "./knowledge.js";
+import { createHostAgentMemory, createKnowledgeStore, type AgentMemoryPort, type KnowledgeRecord } from "./knowledge.js";
 import { subscribersOf, type WorkforceAgent, type WorkforceOrg } from "./org.js";
+import { organisationBrief } from "./persona.js";
 import { MC_PER_USD, type PriceLookup } from "./pricing.js";
 import { createLedgerPersistence } from "./persistence.js";
 import { createSpend, type SpendLedger } from "./spend.js";
-import { workforceExtension } from "./tools.js";
-import { organisationBrief, runBudget } from "./agentBrief.js";
+import { workforceExtension, type WorkforceCanvasPort } from "./tools.js";
+import { runBudget } from "./agentBrief.js";
 import { RESUMED_NOTE, type Assignment, type WorkforceLimits } from "./types.js";
 
 export type { Assignment, AssignmentStatus, WorkforceLimits } from "./types.js";
@@ -83,6 +84,13 @@ export interface WorkforceDeps {
   allowedModels?(agent: WorkforceAgent): readonly string[] | undefined;
   /** Tests: how long a charge waits before it is saved (milliseconds; default 500), so they need not wait out the real window. */
   persistDebounceMs?: number;
+  /**
+   * Each agent's own memory (recalled into its runs). A host connected to builderforce.ai passes the platform's
+   * agent-scoped memory; default: the workforce's knowledge store, in the agent's `memory` namespace.
+   */
+  memory?: AgentMemoryPort;
+  /** The canvas board agents' granted `canvas.*` tools run on (Agent World phase E); absent, they refuse as `unavailable`. */
+  canvas?: WorkforceCanvasPort;
 }
 
 export { MC_PER_USD };
@@ -101,6 +109,7 @@ export function createWorkforce(deps: WorkforceDeps) {
   const sources = createSourceRegistry({ sources: org.sources, connectors: [...BUILTIN_CONNECTORS, ...(deps.connectors ?? [])], context: deps.connectorContext, now });
   const audit = createAuditTrail({ now });
   const agents = new Map(org.agents.map((agent) => [agent.id, agent]));
+  const memory = deps.memory ?? createHostAgentMemory(knowledge, (agentId) => agents.get(agentId)?.memory);
   const assignments: Assignment[] = [];
   const published = new Set<string>();
   const approvals = new Map<string, PendingApproval & { settle(answer: HumanAnswer): void; timer: ReturnType<typeof setTimeout> }>();
@@ -113,7 +122,6 @@ export function createWorkforce(deps: WorkforceDeps) {
     limits,
     agents,
     assignments,
-    declarations,
     correlation: deps.correlation,
     nextId,
     spend: () => spend,
@@ -182,7 +190,13 @@ export function createWorkforce(deps: WorkforceDeps) {
 
   // ── The host: one kernel, the workforce's ports ────────────────────────────────
   const host = createEnvAgentHost({
-    agents: org.agents.map((agent) => ({ id: agent.id, role: agent.role, tools: agent.tools, ...runBudget(agent) })),
+    // Every run has a USD cap (its own, else the ledger's), so the kernel consults its meter (`runBudget`).
+    // The host holds these very objects: the organisation's brief is its context, and `prepareDeclarations` sets the brief.
+    agents: org.agents.map((agent) => {
+      const declaration: EnvAgentDeclaration = { id: agent.id, role: agent.role, tools: agent.tools, context: organisationBrief(org, agent), ...runBudget(agent) };
+      declarations.set(agent.id, declaration);
+      return declaration;
+    }),
     model: deps.model,
     environment: (declaration) => deps.environment(agents.get(declaration.id)!),
     store: () => {
@@ -192,10 +206,13 @@ export function createWorkforce(deps: WorkforceDeps) {
     human: { ask: async () => ({ kind: "answered", answer: "" }) },
     humanFor,
     context: {
-      pack: (task) => ({
+      pack: async (task) => ({
         focus: [],
         facts: org.objectives.map((objective) => ({ key: `objective:${objective.id}`, content: objective.description })),
-        recall: knowledge.search({ text: task.prompt, limit: 5 }).map((record) => `[${record.id}] ${record.kind}: ${record.title} — ${clip(record.body, 400)}${record.fixture ? " (fixture data)" : ""}`),
+        recall: [
+          ...knowledge.search({ text: task.prompt, limit: 5 }).map((record) => `[${record.id}] ${record.kind}: ${record.title} — ${clip(record.body, 400)}${record.fixture ? " (fixture data)" : ""}`),
+          ...(await ownMemory(task.agentName, task.prompt)),
+        ],
       }),
     },
     events: { emit: (event) => onRunEvent(event) },
@@ -204,14 +221,32 @@ export function createWorkforce(deps: WorkforceDeps) {
       dispatch.bindRun(runId);
       return spend.runMeter(agents.get(declaration.id)!, runId);
     },
-    extensions: (declaration, runId) => workforceExtension({ agent: agents.get(declaration.id)!, runId }, { log, knowledge, sources, audit, publish: (from, event, summary, payload, fromRunId) => publishFrom(from.id, event, summary, payload, fromRunId) }),
+    extensions: (declaration, runId) => workforceExtension({ agent: agents.get(declaration.id)!, runId }, { log, knowledge, sources, audit, publish: (from, event, summary, payload, fromRunId) => publishFrom(from.id, event, summary, payload, fromRunId), ...(deps.canvas ? { canvas: deps.canvas } : {}) }),
   });
 
-  /** Each declaration with its brief: the instructions file, then the organisation's context. Read once, at start. */
+  /** What an agent's own memory recalls for a task, as recall lines; a memory that cannot be read is reported and the run goes on without it. */
+  async function ownMemory(agentId: string | undefined, query: string): Promise<string[]> {
+    if (!agentId || !agents.has(agentId)) return [];
+    try {
+      const entries = await memory.recall(agentId, query, 5);
+      return entries.map((entry) => `[memory ${entry.id}] ${entry.title} — ${clip(entry.body, 400)}${entry.fixture ? " (fixture data)" : ""}`);
+    } catch (error) {
+      log.emit({ type: "runtime.error", where: "memory", agentId, reason: clip(error instanceof Error ? error.message : String(error)) });
+      return [];
+    }
+  }
+
+  /**
+   * Each declaration's brief: the instructions file (front matter = personality), read once, at start. The host lowers it with
+   * the organisation's brief (the declaration's `context`) into the run's system persona, the same prompt `workforcePersona`
+   * renders (`persona.ts`); the task text carries only the task.
+   */
   async function prepareDeclarations(): Promise<void> {
     for (const agent of org.agents) {
       const brief = await deps.instructions?.(agent);
-      declarations.set(agent.id, { id: agent.id, role: agent.role, tools: agent.tools, instructions: [brief, organisationBrief(org, agent)].filter(Boolean).join("\n\n") });
+      const declaration = declarations.get(agent.id)!;
+      if (brief === undefined) delete declaration.instructions;
+      else declaration.instructions = brief;
     }
   }
 
@@ -314,6 +349,8 @@ export function createWorkforce(deps: WorkforceDeps) {
     scope,
     events: log,
     knowledge,
+    /** Each agent's own memory (the injected port, else the host-backed one). */
+    memory,
     sources,
     audit,
     /** Provision the agents and, when a checkpoint exists, recover it. */

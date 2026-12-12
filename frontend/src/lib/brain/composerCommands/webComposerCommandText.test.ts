@@ -102,7 +102,7 @@ describe('webComposerCommandText', () => {
 describe('webLaunchText (the web /launch), in every locale', () => {
   const full = (locale: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../i18n/messages', `${locale}.json`), 'utf8')) as {
     composerCommands: Record<string, unknown>;
-    agentWorld: { title: string; start: string; grants: { accept: string } };
+    agentWorld: { title: string; start: string; grants: { accept: string; declined: string } };
     agentWorkforce: { tab: string; noModel: string };
     livePreview: { reason: Record<string, string> };
   };
@@ -117,15 +117,15 @@ describe('webLaunchText (the web /launch), in every locale', () => {
     };
     const launch = webLaunchText(tl, {
       accept: messages.agentWorld.grants.accept,
-      start: messages.agentWorld.start,
       world: messages.agentWorld.title,
       tab: messages.agentWorkforce.tab,
       noModel: messages.agentWorkforce.noModel,
+      grantsDeclined: messages.agentWorld.grants.declined,
       previewDecline: (code) => messages.livePreview.reason[code],
     });
     const lines = [
       launch.started('App'), launch.restarted('App'), launch.restartFailed('App'), launch.pending('App'), launch.inPreview('App'),
-      launch.noManifest('App'), launch.launched(1), launch.launched(4), launch.alreadyLaunched, launch.review, launch.active,
+      launch.noManifest('App'), launch.launched(1), launch.launched(4), launch.alreadyLaunched, launch.review, launch.active, launch.grantsDeclined,
       launch.stopped('App'), launch.nothingToStop('App'), launch.notOnWeb('external'),
       launch.declined('App', 'runtimeUnavailable'), launch.declined('App', 'checksFailed'), launch.declined('App', 'weird', 'its detail'),
     ];
@@ -134,7 +134,8 @@ describe('webLaunchText (the web /launch), in every locale', () => {
       expect(line).not.toMatch(/\{|launch\.\w+/);
     }
     expect(launch.review).toContain(messages.agentWorld.grants.accept);
-    expect(launch.review).toContain(messages.agentWorld.start);
+    // One Play: the team starts on its own once accepted, so the review names no second "Start".
+    expect(launch.review).not.toContain(messages.agentWorld.start);
     expect(launch.review).toContain(messages.agentWorld.title);
     expect(launch.launched(4)).toContain('4');
     expect(launch.declined('App', 'runtimeUnavailable')).toContain(messages.livePreview.reason.runtimeUnavailable);

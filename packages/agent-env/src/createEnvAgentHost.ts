@@ -8,6 +8,10 @@
  *  - `store`, `human`, `context`: injected. `events`: injected, each event stamped with the run's `EnvCorrelation`.
  * Everything persisted (state, appended rows, memory) or emitted (events, the outcome row, the host's own stream) passes through
  * `redactDeep` first, so a credential the run saw is never written or sent as it was.
+ *
+ * The agent's persona is its `AgentSpec`, lowered by the ONE routine (`lowerAgentSpec`): the personality in its instructions
+ * file's front matter (`parseAgentFrontMatter`), overlaid by the declaration's and, on a connected host, the registered agent it
+ * names (`personality` port); then the instructions body, the host's context and the line naming its tools.
  */
 import {
   firstTurnReplyTokens,
@@ -29,6 +33,7 @@ import {
   type SteeringSource,
   type ToolExtension,
 } from "@builderforce/agent-run";
+import { lowerAgentSpec, manifestAgentSpec, mergePersonality, parseAgentFrontMatter, type AgentPersonality, type LoweredAgent } from "@builderforce/agent-tools";
 import { redactDeep } from "@builderforce/secret-redaction";
 import { createEnvCapabilities } from "./envCapabilities.js";
 import type { AgentHostEvent, AgentHostPort, EnvCorrelation, EnvironmentToolPort } from "./envContract.js";
@@ -42,19 +47,20 @@ export const ENV_AGENT_ENTRY_POINT: RunPolicy["entryPoint"] = "web";
 /** Reads before the delegation nudge: an environment agent is never nudged to delegate (`delegation.requested` is false). */
 const NO_DELEGATION: RunPolicy["delegation"] = { requested: false, readsBeforeNudge: 0 };
 
-/** Between the agent's brief and the line naming its tools, in its persona. */
-const PERSONA_SEPARATOR = "\n\n";
-
 /** The host's own events on a run's stream, beside the run's `RunEvent` kinds. */
-export const HOST_EVENT = { settled: "host.settled", failed: "host.failed" } as const;
+export const HOST_EVENT = { settled: "host.settled", failed: "host.failed", personalityUnresolved: "host.personality.unresolved" } as const;
 
 /** One declared agent, as the validated manifest gives it (its allowlist already narrowed by the environment's ceilings). */
 export interface EnvAgentDeclaration {
   id: string;
   role: string;
   tools: readonly string[];
-  /** The agent's brief (its `agents/<role>.md`), read by the host. */
+  /** The agent's brief (its `agents/<role>.md`), read by the host; may open with personality front matter. */
   instructions?: string;
+  /** What the host tells the agent beside its brief (a workforce's organisation brief), after the instructions. */
+  context?: string;
+  /** Personality the host declares for the agent, over the front matter's. */
+  personality?: AgentPersonality;
   budget?: { tokens?: number; usd?: number; steps?: number; /** The reply size a spend hold assumes when neither the model policy nor the model's known ceiling names one (never sent as `max_tokens`). */ replyTokens?: number };
 }
 
@@ -83,6 +89,11 @@ export interface EnvAgentHostDeps {
   spend?(agent: EnvAgentDeclaration, runId: string): SpendMeter;
   /** Tools the host runs itself for one agent's run (a workforce's bus, shared memory, sources), already narrowed to its allowlist. Default: none. */
   extensions?(agent: EnvAgentDeclaration, runId: string): ToolExtension | undefined;
+  /**
+   * Resolve an agent's declared personality before its run (a connected host turns `agent: <ref>` / `personas` into the
+   * registered agent's personality, merged under the declared one). Default: the declared personality as it is.
+   */
+  personality?(agent: EnvAgentDeclaration, declared: AgentPersonality): Promise<AgentPersonality> | AgentPersonality;
   /** A fresh run id. Default `crypto.randomUUID()`. */
   newRunId?: () => string;
   /** Clock, for tests. Default `Date.now`. */
@@ -164,6 +175,24 @@ function validateDeclaration(agent: EnvAgentDeclaration): void {
   if (!AGENT_KEY_PATTERN.test(agent.role)) throw new TypeError(`Agent "${agent.id}" role "${agent.role}" must match ${AGENT_KEY_PATTERN}: agents are declared by role, never by model.`);
 }
 
+/**
+ * One declared agent's persona: its personality (front matter, then the declaration's, then what the host resolved), its
+ * instructions body, the host's context and `toolBrief`, through `personalitySpec` → `lowerAgentSpec`. Pure; exported so a view
+ * (or a test) renders exactly what the run is handed.
+ */
+export function envAgentPersona(agent: EnvAgentDeclaration, toolBrief = "", resolved?: AgentPersonality): LoweredAgent {
+  return lowerAgentSpec(manifestAgentSpec({
+    name: agent.id,
+    instructions: agent.instructions,
+    ...(agent.personality ? { personality: agent.personality } : {}),
+    ...(resolved ? { resolved } : {}),
+    context: [agent.context, toolBrief],
+  }));
+}
+
+/** The declared personality of an agent: its front matter, under the declaration's own. */
+const declaredPersonality = (agent: EnvAgentDeclaration): AgentPersonality => mergePersonality(parseAgentFrontMatter(agent.instructions).personality, agent.personality);
+
 /** The policy DATA of one agent's run: its role and budgets, read off its declaration. */
 function agentPolicy(agent: EnvAgentDeclaration, gates: RunPolicy["approvalGates"]): RunPolicy {
   return {
@@ -199,7 +228,7 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
   const menuOf = (agent: EnvAgentDeclaration, runId: string) => {
     const { capabilities, platform, brief } = createEnvCapabilities({ port: deps.environment(agent), allowlist: agent.tools, runId, ...(deps.catalog ? { catalog: deps.catalog } : {}) });
     const extensions = deps.extensions?.(agent, runId);
-    return { capabilities, platform, ...(extensions ? { extensions } : {}), persona: [agent.instructions, brief].filter(Boolean).join(PERSONA_SEPARATOR) };
+    return { capabilities, platform, ...(extensions ? { extensions } : {}), brief };
   };
   /** The menu admission sizes against: made once per agent (its tools and persona do not change between runs). */
   const admissionMenus = new Map<string, ReturnType<typeof menuOf>>();
@@ -216,8 +245,9 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
       if (!agent) throw new UnknownAgentRunError(`No agent "${agentId}" is declared in this environment.`);
       let menu = admissionMenus.get(agentId);
       if (!menu) admissionMenus.set(agentId, (menu = menuOf(agent, `admission-${agentId}`)));
-      const { persona, ...offered } = menu;
-      const task = { prompt, agentName: agent.id, persona, dispatch: { source: "manual" as const } };
+      const { brief, ...offered } = menu;
+      // The persona a run is handed, before the host resolves a personality for it (that only changes its wording).
+      const task = { prompt, agentName: agent.id, persona: envAgentPersona(agent, brief).systemPrompt, dispatch: { source: "manual" as const } };
       // The ports a run reads its first turn from; the host's own store, events and human are not part of the size.
       const ports: RunPorts = {
         model: deps.model,
@@ -246,7 +276,7 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
         outcome: async (row) => deps.events?.outcome?.(redactDeep(row)),
         workflow: async (metric) => deps.events?.workflow?.(redactDeep(metric)),
       };
-      const { persona, extensions, capabilities, platform } = menuOf(agent, runId);
+      const { brief, extensions, capabilities, platform } = menuOf(agent, runId);
       const steering = steeringQueue();
       const abort = new AbortController();
       const ports: RunPorts = {
@@ -261,8 +291,19 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
         steering,
         context: deps.context,
       };
+      // Every port above is built before the first await: a host binds the run's meter inside `start`, synchronously.
+      // A resolver that fails (the platform unreachable) leaves the declared personality: the run still starts as itself,
+      // and the failure is on the run's stream (`host.personality.unresolved`), never dropped.
+      const resolved = deps.personality
+        ? await Promise.resolve()
+            .then(() => deps.personality!(agent, declaredPersonality(agent)))
+            .catch((error: unknown) => {
+              publish(HOST_EVENT.personalityUnresolved, { error: error instanceof Error ? error.message : String(error) });
+              return undefined;
+            })
+        : undefined;
       const outcome = openRun({
-        task: { runId, prompt: input.task, agentName: agent.id, persona, dispatch: { source: "manual" } },
+        task: { runId, prompt: input.task, agentName: agent.id, persona: envAgentPersona(agent, brief, resolved).systemPrompt, dispatch: { source: "manual" } },
         policy: agentPolicy(agent, deps.gates?.(agent) ?? []),
         ports,
         signal: abort.signal,

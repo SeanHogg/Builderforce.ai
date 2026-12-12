@@ -40,6 +40,7 @@ function renderInsights({ objects = [], withBoard = true, askBrain = vi.fn() }: 
     title: 'Board',
     persistence: 'local',
     appManifest: null,
+    agentNodes: [],
     objects,
     viewer: { userId: 'u-ben', displayName: 'Ben' },
     edits: { patch: vi.fn(), add: vi.fn(() => 'x'), remove: vi.fn() },

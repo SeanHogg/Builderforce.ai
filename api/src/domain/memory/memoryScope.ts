@@ -22,7 +22,9 @@
 
 import type { MemoryScopeKind } from '@builderforce/agent-tools';
 
-export const MEMORY_SCOPES: readonly MemoryScopeKind[] = ['tenant', 'project', 'ticket'];
+/** Widest first: a HIGHER index is NARROWER ({@link dedupeBySpecificity} and {@link resolveWriteScope} rank by it).
+ *  `agent` is the narrowest — one agent's own memory, recalled only by that agent's runs. */
+export const MEMORY_SCOPES: readonly MemoryScopeKind[] = ['tenant', 'project', 'ticket', 'agent'];
 
 export function isMemoryScope(v: unknown): v is MemoryScopeKind {
   return typeof v === 'string' && (MEMORY_SCOPES as readonly string[]).includes(v);
@@ -43,24 +45,32 @@ export interface MemoryScopeContext {
   tenantId: number;
   projectId?: number | null;
   ticketId?: number | null;
+  /** The registered agent (`ide_agents.id`) the run executes as — from the AUTHENTICATED run, never from the model.
+   *  Absent: the run has no agent memory of its own. */
+  agentId?: string | null;
 }
 
-/** One resolved position in the chain: a kind plus its concrete owner (0 = tenant). */
+/** One resolved position in the chain: a kind plus its concrete owner (0 = tenant; 0 for `agent`, whose owner is `ref`). */
 export interface ResolvedScope {
   kind: MemoryScopeKind;
   id: number;
+  /** The agent id of an `agent` scope (agent ids are text, so they do not fit `id`). */
+  ref?: string;
 }
 
 /**
  * The scopes a run may READ, narrowest first. A run on ticket 9 of project 3 sees
  * [ticket:9, project:3, tenant:0]; a project run sees [project:3, tenant:0]; an
- * un-scoped run sees [tenant:0] only.
+ * un-scoped run sees [tenant:0] only. A run AS agent A sees [agent:A, …] in front.
  *
  * Narrowest-first ordering is load-bearing — {@link dedupeBySpecificity} relies on it
  * to resolve a key collision in favour of the more specific fact.
  */
 export function visibleScopeChain(ctx: MemoryScopeContext): ResolvedScope[] {
   const chain: ResolvedScope[] = [];
+  // An agent's own memory is the narrowest: only that agent's runs see it, never a sibling agent's.
+  const agentId = ctx.agentId?.trim();
+  if (agentId) chain.push({ kind: 'agent', id: 0, ref: agentId });
   if (ctx.ticketId != null && ctx.ticketId > 0) chain.push({ kind: 'ticket', id: ctx.ticketId });
   if (ctx.projectId != null && ctx.projectId > 0) chain.push({ kind: 'project', id: ctx.projectId });
   chain.push({ kind: 'tenant', id: 0 });
@@ -86,11 +96,12 @@ export function resolveWriteScope(ctx: MemoryScopeContext, requested?: MemorySco
     const narrower = chain.find((s) => MEMORY_SCOPES.indexOf(s.kind) <= requestedRank);
     if (narrower) return narrower;
   }
-  // Default: the narrowest scope the run occupies. A ticket run's belief is a ticket
-  // belief until it explicitly claims to be wider — contamination is opt-in, not free.
+  // Default: the narrowest SHARED scope the run occupies. A ticket run's belief is a ticket
+  // belief until it explicitly claims to be wider — contamination is opt-in, not free. An
+  // agent's own memory is never the default: a belief becomes private only when asked for.
   // `visibleScopeChain` always ends with tenant, so the chain is never empty; the
   // fallback exists only to keep the return type total.
-  return chain[0] ?? { kind: 'tenant', id: 0 };
+  return chain.find((s) => s.kind !== 'agent') ?? { kind: 'tenant', id: 0 };
 }
 
 /** True when a fact has lapsed as of `now`. A null expiry is durable. */

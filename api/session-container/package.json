@@ -1,0 +1,16 @@
+{
+  "name": "builderforce-session-runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Container that runs one scheduled Creation Session (headless Chromium + the web-container runtime), then exits.",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@seanhogg/builderforce-webcontainers": "2026.11.65",
+    "playwright": "1.58.2"
+  }
+}

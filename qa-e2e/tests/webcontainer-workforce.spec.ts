@@ -87,7 +87,8 @@ function scriptedRelay(asked: string[]) {
 /** The Agent World's stylesheet, as the extension serves it (`launcherPlugins.ts`). */
 let style = '';
 
-async function writeProject(directory: string): Promise<string> {
+/** `researchTriggers`: replaces the research agent's triggers (a cron trigger, for the scheduler's agent fire). */
+async function writeProject(directory: string, options: { researchTriggers?: unknown[] } = {}): Promise<string> {
   const kitModule = join(directory, 'kits.mjs');
   await build({
     stdin: { resolveDir: root, contents: `
@@ -100,8 +101,10 @@ async function writeProject(directory: string): Promise<string> {
   style = WORLD_CSS;
   const kit = composeKit('react-node', ['growth-workforce']);
   expect(kit.issues).toEqual([]);
+  const agents = kit.manifest.agents as Record<string, Record<string, unknown>>;
   const manifest = {
     ...kit.manifest,
+    ...(options.researchTriggers ? { agents: { ...agents, research: { ...agents.research, triggers: options.researchTriggers } } } : {}),
     services: { api: { runtime: 'node', root: '/api', command: 'node server.js', port: 8000, readiness: { http: '/health' } } },
     ingress: { routes: [{ path: '/', service: 'api' }] },
   };
@@ -174,6 +177,32 @@ test('launches the Growth Workforce into the Agent World, gates its actions, and
     await expect(page.locator('.bfw-feed')).toContainText('Recovered from a checkpoint; 0 tasks resumed', { timeout: 120_000 });
     await expect(page.locator('.bfw-tallies')).toHaveText('2 knowledge records · 2 simulated actions');
     expect(asked.length).toBe(before);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('fires an agent\'s cron trigger through the launch\'s scheduler once the person accepted the grants', async ({ page, directory }) => {
+  const launcher = await import(launcherModule);
+  if (typeof launcher.launcherPluginStylePath !== 'function') throw new Error('This webcontainers build has no launcher page plugins (2026.11.53+); set BFWC_LAUNCHER_MODULE.');
+  if (!existsSync(pluginBundle)) throw new Error('Build the VS Code extension first (node esbuild.mjs in clients/vscode): it writes the agents plugin.');
+
+  // Research wakes every minute on its own: no event, no kickoff, no Start.
+  const projectDir = await writeProject(directory, { researchTriggers: [{ cron: '* * * * *' }] });
+  const asked: string[] = [];
+  const instance = await launcher.createLocalLauncher({
+    projectDir,
+    tls: { storeDir: join(directory, 'ca') },
+    forwardAi: scriptedRelay(asked),
+    plugins: [{ id: 'agents', module: await readFile(pluginBundle, 'utf8'), style, config: { tab: 'Agents', failed: 'Failed: {message}', noModel: 'No model relay.', labels: {} } }],
+  });
+  try {
+    await page.goto(instance.url);
+    const world = page.locator('.bfw');
+    // Nothing runs before the grants are accepted; the workforce is never started by hand.
+    await world.getByRole('button', { name: 'Accept and activate' }).click({ timeout: 120_000 });
+    await expect.poll(() => asked, { timeout: 70_000 }).toContain('ai:research');
+    await expect(world.locator('.bfw-feed')).toContainText('research finished', { timeout: 60_000 });
   } finally {
     await instance.close();
   }

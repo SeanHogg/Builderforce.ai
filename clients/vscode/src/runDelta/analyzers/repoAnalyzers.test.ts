@@ -24,7 +24,7 @@ const facts = (merkleRoot: string, generation = "7"): SideFacts => ({
 function prepared(over: Partial<PreparedDelta> = {}): PreparedDelta {
   return {
     input: { runId: "r1", mode: "interactive", files: [{ path: "src/a.ts", beforeHash: "b", afterHash: "a", attribution: "run-modified-existing", status: "modified" }] },
-    registries: { guards: {}, capabilities: {}, weakCrypto: [], io: [], suppressions: [], matchers: [], blocking: [] } as unknown as PreparedDelta["registries"],
+    registries: { guards: {}, capabilities: {}, weakCrypto: [], io: [], suppressions: [], matchers: [], blocking: [], layers: [] } as unknown as PreparedDelta["registries"],
     texts: {
       before: [["src/a.ts", { path: "src/a.ts", hash: "b", text: "export const a = 1;\n" }]],
       after: [["src/a.ts", { path: "src/a.ts", hash: "a", text: "export const a = 2;\nexport const b = 3;\n" }]],

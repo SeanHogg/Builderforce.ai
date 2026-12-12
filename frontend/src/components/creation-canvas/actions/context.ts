@@ -61,6 +61,8 @@ export interface CanvasActionLive {
   convertObjectToDiagram: (sourceId: string, requestedFormat?: string, requestedDiagramId?: string) => Promise<{ ok: boolean; diagramId?: string; error?: string }>;
   localizedTourDefaults: () => Partial<CreationNodeData>;
   recentJournalEvidence: (limit?: number) => CanvasJournalEvidence[];
+  /** Whether the board's session has an app (a bound build): one agent added then is a manifest agent. Absent: no app. */
+  hasApp?: () => boolean;
 }
 
 /** What the canvas hands in ONCE per session/role/locale. */
@@ -84,7 +86,8 @@ export interface CanvasActionStable {
   turnToolCallsRef: RefObject<Set<string>>;
 }
 
-export interface CanvasActionContext extends CanvasActionStable, Omit<CanvasActionLive, 'nodes' | 'scopedNodeIds' | 'resolvedScopeMode' | 'effectiveSelectedIds'> {
+export interface CanvasActionContext extends CanvasActionStable, Omit<CanvasActionLive, 'nodes' | 'scopedNodeIds' | 'resolvedScopeMode' | 'effectiveSelectedIds' | 'hasApp'> {
+  hasApp(): boolean;
   /** The committed board as of the last render. */
   nodes(): CreationFlowNode[];
   scopedNodeIds(): Set<string>;
@@ -113,6 +116,7 @@ export function createCanvasActionContext(stable: CanvasActionStable, liveRef: R
     convertObjectToDiagram: (...args) => liveRef.current.convertObjectToDiagram(...args),
     localizedTourDefaults: () => liveRef.current.localizedTourDefaults(),
     recentJournalEvidence: (...args) => liveRef.current.recentJournalEvidence(...args),
+    hasApp: () => liveRef.current.hasApp?.() ?? false,
     stageImageAsset: (asset, options) => stageImageAsset(stable, asset, options),
     resolveTabularTarget: (objectId) => resolveTabularTarget(stable.stage, objectId),
     measurementGate: (kind) => measurementGate(stable, kind),

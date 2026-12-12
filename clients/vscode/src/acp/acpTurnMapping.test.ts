@@ -6,7 +6,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import type { PermissionOption, SessionUpdate } from "@agentclientprotocol/sdk";
-import { permissionResponseFor, sessionUpdateWriter } from "./acpTurnMapping";
+import { changesFiles, permissionResponseFor, sessionUpdateWriter } from "./acpTurnMapping";
 import { toolResultLine } from "../chat/turnSink";
 
 const OPTIONS: PermissionOption[] = [
@@ -15,6 +15,14 @@ const OPTIONS: PermissionOption[] = [
   { optionId: "no", kind: "reject_once", name: "Reject" },
   { optionId: "never", kind: "reject_always", name: "Never" },
 ];
+
+describe("changesFiles", () => {
+  it("is true for edit, delete and move; false for other, null and missing kinds", () => {
+    for (const kind of ["edit", "delete", "move"] as const) expect(changesFiles({ kind })).toBe(true);
+    for (const kind of ["read", "execute", null, undefined] as const) expect(changesFiles({ kind })).toBe(false);
+    expect(changesFiles({})).toBe(false);
+  });
+});
 
 describe("permissionResponseFor", () => {
   it("selects the allow_once option for Apply", () => {

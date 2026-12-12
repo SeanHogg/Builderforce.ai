@@ -170,6 +170,8 @@
 .nodeSelected rect { stroke: var(--coral-bright); stroke-width: 2; }
 .nodeText { fill: var(--text-primary); font-size: var(--font-size-small); font-weight: 600; }
 .nodeSub { fill: var(--text-muted); font-size: var(--font-size-eyebrow); }
+.nodeWhy { fill: var(--text-muted); font-size: var(--font-size-eyebrow); }
+.nodeFailed .nodeWhy { fill: var(--danger); }
 .nodeDot_ok { fill: var(--success); }
 .nodeDot_bad { fill: var(--danger); }
 .nodeDot_warn { fill: var(--warning); }

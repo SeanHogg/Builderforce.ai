@@ -94,3 +94,51 @@ export function createKnowledgeStore(options: { now?: () => number; newId?: () =
 }
 
 export type KnowledgeStore = ReturnType<typeof createKnowledgeStore>;
+
+/** One fact an agent keeps for itself. */
+export interface AgentMemoryFact {
+  title: string;
+  body: string;
+  kind?: KnowledgeKind;
+}
+
+/** One fact recalled from an agent's own memory. */
+export interface AgentMemoryEntry {
+  id: string;
+  title: string;
+  body: string;
+  fixture?: boolean;
+}
+
+/**
+ * ONE agent's own memory, keyed by the agent's id (never by what a model names). A workforce connected to
+ * builderforce.ai backs it with the platform's agent-scoped memory; offline it is the host's knowledge store,
+ * in the agent's declared `memory` namespace ({@link createHostAgentMemory}).
+ */
+export interface AgentMemoryPort {
+  recall(agentId: string, query: string, limit?: number): Promise<readonly AgentMemoryEntry[]>;
+  remember(agentId: string, fact: AgentMemoryFact): Promise<{ id: string }>;
+}
+
+/** The host-backed {@link AgentMemoryPort}: the workforce's own knowledge store, in each agent's `memory` namespace. */
+export function createHostAgentMemory(store: KnowledgeStore, namespaceOf: (agentId: string) => string | undefined): AgentMemoryPort {
+  return {
+    async recall(agentId, query, limit = 5) {
+      const namespace = namespaceOf(agentId);
+      if (!namespace) return [];
+      return store
+        // `search` reads the organisation's records beside the namespace's: rank them all, keep the agent's own.
+        .search({ text: query, namespace, limit: store.all().length })
+        .filter((record) => record.namespace === namespace)
+        .slice(0, limit)
+        .map((record) => ({ id: record.id, title: record.title, body: record.body, ...(record.fixture ? { fixture: true } : {}) }));
+    },
+    async remember(agentId, fact) {
+      const namespace = namespaceOf(agentId);
+      if (!namespace) throw new Error(`Agent "${agentId}" declares no memory namespace.`);
+      // A fact on no source is the agent's own work: free to inform commercial actions and training, not fixture data.
+      const record = store.write({ namespace, kind: fact.kind ?? "note", title: fact.title, body: fact.body, author: agentId, sources: [], confidence: 1, commercial: true, train: true, fixture: false });
+      return { id: record.id };
+    },
+  };
+}

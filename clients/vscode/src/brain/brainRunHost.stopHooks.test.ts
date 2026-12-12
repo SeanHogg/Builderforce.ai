@@ -81,6 +81,25 @@ describe("run host stop-hook composition", () => {
     expect(onStopOf()).toBeUndefined();
   });
 
+  it("grounding is asked after code health, only when code health has nothing to fix", async () => {
+    const order: string[] = [];
+    const groundingStop = vi.fn((_root?: string) => async () => { order.push("grounding"); return "fix citations"; });
+    const host = hostWith({ codeHealthStop: () => async () => { order.push("health"); return null; }, groundingStop });
+    await host.start(spec(7205), "run-6");
+    expect(groundingStop).toHaveBeenCalledWith("/workspace");
+    order.length = 0;
+    expect(await onStopOf()!(stopInput)).toBe("fix citations");
+    expect(order).toEqual(["health", "grounding"]);
+  });
+
+  it("regression: a sub-agent gets no grounding hook", async () => {
+    const groundingStop = vi.fn(() => async () => "fix citations");
+    const host = hostWith({ groundingStop });
+    await host.start(spec(7206, { child: { lineage: {} } }), "run-7");
+    expect(groundingStop).not.toHaveBeenCalled();
+    expect(onStopOf()).toBeUndefined();
+  });
+
   it("regression: without the port, the workspace's hook alone is the run's stop hook", async () => {
     const workspace = async () => "update README";
     const host = hostWith({ directives: async () => ({ rules: "", hooks: { ...noopHooks, onStop: workspace } }) });

@@ -9,6 +9,8 @@ import { flowStepsFromCanvasSteps } from '@/domains/workflow/domain/flowStepsFro
 import { type CreationDeliverable, withCreationDeliverable } from '@/lib/creationDeliverables';
 import { createCloudAgent, updateAgent } from '@/lib/api';
 import { faultText } from '@/lib/apiClient';
+import type { PsychometricProfile } from '@/lib/psychometric';
+import { coercePsychProfile } from '@builderforce/agent-tools';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { useTranslations } from 'next-intl';
 import type { Edge } from '@xyflow/react';
@@ -274,7 +276,11 @@ export function useCanvasWorkflowRun({ buildFlowFromFrame, canRun, connectionKin
     const direction = typeof selectedNode.data.instructions === 'string' ? selectedNode.data.instructions.trim() : selectedNode.data.subtitle || '';
     const bio = [personality, direction].filter(Boolean).join('\n\n');
     const baseModel = agentBaseModel(selectedNode.data.model);
-    const input = { name: selectedNode.data.title, title: selectedNode.data.role || selectedNode.data.title, bio, skills: Array.isArray(selectedNode.data.tools) ? selectedNode.data.tools.map(String) : undefined, baseModel };
+    // The card's trait profile goes as the agent's own psychometric (the server stores it only on an entitled plan, as for any agent).
+    const rawPsychometric = selectedNode.data.psychometric;
+    const profile = rawPsychometric && typeof rawPsychometric === 'object' && !Array.isArray(rawPsychometric) ? coercePsychProfile(rawPsychometric) : undefined;
+    const psychometric: PsychometricProfile | undefined = profile?.vector ? { ...profile, vector: profile.vector } : undefined;
+    const input = { name: selectedNode.data.title, title: selectedNode.data.role || selectedNode.data.title, bio, skills: Array.isArray(selectedNode.data.tools) ? selectedNode.data.tools.map(String) : undefined, baseModel, ...(psychometric ? { psychometric } : {}) };
     setNotice(ref ? t('savingAgentSettings') : t('creatingWorkforceAgent'));
     void (ref ? updateAgent(ref, input) : createCloudAgent(input))
       .then((saved) => {

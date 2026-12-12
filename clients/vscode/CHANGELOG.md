@@ -2,6 +2,20 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.262] — Read-only sub-agents on local agents
+
+- **Review, plan and explore sub-agents can't edit files.** When a sub-task on Codex or Gemini CLI has a role that doesn't change files, its requests to edit, delete or move files are refused, even with Auto on. Reads and commands still run, so a verify slice can build and test. Only `code` and `utility` slices can edit. An agent that writes files without asking permission (its own sandbox or YOLO mode) can't be stopped this way.
+
+## [2026.11.261] — Answer grounding and layer boundaries
+
+- **Answers cite what exists.** When a run is about to finish, every file, `file:line` and `symbol` its answer cites is checked against the workspace. If any don't resolve, the run gets one turn to correct or remove them. Files the run created or deleted are accepted.
+- **New layer-boundary rule.** A repo can declare architecture `layers` in `.builderforce/delta.json`. The `layer-boundary` rule flags imports a run adds that cross them. Violations that already existed are not reported.
+
+## [2026.11.260] — Sub-agents on Codex and Gemini CLI
+
+- **The lead knows which local agents are installed.** `spawn_agent` and `spawn_agents` list the installed local agents (Codex, Gemini CLI, ...) the run can name as `as_agent`.
+- **A named local agent does the work.** A sub-agent that names one runs on that agent, in the same chat row, approval card and Stop button, instead of as a BuilderForce copy of its owner. Its report reaches the owner like any other sub-agent's. If the agent can't start, the sub-agent is marked failed with the reason.
+
 ## [2026.11.259] — Engineering standards and code-health checks
 
 - Coding runs receive shared engineering guidance with support for a workspace's .builderforce/standards.md.

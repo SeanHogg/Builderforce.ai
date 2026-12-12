@@ -19,11 +19,12 @@ import { checkKitWrites, readKitFile, writeKitFiles, findFolderManifest, MANIFES
 import type { ToolDef } from "./fileTools";
 import { toolMutating } from "./toolMutating";
 import { editorWorkspacePort, pickToolFolder } from "./toolFolder";
+import { grantsReviewNote } from "@builderforce/agent-workforce";
 import { ADD_AGENT_TEAM_TOOL, LAUNCH_APP_TOOL } from "./agentTeamToolNames";
 
 export { ADD_AGENT_TEAM_TOOL };
 export const ADD_AGENT_TEAM_NEXT_STEP =
-  `Next, call \`${LAUNCH_APP_TOOL}\` for this folder to open the launcher (it asks the person's approval; the person can also type /launch); then tell them to review the team's grants in the Agent World and press "Accept and activate", then "Start the workforce".`;
+  `Next, call \`${LAUNCH_APP_TOOL}\` for this folder to open the launcher (it asks the person's approval; the person can also type /launch). Then: ${grantsReviewNote({ where: "the launcher page's Agent World", thenStart: true })}`;
 
 const fail = (error: string, extra: Record<string, unknown> = {}): string => JSON.stringify({ ok: false, error, ...extra });
 const issueRow = (issue: KitIssue) => ({ code: issue.code, ...(issue.key ? { key: issue.key } : {}), message: issue.message });

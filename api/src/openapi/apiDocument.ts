@@ -4,9 +4,23 @@
  */
 import { OPENAPI_DESCRIPTION, OPENAPI_TITLE, OPENAPI_VERSION } from './schema';
 
-type OperationSummary = { summary: string; operationId: string; tags: string[] };
+/** An OpenAPI query parameter (only what the documented operations use). */
+type QueryParameter = { name: string; in: 'query'; required: boolean; description: string; schema: Record<string, unknown> };
 
-const op = (summary: string, operationId: string, tag: string): OperationSummary => ({ summary, operationId, tags: [tag] });
+/** An operation: summary, id and tag; an operation whose inputs are documented carries them too. */
+type OperationSummary = {
+  summary: string;
+  operationId: string;
+  tags: string[];
+  parameters?: QueryParameter[];
+  requestBody?: { required: boolean; content: { 'application/json': { schema: Record<string, unknown> } } };
+};
+
+const op = (summary: string, operationId: string, tag: string, inputs: Pick<OperationSummary, 'parameters' | 'requestBody'> = {}): OperationSummary =>
+  ({ summary, operationId, tags: [tag], ...inputs });
+
+/** A registered agent's id (`ide_agents.id`), of the authenticated workspace (`teamMemoryRoutes.ts`). */
+const AGENT_REF_SCHEMA = { type: 'string', minLength: 1, maxLength: 64 };
 
 const PATHS: Record<string, Record<string, OperationSummary>> = {
   '/api/agent-registrations': {
@@ -30,8 +44,37 @@ const PATHS: Record<string, Record<string, OperationSummary>> = {
   },
   '/api/workflows/{id}/graph': { get: op('Get workflow dependency graph', 'getWorkflowGraph', 'Workflows') },
   '/api/teams/memory': {
-    post: op('Store a team memory entry', 'postTeamMemory', 'Teams'),
+    post: op('Store a team memory entry', 'postTeamMemory', 'Teams', {
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['runId', 'summary'],
+              properties: {
+                agentHostId: { type: 'string', description: 'Required unless the call authenticates with an agent-host API key.' },
+                runId: { type: 'string' },
+                summary: { type: 'string' },
+                tags: { type: 'array', items: { type: 'string' } },
+                timestamp: { type: 'string' },
+                agentRef: { ...AGENT_REF_SCHEMA, description: "Keep the summary as this agent's own memory (agent scope); the agent must belong to the authenticated workspace, else 404." },
+              },
+            },
+          },
+        },
+      },
+    }),
     get: op('Get recent team memory entries', 'getTeamMemory', 'Teams'),
+  },
+  '/api/teams/memory/recall': {
+    get: op("Recall one agent's memory: its own, then the workspace's", 'recallAgentMemory', 'Teams', {
+      parameters: [
+        { name: 'agentRef', in: 'query', required: true, description: 'The agent whose memory is recalled; it must belong to the authenticated workspace, else 404.', schema: AGENT_REF_SCHEMA },
+        { name: 'q', in: 'query', required: true, description: 'What to recall.', schema: { type: 'string', minLength: 1 } },
+        { name: 'limit', in: 'query', required: false, description: 'How many entries (default 5, at most 20).', schema: { type: 'integer', minimum: 1, maximum: 20, default: 5 } },
+      ],
+    }),
   },
   '/api/import/kinds': { get: op('List importable record kinds and their columns', 'listImportKinds', 'Import') },
   '/api/import/{kind}': { post: op('Import rows into a record kind (dryRun validates only)', 'importRows', 'Import') },

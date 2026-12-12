@@ -698,9 +698,7 @@ export function canvasImageToolRedirect(kind: string): string {
  */
 export const CANVAS_GAME_TOOL = 'canvas_add_game';
 
-/** The agent-team tool's name, spelled once here so the declaration, the redirect that points at it and the
- *  `check-canvas-tool-contract` guard (which resolves `name: CONST` only from this package) all agree. */
-export const CANVAS_AGENT_TEAM_TOOL = 'canvas_add_agent_team';
+/** The agent-team tool's canvas name (`CANVAS_AGENT_TEAM_TOOL`) and its other bindings live in `agentTeamTool.ts`. */
 
 /** What a generated game is authored FOR. The artifact genuinely differs. */
 export const GAME_PLATFORMS = ['web', 'roblox'] as const;
@@ -857,3 +855,9 @@ export function looksLikeWebPageUrl(raw: string): boolean {
 export const CANVAS_SCREENSHOT_ACCOUNT_GATE = `${CANVAS_SCREENSHOT_TOOL} needs a free Builderforce account: the page is rendered by a real browser on the server, not in this tab. The account prompt is now open and the canvas is unchanged. Do BOTH of these in your reply: say in ONE sentence that the "before" screenshot needs a free account, and then build the comparison this board CAN hold right now — read the live page with builtin_web_fetch and set out its current headline, structure and calls to action beside the new design, so the user can see what changed. Do NOT say that you are unable to browse the web visually, that you cannot see or screenshot a website, or that this is a technical limitation of the product: the only reason is the account, and it is one click away.`;
 
 export const CANVAS_IMAGE_ACCOUNT_GATE = `${CANVAS_IMAGE_TOOL} needs a free Builderforce account: image search and generation run on the server, not in this browser. The account prompt is now open and the canvas is unchanged. Do BOTH of these in your reply: say in ONE sentence that the picture needs a free account, and then build what this canvas CAN hold right now — the authored plan, the labelled layout, the planting list — with canvas_add_object. Do NOT say that you are unable to generate images, that you cannot see or look things up, or that a tool is technically limited: the only reason is the account, and it is one click away.`;
+
+/**
+ * The canvas tools a manifest agent may be GRANTED — a named subset of the actions above,
+ * keyed like every manifest tool (`canvas.objects.add`). See `agentCanvasTools.ts`.
+ */
+export * from './agentCanvasTools';

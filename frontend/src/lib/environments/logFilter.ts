@@ -10,6 +10,9 @@ export const LOG_CAP = 1000;
 
 export type LogSourceFilter = 'all' | 'output' | 'runtime';
 
+/** The source filter's choices, in the order the Logs tab offers them (`environments.logs.source_<id>`). */
+export const LOG_SOURCES: readonly LogSourceFilter[] = ['all', 'output', 'runtime'];
+
 export interface LogFilter {
   /** A service id, or `all` for the merged stream. */
   service: string;

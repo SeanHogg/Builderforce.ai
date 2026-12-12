@@ -54,6 +54,14 @@ export interface ChildRequest {
   ticket?: string;
   /** Facts the owner states it already established — first in the child's hand-off block. */
   context?: string;
+  /** Set when the child runs ON an installed local ACP agent (Codex, Gemini CLI, ...) instead of as a BuilderForce clone run. */
+  runtime?: ChildRuntime;
+}
+
+/** The installed local ACP agent a child runs on (`LocalAgentOption.id` and its label). */
+export interface ChildRuntime {
+  agentId: string;
+  label: string;
 }
 
 export type SpawnResult = { ok: true; handle: string; name: string; label: string } | { ok: false; error: string };

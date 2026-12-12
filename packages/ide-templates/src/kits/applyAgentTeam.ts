@@ -11,10 +11,10 @@
  *   v1 manifest is the base, and the manifest is always returned. The kit's README is never written.
  * - `agents` is the TEAM's agent ids, not the whole manifest's.
  */
-import { addKitPart } from './addPart';
+import { mergePart } from './addPart';
 import { kitIssue, partFiles } from './compose';
 import { findKitPart, listAgentTeamParts } from './registry';
-import type { KitIssue } from './types';
+import type { KitAgentDeclaration, KitIssue, KitPart } from './types';
 
 export interface ApplyAgentTeamInput {
   /** The app's manifest text, or undefined when it has none. */
@@ -64,19 +64,26 @@ export function applyAgentTeam(input: ApplyAgentTeamInput): ApplyAgentTeamResult
     const extras = listAgentTeamParts().map((candidate) => candidate.id);
     return { issues: [kitIssue('unknown-extra', input.team, { extra: input.team, extras })], writes: {}, agents: [], unchanged: false };
   }
-  const agents = Object.keys(part.manifest.agents ?? {});
+  return applyPart(input, () => part);
+}
 
-  let base: Record<string, unknown>;
+/** Parse the base manifest, merge the part `partFor(base)` returns into it, and say what to write. */
+function applyPart(input: Omit<ApplyAgentTeamInput, 'team'>, partFor: (base: Record<string, unknown>) => KitPart): ApplyAgentTeamResult {
+  let base: Record<string, unknown> | undefined;
+  let invalidManifest: ApplyAgentTeamResult['invalidManifest'];
   if (input.manifestText === undefined) {
     base = input.baseManifest ?? { version: 1, name: 'app', services: {} };
   } else {
     let parsed: unknown;
-    try { parsed = JSON.parse(input.manifestText); } catch { return { issues: [], invalidManifest: 'json', writes: {}, agents, unchanged: false }; }
-    if (!isRecord(parsed)) return { issues: [], invalidManifest: 'object', writes: {}, agents, unchanged: false };
-    base = parsed;
+    try { parsed = JSON.parse(input.manifestText); } catch { invalidManifest = 'json'; }
+    if (!invalidManifest && !isRecord(parsed)) invalidManifest = 'object';
+    if (!invalidManifest) base = parsed as Record<string, unknown>;
   }
+  const part = partFor(base ?? {});
+  const agents = Object.keys(part.manifest.agents ?? {});
+  if (invalidManifest || !base) return { issues: [], invalidManifest: invalidManifest ?? 'object', writes: {}, agents, unchanged: false };
 
-  const result = addKitPart({ manifest: base, existingFiles: input.existingFiles }, part.id);
+  const result = mergePart({ manifest: base, existingFiles: input.existingFiles }, part);
   if (result.issues.length > 0) return { issues: result.issues, writes: {}, agents, unchanged: false };
 
   const hadManifest = input.manifestText !== undefined;
@@ -88,4 +95,47 @@ export function applyAgentTeam(input: ApplyAgentTeamInput): ApplyAgentTeamResult
     agents,
     unchanged: hadManifest && result.unchanged,
   };
+}
+
+/** One agent to declare: its id (its key under `agents`), its declaration, and optionally its brief's text. */
+export interface ApplyAgentDeclarationInput extends Omit<ApplyAgentTeamInput, 'team'> {
+  agentId: string;
+  /** The manifest's `agents.<id>` entry (core's `AgentDeclaration`). `instructions` is set to the brief's path when `brief` is given. */
+  declaration: Partial<KitAgentDeclaration> & Record<string, unknown>;
+  /** The agent's brief (markdown), written to `agents/<id>.md`. */
+  brief?: string;
+}
+
+/** Where a single agent's brief lives, from the project root (the agent teams' own `agents/` folder). */
+export const agentBriefPath = (agentId: string): string => `agents/${agentId}.md`;
+
+/**
+ * `applyAgentDeclaration` — ONE agent added the way a team is: a single-agent team merged by
+ * {@link applyAgentTeam}'s own path (`mergePart`), so the same refusals hold (a different agent of that id, a
+ * different brief file: an issue, nothing written) and the same agent declared twice is a no-op.
+ *
+ * Declaring an agent opts the app into agents: `capabilities.agents` (no ceilings of its own) and the `ai`
+ * resource (the host's gateway, as the teams declare it) are added only when the manifest has neither, so a
+ * manifest that already sets them keeps its own (as `app_manifest.add_agent` does).
+ */
+export function applyAgentDeclaration(input: ApplyAgentDeclarationInput): ApplyAgentTeamResult {
+  const agentId = input.agentId.trim();
+  return applyPart(input, (base) => {
+    const capabilities = isRecord(base.capabilities) ? base.capabilities : {};
+    const resources = isRecord(base.resources) ? base.resources : {};
+    const declaration = { ...input.declaration, ...(input.brief !== undefined ? { instructions: agentBriefPath(agentId) } : {}) };
+    return {
+      id: `agent:${agentId}`,
+      kind: 'extra',
+      label: agentId,
+      serviceId: 'api',
+      root: '/agents',
+      files: input.brief !== undefined ? { [`${agentId}.md`]: input.brief } : {},
+      manifest: {
+        agents: { [agentId]: declaration as KitAgentDeclaration },
+        ...(Object.hasOwn(capabilities, 'agents') ? {} : { capabilities: { agents: {} } }),
+        ...(Object.hasOwn(resources, 'ai') ? {} : { resources: { ai: { type: 'ai' } } }),
+      },
+    } satisfies KitPart;
+  });
 }

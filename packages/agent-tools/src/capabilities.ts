@@ -571,8 +571,12 @@ export interface WorkspaceMemoryCapability {
  * A surface resolves the concrete owner (which project / which ticket) from the RUN —
  * never from the model — so an agent cannot widen its own scope or aim a write at a
  * project it is not running in.
+ *
+ * `agent` is ONE agent's own memory (a registered agent, or a manifest agent connected
+ * to the platform): recalled only by that agent's runs, written only when asked for by
+ * name — a run's default write never becomes private.
  */
-export type MemoryScopeKind = "tenant" | "project" | "ticket";
+export type MemoryScopeKind = "tenant" | "project" | "ticket" | "agent";
 
 /** Write-side options for {@link MemoryCapability.remember}. */
 export interface MemoryWriteOpts {

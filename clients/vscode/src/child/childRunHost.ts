@@ -14,7 +14,7 @@
 
 import { childWorkRefs, spawnChild } from "@builderforce/agent-run";
 import { MID_TURN_META_KEY } from "@builderforce/agent-loop";
-import { briefWithHandoff, ownerHandoffBlock } from "@builderforce/agent-tools";
+import { briefWithHandoff, ownerHandoffBlock, roleMayEdit } from "@builderforce/agent-tools";
 import {
   appendRunMessage,
   drainRunSteering,
@@ -40,6 +40,8 @@ export interface RunSpec extends WebviewRunStart {
   /** Present when this run is someone's sub-agent. */
   child?: {
     lineage: RunLineage;
+    /** The slice's role does not change files (`roleMayEdit`): a local agent's edit requests are refused. */
+    readOnly?: boolean;
   };
   /** The prompt every run in this tree is built on — the top-level owner's. */
   basePrompt?: string;
@@ -69,6 +71,8 @@ export interface ChildRunHostDeps {
   ledger?: ChildLedger;
   /** The workspace a child's collected data is saved under; absent (or empty) ⇒ none is saved. */
   workspaceRoot?(): string | undefined;
+  /** Start a child ON an installed local ACP agent (`LocalAgentRuns.start`) on the child's run key; resolves, once it settles, with the failure to report, or undefined. Absent ⇒ a runtime child runs as a clone. */
+  startLocalAgent?(spec: RunSpec): Promise<string | undefined>;
 }
 
 /** The hand-off a child's brief carries: the owner's `context`, then the calls its run already made. */
@@ -110,11 +114,21 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
     return deps.start({ ...rest, childWorkRefs: refs, userTurn: turn, autoApprove: deps.autoApproveOf(savedChatOf(spec.chatId, spec.child?.lineage)) });
   };
 
+  /** The child keys running on a local ACP agent: they have no Brain spec, so a report-now turn has nothing to resume. */
+  const localChildren = new Set<number>();
+  const startOnLocalAgent = async (start: NonNullable<ChildRunHostDeps["startLocalAgent"]>, spec: RunSpec): Promise<void> => {
+    localChildren.add(spec.chatId);
+    // A failure string settles the child as failed with that reason (the spawner's `run.child_start_failed`).
+    const failure = await start(spec);
+    if (failure !== undefined) throw new Error(failure);
+  };
+
   return {
     registry: deps.registry,
     ...(deps.ledger ? { ledger: deps.ledger } : {}),
 
     async resumeChild(key, text) {
+      if (localChildren.has(key)) return;
       const spec = deps.specOf(key);
       if (!spec?.child) throw new Error(`sub-agent run ${key} is not known to this host`);
       await nextTurn(spec, text);
@@ -132,13 +146,28 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
       const parent: RunSpec = subagentModel ? { ...spec, subagentModel } : spec;
       const base = parent.basePrompt ?? parent.systemPrompt;
       const model = modelForChildRun(parent, req.role);
+      /** The lineage the child's run carries, with the slice's ticket — the same on a clone and on a local agent. */
+      const childOf = (child: { workItemIds: readonly string[] }): NonNullable<RunSpec["child"]> =>
+        ({ lineage: { ...lineage, ...(child.workItemIds[0] ? { ticket: child.workItemIds[0] } : {}) } });
       return spawnChild({
         parentRunId: String(owner.key), entryPoint: "vscode", depth: lineage.depth,
         owner: owner.name, task: childBrief(req, owner.key), role: req.role,
         ...(req.ticket ? { workItemIds: [req.ticket] } : {}),
         persona: req.persona, basePrompt: base,
       }, {
-        openRun: (child) => deps.start({
+        openRun: (child) => req.runtime && deps.startLocalAgent
+          ? startOnLocalAgent(deps.startLocalAgent, {
+              chatId: key,
+              localAgent: req.runtime.agentId,
+              systemPrompt: child.systemPrompt,
+              evermind: false,
+              userTurn: child.prompt,
+              projectId: parent.projectId ?? null,
+              chatMode: "work",
+              autoApprove: deps.autoApproveOf(owner.rootChatId),
+              child: { ...childOf(child), ...(roleMayEdit(req.role) ? {} : { readOnly: true }) },
+            })
+          : deps.start({
           chatId: key,
           systemPrompt: child.systemPrompt,
           basePrompt: base,
@@ -157,9 +186,7 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
           // A child's turns are progress inside its owner's work, not lessons of their own.
           evermind: false,
           ...(parent.modelSurface ? { modelSurface: parent.modelSurface } : {}),
-          child: {
-            lineage: { ...lineage, ...(child.workItemIds[0] ? { ticket: child.workItemIds[0] } : {}) },
-          },
+          child: childOf(child),
         }),
       });
     },

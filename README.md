@@ -24,11 +24,11 @@ The product strategy follows **Idea → Make → Run → Measure → Reach**. Pl
 
 The engineering roadmap groups the work into ten programs and records how many entries have met their acceptance criteria.
 
-**Status on 2026-12-08**
+**Status on 2026-12-10**
 
 | Measure | Value | Source |
 |---|---|---|
-| Program entries accepted | **18.8%** (29 of 154). Of the 125 open entries, 50 are in progress, 21 blocked and 54 planned | [ROADMAP › Programs](./ROADMAP.md#programs) |
+| Program entries accepted | **20.1%** (31 of 154). Of the 123 open entries, 51 are in progress, 21 blocked and 51 planned | [ROADMAP › Programs](./ROADMAP.md#programs) |
 | WebContainers program | 85% (17 of 20). The three open entries need deployed SEC-03 enforcement evidence | [01-WEBCONTAINERS](./docs/roadmap/01-WEBCONTAINERS.md) |
 | Idea → Deploy readiness (six modalities) | 55% (46% on 2026-12-02) | [ROADMAP › Idea → Deploy](./ROADMAP.md#idea--deploy-assessment-recorded-2026-12-02) |
 | Zero-cost platform program | 100% coded. Phase 6 finished with migration 1404 (the column drops) on 2026-12-10. The code-size goal was re-baselined on 2026-12-08. Console steps, keys and vendor calibration remain | [zero-cost-platform.md](./docs/specs/zero-cost-platform.md) |

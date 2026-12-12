@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApiVersionCache } from '@seanhogg/builderforce-brain-embedded';
 import { registerCanvasHost } from './canvasHost';
-import { capText, environmentLines } from './diagnosticsReport';
+import { capText, environmentLines } from '@builderforce/diagnostics-report';
 
 /**
  * The capture is the half of a diagnostics report that touches the world, so it is the

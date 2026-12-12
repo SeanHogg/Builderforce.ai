@@ -33,6 +33,8 @@ export interface RunStopInput {
    * "would apply".
    */
   probe?: boolean;
+  /** The turn's would-be final answer; absent on a probe. Lets a host check what the answer cites (grounding). */
+  answerText?: string;
 }
 
 /**

@@ -113,6 +113,27 @@ export const GRANTS_PENDING_MESSAGE = "waiting for a person to accept the grants
 export const GRANTS_DECLINED_MESSAGE = "The grants were declined: nothing runs in this workforce.";
 export const GRANTS_FAILED_MESSAGE = "The workforce could not start after the grants were accepted: nothing runs.";
 
+/**
+ * THE grant-review prose a model is told (Agent World convergence D6) — read by every host's agent-team flow (the web
+ * canvas's `workforceFlow.ts`, VS Code's `launchAppTool.ts` / `addAgentTeamTool.ts`), so what a person must do before
+ * a workforce runs is worded once. Model-facing: English, not localized. The button labels are the Agent World's own.
+ */
+export const GRANTS_ACCEPT_BUTTON = "Accept and activate";
+export const GRANTS_START_BUTTON = "Start the workforce";
+
+export interface GrantsReviewWording {
+  /** Where the review is on this host ("the Agent World", "the launcher page's Agent World"). */
+  where: string;
+  /** The host waits for a separate start after acceptance (the VS Code launcher); the web kicks off on acceptance. */
+  thenStart?: boolean;
+}
+
+/** What a person must do before an agent team does anything, and that the model must tell them (it cannot press the buttons). */
+export function grantsReviewNote({ where, thenStart = false }: GrantsReviewWording): string {
+  const press = thenStart ? `"${GRANTS_ACCEPT_BUTTON}", then "${GRANTS_START_BUTTON}"` : `"${GRANTS_ACCEPT_BUTTON}"`;
+  return `A person must review what the agent team asks for (its grants) and press ${press} in ${where}; nothing runs until then, and every external action then waits for a person's approval. You cannot press these buttons: tell the person to.`;
+}
+
 export interface GrantGate {
   readonly grants: RequestedGrants;
   state(): GrantDecision;

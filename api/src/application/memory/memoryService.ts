@@ -68,7 +68,7 @@ import { cutRecall } from '../llm/retrievalK';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { clamp01 } from '../../domain/shared/numbers';
 import { queryTerms } from '../../domain/shared/queryTerms';
-import { deleteAgentMemoryFact, mutateAgentMemoryFact, upsertAgentMemoryFact } from './agentMemoryFacts';
+import { agentMemoryScopeClause, deleteAgentMemoryFact, mutateAgentMemoryFact, upsertAgentMemoryFact } from './agentMemoryFacts';
 
 const RECALL_DEFAULT = 5;
 const RECALL_MAX = 20;
@@ -103,7 +103,8 @@ export async function scopeCacheToken(env: Env, ctx: MemoryScopeContext, chain: 
     getCacheVersion(env, versionKey(ctx.tenantId)),
     projectScope ? projectFactsVersion(env, ctx.tenantId, projectScope.id) : Promise.resolve('0'),
   ]);
-  const scopeSig = chain.map((s) => `${s.kind}${s.id}`).join('|');
+  // An agent scope's owner is its ref: two agents' recalls must never share a cache entry.
+  const scopeSig = chain.map((s) => `${s.kind}${s.ref ?? s.id}`).join('|');
   return `${ownVersion}.${factsVersion}:${scopeSig}`;
 }
 
@@ -161,24 +162,31 @@ export async function remember(env: Env, db: Db, ctx: MemoryWriteContext, input:
     // the lexical arm, whereas refusing the write would lose the fact entirely.
     // The vector and its fingerprint come from the embedder chain's one cloud embedder.
     const embeddingFields = await memoryEmbeddingFieldsFor(env, memoryEmbeddingText(key, content), now);
-    const owner = { kind: scope.kind, id: scope.id };
+    const row = {
+      tenantId: ctx.tenantId,
+      key,
+      content,
+      ...embeddingFields,
+      tags: JSON.stringify(input.tags ?? []),
+      importance: clamp01(input.importance ?? 0.5),
+      origin: ctx.origin,
+      originExecutionId: ctx.executionId ?? null,
+      expiresAt,
+    };
 
+    if (scope.kind === 'agent') {
+      // One agent's own fact: owner = the run's agent (`resolveWriteScope` only yields this scope when the run has one).
+      // Never a device mirror, so no projection to publish.
+      await upsertAgentMemoryFact(db, { ...row, scopeKind: 'agent', scopeId: 0, agentRef: scope.ref ?? '' }, now);
+      await bumpCacheVersion(env, versionKey(ctx.tenantId));
+      return { ok: true, key };
+    }
+
+    const owner = { kind: scope.kind, id: scope.id };
     await mutateAgentMemoryFact({
       db, tenantId: ctx.tenantId, scope: owner, key, statement: content, expiresAt, actorId: null,
     }, async (handle) => {
-      await upsertAgentMemoryFact(handle, {
-        tenantId: ctx.tenantId,
-        key,
-        content,
-        ...embeddingFields,
-        tags: JSON.stringify(input.tags ?? []),
-        importance: clamp01(input.importance ?? 0.5),
-        scopeKind: owner.kind,
-        scopeId: owner.id,
-        origin: ctx.origin,
-        originExecutionId: ctx.executionId ?? null,
-        expiresAt,
-      }, now);
+      await upsertAgentMemoryFact(handle, { ...row, scopeKind: owner.kind, scopeId: owner.id }, now);
       return true;
     });
     await bumpCacheVersion(env, versionKey(ctx.tenantId));
@@ -228,9 +236,7 @@ export async function recall(
             : (() => {
                 const words = queryTerms(query);
                 const matchers = words.map((w) => ilike(agentMemory.content, `%${w}%`));
-                const scopeClause = or(
-                  ...scopedKinds.map((s) => and(eq(agentMemory.scopeKind, s.kind), eq(agentMemory.scopeId, s.id))),
-                );
+                const scopeClause = agentMemoryScopeClause(scopedKinds);
                 const unexpiredNow = or(isNull(agentMemory.expiresAt), gt(agentMemory.expiresAt, new Date()));
                 const lexical: SQL | undefined = matchers.length > 0 ? or(...matchers) : undefined;
                 return db
@@ -338,6 +344,15 @@ export async function forget(
         }
         continue;
       }
+      if (scope.kind === 'agent') {
+        // The agent's own fact: no device mirror, so a plain delete under the run's agent.
+        const removed = await deleteAgentMemoryFact(db, ctx.tenantId, { kind: 'agent', id: 0, ref: scope.ref ?? '' }, k);
+        if (removed) {
+          await bumpCacheVersion(env, versionKey(ctx.tenantId));
+          return { ok: true, key: k, deleted: true };
+        }
+        continue;
+      }
       const owner = { kind: scope.kind, id: scope.id };
       const removed = await mutateAgentMemoryFact({
         db, tenantId: ctx.tenantId, scope: owner, key: k, statement: null, actorId: actor.userId,
@@ -410,7 +425,7 @@ export async function listGovernedMemories(
                       agentMemory.scopeKind,
                       scopedKinds.map((s) => s.kind),
                     ),
-                    or(...scopedKinds.map((s) => and(eq(agentMemory.scopeKind, s.kind), eq(agentMemory.scopeId, s.id)))),
+                    agentMemoryScopeClause(scopedKinds),
                   ),
                 )
                 .orderBy(desc(agentMemory.updatedAt))
@@ -481,6 +496,8 @@ export function buildMemoryCapability(args: {
   tenantId: number;
   projectId?: number | null;
   ticketId?: number | null;
+  /** The registered agent the run executes as (from the authenticated run, never the model): gives it its own memory. */
+  agentId?: string | null;
   origin?: MemoryOrigin;
   executionId?: number | null;
 }): MemoryCapability {
@@ -488,6 +505,7 @@ export function buildMemoryCapability(args: {
     tenantId: args.tenantId,
     projectId: args.projectId ?? null,
     ticketId: args.ticketId ?? null,
+    agentId: args.agentId ?? null,
     origin: args.origin ?? 'agent',
     executionId: args.executionId ?? null,
   };

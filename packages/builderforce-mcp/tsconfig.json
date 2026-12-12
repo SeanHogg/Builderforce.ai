@@ -13,7 +13,8 @@
     "paths": {
       "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
-      "@builderforce/tool-output-policy": ["../tool-output-policy/src/index.ts"]
+      "@builderforce/tool-output-policy": ["../tool-output-policy/src/index.ts"],
+      "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts"]

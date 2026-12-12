@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRunSnapshot, type BrainRunSnapshot } from '@seanhogg/builderforce-brain-embedded';
-import { manifestAgentDeclarationRows, manifestAgents, type ManifestAgent } from '@/lib/canvas/manifestAgents';
+import { manifestAgentDeclarationRows, manifestAgentRef, type ManifestAgent } from '@/lib/canvas/manifestAgents';
 import { ATTENTION_STATES, agentRunKey, agentStateFromSnapshot, type AgentRunState } from '@/lib/canvas/agentRunState';
 import { runAgentControl, type AgentRunControl } from '@/lib/canvas/agentRunControl';
 import type { RoomStationInstance } from '@/lib/canvas/roomStations';
@@ -16,8 +16,8 @@ import styles from './roomStations.module.css';
 import agentStyles from './agentStation.module.css';
 
 /**
- * AN AGENT IN THE ROOM (W12 phase 5) — one stand per agent the session app's manifest
- * declares, showing what its run is doing NOW.
+ * AN AGENT IN THE ROOM (W12 phase 5) — one desk per agent the session app's manifest
+ * declares (its projected agent node, `manifest:<id>`), showing what its run is doing NOW.
  *
  * The state is read off the agent's run cell (`useRunSnapshot`) through the one pure
  * mapping (`agentStateFromSnapshot`), never off an animation: a stand that looks busy is
@@ -49,10 +49,11 @@ interface AgentReading {
 
 function useAgent(instance: RoomStationInstance): AgentReading | null {
   const board = useCanvasBoardBridge();
-  const objects = board?.objects ?? null;
-  const agentId = instance.resourceId ?? '';
-  const appManifest = board?.appManifest ?? null;
-  const agent = useMemo(() => (objects ? manifestAgents(objects, appManifest).find((candidate) => candidate.id === agentId) ?? null : null), [objects, appManifest, agentId]);
+  // The desk reads THE projection the board published (`agentNodes`, `manifest:<id>`) — the same node the board card,
+  // the room figure and the chat read — never a second parse of the manifest.
+  const ref = instance.objectId ?? manifestAgentRef(instance.resourceId ?? '');
+  const agentNodes = board?.agentNodes ?? null;
+  const agent = useMemo(() => agentNodes?.find((node) => node.id === ref)?.data.manifestAgent ?? null, [agentNodes, ref]);
   const snapshot = useRunSnapshot(board && agent ? agentRunKey(board.sessionId, agent.id) : null);
   const state = useMemo(() => agentStateFromSnapshot(snapshot), [snapshot]);
   return board && agent ? { board, agent, snapshot, state } : null;

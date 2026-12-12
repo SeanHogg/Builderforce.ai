@@ -18,10 +18,11 @@
  * groups of {@link MAX_OVERRIDE_ENTRIES} entries, each ≤ 120 chars); `weakCrypto`, `io`, `suppressions`,
  * `blocking` union (built-ins first, at most {@link MAX_OVERRIDE_ENTRIES}); `matchers` replaces the
  * whole class list (strength classes cannot be merged without reordering them); `cacheable.reads` /
- * `cacheable.readThrough` union per list.
+ * `cacheable.readThrough` union per list; `layers` replaces the (empty) default list, each entry validated
+ * (`name`, regex `include` / `exclude` gated by {@link unsafeRegex}, `forbid` / `mayImport` string lists).
  */
 
-import type { DeltaRegistries } from '../contract.js';
+import type { DeltaRegistries, LayerSpec } from '../contract.js';
 import { unsafeRegex } from './safeRegex.js';
 import { STRIDE_CATEGORIES } from './stride.js';
 
@@ -34,7 +35,7 @@ export interface OverrideResult {
 const KNOWN_KEYS: ReadonlySet<string> = new Set([
     'guards', 'capabilities', 'weakCrypto', 'io', 'suppressions', 'matchers', 'blocking',
     'taintSources', 'taintSinks', 'taintSanitizers', 'insecureConfig', 'strideCoverage',
-    'cacheable', 'maxParams',
+    'cacheable', 'maxParams', 'layers',
 ]);
 /** Accepted, validated elsewhere (C6.2 benchmarks), not merged into the registries. */
 const RESERVED_KEYS: ReadonlySet<string> = new Set(['benchmarks', 'dynamic']);
@@ -63,6 +64,28 @@ function validGroup(key: GroupKey, group: string, entries: unknown, dropped: str
         return entries.filter((s) => { const why = unsafeRegex(s); if (why) dropped.push(`unsafe-regex:${key}.${why}`); return !why; });
     }
     return entries;
+}
+
+/** The `layers` entry at `index`, or `undefined` after recording why it was dropped (`invalid:layers.<index>` / `unsafe-regex:layers.<name>`). */
+function validLayer(entry: unknown, index: number, dropped: string[]): LayerSpec | undefined {
+    const invalid = (): undefined => { dropped.push(`invalid:layers.${index}`); return undefined; };
+    if (!isRecord(entry) || typeof entry.name !== 'string' || !GROUP_NAME.test(entry.name) || typeof entry.include !== 'string' || !entry.include) return invalid();
+    const { name, include, exclude, forbid, mayImport, why } = entry;
+    if (exclude !== undefined && (typeof exclude !== 'string' || !exclude)) return invalid();
+    if (why !== undefined && typeof why !== 'string') return invalid();
+    const lists = [forbid, mayImport].filter((l) => l !== undefined);
+    if (!lists.every((l) => isStringList(l) && l.length <= MAX_OVERRIDE_ENTRIES && l.every((e) => e.length <= MAX_ENTRY_LENGTH))) return invalid();
+    if ([include, exclude].some((pattern) => pattern !== undefined && unsafeRegex(pattern))) {
+        dropped.push(`unsafe-regex:layers.${name}`);
+        return undefined;
+    }
+    return {
+        name, include,
+        ...(exclude !== undefined ? { exclude } : {}),
+        ...(forbid !== undefined ? { forbid: forbid as string[] } : {}),
+        ...(mayImport !== undefined ? { mayImport: mayImport as string[] } : {}),
+        ...(why !== undefined ? { why } : {}),
+    };
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -113,6 +136,9 @@ export function withOverrides(base: DeltaRegistries, raw: unknown): OverrideResu
                 else dropped.push(`invalid:${key}.${group}`);
             }
             next[groupKey] = groups;
+        } else if (key === 'layers') {
+            if (!Array.isArray(value) || value.length > MAX_OVERRIDE_GROUPS) { dropped.push('invalid:layers'); continue; }
+            next.layers = value.flatMap((entry: unknown, i) => validLayer(entry, i, dropped) ?? []);
         } else if (key === 'matchers') {
             if (Array.isArray(value) && value.length > 0 && value.every(isStringList)) next.matchers = value.map((c) => [...c]);
             else dropped.push('invalid:matchers');

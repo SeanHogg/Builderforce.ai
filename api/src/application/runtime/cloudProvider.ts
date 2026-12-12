@@ -190,7 +190,7 @@ export function buildCloudProvider(args: {
     // a write lands, and every fact carries its origin run + optional TTL. The backing
     // table is a routing detail of the scope, not a decision made here. B4: a recall the
     // project's answered-question memory already holds is replayed (`answerReplay.ts`).
-    memory: withAnswerReplay(buildMemoryCapability({ db, env, tenantId, projectId, ticketId: taskRow.id, origin: 'cloud-run', executionId }), { env, db, tenantId, projectId, agentRef: cloudAgentRef ?? null }),
+    memory: withAnswerReplay(buildMemoryCapability({ db, env, tenantId, projectId, ticketId: taskRow.id, agentId: cloudAgentRef ?? null, origin: 'cloud-run', executionId }), { env, db, tenantId, projectId, agentRef: cloudAgentRef ?? null }),
     // Multi-agent coordination for this ticket: leases + the shared blackboard.
     coordination: buildCoordinationCapability({ env, db, holder: leaseHolder }),
     // Skill authoring: a run that worked out a repeatable procedure can PROPOSE it

@@ -144,6 +144,20 @@ describe("createWorkforce", () => {
     expect(workforce.approvals()).toEqual([]);
   });
 
+  it("regression: the agent's persona is its system prompt exactly once, and the task text carries only the task", async () => {
+    const { workforce, asked } = setup("supervised");
+    await workforce.start();
+    workforce.kickoff();
+    await workforce.idle();
+    const first = asked.find((entry) => entry.agent === "executive")!.request;
+    const identity = 'You are \\"executive\\"';
+    const occurrences = JSON.stringify(first.messages).split(identity).length - 1;
+    expect(occurrences).toBe(1);
+    const task = first.messages.find((message) => message.role === "user");
+    expect(JSON.stringify(task)).not.toContain(identity);
+    expect(JSON.stringify(task)).toContain("Start the workforce on its objectives");
+  });
+
   it("records nothing a person declined", async () => {
     const { workforce, events } = setup("supervised", { approve: false });
     await workforce.start();

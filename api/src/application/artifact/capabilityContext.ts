@@ -406,10 +406,9 @@ export async function loadCapabilityContext(
     sections.push('### Persona', resolvedPersonas.map((r) => personaBlock(r.body)).join('\n\n'));
   }
 
-  // The agent's OWN personality (set on the agent itself, no persona wrapper) —
-  // rendered as its own section so it composes with any assigned personas.
-  const ownPsychBlock = ownProfile ? buildPsychometricBlock(ownProfile) : '';
-  if (ownPsychBlock) sections.push('### Personality', ownPsychBlock);
+  // The agent's OWN personality is part of its identity, rendered once by the identity block
+  // (`cloudAgentIdentityPrompt` in runtime/cloudPrepare, through `lowerAgentSpec`) — not here
+  // a second time. It still contributes its execution levers below.
 
   // Merge the execution levers (thinkLevel / reasoning / temperature) from every
   // profile in play — assigned personas + the agent's own — so personality changes
@@ -444,7 +443,7 @@ export async function loadCapabilityContext(
       `Assigned content references: ${content.join(', ')}. Treat these as authoritative source material for the task.`);
   }
 
-  const promptBlock = resolvedPersonas.length || ownPsychBlock || resolvedSkills.length || referencedSkills.length || content.length
+  const promptBlock = resolvedPersonas.length || resolvedSkills.length || referencedSkills.length || content.length
     ? sections.join('\n\n')
     : '';
 

@@ -15,6 +15,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { agentMemory, projectFacts, runDeltaFindings } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant, type TenantOwnedTable } from '../../infrastructure/database/tenantScope';
 import { MEMORY_EMBEDDING_FINGERPRINT } from './memoryEmbedding';
+import { agentMemoryScopeClause } from './agentMemoryFacts';
 import type { BackfillStore } from './memoryEmbeddingPolicy';
 
 /** A store's vector column and the ONE fingerprint column that says what produced it. */
@@ -63,16 +64,14 @@ const unexpired = (expiresAt: PgColumn) => or(isNull(expiresAt), gt(expiresAt, n
 export async function annRecallScoped(
   db: Db,
   tenantId: number,
-  scopes: ReadonlyArray<{ kind: string; id: number }>,
+  scopes: ReadonlyArray<{ kind: string; id: number; ref?: string }>,
   queryVector: string,
   limit: number,
 ): Promise<RecalledRow[]> {
   if (scopes.length === 0) return [];
   const col = AGENT_MEMORY_EMBEDDING;
   const inSpace = currentVector(col);
-  const scopeClause = or(
-    ...scopes.map((s) => and(eq(agentMemory.scopeKind, s.kind), eq(agentMemory.scopeId, s.id))),
-  );
+  const scopeClause = agentMemoryScopeClause(scopes);
   const rows = await db
     .select({
       key: agentMemory.key,

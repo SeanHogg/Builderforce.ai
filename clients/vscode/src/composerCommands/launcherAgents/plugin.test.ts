@@ -43,6 +43,7 @@ function page(overrides: Partial<LauncherPluginContext> = {}) {
     config: CONFIG,
     panels: { add: (panel: { id: string; element: HTMLElement }, options?: { primary?: boolean }) => void panels.push({ ...panel, ...options }), show: () => undefined },
     report,
+    schedule: { bind: () => () => undefined },
     signal: abort.signal,
     ...overrides,
   } as unknown as LauncherPluginContext;

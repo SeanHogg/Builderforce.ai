@@ -272,6 +272,7 @@ export const DEFAULT_RUN_DELTA_LABELS: RunDeltaLabels = {
         nonFiniteSamples: 'A measurement was not a number',
         notApplicable: 'Not applicable to this run',
         noPlan: 'No plan with named files for this run',
+        noLayers: 'No architecture layers declared in .builderforce/delta.json',
         unsafeRegex: '{key}: unsafe pattern dropped ({reason})',
     },
     clauses: { findingsResolved: 'findings resolved', metricsImproved: 'metrics improved', worse: 'got worse' },

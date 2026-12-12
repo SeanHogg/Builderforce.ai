@@ -10,7 +10,7 @@
  *
  * The workforce hands it the late-bound pieces (`spend`, `host`: each is built with a port that points back here).
  */
-import type { createEnvAgentHost, EnvAgentDeclaration } from "@builderforce/agent-env";
+import type { createEnvAgentHost } from "@builderforce/agent-env";
 import type { TurnSize } from "@builderforce/agent-run";
 import { clip, type EventLog } from "./events.js";
 import type { WorkforceAgent } from "./org.js";
@@ -23,7 +23,6 @@ export interface DispatchDeps {
   limits: Required<WorkforceLimits>;
   agents: ReadonlyMap<string, WorkforceAgent>;
   assignments: Assignment[];
-  declarations: ReadonlyMap<string, EnvAgentDeclaration>;
   correlation: { environmentId: string; runtimeId: string };
   nextId(prefix: string): string;
   /** The ledger (built after this, with `onSuspend` pointing here). */
@@ -80,8 +79,8 @@ export function createDispatch(deps: DispatchDeps) {
 
   /** The agent's first turn as the ledger sizes it (its prompt and its declared reply), so admission and the run's own first reservation agree. */
   const sizeOf = (assignment: Assignment, prompt: string) => deps.sizeOf?.(agents.get(assignment.agentId)!, prompt);
-  const promptOf = (assignment: Assignment): string =>
-    [deps.declarations.get(assignment.agentId)?.instructions, taskText(agents.get(assignment.agentId)!, assignment)].filter(Boolean).join("\n\n");
+  /** The run's prompt: only the task (the agent's brief is its persona, which the host's `firstTurnSize` and the run both add). */
+  const promptOf = (assignment: Assignment): string => taskText(agents.get(assignment.agentId)!, assignment);
 
   function notifyIdle(): void {
     if (running === 0 && queue.length === 0) for (const waiter of [...idleWaiters]) waiter();
@@ -99,6 +98,7 @@ export function createDispatch(deps: DispatchDeps) {
       let started: ReturnType<typeof host.start>;
       try {
         started = host.start(assignment.agentId, {
+          // Only the task: the agent's identity is its system persona, which the host builds from its declaration.
           task: promptOf(assignment),
           correlation: { ...deps.correlation, correlationId: assignment.id },
         });

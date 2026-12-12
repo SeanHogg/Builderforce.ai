@@ -25,11 +25,19 @@
  * Pure: no React, no I/O.
  */
 
-/** What starts an agent run. Mirrors core `AgentTrigger`. */
+/**
+ * What starts an agent run — core `AgentTrigger`, member for member: by hand, on a cron, on a service event, or on
+ * a workforce event (`{ event }`, a dotted name another agent or the host publishes).
+ *
+ * THE ONE IN-REPO COPY (Agent World C3). `@builderforce/ide-templates` (kit declarations) and
+ * `@builderforce/agent-workforce` (`AgentTrigger`) alias this type rather than spell their own; the frontend's
+ * `agentTriggerParity.test.ts`, which does install core, fails to compile if it and core's drift apart.
+ */
 export type ManifestAgentTrigger =
   | { manual: true }
   | { cron: string; timezone?: string }
-  | { service: string; event: string };
+  | { service: string; event: string }
+  | { event: string };
 
 /** Spend limits of one agent run. Mirrors core `AgentBudget`. */
 export interface ManifestAgentBudget {

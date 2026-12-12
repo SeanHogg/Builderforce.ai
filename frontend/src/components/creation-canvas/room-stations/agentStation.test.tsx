@@ -4,6 +4,7 @@ import type { BrainRunSnapshot, RunKey } from '@seanhogg/builderforce-brain-embe
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import { roomStationInstances } from '@/lib/canvas/roomStations';
 import type { CanvasBoardBridge } from '../canvasBoardBridge';
+import { appManifestAgentNodes } from '@/lib/canvas/manifestAgents';
 
 /**
  * The agent station: it stands once per agent the app's manifest declares, reads its
@@ -70,7 +71,7 @@ const RECOVERED: Partial<BrainRunSnapshot> = {
 
 function renderPanel() {
   const bridge: CanvasBoardBridge = {
-    sessionId: SESSION, title: 'Agents', persistence: 'local', objects: OBJECTS, appManifest: null,
+    sessionId: SESSION, title: 'Agents', persistence: 'local', objects: OBJECTS, appManifest: null, agentNodes: appManifestAgentNodes(OBJECTS),
     viewer: { userId: 'u1', displayName: 'Ada' }, edits: null, notice: vi.fn(),
   };
   const [instance] = roomStationInstances(OBJECTS).filter((candidate) => candidate.station === 'agents');
@@ -89,7 +90,7 @@ afterEach(() => {
 describe('agent station', () => {
   it('stands once per declared agent, in the Make phase', () => {
     const instances = roomStationInstances(OBJECTS, undefined, { phase: 'make' }).filter((instance) => instance.station === 'agents');
-    expect(instances).toEqual([{ key: 'agents:reviewer', station: 'agents', resourceId: 'reviewer', title: 'reviewer', lit: true }]);
+    expect(instances).toEqual([{ key: 'agents:reviewer', station: 'agents', objectId: 'manifest:reviewer', resourceId: 'reviewer', title: 'reviewer', lit: true }]);
     expect(roomStationInstances([]).some((instance) => instance.station === 'agents')).toBe(false);
   });
 

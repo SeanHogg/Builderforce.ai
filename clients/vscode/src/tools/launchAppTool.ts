@@ -16,6 +16,7 @@ import { LAUNCH_COMMAND_ID, findFolderManifest, type ComposerWorkspacePort, type
 import { quoteCommandArg } from "../composerCommands/launchTarget";
 import type { ComposerOutcome } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 import { messageOf } from "../shared/messageOf";
+import { grantsReviewNote } from "@builderforce/agent-workforce";
 import { ADD_AGENT_TEAM_TOOL, LAUNCH_APP_TOOL } from "./agentTeamToolNames";
 import type { ToolDef } from "./fileTools";
 import { editorWorkspacePort, pickToolFolder } from "./toolFolder";
@@ -23,9 +24,8 @@ import { toolMutating } from "./toolMutating";
 
 export { LAUNCH_APP_TOOL };
 
-/** What a person does in the launcher before an agent team does anything (the Agent World's own button labels). */
-export const GRANT_REVIEW_STEPS =
-  "The launcher page opened. Its Agent World shows a review of what the agent team asks for (its grants): a person must press \"Accept and activate\", then \"Start the workforce\". Every external action then waits for a person's approval. Nothing is running until the person does this, and you cannot press these buttons: tell the person to.";
+/** What a person does in the launcher before an agent team does anything — the ONE grant-review wording (`grantsReviewNote`). */
+export const GRANT_REVIEW_STEPS = `The launcher page opened. ${grantsReviewNote({ where: "its Agent World", thenStart: true })}`;
 const NO_AGENTS = `The launcher page opened with the app. The manifest declares no agents, so there is no Agent World; to add an agent team, call \`${ADD_AGENT_TEAM_TOOL}\` and launch again.`;
 
 const fail = (error: string, extra: Record<string, unknown> = {}): string => JSON.stringify({ ok: false, error, ...extra });

@@ -6,6 +6,7 @@
  */
 
 import type { PrefetchPort } from "@builderforce/prefetch";
+import type { LocalAgentRunStart } from "../agents/localAgentWebviewRun";
 import type { RunOutcomeRequest } from "@builderforce/learned-routing";
 import type {
   AvoidedRunCall,
@@ -84,6 +85,11 @@ export interface BrainRunHostPorts {
    * child gets what its owner gets. Absent: the host's own inner start (a host with no gate, as in tests).
    */
   startThrough?(spec: WebviewRunStart): Promise<void>;
+  /**
+   * Run a sub-agent ON an installed local ACP agent (`LocalAgentRuns.start`), on the child's run key. Resolves, once the turn
+   * settles, with the failure to report, or undefined. Absent: a child that named a local agent runs as a clone.
+   */
+  startLocalAgent?(spec: LocalAgentRunStart): Promise<string | undefined>;
   /**
    * The transport-bound streamer for the CURRENT route (gateway or on-device).
    * `onFallback` is told when Hybrid's pick failed and the turn was answered with Auto.
@@ -164,6 +170,8 @@ export interface BrainRunHostPorts {
   directives?(scope: "run" | "subagent"): Promise<RunDirectives | undefined>;
   /** The FIX TURN's stop hook for ONE top-level run `runId` over `root` (`runDelta/codeHealthStop.ts`). Omitted ⇒ none. */
   codeHealthStop?(root: string | undefined, runId: string | undefined): RunStopHook;
+  /** The GROUNDING stop hook for ONE top-level run over `root`: cited paths and symbols must resolve (`runDelta/groundingStopFor.ts`). Omitted ⇒ none. */
+  groundingStop?(root: string | undefined): RunStopHook;
   labels: Pick<NativeRunLabels, "blockedByPolicy">;
   /** A chat gained a turn — refresh the Sessions tree. */
   onChatsChanged?(): void;

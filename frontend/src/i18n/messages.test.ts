@@ -23,6 +23,11 @@ import {
   PARTNER_AUDIENCE_KEYS,
 } from '@/lib/builderforceApi';
 import { CAMPAIGN_BLOCKERS } from '@/lib/growthApi';
+import { ENVIRONMENT_TIERS } from '@seanhogg/builderforce-webcontainers-core/manifest';
+import { SERVICE_GROUPS, SERVICE_TONE, actionLabelKey, type ServiceAction } from '@/lib/environments/serviceDisplay';
+import { LOG_SOURCES } from '@/lib/environments/logFilter';
+import { ENVIRONMENT_LIST_TAB_IDS, ENVIRONMENT_TAB_IDS } from '@/components/environments/environmentTabs';
+import type { RunSessionTargetId } from '@/lib/runTarget/runTarget';
 import { DEPLOY_RUN_STATES } from '@/lib/siteApi';
 import { HEALTH_SIGNALS } from '@/lib/pm/portfolioHealth';
 import { CREATION_TEMPLATES } from '@/lib/templates/creationTemplates';
@@ -734,6 +739,29 @@ describe('room agent station catalogs', () => {
   });
 });
 
+describe('environments registry keys', () => {
+  // The Environments console computes these keys at runtime — the service states and groups, the action labels
+  // (Detach / Reattach for a detaching session), the tabs, the log sources, the tiers and the hosts — so each must
+  // resolve in every locale, not only match another catalog. Keyed by a Record where the source has only a type, so
+  // a new action or host fails to compile here until it has copy.
+  const actions = Object.keys({ restart: true, stop: true, start: true, rerun: true } satisfies Record<ServiceAction, true>) as ServiceAction[];
+  const hosts = Object.keys({ browser: true, container: true, launcher: true } satisfies Record<RunSessionTargetId, true>);
+  const keys = [
+    ...Object.keys(SERVICE_TONE).map((state) => `environments.state.${state}`),
+    ...SERVICE_GROUPS.map((group) => `environments.group.${group}`),
+    ...actions.flatMap((action) => (['stop', 'detach', undefined] as const).map((stopKind) => `environments.action.${actionLabelKey(action, stopKind)}`)),
+    ...ENVIRONMENT_TAB_IDS.map((id) => `environments.tabs.${id}`),
+    ...ENVIRONMENT_LIST_TAB_IDS.map((id) => `environments.listTabs.${id}`),
+    ...LOG_SOURCES.map((source) => `environments.logs.source_${source}`),
+    ...ENVIRONMENT_TIERS.map((tier) => `environments.tier.${tier}`),
+    ...hosts.map((host) => `environments.host.${host}`),
+  ];
+
+  it.each(LOCALES)('%s resolves every registry-backed environments key', (locale) => {
+    const t = createTranslator({ locale, messages: CATALOGS[locale], onError: () => {} });
+    expect(keys.filter((key) => t(key as never) === key)).toEqual([]);
+  });
+});
 
 describe('app agent declaration catalogs', () => {
   // The composer's clarifier and the declaration form resolve these from registries — the

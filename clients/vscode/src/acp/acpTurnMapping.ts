@@ -1,4 +1,4 @@
-import type { PermissionOption, PermissionOptionKind, RequestPermissionResponse, SessionUpdate, ToolCallStatus } from "@agentclientprotocol/sdk";
+import type { PermissionOption, PermissionOptionKind, RequestPermissionResponse, SessionUpdate, ToolCallStatus, ToolKind } from "@agentclientprotocol/sdk";
 import type { ToolCallDecision } from "../chat/confirmToolCall";
 import { toolResultLine, type TurnSink } from "../chat/turnSink";
 
@@ -34,6 +34,14 @@ export function permissionResponseFor(decision: ToolCallDecision, options: reado
  */
 export function autoApproveResponse(options: readonly PermissionOption[]): RequestPermissionResponse {
   return permissionResponseFor("apply", options);
+}
+
+/** The ACP tool kinds that change the workspace's files. */
+const FILE_CHANGING_KINDS: ReadonlySet<ToolKind> = new Set<ToolKind>(["edit", "delete", "move"]);
+
+/** Whether an agent's permission request would change files (its tool call's ACP `kind`). An unknown or missing kind is not an edit. */
+export function changesFiles(toolCall: { kind?: ToolKind | null }): boolean {
+  return !!toolCall.kind && FILE_CHANGING_KINDS.has(toolCall.kind);
 }
 
 /** The tool-call statuses that end a call. */

@@ -21,6 +21,7 @@ import { subagentToolDef } from "../subagent/subagentTool";
 import { subagentFanOutToolDef } from "../subagent/subagentFanOutTool";
 import { subagentControlToolDefs } from "../subagent/subagentControlTools";
 import type { ChildControls } from "../child/childRunSpawner";
+import type { LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
 import { withChildCommandGuard } from "../subagent/subagentCommandGuard";
 import { ticketBranchReviewToolDef } from "../tickets/ticketBranchTool";
 import { addAgentTeamToolDef } from "../tools/addAgentTeamTool";
@@ -41,9 +42,19 @@ export async function brainToolCatalog(
   signal?: () => AbortSignal | undefined,
   /** `memory: false` — the chat's Memory switch is off: no `recall_facts` /
    *  `remember_fact`, so the run neither reads nor writes project memory. Default on. */
-  opts: { memory?: boolean; chatIdentity?: PlatformChatIdentity } = {},
+  opts: {
+    memory?: boolean;
+    chatIdentity?: PlatformChatIdentity;
+    /** The installed local ACP agents (Codex, Gemini CLI, ...) a child may run ON. Omitted ⇒ delegation names workspace agents only. */
+    localAgents?: () => Promise<readonly LocalAgentOption[]>;
+  } = {},
 ): Promise<ToolDef[]> {
   const identity = opts.chatIdentity;
+  // Read once per run, alongside the platform catalog: the spawn tools' descriptions name it and resolving
+  // `as_agent` reuses it, so detection never runs again mid-turn.
+  const localAgentsRead = root && children && opts.localAgents
+    ? readOrDegrade<readonly LocalAgentOption[]>("local agents", opts.localAgents, START_READ_BUDGET_MS, [], "delegation names workspace agents only")
+    : Promise.resolve<readonly LocalAgentOption[]>([]);
   const cognitionTools = projectId != null && opts.memory !== false
     ? cognitionToolDefs(secrets, projectId, identity ? async () => (await runServerChatId(identity)) ?? undefined : undefined)
     : [];
@@ -75,9 +86,11 @@ export async function brainToolCatalog(
     : [];
   // Delegation needs a workspace AND a host that can run the child. Spawning stops at the
   // depth cap, but the collect / redirect / stop verbs stay while children may be live.
+  const roster = await localAgentsRead;
   const deps = root && children
     ? {
         children,
+        ...(roster.length ? { localAgents: async () => roster, localAgentRoster: roster } : {}),
         personaBrief: (agent: string) => resolvePersonaBrief(platformTools, agent, root),
         ...(projectId != null
           ? { staffRole: (role: string, ticket?: string) => staffRoleOnProject(platformTools, projectId, role, ticket, root) }

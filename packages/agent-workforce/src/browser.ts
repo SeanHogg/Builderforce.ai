@@ -15,7 +15,9 @@ export { pageFetchSource } from "./sourceHosts.js";
 export { followManifestBudget, type WorkforceBudget } from "./followBudget.js";
 export { createManifestFollower, type ManifestFollower } from "./manifestFollower.js";
 import { createWorkforce, type Workforce, type WorkforceSnapshot, type WorkforceStore } from "./workforce.js";
+import type { WorkforceCanvasPort } from "./tools.js";
 import { createGrantGate, GRANTS_DECLINED_MESSAGE, GRANTS_FAILED_MESSAGE, GRANTS_PENDING_MESSAGE, requestedGrants, type GrantGate } from "./grants.js";
+import { workforceStatus } from "./status.js";
 
 /** The host's model relay: structurally the webcontainers `HostRelay.forwardAi`. */
 export interface AiForwarder {
@@ -142,6 +144,8 @@ export interface BrowserWorkforceHost {
    * decline means nothing ever runs. Default: off, the workforce starts at once.
    */
   awaitGrantAcceptance?: boolean;
+  /** The canvas board the agents' granted `canvas.*` tools run on (Agent World phase E): the web canvas's bridge. */
+  canvas?: WorkforceCanvasPort;
 }
 
 /** Seams for TESTS only (never part of what a host declares): the second argument of {@link startBrowserWorkforce}. */
@@ -189,6 +193,7 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing:
     allowedModels: () => ai.models,
     environment: (agent) => host.environmentPort(agent),
     instructions: (agent) => briefOf(host, agent),
+    ...(host.canvas ? { canvas: host.canvas } : {}),
     store: checkpointStore({
       durable: host.durable,
       key: checkpointKey(org.name, host.environment),
@@ -212,6 +217,57 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing:
     return { ok: true, org, workforce };
   }
   return { ok: true, org, ...gatedByGrants(host, org, workforce) };
+}
+
+/**
+ * What the webcontainers workforce runtime (`createWorkforceRuntime`, `@seanhogg/builderforce-webcontainers/agents`) hands
+ * its engine: its `WorkforceHostServices` port, structurally — the {@link BrowserWorkforceHost} with `fetchSource` untyped
+ * (the runtime does not know this package's {@link SourceFetch}). A host may add this package's own extras (`canvas`, …).
+ */
+export type BrowserWorkforceServices = Omit<BrowserWorkforceHost, "fetchSource"> & { fetchSource?: unknown };
+
+/**
+ * One started workforce as the runtime holds it (its `WorkforceSession`): the runtime drives `assign`/`kickoff`/`status`/
+ * `checkpoint`/`stop`; the host reads `org`, `workforce` and `grants` to draw the Agent World.
+ */
+export interface BrowserWorkforceSession {
+  org: WorkforceOrg;
+  workforce: Workforce;
+  grants?: GrantGate;
+  assign: Workforce["assign"];
+  kickoff: Workforce["kickoff"];
+  hasAssignments(): boolean;
+  status(): Record<string, unknown>;
+  checkpoint(): Promise<void>;
+  stop(reason?: string): Promise<void>;
+}
+
+export type BrowserWorkforceEngineStart = { ok: true; session: BrowserWorkforceSession } | { ok: false; code: "no-agents" | "no-model" };
+
+/**
+ * The Builderforce workforce as the runtime's ENGINE (`createWorkforceRuntime({ engine: browserWorkforceEngine, services })`):
+ * provisions the manifest's agents on the host's services ({@link startBrowserWorkforce}) and hands back the session.
+ * Nothing runs until the runtime assigns work or kicks it off.
+ */
+export async function browserWorkforceEngine(services: BrowserWorkforceServices): Promise<BrowserWorkforceEngineStart> {
+  const { fetchSource, ...host } = services;
+  const started = await startBrowserWorkforce({ ...host, ...(typeof fetchSource === "function" ? { fetchSource: fetchSource as SourceFetch } : {}) });
+  if (!started.ok) return { ok: false, code: started.code };
+  const { org, workforce, grants } = started;
+  return {
+    ok: true,
+    session: {
+      org,
+      workforce,
+      ...(grants ? { grants } : {}),
+      assign: (...args) => workforce.assign(...args),
+      kickoff: () => workforce.kickoff(),
+      hasAssignments: () => workforce.assignments().length > 0,
+      status: () => ({ ...workforceStatus(org, workforce) }),
+      checkpoint: () => workforce.checkpoint(),
+      stop: (reason) => workforce.stop(reason),
+    },
+  };
 }
 
 /**

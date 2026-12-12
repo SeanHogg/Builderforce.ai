@@ -53,6 +53,7 @@ const LEGACY_PRO: PlanLimits = Object.freeze({
   removeBranding: true,
   serverVideoRender: true,
   sessionReplay: false,
+  scheduledRuns: true,
 });
 
 const LEGACY_TEAMS: PlanLimits = Object.freeze({
@@ -93,6 +94,7 @@ const LEGACY_TEAMS: PlanLimits = Object.freeze({
   removeBranding: true,
   serverVideoRender: true,
   sessionReplay: false,
+  scheduledRuns: true,
 });
 
 export const LEGACY_PLAN_LIMITS: Readonly<Record<GrandfatheredPlan, PlanLimits>> = Object.freeze({

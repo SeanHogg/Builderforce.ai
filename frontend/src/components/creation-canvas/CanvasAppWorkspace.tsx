@@ -2,6 +2,7 @@
  * No `'use client'` here, for the reason `CanvasAppSurface.tsx` gives: it is imported only
  * from inside the `CreationCanvas` client boundary.
  */
+import { useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ConsoleReadingIcon } from '@/components/canvas/CanvasCommands';
@@ -14,8 +15,12 @@ import { WorkspaceSidePanels } from '@/components/builder/WorkspaceSidePanels';
 import { useBuilderWorkspace } from '@/components/builder/useBuilderWorkspace';
 import { BrainModelStatus } from './chrome/BrainModelStatus';
 import { useApplyRequestedReading } from './useApplyRequestedReading';
+import { useLatestRef } from './hooks/useLatestRef';
 import type { RunPhase } from '@/components/builder/useWorkspaceRun';
 import { sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
+import { playSession } from '@/lib/workspace/workspacePlay';
+import { claimScheduledRun, runScheduledPlay, scheduledRunFrom, SCHEDULED_RUN_GLOBAL } from '@/lib/workspace/scheduledPlay';
+import { enterCloudScheduledRun, runCloudScheduleDue } from '@/lib/runTarget/cloudScheduleHost';
 import { canvasLensDefinition, canvasLensSessionPath } from '@/lib/canvasLens';
 import type { SessionApp } from '@/lib/canvasSessionApp';
 import type { FileEntry } from '@/lib/types';
@@ -77,6 +82,30 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
   const voiceState = livePreview ? '' : JSON.stringify([ws.voice.busy, ws.voice.selectedCloneId, ws.voice.text]);
   const appChoices = JSON.stringify(apps.map((candidate) => [candidate.nodeId, candidate.title]));
 
+  // PLAY (`workspacePlay.ts`): the session bar's Run starts the app's services and schedules (the run) AND its workforce —
+  // launched in the run this starts, its grant review said in Chat and at the agents' desks, kicked off once accepted.
+  // A run that fails or is blocked publishes nothing, so the request lapses. `useAutoRun` starts only the preview.
+  const { run: startRun } = runner;
+  const play = useCallback(() => {
+    playSession(String(store.id), startRun);
+  }, [startRun, store.id]);
+
+  // A SCHEDULED RUN (`?play=scheduled&run=<id>`, `scheduledPlay.ts`): the headless container's board plays through the
+  // same entry, once per run, and reports on the global the container polls. The latest start is read at play time.
+  // The run's schedule is built with the cloud ScheduleHost (`cloudScheduleHost.ts`) and its due work fired after Play.
+  const startRunRef = useLatestRef(startRun);
+  useEffect(() => {
+    const scheduled = scheduledRunFrom(window.location.search);
+    if (!scheduled || !claimScheduledRun(scheduled.runId)) return;
+    enterCloudScheduledRun(sessionId);
+    void runScheduledPlay({
+      search: window.location.search,
+      play: (options) => playSession(String(store.id), () => startRunRef.current(), options),
+      runDue: runCloudScheduleDue,
+      report: (report) => { (window as unknown as Record<string, unknown>)[SCHEDULED_RUN_GLOBAL] = report; },
+    });
+  }, [sessionId, startRunRef, store.id]);
+
   // The readings are the view bar's tabs (Preview · Code · Data): it asks, this answers.
   useApplyRequestedReading(ws.centerViews, ws.selectView);
 
@@ -97,7 +126,7 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
         className={styles.appRunButton}
         data-running={runner.phase === 'live'}
         disabled={runner.phase === 'starting'}
-        onClick={() => { void runner.run(); }}
+        onClick={play}
       >
         <span className={styles.appRunDot} aria-hidden />
         {t(runLabel)}
@@ -141,7 +170,7 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
         </div>
       </CanvasBarGroup>
     ),
-  }), [runner.phase, runLabel, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, studioHref, store.id, ws.durable, persistence, livePreview, modalityDef.showRunButton, voiceState, runner.run, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t, tViews]);
+  }), [runner.phase, runLabel, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, studioHref, store.id, ws.durable, persistence, livePreview, modalityDef.showRunButton, voiceState, play, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t, tViews]);
 
   return (
     <div className={shellStyles.appWorkspace} data-testid="canvas-app-workspace">

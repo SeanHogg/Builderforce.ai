@@ -116,14 +116,14 @@ export function webComposerCommandText(t: ComposerTranslate): WebComposerCommand
 export interface WebLaunchLabels {
   /** `agentWorld.grants.accept` ("Accept and activate"). */
   accept: string;
-  /** `agentWorld.start` ("Start the workforce"). */
-  start: string;
   /** `agentWorld.title` ("Agent World"). */
   world: string;
   /** `agentWorkforce.tab`: the preview's Agents tab. */
   tab: string;
   /** `agentWorkforce.noModel`. */
   noModel: string;
+  /** `agentWorld.grants.declined`: the workforce's grants were declined, so nothing runs. */
+  grantsDeclined: string;
   /** A run decline code the preview words (`livePreview.reason.<code>`), else undefined. */
   previewDecline: (code: string) => string | undefined;
 }
@@ -143,9 +143,10 @@ export function webLaunchText(t: ComposerTranslate, labels: WebLaunchLabels): We
     noManifest: (app) => t('launch.noManifest', { app }),
     launched: (count) => t('launch.launched', { count }),
     alreadyLaunched: t('launch.alreadyLaunched'),
-    review: t('launch.review', { accept: labels.accept, start: labels.start, world: labels.world, tab: labels.tab }),
+    review: t('launch.review', { accept: labels.accept, world: labels.world, tab: labels.tab }),
     active: t('launch.active', { world: labels.world, tab: labels.tab }),
     noModel: labels.noModel,
+    grantsDeclined: labels.grantsDeclined,
     stopped: (app) => t('launch.stopped', { app }),
     nothingToStop: (app) => t('launch.nothingToStop', { app }),
     notOnWeb: (choice) => t('launch.notOnWeb', { choice }),

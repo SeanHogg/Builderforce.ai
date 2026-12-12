@@ -1,125 +1,104 @@
+/**
+ * The browser run's SCHEDULE: every cron trigger of the environment's manifest — its `jobs` and its agents'
+ * `triggers.cron` — fired by the runtime's ONE manifest scheduler (`createManifestScheduler`) under the application's
+ * schedule lock (`browserScheduleHost`: a Web Lock per project and environment, cursors in `localStorage`). A job runs
+ * through `createJobRunner` inside its service's filesystem, environment, identity and port policy; an agent fire is the
+ * workforce's (`bind({ agent: runtime.fireAgentTrigger })`), skipped while nothing is bound.
+ *
+ * A SCHEDULED CLOUD RUN (`cloudScheduledRun()`, entered by the board's scheduled Play) builds the same scheduler with
+ * the cloud host instead (`cloudScheduleHost.ts`: the container's lease, cursors on the session row), arms no timers,
+ * and publishes `runDue()` for the scheduled Play to call once Play has settled.
+ */
 import type { PreviewRuntime } from '@seanhogg/builderforce-webcontainers';
 import {
-  acceptsNodeService, collectTriggers, createJobScheduler, parseDuration, splitCommandLine,
-  type AppManifest, type ApplicationSpec, type JobScheduler, type JobSpec,
-  type RuntimeProvider, type ServiceStartContext,
+  browserScheduleHost, createJobRunner, createManifestScheduler, jobsIssue,
+  type AppManifest, type ApplicationSpec, type RuntimeProvider, type ScheduleTargets,
 } from '@seanhogg/builderforce-webcontainers/app';
-import { claimRuntimeLease } from '@seanhogg/builderforce-webcontainers/recovery';
-import { readLocalJson, writeLocalJson } from '@/lib/storage';
 import { recordedFailure } from '@/lib/reportError';
+import { creationSessionScheduleApi } from '@/lib/creationSessionScheduleApi';
+import { cloudScheduledRun, cloudScheduleHost, publishCloudSchedule } from './cloudScheduleHost';
 
 export type BrowserJobs = NonNullable<AppManifest['jobs']>;
-
-function command(job: JobSpec, port?: number): string[] {
-  if (job.run) {
-    const line = splitCommandLine(job.run.command);
-    return line.kind === 'argv' ? line.argv : [];
-  }
-  // The HTTP client runs inside the service's filesystem, process and port policy.
-  // No URL or headers from the workspace can select another origin.
-  const options = { hostname: '127.0.0.1', port, method: job.invoke.method ?? 'POST', path: job.invoke.path };
-  return ['node', '-e', "const r=require('node:http').request(" + JSON.stringify(options) +
-    ",s=>{s.resume();s.on('end',()=>{process.exitCode=s.statusCode>=200&&s.statusCode<300?0:1})});r.on('error',()=>{process.exitCode=1});r.end()"];
-}
-
-const serviceOf = (job: JobSpec) => (job.run ?? job.invoke).service;
+/** The manifest's agents, as the schedule reads them (their `triggers.cron`). */
+export type BrowserScheduledAgents = NonNullable<AppManifest['agents']>;
 
 export function browserJobIssue(jobs: BrowserJobs, spec: ApplicationSpec): string | undefined {
-  for (const [id, job] of Object.entries(jobs)) {
-    const service = spec.services.find(s => s.id === serviceOf(job));
-    const path = 'jobs.' + id;
-    if (job.availability === 'always-on') return path + ': always-on scheduling requires a persistent host';
-    if (!service || service.runtime !== 'node') return path + ': a Node service is required';
-    if (job.invoke && !service.port) return path + ': the invoked service has no HTTP port';
-    const [program, ...args] = command(job, service.port);
-    if (!program) return path + ': a directly executable command is required';
-    const acceptance = acceptsNodeService({ ...service, command: program, args });
-    if (!acceptance.ok) return path + ': ' + acceptance.reason;
-    if (!globalThis.navigator?.locks || !globalThis.indexedDB) return path + ': Web Locks and IndexedDB are required';
-  }
+  return jobsIssue(jobs, spec);
 }
 
-/** Hold one scheduler lease per project and environment. All processes inherit the target service's grants. */
-export async function prepareBrowserJobs(projectId: string, environment: string, jobs: BrowserJobs, runtime: PreviewRuntime) {
+export interface BrowserSchedule {
+  /** The run's providers with the Node provider wrapped, so a job runs in its service once that service started. */
+  providers(providers: readonly RuntimeProvider[]): RuntimeProvider[];
+  /** Bind what an agent fire does (the workforce's `fireAgentTrigger`); returns the unbind. */
+  bind(targets: Pick<ScheduleTargets, 'agent'>): () => void;
+  /** Arm the timers (they fire while this tab holds the schedule lock). A cloud run arms none: it runs its due work once. */
+  start(): void;
+  dispose(): Promise<void>;
+}
+
+/** Hold one schedule lock per project and environment. All job processes inherit the target service's grants. */
+export async function prepareBrowserSchedule(
+  projectId: string,
+  environment: string,
+  manifest: { jobs?: BrowserJobs; agents?: BrowserScheduledAgents },
+  runtime: PreviewRuntime,
+): Promise<BrowserSchedule> {
   const scope = JSON.stringify([projectId, environment]);
-  const lease = await claimRuntimeLease(navigator.locks, 'manifest-jobs:' + scope);
-  // The runtime lease accepts one takeover listener. Every scheduled job must wake on transfer.
-  const onOwner = new Set<() => void>();
-  lease.onOwner(() => onOwner.forEach(wake => wake()));
-  const sharedLease = {
-    get state() { return lease.state; },
-    assertFence: (token: number) => lease.assertFence(token),
-    onOwner: (wake: () => void) => { onOwner.add(wake); },
-    release: () => lease.release(),
+  const cloud = cloudScheduledRun();
+  /** A cloud run's failed fires, for its report (each is also recorded). */
+  const failures: string[] = [];
+  const onError = (error: unknown, trigger: { id: string }) => {
+    if (cloud) failures.push(`${trigger.id}: ${error instanceof Error ? error.message : String(error)}`);
+    recordedFailure('Running scheduled ' + trigger.id, undefined)(error);
   };
-  const contexts = new Map<string, ServiceStartContext>();
-  const specs = new Map<string, ApplicationSpec['services'][number]>();
-  const processes = new Set<ReturnType<PreviewRuntime['run']>>();
-  const schedulers: JobScheduler[] = [];
-  let disposed = false;
+  const cloudHost = cloud
+    ? await cloudScheduleHost({
+      store: {
+        load: () => creationSessionScheduleApi.cursors(cloud.sessionId),
+        save: (cursors) => creationSessionScheduleApi.saveCursors(cloud.sessionId, cursors),
+      },
+      onError,
+    })
+    : undefined;
+  const host = cloudHost ?? await browserScheduleHost({ scope, onError });
+  const runner = createJobRunner(runtime);
+  let scheduler: ReturnType<typeof createManifestScheduler>;
   try {
-    for (const trigger of collectTriggers({ version: 1, jobs })) {
-      const job = jobs[trigger.target]!;
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(job)));
-      const revision = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-      const key = 'builderforce.scheduler.' + JSON.stringify([projectId, environment, trigger.id, revision]);
-      const cursor = readLocalJson<number>(key) ?? Date.now();
-      if (lease.state.kind === 'owner' && !writeLocalJson(key, cursor)) throw Error('Cannot persist scheduler state for ' + trigger.id);
-      const scheduler = createJobScheduler({
-        triggers: [trigger], since: new Date(cursor), lease: sharedLease,
-        async onFire(_, due, signal) {
-          const ctx = contexts.get(serviceOf(job));
-          if (disposed || !ctx || signal.aborted || ctx.signal.aborted) return;
-          const previous = readLocalJson<number>(key);
-          if (previous !== null && due.getTime() <= previous) return;
-          if (!writeLocalJson(key, due.getTime())) throw Error('Cannot persist the scheduled fire');
-          const target = specs.get(serviceOf(job));
-          if (!target) throw Error('Scheduled service is unavailable: ' + serviceOf(job));
-          const [program, ...args] = command(job, target.port);
-          const options = { cwd: target.root ?? '/', env: ctx.env, identity: ctx.security };
-          const child = runtime.run(program!, args, options);
-          processes.add(child);
-          const kill = () => child.killTree ? child.killTree() : child.kill('SIGKILL');
-          const timeout = setTimeout(kill, job.timeout ? parseDuration(job.timeout) : 60_000);
-          signal.addEventListener('abort', kill, { once: true });
-          try {
-            const read = child.combinedOutput.pipeTo(new WritableStream({ write: () => undefined }));
-            const [code] = await Promise.all([child.wait(), read]);
-            if (code !== 0) throw Error(trigger.id + ' exited with ' + code);
-          } finally {
-            clearTimeout(timeout);
-            signal.removeEventListener('abort', kill);
-            processes.delete(child);
-          }
-        },
-        onError: error => recordedFailure('Running scheduled job ' + trigger.id, undefined)(error),
-      });
-      if (scheduler.invalid.length) throw Error(trigger.id + ': ' + scheduler.invalid[0]!.reason);
-      schedulers.push(scheduler);
-    }
+    scheduler = createManifestScheduler({
+      manifest: { ...(manifest.jobs ? { jobs: manifest.jobs } : {}), ...(manifest.agents ? { agents: manifest.agents } : {}) },
+      host,
+      scope,
+      targets: { job: (name, job, at, signal) => runner.run(name, job, at, signal) },
+    });
+    const invalid = scheduler.invalid[0];
+    if (invalid) throw Error(invalid.trigger.id + ': ' + invalid.reason);
   } catch (error) {
-    await lease.release();
+    runner.dispose();
+    await host.release();
     throw error;
   }
+  let disposed = false;
+  const unpublish = cloudHost
+    ? publishCloudSchedule({
+      async runDue() {
+        const from = failures.length;
+        const fired = await scheduler.runDue();
+        await cloudHost.flush();
+        return { scheduled: true, fired, failures: failures.slice(from) };
+      },
+    })
+    : undefined;
   return {
-    provider(node: RuntimeProvider): RuntimeProvider {
-      return { ...node, start(service, ctx) {
-        specs.set(service.id, service);
-        contexts.set(service.id, ctx);
-        return node.start(service, ctx);
-      } };
-    },
-    start() { if (!disposed) schedulers.forEach(scheduler => scheduler.start()); },
+    providers: (providers) => runner.wrap(providers),
+    bind: (targets) => scheduler.bind(targets),
+    start() { if (!disposed && !cloudHost) scheduler.start(); },
     async dispose() {
       if (disposed) return;
       disposed = true;
-      onOwner.clear();
-      schedulers.forEach(scheduler => scheduler.stop());
-      for (const child of processes) {
-        if (child.killTree) child.killTree();
-        else child.kill('SIGKILL');
-      }
-      await lease.release();
+      unpublish?.();
+      scheduler.stop();
+      runner.dispose();
+      await host.release();
     },
   };
 }

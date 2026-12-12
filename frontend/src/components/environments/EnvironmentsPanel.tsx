@@ -1,16 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { SlideOutPanel, type SlideOutPanelTab } from '@/components/SlideOutPanel';
 import { EnvironmentDetail, type EnvironmentTab } from './EnvironmentDetail';
 import { EnvironmentList, type EnvironmentListTab } from './EnvironmentList';
+import { ENVIRONMENT_LIST_TAB_IDS, ENVIRONMENT_TAB_IDS } from './environmentTabs';
 import { useEnvironmentTitle } from './useEnvironmentTitle';
 import { useLiveEnvironments } from './useLiveEnvironments';
 import { failedCount } from '@/lib/environments/serviceDisplay';
 import { environmentRegistry, type EnvironmentRegistry } from '@/lib/runTarget/environmentRegistry';
 import styles from './environments.module.css';
-
-const TAB_IDS: readonly EnvironmentTab[] = ['services', 'topology', 'logs', 'builds'];
-const LIST_TAB_IDS: readonly EnvironmentListTab[] = ['running', 'stopped'];
 
 /**
  * The Environments console — a SlideOutPanel over the mounted board, never a page. Lists every live environment
@@ -38,17 +36,16 @@ export function EnvironmentsPanel({ open = true, onClose, registry = environment
   const failedServices = selected ? failedCount(selected.services.map((service) => service.state)) : 0;
 
   // The selection must not outlive its environment: were it to come back later it would reopen on its own.
-  useEffect(() => {
-    if (selectedKey !== null && !selected) setSelectedKey(null);
-  }, [selectedKey, selected]);
+  // Reset during render (React's "adjusting state when props change"), not in an effect.
+  if (selectedKey !== null && !selected) setSelectedKey(null);
 
   const tabs: SlideOutPanelTab[] = detail
-    ? TAB_IDS.map((id) => ({
+    ? ENVIRONMENT_TAB_IDS.map((id) => ({
         id,
         label: t(`tabs.${id}`),
         ...(id === 'services' && failedServices > 0 ? { alert: t('summary.failed', { count: failedServices }) } : {}),
       }))
-    : LIST_TAB_IDS.map((id) => ({ id, label: t(`listTabs.${id}`) }));
+    : ENVIRONMENT_LIST_TAB_IDS.map((id) => ({ id, label: t(`listTabs.${id}`) }));
 
   return (
     <SlideOutPanel

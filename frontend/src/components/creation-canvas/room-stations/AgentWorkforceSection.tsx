@@ -1,8 +1,9 @@
 import { useEffect, useReducer, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { launchWorkforce, subscribeWorkforces } from '@/lib/workforce/browserWorkforces';
+import { subscribeWorkforces } from '@/lib/workforce/browserWorkforces';
 import { roomLaunchRun, roomProjectOf, roomWorkforceFor } from '@/lib/workforce/roomWorkforce';
 import { subscribeActiveRuns } from '@/lib/runTarget/activeRun';
+import { playSession } from '@/lib/workspace/workspacePlay';
 import styles from './roomStations.module.css';
 import agentStyles from './agentStation.module.css';
 
@@ -55,8 +56,9 @@ export function AgentWorkforceSection({ sessionId, agentId }: { sessionId: strin
     setBusy(true);
     setNotice(null);
     try {
-      const result = await launchWorkforce(run.projectId, run.session);
-      if (!result.ok) setNotice({ tone: 'refused', text: tLaunch('noModel') });
+      // PLAY, from the desk: the run that declares the agents is up, so it is played as it is (launched, reviewed here, kicked off once accepted).
+      const result = await playSession(run.projectId, () => undefined, { acceptHeld: true }).played;
+      if (result?.status === 'no-model' || result?.status === 'no-agents') setNotice({ tone: 'refused', text: tLaunch('noModel') });
     } catch (error) {
       setNotice({ tone: 'refused', text: tLaunch('failed', { message: error instanceof Error ? error.message : String(error) }) });
     } finally {

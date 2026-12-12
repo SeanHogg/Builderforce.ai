@@ -1745,6 +1745,7 @@
   "There is no local agent named {0}.": "No hay ningún agente local llamado {0}.",
   "{0} needs you to sign in. Run `{1}` in a terminal to sign in, then send your message again.": "{0} necesita que inicies sesión. Ejecuta `{1}` en una terminal para iniciar sesión y vuelve a enviar tu mensaje.",
   "This chat is still working on an earlier message.": "Este chat sigue trabajando en un mensaje anterior.",
+  "Local agents are not ready yet.": "Los agentes locales aún no están listos.",
   "Open a folder to run {0}.": "Abre una carpeta para ejecutar {0}.",
   "BuilderForce runtime": "Runtime de BuilderForce",
   "Local agents": "Agentes locales",

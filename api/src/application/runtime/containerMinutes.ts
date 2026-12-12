@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
-import { executions, qaExplorations, stageSandboxRuns } from '../../infrastructure/database/schema';
+import { creationSessions, executions, qaExplorations, stageSandboxRuns } from '../../infrastructure/database/schema';
 import type { Env } from '../../env';
 import { accountLedger } from '../kernel/accountLedger';
 import { CONTAINER_MINUTES } from '../kernel/denominations';
@@ -41,6 +41,9 @@ const TENANT_OF_INSTANCE: Record<string, TenantLookup> = {
     firstTenant(await db.select({ tenantId: qaExplorations.tenantId }).from(qaExplorations).where(eq(qaExplorations.id, ref)).limit(1)),
   'stage-sandbox:': async (db, ref) =>
     firstTenant(await db.select({ tenantId: stageSandboxRuns.tenantId }).from(stageSandboxRuns).where(eq(stageSandboxRuns.id, ref)).limit(1)),
+  // A scheduled Creation Session's run container (`SessionContainerDO`, Agent World phase F).
+  'session-schedule:': async (db, ref) =>
+    firstTenant(await db.select({ tenantId: creationSessions.tenantId }).from(creationSessions).where(eq(creationSessions.id, ref)).limit(1)),
 };
 
 /** The workspace a container instance runs for, or null when its name does not say. */

@@ -4,7 +4,14 @@ import type { RequestPermissionRequest, SessionUpdate } from "@agentclientprotoc
 vi.mock("vscode", () => ({
   l10n: { t: (message: string, ...args: unknown[]) => message.replace(/\{(\d+)\}/g, (_m, i: string) => String(args[Number(i)])) },
 }));
-vi.mock("@seanhogg/builderforce-brain-embedded", () => ({ stoppedTurnMetadata: () => '{"stoppedByUser":true}', steerMetadata: () => '{"midTurn":true}' }));
+vi.mock("@seanhogg/builderforce-brain-embedded", () => ({
+  stoppedTurnMetadata: () => '{"stoppedByUser":true}',
+  steerMetadata: () => '{"midTurn":true}',
+  AUTHORED_BY_META_KEY: "authoredBy",
+  SUBAGENT_OF_META_KEY: "subagentOf",
+  // A sub-agent's rows go to its owner's chat; a top-level run's to its own.
+  savedChatOf: (key: number, lineage?: { rootChatId: number } | null) => lineage?.rootChatId ?? key,
+}));
 vi.mock("../host/hostLog", () => ({ hostLog: vi.fn() }));
 
 import { AcpAuthRequiredError } from "../acp/acpErrors";
@@ -70,7 +77,8 @@ beforeEach(() => vi.clearAllMocks());
 describe("createLocalAgentRuns", () => {
   it("runs the turn through the agent, streams, saves the reply, remembers the session and settles", async () => {
     const { runs, broadcast, release, control, persistence, sessions, turns } = setup();
-    await runs.start(START);
+    // Undefined: no failure to report (a sub-agent on this agent settles as done).
+    expect(await runs.start(START)).toBeUndefined();
     expect(turns[0]?.prompt).toEqual([{ type: "text", text: "fix it" }, { type: "text", text: "CTX" }]);
     expect(control.text).toHaveBeenCalledWith("Hello");
     expect(persistence.sendMessages).toHaveBeenCalledWith(3, [{ role: "assistant", content: "Hello" }]);
@@ -78,6 +86,16 @@ describe("createLocalAgentRuns", () => {
     expect(sessions.set).toHaveBeenCalledWith(3, "kimi", "sess-1");
     expect(release).toHaveBeenCalledOnce();
     expect(broadcast).toHaveBeenLastCalledWith({ type: "run.settled", chatId: 3 });
+  });
+
+  it("regression: a sub-agent's reply is saved to its owner's chat, attributed to the child, not to its run key", async () => {
+    const { runs, persistence, control } = setup();
+    const lineage = { rootChatId: 3, ownerKey: 3, ownerName: "Lead", handle: "codex-1", label: "fix", agent: { ref: "acp:codex", name: "Codex" }, depth: 1 };
+    expect(await runs.start({ ...START, chatId: -2_000_000_000, child: { lineage } })).toBeUndefined();
+    const metadata = JSON.stringify({ authoredBy: { kind: "agent", ref: "acp:codex", name: "Codex" }, subagentOf: { handle: "codex-1", owner: "Lead", label: "fix" } });
+    expect(persistence.sendMessages).toHaveBeenCalledWith(3, [{ role: "assistant", content: "Hello", metadata }]);
+    // The appended row is what the owner's report (`finalAnswerOf`) reads.
+    expect(control.append).toHaveBeenCalledWith({ id: 5, role: "assistant", content: "Hello" });
   });
 
   it("continues the chat's stored session for that agent", async () => {
@@ -116,6 +134,23 @@ describe("createLocalAgentRuns", () => {
     await runs.start({ ...START, autoApprove: true });
     expect(control.confirm).not.toHaveBeenCalled();
     expect(answers).toEqual([{ outcome: { outcome: "selected", optionId: "once" } }]);
+  });
+
+  it("refuses a read-only slice's file edits even with Auto on, and still allows its reads", async () => {
+    const lineage = { rootChatId: 3, ownerKey: 3, ownerName: "Lead", handle: "codex-1", label: "review", agent: { ref: "acp:codex", name: "Codex" }, depth: 1 };
+    const asKind = (kind: string) => ({ ...request, toolCall: { ...request.toolCall, kind } }) as RequestPermissionRequest;
+    const answers: unknown[] = [];
+    const { runs, control } = setup({}, async (input) => {
+      answers.push(await input.permissions?.(asKind("edit"), "s"));
+      answers.push(await input.permissions?.(asKind("read"), "s"));
+    });
+    await runs.start({ ...START, chatId: -2_000_000_000, autoApprove: true, child: { lineage, readOnly: true } });
+    expect(control.confirm).not.toHaveBeenCalled();
+    expect(answers).toEqual([{ outcome: { outcome: "selected", optionId: "no" } }, { outcome: { outcome: "selected", optionId: "once" } }]);
+
+    answers.length = 0;
+    await runs.start({ ...START, chatId: -2_000_000_001, autoApprove: true, child: { lineage } });
+    expect(answers[0]).toEqual({ outcome: { outcome: "selected", optionId: "once" } });
   });
 
   it("applies an Auto flipped on mid-run to the next approval and answers the pending one", async () => {
@@ -230,7 +265,7 @@ describe("createLocalAgentRuns", () => {
   });
 
   it("regression: a refused second start leaves the live run's watch, ownership and queue intact", async () => {
-    let inner: Promise<void> | undefined;
+    let inner: Promise<string | undefined> | undefined;
     let ownedAfter: boolean | undefined;
     let releasedDuring = -1;
     let turnsRun = 0;

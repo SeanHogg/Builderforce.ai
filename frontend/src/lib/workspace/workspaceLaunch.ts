@@ -1,13 +1,13 @@
 /**
  * `/launch` over a WEB workspace (Studio, or the canvas app with a code workspace): the web's counterpart of the desktop
- * launcher. It brings the app's browser run up to date and, when the manifest declares agents, launches the workforce in
- * it — the same use cases the agent tools run (`restartRunForAgents`, `launchWorkforce`), never a second path. Nothing the
- * agents do starts here: the Agent World's grant review waits for the person ("Accept and activate", then "Start the
- * workforce"), in the preview's Agents tab or at an agent's desk in the 3D room.
+ * launcher, and an alias of PLAY (`workspacePlay.ts`): it brings the app's browser run up to date and plays it — the
+ * workforce is launched in it, waits for the person's grant review (in the preview's Agents tab, at an agent's desk in
+ * the 3D room, or as the Chat says), and starts on its objectives once accepted. The same use case the session bar's Run
+ * and the Agents view call; no second launch path.
  *
  * Who starts a run that is not up is the HOST's (`startRun`): Studio asks its workspace application, the canvas shows the
- * app's App surface so its auto-run starts it (one owner, no race with `useAutoRun`). This module then waits for the run
- * to be published in this tab (`activeRun`).
+ * app's App surface so its auto-run starts it (one owner, no race with `useAutoRun`). Play then takes the run the host
+ * publishes (`playSession`); a run its surface is still starting is said to be starting, and its agents launch when it is up.
  *
  * `/launch stop` stops the workforce and the run; the desktop-only choices (`external`, `trust`, an environment or a path)
  * are answered with why not.
@@ -15,11 +15,12 @@
 import type { ComposerCommandExecutor } from '@seanhogg/builderforce-brain-embedded';
 import { LAUNCH_STOP } from '@builderforce/composer-commands';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
-import { activeRunFor, subscribeActiveRuns, type ActiveRun } from '@/lib/runTarget/activeRun';
+import { activeRunFor } from '@/lib/runTarget/activeRun';
 import { restartableRunFor, restartRunForAgents, stopRestartableRun } from '@/lib/runTarget/runRestarts';
-import { launchWorkforce, runDeclaresAgents, stopWorkforce, workforceFor } from '@/lib/workforce/browserWorkforces';
+import { runDeclaresAgents, stopWorkforce, workforceFor } from '@/lib/workforce/browserWorkforces';
 import { manifestFilesDeclareAgents } from '@/lib/workforce/workforceTools';
 import { readStoreFiles } from './readStoreFiles';
+import { playSession, type PlayOutcome } from './workspacePlay';
 import type { WorkspaceFileStore } from './workspaceFileStore';
 
 /** How a host's start went: started (the run is published), opening (its surface starts it), or declined with a reason. */
@@ -52,6 +53,8 @@ export interface WebLaunchText {
   review: string;
   active: string;
   noModel: string;
+  /** The workforce's grants were declined (or it could not start after the Accept): nothing runs. */
+  grantsDeclined: string;
   stopped: (app: string) => string;
   nothingToStop: (app: string) => string;
   notOnWeb: (choice: string) => string;
@@ -64,37 +67,29 @@ export interface WorkspaceLaunchDeps {
   /** Start the app's run when this tab holds none (`WorkspaceRunStart`). */
   startRun: () => Promise<WorkspaceRunStart>;
   text: WebLaunchText;
-  /** How long to wait for a run its surface is starting (install included). */
+  /** How long Play waits for the host to publish the run (`PLAY_RUN_WAIT_MS` by default). */
   waitMs?: number;
 }
-
-/** A run whose surface is opening starts after the surface mounts, the auto-run's debounce, and the browser install. */
-export const LAUNCH_RUN_WAIT_MS = 120_000;
 
 type ComposerCommandReply = Awaited<ReturnType<ComposerCommandExecutor>>;
 
 const info = (lines: string[]): ComposerCommandReply => ({ kind: 'text', tone: 'info', lines });
 const failure = (lines: string[]): ComposerCommandReply => ({ kind: 'text', tone: 'error', lines });
 
-/** The project's run once this tab publishes it, or undefined after `ms`. */
-export function waitForActiveRun(projectId: string, ms: number): Promise<ActiveRun | undefined> {
-  const held = activeRunFor(projectId);
-  if (held) return Promise.resolve(held);
-  return new Promise((resolve) => {
-    const done = (run: ActiveRun | undefined) => {
-      clearTimeout(timer);
-      off();
-      resolve(run);
-    };
-    const off = subscribeActiveRuns(() => {
-      const run = activeRunFor(projectId);
-      if (run) done(run);
-    });
-    const timer = setTimeout(() => done(undefined), ms);
-  });
+/** How bringing the run up went: the lines it says, and whether its surface is still starting it; or the reply that ends `/launch`. */
+type RunStep = { ok: true; lines: string[]; opening: boolean } | { ok: false; reply: ComposerCommandReply };
+
+/** What `/launch` says after Play: the lines so far, then how the workforce came out. */
+function playReply(lines: string[], outcome: PlayOutcome, name: string, text: WebLaunchText): ComposerCommandReply {
+  if (outcome.status === 'no-model') return failure([...lines, text.noModel]);
+  if (!('launched' in outcome)) return failure([...lines, text.restartFailed(name)]);
+  const { launched, already } = outcome;
+  const head = already ? text.alreadyLaunched : text.launched(launched.org.agents.length);
+  const tail = outcome.status === 'declined' ? text.grantsDeclined : outcome.status === 'review' ? text.review : text.active;
+  return info([...lines, head, tail]);
 }
 
-export function workspaceLaunchExecutor({ store, name, startRun, text, waitMs = LAUNCH_RUN_WAIT_MS }: WorkspaceLaunchDeps): ComposerCommandExecutor {
+export function workspaceLaunchExecutor({ store, name, startRun, text, waitMs }: WorkspaceLaunchDeps): ComposerCommandExecutor {
   const projectId = String(store.id);
 
   async function stop(): Promise<ComposerCommandReply> {
@@ -103,22 +98,39 @@ export function workspaceLaunchExecutor({ store, name, startRun, text, waitMs = 
     return info([workforce || run ? text.stopped(name) : text.nothingToStop(name)]);
   }
 
-  /** The run up to date: restarted when this tab holds it (unless its workforce is launched), else started by the host. */
-  async function currentRun(lines: string[]): Promise<ComposerCommandReply | ActiveRun> {
+  /**
+   * PLAY (`playSession`), with the run brought up to date first: a held run already carrying the agents (or not ours to
+   * restart) is played as it is; one that predates them is restarted so it reads the manifest; with none, the host starts it.
+   */
+  async function play(declares: boolean): Promise<ComposerCommandReply> {
     const held = activeRunFor(projectId);
-    if (held) {
-      // Already launched, already carrying the agents (started after they were declared), or not ours to restart.
-      if (workforceFor(projectId)?.session === held.session || runDeclaresAgents(held.session) || !restartableRunFor(projectId)) return held;
-      if ((await restartRunForAgents(projectId)) !== 'restarted') return failure([text.restartFailed(name)]);
-      lines.push(text.restarted(name));
-      return activeRunFor(projectId) ?? failure([text.restartFailed(name)]);
+    const current = held !== undefined && (workforceFor(projectId)?.session === held.session || runDeclaresAgents(held.session) || !restartableRunFor(projectId));
+    const bringUp = async (): Promise<RunStep> => {
+      if (current) return { ok: true, lines: [], opening: false };
+      if (held) {
+        return (await restartRunForAgents(projectId)) === 'restarted'
+          ? { ok: true, lines: [text.restarted(name)], opening: false }
+          : { ok: false, reply: failure([text.restartFailed(name)]) };
+      }
+      const start = await startRun();
+      if (start.status === 'declined') return { ok: false, reply: failure([text.declined(name, start.code, start.detail)]) };
+      return { ok: true, lines: start.status === 'started' ? [text.started(name)] : [], opening: start.status === 'opening' };
+    };
+    if (!declares) {
+      const step = await bringUp();
+      return step.ok ? info([...step.lines, text.inPreview(name)]) : step.reply;
     }
-    const start = await startRun();
-    if (start.status === 'declined') return failure([text.declined(name, start.code, start.detail)]);
-    const run = await waitForActiveRun(projectId, waitMs);
-    if (!run) return info([text.pending(name)]);
-    lines.push(text.started(name));
-    return run;
+    const session = playSession(projectId, bringUp, { waitMs, acceptHeld: current });
+    const step = await session.started;
+    if (!step.ok) {
+      session.cancel();
+      return step.reply;
+    }
+    // Its surface is still starting it: Play stands, so the agents launch (and Chat says their review) once it is up.
+    if (step.opening) return info([text.pending(name)]);
+    const outcome = await session.played;
+    if (outcome) return playReply(step.lines, outcome, name, text);
+    return held ? failure([text.restartFailed(name)]) : info([text.pending(name)]);
   }
 
   return async (args) => {
@@ -130,20 +142,6 @@ export function workspaceLaunchExecutor({ store, name, startRun, text, waitMs = 
     // No manifest: nothing to launch beyond the preview, which starts by itself.
     if (Object.keys(files).length === 0) return info([text.noManifest(name)]);
     const declares = manifestFilesDeclareAgents(files);
-
-    const lines: string[] = [];
-    const run = await currentRun(lines);
-    if (!('session' in run)) return run;
-    if (!declares) return info([...lines, text.inPreview(name)]);
-
-    const launched = await launchWorkforce(projectId, run.session);
-    if (!launched.ok) return failure([...lines, launched.code === 'no-model' ? text.noModel : text.restartFailed(name)]);
-    const { launched: held, already } = launched;
-    const waiting = held.grants !== undefined && !held.grants.active() && held.grants.state() === 'pending';
-    return info([
-      ...lines,
-      already ? text.alreadyLaunched : text.launched(held.org.agents.length),
-      waiting ? text.review : text.active,
-    ]);
+    return play(declares);
   };
 }

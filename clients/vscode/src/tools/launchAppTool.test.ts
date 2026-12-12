@@ -35,7 +35,7 @@ describe("workspace_launch_app", () => {
     expect(reply).toMatchObject({ ok: true, launched: true, folder: "app", agents: ["executive", "research"], next: GRANT_REVIEW_STEPS });
     expect(reply.next).toContain("Accept and activate");
     expect(reply.next).toContain("Start the workforce");
-    expect(reply.next).toContain("Nothing is running");
+    expect(reply.next).toContain("nothing runs until then");
     // The launch token never reaches the model.
     expect(JSON.stringify(reply)).not.toContain("secret");
   });

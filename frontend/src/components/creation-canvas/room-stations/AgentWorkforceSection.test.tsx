@@ -12,7 +12,9 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 ));
 
 const room = vi.hoisted(() => ({ launched: undefined as unknown, run: undefined as unknown }));
-const launchWorkforce = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ ok: true })));
+const launchWorkforce = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ ok: false, code: 'no-model' })));
+const playSession = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ played: Promise.resolve(undefined), started: Promise.resolve(undefined), cancel: () => undefined })));
+vi.mock('@/lib/workspace/workspacePlay', () => ({ playSession }));
 vi.mock('@/lib/workforce/roomWorkforce', () => ({
   roomProjectOf: () => '7',
   roomWorkforceFor: () => room.launched,
@@ -43,15 +45,17 @@ afterEach(() => {
   room.launched = undefined;
   room.run = undefined;
   launchWorkforce.mockClear();
+  playSession.mockClear();
 });
 
 describe('the workforce at an agent\'s station', () => {
-  it('launches the app\'s agents in the run that declares them', () => {
+  it('plays the app\'s agents in the run that declares them (the one Play, run as it is)', () => {
     const session = { id: 's' };
     room.run = { projectId: '7', session };
     render(<AgentWorkforceSection sessionId="room" agentId="research" />);
     fireEvent.click(screen.getByRole('button', { name: 'Launch the agents' }));
-    expect(launchWorkforce).toHaveBeenCalledWith('7', session);
+    expect(playSession).toHaveBeenCalledWith('7', expect.any(Function), { acceptHeld: true });
+    expect(launchWorkforce).not.toHaveBeenCalled();
   });
 
   it('says to run the app first when no run can host its agents', () => {

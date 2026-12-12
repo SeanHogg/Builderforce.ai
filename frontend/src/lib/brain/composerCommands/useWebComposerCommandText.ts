@@ -54,10 +54,10 @@ export function useWebLaunchText(): WebLaunchText {
   const tReason = useTranslations('livePreview.reason');
   return useMemo(() => webLaunchText(t, {
     accept: tWorld('grants.accept'),
-    start: tWorld('start'),
     world: tWorld('title'),
     tab: tWorkforce('tab'),
     noModel: tWorkforce('noModel'),
+    grantsDeclined: tWorld('grants.declined'),
     previewDecline: (code) => (PREVIEW_DECLINES.has(code) ? tReason(code as never) : undefined),
   }), [t, tWorld, tWorkforce, tReason]);
 }

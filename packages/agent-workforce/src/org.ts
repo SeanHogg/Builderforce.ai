@@ -8,12 +8,13 @@
  * them loosely: a field of the wrong shape is skipped, never trusted. The defaults are core's: autonomy `supervised`,
  * world preview `auto`, and a source's usage kept 30 days, never commercial, never for training.
  */
+import type { ManifestAgentTrigger } from "@builderforce/creation-canvas-contract";
 
 export type AutonomyMode = "advisory" | "supervised" | "autonomous";
 export type WorldPreview = "auto" | "agents" | "app";
 
-/** What starts an agent: by hand, on a cron, on a service event, or on a workforce event. Mirrors core `AgentTrigger`. */
-export type AgentTrigger = { manual: true } | { cron: string; timezone?: string } | { service: string; event: string } | { event: string };
+/** What starts an agent: by hand, on a cron, on a service event, or on a workforce event — core `AgentTrigger`, through the contract's one in-repo copy. */
+export type AgentTrigger = ManifestAgentTrigger;
 
 export interface WorkforceAgent {
   id: string;

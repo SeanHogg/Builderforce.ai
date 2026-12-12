@@ -12,7 +12,12 @@
  *   • every dependency names an entry that exists, and dependencies do not loop;
  *   • `blocked` names a blocker and nothing else does ("no blocker named means not blocked");
  *   • the execution order in ROADMAP.md cites only real entry ids, ranked 1..N without a gap;
- *   • every top-level gap-register line carries a `PROGRAM-Gnnn` id with a known prefix.
+ *   • every top-level gap-register line carries a `PROGRAM-Gnnn` id with a known prefix;
+ *   • the headline acceptance sentence in ROADMAP.md and README.md (percent, done of total,
+ *     and the open split into in progress / blocked / planned) matches the parsed entries;
+ *   • every entry's status matches docs/roadmap/STATUS-LEDGER.json, so a status change, an
+ *     added entry or a removed entry is a visible, reviewed diff. After an intended change run
+ *     `node scripts/check-roadmap-entries.mjs --write-ledger` to rewrite the ledger.
  *
  * The block is flat YAML (scalars and string lists), parsed here without a dependency.
  */
@@ -22,6 +27,10 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const roadmapDir = path.join(repoRoot, 'docs', 'roadmap');
+const LEDGER_FILE = 'STATUS-LEDGER.json';
+const LEDGER_PATH = path.join(roadmapDir, LEDGER_FILE);
+const WRITE_LEDGER_FLAG = '--write-ledger';
+const WRITE_LEDGER_COMMAND = `node scripts/check-roadmap-entries.mjs ${WRITE_LEDGER_FLAG}`;
 
 /** Entry-id prefix → the `program:` slug every entry with that prefix carries. */
 const PROGRAMS = {
@@ -106,6 +115,40 @@ for (const file of [...programFiles, '../../DONE.md']) {
   }
 }
 
+// Every parsed entry's status, keyed by id in sorted order — the shape of the ledger file.
+const statusById = Object.fromEntries([...entries.keys()].sort().map((id) => [id, entries.get(id).status]));
+
+function checkLedger() {
+  if (!fs.existsSync(LEDGER_PATH)) {
+    fail(`docs/roadmap/${LEDGER_FILE}`, `is missing. Run \`${WRITE_LEDGER_COMMAND}\` and commit it`);
+    return;
+  }
+  const ledger = JSON.parse(fs.readFileSync(LEDGER_PATH, 'utf8'));
+  const changes = [];
+  for (const id of [...new Set([...Object.keys(ledger), ...Object.keys(statusById)])].sort()) {
+    if (!(id in statusById)) changes.push(`${id}: removed (was ${ledger[id]})`);
+    else if (!(id in ledger)) changes.push(`${id}: added (${statusById[id]})`);
+    else if (ledger[id] !== statusById[id]) changes.push(`${id}: ${ledger[id]} → ${statusById[id]}`);
+  }
+  if (changes.length > 0) {
+    fail(`docs/roadmap/${LEDGER_FILE}`, `statuses changed:\n    ${changes.join('\n    ')}\n` +
+      `  If intended, run \`${WRITE_LEDGER_COMMAND}\` and commit the ledger with the change`);
+  }
+}
+
+// Overall counts, shared by the published sentences below and the closing summary.
+const counts = new Map([...STATUSES].map((status) => [status, 0]));
+for (const { status } of entries.values()) counts.set(status, (counts.get(status) ?? 0) + 1);
+const summary = {
+  percent: entries.size ? (100 * counts.get('done') / entries.size).toFixed(1) : '0.0',
+  done: counts.get('done'),
+  total: entries.size,
+  open: entries.size - counts.get('done'),
+  inProgress: counts.get('in-progress'),
+  blocked: counts.get('blocked'),
+  planned: counts.get('planned'),
+};
+
 for (const entry of entries.values()) {
   for (const dep of entry.dependencies ?? []) {
     if (!entries.has(dep)) fail(entry.id, `depends on \`${dep}\`, which does not exist`);
@@ -140,6 +183,34 @@ for (const [prefix, program] of Object.entries(PROGRAMS)) {
     fail('ROADMAP.md', `${prefix} program totals disagree with its entries`);
   }
 }
+// The headline acceptance sentence, as published in each file. Capture groups, in order:
+// percent, done, total, open, in progress, blocked, planned.
+const s = summary;
+const summaryValues = [s.percent, s.done, s.total, s.open, s.inProgress, s.blocked, s.planned].map(String);
+const publishedSentences = [
+  {
+    file: 'ROADMAP.md',
+    text: roadmapText,
+    pattern: /(\d+\.\d)% \((\d+) of (\d+) program entries\)\.\*\*.*?Of the (\d+) open entries, (\d+) are in progress, (\d+) are blocked and (\d+) are planned/,
+    expected: `${s.percent}% (${s.done} of ${s.total} program entries).** … Of the ${s.open} open entries, ` +
+      `${s.inProgress} are in progress, ${s.blocked} are blocked and ${s.planned} are planned`,
+  },
+  {
+    file: 'README.md',
+    text: fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8'),
+    pattern: /\*\*(\d+\.\d)%\*\* \((\d+) of (\d+)\)\. Of the (\d+) open entries, (\d+) are in progress, (\d+) blocked and (\d+) planned/,
+    expected: `**${s.percent}%** (${s.done} of ${s.total}). Of the ${s.open} open entries, ` +
+      `${s.inProgress} are in progress, ${s.blocked} blocked and ${s.planned} planned`,
+  },
+];
+for (const { file, text, pattern, expected } of publishedSentences) {
+  const found = pattern.exec(text)?.slice(1);
+  if (!found) fail(file, `has no acceptance sentence; expected "${expected}"`);
+  else if (found.some((value, i) => value !== summaryValues[i])) {
+    fail(file, `acceptance sentence disagrees with the entries; expected "${expected}"`);
+  }
+}
+
 const orderStart = roadmapText.search(/^## Immediate execution order/m);
 if (orderStart < 0) {
   fail('ROADMAP.md', 'has no "## Immediate execution order" section');
@@ -181,15 +252,18 @@ for (const [lineNumber, line] of unfenced(gapText)) {
   gapIds.add(key);
 }
 
+const writeLedger = process.argv.includes(WRITE_LEDGER_FLAG);
+if (!writeLedger) checkLedger();
 if (problems.length > 0) {
   console.error('Roadmap entries:\n');
   for (const p of problems) console.error(`  ${p}`);
   console.error(`\n${problems.length} problem(s). See scripts/check-roadmap-entries.mjs.`);
   process.exit(1);
 }
-const counts = new Map([...STATUSES].map((status) => [status, 0]));
-for (const { status } of entries.values()) counts.set(status, counts.get(status) + 1);
-const done = counts.get('done');
-console.log(`check-roadmap-entries: OK (${done}/${entries.size} accepted, ${(100 * done / entries.size).toFixed(1)}%. ` +
-  `${counts.get('in-progress')} in progress, ${counts.get('blocked')} blocked, ${counts.get('planned')} planned. ` +
+if (writeLedger) {
+  fs.writeFileSync(LEDGER_PATH, `${JSON.stringify(statusById, null, 2)}\n`);
+  console.log(`check-roadmap-entries: wrote ${entries.size} statuses to docs/roadmap/${LEDGER_FILE}.`);
+}
+console.log(`check-roadmap-entries: OK (${summary.done}/${summary.total} accepted, ${summary.percent}%. ` +
+  `${summary.inProgress} in progress, ${summary.blocked} blocked, ${summary.planned} planned. ` +
   `${gapIds.size} gap entries.)`);

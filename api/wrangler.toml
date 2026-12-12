@@ -153,6 +153,18 @@ class_name = "MediaJobDO"
 name = "MEDIA_RENDER_CONTAINER"
 class_name = "MediaRenderContainerDO"
 
+# The clock of ONE scheduled Creation Session (paid, Agent World phase F): a per-session
+# alarm, never a Worker-wide cron. One instance per session, named
+# `session-schedule:<sessionId>`. See infrastructure/relay/SessionScheduleDO.ts and
+# application/schedule/. The headless container a scheduled run executes in:
+[[durable_objects.bindings]]
+name = "SESSION_SCHEDULE"
+class_name = "SessionScheduleDO"
+
+[[durable_objects.bindings]]
+name = "SESSION_CONTAINER"
+class_name = "SessionContainerDO"
+
 # Real-time co-editing (Yjs). One instance per admitted room, named
 # `collab:t<tenantId>:<scope>:<id>` by application/collab/collabScopes.ts. This
 # used to live in the never-deployed `worker/` script, which is why co-editing was
@@ -228,6 +240,17 @@ class_name = "MediaRenderContainerDO"
 image = "./media-render/Dockerfile"
 max_instances = 3
 name = "builderforce-media-render"
+
+# Session Runner — a scheduled Creation Session runs here when its alarm fires (paid plans,
+# `scheduledRuns`): headless Chromium + the web-container runtime load the board with a
+# run-scoped session, run its Play once, and exit. Minutes are recorded by ManagedContainerDO
+# as `container_minutes`. Self-contained under api/session-container (mirrors qa-container).
+# `max_instances` is the cost guard.
+[[containers]]
+class_name = "SessionContainerDO"
+image = "./session-container/Dockerfile"
+max_instances = 3
+name = "builderforce-session-runner"
 
 [[r2_buckets]]
 binding = "UPLOADS"
@@ -399,6 +422,13 @@ tag = "v15"
 # class because `instance_type` is per class: `basic` with idle sleep). Container-control
 # DOs are SQLite-backed.
 new_sqlite_classes = ["ManagedAgentHostContainerDO"]
+
+[[migrations]]
+tag = "v16"
+# SessionScheduleDO is the per-session alarm of a scheduled Creation Session (alarms need a
+# SQLite-backed class); SessionContainerDO is the container class a scheduled run executes in.
+# Container-control DOs are SQLite-backed.
+new_sqlite_classes = ["SessionScheduleDO", "SessionContainerDO"]
 
 # No scheduled triggers: nothing runs on a clock. Work is an Operation — run by the write
 # that creates it (event), the read that finds it (lazy), or an operator from the Operations

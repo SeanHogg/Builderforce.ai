@@ -1,0 +1,110 @@
+/**
+ * SessionScheduleDO — the clock of ONE scheduled Creation Session: a per-session Durable Object
+ * alarm, and nothing Worker-wide (docs/specs/zero-cost-platform.md, operator decision
+ * 2026-12-09: platform cron stays forbidden; paid sessions get per-session alarms).
+ *
+ *   POST /arm   { sessionId } → read the session's schedule, arm the alarm for its next fire
+ *                               (or disarm when it is off); answers `{ nextRunAt }`
+ *   alarm()                   → run the session once (`runScheduledSession`: entitlement, the
+ *                               container-minutes gate, the headless container), then re-arm
+ *
+ * Every decision is the application layer's (`application/schedule/`); this class persists the
+ * session id, wires the real dependencies and sets the alarm. One instance per session:
+ * `idFromName('session-schedule:<sessionId>')`.
+ */
+import type { Env } from '../../env';
+import { readJsonBody } from '../../domain/shared/json';
+import { createDurableErrorReporter, type DurableErrorReporter } from '../../application/observability/durableErrorReporter';
+import { SCHEDULE_FLOOR_MINUTES } from '../../application/schedule/sessionSchedule';
+import { createAlarmCursor, type AlarmCursor } from './alarmCursor';
+
+interface ScheduleCursor { sessionId: string }
+
+/** The ports the object runs on — real ones by default, fakes in tests. */
+export interface SessionScheduleDeps {
+  now(): number;
+  /** The next fire of the session's stored schedule (null = do not arm); also mirrors it on the row. */
+  nextRunAt(sessionId: string): Promise<Date | null>;
+  /** Run once; returns the next fire (null = disarm). */
+  fire(sessionId: string): Promise<Date | null>;
+}
+
+async function realDeps(env: Env): Promise<SessionScheduleDeps> {
+  const [{ buildDatabase }, store, run, wiring, host] = await Promise.all([
+    import('../database/connection'),
+    import('../../application/schedule/sessionScheduleStore'),
+    import('../../application/schedule/scheduledSessionRun'),
+    import('../../application/schedule/scheduledRunWiring'),
+    import('./sessionContainerRunHost'),
+  ]);
+  const db = buildDatabase(env);
+  return {
+    now: () => Date.now(),
+    async nextRunAt(sessionId) {
+      const facts = await store.loadScheduledSessionFacts(db, sessionId);
+      const next = run.nextFireFor(facts, Date.now());
+      // The mirror write is scoped to the tenant read off the row; a session that is gone or
+      // no longer active has no facts, never runs, and so has nothing to mirror.
+      if (facts) await store.writeScheduleNextRun(db, { tenantId: facts.tenantId, sessionId }, next);
+      return next;
+    },
+    async fire(sessionId) {
+      return (await run.runScheduledSession(wiring.scheduledRunDeps(env, host.sessionContainerRunHost(env)), sessionId)).nextRunAt;
+    },
+  };
+}
+
+export class SessionScheduleDO implements DurableObject {
+  declare readonly '__DURABLE_OBJECT_BRAND': never;
+  private readonly reportError: DurableErrorReporter;
+  private readonly cursor: AlarmCursor<ScheduleCursor>;
+  private depsPromise?: Promise<SessionScheduleDeps>;
+
+  constructor(private readonly state: DurableObjectState, private readonly env: Env, deps?: SessionScheduleDeps) {
+    this.reportError = createDurableErrorReporter('infrastructure/relay/SessionScheduleDO.ts', env, state);
+    if (deps) this.depsPromise = Promise.resolve(deps);
+    this.cursor = createAlarmCursor<ScheduleCursor>(() => state.storage, 'session', () => Date.now());
+  }
+
+  private deps(): Promise<SessionScheduleDeps> {
+    return this.depsPromise ??= realDeps(this.env);
+  }
+
+  /** Arm for `next`, or disarm (and forget the session) when there is no next fire. */
+  private async armFor(sessionId: string, next: Date | null): Promise<void> {
+    if (!next) {
+      await this.cursor.clear();
+      return;
+    }
+    await this.cursor.save({ sessionId });
+    await this.state.storage.setAlarm(next.getTime());
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === 'POST' && url.pathname.endsWith('/arm')) {
+      const body = await readJsonBody<ScheduleCursor>(request);
+      if (!body?.sessionId) return new Response('bad request', { status: 400 });
+      const next = await (await this.deps()).nextRunAt(body.sessionId);
+      await this.armFor(body.sessionId, next);
+      return Response.json({ nextRunAt: next ? next.toISOString() : null });
+    }
+    return new Response('not found', { status: 404 });
+  }
+
+  async alarm(): Promise<void> {
+    const cursor = await this.cursor.load();
+    if (!cursor) return;
+    const deps = await this.deps();
+    try {
+      await this.armFor(cursor.sessionId, await deps.fire(cursor.sessionId));
+    } catch (error) {
+      // A run that cannot even be recorded (database down) must not stop the schedule for
+      // good: report it and try again at the schedule's next fire (or one floor interval out
+      // when even the schedule cannot be read).
+      this.reportError(error, { operation: 'alarm', context: { sessionId: cursor.sessionId } });
+      const retry = new Date(deps.now() + SCHEDULE_FLOOR_MINUTES * 60_000);
+      await this.armFor(cursor.sessionId, await deps.nextRunAt(cursor.sessionId).catch(() => retry));
+    }
+  }
+}

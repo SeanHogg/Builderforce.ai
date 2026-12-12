@@ -72,6 +72,7 @@ import { ClosedTasksTreeProvider } from "./tickets/closedTasksTree";
 import { createVsCodeRunHost } from "./brain/brainRunHostPorts";
 import { createVsCodeLocalAgentRuns } from "./agents/localAgentRunPorts";
 import { localAgentServices } from "./agents/localAgentServices";
+import type { LocalAgentRuns } from "./agents/localAgentWebviewRun";
 import type { BrainRunHost } from "./brain/brainRunHostContract";
 import { installRunRecovery } from "./run/installRunRecovery";
 import { AuditExecution } from "./audit/auditExecution";
@@ -398,14 +399,16 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     projectContext?.refresh();
   };
   void installRunRecovery(context);
-  const runHost = createVsCodeRunHost(context, { onChatsChanged, onPlatformWrite, localModels: getLocalModelsConfig });
+  // ONE LocalAgentRuns (its live and steer state stay in one place): the composer's turns and a sub-agent that names a local agent share it.
+  let localAgentRuns: LocalAgentRuns | undefined;
+  const runHost = createVsCodeRunHost(context, { onChatsChanged, onPlatformWrite, localModels: getLocalModelsConfig, localAgentRuns: () => localAgentRuns });
   activeRunHost = runHost;
   context.subscriptions.push({ dispose: () => runHost.dispose() });
   // A change in which local agents exist or are installed re-pushes init (the composer's agent picker) to every surface.
   context.subscriptions.push(localAgentServices(context).registry.onDidChange(() => refreshWorkspaceSurfaces()));
   configureWorkspaceSurfaces({
     runHost,
-    localAgentRuns: createVsCodeLocalAgentRuns(context, runHost, { onChatsChanged }),
+    localAgentRuns: (localAgentRuns = createVsCodeLocalAgentRuns(context, runHost, { onChatsChanged })),
     // The webview's bfi model store is a view of the host's file cache — one download.
     modelFiles: hostBfi.files,
     onChatsChanged,
