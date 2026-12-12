@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { composeKit, composeParts, resolveKit } from './compose';
 import { KIT_PARTS, NAMED_KITS, listKitOptions } from './registry';
+import { ASSIGNMENT_EVENTS } from './parts/growthWorkforce';
 import type { KitPart } from './types';
 
 /** Where a kit's manifest lives: inside `.builderforce/`, never at the project root (PRD 49). */
@@ -217,6 +218,16 @@ describe('composeKit — the growth-workforce extra', () => {
     for (const agent of Object.values(manifest.agents!)) {
       for (const tool of agent.tools) expect(policy.tools).toContain(tool);
       for (const [key, value] of Object.entries(agent.budget)) expect(value).toBeLessThanOrEqual(policy.budget[key]!);
+    }
+  });
+
+  it('routes each executive handoff to the named specialist alone', () => {
+    const agents = manifest.agents!;
+    const brief = kit.files[agents.executive!.instructions]!;
+    for (const [owner, event] of Object.entries(ASSIGNMENT_EVENTS)) {
+      expect(brief).toContain(`- ${owner}: ${event}`);
+      const recipients = Object.entries(agents).filter(([, agent]) => agent.triggers?.some((trigger) => 'event' in trigger && trigger.event === event));
+      expect(recipients.map(([id]) => id)).toEqual([owner]);
     }
   });
 
