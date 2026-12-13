@@ -22,11 +22,7 @@ export type CommentFamily = 'c' | 'hash';
 /** Shell-family extensions the symbol extractor does not know; they are code, never docs. */
 export const SHELL_EXTENSIONS: ReadonlySet<string> = new Set(['sh', 'bash', 'zsh', 'ps1']);
 
-export function extensionOf(path: string): string {
-    const base = path.slice(path.lastIndexOf('/') + 1);
-    const dot = base.lastIndexOf('.');
-    return dot > 0 ? base.slice(dot + 1).toLowerCase() : '';
-}
+export { extensionOf };
 
 export const isShellPath = (path: string): boolean => SHELL_EXTENSIONS.has(extensionOf(path));
 

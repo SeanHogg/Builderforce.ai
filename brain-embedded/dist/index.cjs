@@ -5385,6 +5385,20 @@ var ACADEMIC_OBJECT_KINDS = [
 ];
 var ACADEMIC_KIND_SET = new Set(ACADEMIC_OBJECT_KINDS);
 
+// ../packages/creation-canvas-contract/src/slug.ts
+var COMBINING_MARKS = /\p{M}+/gu;
+function slugify(input, opts = {}) {
+  const separator = opts.separator ?? "-";
+  const maxLength = opts.maxLength ?? 60;
+  let value = String(input ?? "");
+  if (opts.foldDiacritics) value = value.normalize("NFKD").replace(COMBINING_MARKS, "");
+  value = value.toLowerCase();
+  const nonWord = opts.unicode ? /[^\p{L}\p{N}]+/gu : /[^a-z0-9]+/g;
+  const edge = separator === "_" ? /^_+|_+$/g : /^-+|-+$/g;
+  const slug = value.replace(nonWord, separator).replace(edge, "").slice(0, maxLength).replace(edge, "");
+  return slug || (opts.fallback ?? "");
+}
+
 // ../packages/creation-canvas-contract/src/people.ts
 var PEOPLE_OBJECT_KINDS = [
   // ── THE PERSON, AND THE SHAPE OF THE ORGANISATION ─────────────────────────────
@@ -13476,6 +13490,23 @@ var SYMBOL_KINDS = [
 ];
 var MAX_SYMBOLS_PER_FILE = 400;
 
+// ../packages/code/src/parse/expressionKeywords.ts
+var EXPRESSION_KEYWORDS = /* @__PURE__ */ new Set([
+  "return",
+  "yield",
+  "await",
+  "case",
+  "else",
+  "in",
+  "of",
+  "typeof",
+  "void",
+  "throw",
+  "do"
+]);
+var OPERATOR_KEYWORDS = /* @__PURE__ */ new Set(["instanceof", "new", "delete"]);
+var EXPRESSION_OR_OPERATOR_KEYWORDS = /* @__PURE__ */ new Set([...EXPRESSION_KEYWORDS, ...OPERATOR_KEYWORDS]);
+
 // ../packages/code/src/parse/codeMask.ts
 var SHELL_EXTENSIONS = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "ps1"]);
 function extensionOf(path) {
@@ -13499,22 +13530,7 @@ function commentFamilyOf(language) {
 }
 var IDENT_START = /[A-Za-z_]/;
 var IDENT_PART = /[A-Za-z0-9_]/;
-var REGEX_AFTER_WORD = /* @__PURE__ */ new Set([
-  "return",
-  "typeof",
-  "case",
-  "delete",
-  "void",
-  "throw",
-  "in",
-  "of",
-  "instanceof",
-  "new",
-  "else",
-  "do",
-  "yield",
-  "await"
-]);
+var REGEX_AFTER_WORD = EXPRESSION_OR_OPERATOR_KEYWORDS;
 var MAX_REGEX_WORD = 10;
 function startsRegex(out) {
   let word = "";
@@ -13682,6 +13698,7 @@ function maskSource(text2, language, options) {
 // ../packages/code/src/parse/callScan.ts
 var ID = "[A-Za-z_$][\\w$]*";
 var MAX_SCANNED_LINE = 2048;
+var JSX_AFTER_KEYWORDS = /* @__PURE__ */ new Set([...EXPRESSION_KEYWORDS, "default"]);
 var JSX_TAG = new RegExp(`<(\\/?)([A-Z][\\w$]*(?:\\.${ID})*)(?=[\\s/>]|$)`, "g");
 
 // ../packages/code/src/parse/testPaths.ts
@@ -18020,22 +18037,6 @@ var LEXED_EXTENSIONS = /* @__PURE__ */ new Set([
   "jsonc"
 ]);
 var JSX_EXTENSIONS = /* @__PURE__ */ new Set(["jsx", "tsx"]);
-var EXPRESSION_KEYWORDS = /* @__PURE__ */ new Set([
-  "return",
-  "typeof",
-  "instanceof",
-  "in",
-  "of",
-  "new",
-  "delete",
-  "void",
-  "throw",
-  "case",
-  "do",
-  "else",
-  "yield",
-  "await"
-]);
 var ZERO = Object.freeze({ curly: 0, paren: 0, square: 0 });
 var WORD_START = /[A-Za-z_$]/;
 var WORD_CHAR = /[\w$]/;
@@ -18202,7 +18203,7 @@ function bracketBalance(text2, options = {}) {
       if (WORD_START.test(ch) || /\d/.test(ch)) {
         const start = i;
         while (i < n2 && WORD_CHAR.test(text2[i])) i += 1;
-        expr = EXPRESSION_KEYWORDS.has(text2.slice(start, i));
+        expr = EXPRESSION_OR_OPERATOR_KEYWORDS.has(text2.slice(start, i));
         continue;
       }
       if (ch === "{") {
@@ -34886,7 +34887,46 @@ async function fileFindings(file, ruleIds) {
 var import_knowledge71 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/code/src/duplicates/types.ts
-var DETECTOR_VERSION = 2;
+var DETECTOR_VERSION = 8;
+
+// ../packages/code/src/duplicates/bracketKinds.ts
+var OBJECT_WORDS = /* @__PURE__ */ new Set([
+  ...EXPRESSION_KEYWORDS,
+  ...OPERATOR_KEYWORDS,
+  "as",
+  "satisfies",
+  "keyof",
+  "extends",
+  "const",
+  "let",
+  "var",
+  "import",
+  "export"
+]);
+
+// ../packages/code/src/duplicates/jsxScan.ts
+var JSX_PREV = /* @__PURE__ */ new Set([
+  ...EXPRESSION_KEYWORDS,
+  "default",
+  "",
+  "(",
+  ",",
+  "=",
+  ":",
+  "?",
+  "=>",
+  "&&",
+  "||",
+  "??",
+  "{",
+  "}",
+  ";",
+  "[",
+  "!",
+  ">",
+  "&",
+  "|"
+]);
 
 // ../packages/code/src/duplicates/units.ts
 var MINIFIED_LINE_LENGTH = 500;
@@ -35764,7 +35804,7 @@ ${conclusion}` : "",
   ].filter(Boolean).join("\n\n");
 }
 function kebab(raw) {
-  return raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+  return slugify(raw, { maxLength: 64 });
 }
 function factKey2(raw) {
   const body = kebab(raw.replace(/^learned:/i, "").replace(/^workspace:/i, ""));
@@ -38391,7 +38431,7 @@ var promptApiEngine = {
 };
 
 // src/builtInAi/taskSession.ts
-var import_tokens3 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens7 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/onDevice/onDeviceFailure.ts
 function reportOnDeviceFailure(stage, error) {
@@ -38481,7 +38521,7 @@ function sessionBudget(session) {
       } catch (e) {
         reportOnDeviceFailure("measure", e);
       }
-      return (0, import_tokens3.estimateTokens)(text2);
+      return (0, import_tokens7.estimateTokens)(text2);
     },
     release: () => session.destroy?.()
   };
@@ -38678,9 +38718,9 @@ function utilityUsageObserver(ledger, run, onError = () => void 0) {
 }
 
 // src/onDevice/observedTask.ts
-var import_tokens4 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens8 = require("@seanhogg/builderforce-memory/tokens");
 function outputTokens(result) {
-  return (0, import_tokens4.estimateTokens)(typeof result === "string" ? result : JSON.stringify(result) ?? "");
+  return (0, import_tokens8.estimateTokens)(typeof result === "string" ? result : JSON.stringify(result) ?? "");
 }
 async function observedTask(ctx, run) {
   const started = Date.now();
@@ -38702,7 +38742,7 @@ async function observedTask(ctx, run) {
           model: by.model,
           outcome: "served",
           ms,
-          promptTokens: (0, import_tokens4.estimateTokens)(ctx.input),
+          promptTokens: (0, import_tokens8.estimateTokens)(ctx.input),
           completionTokens: outputTokens(result)
         });
       }
@@ -38729,7 +38769,7 @@ var CHUNK_BUDGET_SHARE = 0.8;
 
 // src/onDevice/chunkedSummary.ts
 var import_working10 = require("@seanhogg/builderforce-memory/working");
-var import_tokens5 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens9 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/onDevice/taskPrompts.ts
 var WORDS = { short: "a few sentences", medium: "a short paragraph", long: "several paragraphs" };
@@ -38793,7 +38833,7 @@ function parseJsonReply(reply) {
 var DEFAULT_OUTPUT_TOKENS2 = 512;
 function summaryReserveTokens(o) {
   const expectedOutput = o.maxWords ? Math.ceil(o.maxWords * 1.5) : DEFAULT_OUTPUT_TOKENS2;
-  return (0, import_tokens5.estimateTokens)(summarizePrompt("", o).system) + expectedOutput;
+  return (0, import_tokens9.estimateTokens)(summarizePrompt("", o).system) + expectedOutput;
 }
 function chunkedSummary(input) {
   const { text: text2, budget: budget2, summarizeChunk, reserveTokens, signal } = input;
@@ -38957,7 +38997,7 @@ function deepEq(a, b) {
 }
 
 // src/onDevice/completionOnDeviceTasks.ts
-var import_tokens6 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens10 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/onDevice/heuristicLanguage.ts
 var MIN_DETECT_CHARS = 20;
@@ -39004,7 +39044,7 @@ function servedByRef(kind, ref2) {
 function completionOnDeviceTasks(options) {
   const budgetFor = async () => {
     const window2 = typeof options.contextTokens === "function" ? await options.contextTokens().catch(fallbackAfterFailure("contextTokens", void 0)) : options.contextTokens;
-    return { limit: window2 && window2 > 0 ? window2 : DEFAULT_CONTEXT_TOKENS, measure: async (text2) => (0, import_tokens6.estimateTokens)(text2) };
+    return { limit: window2 && window2 > 0 ? window2 : DEFAULT_CONTEXT_TOKENS, measure: async (text2) => (0, import_tokens10.estimateTokens)(text2) };
   };
   const ask3 = (kind, pair, signal, served) => nullOnFailure(async () => {
     const reply = await options.complete(
@@ -39087,7 +39127,7 @@ var rewriterAdapter = {
 };
 
 // src/builtInAi/structuredPrompt.ts
-var import_tokens7 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens11 = require("@seanhogg/builderforce-memory/tokens");
 var SAMPLING = { temperature: 0.2, topK: 3 };
 async function open(system, signal) {
   const factory = promptApiFactory();
@@ -39121,7 +39161,7 @@ var structuredPromptAdapter = {
     const quota = session ? promptApiInputQuota(session) : void 0;
     const budget2 = session ? sessionBudget({
       ...quota !== void 0 ? { inputQuota: quota } : {},
-      measureInputUsage: (text2, o) => promptApiMeasure(session, text2, o?.signal).then((n2) => n2 ?? (0, import_tokens7.estimateTokens)(text2)),
+      measureInputUsage: (text2, o) => promptApiMeasure(session, text2, o?.signal).then((n2) => n2 ?? (0, import_tokens11.estimateTokens)(text2)),
       destroy: () => session.destroy()
     }) : null;
     if (session && !budget2) session.destroy();
@@ -41370,7 +41410,7 @@ function createKvCacheRuntime(options = {}) {
 
 // src/execution/adaptive/controller.ts
 var import_device3 = require("@seanhogg/builderforce-memory-engine/device");
-var import_tokens8 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens12 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/execution/clock.ts
 function now() {
@@ -41584,7 +41624,7 @@ function createAdaptiveController(executor, initialConfig = {}) {
     const workload = {
       paramsB: model.paramsB,
       quantization: model.quantization,
-      promptTokens: Math.max(1, (0, import_tokens8.estimateTokens)(request.prompt)),
+      promptTokens: Math.max(1, (0, import_tokens12.estimateTokens)(request.prompt)),
       decodeTokens: request.maxTokens ?? 128,
       residentBytes: estimateWeightBytes(model.paramsB, model.quantization, 1.2)
     };

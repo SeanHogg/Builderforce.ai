@@ -76,4 +76,5 @@ export class SessionScheduleDO implements DurableObject {
     if (!cursor) return;
     const { next, dueAt } = await settleAlarm(await this.deps(), cursor, this.reportError);
     await this.armFor(cursor.sessionId, next, dueAt);
-
+  }
+}

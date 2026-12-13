@@ -54,7 +54,7 @@ describe("platformCheckpointStore", () => {
     const nonces: string[] = [];
     let next = 6;
     const fetchJson: FetchJson = async (_path, init) => {
-      if (!init?.method) return { status: 200, body: { generation: 4, snapshot: snapshot(9) } };
+      if (init?.method !== "PUT") return { status: 200, body: { generation: 4, snapshot: snapshot(9) } };
       const { saveId } = JSON.parse(String(init.body)) as { saveId: string };
       nonces.push(saveId);
       return nonces.length === 1 ? { status: 409, body: conflict(saveId) } : { status: 200, body: { generation: next++ } };

@@ -46,4 +46,22 @@ describe("scanJsx", () => {
     expect(literalWords("const o = <T>a; return b < c;")).toEqual([]);
     expect(literalWords("return a < b;")).toEqual([]);
   });
+
+  it("regression: `<T>(` is a generic arrow only when its `)` is followed by `=>` or `:`", () => {
+    expect(literalWords("const f = <T>(x: T) => x;")).toEqual([]);
+    expect(literalWords("const f = <T>(x: T): T => x;")).toEqual([]);
+    expect(literalWords("return <p>(Hello)</p>;")).toEqual(["p", "p"]);
+    expect(literalWords("return <p>(Hello) <a href={u}/></p>;")).toEqual(["p", "a", "href", "p"]);
+    const a = "return <p>(Hello) <a href={u}/></p>;";
+    const b = "return <p>(Hello) <a src={u}/></p>;";
+    expect(normalizeTokens(a)).not.toEqual(normalizeTokens(b));
+  });
+
+  it("regression: an element after yield, await, throw, case, default or else is markup", () => {
+    expect(normalizeTokens("yield <A x/>;")).not.toEqual(normalizeTokens("yield <B x/>;"));
+    for (const kw of ["await", "throw", "else", "default"]) {
+      expect(literalWords(`${kw} <A x/>;`)).toEqual(["A", "x"]);
+    }
+    expect(literalWords("case <A x/>:")).toEqual(["A", "x"]);
+  });
 });
