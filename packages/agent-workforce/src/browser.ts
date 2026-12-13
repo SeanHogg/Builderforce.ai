@@ -156,7 +156,7 @@ export interface BrowserWorkforceHost {
   /** The PLATFORM project/session id the platform memory is qualified by. Without it there is no platform memory (reported; the host store serves). */
   memoryScope?: string | undefined;
   /** The signed-in host's platform call (default: the relay's `platformFetch`). With a durable state policy it holds the checkpoint and agent inbox on the platform (AE-G093). */
-  platformFetch?: FetchJson | undefined;
+  platformFetch?: FetchJson | null | undefined;
   /**
    * This device's or install's STABLE id: the owner identity on the platform's checkpoint and inbox (AE-G093), the same across launches.
    * Absent: one is generated and kept in localStorage (`stableHostId`), and only without any storage is it per-session.
@@ -206,10 +206,11 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing:
   // (AE-G093), so another host can resume the workforce; otherwise the page's own IndexedDB, unchanged. The LAST host to start owns the
   // workforce (it runs the agents and reads the inbox); an earlier owner learns it lost, stops, and becomes the workforce's event producer
   // (`platformWorkforceState.ts`). The device's STABLE id (`hostId`, else one kept in localStorage) names the host; each start adds a claim token.
-  const platformFetch = host.durable ? (host.platformFetch ?? relayFetchJson(host.relay)) : undefined;
+  const platformFetch = host.durable && host.platformFetch !== null ? (host.platformFetch ?? relayFetchJson(host.relay)) : undefined;
   let started: Workforce | undefined;
+  const stateApplicationId = platformFetch ? host.memoryScope ?? host.applicationId : host.applicationId;
   const platform = platformFetch && createPlatformWorkforceState({
-    fetchJson: platformFetch, applicationId: host.applicationId, environment: host.environment,
+    fetchJson: platformFetch, applicationId: stateApplicationId, environment: host.environment,
     originHost: host.hostId ?? stableHostId({ sessionFallback: `${host.applicationId}:${sessionId}`, onError: reportDiagnostic }),
     report: host.report,
     stop: (reason) => void started?.stop(reason).catch((error: unknown) => host.report("error", "agents", error instanceof Error ? error.message : String(error))),
@@ -232,7 +233,7 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing:
     ...(platform ? { inbox: platform.inbox } : {}),
     correlation: { environmentId: host.environment, runtimeId: host.applicationId },
     // One id per workforce (stable across launches of the project, so a recovered checkpoint is its own), on every event.
-    workforceId: `${host.applicationId}/${host.environment}/${org.name}`,
+    workforceId: `${stateApplicationId}/${host.environment}/${org.name}`,
     sessionId,
     ...(host.fetchSource ? { connectorContext: { fetch: host.fetchSource } } : {}),
     ...(testing.persistDebounceMs !== undefined ? { persistDebounceMs: testing.persistDebounceMs } : {}),
@@ -297,6 +298,8 @@ export async function browserWorkforceEngine(services: BrowserWorkforceServices)
   const { fetchSource, memory, canvas, ...host } = services;
   const started = await startBrowserWorkforce({
     ...host,
+    // An unlinked launcher has a memory relay but no project authorised for cross-host state.
+    platformFetch: services.platformFetch === undefined && !host.memoryScope ? null : services.platformFetch,
     ...(isCanvasPort(canvas) ? { canvas } : {}),
     ...(typeof fetchSource === "function" ? { fetchSource: fetchSource as SourceFetch } : {}),
     ...(isAgentMemoryClient(memory) ? { memory } : {}),

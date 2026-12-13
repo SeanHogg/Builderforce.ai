@@ -15,11 +15,11 @@ const rel = (file: string) => relative(SRC, file).split(sep).join('/');
 const read = (path: string) => readFileSync(join(SRC, path), 'utf8');
 
 describe('ONE session manifest source factory', () => {
-  it('regression: the schedule routes, the canvas agent tool and the container run host all use sessionManifestSourceFor', () => {
+  it('regression: the schedule routes, the canvas agent tool and the scheduled run body all use sessionManifestSourceFor', () => {
     for (const consumer of [
       'presentation/routes/sessionScheduleRoutes.ts',
       'application/canvas/runAgentCanvasTool.ts',
-      'infrastructure/relay/sessionContainerRunHost.ts',
+      'application/schedule/scheduledRunBody.ts',
     ]) {
       expect(read(consumer), consumer).toMatch(/sessionManifestSourceFor\(/);
     }

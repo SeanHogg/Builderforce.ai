@@ -123,6 +123,7 @@ export async function runWorkforceSession(body, channel, deps = defaultDeps) {
       projectDir: path.join(dir, 'project'),
       tls: { storeDir: path.join(dir, 'ca') },
       forwardAi: gatewayForwardAi({ apiBaseUrl, tenantToken: body.session.tenantToken }),
+      workforceStateApplicationId: projectId == null ? undefined : String(projectId),
       platformFetch: gatewayPlatformFetch({ apiBaseUrl, tenantToken: body.session.tenantToken, readJsonResponse: await deps.readJsonResponse(), boardSessionId: sessionId }),
       // The owner's pre-approved grant set (WC-G020) and the due objects (WC-G023) reach the plugin as config: grants and
       // object ids are data, never a credential, so they may sit in the page (the tenant token never does).

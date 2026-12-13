@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ModelTransport } from "@builderforce/agent-run";
 import type { EnvironmentToolPort } from "@builderforce/agent-env";
-import { startBrowserWorkforce, type BrowserWorkforceHost } from "./browser.js";
+import { browserWorkforceEngine, startBrowserWorkforce, type BrowserWorkforceHost } from "./browser.js";
 import { fakeFetch, fakeInbox, fakePlatform, MANIFEST, message } from "./crossHostTestKit.js";
 import type { FetchJson } from "./fetchJson.js";
 import { POLL_MS } from "./eventBus.js";
@@ -165,6 +165,28 @@ describe("startBrowserWorkforce platform state", () => {
     expect(net.puts[0]).toMatchObject({ expectedGeneration: null, ownerHost: expect.stringMatching(/^dev-1\/c-/) });
     expect(net.calls).toContain("GET /api/workforce/inbox");
     await workforce.stop();
+  });
+
+  it("regression: a linked launcher uses the platform project across local run ids and an unlinked launcher keeps its checkpoint local", async () => {
+    const net = fakePlatform();
+    const platformFetch = vi.fn(({ path, ...init }: { path: string; method?: string; body?: string }) => net.fetchJson(path, init));
+    const relay = { ...forwarder, platformFetch };
+    const start = (applicationId: string, memoryScope?: string) => browserWorkforceEngine(hostOf({ relay, applicationId, memoryScope }));
+    const local = await start("temporary-local");
+    expect(platformFetch).not.toHaveBeenCalled();
+    if (local.ok) await local.session.stop();
+    for (const localId of ["temporary-tab", "temporary-container"]) {
+      const run = await start(localId, "42");
+      expect(run.ok).toBe(true);
+      if (run.ok) {
+        expect(run.session.workforce.scope.workforceId).toBe("42/preview/growth");
+        await run.session.stop();
+      }
+    }
+    const checkpoints = platformFetch.mock.calls.map(([request]) => new URL(request.path, "https://platform.test"))
+      .filter((url) => url.pathname.endsWith("/checkpoint"));
+    expect(checkpoints.length).toBeGreaterThan(1);
+    expect(checkpoints.every((url) => url.searchParams.get("applicationId") === "42")).toBe(true);
   });
 
   it("regression: the relay's platformFetch is the same condition agent memory uses", async () => {

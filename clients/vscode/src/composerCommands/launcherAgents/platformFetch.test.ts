@@ -57,6 +57,19 @@ describe("vsixPlatformFetch", () => {
     expect(authed).not.toHaveBeenCalled();
   });
 
+  it("regression: checkpoint and inbox requests stay inside the linked project", async () => {
+    const authed = vi.fn(async () => Response.json({ ok: true }));
+    const relay = vsixPlatformFetch(secrets, authed as never, "42");
+    for (const request of [
+      { path: "/api/workforce/checkpoint?applicationId=42", method: "PUT", body: "{}" },
+      { path: "/api/workforce/inbox", method: "POST", body: JSON.stringify({ applicationId: "42" }) },
+      { path: "/api/workforce/inbox/cursor", method: "PUT", body: JSON.stringify({ applicationId: "42" }) },
+    ]) await expect(relay(request, signal)).resolves.toMatchObject({ status: 200 });
+    await expect(relay({ path: "/api/workforce/checkpoint?applicationId=43" }, signal)).rejects.toThrow();
+    await expect(relay({ path: "/api/workforce/inbox", method: "POST", body: '{"applicationId":"43"}' }, signal)).rejects.toThrow();
+    expect(authed).toHaveBeenCalledTimes(3);
+  });
+
   it("regression: the allowlisted memory path reaches authedFetch as its canonical path", async () => {
     const authed = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
     const answer = await vsixPlatformFetch(secrets, authed as never)({ path: "/api/workforce/memory?agent=a" }, signal);

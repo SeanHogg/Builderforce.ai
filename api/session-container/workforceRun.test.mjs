@@ -50,6 +50,12 @@ test('regression: the container loads the runtime\'s own launcher URL, never the
   assert.deepEqual(trace.projectFiles, ['builderforce.json']);
 });
 
+test('regression: the cloud launcher authorises workforce state for the run project', async () => {
+  const { deps, trace } = fakeDeps();
+  await runWorkforceSession(BODY, createWorkforceChannel(), deps);
+  assert.equal(trace.launcherOptions.workforceStateApplicationId, String(BODY.workforce.projectId));
+});
+
 test('the launcher gets the agents plugin autostarted and a model relay; the page never holds the tenant token', async () => {
   const { deps, trace } = fakeDeps();
   await runWorkforceSession(BODY, createWorkforceChannel(), deps);

@@ -195,7 +195,14 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
       start: async (request) => {
         const admitted = await admitLaunchManifest(request, text);
         // Live sources (Hacker News) are read by this host, only from the manifest's own enabled sources' hosts.
-        return createLocalLauncher({ ...admitted, distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(), forwardAi: vsixForwardAi(ctx.secrets), platformFetch: vsixPlatformFetch(ctx.secrets), ...launcherSourceOptions(admitted), ...launcherLogSinks(logLine), onReport: (report) => reportSink?.(report), plugins: launcherPlugins(distDir, logLine, undefined, linkedProject()?.id?.toString()) });
+        const projectId = linkedProject()?.id?.toString();
+        return createLocalLauncher({
+          ...admitted, distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(),
+          forwardAi: vsixForwardAi(ctx.secrets), workforceStateApplicationId: projectId,
+          platformFetch: vsixPlatformFetch(ctx.secrets, undefined, projectId),
+          ...launcherSourceOptions(admitted), ...launcherLogSinks(logLine),
+          onReport: (report) => reportSink?.(report), plugins: launcherPlugins(distDir, logLine, undefined, projectId),
+        });
       },
       trust: (ca, force) => ensureLauncherTrust(ca, launcherTrustDeps(ctx, text), force),
       openExternal: openUrlVerbatim((target) => vscode.env.openExternal(target)),

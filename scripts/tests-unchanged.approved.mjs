@@ -1,10 +1,8 @@
 /**
  * The test changes PRD 35 §5.1 lets stand, as DATA for `check:tests-unchanged`.
- *
  * §5.1: a test on this program may change only an import line or a `vi.mock` path. Anything else needs the planning model, and
  * each approval is one entry here: the file, what changed, why, and who approved it. The guard passes on a change that is import-only
  * or listed here, and fails on anything else. A new entry is the planning model's decision, never the implementer's.
- *
  * `cases` on an entry is the number of cases the file may LOSE against its original (an approved drop); omitted means none.
  */
 /** The commit before the program's first (WS1). Originals of brought-along tests are read from here. */
@@ -183,8 +181,11 @@ export const APPROVED_PERMANENT = [
  */
 /** The parity snapshots whose host call log apply-intended-snapshot-change-ticket-listing.mjs reconciled (see the last block). */
 const TICKET_LISTING_RECONCILED = new Set(['ship-gate', 'child-report-ship-gate', 'hand-off-execution']);
-
 export const APPROVED_THIS_PUSH = [
+  { file: 'api/src/application/workspace/manifestSource.factory.test.ts', changed: 'Check the manifest factory at its moved scheduled run consumer.', reason: 'The container adapter now delegates request construction to scheduledRunBody.', approvedBy: APPROVED_BY },
+  { file: 'frontend/src/lib/workforce/tabWorkforces.test.ts', changed: 'Add the signed-in browser transport case.', reason: 'A durable browser tab must be able to send checkpoint and inbox requests.', approvedBy: APPROVED_BY },
+  { file: 'api/session-container/workforceRun.test.mjs', changed: 'Assert that the cloud launcher receives its authorised project id.', reason: 'Runs must hand off within the same platform project.', approvedBy: APPROVED_BY },
+  { file: 'clients/vscode/src/composerCommands/launcherAgents/platformFetch.test.ts', changed: 'Exercise scoped checkpoint and inbox calls in the extension host.', reason: 'The signed-in relay must refuse requests outside the launch project.', approvedBy: APPROVED_BY },
   { file: 'packages/agent-workforce/src/platformWorkforceState.test.ts', changed: 'Exercise GET separately from PUT and assert recipient-scoped receipts.', reason: 'Distinct subscribers must each consume and checkpoint the same message.', approvedBy: APPROVED_BY },
   { file: 'packages/agent-workforce/src/crossHostWorkforce.test.ts', changed: 'Use a typed relay fixture and expect the recipient-scoped checkpoint receipt.', reason: 'A restart must recognise delivery to the specific agent.', approvedBy: APPROVED_BY },
   { file: 'api/src/infrastructure/repositories/WorkforceCrossHostRepository.pglite.test.ts', changed: 'Use the Node URL type and assert that inactive cursors retain unread rows.', reason: 'Retention must respect the minimum cursor regardless of age.', approvedBy: APPROVED_BY },
@@ -666,5 +667,4 @@ export const APPROVED_THIS_PUSH = [
     approvedBy: APPROVED_BY,
   },
 ];
-
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];

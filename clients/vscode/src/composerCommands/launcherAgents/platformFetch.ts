@@ -5,7 +5,7 @@
  * there is no handler at all, so the page's relay has no `platformFetch` and each agent's memory stays the host store's.
  */
 import type * as vscode from "vscode";
-import type { LauncherPlatformFetch } from "@seanhogg/builderforce-webcontainers/launcher/server";
+import { parseLaunchPlatformRequest, WORKFORCE_STATE_RELAY_ROUTES, type LauncherPlatformFetch } from "@seanhogg/builderforce-webcontainers/launcher/server";
 import { readJsonResponse } from "@builderforce/agent-workforce";
 import { fetchAuthed } from "../../bfApi/transport";
 
@@ -16,7 +16,7 @@ type AuthedFetch = typeof fetchAuthed;
  * board, and VS Code has no board pin, so relaying it would let a launched project drive canvas tools on any board the
  * signed-in user can edit.
  */
-const HOST_RELAYED_PATHS: ReadonlySet<string> = new Set(["/api/workforce/memory"]);
+const HOST_RELAYED_PATHS: ReadonlySet<string> = new Set(["/api/workforce/memory", ...WORKFORCE_STATE_RELAY_ROUTES.map((route) => route.prefix)]);
 
 /**
  * The path as the URL parser and the server will see it, or null when it is not an allowlisted relay path. Anything that
@@ -33,12 +33,12 @@ function canonicalRelayPath(raw: string): string | null {
   return HOST_RELAYED_PATHS.has(u.pathname) ? u.pathname + u.search : null;
 }
 
-export function vsixPlatformFetch(secrets: vscode.SecretStorage, authedFetch: AuthedFetch = fetchAuthed): LauncherPlatformFetch {
+export function vsixPlatformFetch(secrets: vscode.SecretStorage, authedFetch: AuthedFetch = fetchAuthed, projectId?: string): LauncherPlatformFetch {
   return async (request, signal) => {
     const path = canonicalRelayPath(request.path);
-    if (path === null) {
+    if (path === null || typeof parseLaunchPlatformRequest({ ...request, path }, projectId) === "string") {
       throw new Error(
-        `The VS Code launcher relays only the agents' memory path; it refused ${JSON.stringify(request.path)} (canvas tools are pinned to a cloud run's board, and this host has none).`,
+        `The VS Code launcher relays only the agents' memory path and authorised project state; it refused ${JSON.stringify(request.path)} (canvas tools are pinned to a cloud run's board, and this host has none).`,
       );
     }
     const response = await authedFetch(secrets, path, {

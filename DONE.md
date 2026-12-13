@@ -48,7 +48,7 @@ The user's complaint (2026-12-12): agents said a refactor or consolidation was d
 
 ## Resolved 2026-12-13: AE-G093 cross-host workforce checkpoints and inbox
 
-Durable hosts claim a generation before recovery. The agent station publishes manifest events, and a displaced host forwards them to the owner. Per-agent receipts and cursors preserve delivery across handoffs. PGlite regressions cover ownership, the compare-and-swap and seven-day retention.
+Durable hosts claim a generation before recovery. The agent station publishes manifest events, and a displaced host forwards them to the owner. Web tabs, linked VS Code workspaces and cloud runs use the same platform project key. WebContainers 2026.11.70 checks each launcher request against the project selected by the host. Per-agent receipts and cursors preserve delivery across handoffs. PGlite regressions cover ownership, the compare-and-swap and seven-day retention.
 
 ## ✅ RESOLVED 2026-12-13: `@seanhogg/builderforce-mcp` publishes from CI again (REL-G021)
 
