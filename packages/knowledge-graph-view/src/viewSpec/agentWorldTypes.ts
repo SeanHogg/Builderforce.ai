@@ -128,6 +128,10 @@ export interface ViewSpecShellFocus {
     replay?: ReplaySelection;
 }
 
+function isIdList(value: unknown): value is readonly string[] {
+    return Array.isArray(value);
+}
+
 export function focusFromViewSpec(spec: ViewSpecShellFocus | null | undefined): {
     chats: Array<AgentWorldRow & { watching?: boolean }>;
     agents: AgentWorldRow[];
@@ -141,10 +145,10 @@ export function focusFromViewSpec(spec: ViewSpecShellFocus | null | undefined): 
     else if (chat && typeof chat === 'object' && chat.id) chats.push({ id: chat.id, title: chat.id, watching: chat.watch === true });
     const agents: AgentWorldRow[] = [];
     const raw = spec.agents;
-    if (Array.isArray(raw)) {
+    if (isIdList(raw)) {
         for (const id of raw) if (id) agents.push({ id, title: id });
     } else if (raw && typeof raw === 'object') {
-        const ids = Array.isArray(raw.ids) ? raw.ids.filter((id) => id.length > 0) : [];
+        const ids = isIdList(raw.ids) ? raw.ids.filter((id) => id.length > 0) : [];
         for (const id of ids) agents.push({ id, title: id });
         if (raw.focus && !ids.includes(raw.focus)) agents.unshift({ id: raw.focus, title: raw.focus });
     }

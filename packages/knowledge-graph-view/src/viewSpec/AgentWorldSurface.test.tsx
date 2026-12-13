@@ -62,4 +62,21 @@ describe('focusFromViewSpec', () => {
         });
         expect(focusFromViewSpec(null).initialTab).toBe('needsYou');
     });
+
+    it('regression: a plain agents list drops empty ids', () => {
+        const out = focusFromViewSpec({ agents: ['a', '', 'b'] });
+        expect(out.agents).toEqual([{ id: 'a', title: 'a' }, { id: 'b', title: 'b' }]);
+        expect(out.initialTab).toBe('agents');
+    });
+
+    it('regression: agents.focus is placed first, empty ids dropped, and opens the agents tab', () => {
+        const out = focusFromViewSpec({ agents: { ids: ['a', ''], focus: 'z' } });
+        expect(out.agents).toEqual([{ id: 'z', title: 'z' }, { id: 'a', title: 'a' }]);
+        expect(out.initialTab).toBe('agents');
+    });
+
+    it('regression: agents.focus already in ids is not duplicated', () => {
+        const out = focusFromViewSpec({ agents: { focus: 'a', ids: ['a'] } });
+        expect(out.agents).toEqual([{ id: 'a', title: 'a' }]);
+    });
 });
