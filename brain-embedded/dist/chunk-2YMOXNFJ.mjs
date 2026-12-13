@@ -4174,13 +4174,15 @@ var EXPRESSION_KEYWORDS = /* @__PURE__ */ new Set([
 var OPERATOR_KEYWORDS = /* @__PURE__ */ new Set(["instanceof", "new", "delete"]);
 var EXPRESSION_OR_OPERATOR_KEYWORDS = /* @__PURE__ */ new Set([...EXPRESSION_KEYWORDS, ...OPERATOR_KEYWORDS]);
 
-// ../packages/code/src/parse/codeMask.ts
-var SHELL_EXTENSIONS = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "ps1"]);
+// ../packages/code/src/parse/extension.ts
 function extensionOf(path) {
   const base = path.slice(path.lastIndexOf("/") + 1);
   const dot = base.lastIndexOf(".");
   return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
 }
+
+// ../packages/code/src/parse/codeMask.ts
+var SHELL_EXTENSIONS = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "ps1"]);
 var isShellPath = (path) => SHELL_EXTENSIONS.has(extensionOf(path));
 function codeLanguageOf(path) {
   const known = symbolLanguageOf(path);
@@ -4512,13 +4514,8 @@ var LANGUAGE_BY_EXT = {
   md: "markdown",
   mdx: "markdown"
 };
-function extensionOf2(path) {
-  const base = path.slice(path.lastIndexOf("/") + 1);
-  const dot = base.lastIndexOf(".");
-  return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
-}
 function languageOf(path) {
-  return LANGUAGE_BY_EXT[extensionOf2(path.replace(/\\/g, "/"))];
+  return LANGUAGE_BY_EXT[extensionOf(path.replace(/\\/g, "/"))];
 }
 function symbolLanguageOf(path) {
   return languageOf(path);
@@ -8192,7 +8189,7 @@ var ZERO = Object.freeze({ curly: 0, paren: 0, square: 0 });
 var WORD_START = /[A-Za-z_$]/;
 var WORD_CHAR = /[\w$]/;
 var JSX_NAME = /^[A-Za-z_$][\w$.:-]*/;
-function extensionOf3(ext) {
+function extensionOf2(ext) {
   const dot = ext.lastIndexOf(".");
   return (dot >= 0 ? ext.slice(dot + 1) : ext).toLowerCase();
 }
@@ -8401,7 +8398,7 @@ function bracketBalance(text, options = {}) {
   return out;
 }
 function bracketDelta(before, after, ext) {
-  const e = extensionOf3(ext);
+  const e = extensionOf2(ext);
   if (!LEXED_EXTENSIONS.has(e)) return { ...ZERO };
   const options = { jsx: JSX_EXTENSIONS.has(e) };
   const b = bracketBalance(before, options);
@@ -31356,6 +31353,15 @@ function asAgentOf(args) {
   const v = a?.as_agent;
   return typeof v === "string" ? v.trim() : "";
 }
+var WAIT_AGENTS_TOOL = /(^|[._])wait_agents$/;
+function recordWaitReports(ev, finalStates) {
+  const reports = toolResultRecord(ev.result)?.reports;
+  if (!Array.isArray(reports)) return;
+  for (const raw of reports) {
+    const r = raw && typeof raw === "object" ? raw : null;
+    if (r && typeof r.handle === "string" && typeof r.state === "string") finalStates.set(r.handle, r.state);
+  }
+}
 function staffingSummaryInTrace(events) {
   let ticketsCreated = 0;
   let filedLocally = 0;
@@ -31363,6 +31369,8 @@ function staffingSummaryInTrace(events) {
   let dispatched = 0;
   const dispatchRefusals = [];
   const personaSubagents = [];
+  const handles = [];
+  const finalStates = /* @__PURE__ */ new Map();
   for (const ev of events) {
     if (ev.category !== "tool") continue;
     if (isTicketWriteTool(ev.label) && !ev.isError && !isFailedToolResult(ev.result)) {
@@ -31380,13 +31388,23 @@ function staffingSummaryInTrace(events) {
       const args = ev.args;
       const result = toolResultRecord(ev.result);
       const label = typeof args?.label === "string" && args.label.trim() || typeof result?.label === "string" && result.label.trim() || (typeof args?.task === "string" ? args.task.trim().slice(0, 60) : "") || "delegated work";
+      const handle = typeof result?.handle === "string" ? result.handle : "";
+      handles.push(handle);
       personaSubagents.push({
         agent,
         label,
         ok: !ev.isError && !isFailedToolResult(ev.result) && result?.ok !== false
       });
+    } else if (WAIT_AGENTS_TOOL.test(ev.label)) {
+      recordWaitReports(ev, finalStates);
     }
   }
+  personaSubagents.forEach((p, i) => {
+    const state = handles[i] ? finalStates.get(handles[i]) : void 0;
+    if (!state) return;
+    p.state = state;
+    if (state !== "done") p.ok = false;
+  });
   const verdict = dispatched > 0 || personaSubagents.some((p) => p.ok) ? "staffed" : dispatchRefusals.length > 0 ? "staffing-refused" : ticketsCreated > 0 && filedLocally === ticketsCreated ? "filed-locally" : ticketsCreated > 0 ? sessionWorkInTrace(events) > 0 ? "self-served" : "filed-not-staffed" : "no-work-filed";
   return { ticketsCreated, filedLocally, dispatchAttempts, dispatched, dispatchRefusals, personaSubagents, verdict };
 }
@@ -31410,7 +31428,7 @@ function formatStaffingSummary(s, opts) {
   ];
   if (s.personaSubagents.length) {
     lines.push(
-      `Persona sub-agents: ${s.personaSubagents.map((p) => `${p.agent} \u2014 ${p.label}${p.ok ? "" : " (no answer)"}`).join("; ")}`
+      `Persona sub-agents: ${s.personaSubagents.map((p) => `${p.agent} \u2014 ${p.label}${p.ok ? "" : ` (${p.state && p.state !== "done" ? p.state : "no answer"})`}`).join("; ")}`
     );
   }
   return lines;
@@ -32757,4 +32775,4 @@ export {
   compareFindings2 as compareFindings,
   detectRunFindings
 };
-//# sourceMappingURL=chunk-GZ2ZGJJI.mjs.map
+//# sourceMappingURL=chunk-2YMOXNFJ.mjs.map

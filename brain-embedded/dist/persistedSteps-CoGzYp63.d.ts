@@ -31,8 +31,10 @@ interface PersonaSubagent {
     agent: string;
     /** The delegation's own label, so a reader can see WHAT that persona was given. */
     label: string;
-    /** Whether the child came back with an answer. */
+    /** Whether the child came back with an answer: the spawn succeeded and its final reported state is `done` (or unknown yet). */
     ok: boolean;
+    /** The final state a `wait_agents` report gave this child (`done`, `failed`, `stopped`, ...); absent while unknown. */
+    state?: string;
 }
 /** One refused staffing attempt: which tool, and the reason it gave. */
 interface DispatchRefusal {
