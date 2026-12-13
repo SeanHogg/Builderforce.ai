@@ -2339,6 +2339,33 @@
 }
 @media (pointer: coarse) { .bf-cmp-queuebtn { height: 40px; } }
 
+/* Auto-approve switch beside Send: a pill that fills with the accent while Auto is on. */
+.bf-cmp-autochip {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: var(--bf-ctl-size, 32px);
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--bf-border, rgba(128, 128, 128, 0.35));
+  background: transparent;
+  color: var(--bf-text-secondary, var(--bf-text, inherit));
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.bf-cmp-autochip:hover { background: var(--bf-surface-2, rgba(128, 128, 128, 0.14)); }
+.bf-cmp-autochip:focus-visible { outline: 2px solid var(--bf-accent, #3b82f6); outline-offset: 1px; }
+.bf-cmp-autochip[aria-pressed='true'] {
+  border-color: var(--bf-accent, #3b82f6);
+  background: var(--bf-accent-soft, rgba(59, 130, 246, 0.16));
+  color: var(--bf-text, inherit);
+}
+@media (max-width: 360px) { .bf-cmp-autochip { padding: 0 8px; } }
+@media (pointer: coarse) { .bf-cmp-autochip { height: 40px; } }
+
+.bf-confirm__note { font-size: 12px; color: var(--bf-text-secondary, inherit); }
+
 .bf-cmp-attachments { display: flex; flex-wrap: wrap; gap: 6px; }
 .bf-cmp-chip {
   display: inline-flex;

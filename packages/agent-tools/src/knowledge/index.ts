@@ -124,7 +124,7 @@ export type { DossierArgs, DossierCapability, ViewDrawn, VisualizerViewCapabilit
 export { MAX_SCOPE_QUERY_CHARS, buildDossier, resolveDossierScope, type BuildDossierOptions } from './dossier/build.js';
 export { DOSSIER_EXTRACTORS } from './dossier/extractors/index.js';
 export { FACET_VIEWS } from './dossier/facetViews.js';
-export { VIEW_IDS, VIEW_SPEC_LIMITS, decodeViewSpec, encodeViewSpec, parseViewSpec, type ViewId, type ViewSpec } from './viewSpec.js';
+export { REPLAY_MODES, VIEW_IDS, VIEW_SPEC_LIMITS, decodeViewSpec, encodeViewSpec, parseViewSpec, type ReplayMode, type ViewId, type ViewSpec, type ViewSpecAgents, type ViewSpecChat, type ViewSpecReplay } from './viewSpec.js';
 export { ownershipOf, type AuthorShare } from './dossier/algorithms/ownership.js';
 export { doa, fileAuthors, truckFactor } from './dossier/algorithms/truckFactor.js';
 export { codeAge, type CodeAge } from './dossier/algorithms/codeAge.js';

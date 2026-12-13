@@ -211,6 +211,16 @@ export function toolConfirmLabels(labels: LabelBundle): ToolConfirmBarLabels {
 }
 
 /**
+ * Why an approval card shows while the person's Auto switch is ON. Auto covers every call except a destructive command
+ * (`pausesEvenInAuto` on the host), so a card standing under Auto is exactly that case. Undefined when Auto is off.
+ */
+export function pausedInAutoNote(t: (key: string, fallback: string) => string, autoApprove: boolean): string | undefined {
+  return autoApprove
+    ? t('app.confirmPausedInAuto', 'Auto mode is on, but this command is destructive, so it still needs your approval.')
+    : undefined;
+}
+
+/**
  * The modality personas "Acting as" offers — the shared catalog, named in the editor's
  * language (`app.persona.modality.<id>`) over the persona's own English name.
  */

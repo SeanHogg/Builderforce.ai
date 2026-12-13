@@ -6,16 +6,20 @@
 
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-
+import { WORKSPACE_SKIP_DIRS } from "@builderforce/code/walk";
 /** The cache folder, relative to the workspace root. */
 export const CACHE_DIR = [".builderforce", "cache"] as const;
 
-/** The folders no workspace file scan walks into: dependencies, git's own data and our own cache root. */
-export const SCAN_EXCLUDED_FOLDERS = ["node_modules", ".git", CACHE_DIR[0]] as const;
+/**
+ * The folders no workspace file scan walks into: EVERY ecosystem's dependency / build / VCS folder (the ONE shared skip list,
+ * `WORKSPACE_SKIP_DIRS`: unconditional names only, since a glob cannot check a marker file, so `packages`, `bin`, … are never in it)
+ * and our own cache root. Deduplicated and sorted, so the glob is stable.
+ */
+export const SCAN_EXCLUDED_FOLDERS: readonly string[] = [...new Set([...WORKSPACE_SKIP_DIRS, CACHE_DIR[0]])].sort();
 
 /** The `**\/{a,b,…}/**` exclude glob for `findFiles`: {@link SCAN_EXCLUDED_FOLDERS} plus any `extra` folder names. */
 export function excludeGlob(...extra: string[]): string {
-  return `**/{${[...SCAN_EXCLUDED_FOLDERS, ...extra].join(",")}}/**`;
+  return `**/{${[...new Set([...SCAN_EXCLUDED_FOLDERS, ...extra])].join(",")}}/**`;
 }
 
 /**

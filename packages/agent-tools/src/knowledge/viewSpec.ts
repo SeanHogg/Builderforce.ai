@@ -10,6 +10,26 @@ export type ViewId = (typeof VIEW_IDS)[number];
 export const VIEW_HEIGHTS = ['loc', 'parts', 'changes'] as const;
 const HEIGHTS = VIEW_HEIGHTS;
 
+export const REPLAY_MODES = ['live', 'commit', 'range'] as const;
+export type ReplayMode = (typeof REPLAY_MODES)[number];
+
+/** Timeline position on the Agent World shell (§4.7). */
+export interface ViewSpecReplay {
+    mode: ReplayMode;
+    commit?: string;
+    from?: string;
+    to?: string;
+}
+
+/**
+ * Which chat the world focuses (eye / dim). A string is a chat id; an object may also
+ * name whether that chat is being watched.
+ */
+export type ViewSpecChat = string | { id: string; watch?: boolean };
+
+/** Which agents the world shows. A string list, or a focus plus an optional allow-list. */
+export type ViewSpecAgents = string[] | { ids?: string[]; focus?: string };
+
 export interface ViewSpec {
     title: string;
     say?: string;
@@ -28,6 +48,12 @@ export interface ViewSpec {
     colourBy?: string;
     height?: (typeof HEIGHTS)[number];
     pieces: string[];
+    /** Chat the shell focuses (Needs you / Chats). */
+    chat?: ViewSpecChat;
+    /** Agents the shell shows or follows. */
+    agents?: ViewSpecAgents;
+    /** Live / commit / range replay on the timeline. */
+    replay?: ViewSpecReplay;
 }
 
 export const VIEW_SPEC_LIMITS = { text: 512, refs: 200, pieces: 50 } as const;
@@ -37,6 +63,47 @@ const OPTIONAL_TEXTS = ['say', 'scope', 'select', 'lens', 'colourBy'] as const;
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length <= VIEW_SPEC_LIMITS.text;
 const isTexts = (v: unknown, cap: number): v is string[] => Array.isArray(v) && v.length <= cap && v.every(isText);
 const isOneOf = <T extends string>(v: unknown, values: readonly T[]): v is T => typeof v === 'string' && (values as readonly string[]).includes(v);
+
+function parseChat(value: unknown): ViewSpecChat | null | undefined {
+    if (value === undefined) return undefined;
+    if (isText(value) && value.trim()) return value;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const chat = value as Record<string, unknown>;
+    if (!isText(chat.id) || !chat.id.trim()) return null;
+    if (chat.watch !== undefined && typeof chat.watch !== 'boolean') return null;
+    return chat.watch === undefined ? { id: chat.id } : { id: chat.id, watch: chat.watch };
+}
+
+function parseAgents(value: unknown): ViewSpecAgents | null | undefined {
+    if (value === undefined) return undefined;
+    if (Array.isArray(value)) return isTexts(value, VIEW_SPEC_LIMITS.refs) ? [...value] : null;
+    if (!value || typeof value !== 'object') return null;
+    const agents = value as Record<string, unknown>;
+    if (agents.ids !== undefined && !isTexts(agents.ids, VIEW_SPEC_LIMITS.refs)) return null;
+    if (agents.focus !== undefined && !isText(agents.focus)) return null;
+    if (agents.ids === undefined && agents.focus === undefined) return null;
+    return {
+        ...(Array.isArray(agents.ids) ? { ids: [...agents.ids] } : {}),
+        ...(typeof agents.focus === 'string' ? { focus: agents.focus } : {}),
+    };
+}
+
+function parseReplay(value: unknown): ViewSpecReplay | null | undefined {
+    if (value === undefined) return undefined;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const replay = value as Record<string, unknown>;
+    if (!isOneOf(replay.mode, REPLAY_MODES)) return null;
+    if (replay.commit !== undefined && !isText(replay.commit)) return null;
+    if (replay.from !== undefined && !isText(replay.from)) return null;
+    if (replay.to !== undefined && !isText(replay.to)) return null;
+    if (replay.mode === 'live') return { mode: 'live' };
+    if (replay.mode === 'commit') return { mode: 'commit', ...(typeof replay.commit === 'string' ? { commit: replay.commit } : {}) };
+    return {
+        mode: 'range',
+        ...(typeof replay.from === 'string' ? { from: replay.from } : {}),
+        ...(typeof replay.to === 'string' ? { to: replay.to } : {}),
+    };
+}
 
 /** The spec `value` states, holding only the known keys; undefined when any of them is invalid. */
 export function parseViewSpec(value: unknown): ViewSpec | undefined {
@@ -70,6 +137,15 @@ export function parseViewSpec(value: unknown): ViewSpec | undefined {
         if (typeof v.dimOthers !== 'boolean') return undefined;
         spec.dimOthers = v.dimOthers;
     }
+    const chat = parseChat(v.chat);
+    if (chat === null) return undefined;
+    if (chat) spec.chat = chat;
+    const agents = parseAgents(v.agents);
+    if (agents === null) return undefined;
+    if (agents) spec.agents = agents;
+    const replay = parseReplay(v.replay);
+    if (replay === null) return undefined;
+    if (replay) spec.replay = replay;
     return spec;
 }
 

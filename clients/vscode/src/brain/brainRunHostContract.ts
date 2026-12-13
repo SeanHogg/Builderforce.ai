@@ -7,6 +7,7 @@
 
 import type { PrefetchPort } from "@builderforce/prefetch";
 import type { LocalAgentRunStart } from "../agents/localAgentWebviewRun";
+import type { AutoApproveState } from "../agents/autoApproveState";
 import type { RunOutcomeRequest } from "@builderforce/learned-routing";
 import type {
   AvoidedRunCall,
@@ -174,7 +175,9 @@ export interface BrainRunHostPorts {
   codeHealth?(root: string | undefined, runId: string | undefined): NonNullable<BrainRunRequest["codeHealth"]>;
   /** The GROUNDING stop hook for ONE top-level run over `root`: cited paths and symbols must resolve (`runDelta/groundingStopFor.ts`). Omitted ⇒ none. */
   groundingStop?(root: string | undefined): RunStopHook;
-  labels: Pick<NativeRunLabels, "blockedByPolicy">;
+  labels: Pick<NativeRunLabels, "blockedByPolicy" | "pausedEvenInAuto">;
+  /** The Auto switch's host state; the editor passes `hostAutoApprove` (`agents/autoApproveState.ts`), shared with the local-agent runner. Omitted ⇒ a private one. */
+  autoApprove?: AutoApproveState;
   /** A chat gained a turn — refresh the Sessions tree. */
   onChatsChanged?(): void;
   /** A tool call finished (local or platform) — refresh what it may have changed. */

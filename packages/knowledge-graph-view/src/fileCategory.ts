@@ -9,7 +9,7 @@
  */
 
 import { extensionOf } from '@builderforce/code/parse';
-import { isGeneratedDirName } from '@builderforce/code/walk';
+import { isDependencyOrBuildPath, isGeneratedDirName } from '@builderforce/code/walk';
 import { pathOfRef, type KNode } from '@seanhogg/builderforce-memory/knowledge';
 
 export type FileCategory = 'source' | 'test' | 'doc' | 'config' | 'style' | 'data' | 'other';
@@ -61,11 +61,13 @@ export const extensionCategory = (path: string): FileCategory | undefined => EXT
  * keep their own kind tone/shape for section / symbol / entity / claim / fact / missing / area.
  */
 export function fileCategory(n: Pick<KNode, 'ref'>): FileCategory {
-    const path = pathOf(n.ref).toLowerCase();
+    const original = pathOf(n.ref);
+    const path = original.toLowerCase();
     const base = path.slice(path.lastIndexOf('/') + 1);
 
     // Generated / vendored trees read as "other" no matter what their extension says.
-    if (isGeneratedSegment(base) || /(^|\/)node_modules\//.test(path) || /(^|\/)(dist|build|out|coverage)(\/|$)/.test(path)) {
+    // The trailing `/` makes the last segment a folder too (a node that IS `dist`), as the folder regexes this replaced did.
+    if (isGeneratedSegment(base) || isDependencyOrBuildPath(`${original}/`) || isDependencyOrBuildPath(`${path}/`)) {
         return 'other';
     }
 

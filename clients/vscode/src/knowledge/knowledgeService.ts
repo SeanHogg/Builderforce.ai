@@ -49,6 +49,9 @@ import { recordReviewCommit } from "./reviewCommit";
 import { legacyRootIdOf, rememberRoot, rootById, type KnowledgeRoot, type RootsMemento, type WorkspaceFolderRef } from "./knowledgeRoots";
 import type { TrackedJudgement } from "./knowledgeJudgement";
 import { reviewPortsFor } from "./reviewPortsFor";
+import { guardedPlan } from "./planGuard";
+import { planSentinelOf } from "./planSentinel";
+import { assertHostMemoryResampled } from "./hostMemoryLow";
 import { reviewRecords, useRecordMemento } from "./knowledgeSyncStatus";
 import { reviewParallelism } from "./review/extractPoolHost";
 import { UNTIMED, type LoadTimer } from "./knowledgeLoadTrace";
@@ -213,11 +216,15 @@ export function reviewRoot(
   // Records land only in `finish()`, which only `run` calls: a background `mapPass` never writes the sync status.
   const recorder = opts.recorder ?? createReviewRecorder({ rootId: root.rootId, store: reviewRecords, folders: () => walkSkippedFolders(root.rootId, () => open.source.skippedFolders()) });
   const ports = reviewPortsFor({ secrets, open, recorder, log, ...(opts.history === false ? { history: false } : {}) });
+  // Every plan walk of this root passes the heap gate and the interrupted-walk sentinel (`planGuard.ts`).
+  const guarded = <T>(op: string, automatic: boolean, walk: () => Promise<T>): Promise<T> => guardedPlan({
+    sentinel: planSentinelOf(root.folderPath), admit: assertHostMemoryResampled, log: (message) => log("plan guard", message),
+  }, op, automatic, walk);
   return {
     open,
     async plan(force) {
       await open.migrated;
-      const planned = await ports.plan({ force: !!force });
+      const planned = await guarded("review.plan", false, () => ports.plan({ force: !!force }));
       recordWalkSkipped(root.rootId, open.source.skippedFolders());
       recorder.planned(planned.plan);
       // The confirm chip states the file budget of the judge pass too (PRD 41 A10).
@@ -260,7 +267,7 @@ export function reviewRoot(
     async backgroundPlan() {
       const detail = await singleFlightPlan(root.rootId, async () => {
         await open.migrated;
-        const walked = await ports.plan({ force: false, background: true });
+        const walked = await guarded("background.plan", true, () => ports.plan({ force: false, background: true }));
         // What this walk skipped (nested workspace folders, `.worktrees/`, …): a joiner's own source never walked.
         recordWalkSkipped(root.rootId, open.source.skippedFolders());
         return walked;

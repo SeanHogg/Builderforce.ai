@@ -1,7 +1,7 @@
 /** `visualizer_show` — put a ViewSpec on the host's visualizer (docs/specs/code-dossier.md §7). */
 
 import { defineTool, type ToolDefinition, type ToolResult } from '../tool.js';
-import { parseViewSpec, VIEW_HEIGHTS, VIEW_IDS } from './viewSpec.js';
+import { parseViewSpec, REPLAY_MODES, VIEW_HEIGHTS, VIEW_IDS } from './viewSpec.js';
 
 const failed = (error: string): ToolResult => ({ data: { ok: false, error } });
 
@@ -23,6 +23,19 @@ export const visualizerShowTool: ToolDefinition = defineTool({
             colourBy: { type: 'string', description: 'A metric id such as owner or churn.' },
             height: { type: 'string', enum: [...VIEW_HEIGHTS] },
             pieces: { type: 'array', items: { type: 'string' } },
+            chat: { description: 'Chat to focus: an id, or { id, watch }.' },
+            agents: { description: 'Agents to show: a list of ids, or { ids, focus }.' },
+            replay: {
+                type: 'object',
+                description: 'Timeline position: live, a commit, or a range.',
+                properties: {
+                    mode: { type: 'string', enum: [...REPLAY_MODES] },
+                    commit: { type: 'string' },
+                    from: { type: 'string' },
+                    to: { type: 'string' },
+                },
+                required: ['mode'],
+            },
         },
         required: ['title', 'view'],
     },

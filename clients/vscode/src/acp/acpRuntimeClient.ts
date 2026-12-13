@@ -16,6 +16,7 @@ import type { ResolvedLocalAgent } from "../agents/localAgentTypes";
 import { hostLog } from "../host/hostLog";
 import { AbortedError, rejectOnAbort, withCancelGrace } from "./abortable";
 import { AcpAuthRequiredError, AgentUnavailableError, isAuthFailure } from "./acpErrors";
+import { clipLogLine, createRepeatLog, stderrLineKey } from "./acpRepeatLog";
 import { mergeEnv } from "./mergeEnv";
 import { stopProcess } from "./stopProcess";
 import { reportAgentEnd, type MissingAgent } from "./reportAgentEnd";
@@ -86,6 +87,8 @@ export class AcpRuntimeClient implements vscode.Disposable {
   private current: LiveRuntime | undefined;
   private starting: Promise<LiveRuntime> | undefined;
   private disposed = false;
+  /** Out-of-turn updates, counted per session+kind: dropped chunks never log one line each. */
+  private readonly outOfTurn = createRepeatLog(hostLog);
   /** Turns requested and not yet settled. */
   private inFlight = 0;
 
@@ -124,6 +127,7 @@ export class AcpRuntimeClient implements vscode.Disposable {
           .cancel({ sessionId })
           .catch((e: unknown) => hostLog(`${LOG_PREFIX} cancelling session ${sessionId} failed: ${String(e)}`));
       };
+      this.outOfTurn.reset(`${sessionId}:`);
       runtime.writers.set(sessionId, write);
       if (input.permissions) runtime.approvers.set(sessionId, input.permissions);
       input.signal.addEventListener("abort", cancel, { once: true });
@@ -241,7 +245,8 @@ export class AcpRuntimeClient implements vscode.Disposable {
         sessionUpdate: async ({ sessionId, update }) => {
           const write = writers.get(sessionId);
           if (write) write(update);
-          else if (!replaying.has(sessionId)) hostLog(`${LOG_PREFIX} ${update.sessionUpdate} for session ${sessionId} arrived outside a turn`);
+          // No writer: the chunk is dropped here, before any state update or webview post; only a counter moves.
+          else if (!replaying.has(sessionId)) this.outOfTurn.note(`${sessionId}:${update.sessionUpdate}`, `${LOG_PREFIX} ${update.sessionUpdate} for session ${sessionId} arrived outside a turn`);
         },
       }),
       // Node's web streams and the DOM lib's are the same objects under two declarations.
@@ -316,8 +321,11 @@ function stop(runtime: LiveRuntime): void {
 /** Log every stderr line; answer the last few, for the error shown when the agent stops. */
 function collectStderr(child: ChildProcessWithoutNullStreams): () => string[] {
   const tail: string[] = [];
-  readline.createInterface({ input: child.stderr }).on("line", (line) => {
-    hostLog(`${LOG_PREFIX} ${line}`);
+  const repeats = createRepeatLog(hostLog);
+  readline.createInterface({ input: child.stderr }).on("line", (rawLine) => {
+    // An agent repeats the same failure (codex: its model refresh) on every refresh: log it once with a count, clipped.
+    const line = clipLogLine(rawLine);
+    repeats.note(stderrLineKey(rawLine), `${LOG_PREFIX} ${line}`);
     tail.push(line);
     if (tail.length > STDERR_TAIL_LINES) tail.shift();
   });

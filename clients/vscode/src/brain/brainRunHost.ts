@@ -40,7 +40,7 @@ import {
 import { newBrainRunRef } from "@builderforce/agent-run";
 import { runOpeningFields } from "./runOpeningFields";
 import { bindHostRunTools } from "./hostRunTools";
-import { chatLedgerRequest } from "../run/runUsageLedgerPorts";
+import { createAutoApproveState } from "../agents/autoApproveState";import { chatLedgerRequest } from "../run/runUsageLedgerPorts";
 import { recordingOnly } from "@builderforce/agent-tools";
 import { createChildRuns } from "../child/childRuns";
 import { createRunRelay } from "../run/runRelay";
@@ -76,9 +76,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
   /** A failed model call (`llm.complete` error step) is one line in the output channel - the webview's banner cannot carry the request detail. */
   const logLlmFailures = createLlmFailureLogger(hostLog);
   const { notesFor, flushNote } = createRunNotes(ports);
-  /** Live per-run gate flags; `needsConfirm` reads them so a switch flipped mid-run
-   *  takes effect on the NEXT call instead of after the run (the shared gate's rule). */
-  const flags = new Map<number, { autoApprove: boolean }>();
+  /** The person's Auto switch per chat tree: the run's gate, its sub-agents and the next turn all read it LIVE. */
+  const auto = ports.autoApprove ?? createAutoApproveState();
   /** The spec each run key was last started with — what a child derives from and what an
    *  idle owner is woken with. */
   const specs = new Map<number, RunSpec>();
@@ -159,8 +158,9 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
   const runTurn = async (p: RunSpec, runId?: string): Promise<void> => {
     const key = p.chatId;
     const chatId = chatOf(p);
-    const flag = { autoApprove: p.autoApprove };
-    flags.set(key, flag);
+    // Read at each call (never captured): a switch flipped mid-run, or before this sub-agent started, is honoured on the next approval.
+    // An audit is an internal run with its own explicit value: the person's per-chat switch neither seeds nor drives it.
+    const autoOn = (): boolean => (p.audit ? p.autoApprove : auto.forRun(key, p.child?.lineage, p.autoApprove));
     // Where THIS run begins in the cell's persisted-rows buffer (which outlives runs): its answer is read after this point.
     const startedAt = new Date().toISOString();
     const seenRows = appendedIdsOf(getRunSnapshot(key));
@@ -192,7 +192,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // call time: the run's abort controller is created by `startRun`, after this catalog.
     const children = childControls(childHost, ownerOfRun(p, OWNER_NAME));
     // The run's tool surface: its catalog, the gated runner and the confirm predicate (`hostRunTools.ts`).
-    const { defs, runTool, needsConfirm, onToolsRequested, onToolAbandoned, onToolDispatching, onToolsSettled } = await bindHostRunTools(ports, p, { key, chatId, projectId, root, gates, directives, repo, identity, children, flag, broadcast, approvals });
+    const { defs, runTool, needsConfirm, onToolsRequested, onToolAbandoned, onToolDispatching, onToolsSettled } = await bindHostRunTools(ports, p, { key, chatId, projectId, root, gates, directives, repo, identity, children, autoOn, broadcast, approvals });
     // The run's model choice, transport and failover policy (`runModelSetup.ts`).
     const { pick, usage, stream, settings, requestFields: modelFields } = await setupRunModel(ports, p, key, chatId, projectId, broadcast);
     const runSettings = runRequestFields(settings);
@@ -267,7 +267,6 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     } finally {
       // The loop has ended: a steer from here on is sent on once the run has settled.
       settingUp.delete(key);
-      flags.delete(key);
       approvals.forget(key);
       await flushNote(key, chatId, { memory: p.evermind, ...(projectId != null ? { projectId } : {}), ...(runId ? { runId } : {}) }, { startedAt, seen: seenRows });
       // The workspace's runEnd hooks — after the run, never holding its settle.
@@ -286,8 +285,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     }
   };
 
-  /** The Auto switch of a chat right now: its live run's, else the one it last ran with. */
-  const autoApproveOf = (chatId: number): boolean => flags.get(chatId)?.autoApprove ?? specs.get(chatId)?.autoApprove ?? false;
+  /** The Auto switch of a chat tree right now: the person's last word, else the one the chat last ran with. */
+  const autoApproveOf = (chatId: number): boolean => auto.of(chatId, specs.get(chatId)?.autoApprove ?? false);
 
   const childHost = createChildRunHost({
     registry,
@@ -351,18 +350,14 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
       return childControls(childHost, owner);
     },
     setAutoApprove(chatId, on) {
-      // Remembered for the next run, a wake, and any child started later.
-      const last = specs.get(chatId);
-      if (last) specs.set(chatId, { ...last, autoApprove: on });
-      // The switch covers the whole conversation: the chat's run AND its live sub-agents.
+      // Remembered for the next run, a wake, and any child started later or live now (their gates read it per call).
+      auto.set(chatId, on);
+      if (!on) return;
+      // Flipping it ON answers the question each run of THIS conversation is paused on (its own and its live sub-agents') - the
+      // shortcut the panel's switch always took - except a call Auto never covers (a destructive command), which keeps asking.
       for (const key of [chatId, ...registry.viewsIn(chatId).map((c) => c.key)]) {
-        const flag = flags.get(key);
-        // No live run for this key: nothing to move.
-        if (!flag) continue;
-        flag.autoApprove = on;
-        // Flipping it ON answers the question THIS run is paused on — the same shortcut
-        // the panel's switch always took, aimed at one conversation.
-        if (on) resolveRunConfirm(key, true);
+        const pending = getRunSnapshot(key).pendingConfirm;
+        if (pending && !approvals.pausesInAuto(key, pending.name, pending.args)) resolveRunConfirm(key, true);
       }
     },
     resync: (runKey) => relay.resync(runKey),

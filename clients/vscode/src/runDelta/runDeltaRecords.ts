@@ -20,6 +20,7 @@ import type { ComputedRunDeltaCard, RunDelta } from "@builderforce/run-delta";
 import { syncedRepositoryIdentity } from "../git/repoIdentity";
 import { changeSetRepoKey, changeSetRunId } from "../run/changeSetRecords";
 import { droppedOverrides } from "./droppedOverrides";
+import { normalizeStoredDelta } from "./normalizeStoredDelta";
 import { readRunHolds, withHold, type RunHoldState } from "./runHoldState";
 import type { CardPredictionValue } from "./runDeltaPredictions";
 import type { RunDeltaScheduleValue } from "./dynamicSchedule";
@@ -251,7 +252,7 @@ export async function readRunDeltas(store: LocalFirstStore, query: { runId?: str
       if (query.runId !== undefined && row.payload.runId !== query.runId) return;
       if (query.chatId !== undefined && row.payload.chatId !== query.chatId) return;
       if (isLocalValue(row.payload)) locals.set(stableEntityId(`run-delta:${row.id.slice("run-delta-local:".length)}`), row.payload);
-      else if (isDeltaValue(row.payload)) values.set(row.id, { at: row.occurredAt, value: row.payload });
+      else if (isDeltaValue(row.payload)) values.set(row.id, { at: row.occurredAt, value: { ...row.payload, delta: normalizeStoredDelta(row.payload.delta) } });
     };
     if (query.runId !== undefined) await scanByIndex(tx, RUN_DELTAS_BY_RUN, query.runId, visit);
     else await scanByIndex(tx, RUN_DELTAS_BY_CHAT, query.chatId!, visit);

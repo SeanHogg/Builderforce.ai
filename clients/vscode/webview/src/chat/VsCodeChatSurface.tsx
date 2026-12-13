@@ -62,7 +62,7 @@ import { usePendingQuestion } from './usePendingQuestion';
 import { usePrefetchChips } from './usePrefetchChips';
 import { authedFetch } from '../bridge/authedFetch';
 import { getToken, post, refreshToken, type InitData } from '../bridge/vscodeBridge';
-import { makeT, ratingFailureLabelOf, timelineLabels, toolConfirmLabels } from './chatLabels';
+import { makeT, pausedInAutoNote, ratingFailureLabelOf, timelineLabels, toolConfirmLabels } from './chatLabels';
 import { EditorEmptyState } from './editorStarters';
 import { SubagentStrip } from './SubagentStrip';
 import { useChatAudience } from './useChatAudience';
@@ -364,10 +364,11 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
             />
           )}
           // The chat's live sub-agents: who works for whom, and the owner's levers.
-          above={<SubagentStrip chatId={chatId} labels={init.labels} liveLabels={tlLabels.live} />}
+          above={<SubagentStrip chatId={chatId} labels={init.labels} liveLabels={tlLabels.live} autoApprove={autoApprove} />}
           confirm={conv.pendingConfirm && (
             <ToolConfirmBar
               req={conv.pendingConfirm}
+              {...(pausedInAutoNote(t, autoApprove) ? { note: pausedInAutoNote(t, autoApprove) } : {})}
               onApprove={() => conv.resolveConfirm(true)}
               onDeny={() => conv.resolveConfirm(false)}
               // "Always" turns on auto-approve and lets this one through.

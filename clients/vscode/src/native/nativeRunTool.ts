@@ -73,6 +73,14 @@ function declaredOf(defs: readonly ToolDef[], name: string): { mutates: boolean 
 }
 
 /**
+ * A call that pauses for a person EVEN in Auto: a destructive shell command (`git reset --hard`, `git clean -f`). The ONE rule the
+ * gate (`nativeNeedsConfirm`), the approval card's reason (`approvalRequestFor`) and the Auto switch's "answer the paused call" shortcut share.
+ */
+export function pausesEvenInAuto(defs: readonly ToolDef[], name: string, args: unknown): boolean {
+  return resolveCallName(name, toolNameSet(defs, (tool) => tool.name)) === "run_command" && workspaceCommandNeedsConfirmation(argsRecord(args).command);
+}
+
+/**
  * Whether a pending call must pause for a human. In `ask` mode a governance
  * `require-approval` gate pauses the call and a mutating tool pauses too. In
  * `acceptEdits` (Auto) mode nothing pauses: the governance gates are still evaluated
@@ -96,8 +104,7 @@ export function nativeNeedsConfirm(
   gates: readonly PolicyGate[] | undefined,
 ): (req: { name: string; args: unknown; shipPolicy?: ShipPolicy }) => boolean {
   return ({ name, args, shipPolicy }) => {
-    const resolved = resolveCallName(name, toolNameSet(defs, (tool) => tool.name));
-    if (resolved === "run_command" && workspaceCommandNeedsConfirmation(argsRecord(args).command)) return true;
+    if (pausesEvenInAuto(defs, name, args)) return true;
     if (permissionMode === "acceptEdits") return false;
     const gate = evaluatePolicyGate(gates, name, toolCallPaths(argsRecord(args)), undefined, declaredOf(defs, name)).action;
     if (gate === "require-approval") return true;
@@ -116,6 +123,8 @@ export function approvalRequestFor(
   args: unknown,
   /** The ship gate's evidence line the paused call carries (`pendingConfirm.evidence`). */
   evidence?: string,
+  /** Auto is on and its words for why this call still asks (`NativeRunLabels.pausedEvenInAuto`). */
+  autoPause?: { on: boolean; reason?: string },
 ): NativeApprovalRequest {
   const record = argsRecord(args);
   const decision = evaluatePolicyGate(gates, name, toolCallPaths(record), undefined, declaredOf(defs, name));
@@ -124,6 +133,7 @@ export function approvalRequestFor(
     args: record,
     label: toolLabel(defs, name, record),
     ...(decision.action === "require-approval" ? { gateReason: decision.reason } : {}),
+    ...(autoPause?.on && autoPause.reason && pausesEvenInAuto(defs, name, record) ? { autoPauseReason: autoPause.reason } : {}),
     ...(evidence ? { evidence } : {}),
   };
 }

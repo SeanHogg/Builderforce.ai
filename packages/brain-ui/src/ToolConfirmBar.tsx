@@ -65,6 +65,8 @@ export interface ToolConfirmBarProps {
   title?: ReactNode;
   /** A host's own detail rows. Given ⇒ the generic args preview is not shown. */
   children?: ReactNode;
+  /** Why this card shows although the person's Auto switch is on (a destructive command always asks): one line under the preview. */
+  note?: string;
   labels?: Partial<ToolConfirmBarLabels>;
   className?: string;
   /** Copy for the PreFetch confirm chip (a deterministic write action's confirm). */
@@ -97,6 +99,7 @@ export const ToolConfirmBar = memo(function ToolConfirmBar({
   onApproveAll,
   title,
   children,
+  note,
   labels: labelOverrides,
   className,
   prefetchLabels,
@@ -133,6 +136,7 @@ export const ToolConfirmBar = memo(function ToolConfirmBar({
         )}
       </div>
       {children ?? (command ? <pre className="bf-confirm__cmd">{command}</pre> : args ? <div className="bf-confirm__args">{args}</div> : null)}
+      {note ? <div className="bf-confirm__note" role="note">{note}</div> : null}
       {req.evidence ? <div className="bf-confirm__evidence">{labels.evidence.split('{evidence}').join(req.evidence)}</div> : null}
       <div className="bf-confirm__actions">
         <button ref={approveRef} type="button" className="bf-confirm__btn bf-confirm__btn--primary" onClick={onApprove}>

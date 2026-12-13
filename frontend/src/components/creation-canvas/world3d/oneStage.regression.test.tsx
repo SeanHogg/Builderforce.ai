@@ -50,8 +50,10 @@ describe('regression: ONE stage for every surface', () => {
     // drei loads lazily inside the rig's orbit and walk modes, so the graph's `ground` mode never pulls it.
     expect(source('packages/stage3d/src/StageCameraRig.tsx')).not.toMatch(/from '@react-three\/drei'/);
     expect(source('packages/stage3d/src/StageCameraRig.tsx')).toContain("import('./StageOrbitControls')");
-    // The orbit is the rig's alone: Scene3D's edit camera went with the surface's own controls.
-    expect(source('frontend/src/components/creation-canvas/world3d/Scene3D.tsx')).not.toMatch(/\bOrbitControls\b/);
+    // Scene3D is content inside WorldViewport's StageViewport: it owns neither another root nor the orbit camera.
+    const scene = source('frontend/src/components/creation-canvas/world3d/Scene3D.tsx');
+    expect(scene).not.toMatch(/<Canvas[\s>]/);
+    expect(scene).not.toMatch(/\bOrbitControls\b/);
   });
 
   it('the graph\'s RigController is driven by the stage rig\'s ground mode: it ticks, poses and swaps the camera', () => {

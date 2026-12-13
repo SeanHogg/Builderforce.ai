@@ -53,6 +53,10 @@ export interface ComposerLabels {
   /** Why the Memory switch gates nothing (no project behind the chat). */
   memoryUnavailable: string;
   autoModeHint: string;
+  /** The Auto chip beside Send: its name, and what pressing it does while Auto is on / off. */
+  autoChip: string;
+  autoChipOnHint: string;
+  autoChipOffHint: string;
   /** What an Effort level really costs — its answer budget. */
   effortDesc: (level: Effort, answerTokens: number) => string;
   /** Appended to an Effort description while Thinking is on. */
@@ -98,6 +102,9 @@ export const DEFAULT_COMPOSER_LABELS: ComposerLabels = {
   memoryOffHint: 'Memory off — this chat is a scratch space (no recall, no learning)',
   memoryUnavailable: 'This chat has no project memory to recall from — link it to a project first',
   autoModeHint: 'Auto-approve tool actions without asking',
+  autoChip: 'Auto',
+  autoChipOnHint: 'Auto is on: tool actions are approved without asking. Click to turn off.',
+  autoChipOffHint: 'Auto is off: tool actions ask first. Click to approve them automatically.',
   effortDesc: (level, answer) => ({
     quick: `Fastest and cheapest — short, direct answers. Up to ${n(answer)} answer tokens.`,
     balanced: `The default — normal depth. Up to ${n(answer)} answer tokens.`,

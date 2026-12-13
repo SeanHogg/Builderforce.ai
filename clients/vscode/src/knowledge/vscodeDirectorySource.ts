@@ -9,7 +9,7 @@
  * file the plan skips as too large (it needs the size only).
  */
 
-import { createFsDirectorySource, type FsDirectorySource, type FsDirectorySourceOptions, type KnowledgeFs } from "@builderforce/agent-tools/knowledge";
+import { createFsDirectorySource, yieldToEventLoop, type FsDirectorySource, type FsDirectorySourceOptions, type KnowledgeFs } from "@builderforce/agent-tools/knowledge";
 import { withFsDocumentText } from "@builderforce/agent-tools/documents";
 import { CONTENT_HASH_RULE, DEFAULT_MAX_FILE_BYTES, type HashCache } from "@seanhogg/builderforce-memory/knowledge";
 import { EDITOR_WORKSPACE_SKIP_DIRS } from "../workspace/hostSkipDirs";
@@ -42,7 +42,7 @@ export interface DirectorySourceOptions extends Pick<FsDirectorySourceOptions, "
 export const EVENT_LOOP_YIELD_EVERY = 250;
 
 /** The yield's event-loop hand-off: a macrotask, so pending UI work (and timers) run before the walk continues. */
-export const eventLoopYield = (): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, 0));
+export const eventLoopYield: () => Promise<void> = yieldToEventLoop;
 
 /**
  * Wraps a source's `list()` so the walk hands the event loop a macrotask every `every` files. Every

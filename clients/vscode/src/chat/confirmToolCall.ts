@@ -8,7 +8,7 @@ import { notifyToolCallPrompt, promptAskId } from "./toolCallPromptEvents";
 export type ToolCallDecision = "apply" | "skip" | "cancelled";
 
 /** The part of a paused tool call the prompt reads - an in-process run's request, or an ACP runtime's permission request. */
-export type ToolCallPrompt = Pick<NativeApprovalRequest, "label" | "gateReason" | "evidence" | "runKey">;
+export type ToolCallPrompt = Pick<NativeApprovalRequest, "label" | "gateReason" | "autoPauseReason" | "evidence" | "runKey">;
 
 /**
  * Ask the person about one paused tool call — the turn's own, or (with `agentName`) one of its sub-agents', which may pause
@@ -24,7 +24,8 @@ export async function confirmToolCall(req: ToolCallPrompt, agentName?: string): 
   const apply = vscode.l10n.t("Apply");
   const skip = vscode.l10n.t("Skip");
   // A gated publish carries the ship gate's evidence line — what was verified, what could not run (OD-3).
-  const options = req.evidence ? { modal: true, detail: vscode.l10n.t("Checks: {0}", req.evidence) } : { modal: true };
+  const detail = [req.autoPauseReason, req.evidence ? vscode.l10n.t("Checks: {0}", req.evidence) : undefined].filter(Boolean).join("\n");
+  const options = detail ? { modal: true, detail } : { modal: true };
   // The Agent World sees the prompt (and its answer) through one observer seam; it never changes what the person is asked.
   const askId = promptAskId(req.runKey);
   const onObserverError = (error: unknown): void => hostLog(`[confirm] a prompt observer threw: ${messageOf(error)}`);

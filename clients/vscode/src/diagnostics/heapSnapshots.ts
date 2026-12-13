@@ -57,7 +57,7 @@ export const AUTO_SNAPSHOT_PREFIX = "auto-";
  * where Node puts it, outside this folder, so it is never pruned here, and it is itself best-effort: serialising a heap that is
  * about to run out of memory can take long and may fail or take the process down before the file is complete.
  */
-export async function pruneSnapshots(folder: string, keep: number, onError: (error: unknown) => void, prefix = ""): Promise<string[]> {
+export async function pruneSnapshots(folder: string, keep: number, onError: (error: unknown) => void, prefix = "", extension = ".heapsnapshot"): Promise<string[]> {
   let names: string[];
   try {
     names = await readdir(folder);
@@ -67,7 +67,7 @@ export async function pruneSnapshots(folder: string, keep: number, onError: (err
   }
   const dated: Array<{ path: string; at: number }> = [];
   for (const name of names) {
-    if (!name.endsWith(".heapsnapshot") || !name.startsWith(prefix)) continue;
+    if (!name.endsWith(extension) || !name.startsWith(prefix)) continue;
     const path = join(folder, name);
     try { dated.push({ path, at: (await stat(path)).mtimeMs }); } catch (error) { onError(error); }
   }

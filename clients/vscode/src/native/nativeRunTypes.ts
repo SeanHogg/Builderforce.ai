@@ -37,6 +37,8 @@ export interface NativeApprovalRequest {
    * differently, so the distinction has to survive to the modal.
    */
   gateReason?: string;
+  /** Set when Auto mode is on and the call STILL asks (a destructive command): why Auto did not cover it. */
+  autoPauseReason?: string;
   /** The ship gate's evidence line for a gated publish (PRD 45 §4.5): what was verified, what could not run, who reviewed. */
   evidence?: string;
   /** The run key the pause belongs to, when it has one (set by the child approval relay): the Agent World keys the ONE ask by it, whether the run's cell or this prompt reports it. */
@@ -50,6 +52,8 @@ export interface NativeRunLabels {
   dispatchHint: string;
   /** Handed to the model in place of a call a governance `block` gate refused. */
   blockedByPolicy(reason: string): string;
+  /** Why an approval card shows although Auto mode is on (a destructive command always asks). Omitted ⇒ the card gives no reason. */
+  pausedEvenInAuto?: string;
   /** Said when the chat already has a run in flight that another path started: this turn
    *  claimed nothing, so it neither runs nor settles. Omitted ⇒ it returns silently. */
   alreadyRunning?: string;

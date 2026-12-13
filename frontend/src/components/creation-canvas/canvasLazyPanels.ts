@@ -60,6 +60,12 @@ export const CanvasKnowledgeSurface = dynamic(
   { ssr: false },
 );
 
+// The web host of the one Agent World shell. The graph stays lazy inside it.
+export const CanvasWorldSurface = dynamic(
+  () => import('./CanvasWorldSurface').then((module) => module.CanvasWorldSurface),
+  { ssr: false },
+);
+
 export const VoiceConfigPanel = dynamic(
   () => import('@/components/builder/VoiceConfigPanel').then((module) => module.VoiceConfigPanel),
   { ssr: false },

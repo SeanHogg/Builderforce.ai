@@ -30,6 +30,7 @@ export function createChildApprovalRelay(deps: ChildApprovalRelayDeps) {
   const approvers = new Map<number, ChildApprover>();
   /** How each live run phrases a paused call (its own catalog and gates). */
   const describers = new Map<number, (name: string, args: unknown, evidence?: string) => NativeApprovalRequest>();
+  const autoPausers = new Map<number, (name: string, args: unknown) => boolean>();
   /** The question each run is being asked about, so a cell update does not ask twice. */
   const asking = new Map<number, Pending>();
 
@@ -44,7 +45,16 @@ export function createChildApprovalRelay(deps: ChildApprovalRelayDeps) {
     describeWith(key: number, describe: (name: string, args: unknown, evidence?: string) => NativeApprovalRequest): void {
       describers.set(key, describe);
     },
+    /** How a live run tells a call Auto never covers (its own catalog resolves aliases). */
+    autoPauseWith(key: number, pauses: (name: string, args: unknown) => boolean): void {
+      autoPausers.set(key, pauses);
+    },
+    /** Would this run's call still ask a person with Auto on? A run it knows nothing of answers false. */
+    pausesInAuto(key: number, name: string, args: unknown): boolean {
+      return autoPausers.get(key)?.(name, args) ?? false;
+    },
     forget(key: number): void {
+      autoPausers.delete(key);
       describers.delete(key);
       asking.delete(key);
     },

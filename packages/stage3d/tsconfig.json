@@ -6,7 +6,8 @@
     "jsx": "react-jsx",
     "strict": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": [],
+    "types": ["node"],
+    "typeRoots": ["../../frontend/node_modules/@types"],
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
@@ -17,6 +18,8 @@
       "@react-three/fiber": ["../../frontend/node_modules/@react-three/fiber"],
       "@react-three/drei": ["../../frontend/node_modules/@react-three/drei"],
       "@react-three/rapier": ["../../frontend/node_modules/@react-three/rapier"],
+      "@testing-library/react": ["../../frontend/node_modules/@testing-library/react"],
+      "vitest": ["../../frontend/node_modules/vitest"],
       "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
       "@builderforce/stage3d": ["./src/index.ts"],
       "@builderforce/scoped-registry": ["../scoped-registry/src/index.ts"],

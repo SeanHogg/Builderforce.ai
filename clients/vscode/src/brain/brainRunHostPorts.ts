@@ -9,6 +9,7 @@
 import * as vscode from "vscode";
 import { getGlobalRunState, getRunSnapshot, isRunning, type BrainStreamFn, type ModelFallbackEvent, utilityUsageObserver } from "@seanhogg/builderforce-brain-embedded";
 import { postRunOutcome } from "../gateway/gateway";
+import { hostAutoApprove } from "../agents/autoApproveState";
 import { activeEntityScope } from "../auth/chatAccount";
 import { activeWorkspaceManager, fetchRunContextSection, getCurrentUserId, projectEvermindHooks } from "../bfApi";
 import { localBrainApplication } from "../localFirst/localFirstStore";
@@ -131,6 +132,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
       return routeDomainToolsLocal(ctx, local.store, local.identity, local.persistence, catalog, chatIdentity);
     },
     workspaceRoot,
+    autoApprove: hostAutoApprove,
     // A sub-agent, a resumed child and an idle owner's wake open through the SAME gated start as a panel turn (below).
     startThrough: (spec) => gated.start(spec),
     startLocalAgent: (spec) => hooks.localAgentRuns?.()?.start(spec) ?? Promise.resolve(vscode.l10n.t("Local agents are not ready yet.")),
@@ -187,6 +189,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     groundingStop: (root) => groundingStopFor(root),
     labels: {
       blockedByPolicy: (reason: string) => vscode.l10n.t("Blocked by a governance gate: {0}", reason),
+      pausedEvenInAuto: vscode.l10n.t("Auto mode is on, but this command is destructive, so it still needs your approval."),
     },
     onChatsChanged: () => hooks.onChatsChanged(),
     onToolRun: ({ name, mutating, remote, ok }) => {

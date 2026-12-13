@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AgentWorldSurface, focusFromViewSpec } from './AgentWorldSurface';
+
+afterEach(() => {
+    sessionStorage.clear();
+});
+
+describe('AgentWorldSurface', () => {
+    it('opens the left drawer on Needs you, Chats, Agents, Selected, Reviews, Changes, Places and the place tabs', () => {
+        render(<AgentWorldSurface stage={<div data-testid="stage" />} />);
+        for (const id of ['needsYou', 'chats', 'agents', 'selected', 'reviews', 'changes', 'places']) {
+            expect(screen.getByTestId(`agent-world-tab-${id}`)).toBeTruthy();
+        }
+        expect(screen.getByTestId('stage')).toBeTruthy();
+        expect(screen.getByTestId('agent-world-header').textContent).not.toMatch(/Running|Publish/);
+        fireEvent.click(screen.getByTestId('agent-world-tab-places'));
+        expect(screen.getByTestId('stage')).toBeTruthy();
+        expect(screen.getByTestId('agent-world-place-room').textContent).toBe('Room design');
+        expect(screen.getByTestId('agent-world-place-app').textContent).toBe('App');
+    });
+
+    it('toggles the drawer with [ and remembers the tab', () => {
+        const view = render(<AgentWorldSurface />);
+        fireEvent.click(screen.getByTestId('agent-world-tab-agents'));
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: '[' }));
+        expect(screen.getByTestId('agent-world-surface').getAttribute('data-open')).toBeNull();
+        view.unmount();
+        render(<AgentWorldSurface />);
+        expect(screen.getByTestId('agent-world-tab-agents').getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('shows the site sign and the timeline modes', () => {
+        const onReplay = vi.fn();
+        render(<AgentWorldSurface site={{ status: 'idle' }} onSiteAction={vi.fn()} onReplay={onReplay} />);
+        expect(screen.getByTestId('agent-world-site-sign').getAttribute('data-status')).toBe('idle');
+        fireEvent.click(screen.getByTestId('agent-world-replay-commit'));
+        expect(onReplay).toHaveBeenCalledWith({ mode: 'commit', commit: '' });
+        expect(screen.getByLabelText('Commit')).toBeTruthy();
+    });
+
+    it('switches to Selected when an object is chosen, and to a place tab when that place opens', () => {
+        const onPlace = vi.fn();
+        render(<AgentWorldSurface selected={{ id: 'door', title: 'Door' }} places={[{ id: 'tests', title: 'Tests' }]} onPlace={onPlace} />);
+        expect(screen.getByTestId('agent-world-tab-selected').getAttribute('aria-selected')).toBe('true');
+        expect(screen.getByTestId('agent-world-drawer').getAttribute('data-wide')).toBe('true');
+        fireEvent.click(screen.getByTestId('agent-world-tab-places'));
+        fireEvent.click(screen.getByRole('button', { name: 'Tests' }));
+        expect(onPlace).toHaveBeenCalledWith('tests');
+        expect(screen.getByTestId('agent-world-place-tests').getAttribute('aria-selected')).toBe('true');
+    });
+});
+
+describe('focusFromViewSpec', () => {
+    it('maps chat, agents and replay onto the shell', () => {
+        expect(focusFromViewSpec({ chat: { id: '7', watch: true }, agents: { ids: ['bob'], focus: 'ada' }, replay: { mode: 'range', from: 'a', to: 'b' } })).toEqual({
+            chats: [{ id: '7', title: '7', watching: true }],
+            agents: [{ id: 'ada', title: 'ada' }, { id: 'bob', title: 'bob' }],
+            replay: { mode: 'range', from: 'a', to: 'b' },
+            initialTab: 'chats',
+        });
+        expect(focusFromViewSpec(null).initialTab).toBe('needsYou');
+    });
+});

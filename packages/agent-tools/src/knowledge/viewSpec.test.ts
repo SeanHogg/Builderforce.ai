@@ -16,4 +16,17 @@ describe('ViewSpec', () => {
         }
         expect(decodeViewSpec('{nope')).toBeUndefined();
     });
+
+    it('keeps chat, agents and replay, and rejects a broken one', () => {
+        expect(parseViewSpec({
+            title: 't', view: 'map', chat: { id: '7', watch: true }, agents: { ids: ['bob'], focus: 'bob' }, replay: { mode: 'range', from: 'a', to: 'b' },
+        })).toEqual({
+            title: 't', view: 'map', pieces: [], chat: { id: '7', watch: true }, agents: { ids: ['bob'], focus: 'bob' }, replay: { mode: 'range', from: 'a', to: 'b' },
+        });
+        expect(parseViewSpec({ title: 't', view: 'map', chat: '9', agents: ['ada'], replay: { mode: 'live' } })).toEqual({
+            title: 't', view: 'map', pieces: [], chat: '9', agents: ['ada'], replay: { mode: 'live' },
+        });
+        expect(parseViewSpec({ title: 't', view: 'map', replay: { mode: 'rewind' } })).toBeUndefined();
+        expect(parseViewSpec({ title: 't', view: 'map', chat: { watch: true } })).toBeUndefined();
+    });
 });

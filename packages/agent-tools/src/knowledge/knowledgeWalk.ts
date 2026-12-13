@@ -16,11 +16,14 @@
  * in parallel batches without changing the order. Pure: no `fs`, no `crypto`.
  */
 
-import { isSkippedDirName, isVcsMetadataName, skippedDirReason, toPosixPath, WORKSPACE_SKIP_DIRS, type SkippedFolder } from '@builderforce/code/walk';
+import { isMarkedSkipDir, isSkippedDirName, isSkippedFileName, isVcsMetadataName, skippedDirReason, toPosixPath, WORKSPACE_SKIP_DIRS, type SkippedFolder } from '@builderforce/code/walk';
+import { createWalkIgnore } from './walkIgnore.js';
 
 /** What a walk needs of a host: one folder's entries (`rel` is root-relative, "" = the root). May throw (the folder is skipped). */
 export interface WalkPort {
     readDirectory(rel: string): Promise<Array<[name: string, kind: 'file' | 'dir']>>;
+    /** A file's text (root-relative). When given, every `.gitignore` the walk meets is applied as it goes, nested repos' included. */
+    readText?(rel: string): Promise<string>;
 }
 
 export interface WalkOptions {
@@ -79,6 +82,7 @@ export async function* walkKnowledgeTree(
     state.unreadable.length = 0;
     state.gitRoots.clear();
     state.nestedCheckouts.clear();
+    const ignore = port.readText ? createWalkIgnore(port.readText) : undefined;
     const queue: Array<{ dir: string; depth: number }> = [{ dir: '', depth: 0 }];
     let yielded = 0;
     let rootIsRepo = false;
@@ -99,11 +103,18 @@ export async function* walkKnowledgeTree(
             state.skipped.push({ path: dir, reason: 'nested-checkout' });
             continue;
         }
+        // Every folder's own `.gitignore` (a nested repo's too, on a root that is no work tree) is learned before its entries are judged.
+        if (ignore && entries.some(([name, kind]) => name === '.gitignore' && kind === 'file')) {
+            const failed = await ignore.learn(dir ? `${dir}/.gitignore` : '.gitignore');
+            if (failed) state.unreadable.push({ path: dir ? `${dir}/.gitignore` : '.gitignore', reason: `unreadable: ${failed.error}` });
+        }
+        const siblings = entries.map(([name]) => name);
         const files: string[] = [];
         for (const [name, kind] of [...entries].sort(byName)) {
             const rel = dir ? `${dir}/${name}` : name;
             if (kind === 'dir') {
-                if (!isSkippedDirName(name, skipDirs) && !isVcsMetadataName(name)) {
+                if (ignore?.ignoresDir(rel)) continue;
+                if (!isSkippedDirName(name, skipDirs) && !isMarkedSkipDir(name, siblings) && !isVcsMetadataName(name)) {
                     if (depth + 1 < maxDepth) queue.push({ dir: rel, depth: depth + 1 });
                 } else {
                     const reason = skippedDirReason(name);
@@ -111,7 +122,8 @@ export async function* walkKnowledgeTree(
                 }
                 continue;
             }
-            if (isVcsMetadataName(name) || !listsFile(rel)) continue; // a `.git` FILE is a link to a repository store, not a source
+            if (isVcsMetadataName(name) || !listsFile(rel) || isSkippedFileName(name)) continue; // a `.git` FILE is a link to a repository store, not a source
+            if (ignore?.ignoresFile(rel)) continue;
             files.push(rel);
         }
         const room = maxFiles - yielded;

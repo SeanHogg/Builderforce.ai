@@ -1,0 +1,12 @@
+/**
+ * AgentLayer: instanced crowd, decluttered name plates, tethers, chat eye and focus dim.
+ * Pure functions. A host paints `agentLayerFrame`; this folder does not mount a renderer.
+ */
+export { CROWD_COLUMNS, CROWD_SPACING, FOCUS_DIM_OPACITY, PLATE_LIMIT, TETHER_EPSILON } from "./constants.js";
+export { crowdPositions, packInstanceMatrices, slotMap, yawToward, type CrowdOptions, type CrowdOrigin } from "./crowd.js";
+export { declutterPlates, namePlateRects, type DeclutterOptions } from "./declutter.js";
+export { agentLayerFrame, type AgentLayerFrame, type AgentLayerInput, type NamePlateView, type TetherView } from "./frame.js";
+export { tethers } from "./tethers.js";
+export { LAYER_CLASS, LAYER_TOKEN, type LayerTokenName } from "./tokens.js";
+export type { DeclutteredPlate, InstancePose, LayerAgent, PlateRect, SlotPosition, Tether } from "./types.js";
+export { chatEyes, focusDim, setChatVisible, visibleAgents, type ChatEye, type DimmedAgent } from "./visibility.js";

@@ -12,13 +12,15 @@ import { useState } from 'react';
 import { resolveRunConfirm, stopRun, useRunSnapshot } from '@seanhogg/builderforce-brain-embedded';
 import { LiveActivity, ToolConfirmBar, type LiveActivityLabels, type ToolConfirmBarLabels } from '@seanhogg/builderforce-brain-ui';
 import type { LabelBundle } from '../bridge/vscodeBridge';
-import { makeT, toolConfirmLabels } from './chatLabels';
+import { makeT, pausedInAutoNote, toolConfirmLabels } from './chatLabels';
 import { steerRun, useChatChildren, type ChildView } from './chatChildren';
 
 interface Props {
   chatId: number | null;
   labels: LabelBundle;
   liveLabels?: Partial<LiveActivityLabels>;
+  /** The person's Auto switch: a card that shows while it is on is one Auto never covers (see `pausedInAutoNote`). */
+  autoApprove?: boolean;
 }
 
 /** Remembered across chats and reloads for this panel; storage may be unavailable. */
@@ -30,7 +32,7 @@ const writeCollapsed = (on: boolean): void => {
   try { localStorage.setItem(COLLAPSED_KEY, on ? '1' : '0'); } catch { /* not persisted */ }
 };
 
-export function SubagentStrip({ chatId, labels, liveLabels }: Props) {
+export function SubagentStrip({ chatId, labels, liveLabels, autoApprove = false }: Props) {
   const children = useChatChildren(chatId);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const t = makeT(labels);
@@ -61,7 +63,7 @@ export function SubagentStrip({ chatId, labels, liveLabels }: Props) {
       {!collapsed && (
         <ul className="bf-subagents__list">
           {children.map((child) => (
-            <SubagentRow key={child.key} child={child} t={t} confirmLabels={confirmLabels} liveLabels={liveLabels} />
+            <SubagentRow key={child.key} child={child} t={t} confirmLabels={confirmLabels} liveLabels={liveLabels} autoApprove={autoApprove} />
           ))}
         </ul>
       )}
@@ -69,11 +71,12 @@ export function SubagentStrip({ chatId, labels, liveLabels }: Props) {
   );
 }
 
-function SubagentRow({ child, t, confirmLabels, liveLabels }: {
+function SubagentRow({ child, t, confirmLabels, liveLabels, autoApprove }: {
   child: ChildView;
   t: ReturnType<typeof makeT>;
   confirmLabels: ToolConfirmBarLabels;
   liveLabels?: Partial<LiveActivityLabels>;
+  autoApprove: boolean;
 }) {
   const run = useRunSnapshot(child.key);
   const [draft, setDraft] = useState<string | null>(null);
@@ -94,6 +97,7 @@ function SubagentRow({ child, t, confirmLabels, liveLabels }: {
         <ToolConfirmBar
           className="bf-subagents__confirm"
           req={run.pendingConfirm}
+          {...(pausedInAutoNote(t, autoApprove) ? { note: pausedInAutoNote(t, autoApprove) } : {})}
           onApprove={() => resolveRunConfirm(child.key, true)}
           onDeny={() => resolveRunConfirm(child.key, false)}
           labels={{

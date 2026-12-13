@@ -53,8 +53,8 @@ import type { PendingChange, PendingChangeSet } from '../../../src/git/gitChange
 import { parseUnifiedDiff, type FileDiff } from './diffModel';
 import { buildChangeGraph, type ChangeGraph } from './changeGraph';
 import { liveFiles, runningKeys, useAgentWorld, writtenCalls } from './useAgentWorld';
+import { AgentWorldSurface, type AgentWorldTab } from '@builderforce/knowledge-graph-view';
 import { ChangeTree } from './ChangeTree';
-import { ViewSwitch } from './ViewSwitch';
 import {
   hasChanges,
   isRunActive,
@@ -136,6 +136,17 @@ export function VisualizationColumn({
   );
   useEffect(() => { if (knowledgeRequests > 0) dispatch({ type: 'showKnowledge' }); }, [knowledgeRequests]);
   useEffect(() => { dispatch({ type: 'review.active', active: reviewing }); }, [reviewing]);
+  // A run that starts writing opens Changes in the shell. The world stays on stage — there is no view switch.
+  const [focusTab, setFocusTab] = useState<{ tab: AgentWorldTab; nonce: number } | undefined>();
+  const viewWas = useRef(state.view);
+  const focusNonce = useRef(0);
+  useEffect(() => {
+    if (state.view === 'changes' && viewWas.current !== 'changes') {
+      focusNonce.current += 1;
+      setFocusTab({ tab: 'changes', nonce: focusNonce.current });
+    }
+    viewWas.current = state.view;
+  }, [state.view]);
 
   // ── The run frames (AC4) ─────────────────────────────────────────────────────
   // When the caller names a chat, only that chat's run drives the swap — every frame
@@ -197,46 +208,28 @@ export function VisualizationColumn({
   );
 
   const runActive = isRunActive(state);
-
-  // AC5. Always mounted, in EVERY view, never disabled — including mid-run, which is exactly when a user reaches for it.
-  // Memoised on the view and labels only: the run frames re-render this panel often, and a fresh switch element would re-render the whole
-  // graph view through its header on every one (before the switch moved into the header, the Knowledge element was stable across them).
-  const hasKnowledge = knowledge !== undefined;
-  const viewSwitch = useMemo(
-    () => <ViewSwitch view={state.view} hasKnowledge={hasKnowledge} t={makeT(labels ?? {})} onPick={(action) => dispatch({ type: action })} />,
-    [state.view, hasKnowledge, labels],
-  );
-  const knowledgeView = useMemo(() => knowledge?.(viewSwitch), [knowledge, viewSwitch]);
+  // The graph stays mounted: unmounting it would abort a running review. The canvas stays mounted too
+  // (one mount site) but is not a second view — the Knowledge/Canvas/Changes switch is gone.
+  const knowledgeView = useMemo(() => knowledge?.(null), [knowledge]);
+  const site = reviewing
+    ? { status: 'loading' as const, phase: 'Review', step: 'Judge' }
+    : runActive
+      ? { status: 'loading' as const, step: 'Read and save' }
+      : { status: 'ready' as const };
 
   return (
-    <section className="bf-viz" aria-label={t('viz.ariaLabel', 'BuilderForce Visualization')} data-view={state.view}>
-      {/* The Knowledge view has NO bar of its own here: the switch sits in the visualizer's header (below). Canvas and Changes
-          keep ONE slim row: the run's meters and the same switch, right-aligned. */}
-      {state.view !== 'knowledge' && (
-        <header className="bf-viz__bar">
-          <div className="bf-viz__meters" role="status">
-            <span className="bf-viz__stat" data-active={runActive || undefined}>
-              {runActive ? t('viz.running', 'Run in progress') : t('viz.idle', 'Idle')}
-            </span>
-            <span className="bf-viz__stat">{t('viz.fileCount', '{n} files').replace('{n}', String(visible.fileCount))}</span>
-            <span className="bf-viz__stat bf-viz__stat--add">+{visible.added}</span>
-            <span className="bf-viz__stat bf-viz__stat--del">-{visible.removed}</span>
-          </div>
-          <div className="bf-viz__switch">{viewSwitch}</div>
-        </header>
-      )}
-
-      {/* Mounted for as long as it is provided and merely hidden off-view: unmounting it would
-          abort a running review (the review hook stops on unmount). */}
-      {knowledge !== undefined && (
-        <div className="bf-viz__knowledge-slot" hidden={state.view !== 'knowledge'}>{knowledgeView}</div>
-      )}
-      {state.view === 'changes' ? (
-        <ChangeTree graph={visible} labels={labels ?? {}} hasEverWritten={hasChanges(state)} />
-      ) : state.view === 'canvas' || knowledge === undefined ? (
-        // AC3: handed in mounted. This file never imports CreationCanvas.
-        <div className="bf-viz__canvas">{children}</div>
-      ) : null}
+    <section className="bf-viz bf-viz--world" aria-label={t('viz.ariaLabel', 'BuilderForce Visualization')} data-view="world">
+      <AgentWorldSurface
+        site={site}
+        focusTab={focusTab}
+        stage={(
+          <>
+            {knowledge !== undefined ? knowledgeView : children}
+            {knowledge !== undefined && children ? <div hidden>{children}</div> : null}
+          </>
+        )}
+        tabPanels={{ changes: <ChangeTree graph={visible} labels={labels ?? {}} hasEverWritten={hasChanges(state)} /> }}
+      />
     </section>
   );
 }

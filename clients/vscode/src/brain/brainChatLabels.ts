@@ -278,6 +278,12 @@ export function brainChatLabels(): Record<string, string> {
     "app.unlimited": t("Unlimited"),
     "app.managePlan": t("Manage plan"),
     "app.autoModeHint": t("Auto-approve tool actions without asking"),
+    // The Auto chip beside Send: its name, and what pressing it does (on / off).
+    "app.autoChip": t("Auto"),
+    "app.autoChipOnHint": t("Auto is on: tool actions are approved without asking. Click to turn off."),
+    "app.autoChipOffHint": t("Auto is off: tool actions ask first. Click to approve them automatically."),
+    // An approval card shown while Auto is on: why Auto did not cover it.
+    "app.confirmPausedInAuto": t("Auto mode is on, but this command is destructive, so it still needs your approval."),
     "app.pickModel": t("Change model"),
     "app.dictate": t("Dictate"),
     "app.stopDictation": t("Stop dictation"),

@@ -11,6 +11,7 @@
 import type { ProtocolBody } from "./protocol.js";
 import { newAgent, tail, withAgent, WORLD_LIMITS, type WorldApproval, type WorldAsk, type WorldState } from "./worldModel.js";
 import { clipText } from "@builderforce/spend-contract";
+import { isDependencyOrBuildPath } from "@builderforce/code/walk";
 
 /** What an event's envelope gives the fold: where it sits in its stream, and when. */
 export interface FoldStamp {
@@ -99,10 +100,12 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
         };
       });
     case "agent.tool":
-      return withAgent(state, event.agentId, (agent) => ({ ...agent, tool: event.tool, ...(event.path ? { focus: event.path } : {}) }));
+      return withAgent(state, event.agentId, (agent) => ({ ...agent, tool: event.tool, ...(event.path && !isDependencyOrBuildPath(event.path) ? { focus: event.path } : {}) }));
     case "agent.said":
       return withAgent({ ...state, said: tail([...state.said, { ...stamp, from: event.agentId, text: clipText(event.text) }], WORLD_LIMITS.said) }, event.agentId, (agent) => ({ ...agent, said: clipText(event.text) }));
     case "file.changed": {
+      // Dependency / build churn (`npm install` under node_modules, a build's dist/) is neither listed nor focused.
+      if (isDependencyOrBuildPath(event.path)) return state;
       const change = { ...stamp, agentId: event.agentId, path: event.path, ...(event.tool ? { tool: event.tool } : {}), ...(event.change ? { change: event.change } : {}), ...(event.range ? { range: event.range } : {}) };
       return withAgent({ ...state, files: tail([...state.files, change], WORLD_LIMITS.files) }, event.agentId, (agent) => ({ ...agent, focus: event.path }));
     }

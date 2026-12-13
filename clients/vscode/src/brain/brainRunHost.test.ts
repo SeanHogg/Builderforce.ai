@@ -19,69 +19,10 @@ import {
   type BrainRunSnapshot,
   type BrainStreamFn,
 } from "@seanhogg/builderforce-brain-embedded";
-import { fakeGateway, type GatewayScript } from "../../harness/fakeGateway";
-import type { ToolDef } from "../tools/fileTools";
 import { createBrainRunHost, syncMessageFor, type BrainRunHostPorts, type RunHostMessage, type SinkEntry } from "./brainRunHost";
 import { transientRunPersistence } from "../native/nativeRunStream";
-import { subagentToolDef } from "../subagent/subagentTool";
-import { subagentControlToolDefs } from "../subagent/subagentControlTools";
 
-function toolDef(name: string, opts: { mutating?: boolean; remote?: boolean; result?: unknown } = {}): ToolDef & { calls: unknown[] } {
-  const calls: unknown[] = [];
-  return {
-    name,
-    description: `${name} test tool`,
-    parameters: { type: "object", properties: {} },
-    mutating: opts.mutating ?? false,
-    ...(opts.remote ? { remote: true } : {}),
-    calls,
-    async execute(args) {
-      calls.push(args);
-      return JSON.stringify(opts.result ?? { ok: true, content: "hello" });
-    },
-  };
-}
-
-let nextChatId = 5000;
-const freshChatId = (): number => (nextChatId += 1);
-
-function ports(
-  over: Partial<Omit<BrainRunHostPorts, "tools">> & { script: GatewayScript; tools?: ToolDef[]; delegation?: boolean },
-): BrainRunHostPorts {
-  const { script, tools, delegation, ...rest } = over;
-  const gateway = fakeGateway(script);
-  return {
-    // `delegation` adds the spawn tools bound to the run's OWN children — what
-    // `brainToolCatalog` does for a real run.
-    tools: async (_projectId, children, signal) => [
-      ...(tools ?? []),
-      ...(delegation ? [subagentToolDef({ children }), ...subagentControlToolDefs(children, signal)] : []),
-    ],
-    workspaceRoot: () => "/workspace",
-    stream: async () => gateway.stream as unknown as BrainStreamFn,
-    persistence: transientRunPersistence(),
-    evermind: () => undefined,
-    labels: { blockedByPolicy: (r) => `blocked: ${r}` },
-    ...rest,
-  };
-}
-
-function start(chatId: number, host: ReturnType<typeof createBrainRunHost>, over: Partial<Parameters<typeof host.start>[0]> = {}) {
-  return host.start({
-    chatId,
-    systemPrompt: "You are the BuilderForce IDE agent.",
-    userTurn: "what does this project do?",
-    autoApprove: true,
-    evermind: false,
-    ...over,
-  });
-}
-
-/** A sink that records every frame, like a panel would. */
-function sink(): { post: (m: RunHostMessage) => void; frames: RunHostMessage[] } {
-  const frames: RunHostMessage[] = [];
-  return { post: (m) => frames.push(m), frames };
-}
+import { freshChatId, ports, sink, start, toolDef } from "./brainRunHostTestKit";
 
 beforeEach(() => {
   resetBrainRunStore();

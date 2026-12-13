@@ -22,7 +22,7 @@
 
 import { CONTENT_HASH_RULE, contentHash, mediaTypeOfPath, memoryHashCache, msToNs, type DirectorySource, type GitHints, type HashCache, type ListingGap, type ListingReport } from '@seanhogg/builderforce-memory/knowledge';
 import type { SourceDocument } from '@seanhogg/builderforce-memory/ingest';
-import { isSkippedDirName, isVcsMetadataName, WORKSPACE_SKIP_DIRS, type SkippedFolder, toPosixPath, toRepoKey } from '@builderforce/code/walk';
+import { isDependencyOrBuildPath, WORKSPACE_SKIP_DIRS, type SkippedFolder, toPosixPath, toRepoKey } from '@builderforce/code/walk';
 import { isBuilderforceState, listsFile, newWalkState, walkKnowledgeTree } from './knowledgeWalk.js';
 import { slashPath } from './rootRelative.js';
 import { StatWalk } from './statWalk.js';
@@ -39,8 +39,8 @@ export function isSkippedPath(
     /** Nested checkouts a walk found (see `skippedFolders()`): everything under one is skipped too. */
     nestedCheckouts?: ReadonlySet<string>,
 ): boolean {
+    if (isDependencyOrBuildPath(toPosixPath(path), undefined, skipDirs)) return true;
     const dirs = toPosixPath(path).split('/').slice(0, -1);
-    if (dirs.some((name) => isSkippedDirName(name, skipDirs) || isVcsMetadataName(name))) return true;
     return !!nestedCheckouts && dirs.some((_, i) => nestedCheckouts.has(dirs.slice(0, i + 1).join('/')));
 }
 
@@ -175,7 +175,10 @@ export function createFsDirectorySource(opts: FsDirectorySourceOptions): FsDirec
     async function* walkFiles(walk: StatWalk): AsyncGenerator<{ path: string; hash: string; size: number }, boolean> {
         let listed = 0;
         // The ONE walker (`knowledgeWalk.ts`) decides what is walked and listed; this source only hashes what it yields.
-        for await (const fileRels of walkKnowledgeTree({ readDirectory: (rel) => fs.readDirectory(rel ? `${root}/${rel}` : root) }, { skipDirs }, state)) {
+        for await (const fileRels of walkKnowledgeTree({
+            readDirectory: (rel) => fs.readDirectory(rel ? `${root}/${rel}` : root),
+            readText: async (rel) => new TextDecoder('utf-8').decode(await fs.readFile(`${root}/${rel}`)),
+        }, { skipDirs }, state)) {
             // A folder's files are stat'ed and hashed a few at a time (a cold walk of ~16k files one await at a time
             // spent minutes in round trips); the listing order is unchanged.
             // Never starts hashing past the cap: a batch is at most what the cap still allows.

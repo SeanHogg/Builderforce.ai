@@ -21,6 +21,7 @@ vi.mock('../CanvasFormSurface', () => ({ CanvasFormSurface: probe.make('form') }
 vi.mock('../CanvasCalendarSurface', () => ({ CanvasCalendarSurface: probe.make('calendar') }));
 vi.mock('../canvasLazyPanels', () => ({
   CanvasKnowledgeSurface: probe.make('knowledge'),
+  CanvasWorldSurface: probe.make('knowledge'),
   CanvasModel3dSurface: probe.make('model3d'),
   CanvasSceneGeneratorPanel: probe.make('scene3d'),
   CanvasTimelineSurface: probe.make('timeline'),

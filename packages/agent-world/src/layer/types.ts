@@ -1,0 +1,60 @@
+/**
+ * Shapes the AgentLayer's pure functions share. A placement supplies slot positions; this layer
+ * never asks the graph itself, so agents follow whichever camera is current.
+ */
+
+/** Where a focus (a file or a symbol) stands in the current placement. */
+export interface SlotPosition {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** The agent facts this layer reads. `chatId` is the chat the eye and the focus dim apply to. */
+export interface LayerAgent {
+  id: string;
+  role: string;
+  name?: string;
+  focus?: string;
+  chatId?: string;
+  /** Blocked on a person: its plate outranks a name plate. */
+  waiting?: boolean;
+}
+
+/** One instance in the crowd mesh. `index` is the slot in the instance buffer. */
+export interface InstancePose {
+  agentId: string;
+  index: number;
+  x: number;
+  y: number;
+  z: number;
+  /** Radians about Y, facing the focus when the agent has one. */
+  yaw: number;
+}
+
+/** A name plate already projected into screen pixels. */
+export interface PlateRect {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Higher keeps the plate when two overlap. */
+  priority: number;
+}
+
+export interface DeclutteredPlate {
+  id: string;
+  visible: boolean;
+  /** Collapsed to a dot: still a handle, no name. */
+  dot: boolean;
+}
+
+/** A line from an agent to the slot it is working in. */
+export interface Tether {
+  agentId: string;
+  focusId: string;
+  from: { x: number; y: number; z: number };
+  to: { x: number; y: number; z: number };
+}

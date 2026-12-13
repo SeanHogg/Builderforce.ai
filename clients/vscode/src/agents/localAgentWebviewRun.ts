@@ -14,6 +14,7 @@ import { REPORT_NOW_STEER } from "../child/childDoneEvidence";
 import { createRunUpdateMapper, promptBlocksFor } from "./acpRunMapping";
 import { localAgentFailureMessage } from "./localAgentFailure";
 import type { LocalAgentSessions } from "./localAgentSessions";
+import { createAutoApproveState, type AutoApproveState } from "./autoApproveState";
 
 /** The run store, as a local-agent run uses it (`startEngineRun`, `stopRun`, `resolveRunConfirm` of brain-embedded). */
 export interface LocalAgentRunStore {
@@ -39,6 +40,8 @@ export interface LocalAgentRunPorts {
   onUpdate?(chatId: number, agentId: string, update: SessionUpdate): void;
   /** The chat's turn ended (settled, failed or stopped). */
   onTurnEnd?(chatId: number): void;
+  /** The Auto switch's host state; the editor passes `hostAutoApprove`, the same one the Brain run host reads. Omitted ⇒ a private one. */
+  autoApprove?: AutoApproveState;
 }
 
 /** A local-agent turn: the panel's start, plus the lineage when a sub-agent runs on the agent (`RunSpec.child`). */
@@ -66,8 +69,9 @@ export interface LocalAgentRuns {
  * rows, the approval card - and Stop and the Auto switch reach it through the same cell. The persisted reply row is what a reload shows.
  */
 export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns {
-  /** The chats with a live local-agent run, and the Auto switch each is running with (live: a flip applies to its next approval). */
-  const live = new Map<number, { autoApprove: boolean }>();
+  /** The chats with a live local-agent run. The Auto switch is NOT kept per run: each approval reads the person's live one. */
+  const live = new Set<number>();
+  const auto = ports.autoApprove ?? createAutoApproveState();
   /** The words waiting to be the chat's next prompt. */
   const queued = new Map<number, string>();
 
@@ -81,21 +85,20 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
     };
     // A second start touches nothing of the live run: not its watch (release is not ref-counted), not its ownership, not its queue.
     if (live.has(chatId)) return busy();
-    const state = { autoApprove: run.autoApprove };
     let relay: EngineRunRelay | undefined;
     let failure: string | undefined;
     let started = false;
     try {
       started = await ports.store.start(chatId, async (control) => {
         // Claimed only once the store accepted the run, so a refused start owns and releases nothing.
-        live.set(chatId, state);
+        live.add(chatId);
         const mine = (relay = ports.relay(chatId));
-        failure = await turn(run, agentId, state, control, mine);
+        failure = await turn(run, agentId, control, mine);
         // Steered words follow at once as the next prompt of the same session; a failed or stopped turn drops them.
         for (let next = queued.get(chatId); next !== undefined && failure === undefined && !control.signal.aborted; next = queued.get(chatId)) {
           queued.delete(chatId);
           await saveSteer(chatId, next, control);
-          failure = await turn({ ...run, userTurn: next, turnContext: undefined }, agentId, state, control, mine);
+          failure = await turn({ ...run, userTurn: next, turnContext: undefined }, agentId, control, mine);
         }
       });
     } catch (error) {
@@ -127,7 +130,6 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
   const turn = async (
     run: LocalAgentRunStart,
     agentId: string,
-    state: { autoApprove: boolean },
     control: RunEngineControl,
     relay: EngineRunRelay,
   ): Promise<string | undefined> => {
@@ -151,7 +153,7 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
     const permissions: AcpPermissionHandler = async (request) => {
       // A read-only slice (review, plan, explore...) never changes files, Auto or not.
       if (run.child?.readOnly && changesFiles(request.toolCall)) return permissionResponseFor("skip", request.options);
-      if (state.autoApprove) return autoApproveResponse(request.options);
+      if (auto.forRun(chatId, run.child?.lineage, run.autoApprove)) return autoApproveResponse(request.options);
       const ok = await control.confirm({ name: request.toolCall.title ?? request.toolCall.toolCallId, args: request.toolCall.rawInput ?? {} });
       return permissionResponseFor(control.signal.aborted ? "cancelled" : ok ? "apply" : "skip", request.options);
     };
@@ -238,9 +240,8 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
       return true;
     },
     setAutoApprove(chatId, on) {
-      const state = live.get(chatId);
-      if (!state) return false;
-      state.autoApprove = on;
+      if (!live.has(chatId)) return false;
+      auto.set(chatId, on);
       // Flipping Auto on answers the approval the run is paused on, the shortcut a Brain run's switch takes.
       if (on) ports.store.confirm(chatId, true);
       return true;

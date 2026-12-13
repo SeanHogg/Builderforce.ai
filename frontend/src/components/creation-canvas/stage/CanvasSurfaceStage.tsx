@@ -13,7 +13,7 @@ import { CanvasSiteSurface } from '../CanvasSiteSurface';
 import { CanvasFacilitateSurface } from '../CanvasFacilitateSurface';
 import { CanvasFormSurface } from '../CanvasFormSurface';
 import { CanvasCalendarSurface } from '../CanvasCalendarSurface';
-import { CanvasKnowledgeSurface, CanvasModel3dSurface, CanvasSceneGeneratorPanel, CanvasTimelineSurface, CanvasWorldView } from '../canvasLazyPanels';
+import { CanvasModel3dSurface, CanvasSceneGeneratorPanel, CanvasTimelineSurface, CanvasWorldSurface, CanvasWorldView } from '../canvasLazyPanels';
 import type { CreationNodeData } from '../types';
 import type { SceneMovieDraft } from '@/hooks/useCloudScene';
 import { useCanvasGraph, useCanvasI18nSlice, useCanvasMenusSlice, useCanvasPromptSlice, useCanvasSurfaceSlice } from '../canvasBoardSlices';
@@ -128,7 +128,7 @@ export function CanvasSurfaceStage() {
             sessions: <CanvasVisitorsSurface nodes={nodes} onExit={exitToBoard} composeDraft={composeDraft} />,
             // What the project's folders KNOW (PRD 38): the knowledge graph, board-scoped.
             // Fix with agent seeds the ONE composer, the same seam as Visitors.
-            knowledge: <CanvasKnowledgeSurface projectId={projectId} onExit={exitToBoard} composeDraft={composeDraft} />,
+            knowledge: <CanvasWorldSurface projectId={projectId} onExit={exitToBoard} composeDraft={composeDraft} />,
             // Reach as a PLACE: the Make-it-real doors laid out as sections.
             launch: <CanvasLaunchSurface nodes={nodes} doors={doors} onExit={exitToBoard} />,
             // The idea scratchpad — board-scoped like `insights`. It reads the `idea` cards

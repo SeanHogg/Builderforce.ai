@@ -9,6 +9,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { isDependencyOrBuildPath } from '@builderforce/code/walk';
 import { slashPath } from './paths.js';
 import { ENV_ROOT, type TraceRuntimeEnv } from './traceRuntime.js';
 
@@ -23,8 +24,8 @@ const CODE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/i;
 const TEST_FILE = /\.(?:test|spec)\.[^/]+$/i;
 const TEST_DIR = /(?:^|\/)(?:__tests__|__testing__|test|tests)\//i;
-/** Build output, caches and tool state: generated code, not the project's own behaviour. */
-const GENERATED_DIRS = new Set(['node_modules', 'dist', 'build', 'out', '.next', 'coverage', '.turbo', '.cache', '.builderforce']);
+/** The host's own state folder: not the project's behaviour (every other generated folder is the ONE shared skip list's, `isDependencyOrBuildPath`). */
+const HOST_STATE_DIR = '.builderforce';
 const MINIFIED_FILE = /\.min\.[cm]?js$/i;
 const slash = slashPath;
 const caseInsensitive = process.platform === 'win32';
@@ -48,7 +49,7 @@ export function relativeTraceFile(absPath: string, scope: TraceScope): string | 
         if (!sameCase(file).startsWith(`${sameCase(root)}/`)) continue;
         const rel = file.slice(root.length + 1);
         const segments = rel.split('/');
-        if (segments.slice(0, -1).some((s) => GENERATED_DIRS.has(s)) || MINIFIED_FILE.test(rel) || TEST_FILE.test(rel) || TEST_DIR.test(rel)) return undefined;
+        if (segments.slice(0, -1).includes(HOST_STATE_DIR) || isDependencyOrBuildPath(rel) || MINIFIED_FILE.test(rel) || TEST_FILE.test(rel) || TEST_DIR.test(rel)) return undefined;
         return rel;
     }
     return undefined;

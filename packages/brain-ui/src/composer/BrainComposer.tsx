@@ -32,6 +32,7 @@ import { ConnectionsPanel } from '../connections/ConnectionsPanel';
 import type { ComposerConnections, ConnectionsLabels } from '../connections/types';
 import { ComposerAddMenu, type ComposerAddMenuItem } from './ComposerAddMenu';
 import { ComposerTrailingButton } from './ComposerTrailingButton';
+import { AutoModeChip } from './AutoModeChip';
 import { AttachmentChips, type ComposerAttachment } from './AttachmentChips';
 import { composerOptionGroups, type ComposerOptions } from './composerOptions';
 import { SuggestionRow, type ComposerSuggestion } from './SuggestionRow';
@@ -361,6 +362,8 @@ function BrainComposerInner(props: BrainComposerProps) {
         )}
         context={context || contextUsage ? <>{context}<ContextMeter usage={contextUsage} labels={labels} locale={account?.locale} /></> : undefined}
         primaryAction={(
+          <>
+          <AutoModeChip autoMode={options.autoMode} labels={labels} disabled={disabled} />
           <ComposerTrailingButton
             labels={labels}
             canSubmit={canSubmit}
@@ -372,6 +375,7 @@ function BrainComposerInner(props: BrainComposerProps) {
             {...(sendSteers !== undefined ? { sendSteers } : {})}
             voice={voice ? { getValue, setValue } : undefined}
           />
+          </>
         )}
       />
       {below}
