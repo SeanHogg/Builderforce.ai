@@ -15,52 +15,18 @@
 import type { Env } from '../../env';
 import { readJsonBody } from '../../domain/shared/json';
 import { createDurableErrorReporter, type DurableErrorReporter } from '../../application/observability/durableErrorReporter';
-import { SCHEDULE_FLOOR_MINUTES } from '../../application/schedule/sessionSchedule';
+import { realSessionScheduleDeps, settleAlarm, type SessionScheduleDeps } from '../../application/schedule/sessionScheduleAlarm';
 import { createAlarmCursor, type AlarmCursor } from './alarmCursor';
 
 /** `dueAt`: the instant this arming was for (ms) — what a wake runs is read AT it, so a late wake still runs what was scheduled. */
 interface ScheduleCursor { sessionId: string; dueAt?: number }
 
-/** The ports the object runs on — real ones by default, fakes in tests. */
-export interface SessionScheduleDeps {
-  now(): number;
-  /** The next fire of the session's stored schedule (null = do not arm); also mirrors it on the row. */
-  nextRunAt(sessionId: string): Promise<Date | null>;
-  /** Run once; returns the next fire (null = disarm). */
-  fire(sessionId: string): Promise<Date | null>;
-  /**
-   * `fire` for the instant the alarm was armed for (WC-G023): the session-level run and each object's own schedule are
-   * due or not AT that instant. Preferred over `fire` when the cursor holds one.
-   */
-  fireDue?(sessionId: string, dueAtMs: number): Promise<Date | null>;
-}
+export type { SessionScheduleDeps };
 
+/** The real ports: the application's, over this deployment's database and the session container host. */
 async function realDeps(env: Env): Promise<SessionScheduleDeps> {
-  const [{ buildDatabase }, store, run, wiring, host] = await Promise.all([
-    import('../database/connection'),
-    import('../../application/schedule/sessionScheduleStore'),
-    import('../../application/schedule/scheduledSessionRun'),
-    import('../../application/schedule/scheduledRunWiring'),
-    import('./sessionContainerRunHost'),
-  ]);
-  const db = buildDatabase(env);
-  return {
-    now: () => Date.now(),
-    async nextRunAt(sessionId) {
-      const facts = await store.loadScheduledSessionFacts(db, sessionId);
-      const next = run.nextFireFor(facts, Date.now());
-      // The mirror write is scoped to the tenant read off the row; a session that is gone or
-      // no longer active has no facts, never runs, and so has nothing to mirror.
-      if (facts) await store.writeScheduleState(db, { tenantId: facts.tenantId, sessionId }, { nextRunAt: next });
-      return next;
-    },
-    async fire(sessionId) {
-      return (await run.runScheduledSession(wiring.scheduledRunDeps(env, host.sessionContainerRunHost(env)), sessionId)).nextRunAt;
-    },
-    async fireDue(sessionId, dueAtMs) {
-      return (await run.runScheduledSession(wiring.scheduledRunDeps(env, host.sessionContainerRunHost(env)), sessionId, dueAtMs)).nextRunAt;
-    },
-  };
+  const [{ buildDatabase }, host] = await Promise.all([import('../database/connection'), import('./sessionContainerRunHost')]);
+  return realSessionScheduleDeps(env, buildDatabase(env), host.sessionContainerRunHost(env));
 }
 
 export class SessionScheduleDO implements DurableObject {
@@ -108,25 +74,6 @@ export class SessionScheduleDO implements DurableObject {
   async alarm(): Promise<void> {
     const cursor = await this.cursor.load();
     if (!cursor) return;
-    const deps = await this.deps();
-    try {
-      const next = cursor.dueAt !== undefined && deps.fireDue ? await deps.fireDue(cursor.sessionId, cursor.dueAt) : await deps.fire(cursor.sessionId);
-      await this.armFor(cursor.sessionId, next);
-    } catch (error) {
-      // A run that cannot even be recorded (database down) must not stop the schedule for
-      // good: report it and try again at the schedule's next fire (or one floor interval out
-      // when even the schedule cannot be read).
-      this.reportError(error, { operation: 'alarm', context: { sessionId: cursor.sessionId } });
-      let next: Date | null;
-      try {
-        next = await deps.nextRunAt(cursor.sessionId);
-      } catch (nextError) {
-        // Even the schedule cannot be read: retry one floor interval out, for the instant that failed.
-        this.reportError(nextError, { operation: 'alarm.nextRunAt', context: { sessionId: cursor.sessionId } });
-        await this.armFor(cursor.sessionId, new Date(deps.now() + SCHEDULE_FLOOR_MINUTES * 60_000), cursor.dueAt);
-        return;
-      }
-      await this.armFor(cursor.sessionId, next);
-    }
-  }
-}
+    const { next, dueAt } = await settleAlarm(await this.deps(), cursor, this.reportError);
+    await this.armFor(cursor.sessionId, next, dueAt);
+

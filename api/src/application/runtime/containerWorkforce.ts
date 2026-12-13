@@ -38,6 +38,30 @@ export interface ContainerWorkforceHost {
   call(projectId: number, tool: RuntimeToolId, args: ContainerWorkforceArgs): Promise<ContainerWorkforceAnswer | null>;
 }
 
+/** What a reply must look like to be read as the runtime's `WorkforceToolResult`. */
+function isContainerWorkforceAnswer(value: unknown): value is ContainerWorkforceAnswer {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as { ok?: unknown; result?: unknown; refusal?: unknown };
+  if (v.ok === true) return typeof v.result === 'object' && v.result !== null;
+  return v.ok === false && typeof v.refusal === 'object' && v.refusal !== null;
+}
+
+/**
+ * What a container's `/workforce/call` reply means: 409 is "no run is live" (null — the caller's own not-attached answer),
+ * a runtime answer is returned, and anything else throws with why (never read as "nothing attached").
+ */
+export async function containerWorkforceReply(res: Response): Promise<ContainerWorkforceAnswer | null> {
+  if (res.status === 409) return null;
+  const reply: unknown = await res.json().catch((error: unknown) => {
+    throw new Error(`reply was not JSON (${res.status}): ${error instanceof Error ? error.message : String(error)}`);
+  });
+  if (!res.ok || !isContainerWorkforceAnswer(reply)) {
+    const detail = typeof (reply as { detail?: unknown } | null)?.detail === 'string' ? (reply as { detail: string }).detail : `status ${res.status}`;
+    throw new Error(detail);
+  }
+  return reply;
+}
+
 /** Pick the arguments the workforce tools define; nothing else is forwarded. */
 export function workforceArgsOf(args: Json): ContainerWorkforceArgs {
   return {

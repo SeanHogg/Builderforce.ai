@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readWorkforceRunSpec, WORKFORCE_SPEC_LIMITS } from './sessionContainerWorkforceSpec';
+import { readWorkforceRunSpec, WORKFORCE_SPEC_LIMITS } from './workforceRunSpec';
 
 const MANIFEST = JSON.stringify({ name: 'app', agents: { executive: { role: 'lead' } } });
 

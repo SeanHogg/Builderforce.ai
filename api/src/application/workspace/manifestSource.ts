@@ -3,7 +3,7 @@
  * the ONE cached, parsed session manifest every API reader shares.
  *
  * Consumers, all through here: the session container's run spec and the canvas agent tools' org
- * (`sessionContainerWorkforceSpec`), the schedule settings' declared grants (`declaredGrants`) and the due-agent
+ * (`schedule/workforceRunSpec`), the schedule settings' declared grants (`declaredGrants`) and the due-agent
  * resolution of a scheduled wake. It wraps the R2 reader the IDE and the board already use (`ide/workspaceStore`); nothing
  * else lists `MANIFEST_READ_PATHS` against the bucket, and the parse is agent-workforce's `parseManifestSource`.
  *

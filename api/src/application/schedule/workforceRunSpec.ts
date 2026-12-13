@@ -9,10 +9,10 @@
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { declaresAgents } from '@builderforce/agent-workforce/org';
 import type { Env } from '../../env';
-import type { Db } from '../database/connection';
-import { appProjectIdOfSession } from '../../application/workspace/sessionAppProject';
-import { listWorkspaceFiles, readWorkspaceFile } from '../../application/ide/workspaceStore';
-import { readProjectManifest, workspaceManifestSource } from '../../application/workspace/manifestSource';
+import type { Db } from '../../infrastructure/database/connection';
+import { appProjectIdOfSession } from '../workspace/sessionAppProject';
+import { listWorkspaceFiles, readWorkspaceFile } from '../ide/workspaceStore';
+import { readProjectManifest, workspaceManifestSource } from '../workspace/manifestSource';
 
 /** The caps on what is sent: a run body is one JSON POST into a container, not a repository clone. */
 export const WORKFORCE_SPEC_LIMITS = { files: 2_000, fileBytes: 1_000_000, totalBytes: 8_000_000 } as const;

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { bracketKinds, type BraceKind } from "./bracketKinds.js";
+import { bracketKinds } from "./bracketKinds.js";
 import { scanJsx } from "./jsxScan.js";
-import { rawTokens } from "./normalize.js";
+import { normalizeTokens } from "./normalize.js";
+import { rawTokens, type BraceKind } from "./tokens.js";
 
 /** The kinds of every `{` of `src`, in order. */
 const kindsOf = (src: string): BraceKind[] => {

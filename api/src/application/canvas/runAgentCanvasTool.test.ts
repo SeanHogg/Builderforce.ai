@@ -4,7 +4,7 @@ import type { BoardGraph, RewriteBoardGraphInput } from './rewriteBoardGraph';
 
 const rewrite = vi.hoisted(() => vi.fn());
 vi.mock('./rewriteBoardGraph', () => ({ rewriteBoardGraph: rewrite }));
-vi.mock('../../infrastructure/relay/sessionContainerWorkforceSpec', () => ({ appProjectIdOfSession: vi.fn() }));
+vi.mock('../schedule/workforceRunSpec', () => ({ appProjectIdOfSession: vi.fn() }));
 vi.mock('../creation/sessionAccess', () => ({ requireSessionRole: vi.fn() }));
 
 import { removalNeedsPerson, runAgentCanvasTool, type AgentCanvasToolDeps } from './runAgentCanvasTool';

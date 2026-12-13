@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scheduledRunUrl, sessionContainerRunBody } from './sessionContainerRunHost';
+import { scheduledRunUrl, sessionContainerRunBody } from './scheduledRunBody';
 
 const request = { runId: 'r1', sessionId: 's1', tenantId: 3, ownerUserId: 'u1', maxRunMs: 900_000 };
 const issued = {

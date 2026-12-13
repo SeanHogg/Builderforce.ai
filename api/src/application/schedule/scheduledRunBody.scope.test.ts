@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { approveGrants } from '@builderforce/agent-workforce/grant-approval';
-import { runScopeOf, scheduledRunUrl, sessionContainerRunBody } from './sessionContainerRunHost';
+import { runScopeOf, scheduledRunUrl, sessionContainerRunBody } from './scheduledRunBody';
 
 const issued = {
   webToken: 'w', tenantToken: 't', user: { id: 'u1', email: 'a@b.c' }, tenant: { id: 3, name: 'Acme' },

@@ -9,5 +9,6 @@ export * from "./symbols.js";
 export * from "./symbolRelations.js";
 export * from "./callShape.js";
 export * from "./codeMask.js";
+export * from "./expressionKeywords.js";
 export * from "./testPaths.js";
 export * from "./escapeRegex.js";

@@ -20,6 +20,7 @@
  * The TypeScript scanner is not used: agent-tools carries TypeScript 7 (the native compiler) only as a dev
  * dependency, and it has no JS scanner API. Pure.
  */
+import { EXPRESSION_OR_OPERATOR_KEYWORDS } from '../parse/expressionKeywords.js';
 
 export interface BracketDelta {
   curly: number;
@@ -34,11 +35,6 @@ const LEXED_EXTENSIONS: ReadonlySet<string> = new Set([
 
 /** The extensions whose expressions may hold JSX. */
 const JSX_EXTENSIONS: ReadonlySet<string> = new Set(['jsx', 'tsx']);
-
-/** Keywords after which a `/` starts a regex and a `<` may start a JSX element. */
-const EXPRESSION_KEYWORDS: ReadonlySet<string> = new Set([
-  'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await',
-]);
 
 const ZERO: BracketDelta = Object.freeze({ curly: 0, paren: 0, square: 0 });
 
@@ -178,7 +174,7 @@ export function bracketBalance(text: string, options: BracketBalanceOptions = {}
       if (WORD_START.test(ch) || /\d/.test(ch)) {
         const start = i;
         while (i < n && WORD_CHAR.test(text[i]!)) i += 1;
-        expr = EXPRESSION_KEYWORDS.has(text.slice(start, i));
+        expr = EXPRESSION_OR_OPERATOR_KEYWORDS.has(text.slice(start, i));
         continue;
       }
       if (ch === '{') { out.curly += 1; depth += 1; expr = true; }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  declaratorListFlags, isCaseConstant, isGeneratorStar, isKey, isLabel, isMemberAccess, isMemberDefinition, isWord, labelNames,
+  declaratorListFlags, isCaseConstant, isGeneratorStar, isKey, isLabel, isMemberAccess, isMemberDefinition, labelNames,
 } from "./memberRules.js";
-import { rawTokens } from "./normalize.js";
+import { isWord, rawTokens } from "./tokens.js";
 
 /** Index of the first token equal to `t` in the tokens of `src`. */
 const at = (src: string, t: string): [string[], number] => {

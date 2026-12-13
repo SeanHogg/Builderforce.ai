@@ -30,7 +30,7 @@ describe('ONE session manifest source factory', () => {
       'application/workspace/sessionAppProject.ts',
       'application/workspace/manifestSource.ts',
       // The container run spec lists the project's files too, so it resolves the project for itself.
-      'infrastructure/relay/sessionContainerWorkforceSpec.ts',
+      'application/schedule/workforceRunSpec.ts',
     ]);
     const offenders = sourceFiles(SRC)
       .map(rel)
