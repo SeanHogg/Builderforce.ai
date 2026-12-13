@@ -1,4 +1,4 @@
-import { currentAnthropicModelId } from "@builderforce/model-catalog";
+import { DEFAULT_ANTHROPIC_MODEL } from "../agents/provider-model-defaults.js";
 import { upsertAuthProfile } from "../agents/auth-profiles.js";
 import {
   formatApiKeyPreview,
@@ -9,9 +9,6 @@ import type { ApplyAuthChoiceParams, ApplyAuthChoiceResult } from "./auth-choice
 import { buildTokenProfileId, validateAnthropicSetupToken } from "./auth-token.js";
 import { applyAgentDefaultModelPrimary } from "./onboard-auth.config-shared.js";
 import { applyAuthProfileConfig, setAnthropicApiKey } from "./onboard-auth.js";
-
-// The current Sonnet, from the one release list — never a literal that goes stale.
-const DEFAULT_ANTHROPIC_MODEL = `anthropic/${currentAnthropicModelId("sonnet")}`;
 
 export async function applyAuthChoiceAnthropic(
   params: ApplyAuthChoiceParams,

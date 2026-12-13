@@ -6,6 +6,7 @@
  * native Agent loop consumes, assembling the terminal `AssistantMessage`.
  */
 
+import { readSynapseEndpoint, SYNAPSE_PROVIDER } from "../../infra/synapse-endpoint.js";
 import {
   type LlmMessage,
   type LlmToolSchema,
@@ -115,12 +116,17 @@ function toLlmTools(context: Context): LlmToolSchema[] | undefined {
  * native runtime) + the per-call `apiKey`. Used as the fallback where the embedded runner
  * doesn't pre-bind a gateway client.
  */
-export const nativeStreamSimple: StreamFn = (model, context, options) =>
-  createGatewayStreamFn({ baseUrl: model.baseUrl, apiKey: options?.apiKey ?? "" })(
-    model,
-    context,
-    options,
-  );
+export const nativeStreamSimple: StreamFn = (model, context, options) => {
+  if (model.provider === SYNAPSE_PROVIDER) {
+    // The port and bearer may both change when the supervised engine restarts.
+    return readSynapseEndpoint().then((endpoint) => {
+      if (!endpoint) throw new Error("Start Evermind / Synapse or run bfi serve to use this model.");
+      const apiKey = endpoint.token ?? "";
+      return createGatewayStreamFn({ baseUrl: endpoint.baseUrl, apiKey })(model, context, { ...options, apiKey });
+    });
+  }
+  return createGatewayStreamFn({ baseUrl: model.baseUrl, apiKey: options?.apiKey ?? "" })(model, context, options);
+};
 
 /**
  * Build a {@link StreamFn} bound to a gateway client. The returned fn streams a turn and

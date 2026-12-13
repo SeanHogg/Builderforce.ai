@@ -11,7 +11,8 @@
 // v6: `as const` / `o.var` / `let:` no longer open a declaration list, and a label definition is literal in any position (no false exacts).
 // v7: member / property / shorthand / enum names, `case` constants, JSX tag + attribute names are literal, and `<T, const U>` no longer opens a declaration list (no false exacts).
 // v8: `{` is a block only after a closed set of tokens (else an object), class-body members are placeholders, JSX tags are a stack, generator `*` only after `{ , ; }` (no false exacts).
-export const DETECTOR_VERSION = 8;
+// v9: identifiers are classified from the parser's AST (oxc), not from the surrounding tokens: typed class fields are placeholders, template expressions are no longer blanked, a literal `$0` member is escaped, `type` / `get` / `set` locals are placeholders, an identifier with no role is literal.
+export const DETECTOR_VERSION = 9;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;

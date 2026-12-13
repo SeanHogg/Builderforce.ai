@@ -58,7 +58,7 @@ const DUPLICATES_ONLY = {
 /** The full engine over two trees with the duplicates analyzer bound, then the session projection scoped to `paths`. */
 async function sessionOf(before: Files, after: Files, paths: string[]) {
     const { input, ports } = fixture(before, after);
-    const withPort: DeltaPorts = { ...ports, analyze: duplicatesAnalyze(treeOf(before, after), { dirs: [''] }) };
+    const withPort: DeltaPorts = { ...ports, analyze: duplicatesAnalyze(treeOf(before, after), { dirs: [''], parse }) };
     const delta = await computeRunDelta(input, DUPLICATES_ONLY, withPort);
     return { delta, report: sessionReport(delta, { paths }) };
 }
@@ -149,7 +149,7 @@ describe('the gate end to end', () => {
     const AFTER: Files = { 'src/old.ts': body('computeScore'), 'src/shared.ts': body('computeScore') };
 
     it('regression: an old copy persisting beside a new shared helper is listed by a consolidation stop', async () => {
-        const analyze = duplicatesAnalyze(treeOf(BEFORE, AFTER), { dirs: [''] });
+        const analyze = duplicatesAnalyze(treeOf(BEFORE, AFTER), { dirs: [''], parse });
         const measured: string[][] = [];
         const stop = createCodeHealthStop({
             maxRounds: () => 2, root: () => '/r', onError: () => undefined,
@@ -167,7 +167,7 @@ describe('the gate end to end', () => {
 
     it('with an analyze port and analyzerTools only the named rows are enabled, so knip and jscpd never report not-measured', async () => {
         const report = await staticSessionDelta(['src/shared.ts'], sidesOf(BEFORE, AFTER), undefined, {
-            analyze: duplicatesAnalyze(treeOf(BEFORE, AFTER), { dirs: [''] }), analyzerTools: [ANALYZER_TOOLS.duplicates],
+            analyze: duplicatesAnalyze(treeOf(BEFORE, AFTER), { dirs: [''], parse }), analyzerTools: [ANALYZER_TOOLS.duplicates],
         });
         const tools = report.analyzers.map((a) => a.tool);
         expect(tools).toContain('duplicates');
@@ -185,7 +185,7 @@ describe('the gate end to end', () => {
         };
         const counts = async (tree: SideTree) =>
             (await staticSessionDelta(['src/shared.ts'], sidesOf(BEFORE, AFTER), undefined, {
-                analyze: duplicatesAnalyze(tree, { dirs: [''] }), analyzerTools: [ANALYZER_TOOLS.duplicates],
+                analyze: duplicatesAnalyze(tree, { dirs: [''], parse }), analyzerTools: [ANALYZER_TOOLS.duplicates],
             })).duplication;
         const [a, b] = [await counts(hostA), await counts(hostB)];
         expect(a?.measured).toBe(true);

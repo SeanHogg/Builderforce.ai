@@ -19,7 +19,7 @@
 
 import {
   ANALYZER_TOOLS, DUPLICATES_VERSION, duplicatesAnalyze, isDuplicateCandidatePath, memoryFingerprintCache,
-  type AnalyzerResult, type DeltaPorts, type SideTree,
+  type AnalyzerResult, type DeltaPorts, type ParseProgram, type SideTree,
 } from '@builderforce/run-delta';
 import { fnv1a64Hex } from '@builderforce/code/hash';
 import { getOrSetCached, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
@@ -40,6 +40,8 @@ export interface CloudDuplicatesDeps {
   before: RepoReadContext;
   after: RepoReadContext;
   env: CacheEnv;
+  /** The Worker's oxc binding (`oxcParse.ts`); a test injects the native one. */
+  parse: ParseProgram;
   onError(error: unknown): void;
 }
 
@@ -101,7 +103,7 @@ const treeOf = (files: ReadonlyMap<string, string>): SideTree => ({
 });
 
 /** The cloud's duplicates measurement for one run: results are memoized per commit sha and scope for the run's life. */
-export function createCloudDuplicates({ before, after, env, onError }: CloudDuplicatesDeps): CloudDuplicates {
+export function createCloudDuplicates({ before, after, env, parse, onError }: CloudDuplicatesDeps): CloudDuplicates {
   const results = new Map<string, Promise<AnalyzerResult>>();
   const manifestsBySha = new Map<string, Promise<string[]>>();
   // One fingerprint cache per RUN, shared by both sides and every round; small, because a Worker isolate is 128 MB.
@@ -136,7 +138,7 @@ export function createCloudDuplicates({ before, after, env, onError }: CloudDupl
           onError(new Error(`Code health read only part of ${ctx.ref}: the scope is larger than ${MAX_TOTAL_BYTES} source bytes.`));
           throw new NotCached(failed('truncated'));
         }
-        const result = await duplicatesAnalyze(treeOf(loaded.files), { dirs, cache, ...(signal ? { signal } : {}), onError })(side, ANALYZER_TOOLS.duplicates);
+        const result = await duplicatesAnalyze(treeOf(loaded.files), { dirs, cache, parse, ...(signal ? { signal } : {}), onError })(side, ANALYZER_TOOLS.duplicates);
         if (result.status !== 'ok') throw new NotCached(result);
         return result;
       }), { kvTtlSeconds: RESULT_TTL_SECONDS, l1TtlMs: 60_000 }), side);

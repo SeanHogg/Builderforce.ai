@@ -19,8 +19,12 @@ export interface UnitSpan {
   /** 1-based, inclusive. */
   startLine: number;
   endLine: number;
-  /** The unit's source with comments and string contents blanked. */
+  /** The unit's source with comments and string contents blanked (what the arity and the identifier bag read). */
   masked: string;
+  /** The unit's RAW source (whole lines): what the AST-driven normalizer tokenizes. */
+  text: string;
+  /** The absolute offset of `text` in the file: the offsets the identifier roles are keyed by. */
+  offset: number;
   /** The file imports this unit's name (a wrapper or decorator over the imported one). */
   importsOwnName: boolean;
 }
@@ -71,6 +75,13 @@ function endLines(symbols: readonly CodeSymbol[], lineCount: number, masked: rea
   return ends;
 }
 
+/** The offset each line of `source` starts at (lines end at `\n`, as `maskLines` splits them). */
+function lineStarts(source: string): number[] {
+  const starts = [0];
+  for (let i = source.indexOf("\n"); i >= 0; i = source.indexOf("\n", i + 1)) starts.push(i + 1);
+  return starts;
+}
+
 /** The duplicable definitions of `source`, in line order. Empty for any language but JS/TS, and for generated code. */
 export function extractUnits(path: string, source: string): UnitSpan[] {
   if (symbolLanguageOf(path) !== "js" || isGeneratedSource(path, source)) return [];
@@ -81,6 +92,7 @@ export function extractUnits(path: string, source: string): UnitSpan[] {
   // Every name the file imports, by its local name AND by the name it has in the module it comes from.
   const imported = new Set<string>();
   for (const [local, imp] of importsOf(source.split(/\r?\n/), masked)) { imported.add(local); imported.add(imp.name); }
+  const starts = lineStarts(source);
   const out: UnitSpan[] = [];
   symbols.forEach((symbol, i) => {
     const endLine = ends.get(i);
@@ -88,7 +100,12 @@ export function extractUnits(path: string, source: string): UnitSpan[] {
     const text = masked.slice(symbol.line - 1, endLine).join("\n");
     const kind = unitKind(symbol, text);
     if (!kind) return;
-    out.push({ name: symbol.name, kind, exported: symbol.exported && !symbol.container, startLine: symbol.line, endLine, masked: text, importsOwnName: imported.has(symbol.name) });
+    const offset = starts[symbol.line - 1] ?? 0;
+    const end = endLine < starts.length ? starts[endLine]! - 1 : source.length;
+    out.push({
+      name: symbol.name, kind, exported: symbol.exported && !symbol.container, startLine: symbol.line, endLine, masked: text,
+      text: source.slice(offset, end), offset, importsOwnName: imported.has(symbol.name),
+    });
   });
   return out;
 }

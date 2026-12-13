@@ -1687,6 +1687,7 @@
     "npm": "^12.2.2",
     "onnxruntime-web": "1.22.0-dev.20250409-89f8206ba4",
     "ovsx": "^1.5.0",
+    "oxc-parser": "0.161.0",
     "postcss": "^8.5.32",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

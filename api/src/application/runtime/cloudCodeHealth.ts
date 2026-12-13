@@ -6,6 +6,7 @@ import {
 } from '@builderforce/run-delta';
 import type { CacheEnv } from '../../infrastructure/cache/readThroughCache';
 import { createCloudDuplicates } from './cloudSideTree';
+import { oxcParse } from './oxcParse';
 import { cloudRunId } from '../../domain/execution/cloudRunId';
 import { parseJsonObject } from '../../domain/shared/json';
 import type { Db } from '../../infrastructure/database/connection';
@@ -54,7 +55,7 @@ export function cloudCodeHealth({ db, env, run, repoCtx, baseRef }: CloudCodeHea
   let explicitRounds = false;
   let overrides: Promise<typeof DEFAULT_REGISTRIES> | undefined;
   // The ONE duplicates measurement (run-delta), bound once per RUN: each side's result is memoized per commit sha and scope.
-  const duplicates = createCloudDuplicates({ before, after, env, onError });
+  const duplicates = createCloudDuplicates({ before, after, env, parse: oxcParse, onError });
   const stop = createCodeHealthStop({
     maxRounds: async () => {
       settings ??= readFixRounds(db, run.tenantId).catch((error: unknown) => {

@@ -15,6 +15,7 @@
 import { duplicatesAnalyze, measuredDirs, memoryFingerprintCache, ANALYZER_TOOLS, type AnalyzerResult, type ConsolidationIntent, type FingerprintCache, type SideTree } from "@builderforce/run-delta";
 import { hostLog } from "../../host/hostLog";
 import { messageOf } from "../../shared/messageOf";
+import { oxcParse } from "./oxcParse";
 import type { RunContext } from "./sideContext";
 
 /** Fingerprints kept; the oldest is dropped past it. */
@@ -72,7 +73,7 @@ export async function duplicatesResults(
   const manifests = manifestsOf(ctx.universe);
   const dirs = measuredDirs(changed, manifests, intent);
   const onError = (error: unknown): void => hostLog(`[run delta] duplicates: ${messageOf(error)}`);
-  const analyze = duplicatesAnalyze(tree, { dirs, cache, signal, onError });
+  const analyze = duplicatesAnalyze(tree, { dirs, cache, parse: oxcParse, signal, onError });
   const [before, after] = await Promise.all([analyze("before", ANALYZER_TOOLS.duplicates), analyze("after", ANALYZER_TOOLS.duplicates)]);
   for (const result of [before, after]) {
     if (result.status === "failed") hostLog(`[run delta] duplicates not measured: ${messageOf(result.reason ?? result.status)}`);

@@ -38,7 +38,7 @@ const AFTER: Files = { 'src/old.ts': body('computeScore'), 'src/shared.ts': body
 
 describe('duplicatesAnalyze', () => {
     it('reports an old copy surviving beside a new shared helper as an error finding on the after side', async () => {
-        const analyze = duplicatesAnalyze(treeOf(BEFORE, AFTER), { dirs: [''] });
+        const analyze = duplicatesAnalyze(treeOf(BEFORE, AFTER), { dirs: [''], parse });
         const after = await analyze('after', ANALYZER_TOOLS.duplicates);
         expect(after.status).toBe('ok');
         expect(after.version).toBe(DUPLICATES_VERSION);
@@ -52,7 +52,7 @@ describe('duplicatesAnalyze', () => {
     });
 
     it('skips tools it does not own, without throwing', async () => {
-        const r = await duplicatesAnalyze(treeOf({}, {}), { dirs: [''] })('after', 'knip');
+        const r = await duplicatesAnalyze(treeOf({}, {}), { dirs: [''], parse })('after', 'knip');
         expect([r.status, r.reason]).toEqual(['skipped', 'not-bound']);
     });
 
@@ -60,7 +60,7 @@ describe('duplicatesAnalyze', () => {
         const store = new Map<string, Parameters<FingerprintCache['set']>[1]>();
         let sets = 0;
         const cache: FingerprintCache = { get: async (k) => store.get(k), set: async (k, v) => { sets += 1; store.set(k, v); } };
-        const analyze = duplicatesAnalyze(treeOf(AFTER, AFTER), { dirs: [''], cache });
+        const analyze = duplicatesAnalyze(treeOf(AFTER, AFTER), { dirs: [''], parse, cache });
         const first = await analyze('after', ANALYZER_TOOLS.duplicates);
         const setsAfterFirst = sets;
         expect(setsAfterFirst).toBe(1);
@@ -72,13 +72,13 @@ describe('duplicatesAnalyze', () => {
     it('an aborted signal is a failed run with reason timeout, never an empty success', async () => {
         const controller = new AbortController();
         controller.abort();
-        const r = await duplicatesAnalyze(treeOf(BEFORE, AFTER), { dirs: [''], signal: controller.signal })('after', ANALYZER_TOOLS.duplicates);
+        const r = await duplicatesAnalyze(treeOf(BEFORE, AFTER), { dirs: [''], parse, signal: controller.signal })('after', ANALYZER_TOOLS.duplicates);
         expect([r.status, r.reason, r.findings]).toEqual(['failed', 'timeout', []]);
     });
 
     it('a failing tree is a failed run', async () => {
         const broken: SideTree = { list: async () => { throw new Error('disk gone'); }, read: async () => null };
-        const r = await duplicatesAnalyze(broken, { dirs: [''] })('after', ANALYZER_TOOLS.duplicates);
+        const r = await duplicatesAnalyze(broken, { dirs: [''], parse })('after', ANALYZER_TOOLS.duplicates);
         expect(r.status).toBe('failed');
     });
 
@@ -88,8 +88,8 @@ describe('duplicatesAnalyze', () => {
             list: async (side) => [...(await hostA.list(side, [''])) ].reverse(),
             read: (side, path) => hostA.read(side, path),
         };
-        const a = await duplicatesAnalyze(hostA, { dirs: [''] })('after', ANALYZER_TOOLS.duplicates);
-        const b = await duplicatesAnalyze(hostB, { dirs: [''] })('after', ANALYZER_TOOLS.duplicates);
+        const a = await duplicatesAnalyze(hostA, { dirs: [''], parse })('after', ANALYZER_TOOLS.duplicates);
+        const b = await duplicatesAnalyze(hostB, { dirs: [''], parse })('after', ANALYZER_TOOLS.duplicates);
         expect(b).toEqual(a);
     });
 });
@@ -98,7 +98,7 @@ describe('duplicatesAnalyze (gate fixes)', () => {
     it('regression: a failed measurement reports its cause to onError and is still a failed run', async () => {
         const errors: unknown[] = [];
         const broken: SideTree = { list: async () => { throw new Error('disk gone'); }, read: async () => null };
-        const r = await duplicatesAnalyze(broken, { dirs: [''], onError: (e) => errors.push(e) })('after', ANALYZER_TOOLS.duplicates);
+        const r = await duplicatesAnalyze(broken, { dirs: [''], parse, onError: (e) => errors.push(e) })('after', ANALYZER_TOOLS.duplicates);
         expect(r.status).toBe('failed');
         expect(errors).toHaveLength(1);
         expect((errors[0] as Error).message).toBe('disk gone');
@@ -110,14 +110,14 @@ describe('duplicatesAnalyze (gate fixes)', () => {
             'src/a.ts': body('computeScore'), 'src/types.d.ts': body('computeScore'), 'node_modules/x/index.js': body('computeScore'),
             'dist/a.js': body('computeScore'), 'README.md': body('computeScore'),
         };
-        const r = await duplicatesAnalyze(treeOf({}, files, reads), { dirs: [''] })('after', ANALYZER_TOOLS.duplicates);
+        const r = await duplicatesAnalyze(treeOf({}, files, reads), { dirs: [''], parse })('after', ANALYZER_TOOLS.duplicates);
         expect(r.findings).toEqual([]);
         expect(reads).toEqual(['after:src/a.ts']);
     });
 
     it('regression: a group that gains a copy is a different identity (same anchor), so memory reads it changed, not persisting', async () => {
-        const two = await duplicatesAnalyze(treeOf({}, { 'src/a.ts': body('f'), 'src/b.ts': body('f') }), { dirs: [''] })('after', ANALYZER_TOOLS.duplicates);
-        const three = await duplicatesAnalyze(treeOf({}, { 'src/a.ts': body('f'), 'src/b.ts': body('f'), 'src/c.ts': body('f') }), { dirs: [''] })('after', ANALYZER_TOOLS.duplicates);
+        const two = await duplicatesAnalyze(treeOf({}, { 'src/a.ts': body('f'), 'src/b.ts': body('f') }), { dirs: [''], parse })('after', ANALYZER_TOOLS.duplicates);
+        const three = await duplicatesAnalyze(treeOf({}, { 'src/a.ts': body('f'), 'src/b.ts': body('f'), 'src/c.ts': body('f') }), { dirs: [''], parse })('after', ANALYZER_TOOLS.duplicates);
         const [a, b] = [two.findings[0]!.identity, three.findings[0]!.identity];
         expect(a.id).not.toBe(b.id);
         expect(a.anchor).toBe(b.anchor);
@@ -126,8 +126,8 @@ describe('duplicatesAnalyze (gate fixes)', () => {
 
     it('regression: a third copy inside a file that already holds one changes the identity (members carry an occurrence index)', async () => {
         const second = `${body('f')}\n${body('f').replace('f(', 'g(')}`;
-        const one = await duplicatesAnalyze(treeOf({}, { 'src/a.ts': body('f'), 'src/b.ts': body('f') }), { dirs: [''] })('after', ANALYZER_TOOLS.duplicates);
-        const two = await duplicatesAnalyze(treeOf({}, { 'src/a.ts': second, 'src/b.ts': body('f') }), { dirs: [''] })('after', ANALYZER_TOOLS.duplicates);
+        const one = await duplicatesAnalyze(treeOf({}, { 'src/a.ts': body('f'), 'src/b.ts': body('f') }), { dirs: [''], parse })('after', ANALYZER_TOOLS.duplicates);
+        const two = await duplicatesAnalyze(treeOf({}, { 'src/a.ts': second, 'src/b.ts': body('f') }), { dirs: [''], parse })('after', ANALYZER_TOOLS.duplicates);
         expect(two.findings[0]!.identity.members.length).toBeGreaterThan(one.findings[0]!.identity.members.length);
         expect(two.findings[0]!.identity.id).not.toBe(one.findings[0]!.identity.id);
         expect(two.findings[0]!.identity.anchor).toBe(one.findings[0]!.identity.anchor);
@@ -140,7 +140,7 @@ describe('duplicatesAnalyze (gate fixes)', () => {
 
     it('regression: a file over MAX_DUPLICATE_FILE_BYTES is skipped on every host', async () => {
         const big = `${body('f')}\n// ${'x'.repeat(MAX_DUPLICATE_FILE_BYTES)}\n`;
-        const r = await duplicatesAnalyze(treeOf({}, { 'src/a.ts': big, 'src/b.ts': body('f') }), { dirs: [''] })('after', ANALYZER_TOOLS.duplicates);
+        const r = await duplicatesAnalyze(treeOf({}, { 'src/a.ts': big, 'src/b.ts': body('f') }), { dirs: [''], parse })('after', ANALYZER_TOOLS.duplicates);
         expect(r.status).toBe('ok');
         expect(r.findings).toEqual([]);
     });
@@ -161,7 +161,7 @@ describe('duplicatesAnalyze (gate fixes)', () => {
     it('hashes content once: the cache key is the content hash plus the version', async () => {
         const keys: string[] = [];
         const cache: FingerprintCache = { get: async (k) => { keys.push(k); return undefined; }, set: async () => undefined };
-        await duplicatesAnalyze(treeOf({}, { 'src/a.ts': body('f') }), { dirs: [''], cache })('after', ANALYZER_TOOLS.duplicates);
+        await duplicatesAnalyze(treeOf({}, { 'src/a.ts': body('f') }), { dirs: [''], parse, cache })('after', ANALYZER_TOOLS.duplicates);
         expect(keys).toHaveLength(1);
         expect(keys[0]!.endsWith(`:${DUPLICATES_VERSION}`)).toBe(true);
     });

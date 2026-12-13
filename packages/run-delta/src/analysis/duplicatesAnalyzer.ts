@@ -12,7 +12,8 @@
 import { composeAnchor, contentHash } from '@seanhogg/builderforce-memory/knowledge';
 import { Lru } from '@builderforce/code/cache';
 import {
-    DETECTOR_VERSION, duplicateFingerprint, findDuplicateGroups, type DuplicateGroup, type DuplicateMember, type FileFingerprint,
+    DETECTOR_VERSION, duplicateFingerprint, findDuplicateGroups,
+    type DuplicateGroup, type DuplicateMember, type FileFingerprint, type ParseProgram,
 } from '@builderforce/code/duplicates';
 import type { AnalyzerFinding, AnalyzerResult, DeltaPorts } from '../contract.js';
 import { normalizeEol } from '../engine/text.js';
@@ -43,8 +44,10 @@ export interface FingerprintCache {
 export interface DuplicatesOptions {
     dirs: readonly string[];
     cache?: FingerprintCache;
+    /** The host's oxc binding (native in Node, wasm in a Worker): every host uses the same oxc version, so counts are identical. */
+    parse: ParseProgram;
     signal?: AbortSignal;
-    /** Told why a measurement failed (it still reports `failed`; this is where the cause goes). */
+    /** Told why a measurement failed, and of every file the parser had to recover from (it still reports `failed`; this is where the cause goes). */
     onError?: (error: unknown) => void;
 }
 
@@ -93,16 +96,17 @@ export function memoryFingerprintCache(limit = 4000): FingerprintCache {
 }
 
 /** The fingerprint of one file: from the cache by content hash (and version), else computed and stored. Undefined for an oversized file. */
-async function fingerprintOf(path: string, source: string, cache: FingerprintCache | undefined): Promise<FileFingerprint | undefined> {
+async function fingerprintOf(path: string, source: string, opts: DuplicatesOptions): Promise<FileFingerprint | undefined> {
+    const { cache, parse, onError } = opts;
     const text = normalizeEol(source);
     const bytes = encoder.encode(text);
     if (bytes.length > MAX_DUPLICATE_FILE_BYTES) return undefined;
     const hash = contentHash(bytes);
-    if (!cache) return duplicateFingerprint(path, text, hash);
+    if (!cache) return duplicateFingerprint(path, text, hash, parse, onError);
     const key = `${hash}:${DUPLICATES_VERSION}`;
     const hit = await cache.get(key);
     if (hit) return { ...hit, path, units: hit.units.map((u) => ({ ...u, path })) };
-    const fresh = duplicateFingerprint(path, text, hash);
+    const fresh = await duplicateFingerprint(path, text, hash, parse, onError);
     await cache.set(key, fresh);
     return fresh;
 }
@@ -114,7 +118,7 @@ async function measure(tree: SideTree, side: Side, opts: DuplicatesOptions): Pro
     for (const path of paths) {
         opts.signal?.throwIfAborted();
         const source = await tree.read(side, path, opts.signal);
-        const print = source === null ? undefined : await fingerprintOf(path, source, opts.cache);
+        const print = source === null ? undefined : await fingerprintOf(path, source, opts);
         if (print) prints.push(print);
     }
     opts.signal?.throwIfAborted();

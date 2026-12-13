@@ -1,17 +1,16 @@
 /**
  * normalize.ts - a JS/TS unit's text as a normalized token stream, so a renamed copy has the same stream.
  *
- * The input is MASKED source (`maskSource(...).bare`: comments blanked, string contents blanked). Every identifier that is
- * not a keyword and not a member name or object-literal key becomes a positional placeholder (`$0`, `$1`, ... in order of
- * first appearance within the unit), numbers become `NUM`, strings `STR`; keywords, members, keys, operators, punctuation
- * and call shape are kept. Pure.
+ * The input is the unit's RAW source plus the file's {@link IdentifierRoles} (identifierRoles.ts: what the parser's AST says
+ * each identifier is, never a guess from the surrounding tokens). A `binding` identifier (a local, a parameter, a declaration
+ * name, a class-body member, a reference to any of them) becomes a positional placeholder (`$0`, `$1`, ... in order of first
+ * appearance within the unit); a `literal` identifier (a member name, a key, a JSX name, a label, a `case` constant) is kept;
+ * a word the AST does not name is kept too (a keyword, JSX text). Numbers become `NUM`, strings and template quasis `STR`;
+ * operators, punctuation and call shape are kept. A kept word spelled like a placeholder (`.$0`) is escaped, so it can never
+ * equal one. Pure.
  */
-import { bracketKinds } from "./bracketKinds.js";
-import { scanJsx } from "./jsxScan.js";
-import {
-  declaratorListFlags, isCaseConstant, isKey, isLabel, isMemberAccess, isMemberDefinition, labelNames,
-} from "./memberRules.js";
-import { isQuotedOrNumber, isWord, rawTokens } from "./tokens.js";
+import type { IdentifierRoles } from "./identifierRoles.js";
+import { isQuotedOrNumber, isWord, rawTokens, tokenSpans } from "./tokens.js";
 
 const KEYWORDS: ReadonlySet<string> = new Set([
   "abstract", "as", "async", "await", "break", "case", "catch", "class", "const", "continue", "debugger", "declare",
@@ -30,6 +29,11 @@ function valueToken(raw: string): "STR" | "NUM" | undefined {
 
 /** A positional placeholder (`$0`, `$1`, ...). */
 const PLACEHOLDER = /^\$\d/;
+/** A word spelled exactly like a placeholder. */
+const LOOKS_LIKE_PLACEHOLDER = /^\$\d+$/;
+
+/** A kept word as it enters a stream: escaped when it would read as a placeholder. */
+const keptWord = (raw: string): string => (LOOKS_LIKE_PLACEHOLDER.test(raw) ? `\\${raw}` : raw);
 
 /**
  * The same stream with every identifier placeholder collapsed to `ID`: the near detector shingles THIS, so inserting a
@@ -39,70 +43,49 @@ export function identifierClassTokens(tokens: readonly string[]): string[] {
   return tokens.map((t) => (PLACEHOLDER.test(t) ? "ID" : t));
 }
 
-/**
- * Which tokens are a LITERAL word rather than a free identifier: member access, object / destructuring keys and shorthand,
- * interface / type-literal / enum member names, JSX markup, labels and `case` constants. Locals, parameters and declaration
- * names (functions and class-body members) are NOT literal. `flags[i]` is true for such a token; only word tokens are ever
- * flagged. The ONE classification {@link nearTokens} and {@link normalizeTokens} both apply, so the two streams agree. The
- * rules live in memberRules.ts, the bracket classification in bracketKinds.ts, the markup in jsxScan.ts.
- */
-function literalWordFlags(raws: readonly string[]): boolean[] {
-  const jsx = scanJsx(raws);
-  const { within } = bracketKinds(raws, jsx.container);
-  const inDeclList = declaratorListFlags(raws);
-  const labels = labelNames(raws);
-  return raws.map((raw, i) =>
-    isWord(raw) && (
-      jsx.literal[i] === true || isMemberAccess(raws, i) || isLabel(raws, i, labels) || isCaseConstant(raws, i) ||
-      isKey(raws, i, within[i]!, inDeclList[i] === true) || isMemberDefinition(raws, i, within[i]!)
-    ),
-  );
+export interface TokenStreams {
+  /** The exact-match stream: positional placeholders. */
+  normalized: string[];
+  /** The near stream: placeholders collapse to `ID`, kept names stay (two tables of different things are not alike). */
+  near: string[];
 }
 
 /**
- * The NEAR token stream of `masked` source text: what the near detector shingles. Free identifiers collapse to `ID` (a renamed
- * copy and a copy with an early inserted parameter keep their shingles), but a member name after `.` / `?.` and an
- * object-literal key (a word before `:` directly inside `{`) stay LITERAL, so two tables or option objects that merely share a
- * shape are not near. Same tokenizer as {@link normalizeTokens}, so the two streams have the same length.
+ * Both streams of one unit: `text` is its raw source and `base` the absolute offset it starts at in the parsed file (the
+ * offsets `roles` are keyed by). The two streams have the same length and are classified ONCE, so they always agree.
  */
-export function nearTokens(masked: string): string[] {
-  const raws = rawTokens(masked);
-  const literal = literalWordFlags(raws);
-  return raws.map((raw, i) => {
+export function tokenStreams(text: string, roles: IdentifierRoles, base = 0): TokenStreams {
+  const placeholders = new Map<string, string>();
+  const normalized: string[] = [];
+  const near: string[] = [];
+  for (const { text: raw, start } of tokenSpans(text, base, roles.masked, roles.comments)) {
     const value = valueToken(raw);
-    if (value !== undefined) return value;
-    if (KEYWORDS.has(raw)) return raw;
-    if (isWord(raw)) return literal[i] ? raw : "ID";
-    return raw;
-  });
+    if (value !== undefined) { normalized.push(value); near.push(value); continue; }
+    if (!isWord(raw)) { normalized.push(raw); near.push(raw); continue; }
+    if (roles.binding.has(start)) {
+      let p = placeholders.get(raw);
+      if (p === undefined) { p = `$${placeholders.size}`; placeholders.set(raw, p); }
+      normalized.push(p);
+      near.push("ID");
+      continue;
+    }
+    // A literal name, a keyword, or a word the AST does not name: kept as written (no role is never a placeholder).
+    const kept = keptWord(raw);
+    normalized.push(kept);
+    near.push(kept);
+  }
+  return { normalized, near };
 }
+
+/** The exact-match tokens of `text` (see {@link tokenStreams}). */
+export const normalizeTokens = (text: string, roles: IdentifierRoles, base = 0): string[] => tokenStreams(text, roles, base).normalized;
+
+/** The NEAR tokens of `text` (see {@link tokenStreams}): what the near detector shingles. */
+export const nearTokens = (text: string, roles: IdentifierRoles, base = 0): string[] => tokenStreams(text, roles, base).near;
 
 /** The distinct identifier names of `masked` source text (every non-keyword word: free names, members and keys), sorted. */
 export function identifierNames(masked: string): string[] {
   const names = new Set<string>();
   for (const raw of rawTokens(masked)) if (isWord(raw) && !KEYWORDS.has(raw)) names.add(raw);
   return [...names].sort();
-}
-
-/**
- * The normalized tokens of `masked` source text. Only FREE identifiers get a positional placeholder; a member name and an
- * object-literal key stay literal (see {@link literalWordFlags}), so a local that shares its name with a property never
- * collapses onto the same placeholder as that property in a renamed copy.
- */
-export function normalizeTokens(masked: string): string[] {
-  const raws = rawTokens(masked);
-  const literal = literalWordFlags(raws);
-  const placeholders = new Map<string, string>();
-  return raws.map((raw, i) => {
-    const value = valueToken(raw);
-    if (value !== undefined) return value;
-    if (KEYWORDS.has(raw)) return raw;
-    if (isWord(raw)) {
-      if (literal[i]) return raw;
-      let p = placeholders.get(raw);
-      if (p === undefined) { p = `$${placeholders.size}`; placeholders.set(raw, p); }
-      return p;
-    }
-    return raw;
-  });
 }

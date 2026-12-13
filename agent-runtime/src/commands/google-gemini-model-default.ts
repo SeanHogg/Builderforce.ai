@@ -1,7 +1,8 @@
+import { GOOGLE_GEMINI_DEFAULT_MODEL } from "../agents/provider-model-defaults.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { applyAgentDefaultPrimaryModel } from "./model-default.js";
 
-export const GOOGLE_GEMINI_DEFAULT_MODEL = "google/gemini-3-pro-preview";
+export { GOOGLE_GEMINI_DEFAULT_MODEL };
 
 export function applyGoogleGeminiModelDefault(cfg: BuilderForceAgentsConfig): {
   next: BuilderForceAgentsConfig;

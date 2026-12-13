@@ -1,7 +1,8 @@
+import { OPENAI_DEFAULT_MODEL } from "../agents/provider-model-defaults.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { ensureModelAllowlistEntry } from "./model-allowlist.js";
 
-export const OPENAI_DEFAULT_MODEL = "openai/gpt-5.1-codex";
+export { OPENAI_DEFAULT_MODEL };
 
 export function applyOpenAIProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
   const next = ensureModelAllowlistEntry({

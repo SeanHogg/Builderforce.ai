@@ -65,7 +65,10 @@ const SLUGIFY = [
   '',
 ].join('\n');
 
-const duplicates = (onError = vi.fn()) => ({ onError, dup: createCloudDuplicates({ before: ctx('base'), after: ctx('branch'), env: undefined, onError }) });
+const { parseSync } = await import('oxc-parser');
+// The native parser (the Worker binds oxc's wasm build; both are oxc-parser 0.161.0).
+const parse = (path: string, source: string) => parseSync(path, source);
+const duplicates = (onError = vi.fn()) => ({ onError, dup: createCloudDuplicates({ before: ctx('base'), after: ctx('branch'), env: undefined, parse, onError }) });
 
 beforeEach(() => {
   hoisted.trees = {};

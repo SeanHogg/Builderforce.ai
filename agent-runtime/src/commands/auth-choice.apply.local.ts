@@ -1,33 +1,26 @@
 import { upsertAuthProfileWithLock } from "../agents/auth-profiles.js";
-import { resolveOllamaApiBase } from "../agents/models-config.providers.js";
+import { readSynapseEndpoint, SYNAPSE_PROVIDER } from "../infra/synapse-endpoint.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
-import { upsertSharedEnvVar } from "../infra/env-file.js";
 import { normalizeBaseUrl as stripTrailingSlashes } from "../utils/normalize-base-url.js";
 import type { ApplyAuthChoiceParams, ApplyAuthChoiceResult } from "./auth-choice.apply.js";
 import { applyPrimaryModel } from "./model-picker.js";
 
-const OLLAMA_DEFAULT_BASE_URL = "http://127.0.0.1:11434";
-const OLLAMA_ENABLE_KEY = "ollama-local";
+
+const BONSAI_Q4 = [
+  { id: "ternary-bonsai-1.7b-q4_k_m", label: "Ternary Bonsai 1.7B (4-bit, 1.11 GB)", repo: "Anonyme843/Ternary_Bonsai_1.7b_Multi-GGUF" },
+  { id: "prism-ml_Bonsai-8B-unpacked-Q4_K_M", label: "Bonsai 8B (4-bit, 5.20 GB)", repo: "bartowski/prism-ml_Bonsai-8B-unpacked-GGUF" },
+];
 const VLLM_DEFAULT_BASE_URL = "http://127.0.0.1:8000/v1";
 const VLLM_DEFAULT_API_KEY = "local";
 const DISCOVERY_TIMEOUT_MS = 5000;
 const MANUAL_MODEL_VALUE = "__manual";
 
-type LocalBackend = "ollama" | "vllm";
+type LocalBackend = typeof SYNAPSE_PROVIDER | "vllm";
 
 type DiscoveredModel = {
   id: string;
+  label?: string;
   hint?: string;
-};
-
-type OllamaTagsResponse = {
-  models?: Array<{
-    name?: string;
-    details?: {
-      family?: string;
-      parameter_size?: string;
-    };
-  }>;
 };
 
 type OpenAiModelsResponse = {
@@ -43,42 +36,6 @@ function normalizeBaseUrl(value: string): string {
 
 function toModelKey(provider: string, modelId: string): string {
   return `${provider}/${modelId}`;
-}
-
-function parseOllamaFamilyHint(family?: string, parameterSize?: string): string | undefined {
-  const parts = [family?.trim(), parameterSize?.trim()].filter(Boolean) as string[];
-  if (parts.length === 0) {
-    return undefined;
-  }
-  return parts.join(" · ");
-}
-
-async function discoverOllamaModels(baseUrl: string): Promise<DiscoveredModel[]> {
-  try {
-    const response = await fetch(`${resolveOllamaApiBase(baseUrl)}/api/tags`, {
-      signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      return [];
-    }
-    const data = (await response.json()) as OllamaTagsResponse;
-    const dedupe = new Set<string>();
-    const models: DiscoveredModel[] = [];
-    for (const item of data.models ?? []) {
-      const id = typeof item.name === "string" ? item.name.trim() : "";
-      if (!id || dedupe.has(id)) {
-        continue;
-      }
-      dedupe.add(id);
-      models.push({
-        id,
-        hint: parseOllamaFamilyHint(item.details?.family, item.details?.parameter_size),
-      });
-    }
-    return models;
-  } catch {
-    return [];
-  }
 }
 
 async function discoverOpenAiCompatibleModels(
@@ -137,7 +94,7 @@ async function promptModelSelection(params: {
     options: [
       ...params.models.map((model) => ({
         value: model.id,
-        label: model.id,
+        label: model.label ?? model.id,
         hint: model.hint,
       })),
       { value: MANUAL_MODEL_VALUE, label: manualOptionLabel },
@@ -158,83 +115,47 @@ async function promptModelSelection(params: {
   return String(manual ?? "").trim();
 }
 
-function applyOllamaProviderConfig(cfg: BuilderForceAgentsConfig, baseUrl: string, modelId: string) {
-  const normalizedBaseUrl = resolveOllamaApiBase(baseUrl);
-  const next: BuilderForceAgentsConfig = {
-    ...cfg,
-    models: {
-      ...cfg.models,
-      mode: cfg.models?.mode ?? "merge",
-      providers: {
-        ...cfg.models?.providers,
-        ollama: {
-          baseUrl: normalizedBaseUrl,
-          api: "ollama",
-          apiKey: "OLLAMA_API_KEY",
-          models: [
-            {
-              id: modelId,
-              name: modelId,
-              reasoning: false,
-              input: ["text"],
-              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-              contextWindow: 128000,
-              maxTokens: 8192,
-            },
-          ],
-        },
-      },
-    },
-  };
-
-  return applyPrimaryModel(next, toModelKey("ollama", modelId));
-}
-
-async function applyLocalOllamaSetup(params: ApplyAuthChoiceParams): Promise<BuilderForceAgentsConfig> {
-  const baseUrlInput = await params.prompter.text({
-    message: "Ollama base URL",
-    initialValue: OLLAMA_DEFAULT_BASE_URL,
-    placeholder: OLLAMA_DEFAULT_BASE_URL,
-    validate: (value) => {
-      const raw = String(value ?? "").trim();
-      if (!raw) {
-        return "Required";
-      }
-      try {
-        new URL(raw);
-        return undefined;
-      } catch {
-        return "Please enter a valid URL";
-      }
-    },
-  });
-  const baseUrl = normalizeBaseUrl(String(baseUrlInput ?? ""));
-
-  const discovery = params.prompter.progress("Discovering Ollama models...");
-  const discoveredModels = await discoverOllamaModels(baseUrl);
-  discovery.stop(
-    discoveredModels.length > 0
-      ? `Found ${discoveredModels.length} model${discoveredModels.length === 1 ? "" : "s"}.`
-      : "No models discovered (you can enter one manually).",
-  );
-
+/** Configure the native Synapse HTTP engine from its discovery announcement. */
+export async function configureSynapse(
+  { config, prompter }: Pick<ApplyAuthChoiceParams, "config" | "prompter">,
+) {
+  const endpoint = await readSynapseEndpoint();
+  const baseUrl = `${endpoint?.baseUrl ?? "http://127.0.0.1:11434"}/v1`;
+  const models = endpoint
+    ? (await discoverOpenAiCompatibleModels(baseUrl, endpoint.token)).filter((row) => row.hint === "bfi")
+    : [];
+  const available = BONSAI_Q4.filter((preset) => !models.some((row) => row.id === preset.id));
   const modelId = await promptModelSelection({
-    models: discoveredModels,
-    defaultModel: "llama3.3",
-    message: "Default Ollama model",
-    placeholder: "llama3.3 or qwen2.5-coder:32b",
-    prompter: params.prompter,
+    models: [...models, ...available.map((row) => ({ ...row, hint: "Requires bfi pull" }))],
+    defaultModel: BONSAI_Q4[0].id,
+    message: "Evermind / Synapse model",
+    placeholder: BONSAI_Q4[0].id,
+    prompter,
   });
-
-  upsertSharedEnvVar({ key: "OLLAMA_API_KEY", value: OLLAMA_ENABLE_KEY });
-  process.env.OLLAMA_API_KEY = OLLAMA_ENABLE_KEY;
-
-  const nextConfig = applyOllamaProviderConfig(params.config, baseUrl, modelId);
-  await params.prompter.note(
-    `Configured Ollama at ${resolveOllamaApiBase(baseUrl)} with default model ${toModelKey("ollama", modelId)}.`,
-    "Local setup",
-  );
-  return nextConfig;
+  const preset = available.find((row) => row.id === modelId);
+  if (preset) {
+    await prompter.note(`bfi pull ${preset.repo}:Q4_K_M`, "Install on the Synapse host");
+  }
+  if (!endpoint && !models.length) {
+    await prompter.note("Start the native engine with bfi serve.", "Evermind / Synapse");
+  }
+  const existing = config.models?.providers?.[SYNAPSE_PROVIDER];
+  const definitions = [...(existing?.models ?? [])];
+  if (!definitions.some((model) => model.id === modelId)) {
+    definitions.push({
+      id: modelId, name: modelId, reasoning: false, input: ["text"],
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      contextWindow: 16_384, maxTokens: 4096,
+    });
+  }
+  const next: BuilderForceAgentsConfig = {
+    ...config,
+    models: { ...config.models, providers: {
+      ...config.models?.providers,
+      [SYNAPSE_PROVIDER]: { ...existing, baseUrl, api: "openai-completions", apiKey: "local", models: definitions },
+    } },
+  };
+  return { config: next, modelRef: toModelKey(SYNAPSE_PROVIDER, modelId) };
 }
 
 function applyVllmProviderConfig(
@@ -343,9 +264,9 @@ async function promptLocalBackend(
     message: "Local backend",
     options: [
       {
-        value: "ollama",
-        label: "Ollama (simplest)",
-        hint: "Uses native Ollama API and discovers installed models",
+        value: SYNAPSE_PROVIDER,
+        label: "Evermind / Synapse",
+        hint: "Discovers models served by the native Builderforce engine",
       },
       {
         value: "vllm",
@@ -353,7 +274,7 @@ async function promptLocalBackend(
         hint: "Uses OpenAI-compatible /v1 endpoint",
       },
     ],
-    initialValue: "ollama",
+    initialValue: SYNAPSE_PROVIDER,
   });
 }
 
@@ -368,14 +289,15 @@ export async function applyAuthChoiceLocal(
     [
       "Local model/cache paths are installation-specific and are not hardcoded.",
       "This setup discovers models from your running local backend.",
-      "Optional path overrides can be configured later (e.g. OLLAMA_MODELS, memorySearch.local.*).",
+      "Optional path overrides can be configured later (e.g. BFI_MODELS_DIR, memorySearch.local.*).",
     ].join("\n"),
     "Local setup",
   );
 
   const backend = await promptLocalBackend(params.prompter);
-  const nextConfig =
-    backend === "ollama" ? await applyLocalOllamaSetup(params) : await applyLocalVllmSetup(params);
-
-  return { config: nextConfig };
+  if (backend === SYNAPSE_PROVIDER) {
+    const next = await configureSynapse(params);
+    return { config: applyPrimaryModel(next.config, next.modelRef) };
+  }
+  return { config: await applyLocalVllmSetup(params) };
 }

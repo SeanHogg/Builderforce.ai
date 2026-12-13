@@ -44,4 +44,5 @@ export {
     duplicatesAnalyze, DUPLICATES_VERSION, MAX_DUPLICATE_FILE_BYTES, memberIdentities, memoryFingerprintCache,
     type DuplicatesOptions, type FingerprintCache, type SideTree,
 } from './analysis/duplicatesAnalyzer.js';
+export type { ParseProgram } from '@builderforce/code/duplicates';
 export { duplicateScopes, isDuplicateCandidatePath, measuredDirs, namedDirs } from './analysis/duplicateScope.js';

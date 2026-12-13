@@ -1,3 +1,5 @@
+import { currentAnthropicModelId } from "@builderforce/model-catalog";
+import { DEFAULT_ANTHROPIC_MODEL } from "../agents/provider-model-defaults.js";
 import { ensureAuthProfileStore } from "../agents/auth-profiles.js";
 import type { BuilderForceAgentsConfig, GatewayAuthConfig } from "../config/config.js";
 import type { RuntimeEnv } from "../runtime.js";
@@ -29,11 +31,9 @@ function sanitizeTokenValue(value: string | undefined): string | undefined {
 }
 
 const ANTHROPIC_OAUTH_MODEL_KEYS = [
-  "anthropic/claude-sonnet-4-6",
-  "anthropic/claude-opus-4-6",
-  "anthropic/claude-opus-4-5",
-  "anthropic/claude-sonnet-4-5",
-  "anthropic/claude-haiku-4-5",
+  DEFAULT_ANTHROPIC_MODEL,
+  `anthropic/${currentAnthropicModelId("opus")}`,
+  `anthropic/${currentAnthropicModelId("haiku")}`,
 ];
 
 export function buildGatewayAuthConfig(params: {
@@ -121,7 +121,7 @@ export async function promptAuthConfig(
       config: next,
       prompter,
       allowedKeys: anthropicOAuth ? ANTHROPIC_OAUTH_MODEL_KEYS : undefined,
-      initialSelections: anthropicOAuth ? ["anthropic/claude-sonnet-4-6"] : undefined,
+      initialSelections: anthropicOAuth ? [DEFAULT_ANTHROPIC_MODEL] : undefined,
       message: anthropicOAuth ? "Anthropic OAuth models" : undefined,
     });
     if (allowlistSelection.models) {

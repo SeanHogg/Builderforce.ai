@@ -2,6 +2,11 @@
  * CLI command for initializing builderForceAgents projects
  */
 
+import { DEFAULT_ANTHROPIC_MODEL, GOOGLE_GEMINI_DEFAULT_MODEL, OPENAI_DEFAULT_MODEL } from "../agents/provider-model-defaults.js";
+import { createClackPrompter } from "../wizard/clack-prompter.js";
+import { WizardCancelledError } from "../wizard/prompts.js";
+import { SYNAPSE_PROVIDER } from "../infra/synapse-endpoint.js";
+import { configureSynapse } from "./auth-choice.apply.local.js";
 import { builderforceApiBase, DEFAULT_BUILDERFORCE_API_URL } from "../infra/builderforce-http.js";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -420,7 +425,7 @@ type ProviderChoice =
   | "openai"
   | "openrouter"
   | "gemini"
-  | "ollama"
+  | typeof SYNAPSE_PROVIDER
   | "vllm"
   | "workforce"
   | "skip";
@@ -442,13 +447,13 @@ const PROVIDERS: ProviderMeta[] = [
     id: "anthropic",
     label: "Anthropic (Claude)",
     envVar: "ANTHROPIC_API_KEY",
-    defaultModel: "anthropic/claude-sonnet-4-6",
+    defaultModel: DEFAULT_ANTHROPIC_MODEL,
   },
   {
     id: "openai",
-    label: "OpenAI (GPT-4o)",
+    label: "OpenAI",
     envVar: "OPENAI_API_KEY",
-    defaultModel: "openai/gpt-4o",
+    defaultModel: OPENAI_DEFAULT_MODEL,
   },
   {
     id: "openrouter",
@@ -460,13 +465,12 @@ const PROVIDERS: ProviderMeta[] = [
     id: "gemini",
     label: "Google Gemini",
     envVar: "GEMINI_API_KEY",
-    defaultModel: "google/gemini-2.0-flash",
+    defaultModel: GOOGLE_GEMINI_DEFAULT_MODEL,
   },
   {
-    id: "ollama",
-    label: "Ollama (local)",
-    envVar: "OLLAMA_API_KEY",
-    defaultModel: "ollama/llama3.3",
+    id: SYNAPSE_PROVIDER,
+    label: "Evermind / Synapse (local)",
+    defaultModel: "",
   },
   {
     id: "vllm",
@@ -645,58 +649,17 @@ async function promptLlmProvider(projectRoot: string): Promise<string | null> {
     return `${meta.label} configured, model → ${meta.defaultModel}`;
   }
 
-  // ── Ollama (local) ────────────────────────────────────────────────────────
-  if (chosen === "ollama") {
-    const ollamaUrl = await text({
-      message: "Ollama base URL:",
-      initialValue: "http://127.0.0.1:11434",
-    });
-    if (typeof ollamaUrl === "symbol") {
-      return null;
+  if (chosen === SYNAPSE_PROVIDER) {
+    const snapshot = await readConfigFileSnapshot();
+    try {
+      const next = await configureSynapse({ config: snapshot.config, prompter: createClackPrompter() });
+      await writeConfigFile(next.config);
+      await applyLlmProviderModel(projectRoot, chosen, next.modelRef);
+      return `Evermind / Synapse configured with ${next.modelRef}`;
+    } catch (error) {
+      if (error instanceof WizardCancelledError) return null;
+      throw error;
     }
-
-    const ollamaModel = await text({
-      message: "Ollama model to use as default:",
-      initialValue: "llama3.3",
-      placeholder: "llama3.3  or  qwen2.5-coder:32b  or  deepseek-r1:32b",
-    });
-    if (typeof ollamaModel === "symbol") {
-      return null;
-    }
-
-    const modelId = ollamaModel.trim() || "llama3.3";
-    const modelRef = `ollama/${modelId}`;
-
-    // Enable Ollama: any non-empty value works
-    upsertSharedEnvVar({ key: "OLLAMA_API_KEY", value: "ollama-local" });
-
-    // Write provider config if using a non-default URL, then set default model
-    const normalizedUrl = normalizeBaseUrl(ollamaUrl.trim());
-    if (normalizedUrl !== "http://127.0.0.1:11434") {
-      try {
-        const snapshot = await readConfigFileSnapshot();
-        const existing = snapshot?.config ?? {};
-        await writeConfigFile({
-          ...existing,
-          models: {
-            ...existing.models,
-            providers: {
-              ...existing.models?.providers,
-              ollama: {
-                baseUrl: normalizedUrl,
-                api: "ollama" as const,
-                apiKey: "ollama-local",
-                models: [],
-              },
-            },
-          },
-        });
-      } catch {
-        // best-effort
-      }
-    }
-    await applyLlmProviderModel(projectRoot, "ollama", modelRef);
-    return `Ollama configured (${normalizedUrl}), model → ${modelRef}`;
   }
 
   // ── vLLM / llama.cpp / LiteLLM (local) ───────────────────────────────────

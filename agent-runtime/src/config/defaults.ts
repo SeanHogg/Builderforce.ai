@@ -1,4 +1,5 @@
 import { ANTHROPIC_FAMILIES, currentAnthropicModelId } from "@builderforce/model-catalog";
+import { GOOGLE_GEMINI_DEFAULT_MODEL, OPENAI_DEFAULT_MODEL } from "../agents/provider-model-defaults.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../agents/defaults.js";
 import { parseModelRef } from "../agents/model-selection.js";
 import { DEFAULT_AGENT_MAX_CONCURRENT, DEFAULT_SUBAGENT_MAX_CONCURRENT } from "./agent-limits.js";
@@ -20,12 +21,12 @@ const DEFAULT_MODEL_ALIASES: Readonly<Record<string, string>> = {
   ),
 
   // OpenAI
-  gpt: "openai/gpt-5.2",
-  "gpt-mini": "openai/gpt-5-mini",
+  gpt: OPENAI_DEFAULT_MODEL,
+  "gpt-mini": "openai/gpt-6-luna",
 
-  // Google Gemini (3.x are preview ids in the catalog)
-  gemini: "google/gemini-3-pro-preview",
-  "gemini-flash": "google/gemini-3-flash-preview",
+  // Google Gemini
+  gemini: GOOGLE_GEMINI_DEFAULT_MODEL,
+  "gemini-flash": "google/gemini-3.8-flash",
 };
 
 const DEFAULT_MODEL_COST: ModelDefinitionConfig["cost"] = {

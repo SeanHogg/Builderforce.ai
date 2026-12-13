@@ -13,7 +13,7 @@ describe("applyModelDefaults", () => {
             "anthropic/claude-sonnet-5-5": {},
             "anthropic/claude-haiku-5-5": {},
             "anthropic/claude-fable-5-1": {},
-            "openai/gpt-5.2": {},
+            "openai/gpt-6.2-sol": {},
           },
         },
       },
@@ -24,7 +24,7 @@ describe("applyModelDefaults", () => {
     expect(next.agents?.defaults?.models?.["anthropic/claude-sonnet-5-5"]?.alias).toBe("sonnet");
     expect(next.agents?.defaults?.models?.["anthropic/claude-haiku-5-5"]?.alias).toBe("haiku");
     expect(next.agents?.defaults?.models?.["anthropic/claude-fable-5-1"]?.alias).toBe("fable");
-    expect(next.agents?.defaults?.models?.["openai/gpt-5.2"]?.alias).toBe("gpt");
+    expect(next.agents?.defaults?.models?.["openai/gpt-6.2-sol"]?.alias).toBe("gpt");
   });
 
   it("does not hand a family word to a superseded release", () => {
@@ -57,8 +57,8 @@ describe("applyModelDefaults", () => {
       agents: {
         defaults: {
           models: {
-            "google/gemini-3-pro-preview": { alias: "" },
-            "google/gemini-3-flash-preview": {},
+            "google/gemini-4-hydrogen": { alias: "" },
+            "google/gemini-3.8-flash": {},
           },
         },
       },
@@ -66,8 +66,8 @@ describe("applyModelDefaults", () => {
 
     const next = applyModelDefaults(cfg);
 
-    expect(next.agents?.defaults?.models?.["google/gemini-3-pro-preview"]?.alias).toBe("");
-    expect(next.agents?.defaults?.models?.["google/gemini-3-flash-preview"]?.alias).toBe(
+    expect(next.agents?.defaults?.models?.["google/gemini-4-hydrogen"]?.alias).toBe("");
+    expect(next.agents?.defaults?.models?.["google/gemini-3.8-flash"]?.alias).toBe(
       "gemini-flash",
     );
   });

@@ -4,22 +4,42 @@
  * (positional placeholders), the MinHash signature (the near stream: free identifiers collapsed, member names and object
  * keys literal, so an early inserted parameter or local does not shift every later shingle but two tables of different
  * things are not alike), the identifier-bag signature, the distinct shingle count, the arity, and whether the file imports
- * the unit's own name. Per file, pure, and cacheable by `contentHash` and {@link DETECTOR_VERSION}.
+ * the unit's own name. Per file and cacheable by `contentHash` and {@link DETECTOR_VERSION}.
+ *
+ * The file is parsed ONCE through the host's {@link ParseProgram} port; the identifier roles read from that AST drive every
+ * unit's normalization. Async only because a host's parser may be (a Worker's wasm build is not guaranteed sync).
  */
 
 import { paramCount } from "./arity.js";
 import { hash64 } from "./hash.js";
+import { identifierRoles, type IdentifierRoles, type ParseProgram } from "./identifierRoles.js";
 import { bagSignature, distinctShingles, minhashSignature } from "./minhash.js";
-import { identifierNames, nearTokens, normalizeTokens } from "./normalize.js";
+import { identifierNames, tokenStreams } from "./normalize.js";
 import { MIN_UNIT_TOKENS, type CodeUnit, type FileFingerprint } from "./types.js";
 import { extractUnits } from "./units.js";
 
-export function duplicateFingerprint(path: string, source: string, contentHash: string): FileFingerprint {
+/** Told when a parse recovered from syntax errors: the recovered AST is still used, the cause is reported. */
+export type ParseErrorSink = (error: unknown) => void;
+
+/** The roles of `source`, parsed once; syntax errors are reported (never swallowed) and the recovered AST still used. */
+async function rolesOf(path: string, source: string, parse: ParseProgram, onError: ParseErrorSink | undefined): Promise<IdentifierRoles> {
+  const result = await parse(path, source);
+  if (result.errors.length > 0) {
+    onError?.(new Error(`${path}: the parser recovered from ${result.errors.length} syntax error(s); first: ${result.errors[0]!.message}`));
+  }
+  return identifierRoles(result, source);
+}
+
+export async function duplicateFingerprint(
+  path: string, source: string, contentHash: string, parse: ParseProgram, onError?: ParseErrorSink,
+): Promise<FileFingerprint> {
+  const spans = extractUnits(path, source);
+  if (spans.length === 0) return { path, contentHash, units: [] };
+  const roles = await rolesOf(path, source, parse, onError);
   const units: CodeUnit[] = [];
-  for (const span of extractUnits(path, source)) {
-    const tokens = normalizeTokens(span.masked);
+  for (const span of spans) {
+    const { normalized: tokens, near } = tokenStreams(span.text, roles, span.offset);
     if (tokens.length < MIN_UNIT_TOKENS) continue;
-    const near = nearTokens(span.masked);
     const arity = paramCount(span.masked, span.kind);
     units.push({
       path,

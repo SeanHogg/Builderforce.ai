@@ -20,8 +20,9 @@
  * `@builderforce/code/*` imports, so tsx is pointed at it before the re-run.
  */
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { git } from './lib/git.mjs';
 import { openCatFileBatch } from './lib/gitCatFileBatch.mjs';
@@ -40,6 +41,11 @@ const {
   isDuplicateCandidatePath, duplicationSummaryLine, ANALYZER_TOOLS,
 } =
   await import(source('../packages/run-delta/src/index.ts'));
+
+// The parse port: oxc's NATIVE parser, installed with packages/code (the package whose source this script loads), the same
+// version (0.161.0) the Worker's wasm build and the editor run, so the three hosts count identically.
+const { parseSync } = await import(pathToFileURL(createRequire(join(REPO, 'packages', 'code', 'package.json')).resolve('oxc-parser')).href);
+const parse = (path, text) => parseSync(path, text);
 
 const { values } = parseArgs({
   options: {
@@ -78,7 +84,7 @@ try {
     changed,
     { before: (path) => tree.read('before', path), after: (path) => tree.read('after', path) },
     undefined,
-    { analyze: duplicatesAnalyze(tree, { dirs, cache, onError }), analyzerTools: [ANALYZER_TOOLS.duplicates], named: intent.named },
+    { analyze: duplicatesAnalyze(tree, { dirs, cache, parse, onError }), analyzerTools: [ANALYZER_TOOLS.duplicates], named: intent.named },
   );
 } finally {
   tree.close();

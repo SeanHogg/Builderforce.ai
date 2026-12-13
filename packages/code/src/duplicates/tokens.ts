@@ -1,22 +1,93 @@
 /**
- * tokens.ts - the raw token stream every classifier in this directory indexes into, and the character-class predicates over one
- * token. The ONE home of the tokenizer and of the shared bracket-level types. Environment-neutral, pure.
+ * tokens.ts - the ONE tokenizer of the duplicate detector, and the character-class predicates over one token. Two modes:
+ *
+ *   - {@link rawTokens}: a MASKED source string (comments and string contents already blanked), quoted runs one token.
+ *   - {@link tokenSpans}: the unit's RAW source plus the AST's mask ranges (strings, template quasis, comments), every token
+ *     carrying its absolute offset so the identifier roles (identifierRoles.ts) can be looked up by it.
+ *
+ * Environment-neutral, pure.
  */
 
-/** What a `{` opens (see bracketKinds.ts). */
-export type BraceKind = "blk" | "obj" | "cls" | "decl" | "jsx";
-/** The bracket directly around a token: a brace kind, `par` for `(` / `[`, `top` outside every bracket. */
-export type Level = BraceKind | "par" | "top";
-
-/** One token: a quoted run, a number, a word, or one operator / punctuation unit. */
-const TOKEN = /"[^"\n]*"|'[^'\n]*'|`[^`]*`|\d[\w.]*|[A-Za-z_$#][\w$]*|=>|\.\.\.|[=!]==?|\?\?=?|\?\.|&&=?|\|\|=?|<=|>=|\+\+|--|[-+*/%&|^]=|\S/g;
-
-/** The raw tokens of `masked` source text (what every classifier in this directory indexes into). */
-export function rawTokens(masked: string): string[] {
-  return masked.match(TOKEN) ?? [];
+/** One token and the absolute source offset it starts at. */
+export interface Token {
+  text: string;
+  start: number;
 }
 
-const WORD = /^[A-Za-z_$#]/;
+/** A half-open `[start, end)` source range. */
+export type Range = readonly [start: number, end: number];
+
+/** A number, a word (Unicode identifier start / continue), an operator unit, or any other single character. */
+const CORE = "\\d[\\w.]*|[\\p{ID_Start}_$#][\\p{ID_Continue}$\\u200c\\u200d]*|=>|\\.\\.\\.|[=!]==?|\\?\\?=?|\\?\\.|&&=?|\\|\\|=?|<=|>=|\\+\\+|--|[-+*/%&|^]=|\\S";
+/** A quoted run: only meaningful when the source was MASKED first (a quote inside raw JSX text is not a string). */
+const QUOTED = "\"[^\"\\n]*\"|'[^'\\n]*'|`[^`]*`";
+
+/** The raw tokens of `masked` source text: a quoted run is ONE token. */
+export function rawTokens(masked: string): string[] {
+  return masked.match(new RegExp(`${QUOTED}|${CORE}`, "gu")) ?? [];
+}
+
+/** A masked range inside a unit: `emit` is a string / quasi (one `""` token), otherwise a comment (no token). */
+interface Mask {
+  start: number;
+  end: number;
+  emit: boolean;
+}
+
+/** The index of the first range that ends after `from` (ranges are sorted and disjoint). */
+function firstEndingAfter(ranges: readonly Range[], from: number): number {
+  let lo = 0;
+  let hi = ranges.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (ranges[mid]![1] <= from) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function masksWithin(strings: readonly Range[], comments: readonly Range[], from: number, to: number): Mask[] {
+  const out: Mask[] = [];
+  const take = (ranges: readonly Range[], emit: boolean): void => {
+    for (let i = firstEndingAfter(ranges, from); i < ranges.length && ranges[i]![0] < to; i += 1) {
+      out.push({ start: ranges[i]![0], end: ranges[i]![1], emit });
+    }
+  };
+  take(strings, true);
+  take(comments, false);
+  return out.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * The tokens of `text`, a unit's RAW source that starts at absolute offset `base`. A string / template-quasi range becomes
+ * the one token `""` (a quoted run); a comment range yields no token. Everything between ranges (including every template
+ * EXPRESSION) is tokenized normally. `strings` and `comments` are sorted, disjoint, absolute.
+ */
+export function tokenSpans(text: string, base: number, strings: readonly Range[], comments: readonly Range[]): Token[] {
+  const masks = masksWithin(strings, comments, base, base + text.length);
+  const word = new RegExp(CORE, "gu");
+  const out: Token[] = [];
+  let pos = 0;
+  let k = 0;
+  while (pos < text.length) {
+    while (k < masks.length && masks[k]!.end - base <= pos) k += 1;
+    word.lastIndex = pos;
+    const found = word.exec(text);
+    const mask = masks[k];
+    if (mask !== undefined && mask.start - base <= (found?.index ?? text.length)) {
+      if (mask.emit) out.push({ text: '""', start: mask.start });
+      pos = mask.end - base;
+      k += 1;
+      continue;
+    }
+    if (found === null) break;
+    out.push({ text: found[0], start: base + found.index });
+    pos = found.index + found[0].length;
+  }
+  return out;
+}
+
+const WORD = /^[\p{ID_Start}_$#]/u;
 
 /** Is `raw` a word token (an identifier or keyword), as opposed to a literal, number or punctuation? */
 export function isWord(raw: string | undefined): boolean {
