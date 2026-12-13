@@ -302,6 +302,25 @@ export function sourcePackageDependencyNames(repoRoot) {
 }
 
 /**
+ * The source-only packages' npm dependencies that the HOST itself declares — the only ones a host
+ * may put in `resolve.dedupe`. Deduping forces resolution from the host's install, so a dependency
+ * the host does not install (a node-side one such as `web-tree-sitter` / `oxc-parser`, owned by
+ * agent-tools' own install) becomes unresolvable and silently breaks whatever imports it
+ * (`factIndex.oracle` fact extraction yielded nothing). Those keep their own resolution.
+ *
+ * @param {string} repoRoot Absolute path to the repository root.
+ * @param {string} hostDir Absolute path of the host package directory (holds its `package.json`).
+ * @returns {string[]} Sorted, de-duplicated package names.
+ */
+export function hostDedupeNames(repoRoot, hostDir) {
+  const manifest = JSON.parse(readFileSync(path.join(hostDir, 'package.json'), 'utf8'));
+  const declared = new Set(
+    ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((section) => Object.keys(manifest[section] ?? {})),
+  );
+  return sourcePackageDependencyNames(repoRoot).filter((name) => declared.has(name));
+}
+
+/**
  * The Vite plugin that makes a source-only package's bare imports resolve from the HOST's install
  * (`frontend/node_modules`) — one copy of each peer, exactly the copy the web host bundles. Applies to
  * every importer inside a source-only package directory (derived from the registry, so a new package

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { frontendSourceAlias, sourcePackageAliases, sourcePackageDependencyNames } from '../scripts/sourcePackages.mjs';
+import { frontendSourceAlias, hostDedupeNames, sourcePackageAliases } from '../scripts/sourcePackages.mjs';
 
 export default defineConfig({
   plugins: [react()],
@@ -111,7 +111,8 @@ export default defineConfig({
       'three', '@react-three/fiber', '@react-three/drei', '@react-three/rapier', '@seanhogg/builderforce-memory', '@testing-library/react',
       // The source-only packages' OWN npm dependencies (stage3d's `troika-three-text`, …), derived from their manifests:
       // they install nothing, so the frontend's copy is the one that resolves.
-      ...sourcePackageDependencyNames(path.resolve(__dirname, '..')),
+      // Only the ones the frontend declares: deduping a node-only dependency it does not install makes it unresolvable.
+      ...hostDedupeNames(path.resolve(__dirname, '..'), __dirname),
     ],
   },
 });

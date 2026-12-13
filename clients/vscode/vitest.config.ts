@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
-import { frontendSourceAlias, pinnedInstallVitePlugin, sourcePackageAliases, sourcePackageDependencyNames, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
+import { frontendSourceAlias, hostDedupeNames, pinnedInstallVitePlugin, sourcePackageAliases, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
@@ -10,12 +10,6 @@ const repoRoot = path.resolve(here, '../..');
  *  Derived from the manifests, exactly as `esbuild.mjs` derives them — one registry,
  *  both toolchains, so the harness runs the same sources the VSIX bundles. */
 const tsSourcePackageRoots = sourcePackageRoots(repoRoot);
-
-/** Every dependency this package's own manifest declares (the ones its install can actually resolve). */
-const ownManifest = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')) as Record<string, Record<string, string> | undefined>;
-const declaredDependencies = new Set(
-  ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((section) => Object.keys(ownManifest[section] ?? {})),
-);
 
 /** Map that package's NodeNext `./x.js` relative imports onto the real `./x.ts` source.
  *  Scoped to it by importer path, so nothing else is affected. Mirrors the esbuild
@@ -56,7 +50,7 @@ export default defineConfig({
     // not install (web-tree-sitter / tree-sitter-wasms, owned by agent-tools' own install) must keep its own
     // resolution. Deduping it forced resolution from here, where it is missing, so tree-sitter failed to load
     // and fact extraction silently yielded nothing (factIndex.oracle).
-    dedupe: ['react', 'react-dom', ...sourcePackageDependencyNames(repoRoot).filter((name) => declaredDependencies.has(name))],
+    dedupe: ['react', 'react-dom', ...hostDedupeNames(repoRoot, here)],
   },
   test: {
     // The harness drives the run loop headlessly — no DOM, no extension host.
