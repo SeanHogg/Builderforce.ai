@@ -6,8 +6,7 @@
  * and the answer says so (`armed: false`).
  */
 import type { Env } from '../../env';
-
-export const SESSION_SCHEDULE_PREFIX = 'session-schedule:';
+import { SESSION_SCHEDULE_PREFIX } from './sessionScheduleInstance';
 
 export async function armSessionSchedule(env: Env, sessionId: string): Promise<{ armed: boolean; nextRunAt: string | null }> {
   const ns = env.SESSION_SCHEDULE;

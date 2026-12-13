@@ -24,6 +24,7 @@ const span = (over: Partial<ContainerSpan> = {}): ContainerSpan => ({
 });
 
 vi.mock('../../infrastructure/cache/readThroughCache', () => ({
+  OUTAGE_STALE_TTL_SECONDS: 7 * 24 * 3600,
   getOrSetCached: async (_env: unknown, _key: string, load: () => Promise<unknown>) => load(),
   invalidateCached: async () => {},
 }));

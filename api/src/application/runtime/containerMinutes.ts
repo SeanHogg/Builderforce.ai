@@ -8,6 +8,7 @@ import { workspaceAccount } from '../kernel/ledgerAccount';
 import { containerMinutesGate } from '../credits/containerMinutesGate';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { ContainerSpan } from './containerSpan';
+import { SESSION_SCHEDULE_PREFIX } from '../schedule/sessionScheduleInstance';
 
 /**
  * Container time, as a ledger spend.
@@ -42,7 +43,7 @@ const TENANT_OF_INSTANCE: Record<string, TenantLookup> = {
   'stage-sandbox:': async (db, ref) =>
     firstTenant(await db.select({ tenantId: stageSandboxRuns.tenantId }).from(stageSandboxRuns).where(eq(stageSandboxRuns.id, ref)).limit(1)),
   // A scheduled Creation Session's run container (`SessionContainerDO`, Agent World phase F).
-  'session-schedule:': async (db, ref) =>
+  [SESSION_SCHEDULE_PREFIX]: async (db, ref) =>
     firstTenant(await db.select({ tenantId: creationSessions.tenantId }).from(creationSessions).where(eq(creationSessions.id, ref)).limit(1)),
 };
 

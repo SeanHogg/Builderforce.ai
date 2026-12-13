@@ -21,7 +21,7 @@ import { creationSessionObjects } from '../database/schema';
 import { cachedSessionManifest, sessionManifestSourceFor } from '../../application/workspace/manifestSource';
 import type { SessionRunHost, SessionRunOutcome, SessionRunRequest } from '../../application/schedule/scheduledSessionRun';
 import { issueScheduledRunSession, revokeScheduledRunSession, type ScheduledRunBrowserSession } from '../../application/schedule/scheduledRunSession';
-import { SESSION_CONTAINER_PREFIX } from './SessionContainerDO';
+import { SESSION_CONTAINER_PREFIX } from './sessionContainerNames';
 import { loadWorkforceRunSpec, type WorkforceRunSpec } from './sessionContainerWorkforceSpec';
 
 /** The body the container's `/run` reads (`api/session-container/server.mjs`). */

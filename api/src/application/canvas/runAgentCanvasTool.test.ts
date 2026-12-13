@@ -45,7 +45,8 @@ const base = { tenantId: 7, sessionId: 's1', userId: 'u1' };
 const add = { tool: 'canvas_objects_add', args: { kind: 'sticky', title: 'Launch' } };
 
 describe('runAgentCanvasTool', () => {
-  beforeEach(() => rewrite.mockReset());
+  // A block body: an arrow that RETURNS the mock would hand it to vitest as the teardown, which then calls it with no args.
+  beforeEach(() => { rewrite.mockReset(); });
 
   it('regression: an agent canvas tool reaches the board through the API when no tab holds the canvas', async () => {
     useGraph(emptyGraph);

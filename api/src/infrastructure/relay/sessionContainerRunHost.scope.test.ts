@@ -13,7 +13,7 @@ describe('the run body carries the wake\'s scope', () => {
   it('regression: the approved grant set and the due objects ride in the workforce body', () => {
     const request = { runId: 'r1', sessionId: 's1', tenantId: 3, ownerUserId: 'u1', maxRunMs: 1, sessionDue: false, dueObjectIds: ['o1', 'o2'], approvedGrants: approval };
     const body = sessionContainerRunBody(request, issued, spec);
-    expect(body.workforce).toEqual({ ...spec, approvedGrants: approval, dueObjectIds: ['o1', 'o2'], sessionDue: false });
+    expect(body.workforce).toEqual({ ...spec, sessionId: 's1', approvedGrants: approval, dueObjectIds: ['o1', 'o2'], sessionDue: false });
     expect(body.sessionUrl).toBe('https://builderforce.ai/create/s1?play=scheduled&run=r1&objects=o1,o2&session=0');
   });
   it('the board-driven body carries the same scope beside the URL', () => {

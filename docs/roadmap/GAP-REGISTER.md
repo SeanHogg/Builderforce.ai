@@ -628,6 +628,11 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - Blocker: `check-api-transport.mjs` has another session's uncommitted edit in flight. Merging now would collide with it.
   - Fix: one `collect` in a shared `frontend/scripts` helper, imported by all nine, once that edit lands.
   - Fixing this brings the touched-scope duplicate count to 0.
+- `AE-G093` **The cross-host workforce store has tables but no reader or writer** (Release CI, 2026-12-13). No owner yet.
+  - `api/src/infrastructure/database/schema/agents.ts` declares `workforce_checkpoints`, `workforce_inbox` and `workforce_inbox_cursors`. Migration `1410_workforce_cross_host_state.sql` creates them, so `check:schema` passes, but no code in the repo reads or writes them.
+  - They are the durable, cross-host form of the workforce `state.checkpoints: 'durable'` and inbox design. The WebContainers work (WC-G019 to G024) does not use them: memory goes through `agent_memory`, and schedules through `SessionScheduleDO`.
+  - Fix: build the store behind an application port: checkpoint saves under a generation lock, inbox delivery (unique per delivery), and per-reader cursors. Wire it as the `WorkforceHostServices` checkpoint/inbox backend for cloud hosts. The default is to build it, not retire the tables.
+  - Fixing this lets a workforce resume and hand off messages across hosts (VSIX, web tab, cloud container).
 - `AE-G088` **Workforce events reach the Agent World hub through the launcher's diagnostic report channel** (P1, 2026-12-12).
   - The launcher agents plugin runs in the launcher page and can only reach the extension host through `context.report`. So `plugin.ts` reports each `mapWorkforceEvent(event)` under `AGENT_WORLD_REPORT_SUBJECT`, and `workforceReportSink` feeds the hub.
   - Side effect: every workforce event is also written to the launcher's diagnostics folder.

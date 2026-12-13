@@ -14,9 +14,6 @@
 import { ManagedContainerDO } from './ManagedContainerDO';
 import { workforceGateAnswer } from './sessionContainerWorkforceGate';
 
-/** The instance-name prefix `containerMinutes` reads the session (and so the tenant) from. */
-export const SESSION_CONTAINER_PREFIX = 'session-schedule:';
-
 export class SessionContainerDO extends ManagedContainerDO {
   protected readonly containerKind = 'session-schedule';
 

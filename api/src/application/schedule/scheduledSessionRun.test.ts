@@ -9,7 +9,7 @@ import {
   type ScheduledSessionFacts,
   type ScheduledSessionRunDeps,
 } from './scheduledSessionRun';
-import { SESSION_SCHEDULE_PREFIX } from './armSessionSchedule';
+import { SESSION_SCHEDULE_PREFIX } from './sessionScheduleInstance';
 
 /**
  * One scheduled run's policy (Agent World phase F), with a fake clock: a Pro session that is
@@ -18,6 +18,7 @@ import { SESSION_SCHEDULE_PREFIX } from './armSessionSchedule';
  * `container_minutes` spend against the session's workspace (the ManagedContainerDO path).
  */
 vi.mock('../../infrastructure/cache/readThroughCache', () => ({
+  OUTAGE_STALE_TTL_SECONDS: 7 * 24 * 3600,
   getOrSetCached: async (_env: unknown, _key: string, load: () => Promise<unknown>) => load(),
   invalidateCached: async () => {},
 }));
@@ -78,7 +79,7 @@ describe('runScheduledSession', () => {
   it('an entitled session runs on the host, records the run and re-arms from the END of the run', async () => {
     const { deps: d, run, recordRun } = deps();
     const result = await runScheduledSession(d, SESSION);
-    expect(run).toHaveBeenCalledWith({ runId: 'run-1', sessionId: SESSION, tenantId: 9, ownerUserId: 'user-1', maxRunMs: SCHEDULED_RUN_MAX_MS });
+    expect(run).toHaveBeenCalledWith({ runId: 'run-1', sessionId: SESSION, tenantId: 9, ownerUserId: 'user-1', maxRunMs: SCHEDULED_RUN_MAX_MS, sessionDue: true, dueObjectIds: [], approvedGrants: null });
     expect(result.record).toMatchObject({
       runId: 'run-1',
       status: 'succeeded',

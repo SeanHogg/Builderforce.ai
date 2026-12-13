@@ -61,7 +61,7 @@ describe('the round vocabularies', () => {
       'frontend/src/lib/founderObjects.ts',
       'the fundingRound round-type vocabulary contract',
     );
-    const at = founderObjects.indexOf("name: 'roundType'");
+    const at = founderObjects.indexOf("specFlags('founder', 'fundingRound', 'roundType')");
     expect(at, 'the fundingRound spec no longer declares roundType — re-point this contract rather than deleting it').toBeGreaterThan(0);
     const hint = founderObjects.slice(at, at + 400);
     for (const type of ROUND_TYPES) expect(hint, type).toContain(type);

@@ -15,7 +15,8 @@ function source(text: string | null): ManifestSource {
 }
 
 describe('sessionWorkforceOrgOf', () => {
-  beforeEach(() => cached.mockReset().mockImplementation(async (_env: unknown, _key: string, load: () => Promise<unknown>) => load()));
+  // A block body: an arrow that RETURNS the mock would hand it to vitest as the teardown, which then calls it with no args.
+  beforeEach(() => { cached.mockReset().mockImplementation(async (_env: unknown, _key: string, load: () => Promise<unknown>) => load()); });
 
   it('reads the stored manifest through the port: agents, their tools, autonomy and approvals, cached by the manifest etag', async () => {
     const org = await sessionWorkforceOrgOf(env, source(manifest), 7, 's1');

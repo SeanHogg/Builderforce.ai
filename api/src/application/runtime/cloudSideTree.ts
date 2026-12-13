@@ -110,7 +110,9 @@ export function createCloudDuplicates({ before, after, env, onError }: CloudDupl
   let turn: Promise<unknown> = Promise.resolve();
   const oneAtATime = <T>(work: () => Promise<T>): Promise<T> => {
     const run = turn.then(work, work);
-    turn = run.catch(() => undefined);
+    // The next extraction waits on this one settling EITHER way (`turn.then(work, work)`), and the caller that awaits
+    // `run` reports a rejection through `onError`, so the chain needs no catch of its own that would drop the reason.
+    turn = run;
     return run;
   };
 

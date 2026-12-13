@@ -14,6 +14,7 @@ vi.mock('../middleware/authMiddleware', () => ({
 
 const projectInTenantCached = vi.fn();
 vi.mock('../../application/project/projectOwnership', () => ({
+  projectInTenant: async () => true,
   projectInTenantCached: (...args: unknown[]) => projectInTenantCached(...args),
 }));
 

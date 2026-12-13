@@ -5,7 +5,6 @@ const revoke = vi.hoisted(() => vi.fn());
 vi.mock('../database/connection', () => ({ buildDatabase: () => ({}) }));
 vi.mock('../../application/schedule/scheduledRunSession', () => ({ issueScheduledRunSession: issue, revokeScheduledRunSession: revoke }));
 vi.mock('./sessionContainerWorkforceSpec', () => ({ loadWorkforceRunSpec: async () => ({ projectId: 9, files: { 'builderforce.json': '{}' } }) }));
-vi.mock('./SessionContainerDO', () => ({ SESSION_CONTAINER_PREFIX: 'session:' }));
 vi.mock('../../env', () => ({ resolveApiOrigin: () => 'https://api.example.test' }));
 
 import { sessionContainerRunHost } from './sessionContainerRunHost';

@@ -3316,7 +3316,7 @@ export const deferredDispatches = pgTable('deferred_dispatches', {
   index('idx_deferred_dispatches_task').on(t.taskId),
 ]);
 
-// ═══ cross-host workforce state (1409) ═══
+// ═══ cross-host workforce state (1410) ═══
 /** One workforce's latest checkpoint per (tenant, application, environment). `generation` is the optimistic-lock token:
  *  a save names the generation it last saw and loses (409) when another host moved it on (the one-owner rule). */
 export const workforceCheckpoints = pgTable('workforce_checkpoints', {

@@ -15,7 +15,7 @@ import type { Env } from '../../env';
 import type { Db } from '../database/connection';
 import { SESSION_PROJECT_LINK_APP, creationSessionProjectLinks, creationSessions } from '../database/schema';
 import type { ContainerWorkforceAnswer, ContainerWorkforceArgs, ContainerWorkforceHost } from '../../application/runtime/containerWorkforce';
-import { SESSION_CONTAINER_PREFIX } from './SessionContainerDO';
+import { SESSION_CONTAINER_PREFIX } from './sessionContainerNames';
 
 /** The container route a workforce tool call is POSTed to (`api/session-container/server.mjs`). */
 export const WORKFORCE_CALL_PATH = '/workforce/call';
