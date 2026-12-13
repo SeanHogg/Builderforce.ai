@@ -1,6 +1,6 @@
 import { Suspense, createContext, lazy, useContext, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { PerspectiveCamera, type Camera, type OrthographicCamera, type Quaternion, type Vector3 } from 'three';
+import { PerspectiveCamera, type OrthographicCamera, type Quaternion, type Vector3 } from 'three';
 import { aimCamera } from './kit/rig/aim';
 import type { RigController, RigPose } from './kit/rig/rig';
 import { now } from './kit/tween';
@@ -47,7 +47,7 @@ export interface RigFrame {
   /** The rig is still moving: another frame is needed. */
   moving: boolean;
   pose: Readonly<RigPose> | null;
-  camera: Camera | null;
+  camera: OrthographicCamera | PerspectiveCamera | null;
   /** A failure inside the rig's frame; the scene rethrows it into its own error reporting. */
   error: Error | null;
 }

@@ -14,6 +14,9 @@ const KEYWORDS = new Set([
     'true', 'try', 'type', 'typeof', 'undefined', 'var', 'void', 'while', 'with', 'yield',
 ]);
 
+/** Whether `word` is one of the reader's keywords (the one set, so a host that decides what a name may drill to agrees with what is coloured). */
+export const isKeyword = (word: string): boolean => KEYWORDS.has(word);
+
 // One pass per line: a block comment's end, a line comment, a string, a number, a word, or one other character.
 const TOKEN = /(\/\/.*$|#(?![{[]).*$)|(\/\*[\s\S]*?(?:\*\/|$))|("(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|(\b\d[\d_.xXa-fA-F]*\b)|([A-Za-z_$][\w$]*)|(\s+|.)/g;
 

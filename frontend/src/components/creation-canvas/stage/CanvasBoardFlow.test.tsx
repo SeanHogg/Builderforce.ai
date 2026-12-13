@@ -23,7 +23,7 @@ afterEach(() => { cleanup(); flowRenders.mockClear(); });
 const noop = () => undefined;
 // Every value the board flow reads is a CONSTANT here: the harness re-renders only the Brain provider's own state, exactly like a stream tick.
 type TestValues = Parameters<typeof CanvasTestValues>[0];
-const board: NonNullable<TestValues['board']> = { nodes: [], edges: [], flowRef: { current: null }, flowWrapRef: { current: null }, layoutViewportRef: { current: () => ({ width: 1, height: 1 }) }, placeAppendedRef: { current: (_current, additions) => [...additions] } };
+const board: NonNullable<TestValues['board']> = { nodes: [], edges: [], flowRef: { current: null }, flowWrapRef: { current: null }, layoutViewportRef: { current: () => ({ width: 1, height: 1, narrow: false }) }, placeAppendedRef: { current: (_current, additions) => [...additions] } };
 const boardState = { minimapOpen: false, setMinimapOpen: noop, drawingMode: false, pendingViewportRef: { current: null }, surfaceDef: { showsBoard: true } } as never;
 const runtime: NonNullable<TestValues['runtime']> = { liveMembers: [], presenceSelfId: null };
 const interaction = { onCanvasNodesChange: noop, onConnect: noop, connectionProps: {}, onNodeClick: noop, onSelectionChange: noop, clearSelection: noop, onViewportChange: noop, interactionProps: {} };
@@ -61,7 +61,7 @@ describe('the board flow reads its props from context', () => {
     const flow = <CanvasBoardFlow />;
     let setRoom: (next: { livePresence: unknown; realtimeState: string; liveMembers: unknown[] }) => void = noop;
     function RoomHarness() {
-      const [room, set] = useState({ livePresence: {}, realtimeState: 'connecting', liveMembers: noMembers });
+      const [room, set] = useState<{ livePresence: unknown; realtimeState: string; liveMembers: unknown[] }>({ livePresence: {}, realtimeState: 'connecting', liveMembers: noMembers });
       setRoom = set;
       return (
         <CanvasTestValues board={board} boardState={boardState} runtime={{ livePresence: room.livePresence, realtimeState: room.realtimeState, liveMembers: room.liveMembers, presenceSelfId: null } as NonNullable<TestValues['runtime']>} actions={{ interaction, view } as never}>

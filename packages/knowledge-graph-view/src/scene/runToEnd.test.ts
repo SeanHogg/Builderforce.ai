@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runToEnd } from './layout3d';
+import { runToEnd } from '../idle';
 
 describe('runToEnd', () => {
     it('regression: steps a task until step() answers true, then answers its result once', () => {

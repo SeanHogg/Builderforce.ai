@@ -110,9 +110,9 @@ describe('the board and session contexts', () => {
   });
 
   it('regression: the board state\'s refs are the provider\'s own — one hydrated flag and one revision for every reader', () => {
-    const { result } = renderHook(() => ({ first: useMergedBoardState(), second: useMergedBoardState() }), { wrapper });
+    const { result } = renderHook(() => ({ first: useMergedBoardState(), second: useMergedBoardState(), firstBoard: useMergedBoard(), secondBoard: useMergedBoard() }), { wrapper });
     expect(result.current.first.hydratedRef).toBe(result.current.second.hydratedRef);
-    expect(result.current.first.flowWrapRef).toBe(result.current.second.flowWrapRef);
+    expect(result.current.firstBoard.flowWrapRef).toBe(result.current.secondBoard.flowWrapRef);
     act(() => result.current.first.commitRevision(7));
     expect(result.current.second.revision).toBe(7);
     expect(result.current.second.revisionRef.current).toBe(7);

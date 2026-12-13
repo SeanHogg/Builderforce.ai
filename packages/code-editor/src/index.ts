@@ -2,6 +2,7 @@
 export { ReadSurface } from './read/ReadSurface';
 export type { LensMark, ReadDecorations, ReadSurfaceProps, StickyLine } from './read/types';
 export type { Token } from './read/syntax';
+export { isKeyword } from './read/syntax';
 export { READING_AT, ROW_PX, VIRTUAL_AFTER, codeRows, readingLineAt, scrollTopForLine } from './read/layout';
 export { useVirtualRows } from './read/useVirtualRows';
 export { MonacoDiff, MonacoEdit, type MonacoLoader, type MountHandler } from './monaco/Monaco';

@@ -308,7 +308,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       };
       handle.session.workforceHost = workforceHost;
       // ONE workforce runtime per run (launch, stop, the `runtime.workforce_*` tools, scheduled agent fires).
-      const workforce = (await import('@/lib/workforce/tabWorkforces')).createRunWorkforce(workforceHost);
+      const workforce = (await import('@/lib/workforce/tabWorkforces')).createTabRunWorkforce(workforceHost);
       handle.session.workforce = workforce;
       // An agent's cron trigger assigns it work while its workforce runs; with none launched, nothing is bound and the fire is
       // skipped — the same binding the VS Code launcher uses (`bindWorkforceSchedule`).

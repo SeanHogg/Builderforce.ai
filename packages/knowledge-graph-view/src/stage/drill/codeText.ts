@@ -11,6 +11,7 @@
  * `read` mode: `@builderforce/code-editor`.
  */
 
+import { isKeyword } from '@builderforce/code-editor';
 import type { CallSite } from '@seanhogg/builderforce-memory/knowledge';
 import { compareCallSites } from '../../compute/tasks/placement/callIndex';
 import { pathOf } from '../../graphModel';
@@ -207,7 +208,7 @@ export { symbolChain };
 
 /** The symbol a method name in the panel drills to: same file first, else the first loaded record of that name. Keywords never drill. */
 export function drillRefForName(name: string, records: readonly SymbolRecord[], path?: string): string | null {
-    if (!name || KEYWORDS.has(name)) return null;
+    if (!name || isKeyword(name)) return null;
     let any: string | null = null;
     for (const r of records) {
         if (r.name !== name || !(r.line > 0)) continue;

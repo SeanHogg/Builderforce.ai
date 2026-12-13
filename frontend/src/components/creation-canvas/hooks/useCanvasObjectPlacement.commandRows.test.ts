@@ -26,7 +26,7 @@ const sessionState = {
   ],
 };
 /** A server board starts empty, so the only node on it is the one the hook places. */
-const wrapper = ({ children }: { children: ReactNode }) => createElement(CanvasTestProviders, { sessionId: 's1', persistence: 'server', runtime: runtime as never, boardState: boardState as never, sessionState: sessionState as never }, children);
+const wrapper = ({ children }: { children: ReactNode }) => createElement(CanvasTestProviders, { sessionId: 's1', persistence: 'server', runtime: runtime as never, boardState: boardState as never, sessionState: sessionState as never, children });
 
 describe('useCanvasObjectPlacement — a new chat node copies the transcript', () => {
   it('regression: `/` command rows (the host\'s conversation) are not copied into the chat node\'s messages', () => {

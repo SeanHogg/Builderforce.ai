@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { DuplicationCounts } from '@builderforce/run-delta';
+import type { DuplicationCounts, DuplicationSide } from '@builderforce/run-delta';
 import { duplicationText } from './duplicationText';
 
 const labels = {
     duplication: 'Duplicate implementations {before} → {after} (touched scope {scopeBefore} → {scopeAfter}) · unused exports {unusedBefore} → {unusedAfter}',
     duplicationNotMeasured: 'Duplicates not measured',
 };
-const side = (groups: number, unusedExports = 0) => ({ groups, unusedExports });
+const side = (groups: number, unusedExports = 0): DuplicationSide => ({
+    groups, members: 0, byMatch: { exact: 0, near: 0, 'same-name': 0 }, cloneGroups: 0, unusedExports, unusedFiles: 0,
+});
 const counts = (over: Partial<DuplicationCounts> = {}): DuplicationCounts => ({
     measured: true, before: side(3, 5), after: side(2, 4), scopeBefore: side(1), scopeAfter: side(0), survivors: [], ...over,
 }) as DuplicationCounts;
