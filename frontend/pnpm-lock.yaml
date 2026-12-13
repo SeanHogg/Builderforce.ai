@@ -17,7 +17,7 @@ overrides:
   cross-spawn@<7.1.0: ^7.1.0
   node-forge@<1.4.4: ^1.4.4
   path-to-regexp@<6.3.0: ^6.3.0
-  dompurify: ^3.4.17
+  dompurify: ^3.5.0
   postcss: ^8.5.33
   cookie: ^0.7.0
   '@tootallnate/once': ^2.0.1
@@ -26,7 +26,9 @@ overrides:
   ajv@<6.14.0: ^6.14.0
   ajv@>=7 <8.18.0: ^8.18.0
   glob: ^14.0.2
-  minimatch: ^11.0.1
+  minimatch: ^11.0.10
+  smol-toml@<1.9.0: ^1.9.0
+  terser@<5.51.3: ^5.51.3
 
 patchedDependencies:
   '@opennextjs/cloudflare@1.20.20':
@@ -60,7 +62,7 @@ importers:
         version: 4.7.0(monaco-editor@0.55.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@opennextjs/cloudflare':
         specifier: 1.20.20
-        version: 1.20.20(patch_hash=4e8c0b1277d9745a8bbd718cadc78355a03aa15e8f6a9536724bea6382ed4461)(next@15.5.29(@babel/core@7.29.13)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(wrangler@4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1))))
+        version: 1.20.20(patch_hash=4e8c0b1277d9745a8bbd718cadc78355a03aa15e8f6a9536724bea6382ed4461)(next@15.5.29(@babel/core@7.29.13)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(wrangler@4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))))
       '@react-three/drei':
         specifier: ^10.7.8
         version: 10.7.9(@react-three/fiber@9.8.2(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.185.1))(@types/react@19.3.0)(@types/three@0.185.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.185.1)
@@ -262,7 +264,7 @@ importers:
         version: 0.185.4
       '@vitejs/plugin-react':
         specifier: ^5.1.4
-        version: 5.2.0(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1))
+        version: 5.2.0(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))
       autoprefixer:
         specifier: ^10.0.1
         version: 10.6.2(postcss@8.5.33)
@@ -304,13 +306,13 @@ importers:
         version: 7.30.1
       vite:
         specifier: ^8.1.6
-        version: 8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1)
+        version: 8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1))
+        version: 4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))
       wrangler:
         specifier: ^4.157.0
-        version: 4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1)))
+        version: 4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)))
       ws:
         specifier: ^8.23.0
         version: 8.23.1
@@ -3290,8 +3292,8 @@ packages:
   dom-accessibility-api@0.6.3:
     resolution: {integrity: sha512-7ZgogeTnjuHbo+ct10G9Ffp0mif17idi0IyWNVA/wcwcm7NPOD/WEHVP3n7n3MhXqxoIYm8d6MuZohYWIZ4T3w==}
 
-  dompurify@3.4.18:
-    resolution: {integrity: sha512-ofe3wI/uNm68HInABYFJYqQxRw1EaKAjNdrFVKqjUY+UZurvNd2L/HuQe097s/4RivWiZyP6tT7aoT8atjfhwg==}
+  dompurify@3.5.1:
+    resolution: {integrity: sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==}
 
   dotenv@16.3.1:
     resolution: {integrity: sha512-IPzF4w4/Rd94bA9imS68tZBaYyBWSCE47V1RGuMrB94iyTOIEwRmVL2x/4An+6mETpLrKJ5hQkB8W4kFAadeIQ==}
@@ -4669,8 +4671,8 @@ packages:
       kerberos:
         optional: true
 
-  minimatch@11.0.8:
-    resolution: {integrity: sha512-nFQuYSTVrGvysVBps5Ih+0BdnYFN/Cj3C816r6+p7yK+FHrVLGE4O4N9AFwykrlNlvM2HYt+Rad1Uiro6h88Ig==}
+  minimatch@11.0.13:
+    resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
     engines: {node: 20 || >=22}
 
   minimist@1.2.8:
@@ -5318,8 +5320,8 @@ packages:
     resolution: {integrity: sha512-B0Wws90eL0Fm65aH35CA8kM+7/Zzgsaytt0DndBx7VFm3+o9HurVIVRQZ1hvqqYYIyNJq7ycn3kQm2v2FhiWSQ==}
     engines: {node: '>=0.12.18'}
 
-  smol-toml@1.4.2:
-    resolution: {integrity: sha512-rInDH6lCNiEyn3+hH8KVGFdbjc099j47+OSgbMrfDYX1CmXLfdKd7qi6IfcWj2wFxvSVkuI46M+wPGYfEOEj6g==}
+  smol-toml@1.9.1:
+    resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
     engines: {node: '>= 18'}
 
   source-map-js@1.2.2:
@@ -5485,8 +5487,8 @@ packages:
     resolution: {integrity: sha512-iYroSHv/iVs5Bfy7uXCZVTye64oecqEETP3jvxksDcJlf8E3hreHYyhT+Qu7b+JgniditLaQbk4ZujNAnPEX9w==}
     engines: {node: '>=22'}
 
-  terser@5.46.0:
-    resolution: {integrity: sha512-jTwoImyr/QbOWFFso3YoU3ik0jBBDJ6JTOQiy/J2YxVJdZCc+5u7skhNwiOR3FQIygFqVUPHl7qbbxtjW2K3Qg==}
+  terser@5.51.4:
+    resolution: {integrity: sha512-VPi1CkDvCWLGUVIToctNBG+NdHbSXwOPjHJnQ3pdB0XknaldnI76wSkAFOGxV2ZdkzOP5d6gpQ5c58XvDghRvw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -5770,7 +5772,7 @@ packages:
       sass-embedded: ^1.70.0
       stylus: '>=0.54.8'
       sugarss: ^5.0.0
-      terser: ^5.16.0
+      terser: ^5.51.3
       tsx: ^4.8.1
       yaml: ^2.4.2
     peerDependenciesMeta:
@@ -6916,14 +6918,14 @@ snapshots:
   '@cloudflare/workerd-windows-64@1.20261201.1':
     optional: true
 
-  '@cloudflare/workers-utils@0.61.0(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1)))':
+  '@cloudflare/workers-utils@0.61.0(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)))':
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
       chalk: 5.3.0
       dotenv: 16.3.1
       undici: 7.30.2
     optionalDependencies:
-      vitest: 4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1))
+      vitest: 4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:
@@ -7090,7 +7092,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 2.1.7
       debug: 4.4.3
-      minimatch: 11.0.8
+      minimatch: 11.0.13
     transitivePeerDependencies:
       - supports-color
 
@@ -7111,7 +7113,7 @@ snapshots:
       ignore: 5.3.2
       import-fresh: 3.3.1
       js-yaml: 4.3.2
-      minimatch: 11.0.8
+      minimatch: 11.0.13
       strip-json-comments: 3.1.1
     transitivePeerDependencies:
       - supports-color
@@ -7406,7 +7408,7 @@ snapshots:
   '@node-minify/terser@10.5.0':
     dependencies:
       '@node-minify/utils': 10.5.0
-      terser: 5.46.0
+      terser: 5.51.4
 
   '@node-minify/utils@10.5.0':
     dependencies:
@@ -7450,7 +7452,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@opennextjs/cloudflare@1.20.20(patch_hash=4e8c0b1277d9745a8bbd718cadc78355a03aa15e8f6a9536724bea6382ed4461)(next@15.5.29(@babel/core@7.29.13)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(wrangler@4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1))))':
+  '@opennextjs/cloudflare@1.20.20(patch_hash=4e8c0b1277d9745a8bbd718cadc78355a03aa15e8f6a9536724bea6382ed4461)(next@15.5.29(@babel/core@7.29.13)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(wrangler@4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))))':
     dependencies:
       '@ast-grep/napi': 0.45.3
       '@dotenvx/dotenvx': 2.38.2
@@ -7464,7 +7466,7 @@ snapshots:
       next: 15.5.29(@babel/core@7.29.13)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       resolve.exports: 2.0.4
       ts-tqdm: 0.8.6
-      wrangler: 4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1)))
+      wrangler: 4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)))
       yargs: 18.2.0
     transitivePeerDependencies:
       - diff
@@ -7721,7 +7723,7 @@ snapshots:
       esbuild-wasm: 0.24.2
       ignore: 7.0.14
       node-forge: 1.4.4
-      smol-toml: 1.4.2
+      smol-toml: 1.9.1
       workers-qb: 1.16.0
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
@@ -8362,7 +8364,7 @@ snapshots:
       '@typescript-eslint/types': 8.72.2
       '@typescript-eslint/visitor-keys': 8.72.2
       debug: 4.4.3
-      minimatch: 11.0.8
+      minimatch: 11.0.13
       semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
@@ -8527,7 +8529,7 @@ snapshots:
       '@use-gesture/core': 10.3.1
       react: 19.3.1
 
-  '@vitejs/plugin-react@5.2.0(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1))':
+  '@vitejs/plugin-react@5.2.0(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
       '@babel/core': 7.29.13
       '@babel/plugin-transform-react-jsx-self': 7.29.7(@babel/core@7.29.13)
@@ -8535,7 +8537,7 @@ snapshots:
       '@rolldown/pluginutils': 1.0.0-rc.3
       '@types/babel__core': 7.20.5
       react-refresh: 0.18.0
-      vite: 8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1)
+      vite: 8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)
     transitivePeerDependencies:
       - supports-color
 
@@ -8548,13 +8550,13 @@ snapshots:
       chai: 6.3.0
       tinyrainbow: 3.2.0
 
-  '@vitest/mocker@4.1.12(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1))':
+  '@vitest/mocker@4.1.12(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1)
+      vite: 8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)
 
   '@vitest/pretty-format@4.1.12':
     dependencies:
@@ -9315,7 +9317,7 @@ snapshots:
 
   dom-accessibility-api@0.6.3: {}
 
-  dompurify@3.4.18:
+  dompurify@3.5.1:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
@@ -9597,7 +9599,7 @@ snapshots:
       hasown: 2.0.4
       is-core-module: 2.18.0
       is-glob: 4.0.3
-      minimatch: 11.0.8
+      minimatch: 11.0.13
       object.fromentries: 2.0.8
       object.groupby: 1.0.3
       object.values: 1.2.1
@@ -9625,7 +9627,7 @@ snapshots:
       hasown: 2.0.4
       jsx-ast-utils: 3.3.5
       language-tags: 1.0.9
-      minimatch: 11.0.8
+      minimatch: 11.0.13
       object.fromentries: 2.0.8
       safe-regex-test: 1.1.0
       string.prototype.includes: 2.0.1
@@ -9653,7 +9655,7 @@ snapshots:
       estraverse: 5.3.0
       hasown: 2.0.4
       jsx-ast-utils: 3.3.5
-      minimatch: 11.0.8
+      minimatch: 11.0.13
       object.entries: 1.1.9
       object.fromentries: 2.0.8
       object.values: 1.2.1
@@ -9707,7 +9709,7 @@ snapshots:
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
       lodash.merge: 4.6.2
-      minimatch: 11.0.8
+      minimatch: 11.0.13
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -9951,7 +9953,7 @@ snapshots:
 
   glob@14.0.6:
     dependencies:
-      minimatch: 11.0.8
+      minimatch: 11.0.13
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -10811,7 +10813,7 @@ snapshots:
       d3-sankey: 0.12.3
       dagre-d3-es: 7.0.14
       dayjs: 1.11.23
-      dompurify: 3.4.18
+      dompurify: 3.5.1
       es-toolkit: 1.53.2
       fastdom: 1.0.12
       katex: 0.18.11
@@ -11069,7 +11071,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  minimatch@11.0.8:
+  minimatch@11.0.13:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.13
@@ -11090,7 +11092,7 @@ snapshots:
 
   monaco-editor@0.55.1:
     dependencies:
-      dompurify: 3.4.18
+      dompurify: 3.5.1
       marked: 14.0.0
 
   mp4-muxer@5.2.2:
@@ -11862,7 +11864,7 @@ snapshots:
 
   simple-icons@16.38.0: {}
 
-  smol-toml@1.4.2: {}
+  smol-toml@1.9.1: {}
 
   source-map-js@1.2.2: {}
 
@@ -12063,7 +12065,7 @@ snapshots:
 
   tar@8.0.5: {}
 
-  terser@5.46.0:
+  terser@5.51.4:
     dependencies:
       '@jridgewell/source-map': 0.3.11
       acorn: 8.19.0
@@ -12396,7 +12398,7 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.4
 
-  vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1):
+  vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -12409,13 +12411,13 @@ snapshots:
       fsevents: 2.3.3
       jiti: 1.21.7
       napi-windows-process-start-time: 0.1.0
-      terser: 5.46.0
+      terser: 5.51.4
       yaml: 2.9.1
 
-  vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1)):
+  vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)):
     dependencies:
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1))
+      '@vitest/mocker': 4.1.12(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -12432,7 +12434,7 @@ snapshots:
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
       tinyrainbow: 3.2.0
-      vite: 8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1)
+      vite: 8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@edge-runtime/vm': 3.2.0
@@ -12539,11 +12541,11 @@ snapshots:
 
   workers-qb@1.16.0: {}
 
-  wrangler@4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1))):
+  wrangler@4.171.0(@types/node@20.19.43)(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1))):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.1
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261201.1)
-      '@cloudflare/workers-utils': 0.61.0(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.46.0)(yaml@2.9.1)))
+      '@cloudflare/workers-utils': 0.61.0(vitest@4.1.12(@edge-runtime/vm@3.2.0)(@types/node@20.19.43)(jsdom@28.1.0)(vite@8.4.1(@types/node@20.19.43)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(yaml@2.9.1)))
       '@cspotcode/source-map-support': 0.8.1
       '@types/yargs': 17.0.24
       cloudflare: 5.2.0
