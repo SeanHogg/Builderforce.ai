@@ -8,6 +8,7 @@
     "./stage": "./src/stage.ts",
     "./kit": "./src/kit/index.ts",
     "./pure": "./src/room/pure.ts",
+    "./palette": "./src/room/useRoomPalette.ts",
     "./walk": "./src/walk/index.ts",
     "./walk/controls": "./src/walk/controls.ts"
   },

@@ -137,6 +137,7 @@
       "@builderforce/stage3d/stage": ["../../../packages/stage3d/src/stage.ts"],
       "@builderforce/stage3d/kit": ["../../../packages/stage3d/src/kit/index.ts"],
       "@builderforce/stage3d/pure": ["../../../packages/stage3d/src/room/pure.ts"],
+      "@builderforce/stage3d/palette": ["../../../packages/stage3d/src/room/useRoomPalette.ts"],
       "@builderforce/stage3d/walk": ["../../../packages/stage3d/src/walk/index.ts"],
       "@builderforce/stage3d/walk/controls": ["../../../packages/stage3d/src/walk/controls.ts"],
       "@builderforce/knowledge-graph-view/testing": ["../../../packages/knowledge-graph-view/src/testing.ts"],

@@ -18,14 +18,24 @@ const fake = vi.hoisted(() => ({
 
 vi.mock("@builderforce/agent-workforce/browser", async (importActual) => ({
   ...(await importActual<Record<string, unknown>>()),
-  startBrowserWorkforce: async () => {
+  // The plugin starts through `browserWorkforceEngine` (`createManifestWorkforceRuntime`), which calls `startBrowserWorkforce`
+  // by its own binding, so the seam to replace is the engine: it answers the session the real one builds from that start.
+  browserWorkforceEngine: async () => {
     await fake.gate;
     if (fake.startError) throw fake.startError;
+    const workforce = { events: {}, scope: "s", setBudget: fake.setBudget, stop: fake.stop, assignments: () => [], resolveApproval: vi.fn(), assign: vi.fn(), kickoff: vi.fn() };
     return {
       ok: true,
-      org: { budget: { usdPerDay: 5 } },
-      grants: undefined,
-      workforce: { events: {}, scope: "s", setBudget: fake.setBudget, stop: fake.stop, assignments: () => [], resolveApproval: vi.fn(), assign: vi.fn(), kickoff: vi.fn() },
+      session: {
+        org: { budget: { usdPerDay: 5 } },
+        workforce,
+        assign: workforce.assign,
+        kickoff: workforce.kickoff,
+        hasAssignments: () => false,
+        status: () => ({}),
+        checkpoint: async () => undefined,
+        stop: (reason?: string) => workforce.stop(reason),
+      },
     };
   },
 }));

@@ -5,7 +5,7 @@
  * would drop a clicked line or a pinned step).
  */
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { CODE_FONT } from '../theme';
 import { codeRows, readingLineAt, ROW_PX, scrollTopForLine } from './layout';
 import { LensRow, SourceRow, StickyHeader, type RowEnv } from './ReadRows';
@@ -24,13 +24,17 @@ export function ReadSurface({
     const { ref, onScroll, from, to, virtual, scrollTop, viewPx, scrollTo } = useVirtualRows(total, ROW_PX);
     // Only a following panel has a reading line below the top; the anchored layer keeps scrolling lines to the top.
     const lead = onReadingLine ? viewPx : 0;
-    // Selection and the journey step both hand a source line; the panel scrolls so that line is the one on show.
-    useEffect(() => {
+    // Selection and the journey step both hand a source line; the panel scrolls so that line is the one on show. A LAYOUT
+    // effect: the scroll state it sets re-renders in the same commit, so the reading line and viewport the panel reports
+    // are the scrolled ones from its first paint, never the unscrolled top for a frame.
+    useLayoutEffect(() => {
         if (scrollLine != null) scrollTo(scrollTopForLine(layout.rowOfLine(scrollLine), 0, ROW_PX, lead));
     }, [scrollLine, layout, lead, scrollTo]);
     const reading = layout.lineAtRow(readingLineAt(scrollTop, lead, 0, ROW_PX));
     const reported = useRef<number | null>(null);
-    useEffect(() => {
+    // Layout effects, like the scroll above: a host that follows the panel holds the first reading line and viewport the
+    // moment the panel is on screen, not a tick later (the breadcrumb and Follow read them straight after it mounts).
+    useLayoutEffect(() => {
         if (reported.current === reading) return;
         reported.current = reading;
         onReadingLine?.(reading);
@@ -39,7 +43,7 @@ export function ReadSurface({
     const viewFirst = layout.lineAtRow(Math.floor(scrollTop / ROW_PX));
     const viewLast = layout.lineAtRow(viewPx > 0 ? Math.ceil((scrollTop + viewPx) / ROW_PX) - 1 : to - 1);
     const viewed = useRef('');
-    useEffect(() => {
+    useLayoutEffect(() => {
         const key = `${viewFirst}:${viewLast}`;
         if (viewed.current === key) return;
         viewed.current = key;

@@ -7,9 +7,11 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type
 import { useTranslations } from 'next-intl';
 import {
   ROOM_EYE_HEIGHT, RoomFurnitureLayer, RoomGeometryProvider, RoomScene, StageViewport,
-  assignRoomSeats, roomSeatPlacement, useRoomPalette,
+  assignRoomSeats, roomSeatPlacement,
   type RoomOccupant, type RoomSpeech,
 } from '@builderforce/stage3d';
+// A React hook with no renderer behind it: its own subpath, so the surface's palette read does not ride the main entry.
+import { useRoomPalette } from '@builderforce/stage3d/palette';
 import { WalkerTouchControls, useDragLook } from '@builderforce/stage3d/walk/controls';
 import {
   roomDesignGeometry, roomDesignSeats,

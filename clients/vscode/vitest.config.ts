@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
-import { frontendSourceAlias, pinnedInstallVitePlugin, sourcePackageAliases, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
+import { frontendSourceAlias, pinnedInstallVitePlugin, sourcePackageAliases, sourcePackageDependencyNames, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
@@ -44,13 +44,17 @@ export default defineConfig({
     // Source-only packages with PEERS and no install of their own (the knowledge graph
     // view, client and browser host) import these bare: ONE copy, this package's.
     // Memory is pinned by the plugin above, not deduped.
-    dedupe: ['react', 'react-dom'],
+    // Plus the source-only packages' OWN npm dependencies (stage3d's three / r3f / troika, …), derived from their
+    // manifests exactly as the frontend's config does: they resolve from this package's install, declared in package.json.
+    dedupe: ['react', 'react-dom', ...sourcePackageDependencyNames(repoRoot)],
   },
   test: {
     // The harness drives the run loop headlessly — no DOM, no extension host.
     environment: 'node',
     // A stale linked dist (brain-embedded, ...) fails the run up front instead of running old code under new tests.
     globalSetup: ['./scripts/vitestLinkedBuilds.mjs'],
+    // The inert `acquireVsCodeApi` the webview bridge grabs at module load.
+    setupFiles: ['./vitest.setup.ts'],
     include: ['harness/**/*.test.ts', 'src/**/*.test.ts', 'webview/src/**/*.test.ts', 'webview/src/**/*.test.tsx'],
     passWithNoTests: true,
     // The default worker count is the runner's CPU count (4 on the release job's

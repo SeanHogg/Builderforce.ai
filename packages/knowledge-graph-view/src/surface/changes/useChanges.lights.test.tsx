@@ -11,7 +11,9 @@ const port: WorkingChangesPort = {
     subscribe: () => () => undefined,
 };
 
-const lights = (over: { stageCamera: boolean; stageFallen: boolean; comparing?: boolean }, withPort: WorkingChangesPort | undefined = port) => {
+// A rest tuple, not a default parameter: an explicit `undefined` ("no port") must stay undefined instead of becoming `port`.
+const lights = (over: { stageCamera: boolean; stageFallen: boolean; comparing?: boolean }, ...rest: [withPort?: WorkingChangesPort | undefined]) => {
+    const withPort = rest.length > 0 ? rest[0] : port;
     const kg = { rootId: 'r', scopes: [], review: { available: false, start: vi.fn(), state: { status: 'idle' } } };
     const input = { kg, panel: null, setPanel: vi.fn(), comparing: false, targets: [], ...over } as unknown as ChangesInput;
     return renderHook(() => useChanges(withPort, input)).result.current.panel?.lights;

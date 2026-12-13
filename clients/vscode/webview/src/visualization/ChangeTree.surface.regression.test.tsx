@@ -1,10 +1,28 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, type ReactElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { ChangeTree } from './ChangeTree';
 import { buildChangeGraph } from './changeGraph';
 import { parseUnifiedDiff } from './diffModel';
 import { MODIFIED, changeSet } from './diffFixtures.test-util';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** Minimal render (this package does not depend on @testing-library/react), with the two queries the cases use. */
+function render(element: ReactElement): { container: HTMLElement } {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  act(() => createRoot(container).render(element));
+  return { container };
+}
+const screen = {
+  getByText: (text: string): Element => {
+    const hit = [...document.body.querySelectorAll('*')].find((el) => el.children.length === 0 && el.textContent === text);
+    if (!hit) throw new Error(`no element with the text: ${text}`);
+    return hit;
+  },
+};
 
 // A spy around the real hunk view: the Changes view's rows must come from the ONE code editor (AE-G060).
 const seen = vi.hoisted(() => ({ props: [] as Array<{ hunks?: unknown[]; style?: unknown }> }));

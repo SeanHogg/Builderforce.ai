@@ -2,8 +2,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 
-vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
-  .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 vi.mock('@/components/PreviewFrame', () => ({ PreviewFrame: ({ url }: { url?: string }) => <div data-testid="frame">{url ?? ''}</div> }));
 vi.mock('./usePreviewFreshness', () => ({ usePreviewFreshness: () => ({ updatedAt: null, now: 0 }) }));
 vi.mock('./PreviewStatus', () => ({ PreviewStatus: () => null }));

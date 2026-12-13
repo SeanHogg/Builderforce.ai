@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+
+// The default `authedFetch` is bfApi/transport, which imports the `vscode` module; every case injects its own.
+vi.mock("../../bfApi/transport", () => ({ fetchAuthed: vi.fn() }));
+
 import { vsixPlatformFetch } from "./platformFetch";
 
 const secrets = {} as never;
