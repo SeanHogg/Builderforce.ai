@@ -11,6 +11,12 @@ const repoRoot = path.resolve(here, '../..');
  *  both toolchains, so the harness runs the same sources the VSIX bundles. */
 const tsSourcePackageRoots = sourcePackageRoots(repoRoot);
 
+/** Every dependency this package's own manifest declares (the ones its install can actually resolve). */
+const ownManifest = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')) as Record<string, Record<string, string> | undefined>;
+const declaredDependencies = new Set(
+  ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((section) => Object.keys(ownManifest[section] ?? {})),
+);
+
 /** Map that package's NodeNext `./x.js` relative imports onto the real `./x.ts` source.
  *  Scoped to it by importer path, so nothing else is affected. Mirrors the esbuild
  *  plugin in `esbuild.mjs` — same rule, same scope. */
@@ -46,7 +52,11 @@ export default defineConfig({
     // Memory is pinned by the plugin above, not deduped.
     // Plus the source-only packages' OWN npm dependencies (stage3d's three / r3f / troika, …), derived from their
     // manifests exactly as the frontend's config does: they resolve from this package's install, declared in package.json.
-    dedupe: ['react', 'react-dom', ...sourcePackageDependencyNames(repoRoot)],
+    // ONLY the ones THIS package declares: a source package's node-side dependency that this package does
+    // not install (web-tree-sitter / tree-sitter-wasms, owned by agent-tools' own install) must keep its own
+    // resolution. Deduping it forced resolution from here, where it is missing, so tree-sitter failed to load
+    // and fact extraction silently yielded nothing (factIndex.oracle).
+    dedupe: ['react', 'react-dom', ...sourcePackageDependencyNames(repoRoot).filter((name) => declaredDependencies.has(name))],
   },
   test: {
     // The harness drives the run loop headlessly — no DOM, no extension host.
