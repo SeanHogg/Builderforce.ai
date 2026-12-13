@@ -1,0 +1,61 @@
+{
+  "$comment": "THE one source of every performance budget of the VSIX. Read by src/diagnostics/perfBaseline.ts, which both the deterministic *.perfBudget.test.ts suites (vitest, every CI push) and test-integration/perfBaseline.scenario.ts (the packaged-VSIX gate in release.yml) load. Raise a number only with a written reason in its `why`; never loosen one to make a run pass.",
+  "version": 1,
+  "budgets": {
+    "hostHeapPeakMB": {
+      "max": 600,
+      "unit": "MB",
+      "why": "2026-12-13 crash: a knowledge plan walked ~64,300 files of a non-git workspace (node_modules + other ecosystems' dependency folders); the extension-host heap reached ~1.9 GB and VS Code died with 0xE0000008 three times. A healthy host peaks far below this on the same workload."
+    },
+    "hostHeapIdleGrowthMB": {
+      "max": 64,
+      "unit": "MB",
+      "why": "A leak or an unbounded cache shows as heapUsed still climbing after the work ended. Measured over a 30 s idle settle that follows the plan, scan and typing steps."
+    },
+    "eventLoopP99Ms": {
+      "max": 150,
+      "unit": "ms",
+      "why": "2026-12-13 typing stalls: the tokenizer recompiled its regexes on every call and the lexical index rebuilt eagerly, so the host's event loop was busy while the person typed. p99 delay above this is felt as lag."
+    },
+    "eventLoopMaxStallMs": {
+      "max": 1500,
+      "unit": "ms",
+      "why": "A single block longer than this makes the webview bridge answer 'Request timed out' (see run/stallMonitor.ts, which logs from 1000 ms). The 64k-file walk and the 157 MB journal commits were multi-second blocks."
+    },
+    "activationMs": {
+      "max": 5000,
+      "unit": "ms",
+      "why": "onStartupFinished activation runs on every window open; a slow activate() delays every other extension's startup work. Includes the eager work that must stay lazy (lexical index, journal replay)."
+    },
+    "walkExtraFilesVisited": {
+      "max": 0,
+      "unit": "files",
+      "why": "The knowledge walk must yield exactly the source files: files yielded minus the source-file count of the fixture is 0 (2026-12-13 plan walked 64,300 files, most of them dependencies)."
+    },
+    "walkDependencyReads": {
+      "max": 0,
+      "unit": "reads",
+      "why": "Directory reads, stats and file reads inside any skipped dependency/build folder (node_modules, vendor+composer.json, target+Cargo.toml, .venv, Pods, bin/obj+.csproj, .gradle, __pycache__, dist), with and without a .git root. Must be exactly zero: the 2026-12-13 workspace had no git, so only the skip list protected it."
+    },
+    "planMaxListedFiles": {
+      "max": 20000,
+      "unit": "files",
+      "why": "Cap of one plan's listing (MAX_LISTED_FILES in agent-tools fsDirectorySource). A larger cap lets one plan hold tens of thousands of hashed rows in memory at once."
+    },
+    "planHeapAdmitMB": {
+      "max": 1700,
+      "unit": "MB",
+      "why": "The host heap gate (HOST_HEAP_BUDGET_BYTES) refuses a plan above this. The host died near ~2.3 GB of heap in the 2026-12-13 crashes, so the gate must stay comfortably below that."
+    },
+    "acpLogLinesPer1000": {
+      "max": 5,
+      "unit": "lines",
+      "why": "2026-12-13 ACP flood: codex printed 'failed to refresh available models' on every refresh, one host-log line each. 1000 identical errors must log the first plus power-of-ten counts (4 lines today)."
+    },
+    "journalBytesAfterRetention10k": {
+      "max": 1048576,
+      "unit": "bytes",
+      "why": "2026-12-13: a 157 MB local-first journal made commits take 0.3-20 s. After 10,000 expired device-only appends and journal retention, the compacted base on disk must stay under 1 MiB."
+    }
+  }
+}

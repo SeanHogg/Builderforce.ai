@@ -33,6 +33,20 @@ describe("a stored delta written by an older build", () => {
     const cards = await readRunDeltas(s, { runId: "legacy-run" });
     expect(cards).toHaveLength(1);
     expect(cards[0]!.delta.digest).toBe("x");
+    expect(cards[0]!.delta.dimensions).toEqual([]);
+    expect(cards[0]!.delta.blocking).toEqual([]);
+  });
+
+  it("regression: a legacy card still passes the webview's `Array.isArray(delta.dimensions)` check, so it is not dropped", async () => {
+    const s = await storeLegacy("legacy-run", { runId: "legacy-run", digest: "x" });
+    const [card] = await readRunDeltas(s, { runId: "legacy-run" });
+    expect(Array.isArray(card!.delta.dimensions)).toBe(true);
+  });
+
+  it("regression: a legacy dimension is read with `measuredBy`, `reasons` and `findings` arrays", async () => {
+    const s = await storeLegacy("legacy-run", { runId: "legacy-run", dimensions: [{ id: "quality" }], digest: "x" });
+    const [card] = await readRunDeltas(s, { runId: "legacy-run" });
+    expect(card!.delta.dimensions[0]).toMatchObject({ id: "quality", measuredBy: [], reasons: [], findings: [] });
   });
 
   it("regression: the restart sweep tolerates that row through the engine, with no read-side normaliser", async () => {

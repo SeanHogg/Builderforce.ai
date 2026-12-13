@@ -18,6 +18,13 @@ frontend/out/
 worker/.next/
 worker/dist/
 **/dist/.build-inputs
+# Rebuilt by their own scripts, never committed: the VS Code webview bundle (vite, emptyOutDir —
+# `vscode:prepublish` rebuilds it before every package), the API bundle-measure metafiles, and
+# local-inference's publish-only dist (its exports point at src/).
+clients/vscode/media/webview/
+api/out/
+api/dist/
+packages/local-inference/dist/
 # sdk/dist and studio/dist are committed (like brain-embedded/
 # builderforce-embedded) so the CF Pages frozen install can resolve the linked
 # `@seanhogg/builderforce-sdk` + `@seanhogg/builderforce-studio` packages — their

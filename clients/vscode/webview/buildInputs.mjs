@@ -19,7 +19,7 @@
  *   output   a hash of every file in `media/webview/`, so output changed behind the stamp's back
  *            (a `watch:webview` run, a git checkout) is detected, not trusted
  *
- * The stamp lives in `node_modules/.cache` — never in `media/webview/` (tracked, and shipped).
+ * The stamp lives in `node_modules/.cache` — never in `media/webview/` (gitignored build output, and shipped in the VSIX).
  * Plain ESM because `scripts/webview-build-if-changed.mjs` runs before any TypeScript compiles.
  */
 import fs from 'node:fs';
