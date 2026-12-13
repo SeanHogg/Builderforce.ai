@@ -49,7 +49,11 @@ const sidesOf = (before: Files, after: Files) => ({
     after: async (path: string) => after[path] ?? null,
 });
 
-const DUPLICATES_ONLY = { ...defaultDimensionRegistry(), analyzers: ANALYZER_RULES.filter((r) => r.tool === ANALYZER_TOOLS.duplicates) };
+/** Only the duplicates analyzer row: the built-in diff rules (untested-change, api-breaking) are not what this gate is about. */
+const DUPLICATES_ONLY = {
+    ...defaultDimensionRegistry(), rules: [], metrics: [],
+    analyzers: ANALYZER_RULES.filter((r) => r.tool === ANALYZER_TOOLS.duplicates),
+};
 
 /** The full engine over two trees with the duplicates analyzer bound, then the session projection scoped to `paths`. */
 async function sessionOf(before: Files, after: Files, paths: string[]) {
@@ -231,7 +235,7 @@ describe('failingSurvivors', () => {
 });
 
 describe('summarizeRunDelta duplication', () => {
-    const meta = { repoKey: 'r', surface: 'vsix', mode: 'interactive', computedAt: '2026-12-13T00:00:00Z' } as const;
+    const meta = { repoKey: 'r', surface: 'vscode', mode: 'interactive', computedAt: '2026-12-13T00:00:00Z' } as const;
 
     it('regression: the stored counts are scoped to the changed files and the survivor list is capped', () => {
         const many = Array.from({ length: MAX_SUMMARY_SURVIVORS + 5 }, (_, n) =>

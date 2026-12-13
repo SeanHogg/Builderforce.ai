@@ -2,8 +2,9 @@
  * normalize.ts - a JS/TS unit's text as a normalized token stream, so a renamed copy has the same stream.
  *
  * The input is MASKED source (`maskSource(...).bare`: comments blanked, string contents blanked). Every identifier that is
- * not a keyword becomes a positional placeholder (`$0`, `$1`, ... in order of first appearance within the unit), numbers
- * become `NUM`, strings `STR`; keywords, operators, punctuation and call shape are kept. Pure.
+ * not a keyword and not a member name or object-literal key becomes a positional placeholder (`$0`, `$1`, ... in order of
+ * first appearance within the unit), numbers become `NUM`, strings `STR`; keywords, members, keys, operators, punctuation
+ * and call shape are kept. Pure.
  */
 
 const KEYWORDS: ReadonlySet<string> = new Set([
@@ -32,6 +33,29 @@ export function identifierClassTokens(tokens: readonly string[]): string[] {
 const WORD = /^[A-Za-z_$#]/;
 
 /**
+ * Which tokens are a LITERAL word rather than a free identifier: a member name after `.` / `?.`, and an object-literal key or
+ * class-field name (a word before `:` directly inside `{`, after `{`, `,` or `;`, found with a stack of the open brackets). `flags[i]` is true for such a token; only
+ * word tokens are ever flagged. The ONE classification {@link nearTokens} and {@link normalizeTokens} both apply, so a member or
+ * key keeps its own name in both streams and a local that happens to share its name is still just a local.
+ */
+function literalWordFlags(raws: readonly string[]): boolean[] {
+  const open: string[] = [];
+  return raws.map((raw, i) => {
+    if (WORD.test(raw)) {
+      const prev = raws[i - 1];
+      const member = prev === "." || prev === "?.";
+      // `;` starts the next class member (`class A { foo: number; bar: string }`), exactly as `{` starts the first one, so
+      // every field name is a member name, not just the first. A shorthand `{ x }` has no `:` and so is a local binding.
+      const key = (prev === "{" || prev === "," || prev === ";") && raws[i + 1] === ":" && open[open.length - 1] === "{";
+      return member || key;
+    }
+    if (raw === "(" || raw === "[" || raw === "{") open.push(raw);
+    else if (raw === ")" || raw === "]" || raw === "}") open.pop();
+    return false;
+  });
+}
+
+/**
  * The NEAR token stream of `masked` source text: what the near detector shingles. Free identifiers collapse to `ID` (a renamed
  * copy and a copy with an early inserted parameter keep their shingles), but a member name after `.` / `?.` and an
  * object-literal key (a word before `:` directly inside `{`) stay LITERAL, so two tables or option objects that merely share a
@@ -39,25 +63,15 @@ const WORD = /^[A-Za-z_$#]/;
  */
 export function nearTokens(masked: string): string[] {
   const raws = masked.match(TOKEN) ?? [];
-  const out: string[] = [];
-  const open: string[] = [];
-  raws.forEach((raw, i) => {
+  const literal = literalWordFlags(raws);
+  return raws.map((raw, i) => {
     const c = raw.charCodeAt(0);
-    if (c === 34 || c === 39 || c === 96) out.push("STR");
-    else if (c >= 48 && c <= 57) out.push("NUM");
-    else if (KEYWORDS.has(raw)) out.push(raw);
-    else if (WORD.test(raw)) {
-      const prev = raws[i - 1];
-      const member = prev === "." || prev === "?.";
-      const key = (prev === "{" || prev === ",") && raws[i + 1] === ":" && open[open.length - 1] === "{";
-      out.push(member || key ? raw : "ID");
-    } else {
-      if (raw === "(" || raw === "[" || raw === "{") open.push(raw);
-      else if (raw === ")" || raw === "]" || raw === "}") open.pop();
-      out.push(raw);
-    }
+    if (c === 34 || c === 39 || c === 96) return "STR";
+    if (c >= 48 && c <= 57) return "NUM";
+    if (KEYWORDS.has(raw)) return raw;
+    if (WORD.test(raw)) return literal[i] ? raw : "ID";
+    return raw;
   });
-  return out;
 }
 
 /** The distinct identifier names of `masked` source text (every non-keyword word: free names, members and keys), sorted. */
@@ -67,21 +81,26 @@ export function identifierNames(masked: string): string[] {
   return [...names].sort();
 }
 
-/** The normalized tokens of `masked` source text. */
+/**
+ * The normalized tokens of `masked` source text. Only FREE identifiers get a positional placeholder; a member name and an
+ * object-literal key stay literal (see {@link literalWordFlags}), so a local that shares its name with a property never
+ * collapses onto the same placeholder as that property in a renamed copy.
+ */
 export function normalizeTokens(masked: string): string[] {
+  const raws = masked.match(TOKEN) ?? [];
+  const literal = literalWordFlags(raws);
   const placeholders = new Map<string, string>();
-  const out: string[] = [];
-  for (const m of masked.matchAll(TOKEN)) {
-    const raw = m[0];
+  return raws.map((raw, i) => {
     const c = raw.charCodeAt(0);
-    if (c === 34 || c === 39 || c === 96) out.push("STR"); // " ' `
-    else if (c >= 48 && c <= 57) out.push("NUM");
-    else if (KEYWORDS.has(raw)) out.push(raw);
-    else if (/^[A-Za-z_$#]/.test(raw)) {
+    if (c === 34 || c === 39 || c === 96) return "STR"; // " ' `
+    if (c >= 48 && c <= 57) return "NUM";
+    if (KEYWORDS.has(raw)) return raw;
+    if (WORD.test(raw)) {
+      if (literal[i]) return raw;
       let p = placeholders.get(raw);
       if (p === undefined) { p = `$${placeholders.size}`; placeholders.set(raw, p); }
-      out.push(p);
-    } else out.push(raw);
-  }
-  return out;
+      return p;
+    }
+    return raw;
+  });
 }

@@ -27,7 +27,7 @@ describe("createCodeHealthStop", () => {
     const d = deps();
     const nudge = await createCodeHealthStop(d)(input());
     expect(nudge).toContain("import-cycle");
-    expect(d.measure).toHaveBeenCalledWith(["src/a.ts"], expect.any(AbortSignal), expect.any(Number));
+    expect(d.measure).toHaveBeenCalledWith(["src/a.ts"], expect.any(AbortSignal), expect.any(Number), { consolidation: false, named: [] });
   });
 
   it("regression: a run that changed nothing is never measured", async () => {

@@ -95,6 +95,15 @@ describe("duplicateFingerprint", () => {
     expect(a.units[0]!.exported).toBe(true);
   });
 
+  it("regression: a renamed copy whose local shares a name with a member/key stays exact", () => {
+    // `count` is both a local here and a member (`.count`); `skipped` is both a local and an object key.
+    const shared = duplicateFingerprint("src/a.ts", impl({ ...NAMES_A, item: "count" }), "a");
+    const renamed = duplicateFingerprint("src/b.ts", impl(NAMES_B), "b");
+    expect(shared.units).toHaveLength(1);
+    expect(shared.units[0]!.hash).toBe(renamed.units[0]!.hash);
+    expect(duplicateFingerprint("src/c.ts", impl(NAMES_A), "c").units[0]!.hash).toBe(renamed.units[0]!.hash);
+  });
+
   it("is deterministic", () => {
     expect(duplicateFingerprint("src/a.ts", impl(NAMES_A), "h")).toEqual(duplicateFingerprint("src/a.ts", impl(NAMES_A), "h"));
   });

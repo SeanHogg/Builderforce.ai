@@ -202,10 +202,12 @@ describe('cloudCodeHealth - the one duplicates measurement', () => {
   });
 
   it('regression: the same persisting survivor on a NON-consolidation run is not asked to be fixed', async () => {
+    // a.ts comes with its companion test, so the built-in `untested-change` rule has nothing to say: only the duplicates measurement is under test.
+    const aTest = "import { slugify } from './a';\nit('slugs', () => { expect(slugify('A b')).toBe('a-b'); });\n";
     hoisted.trees.base = { 'pkg/package.json': '{}', 'pkg/src/a.ts': SLUGIFY, 'pkg/src/b.ts': SLUGIFY };
-    hoisted.trees.branch = { 'pkg/package.json': '{}', 'pkg/src/a.ts': `${SLUGIFY}export const VERSION = 1;\n`, 'pkg/src/b.ts': SLUGIFY };
+    hoisted.trees.branch = { 'pkg/package.json': '{}', 'pkg/src/a.ts': `${SLUGIFY}export const VERSION = 1;\n`, 'pkg/src/a.test.ts': aTest, 'pkg/src/b.ts': SLUGIFY };
     const stop = await health(4);
-    expect(await stop({ codeChanged: true, touchedFiles: ['pkg/src/a.ts'], roundsSpent: 0, task: 'Bump the version' })).toBeNull();
+    expect(await stop({ codeChanged: true, touchedFiles: ['pkg/src/a.ts', 'pkg/src/a.test.ts'], roundsSpent: 0, task: 'Bump the version' })).toBeNull();
   });
 
   it('a clean run (no copy added) has nothing to fix', async () => {

@@ -26,6 +26,7 @@ function delta(runId: string, score: number, headline: RunDelta["headline"] = "s
     runId, headline, digest: `d-${runId}`, blocking: headline === "worse" ? ["guard-removed"] : [],
     summary: { verdict: headline, clauses: [], unchanged: [], notMeasured: [] },
     blastRadius: { score, band: score > 5 ? "high" : "low", formula: "v1", reasons: [] },
+    impact: { changedFiles: [] },
     dimensions: [{
       id: "security", verdict: headline, reasons: [], metrics: [], measuredBy: [],
       findings: [

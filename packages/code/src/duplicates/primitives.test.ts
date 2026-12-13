@@ -40,6 +40,35 @@ describe("normalizeTokens", () => {
   it("keeps call shape: a different shape is a different stream", () => {
     expect(normalizeTokens("a(b)")).not.toEqual(normalizeTokens("a.b"));
   });
+
+  it("regression: keeps member names and object-literal keys literal; only free identifiers get placeholders", () => {
+    expect(normalizeTokens("const t = { k: w.x, j: w?.y };")).toEqual(
+      ["const", "$0", "=", "{", "k", ":", "$1", ".", "x", ",", "j", ":", "$1", "?.", "y", "}", ";"],
+    );
+  });
+
+  it("regression: a local sharing its name with a member is a separate token from that member", () => {
+    expect(normalizeTokens("const count = row.count;")).toEqual(["const", "$0", "=", "$1", ".", "count", ";"]);
+    expect(normalizeTokens("const count = row.count;")).toEqual(normalizeTokens("const total = row.count;"));
+  });
+
+  it("regression: every class field name stays literal, not only the first after `{`", () => {
+    expect(normalizeTokens("class A { foo: number; bar: string }")).toEqual(
+      ["class", "$0", "{", "foo", ":", "number", ";", "bar", ":", "string", "}"],
+    );
+    expect(nearTokens("class A { foo: number; bar: string }")).toEqual(
+      ["class", "ID", "{", "foo", ":", "number", ";", "bar", ":", "string", "}"],
+    );
+  });
+
+  it("shorthand `{ x }` binds the local: it gets a placeholder, so `{count}` and `{total}` copies hash exact", () => {
+    expect(normalizeTokens("const { count } = row;")).toEqual(["const", "{", "$0", "}", "=", "$1", ";"]);
+    expect(normalizeTokens("const { count } = row;")).toEqual(normalizeTokens("const { total } = row;"));
+  });
+
+  it("does not take a typed parameter for an object key", () => {
+    expect(normalizeTokens("f(a: number)")).toEqual(["$0", "(", "$1", ":", "number", ")"]);
+  });
 });
 
 describe("identifierClassTokens", () => {

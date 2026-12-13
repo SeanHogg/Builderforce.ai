@@ -7,7 +7,7 @@
  * The detector revision: bump it whenever normalization, shingling or grouping changes what a fingerprint holds or a group
  * means. Hosts derive their fingerprint cache key from it, so a bump invalidates every cached fingerprint.
  */
-export const DETECTOR_VERSION = 2;
+export const DETECTOR_VERSION = 4;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;
