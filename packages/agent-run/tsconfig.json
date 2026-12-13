@@ -34,6 +34,7 @@
       "@builderforce/agent-loop": ["../agent-loop/src/index.ts"],
       "@builderforce/agent-stall": ["../agent-stall/src/index.ts"],
       "@builderforce/agent-tools": ["../agent-tools/src/index.ts"],
+      "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
       "@builderforce/cost-levers": ["../cost-levers/src/index.ts"],
       "@builderforce/difficulty-router": ["../difficulty-router/src/index.ts"],
       "@builderforce/learned-routing": ["../learned-routing/src/index.ts"],

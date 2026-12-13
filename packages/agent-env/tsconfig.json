@@ -14,6 +14,7 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
+      "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/code/scan": ["../code/src/scan/index.ts"],
       "@builderforce/code/edit": ["../code/src/edit/index.ts"],

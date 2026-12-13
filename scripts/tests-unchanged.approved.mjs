@@ -85,8 +85,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/agent-run/test/learnedFacts.test.ts',
-    blob: '215eb5dbb5f0142f648d18c512c27bb848054e21',
-    changed: "The readChangedExcerpt case is not carried. Re-approved 2026-11-25 (74adb8001): the import adds `finishedRun` and a 'read-only investigations' describe is appended; every existing expectation is unchanged.",
+    blob: '661db4bd8d61e04215c202baf000c75be0e2935c',
+    changed: "The readChangedExcerpt case is not carried. Re-approved 2026-11-25 (74adb8001): the import adds `finishedRun` and a 'read-only investigations' describe is appended; every existing expectation is unchanged. Re-approved 2026-12-13 (AE-G090): one `regression:` case is appended for the fact key now slugged by the shared slugify; every existing expectation is unchanged.",
     reason: "It reads the workspace with node fs and git; the package may not import node:*. The case runs unchanged in clients/vscode/src/changedExcerpt.test.ts (the editor, readChangedExcerpt).",
     approvedBy: APPROVED_BY,
     cases: 1,

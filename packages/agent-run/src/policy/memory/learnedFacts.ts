@@ -20,6 +20,7 @@
  */
 
 import { REMEMBER_FACT_TOOLS, type RunActivity } from "@builderforce/agent-tools";
+import { slugify } from "@builderforce/creation-canvas-contract";
 
 /** What one learned fact looks like, once parsed. */
 export type LearnedFactKind = "decision" | "root_cause" | "convention";
@@ -123,12 +124,7 @@ export function memoryCommitPrompt(input: MemoryCommitRequest): string {
 }
 
 function kebab(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
+  return slugify(raw, { maxLength: 64 });
 }
 
 function factKey(raw: string): string {

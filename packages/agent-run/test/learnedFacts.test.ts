@@ -42,6 +42,14 @@ describe("parseLearnedFacts", () => {
     expect(facts[0]?.content).toBe(DECISION);
   });
 
+  it("regression: a key is slugged by the shared slugify, capped at 64 without a trailing hyphen", () => {
+    const facts = parseLearnedFacts(JSON.stringify([{ key: `  Map  Token!! ${"x".repeat(80)}`, kind: "decision", content: DECISION }]));
+    const key = facts[0]?.key ?? "";
+    expect(key.startsWith("learned:map-token-x")).toBe(true);
+    expect(key.slice("learned:".length)).toHaveLength(64);
+    expect(key.endsWith("-")).toBe(false);
+  });
+
   it("drops short content, unknown kinds, workspace: keys, and prose with no array", () => {
     expect(parseLearnedFacts("nothing durable here")).toEqual([]);
     const facts = parseLearnedFacts(
