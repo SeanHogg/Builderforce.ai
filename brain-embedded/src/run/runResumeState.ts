@@ -66,7 +66,8 @@ function failed(ev: ResumeTraceEvent): boolean {
 /** Saves `fact` as the newest entry for its key (same key replaces, re-inserted so the newest lists last). */
 function rememberNewest(facts: Map<string, string>, fact: SavedFact): void {
   facts.delete(fact.key);
-  facts.set(fact.key, fact.content.slice(0, MAX_FACT));
+  // The recorder keeps the fact's line breaks (as written); the resume state is the one-line form the brief renders.
+  facts.set(fact.key, fact.content.replace(/\s+/g, ' ').slice(0, MAX_FACT));
 }
 
 /** The newest {@link RESUME_FACTS} facts of `facts`, oldest first. */

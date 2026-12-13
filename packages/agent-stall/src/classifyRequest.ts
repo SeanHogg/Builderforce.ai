@@ -208,7 +208,7 @@ const ASK_HEAD_CHARS = 600;
  * turn above — so it classifies as a change even though it names no verb object.
  */
 const CONTINUATION =
-  /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:now\s+)?(?:just\s+)?(?:go\s+ahead|carry\s+on|keep\s+going|make\s+it\s+so|do\s+it|do\s+that|do\s+so|fix\s+it|fix\s+that|apply\s+it|apply\s+that|apply|fix|go|proceed|continue|yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ship\s+it|send\s+it|run\s+it|do\s+the\s+fix|make\s+the\s+change|implement(?:\s+(?:it|that|this|them|the\s+plan|the\s+fix|the\s+changes))?|build(?:\s+(?:it|that|this))?|start|begin|execute|do\s+the\s+work|go\s+for\s+it|let'?s\s+do\s+it|let'?s\s+go|make\s+it\s+happen)\s*[.!]*\s*$/i;
+  /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:now\s+)?(?:just\s+)?(?:go\s+ahead|carry\s+on|keep\s+going|make\s+it\s+so|do\s+it|do\s+that|do\s+so|fix\s+it|fix\s+that|apply\s+it|apply\s+that|apply|fix|go|proceed|continue|yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ship\s+it|send\s+it|run\s+it|do\s+the\s+fix|make\s+the\s+change|implement(?:\s+(?:it|that|this|them|the\s+plan|the\s+fix|the\s+changes))?|build(?:\s+(?:it|that|this))?|start|begin|execute|do\s+the\s+work|go\s+for\s+it|let'?s\s+do\s+it|let'?s\s+go|make\s+it\s+happen|ok(?:ay)?)\s*[.!]*\s*$/i;
 
 /** Longest a turn can be and still be a pure "you know what I mean" directive. */
 const MAX_CONTINUATION_CHARS = 40;
@@ -224,7 +224,7 @@ export function isContinuationText(text: string): boolean {
  * imperative continuations ("implement", "go ahead"): an affirmation answers whatever the assistant
  * last offered, which may be only to SHOW something.
  */
-const AFFIRMATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:yes|yep|yeah|y|sure|confirm(?:ed)?|approved?)\s*[.!]*\s*$/i;
+const AFFIRMATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ok(?:ay)?)\s*[.!]*\s*$/i;
 
 /** Is this a bare affirmation ("yes", "y", "sure", "approved")? PURE. */
 export function isAffirmationText(text: string): boolean {

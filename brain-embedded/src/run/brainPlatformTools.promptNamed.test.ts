@@ -61,7 +61,7 @@ function runFor(phase: string, catalog: readonly string[], turnText = ''): Brain
 
 /** What the turn advertises, through the agent's own selection for a closed surface (`policy/tools/platform.ts`), before the router tools. */
 function advertised(run: BrainRunContext): string[] {
-  const ctx = { ports: { platform: brainPlatformTools(run).tools }, state: {} } as unknown as PolicyContext;
+  const ctx = { ports: { platform: brainPlatformTools(run).tools }, task: { dispatch: {} }, state: {} } as unknown as PolicyContext;
   return (selectPlatformCatalog(ctx, []) ?? []).map((t) => t.function.name);
 }
 

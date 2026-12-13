@@ -166,14 +166,13 @@ export function assignRoomSeats(
 }
 
 /**
- * The room's palette, per theme.
+ * The room's palette: nine colours READ from the `--stage-room-*` tokens in
+ * `@builderforce/design-system/tokens.css` (both themes live there, and nowhere else),
+ * plus the three theme-chosen numbers in {@link ROOM_LIGHTING}.
  *
- * WebGL materials cannot read a CSS custom property, so the app's token system
- * stops at the canvas edge and something has to carry the two themes across it.
- * A declared pair is that something: one place both themes are stated, checked
- * by eye once rather than derived from a computed style at runtime — which
- * would also mean re-reading the document on every theme flip and re-uploading
- * every material. The DOM chrome around the canvas still uses the real tokens.
+ * WebGL materials cannot read a CSS custom property, so `useRoomPalette` resolves
+ * {@link ROOM_TOKENS} through the design system's token reader and hands the result to
+ * {@link composeRoomPalette}. No literal colour lives in this package.
  */
 export interface RoomPalette {
   sky: string;
@@ -196,29 +195,47 @@ export interface RoomPalette {
   sun: number;
 }
 
-export const ROOM_PALETTES: Readonly<Record<'light' | 'dark', RoomPalette>> = {
-  light: {
-    sky: '#dbe3f0', floor: '#c9d1de', wall: '#e6ebf3', table: '#9aa6ba',
-    panel: '#f6f8fb', chair: '#aab4c4', card: '#b6c0d0', body: '#4c6ef5', self: '#0ca678',
-    bodyLightness: 46, ambient: 0.72, sun: 0.85,
-  },
-  dark: {
-    sky: '#141821', floor: '#1e2430', wall: '#232a37', table: '#39424f',
-    panel: '#2b3340', chair: '#39424f', card: '#5a6578', body: '#7c83fd', self: '#34d399',
-    bodyLightness: 62, ambient: 0.5, sun: 0.7,
-  },
+/** The nine colour roles of a room palette. */
+export type RoomColorRole = 'sky' | 'floor' | 'wall' | 'table' | 'panel' | 'chair' | 'card' | 'body' | 'self';
+
+/** Role → [`--stage-room-<role>`, fallback token]: the token-name map `useRoomPalette` resolves. */
+export const ROOM_TOKENS = {
+  sky: ['--stage-room-sky', '--stage-bg'],
+  floor: ['--stage-room-floor', '--stage-bg'],
+  wall: ['--stage-room-wall', '--stage-bg'],
+  table: ['--stage-room-table', '--stage-border'],
+  panel: ['--stage-room-panel', '--stage-bg'],
+  chair: ['--stage-room-chair', '--stage-border'],
+  card: ['--stage-room-card', '--stage-border'],
+  body: ['--stage-room-body', '--stage-accent'],
+  self: ['--stage-room-self', '--stage-accent'],
+} as const satisfies Readonly<Record<RoomColorRole, readonly [string, string]>>;
+
+/** The numbers a theme chooses (not colours, so not tokens): body lightness and the two light intensities. */
+export const ROOM_LIGHTING: Readonly<Record<'light' | 'dark', Pick<RoomPalette, 'bodyLightness' | 'ambient' | 'sun'>>> = {
+  light: { bodyLightness: 46, ambient: 0.72, sun: 0.85 },
+  dark: { bodyLightness: 62, ambient: 0.5, sun: 0.7 },
 };
+
+/** The palette for `theme`: the resolved token colours plus that theme's lighting numbers. */
+export function composeRoomPalette(colors: Readonly<Record<RoomColorRole, string>>, theme: 'light' | 'dark'): RoomPalette {
+  return { ...colors, ...ROOM_LIGHTING[theme] };
+}
+
+/** A body colour for a person who is not the viewer: a hue derived from the id at a theme-chosen lightness. */
+export function peerBodyColor(userId: string, bodyLightness: number): string {
+  let hash = 0;
+  for (let i = 0; i < userId.length; i += 1) hash = (hash * 31 + userId.charCodeAt(i)) % 360;
+  // Fixed saturation, theme-chosen lightness, so every body reads at the same
+  // weight against its own ground; only the hue varies between people.
+  return `hsl(${hash}, 58%, ${bodyLightness}%)`;
+}
 
 /**
  * A stable colour for one person, so the same body is the same colour in every
  * session and for every viewer. Derived from the user id rather than assigned
  * on arrival, which is what stops two clients disagreeing about who is blue.
  */
-export function bodyColor(userId: string, palette: RoomPalette, isSelf: boolean): string {
-  if (isSelf) return palette.self;
-  let hash = 0;
-  for (let i = 0; i < userId.length; i += 1) hash = (hash * 31 + userId.charCodeAt(i)) % 360;
-  // Fixed saturation, theme-chosen lightness, so every body reads at the same
-  // weight against its own ground; only the hue varies between people.
-  return `hsl(${hash}, 58%, ${palette.bodyLightness}%)`;
+export function bodyColor(userId: string, palette: Pick<RoomPalette, 'self' | 'bodyLightness'>, isSelf: boolean): string {
+  return isSelf ? palette.self : peerBodyColor(userId, palette.bodyLightness);
 }

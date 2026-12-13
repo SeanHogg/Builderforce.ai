@@ -1771,6 +1771,7 @@ function declutterPlates(dt) {
   const order = list.map((_, i) => i).sort((i, j) => (list[j].rank - list[i].rank) || (+list[j].plate.style.zIndex - +list[i].plate.style.zIndex));
   const placed = occupiedRects(), so = stageEl.getBoundingClientRect();
   for (const av of avatars.values()) if (av.ov && av.pinned && av.ov.style.display !== 'none') { const r = av.ov.getBoundingClientRect(); placed.push({ x0: r.left - so.left, x1: r.right - so.left, y0: r.top - so.top, y1: r.bottom - so.top }); } // an ask pinned to the edge keeps its spot
+  if (hx.bar && hx.bar.style.display !== 'none') { const r = hx.bar.getBoundingClientRect(); placed.push({ x0: r.left - so.left, x1: r.right - so.left, y0: r.top - so.top, y1: r.bottom - so.top }); } // the open action bar is chrome: plates pack around it
   worldRects = placed;
   for (const i of order) {
     const av = list[i], { pw, ph, ex, ew, eh } = sizes[i], [x0, x1] = packSpan(av.ax, pw, ew, sw, L), W = x1 - x0, tall = ph + (eh ? eh + 8 : 0);

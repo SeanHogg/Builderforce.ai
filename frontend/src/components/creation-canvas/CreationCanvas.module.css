@@ -25,12 +25,14 @@
      competing with white objects. Restrained blue/violet light gives the large
      empty surface depth without reading as a colored sheet. */
   --canvas-board: #F1F5F9;
-  /* The one stage palette (`--stage-*`, read by stage3d's token reader): a plain colour, since three.js cannot parse a gradient. */
-  --stage-bg: var(--canvas-board);
-  --stage-grid: var(--canvas-line);
-  --stage-grid-section: var(--canvas-muted);
-  --stage-envelope: var(--canvas-muted);
-  --stage-accent: var(--canvas-accent);
+  /* TRUE overrides of tokens.css's `--stage-*`: on the board the 3D stage must sit on the
+     board's own colours (a plain colour, since three.js cannot parse a gradient), not the
+     shell's surface. Every other `--stage-*` role is inherited from tokens.css. */
+  --stage-bg: var(--canvas-board); /* the board, not the shell surface */
+  --stage-grid: var(--canvas-line); /* the board's hairline */
+  --stage-grid-section: var(--canvas-muted); /* the board's muted ink, not the strong border */
+  --stage-envelope: var(--canvas-muted); /* ditto: the envelope reads as board ink */
+  --stage-accent: var(--canvas-accent); /* the board's accent rung (brighter in dark) */
   --canvas-board-background:
     radial-gradient(circle at 18% 12%, rgba(59, 130, 246, .035), transparent 30rem),
     radial-gradient(circle at 82% 76%, rgba(109, 78, 233, .025), transparent 34rem),
@@ -73,19 +75,11 @@
   --canvas-widget-border: #E2E8F0;
   --canvas-widget-icon-bg: #F1F5F9;
   --canvas-widget-icon: #64748B;
-  /* The Brain palette is declared in the vocabulary the shared brain-ui parts read
-     (`--bf-*`), so the dock, the Chat lens, the Brain Object and the prompt take it by
-     inheritance and no component re-maps it — and the SHELL's --bf-* (coral, its own
-     surfaces) never reaches the board. A Brain header is the soft accent half-mixed into
-     the surface: `color-mix(in srgb, var(--bf-accent-soft) 50%, var(--bf-surface))`.
-     `--bf-surface-2` is the hover/pressed tint every shared control reads. */
-  --bf-surface: #f9f5fb;
-  --bf-border: #d5c6ee;
-  --bf-accent-soft: #eae0fa;
-  --bf-accent: #6d4ee9;
-  --bf-surface-2: color-mix(in srgb, var(--bf-accent) 14%, transparent);
-  --bf-text: var(--canvas-ink);
-  --bf-text-muted: var(--canvas-muted);
+  /* The Brain surfaces (dock, Chat lens, Brain Object, prompt) read the CANONICAL `--bf-*`
+     tokens from `@builderforce/design-system/tokens.css` unchanged: the board no longer
+     redefines `--bf-*`, so a Brain looks the same here as on every other surface. A Brain
+     header is the soft accent half-mixed into the surface:
+     `color-mix(in srgb, var(--bf-accent-soft) 50%, var(--bf-surface))`. */
   --creation-dot: #d4dce8;
   --creation-minimap-mask: color-mix(in srgb, var(--canvas-board) 76%, transparent);
 
@@ -406,13 +400,6 @@
   --canvas-widget-border:rgba(148,163,184,.26);
   --canvas-widget-icon-bg:#1b2c46;
   --canvas-widget-icon:#9dbbe4;
-  /* The Brain palette (`--bf-*`), restated for dark. Text, muted text and the hover
-     tint derive from tokens that already move with the theme. */
-  --bf-surface:#191634;
-  --bf-border:rgba(150,124,255,.38);
-  --bf-accent-soft:#2b2456;
-  --bf-accent:#a991ff;
-  --bf-surface-2:color-mix(in srgb,var(--bf-accent) 14%,transparent);
   --creation-dot:rgba(116,145,184,.24);
   --creation-minimap-mask:rgba(7,14,25,.76);
   /* The three board hues that do NOT survive the move to slate: a frame's pale

@@ -20,6 +20,7 @@ brain-embedded/src/run/brainFold.deadline.test.ts
 brain-embedded/src/run/brainFold.workingFolds.test.ts
 brain-embedded/src/run/brainPlatformTools.unadvertised.test.ts
 brain-embedded/src/run/conformance.test.ts
+brain-embedded/src/run/excludeModelsFailover.test.ts
 brain-embedded/src/run/foldParity.test.ts
 brain-embedded/src/run/modelToolNames.test.ts
 brain-embedded/src/run/parallelReads.test.ts

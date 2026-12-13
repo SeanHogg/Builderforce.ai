@@ -126,58 +126,6 @@ export const GLYPH_ICONS = {
   'viewport-mobile': '<rect x="4.9" y="1.6" width="6.2" height="12.8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M7.4 12.3h1.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>',
   /** The universal-access glyph used by every canvas that publishes a text outline. */
   'accessible-outline': '<circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.25"/><circle cx="8" cy="3.9" r="1.15" fill="currentColor"/><path d="M4.6 6.1 8 6.9l3.4-.8M8 6.9v3.1l-1.5 3M8 10h1.4l1.5 3" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>',
-  /**
-   * The glyph for a surface — ONE map, for every surface, read by everything that draws one.
-   *
-   * ── WHY THIS MOVED OUT OF THE SWITCHER ───────────────────────────────────────────
-   * The switcher owned a private map keyed by surface id, and it covered the three BOARD
-   * surfaces because that is all a rail offers. Then a second consumer appeared:
-   * `CanvasObjectSurfaceButton`, which opens an OBJECT surface from the object panel header —
-   * a row of 25×25 icon slots. Having no glyph for `page`, `play`, `site` or `timeline`, it
-   * rendered its LABEL instead, and "Open the site" in a 25px box overflowed across the
-   * panel title, the close button and the tab strip beneath it. A worded control in an icon
-   * slot is not a styling accident; it is what happens when the icon table only covers half
-   * the registry and the other half has to improvise.
-   *
-   * So the map is complete and it lives beside neither consumer. It stays a COMPONENT map
-   * rather than moving into `lib/canvasSurfaces.ts` on purpose: that registry is spec data
-   * with no React in it, and putting JSX there would invert the dependency the whole seam
-   * is built on.
-   *
-   * "Complete" has to be MAINTAINED, and it had already stopped being true: `world` and
-   * `facilitate` reached the registry without glyphs and had been drawing their own initial
-   * in a 25px slot ever since — the exact symptom the paragraph below describes, back again
-   * the moment nobody checked. Both have glyphs now, alongside `room`.
-   *
-   * ── WHY THE FALLBACK STAYS ───────────────────────────────────────────────────────
-   * A surface added to the registry without a glyph must degrade, not throw: the lookup
-   * used to be read straight into `<Glyph />`, so following the registry's own documented
-   * steps crashed the session bar. It now draws the first letter of the surface's name,
-   * which is legible, pressable and obviously unfinished — the three things a crash is not.
-   */
-  const SURFACE_ICON: Partial<Record<CanvasSurfaceId, () => React.JSX.Element>> = {
-  chat: ChatSurfaceIcon,
-  graph: GraphSurfaceIcon,
-  ideas: IdeasSurfaceIcon,
-  knowledge: KnowledgeSurfaceIcon,
-  scene3d: ThreeDIcon,
-  model3d: ThreeDIcon,
-  app: AppSurfaceIcon,
-  operate: OperateSurfaceIcon,
-  insights: InsightsSurfaceIcon,
-  sessions: SessionsSurfaceIcon,
-  launch: LaunchSurfaceIcon,
-  room: RoomSurfaceIcon,
-  calendar: CalendarSurfaceIcon,
-  form: FormSurfaceIcon,
-  page: PageSurfaceIcon,
-  play: PlaySurfaceIcon,
-  site: SiteSurfaceIcon,
-  timeline: TimelineSurfaceIcon,
-  world: WorldSurfaceIcon,
-  facilitate: FacilitateSurfaceIcon,
-  };
-  
   /** A scratchpad: a page with a folded corner and two jotted lines, one of them short —
    *  the half-formed note an idea starts as, which is the surface's whole subject. */
   'ideas-surface': '<path d="M3.2 1.9h6.6l3 3v9.2H3.2z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M9.6 2.1v3h3" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/><path d="M5.4 8.2h5.2M5.4 10.8h2.8" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/><circle cx="11.2" cy="10.8" r="1" fill="currentColor"/>',

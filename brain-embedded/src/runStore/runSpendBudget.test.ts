@@ -180,7 +180,7 @@ describe('the run\'s USD cap', () => {
 
 describe('the wording of the cap', () => {
   it('the warning and the contained reply say "at least" and count the calls once any had no known price', () => {
-    expect(budgetWarning(850_000, 1_000_000, 2)).toContain('at least $8.50 (2 calls had no known price)');
+    expect(budgetWarning(850_000, 1_000_000, 2)).toContain('at least $8.50 (2 calls had no known price and were charged at an estimate)');
     expect(budgetWarning(850_000, 1_000_000, 0)).not.toContain('at least');
     expect(budgetContainedReply(260_000, 250_000, 3)).toContain('at least $2.60 spent — 3 calls had no known price');
     expect(budgetContainedReply(260_000, 250_000, 1)).toContain('1 call had no known price');

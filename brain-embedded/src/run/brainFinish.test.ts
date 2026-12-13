@@ -6,7 +6,7 @@ import { brainFinishPorts } from './brainFinish';
 const brainFinishHook = (...args: Parameters<typeof brainFinishPorts>) => createFinishHook(brainFinishPorts(...args));
 
 /** The slice of a policy context the live-children hold reads: a top-level owner (no parent run). */
-const owner = { task: { dispatch: {} } } as unknown as PolicyContext;
+const owner = { task: { dispatch: {} }, state: {} } as unknown as PolicyContext;
 
 describe('the Brain finish module', () => {
   it('holds an OWNER run while the host says its sub-agents are still working (no wake run with an empty ask)', async () => {

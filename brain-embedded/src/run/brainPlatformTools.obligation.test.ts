@@ -53,7 +53,7 @@ async function runFor(phase: 'code' | 'verify', catalog: readonly string[]): Pro
 }
 
 function advertised(run: BrainRunContext): string[] {
-  const ctx = { ports: { platform: brainPlatformTools(run).tools }, state: {} } as unknown as PolicyContext;
+  const ctx = { ports: { platform: brainPlatformTools(run).tools }, task: { dispatch: {} }, state: {} } as unknown as PolicyContext;
   return (selectPlatformCatalog(ctx, []) ?? []).map((t) => t.function.name);
 }
 

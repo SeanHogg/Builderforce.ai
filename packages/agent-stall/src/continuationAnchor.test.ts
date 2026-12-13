@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { anchorContinuation, resolveContinuation } from './continuationAnchor.js';
+import { isAffirmationText, isContinuationText } from './classifyRequest.js';
+
+describe('regression: bare "ok" acknowledgement', () => {
+  it('regression: "ok" alone is a continuation and an affirmation', () => {
+    expect(isContinuationText('ok')).toBe(true);
+    expect(isContinuationText('okay.')).toBe(true);
+    expect(isAffirmationText('ok')).toBe(true);
+  });
+  it('regression: "ok" after a proposal anchors to the most recent real ask', () => {
+    const r = resolveContinuation({ latest: 'ok', priorAsks: ['Add an Agents tab'], previousAssistantText: 'Say the word and I will apply it.' });
+    expect(r.anchored).toBe(true);
+    expect(r.anchor).toBe('Add an Agents tab');
+  });
+});
 
 describe('anchorContinuation', () => {
   it('regression: "implement" anchors to the real earlier ask', () => {

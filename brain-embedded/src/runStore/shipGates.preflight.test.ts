@@ -251,7 +251,9 @@ describe('shipGatePreflight', () => {
     // the run's commits already reached origin. There is nothing left to verify or review,
     // so refusing would dead-end a change that already shipped (or a retry after a push).
     const gate = await shipGatePreflight(runWith({ git: git({ files: [], diff: '' }), verifier: verifier('pass') }), 'git_push', PUSH);
-    expect(gate).toEqual({ evidence: 'checks passed' });
+    // Passes (no refusal), but says nothing was checked rather than "checks passed" (see the "nothing to check or push" test above).
+    expect('refusal' in gate).toBe(false);
+    expect('evidence' in gate && gate.evidence).toMatch(/nothing to check or push/);
   });
 
   const upToDate = (over: { ref?: string; uncommitted?: string[] } = {}) =>

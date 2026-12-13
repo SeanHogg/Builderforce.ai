@@ -34,9 +34,8 @@ import { useAgentStatusLabel } from './useAgentStatusLabel';
  *   · notices (the guest wall's CTA) · footer (tool approval, open question, the prompt)
  *
  * The placements pass only what is theirs — a header, and the prompt when they host it —
- * so they can never drift into three subtly different chats. Palette: the canvas declares
- * its Brain identity as `--bf-*` (CreationCanvas.module.css), which every shared part
- * reads by inheritance.
+ * so they can never drift into three subtly different chats. Palette: the canvas inherits
+ * the canonical `--bf-*` tokens (design-system tokens.css), which every shared part reads.
  */
 
 /** The live conversation, identical wherever the surface is placed. */

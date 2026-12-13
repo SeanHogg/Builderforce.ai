@@ -58,7 +58,7 @@
 .promptResizeHandle::after { content:''; position:absolute; top:3px; left:50%; width:36px; height:4px; border-radius:var(--radius-full); background:var(--bf-accent); opacity:0; transform:translateX(-50%); transition:opacity 120ms ease; }
 .promptResizeHandle:hover::after,.promptResizeHandle:focus-visible::after { opacity:1; }
 .promptResizeHandle:focus-visible { outline:none; }
-.composer { width:100%; --bf-ctl-size:32px; --prompt-panel-gap:4px; --prompt-panel-action-gap:6px; --prompt-panel-pad-y:8px; --prompt-panel-pad-x:10px; --prompt-panel-radius:14px; --prompt-panel-bg:var(--bf-surface); --prompt-panel-border:var(--bf-border); --prompt-panel-shadow:none; --bf-text-secondary:var(--canvas-muted); --bf-field:color-mix(in srgb,var(--bf-accent-soft) 50%,var(--bf-surface)); }
+.composer { width:100%; --prompt-panel-gap:4px; --prompt-panel-action-gap:6px; --prompt-panel-pad-y:8px; --prompt-panel-pad-x:10px; --prompt-panel-radius:14px; --prompt-panel-bg:var(--bf-surface); --prompt-panel-border:var(--bf-border); --prompt-panel-shadow:none; }
 .composer textarea { box-sizing:border-box; height:var(--canvas-prompt-height, 34px); min-height:34px; max-height:240px; padding:4px 2px; overflow-y:auto; font-size:14px; line-height:1.35; }
 .composer:global(.bf-prompt-panel__actions) { flex-wrap:nowrap!important; width:100%; overflow:visible; }
 .composer:global(.bf-chat-auto-mode) { width:32px; min-width:32px; padding:0!important; justify-content:center; }
@@ -136,11 +136,8 @@
   background:transparent!important;
   --prompt-panel-bg:var(--canvas-widget-surface);
   --prompt-panel-border:var(--bf-border);
-  /* The shared composer's field (`--bf-*`): text, border and send colours inherit the
-     canvas's Brain palette; only the field plate and the disabled send differ in dark. */
-  --bf-text-secondary:var(--canvas-muted);
-  --bf-field:var(--canvas-panel-muted);
-  --bf-surface-2:var(--canvas-hover);
+  /* The shared composer reads the canonical `--bf-*` tokens; the field plate comes from
+     `--prompt-panel-bg` above, so no `--bf-*` is redefined here. */
   --text-primary:var(--canvas-ink);
   --text-secondary:var(--canvas-muted);
   --text-muted:var(--canvas-muted);

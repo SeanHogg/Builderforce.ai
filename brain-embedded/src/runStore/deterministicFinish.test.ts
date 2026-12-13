@@ -123,7 +123,8 @@ describe('deterministicFinish (fix #6, zero model turns)', () => {
     it('regression: a shipped, verified but unreviewed change is not moved to done by the host close-out', async () => {
       const tools = fakeTools();
       const v = view();
-      const res = await deterministicFinish(input(tools, { view: v, reviewedDiffHash: null }), gatedRun([], []));
+      // The run's gated push shipped diff-1 and no review approved it (a change that landed outside the run is the next test).
+      const res = await deterministicFinish(input(tools, { view: v, reviewedDiffHash: null }), gatedRun([], ['diff-1']));
       expect(movedToDone(tools)).toBe(false);
       expect(res.ticketClosed).toBe(false);
       // `finished` keeps reading the old condition so the continuation suppressor does not re-wake the model.

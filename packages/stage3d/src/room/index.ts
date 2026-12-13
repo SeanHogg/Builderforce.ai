@@ -16,5 +16,6 @@ export {
 export { SurfacePanel, type SurfacePanelProps } from './SurfacePanel';
 export { RoomItemCaption, type RoomItemCaptionProps, type RoomItemOpen } from './RoomItemCaption';
 export { RoomGeometryProvider, useRoomGeometry } from './roomGeometryContext';
+export { useRoomPalette } from './useRoomPalette';
 export { useFaceTexture } from './useFaceTexture';
 export { useImageTexture } from './useImageTexture';
