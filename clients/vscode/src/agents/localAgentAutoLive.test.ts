@@ -26,8 +26,10 @@ function harness(turn: (permissions: (r: RequestPermissionRequest, s: string) =>
       unavailableDetail: async () => undefined,
     },
     pool: {
-      runTurn: vi.fn(async (_id: string, _cwd: string, input: { permissions?: never }, _w: (u: SessionUpdate) => void) => {
+      runTurn: vi.fn(async (_id: string, _cwd: string, input: { permissions?: never }, write: (u: SessionUpdate) => void) => {
         await turn(input.permissions as never);
+        // A reply, so the run does not see an empty end_turn and issue a second "report now" turn.
+        write({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "done" } } as SessionUpdate);
         return { sessionId: "s1", stopReason: "end_turn" as const };
       }),
     } as never,

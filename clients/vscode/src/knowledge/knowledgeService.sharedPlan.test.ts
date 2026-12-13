@@ -18,6 +18,8 @@ vi.mock("./vscodeDirectorySource", () => ({ createDirectorySource: () => ({ skip
 vi.mock("./knowledgeJudgement", () => ({ editorJudgement: async () => undefined, judgeConfigured: async () => false }));
 vi.mock("@builderforce/agent-tools/prefetch", () => ({ readPartitions: async () => undefined }));
 vi.mock("@seanhogg/builderforce-brain-embedded", () => ({ NOT_SIGNED_IN: "not-signed-in" }));
+vi.mock("./planSentinel", () => ({ planSentinelOf: () => ({ get: () => undefined, set: () => undefined }) }));
+vi.mock("./hostMemoryLow", () => ({ assertHostMemoryResampled: async () => undefined }));
 vi.mock("./reviewPortsFor", () => ({
   reviewPortsFor: () => {
     const detail = { plan: { merkleRoot: "m" } };
