@@ -52,9 +52,9 @@ import {
   applyAgentDefaultModelPrimary,
   applyAgentModelAlias,
   applyAliasedProviderWithDefaultModel,
-  applyAliasedProviderWithModelCatalog,
   applyOnboardAuthAgentModelsAndProviders,
   applyProviderConfigWithDefaultModels,
+  defineCatalogProvider,
   withModelAlias,
 } from "./onboard-auth.config-shared.js";
 import {
@@ -241,75 +241,41 @@ export function applyXiaomiConfig(cfg: BuilderForceAgentsConfig): BuilderForceAg
   return applyAgentDefaultModelPrimary(next, XIAOMI_DEFAULT_MODEL_REF);
 }
 
-/**
- * Apply Venice provider configuration without changing the default model.
- * Registers Venice models and sets up the provider, but preserves existing model selection.
- */
-export function applyVeniceProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  return applyAliasedProviderWithModelCatalog(cfg, {
-    modelRef: VENICE_DEFAULT_MODEL_REF,
-    alias: "Llama 3.3 70B",
-    providerId: "venice",
-    api: "openai-completions",
-    baseUrl: VENICE_BASE_URL,
-    catalogModels: VENICE_MODEL_CATALOG.map(buildVeniceModelDefinition),
-  });
-}
+// Catalog providers (Venice, Together, Hugging Face) differ only in data. Each entry
+// yields `apply<Provider>ProviderConfig` (registers models, keeps the default model)
+// and `apply<Provider>Config` (also sets it as the primary model).
+const venice = defineCatalogProvider({
+  modelRef: VENICE_DEFAULT_MODEL_REF,
+  alias: "Llama 3.3 70B",
+  providerId: "venice",
+  api: "openai-completions",
+  baseUrl: VENICE_BASE_URL,
+  buildCatalog: () => VENICE_MODEL_CATALOG.map(buildVeniceModelDefinition),
+});
+export const applyVeniceProviderConfig = venice.applyProvider;
+export const applyVeniceConfig = venice.applyDefault;
 
-/**
- * Apply Venice provider configuration AND set Venice as the default model.
- * Use this when Venice is the primary provider choice during onboarding.
- */
-export function applyVeniceConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  const next = applyVeniceProviderConfig(cfg);
-  return applyAgentDefaultModelPrimary(next, VENICE_DEFAULT_MODEL_REF);
-}
+const together = defineCatalogProvider({
+  modelRef: TOGETHER_DEFAULT_MODEL_REF,
+  alias: "Together AI",
+  providerId: "together",
+  api: "openai-completions",
+  baseUrl: TOGETHER_BASE_URL,
+  buildCatalog: () => TOGETHER_MODEL_CATALOG.map(buildTogetherModelDefinition),
+});
+export const applyTogetherProviderConfig = together.applyProvider;
+export const applyTogetherConfig = together.applyDefault;
 
-/**
- * Apply Together provider configuration without changing the default model.
- * Registers Together models and sets up the provider, but preserves existing model selection.
- */
-export function applyTogetherProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  return applyAliasedProviderWithModelCatalog(cfg, {
-    modelRef: TOGETHER_DEFAULT_MODEL_REF,
-    alias: "Together AI",
-    providerId: "together",
-    api: "openai-completions",
-    baseUrl: TOGETHER_BASE_URL,
-    catalogModels: TOGETHER_MODEL_CATALOG.map(buildTogetherModelDefinition),
-  });
-}
-
-/**
- * Apply Together provider configuration AND set Together as the default model.
- * Use this when Together is the primary provider choice during onboarding.
- */
-export function applyTogetherConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  const next = applyTogetherProviderConfig(cfg);
-  return applyAgentDefaultModelPrimary(next, TOGETHER_DEFAULT_MODEL_REF);
-}
-
-/**
- * Apply Hugging Face (Inference Providers) provider configuration without changing the default model.
- */
-export function applyHuggingfaceProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  return applyAliasedProviderWithModelCatalog(cfg, {
-    modelRef: HUGGINGFACE_DEFAULT_MODEL_REF,
-    alias: "Hugging Face",
-    providerId: "huggingface",
-    api: "openai-completions",
-    baseUrl: HUGGINGFACE_BASE_URL,
-    catalogModels: HUGGINGFACE_MODEL_CATALOG.map(buildHuggingfaceModelDefinition),
-  });
-}
-
-/**
- * Apply Hugging Face provider configuration AND set Hugging Face as the default model.
- */
-export function applyHuggingfaceConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  const next = applyHuggingfaceProviderConfig(cfg);
-  return applyAgentDefaultModelPrimary(next, HUGGINGFACE_DEFAULT_MODEL_REF);
-}
+const huggingface = defineCatalogProvider({
+  modelRef: HUGGINGFACE_DEFAULT_MODEL_REF,
+  alias: "Hugging Face",
+  providerId: "huggingface",
+  api: "openai-completions",
+  baseUrl: HUGGINGFACE_BASE_URL,
+  buildCatalog: () => HUGGINGFACE_MODEL_CATALOG.map(buildHuggingfaceModelDefinition),
+});
+export const applyHuggingfaceProviderConfig = huggingface.applyProvider;
+export const applyHuggingfaceConfig = huggingface.applyDefault;
 
 export function applyXaiProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
   return applyAliasedProviderWithDefaultModel(cfg, {

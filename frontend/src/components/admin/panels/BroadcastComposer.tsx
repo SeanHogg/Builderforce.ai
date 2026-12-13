@@ -18,6 +18,7 @@ import { adminApi, type AdminBroadcast, type AdminBroadcastInput } from '@/lib/a
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { AdminError } from '@/components/admin/adminShared';
 import { usePanelTask } from '@/hooks/usePanelTask';
+import { isoToLocalInput, localInputToIso } from '@/lib/datetimeLocalInput';
 
 type Tone = AdminBroadcast['tone'];
 type Status = AdminBroadcast['status'];
@@ -35,22 +36,6 @@ export interface BroadcastComposerProps {
   /** Pre-aim it at one visitor — the Sessions panel's entry point. */
   targetVisitorId?: string | null;
   onSaved: () => void;
-}
-
-/** `datetime-local` wants `YYYY-MM-DDTHH:mm` and gives back the same; the API
- *  speaks ISO. One conversion each way, here, so no caller has to know. */
-function toLocalInput(iso: string | null): string {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-function fromLocalInput(value: string): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 export function BroadcastComposer({
@@ -85,8 +70,8 @@ export function BroadcastComposer({
     setCtaLabel(broadcast?.ctaLabel ?? '');
     setCtaHref(broadcast?.ctaHref ?? '');
     setDismissible(broadcast?.dismissible ?? true);
-    setStartsAt(toLocalInput(broadcast?.startsAt ?? null));
-    setEndsAt(toLocalInput(broadcast?.endsAt ?? null));
+    setStartsAt(isoToLocalInput(broadcast?.startsAt ?? null));
+    setEndsAt(isoToLocalInput(broadcast?.endsAt ?? null));
   }, [open, broadcast, targetVisitorId, clearTask]);
 
   const visitorIds = targetVisitorId
@@ -103,8 +88,8 @@ export function BroadcastComposer({
       ctaHref: ctaHref.trim() || null,
       dismissible,
       audience: { scope, visitorIds, minPrompts },
-      startsAt: fromLocalInput(startsAt),
-      endsAt: fromLocalInput(endsAt),
+      startsAt: localInputToIso(startsAt),
+      endsAt: localInputToIso(endsAt),
     };
     const saved = await task.run(async () => {
       if (broadcast) await adminApi.updateBroadcast(broadcast.id, input);

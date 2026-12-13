@@ -113,6 +113,37 @@ export function applyAliasedProviderWithModelCatalog(
   });
 }
 
+/**
+ * Data-driven pair of onboarding appliers for a catalog provider: `applyProvider`
+ * registers the provider + catalog without touching the default model, `applyDefault`
+ * also sets it as the primary model.
+ */
+export function defineCatalogProvider(spec: {
+  modelRef: string;
+  alias: string;
+  providerId: string;
+  api: ModelApi;
+  baseUrl: string;
+  buildCatalog: () => ModelDefinitionConfig[];
+}): {
+  applyProvider: (cfg: BuilderForceAgentsConfig) => BuilderForceAgentsConfig;
+  applyDefault: (cfg: BuilderForceAgentsConfig) => BuilderForceAgentsConfig;
+} {
+  const applyProvider = (cfg: BuilderForceAgentsConfig) =>
+    applyAliasedProviderWithModelCatalog(cfg, {
+      modelRef: spec.modelRef,
+      alias: spec.alias,
+      providerId: spec.providerId,
+      api: spec.api,
+      baseUrl: spec.baseUrl,
+      catalogModels: spec.buildCatalog(),
+    });
+  return {
+    applyProvider,
+    applyDefault: (cfg) => applyAgentDefaultModelPrimary(applyProvider(cfg), spec.modelRef),
+  };
+}
+
 /** Seed the alias, then register a provider with a single default model. */
 export function applyAliasedProviderWithDefaultModel(
   cfg: BuilderForceAgentsConfig,

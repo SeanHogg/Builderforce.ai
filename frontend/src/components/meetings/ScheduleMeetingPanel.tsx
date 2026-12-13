@@ -6,18 +6,11 @@ import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { listWorkforceDirectory, listTeams, type WorkforceOption, type TeamSummary } from '@/lib/teams';
 import { meetingsApi, type MeetingDetail, type MeetingKind, type TimeSlot } from '@/lib/meetingsApi';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
+import { isoToLocalInput } from '@/lib/datetimeLocalInput';
 const KINDS: MeetingKind[] = ['standup', 'planning', 'retrospective', 'adhoc', 'direct', 'interview', 'review'];
 /** Kinds the backend backs with a team chat by default (mirrors TEAM_CEREMONY_KINDS
  *  server-side) — used only to seed the toggle; the explicit choice always wins. */
 const CEREMONY_KINDS: MeetingKind[] = ['standup', 'planning', 'retrospective', 'review'];
-
-/** ISO (UTC) → the local "YYYY-MM-DDTHH:MM" a datetime-local input expects. */
-function isoToLocalInput(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 /**
  * Schedule a new meeting — or start one immediately. Pick a kind, an optional

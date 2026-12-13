@@ -2,15 +2,8 @@ import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { faultMessage } from '@/lib/apiClient';
 import { useFormat } from '@/i18n/useFormat';
+import { nextHourLocalInput } from '@/lib/datetimeLocalInput';
 import { reserveTalentSession, type TalentBookingService } from '@/lib/freelance/booking';
-
-function defaultLocal(): string {
-  const d = new Date();
-  d.setMinutes(0, 0, 0);
-  d.setHours(d.getHours() + 1);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 export function BookAdvisorPanel(props: {
   talentId: string;
@@ -22,7 +15,7 @@ export function BookAdvisorPanel(props: {
   const t = useTranslations('talent');
   const fmt = useFormat();
   const [serviceId, setServiceId] = useState(String(props.services[0]?.id ?? ''));
-  const [when, setWhen] = useState(defaultLocal);
+  const [when, setWhen] = useState(() => nextHourLocalInput());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

@@ -53,7 +53,7 @@ async function runEnvProviderCase(params: {
 }
 
 describe("models-config", () => {
-  it("skips writing models.json when no env token or profile exists", async () => {
+  it("regression: writes models.json with only the always-available builderforcellm provider when no env token or profile exists", async () => {
     await withTempHome(async (home) => {
       await withTempEnv([...MODELS_CONFIG_IMPLICIT_ENV_VARS, "KIMI_API_KEY"], async () => {
         unsetEnv([...MODELS_CONFIG_IMPLICIT_ENV_VARS, "KIMI_API_KEY"]);
@@ -70,8 +70,12 @@ describe("models-config", () => {
           agentDir,
         );
 
-        await expect(fs.stat(path.join(agentDir, "models.json"))).rejects.toThrow();
-        expect(result.wrote).toBe(false);
+        // resolveImplicitProviders always adds the first-party builderforcellm proxy provider.
+        expect(result.wrote).toBe(true);
+        const raw = await fs.readFile(path.join(agentDir, "models.json"), "utf8");
+        const parsed = JSON.parse(raw) as { providers: Record<string, ProviderConfig> };
+        expect(Object.keys(parsed.providers)).toEqual(["builderforcellm"]);
+        expect(parsed.providers.builderforcellm?.apiKey).toBe("builderforcellm-proxy");
       });
     });
   });

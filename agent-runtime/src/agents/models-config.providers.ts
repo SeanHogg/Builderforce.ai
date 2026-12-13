@@ -21,6 +21,7 @@ import {
   getDefaultCopilotModelIds,
 } from "../providers/github-copilot-models.js";
 import { OLLAMA_NATIVE_BASE_URL } from "./ollama-stream.js";
+import { buildStaticOpenAiProvider } from "./staticOpenAiProvider.js";
 import {
   buildSyntheticModelDefinition,
   SYNTHETIC_BASE_URL,
@@ -626,17 +627,16 @@ async function buildVllmProvider(params?: {
     models,
   };
 }
+
 export function buildQianfanProvider(): ProviderConfig {
-  return {
+  return buildStaticOpenAiProvider({
     baseUrl: QIANFAN_BASE_URL,
-    api: "openai-completions",
+    cost: QIANFAN_DEFAULT_COST,
     models: [
       {
         id: QIANFAN_DEFAULT_MODEL_ID,
         name: "DEEPSEEK V3.2",
         reasoning: true,
-        input: ["text"],
-        cost: QIANFAN_DEFAULT_COST,
         contextWindow: QIANFAN_DEFAULT_CONTEXT_WINDOW,
         maxTokens: QIANFAN_DEFAULT_MAX_TOKENS,
       },
@@ -645,12 +645,11 @@ export function buildQianfanProvider(): ProviderConfig {
         name: "ERNIE-5.0-Thinking-Preview",
         reasoning: true,
         input: ["text", "image"],
-        cost: QIANFAN_DEFAULT_COST,
         contextWindow: 119000,
         maxTokens: 64000,
       },
     ],
-  };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -661,16 +660,13 @@ const BUILDERFORCE_AGENTSLLM_BASE_URL = `${DEFAULT_BUILDERFORCE_API_URL}/llm/v1`
 const BUILDERFORCE_AGENTSLLM_FREE_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
 export function buildBuilderForceAgentsllmProvider(): ProviderConfig {
-  return {
+  return buildStaticOpenAiProvider({
     baseUrl: BUILDERFORCE_AGENTSLLM_BASE_URL,
-    api: "openai-completions",
+    cost: BUILDERFORCE_AGENTSLLM_FREE_COST,
     models: [
       {
         id: "auto",
         name: "BuilderForceAgentsLLM Auto (free pool)",
-        reasoning: false,
-        input: ["text"],
-        cost: BUILDERFORCE_AGENTSLLM_FREE_COST,
         contextWindow: 262144,
         maxTokens: 8192,
       },
@@ -680,68 +676,50 @@ export function buildBuilderForceAgentsllmProvider(): ProviderConfig {
         // gateway also rewrites those old ids for older hosts (catalog `supersedes`).
         id: "poolside/laguna-s-2.1:free",
         name: "Laguna S 2.1 coder (262k ctx)",
-        reasoning: false,
-        input: ["text"],
-        cost: BUILDERFORCE_AGENTSLLM_FREE_COST,
         contextWindow: 262144,
         maxTokens: 8192,
       },
       {
         id: "google/gemma-4-31b-it:free",
         name: "Gemma 4 31B (262k ctx)",
-        reasoning: false,
-        input: ["text"],
-        cost: BUILDERFORCE_AGENTSLLM_FREE_COST,
         contextWindow: 262144,
         maxTokens: 8192,
       },
       {
         id: "nvidia/nemotron-3-super-120b-a12b:free",
         name: "Nemotron 3 Super 120B (262k ctx)",
-        reasoning: false,
-        input: ["text"],
-        cost: BUILDERFORCE_AGENTSLLM_FREE_COST,
         contextWindow: 262144,
         maxTokens: 8192,
       },
     ],
-  };
+  });
 }
 
 export function buildNvidiaProvider(): ProviderConfig {
-  return {
+  return buildStaticOpenAiProvider({
     baseUrl: NVIDIA_BASE_URL,
-    api: "openai-completions",
+    cost: NVIDIA_DEFAULT_COST,
     models: [
       {
         id: NVIDIA_DEFAULT_MODEL_ID,
         name: "NVIDIA Llama 3.1 Nemotron 70B Instruct",
-        reasoning: false,
-        input: ["text"],
-        cost: NVIDIA_DEFAULT_COST,
         contextWindow: NVIDIA_DEFAULT_CONTEXT_WINDOW,
         maxTokens: NVIDIA_DEFAULT_MAX_TOKENS,
       },
       {
         id: "meta/llama-3.3-70b-instruct",
         name: "Meta Llama 3.3 70B Instruct",
-        reasoning: false,
-        input: ["text"],
-        cost: NVIDIA_DEFAULT_COST,
         contextWindow: 131072,
         maxTokens: 4096,
       },
       {
         id: "nvidia/mistral-nemo-minitron-8b-8k-instruct",
         name: "NVIDIA Mistral NeMo Minitron 8B Instruct",
-        reasoning: false,
-        input: ["text"],
-        cost: NVIDIA_DEFAULT_COST,
         contextWindow: 8192,
         maxTokens: 2048,
       },
     ],
-  };
+  });
 }
 
 // ---------------------------------------------------------------------------

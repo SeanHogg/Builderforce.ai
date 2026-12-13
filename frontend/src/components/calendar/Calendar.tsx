@@ -28,6 +28,7 @@ import {
 } from '@builderforce/creation-canvas-contract';
 import { useFormat } from '@/i18n/useFormat';
 import type { CalendarEventDraft } from '@/lib/calendar/calendarSources';
+import { dateToLocalInput } from '@/lib/datetimeLocalInput';
 import { CalendarEventDetail } from './CalendarEventDetail';
 import styles from './Calendar.module.css';
 
@@ -304,7 +305,7 @@ export function Calendar({
       details: '',
       startISO: hour === undefined
         ? new Date(start).toISOString().slice(0, 10)
-        : new Date(start.getTime() - start.getTimezoneOffset() * 60_000).toISOString().slice(0, 16),
+        : dateToLocalInput(start),
       allDay: hour === undefined,
     });
   }, [onCreate]);
@@ -327,9 +328,9 @@ export function Calendar({
       details: event.details ?? '',
       startISO: event.allDay
         ? new Date(moved).toISOString().slice(0, 10)
-        : new Date(moved.getTime() - moved.getTimezoneOffset() * 60_000).toISOString().slice(0, 16),
+        : dateToLocalInput(moved),
       ...(event.endISO && !event.allDay
-        ? { endISO: new Date(moved.getTime() + durationMs - moved.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) }
+        ? { endISO: dateToLocalInput(new Date(moved.getTime() + durationMs)) }
         : {}),
       allDay: Boolean(event.allDay),
     });

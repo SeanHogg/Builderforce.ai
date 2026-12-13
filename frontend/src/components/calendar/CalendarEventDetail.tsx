@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { isAllDayValue, type CalendarEvent } from '@builderforce/creation-canvas-contract';
 import { useFormat } from '@/i18n/useFormat';
 import type { CalendarEventDraft } from '@/lib/calendar/calendarSources';
+import { isoToLocalInput } from '@/lib/datetimeLocalInput';
 import styles from './Calendar.module.css';
 
 export interface CalendarEventDetailProps {
@@ -201,18 +202,10 @@ function draftFromEvent(event?: CalendarEvent): CalendarEventDraft {
   return {
     subject: event.subject,
     details: event.details ?? '',
-    startISO: allDay ? event.startISO.slice(0, 10) : localInputValue(event.startISO),
-    ...(event.endISO && !allDay ? { endISO: localInputValue(event.endISO) } : {}),
+    startISO: allDay ? event.startISO.slice(0, 10) : isoToLocalInput(event.startISO),
+    ...(event.endISO && !allDay ? { endISO: isoToLocalInput(event.endISO) } : {}),
     allDay,
     ...(event.category ? { category: event.category } : {}),
     ...(event.location ? { location: event.location } : {}),
   };
-}
-
-/** An instant as `YYYY-MM-DDTHH:mm` in the reader's zone — what `datetime-local` holds.
- *  `toISOString()` would render it in UTC, which is the offset bug this avoids. */
-function localInputValue(iso: string): string {
-  const date = new Date(iso);
-  if (!Number.isFinite(date.getTime())) return '';
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
