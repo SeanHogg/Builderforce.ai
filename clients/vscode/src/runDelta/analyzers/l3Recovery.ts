@@ -11,7 +11,6 @@
 
 import type { LocalFirstStore } from "@builderforce/local-first";
 import { ANALYZER_RULES, DEFAULT_REGISTRIES, hasPendingAnalyzers, settlePendingAnalyzers } from "@builderforce/run-delta";
-import { normalizeStoredDelta } from "../normalizeStoredDelta";
 import { readRunDeltas, reviseRunDelta, type RunDeltaCard, type RunDeltaRecordValue, type StoredRunDelta } from "../runDeltaRecords";
 
 /** The reason a pending analyzer is settled with after a restart. */
@@ -25,7 +24,7 @@ export async function settleInterruptedDeltas(
   try {
     const rows = (await store.read((tx) => tx.list<RunDeltaRecordValue>("run-delta")))
       .filter((r) => !r.deletedAt && !!r.payload?.delta)
-      .map((r) => ({ ...r.payload, delta: normalizeStoredDelta(r.payload.delta) }))
+      .map((r) => r.payload)
       .filter((value) => hasPendingAnalyzers(value.delta));
     for (const value of rows) {
       const delta = settlePendingAnalyzers(value.delta, INTERRUPTED, ANALYZER_RULES, DEFAULT_REGISTRIES.blocking);

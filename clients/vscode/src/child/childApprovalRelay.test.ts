@@ -74,3 +74,37 @@ describe("childApprovalRelay", () => {
     expect(first).not.toHaveBeenCalled();
   });
 });
+
+describe("childApprovalRelay: which calls Auto never covers", () => {
+  const destructive = (name: string, args: unknown): boolean => name === "run_command" && (args as { command?: string }).command === "git reset --hard";
+
+  it("pausesInAuto answers by the predicate the run registered, per run", () => {
+    const { relay } = setup();
+    relay.autoPauseWith(-1, destructive);
+    expect(relay.pausesInAuto(-1, "run_command", { command: "git reset --hard" })).toBe(true);
+    expect(relay.pausesInAuto(-1, "run_command", { command: "ls" })).toBe(false);
+    expect(relay.pausesInAuto(-1, "edit_file", {})).toBe(false);
+  });
+
+  it("a run that registered nothing answers false, and does not borrow another run's predicate", () => {
+    const { relay } = setup();
+    relay.autoPauseWith(-1, () => true);
+    expect(relay.pausesInAuto(-2, "run_command", { command: "git reset --hard" })).toBe(false);
+  });
+
+  it("knows says whether a run registered a predicate", () => {
+    const { relay } = setup();
+    expect(relay.knows(-1)).toBe(false);
+    relay.autoPauseWith(-1, destructive);
+    expect(relay.knows(-1)).toBe(true);
+    expect(relay.knows(-2)).toBe(false);
+  });
+
+  it("regression: forget drops the run's predicate, so a finished run's rule never judges a later call", () => {
+    const { relay } = setup();
+    relay.autoPauseWith(-1, () => true);
+    relay.forget(-1);
+    expect(relay.knows(-1)).toBe(false);
+    expect(relay.pausesInAuto(-1, "run_command", {})).toBe(false);
+  });
+});

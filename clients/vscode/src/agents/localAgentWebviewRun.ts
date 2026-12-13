@@ -15,6 +15,7 @@ import { createRunUpdateMapper, promptBlocksFor } from "./acpRunMapping";
 import { localAgentFailureMessage } from "./localAgentFailure";
 import type { LocalAgentSessions } from "./localAgentSessions";
 import { createAutoApproveState, type AutoApproveState } from "./autoApproveState";
+import { argsPauseEvenInAuto } from "../native/autoPausePredicate";
 
 /** The run store, as a local-agent run uses it (`startEngineRun`, `stopRun`, `resolveRunConfirm` of brain-embedded). */
 export interface LocalAgentRunStore {
@@ -74,6 +75,8 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
   const auto = ports.autoApprove ?? createAutoApproveState();
   /** The words waiting to be the chat's next prompt. */
   const queued = new Map<number, string>();
+  /** The chats whose paused approval is a destructive command: the Auto switch never answers it. */
+  const askingDestructive = new Set<number>();
 
   const start = async (run: LocalAgentRunStart): Promise<string | undefined> => {
     const { chatId } = run;
@@ -85,6 +88,8 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
     };
     // A second start touches nothing of the live run: not its watch (release is not ref-counted), not its ownership, not its queue.
     if (live.has(chatId)) return busy();
+    // The panel's start is the person's word on the switch (a reopened panel's value replaces the stored one); a sub-agent's is its owner's.
+    if (!run.child && !run.audit) auto.set(chatId, run.autoApprove);
     let relay: EngineRunRelay | undefined;
     let failure: string | undefined;
     let started = false;
@@ -153,9 +158,16 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
     const permissions: AcpPermissionHandler = async (request) => {
       // A read-only slice (review, plan, explore...) never changes files, Auto or not.
       if (run.child?.readOnly && changesFiles(request.toolCall)) return permissionResponseFor("skip", request.options);
-      if (auto.forRun(chatId, run.child?.lineage, run.autoApprove)) return autoApproveResponse(request.options);
-      const ok = await control.confirm({ name: request.toolCall.title ?? request.toolCall.toolCallId, args: request.toolCall.rawInput ?? {} });
-      return permissionResponseFor(control.signal.aborted ? "cancelled" : ok ? "apply" : "skip", request.options);
+      // A destructive command (the Brain gate's `pausesEvenInAuto`, one predicate) still asks in Auto.
+      const destructive = argsPauseEvenInAuto(request.toolCall.rawInput);
+      if (!destructive && auto.forRun(chatId, run.child?.lineage, run.autoApprove)) return autoApproveResponse(request.options);
+      if (destructive) askingDestructive.add(chatId);
+      try {
+        const ok = await control.confirm({ name: request.toolCall.title ?? request.toolCall.toolCallId, args: request.toolCall.rawInput ?? {} });
+        return permissionResponseFor(control.signal.aborted ? "cancelled" : ok ? "apply" : "skip", request.options);
+      } finally {
+        askingDestructive.delete(chatId);
+      }
     };
     let sessionId: string | undefined;
     let failure: string | undefined;
@@ -242,8 +254,8 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
     setAutoApprove(chatId, on) {
       if (!live.has(chatId)) return false;
       auto.set(chatId, on);
-      // Flipping Auto on answers the approval the run is paused on, the shortcut a Brain run's switch takes.
-      if (on) ports.store.confirm(chatId, true);
+      // Flipping Auto on answers the approval the run is paused on, the shortcut a Brain run's switch takes - except a destructive command, which keeps asking.
+      if (on && !askingDestructive.has(chatId)) ports.store.confirm(chatId, true);
       return true;
     },
   };

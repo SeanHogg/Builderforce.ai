@@ -257,7 +257,17 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
     return { latest: loaded.latest, frames: loaded.frames };
   };
 
+  /** `readTailUntimed`, naming a reload (another window compacted) in the stage timings beside `import.load`. */
   const readTail = async (): Promise<TailRead> => {
+    const started = onStageTiming ? Date.now() : 0;
+    const read = await readTailUntimed();
+    if (onStageTiming && opened && read.kind === "reload") {
+      onStageTiming({ stage: "commit.reload", ms: Date.now() - started, detail: "another window compacted" });
+    }
+    return read;
+  };
+
+  const readTailUntimed = async (): Promise<TailRead> => {
     if (!opened) return { kind: "reload" };
     const stat = await statOrUndefined();
     if (!stat) return identity === undefined && committedBytes === 0 ? { kind: "unchanged" } : { kind: "reload" };

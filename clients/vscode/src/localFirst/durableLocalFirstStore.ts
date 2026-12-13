@@ -53,6 +53,9 @@ import {
   removeOrphanedTemporaries,
 } from "./localFirstMigration";
 import { hostLog } from "../host/hostLog";
+import { createCommitStages } from "./localFirstCommitStages";
+import { dropRetainedRows } from "./localFirstRetentionDrop";
+import { VSIX_JOURNAL_RETENTION } from "./localFirstRetentionRules";
 
 const fs = nodeFs.promises;
 
@@ -79,13 +82,15 @@ export function createDurableLocalFirstStore(
   options: DurableLocalFirstStoreOptions = {},
 ): DurableLocalFirstStore {
   const snapshotFile = nodePath.join(directory, SNAPSHOT_FILE);
-  // Timings are opt-in: a caller's `onStageTiming`, else the BUILDERFORCE_LOCAL_FIRST_PERF
-  // env flag through the host debug log. With neither, no clock is read (zero overhead).
-  const onStageTiming = options.onStageTiming
+  // Stage timings are ALWAYS collected for the commit in flight (a few `Date.now` deltas) so a SLOW commit can report
+  // them (`localFirstCommitStages.ts`). They are FORWARDED to a caller's `onStageTiming`, else to the host debug log when
+  // the BUILDERFORCE_LOCAL_FIRST_PERF env flag is set; with neither they are only kept for the slow-commit report.
+  const stages = createCommitStages(options.onStageTiming
     ?? (envPerfFlag()
       ? ({ stage, ms, detail }: JournalStageTiming) =>
           hostLog(`local-first perf: ${stage} ${ms}ms${detail ? ` (${detail})` : ""}`)
-      : undefined);
+      : undefined));
+  const onStageTiming = stages.sink;
   // Declared partitions make this a v4 store (`local-first-v4.journal` + partition files); none leaves it v3.
   const io = createNodeJournalIo(directory, { onStageTiming, ...(options.partitions?.length ? { fileName: V4_JOURNAL_FILE } : {}) });
   const lock = createLocalFirstFileLock(nodePath.join(directory, LOCK_FILE), options.lock);
@@ -95,7 +100,7 @@ export function createDurableLocalFirstStore(
     ?? ((error: unknown) => console.warn("local-first: background write failed", error));
   // An open or import holds the lock far longer than a commit does (a measured 3.3 s import).
   const openWaitMs = options.lock?.busyTimeoutMs ?? LOCAL_FIRST_OPEN_BUSY_TIMEOUT_MS;
-  // EXPAND/CONTRACT: routing a partitioned store is always on; moving rows and persisting declarations waits for the flag.
+  // EXPAND/CONTRACT: routing a partitioned store is always on; moving rows and persisting declarations follow the flag (ON since 2026-12-13).
   const promotionEnabled = options.partitionPromotion ?? PARTITION_PROMOTION_ENABLED;
   const partitioned = options.partitions?.length
     ? createPartitionedStorage({ directory, partitions: options.partitions, ...(options.activePartitions ? { select: options.activePartitions } : {}), lock, openWaitMs, onBackgroundError, declareAll: promotionEnabled, ...(options.partitionCompaction ? { compaction: options.partitionCompaction } : {}) })
@@ -124,11 +129,11 @@ export function createDurableLocalFirstStore(
     // The commit boundary: the memory store publishes the commit only after this resolves.
     onCommit: async (delta) => {
       // An empty journal opens with a whole-snapshot frame (a base); every later commit is a delta.
-      const serializeStart = onStageTiming ? Date.now() : 0;
+      const serializeStart = Date.now();
       const first = io.frames() === 0;
       // A partitioned commit first appends its partition frames, then returns the main frame (the commit point).
       const frame = partitioned ? await partitioned.commit.prepare(delta, first, snapshotAfter) : first ? encodeJournalFrame(snapshotAfter(delta)) : encodeDeltaFrame(delta);
-      if (onStageTiming) onStageTiming({ stage: "commit.serialize", ms: Date.now() - serializeStart, detail: `${frame.byteLength} bytes` });
+      onStageTiming({ stage: "commit.serialize", ms: Date.now() - serializeStart, detail: `${frame.byteLength} bytes` });
       lastFrameBytes = frame.byteLength;
       compaction.noteCommit(delta);
       await io.append(frame);
@@ -151,7 +156,7 @@ export function createDurableLocalFirstStore(
   };
 
   const replaceMemory = (snapshot: LocalFirstSnapshot, silent: boolean): void => {
-    const rebuildStart = onStageTiming ? Date.now() : 0;
+    const rebuildStart = Date.now();
     quiet = silent;
     partitioned?.pointers.seed(snapshot.partitionPointers);
     try {
@@ -159,7 +164,7 @@ export function createDurableLocalFirstStore(
     } finally {
       quiet = false;
     }
-    if (onStageTiming) onStageTiming({ stage: "import.rebuild", ms: Date.now() - rebuildStart });
+    onStageTiming({ stage: "import.rebuild", ms: Date.now() - rebuildStart });
   };
 
   // The one-time v2 import, the damaged-v3 rebuild and the pre-v3 copy's retirement (`durableLocalFirstRecovery.ts`).
@@ -239,15 +244,15 @@ export function createDurableLocalFirstStore(
 
   /** Never call this while holding the lock: an import takes it. */
   const ensureOpen = (): Promise<void> => {
-    const openedAt = onStageTiming ? Date.now() : 0;
+    const openedAt = Date.now();
     opened ??= openStore().then(() => {
       openDone = true;
-      if (onStageTiming) onStageTiming({ stage: "import.open", ms: Date.now() - openedAt });
+      onStageTiming({ stage: "import.open", ms: Date.now() - openedAt });
       // After the open has resolved (the compaction's `exclusive` waits on it), never inside it.
       if (compactAfterOpen) {
         compactAfterOpen = false;
         compaction.compactNow();
-      }
+      } else compaction.compactIfRetained();
     }).catch((error: unknown) => {
       opened = undefined;
       throw error;
@@ -320,15 +325,15 @@ export function createDurableLocalFirstStore(
   const exclusive = async <T,>(work: () => Promise<T>): Promise<T> => {
     await ensureOpen();
     await fs.mkdir(directory, { recursive: true });
-    const lockStart = onStageTiming ? Date.now() : 0;
+    const lockStart = Date.now();
     await lock.acquire();
-    if (onStageTiming) onStageTiming({ stage: "commit.lock", ms: lockStart ? Date.now() - lockStart : 0 });
+    onStageTiming({ stage: "commit.lock", ms: Date.now() - lockStart });
     inTransaction = true;
     commitGeneration += 1;
     let caughtUp!: () => void;
     catchingUp = new Promise<void>((resolve) => { caughtUp = resolve; });
     try {
-      const refreshStart = onStageTiming ? Date.now() : 0;
+      const refreshStart = Date.now();
       try {
         await refreshForCommit();
       } finally {
@@ -336,8 +341,10 @@ export function createDurableLocalFirstStore(
         caughtUp();
       }
       // After EVERY refresh (a tail brings an older build's rows of a declared type as surely as a reload does).
+      const promoteStart = Date.now();
       await promotion?.promoteAfterRefresh();
-      if (onStageTiming) onStageTiming({ stage: "commit.refresh", ms: refreshStart ? Date.now() - refreshStart : 0 });
+      if (promotion) onStageTiming({ stage: "commit.promote", ms: Date.now() - promoteStart });
+      onStageTiming({ stage: "commit.refresh", ms: Date.now() - refreshStart });
       return await work();
     } finally {
       inTransaction = false;
@@ -354,6 +361,8 @@ export function createDurableLocalFirstStore(
     ...(partitioned ? { partitions: partitioned.compactor() } : {}),
     ...(promotion ? { blocked: promotion.blocked, onBlocked: promotion.onBlocked } : {}),
     dropReceipts: (eventIds) => { memory.applyDelta({ prunedReceipts: [...eventIds] }); },
+    retention: VSIX_JOURNAL_RETENTION,
+    dropRecords: (rows) => dropRetainedRows(memory, rows),
     ...(options.compaction ? { policy: options.compaction } : {}),
     ...(options.compactAfterAcknowledged !== undefined ? { compactAfterAcknowledged: options.compactAfterAcknowledged } : {}),
   });
@@ -366,20 +375,22 @@ export function createDurableLocalFirstStore(
       return memory.read(work);
     },
     transact(work) {
-      return serialized(() => exclusive(async () => {
+      return serialized(() => { stages.begin(); const began = Date.now(); return exclusive(async () => {
         await beforeWrite;
         const started = Date.now();
         lastFrameBytes = 0;
         const result = await memory.transact(work);
         if (lastFrameBytes > 0) dirty = true;
         const elapsed = Date.now() - started;
-        if (elapsed > SLOW_COMMIT_MS) options.onSlowCommit?.(elapsed, lastFrameBytes);
-        const compactStart = onStageTiming ? Date.now() : 0;
+        // Slow = the whole commit: lock wait, refresh / reload, promotion, then the write (not only the write).
+        const wholeCommit = Date.now() - began;
+        if (wholeCommit > SLOW_COMMIT_MS) options.onSlowCommit?.(wholeCommit, lastFrameBytes, stages.summary());
+        const compactStart = Date.now();
         compaction.schedule();
-        if (onStageTiming) onStageTiming({ stage: "commit.compact-check", ms: Date.now() - compactStart });
-        if (onStageTiming) onStageTiming({ stage: "commit.total", ms: elapsed, detail: `${lastFrameBytes} byte frame` });
+        onStageTiming({ stage: "commit.compact-check", ms: Date.now() - compactStart });
+        onStageTiming({ stage: "commit.total", ms: elapsed, detail: `${lastFrameBytes} byte frame` });
         return result;
-      }));
+      }); });
     },
     async export() {
       await refreshForRead();

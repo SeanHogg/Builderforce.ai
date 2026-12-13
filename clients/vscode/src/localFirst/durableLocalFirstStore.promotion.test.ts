@@ -1,7 +1,7 @@
 /**
- * The EXPAND step of the partition promotion (AE-G077 review): declarations at open, promotion after every refresh
- * (a tail as much as a reload), compaction refusing while rows wait in main, a failed promotion that does not fail
- * the store, and the `PARTITION_PROMOTION_ENABLED` flag (both values). Partitions are declared over test indexes, as
+ * The partition promotion (AE-G077 review; the CONTRACT is live, `PARTITION_PROMOTION_ENABLED` on since 2026-12-13):
+ * declarations at open, promotion after every refresh (a tail as much as a reload), compaction refusing while rows wait
+ * in main, a failed promotion that does not fail the store, and the flag (both values, the OFF one as the rollback shape). Partitions are declared over test indexes, as
  * `localFirstPartitionPromotion.test.ts` does.
  */
 
@@ -81,9 +81,9 @@ const appendOldBuildUsage = (store: DurableLocalFirstStore): void => {
 
 const ROWS = ["u1:10", "u2:20", "u3:30"];
 
-describe("PARTITION_PROMOTION_ENABLED (the EXPAND step)", () => {
-  it("ships OFF: the CONTRACT push flips it", () => {
-    expect(PARTITION_PROMOTION_ENABLED).toBe(false);
+describe("PARTITION_PROMOTION_ENABLED (the CONTRACT is live)", () => {
+  it("ships ON: the CONTRACT push (2026-12-13) flipped it", () => {
+    expect(PARTITION_PROMOTION_ENABLED).toBe(true);
   });
 
   it("regression: with the flag ON, open persists the declaration of EVERY declared type, even one with no rows", async () => {
@@ -96,16 +96,25 @@ describe("PARTITION_PROMOTION_ENABLED (the EXPAND step)", () => {
     expect(declaredIn(root)).toEqual(["message", "project-data-snapshot", "usage"]);
   });
 
-  it("regression: with the flag OFF (the default) open persists no declaration and moves no row", async () => {
+  it("regression: with the flag OFF open persists no declaration and moves no row", async () => {
     const root = await directory();
     await seedOldStore(root);
-    for (const options of [{}, { partitionPromotion: false }]) {
+    for (const options of [{ partitionPromotion: false }]) {
       const store = createDurableLocalFirstStore(root, { partitions: ALL, ...options });
       await store.read(async () => undefined);
       await store.flush();
       expect(declaredIn(root)).not.toContain("usage");
       expect(declaredIn(root)).not.toContain("project-data-snapshot");
     }
+  });
+
+  it("regression: omitting the option takes the ON default: open persists all three declarations", async () => {
+    const root = await directory();
+    await seedOldStore(root);
+    const store = createDurableLocalFirstStore(root, { partitions: ALL });
+    await store.read(async () => undefined);
+    await store.flush();
+    expect(declaredIn(root)).toEqual(["message", "project-data-snapshot", "usage"]);
   });
 
   it("regression: with the flag OFF the store still ROUTES a write of a declared type into its partition", async () => {

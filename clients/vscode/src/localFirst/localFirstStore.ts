@@ -37,7 +37,7 @@ import { mergeLocalTicketSummaries } from "../chatRail/localTicketSummary";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
 import { LOCAL_DEVICE_ID_KEY } from "./localDeviceId";
-import { activePartitions, VSIX_PARTITIONS } from "./localFirstPartitionRegistry";
+import { activePartitions, VSIX_KNOWN_PARTITIONS } from "./localFirstPartitionRegistry";
 import { scheduleUsageUpkeep } from "./localFirstUsageUpkeep";
 
 /** The durable store over this extension's global storage. */
@@ -49,9 +49,9 @@ export function createVsCodeLocalFirstStore(
     beforeWrite,
     // Messages, usage and project-data snapshots load on demand, so the extension does not hold them at boot
     // (AE-G031, AE-G077). Which types is DATA: `localFirstPartitionRegistry.ts`.
-    partitions: VSIX_PARTITIONS,
+    partitions: VSIX_KNOWN_PARTITIONS,
     activePartitions: (declared) => activePartitions(declared),
-    onSlowCommit: (ms, frameBytes) => hostLog(`[local-first] slow commit: ${ms} ms, ${frameBytes} byte frame`),
+    onSlowCommit: (ms, frameBytes, stages) => hostLog(`[local-first] slow commit: ${ms} ms, ${frameBytes} byte frame [${stages}]`),
     onBackgroundError: (error) => hostLog(`[local-first] ${messageOf(error)}`),
   });
 }

@@ -1194,6 +1194,11 @@
           "default": 1600,
           "markdownDescription": "%config.knowledgeHostHeapBudgetMB.desc%"
         },
+        "builderforce.diagnostics.stallProfiler": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%config.diagnosticsStallProfiler.desc%"
+        },
         "builderforce.diagnostics.snapshotOnHeapRefusal": {
           "type": "boolean",
           "default": true,

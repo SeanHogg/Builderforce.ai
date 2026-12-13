@@ -88,7 +88,8 @@ describe("WorkspaceSurface run dispatch", () => {
     expect(own.localAgentRuns.setAutoApprove).toHaveBeenCalledWith(4, true);
     expect(own.runHost.stop).not.toHaveBeenCalled();
     expect(own.runHost.confirm).not.toHaveBeenCalled();
-    expect(own.runHost.setAutoApprove).not.toHaveBeenCalled();
+    // The Auto switch is the whole tree's: the run host still hears it (Brain sub-agents in a local-agent chat's tree).
+    expect(own.runHost.setAutoApprove).toHaveBeenCalledWith(4, true);
     own.surface.dispose();
 
     const other = wire(false);

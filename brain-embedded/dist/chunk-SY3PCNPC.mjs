@@ -719,7 +719,7 @@ var PRICE_SNAPSHOT = {
   "~google/gemini-neon-latest": [3e-6, 15e-6],
   "~google/gemini-pro-latest": [4e-6, 2e-5],
   "~moonshotai/kimi-latest": [192e-9, 159e-7],
-  "~moonshotai/kimi-pro-latest": [2403e-10, 81523e-10],
+  "~moonshotai/kimi-pro-latest": [253e-9, 81e-7],
   "~openai/gpt-astra-latest": [8e-6, 4e-5],
   "~openai/gpt-luna-latest": [1e-7, 5e-7],
   "~openai/gpt-mini-latest": [75e-8, 45e-7],
@@ -728,7 +728,7 @@ var PRICE_SNAPSHOT = {
   "~recursive/flint-latest:free": [0, 0],
   "~unbiased/pareto-latest": [0, 0],
   "~x-ai/grok-latest": [2e-6, 6e-6],
-  "~z-ai/glm-flash-latest": [356e-10, 784e-10],
+  "~z-ai/glm-flash-latest": [356e-10, 815e-10],
   "~z-ai/glm-flash-latest:tee": [8e-8, 5e-7],
   "~z-ai/glm-latest": [12e-7, 4e-6],
   "aion-labs/aion-2.0": [8e-7, 16e-7],
@@ -884,7 +884,7 @@ var PRICE_SNAPSHOT = {
   "meta-llama/llama-guard-4-12b": [18e-8, 18e-8],
   "meta/muse-ember": [1e-7, 5e-7],
   "meta/muse-ember-1.1:free": [0, 0],
-  "meta/muse-glimmer-30b": [3e-7, 12e-7],
+  "meta/muse-glimmer-30b": [13e-8, 9e-7],
   "meta/muse-glimmer-30b:batch": [24e-8, 96e-8],
   "meta/muse-spark-1.1": [125e-8, 425e-8],
   "meta/muse-spark-1.2": [125e-8, 425e-8],
@@ -937,7 +937,7 @@ var PRICE_SNAPSHOT = {
   "nvidia/nemotron-3-super-120b-a12b": [75e-9, 4e-7],
   "nvidia/nemotron-3-ultra-550b-a55b": [3e-7, 12e-7],
   "nvidia/nemotron-3-ultra-550b-a55b:free": [0, 0],
-  "nvidia/nemotron-3.5-lightning": [5e-8, 16e-8],
+  "nvidia/nemotron-3.5-lightning": [2e-8, 9e-8],
   "nvidia/nemotron-3.5-lightning:free": [0, 0],
   "nvidia/nemotron-3.5-super-vl": [15e-8, 47e-8],
   "nvidia/nemotron-3.5-super-vl:free": [0, 0],
@@ -988,7 +988,7 @@ var PRICE_SNAPSHOT = {
   "openai/gpt-5.6-luna-pro": [2e-7, 12e-7],
   "openai/gpt-5.6-luna-pro:batch": [1e-7, 6e-7],
   "openai/gpt-5.6-luna:batch": [1e-7, 6e-7],
-  "openai/gpt-5.6-sol": [5e-6, 3e-5],
+  "openai/gpt-5.6-sol": [55e-7, 33e-6],
   "openai/gpt-5.6-sol-pro": [5e-6, 3e-5],
   "openai/gpt-5.6-sol-pro:batch": [25e-7, 15e-6],
   "openai/gpt-5.6-sol:batch": [25e-7, 15e-6],
@@ -1065,21 +1065,21 @@ var PRICE_SNAPSHOT = {
   "qwen/qwen3-coder-flash": [195e-9, 975e-9],
   "qwen/qwen3-coder-next": [12e-8, 8e-7],
   "qwen/qwen3-next-80b-a3b-instruct": [9e-8, 11e-7],
-  "qwen/qwen3-vl-235b-a22b-instruct": [21e-8, 19e-7],
+  "qwen/qwen3-vl-235b-a22b-instruct": [2e-7, 88e-8],
   "qwen/qwen3-vl-30b-a3b-instruct": [15e-8, 6e-7],
   "qwen/qwen3-vl-8b-instruct": [25e-8, 75e-8],
   "qwen/qwen3.5-122b-a10b": [26e-8, 208e-8],
   "qwen/qwen3.5-27b": [26e-8, 26e-7],
   "qwen/qwen3.5-27b:tee": [18e-8, 15e-7],
   "qwen/qwen3.5-35b-a3b": [14e-8, 1e-6],
-  "qwen/qwen3.5-397b-a17b": [45e-8, 3e-6],
-  "qwen/qwen3.5-9b": [85e-9, 125e-9],
+  "qwen/qwen3.5-397b-a17b": [6e-7, 36e-7],
+  "qwen/qwen3.5-9b": [82e-9, 12e-8],
   "qwen/qwen3.5-flash-02-23": [65e-9, 26e-8],
   "qwen/qwen3.5-plus-02-15": [26e-8, 156e-8],
   "qwen/qwen3.5-plus-20260420": [3e-7, 18e-7],
   "qwen/qwen3.6-27b": [249e-9, 243e-8],
   "qwen/qwen3.6-27b:tee": [249e-9, 243e-8],
-  "qwen/qwen3.6-35b-a3b": [117e-9, 878e-9],
+  "qwen/qwen3.6-35b-a3b": [12e-8, 9e-7],
   "qwen/qwen3.6-flash": [1875e-10, 1125e-9],
   "qwen/qwen3.6-plus": [325e-9, 195e-8],
   "qwen/qwen3.7-flash": [3e-8, 13e-8],
@@ -1096,7 +1096,7 @@ var PRICE_SNAPSHOT = {
   "qwen/qwen3.8-max-prime": [4e-6, 12e-6],
   "qwen/qwen3.8-omni-flash": [15e-8, 47e-8],
   "qwen/qwen4-35b-a3b": [24e-9, 144e-9],
-  "qwen/qwen4-35b-a3b:tee": [39e-9, 29e-8],
+  "qwen/qwen4-35b-a3b:tee": [29e-9, 175e-9],
   "qwen/qwen4-max": [1425e-9, 4275e-9],
   "radixark/daisyrose-27b": [15e-8, 1875e-9],
   "recursive/flint-v1.1:free": [0, 0],
@@ -1154,13 +1154,13 @@ var PRICE_SNAPSHOT = {
   "z-ai/glm-4.5v": [6e-7, 18e-7],
   "z-ai/glm-4.6": [5e-7, 2e-6],
   "z-ai/glm-4.6v": [3e-7, 9e-7],
-  "z-ai/glm-4.7": [4e-7, 175e-8],
+  "z-ai/glm-4.7": [6e-7, 22e-7],
   "z-ai/glm-4.7-flash": [605e-10, 4e-7],
   "z-ai/glm-5": [1e-6, 32e-7],
   "z-ai/glm-5-turbo": [12e-7, 4e-6],
   "z-ai/glm-5.1": [9394e-10, 29524e-10],
   "z-ai/glm-5.1:tee": [94e-8, 295e-8],
-  "z-ai/glm-5.2": [7e-9, 58e-7],
+  "z-ai/glm-5.2": [62e-8, 242e-8],
   "z-ai/glm-5.3": [697e-10, 14e-7],
   "z-ai/glm-5.3-flash": [74e-9, 24e-8],
   "z-ai/glm-5.3-flash:batch": [23e-9, 68e-9],
@@ -3491,24 +3491,30 @@ function emptyGlobListingNote(glob, scopeDir, truncated) {
 var VCS_DIRS = [".git", ".hg", ".svn"];
 var DEPENDENCY_DIRS = ["node_modules", ".pnpm-store", ".venv", "venv", ".tox", "__pycache__"];
 var DEPENDENCY_AND_VCS_DIRS = /* @__PURE__ */ new Set([...VCS_DIRS, ...DEPENDENCY_DIRS]);
+var ECOSYSTEM_SKIP_DIRS = {
+  js: ["node_modules", "bower_components", "jspm_packages", ".pnpm-store", ".next", ".nuxt", ".svelte-kit", ".turbo", ".parcel-cache", "dist", "out", "build", "coverage", ".vercel", ".wrangler", ".output", ".vscode-test"],
+  python: [".venv", "venv", "__pycache__", "site-packages", ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache"],
+  dotnet: [".vs"],
+  java: [".gradle", ".m2", "build"],
+  ruby: [".bundle"],
+  swift: ["Pods", ".build", "DerivedData", "Carthage"],
+  dart: [".dart_tool", ".pub-cache"],
+  elixir: ["_build"],
+  haskell: [".stack-work", "dist-newstyle"],
+  cpp: ["CMakeFiles"],
+  vcs: [...VCS_DIRS],
+  cache: [".cache"]
+};
+var NOT_INDEXED_DIRS = {
+  vendored: ["vendor"],
+  maven_cargo: ["target"],
+  ide: [".idea"]
+};
 var OUTPUT_DIRS = /* @__PURE__ */ new Set([
   ...DEPENDENCY_AND_VCS_DIRS,
-  ".next",
-  ".nuxt",
-  ".svelte-kit",
-  ".wrangler",
-  ".output",
-  ".gradle",
-  "dist",
-  "build",
-  "out",
-  ".cache",
-  ".turbo",
-  ".vercel",
-  "coverage",
-  ".vscode-test"
+  ...Object.values(ECOSYSTEM_SKIP_DIRS).flat()
 ]);
-var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, "vendor", "target", ".idea"]);
+var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, ...Object.values(NOT_INDEXED_DIRS).flat()]);
 function isInSkippedDir(path, isSkipped = (name) => WORKSPACE_SKIP_DIRS.has(name)) {
   const segments = path.split(/[\\/]+/);
   for (let i = 0; i < segments.length - 1; i++) if (isSkipped((segments[i] ?? "").toLowerCase())) return true;
@@ -6945,11 +6951,50 @@ var localResearchTool = defineTool({
 var VIEW_IDS = ["transit", "system", "graph", "3d", "map", "heat", "style", "features", "sequence", "flow", "list"];
 var VIEW_HEIGHTS = ["loc", "parts", "changes"];
 var HEIGHTS = VIEW_HEIGHTS;
+var REPLAY_MODES = ["live", "commit", "range"];
 var VIEW_SPEC_LIMITS = { text: 512, refs: 200, pieces: 50 };
 var OPTIONAL_TEXTS = ["say", "scope", "select", "lens", "colourBy"];
 var isText = (v) => typeof v === "string" && v.length <= VIEW_SPEC_LIMITS.text;
 var isTexts = (v, cap) => Array.isArray(v) && v.length <= cap && v.every(isText);
 var isOneOf = (v, values) => typeof v === "string" && values.includes(v);
+function parseChat(value) {
+  if (value === void 0) return void 0;
+  if (isText(value) && value.trim()) return value;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const chat = value;
+  if (!isText(chat.id) || !chat.id.trim()) return null;
+  if (chat.watch !== void 0 && typeof chat.watch !== "boolean") return null;
+  return chat.watch === void 0 ? { id: chat.id } : { id: chat.id, watch: chat.watch };
+}
+function parseAgents(value) {
+  if (value === void 0) return void 0;
+  if (Array.isArray(value)) return isTexts(value, VIEW_SPEC_LIMITS.refs) ? [...value] : null;
+  if (!value || typeof value !== "object") return null;
+  const agents = value;
+  if (agents.ids !== void 0 && !isTexts(agents.ids, VIEW_SPEC_LIMITS.refs)) return null;
+  if (agents.focus !== void 0 && !isText(agents.focus)) return null;
+  if (agents.ids === void 0 && agents.focus === void 0) return null;
+  return {
+    ...Array.isArray(agents.ids) ? { ids: [...agents.ids] } : {},
+    ...typeof agents.focus === "string" ? { focus: agents.focus } : {}
+  };
+}
+function parseReplay(value) {
+  if (value === void 0) return void 0;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const replay = value;
+  if (!isOneOf(replay.mode, REPLAY_MODES)) return null;
+  if (replay.commit !== void 0 && !isText(replay.commit)) return null;
+  if (replay.from !== void 0 && !isText(replay.from)) return null;
+  if (replay.to !== void 0 && !isText(replay.to)) return null;
+  if (replay.mode === "live") return { mode: "live" };
+  if (replay.mode === "commit") return { mode: "commit", ...typeof replay.commit === "string" ? { commit: replay.commit } : {} };
+  return {
+    mode: "range",
+    ...typeof replay.from === "string" ? { from: replay.from } : {},
+    ...typeof replay.to === "string" ? { to: replay.to } : {}
+  };
+}
 function parseViewSpec(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return void 0;
   const v = value;
@@ -6981,6 +7026,15 @@ function parseViewSpec(value) {
     if (typeof v.dimOthers !== "boolean") return void 0;
     spec2.dimOthers = v.dimOthers;
   }
+  const chat = parseChat(v.chat);
+  if (chat === null) return void 0;
+  if (chat) spec2.chat = chat;
+  const agents = parseAgents(v.agents);
+  if (agents === null) return void 0;
+  if (agents) spec2.agents = agents;
+  const replay = parseReplay(v.replay);
+  if (replay === null) return void 0;
+  if (replay) spec2.replay = replay;
   return spec2;
 }
 
@@ -7003,7 +7057,20 @@ var visualizerShowTool = defineTool({
       lens: { type: "string" },
       colourBy: { type: "string", description: "A metric id such as owner or churn." },
       height: { type: "string", enum: [...VIEW_HEIGHTS] },
-      pieces: { type: "array", items: { type: "string" } }
+      pieces: { type: "array", items: { type: "string" } },
+      chat: { description: "Chat to focus: an id, or { id, watch }." },
+      agents: { description: "Agents to show: a list of ids, or { ids, focus }." },
+      replay: {
+        type: "object",
+        description: "Timeline position: live, a commit, or a range.",
+        properties: {
+          mode: { type: "string", enum: [...REPLAY_MODES] },
+          commit: { type: "string" },
+          from: { type: "string" },
+          to: { type: "string" }
+        },
+        required: ["mode"]
+      }
     },
     required: ["title", "view"]
   },
@@ -7321,6 +7388,9 @@ import { hashText as hashText2 } from "@seanhogg/builderforce-memory/ingest";
 
 // ../packages/agent-tools/src/knowledge/fsDirectorySource.ts
 import { CONTENT_HASH_RULE, contentHash, mediaTypeOfPath, memoryHashCache, msToNs as msToNs2 } from "@seanhogg/builderforce-memory/knowledge";
+
+// ../packages/agent-tools/src/knowledge/walkIgnore.ts
+import { ignoreMatcher, ignoreSourcesOf } from "@seanhogg/builderforce-memory/knowledge";
 
 // ../packages/agent-tools/src/knowledge/knowledgeWalk.ts
 var BUILDERFORCE_INPUTS = /* @__PURE__ */ new Set([".builderforce/ignore", ".builderforce/partitions.json"]);
@@ -10333,7 +10403,7 @@ var noted = createRootNotes();
 import { hashText as hashText7 } from "@seanhogg/builderforce-memory/ingest";
 
 // ../packages/agent-tools/src/knowledge/graphIgnore.ts
-import { ignoreMatcher, ignoreSourcesOf } from "@seanhogg/builderforce-memory/knowledge";
+import { ignoreMatcher as ignoreMatcher2, ignoreSourcesOf as ignoreSourcesOf2 } from "@seanhogg/builderforce-memory/knowledge";
 
 // ../packages/agent-tools/src/knowledge/workspaceAnalysis.ts
 var MAX_GRAPH_FILE_BYTES = 256 * 1024;
@@ -32740,4 +32810,4 @@ export {
   compareFindings2 as compareFindings,
   detectRunFindings
 };
-//# sourceMappingURL=chunk-2TDLCAHU.mjs.map
+//# sourceMappingURL=chunk-SY3PCNPC.mjs.map

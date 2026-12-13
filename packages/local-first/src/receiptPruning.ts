@@ -22,21 +22,18 @@
 
 import type { LocalFirstSnapshot } from './storeContract.js';
 import type { SyncReceipt } from './records.js';
-import { isImported } from './journalRules.js';
+import { importedRowKeys, pendingRowKeys } from './journalRules.js';
+import { recordKey } from './recordKey.js';
 
-const rowKey = (entityType: string, clientEntityId: string): string => `${entityType}\u0000${clientEntityId}`;
 const settles = (receipt: SyncReceipt): boolean => receipt.status === 'accepted' || receipt.status === 'duplicate';
 
 export function pruneSettledReceipts<S extends Pick<LocalFirstSnapshot, 'receipts' | 'mappings' | 'events'>>(snapshot: S): S {
   if (snapshot.receipts.length === 0) return snapshot;
-  const imported = new Set<string>();
-  for (const mapping of snapshot.mappings) {
-    if (isImported(mapping)) imported.add(rowKey(mapping.entityType, mapping.clientEntityId));
-  }
-  const pendingRows = new Set(snapshot.events.map((event) => rowKey(event.entityType, event.clientEntityId)));
+  const imported = importedRowKeys(snapshot.mappings);
+  const pendingRows = pendingRowKeys(snapshot.events);
   const unsettledRows = new Set<string>();
   for (const receipt of snapshot.receipts) {
-    if (!settles(receipt) && receipt.entityType && receipt.clientEntityId) unsettledRows.add(rowKey(receipt.entityType, receipt.clientEntityId));
+    if (!settles(receipt) && receipt.entityType && receipt.clientEntityId) unsettledRows.add(recordKey(receipt.entityType, receipt.clientEntityId));
   }
   let newest: SyncReceipt | undefined;
   for (const receipt of snapshot.receipts) {
@@ -44,7 +41,7 @@ export function pruneSettledReceipts<S extends Pick<LocalFirstSnapshot, 'receipt
   }
   const kept = snapshot.receipts.filter((receipt) => {
     if (receipt === newest || !settles(receipt) || !receipt.entityType || !receipt.clientEntityId) return true;
-    const row = rowKey(receipt.entityType, receipt.clientEntityId);
+    const row = recordKey(receipt.entityType, receipt.clientEntityId);
     return !imported.has(row) || pendingRows.has(row) || unsettledRows.has(row);
   });
   return kept.length === snapshot.receipts.length ? snapshot : { ...snapshot, receipts: kept };

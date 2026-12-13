@@ -18,11 +18,13 @@ import { sortedUnique } from './text.js';
 
 const PENDING = 'analyzer-pending:';
 
+// A delta persisted by an older build may lack arrays: `normalizeRunDelta` is the one place that rule lives.
 export const hasPendingAnalyzers = (delta: RunDelta): boolean =>
-    delta.dimensions.some((d) => d.measuredBy.some((m) => m.status === 'pending'));
+    normalizeRunDelta(delta).dimensions.some((d) => d.measuredBy.some((m) => m.status === 'pending'));
 
-export function settlePendingAnalyzers(delta: RunDelta, reason: string, rows: readonly AnalyzerRule[], blocking: readonly string[] = []): RunDelta {
-    if (!hasPendingAnalyzers(delta)) return delta;
+export function settlePendingAnalyzers(stored: RunDelta, reason: string, rows: readonly AnalyzerRule[], blocking: readonly string[] = []): RunDelta {
+    const delta = normalizeRunDelta(stored);
+    if (!hasPendingAnalyzers(delta)) return stored;
     const blocks = new Set(blocking);
     const dimensions = delta.dimensions.map((d) => ({
         ...d,

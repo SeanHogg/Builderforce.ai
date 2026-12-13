@@ -10,10 +10,11 @@ const SCHEMA_VERSION = 1;
  * partition that loads on demand (AE-G077). A row id is `<scope key>:<name>` (the key is a hex digest, so it has
  * no `:`); a run-learning receipt's id is a JSON array and files under one shared home.
  *
- * KNOWN LIMIT: that shared `run-learning` partition is UNBOUNDED — one receipt per finished run and policy, never
- * pruned, all loaded together whenever one is claimed. A per-project home needs the project in the receipt's id
- * (`claimProjectRunLearning` takes only a run id and policy, and the id is the idempotency key every window
- * agrees on), so bounding it is a change to that key and its callers, not a home function: tracked, not done here.
+ * That shared `run-learning` partition holds one receipt per finished run and policy, all loaded together whenever one is
+ * claimed. It is BOUNDED by retention: receipts older than 30 days are left out when the partition folds
+ * (`localFirstRetentionRules.ts`, applied by `localFirstPartitionCompaction.ts`), as no run is re-finalized a month on. A
+ * per-project home would still need the project in the receipt's id (`claimProjectRunLearning` takes only a run id and
+ * policy, and the id is the idempotency key every window agrees on); not needed while retention bounds the partition.
  */
 export const projectDataHomeOf = (id: string): string => {
   const colon = id.indexOf(":");

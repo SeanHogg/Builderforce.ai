@@ -364,11 +364,11 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
             />
           )}
           // The chat's live sub-agents: who works for whom, and the owner's levers.
-          above={<SubagentStrip chatId={chatId} labels={init.labels} liveLabels={tlLabels.live} autoApprove={autoApprove} />}
+          above={<SubagentStrip chatId={chatId} labels={init.labels} liveLabels={tlLabels.live} />}
           confirm={conv.pendingConfirm && (
             <ToolConfirmBar
               req={conv.pendingConfirm}
-              {...(pausedInAutoNote(t, autoApprove) ? { note: pausedInAutoNote(t, autoApprove) } : {})}
+              {...pausedInAutoNote(conv.pendingConfirm)}
               onApprove={() => conv.resolveConfirm(true)}
               onDeny={() => conv.resolveConfirm(false)}
               // "Always" turns on auto-approve and lets this one through.

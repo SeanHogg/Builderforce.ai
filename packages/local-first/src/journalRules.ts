@@ -35,6 +35,7 @@ import { selectPendingOf } from './pendingQueries.js';
 import { hashPayload } from './payloadHash.js';
 import type { EntityDestination, JournalEvent, JournalOperation, LocalEntityType, LocalRecord, ServerMapping } from './records.js';
 import { parseSyncId } from './entityId.js';
+import { recordKey } from './recordKey.js';
 import type { RecordStub } from './recordPartition.js';
 import { ensureRecordPayloadFence, fencedDependsOn, isRecordPayloadMarker, recordPayloadMarker } from './recordPayloadMarker.js';
 
@@ -83,6 +84,19 @@ export const isLiveOwnStub = (stub: Pick<RecordStub, 'source' | 'deviceId' | 'de
 export function isImported(mapping: Pick<ServerMapping, 'serverVersion'> | undefined): boolean {
   return mapping !== undefined && mapping.serverVersion > BOUND_ONLY_VERSION;
 }
+
+/** The rows (`recordKey`) the server has IMPORTED: a mapping at server version ≥ 1, the test every status read uses. */
+export function importedRowKeys(mappings: ReadonlyArray<Pick<ServerMapping, 'serverVersion' | 'entityType' | 'clientEntityId'>>): Set<string> {
+  const imported = new Set<string>();
+  for (const mapping of mappings) {
+    if (isImported(mapping)) imported.add(recordKey(mapping.entityType, mapping.clientEntityId));
+  }
+  return imported;
+}
+
+/** The rows (`recordKey`) with a pending (unacknowledged) event. */
+export const pendingRowKeys = (events: ReadonlyArray<Pick<JournalEvent, 'entityType' | 'clientEntityId'>>): Set<string> =>
+  new Set(events.map((event) => recordKey(event.entityType, event.clientEntityId)));
 
 
 /**

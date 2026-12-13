@@ -4,7 +4,8 @@
  * the dispatcher that enforces the governance gates at the tool seam. No `vscode` import.
  */
 
-import { evaluatePolicyGate, resolveCallName, toolCallPaths, toolNameSet, workspaceCommandNeedsConfirmation, type PolicyGate } from "@builderforce/agent-tools";
+import { evaluatePolicyGate, resolveCallName, toolCallPaths, toolNameSet, type PolicyGate } from "@builderforce/agent-tools";
+import { argsPauseEvenInAuto } from "./autoPausePredicate";
 import { toolSpecsFor, type BrainAction, type BrainToolSpec } from "@seanhogg/builderforce-brain-embedded";
 import { describeTool, type ToolDef } from "../tools/fileTools";
 import { publishAllowed, publishVerbOf, type ShipPolicy } from "@builderforce/run-guards";
@@ -77,7 +78,7 @@ function declaredOf(defs: readonly ToolDef[], name: string): { mutates: boolean 
  * gate (`nativeNeedsConfirm`), the approval card's reason (`approvalRequestFor`) and the Auto switch's "answer the paused call" shortcut share.
  */
 export function pausesEvenInAuto(defs: readonly ToolDef[], name: string, args: unknown): boolean {
-  return resolveCallName(name, toolNameSet(defs, (tool) => tool.name)) === "run_command" && workspaceCommandNeedsConfirmation(argsRecord(args).command);
+  return resolveCallName(name, toolNameSet(defs, (tool) => tool.name)) === "run_command" && argsPauseEvenInAuto(args);
 }
 
 /**

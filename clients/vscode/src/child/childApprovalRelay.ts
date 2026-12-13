@@ -49,6 +49,10 @@ export function createChildApprovalRelay(deps: ChildApprovalRelayDeps) {
     autoPauseWith(key: number, pauses: (name: string, args: unknown) => boolean): void {
       autoPausers.set(key, pauses);
     },
+    /** Does this run say which of its calls Auto never covers? A local ACP agent's run does not (its requests are judged by their command). */
+    knows(key: number): boolean {
+      return autoPausers.has(key);
+    },
     /** Would this run's call still ask a person with Auto on? A run it knows nothing of answers false. */
     pausesInAuto(key: number, name: string, args: unknown): boolean {
       return autoPausers.get(key)?.(name, args) ?? false;

@@ -1,5 +1,6 @@
 /**
- * The EXPAND step must not change the on-disk format (data-loss blockers on 1015551d2):
+ * The flag-OFF selection (the EXPAND shape, shipped 2026-12-03; the flag has been ON since 2026-12-13 and this path is the
+ * rollback shape) must not change the on-disk format (data-loss blockers on 1015551d2):
  *   1. flag off, a type the journal does not declare is NOT actively partitioned: its writes stay ordinary rows in main
  *      and no declaration is persisted (an older build would throw `local_first_partition_undeclared`);
  *   2. a partition with a pointer can still have raw rows in main (an older window appended one): they are pending
@@ -76,7 +77,7 @@ const appendRawUsage = (store: DurableLocalFirstStore, rows: LocalRecord<Use>[])
 const flagOff = (root: string, extra: Record<string, unknown> = {}): DurableLocalFirstStore =>
   createDurableLocalFirstStore(root, { partitions: ALL, activePartitions: flagOffSelection, partitionPromotion: false, ...extra });
 
-describe("activePartitions (the EXPAND selection)", () => {
+describe("activePartitions (the flag-off selection, kept for a rollback)", () => {
   it("flag off: only the message partition, plus any type the journal already declares", () => {
     expect(activePartitions([], false)).toEqual([MESSAGE_PARTITION]);
     expect(activePartitions(["usage"], false)).toEqual([MESSAGE_PARTITION, USAGE_PARTITION]);

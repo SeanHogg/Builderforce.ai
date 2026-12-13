@@ -33,14 +33,21 @@ describe("runVerbRouter", () => {
     expect(t.spies.localAgentRuns.start).not.toHaveBeenCalled();
   });
 
-  it("stop / confirm / autoApprove: the runner answers for its chat and the Brain host is left alone", () => {
+  it("stop / confirm: the runner answers for its chat and the Brain host is left alone", () => {
     const t = targets(true);
     routeRunStop(1, t);
     routeRunConfirm(1, true, t);
-    routeRunAutoApprove(1, true, t);
     expect(t.spies.runHost.stop).not.toHaveBeenCalled();
     expect(t.spies.runHost.confirm).not.toHaveBeenCalled();
-    expect(t.spies.runHost.setAutoApprove).not.toHaveBeenCalled();
+  });
+
+  it("regression: autoApprove for a chat the runner owns reaches BOTH runners, so Brain sub-agents in that tree get the flip", () => {
+    const t = targets(true);
+    routeRunAutoApprove(1, true, t);
+    expect(t.spies.localAgentRuns.setAutoApprove).toHaveBeenCalledWith(1, true);
+    expect(t.spies.runHost.setAutoApprove).toHaveBeenCalledWith(1, true);
+    routeRunAutoApprove("x", true, t);
+    expect(t.spies.runHost.setAutoApprove).toHaveBeenCalledOnce();
   });
 
   it("regression: stop / confirm / autoApprove for a chat the runner does not own still go to the Brain host", () => {

@@ -37,7 +37,23 @@ export function createWalkIgnore(readText: (rel: string) => Promise<string>): Wa
         },
         ignoresFile: (rel) => matcher?.(rel) ?? false,
         // Git's rule: a file under an excluded folder cannot be re-included, so a folder is pruned only when the FOLDER itself matches
-        // (`foo/` does; `foo/*` with `!foo/keep` does not — its folder stays walked so `keep` is found).
-        ignoresDir: (rel) => !!matcher && (matcher(rel) || matcher(`${rel}/`)),
+        // (`foo/` does; `foo/*` with `!foo/keep` does not - its folder stays walked so `keep` is found). The matcher answers `foo/*`
+        // for the path `foo/` too, so a trailing-slash match only prunes when no `!` rule could re-include something below the folder.
+        ignoresDir: (rel) => !!matcher && (matcher(rel) || (matcher(`${rel}/`) && !reincludesBelow(texts, rel))),
     };
+}
+
+/** Could a `!` rule of the learned ignore files re-include something below `rel`? (Conservative: a leading wildcard may.) */
+function reincludesBelow(texts: ReadonlyArray<{ text: string; base: string }>, rel: string): boolean {
+    for (const { text, base } of texts) {
+        const prefix = base ? `${base}/` : '';
+        for (const line of text.split(/\r?\n/)) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('!')) continue;
+            const pattern = trimmed.slice(1).replace(/^\//, '');
+            const anchored = `${prefix}${pattern}`;
+            if (pattern.startsWith('*') || anchored.startsWith(`${rel}/`)) return true;
+        }
+    }
+    return false;
 }

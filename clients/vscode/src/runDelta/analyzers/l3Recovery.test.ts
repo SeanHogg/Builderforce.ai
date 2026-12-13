@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { createMemoryLocalFirstStore, newLocalRecord, type LocalFirstStore } from "@builderforce/local-first";
 import type { RunDelta } from "@builderforce/run-delta";
 import type { RunDeltaRecordValue } from "../runDeltaRecords";
-import { normalizeStoredDelta } from "../normalizeStoredDelta";
 import { settleInterruptedDeltas } from "./l3Recovery";
 
 const asDelta = (raw: unknown): RunDelta => raw as RunDelta;
@@ -13,17 +12,6 @@ async function put(store: LocalFirstStore, id: string, delta: RunDelta): Promise
     await tx.put(newLocalRecord<RunDeltaRecordValue>({ id, entityType: "run-delta", deviceId: "d", occurredAt: "2026-01-01T00:00:00Z", schemaVersion: 1, payload }));
   });
 }
-
-describe("normalizeStoredDelta", () => {
-  it("fills the arrays older rows lack and leaves a complete delta untouched", () => {
-    const complete = asDelta({ dimensions: [{ id: "a", measuredBy: [], reasons: [] }], blocking: [], digest: "x" });
-    expect(normalizeStoredDelta(complete)).toBe(complete);
-    const old = normalizeStoredDelta(asDelta({ dimensions: [{ id: "a" }, null], digest: "x" }));
-    expect(old.dimensions).toEqual([{ id: "a", measuredBy: [], reasons: [] }]);
-    expect(old.blocking).toEqual([]);
-    expect(normalizeStoredDelta(asDelta({ digest: "x" })).dimensions).toEqual([]);
-  });
-});
 
 describe("settleInterruptedDeltas", () => {
   it("regression: a persisted row whose dimensions lack `measuredBy` (or `dimensions` itself) no longer throws `reading 'some'`", async () => {

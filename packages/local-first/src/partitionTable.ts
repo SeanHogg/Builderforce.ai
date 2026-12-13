@@ -82,7 +82,7 @@ export class PartitionTable {
   /** A type the journal declared partitioned cannot be written by a build that does not declare it: its rows would split. */
   assertWritable(entityType: LocalEntityType): void {
     if (this.declarations.has(entityType) && !this.active.has(entityType)) {
-      throw new Error(`local_first_partition_undeclared: ${entityType} is partitioned in this store but not declared by this build`);
+      throw new Error(`local_first_partition_undeclared: ${entityType} is partitioned in this store but not declared by this build (an older window is running beside a newer one: reload this window so it runs the current extension)`);
     }
   }
 

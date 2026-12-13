@@ -13,6 +13,7 @@
  */
 
 import { MODALITY_PERSONAS, PERSONA_MODALITY_IDS } from '@seanhogg/builderforce-brain-embedded';
+import { autoPauseReasonOf } from '../../../src/run/autoPauseReason';
 import {
   DEFAULT_ASK_USER_LABELS,
   DEFAULT_CHAT_ERROR_LABELS,
@@ -211,13 +212,13 @@ export function toolConfirmLabels(labels: LabelBundle): ToolConfirmBarLabels {
 }
 
 /**
- * Why an approval card shows while the person's Auto switch is ON. Auto covers every call except a destructive command
- * (`pausesEvenInAuto` on the host), so a card standing under Auto is exactly that case. Undefined when Auto is off.
+ * The approval card's `note` prop: the host's reason this call still asks while Auto is on (a destructive command), carried on the
+ * pending confirm (`run/autoPauseReason.ts`). A card with no reason - an ordinary approval, or Auto off - gets no note. The
+ * sentence is the host's one localized string; the panel keeps no copy of it.
  */
-export function pausedInAutoNote(t: (key: string, fallback: string) => string, autoApprove: boolean): string | undefined {
-  return autoApprove
-    ? t('app.confirmPausedInAuto', 'Auto mode is on, but this command is destructive, so it still needs your approval.')
-    : undefined;
+export function pausedInAutoNote(pending: { name: string; args: unknown } | null | undefined): { note?: string } {
+  const note = autoPauseReasonOf(pending);
+  return note ? { note } : {};
 }
 
 /**

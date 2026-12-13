@@ -98,7 +98,7 @@ const partitionFiles = (root: string, type: string): string[] => {
 
 const ALL = [MESSAGES, USAGE, PROJECT_DATA_PARTITION] as const;
 const BEFORE = [MESSAGES] as const;
-/** These tests exercise the promotion, which ships OFF (`PARTITION_PROMOTION_ENABLED`) until the CONTRACT push. */
+/** These tests exercise the promotion explicitly (`PARTITION_PROMOTION_ENABLED` has been ON since the 2026-12-13 CONTRACT). */
 const PROMOTE = { partitionPromotion: true } as const;
 
 async function seedMain(root: string): Promise<LocalFirstSnapshot> {

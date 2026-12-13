@@ -13,8 +13,9 @@
  * No `vscode` here: the inspector session and the clock are parameters, so it is tested without the editor.
  */
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { boundProfile, profileTooLarge, writeProfileFile } from "./cpuProfileFile";
 import { topSelfTime, selfTimeText, type CpuProfile } from "./cpuProfileSummary";
 import { pruneSnapshots } from "./heapSnapshots";
 
@@ -24,6 +25,9 @@ export const PROFILES_KEPT = 5;
 export const WINDOW_MS = 20_000;
 /** Sampling interval, microseconds. */
 export const SAMPLING_INTERVAL_US = 5_000;
+/** First wait before a failed profiler start is retried; doubles per failure up to {@link MAX_RESTART_BACKOFF_MS}. */
+export const RESTART_BACKOFF_MS = 5_000;
+export const MAX_RESTART_BACKOFF_MS = 300_000;
 export const PROFILE_PREFIX = "stall-";
 export const PROFILE_EXTENSION = ".cpuprofile";
 
@@ -96,33 +100,78 @@ export async function startStallProfiler(opts: StallProfilerOptions): Promise<St
   await session.post("Profiler.setSamplingInterval", { interval: SAMPLING_INTERVAL_US });
   await session.post("Profiler.start");
 
+  // Whether a profile is being recorded. A failed `Profiler.start` (or `stop`) leaves it false: the next roll retries once the
+  // backoff has passed, and the failure is REPORTED once per outage, not on every retry.
+  let running = true;
+  let retryAt = 0;
+  let backoffMs = RESTART_BACKOFF_MS;
+  let reported = false;
+  const failed = (what: string, error: unknown): void => {
+    running = false;
+    retryAt = now() + backoffMs;
+    backoffMs = Math.min(backoffMs * 2, MAX_RESTART_BACKOFF_MS);
+    if (reported) return;
+    reported = true;
+    opts.onError(new Error(`${what}: ${error instanceof Error ? error.message : String(error)} (retrying with backoff)`));
+  };
+  const tryStart = async (): Promise<void> => {
+    if (running || disposed || now() < retryAt) return;
+    try {
+      await session.post("Profiler.start");
+      running = true;
+      reported = false;
+      backoffMs = RESTART_BACKOFF_MS;
+      current = { startedAt: now() };
+    } catch (error) {
+      failed("the CPU profiler could not restart", error);
+    }
+  };
+
   /** Stops the running window, starts the next, and files the stopped one as `previous`. */
   const roll = async (): Promise<Window> => {
-    const { profile } = (await session.post("Profiler.stop")) as { profile?: CpuProfile };
+    if (!running) {
+      await tryStart();
+      return { startedAt: current.startedAt };
+    }
+    let profile: CpuProfile | undefined;
+    try {
+      profile = ((await session.post("Profiler.stop")) as { profile?: CpuProfile }).profile;
+    } catch (error) {
+      failed("the CPU profiler could not stop", error);
+      return { startedAt: current.startedAt };
+    }
     const stopped: Window = { profile, startedAt: current.startedAt };
     current = { startedAt: now() };
-    if (!disposed) await session.post("Profiler.start");
     previous = stopped;
+    running = false;
+    await tryStart();
     return stopped;
   };
 
   const rotate = (): Promise<void> => serial(async () => { await roll(); });
 
+  const nextTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
   const capture = (maxMs: number): Promise<StallCapture> => serial(async () => {
+    // Nothing synchronous right after the stall beyond the profiler's own stop: let the loop breathe first.
+    await nextTurn();
     const endedAt = now();
     const before = previous;
     const stopped = await roll();
+    if (!stopped.profile && !running) throw new Error("the CPU profiler is not running (it restarts on a backoff after a failure)");
     // The stall just ended, so it is in the window that was running — unless it began before that window did.
     const stallStart = endedAt - maxMs;
-    const source = stopped.startedAt <= stallStart || !before?.profile ? stopped : before;
-    const top = topSelfTime(source.profile, 5);
-    const summary = top.map(selfTimeText);
-    const result: StallCapture = { top: summary };
-    if (!source.profile) return result;
+    const picked = stopped.startedAt <= stallStart || !before?.profile ? stopped : before;
+    const profile = picked.profile ? boundProfile(picked.profile) : undefined;
+    // Summarised from the in-memory profile: no serialisation needed for the log line.
+    const result: StallCapture = { top: topSelfTime(profile, 5).map(selfTimeText) };
+    if (!profile) return result;
+    if (profileTooLarge(profile)) { result.writeError = "the profile is too large to save"; return result; }
+    await nextTurn();
     try {
       await mkdir(dir, { recursive: true });
       const file = join(dir, `${PROFILE_PREFIX}${new Date(endedAt).toISOString().replace(/[:.]/g, "-")}-${maxMs}ms${PROFILE_EXTENSION}`);
-      await writeFile(file, JSON.stringify(source.profile));
+      await writeProfileFile(file, profile);
       result.file = file;
       await pruneSnapshots(dir, PROFILES_KEPT, opts.onError, PROFILE_PREFIX, PROFILE_EXTENSION);
     } catch (error) {
@@ -132,7 +181,7 @@ export async function startStallProfiler(opts: StallProfilerOptions): Promise<St
   });
 
   const windowMs = opts.windowMs ?? WINDOW_MS;
-  const timer = windowMs > 0 ? setInterval(() => { rotate().catch((error: unknown) => { opts.onError(error); clearInterval(timer); }); }, windowMs) : undefined;
+  const timer = windowMs > 0 ? setInterval(() => { rotate().catch((error: unknown) => { opts.onError(error); }); }, windowMs) : undefined;
   timer?.unref?.();
 
   return {
@@ -143,7 +192,7 @@ export async function startStallProfiler(opts: StallProfilerOptions): Promise<St
       disposed = true;
       if (timer) clearInterval(timer);
       void serial(async () => {
-        await session.post("Profiler.stop");
+        if (running) await session.post("Profiler.stop");
         await session.post("Profiler.disable");
       }).catch(opts.onError).finally(() => session.disconnect());
     },

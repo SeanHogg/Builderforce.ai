@@ -4,7 +4,7 @@
  * which owns the runs; this owns only who hears about them.
  */
 
-import { syncMessageFor, type RunHostMessage, type RunSink, type SinkEntry } from "../brain/brainRunHostProtocol";
+import { syncMessageFor, type AutoPauseOf, type RunHostMessage, type RunSink, type SinkEntry } from "../brain/brainRunHostProtocol";
 
 export interface RunRelay {
   /** One message, to every panel. */
@@ -24,13 +24,14 @@ export interface RunRelay {
   dispose(): void;
 }
 
-export function createRunRelay(): RunRelay {
+/** `autoPauseOf`: the host's reason a run's paused call still asks in Auto, carried on the pending confirm each panel is sent. */
+export function createRunRelay(autoPauseOf?: AutoPauseOf): RunRelay {
   const sinks = new Set<SinkEntry>();
   const forget = (runKey: number): void => {
     for (const entry of sinks) entry.sent.delete(runKey);
   };
   const sync = (runKey: number): void => {
-    for (const entry of sinks) entry.sink.post(syncMessageFor(entry, runKey));
+    for (const entry of sinks) entry.sink.post(syncMessageFor(entry, runKey, autoPauseOf));
   };
   return {
     broadcast(message) {
@@ -45,7 +46,7 @@ export function createRunRelay(): RunRelay {
     attach(sink, runKeys) {
       const entry: SinkEntry = { sink, sent: new Map() };
       sinks.add(entry);
-      for (const runKey of runKeys) sink.post(syncMessageFor(entry, runKey));
+      for (const runKey of runKeys) sink.post(syncMessageFor(entry, runKey, autoPauseOf));
       return () => {
         sinks.delete(entry);
       };

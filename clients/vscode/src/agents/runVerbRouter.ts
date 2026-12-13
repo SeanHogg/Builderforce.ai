@@ -33,8 +33,14 @@ export function routeRunConfirm(chatId: unknown, ok: boolean, targets: RunVerbTa
   if (typeof chatId === "number" && !targets.localAgentRuns?.confirm(chatId, ok)) targets.runHost?.confirm(chatId, ok);
 }
 
+/**
+ * The Auto switch is a fact about the chat's whole tree, so BOTH runners hear it: the local-agent runner answers its own paused
+ * request, and the Brain host still reaches the Brain sub-agents a local-agent chat's tree holds (and remembers the word).
+ */
 export function routeRunAutoApprove(chatId: unknown, on: boolean, targets: RunVerbTargets): void {
-  if (typeof chatId === "number" && !targets.localAgentRuns?.setAutoApprove(chatId, on)) targets.runHost?.setAutoApprove(chatId, on);
+  if (typeof chatId !== "number") return;
+  targets.localAgentRuns?.setAutoApprove(chatId, on);
+  targets.runHost?.setAutoApprove(chatId, on);
 }
 
 /** A local ACP agent takes no mid-turn words: its chat's steer is queued as the next prompt and never reaches the Brain run host. */

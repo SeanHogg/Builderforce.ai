@@ -141,6 +141,28 @@ interface LocalResearchCapability {
 declare const VIEW_IDS: readonly ["transit", "system", "graph", "3d", "map", "heat", "style", "features", "sequence", "flow", "list"];
 type ViewId = (typeof VIEW_IDS)[number];
 declare const HEIGHTS: readonly ["loc", "parts", "changes"];
+declare const REPLAY_MODES: readonly ["live", "commit", "range"];
+type ReplayMode = (typeof REPLAY_MODES)[number];
+/** Timeline position on the Agent World shell (§4.7). */
+interface ViewSpecReplay {
+    mode: ReplayMode;
+    commit?: string;
+    from?: string;
+    to?: string;
+}
+/**
+ * Which chat the world focuses (eye / dim). A string is a chat id; an object may also
+ * name whether that chat is being watched.
+ */
+type ViewSpecChat = string | {
+    id: string;
+    watch?: boolean;
+};
+/** Which agents the world shows. A string list, or a focus plus an optional allow-list. */
+type ViewSpecAgents = string[] | {
+    ids?: string[];
+    focus?: string;
+};
 interface ViewSpec {
     title: string;
     say?: string;
@@ -159,6 +181,12 @@ interface ViewSpec {
     colourBy?: string;
     height?: (typeof HEIGHTS)[number];
     pieces: string[];
+    /** Chat the shell focuses (Needs you / Chats). */
+    chat?: ViewSpecChat;
+    /** Agents the shell shows or follows. */
+    agents?: ViewSpecAgents;
+    /** Live / commit / range replay on the timeline. */
+    replay?: ViewSpecReplay;
 }
 
 /** The code dossier's contract (docs/specs/code-dossier.md §1): six interrogatives, every answer with its evidence. Pure. */

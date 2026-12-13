@@ -5,7 +5,7 @@
  *   - a failed promotion leaves the store OPEN in a "promotion pending" state: the failure is reported through
  *     `report` (`onBackgroundError`), compaction stays blocked (`blocked()` holds while rows are pending) and the
  *     promotion is retried, with a growing delay, as an ordinary commit on the store's queue (whose refresh runs it);
- *   - `enabled` false (the EXPAND step, `PARTITION_PROMOTION_ENABLED`): nothing is moved and no declaration is
+ *   - `enabled` false (`PARTITION_PROMOTION_ENABLED` is ON since the 2026-12-13 CONTRACT; false is the rollback shape): nothing is moved and no declaration is
  *     persisted, but `blocked()` still guards the fold, because rows an older build wrote to main exist either way.
  *
  * No `vscode` import.

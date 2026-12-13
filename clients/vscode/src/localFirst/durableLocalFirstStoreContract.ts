@@ -56,8 +56,8 @@ export interface DurableLocalFirstStoreOptions {
   compactionBackoff?: CompactionBackoff;
   /** A cache write or a compaction failed after the commit was durable. Default `console.warn`. */
   onBackgroundError?: (error: unknown) => void;
-  /** A commit took longer than 250 ms: how long, and the size of the frame it appended. */
-  onSlowCommit?: (ms: number, frameBytes: number) => void;
+  /** A commit took longer than 250 ms: how long, the size of the frame it appended, and its per-stage breakdown (`localFirstCommitStages.ts`). */
+  onSlowCommit?: (ms: number, frameBytes: number, stages: string) => void;
   /**
    * Stage timings for the first import and every commit. Off by default (zero overhead);
    * `localFirstStore.ts` fills it from the `BUILDERFORCE_LOCAL_FIRST_PERF` env flag.
@@ -78,8 +78,8 @@ export interface DurableLocalFirstStoreOptions {
   partitionCompaction?: Partial<JournalCompactionPolicy>;
   /**
    * Persist the declaration of every declared partition and move main's rows of those types into their
-   * partitions (`localFirstPartitionPromotion.ts`). Default `PARTITION_PROMOTION_ENABLED`: false until the
-   * CONTRACT push (an older VSIX cannot write a type the journal declares partitioned). Routing is unaffected.
+   * partitions (`localFirstPartitionPromotion.ts`). Default `PARTITION_PROMOTION_ENABLED` (ON since the 2026-12-13 CONTRACT push; it was
+   * false until then because an older VSIX cannot write a type the journal declares partitioned). Routing is unaffected.
    */
   partitionPromotion?: boolean;
   /** Delay before promotion retry number `failures` after a failed one (default: 5 s doubling to 15 min). Tests inject one. */

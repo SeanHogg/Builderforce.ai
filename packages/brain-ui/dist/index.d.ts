@@ -1921,6 +1921,8 @@ interface ToolConfirmBarProps {
     title?: ReactNode;
     /** A host's own detail rows. Given ⇒ the generic args preview is not shown. */
     children?: ReactNode;
+    /** Why this card shows although the person's Auto switch is on (a destructive command always asks): one line under the preview. */
+    note?: string;
     labels?: Partial<ToolConfirmBarLabels>;
     className?: string;
     /** Copy for the PreFetch confirm chip (a deterministic write action's confirm). */
@@ -1936,7 +1938,7 @@ declare function toolConfirmPreview(req: {
     command: string | null;
     args: string;
 };
-declare const ToolConfirmBar: react.MemoExoticComponent<({ req, onApprove, onDeny, onApproveAll, title, children, labels: labelOverrides, className, prefetchLabels, prefetchLabelOf, }: ToolConfirmBarProps) => react.JSX.Element>;
+declare const ToolConfirmBar: react.MemoExoticComponent<({ req, onApprove, onDeny, onApproveAll, title, children, note, labels: labelOverrides, className, prefetchLabels, prefetchLabelOf, }: ToolConfirmBarProps) => react.JSX.Element>;
 
 /**
  * THE Brain mark — one glyph, one working animation, every surface (web canvas, Brain
@@ -5333,6 +5335,10 @@ interface ComposerLabels {
     /** Why the Memory switch gates nothing (no project behind the chat). */
     memoryUnavailable: string;
     autoModeHint: string;
+    /** The Auto chip beside Send: its name, and what pressing it does while Auto is on / off. */
+    autoChip: string;
+    autoChipOnHint: string;
+    autoChipOffHint: string;
     /** What an Effort level really costs — its answer budget. */
     effortDesc: (level: Effort, answerTokens: number) => string;
     /** Appended to an Effort description while Thinking is on. */

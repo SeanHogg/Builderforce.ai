@@ -21,9 +21,9 @@ export async function foldRetiredUsage(store: DurableLocalFirstStore, deviceId: 
 }
 
 /**
- * The host's entry: schedule the fold only when `PARTITION_PROMOTION_ENABLED` (the CONTRACT step, see the registry).
- * While it is off the fold would delete rows and write aggregates an older VSIX on the same store cannot read, so
- * nothing is scheduled. `enabled` is injectable for tests. Returns the timer, or undefined when nothing is scheduled.
+ * The host's entry: schedule the fold only when `PARTITION_PROMOTION_ENABLED` (ON since the 2026-12-13 CONTRACT, see
+ * the registry). Were it off (a rollback) the fold would delete rows and write aggregates an older VSIX on the same
+ * store cannot read, so nothing would be scheduled. `enabled` is injectable for tests. Returns the timer, or undefined when nothing is scheduled.
  */
 export function scheduleUsageUpkeep(
   store: DurableLocalFirstStore,

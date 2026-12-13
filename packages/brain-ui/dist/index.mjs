@@ -3199,6 +3199,7 @@ var ToolConfirmBar = memo10(function ToolConfirmBar2({
   onApproveAll,
   title,
   children,
+  note,
   labels: labelOverrides,
   className,
   prefetchLabels,
@@ -3230,6 +3231,7 @@ var ToolConfirmBar = memo10(function ToolConfirmBar2({
       after
     ] }) }),
     children ?? (command ? /* @__PURE__ */ jsx25("pre", { className: "bf-confirm__cmd", children: command }) : args ? /* @__PURE__ */ jsx25("div", { className: "bf-confirm__args", children: args }) : null),
+    note ? /* @__PURE__ */ jsx25("div", { className: "bf-confirm__note", role: "note", children: note }) : null,
     req.evidence ? /* @__PURE__ */ jsx25("div", { className: "bf-confirm__evidence", children: labels.evidence.split("{evidence}").join(req.evidence) }) : null,
     /* @__PURE__ */ jsxs22("div", { className: "bf-confirm__actions", children: [
       /* @__PURE__ */ jsx25("button", { ref: approveRef, type: "button", className: "bf-confirm__btn bf-confirm__btn--primary", onClick: onApprove, children: labels.approve }),
@@ -11917,9 +11919,29 @@ function ComposerTrailingButton({ labels, canSubmit, running, disabled = false, 
   ] });
 }
 
+// src/composer/AutoModeChip.tsx
+import { jsx as jsx95 } from "react/jsx-runtime";
+function AutoModeChip({ autoMode, labels, disabled = false }) {
+  if (!autoMode) return null;
+  const hint = autoMode.enabled ? labels.autoChipOnHint : labels.autoChipOffHint;
+  return /* @__PURE__ */ jsx95(
+    "button",
+    {
+      type: "button",
+      className: "bf-cmp-autochip",
+      "aria-pressed": autoMode.enabled,
+      title: hint,
+      "aria-label": `${labels.autoChip}: ${hint}`,
+      disabled,
+      onClick: () => autoMode.onChange(!autoMode.enabled),
+      children: labels.autoChip
+    }
+  );
+}
+
 // src/composer/AttachmentChips.tsx
 import { memo as memo15, useEffect as useEffect31 } from "react";
-import { jsx as jsx95, jsxs as jsxs87 } from "react/jsx-runtime";
+import { jsx as jsx96, jsxs as jsxs87 } from "react/jsx-runtime";
 function chipPreviewItem(a) {
   const image = !!a.imageUrl || !!a.type?.startsWith("image/");
   const local = safeAttachmentUrl(a.localUrl);
@@ -11969,21 +11991,21 @@ function AttachmentChipsInner({ items, onRemove, labels, previewLabels, download
                   title: a.name,
                   onClick: (e) => preview.open(chipPreviewItem(a), e.currentTarget),
                   children: [
-                    thumb && /* @__PURE__ */ jsx95("img", { src: thumb, alt: "", className: "bf-cmp-chip__thumb" }),
-                    /* @__PURE__ */ jsx95("span", { className: "bf-cmp-chip__name", children: a.name })
+                    thumb && /* @__PURE__ */ jsx96("img", { src: thumb, alt: "", className: "bf-cmp-chip__thumb" }),
+                    /* @__PURE__ */ jsx96("span", { className: "bf-cmp-chip__name", children: a.name })
                   ]
                 }
               ),
-              a.status === "uploading" && /* @__PURE__ */ jsx95("span", { className: "bf-cmp-chip__spinner", role: "status", "aria-label": labels.attachmentUploading, title: labels.attachmentUploading }),
-              /* @__PURE__ */ jsx95("button", { type: "button", className: "bf-cmp-chip__x", onClick: () => onRemove(a.key), "aria-label": `${labels.remove} ${a.name}`, children: "\xD7" })
+              a.status === "uploading" && /* @__PURE__ */ jsx96("span", { className: "bf-cmp-chip__spinner", role: "status", "aria-label": labels.attachmentUploading, title: labels.attachmentUploading }),
+              /* @__PURE__ */ jsx96("button", { type: "button", className: "bf-cmp-chip__x", onClick: () => onRemove(a.key), "aria-label": `${labels.remove} ${a.name}`, children: "\xD7" })
             ] }),
-            failed && /* @__PURE__ */ jsx95("span", { className: "bf-cmp-chip__error", role: "alert", children: a.error || labels.attachmentFailed })
+            failed && /* @__PURE__ */ jsx96("span", { className: "bf-cmp-chip__error", role: "alert", children: a.error || labels.attachmentFailed })
           ]
         },
         a.key
       );
     }),
-    /* @__PURE__ */ jsx95(AttachmentPreview, { item: preview.item, onClose: preview.close, labels: previewLabels, download, locale })
+    /* @__PURE__ */ jsx96(AttachmentPreview, { item: preview.item, onClose: preview.close, labels: previewLabels, download, locale })
   ] });
 }
 var AttachmentChips = memo15(AttachmentChipsInner);
@@ -12037,7 +12059,7 @@ function composerOptionGroups(options, labels) {
 }
 
 // src/composer/ContextMeter.tsx
-import { jsx as jsx96, jsxs as jsxs88 } from "react/jsx-runtime";
+import { jsx as jsx97, jsxs as jsxs88 } from "react/jsx-runtime";
 var R = 7;
 var C2 = 2 * Math.PI * R;
 function ContextMeter({ usage, labels, locale }) {
@@ -12046,7 +12068,7 @@ function ContextMeter({ usage, labels, locale }) {
   const window2 = usage.contextWindow;
   if (!window2) {
     const hint2 = fill(labels.contextMeterHintTokens, { used });
-    return /* @__PURE__ */ jsx96("span", { className: "bf-ctx-meter", title: hint2, "aria-label": hint2, role: "note", children: /* @__PURE__ */ jsx96("span", { className: "bf-ctx-meter__text", children: used }) });
+    return /* @__PURE__ */ jsx97("span", { className: "bf-ctx-meter", title: hint2, "aria-label": hint2, role: "note", children: /* @__PURE__ */ jsx97("span", { className: "bf-ctx-meter__text", children: used }) });
   }
   const percent = Math.min(100, Math.round(usage.promptTokens / window2 * 100));
   const shown = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(percent / 100);
@@ -12064,8 +12086,8 @@ function ContextMeter({ usage, labels, locale }) {
       "aria-valuenow": percent,
       children: [
         /* @__PURE__ */ jsxs88("svg", { className: "bf-ctx-meter__ring", width: "16", height: "16", viewBox: "0 0 18 18", "aria-hidden": "true", children: [
-          /* @__PURE__ */ jsx96("circle", { className: "bf-ctx-meter__track", cx: "9", cy: "9", r: R, fill: "none", strokeWidth: "2.5" }),
-          /* @__PURE__ */ jsx96(
+          /* @__PURE__ */ jsx97("circle", { className: "bf-ctx-meter__track", cx: "9", cy: "9", r: R, fill: "none", strokeWidth: "2.5" }),
+          /* @__PURE__ */ jsx97(
             "circle",
             {
               className: "bf-ctx-meter__fill",
@@ -12080,7 +12102,7 @@ function ContextMeter({ usage, labels, locale }) {
             }
           )
         ] }),
-        /* @__PURE__ */ jsx96("span", { className: "bf-ctx-meter__text", children: shown })
+        /* @__PURE__ */ jsx97("span", { className: "bf-ctx-meter__text", children: shown })
       ]
     }
   );
@@ -12095,7 +12117,7 @@ import { useDraftText } from "@seanhogg/builderforce-brain-embedded";
 
 // src/mention/CommandAutocomplete.tsx
 import { useCallback as useCallback29 } from "react";
-import { Fragment as Fragment37, jsx as jsx97, jsxs as jsxs89 } from "react/jsx-runtime";
+import { Fragment as Fragment37, jsx as jsx98, jsxs as jsxs89 } from "react/jsx-runtime";
 var DEFAULT_COMMAND_LABELS = {
   noMatches: "No matching commands"
 };
@@ -12155,10 +12177,10 @@ function useCommandAutocomplete(opts) {
     const reason = entry.availability.ok ? void 0 : entry.availability.reason;
     return /* @__PURE__ */ jsxs89(Fragment37, { children: [
       /* @__PURE__ */ jsxs89("span", { className: "bf-cmp-typeahead__col", children: [
-        /* @__PURE__ */ jsx97("span", { className: "bf-cmp-typeahead__code", children: entry.syntax }),
-        /* @__PURE__ */ jsx97("span", { className: "bf-cmp-typeahead__detail", title: reason ?? entry.description, children: reason ?? entry.description })
+        /* @__PURE__ */ jsx98("span", { className: "bf-cmp-typeahead__code", children: entry.syntax }),
+        /* @__PURE__ */ jsx98("span", { className: "bf-cmp-typeahead__detail", title: reason ?? entry.description, children: reason ?? entry.description })
       ] }),
-      reason !== void 0 && /* @__PURE__ */ jsx97("span", { className: "bf-cmp-typeahead__tag", children: unavailable })
+      reason !== void 0 && /* @__PURE__ */ jsx98("span", { className: "bf-cmp-typeahead__tag", children: unavailable })
     ] });
   }, [unavailable]);
   return useTriggerAutocomplete({
@@ -12307,7 +12329,7 @@ function useUserPromptHistory(messages) {
 }
 
 // src/composer/ComposerTextBox.tsx
-import { Fragment as Fragment38, jsx as jsx98, jsxs as jsxs90 } from "react/jsx-runtime";
+import { Fragment as Fragment38, jsx as jsx99, jsxs as jsxs90 } from "react/jsx-runtime";
 var noop = () => void 0;
 var NO_HISTORY = [];
 var NO_PARTICIPANTS = [];
@@ -12376,7 +12398,7 @@ function ComposerTextBoxInner(props) {
   };
   return /* @__PURE__ */ jsxs90(Fragment38, { children: [
     active?.popup,
-    /* @__PURE__ */ jsx98(
+    /* @__PURE__ */ jsx99(
       "textarea",
       {
         ref: textareaRef,
@@ -12434,6 +12456,9 @@ var DEFAULT_COMPOSER_LABELS = {
   memoryOffHint: "Memory off \u2014 this chat is a scratch space (no recall, no learning)",
   memoryUnavailable: "This chat has no project memory to recall from \u2014 link it to a project first",
   autoModeHint: "Auto-approve tool actions without asking",
+  autoChip: "Auto",
+  autoChipOnHint: "Auto is on: tool actions are approved without asking. Click to turn off.",
+  autoChipOffHint: "Auto is off: tool actions ask first. Click to approve them automatically.",
   effortDesc: (level, answer) => ({
     quick: `Fastest and cheapest \u2014 short, direct answers. Up to ${n(answer)} answer tokens.`,
     balanced: `The default \u2014 normal depth. Up to ${n(answer)} answer tokens.`,
@@ -12498,7 +12523,7 @@ function useUploadGate(items) {
 }
 
 // src/composer/BrainComposer.tsx
-import { Fragment as Fragment39, jsx as jsx99, jsxs as jsxs91 } from "react/jsx-runtime";
+import { Fragment as Fragment39, jsx as jsx100, jsxs as jsxs91 } from "react/jsx-runtime";
 function BrainComposerInner(props) {
   const {
     draftStore,
@@ -12604,7 +12629,7 @@ function BrainComposerInner(props) {
   };
   const groups = composerOptionGroups(options, labels);
   const showOnlyMenuActions = disabled && !!groups.menuActions?.length;
-  const statusNode = account ? /* @__PURE__ */ jsx99(
+  const statusNode = account ? /* @__PURE__ */ jsx100(
     WorkStatusPanel,
     {
       request: account.request,
@@ -12614,10 +12639,10 @@ function BrainComposerInner(props) {
       onUpgrade: account.onUpgrade
     }
   ) : void 0;
-  const connectionsNode = account?.connections ? /* @__PURE__ */ jsx99(ConnectionsPanel, { connections: account.connections, labels: labelBundle?.connections }) : null;
+  const connectionsNode = account?.connections ? /* @__PURE__ */ jsx100(ConnectionsPanel, { connections: account.connections, labels: labelBundle?.connections }) : null;
   const spendTab = account ? {
     label: spendLabels(labelBundle?.spend).spendHeading,
-    content: /* @__PURE__ */ jsx99(
+    content: /* @__PURE__ */ jsx100(
       WorkSpendPanel,
       {
         request: account.request,
@@ -12628,7 +12653,7 @@ function BrainComposerInner(props) {
     )
   } : void 0;
   const previewLabels = useMemo25(() => attachmentPreviewLabels(labelBundle?.attachmentPreview), [labelBundle?.attachmentPreview]);
-  const chips = attachments ? /* @__PURE__ */ jsx99(
+  const chips = attachments ? /* @__PURE__ */ jsx100(
     AttachmentChips,
     {
       items: attachments.items,
@@ -12639,13 +12664,13 @@ function BrainComposerInner(props) {
       locale: account?.locale
     }
   ) : null;
-  const uploadNote = uploadGate.notice ? /* @__PURE__ */ jsx99("div", { className: `bf-cmp-upload-note${uploadGate.notice === "failed" ? " bf-cmp-upload-note--error" : ""}`, role: "status", "aria-live": "polite", children: uploadGate.notice === "failed" ? labels.sendBlockedByFailedUpload : labels.sendWaitsForUploads }) : null;
+  const uploadNote = uploadGate.notice ? /* @__PURE__ */ jsx100("div", { className: `bf-cmp-upload-note${uploadGate.notice === "failed" ? " bf-cmp-upload-note--error" : ""}`, role: "status", "aria-live": "polite", children: uploadGate.notice === "failed" ? labels.sendBlockedByFailedUpload : labels.sendWaitsForUploads }) : null;
   const showSuggestions = !!suggestions?.items.length && empty && !running;
-  const modeQuestion = gate.asking ? /* @__PURE__ */ jsx99(InferenceModeFirstRun, { labels: promptOptionsLabels(labelBundle?.options), onChoose: gate.choose }) : null;
+  const modeQuestion = gate.asking ? /* @__PURE__ */ jsx100(InferenceModeFirstRun, { labels: promptOptionsLabels(labelBundle?.options), onChoose: gate.choose }) : null;
   const aboveBox = modeQuestion || above || showSuggestions || uploadNote || attachments && attachments.items.length > 0 ? /* @__PURE__ */ jsxs91(Fragment39, { children: [
     modeQuestion,
     above,
-    showSuggestions && /* @__PURE__ */ jsx99(SuggestionRow, { items: suggestions.items, ariaLabel: suggestions.label }),
+    showSuggestions && /* @__PURE__ */ jsx100(SuggestionRow, { items: suggestions.items, ariaLabel: suggestions.label }),
     chips,
     uploadNote
   ] }) : void 0;
@@ -12661,7 +12686,7 @@ function BrainComposerInner(props) {
   const resolvedPlaceholder = placeholder ?? labels.placeholder;
   return /* @__PURE__ */ jsxs91("div", { className: ["bf-cmp", className].filter(Boolean).join(" "), children: [
     blockedNotice,
-    /* @__PURE__ */ jsx99(
+    /* @__PURE__ */ jsx100(
       PromptPanel,
       {
         active: focused || !empty,
@@ -12673,7 +12698,7 @@ function BrainComposerInner(props) {
         onDragLeave: attachments ? () => setDragging(false) : void 0,
         onDrop: attachments ? onDrop : void 0,
         status: aboveBox,
-        input: /* @__PURE__ */ jsx99(
+        input: /* @__PURE__ */ jsx100(
           ComposerTextBox,
           {
             ...source,
@@ -12701,7 +12726,7 @@ function BrainComposerInner(props) {
           }
         ),
         actions: /* @__PURE__ */ jsxs91(Fragment39, { children: [
-          /* @__PURE__ */ jsx99(
+          /* @__PURE__ */ jsx100(
             ComposerAddMenu,
             {
               labels,
@@ -12714,7 +12739,7 @@ function BrainComposerInner(props) {
               items: addMenuItems
             }
           ),
-          /* @__PURE__ */ jsx99(
+          /* @__PURE__ */ jsx100(
             PromptOptionsMenu,
             {
               labels: labelBundle?.options,
@@ -12731,22 +12756,25 @@ function BrainComposerInner(props) {
         ] }),
         context: context || contextUsage ? /* @__PURE__ */ jsxs91(Fragment39, { children: [
           context,
-          /* @__PURE__ */ jsx99(ContextMeter, { usage: contextUsage, labels, locale: account?.locale })
+          /* @__PURE__ */ jsx100(ContextMeter, { usage: contextUsage, labels, locale: account?.locale })
         ] }) : void 0,
-        primaryAction: /* @__PURE__ */ jsx99(
-          ComposerTrailingButton,
-          {
-            labels,
-            canSubmit,
-            running,
-            disabled,
-            onSend: submit,
-            onStop,
-            ...onQueue ? { onQueue: queue } : {},
-            ...sendSteers !== void 0 ? { sendSteers } : {},
-            voice: voice ? { getValue, setValue } : void 0
-          }
-        )
+        primaryAction: /* @__PURE__ */ jsxs91(Fragment39, { children: [
+          /* @__PURE__ */ jsx100(AutoModeChip, { autoMode: options.autoMode, labels, disabled }),
+          /* @__PURE__ */ jsx100(
+            ComposerTrailingButton,
+            {
+              labels,
+              canSubmit,
+              running,
+              disabled,
+              onSend: submit,
+              onStop,
+              ...onQueue ? { onQueue: queue } : {},
+              ...sendSteers !== void 0 ? { sendSteers } : {},
+              voice: voice ? { getValue, setValue } : void 0
+            }
+          )
+        ] })
       }
     ),
     below
@@ -12850,15 +12878,15 @@ function composerCommandRowLabels(overrides) {
 }
 
 // src/composerCommands/ComposerCommandReply.tsx
-import { jsx as jsx100, jsxs as jsxs92 } from "react/jsx-runtime";
+import { jsx as jsx101, jsxs as jsxs92 } from "react/jsx-runtime";
 function ComposerCommandReply({ reply: given, labels, menuLabels, commands, onRun, onDismiss }) {
   const text = composerCommandRowLabels(labels);
   const reply = isComposerReply(given) ? given : { kind: "text", tone: "info", lines: [] };
   const tone = reply.kind === "text" ? reply.tone : "info";
   return /* @__PURE__ */ jsxs92("div", { className: `bf-command-reply bf-command-reply--${tone}`, role: tone === "error" ? "alert" : "status", children: [
     /* @__PURE__ */ jsxs92("div", { className: "bf-command-reply__body", children: [
-      (reply.lines ?? []).map((line3, index) => /* @__PURE__ */ jsx100("p", { className: "bf-command-reply__line", children: line3 }, index)),
-      reply.kind === "help" && /* @__PURE__ */ jsx100("div", { className: "bf-command-reply__list", children: /* @__PURE__ */ jsx100(
+      (reply.lines ?? []).map((line3, index) => /* @__PURE__ */ jsx101("p", { className: "bf-command-reply__line", children: line3 }, index)),
+      reply.kind === "help" && /* @__PURE__ */ jsx101("div", { className: "bf-command-reply__list", children: /* @__PURE__ */ jsx101(
         ActionsPane,
         {
           commands: { help: reply.help, onChoose: (id) => {
@@ -12868,21 +12896,21 @@ function ComposerCommandReply({ reply: given, labels, menuLabels, commands, onRu
           labels: promptOptionsLabels(menuLabels)
         }
       ) }),
-      reply.kind === "text" && reply.link && /* @__PURE__ */ jsx100("code", { className: "bf-command-reply__link", children: reply.link }),
-      reply.kind === "text" && reply.actions && reply.actions.length > 0 && /* @__PURE__ */ jsx100("div", { className: "bf-command-reply__actions", children: reply.actions.map((action) => (
+      reply.kind === "text" && reply.link && /* @__PURE__ */ jsx101("code", { className: "bf-command-reply__link", children: reply.link }),
+      reply.kind === "text" && reply.actions && reply.actions.length > 0 && /* @__PURE__ */ jsx101("div", { className: "bf-command-reply__actions", children: reply.actions.map((action) => (
         // A label is free text from the transcript: the exact command the button runs is always shown beside it.
         /* @__PURE__ */ jsxs92("button", { type: "button", className: "bf-btn bf-command-reply__action", title: action.command, onClick: () => onRun(action.command), children: [
-          /* @__PURE__ */ jsx100("span", { className: "bf-command-reply__action-label", children: action.label }),
-          /* @__PURE__ */ jsx100("code", { className: "bf-command-reply__action-command", children: action.command })
+          /* @__PURE__ */ jsx101("span", { className: "bf-command-reply__action-label", children: action.label }),
+          /* @__PURE__ */ jsx101("code", { className: "bf-command-reply__action-command", children: action.command })
         ] }, action.command)
       )) })
     ] }),
-    onDismiss && /* @__PURE__ */ jsx100("button", { type: "button", className: "bf-btn bf-command-reply__dismiss", "aria-label": text.dismiss, title: text.dismiss, onClick: onDismiss, children: "\xD7" })
+    onDismiss && /* @__PURE__ */ jsx101("button", { type: "button", className: "bf-btn bf-command-reply__dismiss", "aria-label": text.dismiss, title: text.dismiss, onClick: onDismiss, children: "\xD7" })
   ] });
 }
 
 // src/composerCommands/ComposerCommandRows.tsx
-import { Fragment as Fragment40, jsx as jsx101, jsxs as jsxs93 } from "react/jsx-runtime";
+import { Fragment as Fragment40, jsx as jsx102, jsxs as jsxs93 } from "react/jsx-runtime";
 function answeredJobIds(messages) {
   const ids = /* @__PURE__ */ new Set();
   for (const message of messages) {
@@ -12895,16 +12923,16 @@ function CommandInput({ text, runId, ctx }) {
   const state = useSyncExternalStore5(ctx.runs.subscribe, ctx.runs.snapshot);
   const status = runId === void 0 ? "done" : commandRunStatus(runId, state, ctx.persistedAnswered);
   return /* @__PURE__ */ jsxs93(Fragment40, { children: [
-    /* @__PURE__ */ jsx101("span", { className: "bf-command-input", children: text }),
-    status === "running" && /* @__PURE__ */ jsx101("span", { className: "bf-command-running", role: "status", children: ctx.labels.running }),
-    status === "interrupted" && /* @__PURE__ */ jsx101("span", { className: "bf-command-running", role: "status", children: ctx.labels.interrupted })
+    /* @__PURE__ */ jsx102("span", { className: "bf-command-input", children: text }),
+    status === "running" && /* @__PURE__ */ jsx102("span", { className: "bf-command-running", role: "status", children: ctx.labels.running }),
+    status === "interrupted" && /* @__PURE__ */ jsx102("span", { className: "bf-command-running", role: "status", children: ctx.labels.interrupted })
   ] });
 }
 function CommandReply({ stored, content, runId, ctx, commands, onRun }) {
   const state = useSyncExternalStore5(ctx.runs.subscribe, ctx.runs.snapshot);
   const live = runId === void 0 ? void 0 : state.live.get(runId);
   const reply = live ?? storedComposerReply(stored, commands?.help) ?? replyFromContent(content);
-  return /* @__PURE__ */ jsx101(ComposerCommandReply, { reply, labels: ctx.labels, menuLabels: ctx.menuLabels, commands, onRun });
+  return /* @__PURE__ */ jsx102(ComposerCommandReply, { reply, labels: ctx.labels, menuLabels: ctx.menuLabels, commands, onRun });
 }
 function useCommandRowRenderer(live) {
   const latest = useRef32(live);
@@ -12916,8 +12944,8 @@ function useCommandRowRenderer(live) {
     if (!row) return void 0;
     const { runs, commands, onRun, labels, menuLabels } = latest.current;
     const ctx = { runs, persistedAnswered: answered.current.ids, labels: composerCommandRowLabels(labels), menuLabels };
-    if (row.kind === "input") return /* @__PURE__ */ jsx101(CommandInput, { text: msg.content, runId: row.jobId, ctx });
-    return /* @__PURE__ */ jsx101(CommandReply, { stored: row.reply, content: msg.content, runId: row.jobId, ctx, commands, onRun });
+    if (row.kind === "input") return /* @__PURE__ */ jsx102(CommandInput, { text: msg.content, runId: row.jobId, ctx });
+    return /* @__PURE__ */ jsx102(CommandReply, { stored: row.reply, content: msg.content, runId: row.jobId, ctx, commands, onRun });
   }, []);
 }
 

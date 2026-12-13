@@ -1183,24 +1183,30 @@ var PATH_MAX_DEPTH = `${PATH_RESOURCES}.maxDepth`;
 var VCS_DIRS = [".git", ".hg", ".svn"];
 var DEPENDENCY_DIRS = ["node_modules", ".pnpm-store", ".venv", "venv", ".tox", "__pycache__"];
 var DEPENDENCY_AND_VCS_DIRS = /* @__PURE__ */ new Set([...VCS_DIRS, ...DEPENDENCY_DIRS]);
+var ECOSYSTEM_SKIP_DIRS = {
+  js: ["node_modules", "bower_components", "jspm_packages", ".pnpm-store", ".next", ".nuxt", ".svelte-kit", ".turbo", ".parcel-cache", "dist", "out", "build", "coverage", ".vercel", ".wrangler", ".output", ".vscode-test"],
+  python: [".venv", "venv", "__pycache__", "site-packages", ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache"],
+  dotnet: [".vs"],
+  java: [".gradle", ".m2", "build"],
+  ruby: [".bundle"],
+  swift: ["Pods", ".build", "DerivedData", "Carthage"],
+  dart: [".dart_tool", ".pub-cache"],
+  elixir: ["_build"],
+  haskell: [".stack-work", "dist-newstyle"],
+  cpp: ["CMakeFiles"],
+  vcs: [...VCS_DIRS],
+  cache: [".cache"]
+};
+var NOT_INDEXED_DIRS = {
+  vendored: ["vendor"],
+  maven_cargo: ["target"],
+  ide: [".idea"]
+};
 var OUTPUT_DIRS = /* @__PURE__ */ new Set([
   ...DEPENDENCY_AND_VCS_DIRS,
-  ".next",
-  ".nuxt",
-  ".svelte-kit",
-  ".wrangler",
-  ".output",
-  ".gradle",
-  "dist",
-  "build",
-  "out",
-  ".cache",
-  ".turbo",
-  ".vercel",
-  "coverage",
-  ".vscode-test"
+  ...Object.values(ECOSYSTEM_SKIP_DIRS).flat()
 ]);
-var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, "vendor", "target", ".idea"]);
+var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, ...Object.values(NOT_INDEXED_DIRS).flat()]);
 function isInSkippedDir(path, isSkipped = (name) => WORKSPACE_SKIP_DIRS.has(name)) {
   const segments = path.split(/[\\/]+/);
   for (let i = 0; i < segments.length - 1; i++) if (isSkipped((segments[i] ?? "").toLowerCase())) return true;
@@ -4373,11 +4379,50 @@ var localResearchTool = defineTool({
 var VIEW_IDS = ["transit", "system", "graph", "3d", "map", "heat", "style", "features", "sequence", "flow", "list"];
 var VIEW_HEIGHTS = ["loc", "parts", "changes"];
 var HEIGHTS = VIEW_HEIGHTS;
+var REPLAY_MODES = ["live", "commit", "range"];
 var VIEW_SPEC_LIMITS = { text: 512, refs: 200, pieces: 50 };
 var OPTIONAL_TEXTS = ["say", "scope", "select", "lens", "colourBy"];
 var isText = (v) => typeof v === "string" && v.length <= VIEW_SPEC_LIMITS.text;
 var isTexts = (v, cap) => Array.isArray(v) && v.length <= cap && v.every(isText);
 var isOneOf = (v, values) => typeof v === "string" && values.includes(v);
+function parseChat(value) {
+  if (value === void 0) return void 0;
+  if (isText(value) && value.trim()) return value;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const chat = value;
+  if (!isText(chat.id) || !chat.id.trim()) return null;
+  if (chat.watch !== void 0 && typeof chat.watch !== "boolean") return null;
+  return chat.watch === void 0 ? { id: chat.id } : { id: chat.id, watch: chat.watch };
+}
+function parseAgents(value) {
+  if (value === void 0) return void 0;
+  if (Array.isArray(value)) return isTexts(value, VIEW_SPEC_LIMITS.refs) ? [...value] : null;
+  if (!value || typeof value !== "object") return null;
+  const agents = value;
+  if (agents.ids !== void 0 && !isTexts(agents.ids, VIEW_SPEC_LIMITS.refs)) return null;
+  if (agents.focus !== void 0 && !isText(agents.focus)) return null;
+  if (agents.ids === void 0 && agents.focus === void 0) return null;
+  return {
+    ...Array.isArray(agents.ids) ? { ids: [...agents.ids] } : {},
+    ...typeof agents.focus === "string" ? { focus: agents.focus } : {}
+  };
+}
+function parseReplay(value) {
+  if (value === void 0) return void 0;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const replay = value;
+  if (!isOneOf(replay.mode, REPLAY_MODES)) return null;
+  if (replay.commit !== void 0 && !isText(replay.commit)) return null;
+  if (replay.from !== void 0 && !isText(replay.from)) return null;
+  if (replay.to !== void 0 && !isText(replay.to)) return null;
+  if (replay.mode === "live") return { mode: "live" };
+  if (replay.mode === "commit") return { mode: "commit", ...typeof replay.commit === "string" ? { commit: replay.commit } : {} };
+  return {
+    mode: "range",
+    ...typeof replay.from === "string" ? { from: replay.from } : {},
+    ...typeof replay.to === "string" ? { to: replay.to } : {}
+  };
+}
 function parseViewSpec(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return void 0;
   const v = value;
@@ -4409,6 +4454,15 @@ function parseViewSpec(value) {
     if (typeof v.dimOthers !== "boolean") return void 0;
     spec2.dimOthers = v.dimOthers;
   }
+  const chat = parseChat(v.chat);
+  if (chat === null) return void 0;
+  if (chat) spec2.chat = chat;
+  const agents = parseAgents(v.agents);
+  if (agents === null) return void 0;
+  if (agents) spec2.agents = agents;
+  const replay = parseReplay(v.replay);
+  if (replay === null) return void 0;
+  if (replay) spec2.replay = replay;
   return spec2;
 }
 
@@ -4431,7 +4485,20 @@ var visualizerShowTool = defineTool({
       lens: { type: "string" },
       colourBy: { type: "string", description: "A metric id such as owner or churn." },
       height: { type: "string", enum: [...VIEW_HEIGHTS] },
-      pieces: { type: "array", items: { type: "string" } }
+      pieces: { type: "array", items: { type: "string" } },
+      chat: { description: "Chat to focus: an id, or { id, watch }." },
+      agents: { description: "Agents to show: a list of ids, or { ids, focus }." },
+      replay: {
+        type: "object",
+        description: "Timeline position: live, a commit, or a range.",
+        properties: {
+          mode: { type: "string", enum: [...REPLAY_MODES] },
+          commit: { type: "string" },
+          from: { type: "string" },
+          to: { type: "string" }
+        },
+        required: ["mode"]
+      }
     },
     required: ["title", "view"]
   },
@@ -4740,7 +4807,10 @@ function importGraphConfigWith(partitions, ignored) {
 var import_ingest2 = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/agent-tools/src/knowledge/fsDirectorySource.ts
-var import_knowledge12 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge13 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/agent-tools/src/knowledge/walkIgnore.ts
+var import_knowledge11 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/knowledgeWalk.ts
 var BUILDERFORCE_INPUTS = /* @__PURE__ */ new Set([".builderforce/ignore", ".builderforce/partitions.json"]);
@@ -4750,7 +4820,7 @@ function isBuilderforceState(rel2) {
 }
 
 // ../packages/agent-tools/src/knowledge/statWalk.ts
-var import_knowledge11 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge12 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/shaCache.ts
 function createShaCache(opts = {}) {
@@ -4868,7 +4938,7 @@ async function workspaceFingerprint(ctx) {
 
 // ../packages/agent-tools/src/delta/adapters/importGraph.ts
 var import_ingest3 = require("@seanhogg/builderforce-memory/ingest");
-var import_knowledge13 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge14 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/delta/adapters/bundledTool.ts
 var ARTIFACTS = ".builderforce/code-analysis";
@@ -4926,7 +4996,7 @@ var importGraphLaunch = {
 };
 
 // ../packages/agent-tools/src/delta/adapters/jscpd.ts
-var import_knowledge14 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge15 = require("@seanhogg/builderforce-memory/knowledge");
 var jscpdLaunch = {
   reportLabel: "duplication",
   options: (side) => {
@@ -4941,7 +5011,7 @@ var jscpdLaunch = {
 };
 
 // ../packages/agent-tools/src/delta/adapters/knip.ts
-var import_knowledge15 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge16 = require("@seanhogg/builderforce-memory/knowledge");
 function knipReportCompat(report3) {
   if (Array.isArray(report3.files) || !Array.isArray(report3.issues)) return report3;
   const files2 = report3.issues.filter((row2) => row2 && typeof row2.file === "string" && Array.isArray(row2.files) && row2.files.length > 0).map((row2) => row2.file);
@@ -6220,7 +6290,7 @@ var NON_DELEGABLE_CAPABILITIES = ["human", "skill.author"];
 var CHILD_WITHHELD_CAPABILITIES = /* @__PURE__ */ new Set([...NON_DELEGABLE_CAPABILITIES, ...DELEGATION_CAPABILITIES]);
 
 // ../packages/agent-tools/src/knowledge/codePack.ts
-var import_knowledge29 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge30 = require("@seanhogg/builderforce-memory/knowledge");
 var import_ingest5 = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/secret-redaction/src/index.ts
@@ -6475,10 +6545,10 @@ var JS_DECISIONS = new RegExp(String.raw`\b(?:if|for|while|case|catch)\b|&&|\|\|
 var OO_DECISIONS = new RegExp(String.raw`\b(?:if|for|foreach|while|case|catch)\b|&&|\|\||\?\?|${TERNARY}`, "g");
 
 // ../packages/agent-tools/src/knowledge/codeConcurrency.ts
-var import_knowledge16 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge17 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/codePatterns.ts
-var import_knowledge17 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge18 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/codeRoutes.ts
 var METHODS = "get|post|put|patch|delete|options|head|all";
@@ -6490,31 +6560,31 @@ var NEXT_WITH_PATH = new RegExp(String.raw`\s*\.\s*(${METHODS})\s*\(\s*(['"` + "
 var NEXT_ANY = new RegExp(String.raw`\s*\.\s*(${METHODS})\s*\(`, "y");
 
 // ../packages/agent-tools/src/knowledge/codeFindings.ts
-var import_knowledge23 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge24 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/rules/unusedDependency.ts
-var import_knowledge19 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge20 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/rules/unusedItems.ts
-var import_knowledge18 = require("@seanhogg/builderforce-memory/knowledge");
-var codeFiles = (g) => g.nodes.filter((n) => n.pack === CODE_PACK_ID && n.kind === "file").sort((a, b) => (0, import_knowledge18.compareStr)(a.ref, b.ref));
-var namesOf = (n, badge2) => [...new Set(String(n.badges?.[badge2] ?? "").split(",").filter(Boolean))].sort(import_knowledge18.compareStr);
+var import_knowledge19 = require("@seanhogg/builderforce-memory/knowledge");
+var codeFiles = (g) => g.nodes.filter((n) => n.pack === CODE_PACK_ID && n.kind === "file").sort((a, b) => (0, import_knowledge19.compareStr)(a.ref, b.ref));
+var namesOf = (n, badge2) => [...new Set(String(n.badges?.[badge2] ?? "").split(",").filter(Boolean))].sort(import_knowledge19.compareStr);
 function itemFindings(n, item2) {
   const ref2 = n.ref;
   const names = namesOf(n, item2.names);
   if (names.length === 0) {
     const count = Number(n.badges?.[item2.count] ?? 0) || 0;
-    return count > 0 ? [(0, import_knowledge18.finding)(item2.kind, CODE_PACK_ID, [ref2], "info", { count, files: 1 }, void 0, (0, import_knowledge18.refAnchor)(ref2))] : [];
+    return count > 0 ? [(0, import_knowledge19.finding)(item2.kind, CODE_PACK_ID, [ref2], "info", { count, files: 1 }, void 0, (0, import_knowledge19.refAnchor)(ref2))] : [];
   }
   return names.map((name) => {
     const anchor = `${ref2}#${name}`;
-    return (0, import_knowledge18.finding)(item2.kind, CODE_PACK_ID, [ref2], "info", { count: 1, files: 1, name }, [anchor], { anchor, anchorKind: item2.anchorKind });
+    return (0, import_knowledge19.finding)(item2.kind, CODE_PACK_ID, [ref2], "info", { count: 1, files: 1, name }, [anchor], { anchor, anchorKind: item2.anchorKind });
   });
 }
 
 // ../packages/agent-tools/src/knowledge/rules/unusedDependency.ts
 var ITEM = { kind: "unused-dependency", names: CODE_BADGES.unusedDependencyNames, count: CODE_BADGES.unusedDependencies, anchorKind: "package" };
-var unusedDependencyRule = (0, import_knowledge19.defineRule)({
+var unusedDependencyRule = (0, import_knowledge20.defineRule)({
   id: "code.unused-dependency",
   version: 1,
   reads: [],
@@ -6525,9 +6595,9 @@ var unusedDependencyRule = (0, import_knowledge19.defineRule)({
 });
 
 // ../packages/agent-tools/src/knowledge/rules/unusedExport.ts
-var import_knowledge20 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge21 = require("@seanhogg/builderforce-memory/knowledge");
 var ITEM2 = { kind: "unused-export", names: CODE_BADGES.unusedExportNames, count: CODE_BADGES.unusedExports, anchorKind: "symbol" };
-var unusedExportRule = (0, import_knowledge20.defineRule)({
+var unusedExportRule = (0, import_knowledge21.defineRule)({
   id: "code.unused-export",
   version: 1,
   reads: [],
@@ -6538,10 +6608,10 @@ var unusedExportRule = (0, import_knowledge20.defineRule)({
 });
 
 // ../packages/agent-tools/src/knowledge/rules/securityRisk.ts
-var import_knowledge21 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge22 = require("@seanhogg/builderforce-memory/knowledge");
 var MIN_RISK = 40;
 var BLOCK_RISK = 80;
-var securityRiskRule = (0, import_knowledge21.defineRule)({
+var securityRiskRule = (0, import_knowledge22.defineRule)({
   id: "code.security-risk",
   version: 1,
   reads: [],
@@ -6552,43 +6622,43 @@ var securityRiskRule = (0, import_knowledge21.defineRule)({
     const risk = Number(n.badges?.[CODE_BADGES.securityRisk] ?? 0) || 0;
     if (risk < MIN_RISK) return [];
     const rules = String(n.badges?.[CODE_BADGES.securityRules] ?? "");
-    return [(0, import_knowledge21.finding)("security-risk", CODE_PACK_ID, [n.ref], risk >= BLOCK_RISK ? "error" : "warn", { count: 1, files: 1, risk, rules }, void 0, (0, import_knowledge21.refAnchor)(n.ref))];
+    return [(0, import_knowledge22.finding)("security-risk", CODE_PACK_ID, [n.ref], risk >= BLOCK_RISK ? "error" : "warn", { count: 1, files: 1, risk, rules }, void 0, (0, import_knowledge22.refAnchor)(n.ref))];
   })
 });
 
 // ../packages/agent-tools/src/knowledge/rules/unusedFile.ts
-var import_knowledge22 = require("@seanhogg/builderforce-memory/knowledge");
-var unusedFileRule = (0, import_knowledge22.defineRule)({
+var import_knowledge23 = require("@seanhogg/builderforce-memory/knowledge");
+var unusedFileRule = (0, import_knowledge23.defineRule)({
   id: "code.unused-file",
   version: 1,
   reads: [],
   // the knowledge graph only
   scope: "global",
   extraInputs: ["knowledge"],
-  derive: ({ extra: { knowledge: k } }) => codeFiles(k.graph).filter((n) => n.badges?.[CODE_BADGES.unused] === "file").map((n) => (0, import_knowledge22.finding)("unused-file", CODE_PACK_ID, [n.ref], "info", { count: 1, files: 1 }, void 0, (0, import_knowledge22.refAnchor)(n.ref)))
+  derive: ({ extra: { knowledge: k } }) => codeFiles(k.graph).filter((n) => n.badges?.[CODE_BADGES.unused] === "file").map((n) => (0, import_knowledge23.finding)("unused-file", CODE_PACK_ID, [n.ref], "info", { count: 1, files: 1 }, void 0, (0, import_knowledge23.refAnchor)(n.ref)))
 });
 
 // ../packages/agent-tools/src/knowledge/codeFindings.ts
 var CODE_FACT_RULES = Object.freeze([unusedFileRule, unusedExportRule, unusedDependencyRule, securityRiskRule]);
 
 // ../packages/agent-tools/src/knowledge/codeRollup.ts
-var import_knowledge26 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge27 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/moduleAliases.ts
-var import_knowledge24 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/knowledge/rootId.ts
 var import_knowledge25 = require("@seanhogg/builderforce-memory/knowledge");
 
+// ../packages/agent-tools/src/knowledge/rootId.ts
+var import_knowledge26 = require("@seanhogg/builderforce-memory/knowledge");
+
 // ../packages/agent-tools/src/knowledge/deploy/deployParser.ts
-var import_knowledge27 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge28 = require("@seanhogg/builderforce-memory/knowledge");
 var import_ingest4 = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/agent-tools/src/knowledge/deploy/parseDescriptor.ts
 var MAX_DESCRIPTOR_CHARS = 256 * 1024;
 
 // ../packages/agent-tools/src/knowledge/codeLayers.ts
-var import_knowledge28 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge29 = require("@seanhogg/builderforce-memory/knowledge");
 var FOLDER_LAYERS = {
   presentation: ["routes", "components", "app", "pages", "webview", "views", "hooks", "handlers", "controllers", "ui"],
   application: ["application", "use-cases", "usecases", "services", "lib", "clients", "commands", "queries"],
@@ -6628,10 +6698,10 @@ function defaultLayerRegistry() {
 var CODE_LAYERS = defaultLayerRegistry();
 
 // ../packages/agent-tools/src/knowledge/knowledgePacks.ts
-var import_knowledge31 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge32 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/documents/documentsPack.ts
-var import_knowledge30 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge31 = require("@seanhogg/builderforce-memory/knowledge");
 var import_ingest6 = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/document-contract/src/mediaTypes.ts
@@ -6665,20 +6735,20 @@ var documentsParser = {
 var DOCUMENTS_PACK = {
   id: DOCUMENTS_PACK_ID,
   parsers: [documentsParser],
-  ...import_knowledge30.DOCS_PACK.judgement ? { judgement: import_knowledge30.DOCS_PACK.judgement } : {}
+  ...import_knowledge31.DOCS_PACK.judgement ? { judgement: import_knowledge31.DOCS_PACK.judgement } : {}
 };
 
 // ../packages/agent-tools/src/knowledge/codeExtracted.ts
-var import_knowledge32 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/knowledge/facts/fileFactsOf.ts
-var import_knowledge34 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/knowledge/facts/factsAst.ts
 var import_knowledge33 = require("@seanhogg/builderforce-memory/knowledge");
 
+// ../packages/agent-tools/src/knowledge/facts/fileFactsOf.ts
+var import_knowledge35 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/agent-tools/src/knowledge/facts/factsAst.ts
+var import_knowledge34 = require("@seanhogg/builderforce-memory/knowledge");
+
 // ../packages/agent-tools/src/knowledge/reviewRunner.ts
-var import_knowledge45 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge46 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/rootNotes.ts
 function createRootNotes() {
@@ -6712,26 +6782,26 @@ var INPUT_FORMS = [
 ];
 
 // ../packages/agent-tools/src/knowledge/codeGraph.ts
-var import_knowledge36 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge37 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/deploy/deployGraph.ts
-var import_knowledge35 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge36 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/codeRootSignals.ts
-var import_knowledge39 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge40 = require("@seanhogg/builderforce-memory/knowledge");
 var import_ingest7 = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/agent-tools/src/knowledge/codeCoverage.ts
 var MAX_FILE_BYTES = 40 * 1024 * 1024;
 
 // ../packages/agent-tools/src/knowledge/codeOwners.ts
-var import_knowledge37 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/knowledge/historyPort.ts
 var import_knowledge38 = require("@seanhogg/builderforce-memory/knowledge");
 
+// ../packages/agent-tools/src/knowledge/historyPort.ts
+var import_knowledge39 = require("@seanhogg/builderforce-memory/knowledge");
+
 // ../packages/agent-tools/src/knowledge/fileEdits.ts
-var import_knowledge40 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge41 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/graphReads.ts
 var noted = createRootNotes();
@@ -6740,7 +6810,7 @@ var noted = createRootNotes();
 var import_ingest8 = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/agent-tools/src/knowledge/graphIgnore.ts
-var import_knowledge41 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge42 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/workspaceAnalysis.ts
 var MAX_GRAPH_FILE_BYTES = 256 * 1024;
@@ -6749,10 +6819,10 @@ var cache = createShaCache({
 });
 
 // ../packages/agent-tools/src/knowledge/reviewJudgePass.ts
-var import_knowledge42 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge43 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/judgement.ts
-var import_knowledge43 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge44 = require("@seanhogg/builderforce-memory/knowledge");
 var KNOWLEDGE_EXTRACT_SYSTEM = [
   "You read one section of a document and list what it asserts.",
   'Reply with JSON only: {"extract":[{"ref":<the ref given>,"claims":[{"subject","predicate","object","quote"}],"entities":[{"name","type"}]}]}.',
@@ -6766,17 +6836,17 @@ var KNOWLEDGE_COMPARE_SYSTEM = [
 ].join("\n");
 
 // ../packages/agent-tools/src/knowledge/measuredWith.ts
-var import_knowledge44 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge45 = require("@seanhogg/builderforce-memory/knowledge");
 var TYPESCRIPT_VERSION = TYPESCRIPT_PIN.slice(TYPESCRIPT_PIN.lastIndexOf("@") + 1);
 
 // ../packages/agent-tools/src/knowledge/humanFact.ts
-var import_knowledge46 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/knowledge/index/persistence.ts
 var import_knowledge47 = require("@seanhogg/builderforce-memory/knowledge");
 
-// ../packages/agent-tools/src/knowledge/replicaQueue.ts
+// ../packages/agent-tools/src/knowledge/index/persistence.ts
 var import_knowledge48 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/agent-tools/src/knowledge/replicaQueue.ts
+var import_knowledge49 = require("@seanhogg/builderforce-memory/knowledge");
 var import_pack = require("@seanhogg/builderforce-memory/knowledge/pack");
 
 // ../packages/agent-tools/src/knowledge/replicatedStore.ts
@@ -6786,7 +6856,7 @@ var import_pack2 = require("@seanhogg/builderforce-memory/knowledge/pack");
 var import_pack5 = require("@seanhogg/builderforce-memory/knowledge/pack");
 
 // ../packages/agent-tools/src/knowledge/replicaPack.ts
-var import_knowledge49 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge50 = require("@seanhogg/builderforce-memory/knowledge");
 var import_pack3 = require("@seanhogg/builderforce-memory/knowledge/pack");
 var DEFAULT_MAX_DECODED = 16 * 1024 * 1024;
 var EMPTY_PACK = { rootId: "", baseGeneration: 0, targetDigest: import_pack3.ZERO_DIGEST };
@@ -6804,26 +6874,26 @@ var MAX_ANALYSIS_BYTES = 2 * 1024 * 1024;
 var MAX_SYNC_PACK_BYTES = 24 * 1024 * 1024;
 
 // ../packages/agent-tools/src/knowledge/replicaFirstSync.ts
-var import_knowledge50 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/knowledge/claimSimilarity.ts
 var import_knowledge51 = require("@seanhogg/builderforce-memory/knowledge");
 
-// ../packages/agent-tools/src/knowledge/portablePack.ts
+// ../packages/agent-tools/src/knowledge/claimSimilarity.ts
 var import_knowledge52 = require("@seanhogg/builderforce-memory/knowledge");
 
-// ../packages/agent-tools/src/knowledge/packGraph.ts
+// ../packages/agent-tools/src/knowledge/portablePack.ts
 var import_knowledge53 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/agent-tools/src/knowledge/packGraph.ts
+var import_knowledge54 = require("@seanhogg/builderforce-memory/knowledge");
 var import_ingest9 = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/agent-tools/src/knowledge/codeGraphFindings.ts
-var import_knowledge54 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge55 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/runTraces.ts
 var MAX_TRACE_FILE_BYTES = 2 * 1024 * 1024;
 
 // ../packages/agent-tools/src/knowledge/pinpointMatch.ts
-var import_knowledge55 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge56 = require("@seanhogg/builderforce-memory/knowledge");
 var MAX_PINPOINT_IMAGE_BYTES = 8 * 1024 * 1024;
 var MAX_DATA_URL_CHARS = Math.ceil(MAX_PINPOINT_IMAGE_BYTES * 4 / 3) + 64;
 var PINPOINT_VISION_SYSTEM = [
@@ -6841,13 +6911,13 @@ var LOCK_FRESH_MS = LOCK_STALE_MS - LOCK_REFRESH_MS;
 var LEXICAL_WEIGHTS = { name: 10, description: 1, body: 0.25 };
 
 // ../packages/agent-tools/src/delta/adapters/gitleaks.ts
-var import_knowledge56 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/delta/adapters/osv.ts
 var import_knowledge57 = require("@seanhogg/builderforce-memory/knowledge");
 
-// ../packages/agent-tools/src/delta/adapters/sarifTools.ts
+// ../packages/agent-tools/src/delta/adapters/osv.ts
 var import_knowledge58 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/agent-tools/src/delta/adapters/sarifTools.ts
+var import_knowledge59 = require("@seanhogg/builderforce-memory/knowledge");
 var SEMGREP_TOOL = "semgrep";
 var CODEQL_TOOL = "codeql";
 var SARIF_KINDS = { [SEMGREP_TOOL]: "semgrep-finding", [CODEQL_TOOL]: "codeql-finding" };
@@ -6856,7 +6926,7 @@ var SARIF_KINDS = { [SEMGREP_TOOL]: "semgrep-finding", [CODEQL_TOOL]: "codeql-fi
 var import_retrieval = require("@seanhogg/builderforce-memory/retrieval");
 
 // ../packages/agent-tools/src/delta/adapters/typescript.ts
-var import_knowledge59 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge60 = require("@seanhogg/builderforce-memory/knowledge");
 var TYPESCRIPT_VERSION2 = TYPESCRIPT_PIN.slice(TYPESCRIPT_PIN.lastIndexOf("@") + 1);
 
 // ../packages/agent-tools/src/delta/dynamic/host.ts
@@ -11170,7 +11240,7 @@ var HEADLINE_ORDER = ["worse", "not_comparable", "better", "same", "not_measured
 var BLAST_RADIUS_STEP = 1e-3;
 
 // ../packages/run-delta/src/engine/computeRunDelta.ts
-var import_knowledge67 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge68 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/run-delta/src/registry/defaults.ts
 var TEST_INTEGRITY_RULES = [
@@ -11601,13 +11671,13 @@ function withStride(rule) {
 }
 
 // ../packages/run-delta/src/engine/comparability.ts
-var import_knowledge60 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge61 = require("@seanhogg/builderforce-memory/knowledge");
 var TOOL_PREFIXES = ["tool-missing:", "tool-version-changed:", "analyzer-failed:"];
 function isComparabilityReason(reason) {
   return reason === "head-switched" || TOOL_PREFIXES.some((p) => reason.startsWith(p)) || /^(?:extractor-|content-hash-rule-changed$|scope-changed$|repo-changed$|branch-changed$|truncated$)/.test(reason);
 }
 function metaReasons(before, after) {
-  return (0, import_knowledge60.comparable)(before, after).reasons;
+  return (0, import_knowledge61.comparable)(before, after).reasons;
 }
 function reasonsFor(rule, reasons) {
   const producers = new Set(rule.producers ?? [rule.id]);
@@ -11620,10 +11690,10 @@ function reasonsFor(rule, reasons) {
 }
 
 // ../packages/run-delta/src/engine/findingLineage.ts
-var import_knowledge63 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge64 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/run-delta/src/engine/findingFacts.ts
-var import_knowledge62 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge63 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/run-delta/src/registry/analyzers.ts
 var ANALYZER_TOOLS = {
@@ -11677,7 +11747,7 @@ var ANALYZER_RULES = [
 ];
 
 // ../packages/run-delta/src/engine/text.ts
-var import_knowledge61 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge62 = require("@seanhogg/builderforce-memory/knowledge");
 function normalizeEol(text) {
   return text.indexOf("\r") < 0 ? text : text.replace(/\r\n?/g, "\n");
 }
@@ -11691,11 +11761,11 @@ function lineOf(starts, offset) {
   return lo + 1;
 }
 function sortedUnique2(values) {
-  return [...new Set(values)].sort(import_knowledge61.compareStr);
+  return [...new Set(values)].sort(import_knowledge62.compareStr);
 }
 
 // ../packages/run-delta/src/engine/findingFacts.ts
-var memberPath = (member) => (0, import_knowledge62.pathOfRef)(member) ?? member.split("#")[0];
+var memberPath = (member) => (0, import_knowledge63.pathOfRef)(member) ?? member.split("#")[0];
 function grewOf(f) {
   if (f.lineage !== "changed") return false;
   if (f.change === "grew") return true;
@@ -11735,11 +11805,11 @@ function redact(s) {
 // ../packages/run-delta/src/engine/findingLineage.ts
 function bySideId(list2) {
   const out = /* @__PURE__ */ new Map();
-  for (const f of [...list2].sort((a, b) => (0, import_knowledge61.compareStr)(a.identity.id, b.identity.id))) if (!out.has(f.identity.id)) out.set(f.identity.id, f);
+  for (const f of [...list2].sort((a, b) => (0, import_knowledge62.compareStr)(a.identity.id, b.identity.id))) if (!out.has(f.identity.id)) out.set(f.identity.id, f);
   return out;
 }
 function compareEvidence(a, b) {
-  return (0, import_knowledge61.compareStr)(a.side, b.side) || (0, import_knowledge61.compareStr)(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge61.compareStr)(a.note ?? "", b.note ?? "") || (0, import_knowledge61.compareStr)(a.snippet ?? "", b.snippet ?? "");
+  return (0, import_knowledge62.compareStr)(a.side, b.side) || (0, import_knowledge62.compareStr)(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge62.compareStr)(a.note ?? "", b.note ?? "") || (0, import_knowledge62.compareStr)(a.snippet ?? "", b.snippet ?? "");
 }
 var paths = (f) => [...f.identity.members.map(memberPath), ...f.evidence.map((e) => e.path)];
 var touchesAny = (f, set) => paths(f).some((p) => set.has(p));
@@ -11778,7 +11848,7 @@ function findingsOf(rule, sides, isComparable, scope) {
     for (const f of after.values()) if (!global || touchesAny(f, scope.impact)) out.push(toDelta(rule, f, "present", f.evidence));
     return out;
   }
-  for (const e of (0, import_knowledge63.matchLineage)([...before.values()].map((f) => f.identity), [...after.values()].map((f) => f.identity))) {
+  for (const e of (0, import_knowledge64.matchLineage)([...before.values()].map((f) => f.identity), [...after.values()].map((f) => f.identity))) {
     const b = e.before !== void 0 ? before.get(e.before) : void 0;
     const a = e.after !== void 0 ? after.get(e.after) : void 0;
     if (e.lineage === "introduced" && a) {
@@ -11830,7 +11900,7 @@ function stale(row2, after, asOf) {
   return !(age <= row2.maxDataAgeDays);
 }
 function dimensionsOf(row2) {
-  return [.../* @__PURE__ */ new Set([...Object.values(row2.kinds).map((k) => k.dimension), ...Object.values(row2.metrics ?? {})])].sort(import_knowledge61.compareStr);
+  return [.../* @__PURE__ */ new Set([...Object.values(row2.kinds).map((k) => k.dimension), ...Object.values(row2.metrics ?? {})])].sort(import_knowledge62.compareStr);
 }
 function ofKind(list2, kind, dimension) {
   const own2 = list2.filter((f) => f.kind === kind);
@@ -11851,7 +11921,7 @@ function contribution(run, staticIds, scope, asOf, tier2) {
   const each = (fn) => {
     for (const c of out.values()) fn(c);
   };
-  const kinds = Object.keys(row2.kinds).sort(import_knowledge61.compareStr);
+  const kinds = Object.keys(row2.kinds).sort(import_knowledge62.compareStr);
   const own2 = (kind) => !staticIds.has(kind);
   if (run.state === "pending") {
     each((c) => {
@@ -11897,7 +11967,7 @@ function contribution(run, staticIds, scope, asOf, tier2) {
     tier2.status.set(kind, comparable3 ? "ok" : "not-comparable");
   }
   const beforeMetrics = new Map((before?.status === "ok" ? before.metrics ?? [] : []).map((m) => [m.metricId, m]));
-  for (const m of [...after.metrics ?? []].sort((a, b) => (0, import_knowledge61.compareStr)(a.metricId, b.metricId))) {
+  for (const m of [...after.metrics ?? []].sort((a, b) => (0, import_knowledge62.compareStr)(a.metricId, b.metricId))) {
     const dimension = row2.metrics?.[m.metricId];
     if (!dimension) continue;
     any = true;
@@ -11927,7 +11997,7 @@ function contribution(run, staticIds, scope, asOf, tier2) {
 }
 async function analyzerTier(rows, ports, scope, opts) {
   const tier2 = { contributions: [], status: /* @__PURE__ */ new Map(), superseded: /* @__PURE__ */ new Set() };
-  const sorted = [...rows].sort((a, b) => (0, import_knowledge61.compareStr)(a.tool, b.tool));
+  const sorted = [...rows].sort((a, b) => (0, import_knowledge62.compareStr)(a.tool, b.tool));
   const runs = await Promise.all(sorted.map(async (row2) => {
     if (opts.analyzers === "pending") return { row: row2, state: "pending" };
     if (!ports.analyze) return { row: row2, state: "absent" };
@@ -11945,7 +12015,7 @@ async function analyzerTier(rows, ports, scope, opts) {
 }
 
 // ../packages/run-delta/src/engine/blastRadius.ts
-var import_knowledge64 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge65 = require("@seanhogg/builderforce-memory/knowledge");
 var BLAST_RADIUS_DAMPING = 0.85;
 var BLAST_RADIUS_ITERATIONS = 50;
 var MIN_PAST_SCORES = 5;
@@ -11963,13 +12033,13 @@ function fileCentrality(...sides) {
       }
     }
   }
-  const ranked2 = (0, import_knowledge64.pageRank)(
-    [...nodes].map((p) => (0, import_knowledge64.srcRef)(GRAPH_ROOT, p)),
-    [...edges.values()].map((e) => ({ from: (0, import_knowledge64.srcRef)(GRAPH_ROOT, e.from), to: (0, import_knowledge64.srcRef)(GRAPH_ROOT, e.to), weight: 1 })),
+  const ranked2 = (0, import_knowledge65.pageRank)(
+    [...nodes].map((p) => (0, import_knowledge65.srcRef)(GRAPH_ROOT, p)),
+    [...edges.values()].map((e) => ({ from: (0, import_knowledge65.srcRef)(GRAPH_ROOT, e.from), to: (0, import_knowledge65.srcRef)(GRAPH_ROOT, e.to), weight: 1 })),
     BLAST_RADIUS_ITERATIONS,
     BLAST_RADIUS_DAMPING
   );
-  return new Map([...nodes].map((p) => [p, ranked2.get((0, import_knowledge64.srcRef)(GRAPH_ROOT, p)) ?? 0]));
+  return new Map([...nodes].map((p) => [p, ranked2.get((0, import_knowledge65.srcRef)(GRAPH_ROOT, p)) ?? 0]));
 }
 var quantize = (n) => Math.round(n / BLAST_RADIUS_STEP) * BLAST_RADIUS_STEP;
 var round = (n) => Number(quantize(n).toFixed(3));
@@ -11979,7 +12049,7 @@ function percentile(sorted, p) {
 function blastRadius(input) {
   const centrality = fileCentrality(input.before, input.after);
   let sum = 0;
-  for (const f of [...input.changedFiles].sort(import_knowledge61.compareStr)) {
+  for (const f of [...input.changedFiles].sort(import_knowledge62.compareStr)) {
     const churn = Math.max(0, input.churn.get(f) ?? 0);
     sum += (centrality.get(f) ?? 0) * (1 + Math.log2(1 + churn));
   }
@@ -11991,7 +12061,7 @@ function blastRadius(input) {
 }
 
 // ../packages/run-delta/src/engine/digest.ts
-var import_knowledge65 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge66 = require("@seanhogg/builderforce-memory/knowledge");
 var import_retrieval3 = require("@seanhogg/builderforce-memory/retrieval");
 var DIGEST_STEPS = {
   score: BLAST_RADIUS_STEP,
@@ -12016,7 +12086,7 @@ function quantized(value, field2) {
 }
 function canonicalDelta(delta) {
   const { digest: _digest, narrative: _narrative, ...rest } = delta;
-  return (0, import_knowledge65.canonicalJson)(quantized(rest, ""));
+  return (0, import_knowledge66.canonicalJson)(quantized(rest, ""));
 }
 function digestOf(delta) {
   return (0, import_retrieval3.sha256Hex)(canonicalDelta(delta));
@@ -12115,7 +12185,7 @@ function worseClause(d, integrityRules) {
     const cur = byRule.get(f.ruleId) ?? { severity: 2, count: 0 };
     byRule.set(f.ruleId, { severity: Math.min(cur.severity, SEVERITY_RANK[f.severity]), count: cur.count + 1 });
   }
-  const top = [...byRule].sort((a, b) => a[1].severity - b[1].severity || b[1].count - a[1].count || (0, import_knowledge61.compareStr)(a[0], b[0]))[0];
+  const top = [...byRule].sort((a, b) => a[1].severity - b[1].severity || b[1].count - a[1].count || (0, import_knowledge62.compareStr)(a[0], b[0]))[0];
   if (top) return { code: top[0], count: top[1].count };
   const metric = d.metrics.find((m) => metricLevels(m).regression !== void 0);
   return metric ? { code: `metric:${metric.metricId}`, count: 1 } : { code: "worse", count: 0 };
@@ -12134,8 +12204,8 @@ function clauseOf(d, integrityRules) {
   return { ...base, code: notComparableCode(d.reasons), count: d.findings.filter((f) => f.lineage === "present").length };
 }
 function headlineModel(dimensions, integrityRules) {
-  const sorted = [...dimensions].sort((a, b) => (0, import_knowledge61.compareStr)(a.id, b.id));
-  const clauses = sorted.filter((d) => d.verdict === "worse" || d.verdict === "not_comparable" || d.verdict === "better").map((d) => clauseOf(d, integrityRules)).sort((a, b) => HEADLINE_ORDER.indexOf(a.verdict) - HEADLINE_ORDER.indexOf(b.verdict) || (0, import_knowledge61.compareStr)(a.dimension, b.dimension));
+  const sorted = [...dimensions].sort((a, b) => (0, import_knowledge62.compareStr)(a.id, b.id));
+  const clauses = sorted.filter((d) => d.verdict === "worse" || d.verdict === "not_comparable" || d.verdict === "better").map((d) => clauseOf(d, integrityRules)).sort((a, b) => HEADLINE_ORDER.indexOf(a.verdict) - HEADLINE_ORDER.indexOf(b.verdict) || (0, import_knowledge62.compareStr)(a.dimension, b.dimension));
   return {
     verdict: worst(sorted.map((d) => d.verdict)),
     clauses,
@@ -12157,7 +12227,7 @@ function reverseImports(...sides) {
       }
     }
   }
-  return new Map([...rev].map(([k, v]) => [k, [...v].sort(import_knowledge61.compareStr)]));
+  return new Map([...rev].map(([k, v]) => [k, [...v].sort(import_knowledge62.compareStr)]));
 }
 function hasEntryBadge(path, sides) {
   for (const side of sides) {
@@ -12186,7 +12256,7 @@ function impactSet(changedFiles, before, after) {
         if (!changed.has(importer)) dependents.add(importer);
       }
     }
-    frontier = next.sort(import_knowledge61.compareStr);
+    frontier = next.sort(import_knowledge62.compareStr);
   }
   const reaches2 = new Set(changedFiles);
   const stack = sortedUnique2(changedFiles).reverse();
@@ -12198,25 +12268,25 @@ function impactSet(changedFiles, before, after) {
       stack.push(importer);
     }
   }
-  const entryPoints = [...reaches2].filter((p) => hasEntryBadge(p, [after, before])).sort(import_knowledge61.compareStr);
-  return { dependents: [...dependents].sort(import_knowledge61.compareStr), entryPoints };
+  const entryPoints = [...reaches2].filter((p) => hasEntryBadge(p, [after, before])).sort(import_knowledge62.compareStr);
+  return { dependents: [...dependents].sort(import_knowledge62.compareStr), entryPoints };
 }
 
 // ../packages/run-delta/src/engine/renames.ts
-var import_knowledge66 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge67 = require("@seanhogg/builderforce-memory/knowledge");
 var import_retrieval4 = require("@seanhogg/builderforce-memory/retrieval");
 var RENAME_MIN_JACCARD = 0.5;
 var encoder2 = new TextEncoder();
 function hashOf(side) {
   if (side.hash) return side.hash;
-  return side.text === void 0 ? void 0 : (0, import_knowledge66.contentHash)(encoder2.encode(side.text));
+  return side.text === void 0 ? void 0 : (0, import_knowledge67.contentHash)(encoder2.encode(side.text));
 }
 function tokenSet(text) {
   return text === void 0 ? void 0 : new Set((0, import_retrieval4.tokenize)(text));
 }
 function matchRenames(deleted, added) {
-  const olds = [...deleted].sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path));
-  const news = [...added].sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path));
+  const olds = [...deleted].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path));
+  const news = [...added].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path));
   const oldHash = olds.map(hashOf), newHash = news.map(hashOf);
   const oldTokens = olds.map((f) => tokenSet(f.text)), newTokens = news.map((f) => tokenSet(f.text));
   const candidates2 = [];
@@ -12234,7 +12304,7 @@ function matchRenames(deleted, added) {
       if (inter >= RENAME_MIN_JACCARD * union2) candidates2.push({ from: olds[i].path, to: news[j].path, exact: false, inter, union: union2 });
     }
   }
-  candidates2.sort((p, q) => Number(q.exact) - Number(p.exact) || q.inter * p.union - p.inter * q.union || (0, import_knowledge61.compareStr)(p.from, q.from) || (0, import_knowledge61.compareStr)(p.to, q.to));
+  candidates2.sort((p, q) => Number(q.exact) - Number(p.exact) || q.inter * p.union - p.inter * q.union || (0, import_knowledge62.compareStr)(p.from, q.from) || (0, import_knowledge62.compareStr)(p.to, q.to));
   const usedFrom = /* @__PURE__ */ new Set(), usedTo = /* @__PURE__ */ new Set();
   const out = [];
   for (const c of candidates2) {
@@ -12243,7 +12313,7 @@ function matchRenames(deleted, added) {
     usedTo.add(c.to);
     out.push({ from: c.from, to: c.to, kind: c.exact ? "exact" : "similar" });
   }
-  return out.sort((p, q) => (0, import_knowledge61.compareStr)(p.to, q.to));
+  return out.sort((p, q) => (0, import_knowledge62.compareStr)(p.to, q.to));
 }
 
 // ../packages/run-delta/src/engine/resolve.ts
@@ -12251,15 +12321,15 @@ var UNRESOLVED_BEFORE = /* @__PURE__ */ new Set(["preimage-too-large", "preimage
 var isUnresolved = (v) => "reason" in v;
 function normalizedFiles(files2) {
   const byPath = /* @__PURE__ */ new Map();
-  const sorted = files2.map((f) => ({ ...f, path: (0, import_knowledge61.normalizePath)(f.path) })).sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path));
+  const sorted = files2.map((f) => ({ ...f, path: (0, import_knowledge62.normalizePath)(f.path) })).sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path));
   for (const f of sorted) if (!byPath.has(f.path)) byPath.set(f.path, f);
   return [...byPath.values()];
 }
 function normalizedReply(reply) {
   const out = /* @__PURE__ */ new Map();
-  for (const key of [...reply.keys()].sort(import_knowledge61.compareStr)) {
+  for (const key of [...reply.keys()].sort(import_knowledge62.compareStr)) {
     const v = reply.get(key);
-    const path = (0, import_knowledge61.normalizePath)(key);
+    const path = (0, import_knowledge62.normalizePath)(key);
     if (out.has(path)) continue;
     out.set(path, isUnresolved(v) ? { path, reason: v.reason } : { path, ...v.hash ? { hash: v.hash } : {}, ...v.text !== void 0 ? { text: normalizeEol(v.text) } : {} });
   }
@@ -12319,11 +12389,11 @@ async function resolveSides(input, ports) {
     before.delete(from);
   }
   return {
-    changed: [...byPath.values()].sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path)),
+    changed: [...byPath.values()].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path)),
     before,
     after,
-    excluded: [...excluded.values()].sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path)),
-    unknownBefore: unknownBefore.sort(import_knowledge61.compareStr),
+    excluded: [...excluded.values()].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path)),
+    unknownBefore: unknownBefore.sort(import_knowledge62.compareStr),
     renamed: pairs.map(({ from, to }) => ({ from, to })),
     inRunCount: inRun.length
   };
@@ -12332,14 +12402,14 @@ async function resolveSides(input, ports) {
 // ../packages/run-delta/src/engine/computeRunDelta.ts
 function normalizedFacts(f) {
   const imports = /* @__PURE__ */ new Map();
-  for (const [from, to] of f.imports) imports.set((0, import_knowledge61.normalizePath)(from), sortedUnique2([...imports.get((0, import_knowledge61.normalizePath)(from)) ?? [], ...to.map(import_knowledge61.normalizePath)]));
+  for (const [from, to] of f.imports) imports.set((0, import_knowledge62.normalizePath)(from), sortedUnique2([...imports.get((0, import_knowledge62.normalizePath)(from)) ?? [], ...to.map(import_knowledge62.normalizePath)]));
   const badges = /* @__PURE__ */ new Map();
-  for (const [p, b] of f.badges) badges.set((0, import_knowledge61.normalizePath)(p), b);
-  const fileFacts = f.fileFacts ? new Map([...f.fileFacts].map(([p, ff]) => [(0, import_knowledge61.normalizePath)(p), (0, import_knowledge67.canonicalFileFacts)(ff)])) : void 0;
+  for (const [p, b] of f.badges) badges.set((0, import_knowledge62.normalizePath)(p), b);
+  const fileFacts = f.fileFacts ? new Map([...f.fileFacts].map(([p, ff]) => [(0, import_knowledge62.normalizePath)(p), (0, import_knowledge68.canonicalFileFacts)(ff)])) : void 0;
   return { ...f, imports, badges, ...fileFacts ? { fileFacts } : {} };
 }
 function compareFinding(a, b) {
-  return (0, import_knowledge61.compareStr)(a.ruleId, b.ruleId) || (0, import_knowledge61.compareStr)(a.identity.anchor, b.identity.anchor) || (0, import_knowledge61.compareStr)(a.identity.id, b.identity.id) || (0, import_knowledge61.compareStr)(a.lineage, b.lineage);
+  return (0, import_knowledge62.compareStr)(a.ruleId, b.ruleId) || (0, import_knowledge62.compareStr)(a.identity.anchor, b.identity.anchor) || (0, import_knowledge62.compareStr)(a.identity.id, b.identity.id) || (0, import_knowledge62.compareStr)(a.lineage, b.lineage);
 }
 function blockingCodes(input, registry, findings2, status) {
   if (input.mode !== "autonomous") return [];
@@ -12369,7 +12439,7 @@ async function computeRunDelta(input, registry, ports, options = {}) {
     unknownBefore: new Set(sides.unknownBefore)
   };
   const [churnRaw, pastScores] = await Promise.all([ports.churn(changedFiles), ports.pastScores()]);
-  const churn = new Map([...churnRaw].map(([p, n]) => [(0, import_knowledge61.normalizePath)(p), n]));
+  const churn = new Map([...churnRaw].map(([p, n]) => [(0, import_knowledge62.normalizePath)(p), n]));
   const dimensionIds = sortedUnique2(registry.dimensions);
   const buckets = new Map(dimensionIds.map((id) => [id, {
     ran: 0,
@@ -12395,7 +12465,7 @@ async function computeRunDelta(input, registry, ports, options = {}) {
       registries: registry.registries,
       runKind: input.kind ?? "standard",
       churn,
-      ...input.plannedPaths ? { plannedPaths: input.plannedPaths.map(import_knowledge61.normalizePath) } : {}
+      ...input.plannedPaths ? { plannedPaths: input.plannedPaths.map(import_knowledge62.normalizePath) } : {}
     };
     const reasons = metaReasons(beforeFacts.meta, afterFacts.meta);
     const fail = (bucket, id, version) => {
@@ -12404,7 +12474,7 @@ async function computeRunDelta(input, registry, ports, options = {}) {
       bucket.measuredBy.push({ tool: id, version: String(version), status: "failed", reason: "rule-threw" });
       status.set(id, "not-comparable");
     };
-    for (const rule of [...registry.rules].sort((a, b) => (0, import_knowledge61.compareStr)(a.id, b.id))) {
+    for (const rule of [...registry.rules].sort((a, b) => (0, import_knowledge62.compareStr)(a.id, b.id))) {
       const bucket = buckets.get(rule.dimension);
       if (!bucket || superseded.has(rule.id)) continue;
       if (rule.applies && !rule.applies(ruleInput)) {
@@ -12425,7 +12495,7 @@ async function computeRunDelta(input, registry, ports, options = {}) {
       bucket.measuredBy.push({ tool: rule.id, version: String(rule.version), status: "ok" });
       status.set(rule.id, gate.length === 0 ? "ok" : "not-comparable");
     }
-    for (const metric of [...registry.metrics].sort((a, b) => (0, import_knowledge61.compareStr)(a.id, b.id))) {
+    for (const metric of [...registry.metrics].sort((a, b) => (0, import_knowledge62.compareStr)(a.id, b.id))) {
       const bucket = buckets.get(metric.dimension);
       if (!bucket) continue;
       let values;
@@ -12465,8 +12535,8 @@ async function computeRunDelta(input, registry, ports, options = {}) {
   const dimensions = dimensionIds.map((id) => {
     const b = buckets.get(id);
     const findings2 = b.findings.sort(compareFinding);
-    const metrics = b.metrics.sort((x, y) => (0, import_knowledge61.compareStr)(x.metricId, y.metricId));
-    const measuredBy = b.measuredBy.sort((x, y) => (0, import_knowledge61.compareStr)(x.tool, y.tool) || (0, import_knowledge61.compareStr)(x.side ?? "", y.side ?? ""));
+    const metrics = b.metrics.sort((x, y) => (0, import_knowledge62.compareStr)(x.metricId, y.metricId));
+    const measuredBy = b.measuredBy.sort((x, y) => (0, import_knowledge62.compareStr)(x.tool, y.tool) || (0, import_knowledge62.compareStr)(x.side ?? "", y.side ?? ""));
     if (input.headSwitched) return { id, verdict: "not_comparable", reasons: ["head-switched"], findings: findings2, metrics, measuredBy };
     let { verdict, reasons } = dimensionVerdict({
       id,
@@ -12795,9 +12865,9 @@ function matchOpen(bare, close) {
 var squash = (s) => s.replace(/\s+/g, " ").trim();
 
 // ../packages/run-delta/src/rules/support/identity.ts
-var import_knowledge68 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge69 = require("@seanhogg/builderforce-memory/knowledge");
 function ruleIdentity(rule, anchorKind, primary, opts) {
-  const anchor = (0, import_knowledge68.composeAnchor)(rule.id, rule.version, anchorKind, (0, import_knowledge68.anchorWithSnippet)(primary, opts.snippet));
+  const anchor = (0, import_knowledge69.composeAnchor)(rule.id, rule.version, anchorKind, (0, import_knowledge69.anchorWithSnippet)(primary, opts.snippet));
   const members = sortedUnique2(opts.members);
   return { id: `${anchor}${opts.ordinal ? `#${opts.ordinal}` : ""}|${members.join(",")}`, anchor, anchorKind, members };
 }
@@ -13652,7 +13722,7 @@ var destructiveDdl = {
 };
 
 // ../packages/run-delta/src/rules/support/fileFacts.ts
-var import_knowledge69 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge70 = require("@seanhogg/builderforce-memory/knowledge");
 function sideFileFacts(input, side, logicalPath) {
   const facts = (side === "before" ? input.beforeFacts : input.afterFacts).fileFacts;
   if (!facts) return void 0;
@@ -13682,8 +13752,8 @@ function effectiveOf(facts) {
   let byFile = effectiveBySide.get(facts);
   if (byFile) return byFile;
   byFile = /* @__PURE__ */ new Map();
-  for (const { path, router } of (0, import_knowledge69.rootRouters)(facts, (from, m) => mountTarget(facts, from, m))) {
-    const result = (0, import_knowledge69.effectiveGuards)(facts.get(path), resolvedMounts(facts, path, /* @__PURE__ */ new Set([path])), { path, router });
+  for (const { path, router } of (0, import_knowledge70.rootRouters)(facts, (from, m) => mountTarget(facts, from, m))) {
+    const result = (0, import_knowledge70.effectiveGuards)(facts.get(path), resolvedMounts(facts, path, /* @__PURE__ */ new Set([path])), { path, router });
     for (const e of result.entryPoints) byFile.set(e.file, [...byFile.get(e.file) ?? [], e]);
   }
   effectiveBySide.set(facts, byFile);
@@ -16882,7 +16952,7 @@ function toSessionFinding(f, blocking) {
   };
 }
 function compareFindings(a, b) {
-  return Number(b.blocking) - Number(a.blocking) || SEVERITY_RANK2[a.severity] - SEVERITY_RANK2[b.severity] || (0, import_knowledge61.compareStr)(a.files[0] ?? "", b.files[0] ?? "") || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge61.compareStr)(a.ruleId, b.ruleId);
+  return Number(b.blocking) - Number(a.blocking) || SEVERITY_RANK2[a.severity] - SEVERITY_RANK2[b.severity] || (0, import_knowledge62.compareStr)(a.files[0] ?? "", b.files[0] ?? "") || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge62.compareStr)(a.ruleId, b.ruleId);
 }
 function analyzersOf(delta) {
   const byTool = /* @__PURE__ */ new Map();
@@ -16890,7 +16960,7 @@ function analyzersOf(delta) {
     const held = byTool.get(row2.tool);
     if (!held || (STATUS_RANK[row2.status] ?? 3) < (STATUS_RANK[held.status] ?? 3)) byTool.set(row2.tool, row2);
   }
-  return [...byTool.values()].sort((a, b) => (0, import_knowledge61.compareStr)(a.tool, b.tool)).map((r) => ({ tool: r.tool, status: r.status, ...r.reason ? { reason: r.reason } : {} }));
+  return [...byTool.values()].sort((a, b) => (0, import_knowledge62.compareStr)(a.tool, b.tool)).map((r) => ({ tool: r.tool, status: r.status, ...r.reason ? { reason: r.reason } : {} }));
 }
 function sessionReport(delta, opts = {}) {
   const limit = opts.limit ?? SESSION_FINDINGS_LIMIT;
@@ -16919,7 +16989,7 @@ function sessionReport(delta, opts = {}) {
 }
 
 // ../packages/run-delta/src/staticSession.ts
-var import_knowledge70 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge71 = require("@seanhogg/builderforce-memory/knowledge");
 var EMPTY_FACTS = {
   manifestGeneration: "",
   merkleRoot: "",
@@ -16932,7 +17002,7 @@ var encoder3 = new TextEncoder();
 function sideText(path, value) {
   if (value === null) return void 0;
   const text = normalizeEol(value);
-  return { path, text, hash: (0, import_knowledge70.contentHash)(encoder3.encode(text)) };
+  return { path, text, hash: (0, import_knowledge71.contentHash)(encoder3.encode(text)) };
 }
 async function report(files2, options) {
   options.signal?.throwIfAborted();
@@ -16977,7 +17047,7 @@ async function fileFindings(file, ruleIds) {
 }
 
 // ../packages/run-delta/src/analysis/duplicatesAnalyzer.ts
-var import_knowledge71 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge72 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/code/src/duplicates/types.ts
 var DETECTOR_VERSION = 10;

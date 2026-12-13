@@ -14,8 +14,8 @@
  *   - `compactNow`: the open that migrated the event backlog folds the slim state at once.
  */
 
-import type { JournalCompactionPolicy, LocalFirstDelta, LocalFirstSnapshot } from "@builderforce/local-first";
-import { pruneSettledReceipts, shouldCompactJournal } from "@builderforce/local-first";
+import type { DroppedRow, JournalCompactionPolicy, LocalFirstDelta, LocalFirstSnapshot, RetentionRule } from "@builderforce/local-first";
+import { applyJournalRetention, pruneSettledReceipts, shouldCompactJournal } from "@builderforce/local-first";
 import { compactJournal, type CompactionPorts } from "./localFirstCompaction";
 import type { CompactionBackoff } from "./localFirstCompactionBackoff";
 import type { PartitionCompactor } from "./localFirstPartitionCompaction";
@@ -35,6 +35,11 @@ export interface CompactionSchedulerPorts {
   onBackgroundError(error: unknown): void;
   /** After a published compaction: drop these receipts (by event id) from the window's own state. */
   dropReceipts?(eventIds: readonly string[]): void;
+  /** What the new base forgets (`applyJournalRetention`); the table is data (`localFirstRetentionRules.ts`). */
+  readonly retention?: readonly RetentionRule[];
+  readonly now?: () => Date;
+  /** After a published compaction: drop these rows from the window's own state (in memory, never journaled). */
+  dropRecords?(rows: readonly DroppedRow[]): void | Promise<void>;
   /** A partitioned store: each partition compacts on its own tail policy (`localFirstPartitionCompaction.ts`). */
   readonly partitions?: PartitionCompactor;
   /** Passed to `compactJournal`: true while partitioned rows still sit in main (the fold would drop them). */
@@ -49,12 +54,15 @@ export interface CompactionScheduler {
   schedule(): void;
   /** Queue one now, whatever the tail measures. */
   compactNow(): void;
+  /** After the open: queue one when the retention table has rows to forget (frees resident state, not just the file). */
+  compactIfRetained(): void;
 }
 
 export function createCompactionScheduler(ports: CompactionSchedulerPorts): CompactionScheduler {
   let pending = false;
   let acknowledged = 0;
   const threshold = ports.compactAfterAcknowledged ?? COMPACT_AFTER_ACKNOWLEDGED;
+  const now = ports.now ?? ((): Date => new Date());
 
   const queue = (policy: Partial<JournalCompactionPolicy> | undefined): void => {
     pending = true;
@@ -65,9 +73,13 @@ export function createCompactionScheduler(ports: CompactionSchedulerPorts): Comp
         // The new base drops the receipts no status read needs (`pruneSettledReceipts`) — and once
         // it is published, this window drops them from its own state too, so it matches the file.
         let pruned: string[] = [];
+        let forgotten: readonly DroppedRow[] = [];
         const view = (): LocalFirstSnapshot => {
           const full = ports.view();
-          const slim = pruneSettledReceipts(full);
+          // Retention first (rows the base forgets, `localFirstRetentionRules.ts`), then the settled receipts.
+          const retained = applyJournalRetention(full, ports.retention ?? [], now());
+          forgotten = retained.dropped;
+          const slim = pruneSettledReceipts(retained.snapshot);
           const kept = new Set(slim.receipts.map((receipt) => receipt.eventId));
           pruned = full.receipts.filter((receipt) => !kept.has(receipt.eventId)).map((receipt) => receipt.eventId);
           return slim;
@@ -78,6 +90,9 @@ export function createCompactionScheduler(ports: CompactionSchedulerPorts): Comp
           ...(ports.onBlocked ? { onBlocked: ports.onBlocked } : {}),
         });
         if (published && pruned.length > 0) ports.dropReceipts?.(pruned);
+        // Judged BEFORE the lock: the host deletes a row from memory only if it is still the version judged (a row another
+        // window updated meanwhile reached the new base through the tail copy and must survive).
+        if (published && forgotten.length > 0) await ports.dropRecords?.(forgotten);
         // A partitioned store folds each partition whose own tail is past ITS policy, on this same queue.
         for (const id of ports.partitions?.due() ?? []) await ports.partitions!.compact(id);
         acknowledged = Math.max(0, acknowledged - counted);
@@ -104,6 +119,12 @@ export function createCompactionScheduler(ports: CompactionSchedulerPorts): Comp
     },
     compactNow() {
       queue({ maxFrames: 1 });
+    },
+    compactIfRetained() {
+      if (pending || !ports.backoff.allowed() || !ports.retention?.length) return;
+      // The first compaction after the open also cuts the RESIDENT state: fold now when retention has rows to forget.
+      const { dropped } = applyJournalRetention(ports.view(), ports.retention, now());
+      if (dropped.length > 0) queue({ maxFrames: 1 });
     },
   };
 }

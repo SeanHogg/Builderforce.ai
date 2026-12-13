@@ -90,10 +90,12 @@ export interface PartitionPromotionPorts {
   underOpenLock<T>(work: () => Promise<T>): Promise<T>;
   report(error: unknown): void;
   /**
-   * Also persist the declaration of EVERY declared type, even one with no rows (the EXPAND/CONTRACT step,
+   * Also persist the declaration of EVERY declared type, even one with no rows (on since the 2026-12-13 CONTRACT,
    * `PARTITION_PROMOTION_ENABLED`). False: only rows that are pending are moved, and only their types declared.
    */
   declareAll: boolean;
+  /** `promoteLocked` moved one batch and more wait: run the next one in a LATER commit, after the lock has been released. */
+  continueLater?(): void;
 }
 
 /** What an adopted journal's replayed state offers: its main rows by type, and the stubs. */
@@ -224,18 +226,33 @@ export function createPartitionPromotion(ports: PartitionPromotionPorts): Partit
     await pruneSetAsidePartitions(ports.directory, ports.report);
   };
 
-  const promoteLocked = async (): Promise<number> => {
+  /**
+   * ONE batch (whole partitions, about `PROMOTION_BATCH_ROWS` rows) under a held lock, then every missing declaration.
+   * Each batch is a crash-safe commit and the move is resumable, so a caller releases the lock BETWEEN batches (a 40k-row
+   * move with an fsync per partition would otherwise hold it past another window's commit timeout). `more`: batches wait.
+   */
+  const promoteBatch = async (): Promise<{ moved: number; more: boolean }> => {
     const { view, pending } = scan();
     const declared = new Set((view.partitionDeclarations ?? []).map((declaration) => declaration.entityType as string));
     let moved = 0;
     const groups = await rowsToMove(pending);
-    if (groups.size > 0) {
+    const batches = batchesOf(groups, PROMOTION_BATCH_ROWS);
+    if (batches.length > 0) {
       await clearLeftovers(pending);
-      for (const batch of batchesOf(groups, PROMOTION_BATCH_ROWS)) moved += await commitBatch(batch, groups, declared);
+      moved = await commitBatch(batches[0]!, groups, declared);
     }
     if (ports.declareAll) await declareMissing(declared);
-    unchecked = false; // reached only when every commit above landed
-    return moved;
+    const more = batches.length > 1;
+    if (!more) unchecked = false; // reached only when every commit above landed and nothing waits
+    return { moved, more };
+  };
+
+  /** Under a commit's lock: at most ONE batch; the rest follows through `continueLater` (another commit's refresh). */
+  const promoteLocked = async (): Promise<number> => {
+    const { moved, more } = await promoteBatch();
+    if (more) ports.continueLater?.();
+    // The caller folds main after a move (`compactNow`), which refuses while rows wait: report 0 until the LAST batch.
+    return more ? 0 : moved;
   };
 
   return {
@@ -272,7 +289,13 @@ export function createPartitionPromotion(ports: PartitionPromotionPorts): Partit
     },
     async promote() {
       if (!this.hasPending()) return 0; // the usual open never takes the lock for this
-      return ports.underOpenLock(promoteLocked);
+      let total = 0;
+      for (;;) {
+        // The lock is taken, and main caught up, ONCE PER BATCH: other windows commit between batches.
+        const { moved, more } = await ports.underOpenLock(promoteBatch);
+        total += moved;
+        if (!more || moved === 0) return total;
+      }
     },
     promoteLocked,
   };

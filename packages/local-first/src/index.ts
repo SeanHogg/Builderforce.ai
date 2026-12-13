@@ -172,6 +172,8 @@ export {
 export { sendablePayload } from './syncRound.js';
 export { BIND_PENDING_HOLDER, CHAT_BIND_LEASE_MS, awaitsChatBind, claimChatBind, liveChatBindHolder, releaseChatBind } from './chatBindLease.js';
 export { pruneSettledReceipts } from './receiptPruning.js';
+export { recordKey, splitRecordKey } from './recordKey.js';
+export { applyJournalRetention, type DroppedRow, type RetentionRule, type RetentionResult } from './journalRetention.js';
 export {
   MARKER_WRITTEN_TYPES,
   EVENT_BACKLOG_MIGRATED,

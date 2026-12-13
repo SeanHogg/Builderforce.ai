@@ -43,3 +43,26 @@ describe("createAutoApproveState", () => {
     expect(read()).toBe(true);
   });
 });
+
+describe("createAutoApproveState: forgetting chats", () => {
+  it("clear forgets a chat's word, so the run's own start value is the fallback again", () => {
+    const state = createAutoApproveState();
+    state.set(4, true);
+    state.clear(4);
+    expect(state.of(4)).toBe(false);
+    expect(state.of(4, true)).toBe(true);
+  });
+
+  it("regression: the map is bounded - past the cap the least recently said chat is forgotten, a re-said one is kept", () => {
+    const state = createAutoApproveState(3);
+    state.set(1, true);
+    state.set(2, true);
+    state.set(3, true);
+    state.set(1, true); // chat 1 said again: chat 2 is now the oldest
+    state.set(4, true);
+    expect(state.of(2)).toBe(false);
+    expect(state.of(1)).toBe(true);
+    expect(state.of(3)).toBe(true);
+    expect(state.of(4)).toBe(true);
+  });
+});

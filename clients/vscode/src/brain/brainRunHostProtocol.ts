@@ -20,6 +20,10 @@ import type { PredictedCard } from "../runDelta/runDeltaPredictions";
 import type { ChildView } from "../child/childRuns";
 import type { InterruptedRunView } from "../run/interruptedRunTypes";
 import { listDelta, sentOf, type SentList } from "../sync/listDelta";
+import { withAutoPauseReason, type PendingConfirmWithReason } from "../run/autoPauseReason";
+
+/** The host's answer to "why does this run's paused call still ask in Auto?": its reason, or undefined when it does not (or Auto is off). */
+export type AutoPauseOf = (runKey: number, pending: { name: string; args: unknown }) => string | undefined;
 
 /** The serializable half of a `BrainRunRequest`, as the webview posts it. */
 export interface WebviewRunStart {
@@ -65,7 +69,9 @@ export interface WebviewRunStart {
 export interface RunSyncMessage {
   type: "run.sync";
   chatId: number;
-  snapshot: Omit<BrainRunSnapshot, "trace" | "streamingText" | "appended"> & {
+  snapshot: Omit<BrainRunSnapshot, "trace" | "streamingText" | "appended" | "pendingConfirm"> & {
+    /** The store's pending confirm, with the host's reason when it still asks in Auto (`run/autoPauseReason.ts`). */
+    pendingConfirm: PendingConfirmWithReason | null;
     /** A DELTA, like `trace`: the messages after `appendedFrom` (all of them when 0). */
     appended: BrainMessage[];
   };
@@ -144,7 +150,7 @@ export interface SinkEntry {
  * of it on every frame made a long reply O(n²) bytes through the host. It continues from
  * what was sent when the text still starts with it; a new turn (the text reset) resends.
  */
-export function syncMessageFor(entry: SinkEntry, chatId: number): RunSyncMessage {
+export function syncMessageFor(entry: SinkEntry, chatId: number, autoPauseOf?: AutoPauseOf): RunSyncMessage {
   const snapshot = getRunSnapshot(chatId);
   const last = entry.sent.get(chatId);
   const trace = listDelta(snapshot.trace, last);
@@ -156,7 +162,8 @@ export function syncMessageFor(entry: SinkEntry, chatId: number): RunSyncMessage
   return {
     type: "run.sync",
     chatId,
-    snapshot: { ...rest, appended: appended.items },
+    // The host's reason a paused call still asks in Auto rides ON the pending confirm: the panel's note shows only when it is there.
+    snapshot: { ...rest, pendingConfirm: withAutoPauseReason(rest.pendingConfirm, snapshot.pendingConfirm ? autoPauseOf?.(chatId, snapshot.pendingConfirm) : undefined), appended: appended.items },
     appendedDrop: appended.drop,
     appendedFrom: appended.from,
     traceDrop: trace.drop,

@@ -19,8 +19,6 @@ interface Props {
   chatId: number | null;
   labels: LabelBundle;
   liveLabels?: Partial<LiveActivityLabels>;
-  /** The person's Auto switch: a card that shows while it is on is one Auto never covers (see `pausedInAutoNote`). */
-  autoApprove?: boolean;
 }
 
 /** Remembered across chats and reloads for this panel; storage may be unavailable. */
@@ -32,7 +30,7 @@ const writeCollapsed = (on: boolean): void => {
   try { localStorage.setItem(COLLAPSED_KEY, on ? '1' : '0'); } catch { /* not persisted */ }
 };
 
-export function SubagentStrip({ chatId, labels, liveLabels, autoApprove = false }: Props) {
+export function SubagentStrip({ chatId, labels, liveLabels }: Props) {
   const children = useChatChildren(chatId);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const t = makeT(labels);
@@ -63,7 +61,7 @@ export function SubagentStrip({ chatId, labels, liveLabels, autoApprove = false 
       {!collapsed && (
         <ul className="bf-subagents__list">
           {children.map((child) => (
-            <SubagentRow key={child.key} child={child} t={t} confirmLabels={confirmLabels} liveLabels={liveLabels} autoApprove={autoApprove} />
+            <SubagentRow key={child.key} child={child} t={t} confirmLabels={confirmLabels} liveLabels={liveLabels} />
           ))}
         </ul>
       )}
@@ -71,12 +69,11 @@ export function SubagentStrip({ chatId, labels, liveLabels, autoApprove = false 
   );
 }
 
-function SubagentRow({ child, t, confirmLabels, liveLabels, autoApprove }: {
+function SubagentRow({ child, t, confirmLabels, liveLabels }: {
   child: ChildView;
   t: ReturnType<typeof makeT>;
   confirmLabels: ToolConfirmBarLabels;
   liveLabels?: Partial<LiveActivityLabels>;
-  autoApprove: boolean;
 }) {
   const run = useRunSnapshot(child.key);
   const [draft, setDraft] = useState<string | null>(null);
@@ -97,7 +94,7 @@ function SubagentRow({ child, t, confirmLabels, liveLabels, autoApprove }: {
         <ToolConfirmBar
           className="bf-subagents__confirm"
           req={run.pendingConfirm}
-          {...(pausedInAutoNote(t, autoApprove) ? { note: pausedInAutoNote(t, autoApprove) } : {})}
+          {...pausedInAutoNote(run.pendingConfirm)}
           onApprove={() => resolveRunConfirm(child.key, true)}
           onDeny={() => resolveRunConfirm(child.key, false)}
           labels={{

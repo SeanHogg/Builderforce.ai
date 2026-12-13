@@ -27,6 +27,7 @@ export { FACT_FINDING_KINDS } from './rules/factFindings.js';
 export { STRIDE_BY_RULE, STRIDE_CATEGORIES, strideOf, withStride, type StrideByParam } from './registry/stride.js';
 export { ANALYZER_RULES, ANALYZER_TOOLS, OSV_MAX_DATA_AGE_DAYS } from './registry/analyzers.js';
 export { analyzerKindTools } from './engine/analyzers.js';
+export { normalizeRunDelta } from './engine/normalizeRunDelta.js';
 export { hasPendingAnalyzers, settlePendingAnalyzers } from './engine/settlePending.js';
 export * from './dynamic/index.js';
 export { MAX_SUMMARY_SURVIVORS, summarizeRunDelta, type RunDeltaSummary, type RunDeltaSurface, type StoredRunDelta } from './summary.js';

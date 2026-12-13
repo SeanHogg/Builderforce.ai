@@ -45,6 +45,10 @@ import { createPartitionRecovery } from "./localFirstPartitionRecovery";
 import { V4_JOURNAL_FILE } from "./localFirstPartitionNames";
 import { reconcilePartitions } from "./localFirstPartitionRebuild";
 import { retireOldFormats } from "./localFirstRetire";
+import { VSIX_JOURNAL_RETENTION } from "./localFirstRetentionRules";
+
+/** Pause before the next promotion batch runs as a commit: other windows get the lock in between. */
+const PROMOTION_CONTINUE_DELAY_MS = 50;
 import { migrateV3ToV4, partitionizeSnapshot, withBacklogMigrated } from "./localFirstV4Migration";
 import { mergeV3Writes, type RowLookup } from "./localFirstV4Merge";
 
@@ -55,7 +59,7 @@ export interface PartitionedStorageConfig {
   partitions: readonly AnyRecordPartition[];
   /**
    * Which of `partitions` are ACTIVE (route a write, get declared) given the types the loaded journal already declares.
-   * Default: all of them. The EXPAND step narrows it (`activePartitions` in `localFirstPartitionRegistry.ts`).
+   * Default: all of them. A selector narrows it: flag off, or an expand-only type the journal does not declare yet (`activePartitions` in `localFirstPartitionRegistry.ts`).
    */
   select?: (declaredInJournal: ReadonlySet<string>) => readonly AnyRecordPartition[];
   lock: LocalFirstFileLock;
@@ -130,6 +134,7 @@ export function createPartitionedStorage(config: PartitionedStorageConfig): Part
   let onDamaged!: ReturnType<typeof createPartitionRecovery>;
   let compactor!: PartitionCompactor;
   let promotion!: PartitionPromotion;
+  let continuing: ReturnType<typeof setTimeout> | undefined;
   const damaged: ReturnType<typeof createPartitionRecovery> = (id, pointer, reason) => onDamaged(id, pointer, reason);
   const types = partitions.map(partitionDeclarationOf);
   const byType = new Map(partitions.map((partition) => [partition.index.entityType, partition as RecordPartition]));
@@ -192,6 +197,8 @@ export function createPartitionedStorage(config: PartitionedStorageConfig): Part
       compactor = createPartitionCompactor({
         directory,
         pointers,
+        partitions,
+        retention: VSIX_JOURNAL_RETENTION,
         ...(config.compaction ? { policy: config.compaction } : {}),
         exclusive: host.exclusive,
         commitMain: (delta) => host.commitOpenDelta(delta),
@@ -207,6 +214,15 @@ export function createPartitionedStorage(config: PartitionedStorageConfig): Part
         underOpenLock: host.underOpenLock,
         report: config.onBackgroundError,
         declareAll: config.declareAll,
+        continueLater() {
+          if (continuing) return;
+          // The next batch runs as an ordinary commit (its refresh promotes one batch), after the lock was released.
+          continuing = setTimeout(() => {
+            continuing = undefined;
+            host.serialized(() => host.exclusive(async () => undefined)).catch(config.onBackgroundError);
+          }, PROMOTION_CONTINUE_DELAY_MS);
+          continuing.unref?.();
+        },
       });
     },
     compactor: () => compactor,

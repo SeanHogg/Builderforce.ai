@@ -13,32 +13,47 @@
 import { MESSAGE_PARTITION, USAGE_PARTITION } from "@seanhogg/builderforce-brain-embedded";
 import type { AnyRecordPartition } from "@builderforce/local-first";
 import { PROJECT_DATA_PARTITION } from "./projectDataSnapshots";
+import { CHANGE_SET_PARTITION } from "./changeSetPartition";
 
 export const VSIX_PARTITIONS: readonly AnyRecordPartition[] = [MESSAGE_PARTITION, USAGE_PARTITION, PROJECT_DATA_PARTITION];
+
+/**
+ * Partitions this build can READ and ROUTE when a journal declares them, but never declares itself: the EXPAND step of
+ * the NEXT migration. `change-set` (one partition per run, `changeSetPartition.ts`). THE NEXT PUSH moves it into
+ * `VSIX_PARTITIONS`, once this build has shipped.
+ */
+export const EXPAND_ONLY_PARTITIONS: readonly AnyRecordPartition[] = [CHANGE_SET_PARTITION];
+
+/** Every partition the store is configured with (active ones are chosen by `activePartitions`). */
+export const VSIX_KNOWN_PARTITIONS: readonly AnyRecordPartition[] = [...VSIX_PARTITIONS, ...EXPAND_ONLY_PARTITIONS];
 
 /**
  * EXPAND/CONTRACT (migrations ship across two pushes). An older VSIX throws `local_first_partition_undeclared` for a
  * type the journal declares partitioned, so persisting the declarations and moving main's rows into partitions
  * (`localFirstPartitionPromotion.ts`), and folding usage into aggregates, must not ship in the same push as the
- * build that can READ and ROUTE a partitioned store. This push is the EXPAND step: it routes every type the journal
- * declares, and does none of that. The CONTRACT push flips this to true once this build has shipped.
+ * build that can READ and ROUTE a partitioned store. The EXPAND step shipped 2026-12-03 (83cdfec1e) with this false;
+ * many releases followed, so the CONTRACT step flipped it to true on 2026-12-13: promotion, declaring every type of
+ * `VSIX_PARTITIONS`, and the usage aggregate fold are on.
  */
-export const PARTITION_PROMOTION_ENABLED = false;
+export const PARTITION_PROMOTION_ENABLED = true;
 
 /**
  * The partitions this build ACTIVELY partitions (routes writes to, declares in the journal), given the types the loaded
- * journal already declares. Flag on: all of `VSIX_PARTITIONS`. Flag off (the EXPAND step): only `MESSAGE_PARTITION`
- * (every older build knows it) plus any type the journal ALREADY declares, so this build still reads and writes a
- * store a later CONTRACT build wrote, but never makes an older build meet a partition type it lacks. A row of a type
- * that is not active stays an ordinary row in main.
+ * journal already declares. Flag on: all of `VSIX_PARTITIONS`. Flag off (the EXPAND selection, kept for a rollback):
+ * only `MESSAGE_PARTITION` (every older build knows it) plus any type the journal ALREADY declares. In BOTH cases an
+ * `EXPAND_ONLY_PARTITIONS` type is active only when the journal already declares it. A row of a type that is not
+ * active stays an ordinary row in main.
  */
 export function activePartitions(
   declaredInJournal: Iterable<string>,
   enabled: boolean = PARTITION_PROMOTION_ENABLED,
 ): readonly AnyRecordPartition[] {
-  if (enabled) return VSIX_PARTITIONS;
   const declared = new Set(declaredInJournal);
-  return VSIX_PARTITIONS.filter((partition) => partition === MESSAGE_PARTITION || declared.has(partition.index.entityType as string));
+  const known = EXPAND_ONLY_PARTITIONS.filter((partition) => declared.has(partition.index.entityType as string));
+  const base = enabled
+    ? VSIX_PARTITIONS
+    : VSIX_PARTITIONS.filter((partition) => partition === MESSAGE_PARTITION || declared.has(partition.index.entityType as string));
+  return known.length > 0 ? [...base, ...known] : base;
 }
 
 /**

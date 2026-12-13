@@ -1,35 +1,37 @@
 /**
  * Wires the host stall monitor to its evidence at activation: the rolling CPU profiler (`stallProfiler.ts`, files under
- * global storage `diagnostics/`) and the in-memory stall history Copy diagnostics reads (`stallHistory.ts`). A profiler
- * that cannot start is REPORTED and the monitor still logs stalls, without a profile.
+ * global storage `diagnostics/`) and the in-memory stall history Copy diagnostics reads (`stallHistory.ts`). The profiler
+ * follows `builderforce.diagnostics.stallProfiler` live (`stallProfilerSwitch.ts`). A profiler that cannot start is REPORTED
+ * and the monitor still logs stalls, without a profile.
  */
 
-import type * as vscode from "vscode";
+import * as vscode from "vscode";
 import { messageOf } from "../shared/messageOf";
 import { startStallMonitor } from "../run/stallMonitor";
 import { logLine } from "./errorReporter";
 import { recordStall } from "./stallHistory";
-import { diagnosticsFolder, nodeProfilerSession, startStallProfiler, type StallProfiler } from "./stallProfiler";
+import { diagnosticsFolder, nodeProfilerSession, startStallProfiler } from "./stallProfiler";
+import { createStallProfilerSwitch, STALL_PROFILER_SETTING } from "./stallProfilerSwitch";
 
 export function registerStallDiagnostics(context: Pick<vscode.ExtensionContext, "globalStorageUri" | "subscriptions">): void {
-  let profiler: StallProfiler | undefined;
-  let disposed = false;
   const onError = (error: unknown): void => logLine(`[diagnostics] stall profiler: ${messageOf(error)}`);
-  const monitor = startStallMonitor({
-    log: logLine,
-    record: recordStall,
-    profiler: { capture: (maxMs) => (profiler ? profiler.capture(maxMs) : Promise.reject(new Error("the CPU profiler is not running"))) },
-  });
-  void nodeProfilerSession()
-    .then(async (session) => {
+  const profilerSwitch = createStallProfilerSwitch({
+    enabled: () => vscode.workspace.getConfiguration(STALL_PROFILER_SETTING.section).get<boolean>(STALL_PROFILER_SETTING.key, true),
+    start: async () => {
+      const session = await nodeProfilerSession();
       try {
-        const started = await startStallProfiler({ session, dir: diagnosticsFolder(context.globalStorageUri.fsPath), onError });
-        if (disposed) started.dispose(); else profiler = started;
+        return await startStallProfiler({ session, dir: diagnosticsFolder(context.globalStorageUri.fsPath), onError });
       } catch (error) {
         session.disconnect();
         throw error;
       }
-    })
-    .catch((error: unknown) => logLine(`[diagnostics] stall profiler unavailable (stalls are logged without a profile): ${messageOf(error)}`));
-  context.subscriptions.push({ dispose: () => { disposed = true; monitor.dispose(); profiler?.dispose(); } });
+    },
+    onUnavailable: (error) => logLine(`[diagnostics] stall profiler unavailable (stalls are logged without a profile): ${messageOf(error)}`),
+  });
+  const monitor = startStallMonitor({ log: logLine, record: recordStall, profiler: profilerSwitch.profiler });
+  profilerSwitch.sync();
+  context.subscriptions.push(
+    { dispose: () => { monitor.dispose(); profilerSwitch.dispose(); } },
+    vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${STALL_PROFILER_SETTING.section}.${STALL_PROFILER_SETTING.key}`)) profilerSwitch.sync(); }),
+  );
 }

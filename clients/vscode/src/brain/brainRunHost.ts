@@ -40,7 +40,9 @@ import {
 import { newBrainRunRef } from "@builderforce/agent-run";
 import { runOpeningFields } from "./runOpeningFields";
 import { bindHostRunTools } from "./hostRunTools";
-import { createAutoApproveState } from "../agents/autoApproveState";import { chatLedgerRequest } from "../run/runUsageLedgerPorts";
+import { createAutoApproveState } from "../agents/autoApproveState";
+import { createHostAutoApprove } from "./hostAutoApprove";
+import { chatLedgerRequest } from "../run/runUsageLedgerPorts";
 import { recordingOnly } from "@builderforce/agent-tools";
 import { createChildRuns } from "../child/childRuns";
 import { createRunRelay } from "../run/runRelay";
@@ -72,7 +74,8 @@ export type { BrainRunHost, BrainRunHostPorts, RunContextPack, RunNoteOptions, T
 export { CHAT_IDENTITY_TIMEOUT_MS } from "./runIdentity";
 
 export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
-  const relay = createRunRelay();
+  /** Each panel's pending confirm carries why it still asks in Auto, so the note shows only on a card that is one (`hostAutoApprove.ts`). */
+  const relay = createRunRelay((key, pending) => hostAuto.autoPauseOf(key, pending));
   /** A failed model call (`llm.complete` error step) is one line in the output channel - the webview's banner cannot carry the request detail. */
   const logLlmFailures = createLlmFailureLogger(hostLog);
   const { notesFor, flushNote } = createRunNotes(ports);
@@ -87,6 +90,16 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     registry,
     pendingOf: (key) => getRunSnapshot(key).pendingConfirm,
     resolve: resolveRunConfirm,
+  });
+  const hostAuto = createHostAutoApprove({
+    auto,
+    specs,
+    registry,
+    approvals,
+    reason: () => ports.labels.pausedEvenInAuto,
+    pendingOf: (key) => getRunSnapshot(key).pendingConfirm,
+    resolve: resolveRunConfirm,
+    sync: (key) => relay.sync(key),
   });
 
   const { broadcast } = relay;
@@ -275,6 +288,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
   };
 
   const start = async (payload: RunSpec, runId?: string): Promise<void> => {
+    hostAuto.noteStart(payload);
     try {
       await run(payload, runId);
       broadcast({ type: "run.settled", chatId: payload.chatId });
@@ -284,9 +298,6 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
       broadcast({ type: "run.failed", chatId: payload.chatId, error: messageOf(e) });
     }
   };
-
-  /** The Auto switch of a chat tree right now: the person's last word, else the one the chat last ran with. */
-  const autoApproveOf = (chatId: number): boolean => auto.of(chatId, specs.get(chatId)?.autoApprove ?? false);
 
   const childHost = createChildRunHost({
     registry,
@@ -300,7 +311,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
       broadcast({ type: "run.failed", chatId, error: messageOf(error) });
     },
     isBusy,
-    autoApproveOf,
+    autoApproveOf: hostAuto.autoApproveOf,
     persistence: ports.persistence,
     announce,
     ...(ports.childLedger ? { ledger: ports.childLedger } : {}),
@@ -332,6 +343,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
       // owner sweep), then every owner in its tree is stopped and released.
       steering.stop(chatId);
       childHost.chatClosed?.(chatId);
+      // A deleted or archived chat's Auto word goes with it.
+      hostAuto.chatClosed(chatId);
     },
     chatDisposed: (chatId) => childHost.chatDisposed?.(chatId),
     confirm: (runKey, ok) => resolveRunConfirm(runKey, ok),
@@ -349,17 +362,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
       if (approve) approvals.register(owner.rootChatId, approve);
       return childControls(childHost, owner);
     },
-    setAutoApprove(chatId, on) {
-      // Remembered for the next run, a wake, and any child started later or live now (their gates read it per call).
-      auto.set(chatId, on);
-      if (!on) return;
-      // Flipping it ON answers the question each run of THIS conversation is paused on (its own and its live sub-agents') - the
-      // shortcut the panel's switch always took - except a call Auto never covers (a destructive command), which keeps asking.
-      for (const key of [chatId, ...registry.viewsIn(chatId).map((c) => c.key)]) {
-        const pending = getRunSnapshot(key).pendingConfirm;
-        if (pending && !approvals.pausesInAuto(key, pending.name, pending.args)) resolveRunConfirm(key, true);
-      }
-    },
+    // The person's word on the switch: remembered, and (ON) answering what the conversation is paused on (`hostAutoApprove.ts`).
+    setAutoApprove: hostAuto.setAutoApprove,
     resync: (runKey) => relay.resync(runKey),
     attach(sink) {
       const known = watches.known();
