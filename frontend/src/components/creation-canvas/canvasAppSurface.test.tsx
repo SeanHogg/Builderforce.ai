@@ -265,7 +265,7 @@ describe('the app surface', () => {
     const onClose = vi.fn();
     renderSurface(inPanel(onClose));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByTestId('canvas-app-surface')).toBeInTheDocument();
+    expect(screen.getByTestId('canvas-app-surface')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Back to the world' })).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close panel' }));
     expect(onClose).toHaveBeenCalledTimes(1);

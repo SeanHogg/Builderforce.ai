@@ -169,6 +169,13 @@ export const APPROVED_PERMANENT = [
     reason: "The regenerated model-catalog price snapshot (502cc4569) no longer lists google/gemini-2.5-flash, so it is not classified as a flash plan model; the fixture needs a listed one. Approved by the user 2026-12-04.",
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'frontend/src/components/creation-canvas/canvasAppSurface.test.tsx',
+    blob: '870704e2290034dc936f89572f6c7ad084a39784',
+    changed: "In \"the panel's own X closes the surface\", the surface lookup moves from within(dialog).getByTestId('canvas-app-surface') to screen.getByTestId('canvas-app-surface'). Every other assertion is unchanged.",
+    reason: "useKeepAliveSlot positions the kept-alive host over the slot (so a live iframe never reloads) instead of reparenting it into the dialog; the surface lookup moves from within(dialog) to screen, and the case still asserts the X closes it.",
+    approvedBy: APPROVED_BY,
+  },
 ];
 
 /**

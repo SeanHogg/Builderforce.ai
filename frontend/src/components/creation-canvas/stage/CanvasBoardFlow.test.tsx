@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,7 +30,7 @@ const interaction = { onCanvasNodesChange: noop, onConnect: noop, connectionProp
 const framedBoard = { edges: [] };
 const view = { boardFlowNodes: [], framedBoard, canvasNodeTypes: {}, cleanLayout: noop };
 
-let tick: (reply: string) => void = noop;
+const handles: { tick: (reply: string) => void; setRoom: (next: { livePresence: unknown; realtimeState: string; liveMembers: unknown[] }) => void } = { tick: noop, setRoom: noop };
 const readerRenders = vi.fn();
 function BrainReader() {
   readerRenders(useBrainSurface()?.messages.length);
@@ -39,7 +39,7 @@ function BrainReader() {
 /** What `CanvasStageRegion` does: the streaming Brain surface is published ABOVE the board flow, which itself takes no props. */
 function StreamingStage() {
   const [messages, setMessages] = useState<unknown[]>([]);
-  tick = (reply) => setMessages((current) => [...current, reply]);
+  useEffect(() => { handles.tick = (reply) => setMessages((current) => [...current, reply]); }, []);
   return <BrainSurfaceProvider value={{ messages } as never}><CanvasBoardFlow /><BrainReader /></BrainSurfaceProvider>;
 }
 
@@ -48,8 +48,8 @@ describe('the board flow reads its props from context', () => {
     render(<CanvasTestValues board={board} boardState={boardState} runtime={runtime} actions={{ interaction, view } as never}><StreamingStage /></CanvasTestValues>);
     expect(flowRenders).toHaveBeenCalledTimes(1);
     const readerBefore = readerRenders.mock.calls.length;
-    act(() => tick('first word'));
-    act(() => tick('second word'));
+    act(() => handles.tick('first word'));
+    act(() => handles.tick('second word'));
     expect(readerRenders.mock.calls.length).toBe(readerBefore + 2);
     expect(readerRenders).toHaveBeenLastCalledWith(2);
     expect(flowRenders).toHaveBeenCalledTimes(1);
@@ -59,10 +59,9 @@ describe('the board flow reads its props from context', () => {
     const noMembers: unknown[] = [];
     const oneMember: unknown[] = [{ userId: 'u2' }];
     const flow = <CanvasBoardFlow />;
-    let setRoom: (next: { livePresence: unknown; realtimeState: string; liveMembers: unknown[] }) => void = noop;
     function RoomHarness() {
       const [room, set] = useState<{ livePresence: unknown; realtimeState: string; liveMembers: unknown[] }>({ livePresence: {}, realtimeState: 'connecting', liveMembers: noMembers });
-      setRoom = set;
+      useEffect(() => { handles.setRoom = set; }, [set]);
       return (
         <CanvasTestValues board={board} boardState={boardState} runtime={{ livePresence: room.livePresence, realtimeState: room.realtimeState, liveMembers: room.liveMembers, presenceSelfId: null } as NonNullable<TestValues['runtime']>} actions={{ interaction, view } as never}>
           {flow}
@@ -71,10 +70,10 @@ describe('the board flow reads its props from context', () => {
     }
     render(<RoomHarness />);
     expect(flowRenders).toHaveBeenCalledTimes(1);
-    act(() => setRoom({ livePresence: { u2: { x: 1 } }, realtimeState: 'connecting', liveMembers: noMembers }));
-    act(() => setRoom({ livePresence: { u2: { x: 1 } }, realtimeState: 'open', liveMembers: noMembers }));
+    act(() => handles.setRoom({ livePresence: { u2: { x: 1 } }, realtimeState: 'connecting', liveMembers: noMembers }));
+    act(() => handles.setRoom({ livePresence: { u2: { x: 1 } }, realtimeState: 'open', liveMembers: noMembers }));
     expect(flowRenders).toHaveBeenCalledTimes(1);
-    act(() => setRoom({ livePresence: { u2: { x: 1 } }, realtimeState: 'open', liveMembers: oneMember }));
+    act(() => handles.setRoom({ livePresence: { u2: { x: 1 } }, realtimeState: 'open', liveMembers: oneMember }));
     expect(flowRenders).toHaveBeenCalledTimes(2);
   });
 });
