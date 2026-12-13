@@ -6,7 +6,8 @@ import { DEFAULT_ANTHROPIC_MODEL, GOOGLE_GEMINI_DEFAULT_MODEL, OPENAI_DEFAULT_MO
 import { createClackPrompter } from "../wizard/clack-prompter.js";
 import { WizardCancelledError } from "../wizard/prompts.js";
 import { SYNAPSE_PROVIDER } from "../infra/synapse-endpoint.js";
-import { configureSynapse } from "./auth-choice.apply.local.js";
+import { WEBLLM_PROVIDER } from "../infra/webllm-endpoint.js";
+import { configureSynapse, configureWebLlm } from "./auth-choice.apply.local.js";
 import { builderforceApiBase, DEFAULT_BUILDERFORCE_API_URL } from "../infra/builderforce-http.js";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -425,6 +426,7 @@ type ProviderChoice =
   | "openai"
   | "openrouter"
   | "gemini"
+  | typeof WEBLLM_PROVIDER
   | typeof SYNAPSE_PROVIDER
   | "vllm"
   | "workforce"
@@ -467,6 +469,7 @@ const PROVIDERS: ProviderMeta[] = [
     envVar: "GEMINI_API_KEY",
     defaultModel: GOOGLE_GEMINI_DEFAULT_MODEL,
   },
+  { id: WEBLLM_PROVIDER, label: "Local WebGPU / WebLLM", defaultModel: "" },
   {
     id: SYNAPSE_PROVIDER,
     label: "Evermind / Synapse (local)",
@@ -649,13 +652,14 @@ async function promptLlmProvider(projectRoot: string): Promise<string | null> {
     return `${meta.label} configured, model → ${meta.defaultModel}`;
   }
 
-  if (chosen === SYNAPSE_PROVIDER) {
+  if (chosen === WEBLLM_PROVIDER || chosen === SYNAPSE_PROVIDER) {
     const snapshot = await readConfigFileSnapshot();
     try {
-      const next = await configureSynapse({ config: snapshot.config, prompter: createClackPrompter() });
+      const configure = chosen === WEBLLM_PROVIDER ? configureWebLlm : configureSynapse;
+      const next = await configure({ config: snapshot.config, prompter: createClackPrompter() });
       await writeConfigFile(next.config);
       await applyLlmProviderModel(projectRoot, chosen, next.modelRef);
-      return `Evermind / Synapse configured with ${next.modelRef}`;
+      return `${meta.label} configured with ${next.modelRef}`;
     } catch (error) {
       if (error instanceof WizardCancelledError) return null;
       throw error;

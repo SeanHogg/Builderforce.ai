@@ -30,3 +30,6 @@ export function parseBfiDiscovery(raw: unknown): LocalEndpoint | null {
   const bearer = typeof token === 'string' ? token.trim() : '';
   return { baseUrl: `http://127.0.0.1:${port}`, ...(bearer ? { token: bearer } : {}) };
 }
+
+/** Native connectors publish one private announcement per editor process. */
+export const WEBLLM_HOSTS_RELATIVE_PATH = '.builderforce/webllm-hosts';

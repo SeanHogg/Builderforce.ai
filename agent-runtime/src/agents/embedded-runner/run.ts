@@ -325,10 +325,12 @@ export async function runEmbeddedAgent(params: RunEmbeddedAgentParams): Promise<
         modelContextWindow: model.contextWindow,
         defaultTokens: DEFAULT_CONTEXT_TOKENS,
       });
+      // WebLLM prebuilts publish their compiled window; allow its 4K tool models.
+      const minimumContext = provider === "webllm" ? 4096 : CONTEXT_WINDOW_HARD_MIN_TOKENS;
       const ctxGuard = evaluateContextWindowGuard({
         info: ctxInfo,
         warnBelowTokens: CONTEXT_WINDOW_WARN_BELOW_TOKENS,
-        hardMinTokens: CONTEXT_WINDOW_HARD_MIN_TOKENS,
+        hardMinTokens: minimumContext,
       });
       if (ctxGuard.shouldWarn) {
         log.warn(
@@ -337,10 +339,10 @@ export async function runEmbeddedAgent(params: RunEmbeddedAgentParams): Promise<
       }
       if (ctxGuard.shouldBlock) {
         log.error(
-          `blocked model (context window too small): ${provider}/${modelId} ctx=${ctxGuard.tokens} (min=${CONTEXT_WINDOW_HARD_MIN_TOKENS}) source=${ctxGuard.source}`,
+          `blocked model (context window too small): ${provider}/${modelId} ctx=${ctxGuard.tokens} (min=${minimumContext}) source=${ctxGuard.source}`,
         );
         throw new FailoverError(
-          `Model context window too small (${ctxGuard.tokens} tokens). Minimum is ${CONTEXT_WINDOW_HARD_MIN_TOKENS}.`,
+          `Model context window too small (${ctxGuard.tokens} tokens). Minimum is ${minimumContext}.`,
           { reason: "unknown", provider, model: modelId },
         );
       }

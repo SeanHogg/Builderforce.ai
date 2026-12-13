@@ -1,3 +1,4 @@
+import { currentKimiCodeModel } from "@builderforce/model-catalog";
 /**
  * The Kimi Code installation ON THIS MACHINE — its endpoint, its model table, and the
  * credential its own login already stored.
@@ -36,7 +37,7 @@ export type KimiCodeFs = KimiCredentialFs;
 
 /** One model the local install declares, from its `[models."kimi-code/<id>"]` table. */
 export interface KimiCodeModel {
-  /** The bare id Kimi's API knows, e.g. `kimi-for-coding`, `k3-256k`. */
+  /** The bare id Kimi's API knows, e.g. `kimi-for-coding`, `k3.1-pro`. */
   model: string;
   /** Kimi's own label, e.g. "K2.7 Coding", "K3-256k". Shown in the picker as-is. */
   displayName: string;
@@ -180,7 +181,15 @@ export function parseKimiCodeConfig(text: string): KimiCodeConfig {
     if (key === "max_context_size" && typeof value === "number") current.maxContextSize = value;
   }
 
-  return { baseUrl, ...(oauthHost ? { oauthHost } : {}), models };
+  // Older CLI installs can still advertise the retired ids. Prefer a current row's
+  // own plan-specific metadata when both spellings appear in the same file.
+  const byId = new Map(models.map((entry) => [entry.model, entry]));
+  const updated = new Map<string, KimiCodeModel>();
+  for (const entry of models) {
+    const id = currentKimiCodeModel(entry.model);
+    updated.set(id, byId.get(id) ?? { model: id, displayName: "Kimi K3.1 Pro", maxContextSize: 262144 });
+  }
+  return { baseUrl, ...(oauthHost ? { oauthHost } : {}), models: [...updated.values()] };
 }
 
 // ---------------------------------------------------------------------------

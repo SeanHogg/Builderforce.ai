@@ -1,3 +1,7 @@
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { startWebLlmNativeConnector } from "./webLlmNativeConnector";
 import { describe, expect, it, vi } from "vitest";
 import type { LocalRuntimeProbe } from "@seanhogg/builderforce-local-inference";
 import { PageEngineError, servePageEngines, type ChatCompletionChunk, type PageEngine, type PageEngineRequest } from "@seanhogg/builderforce-brain-embedded";
@@ -262,4 +266,26 @@ describe("page-engine bridge — a host fallback port (the extension host's bfi 
       vi.useRealTimers();
     }
   });
+});
+
+it("serves the webview model to an authenticated native client and withdraws discovery on close", async () => {
+  const { host, detach } = connect(webllmEngine(async () => (async function* () { yield chunk("native"); })()));
+  const directory = await mkdtemp(join(tmpdir(), "webllm-connector-"));
+  const connector = await startWebLlmNativeConnector(host, directory);
+  try {
+    const [file] = await readdir(directory);
+    const { port, token } = JSON.parse(await readFile(join(directory, file!), "utf8"));
+    const root = `http://127.0.0.1:${port}/v1`;
+    expect((await fetch(root + "/models")).status).toBe(403);
+    const headers = { Authorization: `Bearer ${token}` };
+    expect((await (await fetch(root + "/models", { headers })).json()).data[0].id).toBe(MODEL);
+    const reply = await fetch(root + "/chat/completions", { ...streamRequest(), headers });
+    expect(reply.status).toBe(200);
+    expect(await reply.text()).toContain("native");
+  } finally {
+    detach();
+    await connector.dispose();
+    expect(await readdir(directory)).toEqual([]);
+    await rm(directory, { recursive: true });
+  }
 });

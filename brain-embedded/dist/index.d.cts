@@ -10714,6 +10714,7 @@ interface SubagentDiagnosticsInput {
     ticket?: string;
     /** Still running at capture. */
     running: boolean;
+    stopped?: boolean;
     /** Its own run's trace. */
     events: BrainTraceEvent[];
     /** What it is doing right now, when running. */

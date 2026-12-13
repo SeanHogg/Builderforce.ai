@@ -1,3 +1,5 @@
+import { localCatalogFor } from "@seanhogg/builderforce-local-inference";
+import { discoverWebLlmModels, WEBLLM_PROVIDER } from "../infra/webllm-endpoint.js";
 import { upsertAuthProfileWithLock } from "../agents/auth-profiles.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { readSynapseEndpoint, SYNAPSE_PROVIDER } from "../infra/synapse-endpoint.js";
@@ -22,7 +24,7 @@ const VLLM_DEFAULT_API_KEY = "local";
 const DISCOVERY_TIMEOUT_MS = 5000;
 const MANUAL_MODEL_VALUE = "__manual";
 
-type LocalBackend = typeof SYNAPSE_PROVIDER | "vllm";
+type LocalBackend = typeof SYNAPSE_PROVIDER | typeof WEBLLM_PROVIDER | "vllm";
 
 type DiscoveredModel = {
   id: string;
@@ -146,10 +148,33 @@ export async function configureSynapse({
   if (preset) {
     await prompter.note(`bfi pull ${preset.repo}:Q4_K_M`, "Install on the Synapse host");
   }
-  if (!endpoint && !models.length) {
+  if (!endpoint) {
     await prompter.note("Start the native engine with bfi serve.", "Evermind / Synapse");
   }
-  const existing = config.models?.providers?.[SYNAPSE_PROVIDER];
+  return configureLocalModel(config, SYNAPSE_PROVIDER, modelId, baseUrl, 16_384);
+}
+
+export async function configureWebLlm({ config, prompter }: Pick<ApplyAuthChoiceParams, "config" | "prompter">) {
+  const installed = await discoverWebLlmModels();
+  const catalog = localCatalogFor("webllm").filter((row) => row.tools);
+  const models = new Map(installed.filter((row) => row.tools).map((row) => [row.id, { id: row.id, hint: "Ready" }]));
+  for (const row of catalog) {
+    if (!models.has(row.model)) models.set(row.model, { id: row.model, hint: "Load in the local WebLLM model panel" });
+  }
+  const modelId = await promptModelSelection({
+    models: [...models.values()], defaultModel: catalog[0]?.model ?? "", message: "Local WebGPU / WebLLM model",
+    placeholder: "WebLLM model ID", prompter,
+  });
+  const host = installed.find((row) => row.id === modelId);
+  if (!host) await prompter.note(`Open the local model panel and download ${modelId} for WebLLM.`, "Local WebGPU");
+  const window = host?.contextWindow ?? catalog.find((row) => row.model === modelId)?.contextTokens ?? 4096;
+  return configureLocalModel(config, WEBLLM_PROVIDER, modelId, host?.endpoint.baseUrl ?? "http://webllm.local", window);
+}
+
+function configureLocalModel(
+  config: BuilderForceAgentsConfig, provider: string, modelId: string, baseUrl: string, contextWindow: number,
+) {
+  const existing = config.models?.providers?.[provider];
   const definitions = [...(existing?.models ?? [])];
   if (!definitions.some((model) => model.id === modelId)) {
     definitions.push({
@@ -158,8 +183,8 @@ export async function configureSynapse({
       reasoning: false,
       input: ["text"],
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      contextWindow: 16_384,
-      maxTokens: 4096,
+      contextWindow,
+      maxTokens: Math.min(4096, Math.floor(contextWindow / 4)),
     });
   }
   const next: BuilderForceAgentsConfig = {
@@ -168,7 +193,7 @@ export async function configureSynapse({
       ...config.models,
       providers: {
         ...config.models?.providers,
-        [SYNAPSE_PROVIDER]: {
+        [provider]: {
           ...existing,
           baseUrl,
           api: "openai-completions",
@@ -178,7 +203,7 @@ export async function configureSynapse({
       },
     },
   };
-  return { config: next, modelRef: toModelKey(SYNAPSE_PROVIDER, modelId) };
+  return { config: next, modelRef: toModelKey(provider, modelId) };
 }
 
 function applyVllmProviderConfig(
@@ -288,6 +313,7 @@ async function promptLocalBackend(
   return await prompter.select<LocalBackend>({
     message: "Local backend",
     options: [
+      { value: WEBLLM_PROVIDER, label: "Local WebGPU / WebLLM", hint: "Uses the local model panel through the native connector" },
       {
         value: SYNAPSE_PROVIDER,
         label: "Evermind / Synapse",
@@ -299,7 +325,7 @@ async function promptLocalBackend(
         hint: "Uses OpenAI-compatible /v1 endpoint",
       },
     ],
-    initialValue: SYNAPSE_PROVIDER,
+    initialValue: WEBLLM_PROVIDER,
   });
 }
 
@@ -320,8 +346,8 @@ export async function applyAuthChoiceLocal(
   );
 
   const backend = await promptLocalBackend(params.prompter);
-  if (backend === SYNAPSE_PROVIDER) {
-    const next = await configureSynapse(params);
+  if (backend !== "vllm") {
+    const next = backend === WEBLLM_PROVIDER ? await configureWebLlm(params) : await configureSynapse(params);
     return { config: applyPrimaryModel(next.config, next.modelRef) };
   }
   return { config: await applyLocalVllmSetup(params) };

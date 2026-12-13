@@ -58,7 +58,7 @@ beforeEach(() => {
 describe("a Hybrid pick that cannot be authorized", () => {
   it("is carried on the route for a real turn", async () => {
     const route = await resolveModelRoute(secrets, { turn: true });
-    expect(route.pickUnavailable).toEqual({ model: "direct/kimi-code/k3", detail: "Kimi is not connected." });
+    expect(route.pickUnavailable).toEqual({ model: "direct/kimi-code/k3.1-pro", detail: "Kimi is not connected." });
     expect(route.local).toBeUndefined();
   });
 

@@ -93,8 +93,8 @@ const XIAOMI_DEFAULT_COST = {
 const MOONSHOT_BASE_URL = "https://api.moonshot.ai/v1";
 export const MOONSHOT_DEFAULT_MODEL_ID = MOONSHOT_PRO;
 export const MOONSHOT_DEFAULT_CONTEXT_WINDOW = 1_048_576;
-const MOONSHOT_DEFAULT_MAX_TOKENS = 8192;
-const MOONSHOT_DEFAULT_COST = {
+export const MOONSHOT_DEFAULT_MAX_TOKENS = 8192;
+export const MOONSHOT_DEFAULT_COST = {
   input: 0,
   output: 0,
   cacheRead: 0,
@@ -441,101 +441,75 @@ export async function normalizeProviders(params: {
   return mutated ? next : providers;
 }
 
-function buildMinimaxProvider(): ProviderConfig {
-  return {
-    baseUrl: MINIMAX_PORTAL_BASE_URL,
-    api: "anthropic-messages",
-    models: [
-      buildMinimaxModel({
-        id: "MiniMax-M3.1-Flash-Preview",
-        name: "MiniMax M3.1 Flash Preview",
-        reasoning: true,
-        input: ["text", "image"],
-        contextWindow: 1_000_000,
-      }),
-      buildMinimaxModel({
-        id: MINIMAX_DEFAULT_MODEL_ID,
-        name: "MiniMax M3",
-        reasoning: true,
-        input: ["text", "image"],
-        contextWindow: 1_000_000,
-      }),
-      buildMinimaxTextModel({
-        id: "MiniMax-M2.7",
-        name: "MiniMax M2.7",
-        reasoning: true,
-        contextWindow: 204_800,
-      }),
-      buildMinimaxTextModel({
-        id: "MiniMax-M2.7-highspeed",
-        name: "MiniMax M2.7 Highspeed",
-        reasoning: true,
-        contextWindow: 204_800,
-      }),
+function buildMinimaxProvider(opts: { includeVision: boolean }): ProviderConfig {
+  const models = [
+    buildMinimaxModel({
+      id: "MiniMax-M3.1-Flash-Preview",
+      name: "MiniMax M3.1 Flash Preview",
+      reasoning: true,
+      input: ["text", "image"],
+      contextWindow: 1_000_000,
+    }),
+    buildMinimaxModel({
+      id: MINIMAX_DEFAULT_MODEL_ID,
+      name: "MiniMax M3",
+      reasoning: true,
+      input: ["text", "image"],
+      contextWindow: 1_000_000,
+    }),
+    buildMinimaxTextModel({
+      id: "MiniMax-M2.7",
+      name: "MiniMax M2.7",
+      reasoning: true,
+      contextWindow: 204_800,
+    }),
+    buildMinimaxTextModel({
+      id: "MiniMax-M2.7-highspeed",
+      name: "MiniMax M2.7 Highspeed",
+      reasoning: true,
+      contextWindow: 204_800,
+    }),
+  ];
+  if (opts.includeVision) {
+    models.push(
       buildMinimaxModel({
         id: MINIMAX_DEFAULT_VISION_MODEL_ID,
         name: "MiniMax VL 01",
         reasoning: false,
         input: ["text", "image"],
       }),
-    ],
-  };
+    );
+  }
+  return { baseUrl: MINIMAX_PORTAL_BASE_URL, api: "anthropic-messages", models };
 }
 
-function buildMinimaxPortalProvider(): ProviderConfig {
-  return {
-    baseUrl: MINIMAX_PORTAL_BASE_URL,
-    api: "anthropic-messages",
-    models: [
-      buildMinimaxModel({
-        id: "MiniMax-M3.1-Flash-Preview",
-        name: "MiniMax M3.1 Flash Preview",
-        reasoning: true,
-        input: ["text", "image"],
-        contextWindow: 1_000_000,
-      }),
-      buildMinimaxModel({
-        id: MINIMAX_DEFAULT_MODEL_ID,
-        name: "MiniMax M3",
-        reasoning: true,
-        input: ["text", "image"],
-        contextWindow: 1_000_000,
-      }),
-      buildMinimaxTextModel({
-        id: "MiniMax-M2.7",
-        name: "MiniMax M2.7",
-        reasoning: true,
-        contextWindow: 204_800,
-      }),
-      buildMinimaxTextModel({
-        id: "MiniMax-M2.7-highspeed",
-        name: "MiniMax M2.7 Highspeed",
-        reasoning: true,
-        contextWindow: 204_800,
-      }),
-    ],
-  };
+/** API-key Minimax provider: the portal model list plus the VL vision model. */
+export function buildMinimaxApiProvider(): ProviderConfig {
+  return buildMinimaxProvider({ includeVision: true });
+}
+
+/** OAuth portal Minimax provider: no vision model. */
+export function buildMinimaxPortalProvider(): ProviderConfig {
+  return buildMinimaxProvider({ includeVision: false });
 }
 
 export function buildMoonshotModelDefinition(): ModelDefinitionConfig {
   return {
-        id: MOONSHOT_DEFAULT_MODEL_ID,
-        name: "Kimi K3.1 Pro",
-        reasoning: true,
-        input: ["text", "image"],
-        cost: MOONSHOT_DEFAULT_COST,
-        contextWindow: MOONSHOT_DEFAULT_CONTEXT_WINDOW,
-        maxTokens: MOONSHOT_DEFAULT_MAX_TOKENS,
-      };
+    id: MOONSHOT_DEFAULT_MODEL_ID,
+    name: "Kimi K3.1 Pro",
+    reasoning: true,
+    input: ["text", "image"],
+    cost: MOONSHOT_DEFAULT_COST,
+    contextWindow: MOONSHOT_DEFAULT_CONTEXT_WINDOW,
+    maxTokens: MOONSHOT_DEFAULT_MAX_TOKENS,
+  };
 }
 
 function buildMoonshotProvider(): ProviderConfig {
   return {
     baseUrl: MOONSHOT_BASE_URL,
     api: "openai-completions",
-    models: [
-      buildMoonshotModelDefinition(),
-    ],
+    models: [buildMoonshotModelDefinition()],
   };
 }
 
@@ -816,7 +790,7 @@ export async function resolveImplicitProviders(params: {
     resolveEnvApiKeyVarName("minimax") ??
     resolveApiKeyFromProfiles({ provider: "minimax", store: authStore });
   if (minimaxKey) {
-    providers.minimax = { ...buildMinimaxProvider(), apiKey: minimaxKey };
+    providers.minimax = { ...buildMinimaxApiProvider(), apiKey: minimaxKey };
   }
 
   const minimaxOauthProfile = listProfilesForProvider(authStore, "minimax-portal");

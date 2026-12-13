@@ -1,6 +1,7 @@
 import { OPENAI_DEFAULT_MODEL } from "../agents/provider-model-defaults.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { ensureModelAllowlistEntry } from "./model-allowlist.js";
+import { applyAgentModelAlias } from "./onboard-auth.config-shared.js";
 
 export { OPENAI_DEFAULT_MODEL };
 
@@ -9,22 +10,7 @@ export function applyOpenAIProviderConfig(cfg: BuilderForceAgentsConfig): Builde
     cfg,
     modelRef: OPENAI_DEFAULT_MODEL,
   });
-  const models = { ...next.agents?.defaults?.models };
-  models[OPENAI_DEFAULT_MODEL] = {
-    ...models[OPENAI_DEFAULT_MODEL],
-    alias: models[OPENAI_DEFAULT_MODEL]?.alias ?? "GPT",
-  };
-
-  return {
-    ...next,
-    agents: {
-      ...next.agents,
-      defaults: {
-        ...next.agents?.defaults,
-        models,
-      },
-    },
-  };
+  return applyAgentModelAlias(next, OPENAI_DEFAULT_MODEL, "GPT");
 }
 
 export function applyOpenAIConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {

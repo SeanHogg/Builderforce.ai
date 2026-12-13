@@ -25,7 +25,7 @@ const AUTH_CHOICE_GROUP_DEFS: {
   {
     value: "local",
     label: "Local Models",
-    hint: "Evermind / Synapse or llama.cpp/vLLM on this machine",
+    hint: "WebLLM, Evermind / Synapse or llama.cpp/vLLM on this machine",
     choices: ["local"],
   },
   {
@@ -183,7 +183,7 @@ const AUTH_CHOICE_GROUP_DEFS: {
 const BASE_AUTH_CHOICE_OPTIONS: ReadonlyArray<AuthChoiceOption> = [
   {
     value: "local",
-    label: "Local setup (Evermind / Synapse, llama.cpp, vLLM)",
+    label: "Local setup (WebLLM, Evermind / Synapse, llama.cpp, vLLM)",
     hint: "Guided local setup with auto model discovery",
   },
   {

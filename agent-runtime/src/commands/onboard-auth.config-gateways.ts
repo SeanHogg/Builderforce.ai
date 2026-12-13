@@ -5,7 +5,8 @@ import {
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import {
   applyAgentDefaultModelPrimary,
-  applyProviderConfigWithDefaultModel,
+  applyAgentModelAlias,
+  applyAliasedProviderWithDefaultModel,
 } from "./onboard-auth.config-shared.js";
 import {
   CLOUDFLARE_AI_GATEWAY_DEFAULT_MODEL_REF,
@@ -13,35 +14,15 @@ import {
 } from "./onboard-auth.credentials.js";
 
 export function applyVercelAiGatewayProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  const models = { ...cfg.agents?.defaults?.models };
-  models[VERCEL_AI_GATEWAY_DEFAULT_MODEL_REF] = {
-    ...models[VERCEL_AI_GATEWAY_DEFAULT_MODEL_REF],
-    alias: models[VERCEL_AI_GATEWAY_DEFAULT_MODEL_REF]?.alias ?? "Vercel AI Gateway",
-  };
-
-  return {
-    ...cfg,
-    agents: {
-      ...cfg.agents,
-      defaults: {
-        ...cfg.agents?.defaults,
-        models,
-      },
-    },
-  };
+  return applyAgentModelAlias(cfg, VERCEL_AI_GATEWAY_DEFAULT_MODEL_REF, "Vercel AI Gateway");
 }
 
 export function applyCloudflareAiGatewayProviderConfig(
   cfg: BuilderForceAgentsConfig,
   params?: { accountId?: string; gatewayId?: string },
 ): BuilderForceAgentsConfig {
-  const models = { ...cfg.agents?.defaults?.models };
-  models[CLOUDFLARE_AI_GATEWAY_DEFAULT_MODEL_REF] = {
-    ...models[CLOUDFLARE_AI_GATEWAY_DEFAULT_MODEL_REF],
-    alias: models[CLOUDFLARE_AI_GATEWAY_DEFAULT_MODEL_REF]?.alias ?? "Cloudflare AI Gateway",
-  };
-
-  const defaultModel = buildCloudflareAiGatewayModelDefinition();
+  const modelRef = CLOUDFLARE_AI_GATEWAY_DEFAULT_MODEL_REF;
+  const alias = "Cloudflare AI Gateway";
   const existingProvider = cfg.models?.providers?.["cloudflare-ai-gateway"] as
     | { baseUrl?: unknown }
     | undefined;
@@ -56,24 +37,16 @@ export function applyCloudflareAiGatewayProviderConfig(
         : undefined;
 
   if (!baseUrl) {
-    return {
-      ...cfg,
-      agents: {
-        ...cfg.agents,
-        defaults: {
-          ...cfg.agents?.defaults,
-          models,
-        },
-      },
-    };
+    return applyAgentModelAlias(cfg, modelRef, alias);
   }
 
-  return applyProviderConfigWithDefaultModel(cfg, {
-    agentModels: models,
+  return applyAliasedProviderWithDefaultModel(cfg, {
+    modelRef,
+    alias,
     providerId: "cloudflare-ai-gateway",
     api: "anthropic-messages",
     baseUrl,
-    defaultModel,
+    defaultModel: buildCloudflareAiGatewayModelDefinition(),
   });
 }
 

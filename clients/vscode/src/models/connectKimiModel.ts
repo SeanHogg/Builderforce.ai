@@ -6,13 +6,14 @@
  * a lower plan would fail every turn with a refusal. The list comes back in the
  * workspace's chosen order (Settings → Model providers → Kimi), with K3 marked.
  */
+import { KIMI_CODE_PRO, KIMI_CODE_PRO_HIGHSPEED } from "@builderforce/model-catalog";
 import * as vscode from "vscode";
 import { formatLocalModelRef } from "@seanhogg/builderforce-local-inference";
 import type { LocalCredential } from "@builderforce/provider-connect";
 import { applyModelPick } from "./modelPick";
 import { connectProviderInteractively, editorAccounts } from "../auth/providerConnect";
 
-const K3_IDS = new Set(["k3.1-pro", "k3.1-pro-highspeed"]);
+const K3_IDS = new Set<string>([KIMI_CODE_PRO, KIMI_CODE_PRO_HIGHSPEED]);
 
 /** The credential, `connect` when the workspace has no usable Kimi connection, or null
  *  when the gateway could not be reached (already reported). */
@@ -45,7 +46,7 @@ export async function connectKimiAndPin(secrets: vscode.SecretStorage): Promise<
     credential.models.map((entry) => ({
       label: entry.displayName,
       description: entry.model,
-      ...(K3_IDS.has(entry.model) ? { detail: vscode.l10n.t("Kimi's strongest coder — needs a Kimi plan that includes K3.") } : {}),
+      ...(K3_IDS.has(entry.model) ? { detail: vscode.l10n.t("Requires a Kimi plan with access to {0}.", entry.displayName) } : {}),
       model: entry.model,
     })),
     { title: vscode.l10n.t("Which Kimi model should new turns use?") },

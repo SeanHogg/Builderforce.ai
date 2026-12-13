@@ -29,6 +29,7 @@
  * regardless of where inference ran.
  */
 
+import { currentKimiCodeModel } from "@builderforce/model-catalog";
 import type * as vscode from "vscode";
 import {
   completeLocal,
@@ -134,6 +135,10 @@ async function onDeviceOnly(route: ModelRoute, request: RouteRequest): Promise<M
 }
 
 async function resolveChoiceRoute(secrets: vscode.SecretStorage, choice: ModelRoute, request: RouteRequest): Promise<ModelRoute> {
+  const saved = /^(local|direct)\/kimi-code\/([^/]+)$/.exec(choice.model ?? "");
+  if (saved && currentKimiCodeModel(saved[2]!) !== saved[2]) {
+    choice = { ...choice, model: `${saved[1]}/kimi-code/${currentKimiCodeModel(saved[2]!)}` };
+  }
   const config = getLocalModelsConfig();
   // `clientPinOf`, not the bare local grammar: the picker lists a connected Kimi account's
   // models as `direct/kimi-code/…`, and only this machine can reach Kimi — that pick must

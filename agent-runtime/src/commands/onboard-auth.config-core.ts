@@ -50,10 +50,12 @@ export {
 } from "./onboard-auth.config-litellm.js";
 import {
   applyAgentDefaultModelPrimary,
+  applyAgentModelAlias,
+  applyAliasedProviderWithDefaultModel,
+  applyAliasedProviderWithModelCatalog,
   applyOnboardAuthAgentModelsAndProviders,
-  applyProviderConfigWithDefaultModel,
   applyProviderConfigWithDefaultModels,
-  applyProviderConfigWithModelCatalog,
+  withModelAlias,
 } from "./onboard-auth.config-shared.js";
 import {
   buildZaiModelDefinition,
@@ -79,11 +81,7 @@ export function applyZaiProviderConfig(
   const modelId = params?.modelId?.trim() || ZAI_DEFAULT_MODEL_ID;
   const modelRef = `zai/${modelId}`;
 
-  const models = { ...cfg.agents?.defaults?.models };
-  models[modelRef] = {
-    ...models[modelRef],
-    alias: models[modelRef]?.alias ?? "GLM",
-  };
+  const models = withModelAlias(cfg, modelRef, "GLM");
 
   const providers = { ...cfg.models?.providers };
   const existingProvider = providers.zai;
@@ -139,22 +137,7 @@ export function applyZaiConfig(
 }
 
 export function applyOpenrouterProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  const models = { ...cfg.agents?.defaults?.models };
-  models[OPENROUTER_DEFAULT_MODEL_REF] = {
-    ...models[OPENROUTER_DEFAULT_MODEL_REF],
-    alias: models[OPENROUTER_DEFAULT_MODEL_REF]?.alias ?? "OpenRouter",
-  };
-
-  return {
-    ...cfg,
-    agents: {
-      ...cfg.agents,
-      defaults: {
-        ...cfg.agents?.defaults,
-        models,
-      },
-    },
-  };
+  return applyAgentModelAlias(cfg, OPENROUTER_DEFAULT_MODEL_REF, "OpenRouter");
 }
 
 export function applyOpenrouterConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
@@ -174,20 +157,13 @@ function applyMoonshotProviderConfigWithBaseUrl(
   cfg: BuilderForceAgentsConfig,
   baseUrl: string,
 ): BuilderForceAgentsConfig {
-  const models = { ...cfg.agents?.defaults?.models };
-  models[MOONSHOT_DEFAULT_MODEL_REF] = {
-    ...models[MOONSHOT_DEFAULT_MODEL_REF],
-    alias: models[MOONSHOT_DEFAULT_MODEL_REF]?.alias ?? "Kimi",
-  };
-
-  const defaultModel = buildMoonshotModelDefinition();
-
-  return applyProviderConfigWithDefaultModel(cfg, {
-    agentModels: models,
+  return applyAliasedProviderWithDefaultModel(cfg, {
+    modelRef: MOONSHOT_DEFAULT_MODEL_REF,
+    alias: "Kimi",
     providerId: "moonshot",
     api: "openai-completions",
     baseUrl,
-    defaultModel,
+    defaultModel: buildMoonshotModelDefinition(),
     defaultModelId: MOONSHOT_DEFAULT_MODEL_ID,
   });
 }
@@ -203,22 +179,7 @@ export function applyMoonshotConfigCn(cfg: BuilderForceAgentsConfig): BuilderFor
 }
 
 export function applyKimiCodeProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  const models = { ...cfg.agents?.defaults?.models };
-  models[KIMI_CODING_MODEL_REF] = {
-    ...models[KIMI_CODING_MODEL_REF],
-    alias: models[KIMI_CODING_MODEL_REF]?.alias ?? "Kimi Coding",
-  };
-
-  return {
-    ...cfg,
-    agents: {
-      ...cfg.agents,
-      defaults: {
-        ...cfg.agents?.defaults,
-        models,
-      },
-    },
-  };
+  return applyAgentModelAlias(cfg, KIMI_CODING_MODEL_REF, "Kimi Coding");
 }
 
 export function applyKimiCodeConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
@@ -227,11 +188,7 @@ export function applyKimiCodeConfig(cfg: BuilderForceAgentsConfig): BuilderForce
 }
 
 export function applySyntheticProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  const models = { ...cfg.agents?.defaults?.models };
-  models[SYNTHETIC_DEFAULT_MODEL_REF] = {
-    ...models[SYNTHETIC_DEFAULT_MODEL_REF],
-    alias: models[SYNTHETIC_DEFAULT_MODEL_REF]?.alias ?? "MiniMax M2.1",
-  };
+  const models = withModelAlias(cfg, SYNTHETIC_DEFAULT_MODEL_REF, "MiniMax M2.1");
 
   const providers = { ...cfg.models?.providers };
   const existingProvider = providers.synthetic;
@@ -266,11 +223,7 @@ export function applySyntheticConfig(cfg: BuilderForceAgentsConfig): BuilderForc
 }
 
 export function applyXiaomiProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  const models = { ...cfg.agents?.defaults?.models };
-  models[XIAOMI_DEFAULT_MODEL_REF] = {
-    ...models[XIAOMI_DEFAULT_MODEL_REF],
-    alias: models[XIAOMI_DEFAULT_MODEL_REF]?.alias ?? "Xiaomi",
-  };
+  const models = withModelAlias(cfg, XIAOMI_DEFAULT_MODEL_REF, "Xiaomi");
   const defaultProvider = buildXiaomiProvider();
   const resolvedApi = defaultProvider.api ?? "openai-completions";
   return applyProviderConfigWithDefaultModels(cfg, {
@@ -293,19 +246,13 @@ export function applyXiaomiConfig(cfg: BuilderForceAgentsConfig): BuilderForceAg
  * Registers Venice models and sets up the provider, but preserves existing model selection.
  */
 export function applyVeniceProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  const models = { ...cfg.agents?.defaults?.models };
-  models[VENICE_DEFAULT_MODEL_REF] = {
-    ...models[VENICE_DEFAULT_MODEL_REF],
-    alias: models[VENICE_DEFAULT_MODEL_REF]?.alias ?? "Llama 3.3 70B",
-  };
-
-  const veniceModels = VENICE_MODEL_CATALOG.map(buildVeniceModelDefinition);
-  return applyProviderConfigWithModelCatalog(cfg, {
-    agentModels: models,
+  return applyAliasedProviderWithModelCatalog(cfg, {
+    modelRef: VENICE_DEFAULT_MODEL_REF,
+    alias: "Llama 3.3 70B",
     providerId: "venice",
     api: "openai-completions",
     baseUrl: VENICE_BASE_URL,
-    catalogModels: veniceModels,
+    catalogModels: VENICE_MODEL_CATALOG.map(buildVeniceModelDefinition),
   });
 }
 
@@ -323,19 +270,13 @@ export function applyVeniceConfig(cfg: BuilderForceAgentsConfig): BuilderForceAg
  * Registers Together models and sets up the provider, but preserves existing model selection.
  */
 export function applyTogetherProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  const models = { ...cfg.agents?.defaults?.models };
-  models[TOGETHER_DEFAULT_MODEL_REF] = {
-    ...models[TOGETHER_DEFAULT_MODEL_REF],
-    alias: models[TOGETHER_DEFAULT_MODEL_REF]?.alias ?? "Together AI",
-  };
-
-  const togetherModels = TOGETHER_MODEL_CATALOG.map(buildTogetherModelDefinition);
-  return applyProviderConfigWithModelCatalog(cfg, {
-    agentModels: models,
+  return applyAliasedProviderWithModelCatalog(cfg, {
+    modelRef: TOGETHER_DEFAULT_MODEL_REF,
+    alias: "Together AI",
     providerId: "together",
     api: "openai-completions",
     baseUrl: TOGETHER_BASE_URL,
-    catalogModels: togetherModels,
+    catalogModels: TOGETHER_MODEL_CATALOG.map(buildTogetherModelDefinition),
   });
 }
 
@@ -352,19 +293,13 @@ export function applyTogetherConfig(cfg: BuilderForceAgentsConfig): BuilderForce
  * Apply Hugging Face (Inference Providers) provider configuration without changing the default model.
  */
 export function applyHuggingfaceProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  const models = { ...cfg.agents?.defaults?.models };
-  models[HUGGINGFACE_DEFAULT_MODEL_REF] = {
-    ...models[HUGGINGFACE_DEFAULT_MODEL_REF],
-    alias: models[HUGGINGFACE_DEFAULT_MODEL_REF]?.alias ?? "Hugging Face",
-  };
-
-  const hfModels = HUGGINGFACE_MODEL_CATALOG.map(buildHuggingfaceModelDefinition);
-  return applyProviderConfigWithModelCatalog(cfg, {
-    agentModels: models,
+  return applyAliasedProviderWithModelCatalog(cfg, {
+    modelRef: HUGGINGFACE_DEFAULT_MODEL_REF,
+    alias: "Hugging Face",
     providerId: "huggingface",
     api: "openai-completions",
     baseUrl: HUGGINGFACE_BASE_URL,
-    catalogModels: hfModels,
+    catalogModels: HUGGINGFACE_MODEL_CATALOG.map(buildHuggingfaceModelDefinition),
   });
 }
 
@@ -377,20 +312,13 @@ export function applyHuggingfaceConfig(cfg: BuilderForceAgentsConfig): BuilderFo
 }
 
 export function applyXaiProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  const models = { ...cfg.agents?.defaults?.models };
-  models[XAI_DEFAULT_MODEL_REF] = {
-    ...models[XAI_DEFAULT_MODEL_REF],
-    alias: models[XAI_DEFAULT_MODEL_REF]?.alias ?? "Grok",
-  };
-
-  const defaultModel = buildXaiModelDefinition();
-
-  return applyProviderConfigWithDefaultModel(cfg, {
-    agentModels: models,
+  return applyAliasedProviderWithDefaultModel(cfg, {
+    modelRef: XAI_DEFAULT_MODEL_REF,
+    alias: "Grok",
     providerId: "xai",
     api: "openai-completions",
     baseUrl: XAI_BASE_URL,
-    defaultModel,
+    defaultModel: buildXaiModelDefinition(),
     defaultModelId: XAI_DEFAULT_MODEL_ID,
   });
 }
@@ -450,11 +378,7 @@ export function applyAuthProfileConfig(
 }
 
 export function applyQianfanProviderConfig(cfg: BuilderForceAgentsConfig): BuilderForceAgentsConfig {
-  const models = { ...cfg.agents?.defaults?.models };
-  models[QIANFAN_DEFAULT_MODEL_REF] = {
-    ...models[QIANFAN_DEFAULT_MODEL_REF],
-    alias: models[QIANFAN_DEFAULT_MODEL_REF]?.alias ?? "QIANFAN",
-  };
+  const models = withModelAlias(cfg, QIANFAN_DEFAULT_MODEL_REF, "QIANFAN");
   const defaultProvider = buildQianfanProvider();
   const existingProvider = cfg.models?.providers?.qianfan as
     | {

@@ -13,9 +13,9 @@ export const DEFAULT_MINIMAX_MAX_TOKENS = 8192;
 
 export const MOONSHOT_BASE_URL = "https://api.moonshot.ai/v1";
 export const MOONSHOT_CN_BASE_URL = "https://api.moonshot.cn/v1";
+export { MOONSHOT_DEFAULT_COST, MOONSHOT_DEFAULT_MAX_TOKENS } from "../agents/models-config.providers.js";
 export { buildMoonshotModelDefinition, MOONSHOT_DEFAULT_MODEL_ID, MOONSHOT_DEFAULT_CONTEXT_WINDOW };
 export const MOONSHOT_DEFAULT_MODEL_REF = `moonshot/${MOONSHOT_DEFAULT_MODEL_ID}`;
-export const MOONSHOT_DEFAULT_MAX_TOKENS = 8192;
 export const KIMI_CODING_MODEL_ID = "kimi-for-coding";
 export const KIMI_CODING_MODEL_REF = `kimi-coding/${KIMI_CODING_MODEL_ID}`;
 
@@ -62,13 +62,6 @@ export const MINIMAX_LM_STUDIO_COST = {
   cacheRead: 0,
   cacheWrite: 0,
 };
-export const MOONSHOT_DEFAULT_COST = {
-  input: 0,
-  output: 0,
-  cacheRead: 0,
-  cacheWrite: 0,
-};
-
 export const ZAI_DEFAULT_COST = {
   input: 0,
   output: 0,

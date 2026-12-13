@@ -1,3 +1,4 @@
+import { webLlmEndpointFor, WEBLLM_PROVIDER } from "../../infra/webllm-endpoint.js";
 /**
  * Native streaming — the pi-free replacement for `@mariozechner/pi-ai`'s `streamSimple`
  * (PI cutover, loop stage). `createGatewayStreamFn` returns a {@link StreamFn} that runs a
@@ -117,9 +118,10 @@ function toLlmTools(context: Context): LlmToolSchema[] | undefined {
  * doesn't pre-bind a gateway client.
  */
 export const nativeStreamSimple: StreamFn = (model, context, options) => {
-  if (model.provider === SYNAPSE_PROVIDER) {
+  if (model.provider === WEBLLM_PROVIDER || model.provider === SYNAPSE_PROVIDER) {
     // The port and bearer may both change when the supervised engine restarts.
-    return readSynapseEndpoint().then((endpoint) => {
+    const currentEndpoint = model.provider === WEBLLM_PROVIDER ? webLlmEndpointFor(model.id) : readSynapseEndpoint();
+    return currentEndpoint.then((endpoint) => {
       if (!endpoint) throw new Error("Start Evermind / Synapse or run bfi serve to use this model.");
       const apiKey = endpoint.token ?? "";
       return createGatewayStreamFn({ baseUrl: endpoint.baseUrl, apiKey })(model, context, { ...options, apiKey });

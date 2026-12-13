@@ -965,7 +965,7 @@
   "Approve in your browser.": "请在浏览器中批准。",
   "BuilderForce: could not reach your Kimi connection ({0}).": "BuilderForce：无法访问你的 Kimi 连接（{0}）。",
   "BuilderForce: your Kimi account lists no models.": "BuilderForce：你的 Kimi 账户没有可用模型。",
-  "Kimi's strongest coder — needs a Kimi plan that includes K3.": "Kimi 最强的编程模型——需要包含 K3 的 Kimi 套餐。",
+  "Requires a Kimi plan with access to {0}.": "需要可使用 {0} 的 Kimi 套餐。",
   "Which Kimi model should new turns use?": "新的对话轮次应使用哪个 Kimi 模型？",
   "BuilderForce: new turns run on {0}, called from this machine.": "BuilderForce：新的对话轮次将在 {0} 上运行，由本机直接调用。",
   "$(warning) Kimi Code is installed but signed out": "$(warning) 已安装 Kimi Code，但未登录",

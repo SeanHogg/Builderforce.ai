@@ -115,6 +115,8 @@ var KIMI_CODE_CATALOG_ALIASES = {
   "kimi-k2.7-code": "moonshotai/kimi-k2.7-code",
   "k3": "moonshotai/kimi-k3",
   "kimi-k3": "moonshotai/kimi-k3",
+  "k3.1-pro": "moonshotai/kimi-k3.1-pro",
+  "k3.1-pro-highspeed": "moonshotai/kimi-k3.1-pro-highspeed",
   "kimi-k3.1-pro": "moonshotai/kimi-k3.1-pro",
   // The book prices Kimi's moving alias under its own `~` id; there is no plain `moonshotai/kimi-latest`.
   "kimi-latest": "~moonshotai/kimi-latest"
@@ -6479,4 +6481,4 @@ function writeAscii(view, offset, text) {
 
 
 exports.MODEL_REGISTRY = MODEL_REGISTRY; exports.setOrtWasmBase = setOrtWasmBase; exports.configureOnnxRuntime = configureOnnxRuntime; exports.slerp = slerp; exports.planKeyframeIndices = planKeyframeIndices; exports.buildInterpolatedSequence = buildInterpolatedSequence; exports.luma = luma; exports.estimateBlockMotion = estimateBlockMotion; exports.interpolateFrames = interpolateFrames; exports.CAMERA_MOVES = CAMERA_MOVES; exports.planScene = planScene; exports.directorPass = directorPass; exports.shotPlannerPass = shotPlannerPass; exports.cameraMoveToMotion = cameraMoveToMotion; exports.composeShotPrompt = composeShotPrompt; exports.storyboardFrameCount = storyboardFrameCount; exports.normaliseShotBudget = normaliseShotBudget; exports.validateFrame = validateFrame; exports.UnsupportedVideoEncodingError = UnsupportedVideoEncodingError; exports.videoExtensionForMime = videoExtensionForMime; exports.VideoEngine = VideoEngine; exports.getModelOfflineStatus = getModelOfflineStatus; exports.isModelAvailableOffline = isModelAvailableOffline; exports.prepareModelOffline = prepareModelOffline; exports.melSpectrogram = melSpectrogram; exports.melToWaveform = melToWaveform; exports.cosineSimilarity = cosineSimilarity; exports.encodeSpeaker = encodeSpeaker; exports.verifySpeaker = verifySpeaker; exports.NeuralCodec = NeuralCodec; exports.TEXT_VOCAB_SIZE = TEXT_VOCAB_SIZE; exports.tokenizeText = tokenizeText; exports.SSMAcousticModel = SSMAcousticModel; exports.VoiceCloneEngine = VoiceCloneEngine; exports.SSMVoiceProvider = SSMVoiceProvider; exports.resolveVoiceProvider = resolveVoiceProvider; exports.encodeWav = encodeWav; exports.encodeWavBlob = encodeWavBlob;
-//# sourceMappingURL=chunk-LL67MTIS.cjs.map
+//# sourceMappingURL=chunk-XKIRQA5G.cjs.map

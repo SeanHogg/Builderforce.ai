@@ -965,7 +965,7 @@
   "Approve in your browser.": "Bestätige im Browser.",
   "BuilderForce: could not reach your Kimi connection ({0}).": "BuilderForce: Deine Kimi-Verbindung ist nicht erreichbar ({0}).",
   "BuilderForce: your Kimi account lists no models.": "BuilderForce: Dein Kimi-Konto listet keine Modelle.",
-  "Kimi's strongest coder — needs a Kimi plan that includes K3.": "Kimis stärkstes Coding-Modell – erfordert einen Kimi-Tarif mit K3.",
+  "Requires a Kimi plan with access to {0}.": "Erfordert einen Kimi-Tarif mit Zugriff auf {0}.",
   "Which Kimi model should new turns use?": "Welches Kimi-Modell sollen neue Schritte nutzen?",
   "BuilderForce: new turns run on {0}, called from this machine.": "BuilderForce: Neue Schritte laufen auf {0}, direkt von diesem Rechner aus aufgerufen.",
   "$(warning) Kimi Code is installed but signed out": "$(warning) Kimi Code ist installiert, aber abgemeldet",

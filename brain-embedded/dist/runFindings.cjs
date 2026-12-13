@@ -1160,7 +1160,7 @@ var MODEL_ROLE_DESCRIPTIONS = {
   plan: "Deciding \u2014 choosing an approach, breaking work down, sequencing it. Produces a decision, not code.",
   code: "Writing or editing code or files. Only when the child must CHANGE something; reading and reporting is never code.",
   review: "Judging \u2014 auditing, comparing, aligning or reconciling one thing against another (tickets vs roadmap, a diff vs its spec, a plan vs the code) and saying what is wrong or missing.",
-  verify: "Mechanical checks \u2014 building, compiling, running tests and reading their output.",
+  verify: "Mechanical checks \u2014 building, compiling, running tests and reading their output. Use verify when passing checks complete the task without edits. Delegate a repair separately if a check fails.",
   explore: "Locating and summarising \u2014 finding where something lives, bulk-reading pages or files and reporting what is there, without judging it.",
   chat: "A conversational answer with no task-shaped work behind it.",
   utility: "Small, mechanical, low-stakes work \u2014 formatting, extraction, a lookup."
@@ -1618,201 +1618,9 @@ var SYMBOL_KINDS = [
 ];
 var MAX_SYMBOLS_PER_FILE = 400;
 
-// ../packages/code/src/parse/extension.ts
-function extensionOf2(path) {
-  const base = path.slice(path.lastIndexOf("/") + 1);
-  const dot = base.lastIndexOf(".");
-  return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
-}
-
-// ../packages/code/src/parse/codeMask.ts
-var SHELL_EXTENSIONS = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "ps1"]);
-var isShellPath = (path) => SHELL_EXTENSIONS.has(extensionOf2(path));
-function codeLanguageOf(path) {
-  const known = symbolLanguageOf(path);
-  if (known) return known;
-  if (!isShellPath(path)) return void 0;
-  return extensionOf2(path) === "ps1" ? "powershell" : "shell";
-}
-var PROSE_LANGUAGES = /* @__PURE__ */ new Set(["markdown"]);
-function isCodeLanguage(language) {
-  return language !== void 0 && !PROSE_LANGUAGES.has(language);
-}
-function commentFamilyOf(language) {
-  return language === "python" || language === "ruby" || language === "shell" || language === "powershell" ? "hash" : "c";
-}
-var IDENT_START = /[A-Za-z_]/;
-var IDENT_PART = /[A-Za-z0-9_]/;
-var REGEX_AFTER_WORD = EXPRESSION_OR_OPERATOR_KEYWORDS;
-var MAX_REGEX_WORD = 10;
-function startsRegex(out) {
-  let word = "";
-  for (let c = out.length - 1; c >= 0; c--) {
-    const chunk = out[c];
-    for (let k = chunk.length - 1; k >= 0; k--) {
-      const ch = chunk[k];
-      if (word === "" && (ch === " " || ch === "	" || ch === "\n" || ch === "\r")) continue;
-      if (/[\w$]/.test(ch)) {
-        word = ch + word;
-        if (word.length > MAX_REGEX_WORD) return false;
-        continue;
-      }
-      return word !== "" ? REGEX_AFTER_WORD.has(word) : !(ch === ")" || ch === "]" || ch === "}");
-    }
-  }
-  return word === "" || REGEX_AFTER_WORD.has(word);
-}
-var SPACES = " ".repeat(256);
-var spaces = (len) => len <= SPACES.length ? SPACES.slice(0, len) : " ".repeat(len);
-var blankRun = (s) => s.indexOf("\n") < 0 && s.indexOf("\r") < 0 ? spaces(s.length) : s.replace(/[^\n\r]/g, " ");
-function regexEnd(text, at) {
-  let inClass = false;
-  for (let i = at + 1; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === "\n") return -1;
-    if (ch === "\\") {
-      i++;
-      continue;
-    }
-    if (ch === "[") inClass = true;
-    else if (ch === "]") inClass = false;
-    else if (ch === "/" && !inClass) {
-      let end = i + 1;
-      while (end < text.length && /[a-z]/i.test(text[end])) end++;
-      return end;
-    }
-  }
-  return -1;
-}
-function lineStringEnd(text, at) {
-  const quote = text[at];
-  for (let i = at + 1; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === "\n") return -1;
-    if (ch === "\\") {
-      i++;
-      continue;
-    }
-    if (ch === quote) return i + 1;
-  }
-  return -1;
-}
-function maskSource(text, language, options) {
-  const lineComments = options?.lineComments ? /* @__PURE__ */ new Set() : void 0;
-  const family = commentFamilyOf(language);
-  const jsLike = language === "js";
-  const rust = language === "rust";
-  const code = [];
-  const bare = [];
-  const n = text.length;
-  const keep = (from, to) => {
-    if (to <= from) return;
-    const s = text.slice(from, to);
-    code.push(s);
-    bare.push(s);
-  };
-  const blankBoth = (from, to) => {
-    if (to <= from) return;
-    const s = blankRun(text.slice(from, to));
-    code.push(s);
-    bare.push(s);
-  };
-  const string = (from, to, quoteLen) => {
-    if (to <= from) return;
-    const a = Math.min(to, from + quoteLen), b = Math.max(a, to - quoteLen);
-    code.push(text.slice(from, to));
-    bare.push(text.slice(from, a) + blankRun(text.slice(a, b)) + text.slice(b, to));
-  };
-  const special = family === "c" ? /[/'"`]/g : /[#'"`]/g;
-  let i = 0;
-  while (i < n) {
-    special.lastIndex = i;
-    const hit = special.exec(text);
-    const runEnd = hit ? hit.index : n;
-    if (runEnd > i) {
-      keep(i, runEnd);
-      i = runEnd;
-      continue;
-    }
-    const ch = text[i];
-    const next = text[i + 1];
-    if (family === "c" && ch === "/" && next === "/") {
-      lineComments?.add(i);
-      const nl = text.indexOf("\n", i);
-      const e = nl < 0 ? n : nl;
-      blankBoth(i, e);
-      i = e;
-      continue;
-    }
-    if (family === "c" && ch === "/" && next === "*") {
-      const end = text.indexOf("*/", i + 2);
-      const stop = end < 0 ? n : end + 2;
-      blankBoth(i, stop);
-      i = stop;
-      continue;
-    }
-    if (family === "hash" && ch === "#") {
-      lineComments?.add(i);
-      const nl = text.indexOf("\n", i);
-      const e = nl < 0 ? n : nl;
-      blankBoth(i, e);
-      i = e;
-      continue;
-    }
-    if (jsLike && ch === "/" && startsRegex(code)) {
-      const end = regexEnd(text, i);
-      if (end > 0) {
-        keep(i, end);
-        i = end;
-        continue;
-      }
-    }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      if (rust && ch === "'" && next !== void 0 && IDENT_START.test(next)) {
-        let k = i + 1;
-        while (k < n && IDENT_PART.test(text[k])) k++;
-        if (text[k] !== "'") {
-          keep(i, i + 1);
-          i++;
-          continue;
-        }
-      }
-      if (family === "hash" && text.startsWith(ch.repeat(3), i)) {
-        const close = text.indexOf(ch.repeat(3), i + 3);
-        const stop = close < 0 ? n : close + 3;
-        string(i, stop, 3);
-        i = stop;
-        continue;
-      }
-      if (ch === "`") {
-        let k = i + 1;
-        while (k < n && text[k] !== "`") k += text[k] === "\\" ? 2 : 1;
-        const stop = Math.min(n, k + 1);
-        string(i, stop, 1);
-        i = stop;
-        continue;
-      }
-      const end = lineStringEnd(text, i);
-      if (end < 0) {
-        keep(i, i + 1);
-        i++;
-        continue;
-      }
-      string(i, end, 1);
-      i = end;
-      continue;
-    }
-    keep(i, i + 1);
-    i++;
-  }
-  return { code: code.join(""), bare: bare.join(""), ...lineComments ? { lineComments } : {} };
-}
-
-// ../packages/code/src/parse/callScan.ts
+// ../packages/code/src/parse/scanConstants.ts
 var ID = "[A-Za-z_$][\\w$]*";
 var MAX_SCANNED_LINE = 2048;
-var JSX_AFTER_KEYWORDS = /* @__PURE__ */ new Set([...EXPRESSION_KEYWORDS, "default"]);
-var JSX_TAG = new RegExp(`<(\\/?)([A-Z][\\w$]*(?:\\.${ID})*)(?=[\\s/>]|$)`, "g");
 
 // ../packages/code/src/parse/testPaths.ts
 var TEST_SOURCE_PATH = /(?:^|\/)(?:__tests__|tests?|spec|e2e)\/|(?:^|\/)(?:test|spec)\.[^/]+$|\.(?:test|spec|e2e|e2e-spec)\.[^/]+$/i;
@@ -1932,6 +1740,13 @@ var CallbackOwnerScan = class {
     return { name: n === 1 ? base : `${base} #${n}`, kind: "function", line: lineNo, exported: false, callback: true };
   }
 };
+
+// ../packages/code/src/parse/extension.ts
+function extensionOf2(path) {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  const dot = base.lastIndexOf(".");
+  return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
+}
 
 // ../packages/code/src/parse/symbols.ts
 var LANGUAGE_BY_EXT = {
@@ -2213,6 +2028,193 @@ function formatSymbol(symbol) {
 // ../packages/code/src/parse/symbolRelations.ts
 var import_knowledge = require("@seanhogg/builderforce-memory/knowledge");
 
+// ../packages/code/src/parse/codeMask.ts
+var SHELL_EXTENSIONS = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "ps1"]);
+var isShellPath = (path) => SHELL_EXTENSIONS.has(extensionOf2(path));
+function codeLanguageOf(path) {
+  const known = symbolLanguageOf(path);
+  if (known) return known;
+  if (!isShellPath(path)) return void 0;
+  return extensionOf2(path) === "ps1" ? "powershell" : "shell";
+}
+var PROSE_LANGUAGES = /* @__PURE__ */ new Set(["markdown"]);
+function isCodeLanguage(language) {
+  return language !== void 0 && !PROSE_LANGUAGES.has(language);
+}
+function commentFamilyOf(language) {
+  return language === "python" || language === "ruby" || language === "shell" || language === "powershell" ? "hash" : "c";
+}
+var IDENT_START = /[A-Za-z_]/;
+var IDENT_PART = /[A-Za-z0-9_]/;
+var REGEX_AFTER_WORD = EXPRESSION_OR_OPERATOR_KEYWORDS;
+var MAX_REGEX_WORD = 10;
+function startsRegex(out) {
+  let word = "";
+  for (let c = out.length - 1; c >= 0; c--) {
+    const chunk = out[c];
+    for (let k = chunk.length - 1; k >= 0; k--) {
+      const ch = chunk[k];
+      if (word === "" && (ch === " " || ch === "	" || ch === "\n" || ch === "\r")) continue;
+      if (/[\w$]/.test(ch)) {
+        word = ch + word;
+        if (word.length > MAX_REGEX_WORD) return false;
+        continue;
+      }
+      return word !== "" ? REGEX_AFTER_WORD.has(word) : !(ch === ")" || ch === "]" || ch === "}");
+    }
+  }
+  return word === "" || REGEX_AFTER_WORD.has(word);
+}
+var SPACES = " ".repeat(256);
+var spaces = (len) => len <= SPACES.length ? SPACES.slice(0, len) : " ".repeat(len);
+var blankRun = (s) => s.indexOf("\n") < 0 && s.indexOf("\r") < 0 ? spaces(s.length) : s.replace(/[^\n\r]/g, " ");
+function regexEnd(text, at) {
+  let inClass = false;
+  for (let i = at + 1; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "\n") return -1;
+    if (ch === "\\") {
+      i++;
+      continue;
+    }
+    if (ch === "[") inClass = true;
+    else if (ch === "]") inClass = false;
+    else if (ch === "/" && !inClass) {
+      let end = i + 1;
+      while (end < text.length && /[a-z]/i.test(text[end])) end++;
+      return end;
+    }
+  }
+  return -1;
+}
+function lineStringEnd(text, at) {
+  const quote = text[at];
+  for (let i = at + 1; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "\n") return -1;
+    if (ch === "\\") {
+      i++;
+      continue;
+    }
+    if (ch === quote) return i + 1;
+  }
+  return -1;
+}
+function maskSource(text, language, options) {
+  const lineComments = options?.lineComments ? /* @__PURE__ */ new Set() : void 0;
+  const family = commentFamilyOf(language);
+  const jsLike = language === "js";
+  const rust = language === "rust";
+  const code = [];
+  const bare = [];
+  const n = text.length;
+  const keep = (from, to) => {
+    if (to <= from) return;
+    const s = text.slice(from, to);
+    code.push(s);
+    bare.push(s);
+  };
+  const blankBoth = (from, to) => {
+    if (to <= from) return;
+    const s = blankRun(text.slice(from, to));
+    code.push(s);
+    bare.push(s);
+  };
+  const string = (from, to, quoteLen) => {
+    if (to <= from) return;
+    const a = Math.min(to, from + quoteLen), b = Math.max(a, to - quoteLen);
+    code.push(text.slice(from, to));
+    bare.push(text.slice(from, a) + blankRun(text.slice(a, b)) + text.slice(b, to));
+  };
+  const special = family === "c" ? /[/'"`]/g : /[#'"`]/g;
+  let i = 0;
+  while (i < n) {
+    special.lastIndex = i;
+    const hit = special.exec(text);
+    const runEnd = hit ? hit.index : n;
+    if (runEnd > i) {
+      keep(i, runEnd);
+      i = runEnd;
+      continue;
+    }
+    const ch = text[i];
+    const next = text[i + 1];
+    if (family === "c" && ch === "/" && next === "/") {
+      lineComments?.add(i);
+      const nl = text.indexOf("\n", i);
+      const e = nl < 0 ? n : nl;
+      blankBoth(i, e);
+      i = e;
+      continue;
+    }
+    if (family === "c" && ch === "/" && next === "*") {
+      const end = text.indexOf("*/", i + 2);
+      const stop = end < 0 ? n : end + 2;
+      blankBoth(i, stop);
+      i = stop;
+      continue;
+    }
+    if (family === "hash" && ch === "#") {
+      lineComments?.add(i);
+      const nl = text.indexOf("\n", i);
+      const e = nl < 0 ? n : nl;
+      blankBoth(i, e);
+      i = e;
+      continue;
+    }
+    if (jsLike && ch === "/" && startsRegex(code)) {
+      const end = regexEnd(text, i);
+      if (end > 0) {
+        keep(i, end);
+        i = end;
+        continue;
+      }
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      if (rust && ch === "'" && next !== void 0 && IDENT_START.test(next)) {
+        let k = i + 1;
+        while (k < n && IDENT_PART.test(text[k])) k++;
+        if (text[k] !== "'") {
+          keep(i, i + 1);
+          i++;
+          continue;
+        }
+      }
+      if (family === "hash" && text.startsWith(ch.repeat(3), i)) {
+        const close = text.indexOf(ch.repeat(3), i + 3);
+        const stop = close < 0 ? n : close + 3;
+        string(i, stop, 3);
+        i = stop;
+        continue;
+      }
+      if (ch === "`") {
+        let k = i + 1;
+        while (k < n && text[k] !== "`") k += text[k] === "\\" ? 2 : 1;
+        const stop = Math.min(n, k + 1);
+        string(i, stop, 1);
+        i = stop;
+        continue;
+      }
+      const end = lineStringEnd(text, i);
+      if (end < 0) {
+        keep(i, i + 1);
+        i++;
+        continue;
+      }
+      string(i, end, 1);
+      i = end;
+      continue;
+    }
+    keep(i, i + 1);
+    i++;
+  }
+  return { code: code.join(""), bare: bare.join(""), ...lineComments ? { lineComments } : {} };
+}
+
+// ../packages/code/src/parse/callScan.ts
+var JSX_AFTER_KEYWORDS = /* @__PURE__ */ new Set([...EXPRESSION_KEYWORDS, "default"]);
+var JSX_TAG = new RegExp(`<(\\/?)([A-Z][\\w$]*(?:\\.${ID})*)(?=[\\s/>]|$)`, "g");
+
 // ../packages/code/src/parse/symbolImports.ts
 var IMPORT_NAMED = new RegExp(`^\\s*(?:type\\s+)?(${ID})(?:\\s+as\\s+(${ID}))?\\s*$`);
 var IMPORT_NAMESPACE = new RegExp(`\\*\\s*as\\s+(${ID})`);
@@ -2233,6 +2235,13 @@ var PARAM_NAME = new RegExp(`^\\s*(?:\\.\\.\\.)?(?:(?:public|private|protected|r
 // ../packages/code/src/parse/escapeRegex.ts
 function escapeRegex(identifier) {
   return identifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// ../packages/code/src/parse/lineStarts.ts
+function lineStarts(source) {
+  const starts = [0];
+  for (let i = source.indexOf("\n"); i >= 0; i = source.indexOf("\n", i + 1)) starts.push(i + 1);
+  return starts;
 }
 
 // ../packages/agent-tools/src/symbol-tools.ts
@@ -11672,11 +11681,6 @@ var import_knowledge61 = require("@seanhogg/builderforce-memory/knowledge");
 function normalizeEol(text) {
   return text.indexOf("\r") < 0 ? text : text.replace(/\r\n?/g, "\n");
 }
-function lineStarts(text) {
-  const starts = [0];
-  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) starts.push(i + 1);
-  return starts;
-}
 function lineOf(starts, offset) {
   let lo = 0, hi = starts.length - 1;
   while (lo < hi) {
@@ -16976,7 +16980,7 @@ async function fileFindings(file, ruleIds) {
 var import_knowledge71 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/code/src/duplicates/types.ts
-var DETECTOR_VERSION = 9;
+var DETECTOR_VERSION = 10;
 
 // ../packages/code/src/duplicates/units.ts
 var MINIFIED_LINE_LENGTH = 500;

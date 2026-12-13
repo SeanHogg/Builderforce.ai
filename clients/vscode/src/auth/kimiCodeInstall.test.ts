@@ -116,7 +116,7 @@ describe("parseKimiCodeConfig", () => {
   it("reads the model table with Kimi's own display names and context sizes", () => {
     expect(parseKimiCodeConfig(CONFIG).models).toEqual([
       { model: "kimi-for-coding", displayName: "K2.7 Coding", maxContextSize: 262144 },
-      { model: "k3", displayName: "K3", maxContextSize: 1048576 },
+      { model: "k3.1-pro", displayName: "Kimi K3.1 Pro", maxContextSize: 262144 },
     ]);
   });
 
@@ -124,7 +124,7 @@ describe("parseKimiCodeConfig", () => {
     // The header carries Kimi's REF (`kimi-code/<id>`); the field carries what its API
     // expects on the wire. Sending the ref would 404 on a perfectly good account.
     const aliased = `[models."kimi-code/some-alias"]\nmodel = "k3-256k"\ndisplay_name = "K3-256k"\n`;
-    expect(parseKimiCodeConfig(aliased).models[0]).toMatchObject({ model: "k3-256k" });
+    expect(parseKimiCodeConfig(aliased).models[0]).toMatchObject({ model: "k3.1-pro" });
   });
 
   it("returns no endpoint for a file that declares none, rather than throwing", () => {
@@ -167,7 +167,7 @@ describe("loadKimiCodeInstall", () => {
     expect((result as { credential: { kind: string } }).credential.kind).toBe("fresh");
     expect((result as { models: readonly { model: string }[] }).models.map((m) => m.model)).toEqual([
       "kimi-for-coding",
-      "k3",
+      "k3.1-pro",
     ]);
   });
 

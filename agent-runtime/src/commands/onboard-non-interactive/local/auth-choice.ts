@@ -96,7 +96,7 @@ export async function applyNonInteractiveAuthChoice(params: {
     runtime.error(
       [
         'Auth choice "local" requires interactive mode.',
-        "Use interactive onboard/configure for guided local Evermind / Synapse or llama.cpp/vLLM setup.",
+        "Use interactive onboard/configure for guided local WebLLM, Evermind / Synapse or llama.cpp/vLLM setup.",
       ].join("\n"),
     );
     runtime.exit(1);

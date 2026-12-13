@@ -1,4 +1,4 @@
-import { resolveAnthropicShortAlias } from "@builderforce/model-catalog";
+import { currentKimiCodeModel, resolveAnthropicShortAlias } from "@builderforce/model-catalog";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { logDebug, logWarn } from "../logger.js";
 import { resolveAgentConfig, resolveAgentModelPrimary } from "./agent-scope.js";
@@ -94,6 +94,7 @@ function normalizeAnthropicModelId(model: string): string {
 }
 
 function normalizeProviderModelId(provider: string, model: string): string {
+  if (provider === "kimi-coding") return currentKimiCodeModel(model);
   if (provider === "anthropic") {
     return normalizeAnthropicModelId(model);
   }

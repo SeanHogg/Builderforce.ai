@@ -125,6 +125,7 @@ import { configureHostEmbedder } from "@builderforce/agent-tools/knowledge-index
 import { messageOf } from "./shared/messageOf";
 import { createModelProvisioner, hostModelProvisioner } from "./hostBfi/provision";
 import { provisionProgressReporter } from "./hostBfi/provisionProgress";
+import { startWebLlmNativeConnector } from "./panels/webLlmNativeConnector";
 import { hostPageEngines } from "./panels/pageEngineBridge";
 import { killAllJobs } from "./tools/localShellJobs";
 import { parseSyncId } from "@builderforce/local-first";
@@ -198,6 +199,10 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   // installed it. Install is idempotent and disposes to nothing — it wires no commands
   // and starts nothing — so it is safe beside the other policy bindings above.
   context.subscriptions.push(installAuditClose());
+  const webLlmConnector = startWebLlmNativeConnector(hostPageEngines).catch((error) => {
+    logLine(`WebLLM native connector: ${messageOf(error)}`);
+  });
+  context.subscriptions.push({ dispose: () => void webLlmConnector.then((connector) => connector?.dispose()) });
   // The host's event loop is the bridge to every webview: a multi-second block makes
   // webview requests time out with no hint why. ONE stall monitor samples the loop and
   // writes a line to the output channel each time a stall crosses the threshold, so a

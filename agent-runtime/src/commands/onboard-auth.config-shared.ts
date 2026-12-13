@@ -60,6 +60,82 @@ export function applyAgentDefaultModelPrimary(
   };
 }
 
+/** Allowlist map with `modelRef` seeded; an existing alias is preserved. */
+export function withModelAlias(
+  cfg: BuilderForceAgentsConfig,
+  modelRef: string,
+  alias: string,
+): Record<string, AgentModelEntryConfig> {
+  const models = { ...cfg.agents?.defaults?.models };
+  models[modelRef] = {
+    ...models[modelRef],
+    alias: models[modelRef]?.alias ?? alias,
+  };
+  return models;
+}
+
+/** Seed only the allowlist alias for `modelRef` (no provider/model changes). */
+export function applyAgentModelAlias(
+  cfg: BuilderForceAgentsConfig,
+  modelRef: string,
+  alias: string,
+): BuilderForceAgentsConfig {
+  return {
+    ...cfg,
+    agents: {
+      ...cfg.agents,
+      defaults: {
+        ...cfg.agents?.defaults,
+        models: withModelAlias(cfg, modelRef, alias),
+      },
+    },
+  };
+}
+
+/** Seed the alias, then register a provider with a catalog of models. */
+export function applyAliasedProviderWithModelCatalog(
+  cfg: BuilderForceAgentsConfig,
+  params: {
+    modelRef: string;
+    alias: string;
+    providerId: string;
+    api: ModelApi;
+    baseUrl: string;
+    catalogModels: ModelDefinitionConfig[];
+  },
+): BuilderForceAgentsConfig {
+  return applyProviderConfigWithModelCatalog(cfg, {
+    agentModels: withModelAlias(cfg, params.modelRef, params.alias),
+    providerId: params.providerId,
+    api: params.api,
+    baseUrl: params.baseUrl,
+    catalogModels: params.catalogModels,
+  });
+}
+
+/** Seed the alias, then register a provider with a single default model. */
+export function applyAliasedProviderWithDefaultModel(
+  cfg: BuilderForceAgentsConfig,
+  params: {
+    modelRef: string;
+    alias: string;
+    providerId: string;
+    api: ModelApi;
+    baseUrl: string;
+    defaultModel: ModelDefinitionConfig;
+    defaultModelId?: string;
+  },
+): BuilderForceAgentsConfig {
+  return applyProviderConfigWithDefaultModel(cfg, {
+    agentModels: withModelAlias(cfg, params.modelRef, params.alias),
+    providerId: params.providerId,
+    api: params.api,
+    baseUrl: params.baseUrl,
+    defaultModel: params.defaultModel,
+    defaultModelId: params.defaultModelId,
+  });
+}
+
 export function applyProviderConfigWithDefaultModels(
   cfg: BuilderForceAgentsConfig,
   params: {

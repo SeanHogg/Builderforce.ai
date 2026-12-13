@@ -70,7 +70,7 @@ import {
   ucb1,
   variance,
   webGpuSupport
-} from "./chunk-KTNJCFBP.mjs";
+} from "./chunk-DPTPOANE.mjs";
 import {
   PREFLIGHT_PROBE_MS,
   bounded,
@@ -443,7 +443,7 @@ import {
   workFinishPorts,
   workSupportsRoutingSample,
   workflowMetricOf
-} from "./chunk-OAXRNNV3.mjs";
+} from "./chunk-2TDLCAHU.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -19878,6 +19878,9 @@ var excerpt = (v) => {
 };
 function stateOf(c) {
   if (c.running) return "running";
+  if (c.stopped) return "stopped";
+  const settlement = [...c.events].reverse().find((e) => e.category === "message" && e.label === "run.child_settled")?.result;
+  if (settlement === "failed" || settlement === "stopped" || settlement === "done") return settlement;
   if (c.error) return "failed";
   const last = c.lastMessage?.trim() ?? "";
   if (!last) return "ended without a report";
