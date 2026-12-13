@@ -12,7 +12,7 @@ import type { LocalCredential } from "@builderforce/provider-connect";
 import { applyModelPick } from "./modelPick";
 import { connectProviderInteractively, editorAccounts } from "../auth/providerConnect";
 
-const K3_IDS = new Set(["k3", "k3-256k"]);
+const K3_IDS = new Set(["k3.1-pro", "k3.1-pro-highspeed"]);
 
 /** The credential, `connect` when the workspace has no usable Kimi connection, or null
  *  when the gateway could not be reached (already reported). */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { duplicateFingerprint } from "./fingerprint.js";
 import { impl, NAMES_A, NAMES_B } from "./testFixtures.js";
+import { nativeParse } from "./testParse.js";
 import { extractUnits } from "./units.js";
 
 const SOURCE = [
@@ -79,14 +80,17 @@ describe("extractUnits", () => {
   });
 });
 
+/** The fingerprint through the native oxc binding (the same parse port every host binds). */
+const fingerprint = (path: string, source: string, contentHash: string) => duplicateFingerprint(path, source, contentHash, nativeParse);
+
 describe("duplicateFingerprint", () => {
-  it("drops units under the token floor", () => {
-    expect(duplicateFingerprint("src/x.ts", SOURCE, "h").units).toEqual([]);
+  it("drops units under the token floor", async () => {
+    expect((await fingerprint("src/x.ts", SOURCE, "h")).units).toEqual([]);
   });
 
-  it("gives a renamed copy the same unit hash and carries the caller's content hash", () => {
-    const a = duplicateFingerprint("src/a.ts", impl(NAMES_A), "content-a");
-    const b = duplicateFingerprint("src/b.ts", impl(NAMES_B), "content-b");
+  it("gives a renamed copy the same unit hash and carries the caller's content hash", async () => {
+    const a = await fingerprint("src/a.ts", impl(NAMES_A), "content-a");
+    const b = await fingerprint("src/b.ts", impl(NAMES_B), "content-b");
     expect(a.units).toHaveLength(1);
     expect(a.units[0]!.hash).toBe(b.units[0]!.hash);
     expect(a.contentHash).toBe("content-a");
@@ -95,22 +99,22 @@ describe("duplicateFingerprint", () => {
     expect(a.units[0]!.exported).toBe(true);
   });
 
-  it("regression: a renamed copy whose local shares a name with a member/key stays exact", () => {
+  it("regression: a renamed copy whose local shares a name with a member/key stays exact", async () => {
     // `count` is both a local here and a member (`.count`); `skipped` is both a local and an object key.
-    const shared = duplicateFingerprint("src/a.ts", impl({ ...NAMES_A, item: "count" }), "a");
-    const renamed = duplicateFingerprint("src/b.ts", impl(NAMES_B), "b");
+    const shared = await fingerprint("src/a.ts", impl({ ...NAMES_A, item: "count" }), "a");
+    const renamed = await fingerprint("src/b.ts", impl(NAMES_B), "b");
     expect(shared.units).toHaveLength(1);
     expect(shared.units[0]!.hash).toBe(renamed.units[0]!.hash);
-    expect(duplicateFingerprint("src/c.ts", impl(NAMES_A), "c").units[0]!.hash).toBe(renamed.units[0]!.hash);
+    expect((await fingerprint("src/c.ts", impl(NAMES_A), "c")).units[0]!.hash).toBe(renamed.units[0]!.hash);
   });
 
-  it("is deterministic", () => {
-    expect(duplicateFingerprint("src/a.ts", impl(NAMES_A), "h")).toEqual(duplicateFingerprint("src/a.ts", impl(NAMES_A), "h"));
+  it("is deterministic", async () => {
+    expect(await fingerprint("src/a.ts", impl(NAMES_A), "h")).toEqual(await fingerprint("src/a.ts", impl(NAMES_A), "h"));
   });
 
-  it("regression: minified source yields no units", () => {
+  it("regression: minified source yields no units", async () => {
     const minified = impl(NAMES_A) + "var m=" + "a+".repeat(300) + "1;\n";
-    expect(duplicateFingerprint("src/bundle.js", minified, "h").units).toEqual([]);
-    expect(duplicateFingerprint("src/types.d.ts", impl(NAMES_A), "h").units).toEqual([]);
+    expect((await fingerprint("src/bundle.js", minified, "h")).units).toEqual([]);
+    expect((await fingerprint("src/types.d.ts", impl(NAMES_A), "h")).units).toEqual([]);
   });
 });

@@ -26,9 +26,9 @@ import type { ChatCompletionRequest, ProxyEnv } from './proxyTypes';
 
 const OPUS = vendorFlagship('anthropic', true)!;
 const SONNET = vendorFlagship('anthropic', false)!;
-const K3 = 'direct/kimi-code/k3';
+const K3 = 'direct/kimi-code/k3.1-pro';
 const KIMI_CODER = 'direct/kimi-code/kimi-for-coding';
-const MOONSHOT_K3 = 'direct/moonshot/kimi-k3';
+const MOONSHOT_K3 = 'direct/moonshot/kimi-k3.1-pro';
 
 const env: ProxyEnv = { OPENROUTER_API_KEY: 'or-free', OPENROUTER_API_KEY_PRO: 'or-pro' };
 

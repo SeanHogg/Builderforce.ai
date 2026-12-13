@@ -34884,46 +34884,7 @@ async function fileFindings(file, ruleIds) {
 var import_knowledge71 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/code/src/duplicates/types.ts
-var DETECTOR_VERSION = 8;
-
-// ../packages/code/src/duplicates/bracketKinds.ts
-var OBJECT_WORDS = /* @__PURE__ */ new Set([
-  ...EXPRESSION_KEYWORDS,
-  ...OPERATOR_KEYWORDS,
-  "as",
-  "satisfies",
-  "keyof",
-  "extends",
-  "const",
-  "let",
-  "var",
-  "import",
-  "export"
-]);
-
-// ../packages/code/src/duplicates/jsxScan.ts
-var JSX_PREV = /* @__PURE__ */ new Set([
-  ...EXPRESSION_KEYWORDS,
-  "default",
-  "",
-  "(",
-  ",",
-  "=",
-  ":",
-  "?",
-  "=>",
-  "&&",
-  "||",
-  "??",
-  "{",
-  "}",
-  ";",
-  "[",
-  "!",
-  ">",
-  "&",
-  "|"
-]);
+var DETECTOR_VERSION = 9;
 
 // ../packages/code/src/duplicates/units.ts
 var MINIFIED_LINE_LENGTH = 500;
@@ -38428,7 +38389,7 @@ var promptApiEngine = {
 };
 
 // src/builtInAi/taskSession.ts
-var import_tokens7 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens4 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/onDevice/onDeviceFailure.ts
 function reportOnDeviceFailure(stage, error) {
@@ -38518,7 +38479,7 @@ function sessionBudget(session) {
       } catch (e) {
         reportOnDeviceFailure("measure", e);
       }
-      return (0, import_tokens7.estimateTokens)(text2);
+      return (0, import_tokens4.estimateTokens)(text2);
     },
     release: () => session.destroy?.()
   };
@@ -38715,9 +38676,9 @@ function utilityUsageObserver(ledger, run, onError = () => void 0) {
 }
 
 // src/onDevice/observedTask.ts
-var import_tokens8 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens5 = require("@seanhogg/builderforce-memory/tokens");
 function outputTokens(result) {
-  return (0, import_tokens8.estimateTokens)(typeof result === "string" ? result : JSON.stringify(result) ?? "");
+  return (0, import_tokens5.estimateTokens)(typeof result === "string" ? result : JSON.stringify(result) ?? "");
 }
 async function observedTask(ctx, run) {
   const started = Date.now();
@@ -38739,7 +38700,7 @@ async function observedTask(ctx, run) {
           model: by.model,
           outcome: "served",
           ms,
-          promptTokens: (0, import_tokens8.estimateTokens)(ctx.input),
+          promptTokens: (0, import_tokens5.estimateTokens)(ctx.input),
           completionTokens: outputTokens(result)
         });
       }
@@ -38766,7 +38727,7 @@ var CHUNK_BUDGET_SHARE = 0.8;
 
 // src/onDevice/chunkedSummary.ts
 var import_working10 = require("@seanhogg/builderforce-memory/working");
-var import_tokens9 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens6 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/onDevice/taskPrompts.ts
 var WORDS = { short: "a few sentences", medium: "a short paragraph", long: "several paragraphs" };
@@ -38830,7 +38791,7 @@ function parseJsonReply(reply) {
 var DEFAULT_OUTPUT_TOKENS2 = 512;
 function summaryReserveTokens(o) {
   const expectedOutput = o.maxWords ? Math.ceil(o.maxWords * 1.5) : DEFAULT_OUTPUT_TOKENS2;
-  return (0, import_tokens9.estimateTokens)(summarizePrompt("", o).system) + expectedOutput;
+  return (0, import_tokens6.estimateTokens)(summarizePrompt("", o).system) + expectedOutput;
 }
 function chunkedSummary(input) {
   const { text: text2, budget: budget2, summarizeChunk, reserveTokens, signal } = input;
@@ -38994,7 +38955,7 @@ function deepEq(a, b) {
 }
 
 // src/onDevice/completionOnDeviceTasks.ts
-var import_tokens10 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens7 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/onDevice/heuristicLanguage.ts
 var MIN_DETECT_CHARS = 20;
@@ -39041,7 +39002,7 @@ function servedByRef(kind, ref2) {
 function completionOnDeviceTasks(options) {
   const budgetFor = async () => {
     const window2 = typeof options.contextTokens === "function" ? await options.contextTokens().catch(fallbackAfterFailure("contextTokens", void 0)) : options.contextTokens;
-    return { limit: window2 && window2 > 0 ? window2 : DEFAULT_CONTEXT_TOKENS, measure: async (text2) => (0, import_tokens10.estimateTokens)(text2) };
+    return { limit: window2 && window2 > 0 ? window2 : DEFAULT_CONTEXT_TOKENS, measure: async (text2) => (0, import_tokens7.estimateTokens)(text2) };
   };
   const ask3 = (kind, pair, signal, served) => nullOnFailure(async () => {
     const reply = await options.complete(
@@ -39124,7 +39085,7 @@ var rewriterAdapter = {
 };
 
 // src/builtInAi/structuredPrompt.ts
-var import_tokens11 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens8 = require("@seanhogg/builderforce-memory/tokens");
 var SAMPLING = { temperature: 0.2, topK: 3 };
 async function open(system, signal) {
   const factory = promptApiFactory();
@@ -39158,7 +39119,7 @@ var structuredPromptAdapter = {
     const quota = session ? promptApiInputQuota(session) : void 0;
     const budget2 = session ? sessionBudget({
       ...quota !== void 0 ? { inputQuota: quota } : {},
-      measureInputUsage: (text2, o) => promptApiMeasure(session, text2, o?.signal).then((n2) => n2 ?? (0, import_tokens11.estimateTokens)(text2)),
+      measureInputUsage: (text2, o) => promptApiMeasure(session, text2, o?.signal).then((n2) => n2 ?? (0, import_tokens8.estimateTokens)(text2)),
       destroy: () => session.destroy()
     }) : null;
     if (session && !budget2) session.destroy();
@@ -41407,7 +41368,7 @@ function createKvCacheRuntime(options = {}) {
 
 // src/execution/adaptive/controller.ts
 var import_device3 = require("@seanhogg/builderforce-memory-engine/device");
-var import_tokens12 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens9 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/execution/clock.ts
 function now() {
@@ -41621,7 +41582,7 @@ function createAdaptiveController(executor, initialConfig = {}) {
     const workload = {
       paramsB: model.paramsB,
       quantization: model.quantization,
-      promptTokens: Math.max(1, (0, import_tokens12.estimateTokens)(request.prompt)),
+      promptTokens: Math.max(1, (0, import_tokens9.estimateTokens)(request.prompt)),
       decodeTokens: request.maxTokens ?? 128,
       residentBytes: estimateWeightBytes(model.paramsB, model.quantization, 1.2)
     };

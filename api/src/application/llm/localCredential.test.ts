@@ -60,15 +60,15 @@ describe('issueLocalCredential', () => {
       baseUrl: KIMI_CODE_API_BASE_URL,
     });
     expect(JSON.stringify(result.body)).not.toContain('refresh');
-    expect(result.body.models.map((m) => m.model)).toEqual(['kimi-for-coding', 'k3', 'k3-256k', 'kimi-for-coding-highspeed']);
-    expect(result.body.models.find((m) => m.model === 'k3')).toEqual({ model: 'k3', displayName: 'Kimi K3', contextWindow: 1_048_576 });
+    expect(result.body.models.map((m) => m.model)).toEqual(['kimi-for-coding', 'k3.1-pro', 'k3.1-pro-highspeed', 'kimi-for-coding-highspeed']);
+    expect(result.body.models.find((m) => m.model === 'k3.1-pro')).toEqual({ model: 'k3.1-pro', displayName: 'Kimi K3.1 Pro', contextWindow: 262_144 });
   });
 
   it('lists the tenant\'s chosen order when they made one — K3 first on a K3 plan', async () => {
     listTenantProviderKeys.mockResolvedValue([{ provider: 'kimi', authType: 'oauth' }]);
     resolveKimiOAuthResolution.mockResolvedValue({ token: 'access-1', expires: 900_000 });
-    listProviderModelSelections.mockResolvedValue({ kimi: ['k3', 'kimi-for-coding'] });
+    listProviderModelSelections.mockResolvedValue({ kimi: ['k3.1-pro', 'kimi-for-coding'] });
     const result = await issueLocalCredential(env, 7, 'kimi');
-    expect(result.kind === 'credential' && result.body.models.map((m) => m.model)).toEqual(['k3', 'kimi-for-coding']);
+    expect(result.kind === 'credential' && result.body.models.map((m) => m.model)).toEqual(['k3.1-pro', 'kimi-for-coding']);
   });
 });

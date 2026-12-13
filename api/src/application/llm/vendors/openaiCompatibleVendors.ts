@@ -1,3 +1,4 @@
+import { KIMI_CODE_PRO, KIMI_CODE_PRO_HIGHSPEED, MOONSHOT_PRO } from '@builderforce/model-catalog';
 /**
  * Registry of OpenAI-compatible commercial LLM vendors.
  *
@@ -138,8 +139,8 @@ const SPECS: ReadonlyArray<VendorSpec> = [
     // retired `moonshot-v1-*` models it used to probe fail on a perfectly good key.
     // Kimi K3 is pay-as-you-go here (any funded key may call it), so unlike Kimi Code
     // it can lead without a plan check.
-    models: ['PREMIUM:kimi-k3', 'kimi-k2.5', 'kimi-k2-0905-preview', 'kimi-k2-turbo-preview', 'kimi-k2-thinking', 'kimi-k2-thinking-turbo'],
-    flagships: { agentic: 'kimi-k3', chat: 'kimi-k3' },
+    models: [`PREMIUM:${MOONSHOT_PRO}`, 'PREMIUM:kimi-k3.1-pro-highspeed', 'PREMIUM:kimi-k3'],
+    flagships: { agentic: MOONSHOT_PRO, chat: MOONSHOT_PRO },
   },
   {
     id: 'kimi-code', brand: 'Kimi Code', apiKeyEnv: 'KIMI_CODE_API_KEY',
@@ -164,11 +165,11 @@ const SPECS: ReadonlyArray<VendorSpec> = [
     pseudoStream: true,
     // Keep the all-members model first: credential health probes use the first
     // catalog entry, while K3/high-speed access depends on the subscription tier.
-    // K3 (`k3`, 1M context; `k3-256k`) is Kimi's strongest coder but plan-gated, so it is
+    // K3.1 Pro is Kimi's strongest coder but plan-gated, so it is
     // a GATED coder rather than the default lead: a tenant on a K3 plan puts it first
     // through provider model choice, and recognition then counts it as a real coder.
-    models: ['kimi-for-coding', 'PREMIUM:k3', 'PREMIUM:k3-256k', 'kimi-for-coding-highspeed'],
-    flagships: { agentic: 'kimi-for-coding', chat: 'kimi-for-coding', gatedCoders: ['k3', 'k3-256k'] },
+    models: ['kimi-for-coding', `PREMIUM:${KIMI_CODE_PRO}`, `PREMIUM:${KIMI_CODE_PRO_HIGHSPEED}`, 'kimi-for-coding-highspeed'],
+    flagships: { agentic: 'kimi-for-coding', chat: 'kimi-for-coding', gatedCoders: [KIMI_CODE_PRO, KIMI_CODE_PRO_HIGHSPEED] },
   },
   {
     // Alibaba issues Qwen keys from THREE platforms that do NOT accept each other's

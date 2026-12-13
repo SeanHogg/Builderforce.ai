@@ -206,7 +206,7 @@ export function applyKimiCodeProviderConfig(cfg: BuilderForceAgentsConfig): Buil
   const models = { ...cfg.agents?.defaults?.models };
   models[KIMI_CODING_MODEL_REF] = {
     ...models[KIMI_CODING_MODEL_REF],
-    alias: models[KIMI_CODING_MODEL_REF]?.alias ?? "Kimi K2.5",
+    alias: models[KIMI_CODING_MODEL_REF]?.alias ?? "Kimi Coding",
   };
 
   return {

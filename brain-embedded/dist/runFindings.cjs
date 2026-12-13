@@ -16976,46 +16976,7 @@ async function fileFindings(file, ruleIds) {
 var import_knowledge71 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/code/src/duplicates/types.ts
-var DETECTOR_VERSION = 8;
-
-// ../packages/code/src/duplicates/bracketKinds.ts
-var OBJECT_WORDS = /* @__PURE__ */ new Set([
-  ...EXPRESSION_KEYWORDS,
-  ...OPERATOR_KEYWORDS,
-  "as",
-  "satisfies",
-  "keyof",
-  "extends",
-  "const",
-  "let",
-  "var",
-  "import",
-  "export"
-]);
-
-// ../packages/code/src/duplicates/jsxScan.ts
-var JSX_PREV = /* @__PURE__ */ new Set([
-  ...EXPRESSION_KEYWORDS,
-  "default",
-  "",
-  "(",
-  ",",
-  "=",
-  ":",
-  "?",
-  "=>",
-  "&&",
-  "||",
-  "??",
-  "{",
-  "}",
-  ";",
-  "[",
-  "!",
-  ">",
-  "&",
-  "|"
-]);
+var DETECTOR_VERSION = 9;
 
 // ../packages/code/src/duplicates/units.ts
 var MINIFIED_LINE_LENGTH = 500;
@@ -21957,7 +21918,7 @@ var ARC_STAGES = ["idea", "make", "run", "measure", "reach"];
 var ARC_STAGE_SET = new Set(ARC_STAGES);
 
 // ../packages/workload/src/tokens.ts
-var import_tokens5 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens2 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/handOffParallelism.ts
 var HAND_OFF_MODE_LABEL = "hand_off.mode";

@@ -1,14 +1,21 @@
 import { upsertAuthProfileWithLock } from "../agents/auth-profiles.js";
-import { readSynapseEndpoint, SYNAPSE_PROVIDER } from "../infra/synapse-endpoint.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
+import { readSynapseEndpoint, SYNAPSE_PROVIDER } from "../infra/synapse-endpoint.js";
 import { normalizeBaseUrl as stripTrailingSlashes } from "../utils/normalize-base-url.js";
 import type { ApplyAuthChoiceParams, ApplyAuthChoiceResult } from "./auth-choice.apply.js";
 import { applyPrimaryModel } from "./model-picker.js";
 
-
 const BONSAI_Q4 = [
-  { id: "ternary-bonsai-1.7b-q4_k_m", label: "Ternary Bonsai 1.7B (4-bit, 1.11 GB)", repo: "Anonyme843/Ternary_Bonsai_1.7b_Multi-GGUF" },
-  { id: "prism-ml_Bonsai-8B-unpacked-Q4_K_M", label: "Bonsai 8B (4-bit, 5.20 GB)", repo: "bartowski/prism-ml_Bonsai-8B-unpacked-GGUF" },
+  {
+    id: "ternary-bonsai-1.7b-q4_k_m",
+    label: "Ternary Bonsai 1.7B (4-bit, 1.11 GB)",
+    repo: "Anonyme843/Ternary_Bonsai_1.7b_Multi-GGUF",
+  },
+  {
+    id: "prism-ml_Bonsai-8B-unpacked-Q4_K_M",
+    label: "Bonsai 8B (4-bit, 5.20 GB)",
+    repo: "bartowski/prism-ml_Bonsai-8B-unpacked-GGUF",
+  },
 ];
 const VLLM_DEFAULT_BASE_URL = "http://127.0.0.1:8000/v1";
 const VLLM_DEFAULT_API_KEY = "local";
@@ -116,13 +123,16 @@ async function promptModelSelection(params: {
 }
 
 /** Configure the native Synapse HTTP engine from its discovery announcement. */
-export async function configureSynapse(
-  { config, prompter }: Pick<ApplyAuthChoiceParams, "config" | "prompter">,
-) {
+export async function configureSynapse({
+  config,
+  prompter,
+}: Pick<ApplyAuthChoiceParams, "config" | "prompter">) {
   const endpoint = await readSynapseEndpoint();
   const baseUrl = `${endpoint?.baseUrl ?? "http://127.0.0.1:11434"}/v1`;
   const models = endpoint
-    ? (await discoverOpenAiCompatibleModels(baseUrl, endpoint.token)).filter((row) => row.hint === "bfi")
+    ? (await discoverOpenAiCompatibleModels(baseUrl, endpoint.token)).filter(
+        (row) => row.hint === "bfi",
+      )
     : [];
   const available = BONSAI_Q4.filter((preset) => !models.some((row) => row.id === preset.id));
   const modelId = await promptModelSelection({
@@ -143,17 +153,30 @@ export async function configureSynapse(
   const definitions = [...(existing?.models ?? [])];
   if (!definitions.some((model) => model.id === modelId)) {
     definitions.push({
-      id: modelId, name: modelId, reasoning: false, input: ["text"],
+      id: modelId,
+      name: modelId,
+      reasoning: false,
+      input: ["text"],
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      contextWindow: 16_384, maxTokens: 4096,
+      contextWindow: 16_384,
+      maxTokens: 4096,
     });
   }
   const next: BuilderForceAgentsConfig = {
     ...config,
-    models: { ...config.models, providers: {
-      ...config.models?.providers,
-      [SYNAPSE_PROVIDER]: { ...existing, baseUrl, api: "openai-completions", apiKey: "local", models: definitions },
-    } },
+    models: {
+      ...config.models,
+      providers: {
+        ...config.models?.providers,
+        [SYNAPSE_PROVIDER]: {
+          ...existing,
+          baseUrl,
+          api: "openai-completions",
+          apiKey: "local",
+          models: definitions,
+        },
+      },
+    },
   };
   return { config: next, modelRef: toModelKey(SYNAPSE_PROVIDER, modelId) };
 }
@@ -195,7 +218,9 @@ function applyVllmProviderConfig(
   return applyPrimaryModel(next, toModelKey("vllm", modelId));
 }
 
-async function applyLocalVllmSetup(params: ApplyAuthChoiceParams): Promise<BuilderForceAgentsConfig> {
+async function applyLocalVllmSetup(
+  params: ApplyAuthChoiceParams,
+): Promise<BuilderForceAgentsConfig> {
   await params.prompter.note(
     "For llama.cpp, run an OpenAI-compatible server (e.g. llama-server) and use its /v1 URL here.",
     "llama.cpp",

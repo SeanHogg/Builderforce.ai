@@ -23,6 +23,7 @@
  * life, and the reads beneath it (the provider row, the model selection) are already
  * served through `getOrSetCached` by their own modules.
  */
+import { KIMI_CODE_PRO, KIMI_CODE_PRO_HIGHSPEED } from '@builderforce/model-catalog';
 import type { Env } from '../../env';
 import type { LlmProvider } from './llmProviderCatalog';
 import { listProviderModelSelections } from './providerModelSelection';
@@ -56,8 +57,8 @@ const LOCAL_CREDENTIAL_SOURCES: Partial<Record<LlmProvider, LocalCredentialSourc
     baseUrl: KIMI_CODE_API_BASE_URL,
     // Kimi's documented membership models (kimi.com/code/docs/en/kimi-code/models).
     models: {
-      k3: { displayName: 'Kimi K3', contextWindow: 1_048_576 },
-      'k3-256k': { displayName: 'Kimi K3 (256K)', contextWindow: 262_144 },
+      [KIMI_CODE_PRO]: { displayName: 'Kimi K3.1 Pro', contextWindow: 262_144 },
+      [KIMI_CODE_PRO_HIGHSPEED]: { displayName: 'Kimi K3.1 Pro Highspeed', contextWindow: 1_048_576 },
       'kimi-for-coding': { displayName: 'Kimi K2.8 Coding', contextWindow: 1_048_576 },
       'kimi-for-coding-highspeed': { displayName: 'Kimi K2.7 Code HighSpeed', contextWindow: 262_144 },
     },

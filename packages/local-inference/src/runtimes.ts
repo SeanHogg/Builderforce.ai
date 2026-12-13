@@ -167,6 +167,8 @@ const KIMI_CODE_CATALOG_ALIASES: Readonly<Record<string, string>> = {
   'kimi-k2.7-code': 'moonshotai/kimi-k2.7-code',
   'k3': 'moonshotai/kimi-k3',
   'kimi-k3': 'moonshotai/kimi-k3',
+  'k3.1-pro': 'moonshotai/kimi-k3.1-pro',
+  'k3.1-pro-highspeed': 'moonshotai/kimi-k3.1-pro-highspeed',
   'kimi-k3.1-pro': 'moonshotai/kimi-k3.1-pro',
   // The book prices Kimi's moving alias under its own `~` id; there is no plain `moonshotai/kimi-latest`.
   'kimi-latest': '~moonshotai/kimi-latest',

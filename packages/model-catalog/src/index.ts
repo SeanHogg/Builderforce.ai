@@ -94,3 +94,5 @@ export { UNLISTED_ANTHROPIC_MAX_OUTPUT_TOKENS, maxOutputTokensOf } from './maxOu
 export { CLOUD_ORDERS, isCloudOrder, type CloudOrder } from './cloudOrder.js';
 export { MAX_FAILOVER_MODELS, cleanFailoverModelIds } from './failoverModels.js';
 export { DEFAULT_MODELS, defaultModelFor, type DefaultModelRole } from './defaultModels.js';
+
+export { KIMI_CODE_PRO, KIMI_CODE_PRO_HIGHSPEED, MOONSHOT_PRO, currentKimiCodeModel } from './kimi.js';

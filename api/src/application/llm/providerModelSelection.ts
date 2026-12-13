@@ -7,6 +7,7 @@
  * no selection keeps its default flagship, so an empty result changes nothing.
  */
 
+import { currentKimiCodeModel } from '@builderforce/model-catalog';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import { buildDatabase } from '../../infrastructure/database/connection';
@@ -49,7 +50,7 @@ export function normalizeModelSelection(
 /** Every provider's selection for a tenant. Read-through cached: it is read on every
  *  credential resolve (each completion), and changes only on the writes below. */
 export async function listProviderModelSelections(env: Env, tenantId: number): Promise<ProviderModelSelections> {
-  return getOrSetCached(env, providerModelSelectionCacheKey(tenantId), async () => {
+  const selections = await getOrSetCached(env, providerModelSelectionCacheKey(tenantId), async () => {
     const rows = await buildDatabase(env)
       .select({ provider: tenantLlmProviderModels.provider, modelId: tenantLlmProviderModels.modelId })
       .from(tenantLlmProviderModels)
@@ -62,6 +63,9 @@ export async function listProviderModelSelections(env: Env, tenantId: number): P
     }
     return selections;
   }, { kvTtlSeconds: 3600 });
+  return selections.kimi
+    ? { ...selections, kimi: [...new Set(selections.kimi.map(currentKimiCodeModel))] }
+    : selections;
 }
 
 /**

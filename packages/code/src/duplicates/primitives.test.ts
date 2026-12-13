@@ -6,7 +6,9 @@ import { bagSignature, bandKeys, distinctShingles, estimateJaccard, minhashSigna
 import { makeGroup } from "./makeGroup.js";
 import { isNested } from "./near.js";
 import { suppressNested } from "./nesting.js";
-import { identifierClassTokens, identifierNames, nearTokens, normalizeTokens } from "./normalize.js";
+import { identifierClassTokens, identifierNames } from "./normalize.js";
+// The token-level tests feed snippets; their identifier roles come from the snippet's own oxc AST (testParse.ts).
+import { nearSnippet as nearTokens, normalizeSnippet as normalizeTokens } from "./testParse.js";
 import { unitFamily, type CodeUnit } from "./types.js";
 import { UnionFind } from "./unionFind.js";
 
@@ -52,13 +54,14 @@ describe("normalizeTokens", () => {
     expect(normalizeTokens("const count = row.count;")).toEqual(normalizeTokens("const total = row.count;"));
   });
 
-  it("regression: every class field name stays literal, not only the first after `{`", () => {
+  it("regression: a typed class field `foo: T` is a declaration, so every field is a placeholder and a renamed one stays equal", () => {
     expect(normalizeTokens("class A { foo: number; bar: string }")).toEqual(
-      ["class", "$0", "{", "foo", ":", "number", ";", "bar", ":", "string", "}"],
+      ["class", "$0", "{", "$1", ":", "number", ";", "$2", ":", "string", "}"],
     );
     expect(nearTokens("class A { foo: number; bar: string }")).toEqual(
-      ["class", "ID", "{", "foo", ":", "number", ";", "bar", ":", "string", "}"],
+      ["class", "ID", "{", "ID", ":", "number", ";", "ID", ":", "string", "}"],
     );
+    expect(normalizeTokens("class A { foo: number; bar: string }")).toEqual(normalizeTokens("class A { x: number; y: string }"));
   });
 
   it("regression: a shorthand destructure keeps the property name: `{count}` and `{total}` read different fields, so they differ", () => {

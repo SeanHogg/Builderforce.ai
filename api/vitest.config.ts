@@ -102,6 +102,9 @@ export default defineConfig({
     // `@builderforce/learned-routing` was in `tsconfig.json` and not here, so
     // `vitest run src/application/llm` failed the whole directory with "Cannot
     // find package" while the full-suite run passed on luck of the module graph.
-    alias: sourcePackageAliases(REPO_ROOT),
+    alias: [
+      { find: '@oxc-parser/binding-wasm32-wasip1/wasm.wasm', replacement: path.join(API_ROOT, 'test/workerParserWasm.mjs') },
+      ...sourcePackageAliases(REPO_ROOT),
+    ],
   },
 });

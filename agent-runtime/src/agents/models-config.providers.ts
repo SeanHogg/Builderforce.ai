@@ -1,3 +1,4 @@
+import { MOONSHOT_PRO } from "@builderforce/model-catalog";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import type { ModelDefinitionConfig } from "../config/types.models.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
@@ -90,8 +91,8 @@ const XIAOMI_DEFAULT_COST = {
 };
 
 const MOONSHOT_BASE_URL = "https://api.moonshot.ai/v1";
-const MOONSHOT_DEFAULT_MODEL_ID = "kimi-k2.5";
-const MOONSHOT_DEFAULT_CONTEXT_WINDOW = 256000;
+export const MOONSHOT_DEFAULT_MODEL_ID = MOONSHOT_PRO;
+export const MOONSHOT_DEFAULT_CONTEXT_WINDOW = 1_048_576;
 const MOONSHOT_DEFAULT_MAX_TOKENS = 8192;
 const MOONSHOT_DEFAULT_COST = {
   input: 0,
@@ -516,20 +517,24 @@ function buildMinimaxPortalProvider(): ProviderConfig {
   };
 }
 
+export function buildMoonshotModelDefinition(): ModelDefinitionConfig {
+  return {
+        id: MOONSHOT_DEFAULT_MODEL_ID,
+        name: "Kimi K3.1 Pro",
+        reasoning: true,
+        input: ["text", "image"],
+        cost: MOONSHOT_DEFAULT_COST,
+        contextWindow: MOONSHOT_DEFAULT_CONTEXT_WINDOW,
+        maxTokens: MOONSHOT_DEFAULT_MAX_TOKENS,
+      };
+}
+
 function buildMoonshotProvider(): ProviderConfig {
   return {
     baseUrl: MOONSHOT_BASE_URL,
     api: "openai-completions",
     models: [
-      {
-        id: MOONSHOT_DEFAULT_MODEL_ID,
-        name: "Kimi K2.5",
-        reasoning: false,
-        input: ["text"],
-        cost: MOONSHOT_DEFAULT_COST,
-        contextWindow: MOONSHOT_DEFAULT_CONTEXT_WINDOW,
-        maxTokens: MOONSHOT_DEFAULT_MAX_TOKENS,
-      },
+      buildMoonshotModelDefinition(),
     ],
   };
 }

@@ -1,3 +1,4 @@
+import { parseSync } from 'oxc-parser';
 import { describe, expect, it } from 'vitest';
 import { ANALYZER_TOOLS, DUPLICATE_KIND } from '../registry/analyzers.js';
 import { DETECTOR_VERSION } from '@builderforce/code/duplicates';
@@ -5,6 +6,9 @@ import {
     DUPLICATES_VERSION, duplicatesAnalyze, MAX_DUPLICATE_FILE_BYTES, memberIdentities, memoryFingerprintCache,
     type FingerprintCache, type SideTree,
 } from './duplicatesAnalyzer.js';
+
+/** The native oxc parser: the parse port every host binds (the Worker binds oxc's wasm build of the same version). */
+const parse = (path: string, source: string) => parseSync(path, source);
 
 /** A function body well over the detector's minimum unit size. */
 const body = (name: string): string => `export function ${name}(rows: number[], factor: number): number {

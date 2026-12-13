@@ -23950,46 +23950,7 @@ async function fileFindings(file, ruleIds) {
 import { composeAnchor as composeAnchor8, contentHash as contentHash6 } from "@seanhogg/builderforce-memory/knowledge";
 
 // ../packages/code/src/duplicates/types.ts
-var DETECTOR_VERSION = 8;
-
-// ../packages/code/src/duplicates/bracketKinds.ts
-var OBJECT_WORDS = /* @__PURE__ */ new Set([
-  ...EXPRESSION_KEYWORDS,
-  ...OPERATOR_KEYWORDS,
-  "as",
-  "satisfies",
-  "keyof",
-  "extends",
-  "const",
-  "let",
-  "var",
-  "import",
-  "export"
-]);
-
-// ../packages/code/src/duplicates/jsxScan.ts
-var JSX_PREV = /* @__PURE__ */ new Set([
-  ...EXPRESSION_KEYWORDS,
-  "default",
-  "",
-  "(",
-  ",",
-  "=",
-  ":",
-  "?",
-  "=>",
-  "&&",
-  "||",
-  "??",
-  "{",
-  "}",
-  ";",
-  "[",
-  "!",
-  ">",
-  "&",
-  "|"
-]);
+var DETECTOR_VERSION = 9;
 
 // ../packages/code/src/duplicates/units.ts
 var MINIFIED_LINE_LENGTH = 500;
@@ -32775,4 +32736,4 @@ export {
   compareFindings2 as compareFindings,
   detectRunFindings
 };
-//# sourceMappingURL=chunk-2YMOXNFJ.mjs.map
+//# sourceMappingURL=chunk-OAXRNNV3.mjs.map
