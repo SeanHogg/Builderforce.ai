@@ -1,3 +1,7 @@
+## ✅ RESOLVED 2026-12-13: `@seanhogg/builderforce-mcp` publishes from CI again (REL-G021)
+
+Release run 49110813421's package step passed its tests, then `npm publish` failed with `E403 … OIDC permission denied`. The package's npm trusted publisher (SeanHogg/Builderforce.ai, `release.yml`) allowed only staged publishes. The operator allowed "npm publish" on npmjs.com, and `registry.npmjs.org/@seanhogg/builderforce-mcp/0.2.0` now returns 200.
+
 ## ✅ RESOLVED 2026-12-13: WebContainers code gaps WC-G019–WC-G024 (cloud agents, grant pre-approval, per-agent memory, canvas tools headless, per-object schedules, resource usage and transcripts)
 
 This was coded under the code-all-then-review strategy, so no suite was compiled or run in this pass. Opus reviewed it eight times, and every finding went back to Sonnet until the last review was clean. Accepted residuals, documented in the code: a prune racing a fresh re-approval drops that approval (fail-safe: the card waits for re-approval), and savers carried after a failed write live only for that request. It ships on WebContainers 2026.11.68 and 2026.11.69, and every Builderforce pin and lockfile is now at 2026.11.69. WebContainers is about 93% complete; what remains is SEC-03 deployed evidence and runtime breadth.

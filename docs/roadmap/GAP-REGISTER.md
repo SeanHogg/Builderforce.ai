@@ -416,7 +416,6 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - the empty `legal/layout.tsx` is deleted.
 
 - `REL-G020` **`packages/agent-workforce` is never typechecked in CI (found 2026-12-09).** No workflow names the package. Its `src/` tests run through the API suite's source-package roots, but nothing runs its `typecheck` script, and the package has no lockfile or local install. A type error in the workforce budget code would therefore reach `main` unseen. Fix: add it to `release.yml`'s `verify-kernel` matrix with a lockfile and a typecheck step, after the workforce budget change lands.
-- `REL-G021` **`@seanhogg/builderforce-mcp` 0.2.0 cannot publish from CI (found 2026-12-13, Release run 49110813421).** The package step passes its tests, then `npm publish` fails with `E403 … OIDC permission denied for this action`. The package's npm trusted publisher (SeanHogg/Builderforce.ai, `release.yml`) allows only `npm stage publish`, so the Release job goes red and 0.2.0 never reaches the registry (latest is 0.1.1). Blocker: operator only. On npmjs.com → `@seanhogg/builderforce-mcp` → Settings → Trusted publishing, allow "npm publish". The CLI route needs web 2FA. Unblocks a green Release and the MCP Registry listing.
 
   Open: the first green `opennextjs-cloudflare build` and offline smoke in CI (the first local build failed on the `[assets]` check, now fixed). Phase 2 (Next 16) must target `>=16.4.5`.
 
