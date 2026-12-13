@@ -6,6 +6,7 @@
  */
 
 import { maskLines } from "../parse/callScan.js";
+import { lineStarts } from "../parse/lineStarts.js";
 import { ownerSpans } from "../parse/ownerSpans.js";
 import { extractSymbols, symbolLanguageOf } from "../parse/symbols.js";
 import { importsOf } from "../parse/symbolImports.js";
@@ -73,13 +74,6 @@ function endLines(symbols: readonly CodeSymbol[], lineCount: number, masked: rea
     if (o >= 0 && symbols[o]!.container && (ends.get(o) ?? 0) < l + 1) ends.set(o, l + 1);
   }
   return ends;
-}
-
-/** The offset each line of `source` starts at (lines end at `\n`, as `maskLines` splits them). */
-function lineStarts(source: string): number[] {
-  const starts = [0];
-  for (let i = source.indexOf("\n"); i >= 0; i = source.indexOf("\n", i + 1)) starts.push(i + 1);
-  return starts;
 }
 
 /** The duplicable definitions of `source`, in line order. Empty for any language but JS/TS, and for generated code. */

@@ -14,12 +14,7 @@ export function normalizeEol(text: string): string {
     return text.indexOf('\r') < 0 ? text : text.replace(/\r\n?/g, '\n');
 }
 
-/** Offsets where each line starts (line 1 at index 0). O(n), once per text. */
-export function lineStarts(text: string): number[] {
-    const starts = [0];
-    for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) starts.push(i + 1);
-    return starts;
-}
+export { lineStarts } from '@builderforce/code/parse';
 
 /** The 1-based line of an offset, by binary search over {@link lineStarts}. */
 export function lineOf(starts: readonly number[], offset: number): number {

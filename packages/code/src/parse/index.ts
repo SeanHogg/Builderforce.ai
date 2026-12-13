@@ -12,3 +12,4 @@ export * from "./codeMask.js";
 export * from "./expressionKeywords.js";
 export * from "./testPaths.js";
 export * from "./escapeRegex.js";
+export * from "./lineStarts.js";
