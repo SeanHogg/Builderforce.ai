@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bracketKinds } from "./bracketKinds.js";
 import { scanJsx } from "./jsxScan.js";
-import { normalizeTokens } from "./normalize.js";
+import { normalizeSnippet as normalizeTokens } from "./testParse.js";
 import { rawTokens, type BraceKind } from "./tokens.js";
 
 /** The kinds of every `{` of `src`, in order. */

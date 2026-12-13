@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scanJsx } from "./jsxScan.js";
-import { normalizeTokens } from "./normalize.js";
+import { normalizeSnippet as normalizeTokens } from "./testParse.js";
 import { rawTokens } from "./tokens.js";
 
 /** The words of `src` flagged as markup. */
