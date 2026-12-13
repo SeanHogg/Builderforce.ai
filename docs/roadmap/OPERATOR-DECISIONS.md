@@ -8,6 +8,7 @@ Work only an operator can do: repository settings, secrets, provider accounts an
 | Enable branch protection on `main`, require the release checks, and decide whether coverage and CodeQL are required | `REL-10`, `REL-G002` | GitHub branch rules or rulesets and required check names |
 | Grant read access to production run data for the autonomous baseline | `AE-01`, `AE-04` | A manager-role API token for the production tenant (`BF_API_TOKEN`, local env only) |
 | Supply a dedicated Stripe test-mode tenant and run a deployed test-mode upgrade | `COM-01`, `COM-G001` | Stripe is configured in GitHub Actions CI/CD (operator confirmed 2026-12-01). Only the upgrade evidence is open |
+| Allow "npm publish" on the `@seanhogg/builderforce-mcp` npm trusted publisher (SeanHogg/Builderforce.ai, `release.yml`) | `REL-G021` | npmjs.com package settings (web 2FA) |
 | Decide whether a red commit may publish to the CDN | `REL-G008` | Release order is currently deliberate |
 | Provide a Cloudflare token scoped to the `builderforce.ai` zone (Zone Settings: Edit, WAF: Edit) | `HOST-G028` | Token |
 | Complete the burnrateos.com provider actions, identity-cutover comms and redirect verification | [Retirement](./DISPOSITIONS.md#retirement) | Provider actions |
