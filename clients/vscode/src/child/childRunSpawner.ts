@@ -104,15 +104,15 @@ export function ownerFinishHold(host: ChildRunHost, ownerKey: number): () => Pro
 
 export function childControls(host: ChildRunHost, owner: ChildOwner): ChildControls {
   const ledger = ledgerOf(host);
-  const settle = async (key: number, lineage: RunLineage, req: ChildRequest): Promise<void> => {
+  const settle = async (key: number, lineage: RunLineage, req: ChildRequest, startError?: string): Promise<void> => {
     // A final reply that is not the report (an ask-user block, "I have enough…" and then
     // nothing — chat #273) gets ONE more turn, steered to write it, before the child settles.
     // `reportNowTurn` catches its own failures: nothing here may stop the registry settling.
-    if (!host.registry.stopRequested(key)) await reportNowTurn(host, key).catch((error: unknown) => noteChildFailure(key, "run.child_report_turn_failed", error));
+    if (!startError && !host.registry.stopRequested(key)) await reportNowTurn(host, key).catch((error: unknown) => noteChildFailure(key, "run.child_report_turn_failed", error));
     let stopped = host.registry.stopRequested(key);
     let report: ChildReport;
     try {
-      report = await reportOf(host, key, lineage, req, stopped);
+      report = await reportOf(host, key, lineage, req, stopped, startError);
     } catch (error) {
       noteChildFailure(key, "run.child_report_failed", error);
       stopped = host.registry.stopRequested(key);
@@ -175,8 +175,13 @@ export function childControls(host: ChildRunHost, owner: ChildOwner): ChildContr
       // Not awaited — the owner keeps working. A start that throws settles as failed.
       void host
         .startChild(key, lineage, owner, req)
-        .catch((error: unknown) => noteChildFailure(key, "run.child_start_failed", error))
-        .then(() => settle(key, lineage, req))
+        .then(
+          () => settle(key, lineage, req),
+          (error: unknown) => {
+            noteChildFailure(key, "run.child_start_failed", error);
+            return settle(key, lineage, req, messageOf(error));
+          },
+        )
         .catch((error: unknown) => noteChildFailure(key, "run.child_settle_failed", error))
         .finally(() => host.childSettled?.(owner.key));
       return { ok: true, handle: lineage.handle, name: lineage.agent.name, label: lineage.label };
@@ -249,7 +254,7 @@ async function reportNowTurn(host: ChildRunHost, key: number): Promise<void> {
 }
 
 /** What a settled child run reported — read from the run itself, never re-derived. */
-async function reportOf(host: ChildRunHost, key: number, lineage: RunLineage, req: ChildRequest, stopped: boolean): Promise<ChildReport> {
+async function reportOf(host: ChildRunHost, key: number, lineage: RunLineage, req: ChildRequest, stopped: boolean, startError?: string): Promise<ChildReport> {
   const snapshot = getRunSnapshot(key);
   const answer = finalAnswerOf(key);
   const files = new Set<string>();
@@ -263,7 +268,7 @@ async function reportOf(host: ChildRunHost, key: number, lineage: RunLineage, re
   // turn that asks / stalls — settles as "incomplete", with the reason in the report.
   const verdict = childSettledState({
     stopped,
-    snapshotError: snapshot.error,
+    snapshotError: startError || snapshot.error,
     answer,
     changedFiles: realChangedFiles([...files]),
     trace,
@@ -276,8 +281,8 @@ async function reportOf(host: ChildRunHost, key: number, lineage: RunLineage, re
   const output =
     verdict.state === "incomplete" && verdict.reason
       ? `${answer}\n\n—not done: ${verdict.reason}`
-      : state === "failed" && !answer
-        ? snapshot.error || "it stopped without a report"
+      : state === "failed" && verdict.reason
+        ? [verdict.reason, answer].filter(Boolean).join("\n\n")
         : answer;
   const { openIssues, unverifiedClaims } = parseSubagentReport(answer);
   // Report + coverage + data note share ONE report budget (the owner's wait_agents result holds several).

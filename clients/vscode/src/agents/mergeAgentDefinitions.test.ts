@@ -6,8 +6,8 @@ const BUILT_INS = builtInAgents("builderforce");
 const ids = (defs: readonly { id: string }[]): string[] => defs.map((d) => d.id);
 
 describe("builtInAgents", () => {
-  it("names the five built-ins, the BuilderForce runtime launching `<acpCommand> acp`", () => {
-    expect(ids(BUILT_INS)).toEqual(["builderforce", "claude-code", "codex", "kimi", "gemini"]);
+  it("names the built-ins, the BuilderForce runtime launching `<acpCommand> acp`", () => {
+    expect(ids(BUILT_INS)).toEqual(["builderforce", "claude-code", "codex", "kimi", "grok", "gemini"]);
     expect(builtInAgents("/opt/bf")[0]).toMatchObject({ detectBin: "/opt/bf", launch: { command: "/opt/bf", args: ["acp"] } });
     expect(BUILT_INS.find((d) => d.id === "gemini")?.launch).toEqual({ command: "gemini", args: ["--experimental-acp"] });
   });
@@ -44,7 +44,7 @@ describe("mergeAgentDefinitions", () => {
   });
 
   it("hides a built-in with enabled:false", () => {
-    expect(ids(mergeAgentDefinitions(BUILT_INS, [{ id: "kimi", enabled: false }], vi.fn()))).toEqual(["builderforce", "claude-code", "codex", "gemini"]);
+    expect(ids(mergeAgentDefinitions(BUILT_INS, [{ id: "kimi", enabled: false }], vi.fn()))).toEqual(["builderforce", "claude-code", "codex", "grok", "gemini"]);
   });
 
   it("appends an agent the person registered", () => {

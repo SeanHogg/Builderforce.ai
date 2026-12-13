@@ -1,3 +1,5 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { promises as fs } from "node:fs";
 import * as vscode from "vscode";
 import type { LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
@@ -117,7 +119,8 @@ export class LocalAgentRegistry implements vscode.Disposable {
 
   private async check(definition: LocalAgentDefinition): Promise<Detected> {
     const { lookup } = this.ports;
-    const own = await findOnPath(definition.detectBin, lookup);
+    const own = await findOnPath(definition.detectBin, lookup)
+      ?? (definition.homeBin ? await findOnPath(join(homedir(), definition.homeBin), lookup) : undefined);
     if (!own) return { definition, detail: vscode.l10n.t('"{0}" was not found on PATH', definition.detectBin) };
     const launcher = definition.launch.command === definition.detectBin ? own : await findOnPath(definition.launch.command, lookup);
     if (!launcher) return { definition, detail: vscode.l10n.t('"{0}" was not found on PATH (it starts this agent)', definition.launch.command) };

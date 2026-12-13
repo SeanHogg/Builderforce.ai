@@ -78,16 +78,21 @@ export function createRunUpdateMapper(effects: RunEffects, now: () => number = D
     open.delete(toolCallId);
     const ok = status === "completed";
     const at = now();
+    const input = tool.rawInput && typeof tool.rawInput === "object" ? tool.rawInput as Record<string, unknown> : {};
+    // Some adapters put an edit's target in rawInput instead of ACP locations.
+    const target = input.file_path ?? input.path;
+    const locations = tool.locations?.length ? tool.locations : typeof target === "string" ? [{ path: target }] : [];
+    const path = writtenPathOf(tool.kind, locations);
+    const recordedWrite = ok && path;
     effects.trace({
       ts: new Date(at).toISOString(),
       category: "tool",
-      label: tool.title,
-      args: tool.rawInput ?? {},
+      label: recordedWrite ? (tool.kind === "delete" ? "delete_file" : "edit_file") : tool.title,
+      args: recordedWrite ? { ...input, path } : tool.rawInput ?? {},
       result: output ?? status,
       durationMs: Math.max(0, at - tool.startedAt),
       ...(ok ? {} : { isError: true }),
     });
-    const path = writtenPathOf(tool.kind, tool.locations);
     effects.toolFinished({ name: tool.title, label: tool.title, mutating: tool.kind !== undefined && MUTATING_KINDS.has(tool.kind), ok, ...(path ? { path } : {}) });
   };
 

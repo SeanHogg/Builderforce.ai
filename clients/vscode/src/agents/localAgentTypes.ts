@@ -6,6 +6,8 @@ export interface LocalAgentDefinition {
   label: string;
   /** The executable whose presence on PATH means the agent's own CLI is installed (also named in the sign-in remedy). */
   detectBin: string;
+  /** Standard install path relative to the home directory, tried after PATH. */
+  homeBin?: string;
   launch: { command: string; args: string[] };
   /** Extra environment for the process, over the editor's own. */
   env: Record<string, string>;

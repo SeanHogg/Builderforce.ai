@@ -3,9 +3,9 @@ import { quoteForCmd, spawnSpec } from "./launchCommand";
 
 describe("spawnSpec", () => {
   it("spawns a Windows .cmd through cmd.exe with a verbatim command line", () => {
-    expect(spawnSpec("C:\\Program Files\\npm\\npx.cmd", ["-y", "@zed-industries/codex-acp"], "win32", "C:\\Windows\\System32\\cmd.exe")).toEqual({
+    expect(spawnSpec("C:\\Program Files\\npm\\npx.cmd", ["-y", "@agentclientprotocol/codex-acp"], "win32", "C:\\Windows\\System32\\cmd.exe")).toEqual({
       file: "C:\\Windows\\System32\\cmd.exe",
-      args: ["/d", "/s", "/c", '""C:\\Program Files\\npm\\npx.cmd" -y @zed-industries/codex-acp"'],
+      args: ["/d", "/s", "/c", '""C:\\Program Files\\npm\\npx.cmd" -y @agentclientprotocol/codex-acp"'],
       windowsVerbatimArguments: true,
     });
   });

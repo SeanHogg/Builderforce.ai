@@ -68,6 +68,7 @@ export function mergeAgentDefinitions(
       id,
       label: nonEmpty(entry.label) ? entry.label.trim() : base?.label ?? id,
       detectBin: base && !commandChanged ? base.detectBin : command,
+      ...(base?.homeBin && !commandChanged ? { homeBin: base.homeBin } : {}),
       launch: { command, args: args ?? (commandChanged || !base ? [] : base.launch.args) },
       env: { ...(base?.env ?? {}), ...(env ?? {}) },
     });
