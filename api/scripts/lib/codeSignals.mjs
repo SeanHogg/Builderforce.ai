@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { globMatcher } from '../../../packages/code/src/walk/glob.ts';
 
 /** A test path by the rule every signal shares (`__tests__/` dirs count; configs do not). Not `moduleImports.isTestFile`. */
-export const isSignalTestPath =(path) => /(^|\/)__tests__\//.test(path) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(path);
+export const isSignalTestPath = (path) => /(^|\/)__tests__\//.test(path) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(path);
 
 /** Parse a signals file; a malformed one throws, because a guard that cannot read its table must not pass. */
 export function readSignals(path) {

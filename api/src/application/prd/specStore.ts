@@ -16,7 +16,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { projects, specs, specStatusEnum, taskSpecs, tasks, workflows } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { firstInTenant, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { bumpTicketSearchVersion } from '../../infrastructure/cache/readThroughCache';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { linkSpecToTask } from './taskPrd';
@@ -51,8 +51,7 @@ export interface PatchSpecInput {
 
 /** Load a tenant-owned spec, or null. */
 export async function getSpec(db: Db, tenantId: number, id: string): Promise<SpecRow | null> {
-  const [row] = await db.select().from(specs).where(scopedToTenant(specs, tenantId, eq(specs.id, id))).limit(1);
-  return row ?? null;
+  return firstInTenant(db, specs, tenantId, eq(specs.id, id));
 }
 
 /**

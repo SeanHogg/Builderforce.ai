@@ -32,6 +32,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isNonTestTs } from '../../../scripts/lib/collectSourceFiles.mjs';
 import { blockAfter } from './tsSource.mjs';
 
 const LLM_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'application', 'llm');
@@ -100,7 +101,7 @@ const UNOWNED = Symbol('unowned');
 function loadModelFamilies(providerByVendor) {
   const claims = new Map(); // family → Set<provider>
   for (const name of readdirSync(VENDORS_DIR)) {
-    if (!name.endsWith('.ts') || name.endsWith('.test.ts')) continue;
+    if (!isNonTestTs(name)) continue;
     const source = read(resolve(VENDORS_DIR, name));
 
     const vendors = new Set(

@@ -20,13 +20,15 @@
  * `@builderforce/code/*` imports, so tsx is pointed at it before the re-run.
  */
 import { readFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { git } from './lib/git.mjs';
 import { openCatFileBatch } from './lib/gitCatFileBatch.mjs';
 import { gitSideTree } from './lib/gitSideTree.mjs';
+import { listRepoFiles } from './lib/repoFiles.mjs';
 import { rerunWithTsx } from './lib/rerunWithTsx.mjs';
+import { SKIP_DIRS } from './lib/skipDirs.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 process.env.TSX_TSCONFIG_PATH ??= join(REPO, 'packages', 'run-delta', 'tsconfig.json');
@@ -59,7 +61,8 @@ if (changed.length === 0) {
   process.exit(0);
 }
 
-const manifests = lines(repoGit(['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ':(glob)**/package.json']));
+const manifests = listRepoFiles(REPO, { pathspecs: [':(glob)**/package.json'], skipDirs: SKIP_DIRS, tolerateVanished: true })
+  .filter((file) => basename(file) === 'package.json');
 const intent = values.task !== undefined ? consolidationIntent(values.task) : { consolidation: values.consolidation, named: [] };
 const dirs = values.all ? [''] : measuredDirs(changed, manifests, intent);
 const tree = gitSideTree({

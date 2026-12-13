@@ -43,6 +43,7 @@ import {
 } from '../../infrastructure/cache/readThroughCache';
 import { recordActivity } from '../activity/activityLog';
 import type { Env } from '../../env';
+import { StatusError } from '../../domain/shared/errors';
 import { invalidateDomain } from '../kernel/DomainService';
 import { isDomain, registerObject } from '../kernel/ObjectRegistry';
 import { entitiesForScope, findEntity } from './entityCatalog';
@@ -59,13 +60,9 @@ const clampOffset = (n: number | undefined) => (!n || n < 0 ? 0 : Math.floor(n))
 
 /** The failure mode a route turns into a status code. Thrown rather than
  *  returned so a use case cannot half-succeed past a rejected input. */
-export class EntityError extends Error {
-  constructor(
-    readonly status: 400 | 403 | 404,
-    message: string,
-    readonly detail?: unknown,
-  ) {
-    super(message);
+export class EntityError extends StatusError<400 | 403 | 404> {
+  constructor(status: 400 | 403 | 404, message: string) {
+    super(message, status);
     this.name = 'EntityError';
   }
 }

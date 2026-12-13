@@ -37,6 +37,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
 
 /**
  * Anchored at this module rather than at `process.cwd()` — the same reason
@@ -161,7 +162,7 @@ function contractToolConstants() {
   const contractDir = path.dirname(CONTRACT_FILE);
   const constants = new Map();
   for (const entry of fs.readdirSync(contractDir)) {
-    if (!entry.endsWith('.ts') || entry.endsWith('.test.ts')) continue;
+    if (!isNonTestTs(entry)) continue;
     const text = fs.readFileSync(path.join(contractDir, entry), 'utf8');
     for (const m of text.matchAll(/^export const ([A-Z][A-Z0-9_]*)\s*=\s*'(canvas_[a-z0-9_]+)';$/gm)) {
       constants.set(m[1], m[2]);

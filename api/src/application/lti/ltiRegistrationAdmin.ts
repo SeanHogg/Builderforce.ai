@@ -28,10 +28,11 @@ import { acrossTenants, scopedToTenant } from '../../infrastructure/database/ten
 import { credentialSecret, encryptCredentials } from '../integrations/credentialCrypto';
 import type { Env } from '../../env';
 import { invalidateRegistrations, publicHalfOf } from './LtiService';
+import { StatusError } from '../../domain/shared/errors';
 
-export class LtiAdminError extends Error {
-  constructor(message: string, readonly status: number) {
-    super(message);
+export class LtiAdminError extends StatusError<number> {
+  constructor(message: string, status: number) {
+    super(message, status);
     this.name = 'LtiAdminError';
   }
 }
@@ -290,32 +291,35 @@ export async function rotateRegistrationKey(
  * cascade those bindings away — losing which LMS course a board belongs to in
  * order to stop new launches from it.
  */
-export async function disableRegistration(
+export function disableRegistration(
   env: Env,
   db: Db,
   tenantId: number,
   id: number,
 ): Promise<LtiRegistrationView> {
-  const [row] = await db
-    .update(ltiRegistrations)
-    .set({ status: 'disabled', updatedAt: new Date() })
-    .where(scopedToTenant(ltiRegistrations, tenantId, eq(ltiRegistrations.id, id)))
-    .returning(COLUMNS);
-  if (!row) throw new LtiAdminError('That registration does not exist in this workspace.', 404);
-  await invalidateRegistrations(env);
-  return view(row);
+  return setRegistrationStatus(env, db, tenantId, id, 'disabled');
 }
 
 /** Bring a disabled registration back. Same reason `disable` is not a delete. */
-export async function enableRegistration(
+export function enableRegistration(
   env: Env,
   db: Db,
   tenantId: number,
   id: number,
 ): Promise<LtiRegistrationView> {
+  return setRegistrationStatus(env, db, tenantId, id, 'active');
+}
+
+async function setRegistrationStatus(
+  env: Env,
+  db: Db,
+  tenantId: number,
+  id: number,
+  status: 'active' | 'disabled',
+): Promise<LtiRegistrationView> {
   const [row] = await db
     .update(ltiRegistrations)
-    .set({ status: 'active', updatedAt: new Date() })
+    .set({ status, updatedAt: new Date() })
     .where(scopedToTenant(ltiRegistrations, tenantId, eq(ltiRegistrations.id, id)))
     .returning(COLUMNS);
   if (!row) throw new LtiAdminError('That registration does not exist in this workspace.', 404);

@@ -6,7 +6,7 @@
  * can be cached and re-served, so a REVOKED link would keep working. `export const dynamic =
  * 'force-dynamic'` is what makes a revoked link stop working immediately.
  */
-import { stripComments } from './edgeRuntimeViolations.mjs';
+import { stripComments } from '../../../scripts/lib/stripComments.mjs';
 
 /** Dynamic-segment names that carry a revocable credential. Data: add a name here, not a code path. */
 export const SECRET_PARAM_NAMES = ['token', 'shareToken', 'signToken', 'inviteToken', 'accessToken', 'secret'];

@@ -21,7 +21,6 @@ import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { sha256Hex } from '../../domain/shared/hash';
 import {
-  SignatureError,
   cancelSignatureRequest,
   createSignatureRequest,
   recordSignature,
@@ -30,10 +29,9 @@ import {
 } from '../../application/signature/signatureEngine';
 import { deliverSignatureInvitations } from '../../application/signature/signatureInvitations';
 import { headerHints } from '../../application/email/emailLocaleResolver';
-import { ArtifactNotFoundError, loadAndDecryptArtifact } from '../../application/artifacts/artifactStore';
+import { loadAndDecryptArtifact } from '../../application/artifacts/artifactStore';
 import { isSignatureIntent } from '@builderforce/creation-canvas-contract';
 import { parseBody, z, zJsonObject } from './requestBody';
-import { domainErrorHandler } from './domainErrorHandler';
 
 /** The signer's decision. Anything but 'decline' is 'agree'; the name and the
  *  reason are kept only when they are strings — so each stays untyped here. */
@@ -42,8 +40,6 @@ const SignerDecisionBody = z.object({
   signedName: z.unknown().optional(),
   declineReason: z.unknown().optional(),
 });
-
-const handle = domainErrorHandler(SignatureError, [ArtifactNotFoundError, 404]);
 
 export function createSignatureRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
@@ -64,9 +60,9 @@ export function createSignatureRoutes(db: Db): Hono<HonoEnv> {
    * Awaited, not fired into `waitUntil`: a request that reached nobody must not
    * report the same result as one that reached everybody.
    */
-  router.post('/', (c) => handle(async () => {
-    // Read field-by-field below; `createSignatureRequest` owns the rules. `handle`
-    // rethrows the 400 this raises.
+  router.post('/', async (c) => {
+    // Read field-by-field below; `createSignatureRequest` owns the rules. Its
+    // SignatureError (a StatusError) reaches `app.onError` at its own status.
     const body = await parseBody(c, zJsonObject);
     const result = await createSignatureRequest(db, tenant(c), {
       subject: String(body.subject ?? ''),
@@ -106,19 +102,19 @@ export function createSignatureRoutes(db: Db): Hono<HonoEnv> {
       headers: headerHints(c.req),
     });
     return Response.json({ ...result, delivery });
-  }));
+  });
 
   /** The progress meter, derived from the parties — so it cannot claim a
    *  completion the rows do not support. */
-  router.get('/:id', (c) => handle(async () => {
+  router.get('/:id', async (c) => {
     const progress = await signatureProgress(db, tenant(c), Number(c.req.param('id')));
     return progress ? Response.json({ request: progress }) : Response.json({ error: 'No such request.' }, { status: 404 });
-  }));
+  });
 
-  router.post('/:id/cancel', (c) => handle(async () => {
+  router.post('/:id/cancel', async (c) => {
     await cancelSignatureRequest(db, tenant(c), Number(c.req.param('id')));
     return Response.json({ ok: true });
-  }));
+  });
 
   return router;
 }
@@ -133,14 +129,14 @@ export function createSignatureRoutes(db: Db): Hono<HonoEnv> {
 export function createPublicSignatureRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
 
-  router.get('/:token', (c) => handle(async () => {
+  router.get('/:token', async (c) => {
     const view = await resolveSigner(db, c.req.param('token'));
     if (!view) return Response.json({ error: 'That signing link is not valid.' }, { status: 404 });
     // The tenant id is dropped: the signer needs the terms and their own state,
     // and nothing about whose workspace produced them.
     const { tenantId: _tenantId, ...rest } = view;
     return Response.json({ request: rest });
-  }));
+  });
 
   /**
    * The file behind a file-backed request (`documentArtifactId` set) — the
@@ -148,15 +144,15 @@ export function createPublicSignatureRoutes(db: Db): Hono<HonoEnv> {
    * the token itself rather than trusting a prior GET, for the same reason the
    * decision route below does: no session means every request re-proves itself.
    */
-  router.get('/:token/file', (c) => handle(async () => {
+  router.get('/:token/file', async (c) => {
     const view = await resolveSigner(db, c.req.param('token'));
     if (!view) return Response.json({ error: 'That signing link is not valid.' }, { status: 404 });
     if (!view.documentArtifactId) return Response.json({ error: 'This request has no bound file — read documentBody instead.' }, { status: 404 });
     const file = await loadAndDecryptArtifact(db, c.env as Env, view.tenantId, view.documentArtifactId);
     return downloadResponse(file.bytes, { filename: file.title, contentType: file.mime || 'application/octet-stream', disposition: 'inline' });
-  }));
+  });
 
-  router.post('/:token', (c) => handle(async () => {
+  router.post('/:token', async (c) => {
     const body = await parseBody(c, SignerDecisionBody);
     const decision = body.decision === 'decline' ? 'decline' : 'agree';
     const result = await recordSignature(db, c.req.param('token'), {
@@ -170,7 +166,7 @@ export function createPublicSignatureRoutes(db: Db): Hono<HonoEnv> {
       },
     });
     return Response.json(result);
-  }));
+  });
 
   return router;
 }

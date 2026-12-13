@@ -31,7 +31,7 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { courses } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { firstInTenant, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { registerObject } from '../kernel/ObjectRegistry';
 import {
@@ -252,11 +252,7 @@ export async function setPathStatus(
 /** One `courses` row of either kind. Shared by every function here so the tenant
  *  predicate is written once. */
 export async function loadCourse(db: Db, tenantId: number, id: number) {
-  const [row] = await db.select()
-    .from(courses)
-    .where(scopedToTenant(courses, tenantId, eq(courses.id, id))!)
-    .limit(1);
-  return row ?? null;
+  return firstInTenant(db, courses, tenantId, eq(courses.id, id));
 }
 
 /** Every publishable course in the workspace — what a path editor picks from. */

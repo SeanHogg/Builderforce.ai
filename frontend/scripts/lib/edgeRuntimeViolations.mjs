@@ -10,13 +10,7 @@
  * comment explaining why a route no longer declares it does not trip the guard.
  */
 
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
-const LINE_COMMENT = /^\s*\/\/.*$/gm;
-
-/** Source with block and whole-line comments removed (so prose that mentions a rule is not a violation). */
-export function stripComments(source) {
-  return source.replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '');
-}
+import { stripComments } from '../../../scripts/lib/stripComments.mjs';
 
 /**
  * Route entry points, the layouts/templates whose segment config they inherit, and the metadata file

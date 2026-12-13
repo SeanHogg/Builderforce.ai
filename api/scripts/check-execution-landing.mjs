@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { collectSourceFiles, isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
 import { scanExecutionStatusWrites } from './lib/executionLandingScan.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'src');
@@ -23,11 +23,8 @@ const ALLOWED_FILES = new Set(['infrastructure/repositories/ExecutionRepository.
  */
 const ALLOWED_SITES = [];
 
-const walk = (dir) =>
-  collectSourceFiles(dir, { match: (name) => /\.ts$/.test(name) && !/\.test\.ts$/.test(name), skipDirs: ['node_modules'] });
-
 const violations = [];
-for (const file of walk(ROOT)) {
+for (const file of collectSourceFiles(ROOT, { match: isNonTestTs, skipDirs: ['node_modules'] })) {
   const rel = relative(ROOT, file).replaceAll('\\', '/');
   if (ALLOWED_FILES.has(rel)) continue;
   for (const hit of scanExecutionStatusWrites(readFileSync(file, 'utf8'))) {

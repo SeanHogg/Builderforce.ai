@@ -22,6 +22,7 @@ import { desc, eq, isNull, or } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { tenantSkills } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { existsInTenant, firstInTenantAs, listInTenant } from '../../infrastructure/database/tenantQueries';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import type { Env } from '../../env';
 import { SKILL_DESCRIPTION_MAX, toSkillName, type SkillPackage } from '@builderforce/agent-skills';
@@ -192,22 +193,16 @@ export async function proposeSkill(
 
 /** Whether a run already proposed (or revised) a skill — the agent's own `skill_propose`. */
 export async function skillProposedByExecution(db: Db, tenantId: number, executionId: number): Promise<boolean> {
-  const [row] = await db
-    .select({ id: tenantSkills.id })
-    .from(tenantSkills)
-    .where(scopedToTenant(tenantSkills, tenantId, eq(tenantSkills.originExecutionId, executionId)))
-    .limit(1);
-  return !!row;
+  return existsInTenant(db, tenantSkills, tenantId, eq(tenantSkills.originExecutionId, executionId));
 }
 
 /** Every skill in the workspace, newest first — the reviewer's queue. */
 export async function listSkills(db: Db, tenantId: number, status?: TenantSkillStatus): Promise<TenantSkill[]> {
-  const rows = await db
-    .select()
-    .from(tenantSkills)
-    .where(scopedToTenant(tenantSkills, tenantId, status ? eq(tenantSkills.status, status) : undefined))
-    .orderBy(desc(tenantSkills.updatedAt))
-    .limit(200);
+  const rows = await listInTenant(db, tenantSkills, tenantId, {
+    orderBy: [desc(tenantSkills.updatedAt)],
+    limit: 200,
+    where: [status ? eq(tenantSkills.status, status) : undefined],
+  });
   return rows.map(toSkill);
 }
 
@@ -220,12 +215,7 @@ export async function listSkillsWithFiles(db: Db, tenantId: number, status?: Ten
 
 /** One workspace skill by id (any status) — the export reads the row it is handed. */
 export async function getSkill(db: Db, tenantId: number, skillId: string): Promise<TenantSkill | null> {
-  const [row] = await db
-    .select()
-    .from(tenantSkills)
-    .where(scopedToTenant(tenantSkills, tenantId, eq(tenantSkills.id, skillId)))
-    .limit(1);
-  return row ? toSkill(row) : null;
+  return firstInTenantAs(toSkill, db, tenantSkills, tenantId, eq(tenantSkills.id, skillId));
 }
 
 /**

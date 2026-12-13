@@ -49,7 +49,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { collectSourceFiles, isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
 import { MIGRATION_TRACKS } from './lib/migrationTracks.mjs';
 
 /**
@@ -130,7 +130,7 @@ function loadCatalogIds() {
     const partsDir = path.join(dir, m[2]);
     if (fs.existsSync(partsDir) && fs.statSync(partsDir).isDirectory()) {
       for (const part of fs.readdirSync(partsDir)) {
-        if (!part.endsWith('.ts') || part.endsWith('.test.ts')) continue;
+        if (!isNonTestTs(part)) continue;
         const partFile = path.join(partsDir, part);
         readToolIds(fs.readFileSync(partFile, 'utf8'), ids);
         CATALOG_MODULES.add(path.relative(apiRoot, partFile));
@@ -149,7 +149,7 @@ if (CATALOG.size === 0) {
 /** Skipped wholesale: build output and vendored code are not prompts anyone authored. */
 const SKIP_DIRS = ['node_modules', 'dist', 'build', '.next', '.turbo'];
 const files = TS_ROOTS.flatMap((root) =>
-  collectSourceFiles(root, { match: (name) => name.endsWith('.ts') && !name.endsWith('.test.ts'), skipDirs: SKIP_DIRS }));
+  collectSourceFiles(root, { match: isNonTestTs, skipDirs: SKIP_DIRS }));
 
 const violations = [];
 for (const filePath of files) {

@@ -31,7 +31,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectSourceFiles, loadTypeScript, toPosix } from '../../scripts/lib/moduleImports.mjs';
+import { collectModuleSources, isCheckedTsSource, loadTypeScript, toPosix } from '../../scripts/lib/moduleImports.mjs';
 
 const apiRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(apiRoot, '..');
@@ -40,10 +40,6 @@ const baselinePath = join(apiRoot, 'scripts', '.unvalidated-bodies-baseline.json
 
 /** The primitive itself performs the one raw read every validated site goes through. */
 const EXEMPT = new Set(['src/presentation/routes/requestBody.ts']);
-
-const isCheckedSource = (path) => /\.tsx?$/.test(path)
-  && !/\.d\.ts$/.test(path)
-  && !/\.(test|spec)\.tsx?$/.test(path);
 
 const ts = loadTypeScript(repoRoot);
 
@@ -88,7 +84,7 @@ const counts = {};
 const sites = {};
 let scanned = 0;
 
-for (const filePath of collectSourceFiles(targetDir).filter(isCheckedSource)) {
+for (const filePath of collectModuleSources(targetDir).filter(isCheckedTsSource)) {
   const relativePath = toPosix(relative(apiRoot, filePath));
   if (EXEMPT.has(relativePath)) continue;
   const text = readFileSync(filePath, 'utf8');

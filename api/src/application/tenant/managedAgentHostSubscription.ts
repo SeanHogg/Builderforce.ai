@@ -12,8 +12,9 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { agentHosts, carts, managedAgentHostRequests, settings } from '../../infrastructure/database/schema';
 import type { WebhookEvent } from '../../infrastructure/payment/PaymentProvider';
-import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { acrossTenants, firstInTenant, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
+import { checkoutQuantity } from '../../domain/shared/coerce';
 import { isActivePayingTenant } from '../../domain/tenant/effectivePlan';
 
 type ManagedAgentHostRequestRow = typeof managedAgentHostRequests.$inferSelect;
@@ -45,12 +46,8 @@ const PROVISION_NEXT: Record<string, ManagedAgentHostRequestStatus[]> = {
   provisioning: ['active', 'failed'],
 };
 
-/** Stripe / checkout quantity. Integer 1–99; anything else is 1. */
-export function managedAgentHostQuantity(raw: unknown): number {
-  const n = typeof raw === 'number' ? raw : Number.parseInt(String(raw ?? ''), 10);
-  if (!Number.isInteger(n) || n < 1) return 1;
-  return Math.min(n, 99);
-}
+/** Stripe / checkout quantity. Integer 1–99; anything else is 1. Production code calls `checkoutQuantity` directly; this alias is kept only because tests import it. */
+export const managedAgentHostQuantity = checkoutQuantity;
 
 export function managedAgentHostCheckoutBlock(
   tenant: { billingStatus: string; plan?: string; effectivePlan?: string },
@@ -117,7 +114,7 @@ function monthlyCentsFromEvent(event: WebhookEvent): number | null {
 export async function recordManagedAgentHostEvent(db: Db, event: WebhookEvent): Promise<void> {
   if (event.purchaseKind !== MANAGED_AGENT_HOST_KIND || !event.tenantId) return;
   const status = statusFromEvent(event);
-  const quantity = managedAgentHostQuantity(event.metadata?.quantity);
+  const quantity = checkoutQuantity(event.metadata?.quantity);
   const value = {
     status,
     quantity,
@@ -162,7 +159,7 @@ export async function getManagedAgentHostSubscription(db: Db, tenantId: number):
   };
   return {
     status: value.status ?? 'unknown',
-    quantity: managedAgentHostQuantity(value.quantity ?? 1),
+    quantity: checkoutQuantity(value.quantity ?? 1),
     orderId: value.orderId ?? null,
     externalSubscriptionId: value.externalSubscriptionId ?? null,
     monthlyCents: value.monthlyCents ?? null,
@@ -255,10 +252,7 @@ export async function listManagedAgentHostRequests(
 
 /** One of the workspace's own requests, or null when it is not theirs / does not exist. */
 export async function getManagedAgentHostRequest(db: Db, tenantId: number, requestId: number): Promise<ManagedAgentHostRequestRow | null> {
-  const [row] = await db.select().from(managedAgentHostRequests)
-    .where(scopedToTenant(managedAgentHostRequests, tenantId, eq(managedAgentHostRequests.id, requestId)))
-    .limit(1);
-  return row ?? null;
+  return firstInTenant(db, managedAgentHostRequests, tenantId, eq(managedAgentHostRequests.id, requestId));
 }
 
 /** Record a tenant's waitlist request as pending; provisioning is kicked off by the caller. */

@@ -14,11 +14,11 @@
  * skipped recording is traced as `replay.proof.site_disabled`).
  */
 
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, type SQL } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { realizations } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { existsInTenant } from '../../infrastructure/database/tenantQueries';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { proofSiteKey } from '../replay/replayCacheKeys';
 import { createHostedSite, projectSiteDto } from '../replay/replaySiteAdmin';
@@ -31,18 +31,13 @@ const TTL = { kvTtlSeconds: 600, l1TtlMs: 60_000 };
 
 /** A project with a live, measured, ungraded proof. */
 export async function projectHasLiveProof(db: Db, tenantId: number, projectId: number): Promise<boolean> {
-  const [row] = await db
-    .select({ id: realizations.id })
-    .from(realizations)
-    .where(scopedToTenant(realizations, tenantId, and(
-      eq(realizations.projectId, projectId),
-      eq(realizations.status, 'built'),
-      isNotNull(realizations.liveUrl),
-      isNotNull(realizations.measure),
-      isNull(realizations.verdict),
-    )))
-    .limit(1);
-  return !!row;
+  return existsInTenant(db, realizations, tenantId, and(
+    eq(realizations.projectId, projectId),
+    eq(realizations.status, 'built'),
+    isNotNull(realizations.liveUrl),
+    isNotNull(realizations.measure),
+    isNull(realizations.verdict),
+  ) as SQL);
 }
 
 /** The `isProofSite` dependency of `replayEntitledForSite`. */

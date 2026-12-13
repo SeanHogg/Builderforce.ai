@@ -45,6 +45,7 @@ import type { Env } from '../../env';
 import { inTransaction, type Db } from '../../infrastructure/database/connection';
 import { ideAgents, projectRepositories, replayPrescriptions } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { existsInTenant } from '../../infrastructure/database/tenantQueries';
 import { ConflictError, NotFoundError, ValidationError } from '../../domain/shared/errors';
 import { TaskType } from '../../domain/shared/types';
 import { asJsonRecord } from '../../domain/shared/json';
@@ -186,9 +187,7 @@ async function agentOf(ctx: ActionContext): Promise<string | null> {
 }
 
 async function repoConnected(db: Db, tenantId: number, projectId: number): Promise<boolean> {
-  const [repo] = await db.select({ id: projectRepositories.id }).from(projectRepositories)
-    .where(scopedToTenant(projectRepositories, tenantId, eq(projectRepositories.projectId, projectId))).limit(1);
-  return !!repo;
+  return existsInTenant(db, projectRepositories, tenantId, eq(projectRepositories.projectId, projectId));
 }
 
 const fix: PrescriptionActionDef = {

@@ -121,7 +121,7 @@ function fixedInputFiles() {
     ...['vite.config.ts', 'postcss.config.js', 'tailwind.config.js', 'tsconfig.json', 'tsconfig.canvas.json', 'index.html',
       'buildInputs.mjs', 'buildInputs.d.mts', 'buildInputsStamp.ts', 'moduleNeighbours.mjs', '.env', '.env.local', '.env.production', '.env.production.local'].map((name) => path.join(WEBVIEW_DIR, name)),
     path.join(VSCODE_DIR, 'buildId.mjs'),
-    ...['hashTree.mjs', 'tsconfigPaths.mjs'].map((name) => path.join(REPO_ROOT, 'scripts/lib', name)),
+    ...['hashTree.mjs', 'collectSourceFiles.mjs', 'tsconfigPaths.mjs'].map((name) => path.join(REPO_ROOT, 'scripts/lib', name)),
     ...['sourcePackages.mjs', 'linkedPackages.mjs'].map((name) => path.join(REPO_ROOT, 'scripts', name)),
     ...['tsconfig.json', 'tailwind.config.js', 'postcss.config.js'].map((name) => path.join(FRONTEND_DIR, name)),
     ...Object.values(inlinedVersionFiles()).flat(),

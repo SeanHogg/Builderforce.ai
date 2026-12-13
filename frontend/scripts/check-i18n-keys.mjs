@@ -27,6 +27,7 @@ import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -50,16 +51,13 @@ function lookup(path) {
  */
 const BINDING = /(?:const|let)\s+(\w+)\s*=\s*(?:await\s+)?(?:useTranslations|getTranslations)\(\s*(?:'([^']*)')?\s*\)/g;
 
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
-const LINE_COMMENT = /^\s*\/\/.*$/gm;
-
 const productionTs = (name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name);
 
 const missing = [];
 
 for (const file of collectSourceFiles(srcDir, { match: productionTs, skipDirs: ['node_modules', '.next'] })) {
   const rel = relative(srcDir, file).split('\\').join('/');
-  const text = readFileSync(file, 'utf8').replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '');
+  const text = stripComments(readFileSync(file, 'utf8'));
 
   /**
    * A file may bind the same name twice — two components in one module, each

@@ -11,8 +11,8 @@ import { settings, tenants } from '../../infrastructure/database/schema';
 import {
   MANAGED_AGENT_HOST_FEATURE,
   listManagedAgentHostRequests,
-  managedAgentHostQuantity,
 } from '../tenant/managedAgentHostSubscription';
+import { checkoutQuantity } from '../../domain/shared/coerce';
 
 type RequestRow = Awaited<ReturnType<typeof listManagedAgentHostRequests>>[number];
 
@@ -50,7 +50,7 @@ export async function listManagedAgentHostQueue(db: Db, status?: string): Promis
       ...request,
       tenantName: owner?.name ?? null,
       entitlementStatus: entitlement?.status ?? 'none',
-      entitlementQuantity: entitlement ? managedAgentHostQuantity(entitlement.quantity ?? 1) : 0,
+      entitlementQuantity: entitlement ? checkoutQuantity(entitlement.quantity ?? 1) : 0,
       monthlyCents: entitlement?.monthlyCents ?? null,
     };
   });

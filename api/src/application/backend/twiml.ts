@@ -20,7 +20,7 @@
  * prompt verbs (`Say`/`Play`), which is what makes an IVR menu possible at all.
  */
 import { escapeXml } from '@builderforce/creation-canvas-contract';
-import { num } from '../../domain/shared/coerce';
+import { nonEmptyStr, num } from '../../domain/shared/coerce';
 
 /** Escape the five XML metacharacters. Applied to every text node and attribute. */
 export { escapeXml };
@@ -186,16 +186,14 @@ export const TWIML_CONTENT_TYPE = 'text/xml; charset=utf-8';
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-const str = (v: unknown): string | undefined => (typeof v === 'string' && v.length > 0 ? v : undefined);
-
 function parsePrompt(raw: unknown): TwimlPrompt | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.play === 'string') return { play: raw.play, ...(num(raw.loop) !== undefined ? { loop: num(raw.loop)! } : {}) };
   if (typeof raw.say === 'string') {
     return {
       say: raw.say,
-      ...(str(raw.voice) ? { voice: str(raw.voice)! } : {}),
-      ...(str(raw.language) ? { language: str(raw.language)! } : {}),
+      ...(nonEmptyStr(raw.voice) ? { voice: nonEmptyStr(raw.voice)! } : {}),
+      ...(nonEmptyStr(raw.language) ? { language: nonEmptyStr(raw.language)! } : {}),
     };
   }
   return null;
@@ -220,8 +218,8 @@ export function parseTwimlNode(raw: unknown): TwimlNode | null {
       : [];
     return {
       gather: {
-        ...(str(g.action) ? { action: str(g.action)! } : {}),
-        ...(str(g.input) ? { input: str(g.input)! } : {}),
+        ...(nonEmptyStr(g.action) ? { action: nonEmptyStr(g.action)! } : {}),
+        ...(nonEmptyStr(g.input) ? { input: nonEmptyStr(g.input)! } : {}),
         ...(num(g.numDigits) !== undefined ? { numDigits: num(g.numDigits)! } : {}),
         ...(num(g.timeout) !== undefined ? { timeout: num(g.timeout)! } : {}),
         ...(prompts.length ? { prompts } : {}),
@@ -231,14 +229,14 @@ export function parseTwimlNode(raw: unknown): TwimlNode | null {
   if (typeof raw.dial === 'string') {
     return {
       dial: raw.dial,
-      ...(str(raw.callerId) ? { callerId: str(raw.callerId)! } : {}),
+      ...(nonEmptyStr(raw.callerId) ? { callerId: nonEmptyStr(raw.callerId)! } : {}),
       ...(num(raw.timeout) !== undefined ? { timeout: num(raw.timeout)! } : {}),
-      ...(str(raw.action) ? { action: str(raw.action)! } : {}),
+      ...(nonEmptyStr(raw.action) ? { action: nonEmptyStr(raw.action)! } : {}),
     };
   }
   if (isRecord(raw.conversationRelay)) {
     const c = raw.conversationRelay;
-    const url = str(c.url);
+    const url = nonEmptyStr(c.url);
     // Rejected at AUTHOR time rather than mid-call: Twilio refuses a non-`wss://`
     // socket, and discovering that when a customer is on the line is the worst
     // possible moment. Returning null drops the node, which degrades the reply
@@ -247,10 +245,10 @@ export function parseTwimlNode(raw: unknown): TwimlNode | null {
     return {
       conversationRelay: {
         url,
-        ...(str(c.welcomeGreeting) ? { welcomeGreeting: str(c.welcomeGreeting)! } : {}),
-        ...(str(c.voice) ? { voice: str(c.voice)! } : {}),
-        ...(str(c.language) ? { language: str(c.language)! } : {}),
-        ...(str(c.transcriptionProvider) ? { transcriptionProvider: str(c.transcriptionProvider)! } : {}),
+        ...(nonEmptyStr(c.welcomeGreeting) ? { welcomeGreeting: nonEmptyStr(c.welcomeGreeting)! } : {}),
+        ...(nonEmptyStr(c.voice) ? { voice: nonEmptyStr(c.voice)! } : {}),
+        ...(nonEmptyStr(c.language) ? { language: nonEmptyStr(c.language)! } : {}),
+        ...(nonEmptyStr(c.transcriptionProvider) ? { transcriptionProvider: nonEmptyStr(c.transcriptionProvider)! } : {}),
         ...(typeof c.interruptible === 'boolean' ? { interruptible: c.interruptible } : {}),
         ...(typeof c.dtmfDetection === 'boolean' ? { dtmfDetection: c.dtmfDetection } : {}),
       },

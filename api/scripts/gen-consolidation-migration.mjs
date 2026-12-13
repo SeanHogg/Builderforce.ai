@@ -18,6 +18,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
 import { parseModule, renderTable } from './lib/ddlFromDrizzle.mjs';
 
 const here = resolve(fileURLToPath(import.meta.url), '..');
@@ -50,7 +51,7 @@ for (const f of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql') && f
  *  into another domain still renders. The kernel declares no such references by
  *  design; the domains reference the kernel constantly. */
 const varToTable = new Map();
-for (const f of readdirSync(schemaDir).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))) {
+for (const f of readdirSync(schemaDir).filter(isNonTestTs)) {
   try {
     for (const t of parseModule(resolve(schemaDir, f))) varToTable.set(t.varName, t.table);
   } catch {

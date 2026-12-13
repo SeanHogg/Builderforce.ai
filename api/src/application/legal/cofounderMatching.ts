@@ -32,7 +32,7 @@
 import { and, desc, eq, ne, or } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { cofounderIntroductions, cofounderProfiles } from '../../infrastructure/database/schema';
-import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { acrossTenants, firstInTenant } from '../../infrastructure/database/tenantScope';
 import { StatusError } from '../../domain/shared/errors';
 
 /**
@@ -303,12 +303,7 @@ export async function upsertCofounderProfile(
 }
 
 export async function myCofounderProfile(db: Db, tenantId: number, userId: string) {
-  const [row] = await db
-    .select()
-    .from(cofounderProfiles)
-    .where(scopedToTenant(cofounderProfiles, tenantId, eq(cofounderProfiles.userId, userId)))
-    .limit(1);
-  return row ?? null;
+  return firstInTenant(db, cofounderProfiles, tenantId, eq(cofounderProfiles.userId, userId));
 }
 
 export interface DiscoveredMatch {

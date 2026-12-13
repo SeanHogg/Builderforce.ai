@@ -55,13 +55,7 @@ import { stripeWebhookEvent, fetchStripeCard, type StripeEvent } from './stripeW
 import { verifyStripeSignature } from './stripeWebhookSignature';
 import { derivedIdempotencyKey, stripePost as stripePostWith, stripeRequest } from './stripeHttp';
 import { TenantPlan } from '../../domain/shared/types';
-
-/** Stripe line quantity. Integer 1–99; anything else is 1. */
-function billingQuantity(raw: unknown): number {
-  const n = typeof raw === 'number' ? raw : Number.parseInt(String(raw ?? ''), 10);
-  if (!Number.isInteger(n) || n < 1) return 1;
-  return Math.min(n, 99);
-}
+import { checkoutQuantity } from '../../domain/shared/coerce';
 
 interface StripeConfig {
   secretKey: string;
@@ -199,7 +193,7 @@ export class StripeProvider implements PaymentProvider {
   }
 
   async createManagedAgentHostCheckoutSession(opts: ManagedAgentHostCheckoutOpts): Promise<CheckoutSessionResult> {
-    const quantity = billingQuantity(opts.quantity);
+    const quantity = checkoutQuantity(opts.quantity);
     return this.openCheckout(opts, {
       mode: 'subscription',
       lineItems: [{ quantity, currency: opts.currency, unitAmountCents: opts.monthlyCents, interval: 'month', name: 'BuilderForce Managed AgentHost' }],
@@ -221,7 +215,7 @@ export class StripeProvider implements PaymentProvider {
    * the Stripe line quantity; unit amount stays the listing's price.
    */
   async createMarketplaceListingCheckoutSession(opts: MarketplaceListingCheckoutOpts): Promise<{ sessionId: string; checkoutUrl: string }> {
-    const quantity = billingQuantity(opts.quantity);
+    const quantity = checkoutQuantity(opts.quantity);
     return this.createOneTimeCheckoutSession({
       amountCents: opts.amountCents,
       currency: opts.currency,
@@ -253,7 +247,7 @@ export class StripeProvider implements PaymentProvider {
   async createOneTimeCheckoutSession(opts: OneTimeCheckoutOpts): Promise<{ sessionId: string; checkoutUrl: string }> {
     return this.openCheckout(opts, {
       mode: 'payment',
-      lineItems: [{ quantity: billingQuantity(opts.quantity), currency: opts.currency, unitAmountCents: opts.amountCents, name: opts.productName }],
+      lineItems: [{ quantity: checkoutQuantity(opts.quantity), currency: opts.currency, unitAmountCents: opts.amountCents, name: opts.productName }],
       metadata: opts.metadata,
       idempotencyKey: opts.idempotencyKey,
       ...(opts.saveCardForOffSession

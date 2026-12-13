@@ -16,6 +16,7 @@ import { Type } from "@sinclair/typebox";
 import { jsonResult } from "../../agents/tools/common.js";
 import { runExec } from "../../process/exec.js";
 import { parsePorcelainPaths } from "@builderforce/agent-tools";
+import { slugify } from "@builderforce/creation-canvas-contract";
 import { dirtyCheckoutRefusal } from "./git-checkout-guard.js";
 import {
   globalOrchestrator,
@@ -122,15 +123,6 @@ function classifyIssue(issue: GitHubIssue): "feature" | "bugfix" {
     }
   }
   return "feature";
-}
-
-/** Sanitise a string for use as a git branch name component. */
-function toBranchSlug(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
 }
 
 /**
@@ -308,7 +300,7 @@ export async function runGithubIssueWorkflow(
           : createBugFixWorkflow(issueDescription);
 
       // Create and register the branch name before workflow starts
-      const branchSlug = toBranchSlug(issue.title);
+      const branchSlug = slugify(issue.title, { maxLength: 40 });
       const branchName = `${branchPrefix}${ref.number}-${branchSlug}`;
 
       // Never switch the branch of a dirty checkout: git would carry the

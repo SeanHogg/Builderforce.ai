@@ -19,10 +19,10 @@
  * Run from anywhere; it derives the repo root from its own location.
  */
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { listRepoFiles } from './lib/repoFiles.mjs';
 import { SKIP_DIRS } from './lib/skipDirs.mjs';
 import { SCOPED, UUID_ONLY, applyAllowlist, findViolations, kindsFor } from './lib/entityIdParsing.mjs';
 import { ALLOWLIST } from './entity-id-parsing.allowlist.mjs';
@@ -30,30 +30,8 @@ import { ALLOWLIST } from './entity-id-parsing.allowlist.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOTS = [...SCOPED, ...UUID_ONLY].map((p) => p.replace(/\/$/, ''));
 
-function gitFiles() {
-  const r = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', ...ROOTS], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  if (r.error || r.status !== 0) return undefined;
-  return r.stdout.split('\n').filter(Boolean);
-}
-
-function* walk(dir) {
-  let entries;
-  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; } // a scoped root may not exist in a partial checkout
-  for (const entry of entries) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) yield* walk(full);
-    } else if (entry.isFile()) {
-      yield path.relative(root, full).split(path.sep).join('/');
-    }
-  }
-}
-
-const files = (gitFiles() ?? ROOTS.flatMap((r) => [...walk(path.join(root, r))])).filter((rel) => kindsFor(rel).length > 0);
+// a scoped root may not exist in a partial checkout, hence tolerateVanished
+const files = listRepoFiles(root, { pathspecs: ROOTS, walkRoots: ROOTS, skipDirs: SKIP_DIRS, tolerateVanished: true }).filter((rel) => kindsFor(rel).length > 0);
 
 const findings = [];
 for (const rel of files) {

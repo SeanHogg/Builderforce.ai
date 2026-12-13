@@ -19,9 +19,10 @@
  * Scans every source tree in the repo, not just the api, since the hazard is
  * repo-wide. Run via `npm run check:source` and wired into `npm test`.
  */
-import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
-import { resolve, join, relative, extname } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve, relative, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const repoRoot = resolve(here, '../..');
@@ -40,35 +41,15 @@ const ROOTS = [
 const EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json', '.css', '.md', '.sql']);
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'out', 'build', 'coverage', '.next', '.vercel', '.wrangler', '.git']);
 
-/** Every guarded source file under `dir`. */
-function* walk(dir) {
-  let entries;
-  try {
-    entries = readdirSync(dir);
-  } catch {
-    return;
-  }
-  for (const name of entries) {
-    if (SKIP_DIRS.has(name)) continue;
-    const full = join(dir, name);
-    let st;
-    try {
-      st = statSync(full);
-    } catch {
-      continue;
-    }
-    if (st.isDirectory()) yield* walk(full);
-    else if (EXTENSIONS.has(extname(name))) yield full;
-  }
-}
+/** Every guarded source file under `dir`: links followed, a root this checkout lacks or an entry that vanished mid-walk skipped. */
+const walk = (dir) =>
+  collectSourceFiles(dir, { match: (name) => EXTENSIONS.has(extname(name)), skipDirs: SKIP_DIRS, symlinks: 'follow', tolerateVanished: true });
 
 const offenders = [];
 let scanned = 0;
 
 for (const root of ROOTS) {
-  const dir = resolve(repoRoot, root);
-  if (!existsSync(dir)) continue;
-  for (const file of walk(dir)) {
+  for (const file of walk(resolve(repoRoot, root))) {
     scanned++;
     const buf = readFileSync(file);
     const idx = buf.indexOf(0);

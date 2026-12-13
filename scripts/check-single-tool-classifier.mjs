@@ -23,10 +23,10 @@
  * Run from anywhere; it derives the repo root from its own location.
  */
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { listRepoFiles } from './lib/repoFiles.mjs';
 
 const self = fileURLToPath(import.meta.url);
 const root = path.resolve(path.dirname(self), '..');
@@ -69,28 +69,10 @@ const isCandidate = (rel) =>
   !rel.startsWith('brain-embedded/dist/') &&
   !rel.startsWith('.builderforce/');
 
-function gitFiles() {
-  const r = spawnSync(
-    'git',
-    ['ls-files', '--cached', '--others', '--exclude-standard', '--', '*.ts', '*.tsx', '*.mts', '*.cts', '*.js', '*.mjs', '*.cjs'],
-    { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
-  );
-  if (r.error || r.status !== 0) return undefined;
-  return r.stdout.split('\n').filter(Boolean);
-}
-
-function* walk(dir) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) yield* walk(full);
-    } else if (entry.isFile()) {
-      yield path.relative(root, full).split(path.sep).join('/');
-    }
-  }
-}
-
-const files = (gitFiles() ?? [...walk(root)]).filter(isCandidate);
+const files = listRepoFiles(root, {
+  pathspecs: ['*.ts', '*.tsx', '*.mts', '*.cts', '*.js', '*.mjs', '*.cjs'],
+  skipDirs: SKIP_DIRS,
+}).filter(isCandidate);
 
 const problems = [];
 for (const rel of files) {

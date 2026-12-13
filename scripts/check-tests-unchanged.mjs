@@ -31,7 +31,7 @@ import { git as runGit } from './lib/git.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { collectSourceFiles, toPosix } from './lib/moduleImports.mjs';
+import { collectModuleSources, toPosix } from './lib/moduleImports.mjs';
 import { EXACT, isGuarded, ORACLE_LIST, parseOracleList } from './lib/oracleScope.mjs';
 import { APPROVED, PROGRAM_BASE } from './tests-unchanged.approved.mjs';
 
@@ -236,7 +236,7 @@ if (baseReadable) {
 // 2. BROUGHT ALONG ───────────────────────────────────────────────────────────────────────────────────────────────────
 if (programBaseReadable) {
   const pairs = [];
-  for (const file of collectSourceFiles(resolve(repoRoot, BROUGHT_ALONG_DIR))) {
+  for (const file of collectModuleSources(resolve(repoRoot, BROUGHT_ALONG_DIR))) {
     if (!TEST_FILE.test(file)) continue;
     const text = readFileSync(file, 'utf8');
     const header = text.slice(0, 1500);

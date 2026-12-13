@@ -21,6 +21,7 @@
 import { readFileSync } from 'node:fs';
 import { extname, relative, resolve } from 'node:path';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const api = resolve(import.meta.dirname, '..');
 const root = resolve(api, 'src');
@@ -38,11 +39,6 @@ const LOCAL_HELPER = /\b(?:function|const)\s+(?:credentialSecret|integrationCred
 
 const filesUnder = (path) =>
   collectSourceFiles(path, { match: (name) => name.endsWith('.ts'), skipDirs: ['node_modules', 'dist'] });
-
-/** Strip comments so the guard reads CODE, not the prose that explains it. */
-function stripComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
-}
 
 const violations = [];
 for (const file of filesUnder(root)) {

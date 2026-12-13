@@ -37,6 +37,7 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { inTransaction, type Db } from '../../infrastructure/database/connection';
 import { cohortRetention, healthDimensions, hrEmergencyContacts } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { deleteByIdInTenantOrThrow, listInTenant } from '../../infrastructure/database/tenantQueries';
 import { StatusError } from '../../domain/shared/errors';
 
 export class PeopleInsightError extends StatusError<400 | 404 | 409> {
@@ -49,11 +50,9 @@ export class PeopleInsightError extends StatusError<400 | 404 | 409> {
 // ── Health dimensions ───────────────────────────────────────────────────────
 
 export async function listDimensions(db: Db, tenantId: number) {
-  return db
-    .select()
-    .from(healthDimensions)
-    .where(scopedToTenant(healthDimensions, tenantId))
-    .orderBy(asc(healthDimensions.position), asc(healthDimensions.key));
+  return listInTenant(db, healthDimensions, tenantId, {
+    orderBy: [asc(healthDimensions.position), asc(healthDimensions.key)],
+  });
 }
 
 export async function upsertDimension(
@@ -199,12 +198,7 @@ export async function emergencyContactsFor(db: Db, tenantId: number, employeeId:
 }
 
 export async function deleteEmergencyContact(db: Db, tenantId: number, id: number) {
-  const [row] = await db
-    .delete(hrEmergencyContacts)
-    .where(scopedToTenant(hrEmergencyContacts, tenantId, eq(hrEmergencyContacts.id, id)))
-    .returning({ id: hrEmergencyContacts.id });
-  if (!row) throw new PeopleInsightError('contact not found', 404);
-  return { deleted: id };
+  return deleteByIdInTenantOrThrow(db, hrEmergencyContacts, tenantId, id, () => new PeopleInsightError('contact not found', 404));
 }
 
 // ── Cohort retention ────────────────────────────────────────────────────────

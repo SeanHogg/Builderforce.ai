@@ -43,8 +43,9 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { jobPostings, projects, tasks } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { firstInTenant, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { parseJsonArray } from '../../domain/shared/json';
+import { closedListValue } from '../../domain/shared/coerce';
 import { hireShape, type EngagementShape } from './engagementShape';
 import {
   EXPERIENCE_LEVELS,
@@ -277,16 +278,10 @@ export function normalizeBudget(input: {
 }
 
 /** The seniority a posting is pitched at, or null when unstated. */
-export const experienceLevel = (value: unknown): ExperienceLevel | null => {
-  const claimed = String(value ?? '').trim().toLowerCase();
-  return (EXPERIENCE_LEVELS as readonly string[]).includes(claimed) ? (claimed as ExperienceLevel) : null;
-};
+export const experienceLevel: (value: unknown) => ExperienceLevel | null = closedListValue(EXPERIENCE_LEVELS);
 
 /** The expected duration, or null when unstated. */
-export const projectLength = (value: unknown): ProjectLength | null => {
-  const claimed = String(value ?? '').trim().toLowerCase();
-  return (PROJECT_LENGTHS as readonly string[]).includes(claimed) ? (claimed as ProjectLength) : null;
-};
+export const projectLength: (value: unknown) => ProjectLength | null = closedListValue(PROJECT_LENGTHS);
 
 /** The declared posting type, or the fallback when nothing usable was stated. */
 export const postingTypeOf = (value: unknown, fallback: PostingType = 'project_bid'): PostingType =>
@@ -550,14 +545,9 @@ export async function readTicketDefaults(db: Db, tenantId: number, ticketId: num
 
 /** The tenant's OPEN posting for a ticket, if there is one. The board badge's loader. */
 export async function readOpenTicketPosting(db: Db, tenantId: number, ticketId: number) {
-  const [row] = await db
-    .select()
-    .from(jobPostings)
-    .where(scopedToTenant(jobPostings, tenantId,
-      eq(jobPostings.sourceTicketId, ticketId),
-      eq(jobPostings.status, 'open')))
-    .limit(1);
-  return row ?? null;
+  return firstInTenant(db, jobPostings, tenantId,
+    eq(jobPostings.sourceTicketId, ticketId),
+    eq(jobPostings.status, 'open'));
 }
 
 /** Close a ticket's open posting and clear the ticket's hireable back-ref. */

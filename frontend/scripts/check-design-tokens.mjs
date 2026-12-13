@@ -46,6 +46,7 @@ import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -64,7 +65,6 @@ const DECLARATION = /(--[a-zA-Z0-9_-]+)["']?(?:\s+as\s+string)?["']?\s*\]?\s*:/g
 /** A `var()` reference, capturing the token and whatever fallback follows. */
 const REFERENCE = /var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,([^;}\n]*))?\)/g;
 
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
 const JSDOC_LINE = /^\s*(\/\/|\*)\s.*$/gm;
 
 const files = collectSourceFiles(srcDir, { match: /\.(tsx?|css)$/, skipDirs: ['node_modules', '.next'] });
@@ -84,7 +84,7 @@ const violations = [];
 for (const file of files) {
   const rel = relative(srcDir, file).split('\\').join('/');
   // Strip comments so documentation like `var(--token)` is not read as code.
-  const text = readFileSync(file, 'utf8').replace(BLOCK_COMMENT, '').replace(JSDOC_LINE, '');
+  const text = stripComments(readFileSync(file, 'utf8')).replace(JSDOC_LINE, '');
 
   for (const match of text.matchAll(REFERENCE)) {
     const [, token, fallback] = match;
@@ -125,7 +125,7 @@ for (const file of files) {
 for (const file of files) {
   if (file.endsWith('.css')) continue;
   const rel = relative(srcDir, file).split('\\').join('/');
-  const text = readFileSync(file, 'utf8').replace(BLOCK_COMMENT, '').replace(JSDOC_LINE, '');
+  const text = stripComments(readFileSync(file, 'utf8')).replace(JSDOC_LINE, '');
 
   for (const match of text.matchAll(CLASS_ATTR)) {
     const raw = match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5];

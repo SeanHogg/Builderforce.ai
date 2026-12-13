@@ -23,7 +23,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { collectSourceFiles, isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -33,7 +33,7 @@ const OWNER_FILE = 'application/project/projectOwnership.ts';
 const UPDATE = process.argv.includes('--update');
 
 const collect = (dir) =>
-  collectSourceFiles(dir, { match: (name) => name.endsWith('.ts') && !name.endsWith('.test.ts'), missingOk: true });
+  collectSourceFiles(dir, { match: isNonTestTs, missingOk: true });
 
 const key = (file) => relative(srcDir, file).split('\\').join('/');
 

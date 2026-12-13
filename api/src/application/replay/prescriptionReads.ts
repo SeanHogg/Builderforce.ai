@@ -41,6 +41,7 @@ import { visualOf } from './pageVisual';
 import { getSiteForTenant } from './replaySites';
 import { holdBuildPreviewWhileRunning } from './prescriptionFixRuns';
 import { finiteNumberOrNull } from '../../domain/shared/numeric';
+import { nonEmptyStr } from '../../domain/shared/coerce';
 import { findInSite } from './findInSite';
 
 export type PrescriptionRow = typeof replayPrescriptions.$inferSelect;
@@ -54,7 +55,6 @@ const ACTION_KINDS: readonly ReplayPrescriptionActionKind[] = ['fix', 'test', 'f
 
 const record = (raw: unknown): Record<string, unknown> =>
   (raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {});
-const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
 const iso = (v: Date | string) => (v instanceof Date ? v : new Date(String(v))).toISOString();
 
 function findingOf(raw: unknown): ReplayPrescriptionFindingDto {
@@ -65,9 +65,9 @@ function findingOf(raw: unknown): ReplayPrescriptionFindingDto {
     evidence: Array.isArray(f.evidence)
       ? f.evidence.map(record).filter((e) => typeof e.recordingId === 'string').map((e) => ({ recordingId: String(e.recordingId), atMs: Number(e.atMs) || 0 }))
       : [],
-    selector: strOrNull(f.selector),
-    label: strOrNull(f.label),
-    fingerprint: strOrNull(f.fingerprint),
+    selector: nonEmptyStr(f.selector) ?? null,
+    label: nonEmptyStr(f.label) ?? null,
+    fingerprint: nonEmptyStr(f.fingerprint) ?? null,
     affected: Number(f.affected) || 0,
   };
 }
@@ -96,7 +96,7 @@ export function measuredOf(raw: unknown): ReplayPrescriptionMeasuredDto | null {
     delta: finiteNumberOrNull(m.delta),
     verdict: m.verdict,
     source,
-    releaseKey: strOrNull(m.releaseKey),
+    releaseKey: nonEmptyStr(m.releaseKey) ?? null,
     measuredAt: typeof m.measuredAt === 'string' ? m.measuredAt : new Date(0).toISOString(),
   };
 }
@@ -197,7 +197,7 @@ export function toPrescriptionDto(row: PrescriptionRow, rank = 0, ctx: Prescript
     acceptance: acceptanceOf(row.acceptance),
     measured: measuredOf(row.measured),
     dismissReason: row.dismissReason,
-    issueId: strOrNull(record(row.finding).issueId),
+    issueId: nonEmptyStr(record(row.finding).issueId) ?? null,
     rank,
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
@@ -265,7 +265,7 @@ export async function listPrescriptionsCached(
       .orderBy(desc(replayPrescriptions.updatedAt))
       .limit(PRESCRIPTIONS_LIST_MAX * 2);
     const ranked = rankRows(rows.filter((row) =>
-      prescriptionMatchesFilter({ pagePath: row.pagePath, fingerprint: strOrNull(record(row.finding).fingerprint) }, input.filter)));
+      prescriptionMatchesFilter({ pagePath: row.pagePath, fingerprint: nonEmptyStr(record(row.finding).fingerprint) ?? null }, input.filter)));
     const open = ranked.filter((r) => r.status === 'proposed' || r.status === 'applied' || r.status === 'measuring');
     const decided = ranked.filter((r) => !open.includes(r));
     const contextOf = dtoContextFor(await getSiteForTenant(env, db, scope.tenantId, scope.siteId), rows);

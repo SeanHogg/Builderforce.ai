@@ -28,6 +28,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { CHANNEL_PLATFORMS, isChannelPlatform, type ChannelPlatform } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
+import { StatusError } from '../../domain/shared/errors';
 import { agentHostChannels } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached, getCacheVersion, bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
@@ -60,9 +61,9 @@ export interface AgentHostChannelView {
   updatedAt: string;
 }
 
-export class ChannelError extends Error {
-  constructor(message: string, readonly status: 400 | 404 = 400) {
-    super(message);
+export class ChannelError extends StatusError<400 | 404> {
+  constructor(message: string, status: 400 | 404 = 400) {
+    super(message, status);
     this.name = 'ChannelError';
   }
 }

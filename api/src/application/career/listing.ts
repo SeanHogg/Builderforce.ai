@@ -32,6 +32,7 @@
 
 import { displaySkill, isSkillToken, parseResume, tokenSet } from '@builderforce/creation-canvas-contract';
 import { clampScoreRounded } from '../../domain/shared/numbers';
+import { closedListValue } from '../../domain/shared/coerce';
 
 /**
  * What a person is open to.
@@ -82,10 +83,7 @@ export function normalizeSeeking(value: unknown): SeekingMode {
 }
 
 /** Coerce an unknown work-mode value, or null when unstated. */
-export function normalizeWorkMode(value: unknown): WorkMode | null {
-  const raw = String(value ?? '').trim().toLowerCase();
-  return (WORK_MODES as readonly string[]).includes(raw) ? (raw as WorkMode) : null;
-}
+export const normalizeWorkMode: (value: unknown) => WorkMode | null = closedListValue(WORK_MODES);
 
 /** True when this listing wants to be found for full-time employment. */
 export function seeksEmployment(seeking: SeekingMode): boolean {

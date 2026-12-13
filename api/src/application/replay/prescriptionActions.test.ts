@@ -399,3 +399,36 @@ describe('the claim (no orphaned ticket or run under concurrency)', () => {
     expect(mocks.trace).not.toHaveBeenCalled();
   });
 });
+
+describe('regression: fix -> repoConnected keeps its tenant and project predicates', () => {
+  it('looks for a connected repository of THIS tenant and THIS project, capped at one row', async () => {
+    const { PgDialect } = await import('drizzle-orm/pg-core');
+    mocks.site = EXTERNAL;
+    const wheres: unknown[] = [];
+    const limits: number[] = [];
+    const { db } = fakeDb([[{ one: 1 }]]);
+    // Record the WHERE / LIMIT of every select the (transaction-bound) double serves.
+    const raw = db as unknown as { select: () => Record<string, (...a: unknown[]) => unknown> };
+    const originalSelect = raw.select;
+    raw.select = () => {
+      const chain = originalSelect();
+      const where = chain.where!;
+      const limit = chain.limit!;
+      chain.where = (w) => { wheres.push(w); return where(w); };
+      chain.limit = (n) => { limits.push(n as number); return limit(n); };
+      return chain;
+    };
+
+    await act(db, 'fix', { projectId: 5 });
+
+    const dialect = new PgDialect();
+    const rendered = wheres.map((w) => dialect.sqlToQuery(w as Parameters<typeof dialect.sqlToQuery>[0]));
+    const q = rendered.find((r) => r.sql.includes('"project_repositories"."project_id"'))!;
+    expect(q).toBeDefined();
+    expect(q.sql).toContain('"tenant_id"');
+    expect(q.params).toEqual(expect.arrayContaining([7, 5]));
+    expect(limits).toContain(1);
+    const [dto] = mocks.createTask.mock.calls[0]!;
+    expect(dto.description).toContain('pull request');
+  });
+});

@@ -28,6 +28,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const srcDir = resolve(here, '..', 'src');
@@ -125,7 +126,7 @@ for (const file of files) {
   // Comments are prose, and prose hyphenates. `check-prompt-tool-names.mjs` is
   // literal-only for the same reason: a doc comment writing "the canvas-object
   // shape" is English, not the language coming apart. Only CODE is checked.
-  const code = source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^[ 	]*\/\/.*$/gm, ' ');
+  const code = stripComments(source);
 
   for (const term of terms) {
     if (!isCompound(term)) continue;

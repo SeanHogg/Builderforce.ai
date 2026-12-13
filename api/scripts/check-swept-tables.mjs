@@ -32,6 +32,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const maintenanceDir = resolve(here, '../src/application/maintenance');
@@ -79,7 +80,7 @@ if (boundedCount === 0) {
 
 // --- 2. Every relation is a real pgTable ------------------------------------
 const declaredTables = new Set();
-for (const file of readdirSync(schemaDir).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))) {
+for (const file of readdirSync(schemaDir).filter(isNonTestTs)) {
   const text = readFileSync(resolve(schemaDir, file), 'utf8');
   for (const match of text.matchAll(/pgTable\(\s*'([a-z0-9_]+)'/g)) declaredTables.add(match[1]);
 }

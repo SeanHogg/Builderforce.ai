@@ -11,7 +11,8 @@
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { collectSourceFiles, isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
+import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'src');
 
@@ -37,11 +38,6 @@ function tableNames(text) {
   return [...names];
 }
 
-/** `text` with `//` and block comments blanked (newlines and offsets kept, so line numbers stay right; `://` in a URL is not a comment). */
-function stripComments(text) {
-  return text.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/[^\n]*/g, (m) => m.replace(/[^\n]/g, ' '));
-}
-
 /** Offsets of every write to the table in `text`: `insert(<name>)`, `update(<name>).set(`, raw INSERT/UPDATE SQL. */
 function writeOffsets(text) {
   const offsets = [];
@@ -59,11 +55,8 @@ function writeOffsets(text) {
   return offsets;
 }
 
-const walk = (dir) =>
-  collectSourceFiles(dir, { match: (name) => /\.ts$/.test(name) && !/\.test\.ts$/.test(name), skipDirs: ['node_modules'] });
-
 const violations = [];
-for (const file of walk(ROOT)) {
+for (const file of collectSourceFiles(ROOT, { match: isNonTestTs, skipDirs: ['node_modules'] })) {
   const rel = relative(ROOT, file).replaceAll('\\', '/');
   if (ALLOWED.has(rel)) continue;
   const text = readFileSync(file, 'utf8');

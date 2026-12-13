@@ -11,6 +11,7 @@ import { isFreeModelId } from '@builderforce/model-catalog';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { nonEmptyStr } from '../../domain/shared/coerce';
 import { creditsByKey } from '../credits/usageRowsCredits';
 import { readTraceUsageRows } from '../llm/traceUsageRows';
 
@@ -33,7 +34,7 @@ export function traceIdOfMetadata(metadata: string | null | undefined): string |
   if (!metadata) return null;
   try {
     const traceId = (JSON.parse(metadata) as { provenance?: { traceId?: unknown } }).provenance?.traceId;
-    return typeof traceId === 'string' && traceId.length > 0 ? traceId : null;
+    return nonEmptyStr(traceId) ?? null;
   } catch {
     return null; // not a provenance-bearing message
   }

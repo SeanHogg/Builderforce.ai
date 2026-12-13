@@ -30,15 +30,13 @@ import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const appDir = resolve(here, '../src/app');
 
 /** Module kinds Next applies the export rules to. */
 const ROUTE_FILES = /^(page|layout|route|default|error|loading|not-found|template)\.(tsx|ts)$/;
-
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
-const LINE_COMMENT = /^\s*\/\/.*$/gm;
 
 /**
  * Pairs Next refuses to compile in one module, with the resolution that is
@@ -63,7 +61,7 @@ const violations = [];
 for (const file of collectSourceFiles(appDir, { match: ROUTE_FILES })) {
   // Comments are stripped so a documented example inside a doc block — the way
   // this very rule is described in the file it broke — is not read as an export.
-  const source = readFileSync(file, 'utf8').replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '');
+  const source = stripComments(readFileSync(file, 'utf8'));
   for (const rule of EXCLUSIVE_EXPORTS) {
     if (rule.a.test.test(source) && rule.b.test.test(source)) {
       violations.push({

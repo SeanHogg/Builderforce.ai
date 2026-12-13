@@ -20,6 +20,7 @@ import type { Env } from '../../../env';
 import type { Db } from '../../../infrastructure/database/connection';
 import { ledgerEntries } from '../../../infrastructure/database/schema';
 import type { StripeInvoiceFacts, StripePaymentFacts } from '../../../infrastructure/payment/stripeTenantPayments';
+import { nonEmptyStr } from '../../../domain/shared/coerce';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { composeStatement, statementMonthBounds, type StatementMovement } from '../../billing/apiWallet/apiStatement';
 import { HOLD_KINDS } from '../../kernel/ledgerHolds';
@@ -52,7 +53,7 @@ export interface LedgerSpendBucket {
 
 const paymentRefOf = (row: LedgerMovementRow): string | null => {
   const ref = row.metadata?.['paymentRef'];
-  return typeof ref === 'string' && ref ? ref : null;
+  return nonEmptyStr(ref) ?? null;
 };
 
 function ledgerKind(row: LedgerMovementRow): BillingHistoryKind {

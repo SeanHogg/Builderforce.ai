@@ -52,6 +52,7 @@ import { verifyPaidCheckout } from '../finance/verifiedCheckout';
 import { ListingError, invalidateListingCaches, recordInstall } from './creationListings';
 import { InvalidReturnPathError, checkoutReturnUrls } from './checkoutReturn';
 import { chargeAllHostedAppMaintenance, sellerMaintenanceCostCents } from './appMaintenanceCost';
+import { checkoutQuantity } from '../../domain/shared/coerce';
 import { USD_CENTS } from '../kernel/denominations';
 import { userAccount } from '../kernel/ledgerAccount';
 import { capabilityLicenceChanged } from '../tenant/heldCapabilities';
@@ -69,12 +70,10 @@ export const MARKETPLACE_LISTING_KIND = 'marketplace_listing';
  * Integer 1–99; anything else is 1. The hosted session bills this many copies
  * at the listing's unit price; the grant checks Stripe captured at least that
  * product. A value outside the band is a typo, not a bulk order.
+ *
+ * Production code calls `checkoutQuantity` directly; this alias is kept only because tests import it.
  */
-export function marketplaceListingQuantity(raw: unknown): number {
-  const n = typeof raw === 'number' ? raw : Number.parseInt(String(raw ?? ''), 10);
-  if (!Number.isInteger(n) || n < 1) return 1;
-  return Math.min(n, 99);
-}
+export const marketplaceListingQuantity = checkoutQuantity;
 
 /** The platform's cut ONCE A SELLER IS PAST THE THRESHOLD. 15%, overridable. */
 const DEFAULT_TAKE_RATE_BPS = 1500;
@@ -298,7 +297,7 @@ async function grantListing(
   if (priceCents > 0 && !input.verifiedPayment) {
     throw new ListingError('This listing is paid — start checkout first', 400);
   }
-  const quantity = marketplaceListingQuantity(input.verifiedPayment?.quantity);
+  const quantity = checkoutQuantity(input.verifiedPayment?.quantity);
   const chargeCents = priceCents * quantity;
   // The amount Stripe actually captured must match what is being granted. Without
   // this, a buyer could open checkout while a listing costs $1, wait for the seller
@@ -510,7 +509,7 @@ export async function startListingCheckout(
     throw new ListingError('You already own this', 400);
   }
 
-  const quantity = marketplaceListingQuantity(input.quantity);
+  const quantity = checkoutQuantity(input.quantity);
   let returnUrls: ReturnType<typeof checkoutReturnUrls>;
   try {
     returnUrls = checkoutReturnUrls(input.returnUrl, input.returnPath);
@@ -589,7 +588,7 @@ export async function completeListingCheckout(
     verifiedPayment: {
       paymentIntentId: verified.paymentRef,
       amountCents: verified.amountCents,
-      quantity: marketplaceListingQuantity(verified.metadata.quantity),
+      quantity: checkoutQuantity(verified.metadata.quantity),
     },
   });
 }

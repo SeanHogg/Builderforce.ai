@@ -17,7 +17,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectSourceFiles, loadTypeScript, parseModuleSpecifiers, resolveRelativeFile, toPosix } from './lib/moduleImports.mjs';
+import { collectModuleSources, loadTypeScript, parseModuleSpecifiers, resolveRelativeFile, toPosix } from './lib/moduleImports.mjs';
 import { PACKAGE_NAME, RUN_DELTA_SRC, findLayerViolations } from './lib/runDeltaLayers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,7 +48,7 @@ const rel = (file) => toPosix(path.relative(root, file));
 
 /** @type {Map<string, import('./lib/runDeltaLayers.mjs').FileImports>} */
 const graph = new Map();
-for (const file of collectSourceFiles(srcDir)) {
+for (const file of collectModuleSources(srcDir)) {
   const specifiers = parseModuleSpecifiers(ts, file, readFileSync(file, 'utf8')).map((s) => s.specifier);
   const targets = specifiers
     .map((specifier) => (specifier.startsWith('.') ? resolveRelativeFile(file, specifier) : self.get(specifier) ?? null))

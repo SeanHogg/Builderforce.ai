@@ -18,7 +18,6 @@ import { getClientIp as clientIp, getUserAgent as userAgent } from '../middlewar
 import { resolveAppBaseUrl, type HonoEnv } from '../../env';
 import { webAuthMiddleware } from '../middleware/webAuthMiddleware';
 import {
-  PasskeyError,
   beginPasskeyAuthentication,
   beginPasskeyRegistrationForUser,
   deletePasskey,
@@ -69,59 +68,49 @@ const LoginOptionsBody = z.object({ email: z.string().nullish() });
 /** The relying party is derived from the app's own base URL, never from the request. */
 const relyingParty = (c: Context<HonoEnv>) => relyingPartyFor(resolveAppBaseUrl(c.env));
 
-/** One place the service's typed failures become HTTP. */
-async function handle(c: Context<HonoEnv>, run: () => Promise<Record<string, unknown>>): Promise<Response> {
-  try {
-    return c.json(await run());
-  } catch (error) {
-    if (error instanceof PasskeyError) return c.json({ error: error.message }, error.status);
-    throw error;
-  }
-}
-
 /** Enrolment and management. Requires an existing session. */
 export function createPasskeyRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
   router.use('*', webAuthMiddleware);
 
   // GET /api/auth/passkeys
-  router.get('/', (c) => handle(c, async () => ({
+  router.get('/', async (c) => c.json({
     passkeys: await listPasskeys(db, c.get('userId') as string),
-  })));
+  }));
 
   // POST /api/auth/passkeys/register/options
-  router.post('/register/options', (c) => handle(c, async () => ({
+  router.post('/register/options', async (c) => c.json({
     options: await beginPasskeyRegistrationForUser(
       db,
       relyingParty(c),
       c.get('userId') as string,
       { ipAddress: clientIp(c) },
     ),
-  })));
+  }));
 
   // POST /api/auth/passkeys/register
-  router.post('/register', (c) => handle(c, async () => ({
+  router.post('/register', async (c) => c.json({
     passkey: await finishPasskeyRegistration(
       db,
       relyingParty(c),
       c.get('userId') as string,
       await parseBody(c, RegistrationBody),
     ),
-  })));
+  }));
 
   // PATCH /api/auth/passkeys/:id
-  router.patch('/:id', (c) => handle(c, async () => {
+  router.patch('/:id', async (c) => {
     const body = await parseBody(c, RenameBody);
-    return {
+    return c.json({
       passkey: await renamePasskey(db, c.get('userId') as string, Number(c.req.param('id')), body.name ?? ''),
-    };
-  }));
+    });
+  });
 
   // DELETE /api/auth/passkeys/:id
-  router.delete('/:id', (c) => handle(c, async () => {
+  router.delete('/:id', async (c) => {
     await deletePasskey(db, c.get('userId') as string, Number(c.req.param('id')));
-    return { ok: true };
-  }));
+    return c.json({ ok: true });
+  });
 
   return router;
 }
@@ -131,18 +120,18 @@ export function createPasskeyLoginRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
 
   // POST /api/auth/passkey/options
-  router.post('/options', (c) => handle(c, async () => {
+  router.post('/options', async (c) => {
     const body = await parseOptionalBody(c, LoginOptionsBody);
-    return {
+    return c.json({
       options: await beginPasskeyAuthentication(db, relyingParty(c), {
         email: body.email ?? null,
         ipAddress: clientIp(c),
       }),
-    };
-  }));
+    });
+  });
 
   // POST /api/auth/passkey/verify
-  router.post('/verify', (c) => handle(c, async () => {
+  router.post('/verify', async (c) => {
     const body = await parseBody(c, AuthenticationBody);
     const issued = await signInWithPasskey(db, c.env.JWT_SECRET, relyingParty(c), body, {
       sessionName: body.sessionName ?? null,
@@ -152,8 +141,8 @@ export function createPasskeyLoginRoutes(db: Db): Hono<HonoEnv> {
     // `mfaRequired: false` is stated rather than omitted: the password flow returns
     // it, and a client branching on its presence must not read a passkey sign-in as
     // an unfinished one.
-    return { ...issued, mfaRequired: false };
-  }));
+    return c.json({ ...issued, mfaRequired: false });
+  });
 
   return router;
 }

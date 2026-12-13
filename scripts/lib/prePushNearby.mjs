@@ -8,9 +8,10 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { git } from './git.mjs';
 import { resolveRelativeFile, toPosix } from './moduleImports.mjs';
 import { SOURCE_RE, TEST_RE } from './prePushUtil.mjs';
+import { listRepoFiles } from './repoFiles.mjs';
+import { SKIP_DIRS } from './skipDirs.mjs';
 import { sourcePackageAliasMap } from '../sourcePackages.mjs';
 
 // A regex, not `parseModuleSpecifiers`: that needs the TypeScript compiler loaded, which costs seconds this check exists to save.
@@ -24,8 +25,8 @@ const MAX_TESTS = 40;
 export function nearbyTests(root, area, inputs) {
   const rel = (abs) => toPosix(relative(root, abs));
   const scope = [...new Set([area.dir, ...inputs.map((f) => rel(f).split('/').slice(0, 2).join('/'))])];
-  const listed = git(['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...scope], { cwd: root })
-    .split('\0').filter((f) => SOURCE_RE.test(f) && existsSync(join(root, f))).map((f) => toPosix(resolve(root, f)));
+  const listed = listRepoFiles(root, { pathspecs: scope, walkRoots: scope, skipDirs: SKIP_DIRS, tolerateVanished: true })
+    .filter((f) => SOURCE_RE.test(f) && existsSync(join(root, f))).map((f) => toPosix(resolve(root, f)));
   const aliases = new Map(Object.entries(sourcePackageAliasMap(root)).map(([spec, entry]) => [spec, toPosix(entry)]));
   const resolved = new Map();
   const resolveSpec = (spec, from) => {

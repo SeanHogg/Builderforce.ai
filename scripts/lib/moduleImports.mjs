@@ -97,7 +97,7 @@ export function loadTypeScript(repoRoot) {
  * @param {(name: string) => boolean} [skip] Extra directory names to skip.
  * @returns {string[]} Absolute paths. Empty when `dir` does not exist.
  */
-export function collectSourceFiles(dir, skip) {
+export function collectModuleSources(dir, skip) {
   return walkSourceFiles(dir, { match: SOURCE_FILE, skipDirs: SKIP_DIRS, skip, missingOk: true, allowFile: true });
 }
 
@@ -179,6 +179,11 @@ export function parseModuleSpecifiers(ts, file, text) {
   return found;
 }
 
+/** A `.ts` / `.tsx` source a code guard checks: not a declaration (`.d.ts`) and not a test or spec. */
+export function isCheckedTsSource(path) {
+  return /\.tsx?$/.test(path) && !/\.d\.ts$/.test(path) && !/\.(test|spec)\.tsx?$/.test(path);
+}
+
 /** A file whose imports are dev-time only: tests, shared test utilities (`*.test-util.*`), and the configs that run them. */
 export function isTestFile(file) {
   const name = file.split(/[\\/]/).pop() ?? '';
@@ -206,7 +211,7 @@ export async function scanBareImports({ ts, repoRoot, dirs, mustContain, onFile 
   const files = [];
   const seen = new Set();
   for (const dir of dirs) {
-    for (const file of collectSourceFiles(dir)) {
+    for (const file of collectModuleSources(dir)) {
       if (seen.has(file)) continue;
       seen.add(file);
       files.push(file);

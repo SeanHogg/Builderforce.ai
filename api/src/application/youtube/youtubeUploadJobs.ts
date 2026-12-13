@@ -29,7 +29,7 @@ import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { credentials, youtubeUploads } from '../../infrastructure/database/schema';
-import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { acrossTenants, firstInTenant, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { signalPendingWork } from '../operations/workIndicators';
 import { isTerminalRefreshFailure } from '../integrations/oauthTokenVault';
@@ -363,10 +363,7 @@ export async function advanceYouTubeUpload(
 
 /** One upload, as its owner may see it. */
 export async function getYouTubeUpload(db: Db, tenantId: number, userId: string, id: string): Promise<YouTubeUploadRow | null> {
-  const [row] = await db.select().from(youtubeUploads)
-    .where(scopedToTenant(youtubeUploads, tenantId, eq(youtubeUploads.id, id), eq(youtubeUploads.userId, userId)))
-    .limit(1);
-  return row ?? null;
+  return firstInTenant(db, youtubeUploads, tenantId, eq(youtubeUploads.id, id), eq(youtubeUploads.userId, userId));
 }
 
 /** The latest upload behind each campaign post, in ONE query. */

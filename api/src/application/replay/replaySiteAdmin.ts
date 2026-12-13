@@ -36,6 +36,7 @@ import { projects, replayRecordings, replaySites, tenantApiKeys } from '../../in
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached, invalidateCached, peekCached, setCached } from '../../infrastructure/cache/readThroughCache';
 import { hashSecret } from '../../infrastructure/auth/HashService';
+import { nonEmptyStr } from '../../domain/shared/coerce';
 import { coerceStringArrayOrNull } from '../../domain/shared/jsonColumn';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../domain/shared/errors';
 import type { ReplayScope } from '../../domain/replay/replayScope';
@@ -69,7 +70,7 @@ export interface ReplaySiteRowWithKey {
 function publicKeyOf(rawSettings: unknown): string | null {
   if (!rawSettings || typeof rawSettings !== 'object' || Array.isArray(rawSettings)) return null;
   const key = (rawSettings as { publicKey?: unknown }).publicKey;
-  return typeof key === 'string' && key.length > 0 ? key : null;
+  return nonEmptyStr(key) ?? null;
 }
 
 /** The one projection of a site onto the wire (`ReplaySiteDto`). */

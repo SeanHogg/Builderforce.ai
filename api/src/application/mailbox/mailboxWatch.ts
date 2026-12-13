@@ -35,7 +35,7 @@
  * produced a row reach a workflow trigger or a canvas tile.
  */
 
-import { and, asc, desc, eq, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { buildDatabase } from '../../infrastructure/database/connection';
@@ -47,6 +47,7 @@ import {
   mailboxWatches,
 } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { firstInTenantAs } from '../../infrastructure/database/tenantQueries';
 import { broadcastRoom, creationSessionRoomName } from '../../infrastructure/relay/broadcastRoom';
 import { fireEventTriggers } from '../workflow/eventTriggers';
 import { generateTriggerToken } from '../../domain/workflowTriggers';
@@ -242,12 +243,7 @@ export async function stopMailboxWatch(db: Db, env: Env, tenantId: number, conne
 
 /** Read the watch behind one mailbox, for the connections surface. */
 export async function getMailboxWatch(db: Db, tenantId: number, connectionId: number): Promise<MailboxWatchView | null> {
-  const [row] = await db
-    .select()
-    .from(mailboxWatches)
-    .where(scopedToTenant(mailboxWatches, tenantId, eq(mailboxWatches.connectionId, connectionId)))
-    .limit(1);
-  return row ? toWatchView(row) : null;
+  return firstInTenantAs(toWatchView, db, mailboxWatches, tenantId, eq(mailboxWatches.connectionId, connectionId));
 }
 
 async function recordWatchError(db: Db, tenantId: number, connectionId: number, message: string): Promise<void> {

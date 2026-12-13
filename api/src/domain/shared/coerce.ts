@@ -9,6 +9,9 @@ import { ValidationError } from './errors';
 /** The value when it is a string, else `undefined`. */
 export const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
+/** The value when it is a non-empty string, else `undefined`. */
+export const nonEmptyStr = (v: unknown): string | undefined => (typeof v === 'string' && v.length > 0 ? v : undefined);
+
 /** The value when it is a finite number, else `undefined`. */
 export const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 
@@ -44,3 +47,19 @@ export const whenPatch = (v: unknown): Date | null | undefined => {
   const s = str(v);
   return s === undefined ? undefined : toDate(s);
 };
+
+/** A checkout / Stripe line quantity: an integer 1–99 (numeric strings accepted);
+ *  anything else is 1. A value outside the band is a typo, not a bulk order. */
+export const checkoutQuantity = (raw: unknown): number => {
+  const n = typeof raw === 'number' ? raw : Number.parseInt(String(raw ?? ''), 10);
+  if (!Number.isInteger(n) || n < 1) return 1;
+  return Math.min(n, 99);
+};
+
+/** A parser for "a trimmed, lower-cased member of a closed list, else `null`". */
+export const closedListValue =
+  <T extends string>(list: readonly T[]) =>
+  (v: unknown): T | null => {
+    const claimed = String(v ?? '').trim().toLowerCase();
+    return (list as readonly string[]).includes(claimed) ? (claimed as T) : null;
+  };

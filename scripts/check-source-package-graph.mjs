@@ -77,8 +77,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectSourceFiles as walkFiles } from './lib/collectSourceFiles.mjs';
-import { collectSourceFiles, createImportScanner, loadTypeScript, packageRoot, toPosix } from './lib/moduleImports.mjs';
+import { collectSourceFiles } from './lib/collectSourceFiles.mjs';
+import { collectModuleSources, createImportScanner, loadTypeScript, packageRoot, toPosix } from './lib/moduleImports.mjs';
+import { stripComments } from './lib/stripComments.mjs';
 import {
   declaredNames,
   linkedPackageNames,
@@ -349,10 +350,9 @@ for (const [owner, files] of sidecars) {
 const CONFIG_FILE = /(?:^|[\\/])(?:vite|vitest|rollup|webpack|tsup|esbuild)(?:\.[^\\/]+)?\.config\.[cm]?[jt]s$|(?:^|[\\/])esbuild\.mjs$/;
 const QUOTED_SPECIFIER = /['"]@builderforce\/[^'"]+['"]/;
 
-for (const file of collectSourceFiles(repoRoot)) {
+for (const file of collectModuleSources(repoRoot)) {
   if (!CONFIG_FILE.test(file)) continue;
-  const text = readFileSync(file, 'utf8');
-  const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(?:^|\s)\/\/[^\n]*/g, '');
+  const code = stripComments(readFileSync(file, 'utf8'));
   if (!QUOTED_SPECIFIER.test(code)) continue;
   if (/from\s+['"][^'"]*sourcePackages\.mjs['"]/.test(code)) continue;
 
@@ -427,7 +427,7 @@ function publishedConsumers(root, sourceGraph) {
 
 /** Every emitted declaration file under a package's `dist`. */
 function collectDeclarationFiles(distDir) {
-  return walkFiles(distDir, { match: /\.d\.[cm]?ts$/, missingOk: true });
+  return collectSourceFiles(distDir, { match: /\.d\.[cm]?ts$/, missingOk: true });
 }
 
 /** The nearest `package.json` at or above `dir`, stopping at the repo root. */

@@ -54,7 +54,6 @@ import { openTaskPullRequest } from '../../application/repos/openTaskPullRequest
 import { GIT_PROXY_SUBPATHS, handleGitProxyRequest } from './gitProxyHandler';
 import { hostOrTenantAuth } from '../middleware/hostOrTenantAuth';
 import {
-  ChannelError,
   createChannel,
   deleteChannel,
   listChannels,
@@ -1204,31 +1203,21 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
   router.post('/:id/channels', authMiddleware, async (c) => {
     const body = await parseBody(c, CreateChannelBody).catch(nullWhenNoJsonObject);
     if (!body) return c.json({ error: 'A JSON body is required' }, 400);
-    try {
-      const channel = await createChannel(
-        db, c.env as Env, c.get('tenantId') as number, Number(c.req.param('id')), body,
-        (c.get('segmentId') as string | undefined) ?? null,
-      );
-      return c.json(channel, 201);
-    } catch (error) {
-      if (error instanceof ChannelError) return c.json({ error: error.message }, error.status);
-      throw error;
-    }
+    const channel = await createChannel(
+      db, c.env as Env, c.get('tenantId') as number, Number(c.req.param('id')), body,
+      (c.get('segmentId') as string | undefined) ?? null,
+    );
+    return c.json(channel, 201);
   });
 
   router.patch('/:id/channels/:channelId', authMiddleware, async (c) => {
     const body = await parseBody(c, UpdateChannelBody).catch(nullWhenNoJsonObject);
     if (!body) return c.json({ error: 'A JSON body is required' }, 400);
-    try {
-      const channel = await updateChannel(
-        db, c.env as Env, c.get('tenantId') as number,
-        Number(c.req.param('id')), c.req.param('channelId'), body,
-      );
-      return c.json(channel);
-    } catch (error) {
-      if (error instanceof ChannelError) return c.json({ error: error.message }, error.status);
-      throw error;
-    }
+    const channel = await updateChannel(
+      db, c.env as Env, c.get('tenantId') as number,
+      Number(c.req.param('id')), c.req.param('channelId'), body,
+    );
+    return c.json(channel);
   });
 
   router.delete('/:id/channels/:channelId', authMiddleware, async (c) => {

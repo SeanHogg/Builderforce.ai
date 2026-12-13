@@ -41,6 +41,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { collectSchemaFiles } from './lib/drizzleSchema.mjs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -89,12 +90,7 @@ function tenantOwnedTables(schemaText) {
  * `src/` that declares a `pgTable` counts, so a table declared outside the schema
  * directory is covered too.
  */
-function allSchemaSources() {
-  const files = collectSourceFiles(srcDir, { match: (name) => name.endsWith('.ts') && !name.endsWith('.test.ts') });
-  return files.map((f) => readFileSync(f, 'utf8')).join('\n');
-}
-
-const TENANT_TABLES = tenantOwnedTables(allSchemaSources());
+const TENANT_TABLES = tenantOwnedTables(collectSchemaFiles(srcDir).map((f) => readFileSync(f, 'utf8')).join('\n'));
 
 if (TENANT_TABLES.size === 0) {
   console.error(

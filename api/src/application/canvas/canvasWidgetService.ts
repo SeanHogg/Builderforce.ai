@@ -31,7 +31,8 @@ import {
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { canvasWidgets } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { firstInTenant, scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { firstInTenantAs } from '../../infrastructure/database/tenantQueries';
 import { bumpCacheVersion, getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 
 export type CanvasWidgetRow = typeof canvasWidgets.$inferSelect;
@@ -198,12 +199,7 @@ export async function findCanvasWidgetByKey(
   tenantId: number,
   key: string,
 ): Promise<CanvasWidgetRow | null> {
-  const [row] = await db
-    .select()
-    .from(canvasWidgets)
-    .where(scopedToTenant(canvasWidgets, tenantId, eq(canvasWidgets.widgetKey, key)))
-    .limit(1);
-  return row ?? null;
+  return firstInTenant(db, canvasWidgets, tenantId, eq(canvasWidgets.widgetKey, key));
 }
 
 /** One widget, by registry id, within the tenant. Used by the board host to resolve
@@ -216,12 +212,7 @@ export async function getCanvasWidget(
 ): Promise<CanvasWidgetView | null> {
   const version = await getCacheVersion(env, widgetsVersionKey(tenantId));
   return getOrSetCached(env, `canvas:widget:${tenantId}:${widgetId}:v:${version}`, async () => {
-    const [row] = await db
-      .select()
-      .from(canvasWidgets)
-      .where(scopedToTenant(canvasWidgets, tenantId, eq(canvasWidgets.id, widgetId)))
-      .limit(1);
-    return row ? widgetView(row) : null;
+    return firstInTenantAs(widgetView, db, canvasWidgets, tenantId, eq(canvasWidgets.id, widgetId));
   });
 }
 

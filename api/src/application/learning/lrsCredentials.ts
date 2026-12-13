@@ -40,6 +40,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { connections } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { nonEmptyStr } from '../../domain/shared/coerce';
 import { generateApiKey, verifySecret } from '../../infrastructure/auth/HashService';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import {
@@ -338,7 +339,7 @@ function directionOf(config: unknown): LrsDirection {
 
 function endpointOf(config: unknown): string | null {
   const value = (config as { endpoint?: unknown } | null)?.endpoint;
-  return typeof value === 'string' && value ? value : null;
+  return nonEmptyStr(value) ?? null;
 }
 
 function toCredential(row: typeof connections.$inferSelect): LrsCredential {

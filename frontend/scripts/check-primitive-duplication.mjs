@@ -53,6 +53,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -231,9 +232,6 @@ function primitiveModule(primitive) {
 /** Repo-relative, forward-slashed — the baseline key. */
 const key = (file) => relative(srcDir, file).split('\\').join('/');
 
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
-const LINE_COMMENT = /(?:^|\s)\/\/[^\n]*/g;
-
 /**
  * Which of a primitive's signals a file carries.
  *
@@ -243,7 +241,7 @@ const LINE_COMMENT = /(?:^|\s)\/\/[^\n]*/g;
  * punish exactly the files that did the right thing.
  */
 function signalsIn(text, primitive, consumers) {
-  const code = text.replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '');
+  const code = stripComments(text);
   // Opt-in per primitive, because it is a real loosening: a file could import the
   // primitive AND still draw its own copy beside it. It is right only where the
   // signals are DOMAIN vocabulary that a legitimate caller keeps — an override

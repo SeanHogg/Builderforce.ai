@@ -72,8 +72,8 @@ import { getBusinessPhoneSubscription } from '../../application/tenant/businessP
 import {
   getManagedAgentHostSubscription,
   managedAgentHostCheckoutBlock,
-  managedAgentHostQuantity,
 } from '../../application/tenant/managedAgentHostSubscription';
+import { checkoutQuantity } from '../../domain/shared/coerce';
 import {
   readNavigationFeatures,
   validateNavigationFeatures,
@@ -415,7 +415,7 @@ export function createTenantRoutes(tenantService: TenantService, db: Db): Hono<H
     if (tenantId !== c.get('tenantId')) return c.json({ error: 'Forbidden' }, 403);
     const body = await parseBody(c, ManagedAgentHostCheckoutBody);
     if (!body.billingEmail?.trim()) return c.json({ error: 'billingEmail is required' }, 400);
-    const quantity = managedAgentHostQuantity(body.quantity);
+    const quantity = checkoutQuantity(body.quantity);
     const pricing = await getPublishedPricing(db, c.env as Env);
     const existing = await getManagedAgentHostSubscription(db, tenantId);
     const baseSubscription = await tenantService.getSubscription(tenantId);

@@ -54,6 +54,7 @@ import {
   scenarioAssumptions,
 } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { deleteByIdInTenantOrThrow } from '../../infrastructure/database/tenantQueries';
 import { recordActivity, type ActorIdentity } from '../activity/activityLog';
 import { registerObject } from '../kernel/ObjectRegistry';
 import { StatusError } from '../../domain/shared/errors';
@@ -760,10 +761,5 @@ export async function listCalculations(db: Db, tenantId: number, ownerRef?: stri
 }
 
 export async function deleteCalculation(db: Db, tenantId: number, id: number) {
-  const [row] = await db
-    .delete(savedCalculations)
-    .where(scopedToTenant(savedCalculations, tenantId, eq(savedCalculations.id, id)))
-    .returning({ id: savedCalculations.id });
-  if (!row) throw new ScenarioError('calculation not found', 404);
-  return { deleted: id };
+  return deleteByIdInTenantOrThrow(db, savedCalculations, tenantId, id, () => new ScenarioError('calculation not found', 404));
 }

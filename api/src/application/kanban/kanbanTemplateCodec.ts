@@ -10,6 +10,7 @@
  * migration's mapping is pinned by a unit test rather than by a deploy.
  */
 import { jsonRecord as record } from '@builderforce/json-schema';
+import { nonEmptyStr } from '../../domain/shared/coerce';
 import type { TemplateValues } from '../templates/catalogTemplateStore';
 import { templateVisibility, type StoredTemplate } from '../templates/templateKinds';
 import type {
@@ -35,7 +36,6 @@ export interface KanbanTemplateBody {
 
 const REQUIREMENT_GATES: readonly RequirementGate[] = ['off', 'soft', 'hard'];
 
-const str = (value: unknown): string | null => (typeof value === 'string' && value.length > 0 ? value : null);
 const int = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : fallback;
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | null =>
@@ -52,32 +52,32 @@ const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | nul
  */
 function parseRequirement(raw: unknown, index: number): LaneRequirement | null {
   const r = record(raw);
-  const kind = str(r.kind);
-  const ref = str(r.ref);
+  const kind = nonEmptyStr(r.kind);
+  const ref = nonEmptyStr(r.ref);
   if (!kind || !ref) return null;
   return {
     kind: kind as RequirementKind,
     ref,
-    responsibility: (str(r.responsibility) as Responsibility | null) ?? undefined,
+    responsibility: nonEmptyStr(r.responsibility) as Responsibility | undefined,
     isRequired: r.isRequired !== false,
-    description: str(r.description) ?? undefined,
+    description: nonEmptyStr(r.description),
     position: int(r.position, index),
-    ticketType: str(r.ticketType),
+    ticketType: nonEmptyStr(r.ticketType) ?? null,
     quorum: typeof r.quorum === 'number' ? Math.trunc(r.quorum) : null,
-    condition: str(r.condition) as RequirementCondition | null,
+    condition: (nonEmptyStr(r.condition) ?? null) as RequirementCondition | null,
   };
 }
 
 function parseLane(raw: unknown, index: number): TemplateLane | null {
   const l = record(raw);
-  const key = str(l.key);
+  const key = nonEmptyStr(l.key);
   if (!key) return null;
   const requirements = Array.isArray(l.requirements)
     ? l.requirements.map(parseRequirement).filter((r): r is LaneRequirement => r !== null)
     : [];
   return {
     key,
-    name: str(l.name) ?? key,
+    name: nonEmptyStr(l.name) ?? key,
     position: int(l.position, index),
     isTerminal: l.isTerminal === true,
     gate: l.gate === 'human' ? 'human' : 'auto',
@@ -94,11 +94,11 @@ export function parseKanbanBody(body: unknown): KanbanTemplateBody {
     ? b.lanes.map(parseLane).filter((l): l is TemplateLane => l !== null).sort((a, x) => a.position - x.position)
     : [];
   return {
-    teamType: str(b.teamType),
-    parentTemplateId: str(b.parentTemplateId),
-    pricingModel: str(b.pricingModel),
-    priceUnit: str(b.priceUnit),
-    legacyId: str(b.legacyId),
+    teamType: nonEmptyStr(b.teamType) ?? null,
+    parentTemplateId: nonEmptyStr(b.parentTemplateId) ?? null,
+    pricingModel: nonEmptyStr(b.pricingModel) ?? null,
+    priceUnit: nonEmptyStr(b.priceUnit) ?? null,
+    legacyId: nonEmptyStr(b.legacyId) ?? null,
     lanes,
   };
 }

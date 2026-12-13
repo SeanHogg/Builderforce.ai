@@ -28,7 +28,7 @@
 import { adaptAndDiff, type AdaptResult, type EvermindModelPackage } from '@seanhogg/builderforce-memory-engine';
 import { DistillationEngine, type DistillationStudent, type DistillationTeacher } from '@seanhogg/builderforce-memory/distillation';
 import { stripRunNarration } from '@builderforce/agent-loop';
-import { num } from '../../domain/shared/coerce';
+import { nonEmptyStr, num } from '../../domain/shared/coerce';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import {
@@ -301,15 +301,14 @@ function errorText(error: unknown): string | undefined {
 function deferredEntry(payload: Record<string, unknown>): { projectId: number; teacherModel: string; prompt?: string; fallbackText?: string; chatId?: number; weight?: number; contributionId?: number } {
   const projectId = Number(payload.projectId);
   if (!Number.isInteger(projectId) || projectId <= 0) throw new Error('evermind_teacher job has no projectId');
-  const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
-  const prompt = str(payload.prompt);
-  const fallbackText = str(payload.fallbackText);
+  const prompt = nonEmptyStr(payload.prompt);
+  const fallbackText = nonEmptyStr(payload.fallbackText);
   const chatId = num(payload.chatId);
   const weight = num(payload.weight);
   const contributionId = num(payload.contributionId);
   return {
     projectId,
-    teacherModel: str(payload.teacherModel) ?? 'unknown',
+    teacherModel: nonEmptyStr(payload.teacherModel) ?? 'unknown',
     ...(prompt ? { prompt } : {}),
     ...(fallbackText ? { fallbackText } : {}),
     ...(chatId != null ? { chatId } : {}),

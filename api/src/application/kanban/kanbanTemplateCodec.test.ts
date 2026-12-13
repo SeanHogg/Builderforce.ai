@@ -115,6 +115,29 @@ describe('authorId is the owning workspace\'s business only', () => {
   });
 });
 
+describe('parseKanbanBody empty strings (nonEmptyStr)', () => {
+  it('regression: an empty string decodes to null for optional fields and is dropped as a lane key / requirement kind', () => {
+    const body = parseKanbanBody({
+      teamType: '',
+      legacyId: '',
+      pricingModel: 'flat',
+      lanes: [
+        { key: '' },
+        { key: 'ok', name: '', requirements: [{ kind: '', ref: 'x' }, { kind: 'role', ref: 'qa', ticketType: '', condition: '' }] },
+      ],
+    });
+    expect(body.teamType).toBeNull();
+    expect(body.legacyId).toBeNull();
+    expect(body.pricingModel).toBe('flat');
+    expect(body.lanes).toHaveLength(1);
+    expect(body.lanes[0]!.name).toBe('ok');
+    const req = body.lanes[0]!.requirements[0]!;
+    expect(req.ticketType).toBeNull();
+    expect(req.condition).toBeNull();
+    expect(body.lanes[0]!.requirements).toHaveLength(1);
+  });
+});
+
 describe('parseKanbanBody tolerance', () => {
   it('drops only a lane with no key or a requirement with no kind / ref', () => {
     const body = parseKanbanBody({

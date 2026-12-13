@@ -52,6 +52,7 @@ import { randomUrlToken } from '../../infrastructure/auth/jws';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { issueWebSession, type IssuedWebSession } from './webSessionStore';
 import type { Db } from '../../infrastructure/database/connection';
+import { StatusError } from '../../domain/shared/errors';
 
 const SOURCE = 'application/auth/PasskeyService.ts';
 
@@ -63,9 +64,9 @@ export const MAX_PASSKEYS_PER_USER = 20;
 
 export type PasskeyPurpose = 'registration' | 'authentication';
 
-export class PasskeyError extends Error {
-  constructor(message: string, readonly status: 400 | 401 | 403 | 404 | 409 = 400) {
-    super(message);
+export class PasskeyError extends StatusError<400 | 401 | 403 | 404 | 409> {
+  constructor(message: string, status: 400 | 401 | 403 | 404 | 409 = 400) {
+    super(message, status);
     this.name = 'PasskeyError';
   }
 }

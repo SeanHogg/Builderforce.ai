@@ -28,7 +28,7 @@
  */
 
 import { and, eq, isNull, type SQL } from 'drizzle-orm';
-import type { PgColumn } from 'drizzle-orm/pg-core';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Db } from './connection';
 import { projects, tasks } from './schema';
 
@@ -63,6 +63,46 @@ export function scopedToTenant(
   // `and` returns SQL | undefined only when it receives no defined conditions;
   // the tenant predicate is always present, so the assertion is total.
   return and(eq(table.tenantId, tenantId), ...conditions) as SQL;
+}
+
+/**
+ * First row of `table` matching `predicate` inside `tenantId`, or `null`.
+ *
+ * The "select one row by id, tenant-scoped" shape that was hand-written at dozens
+ * of sites: `select().from(t).where(scopedToTenant(t, tenantId, …)).limit(1)` then
+ * `row ?? null`. The tenant predicate is applied here, so a caller cannot omit it.
+ */
+export async function firstInTenant<T extends TenantOwnedTable & PgTable>(
+  db: Db,
+  table: T,
+  tenantId: number,
+  predicate: SQL,
+  ...moreConditions: Array<SQL | undefined>
+): Promise<T['$inferSelect'] | null> {
+  const [row] = await db
+    .select()
+    .from(table)
+    .where(scopedToTenant(table, tenantId, predicate, ...moreConditions))
+    .limit(1);
+  return (row as T['$inferSelect'] | undefined) ?? null;
+}
+
+/**
+ * Delete the row of `table` whose `idCol` equals `id` inside `tenantId`.
+ * Returns true when a row was deleted; callers keep throwing their own 404.
+ */
+export async function deleteInTenant(
+  db: Db,
+  table: TenantOwnedTable & PgTable,
+  tenantId: number,
+  idCol: PgColumn,
+  id: string | number,
+): Promise<boolean> {
+  const deleted = await db
+    .delete(table)
+    .where(scopedToTenant(table, tenantId, eq(idCol, id)))
+    .returning({ id: idCol });
+  return deleted.length > 0;
 }
 
 /**

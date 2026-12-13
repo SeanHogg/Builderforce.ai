@@ -11,6 +11,7 @@
  * account pinned to a newer API version they are absent and the rows simply stay unlinked.
  */
 import { stripeGet, stripePost } from './stripeHttp';
+import { nonEmptyStr } from '../../domain/shared/coerce';
 
 const STRIPE = 'https://api.stripe.com/v1';
 /** Pages fetched per list (100 rows each): the drawer shows history, not an export. */
@@ -75,15 +76,14 @@ export interface TenantPaymentsGateway {
 
 type Rec = Record<string, unknown>;
 const rec = (value: unknown): Rec => (value && typeof value === 'object' ? (value as Rec) : {});
-const str = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
 const num = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
-const idOf = (value: unknown): string | null => str(value) ?? str(rec(value)['id']);
+const idOf = (value: unknown): string | null => nonEmptyStr(value) ?? nonEmptyStr(rec(value)['id']) ?? null;
 const isoOf = (unixSeconds: unknown): string => new Date(num(unixSeconds) * 1000).toISOString();
 const stringRecord = (value: unknown): Record<string, string> =>
   Object.fromEntries(Object.entries(rec(value)).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
 
 export function toPaymentFacts(charge: Rec): StripePaymentFacts {
-  const chargeId = str(charge['id']) ?? '';
+  const chargeId = nonEmptyStr(charge['id']) ?? '';
   const paymentIntentId = idOf(charge['payment_intent']);
   return {
     chargeId,
@@ -92,11 +92,11 @@ export function toPaymentFacts(charge: Rec): StripePaymentFacts {
     customerId: idOf(charge['customer']),
     amountCents: num(charge['amount']),
     amountRefundedCents: num(charge['amount_refunded']),
-    currency: str(charge['currency']) ?? 'usd',
-    status: str(charge['status']) ?? 'unknown',
+    currency: nonEmptyStr(charge['currency']) ?? 'usd',
+    status: nonEmptyStr(charge['status']) ?? 'unknown',
     disputed: charge['disputed'] === true,
     createdAt: isoOf(charge['created']),
-    description: str(charge['description']),
+    description: nonEmptyStr(charge['description']) ?? null,
     invoiceId: idOf(charge['invoice']),
     metadata: stringRecord(charge['metadata']),
   };
@@ -104,16 +104,16 @@ export function toPaymentFacts(charge: Rec): StripePaymentFacts {
 
 function toInvoiceFacts(invoice: Rec): StripeInvoiceFacts {
   return {
-    id: str(invoice['id']) ?? '',
-    number: str(invoice['number']),
-    status: str(invoice['status']),
+    id: nonEmptyStr(invoice['id']) ?? '',
+    number: nonEmptyStr(invoice['number']) ?? null,
+    status: nonEmptyStr(invoice['status']) ?? null,
     amountDueCents: num(invoice['amount_due']),
     amountPaidCents: num(invoice['amount_paid']),
-    currency: str(invoice['currency']) ?? 'usd',
+    currency: nonEmptyStr(invoice['currency']) ?? 'usd',
     createdAt: isoOf(invoice['created']),
     chargeId: idOf(invoice['charge']),
-    billingReason: str(invoice['billing_reason']),
-    hostedInvoiceUrl: str(invoice['hosted_invoice_url']),
+    billingReason: nonEmptyStr(invoice['billing_reason']) ?? null,
+    hostedInvoiceUrl: nonEmptyStr(invoice['hosted_invoice_url']) ?? null,
   };
 }
 
@@ -124,7 +124,7 @@ async function listAll(secretKey: string, path: string, params: URLSearchParams,
     const body = await stripeGet<{ data?: Rec[]; has_more?: boolean }>(secretKey, `${STRIPE}/${path}?${params.toString()}`, failure);
     const data = body?.data ?? [];
     rows.push(...data);
-    const last = str(data[data.length - 1]?.['id']);
+    const last = nonEmptyStr(data[data.length - 1]?.['id']);
     if (!body?.has_more || !last) break;
     params.set('starting_after', last);
   }
@@ -155,7 +155,7 @@ export function stripeTenantPayments(secretKey: string): TenantPaymentsGateway {
           'Stripe payment_intent lookup failed',
         );
         const charge = rec(intent?.['latest_charge']);
-        if (!intent || !str(charge['id'])) return null;
+        if (!intent || !nonEmptyStr(charge['id'])) return null;
         // The intent's metadata is what checkout stamped; the charge's own copy may be empty.
         return { ...toPaymentFacts(charge), metadata: { ...stringRecord(charge['metadata']), ...stringRecord(intent['metadata']) } };
       }
@@ -170,7 +170,7 @@ export function stripeTenantPayments(secretKey: string): TenantPaymentsGateway {
       if (input.amountCents !== undefined) params.set('amount', String(input.amountCents));
       for (const [key, value] of Object.entries(input.metadata)) params.set(`metadata[${key}]`, value);
       const body = await stripePost<Rec>(secretKey, `${STRIPE}/refunds`, params, 'Stripe refund failed', input.idempotencyKey);
-      return { refundId: str(body['id']) ?? '', status: str(body['status']) ?? 'unknown', amountCents: num(body['amount']) };
+      return { refundId: nonEmptyStr(body['id']) ?? '', status: nonEmptyStr(body['status']) ?? 'unknown', amountCents: num(body['amount']) };
     },
   };
 }

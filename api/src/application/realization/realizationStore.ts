@@ -10,7 +10,8 @@
 import { desc, eq, isNotNull } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { realizations } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { deleteInTenant, firstInTenant, scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { listNewestInTenant } from '../../infrastructure/database/tenantQueries';
 import type { ChallengePlan } from '../challenge/planChallenge';
 import type { ChallengeSpec } from '../challenge/parseBrief';
 import { parseProofMeasure, type ProofMeasure } from '@builderforce/interaction-contract';
@@ -80,13 +81,7 @@ export function toRealizationView(row: Row): RealizationView {
 }
 
 export async function listRealizations(db: Db, tenantId: number, limit = 50): Promise<RealizationView[]> {
-  const rows = await db
-    .select()
-    .from(realizations)
-    .where(scopedToTenant(realizations, tenantId))
-    .orderBy(desc(realizations.createdAt))
-    .limit(limit);
-  return rows.map(toRealizationView);
+  return listNewestInTenant(toRealizationView, db, realizations, tenantId, limit);
 }
 
 /** A session's own proofs, most recent first — the signal `useFounderJourney`
@@ -126,12 +121,7 @@ export async function getLiveProofForProject(db: Db, tenantId: number, projectId
 }
 
 export async function getRealization(db: Db, tenantId: number, id: string): Promise<Row | null> {
-  const [row] = await db
-    .select()
-    .from(realizations)
-    .where(scopedToTenant(realizations, tenantId, eq(realizations.id, id)))
-    .limit(1);
-  return row ?? null;
+  return firstInTenant(db, realizations, tenantId, eq(realizations.id, id));
 }
 
 export async function createRealization(
@@ -277,5 +267,5 @@ export async function abandonRealization(
  *  are deliberately left alone — deleting a live proof because a record was
  *  tidied away would be indefensible. */
 export async function deleteRealization(db: Db, tenantId: number, id: string): Promise<void> {
-  await db.delete(realizations).where(scopedToTenant(realizations, tenantId, eq(realizations.id, id)));
+  await deleteInTenant(db, realizations, tenantId, realizations.id, id);
 }

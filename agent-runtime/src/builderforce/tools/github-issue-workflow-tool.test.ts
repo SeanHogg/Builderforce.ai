@@ -127,4 +127,35 @@ describe("runGithubIssueWorkflow — checkout safety", () => {
     expect(details(result).error).toBeUndefined();
     expect(details(result).branch).toBe("agentNode/issue-42-fix-login");
   });
+
+  it("regression: a title cut at the 40-char slug cap does not leave a trailing hyphen on the branch", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/pulls")) {
+          return { ok: true, json: async () => ({ html_url: "https://github.com/acme/app/pull/7" }) };
+        }
+        if (String(url).includes("/issues/")) {
+          return {
+            ok: true,
+            json: async () => ({
+              number: 42,
+              title: `${"a".repeat(39)} b`,
+              body: "Broken",
+              html_url: "https://github.com/acme/app/issues/42",
+              labels: [{ name: "bug" }],
+              state: "open",
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ default_branch: "main" }) };
+      }),
+    );
+    stubGit(["", " M src/login.ts\n"]);
+
+    const result = await runGithubIssueWorkflow({}, { issue: "acme/app#42", projectRoot: ROOT });
+
+    expect(details(result).branch).toBe(`agentNode/issue-42-${"a".repeat(39)}`);
+    expect(String(details(result).branch).endsWith("-")).toBe(false);
+  });
 });

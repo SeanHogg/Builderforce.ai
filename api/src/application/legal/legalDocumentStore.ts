@@ -36,6 +36,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { artifacts, dataRooms, legalDocumentFiles, legalDocumentShares, signatureRequests } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { firstInTenantAs } from '../../infrastructure/database/tenantQueries';
 import { credentialSecret } from '../integrations/credentialCrypto';
 import { sealBytes } from '../security/fileCrypto';
 import { hashShareToken, mintShareToken, shareGrantState } from '../security/shareToken';
@@ -297,12 +298,10 @@ async function hydrate(db: Db, tenantId: number, doc: LegalDocumentFileRow): Pro
 }
 
 export async function getLegalDocumentFile(db: Db, tenantId: number, documentId: string): Promise<LegalDocumentDetail | null> {
-  const [doc] = await db
-    .select()
-    .from(legalDocumentFiles)
-    .where(scopedToTenant(legalDocumentFiles, tenantId, eq(legalDocumentFiles.id, documentId)))
-    .limit(1);
-  return doc ? hydrate(db, tenantId, doc) : null;
+  return firstInTenantAs(
+    (doc) => hydrate(db, tenantId, doc),
+    db, legalDocumentFiles, tenantId, eq(legalDocumentFiles.id, documentId),
+  );
 }
 
 // ---------------------------------------------------------------------------

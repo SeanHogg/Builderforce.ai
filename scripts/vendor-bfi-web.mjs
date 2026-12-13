@@ -50,9 +50,10 @@
  * The sibling repo is `../builderforce-inference` beside this one; `BFI_REPO` overrides.
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from './lib/collectSourceFiles.mjs';
 import { diffAgainst, hashFile, requireStampedBuild as requireStamped, sourceRepository, writeBuildStamp } from './lib/vendoredBuild.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -88,34 +89,19 @@ const BUILD_ARGS = ['build', crate, '--target', 'web', '--release', '--out-dir',
 /** Every file of the threaded artifact a host serves: the glue, its types, the wasm and
  *  wasm-bindgen-rayon's worker snippet(s), relative to `dir`. */
 function threadFiles(dir) {
-  const out = VENDORED_FILES.filter((name) => existsSync(join(dir, name)));
-  const walk = (sub) => {
-    const abs = join(dir, sub);
-    if (!existsSync(abs)) return;
-    for (const name of readdirSync(abs)) {
-      const rel = `${sub}/${name}`;
-      if (statSync(join(dir, rel)).isDirectory()) walk(rel);
-      else out.push(rel);
-    }
-  };
-  walk('snippets');
-  return out;
+  return [...VENDORED_FILES.filter((name) => existsSync(join(dir, name))), ...filesUnder(dir, 'snippets')];
+}
+
+/** Every file under `base/sub` (links followed, none when it is absent), as `sub/…` keys relative to `base`. */
+function filesUnder(base, sub) {
+  return collectSourceFiles(join(base, sub), { match: () => true, symlinks: 'follow', missingOk: true }).map((file) =>
+    relative(base, file).split(sep).join('/'),
+  );
 }
 
 /** Every file under the vendored `threads/`, as `threads/…` keys. */
 function vendoredThreadFiles() {
-  const dir = join(vendorDir, THREADS_DIR);
-  if (!existsSync(dir)) return [];
-  const out = [];
-  const walk = (sub) => {
-    for (const name of readdirSync(join(dir, sub))) {
-      const rel = sub ? `${sub}/${name}` : name;
-      if (statSync(join(dir, rel)).isDirectory()) walk(rel);
-      else out.push(`${THREADS_DIR}/${rel}`);
-    }
-  };
-  walk('');
-  return out;
+  return filesUnder(vendorDir, THREADS_DIR);
 }
 
 function fail(message) {

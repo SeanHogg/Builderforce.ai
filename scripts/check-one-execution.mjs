@@ -33,7 +33,7 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, posix, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
-import { collectSourceFiles, loadTypeScript, toPosix } from './lib/moduleImports.mjs';
+import { collectModuleSources, loadTypeScript, toPosix } from './lib/moduleImports.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENFORCE = process.argv.includes('--enforce');
@@ -162,7 +162,7 @@ const findings = [];
 /** Frontend files that import `startEngineRun` (allowlisted or not), so a stale ENGINE_ALLOWLIST entry is found. */
 const engineImporters = new Set();
 for (const root of ROOTS) {
-  for (const absolute of collectSourceFiles(resolve(scanRoot, root))) {
+  for (const absolute of collectModuleSources(resolve(scanRoot, root))) {
     const rel = toPosix(absolute).replace(toPosix(scanRoot) + '/', '');
     if (TEST_FILE.test(rel)) continue;
     const text = readFileSync(absolute, 'utf8');

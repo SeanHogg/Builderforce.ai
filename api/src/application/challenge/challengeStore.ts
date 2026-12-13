@@ -7,10 +7,11 @@
  * one customer another's roadmap.
  */
 
-import { desc, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { challenges } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { deleteInTenant, firstInTenant, scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { listNewestInTenant } from '../../infrastructure/database/tenantQueries';
 import type { ChallengeSpec } from './parseBrief';
 import type { ChallengePlan } from './planChallenge';
 
@@ -50,22 +51,11 @@ export function toChallengeView(row: Row): ChallengeView {
 }
 
 export async function listChallenges(db: Db, tenantId: number, limit = 50): Promise<ChallengeView[]> {
-  const rows = await db
-    .select()
-    .from(challenges)
-    .where(scopedToTenant(challenges, tenantId))
-    .orderBy(desc(challenges.createdAt))
-    .limit(limit);
-  return rows.map(toChallengeView);
+  return listNewestInTenant(toChallengeView, db, challenges, tenantId, limit);
 }
 
 export async function getChallenge(db: Db, tenantId: number, id: string): Promise<Row | null> {
-  const [row] = await db
-    .select()
-    .from(challenges)
-    .where(scopedToTenant(challenges, tenantId, eq(challenges.id, id)))
-    .limit(1);
-  return row ?? null;
+  return firstInTenant(db, challenges, tenantId, eq(challenges.id, id));
 }
 
 export async function createChallenge(
@@ -141,5 +131,5 @@ export async function setChallengeStatus(
 }
 
 export async function deleteChallenge(db: Db, tenantId: number, id: string): Promise<void> {
-  await db.delete(challenges).where(scopedToTenant(challenges, tenantId, eq(challenges.id, id)));
+  await deleteInTenant(db, challenges, tenantId, challenges.id, id);
 }

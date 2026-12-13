@@ -30,7 +30,7 @@ import { scope } from './requestScope';
 import { isDomain, type Domain } from '../../application/kernel/ObjectRegistry';
 import type { DomainService } from '../../application/kernel/DomainService';
 import type { TeamRosterService } from '../../application/kernel/TeamRoster';
-import { EntityError, type EntityService } from '../../application/domains/EntityService';
+import type { EntityService } from '../../application/domains/EntityService';
 import { isEntityScope, type EntityScope } from '../../application/domains/entityDefinition';
 import type { HonoEnv } from '../../env';
 import { parseBody, zJsonObject } from './requestBody';
@@ -74,24 +74,9 @@ export function createDomainRoutes(
 
   router.use('*', authMiddleware);
 
-  /**
-   * The entity layer's one failure translation.
-   *
-   * `EntityService` throws `EntityError` with the status it means, so the
-   * mapping from a rejected input to a status code exists ONCE rather than in
-   * each of the five handlers below — and an unexpected error is never
-   * flattened into a 400 that hides it.
-   */
-  const handle = async (run: () => Promise<Response>): Promise<Response> => {
-    try {
-      return await run();
-    } catch (err) {
-      if (err instanceof EntityError) {
-        return Response.json({ error: err.message, detail: err.detail ?? null }, { status: err.status });
-      }
-      throw err;
-    }
-  };
+  // `EntityService` throws `EntityError` (a StatusError) with the status it means;
+  // it reaches `app.onError`, so the mapping from a rejected input to a status code
+  // exists once and an unexpected error is never flattened into a 400 that hides it.
 
   /** Entity endpoints answer for the fifteen seats AND for the kernel's shared
    *  primitives, which belong to no seat (§2) — so they validate against the
@@ -188,15 +173,13 @@ export function createDomainRoutes(
     const target = resolveScope(c.req.param('domain'));
     if (!target) return c.json({ error: 'unknown scope' }, 404);
     const { tenantId } = scope(c);
-    return handle(async () =>
-      Response.json(
-        await entities.list(tenantId, target, c.req.param('entity'), {
-          limit: parseLimit(c.req.query('limit')),
-          offset: parseOffset(c.req.query('offset')),
-          q: c.req.query('q'),
-          includeArchived: c.req.query('archived') === 'true',
-        }),
-      ),
+    return Response.json(
+      await entities.list(tenantId, target, c.req.param('entity'), {
+        limit: parseLimit(c.req.query('limit')),
+        offset: parseOffset(c.req.query('offset')),
+        q: c.req.query('q'),
+        includeArchived: c.req.query('archived') === 'true',
+      }),
     );
   });
 
@@ -208,11 +191,9 @@ export function createDomainRoutes(
     // OBJECT (absent, unparseable, array or scalar → 400), which is what the
     // hand-written `typeof body !== 'object'` check used to half-say.
     const body = await parseBody(c, zJsonObject);
-    return handle(async () =>
-      Response.json(
-        await entities.create(tenantId, target, c.req.param('entity'), body, actorOf(c)),
-        { status: 201 },
-      ),
+    return Response.json(
+      await entities.create(tenantId, target, c.req.param('entity'), body, actorOf(c)),
+      { status: 201 },
     );
   });
 
@@ -220,10 +201,8 @@ export function createDomainRoutes(
     const target = resolveScope(c.req.param('domain'));
     if (!target) return c.json({ error: 'unknown scope' }, 404);
     const { tenantId } = scope(c);
-    return handle(async () => {
-      const row = await entities.get(tenantId, target, c.req.param('entity'), c.req.param('id'));
-      return row ? Response.json(row) : Response.json({ error: 'not found' }, { status: 404 });
-    });
+    const row = await entities.get(tenantId, target, c.req.param('entity'), c.req.param('id'));
+    return row ? Response.json(row) : Response.json({ error: 'not found' }, { status: 404 });
   });
 
   router.patch('/:domain/entities/:entity/:id', async (c) => {
@@ -231,10 +210,8 @@ export function createDomainRoutes(
     if (!target) return c.json({ error: 'unknown scope' }, 404);
     const { tenantId } = scope(c);
     const body = await parseBody(c, zJsonObject);
-    return handle(async () =>
-      Response.json(
-        await entities.update(tenantId, target, c.req.param('entity'), c.req.param('id'), body, actorOf(c)),
-      ),
+    return Response.json(
+      await entities.update(tenantId, target, c.req.param('entity'), c.req.param('id'), body, actorOf(c)),
     );
   });
 
@@ -242,10 +219,8 @@ export function createDomainRoutes(
     const target = resolveScope(c.req.param('domain'));
     if (!target) return c.json({ error: 'unknown scope' }, 404);
     const { tenantId } = scope(c);
-    return handle(async () =>
-      Response.json(
-        await entities.archive(tenantId, target, c.req.param('entity'), c.req.param('id'), actorOf(c)),
-      ),
+    return Response.json(
+      await entities.archive(tenantId, target, c.req.param('entity'), c.req.param('id'), actorOf(c)),
     );
   });
 

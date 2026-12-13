@@ -22,7 +22,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectSourceFiles, loadTypeScript, toPosix } from './lib/moduleImports.mjs';
+import { collectModuleSources, isCheckedTsSource, loadTypeScript, toPosix } from './lib/moduleImports.mjs';
 import { findSilentCatches, RULES, RULE_DESCRIPTIONS } from './lib/silentCatchRules.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -76,10 +76,6 @@ const EXEMPTIONS = {
 
 const isExempt = (rule, relativePath) => EXEMPTIONS[rule]?.includes(relativePath) === true;
 
-const isCheckedSource = (path) => /\.tsx?$/.test(path)
-  && !/\.d\.ts$/.test(path)
-  && !/\.(test|spec)\.tsx?$/.test(path);
-
 const ts = loadTypeScript(repoRoot);
 
 /** @type {Record<string, Record<string, number>>} */
@@ -103,7 +99,7 @@ for (const target of TARGETS) {
   }
 
   const violations = [];
-  for (const filePath of collectSourceFiles(absolute).filter(isCheckedSource)) {
+  for (const filePath of collectModuleSources(absolute).filter(isCheckedTsSource)) {
     scanned += 1;
     const relativePath = toPosix(relative(repoRoot, filePath));
     const sourceFile = ts.createSourceFile(

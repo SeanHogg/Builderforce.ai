@@ -39,6 +39,7 @@ import {
   scratchPadAttachments,
 } from '../../infrastructure/database/schema';
 import { scopedToNullableTenant, scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { deleteInTenantOrThrow, listWhere } from '../../infrastructure/database/tenantQueries';
 import { StatusError } from '../../domain/shared/errors';
 
 export class PortfolioIntelError extends StatusError<400 | 404 | 409> {
@@ -211,11 +212,8 @@ export async function updateAttachment(
 }
 
 export async function detach(db: Db, tenantId: number, id: number) {
-  const [row] = await db
-    .delete(scratchPadAttachments)
-    .where(scopedToTenant(scratchPadAttachments, tenantId, eq(scratchPadAttachments.id, id)))
-    .returning({ id: scratchPadAttachments.id });
-  if (!row) throw new PortfolioIntelError('attachment not found', 404);
+  await deleteInTenantOrThrow(db, scratchPadAttachments, tenantId, scratchPadAttachments.id, id, () =>
+    new PortfolioIntelError('attachment not found', 404));
   return { detached: id };
 }
 
@@ -233,21 +231,17 @@ export async function detach(db: Db, tenantId: number, id: number) {
  * tenant may add to it, so this uses the nullable-tenant helper.
  */
 export async function visibleModules(db: Db, tenantId: number | null, rung: number) {
-  return db
-    .select()
-    .from(modules)
-    .where(scopedToNullableTenant(modules, tenantId, sql`${modules.requiredRung} <= ${rung}`))
-    .orderBy(asc(modules.position), asc(modules.key));
+  return listWhere(db, modules, scopedToNullableTenant(modules, tenantId, sql`${modules.requiredRung} <= ${rung}`), {
+    orderBy: [asc(modules.position), asc(modules.key)],
+  });
 }
 
 /** Every module, including ones above the current rung — the operator view, and
  *  what a "coming next" prompt reads. */
 export async function allModules(db: Db, tenantId: number | null) {
-  return db
-    .select()
-    .from(modules)
-    .where(scopedToNullableTenant(modules, tenantId))
-    .orderBy(asc(modules.position), asc(modules.key));
+  return listWhere(db, modules, scopedToNullableTenant(modules, tenantId), {
+    orderBy: [asc(modules.position), asc(modules.key)],
+  });
 }
 
 export async function upsertModule(

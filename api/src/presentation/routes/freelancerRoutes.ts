@@ -83,8 +83,9 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env, HonoEnv } from '../../env';
 import { refusalResponse } from '../middleware/errorResponse';
+import { slugify } from '@builderforce/creation-canvas-contract';
 import { ESCROW_REFUSAL_STATUS } from './disputeRoutes';
-import { BookingError, listServicesForHost, reserveForHost } from '../../application/commerce/bookings';
+import { listServicesForHost, reserveForHost } from '../../application/commerce/bookings';
 import { parseBody, z, zNonEmptyString, zOptionalString } from './requestBody';
 
 /** `freelancer_profiles.*` under the SNAKE_CASE keys every consumer below (and the
@@ -435,15 +436,12 @@ const RESERVED_SLUGS = new Set([
 /** Parse the stored skills JSON column into a string[]. */
 
 /** Normalize a candidate slug to the canonical form (lowercase, hyphen-joined). */
-function normalizeSlug(raw: string): string {
-  return raw.toLowerCase().trim()
-    .replace(/[^a-z0-9]+/g, '-')   // non-alnum runs → single hyphen
-    .replace(/^-+|-+$/g, '')       // trim leading/trailing hyphens
-    .slice(0, 40);
+export function normalizeSlug(raw: string): string {
+  return slugify(raw, { maxLength: 40 });
 }
 
 /** A slug is valid when it's 3–40 chars, lowercase alnum + interior hyphens, not reserved. */
-function isValidSlug(slug: string): boolean {
+export function isValidSlug(slug: string): boolean {
   return /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(slug) && !RESERVED_SLUGS.has(slug);
 }
 
@@ -1171,27 +1169,22 @@ export function createFreelancerRoutes(): Hono<HonoEnv> {
     if (Number.isNaN(startsAt.getTime())) {
       return c.json({ error: 'startsAt must be an ISO timestamp' }, 400);
     }
-    try {
-      const actor = await resolveActorFromContext(c.env as Env, db, c);
-      const reserved = await reserveForHost(db, c.env as Env, actor, row.userId, {
-        serviceId,
-        startsAt,
-        bookerRef,
-        bookerEmail: b.bookerEmail ?? null,
-        timezone: b.timezone ?? undefined,
-      });
-      return c.json({
-        id: reserved.id,
-        serviceId: reserved.serviceId,
-        startsAt: reserved.startsAt,
-        endsAt: reserved.endsAt,
-        status: reserved.status,
-        timezone: reserved.timezone,
-      }, 201);
-    } catch (err) {
-      if (err instanceof BookingError) return c.json({ error: err.message }, err.status);
-      throw err;
-    }
+    const actor = await resolveActorFromContext(c.env as Env, db, c);
+    const reserved = await reserveForHost(db, c.env as Env, actor, row.userId, {
+      serviceId,
+      startsAt,
+      bookerRef,
+      bookerEmail: b.bookerEmail ?? null,
+      timezone: b.timezone ?? undefined,
+    });
+    return c.json({
+      id: reserved.id,
+      serviceId: reserved.serviceId,
+      startsAt: reserved.startsAt,
+      endsAt: reserved.endsAt,
+      status: reserved.status,
+      timezone: reserved.timezone,
+    }, 201);
   });
 
   return router;

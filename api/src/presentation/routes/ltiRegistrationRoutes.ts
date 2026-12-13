@@ -23,7 +23,6 @@ import type { Env, HonoEnv } from '../../env';
 import { resolveApiOrigin } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import {
-  LtiAdminError,
   createRegistration,
   disableRegistration,
   enableRegistration,
@@ -33,12 +32,9 @@ import {
   type LtiRegistrationInput,
 } from '../../application/lti/ltiRegistrationAdmin';
 import { parseOptionalBody, z } from './requestBody';
-import { domainErrorHandler } from './domainErrorHandler';
 
 /** `readInput` String()-coerces each field itself, so any JSON object is the shape. */
 const RegistrationBody = z.record(z.string(), z.unknown());
-
-const handle = domainErrorHandler(LtiAdminError);
 
 /** Read the six fields an LMS administrator copies out of their tool
  *  configuration screen. Validation lives in the service — this only shapes. */
@@ -72,7 +68,7 @@ export function createLtiRegistrationRoutes(db: Db): Hono<HonoEnv> {
    * task, and the single most common cause of a registration that fails with
    * `invalid_client` and no further detail is one of them typed from memory.
    */
-  router.get('/', (c) => handle(async () => {
+  router.get('/', async (c) => {
     const origin = resolveApiOrigin(c.env);
     return Response.json({
       registrations: await listRegistrations(db, tenant(c)),
@@ -83,12 +79,12 @@ export function createLtiRegistrationRoutes(db: Db): Hono<HonoEnv> {
         configUrl: `${origin}/api/lti/config`,
       },
     });
-  }));
+  });
 
   /** Create — and generate the signing key. The public JWK comes back ONCE for
    *  the administrator to paste if their LMS wants the key inline rather than by
    *  URL; it is also permanently available at `/api/lti/jwks`. */
-  router.post('/', (c) => handle(async () => {
+  router.post('/', async (c) => {
     const body = await parseOptionalBody(c, RegistrationBody);
     const created = await createRegistration(
       c.env as Env,
@@ -98,28 +94,25 @@ export function createLtiRegistrationRoutes(db: Db): Hono<HonoEnv> {
       (c.get('userId') as string | undefined) ?? null,
     );
     return Response.json(created, { status: 201 });
-  }));
+  });
 
-  router.put('/:id', (c) => handle(async () => {
+  router.put('/:id', async (c) => {
     const body = await parseOptionalBody(c, RegistrationBody);
     const registration = await updateRegistration(c.env as Env, db, tenant(c), id(c), readInput(body));
     return Response.json({ registration });
-  }));
+  });
 
   /** Rotate. The response says the new key id so the screen can tell the admin to
    *  re-fetch the tool JWKS in their LMS — platforms cache it, and a rotation
    *  nobody mentioned surfaces as `invalid_client` a day later. */
-  router.post('/:id/rotate-key', (c) => handle(async () => {
-    return Response.json(await rotateRegistrationKey(c.env as Env, db, tenant(c), id(c)));
-  }));
+  router.post('/:id/rotate-key', async (c) =>
+    Response.json(await rotateRegistrationKey(c.env as Env, db, tenant(c), id(c))));
 
-  router.post('/:id/disable', (c) => handle(async () => {
-    return Response.json({ registration: await disableRegistration(c.env as Env, db, tenant(c), id(c)) });
-  }));
+  router.post('/:id/disable', async (c) =>
+    Response.json({ registration: await disableRegistration(c.env as Env, db, tenant(c), id(c)) }));
 
-  router.post('/:id/enable', (c) => handle(async () => {
-    return Response.json({ registration: await enableRegistration(c.env as Env, db, tenant(c), id(c)) });
-  }));
+  router.post('/:id/enable', async (c) =>
+    Response.json({ registration: await enableRegistration(c.env as Env, db, tenant(c), id(c)) }));
 
   return router;
 }

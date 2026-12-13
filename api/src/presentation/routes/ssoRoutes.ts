@@ -48,7 +48,6 @@ import {
   type SsoConnectionInput,
 } from '../../application/auth/enterpriseSso';
 import { parseOptionalBody, z } from './requestBody';
-import { domainErrorHandler } from './domainErrorHandler';
 
 /** `readInput` reads each connection field itself (String()-coerced or
  *  typeof-checked), so any JSON object is the shape. */
@@ -56,8 +55,6 @@ const ConnectionBody = z.record(z.string(), z.unknown());
 
 /** `String(body.domain ?? '')` — what that coercion took, the schema takes. */
 const DomainBody = z.object({ domain: z.union([z.string(), z.number()]).nullish() });
-
-const handle = domainErrorHandler(SsoError);
 
 // ---------------------------------------------------------------------------
 // The public half — signing in
@@ -76,13 +73,13 @@ export function createSsoLoginRoutes(db: Db): Hono<HonoEnv> {
    * connection's LABEL and nothing else — an unauthenticated probe must not be
    * able to enumerate a workspace's issuer, client id or endpoints.
    */
-  router.get('/discover', (c) => handle(async () => {
+  router.get('/discover', async (c) => {
     const email = (c.req.query('email') ?? '').trim().toLowerCase();
     const connection = email.includes('@') ? await connectionForEmail(db, email) : null;
     return Response.json(connection
       ? { sso: true, connectionId: connection.id, label: connection.label }
       : { sso: false });
-  }));
+  });
 
   /**
    * Send the person to their identity provider.
@@ -93,7 +90,7 @@ export function createSsoLoginRoutes(db: Db): Hono<HonoEnv> {
    * cross-site redirect chain some IdPs perform, so it rides the state it is
    * bound to instead.
    */
-  router.get('/start', (c) => handle(async () => {
+  router.get('/start', async (c) => {
     const email = (c.req.query('email') ?? '').trim().toLowerCase();
     const byId = Number(c.req.query('connection'));
     const connection = Number.isFinite(byId) && byId > 0
@@ -118,7 +115,7 @@ export function createSsoLoginRoutes(db: Db): Hono<HonoEnv> {
     const url = new URL(started.url);
     url.searchParams.set('state', state);
     return Response.redirect(url.toString(), 302);
-  }));
+  });
 
   /** The identity provider sends the person back here. */
   router.get('/callback', async (c) => {
@@ -208,37 +205,37 @@ export function createSsoAdminRoutes(db: Db): Hono<HonoEnv> {
   /** The connections, plus the redirect URI an administrator has to register on
    *  the identity provider's side — the single most common cause of a connection
    *  that fails with `redirect_uri_mismatch` is that value typed from memory. */
-  router.get('/', (c) => handle(async () => {
+  router.get('/', async (c) => {
     // The settings page polls this while a domain claim waits on its TXT record: the lazy half of `sso-domains` (throttled by the operation).
     void triggerOperation(c.env as Env, undefined, 'sso-domains', 'lazy');
     return Response.json({
       connections: await listConnections(db, tenant(c)),
       redirectUri: `${resolveApiOrigin(c.env)}/api/auth/sso/callback`,
     });
-  }));
+  });
 
-  router.post('/', (c) => handle(async () => {
+  router.post('/', async (c) => {
     const body = await parseOptionalBody(c, ConnectionBody);
     const connection = await createConnection(
       c.env as Env, db, tenant(c), readInput(body), (c.get('userId') as string | undefined) ?? null,
     );
     return Response.json({ connection }, { status: 201 });
-  }));
+  });
 
-  router.put('/:id', (c) => handle(async () => {
+  router.put('/:id', async (c) => {
     const body = await parseOptionalBody(c, ConnectionBody);
     return Response.json({ connection: await updateConnection(c.env as Env, db, tenant(c), id(c), readInput(body)) });
-  }));
+  });
 
-  router.delete('/:id', (c) => handle(async () => {
+  router.delete('/:id', async (c) => {
     await deleteConnection(c.env as Env, db, tenant(c), id(c));
     return Response.json({ ok: true });
-  }));
+  });
 
   /** Claim a domain. The response is the exact TXT record to publish, because a
    *  half-remembered record name is a verification that never succeeds and never
    *  says why. */
-  router.post('/:id/domains', (c) => handle(async () => {
+  router.post('/:id/domains', async (c) => {
     const body = await parseOptionalBody(c, DomainBody);
     const added = await addDomain(db, tenant(c), id(c), String(body.domain ?? ''));
     return Response.json({
@@ -246,16 +243,15 @@ export function createSsoAdminRoutes(db: Db): Hono<HonoEnv> {
       recordName: ssoChallengeRecordName(added.domain),
       recordValue: added.verifyToken,
     }, { status: 201 });
-  }));
+  });
 
-  router.post('/domains/:domainId/verify', (c) => handle(async () => {
-    return Response.json(await verifyDomain(db, tenant(c), Number(c.req.param('domainId'))));
-  }));
+  router.post('/domains/:domainId/verify', async (c) =>
+    Response.json(await verifyDomain(db, tenant(c), Number(c.req.param('domainId')))));
 
-  router.delete('/domains/:domainId', (c) => handle(async () => {
+  router.delete('/domains/:domainId', async (c) => {
     await removeDomain(db, tenant(c), Number(c.req.param('domainId')));
     return Response.json({ ok: true });
-  }));
+  });
 
   return router;
 }

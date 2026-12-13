@@ -21,8 +21,7 @@ import { EscalationService } from '../incident/EscalationService';
 import { findTenantIncidentManagerRef, dispatchIncidentTriage } from '../incident/incidentDispatch';
 import type { BoardProvider, NormalizedTicket } from './providers';
 import type { BoardSyncStore } from './SyncEngine';
-
-const str2 = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+import { nonEmptyStr } from '../../domain/shared/coerce';
 
 /**
  * Fork incident-type help-desk tickets into the incident-management flow: open an
@@ -45,8 +44,8 @@ async function forkIncidentsFromTickets(db: Db, env: Env, conn: ItsmConnection, 
         externalUrl: ticket.externalUrl,
         title: ticket.title || `${ticket.source} ${ticket.externalId}`,
         body: ticket.body,
-        priority: str2(f.priority),
-        ticketType: str2(f.ticketType) ?? str2(f.category),
+        priority: nonEmptyStr(f.priority) ?? null,
+        ticketType: nonEmptyStr(f.ticketType) ?? nonEmptyStr(f.category) ?? null,
       }, incidentRef);
       if (opened?.created) {
         await escalation.pageInitial(env, conn.tenantId, opened.incidentId).catch((error) => {
@@ -96,12 +95,10 @@ export interface ItsmSupportRow {
   resolvedAt: Date | null;
 }
 
-const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
-
 /** A provider timestamp, or null. An unparseable value is null rather than an
  *  Invalid Date, which Postgres would reject and take the whole page down with. */
 const parseDate = (v: unknown): Date | null => {
-  const raw = str(v);
+  const raw = nonEmptyStr(v);
   if (!raw) return null;
   const parsed = new Date(raw);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
@@ -113,8 +110,8 @@ const parseDate = (v: unknown): Date | null => {
  */
 export function mapTicketToSupportRow(conn: ItsmConnection, ticket: NormalizedTicket, now: Date): ItsmSupportRow {
   const f = ticket.fields ?? {};
-  const ticketType = (str(f.ticketType) ?? str(f.category) ?? '').toLowerCase();
-  const isBug = /incident|problem|bug|defect|outage/.test(ticketType) || (conn.provider === 'servicenow' && /incident/.test((str(f.number) ?? '').toLowerCase()));
+  const ticketType = (nonEmptyStr(f.ticketType) ?? nonEmptyStr(f.category) ?? '').toLowerCase();
+  const isBug = /incident|problem|bug|defect|outage/.test(ticketType) || (conn.provider === 'servicenow' && /incident/.test((nonEmptyStr(f.number) ?? '').toLowerCase()));
   const state = (ticket.state || 'open').toLowerCase();
   return {
     tenantId: conn.tenantId,
@@ -124,9 +121,9 @@ export function mapTicketToSupportRow(conn: ItsmConnection, ticket: NormalizedTi
     subject: (ticket.title || `${ticket.source} ${ticket.externalId}`).slice(0, 512),
     category: isBug ? 'bug' : 'other',
     isBug,
-    priority: str(f.priority) ?? 'normal',
+    priority: nonEmptyStr(f.priority) ?? 'normal',
     status: state.slice(0, 16),
-    customerRef: str(f.requester),
+    customerRef: nonEmptyStr(f.requester) ?? null,
     // The help desk's OWN first-reply timestamp, not our poll time — see 0941.
     // A provider that does not report one leaves NULL, which the metric excludes
     // rather than counting as an instant answer.

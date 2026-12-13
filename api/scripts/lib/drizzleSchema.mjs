@@ -11,15 +11,13 @@
  * these guards run in CI before anything is built.
  */
 import { readFileSync } from 'node:fs';
-import { collectSourceFiles } from '../../../scripts/lib/collectSourceFiles.mjs';
-
-const isSchemaSource = (name) => name.endsWith('.ts') && !name.endsWith('.test.ts');
+import { collectSourceFiles, isNonTestTs } from '../../../scripts/lib/collectSourceFiles.mjs';
 
 /** Every .ts file (minus tests) under `dir` — pgTable() declarations are NOT confined to schema.ts:
  *  finopsTables.ts, devexSurveys.ts and recommendationsEngine.ts each declare their
  *  own domain tables. Scanning only schema.ts made those tables invisible. */
 export function collectSchemaFiles(dir) {
-  return collectSourceFiles(dir, { match: isSchemaSource });
+  return collectSourceFiles(dir, { match: isNonTestTs });
 }
 
 /**

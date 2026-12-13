@@ -42,6 +42,7 @@ import { asc, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { ssoConnections, ssoDomains } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { deleteInTenantOrThrow } from '../../infrastructure/database/tenantQueries';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { parseJws, randomUrlToken, verifyJwsWithJwks } from '../../infrastructure/auth/jws';
 import { credentialSecret, decryptCredentials, encryptCredentials } from '../integrations/credentialCrypto';
@@ -52,6 +53,7 @@ import {
 } from '../shared/dnsVerification';
 import { buildAuthorizationUrl, exchangeCodeForTokens, TokenEndpointError, type TokenResponse } from '../shared/providerOAuthConnect';
 import type { Env } from '../../env';
+import { StatusError } from '../../domain/shared/errors';
 
 const SOURCE = 'application/auth/enterpriseSso.ts';
 
@@ -61,9 +63,9 @@ export const SUPPORTED_PROTOCOL = 'oidc';
 const DISCOVERY_TTL_SECONDS = 21_600;
 const CLOCK_LEEWAY_SECONDS = 60;
 
-export class SsoError extends Error {
-  constructor(message: string, readonly status: number) {
-    super(message);
+export class SsoError extends StatusError<number> {
+  constructor(message: string, status: number) {
+    super(message, status);
     this.name = 'SsoError';
   }
 }
@@ -316,11 +318,8 @@ export async function updateConnection(
 }
 
 export async function deleteConnection(env: Env, db: Db, tenantId: number, id: number): Promise<void> {
-  const [row] = await db
-    .delete(ssoConnections)
-    .where(scopedToTenant(ssoConnections, tenantId, eq(ssoConnections.id, id)))
-    .returning({ id: ssoConnections.id });
-  if (!row) throw new SsoError('That connection does not exist in this workspace.', 404);
+  await deleteInTenantOrThrow(db, ssoConnections, tenantId, ssoConnections.id, id, () =>
+    new SsoError('That connection does not exist in this workspace.', 404));
   await invalidateCached(env, discoveryCacheKey(id));
 }
 
@@ -368,11 +367,8 @@ export async function addDomain(db: Db, tenantId: number, connectionId: number, 
 }
 
 export async function removeDomain(db: Db, tenantId: number, domainId: number): Promise<void> {
-  const [row] = await db
-    .delete(ssoDomains)
-    .where(scopedToTenant(ssoDomains, tenantId, eq(ssoDomains.id, domainId)))
-    .returning({ id: ssoDomains.id });
-  if (!row) throw new SsoError('That domain is not claimed by this workspace.', 404);
+  await deleteInTenantOrThrow(db, ssoDomains, tenantId, ssoDomains.id, domainId, () =>
+    new SsoError('That domain is not claimed by this workspace.', 404));
 }
 
 /** One claimed row, as both the button and the sweep read it. */

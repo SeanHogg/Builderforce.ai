@@ -28,6 +28,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { annotations, companies, partyRoles } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { existsInTenant } from '../../infrastructure/database/tenantQueries';
 import { registerObject } from '../kernel/ObjectRegistry';
 import { RATING_KIND, summarise, type RatingSummary } from '../reviews/objectReviews';
 
@@ -79,9 +80,7 @@ export async function employerObjectId(
 
 /** True when `companyId` is a company of `tenantId` (the guard for any foreign-key write from a request body). */
 export async function companyInTenant(db: Db, tenantId: number, companyId: number): Promise<boolean> {
-  const [row] = await db.select({ id: companies.id }).from(companies)
-    .where(scopedToTenant(companies, tenantId, eq(companies.id, companyId))).limit(1);
-  return !!row;
+  return existsInTenant(db, companies, tenantId, eq(companies.id, companyId));
 }
 
 /** Mark a company as an employer. The role is what makes it appear in the

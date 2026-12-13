@@ -24,7 +24,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { collectSourceFiles, isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -35,7 +35,7 @@ const LEDGER = 'application/llm/usageLedger.ts';
 const COUNT_STAR = /count\s*\(\s*\*\s*\)/i;
 const ALLOW = /usage-count-ok/;
 
-const files = collectSourceFiles(srcDir, { match: (name) => name.endsWith('.ts') && !name.endsWith('.test.ts') });
+const files = collectSourceFiles(srcDir, { match: isNonTestTs });
 
 const failures = [];
 

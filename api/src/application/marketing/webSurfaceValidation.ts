@@ -8,12 +8,14 @@
  * the same way — a cache key and a query that disagreed would serve the wrong page.
  */
 
+import { StatusError } from '../../domain/shared/errors';
+
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PATH = /^\/(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*)?$/;
 
-export class WebSurfaceError extends Error {
-  constructor(message: string, readonly status: 400 | 404 | 409 = 400) {
-    super(message);
+export class WebSurfaceError extends StatusError<400 | 404 | 409> {
+  constructor(message: string, status: 400 | 404 | 409 = 400) {
+    super(message, status);
     this.name = 'WebSurfaceError';
   }
 }

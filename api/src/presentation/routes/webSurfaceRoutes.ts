@@ -46,7 +46,6 @@ import { authMiddleware, requireRole } from '../middleware/authMiddleware';
 import { getClientIp } from '../middleware/requestClaims';
 import { TenantRole } from '../../domain/shared/types';
 import { str, num, positiveId } from '../../domain/shared/coerce';
-import { domainErrorHandler } from './domainErrorHandler';
 import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { resolveActorFromContext } from '../../application/activity/activityLog';
@@ -94,8 +93,6 @@ const SeoImpressionBody = z
 /** Per-IP ceiling on the anonymous beacon: a real visitor sends one per page view. */
 const SEO_IMPRESSION_RPM = 60;
 
-const handle = domainErrorHandler(WebSurfaceError);
-
 const pageId = (raw: string): number => positiveId(raw, () => new WebSurfaceError('That is not a page id.', 400));
 
 /** A caller-supplied ISO date, or `null` to clear it. `undefined` means "leave it
@@ -118,13 +115,13 @@ export function createWebSurfaceRoutes(db: Db): Hono<HonoEnv> {
 
   // ── Landing pages ─────────────────────────────────────────────────────────
 
-  router.get('/landing-pages', (c) => handle(async () =>
-    Response.json({ pages: await listLandingPages(db, tenant(c)) })));
+  router.get('/landing-pages', async (c) =>
+    Response.json({ pages: await listLandingPages(db, tenant(c)) }));
 
-  router.get('/landing-pages/:id', (c) => handle(async () =>
-    Response.json(await landingPageDetail(db, tenant(c), pageId(c.req.param('id'))))));
+  router.get('/landing-pages/:id', async (c) =>
+    Response.json(await landingPageDetail(db, tenant(c), pageId(c.req.param('id')))));
 
-  router.post('/landing-pages', manager, (c) => handle(async () => {
+  router.post('/landing-pages', manager, async (c) => {
     const body = await parseBody(c, zJsonObject);
     const page = await createLandingPage(
       db,
@@ -141,9 +138,9 @@ export function createWebSurfaceRoutes(db: Db): Hono<HonoEnv> {
       },
     );
     return Response.json(page, { status: 201 });
-  }));
+  });
 
-  router.patch('/landing-pages/:id', manager, (c) => handle(async () => {
+  router.patch('/landing-pages/:id', manager, async (c) => {
     const body = await parseBody(c, zJsonObject);
     const patch: Parameters<typeof updateLandingPage>[5] = {};
     if (body.slug !== undefined) patch.slug = String(body.slug);
@@ -157,26 +154,26 @@ export function createWebSurfaceRoutes(db: Db): Hono<HonoEnv> {
       await resolveActorFromContext(c.env as Env, db, c),
       pageId(c.req.param('id')), patch,
     ));
-  }));
+  });
 
-  router.delete('/landing-pages/:id', manager, (c) => handle(async () =>
+  router.delete('/landing-pages/:id', manager, async (c) =>
     Response.json(await deleteLandingPage(
       db, c.env as Env, tenant(c),
       await resolveActorFromContext(c.env as Env, db, c),
       pageId(c.req.param('id')),
-    ))));
+    )));
 
-  router.post('/landing-pages/:id/publish', manager, (c) => handle(async () =>
+  router.post('/landing-pages/:id/publish', manager, async (c) =>
     Response.json(await publishLandingPage(
       db, c.env as Env, tenant(c),
       await resolveActorFromContext(c.env as Env, db, c),
       pageId(c.req.param('id')),
-    ))));
+    )));
 
   /** The caller must say WHICH exit this is — see `unpublishLandingPage`. An
    *  unrecognised target is rejected rather than defaulted, because defaulting
    *  here silently turns "this campaign is over" into "still editing". */
-  router.post('/landing-pages/:id/unpublish', manager, (c) => handle(async () => {
+  router.post('/landing-pages/:id/unpublish', manager, async (c) => {
     const body = await parseOptionalBody(c, zJsonObject);
     const to = str(body.to);
     if (to !== 'draft' && to !== 'ended' && to !== 'archived') {
@@ -187,11 +184,11 @@ export function createWebSurfaceRoutes(db: Db): Hono<HonoEnv> {
       await resolveActorFromContext(c.env as Env, db, c),
       pageId(c.req.param('id')), to,
     ));
-  }));
+  });
 
   // ── Blocks ────────────────────────────────────────────────────────────────
 
-  router.post('/landing-pages/:id/blocks', manager, (c) => handle(async () => {
+  router.post('/landing-pages/:id/blocks', manager, async (c) => {
     const body = await parseBody(c, zJsonObject);
     const kind = str(body.kind);
     if (!kind) throw new WebSurfaceError('kind is required', 400);
@@ -202,11 +199,11 @@ export function createWebSurfaceRoutes(db: Db): Hono<HonoEnv> {
       ...(typeof body.isVisible === 'boolean' ? { isVisible: body.isVisible } : {}),
     }, c.env as Env);
     return Response.json(block, { status: 201 });
-  }));
+  });
 
   /** Declared BEFORE `/blocks/:blockId` — Hono matches in registration order, and
    *  a literal `order` would otherwise be swallowed as a block id. */
-  router.put('/landing-pages/:id/blocks/order', manager, (c) => handle(async () => {
+  router.put('/landing-pages/:id/blocks/order', manager, async (c) => {
     const body = await parseBody(c, zJsonObject);
     const order = Array.isArray(body.order) ? body.order : null;
     if (!order || !order.every((v) => typeof v === 'number' && Number.isFinite(v))) {
@@ -215,9 +212,9 @@ export function createWebSurfaceRoutes(db: Db): Hono<HonoEnv> {
     return Response.json({
       blocks: await reorderBlocks(db, tenant(c), pageId(c.req.param('id')), order as number[], c.env as Env),
     });
-  }));
+  });
 
-  router.patch('/landing-pages/:id/blocks/:blockId', manager, (c) => handle(async () => {
+  router.patch('/landing-pages/:id/blocks/:blockId', manager, async (c) => {
     const body = await parseBody(c, zJsonObject);
     const patch: Parameters<typeof updateBlock>[4] = {};
     if (body.kind !== undefined) patch.kind = String(body.kind);
@@ -226,19 +223,19 @@ export function createWebSurfaceRoutes(db: Db): Hono<HonoEnv> {
     return Response.json(await updateBlock(
       db, tenant(c), pageId(c.req.param('id')), pageId(c.req.param('blockId')), patch, c.env as Env,
     ));
-  }));
+  });
 
-  router.delete('/landing-pages/:id/blocks/:blockId', manager, (c) => handle(async () =>
+  router.delete('/landing-pages/:id/blocks/:blockId', manager, async (c) =>
     Response.json(await deleteBlock(
       db, tenant(c), pageId(c.req.param('id')), pageId(c.req.param('blockId')), c.env as Env,
-    ))));
+    )));
 
   // ── Website ───────────────────────────────────────────────────────────────
 
-  router.get('/website', (c) => handle(async () =>
-    Response.json({ tree: await websiteTree(db, tenant(c)) })));
+  router.get('/website', async (c) =>
+    Response.json({ tree: await websiteTree(db, tenant(c)) }));
 
-  router.post('/website', manager, (c) => handle(async () => {
+  router.post('/website', manager, async (c) => {
     const body = await parseBody(c, zJsonObject);
     const page = await createWebsitePage(
       db, c.env as Env, tenant(c),
@@ -255,9 +252,9 @@ export function createWebSurfaceRoutes(db: Db): Hono<HonoEnv> {
       },
     );
     return Response.json(page, { status: 201 });
-  }));
+  });
 
-  router.patch('/website/:id', manager, (c) => handle(async () => {
+  router.patch('/website/:id', manager, async (c) => {
     const body = await parseBody(c, zJsonObject);
     const patch: Parameters<typeof updateWebsitePage>[5] = {};
     if (body.path !== undefined) patch.path = String(body.path);
@@ -273,35 +270,35 @@ export function createWebSurfaceRoutes(db: Db): Hono<HonoEnv> {
       await resolveActorFromContext(c.env as Env, db, c),
       pageId(c.req.param('id')), patch,
     ));
-  }));
+  });
 
-  router.post('/website/:id/publish', manager, (c) => handle(async () =>
+  router.post('/website/:id/publish', manager, async (c) =>
     Response.json(await publishWebsitePage(
       db, c.env as Env, tenant(c),
       await resolveActorFromContext(c.env as Env, db, c),
       pageId(c.req.param('id')),
-    ))));
+    )));
 
-  router.post('/website/:id/unpublish', manager, (c) => handle(async () =>
+  router.post('/website/:id/unpublish', manager, async (c) =>
     Response.json(await unpublishWebsitePage(
       db, c.env as Env, tenant(c),
       await resolveActorFromContext(c.env as Env, db, c),
       pageId(c.req.param('id')),
-    ))));
+    )));
 
-  router.delete('/website/:id', manager, (c) => handle(async () =>
+  router.delete('/website/:id', manager, async (c) =>
     Response.json(await deleteWebsitePage(
       db, c.env as Env, tenant(c),
       await resolveActorFromContext(c.env as Env, db, c),
       pageId(c.req.param('id')),
-    ))));
+    )));
 
   // ── Programmatic SEO ──────────────────────────────────────────────────────
 
-  router.get('/seo', (c) => handle(async () =>
-    Response.json({ patterns: await seoPatternSummary(db, tenant(c)) })));
+  router.get('/seo', async (c) =>
+    Response.json({ patterns: await seoPatternSummary(db, tenant(c)) }));
 
-  router.post('/seo', manager, (c) => handle(async () => {
+  router.post('/seo', manager, async (c) => {
     const body = await parseBody(c, zJsonObject);
     const pattern = str(body.pattern);
     if (!pattern) throw new WebSurfaceError('pattern is required', 400);
@@ -313,17 +310,17 @@ export function createWebSurfaceRoutes(db: Db): Hono<HonoEnv> {
       params: body.params,
       structuredData: body.structuredData,
     }));
-  }));
+  });
 
-  router.post('/seo/retire', manager, (c) => handle(async () => {
+  router.post('/seo/retire', manager, async (c) => {
     const body = await parseBody(c, zJsonObject);
     const pattern = str(body.pattern);
     if (!pattern) throw new WebSurfaceError('pattern is required', 400);
     return Response.json(await retireSeoPattern(db, tenant(c), pattern));
-  }));
+  });
 
-  router.get('/sitemap', (c) => handle(async () =>
-    Response.json(await sitemapEntries(db, tenant(c)))));
+  router.get('/sitemap', async (c) =>
+    Response.json(await sitemapEntries(db, tenant(c))));
 
   return router;
 }
@@ -343,28 +340,28 @@ export function createPublicWebSurfaceRoutes(db: Db): Hono<HonoEnv> {
     return Math.floor(id);
   };
 
-  router.get('/:tenantId/l/:slug', (c) => handle(async () => {
+  router.get('/:tenantId/l/:slug', async (c) => {
     const page = await publicLandingPageCached(db, c.env as Env, tenantParam(c.req.param('tenantId')), c.req.param('slug'));
     if (!page) return Response.json({ error: 'No published page at that address.' }, { status: 404 });
     return Response.json(page);
-  }));
+  });
 
   /** Fire-and-forget counters. 204 with no body: a visitor's browser has nothing
    *  to do with the result, and returning the count would leak campaign
    *  performance to anyone who can load the page. */
-  router.post('/:tenantId/l/:slug/view', (c) => handle(async () => {
+  router.post('/:tenantId/l/:slug/view', async (c) => {
     const tenantId = tenantParam(c.req.param('tenantId'));
     const page = await publicLandingPageCached(db, c.env as Env, tenantId, c.req.param('slug'));
     if (page) await recordLandingPageView(c.env as Env, db, tenantId, page.id);
     return new Response(null, { status: 204 });
-  }));
+  });
 
-  router.post('/:tenantId/l/:slug/convert', (c) => handle(async () => {
+  router.post('/:tenantId/l/:slug/convert', async (c) => {
     const tenantId = tenantParam(c.req.param('tenantId'));
     const page = await publicLandingPageCached(db, c.env as Env, tenantId, c.req.param('slug'));
     if (page) await recordLandingPageConversion(c.env as Env, db, tenantId, page.id);
     return new Response(null, { status: 204 });
-  }));
+  });
 
   /** `platform` names the platform's own pages (owner null); a number names a
    *  workspace — the same split `scopedToNullableTenant` draws underneath. */
@@ -373,17 +370,17 @@ export function createPublicWebSurfaceRoutes(db: Db): Hono<HonoEnv> {
   /** One published website page by path. The path is everything after `/p`, so a
    *  nested page (`/docs/pricing`) round-trips without encoding. Cached under the
    *  owner's version token — the page writers bump it. */
-  router.get('/:tenantId/p/*', (c) => handle(async () => {
+  router.get('/:tenantId/p/*', async (c) => {
     const at = c.req.path.indexOf('/p/');
     const path = at >= 0 ? c.req.path.slice(at + 2) : '/';
     const page = await publicWebsitePageCached(db, c.env as Env, ownerParam(c.req.param('tenantId')), path);
     if (!page) return Response.json({ error: 'No published page at that address.' }, { status: 404 });
     return Response.json(page);
-  }));
+  });
 
   /** An SEO impression — the denominator the conversion counter never had. 204
    *  with no body, for the same reason the landing-page counters return none. */
-  router.post('/:tenantId/seo/impression', (c) => handle(async () => {
+  router.post('/:tenantId/seo/impression', async (c) => {
     // `parseOptionalBody` reads the raw text as JSON whatever the Content-Type, so a
     // `text/plain` sendBeacon body (no CORS preflight) parses the same as application/json.
     const body = await parseOptionalBody(c, SeoImpressionBody);
@@ -396,7 +393,7 @@ export function createPublicWebSurfaceRoutes(db: Db): Hono<HonoEnv> {
       await recordSeoImpression(c.env as Env, db, ownerParam(c.req.param('tenantId')), body.path);
     }
     return new Response(null, { status: 204 });
-  }));
+  });
 
   return router;
 }

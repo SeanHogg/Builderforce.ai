@@ -27,12 +27,13 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
 import { reportRatchet } from './lib/ratchet.mjs';
 
 const here = resolve(fileURLToPath(import.meta.url), '..');
 const schemaDir = resolve(here, '..', 'src', 'infrastructure', 'database', 'schema');
 
-const files = readdirSync(schemaDir).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
+const files = readdirSync(schemaDir).filter(isNonTestTs);
 if (files.length === 0) {
   console.error(`❌  No schema modules found under ${schemaDir}. Failing rather than passing vacuously.`);
   process.exit(1);

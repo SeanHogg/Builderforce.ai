@@ -15,13 +15,14 @@ import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { artifacts } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { firstInTenant } from '../../infrastructure/database/tenantScope';
 import { credentialSecret } from '../integrations/credentialCrypto';
 import { unsealBytes } from '../security/fileCrypto';
+import { StatusError } from '../../domain/shared/errors';
 
-export class ArtifactNotFoundError extends Error {
+export class ArtifactNotFoundError extends StatusError<404> {
   constructor(message = 'The stored file could not be found.') {
-    super(message);
+    super(message, 404);
     this.name = 'ArtifactNotFoundError';
   }
 }
@@ -29,8 +30,7 @@ export class ArtifactNotFoundError extends Error {
 export type ArtifactRow = typeof artifacts.$inferSelect;
 
 export async function loadArtifactRow(db: Db, tenantId: number, artifactId: string): Promise<ArtifactRow | null> {
-  const [row] = await db.select().from(artifacts).where(scopedToTenant(artifacts, tenantId, eq(artifacts.id, artifactId))).limit(1);
-  return row ?? null;
+  return firstInTenant(db, artifacts, tenantId, eq(artifacts.id, artifactId));
 }
 
 export interface DecryptedArtifact {

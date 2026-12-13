@@ -53,6 +53,7 @@ import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { stripComments } from '../../scripts/lib/stripComments.mjs';
 import { printDelta, readTallies, tallyByFile, writeTallies } from './lib/ratchetDelta.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
@@ -523,9 +524,6 @@ const COLOUR_EXEMPT = [
   /^lib\/brandPalette\.ts$/,
 ];
 
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
-const LINE_COMMENT = /^\s*\/\/.*$/gm;
-
 /** A 3-, 4-, 6- or 8-digit hex colour, not part of a longer identifier. */
 const LITERAL_HEX = /(?<![\w&])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g;
 
@@ -724,8 +722,7 @@ for (const file of files) {
   // structure and the byte offsets, so the offsets stay true with no other change,
   // and it cannot fabricate a match by joining the text on either side of a comment
   // the way deletion can.
-  const blank = (match) => match.replace(/[^\n]/g, ' ');
-  const text = raw.replace(BLOCK_COMMENT, blank).replace(LINE_COMMENT, blank);
+  const text = stripComments(raw);
   // Blank character references before looking for colours — see CHARACTER_REFERENCE.
   const colourText = text.replace(CHARACTER_REFERENCE, ' ');
 

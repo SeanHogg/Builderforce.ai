@@ -4,10 +4,13 @@
  * packages' dist stamps) and `clients/vscode/webview/buildInputs.mjs` (the webview build stamp).
  * Each keeps its own digest FORMAT (changing one would invalidate its stamps for no reason); what
  * they share is how files are found and read.
+ *
+ * `walkFiles` below is the ONE sorted "digest preset" of `collectSourceFiles` (sorted, real files only, a vanished
+ * directory yields nothing) used by `buildId.mjs`, `webview/buildInputs.mjs` and `ensure-linked-builds.mjs`.
  */
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { collectSourceFiles } from './collectSourceFiles.mjs';
 
 /** The ONE test-file name rule: `x.test.ts`, `x.spec.tsx`, `x.test-util.mjs` (any js/ts flavour). */
 export function isTestSourceName(name) {
@@ -20,29 +23,21 @@ export function sha256File(file) {
 }
 
 /**
- * The files under `dir`, depth first, entries of each directory in name order. A missing `dir`
- * yields nothing; any other read error throws.
+ * The files under `dir`, depth first, entries of each directory in name order: `collectSourceFiles` with the options
+ * a digest needs (sorted, a missing `dir` yields nothing, any other read error throws).
  *
  * @param {string} dir
- * @param {{ skipDirs?: Set<string>, accept?: (name: string) => boolean, includeSymlinks?: boolean }} [options]
+ * @param {{ skipDirs?: Iterable<string>, accept?: (name: string) => boolean, includeSymlinks?: boolean }} [options]
  *   `skipDirs`: directory names never entered. `accept`: filters FILES by name (directories are always
  *   walked). `includeSymlinks`: yield symlinks as files (default: only real files).
+ * @returns {string[]}
  */
-export function* walkFiles(dir, { skipDirs = new Set(), accept, includeSymlinks = false } = {}) {
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch (error) {
-    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return;
-    throw error;
-  }
-  entries.sort((a, b) => (a.name < b.name ? -1 : 1));
-  for (const entry of entries) {
-    const file = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!skipDirs.has(entry.name)) yield* walkFiles(file, { skipDirs, accept, includeSymlinks });
-    } else if ((entry.isFile() || (includeSymlinks && entry.isSymbolicLink())) && (!accept || accept(entry.name))) {
-      yield file;
-    }
-  }
+export function walkFiles(dir, { skipDirs = [], accept = () => true, includeSymlinks = false } = {}) {
+  return collectSourceFiles(dir, {
+    match: accept,
+    skipDirs,
+    sorted: true,
+    symlinks: includeSymlinks ? 'include' : 'skip',
+    tolerateVanished: true,
+  });
 }
