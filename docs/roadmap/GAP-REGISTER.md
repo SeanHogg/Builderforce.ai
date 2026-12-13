@@ -625,29 +625,19 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - Side effect: every workforce event is also written to the launcher's diagnostics folder.
   - Fix: add a typed message channel to `LauncherPluginContext` in the `builderforce-webcontainers` package (release it), have the plugin post world events on it, and drop the report-subject path.
   - Fixing this unblocks clean diagnostics, and lets the launcher be one more hub source like the others.
-- `AE-G090` **Consolidation runs report "done" while duplicate implementations survive** (user, 2026-12-12; in progress).
-  - The fix turn acted only on introduced findings, so pre-existing copies counted as "persisting, not yours to fix" (`run-delta/fixPrompt.ts`).
-  - jscpd finds only copy-paste clones. A rewritten copy, or an old function that still has callers, is neither a clone nor unused.
-  - The cloud host measured no duplication at all, and no before/after count was recorded.
-  - Fix: the duplicate-implementation gate in [make.md › PRD 41 §E](../specs/make.md#e-duplicate-implementation-gate--beforeafter-counts-ae-g090-design-2026-12-12). It is a deterministic detector with before/after counts, and it uses intent-aware fix turns on the VSIX and cloud hosts, plus a session CLI.
-  - Fixing this makes "consolidated" a measured result rather than a claim.
-  - The first measured run (2026-12-13, `check-duplicate-implementations.mjs --base f12ffa80e`) gave 13 → 14 groups:
-    - Added by this work, now being removed: `fnv1a32` ×3, `filesOf` ×2, `fingerprintFile` ×2.
-    - Already there before this work, and still to consolidate in this pass once the detector's false positives are fixed:
-      - `childBrief` (cloudChildSpec.ts / childRunHost.ts)
-      - `describeTool` (toolRouter.ts / fileTools.ts)
-      - `queueRunSteering` (brain-embedded runSteering.ts / agent-run runSteering.ts)
-      - `createRunWorkforce` (browserWorkforces.ts / tabWorkforces.ts)
-      - `ownerOf` (childRunHost.ts / codeOwners.ts)
-      - `inScope` (workstreamScope.ts / worldModel.ts)
-      - three exact groups: toolCallPromptEvents / reviewRunBroadcast, canvasBoardBridge / canvasSpacePresence, and two units inside CanvasTestProviders.tsx
-    - Judged false positives, handled by the detector fixes: `activate`, and `VisualizationPanel` (a class and a component that share a name).
-  - Round 3 (2026-12-13) consolidated:
-    - `num` ×3 → `api/src/application/shared/numeric.ts`
-    - the notify loop ×2 → `clients/vscode/src/shared/notifyAll.ts`
-    - every exact private FNV-1a-32 → `@builderforce/code/hash`, across about 37 files
-  - Blocked, one copy: `qa-e2e/tests/perf/pages/knowledge.mjs` keeps a private FNV-1a. It is plain `.mjs` served raw to the browser by `qa-e2e/tests/perf/lib/moduleServer.ts`, which only rewrites bare specifiers to installed packages. Importing the TypeScript source needs a transform step in that module server. That is the single blocker.
-  - Fixing this makes the "a reviewer never runs on a writer's model" guarantee hold for parallel approved batches, and closes the remaining per-owner state leak.
+- `AE-G094` **The duplicate detector classifies identifiers with token heuristics, not a parser** (2026-12-13).
+  - `packages/code/src/duplicates` (detector v8) decides literal versus placeholder from the surrounding tokens (`bracketKinds.ts`, `jsxScan.ts`, `memberRules.ts`). The v8 probe over 7,144 real files found no misclassified blocks, but these cases are known to be wrong:
+    - A typed class field `foo: T` stays literal (a pinned test).
+    - An object inside a template expression `${ {a:1} }` is masked to STR, and nested templates are masked as a whole.
+    - The `<T>{a}` assertion syntax.
+    - `$n` placeholders are valid identifiers, so the placeholder namespace can collide with a real `$0`.
+    - `set`, `get` and `type` are in KEYWORDS, so a local named one of those is kept as a literal.
+  - Fix: classify by scope role from a parser. `./duplicates` must stay runtime-neutral (Worker, browser), so this needs the oxc wasm build behind that subpath, not the native `oxc-parser` that `./parse/node` uses. Bump `DETECTOR_VERSION` when it lands.
+  - Fixing this removes the remaining false exact and false near groups, so the touched-scope count cannot be met by an accidental mismatch.
+- `AE-G095` **`tenantScope.test.ts` passes a number for a varchar id** (2026-12-13).
+  - `api/src/infrastructure/database/tenantScope.test.ts:95` uses `eq(timecards.id, 3 as unknown as string)`. `timecards.id` is varchar, so the cast hides a type mismatch instead of testing a real id.
+  - Fix: use a string id and update the asserted SQL parameter.
+  - Fixing this removes the last `as unknown` cast in the tenant helper tests.
 - `AE-G073` **The knowledge view's perf baseline gate still fails with 12 regressions** (2026-11-29).
   - Fixed: all 8 `view:*:main.reads.settle` (0→7186). `StageCard` rebuilt `nodeIndex` and the findings map that `useStageWiring` already builds, so it now takes both as props. Regression test: `StageCard.reads.test.tsx`.
   - Deliberate, and the baseline needs re-approving: `worker:insights:*` (generator yields, folded-finding weighting), `wire:*:placement`/`markPaint` (level descriptor, height, hidden stations), and `worker:stage:*` (Map/3D level scene).
