@@ -13303,7 +13303,7 @@
       },
       "see-what-your-agents-changed-on-the-canvas": {
         "title": "Vea qué han cambiado sus agentes, en la imagen de su código y desde cualquier navegador",
-        "description": "El visualizador de código muestra ahora lo que escriben sus agentes según llega. Abra la superficie de Conocimiento del lienzo y una hoja de Cambios lista cada archivo que tocó un agente, qué ticket y qué agente lo escribió, y el diff al expandirlo. Sin copia local, sin editor, sin git."
+        "description": "El visualizador de código muestra ahora lo que escriben sus agentes según llega. Abra la superficie de Conocimiento del lienzo y una hoja de Cambios lista los archivos tocados, qué ticket y qué agente lo escribió, y el diff al expandirlo. Sin copia local, sin editor, sin git."
       },
       "the-canvas-is-the-agent-world": {
         "title": "El Canvas es el Mundo de agentes: lo que funciona hoy y hacia dónde vamos",
