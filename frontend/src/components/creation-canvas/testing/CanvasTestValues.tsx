@@ -39,7 +39,7 @@ export function CanvasTestValues({ board, boardState, session, sessionState, con
   sites?: Partial<CanvasSitesValue> & { inspectorValue?: CanvasInspectorValue };
   /** The inspector's own context (`inspectorContext`). */
   inspector?: CanvasInspectorValue;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const boardFlat = {
     nodes: [], setNodes: noop, onNodesChange: noop, setNodesOnScreen: noop,

@@ -8,7 +8,7 @@ import { initialWorld, PROTOCOL_VERSION, reduceWorld, type ProtocolBody, type Pr
 import { buildChangeGraph } from './changeGraph';
 import { parseUnifiedDiff } from './diffModel';
 import { changeSet } from './diffFixtures.test-util';
-import { INITIAL_VIEW_STATE, visualizationViewReducer } from './visualizationViewState';
+import { INITIAL_VIEW_STATE, visualizationViewReducer, type VisualizationViewState } from './visualizationViewState';
 import { agentWorldViewReducer, INITIAL_AGENT_WORLD_VIEW, inPanelScope, liveFiles, runningKeys, writtenCalls, type AgentWorldView } from './useAgentWorld';
 
 let seq = 0;
@@ -70,7 +70,7 @@ describe('regression: Written by is no longer always empty', () => {
 
 describe('regression: only LIVE activity auto-swaps the panel', () => {
   /** What the panel does with the files a view reports as live: each is a mutation, as in `VisualizationPanel`. */
-  const swap = (view: AgentWorldView, seen = 0) => liveFiles(view, seen, null).reduce((state) => visualizationViewReducer(state, { type: 'run.tool', mutating: true }), { ...INITIAL_VIEW_STATE, view: 'knowledge' as const });
+  const swap = (view: AgentWorldView, seen = 0) => liveFiles(view, seen, null).reduce<VisualizationViewState>((state) => visualizationViewReducer(state, { type: 'run.tool', mutating: true }), { ...INITIAL_VIEW_STATE, view: 'knowledge' as const });
   const frame = (view: AgentWorldView, body: ProtocolBody, replayed: boolean) => agentWorldViewReducer(view, { event: ev(body), replayed });
 
   it('mounting with a replayed log that contains a file write does not change the view, and a live write after mount still does', () => {
