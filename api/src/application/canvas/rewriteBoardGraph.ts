@@ -152,7 +152,7 @@ export async function rewriteBoardGraph<T>(
       // The loss must SURFACE here so it can be reported as "not written" rather
       // than silently recorded as a success that never happened.
       snapshotOnConflictDoNothing: false,
-    }, { before: before.objects });
+    }, { before: before.objects.map((object) => ({ id: object.id, content: object.content })) });
   } catch (error) {
     if (!isCreationEventWriteConflict(error)) {
       reportCaughtError(error, { source: 'application/canvas/rewriteBoardGraph.ts', operation: input.operation });

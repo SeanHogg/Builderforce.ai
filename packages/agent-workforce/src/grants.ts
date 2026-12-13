@@ -11,7 +11,7 @@
  * `startBrowserWorkforce({ awaitGrantAcceptance: true })`, so the VS Code launcher and the web Studio cannot disagree.
  */
 import { BUILTIN_CONNECTORS } from "./intel.js";
-import { readWorkforce, type AutonomyMode, type WorkforceManifest, type WorkforceOrg } from "./org.js";
+import { readWorkforce, type WorkforceManifest, type WorkforceOrg } from "./org.js";
 import { EXTERNAL_TOOL_KEYS } from "./tools.js";
 import type { AgentGrant, ExternalActionGrant, RequestedGrants } from "./grantTypes.js";
 
