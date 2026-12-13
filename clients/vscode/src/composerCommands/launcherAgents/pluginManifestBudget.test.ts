@@ -8,7 +8,7 @@ import type { LauncherPluginContext } from "@seanhogg/builderforce-webcontainers
 
 const fake = vi.hoisted(() => ({
   setBudget: vi.fn(),
-  stop: vi.fn(async () => undefined),
+  stop: vi.fn(async (_reason?: string) => undefined),
   /** When set, `startBrowserWorkforce` waits for it. */
   gate: undefined as Promise<void> | undefined,
   /** When set, the start rejects / the world's mount throws with it. */
@@ -16,11 +16,12 @@ const fake = vi.hoisted(() => ({
   mountError: undefined as Error | undefined,
 }));
 
-vi.mock("@builderforce/agent-workforce/browser", async (importActual) => ({
-  ...(await importActual<Record<string, unknown>>()),
-  // The plugin starts through `browserWorkforceEngine` (`createManifestWorkforceRuntime`), which calls `startBrowserWorkforce`
-  // by its own binding, so the seam to replace is the engine: it answers the session the real one builds from that start.
-  browserWorkforceEngine: async () => {
+vi.mock("@builderforce/agent-workforce/browser", async (importActual) => {
+  const actual = await importActual<Record<string, unknown>>();
+  const { createWorkforceRuntime } = await import("@seanhogg/builderforce-webcontainers/agents");
+  // The real `createManifestWorkforceRuntime` binds `browserWorkforceEngine` from its own module (`./browser.js`), so replacing
+  // that export alone never reaches it: the assembly is rebuilt here over the same runtime, with the fake engine below.
+  const fakeEngine = async () => {
     await fake.gate;
     if (fake.startError) throw fake.startError;
     const workforce = { events: {}, scope: "s", setBudget: fake.setBudget, stop: fake.stop, assignments: () => [], resolveApproval: vi.fn(), assign: vi.fn(), kickoff: vi.fn() };
@@ -37,8 +38,14 @@ vi.mock("@builderforce/agent-workforce/browser", async (importActual) => ({
         stop: (reason?: string) => workforce.stop(reason),
       },
     };
-  },
-}));
+  };
+  return {
+    ...actual,
+    browserWorkforceEngine: fakeEngine,
+    createManifestWorkforceRuntime: (options: { services(): unknown }) =>
+      createWorkforceRuntime({ engine: fakeEngine as never, services: async () => (await options.services()) as never }),
+  };
+});
 vi.mock("@builderforce/agent-world", async (importActual) => ({
   ...(await importActual<Record<string, unknown>>()),
   createWorldStore: () => ({ close: vi.fn() }),

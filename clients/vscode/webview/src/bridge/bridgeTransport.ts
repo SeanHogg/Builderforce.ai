@@ -95,11 +95,14 @@ export function onTeardown(cb: () => void): void {
 }
 
 // Reject every in-flight request when the webview is torn down (the panel was
-// disposed / navigated away), so no promise is left dangling.
-window.addEventListener('pagehide', () => {
-  for (const id of [...pending.keys()]) settlePending(id, new Error('webview closed'));
-  for (const t of teardowns) t();
-});
+// disposed / navigated away), so no promise is left dangling. Guarded so importing the module outside a DOM (node-run tests
+// that reach the bridge through a pure module) is safe.
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => {
+    for (const id of [...pending.keys()]) settlePending(id, new Error('webview closed'));
+    for (const t of teardowns) t();
+  });
+}
 
 /**
  * A frame type the bridge itself interprets. The handler returns `false` to decline a
@@ -142,11 +145,13 @@ export function onHostMessage<T extends object>(type: string, cb: (frame: T) => 
   };
 }
 
-window.addEventListener('message', (e: MessageEvent) => {
-  const m = e.data as HostFrame;
-  if (!m || typeof m !== 'object') return;
-  const handler = m.type ? frameHandlers.get(m.type) : undefined;
-  if (handler && handler(m) !== false) return;
-  const waiters = m.type ? hostMessageWaiters.get(m.type) : undefined;
-  if (waiters) for (const w of [...waiters]) (w as (frame: unknown) => void)(m);
-});
+if (typeof window !== 'undefined') {
+  window.addEventListener('message', (e: MessageEvent) => {
+    const m = e.data as HostFrame;
+    if (!m || typeof m !== 'object') return;
+    const handler = m.type ? frameHandlers.get(m.type) : undefined;
+    if (handler && handler(m) !== false) return;
+    const waiters = m.type ? hostMessageWaiters.get(m.type) : undefined;
+    if (waiters) for (const w of [...waiters]) (w as (frame: unknown) => void)(m);
+  });
+}
